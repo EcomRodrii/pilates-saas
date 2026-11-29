@@ -1,12 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { cronStripeConnectAutorizado } from './reproceso-autenticacion.ts';
+import {
+  supabaseCronStripeConnectAutorizado,
+  vercelCronStripeConnectAutorizado,
+} from './reproceso-autenticacion.ts';
 
-test('Vercel Cron solo autoriza si el bearer coincide con ambos secretos', () => {
-  assert.equal(cronStripeConnectAutorizado('Bearer secreto-compartido', 'secreto-compartido', 'secreto-compartido'), true);
-  assert.equal(cronStripeConnectAutorizado('Bearer secreto-equivocado', 'secreto-compartido', 'secreto-compartido'), false);
-  assert.equal(cronStripeConnectAutorizado('Bearer secreto-supabase', 'secreto-supabase', 'secreto-vercel'), false);
-  assert.equal(cronStripeConnectAutorizado('Bearer secreto', '', 'secreto'), false);
-  assert.equal(cronStripeConnectAutorizado('Bearer secreto', 'secreto', ''), false);
-  assert.equal(cronStripeConnectAutorizado(null, 'secreto', 'secreto'), false);
+test('Vercel Cron valida su propio Bearer sin depender de secretos de otras tareas', () => {
+  assert.equal(vercelCronStripeConnectAutorizado('Bearer vercel', 'vercel'), true);
+  assert.equal(vercelCronStripeConnectAutorizado('Bearer supabase', 'vercel'), false);
+  assert.equal(vercelCronStripeConnectAutorizado('Bearer vercel', ''), false);
+  assert.equal(vercelCronStripeConnectAutorizado(null, 'vercel'), false);
+});
+
+test('los disparadores internos Stripe Connect validan SUPABASE_CRON_SECRET', () => {
+  assert.equal(supabaseCronStripeConnectAutorizado('Bearer supabase', 'supabase'), true);
+  assert.equal(supabaseCronStripeConnectAutorizado('Bearer vercel', 'supabase'), false);
+  assert.equal(supabaseCronStripeConnectAutorizado('Bearer supabase', ''), false);
+  assert.equal(supabaseCronStripeConnectAutorizado(null, 'supabase'), false);
 });

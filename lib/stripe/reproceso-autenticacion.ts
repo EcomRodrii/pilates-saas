@@ -1,12 +1,17 @@
 import { secretoValido } from '../salud/secreto.ts';
 
-/** Vercel envía CRON_SECRET; la tarea solo corre si coincide con el secreto de Supabase. */
-export function cronStripeConnectAutorizado(
+/** Vercel Cron autentica con el secreto propio de Vercel. */
+export function vercelCronStripeConnectAutorizado(
   authorization: string | null,
-  supabaseCronSecret: string,
   vercelCronSecret: string,
 ): boolean {
-  if (!supabaseCronSecret || !vercelCronSecret) return false;
-  return secretoValido(authorization, supabaseCronSecret)
-    && secretoValido(authorization, vercelCronSecret);
+  return Boolean(vercelCronSecret) && secretoValido(authorization, vercelCronSecret);
+}
+
+/** Los disparadores internos conservan el secreto compartido de Supabase. */
+export function supabaseCronStripeConnectAutorizado(
+  authorization: string | null,
+  supabaseCronSecret: string,
+): boolean {
+  return Boolean(supabaseCronSecret) && secretoValido(authorization, supabaseCronSecret);
 }

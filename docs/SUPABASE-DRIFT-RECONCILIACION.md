@@ -2,47 +2,54 @@
 
 ## Evidencia comprobada el 29-11-2026
 
-Las consultas al proyecto remoto fueron de solo lectura. No se ejecutó `db push`,
-`migration repair`, ni se aplicó DDL remoto.
+Proyecto `dwqvdycjcffqwfkzapvi`, estado `ACTIVE_HEALTHY`. Se aplicaron y
+verificaron **solo** dos migraciones nuevas, forward-only, mediante ejecución
+explícita de sus SQL; no se usó `db push` ni se alteraron datos históricos:
 
-- `20261128083955_p0_historial_y_salvaguardas` aparece en
-  `supabase_migrations.schema_migrations`.
-- `20261128140000_plaza_fija_aforo_por_clienta` no aparece con ese nombre, pero
-  el efecto sí está: `dar_plaza_fija_con_cupo` cuenta socias distintas y
-  `EXECUTE` solo está concedido a `service_role`. El comprobador reconoce esta
-  divergencia concreta; no se altera el historial remoto.
-- `20261128140100_studios_pedir_valoracion_por_email` no aparece y faltaba
-  `studios.pedir_valoracion_por_email`. Es una deriva funcional real, no solo
-  un alias de nombre.
+- `20261129100000_liquidaciones_inmutables_confirmadas.sql`
+- `20261129103000_reconciliar_preferencia_email_valoracion.sql`
 
-## Reconciliación propuesta
+Después se registraron exactamente esas dos versiones como aplicadas. La
+consulta posterior del ledger confirmó que ambas están alineadas entre local y
+remoto, junto con `20261128083955_p0_historial_y_salvaguardas`.
 
-La migración histórica queda intacta. Esta rama añade
-`20261129103000_reconciliar_preferencia_email_valoracion.sql`, una migración
-forward-only e idempotente que añade únicamente la columna aditiva, su comentario
-y el permiso de actualización por columna que ya esperaba el producto. No toca
-filas, saldos, políticas RLS ni datos históricos. El comprobador seguirá
-marcando la deriva hasta que la base remota registre esta migración nueva; solo
-entonces tratará el nombre histórico como reconciliado.
+La inspección de producción confirmó además:
 
-Antes de aplicarla en cualquier entorno compartido, el procedimiento es:
+- El trigger de liquidaciones incluye INSERT/UPDATE/DELETE y protege campos
+  económicos y de auditoría; el rol `service_role` conserva sus grants de
+  UPDATE/DELETE, sometidos al trigger.
+- `studios.pedir_valoracion_por_email` existe, es `NOT NULL DEFAULT true` y
+  `authenticated` tiene el grant de columna de UPDATE esperado.
 
-1. Revisar el SQL y comprobar en staging la migración más los permisos del rol
-   `authenticated`.
-2. Confirmar que el despliegue de aplicación no se adelanta a la columna.
-3. Aplicar **solo** `20261129103000_reconciliar_preferencia_email_valoracion`
-   mediante el procedimiento de release aprobado. No ejecutar `db push` ni
-   marcar migraciones históricas como aplicadas.
-4. Consultar de nuevo la columna, su `NOT NULL DEFAULT true`, el grant por
-   columna y el nombre forward-only en `schema_migrations`; correr el
-   comprobador de deriva.
+## Deriva histórica pendiente
 
-La migración original ausente debe seguir documentada como nombre histórico no
-registrado. La evidencia del forward migration es la que permite al
-comprobador cerrar esa divergencia, no una reparación artificial del catálogo.
+El ledger local/remoto sigue mostrando **cinco versiones solo locales**
+(`20261103100000`, `20261104100000`, `20261121100000`, `20261128140000`,
+`20261128140100`) y **tres solo remotas** (`20261016102306`,
+`20261121113442`, `20261123122236`). Algunas ya se habían considerado
+divergencias de nombre/efecto; eso no prueba que todo el SQL histórico sea
+equivalente ni que sea seguro marcarlo en bloque.
 
-## Límites de evidencia
+No se ha hecho una reconciliación masiva del ledger. La aplicación continúa
+requiriendo mapear cada versión a su SQL, comparar el esquema real y los efectos
+concretos, y separar cambios ya presentes de cambios ausentes. Una decisión de
+`migration repair` se debe justificar por versión y evidencia, con snapshot,
+revisión y verificación posterior. Si el efecto falta, preparar una migración
+forward-only pequeña y revisada; no volver a aplicar una migración histórica
+indiscriminadamente.
 
-La migración forward-only se prueba en la base efímera local y el checker tiene
-un caso de regresión para los estados antes y después de aplicarla. Producción
-permanece sin cambios hasta una operación de release explícita.
+## Siguiente plan seguro
+
+1. Guardar el ledger remoto y los hashes de las migraciones locales como
+   artefacto de revisión.
+2. Para cada una de las ocho divergencias pendientes, inspeccionar el SQL y
+   consultar objetos, grants, policies, triggers y datos relevantes en remoto;
+   documentar `presente`, `ausente` o `parcial` con consultas reproducibles.
+3. Reproducir los casos en una copia/staging antes de cualquier mutación.
+4. Proponer para revisión, por versión, una migración correctiva nueva o una
+   reparación puntual del ledger si se prueba equivalencia completa.
+5. Aplicar solo el plan aprobado y volver a consultar el ledger y los efectos.
+
+No se debe ejecutar `supabase db push` para resolver esta divergencia ni usar
+`migration repair` histórico en lote. La deriva queda **pendiente**, aunque las
+dos migraciones nuevas del bloque sí están aplicadas y verificadas.

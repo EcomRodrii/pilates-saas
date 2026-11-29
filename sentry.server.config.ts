@@ -7,9 +7,21 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: 0.1,
-  // No mandar PII por defecto (emails, nombres de socias). Actívalo a conciencia.
-  sendDefaultPii: false,
-  // `sendDefaultPii` solo filtra cabeceras/cookies por nombre: lo que el código
+  // Mantener la política de no recolectar PII con los defaults más amplios de Sentry 11.
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    graphQL: { document: false, variables: false },
+    genAI: { inputs: false, outputs: false },
+    mcp: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    stackFrameVariables: false,
+  },
+  // La política del SDK solo filtra datos recolectados automáticamente: lo que el código
   // mete en extra, mensajes o URLs pasa por el saneado común (lib/sentry-scrub.ts).
   beforeSend: sanearEventoSentry,
   beforeSendTransaction: sanearEventoSentry,

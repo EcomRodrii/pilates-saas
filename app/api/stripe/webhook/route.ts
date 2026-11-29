@@ -34,8 +34,10 @@ import { verificarFirmaStripe } from '@/lib/billing/verificar-firma-stripe';
 import { eventoDePack } from '@/lib/asistente/packs-stripe';
 import { esSesionDeRegalo } from '@/lib/regalo/sesion';
 import { activarRegaloDesdeSesion, anularRegaloPorPago } from '@/lib/regalo/stripe';
-import { secretoValido } from '@/lib/salud/secreto';
-import { cronStripeConnectAutorizado } from '@/lib/stripe/reproceso-autenticacion';
+import {
+  supabaseCronStripeConnectAutorizado,
+  vercelCronStripeConnectAutorizado,
+} from '@/lib/stripe/reproceso-autenticacion';
 import {
   MAX_REINTENTOS_AUTOMATICOS_WEBHOOK,
   reprocesarWebhooksConnect,
@@ -95,32 +97,19 @@ async function ejecutarReprocesoWebhooksConnect(stripe: Stripe, admin: AdminClie
 }
 
 async function atenderReprocesoConnect(authorization: string | null, desdeVercelCron: boolean) {
-  const supabaseCronSecret = process.env.SUPABASE_CRON_SECRET;
-  if (!supabaseCronSecret) {
-    Sentry.captureMessage('[stripe webhook] falta SUPABASE_CRON_SECRET para el reproceso', {
+  const secret = desdeVercelCron ? process.env.CRON_SECRET : process.env.SUPABASE_CRON_SECRET;
+  if (!secret) {
+    const variable = desdeVercelCron ? 'CRON_SECRET' : 'SUPABASE_CRON_SECRET';
+    Sentry.captureMessage(`[stripe webhook] falta ${variable} para el reproceso`, {
       level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
     });
     return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
   }
 
-  if (desdeVercelCron) {
-    const vercelCronSecret = process.env.CRON_SECRET;
-    if (!vercelCronSecret) {
-      Sentry.captureMessage('[stripe webhook] falta CRON_SECRET de Vercel', {
-        level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
-      });
-      return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
-    }
-    if (!cronStripeConnectAutorizado(authorization, supabaseCronSecret, vercelCronSecret)) {
-      if (authorization && secretoValido(authorization, supabaseCronSecret) !== secretoValido(authorization, vercelCronSecret)) {
-        Sentry.captureMessage('[stripe webhook] CRON_SECRET y SUPABASE_CRON_SECRET no coinciden', {
-          level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
-        });
-        return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
-      }
-      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    }
-  } else if (!secretoValido(authorization, supabaseCronSecret)) {
+  const autorizado = desdeVercelCron
+    ? vercelCronStripeConnectAutorizado(authorization, secret)
+    : supabaseCronStripeConnectAutorizado(authorization, secret);
+  if (!autorizado) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 
