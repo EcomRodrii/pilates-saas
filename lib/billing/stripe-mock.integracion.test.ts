@@ -55,7 +55,32 @@ const CUSTOMER = 'cus_ArnesAlumna';
 const BEARER = { authorization: 'Bearer token-de-prueba' };
 
 const RPCS_BASE: Record<string, Rpc> = {
-  reclamar_webhook_event: () => ({ data: true, error: null }),
+  reclamar_webhook_event: (args, db) => {
+    const id = String(args.p_event_id);
+    db.tablas.webhook_events ??= [];
+    const fila = db.tablas.webhook_events.find(e => e.id === id);
+    if (!fila) {
+      db.tablas.webhook_events.push({ id, tipo: args.p_tipo, estado: 'procesando', reclamado_en: new Date().toISOString() });
+      return { data: true, error: null };
+    }
+    if (fila.estado === 'fallido') {
+      fila.estado = 'procesando';
+      fila.reclamado_en = new Date().toISOString();
+      return { data: true, error: null };
+    }
+    return { data: false, error: null };
+  },
+  completar_webhook_event: (args, db) => {
+    const fila = db.tablas.webhook_events?.find(e => e.id === args.p_event_id);
+    if (fila?.estado === 'procesando') fila.estado = 'completado';
+    return { data: null, error: null };
+  },
+  fallar_webhook_event: (args, db) => {
+    const fila = db.tablas.webhook_events?.find(e => e.id === args.p_event_id);
+    if (fila?.estado === 'procesando') fila.estado = 'fallido';
+    return { data: null, error: null };
+  },
+  guardar_cuenta_stripe_webhook: () => ({ data: null, error: null }),
 };
 
 function baseEstudio(extra: Record<string, Record<string, unknown>[]> = {}, socia: Record<string, unknown> = {}, rpcs: Record<string, Rpc> = {}): BaseMemoria {
@@ -569,10 +594,10 @@ async function objetoDeStripeMock(ruta: string): Promise<Record<string, unknown>
 }
 
 let eventos = 0;
-async function entregarEvento(tipo: string, objeto: Record<string, unknown>) {
+async function entregarEvento(tipo: string, objeto: Record<string, unknown>, idEstable?: string) {
   const Stripe = (await import('stripe')).default;
   const payload = JSON.stringify({
-    id: `evt_arnes_${++eventos}_${Date.now()}`, object: 'event', type: tipo, account: CUENTA, api_version: '2026-06-24.dahlia',
+    id: idEstable ?? `evt_arnes_${++eventos}_${Date.now()}`, object: 'event', type: tipo, account: CUENTA, api_version: '2026-06-24.dahlia',
     created: Math.floor(Date.now() / 1000), livemode: false, pending_webhooks: 1, request: { id: null, idempotency_key: null },
     data: { object: objeto },
   });
@@ -595,17 +620,33 @@ test('7a · Webhook checkout.session.completed (mode payment) de un recibo', { s
       metadata: { reciboId: 'rec-arnes-wh', origen: 'tarjeta_recibo', studioId: STUDIO },
     } : undefined));
   const sesion = await objetoDeStripeMock('/v1/checkout/sessions/cs_test_ArnesPago');
-  const r = await entregarEvento('checkout.session.completed', {
+  const evento = {
     ...sesion, mode: 'payment', status: 'complete', payment_status: 'paid', amount_total: 4500, customer: CUSTOMER,
     payment_intent: 'pi_ArnesPago', setup_intent: null,
     metadata: { studioId: STUDIO, reciboId: 'rec-arnes-wh', socioId: SOCIA, pagadorVerificado: '1' },
-  });
+  };
+  const eventId = 'evt_arnes_cobro_reintento';
+  // Simula fallo de BD después del 200 a Stripe. La fila queda `fallido` y el
+  // cron/reenvío puede reclamarla; el segundo intento completa el cobro.
+  db.fallarSiguienteEscritura('recibos', 'update');
+  const primerIntento = await entregarEvento('checkout.session.completed', evento, eventId);
+  assert.equal(primerIntento.status, 200, contexto(primerIntento, db));
+  assert.equal(db.tablas.recibos[0].estado, 'PENDIENTE');
+  assert.equal(db.tablas.webhook_events.find(f => f.id === `connect:${eventId}`)?.estado, 'fallido');
+
+  const r = await entregarEvento('checkout.session.completed', evento, eventId);
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   assert.equal(db.tablas.recibos[0].estado, 'COBRADO', contexto(r, db));
   // Pagó ella misma con su sesión: se guarda la tarjeta con la que pagó.
   assert.match(unaPeticion('GET', '/v1/payment_intents/pi_ArnesPago', r, db).query, /expand/);
   assert.equal(db.tablas.socios[0].stripe_payment_method_id, 'pm_ArnesPagada', contexto(r, db));
+  const escriturasFinales = db.escrituras.length;
+  const reciboFinal = { ...db.tablas.recibos[0] };
+  const duplicado = await entregarEvento('checkout.session.completed', evento, eventId);
+  assert.equal(duplicado.json.duplicate, true, contexto(duplicado, db));
+  assert.equal(db.escrituras.length, escriturasFinales, 'una reentrega completada no repite efectos económicos');
+  assert.deepEqual(db.tablas.recibos[0], reciboFinal);
 });
 
 // Estos dos eventos no le piden nada a Stripe (todo sale del propio evento): lo que se
@@ -652,12 +693,17 @@ test('7c · Webhook charge.refunded (total) de una clase pagada: lista los reemb
   retocar((p, j) => (p.metodo === 'GET' && p.ruta === '/v1/refunds'
     ? { ...j, data: [{ ...((j.data as object[])[0] ?? {}), status: 'succeeded' }], has_more: false } : undefined));
   const cargo = await objetoDeStripeMock('/v1/charges/ch_ArnesClase');
-  const r = await entregarEvento('charge.refunded', { ...cargo, id: 'ch_ArnesClase', payment_intent: 'pi_ArnesClase', amount: 1500, amount_refunded: 1500, refunded: true });
+  const evento = { ...cargo, id: 'ch_ArnesClase', payment_intent: 'pi_ArnesClase', amount: 1500, amount_refunded: 1500, refunded: true };
+  const r = await entregarEvento('charge.refunded', evento, 'evt_arnes_reembolso');
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   const lista = unaPeticion('GET', '/v1/refunds', r, db);
   assert.match(lista.query, /charge=ch_ArnesClase/);
   assert.equal(lista.cuenta, CUENTA);
+  const devolucionesAntes = db.tablas.devoluciones?.length ?? 0;
+  const retry = await entregarEvento('charge.refunded', evento, 'evt_arnes_reembolso');
+  assert.equal(retry.json.duplicate, true, contexto(retry, db));
+  assert.equal(db.tablas.devoluciones?.length ?? 0, devolucionesAntes, 'un reintento de reembolso no duplica su anotación');
 });
 
 test('7d · Webhook charge.refund.updated (el reembolso pendiente sale)', { skip: omitir }, async () => {
@@ -706,14 +752,21 @@ test('7f · De la Tienda al webhook: payment_intent.succeeded con la metadata RE
   preparar(db);
   retocar((p, j) => (p.metodo === 'GET' && p.ruta === '/v1/payment_methods/pm_ArnesTienda' ? { ...j, type: 'card', customer: CUSTOMER } : undefined));
   const pi = await objetoDeStripeMock('/v1/payment_intents/pi_ArnesTienda');
-  const r = await entregarEvento('payment_intent.succeeded', {
+  const eventoBono = {
     ...pi, id: 'pi_ArnesTienda', status: 'succeeded', amount: creado.amount, amount_received: creado.amount, customer: CUSTOMER,
     payment_method: 'pm_ArnesTienda', payment_method_types: ['card', 'link'], setup_future_usage: creado.setup_future_usage ?? null,
     metadata: creado.metadata, created: Math.floor(Date.now() / 1000),
-  });
+  };
+  const r = await entregarEvento('payment_intent.succeeded', eventoBono, 'evt_arnes_bono');
   sinRechazos(r, db);
   assert.equal(r.status, 200, contexto(r, db));
   const upd = unaPeticion('POST', '/v1/payment_intents/pi_ArnesTienda', r, db);
   assert.ok((parametrosDe(upd).metadata as Record<string, unknown>).reciboId, contexto(r, db));
   assert.equal(db.tablas.socios[0].stripe_payment_method_id, 'pm_ArnesTienda', contexto(r, db));
+  const suscripciones = db.tablas.suscripciones?.length ?? 0;
+  const recibos = db.tablas.recibos?.length ?? 0;
+  const duplicate = await entregarEvento('payment_intent.succeeded', eventoBono, 'evt_arnes_bono');
+  assert.equal(duplicate.json.duplicate, true, contexto(duplicate, db));
+  assert.equal(db.tablas.suscripciones?.length ?? 0, suscripciones, 'una reentrega no duplica la suscripción/bono');
+  assert.equal(db.tablas.recibos?.length ?? 0, recibos);
 });

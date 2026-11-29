@@ -35,6 +35,7 @@ import { eventoDePack } from '@/lib/asistente/packs-stripe';
 import { esSesionDeRegalo } from '@/lib/regalo/sesion';
 import { activarRegaloDesdeSesion, anularRegaloPorPago } from '@/lib/regalo/stripe';
 import { secretoValido } from '@/lib/salud/secreto';
+import { cronStripeConnectAutorizado } from '@/lib/stripe/reproceso-autenticacion';
 import {
   MAX_REINTENTOS_AUTOMATICOS_WEBHOOK,
   reprocesarWebhooksConnect,
@@ -91,6 +92,62 @@ async function ejecutarReprocesoWebhooksConnect(stripe: Stripe, admin: AdminClie
     ),
   };
   return reprocesarWebhooksConnect(dependencias);
+}
+
+async function atenderReprocesoConnect(authorization: string | null, desdeVercelCron: boolean) {
+  const supabaseCronSecret = process.env.SUPABASE_CRON_SECRET;
+  if (!supabaseCronSecret) {
+    Sentry.captureMessage('[stripe webhook] falta SUPABASE_CRON_SECRET para el reproceso', {
+      level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
+    });
+    return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
+  }
+
+  if (desdeVercelCron) {
+    const vercelCronSecret = process.env.CRON_SECRET;
+    if (!vercelCronSecret) {
+      Sentry.captureMessage('[stripe webhook] falta CRON_SECRET de Vercel', {
+        level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
+      });
+      return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
+    }
+    if (!cronStripeConnectAutorizado(authorization, supabaseCronSecret, vercelCronSecret)) {
+      if (authorization && secretoValido(authorization, supabaseCronSecret) !== secretoValido(authorization, vercelCronSecret)) {
+        Sentry.captureMessage('[stripe webhook] CRON_SECRET y SUPABASE_CRON_SECRET no coinciden', {
+          level: 'error', tags: { area: 'cobros', tipo: 'reproceso-webhook-config' },
+        });
+        return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
+      }
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+    }
+  } else if (!secretoValido(authorization, supabaseCronSecret)) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
+
+  const key = process.env.STRIPE_SECRET_KEY;
+  if (!key || key.startsWith('sk_test_XXXX')) {
+    return NextResponse.json({ error: 'Stripe no configurado' }, { status: 503 });
+  }
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
+
+  try {
+    const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
+    const resumen = await ejecutarReprocesoWebhooksConnect(stripe, admin);
+    console.info('[stripe webhook] reproceso Connect', JSON.stringify(resumen));
+    if (resumen.fallidos > 0) {
+      Sentry.captureMessage('[stripe webhook] reproceso Connect terminó con eventos fallidos', {
+        level: 'error',
+        tags: { area: 'cobros', tipo: 'reproceso-webhook-fallido' },
+        extra: { ...resumen },
+        fingerprint: ['stripe-connect-reproceso-fallido'],
+      });
+    }
+    return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
+  } catch (error) {
+    Sentry.captureException(error, { tags: { area: 'cobros', tipo: 'reproceso-webhook-connect' } });
+    return NextResponse.json({ error: 'No se pudieron reprocesar los eventos' }, { status: 500 });
+  }
 }
 
 
@@ -270,6 +327,12 @@ async function liberarCupoMatriculaDelWebhook(
 }
 
 export async function POST(req: NextRequest) {
+  // Compatibilidad con el disparador interno anterior, autenticado con el
+  // secreto de Supabase. Vercel Cron usa GET y valida ambos secretos.
+  if (req.headers.get('x-tentare-tarea') === 'stripe-reproceso') {
+    return atenderReprocesoConnect(req.headers.get('authorization'), false);
+  }
+
   const key = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
   // Los eventos de las cuentas conectadas (Stripe Connect) llegan a este mismo
@@ -282,26 +345,6 @@ export async function POST(req: NextRequest) {
   }
 
   const stripe = new Stripe(key, { apiVersion: '2026-06-24.dahlia' });
-
-  // El mismo endpoint actúa como trabajador interno de reproceso. Solo entra
-  // por esta rama con la cabecera de tarea y el secreto de cron; los eventos
-  // públicos de Stripe siguen exigiendo firma y recorriendo el mismo handler.
-  if (req.headers.get('x-tentare-tarea') === 'stripe-reproceso') {
-    const cronSecret = process.env.SUPABASE_CRON_SECRET;
-    if (!cronSecret) return NextResponse.json({ error: 'Cron no configurado' }, { status: 503 });
-    if (!secretoValido(req.headers.get('authorization'), cronSecret)) {
-      return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    }
-    const admin = getSupabaseAdmin();
-    if (!admin) return NextResponse.json({ error: 'Persistencia no disponible' }, { status: 503 });
-    try {
-      const resumen = await ejecutarReprocesoWebhooksConnect(stripe, admin);
-      return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
-    } catch (error) {
-      Sentry.captureException(error, { tags: { area: 'cobros', tipo: 'reproceso-webhook-connect' } });
-      return NextResponse.json({ error: 'No se pudieron reprocesar los eventos' }, { status: 500 });
-    }
-  }
 
   const body = await req.text();
   const sig = req.headers.get('stripe-signature') ?? '';
@@ -2218,4 +2261,9 @@ async function procesarEvento(
   // (`lib/inngest/conciliar-cobros.ts`), no Stripe.
   await marcarProcesado();
   return NextResponse.json({ received: true });
+}
+
+/** Vercel Cron solo invoca esta ruta GET en deployments de producción. */
+export async function GET(req: NextRequest) {
+  return atenderReprocesoConnect(req.headers.get('authorization'), true);
 }
