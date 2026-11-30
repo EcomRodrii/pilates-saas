@@ -20,8 +20,11 @@
 // vez de dejar una opción que aparenta estar activa y no lo está.
 import { cargarCuandoOcioso, forzarCarga } from '@/lib/sentry-cliente';
 import { cargarCuandoOcioso as cargarPosthogCuandoOcioso } from '@/lib/posthog-cliente';
+import { arrancarPasoAlAlta } from '@/lib/landing/paso-al-alta';
 
 cargarCuandoOcioso();
+// Antes de la analítica: recoge de la dirección del alta el origen que traía la visita desde la web.
+arrancarPasoAlAlta();
 cargarPosthogCuandoOcioso();
 
 export const onRouterTransitionStart = (...args: unknown[]): void => {

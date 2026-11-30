@@ -2,13 +2,20 @@
 //
 // Por qué: hoy no se sabe si ChatGPT, Perplexity, Gemini, Claude o Copilot envían estudios. PostHog ya recibe `$referrer` y `utm_*`
 // (saneados), pero con `persistence: 'memory'` cada carga es una sesión nueva: el referrer de la guía por la que entró no llega al alta.
-// Se clasifica UNA vez al llegar, se deja una etiqueta en `sessionStorage` y el alta la lee (como `CLAVE_ORIGEN_ALTA`).
+// Se clasifica UNA vez al llegar, se deja una etiqueta en `sessionStorage` y el alta la lee (como `CLAVE_ORIGEN_ALTA`; de la web al
+// dominio del alta viaja en la dirección: lib/landing/paso-al-alta.ts).
 //
 // Dos señales, y por qué las dos: el `Referer` que mandan estos sitios (cuando lo mandan: la app móvil de ChatGPT, por ejemplo, a veces
 // no) y `utm_source`, que ChatGPT añade a los enlaces que cita. NO se mira nada más (ni el user-agent ni la IP): una etiqueta de origen,
 // nunca un dato de la persona. Un modelo que cita Tentare sin enlace no deja rastro aquí: esto mide visitas, no menciones.
 
-export type MotorIA = 'chatgpt' | 'perplexity' | 'gemini' | 'claude' | 'copilot';
+const MOTORES = ['chatgpt', 'perplexity', 'gemini', 'claude', 'copilot'] as const;
+export type MotorIA = (typeof MOTORES)[number];
+
+/** Para lo que llega de fuera (la dirección del alta, lib/landing/paso-al-alta.ts). */
+export function esMotorIA(x: unknown): x is MotorIA {
+  return (MOTORES as readonly unknown[]).includes(x);
+}
 
 /** La etiqueta que se deja en `sessionStorage` para el alta. */
 export const CLAVE_ORIGEN_IA = 'tentare:origen-ia';

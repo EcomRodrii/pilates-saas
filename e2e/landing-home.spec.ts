@@ -98,6 +98,23 @@ test('el héroe: la foto carga con prioridad, el botón principal es empezar gra
   expect(['/demo', '#contacto']).toContain(await demo.getAttribute('href'));
 });
 
+// El alta vive en otro origen (admin.tentare.app): el `sessionStorage` de la web no llega, así que de qué botón venía y con qué
+// campaña tiene que ir en la dirección y quedar guardado AL LLEGAR (lib/landing/paso-al-alta.ts). Se entra con `utm_*`, que además
+// han de sobrevivir al clic.
+test('de la home al alta: el botón y la campaña viajan en la dirección y quedan donde el alta los lee', async ({ page }) => {
+  await page.goto('/?utm_source=chatgpt.com&utm_campaign=e2e&fbclid=no-pasa', { waitUntil: 'load' });
+  await hidratada(page);
+  await page.locator('.lf-heroe').getByRole('link', { name: 'Empezar gratis' }).click();
+  await page.waitForURL(/\/crear-estudio\?/);
+  const destino = new URL(page.url());
+  expect(Object.fromEntries(destino.searchParams)).toEqual({ desde: 'hero', ia: 'chatgpt', utm_source: 'chatgpt.com', utm_campaign: 'e2e' });
+  // Esa misma dirección en una pestaña sin memoria (como en el otro dominio).
+  const otra = await page.context().newPage();
+  await otra.goto(`${destino.pathname}${destino.search}`, { waitUntil: 'load' });
+  await expect.poll(() => otra.evaluate(() => [sessionStorage.getItem('tentare:alta-desde'), sessionStorage.getItem('tentare:origen-ia')]))
+    .toEqual(['hero', 'chatgpt']);
+});
+
 // El LCP de la home en móvil era la foto de 389 KB (ampliada a 2400 px) y salía a 11 s en laboratorio (4G lenta, CPU ×4): un móvil con
 // `object-fit: cover` solo enseña ~485 px de ancho del original. Ahora ≤ 600 px pide el recorte vertical de 40 KB.
 test('el héroe pide la foto que le toca: en móvil el recorte vertical, en escritorio la grande', async ({ page }) => {

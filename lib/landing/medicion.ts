@@ -26,9 +26,10 @@ export const EVENTOS_LANDING = {
 export type DestinoEnlace = 'alta' | 'whatsapp';
 
 /**
- * Desde qué botón de la landing se llegó al alta. MedicionLanding lo deja en
- * `sessionStorage` al pulsar y /crear-estudio lo lee al empezar, para que el
- * embudo diga QUÉ CTA trae altas y no solo clics (fase 6, 23-sep). Solo una
+ * Desde qué botón de la landing se llegó al alta, para que el embudo diga QUÉ
+ * CTA trae altas y no solo clics (fase 6, 23-sep). Al pulsar viaja en la
+ * dirección (el alta está en otro origen), /crear-estudio la deja en su
+ * `sessionStorage` y la lee al empezar (lib/landing/paso-al-alta.ts). Solo una
  * etiqueta de ubicación ('hero', 'precio'…): nada de la persona.
  */
 export const CLAVE_ORIGEN_ALTA = 'tentare:alta-desde';
