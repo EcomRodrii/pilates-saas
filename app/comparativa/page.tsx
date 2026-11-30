@@ -271,8 +271,9 @@ export default async function ComparativaPage() {
     <PageShell>
       <OrganizationStructuredData />
       <PageBreadcrumb path="/comparativa" name="Comparativa" />
+      {/* La cabecera va FUERA de `.cmps`: sus reglas de enlaces pisarían las del menú. */}
+      <IslaWeb plana />
       <div className="cmps">
-        <IslaWeb plana />
 
         <div className="cm-fondo">
           <header className="cm-ancho cm-heroe">
