@@ -478,6 +478,7 @@ export function ConfigShell() {
         data-tour="configuracion-vista"
         data-config-raiz
         data-sangre={shellNuevo ? '' : undefined}
+        data-buscador-en-menu={railEnMenu ? '' : undefined}
         data-vista={herramienta ? 'herramienta' : permitida ? 'detalle' : 'inicio'}
         className="group/config config-tactil space-y-6"
       >

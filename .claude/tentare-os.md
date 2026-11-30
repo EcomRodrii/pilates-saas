@@ -2022,6 +2022,13 @@ producción se queda con una y en `next dev` no se ve. Así salió la bola de to
 de su pista solo en tentare.app. Lo vigilan `lib/panel-sistema.test.ts` y un e2e contra el build. Un cambio visual del
 panel se da por bueno mirando el build o producción, no solo en local.
 
+**Colores de estado de Shopify en el panel (30-nov-2026, decisión del fundador).** Dentro del marco nuevo y solo en
+claro, `--success`, `--info`, `--warning`, `--destructive`, `--ring` y el texto apuntan a valores medidos en su admin
+(`panel-sistema.css`), por encima de lo que pone `brand/legacy-bridge.css`; web, app de las clientas y modo oscuro no
+cambian. Van en PAREJA: ese color es el del texto; el relleno es otro (`bg-*/10` = aviso suave; píldora con `px-` y
+`text-*` = insignia viva; `bg-*` lleno = punto o barra, con su tono más claro). Una pantalla nueva usa las clases de
+siempre, nunca el hex.
+
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 
 El "Tentare Brain" es `lib/decision/`, que ya existe y corre dos veces al día
