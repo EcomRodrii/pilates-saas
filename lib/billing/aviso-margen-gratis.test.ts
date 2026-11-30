@@ -261,7 +261,7 @@ const raiz = join(import.meta.dirname, '../..');
 const leer = (ruta: string) => readFileSync(join(raiz, ruta), 'utf8');
 
 test('la tabla es solo del servidor, lleva el segundo paso y su clave impide el doble envío', () => {
-  const sql = leer('supabase/migrations/20261130171522_avisos_margen_plan_gratis.sql');
+  const sql = leer('supabase/migrations/20261130191238_avisos_margen_plan_gratis.sql');
   assert.match(sql, /primary key \(owner_auth_user_id, cierra_el, tipo\)/);
   assert.match(sql, /enable row level security/);
   assert.match(sql, /revoke all on public\.avisos_margen_gratis from public, anon, authenticated/);
