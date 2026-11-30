@@ -235,3 +235,17 @@
   }
 }
 @media print { .w-rv-pre { opacity: 1 !important; transform: none !important; } }
+
+/* ── La isla PLANA (30-nov-2026, /comparativa) ───────────────────────────────
+   La misma navegación, con sus paneles y su menú móvil, como barra blanca a lo ancho y botón negro. No se encoge. */
+.v5-nav[data-plana] { top: 0; width: 100%; max-width: none; margin: 0; padding: 14px max(20px, calc((100% - 1260px) / 2));
+  border: 0; border-radius: 0; box-shadow: none; background: #fff; }
+.v5-nav[data-plana]::before { display: none; }
+.v5-nav[data-plana] .v5-nav-logo { margin-right: 20px; color: #000; }
+.v5-nav[data-plana] .v5-nav-col-entrar { margin-left: auto; }
+.v5-nav[data-plana] .v5-nav-cta { background: #000; color: #fff; }
+.v5-nav[data-plana] .v5-nav-cta:hover { background: #27272a; }
+.v5-nav[data-plana] .w-isla-panel { top: 100%; left: max(20px, calc((100% - 1100px) / 2)); right: max(20px, calc((100% - 1100px) / 2)); }
+.v5-nav[data-plana] .w-isla-panel::before { background: #fff; }
+@media (max-width: 1023px) { .v5-nav[data-plana] .v5-nav-col-entrar { margin-left: auto; } .v5-nav[data-plana] .v5-nav-burger { margin-left: 10px; } }
+@media (max-width: 639px) { .v5-nav[data-plana] .v5-nav-cta { margin-left: auto; } }
