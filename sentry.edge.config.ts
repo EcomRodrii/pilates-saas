@@ -6,6 +6,8 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: 0.1,
+  // Con el envío por defecto de Sentry 11 no se llama a `beforeSendTransaction`.
+  traceLifecycle: 'static',
   dataCollection: {
     userInfo: false,
     cookies: false,

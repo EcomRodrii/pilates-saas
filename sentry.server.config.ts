@@ -7,6 +7,9 @@ Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
   tracesSampleRate: 0.1,
+  // ⚠️ Sin esto Sentry 11 manda las trazas span a span y NO llama a
+  // `beforeSendTransaction`: saldrían sin sanear (lib/sentry-trazas.test.ts).
+  traceLifecycle: 'static',
   // Mantener la política de no recolectar PII con los defaults más amplios de Sentry 11.
   dataCollection: {
     userInfo: false,

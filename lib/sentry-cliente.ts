@@ -61,6 +61,8 @@ export function forzarCarga(): Promise<SDK | null> {
           dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
           enabled: !!process.env.NEXT_PUBLIC_SENTRY_DSN,
           tracesSampleRate: 0.1,
+          // Con el envío por defecto de Sentry 11 no se llama a `beforeSendTransaction`.
+          traceLifecycle: 'static',
           // Sentry 11 amplía varios defaults de captura; fijamos explícitamente
           // la política previa de no recolectar contenido potencialmente personal.
           dataCollection: {
