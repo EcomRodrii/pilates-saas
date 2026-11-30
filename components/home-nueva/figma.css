@@ -87,6 +87,10 @@
 .lf-cta-texto > .lf-garantia { justify-content: flex-start; }
 .lf-heroe-texto > .lf-garantia { margin-top: -4px; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, .88); animation-delay: .55s; }
 .lf-heroe-botones { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+/* La demo, en pequeño bajo la garantía. El relleno vertical le da un área de toque de 44 px; el margen negativo evita que separe de más. */
+.lf-heroe-demo { margin-block: -16px -12px; padding: 12px 10px; font-size: 14px; line-height: 1.4; color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: rgba(255, 255, 255, .55); }
+.lf-heroe-demo:hover { text-decoration-color: #fff; }
+.lf-heroe-demo:focus-visible { outline: 2px solid #fff; outline-offset: 2px; border-radius: 8px; }
 .lf-ordenador { position: relative; width: min(1200px, 100%); margin: 56px auto 0; padding: 20px 20px 0; border: 2px solid rgba(255, 255, 255, .4); border-bottom: 0; border-radius: 40px 40px 0 0; background: rgba(120, 160, 100, .22); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
 .lf-ordenador-pantalla { width: 100%; overflow: hidden; border-radius: 28px 28px 0 0; background: #f4f6f4; box-shadow: 0 -10px 50px -20px rgba(0, 0, 0, .5); }
 .lf-ordenador-pantalla picture, .lf-ordenador-pantalla img { width: 100%; height: auto; }
@@ -362,6 +366,7 @@
   .lf-heroe h1 { animation-delay: .15s; }
   .lf-heroe-texto > p { animation-delay: .3s; }
   .lf-heroe-botones { animation-delay: .42s; }
+  .lf-heroe-texto > .lf-heroe-demo { animation-delay: .62s; }
   .lf-ordenador { animation: lf-sube 1.2s var(--lf-suave) .5s both; }
   .lf-heroe .lf-fondo img { animation: lf-asienta 2.2s var(--lf-suave) both; }
 

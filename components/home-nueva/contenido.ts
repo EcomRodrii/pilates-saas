@@ -29,7 +29,9 @@ export const HERO = {
   categoria: 'Software de gestión para estudios de Pilates y yoga',
   promesa: ['Tu estudio sigue funcionando', 'aunque sueltes el móvil.'],
   texto: 'Reservas, cuotas, cobros y comunidad en una sola plataforma para estudios de pilates, yoga y bienestar.',
-  demo: { texto: 'Pedir una demo', href: '#contacto' },
+  // El botón principal es empezar gratis; la demo queda como enlace pequeño debajo.
+  empezar: { texto: 'Empezar gratis', href: '/crear-estudio' },
+  demo: { texto: '¿Prefieres que te lo enseñe?', href: '#contacto' },
   como: { texto: 'Ver cómo funciona', href: '#funciones' },
   panel: 'El panel de Tentare: las clases de hoy, sus plazas y lo que falta por hacer',
 } as const;

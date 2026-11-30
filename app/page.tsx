@@ -73,7 +73,7 @@ export const metadata: Metadata = {
 // y yoga») va primero y en pequeño; la promesa del fundador va dentro, en grande. Los datos estructurados (JSON-LD) y la medición siguen
 // en LandingCliente; aquí solo cambia lo que se ve.
 //
-// «Pedir una demo» abre la demo personalizada (/demo) cuando está abierta a todos (lib/demo/interruptor.ts); si no, baja al contacto.
+// El enlace de la demo del héroe abre la demo personalizada (/demo) cuando está abierta a todos (lib/demo/interruptor.ts); si no, baja al contacto.
 
 export default async function HomePage() {
   const logos = await logosClientesLanding();

@@ -57,10 +57,11 @@ export function Heroe({ demoHref }: { demoHref: string }) {
         </h1>
         <p>{HERO.texto}</p>
         <div className="lf-heroe-botones">
-          <Boton href={demoHref}>{HERO.demo.texto}</Boton>
+          <Boton href={HERO.empezar.href}>{HERO.empezar.texto}</Boton>
           <Boton href={HERO.como.href} tipo="vidrio">{HERO.como.texto}</Boton>
         </div>
         <Garantia />
+        <Link href={demoHref} className="lf-heroe-demo">{HERO.demo.texto}</Link>
       </div>
       <div className="lf-ordenador" role="img" aria-label={HERO.panel}>
         <div className="lf-ordenador-pantalla">
