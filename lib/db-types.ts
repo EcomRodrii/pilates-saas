@@ -4600,14 +4600,6 @@ export interface RowAvisosInactividad {
   dias_sin_actividad: number;
 }
 
-export interface RowAvisosMargenGratis {
-  owner_auth_user_id: string;
-  cierra_el: string;
-  tipo: string;
-  studio_id: string;
-  avisado_en: string;
-}
-
 export interface RowReservasEventos {
   id: number;
   studio_id: string;
@@ -4622,6 +4614,14 @@ export interface RowReservasEventos {
   origen: string;
   antes: any | null;
   despues: any | null;
+}
+
+export interface RowAvisosMargenGratis {
+  owner_auth_user_id: string;
+  cierra_el: string;
+  tipo: string;
+  studio_id: string;
+  avisado_en: string;
 }
 
 
@@ -12751,22 +12751,6 @@ export type AvisosInactividadUpdate = {
   dias_sin_actividad?: number | null;
 }
 
-export type AvisosMargenGratisInsert = {
-  owner_auth_user_id?: string | null;
-  cierra_el?: string | null;
-  tipo?: string | null;
-  studio_id?: string | null;
-  avisado_en?: string | null;
-}
-
-export type AvisosMargenGratisUpdate = {
-  owner_auth_user_id?: string | null;
-  cierra_el?: string | null;
-  tipo?: string | null;
-  studio_id?: string | null;
-  avisado_en?: string | null;
-}
-
 export type ReservasEventosInsert = {
   id?: number | null;
   studio_id?: string | null;
@@ -12797,6 +12781,22 @@ export type ReservasEventosUpdate = {
   origen?: string | null;
   antes?: any | null | null;
   despues?: any | null | null;
+}
+
+export type AvisosMargenGratisInsert = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  tipo?: string | null;
+  studio_id?: string | null;
+  avisado_en?: string | null;
+}
+
+export type AvisosMargenGratisUpdate = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  tipo?: string | null;
+  studio_id?: string | null;
+  avisado_en?: string | null;
 }
 
 export type Database = {
@@ -14232,15 +14232,15 @@ export type Database = {
         Insert: AvisosInactividadInsert;
         Update: AvisosInactividadUpdate;
       };
-      avisos_margen_gratis: {
-        Row: RowAvisosMargenGratis;
-        Insert: AvisosMargenGratisInsert;
-        Update: AvisosMargenGratisUpdate;
-      };
       reservas_eventos: {
         Row: RowReservasEventos;
         Insert: ReservasEventosInsert;
         Update: ReservasEventosUpdate;
+      };
+      avisos_margen_gratis: {
+        Row: RowAvisosMargenGratis;
+        Insert: AvisosMargenGratisInsert;
+        Update: AvisosMargenGratisUpdate;
       };
     };
   };
