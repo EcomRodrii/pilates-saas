@@ -66,6 +66,17 @@ test('liquidación: transiciones válidas; cierre, borrado y escrituras directas
       /No se puede borrar/,
     );
 
+    // Lo que sí se escribe en una confirmada: la marca de revisión cuando se devuelve una penalización ya
+    // repartida (lib/equipo/liquidacion-penalizacion-revertida.ts). Sin colar nada más en el mismo cambio.
+    const marcarRevision = await admin.from('liquidaciones_instructoras')
+      .update({ requiere_revision: true, revision_motivo: 'penalización reembolsada' })
+      .eq('id', id).eq('estado', 'CONFIRMADA').select('id');
+    assert.ok(!marcarRevision.error, `una confirmada debe poder marcarse para revisión: ${marcarRevision.error?.message}`);
+    assert.equal(marcarRevision.data?.length, 1);
+    const colarImporte = await admin.from('liquidaciones_instructoras')
+      .update({ requiere_revision: true, revision_motivo: 'otra', base_eur: 1 }).eq('id', id);
+    assert.match(colarImporte.error?.message ?? '', /No se pueden modificar los datos/);
+
     const marcarPagada = await estudio.comoPropietaria.from('liquidaciones_instructoras')
       .update({ estado: 'PAGADA', pagada_en: new Date().toISOString(), pagada_por: estudio.authUserId, referencia_pago: 'transferencia test' })
       .eq('id', id).eq('estado', 'CONFIRMADA');
@@ -80,6 +91,9 @@ test('liquidación: transiciones válidas; cierre, borrado y escrituras directas
     const reabrir = await estudio.comoPropietaria.from('liquidaciones_instructoras')
       .update({ estado: 'BORRADOR' }).eq('id', id);
     assert.match(reabrir.error?.message ?? '', /Una liquidación pagada es inmutable/);
+    const revisarPagada = await admin.from('liquidaciones_instructoras')
+      .update({ revision_motivo: 'tarde' }).eq('id', id);
+    assert.match(revisarPagada.error?.message ?? '', /Una liquidación pagada es inmutable/);
     const borrarPagada = await estudio.comoPropietaria.from('liquidaciones_instructoras').delete().eq('id', id);
     assert.match(borrarPagada.error?.message ?? '', /No se puede borrar/);
 
