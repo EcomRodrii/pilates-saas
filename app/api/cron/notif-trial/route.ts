@@ -10,6 +10,7 @@ import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
 import { medirGratisEnSeco } from '@/lib/retencion/gratis-en-seco-servidor';
+import { avisarMargenGratis } from '@/lib/billing/aviso-margen-gratis';
 import { barrerImpagos } from '@/lib/billing/impagos/servidor';
 import Stripe from 'stripe';
 
@@ -87,6 +88,16 @@ export async function POST(req: NextRequest) {
     errorAvisos = err;
   }
 
+  // El margen del plan gratis, por correo (solo con AVISO_MARGEN_GRATIS): al empezar y cuando quedan 2 días.
+  // Antes que el de inactividad: tiene fecha y comparten el cupo diario de Resend. Solo lee el plan.
+  let avisoMargenGratis: unknown;
+  try {
+    avisoMargenGratis = await avisarMargenGratis(requireSupabaseAdmin());
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'billing' } });
+    avisoMargenGratis = { error: 'Error avisando del margen del plan gratis.' };
+  }
+
   // «Llevas 30 días sin usar Tentare» (solo con AVISO_INACTIVIDAD=on): un aviso por estudio, como mucho 5 por
   // pasada. Solo avisa; no borra ni cambia el estado de ningún estudio.
   let avisoInactividad: unknown;
@@ -119,5 +130,5 @@ export async function POST(req: NextRequest) {
   if (errorAvisos || !resumen) {
     return errorInterno('cron/notif-trial:POST', errorAvisos, 'Error avisando de prueba gratuita a punto de acabar.');
   }
-  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoInactividad, situacionDiaria, gratisEnSeco });
+  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoMargenGratis, avisoInactividad, situacionDiaria, gratisEnSeco });
 }
