@@ -36,6 +36,7 @@
   --pn-radio-control: 0.75rem; /* campos, menús, tarjetas */
   --pn-radio-tarjeta: 1rem;
   --pn-radio-dialogo: 1.5rem;
+  --pn-radio-ajuste: 1.25rem; /* la tarjeta de Configuración */
   --pn-radio-pildora: 9999px;
 
   /* Letra: tamaño / interlineado */
@@ -64,6 +65,16 @@
   --motion-ease: var(--pn-ease-out);
   --motion-ease-ventana: var(--pn-ease-out-emphasized);
   --motion-ease-in: var(--pn-ease-in);
+
+  /* Insignias de estado (30-nov-2026): fondo vivo y texto oscuro, en pareja. Valen igual en claro y en oscuro. */
+  --pn-exito-insignia: #aafb6a;
+  --pn-exito-texto: #214b03;
+  --pn-info-insignia: #7de3fe;
+  --pn-info-texto: #01596f;
+  --pn-aviso-insignia: #ffe332;
+  --pn-aviso-texto: #574100;
+  --pn-peligro-insignia: #ffe6e5;
+  --pn-peligro-texto: #7e100c;
 }
 
 /* Colores: solo en claro. En oscuro mandan los del tema, como hasta ahora. */
@@ -77,9 +88,19 @@
   --pn-superficie-3: #f2f2f2;
   --pn-borde: #ebebeb;
   --pn-borde-fuerte: #dcdcdc;
-  --pn-boton: #1b1b1b;
+  --pn-boton: #101010;
   --pn-boton-hover: #303030;
   --pn-boton-texto: #fcfcfc;
+
+  /* El fondo suave de los avisos y el color lleno de puntos, barras y botones de peligro. */
+  --pn-exito-fondo: #e6fdd4;
+  --pn-info-fondo: #cdf7ff;
+  --pn-aviso-fondo: #fff5bd;
+  --pn-peligro-fondo: #ffe6e5;
+  --pn-exito-lleno: #3d9212;
+  --pn-info-lleno: #0a8fcb;
+  --pn-aviso-lleno: #a87b00;
+  --pn-peligro-lleno: #c70a24;
 
   --pn-sombra-control: 0 2px 3px -1px #0000000a, 0 3px 4px -1.5px #0000000a, 0 0 0 1px #00000021;
   --pn-sombra-control-hover: 0 2px 3px -1px #0000000a, 0 3px 4px -1.5px #0000000a, 0 0 0 1px #0000004d;
@@ -95,6 +116,39 @@
 
 /* El foco, el mismo en todo el panel. */
 .panel-app[data-shell-nuevo] { --pn-foco: oklch(62.89% 0.2036 263.44); }
+
+/* ── Colores de Shopify en el panel (30-nov-2026) ─────────────────────────────
+   Los nombres de siempre (`text-success`, `bg-warning/10`…) apuntan a estos valores SOLO dentro del marco nuevo en
+   claro: la web, la app de las clientas y el modo oscuro no cambian. Medidos en el admin de Shopify ese día. */
+.panel-app[data-shell-nuevo]:not(.dark) {
+  --foreground: var(--pn-texto);
+  --card-foreground: var(--pn-texto);
+  --popover-foreground: var(--pn-texto);
+  --secondary-foreground: var(--pn-texto);
+  --primary: var(--pn-texto);
+  --muted-foreground: var(--pn-texto-2);
+  --success: var(--pn-exito-texto);
+  --info: var(--pn-info-texto);
+  --warning: var(--pn-aviso-texto);
+  --destructive: var(--pn-peligro-texto);
+  --ring: var(--pn-foco);
+  color: var(--pn-texto);
+}
+/* Un punto, una barra o un botón lleno no puede ser del color del texto: se verían casi negros. */
+.panel-app[data-shell-nuevo]:not(.dark) .bg-success:not(.text-success-foreground, .text-white) { background-color: var(--pn-exito-lleno); }
+.panel-app[data-shell-nuevo]:not(.dark) .bg-info:not(.text-info-foreground, .text-white) { background-color: var(--pn-info-lleno); }
+.panel-app[data-shell-nuevo]:not(.dark) .bg-warning:not(.text-warning-foreground, .text-white) { background-color: var(--pn-aviso-lleno); }
+.panel-app[data-shell-nuevo]:not(.dark) .bg-destructive { background-color: var(--pn-peligro-lleno); }
+/* Avisos: el fondo suave. Insignias (píldora pequeña con su texto en ese color): el fondo vivo. */
+.panel-app[data-shell-nuevo]:not(.dark) :is(.bg-success\/10, .bg-success\/12, .bg-success\/15) { background-color: var(--pn-exito-fondo); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.bg-info\/10, .bg-info\/12, .bg-info\/15) { background-color: var(--pn-info-fondo); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.bg-warning\/10, .bg-warning\/12, .bg-warning\/15) { background-color: var(--pn-aviso-fondo); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.bg-destructive\/10, .bg-destructive\/12, .bg-destructive\/15) { background-color: var(--pn-peligro-fondo); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.rounded-full, [class*='py-0'], .group\/badge)[class*='px-']:is(.bg-success\/10, .bg-success\/12, .bg-success\/15).text-success { background-color: var(--pn-exito-insignia); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.rounded-full, [class*='py-0'], .group\/badge)[class*='px-']:is(.bg-info\/10, .bg-info\/12, .bg-info\/15).text-info { background-color: var(--pn-info-insignia); }
+.panel-app[data-shell-nuevo]:not(.dark) :is(.rounded-full, [class*='py-0'], .group\/badge)[class*='px-']:is(.bg-warning\/10, .bg-warning\/12, .bg-warning\/15).text-warning { background-color: var(--pn-aviso-insignia); }
+/* Lo que además se pulsa tiene que seguir respondiendo al ratón. */
+.panel-app[data-shell-nuevo]:not(.dark) :is(button, a):is([class*='hover:bg-success'], [class*='hover:bg-info'], [class*='hover:bg-warning'], [class*='hover:bg-destructive']):hover { filter: brightness(0.96); }
 
 /* ── Escala de letra ───────────────────────────────────────────────────────── */
 .panel-app[data-shell-nuevo] :is([data-slot='card-title'], [data-slot='dialog-title']) {
