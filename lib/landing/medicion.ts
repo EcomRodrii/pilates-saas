@@ -82,7 +82,8 @@ export function ubicacionDe(ancestros: readonly MarcaAncestro[]): string {
     if (a.tag === 'nav') return 'nav';
     if (a.tag === 'footer') return 'pie';
     if (a.ctaFinal) return 'cta_final';
-    if (a.tag === 'header' && a.id === 'top') return 'hero';
+    // El héroe de la home actual es una <section class="lf-heroe"> sin id: sin esto sus clics salían como 'otro'.
+    if ((a.tag === 'header' && a.id === 'top') || /(^|\s)lf-heroe(\s|$)/.test(a.clases ?? '')) return 'hero';
     if (/(^|\s)v5-wa-fab(\s|$)/.test(a.clases ?? '')) return 'flotante';
     if (a.tag === 'section' && a.id) return a.id;
   }

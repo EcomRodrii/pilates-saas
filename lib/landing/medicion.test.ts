@@ -38,6 +38,8 @@ const s = (id?: string): MarcaAncestro => ({ tag: 'section', id });
 test('la ubicación la decide el antepasado más cercano con nombre', () => {
   assert.equal(ubicacionDe([{ tag: 'div' }, { tag: 'nav' }, { tag: 'div' }]), 'nav');
   assert.equal(ubicacionDe([{ tag: 'div' }, { tag: 'header', id: 'top' }]), 'hero');
+  assert.equal(ubicacionDe([{ tag: 'div', clases: 'lf-heroe-botones' }, { tag: 'section', clases: 'lf-heroe' }]), 'hero');
+  assert.equal(ubicacionDe([{ tag: 'div', clases: 'lf-heroe-botones' }]), 'otro');
   assert.equal(ubicacionDe([{ tag: 'div' }, s('precio'), { tag: 'main' }]), 'precio');
   assert.equal(ubicacionDe([{ tag: 'section', ctaFinal: true }]), 'cta_final');
   assert.equal(ubicacionDe([{ tag: 'div' }, { tag: 'footer' }]), 'pie');
