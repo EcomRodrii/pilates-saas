@@ -298,8 +298,8 @@ export default async function ComparativaPage() {
             </div>
             <figure className="cm-collage">
               <div className="cm-marco"><Image src="/assets/foto-reformer.webp" alt="Una clase de Pilates en reformer" width={1400} height={1620} sizes="(max-width: 1000px) 60vw, 360px" priority /></div>
-              {/* Lo flotante es decorado: la captura y una clase de ejemplo. */}
-              <div className="cm-flota cm-panel" aria-hidden="true"><Image src="/producto/v2/panel-clientas-1110.webp" alt="" width={1110} height={489} sizes="(max-width: 1000px) 60vw, 400px" /></div>
+              {/* Lo flotante es decorado: la captura (datos de muestra) y una clase de ejemplo. */}
+              <div className="cm-flota cm-panel" aria-hidden="true"><Image src="/producto/v3/panel-calendario-1400.webp" alt="" width={1400} height={729} sizes="(max-width: 1000px) 60vw, 400px" /></div>
               <div className="cm-flota cm-clase" aria-hidden="true"><b>Reformer · 18:00</b><span>8 de 8 plazas · 2 en lista de espera</span><i className="cm-barra" /><span>Ejemplo</span></div>
             </figure>
           </header>
@@ -386,8 +386,8 @@ export default async function ComparativaPage() {
 
             <div className="cm-bloque">
               <figure className="cm-visual cm-pantallas">
-                <div className="cm-pantalla"><Image src="/producto/v2/panel-clientas-1110.webp" alt="La lista de clientas con su plan, su saldo y sus avisos" width={1110} height={489} sizes="(max-width: 1000px) 90vw, 600px" /></div>
-                <div className="cm-pantalla2"><Image src="/landing-nueva/panel-resumen-1600.webp" alt="Las clases de hoy en el panel de Tentare" width={1600} height={1000} sizes="(max-width: 1000px) 80vw, 480px" /></div>
+                <div className="cm-pantalla"><Image src="/producto/v3/panel-hoy-1600.webp" alt="El inicio del panel de Tentare con las clases de hoy y sus plazas (datos de muestra)" width={1600} height={1000} sizes="(max-width: 1000px) 90vw, 600px" /></div>
+                <div className="cm-pantalla2"><Image src="/producto/v3/panel-tentare-1200.webp" alt="Tentare responde con las clases de mañana y las plazas de cada una (datos de muestra)" width={1200} height={649} sizes="(max-width: 1000px) 80vw, 480px" /></div>
               </figure>
               <div className="cm-texto">
                 <h3>Tu estudio de un vistazo</h3>
