@@ -132,7 +132,8 @@ test('una columna de caducidad de bono NO genera recuperaciones inventadas', asy
 });
 
 test('un archivo con columna de recuperaciones de verdad sí se reconoce', async () => {
-  const csv = 'Email;Recuperaciones pendientes;Caduca\nelena@test.com;2;2026-11-30\n';
+  // Lejos en el futuro: una recuperación caducada no se importa, y con una fecha cercana la prueba falla sola al pasar el día.
+  const csv = 'Email;Recuperaciones pendientes;Caduca\nelena@test.com;2;2099-12-31\n';
   const plan = await analizarArchivos([{ nombre: 'recuperaciones.csv', contenido: csv }], CTX);
   assert.equal(plan.archivos[0].entidad, 'recuperaciones');
   assert.equal(plan.archivos[0].ok, 1);
