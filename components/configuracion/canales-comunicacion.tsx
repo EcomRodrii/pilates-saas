@@ -307,6 +307,7 @@ const CASILLAS_WHATSAPP = [
   { key: 'plantillaAprobada', label: 'Ya me aprobaron la plantilla «recordatorio_clase» en Meta' },
   { key: 'plantillaHuecoAprobada', label: 'Ya me aprobaron la plantilla «hueco_disponible» en Meta' },
   { key: 'plantillaSustitucionAprobada', label: 'Ya me aprobaron la plantilla «sustitucion_urgente» en Meta' },
+  { key: 'chatReservas', label: 'Que mis alumnas reserven y cancelen escribiendo a este número (Tentare les contesta con botones)' },
 ] as const;
 
 export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp } & PropsFormularioCajon) {

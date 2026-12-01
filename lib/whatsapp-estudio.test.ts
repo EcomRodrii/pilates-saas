@@ -19,7 +19,7 @@ test('conectado sin ninguna casilla marcada: credenciales sí, plantillas no', (
   const w = whatsappDelEstudio(CONECTADO);
   assert.deepEqual(w, {
     token: 'EAAx', phoneId: '109',
-    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false,
+    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false,
   });
 });
 
@@ -47,4 +47,10 @@ test("la casilla es el STRING 'true': cualquier otro valor es NO aprobada", () =
   }
   const ok = whatsappDelEstudio({ activo: true, config: { ...CONECTADO.config, plantillaAprobada: 'true' } });
   assert.equal(ok?.plantillaRecordatorio, true);
+});
+
+test('el chat de reservas solo se enciende con la casilla marcada', () => {
+  assert.equal(whatsappDelEstudio(CONECTADO)?.chatReservas, false);
+  assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'false' } })?.chatReservas, false);
+  assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'true' } })?.chatReservas, true);
 });

@@ -61,6 +61,66 @@ export async function enviarWhatsAppTexto(
   }
 }
 
+/** Un botón de respuesta rápida: Meta admite hasta 3, con título de 20 caracteres como máximo. */
+export interface BotonWhatsApp { id: string; titulo: string }
+/** Una fila de lista: hasta 10 filas, título de 24 y descripción de 72 caracteres como máximo. */
+export interface FilaListaWhatsApp { id: string; titulo: string; descripcion?: string }
+
+async function enviarInteractivo(
+  creds: WhatsAppCredenciales,
+  to: string | null | undefined,
+  interactive: Record<string, unknown>,
+): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+  const destino = destinoWhatsApp(to);
+  if (!destino) return { ok: false, error: 'Número de destino inválido' };
+  try {
+    const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: destino, type: 'interactive', interactive }),
+    });
+    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string } } | null;
+    if (!res.ok) return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    return { ok: true, id: data?.messages?.[0]?.id ?? '' };
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+}
+
+/**
+ * Mensaje con hasta 3 botones de respuesta. Solo dentro de la ventana de 24 h
+ * desde el último mensaje de la clienta (como el texto libre): sirve para
+ * CONTESTAR, nunca para iniciar una conversación.
+ */
+export function enviarWhatsAppBotones(
+  creds: WhatsAppCredenciales, to: string | null | undefined, texto: string, botones: BotonWhatsApp[],
+) {
+  return enviarInteractivo(creds, to, {
+    type: 'button',
+    body: { text: texto.slice(0, 1024) },
+    action: { buttons: botones.slice(0, 3).map((b) => ({ type: 'reply', reply: { id: b.id, title: b.titulo.slice(0, 20) } })) },
+  });
+}
+
+/** Mensaje con una lista desplegable de hasta 10 opciones (misma ventana de 24 h que los botones). */
+export function enviarWhatsAppLista(
+  creds: WhatsAppCredenciales, to: string | null | undefined, texto: string, textoBoton: string, filas: FilaListaWhatsApp[],
+) {
+  return enviarInteractivo(creds, to, {
+    type: 'list',
+    body: { text: texto.slice(0, 1024) },
+    action: {
+      button: textoBoton.slice(0, 20),
+      sections: [{
+        title: 'Clases',
+        rows: filas.slice(0, 10).map((f) => ({
+          id: f.id, title: f.titulo.slice(0, 24), ...(f.descripcion ? { description: f.descripcion.slice(0, 72) } : {}),
+        })),
+      }],
+    },
+  });
+}
+
 // Plantilla HSM usada para el recordatorio de clase — un mensaje iniciado por
 // el negocio (lo dispara un cron, no una respuesta a la clienta), así que
 // Meta lo rechaza como `type: 'text'` fuera de la ventana de 24h desde el
