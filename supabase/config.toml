@@ -160,7 +160,9 @@ site_url = "https://www.tentare.app"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
 # A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3001/**", "https://tentare.app/**", "https://www.tentare.app/**"]
+# ⚠️ El panel y su acceso viven en admin.tentare.app (lib/auth/admin-host.ts): sin él aquí Y en el panel de
+# Supabase, entrar con Google/Apple y los enlaces de correo del panel acaban en la portada sin sesión.
+additional_redirect_urls = ["http://localhost:3000/**", "http://localhost:3001/**", "https://tentare.app/**", "https://www.tentare.app/**", "https://admin.tentare.app/**", "app.tentare://auth/vuelta"]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600
 # JWT issuer URL. If not set, defaults to auth.external_url.

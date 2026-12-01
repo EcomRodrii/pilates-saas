@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from './admin-host.ts';
 
 test('la raíz de admin.tentare.app abre el inicio de sesión', () => {
@@ -29,4 +30,11 @@ test('conserva la landing, las rutas de alumnas y los hosts de preview', () => {
     ['app.tentare.app', '/network'], ['app.tentare.app', '/network/instructoras'],
     ['app.tentare.app', '/network/oportunidades'], ['tentare.app', '/verify/certificado'], ['pilates-saas.vercel.app', '/dashboard'],
   ]) assert.equal(debeRedirigirPanelAAdmin(host, path), false, `${host}${path}`);
+});
+
+test('Supabase admite volver al dominio del panel tras entrar', () => {
+  // El panel pide volver a su propio origen; un origen fuera de la lista cae a la portada y la sesión no entra.
+  const config = readFileSync(new URL('../../supabase/config.toml', import.meta.url), 'utf8');
+  const lista = config.match(/^additional_redirect_urls = (\[.*\])$/m)?.[1] ?? '[]';
+  assert.ok((JSON.parse(lista) as string[]).includes('https://admin.tentare.app/**'));
 });
