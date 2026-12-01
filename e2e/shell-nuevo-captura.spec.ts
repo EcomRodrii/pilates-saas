@@ -6,7 +6,7 @@ import { conAsistente } from './asistente-andamiaje';
 // Shell a sangre (`SHELL_NUEVO`, 18-nov-2026). Deja capturas en test-results/ para
 // mirarlas (claro, oscuro, 1440 y 1024, y el de siempre para comparar) y comprueba
 // lo que SÍ se puede afirmar: el menú pega al borde izquierdo, el hueco del
-// contenido es el de `grid.panel` (224) y el buscador ya no es el color de marca.
+// contenido es el de `grid.panel` (220 desde el 1-dic-2026) y el buscador ya no es el color de marca.
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.use({ timezoneId: 'Europe/Madrid' });
@@ -46,7 +46,7 @@ for (const [nombre, ancho, alto] of [['1440', 1440, 900], ['1024', 1024, 768]] a
       expect(caja?.x, 'el menú pega al borde izquierdo').toBe(0);
       expect(caja?.y, 'y empieza bajo el logo (56 px), no a 104').toBe(56);
       const hueco = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w').trim());
-      expect(hueco).toBe('224px');
+      expect(hueco).toBe('220px');
       await expect(page.locator('aside[data-panel-menu] [data-tour="buscador"]'), 'el buscador está en el menú').toHaveCount(1);
     });
   }
@@ -241,7 +241,7 @@ test('a sangre — /asistente a pantalla completa respeta el hueco del menú', a
   const chat = page.getByTestId('chat-asistente');
   await expect(chat).toBeVisible({ timeout: 120_000 });
   const caja = await chat.boundingBox();
-  expect(caja?.x ?? 0, 'empieza donde acaba el menú (224 px)').toBeGreaterThanOrEqual(222);
+  expect(caja?.x ?? 0, 'empieza donde acaba el menú (220 px)').toBeGreaterThanOrEqual(218);
   await page.screenshot({ path: 'test-results/shell-sangre-asistente-pagina.png' });
 });
 
@@ -341,7 +341,9 @@ test('a sangre — el menú despliega las vistas de un módulo en línea (Paquet
   await expect(acordeon).toBeVisible({ timeout: 120_000 });
   const lista = acordeon.locator('[data-sublista]');
   await expect(lista, 'al entrar en Paquetes se abre solo').toHaveAttribute('data-abierta', '');
-  await expect(lista.getByRole('link', { name: 'Tarifas' })).toHaveAttribute('aria-current', 'page');
+  // La vista de serie es la propia fila del módulo (como en Shopify): no se repite debajo.
+  await expect(lista.getByRole('link', { name: 'Tarifas' })).toHaveCount(0);
+  await expect(acordeon.getByRole('link', { name: 'Paquetes', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: 'test-results/shell-menu-desplegado.png' });
   // Sin flechita: no hay botón que la cierre; solo está abierto el módulo en el que estás.
   await expect(acordeon.getByRole('button', { name: /Cerrar Paquetes|Abrir Paquetes/ })).toHaveCount(0);

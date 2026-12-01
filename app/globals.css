@@ -1755,10 +1755,10 @@ body.sin-primeros-pasos-flotante [data-primeros-pasos] { display: none !importan
     left: 0; bottom: 0; width: 100%; height: 20px;
     -webkit-mask-image: radial-gradient(circle at 16px 0, transparent 15.5px, #000 16px), linear-gradient(#000, #000);
     mask-image: radial-gradient(circle at 16px 0, transparent 15.5px, #000 16px), linear-gradient(#000, #000);
-    -webkit-mask-size: 16px 16px, calc(100% - var(--sidebar-w, 224px)) 4px;
-    mask-size: 16px 16px, calc(100% - var(--sidebar-w, 224px)) 4px;
-    -webkit-mask-position: var(--sidebar-w, 224px) 0, var(--sidebar-w, 224px) 100%;
-    mask-position: var(--sidebar-w, 224px) 0, var(--sidebar-w, 224px) 100%;
+    -webkit-mask-size: 16px 16px, calc(100% - var(--sidebar-w, 220px)) 4px;
+    mask-size: 16px 16px, calc(100% - var(--sidebar-w, 220px)) 4px;
+    -webkit-mask-position: var(--sidebar-w, 220px) 0, var(--sidebar-w, 220px) 100%;
+    mask-position: var(--sidebar-w, 220px) 0, var(--sidebar-w, 220px) 100%;
     -webkit-mask-repeat: no-repeat;
     mask-repeat: no-repeat;
   }
@@ -2074,7 +2074,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-movil-superior],
   .panel-app[data-shell-nuevo] [data-movil-inferior],
   .panel-app[data-shell-nuevo] [data-movil-menu] { display: none !important; }
-  .panel-app[data-shell-nuevo] main:not([data-chat-main]) { padding-left: var(--sidebar-w, 224px); }
+  .panel-app[data-shell-nuevo] main:not([data-chat-main]) { padding-left: var(--sidebar-w, 220px); }
   .panel-app[data-shell-nuevo] [data-panel-contenido] { padding-top: 0.25rem !important; padding-bottom: 6.5rem !important; }
   .panel-app[data-shell-nuevo] [data-compositor-inicio] { display: block; }
   .panel-app[data-shell-nuevo] [data-columna-asistente],
@@ -2169,7 +2169,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .panel-app[data-shell-nuevo] [data-marco-vivo] {
     --marco-negro: #0a0a0a;
     display: block; position: fixed; z-index: 38; pointer-events: none; contain: strict;
-    top: 0; bottom: 0; right: 0; left: var(--sidebar-w, 224px);
+    top: 0; bottom: 0; right: 0; left: var(--sidebar-w, 220px);
     background-repeat: no-repeat;
     background-image:
       linear-gradient(var(--marco-negro), var(--marco-negro)),
@@ -2215,12 +2215,51 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
    solo las propiedades que cambian, para que no se recalcule el diseño al pasar el ratón. */
 @media (prefers-reduced-motion: no-preference) {
   .panel-app[data-shell-nuevo] aside[data-panel-menu] nav :is(a, button) {
-    transition-property: background-color, color, box-shadow, transform, opacity;
-    transition-duration: 0.14s; transition-timing-function: var(--pn-ease-out-emphasized);
+    transition-property: background-color, color, box-shadow, opacity;
+    transition-duration: var(--pn-dur-150); transition-timing-function: var(--pn-ease);
   }
-  .panel-app[data-shell-nuevo] aside[data-panel-menu] nav :is(a, button):active { transform: scale(0.985); }
 }
 .panel-app[data-shell-nuevo] aside[data-panel-menu] nav { overscroll-behavior: contain; }
+/* El menú a sangre, como el del admin de Shopify (medido en vivo el 1-dic-2026). */
+.panel-app[data-shell-nuevo] [data-panel-menu] a[data-menu-fila][aria-current] { font-weight: 500; }
+/* En una vista de un módulo, el relleno es de la vista; la fila del módulo queda solo encendida. */
+.panel-app[data-shell-nuevo] [data-acordeon]:has([data-sublista] [aria-current='page']) > a { background-color: transparent; box-shadow: none; }
+/* La barra de desplazamiento de la lista solo aparece al acercarse. */
+.panel-app[data-shell-nuevo] .menu-barra { scrollbar-width: thin; scrollbar-color: transparent transparent; transition: scrollbar-color var(--pn-dur-150) var(--pn-ease); }
+.panel-app[data-shell-nuevo] .menu-barra:is(:hover, :focus-within) { scrollbar-color: #8a8a8a transparent; }
+/* Las vistas entran desde 4 px a la izquierda, desenfocadas, 25 ms una tras otra, y se van de golpe en 150 ms. */
+.panel-app[data-shell-nuevo] [data-sublista] li { opacity: 0; transition: opacity var(--pn-dur-150) var(--pn-ease); }
+.panel-app[data-shell-nuevo] [data-sublista][data-abierta] li {
+  opacity: 1;
+  transition-property: opacity, translate, filter; transition-duration: var(--pn-dur-400); transition-timing-function: var(--pn-ease-out-emphasized);
+  transition-delay: calc(40ms + var(--i, 0) * 25ms);
+}
+@starting-style { .panel-app[data-shell-nuevo] [data-sublista][data-abierta] li { opacity: 0; translate: -4px 0; filter: blur(2px); } }
+.panel-app[data-shell-nuevo] [data-sublista]:not([data-abierta]) li { translate: -4px 0; filter: blur(2px); transition-property: opacity; }
+@media (prefers-reduced-motion: reduce) { .panel-app[data-shell-nuevo] [data-sublista] li { transition: none; translate: none; filter: none; } }
+
+/* Lo que sale al lado del menú (components/layout/menu-flotante.tsx): tarjeta o rótulo negros. */
+.menu-flotante {
+  position: fixed; z-index: 60; background: #0a0a0a; color: #eee; font-size: 13px; line-height: 20px; letter-spacing: -0.01em;
+  box-shadow: 0 0 0 1px rgba(220, 220, 220, 0.18), 0 1px 2px rgba(0, 0, 0, 0.15), 0 3px 6px -5px rgba(0, 0, 0, 0.15), 0 8px 24px -8px rgba(0, 0, 0, 0.84);
+  border-radius: 16px; transform-origin: left top;
+}
+.menu-flotante[data-menu-flotante='tarjeta'] { min-width: 144px; max-width: 260px; padding: 4px 8px; }
+.menu-flotante[data-menu-flotante='tarjeta'] li + li { margin-top: 2px; }
+.menu-flotante-fila { display: block; border-radius: 10px; padding: 4px 8px; white-space: nowrap; color: #eee; transition: background-color var(--pn-dur-150) var(--pn-ease); }
+.menu-flotante-fila:is(:hover, :focus-visible, [aria-current='page']) { background: rgba(255, 255, 255, 0.15); color: #fff; }
+.menu-flotante-fila:focus-visible { outline: 2px solid var(--pn-foco); outline-offset: -2px; }
+.menu-flotante[data-menu-flotante='rotulo'] { display: flex; align-items: center; gap: 4px; padding: 7px 12px; border-radius: 13px; white-space: nowrap; translate: 0 -50%; }
+.menu-flotante[data-menu-flotante='rotulo'][data-lado='abajo'] { translate: -50% 0; }
+.menu-flotante[data-menu-flotante='rotulo'] span { margin-right: 4px; }
+.menu-flotante kbd { display: inline-flex; min-width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 6px; background: #303030; padding: 0 5px; font: inherit; font-size: 12px; color: #b5b5b5; }
+@media (prefers-reduced-motion: no-preference) {
+  .menu-flotante { transition: opacity var(--pn-dur-250) var(--pn-ease-out), scale var(--pn-dur-250) var(--pn-ease-out); }
+  @starting-style { .menu-flotante { opacity: 0; scale: 0.96; } }
+}
+/* El anillo de foco del menú, azul y siguiendo la forma de la fila. */
+.panel-app[data-shell-nuevo] [data-panel-menu] :is(a, button):focus-visible { outline: 2px solid var(--pn-foco); outline-offset: -1px; }
+
 /* Las vistas de un módulo viven en el menú desplegable (lib/nav-submenus.ts): mientras el menú las enseña, la pantalla no repite sus
    pestañas arriba. Con el menú contraído, o en móvil, se ven como siempre. */
 @media (min-width: 768px) {
