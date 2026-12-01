@@ -118,6 +118,10 @@ async function pendiente(req: NextRequest, studioId: string) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
   try {
+    // El estudio puede no pedir la valoración dentro de la app. Sin la columna (despliegue antes que la
+    // migración) la consulta falla y se sigue pidiendo, como hasta ahora.
+    const { data: ajuste } = await admin.from('studios').select('app_pide_valoracion').eq('id', studioId).maybeSingle();
+    if (ajuste?.app_pide_valoracion === false) return NextResponse.json({ pendiente: null });
     const ahora = Date.now();
     // Las clases del estudio que terminaron en las últimas 24 h: una ventana
     // corta, así que son pocas filas pase lo que pase con el historial.

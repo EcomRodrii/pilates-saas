@@ -139,7 +139,7 @@ export default function InicioPage() {
   // «¿Qué tal la clase?»: la clase recién terminada a la que asistió la pide
   // la propia tarjeta al servidor (el catálogo no trae clases terminadas). Sin
   // nada que valorar, no pinta nada.
-  const tarjetaValorar = <QueTalLaClase studioId={estudio.id} />;
+  const tarjetaValorar = estudio.pideValoracion === false ? null : <QueTalLaClase studioId={estudio.id} />;
 
   // ── La recién llegada (P03) ───────────────────────────────────────────────
   // Sin nada todavía en el estudio (`esRecienLlegada`, la MISMA regla que Perfil), «No tienes clases próximas» y «Tu ritmo»
@@ -238,7 +238,7 @@ export default function InicioPage() {
             {!valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
             <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />
 
-            <TuProgreso studioId={estudio.id} minimoSemanal={data.rachaActiva ? 1 : (data.minimoRacha ?? 1)} hrefMas={href('/bonos') + '#estadisticas'} />
+            {estudio.muestraProgreso !== false && <TuProgreso studioId={estudio.id} minimoSemanal={data.rachaActiva ? 1 : (data.minimoRacha ?? 1)} hrefMas={href('/bonos') + '#estadisticas'} />}
             {gamificacion && <RetoDeAhora retos={gamificacion.retos} href={href('/logros')} fotoUrl={estudio.fotoPortada} />}
 
             {/* Debajo de la maqueta, y SOLO si el estudio los ha escrito o publicado (de serie, nada): su frase a mano y
