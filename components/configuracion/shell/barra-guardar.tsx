@@ -158,13 +158,13 @@ export function BarraGuardar({
           <div className="flex justify-end gap-2">
             <button
               type="button" onClick={cajon.cerrar} disabled={guardando}
-              className="h-7 rounded-full bg-white px-3 text-[13px] leading-5 text-[#101010] shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_2px_20px_rgba(0,0,0,0.03),0_5px_20px_rgba(0,0,0,0.03)] transition-colors hover:bg-[#f7f7f7] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-7 rounded-full bg-[var(--pn-superficie,var(--card))] px-3 text-[13px] leading-5 text-foreground shadow-[0_0_0_1px_rgba(0,0,0,0.07),0_2px_20px_rgba(0,0,0,0.03),0_5px_20px_rgba(0,0,0,0.03)] transition-colors hover:bg-[var(--pn-superficie-2,var(--muted))] dark:shadow-[0_0_0_1px_var(--border)] disabled:opacity-50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               Cancelar
             </button>
             <button
               type="button" onClick={alPulsarGuardar} disabled={!visible || guardando || !!bloqueo}
-              className="h-7 rounded-full bg-foreground px-3 text-[13px] leading-5 text-background transition-colors hover:bg-foreground/90 disabled:bg-foreground/[0.13] disabled:text-background focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-7 rounded-full bg-foreground px-3 text-[13px] leading-5 text-background transition-colors hover:bg-foreground/90 disabled:bg-foreground/[0.13] disabled:text-background dark:disabled:text-foreground/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {guardando ? 'Guardando…' : 'Guardar'}
             </button>

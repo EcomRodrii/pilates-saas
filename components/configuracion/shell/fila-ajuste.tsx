@@ -33,7 +33,7 @@ export function GrupoFilas({ titulo, children }: { titulo: string; children: Rea
   const sangre = useShellNuevo();
   return (
     <section aria-labelledby={id} className={cn(sangre ? 'max-w-[784px] space-y-4' : 'space-y-2', !sangre && (panelNuevo ? 'max-w-3xl' : 'max-w-2xl'))}>
-      <h3 id={id} className={sangre ? 'text-[15px] font-medium leading-[22px] tracking-[-0.15px] text-[#101010]' : panelNuevo ? 'px-1 text-[12.5px] font-bold uppercase tracking-[0.07em] text-foreground/60' : 'px-1 text-sm font-semibold text-foreground'}>{titulo}</h3>
+      <h3 id={id} className={sangre ? 'text-[15px] font-medium leading-[22px] tracking-[-0.15px] text-foreground' : panelNuevo ? 'px-1 text-[12.5px] font-bold uppercase tracking-[0.07em] text-foreground/60' : 'px-1 text-sm font-semibold text-foreground'}>{titulo}</h3>
       <ul data-tarjeta-ajuste="" className={sangre ? TARJETA_SANGRE : panelNuevo ? cn('space-y-2.5', FILAS_COMO_TARJETAS) : cn(cardCls, 'divide-y divide-border overflow-hidden')}>
         {children}
       </ul>
@@ -46,7 +46,7 @@ export function TituloFila({ titulo, estado }: { titulo: string; estado?: Resume
   const sangre = useShellNuevo();
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-[#101010]' : 'text-[15px] font-semibold text-foreground'}>{titulo}</span>
+      <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-foreground' : 'text-[15px] font-semibold text-foreground'}>{titulo}</span>
       {estado && <EstadoAjuste tono={estado.tono}>{estado.etiqueta}</EstadoAjuste>}
     </span>
   );
@@ -121,7 +121,7 @@ export function FilaAjuste({
           {sangre && <IconoFila icono={icono} />}
           <span className="min-w-0 flex-1">
             <TituloFila titulo={tarjeta.titulo} estado={estado} />
-            <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px] group-data-[sangre]/config:text-[#4a4a4a]">{sangre ? (valor ?? frase ?? tarjeta.frase) : (frase ?? tarjeta.frase)}</span>
+            <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{sangre ? (valor ?? frase ?? tarjeta.frase) : (frase ?? tarjeta.frase)}</span>
             {extra && <span className="mt-1.5 flex flex-wrap gap-1.5">{extra}</span>}
           </span>
           <span data-resumen={valor ? 'valor' : 'descripcion'} className="contents">{sangre ? <Flechita /> : <CajaValor valor={valor} />}</span>
@@ -205,10 +205,10 @@ export function FilaInterruptor({
     <li id={id} className={cn('flex min-h-16 scroll-mt-32 scroll-mb-32 items-center', panelNuevo ? 'gap-5 px-5 py-4' : 'gap-3 px-4 py-3', panelNuevo && 'group-data-[sangre]/config:gap-3 group-data-[sangre]/config:px-4 group-data-[sangre]/config:pb-4 group-data-[sangre]/config:pt-3')}>
       <IconoFila icono={icono} />
       <span className="min-w-0 flex-1">
-        <span className={cn('block text-[15px] font-semibold text-foreground', 'group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:font-normal group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px] group-data-[sangre]/config:text-[#101010]')}>{tarjeta.titulo}</span>
+        <span className={cn('block text-[15px] font-semibold text-foreground', 'group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:font-normal group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]')}>{tarjeta.titulo}</span>
         {error
           ? <span role="alert" className="block text-sm font-medium text-destructive text-pretty">{textoDeError(error)}</span>
-          : <span className="block text-sm text-muted-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px] group-data-[sangre]/config:text-[#4a4a4a]">{tarjeta.frase}</span>}
+          : <span className="block text-sm text-muted-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{tarjeta.frase}</span>}
       </span>
       <Interruptor
         on={pedido ?? on ?? false}
@@ -231,8 +231,8 @@ export function FilaInformativa({ icono, titulo, detalle }: { icono: LucideIcon;
     <li data-fila-informativa="" className="flex min-h-16 items-center gap-3 px-4 py-3">
       <IconoFila icono={icono} />
       <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-medium text-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:font-normal group-data-[sangre]/config:leading-5 group-data-[sangre]/config:text-[#101010]">{titulo}</span>
-        {detalle && <span className="block text-sm text-muted-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5 group-data-[sangre]/config:text-[#4a4a4a]">{detalle}</span>}
+        <span className="block text-[15px] font-medium text-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:font-normal group-data-[sangre]/config:leading-5">{titulo}</span>
+        {detalle && <span className="block text-sm text-muted-foreground text-pretty group-data-[sangre]/config:text-[13px] group-data-[sangre]/config:leading-5">{detalle}</span>}
       </span>
     </li>
   );
@@ -273,7 +273,7 @@ export function FilaOtraSeccion({ id, icono, titulo, valor, descripcion, seccion
         <span className="min-w-0 flex-1">
           <TituloFila titulo={titulo} />
           {panelNuevo
-            ? <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px] group-data-[sangre]/config:text-[#4a4a4a]">{sangre ? (valor ?? descripcion ?? '') : (descripcion ?? valor ?? '')}</span>
+            ? <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{sangre ? (valor ?? descripcion ?? '') : (descripcion ?? valor ?? '')}</span>
             : <ValorFila valor={valor} descripcion={descripcion ?? valor ?? ''} />}
         </span>
         {panelNuevo
@@ -302,7 +302,7 @@ export function FilaExterna({ id, icono, titulo, valor, descripcion, href }: {
         <span className="min-w-0 flex-1">
           <TituloFila titulo={titulo} />
           {panelNuevo
-            ? <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px] group-data-[sangre]/config:text-[#4a4a4a]">{sangre ? (valor ?? descripcion) : descripcion}</span>
+            ? <span className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:tracking-[-0.13px]">{sangre ? (valor ?? descripcion) : descripcion}</span>
             : <ValorFila valor={valor} descripcion={descripcion} />}
         </span>
         {panelNuevo
