@@ -7,7 +7,8 @@ import { subItemActivo, type SubItem } from '@/lib/nav-submenus';
 
 // La lista de vistas que cuelga de un módulo del menú a sangre (`SHELL_NUEVO`), como el desplegable de Shopify:
 // sin iconos, sangrada bajo el nombre y con la vista activa en vidrio. Se abre y se cierra animando el alto
-// (`grid-template-rows` 0fr → 1fr, 400 ms, medido en Shopify) con la curva del resto del marco, y cerrada no recibe foco ni toques (`inert`).
+// (`grid-template-rows` 0fr → 1fr, 400 ms, medido en Shopify) mientras las filas entran una detrás de otra; cerrada
+// no recibe foco ni toques (`inert`).
 // Va dentro de un `<Suspense>` porque lee `useSearchParams` para saber qué vista de la pantalla está abierta.
 
 export function useVistaActiva(hijos: readonly SubItem[]): number {
@@ -32,20 +33,21 @@ export function SubListaMenu({ abierta, hijos, etiqueta, onNavegar }: {
       data-abierta={abierta ? '' : undefined}
       inert={!abierta}
       className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-400 ease-(--pn-ease-out-emphasized) motion-reduce:transition-none',
-        abierta ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+        'grid transition-[grid-template-rows] duration-400 ease-(--pn-ease-out-emphasized) motion-reduce:transition-none',
+        abierta ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]',
       )}
     >
-      <ul role="group" aria-label={etiqueta} className="min-h-0 space-y-0.5 overflow-hidden pb-0.5 pt-0.5">
+      <ul role="group" aria-label={etiqueta} className="min-h-0 overflow-hidden">
         {hijos.map((f, i) => (
-          <li key={f.href}>
+          // `--i`: cada vista entra 25 ms después de la anterior (globals.css, `[data-sublista] li`).
+          <li key={f.href} style={{ '--i': i } as React.CSSProperties}>
             <Link
               href={f.href}
               onClick={onNavegar}
               aria-current={i === activa ? 'page' : undefined}
               className={cn(
-                'zona-tactil flex h-[30px] items-center rounded-xl pl-[38px] pr-3 text-[13px] transition-colors tactil:min-h-11',
-                i === activa ? 'shell-vidrio font-medium text-[#fcfcfc]' : 'font-[450] text-[#a6a6a6] hover:bg-white/[0.06] hover:text-white',
+                'zona-tactil flex h-[30px] items-center rounded-[13px] pl-[34px] pr-2 text-[13px] leading-5 transition-colors tactil:min-h-11',
+                i === activa ? 'shell-vidrio font-medium text-[#fcfcfc]' : 'font-[450] text-[#a6a6a6] hover:bg-white/[0.06] hover:text-[#dcdcdc]',
               )}
             >
               <span className="truncate">{f.label}</span>
