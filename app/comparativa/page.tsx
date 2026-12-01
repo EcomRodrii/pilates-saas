@@ -1,17 +1,25 @@
 import type { Metadata } from 'next';
+import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
-import { Reveal } from '@/components/landing/Reveal';
+import { ArrowRight, ArrowRightLeft, CircleHelp, GraduationCap, Headset } from 'lucide-react';
 import { PageShell } from '@/components/recursos/PageShell';
 import { IslaWeb } from '@/components/web/IslaWeb';
 import { PieWeb } from '@/components/web/PieWeb';
-import { CtaBlock } from '@/components/recursos/ArticlePrimitives';
 import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { OrganizationStructuredData } from '@/components/OrganizationStructuredData';
+import { FAQ_ITEMS } from '@/components/landing/data';
+import { ALTA } from '@/components/landing/enlaces';
+import { estadoDemo } from '@/lib/demo/interruptor';
+import { CTA_ALTA, GRATIS_RESERVAS_MES, PRECIO_FOUNDING_PAGO, SI_PASAS, TOPE_GRATIS, precioMesWeb } from '@/lib/landing/founding-gratis';
+import { logosClientesLanding } from '@/lib/landing/logos-clientes-servidor';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
+import '@/components/comparativa/comparativa.css';
 
 const PATH = '/comparativa';
 const pagina = paginaDe(PATH)!;
+
+// Los logotipos de la franja de estudios se leen en servidor (solo con consentimiento), como en la home.
+export const revalidate = 3600;
 
 export const metadata: Metadata = {
   title: pagina.titulo,
@@ -55,10 +63,12 @@ const COMPETITORS = [
 
 type Verdict = 'yes' | 'no' | 'partial';
 
+const MARCAS: Record<Verdict, { simbolo: string; clase: string }> = {
+  yes: { simbolo: '✓', clase: 'cm-si' }, no: { simbolo: '✗', clase: 'cm-no' }, partial: { simbolo: '≈', clase: 'cm-casi' },
+};
+
 function Mark({ v, label }: { v: Verdict; label: string }) {
-  const color = v === 'yes' ? 'var(--w-exito)' : v === 'no' ? 'var(--w-error)' : 'var(--w-aviso)';
-  const symbol = v === 'yes' ? '✓' : v === 'no' ? '✗' : '≈';
-  return <><span style={{ color, fontWeight: 600 }}>{symbol}</span> {label}</>;
+  return <><span className={`cm-v ${MARCAS[v].clase}`}>{MARCAS[v].simbolo}</span> {label}</>;
 }
 
 // Cada celda es lo que CONSTA en la web pública del competidor, con la fecha de
@@ -206,131 +216,297 @@ const ROWS: {
   },
 ];
 
-export default function ComparativaPage() {
+// El logotipo de cada programa, tomado de su propia web. `entintar`: su archivo viene en blanco. `conNombre`: es solo el
+// icono y se acompaña del nombre.
+const LOGOS: Record<string, { src: string; ancho: number; alto: number; entintar?: boolean; conNombre?: boolean }> = {
+  bsport: { src: 'bsport.svg', ancho: 92, alto: 32 },
+  momence: { src: 'momence.svg', ancho: 228, alto: 28, entintar: true },
+  eversports: { src: 'eversports.svg', ancho: 196, alto: 40 },
+  mindbody: { src: 'mindbody.svg', ancho: 191, alto: 40 },
+  timp: { src: 'timp.webp', ancho: 149, alto: 40 },
+  lorari: { src: 'lorari.png', ancho: 40, alto: 40, conNombre: true },
+  bonsai: { src: 'bonsai.svg', ancho: 168, alto: 40 },
+  glofox: { src: 'glofox-logo.svg', ancho: 155, alto: 48 },
+  viday: { src: 'viday-logo.webp', ancho: 136, alto: 48 },
+  gesyoga: { src: 'gesyoga-logo.webp', ancho: 158, alto: 48 },
+  bookyway: { src: 'bookyway-logo.png', ancho: 185, alto: 48, entintar: true },
+  deporweb: { src: 'deporweb-logo.webp', ancho: 136, alto: 48 },
+  flowstark: { src: 'flowstark-logo.png', ancho: 40, alto: 40, conNombre: true },
+};
+
+type Clave = Exclude<keyof (typeof ROWS)[number], 'feature'>;
+const claveDe = (slug: string) => slug.replace('tentare-vs-', '') as Clave;
+
+// Las preguntas de la home que le sirven a quien está comparando.
+const PREGUNTAS = FAQ_ITEMS.filter((p) => /traer mis alumnas|permanencia|datos de mi estudio|cobro a mis alumnas|tienen una app/i.test(p.q));
+
+const AYUDAS = [
+  { href: '/ayuda', titulo: 'Centro de ayuda', texto: 'Guías paso a paso de cada parte del panel.', Icono: CircleHelp },
+  { href: '/soporte', titulo: 'Soporte', texto: 'Escríbenos por WhatsApp o correo: te responde una persona.', Icono: Headset },
+  { href: '/academy', titulo: 'Academy', texto: 'Aprende a usar Tentare con los datos de tu estudio.', Icono: GraduationCap },
+  { href: '/soluciones/cambiar-de-software', titulo: 'Cambiar de software', texto: 'Qué se puede traer de tu programa actual y qué no.', Icono: ArrowRightLeft },
+];
+
+function Punto({ titulo, texto, enlace, href }: { titulo: string; texto: string; enlace: string; href: string }) {
+  return (
+    <div className="cm-punto">
+      <h4>{titulo}</h4>
+      <p>{texto}</p>
+      <Link href={href} className="cm-enlace">{enlace}</Link>
+    </div>
+  );
+}
+
+export default async function ComparativaPage() {
+  const estudios = await logosClientesLanding();
+  const demoHref = estadoDemo(process.env.DEMO_PERSONALIZADA).boton ? '/demo' : '/#contacto';
+  const cifras = [
+    { n: '0 %', t: 'de comisión sobre tus cobros', d: 'Pagas la tarifa de Stripe por procesar cada pago; Tentare no añade nada.', nota: 1 },
+    { n: String(GRATIS_RESERVAS_MES), t: 'reservas al mes gratis', d: `Si pasas de ahí, ${PRECIO_FOUNDING_PAGO} € al mes con IVA.`, nota: 2 },
+    { n: String(COMPETITORS.length), t: 'programas comparados', d: 'Cada dato, con su fuente en la página de cada comparativa.', nota: 3 },
+    { n: '0', t: 'meses de permanencia', d: 'Pagas mes a mes y te vas cuando quieras, con tus datos.', nota: 2 },
+  ];
+
   return (
     <PageShell>
       <OrganizationStructuredData />
       <PageBreadcrumb path="/comparativa" name="Comparativa" />
-      <IslaWeb />
+      {/* La cabecera va FUERA de `.cmps`: sus reglas de enlaces pisarían las del menú. */}
+      <IslaWeb plana />
+      <div className="cmps">
 
-      <header style={{ position: 'relative', padding: 'clamp(48px,7vw,88px) clamp(20px,4vw,44px) clamp(32px,4vw,44px)' }}>
-        <div style={{ position: 'relative', maxWidth: 780, margin: '0 auto' }}>
-          <div style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 9, fontSize: 14, color: 'var(--w-olive)', background: 'var(--w-sand-claro)', padding: '8px 15px', borderRadius: 999, marginBottom: 24 }}>★ El software Nº1 para estudios de Pilates</div>
-          <h1 style={{ fontWeight: 600, fontSize: 'clamp(34px,5.2vw,58px)', lineHeight: 1.02, letterSpacing: 'var(--w-track-h1)', margin: '0 0 20px' }}>
-            {/* La búsqueda de esta página es la comparativa y los precios de los
-                13 rivales; «el mejor software» (la lista editorial) es de
-                /recursos/mejor-software-para-estudios-de-pilates. */}
-            <span style={{ fontWeight: 600, display: 'block', fontSize: 14, color: 'var(--w-texto-2)', margin: '0 0 14px', lineHeight: 1.5 }}>Comparativa de software para estudios de Pilates: precios y funciones</span>{' '}
-            Tentare frente a los 13 software con los que más se compara.
-          </h1>
-          <p style={{ fontSize: 'clamp(17px,1.5vw,20px)', lineHeight: 1.55, color: 'var(--w-texto-2)', maxWidth: 620, margin: 0 }}>Para un <strong style={{ color: 'var(--w-texto)' }}>estudio de pilates en España</strong>, Tentare gana donde se nota cada día y cada fin de mes: precio público, sin comisión sobre tus cobros, sustituciones de instructoras y plazas fijas. Compáralo tú misma.</p>
-          <p style={{ fontSize: 15, lineHeight: 1.55, color: 'var(--w-texto-2)', margin: '16px 0 0' }}>
-            ¿Prefieres una guía con criterios para elegir, programa por programa? Lee{' '}
-            <Link href="/recursos/mejor-software-para-estudios-de-pilates" style={{ color: 'var(--w-olive)', fontWeight: 600 }}>el mejor software para estudios de Pilates en 2026</Link>.
-          </p>
-        </div>
-      </header>
-
-      <section style={{ padding: 'clamp(8px,2vw,20px) clamp(20px,4vw,44px) clamp(48px,6vw,72px)' }}>
-        <div style={{ maxWidth: 1080, margin: '0 auto' }}>
-          <Reveal style={{ background: '#fff', border: '1px solid var(--w-linea)', borderRadius: 22, overflow: 'hidden', boxShadow: '0 30px 60px -44px rgba(26,26,26,.3)' }}>
-            <div className="cmp-hint" style={{ display: 'none', alignItems: 'center', gap: 7, padding: '12px 16px 0', fontSize: 11, color: 'var(--w-texto-3)' }}>
-              Desliza la tabla para ver todo
-              <ArrowRight size={14} />
+        <div className="cm-fondo">
+          <header className="cm-ancho cm-heroe">
+            <div>
+              <p className="cm-ojo">★ El software Nº1 para estudios de Pilates</p>
+              <h1>
+                {/* La búsqueda de esta página es la comparativa y los precios de los
+                    13 rivales; «el mejor software» (la lista editorial) es de
+                    /recursos/mejor-software-para-estudios-de-pilates. */}
+                <span className="cm-categoria">Comparativa de software para estudios de Pilates: precios y funciones</span>{' '}
+                Tentare frente a los 13 software con los que más se compara.
+              </h1>
+              <p className="cm-sub">Para un <strong>estudio de pilates en España</strong>, Tentare gana donde se nota cada día y cada fin de mes: precio público, sin comisión sobre tus cobros, sustituciones de instructoras y plazas fijas. Compáralo tú misma.</p>
+              <div className="cm-acciones">
+                <Link href={ALTA} className="cm-boton cm-negro">{CTA_ALTA}</Link>
+                <Link href={demoHref} className="cm-boton">Pedir una demo</Link>
+              </div>
+              <p className="cm-guia">
+                ¿Prefieres una guía con criterios para elegir, programa por programa? Lee{' '}
+                <Link href="/recursos/mejor-software-para-estudios-de-pilates" className="cm-enlace">el mejor software para estudios de Pilates en 2026</Link>.
+              </p>
             </div>
-            <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
-              <table style={{ width: '100%', minWidth: 1360, borderCollapse: 'separate', borderSpacing: 0 }}>
+            <figure className="cm-collage">
+              <div className="cm-marco"><Image src="/assets/foto-reformer.webp" alt="Una clase de Pilates en reformer" width={1400} height={1620} sizes="(max-width: 1000px) 60vw, 360px" priority /></div>
+              {/* Lo flotante es decorado: la captura (datos de muestra) y una clase de ejemplo. */}
+              <div className="cm-flota cm-panel" aria-hidden="true"><Image src="/producto/v3/panel-calendario-1400.webp" alt="" width={1400} height={729} sizes="(max-width: 1000px) 60vw, 400px" /></div>
+              <div className="cm-flota cm-clase" aria-hidden="true"><b>Reformer · 18:00</b><span>8 de 8 plazas · 2 en lista de espera</span><i className="cm-barra" /><span>Ejemplo</span></div>
+            </figure>
+          </header>
+          <ul className="cm-ancho cm-cifras">
+            {cifras.map((c) => (
+              <li key={c.t}><p className="cm-n">{c.n}</p><p className="cm-t">{c.t}<sup>{c.nota}</sup></p><p className="cm-d">{c.d}</p></li>
+            ))}
+          </ul>
+        </div>
+
+        <section className="cm-seccion cm-gris" aria-labelledby="cm-uno-a-uno">
+          <div className="cm-ancho">
+            <p className="cm-ojo">Comparativas 1 a 1</p>
+            <h2 id="cm-uno-a-uno">Tentare frente a cada programa, en detalle</h2>
+            <p className="cm-sub">Cada guía compara el precio, las funciones y cómo cambiar. Debajo de cada logotipo, el precio que su web publica.</p>
+            <ul className="cm-rivales">
+              {COMPETITORS.map((c) => {
+                const logo = LOGOS[claveDe(c.slug)];
+                return (
+                  <li key={c.slug}>
+                    <Link href={`/comparativa/${c.slug}`} className="cm-rival">
+                      <span className="cm-marca">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- logotipos de terceros en SVG y mapa de bits, a su tamaño */}
+                        <img src={`/comparativa/logos/${logo.src}`} alt={logo.conNombre ? '' : `Logotipo de ${c.name}`} width={logo.ancho} height={logo.alto} loading="lazy" className={[logo.entintar && 'cm-entintar', logo.conNombre && 'cm-icono'].filter(Boolean).join(' ') || undefined} />
+                        {logo.conNombre && c.name}
+                      </span>
+                      <span className="cm-pie">
+                        <span className="cm-precio">{ROWS[0][claveDe(c.slug)][1]}</span>
+                        <span className="cm-enlace">Tentare vs {c.name}</span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+              <li>
+                <Link href="/recursos/mejor-software-para-estudios-de-pilates" className="cm-rival">
+                  <span className="cm-marca">Tentare</span>
+                  <span className="cm-pie"><span className="cm-precio">Guía con criterios para elegir</span><span className="cm-enlace">El mejor software para estudios de Pilates</span></span>
+                </Link>
+              </li>
+            </ul>
+            <div className="cm-cambia">
+              <span className="cm-circulo"><ArrowRight size={24} aria-hidden /></span>
+              <div>
+                <h4>Cambia sin empezar de cero</h4>
+                <p>El importador lee los CSV o Excel de tu programa actual: alumnas, bonos, reservas y clases. Revisas un acta y, si algo no cuadra, lo deshaces. Las tarjetas guardadas no se pueden pasar.</p>
+              </div>
+              <Link href="/soluciones/cambiar-de-software" className="cm-boton cm-chico">Cómo cambiar de software</Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="cm-seccion" aria-labelledby="cm-por-que">
+          <div className="cm-ancho">
+            <p className="cm-ojo">Por qué elegir Tentare</p>
+            <h2 id="cm-por-que">Por qué un estudio elige Tentare</h2>
+            <p className="cm-sub">Reservas, cobros y datos de tu estudio desde un único panel.</p>
+
+            <div className="cm-bloque">
+              <figure className="cm-visual">
+                <Image className="cm-foto" src="/landing-nueva/cobros-960.webp" alt="Una alumna consulta su móvil" width={960} height={1349} sizes="(max-width: 1000px) 80vw, 460px" />
+                <div className="cm-flota cm-arriba" aria-hidden="true"><b>Plaza libre</b><span>La siguiente de la lista sube sola</span></div>
+                <div className="cm-flota cm-abajo" aria-hidden="true"><b>Reserva confirmada</b><span>Reformer · jueves 18:00</span></div>
+              </figure>
+              <div className="cm-texto">
+                <h3>Reservas y lista de espera</h3>
+                <Punto titulo="Tus alumnas reservan solas" texto="Desde la app con el nombre y los colores de tu estudio, o desde tu página de reservas." enlace="Ver reservas online" href="/funcionalidades/reservas-online" />
+                <Punto titulo="La plaza que se libera no se pierde" texto="La lista de espera avisa y sube a la siguiente." enlace="Ver lista de espera" href="/funcionalidades/lista-de-espera" />
+              </div>
+            </div>
+
+            <div className="cm-bloque cm-inverso">
+              <figure className="cm-visual">
+                <Image className="cm-foto" src="/landing-nueva/alumna-3-761.webp" alt="Una alumna sobre un reformer de Pilates" width={761} height={1280} sizes="(max-width: 1000px) 80vw, 460px" />
+                <div className="cm-flota cm-arriba" aria-hidden="true"><span>Pago recibido</span><b>120,00 €</b></div>
+                <div className="cm-flota cm-abajo" aria-hidden="true"><b>Recibo y factura</b><span>Se generan con el cobro</span></div>
+              </figure>
+              <div className="cm-texto">
+                <h3>Cobros y facturas</h3>
+                <Punto titulo="Cuotas que se cobran solas" texto="Con la tarjeta guardada; si un cobro falla, se reintenta." enlace="Ver cobros recurrentes" href="/funcionalidades/cobros-recurrentes" />
+                <Punto titulo="Cada cobro, con su papel" texto="Recibo siempre y, salvo en efectivo, su factura numerada." enlace="Ver facturación" href="/funcionalidades/facturacion" />
+              </div>
+            </div>
+
+            <div className="cm-bloque">
+              <figure className="cm-visual cm-pantallas">
+                <div className="cm-pantalla"><Image src="/producto/v3/panel-hoy-1600.webp" alt="El inicio del panel de Tentare con las clases de hoy y sus plazas (datos de muestra)" width={1600} height={1000} sizes="(max-width: 1000px) 90vw, 600px" /></div>
+                <div className="cm-pantalla2"><Image src="/producto/v3/panel-tentare-1200.webp" alt="Tentare responde con las clases de mañana y las plazas de cada una (datos de muestra)" width={1200} height={649} sizes="(max-width: 1000px) 80vw, 480px" /></div>
+              </figure>
+              <div className="cm-texto">
+                <h3>Tu estudio de un vistazo</h3>
+                <Punto titulo="Lo que necesita tu atención" texto="Qué falta por cobrar, qué clases van vacías y quién lleva semanas sin venir." enlace="Ver informes" href="/funcionalidades/informes-y-rentabilidad" />
+                <Punto titulo="Pregúntale a Tentare" texto="Responde con los datos de tu estudio y no cambia nada sin tu visto bueno." enlace="Ver precios y planes" href="/precios" />
+              </div>
+            </div>
+
+            <div className="cm-negra">
+              <p>Compruébalo con tu propio estudio.<small>Sin permanencia. Sin sorpresas.</small></p>
+              <Link href={ALTA} className="cm-boton cm-chico">{CTA_ALTA}</Link>
+            </div>
+          </div>
+        </section>
+
+        {estudios.length > 0 && (
+          <section className="cm-seccion cm-verde" aria-labelledby="cm-estudios-t">
+            <div className="cm-ancho">
+              <h2 id="cm-estudios-t">Estudios que ya trabajan con Tentare</h2>
+              <ul className="cm-estudios">
+                {estudios.slice(0, 8).map((l) => (
+                  <li key={l.logoUrl}>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- logos de Supabase Storage de forma libre */}
+                    <img src={l.logoUrl} alt={l.nombre} width={170} height={70} loading="lazy" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+
+        <section className="cm-seccion" aria-labelledby="cm-planes-t">
+          <div className="cm-ancho cm-precios">
+            <div>
+              <p className="cm-ojo">Precios</p>
+              <h3 id="cm-planes-t">Planes para estudios de todos los tamaños</h3>
+              <p className="cm-sub">Precio publicado, sin pedir presupuesto.</p>
+              <div className="cm-acciones"><Link href="/precios" className="cm-boton cm-chico">Ver precios</Link></div>
+            </div>
+            <div className="cm-planes">
+              <div><h4>Founding Studio · Gratis</h4><p>{TOPE_GRATIS}; {SI_PASAS}.</p><Link href={ALTA} className="cm-enlace">{CTA_ALTA}</Link></div>
+              <div><h4>Estudio · {precioMesWeb('ESTUDIO')} €/mes</h4><p>Sin límite de alumnas ni de reservas, con Centro de Control y redacción con IA.</p><Link href="/precios" className="cm-enlace">Ver qué incluye</Link></div>
+              <div><h4>Cadena · {precioMesWeb('CADENA')} €/mes</h4><p>Varias sedes en una sola cuenta, con catálogo común.</p><Link href="/#contacto" className="cm-enlace">Hablar con el equipo</Link></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="cm-seccion" style={{ paddingTop: 0 }} aria-labelledby="cm-tabla-t">
+          <div className="cm-ancho">
+            <h2 id="cm-tabla-t">Tentare frente a los demás, dato por dato</h2>
+            <p className="cm-sub">✓ sí · ✗ no · ≈ con matices, o no consta en su web.</p>
+            <p className="cm-desliza">Desliza la tabla para ver todo →</p>
+            <div className="cm-envuelve" role="region" aria-labelledby="cm-tabla-t" tabIndex={0}>
+              <table>
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'left', padding: '18px 20px', fontSize: 13, fontWeight: 600, color: 'var(--w-texto-3)', background: 'var(--w-cream)', borderBottom: '1px solid var(--w-linea)', minWidth: 210 }}>Para tu estudio</th>
-                    <th style={{ textAlign: 'left', padding: '18px 16px', fontSize: 13, fontWeight: 600, color: 'var(--w-sobre-noche)', background: 'var(--w-olive)', borderBottom: '1px solid var(--w-olive)' }}>Tentare</th>
-                    {COMPETITORS.map((c) => (
-                      <th key={c.slug} style={{ textAlign: 'left', padding: '18px 16px', fontSize: 12.5, fontWeight: 600, color: 'var(--w-texto-2)', background: 'var(--w-cream)', borderBottom: '1px solid var(--w-linea)' }}>{c.name}</th>
-                    ))}
+                    <th scope="col">Para tu estudio</th>
+                    <th scope="col" className="cm-nos">Tentare</th>
+                    {COMPETITORS.map((c) => <th key={c.slug} scope="col">{c.name}</th>)}
                   </tr>
                 </thead>
                 <tbody>
-                  {ROWS.map((r, i) => (
+                  {ROWS.map((r) => (
                     <tr key={r.feature}>
-                      <td style={{ padding: '15px 20px', fontSize: 14, fontWeight: 600, borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}>{r.feature}</td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto)', background: 'var(--w-sand-claro)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.tentare[0]} label={r.tentare[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.bsport[0]} label={r.bsport[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.momence[0]} label={r.momence[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.eversports[0]} label={r.eversports[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.mindbody[0]} label={r.mindbody[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.timp[0]} label={r.timp[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.lorari[0]} label={r.lorari[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.bonsai[0]} label={r.bonsai[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.glofox[0]} label={r.glofox[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.viday[0]} label={r.viday[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.gesyoga[0]} label={r.gesyoga[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.bookyway[0]} label={r.bookyway[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.deporweb[0]} label={r.deporweb[1]} /></td>
-                      <td style={{ padding: '15px 16px', fontSize: 12.5, color: 'var(--w-texto-2)', borderBottom: i < ROWS.length - 1 ? '1px solid var(--w-linea)' : undefined }}><Mark v={r.flowstark[0]} label={r.flowstark[1]} /></td>
+                      <th scope="row">{r.feature}</th>
+                      <td className="cm-nos"><Mark v={r.tentare[0]} label={r.tentare[1]} /></td>
+                      {COMPETITORS.map((c) => <td key={c.slug}><Mark v={r[claveDe(c.slug)][0]} label={r[claveDe(c.slug)][1]} /></td>)}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
-          </Reveal>
-          <p style={{ fontSize: 13, color: 'var(--w-texto-3)', margin: '16px 4px 0', lineHeight: 1.6 }}>Basado en la información pública de cada proveedor a 23 de septiembre de 2026, con la fuente en cada página 1 a 1 de abajo. «No consta» significa que su web pública no lo indica, no que no exista. Las funciones y precios cambian con el tiempo; verifica siempre con la fuente actual. bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, Glofox, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark son marcas de sus respectivos propietarios; esta comparación es orientativa y sin ánimo de menoscabo.</p>
-        </div>
-      </section>
+            <p className="cm-aviso">Basado en la información pública de cada proveedor a 23 de septiembre de 2026, con la fuente en cada página 1 a 1 de arriba. «No consta» significa que su web pública no lo indica, no que no exista. Las funciones y precios cambian con el tiempo; verifica siempre con la fuente actual. bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, Glofox, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark son marcas de sus respectivos propietarios; esta comparación es orientativa y sin ánimo de menoscabo.</p>
+          </div>
+        </section>
 
-      <section style={{ padding: '0 clamp(20px,4vw,44px) clamp(48px,6vw,72px)' }}>
-        <div style={{ maxWidth: 1080, margin: '0 auto' }}>
-          <Reveal style={{ fontWeight: 600, fontSize: 14, color: 'var(--w-texto-3)', marginBottom: 16 }}>Comparativa 1 a 1</Reveal>
-          <div className="cmp-links">
-            {COMPETITORS.map((c, i) => (
-              <Reveal key={c.slug} delay={i * 40}>
-                <a href={`/comparativa/${c.slug}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 14, background: '#fff', border: '1px solid var(--w-linea)', borderRadius: 16, padding: '18px 20px', textDecoration: 'none', color: 'inherit' }}>
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 15, fontWeight: 600 }}>
-                    Tentare vs {c.name}
-                  </span>
-                  <span style={{ color: 'var(--w-texto-3)', fontSize: 15 }}>→</span>
-                </a>
-              </Reveal>
+        <section className="cm-seccion cm-gris" aria-labelledby="cm-nohay-t">
+          <div className="cm-ancho">
+            <p className="cm-ojo">Para que lo sepas antes</p>
+            <h2 id="cm-nohay-t">Lo que Tentare todavía no tiene.</h2>
+            <div className="cm-nohay">
+              <article>
+                <h4>App nativa para tus alumnas</h4>
+                <p>Hoy tus alumnas usan una app web (funciona en cualquier móvil, sin pasar por la App Store). Bsport, Eversports, Mindbody y otros ofrecen apps propias para los clientes del estudio; la de Tentare se instala desde el navegador, con el nombre, el icono, el logo y los colores de tu estudio en todos los planes, pero no está en las tiendas de aplicaciones.</p>
+              </article>
+              <article>
+                <h4>Un marketplace que te traiga clientas</h4>
+                <p>Mindbody y Eversports tienen su propio marketplace de captación (Mindbody cobra hasta un 20 %, con tope, en la primera compra de cada clienta nueva). Tentare no tiene marketplace, y tampoco cobra comisión por clienta nueva.</p>
+              </article>
+            </div>
+            <p className="cm-franqueza">Preferimos decírtelo antes de que lo descubras. Si algo de esto es imprescindible para ti hoy, escríbenos antes de probar y te decimos con franqueza si Tentare te sirve.</p>
+          </div>
+        </section>
+
+        <section className="cm-seccion" aria-labelledby="cm-preguntas-t">
+          <div className="cm-ancho">
+            <h2 id="cm-preguntas-t" style={{ marginBottom: 24 }}>Preguntas sobre cambiar a Tentare</h2>
+            {PREGUNTAS.map((p) => (
+              <details key={p.q}><summary><span>{p.q}</span><i aria-hidden="true" /></summary><p>{p.a}</p></details>
             ))}
+            <ol className="cm-notas">
+              <li>Tarifas de Stripe aparte, según tu cuenta.</li>
+              <li>Precios y condiciones en la página de precios.</li>
+              <li>Fecha y fuentes de la revisión, bajo la tabla y en cada comparativa.</li>
+            </ol>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section style={{ background: 'var(--w-noche)', color: 'var(--w-sobre-noche)', padding: 'clamp(56px,7vw,88px) clamp(20px,4vw,44px)' }}>
-        <div style={{ maxWidth: 900, margin: '0 auto' }}>
-          <Reveal style={{ fontWeight: 600, fontSize: 14, color: 'var(--w-sand)', marginBottom: 16 }}>Para que lo sepas antes</Reveal>
-          <Reveal delay={80}><h2 style={{ fontWeight: 600, fontSize: 'clamp(26px,3.8vw,42px)', lineHeight: 1.05, letterSpacing: 'var(--w-track-h2)', margin: '0 0 28px', color: 'var(--w-sobre-noche)' }}>Lo que Tentare todavía no tiene.</h2></Reveal>
-          <div className="cmp-two">
-            <Reveal style={{ background: 'var(--w-noche)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 18, padding: 24 }}>
-              <h3 style={{ fontSize: 17, fontWeight: 600, color: 'var(--w-sobre-noche)', margin: '0 0 8px' }}>App nativa para tus alumnas</h3>
-              <p style={{ fontSize: 14.5, lineHeight: 1.55, color: 'var(--w-sobre-noche-2)', margin: 0 }}>Hoy tus alumnas usan una app web (funciona en cualquier móvil, sin pasar por la App Store). Bsport, Eversports, Mindbody y otros ofrecen apps propias para los clientes del estudio; la de Tentare se instala desde el navegador, con el nombre, el icono, el logo y los colores de tu estudio en todos los planes, pero no está en las tiendas de aplicaciones.</p>
-            </Reveal>
-            <Reveal delay={90} style={{ background: 'var(--w-noche)', border: '1px solid rgba(255,255,255,.07)', borderRadius: 18, padding: 24 }}>
-              <h3 style={{ fontSize: 17, fontWeight: 600, color: 'var(--w-sobre-noche)', margin: '0 0 8px' }}>Un marketplace que te traiga clientas</h3>
-              <p style={{ fontSize: 14.5, lineHeight: 1.55, color: 'var(--w-sobre-noche-2)', margin: 0 }}>Mindbody y Eversports tienen su propio marketplace de captación (Mindbody cobra hasta un 20 %, con tope, en la primera compra de cada clienta nueva). Tentare no tiene marketplace, y tampoco cobra comisión por clienta nueva.</p>
-            </Reveal>
-          </div>
-          <Reveal><p style={{ fontSize: 15, lineHeight: 1.6, color: 'var(--w-sobre-noche-2)', margin: '24px 0 0' }}>Preferimos decírtelo antes de que lo descubras. Si algo de esto es imprescindible para ti hoy, escríbenos antes de probar y te decimos con franqueza si Tentare te sirve.</p></Reveal>
+        <div className="cm-ancho"><h2 className="cm-ayuda-titulo">La ayuda que necesitas para empezar</h2></div>
+        <div className="cm-cola">
+          <ul className="cm-ancho cm-ayudas">
+            {AYUDAS.map((a) => (
+              <li key={a.href}><Link href={a.href}><span className="cm-circulo"><a.Icono size={22} aria-hidden /></span><h4>{a.titulo}</h4><p>{a.texto}</p></Link></li>
+            ))}
+          </ul>
         </div>
-      </section>
-
-      <section style={{ padding: 'clamp(64px,8vw,110px) clamp(20px,4vw,44px)' }}>
-        <div style={{ maxWidth: 640, margin: '0 auto' }}>
-          <CtaBlock title="Compruébalo con tu propio estudio." body="Sin permanencia. Sin sorpresas." />
-        </div>
-      </section>
+      </div>
 
       <PieWeb />
-
-      <style>{`
-        .cmp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-        .cmp-links { display: grid; grid-template-columns: repeat(3,1fr); gap: 14px; }
-        @media (max-width: 900px) { .cmp-links { grid-template-columns: 1fr 1fr; } }
-        @media (max-width: 600px) { .cmp-links { grid-template-columns: 1fr; } }
-        @media (max-width: 760px) {
-          .cmp-two { grid-template-columns: 1fr; }
-          .cmp-hint { display: flex !important; }
-        }
-      `}</style>
     </PageShell>
   );
 }
