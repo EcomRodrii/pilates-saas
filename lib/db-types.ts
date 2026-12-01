@@ -1180,7 +1180,9 @@ export interface RowStudios {
   resena_premio_dias: number | null;
   // migr 20261128140100.
   pedir_valoracion_por_email: boolean | null;
+  // migr 20261201232050.
   app_muestra_progreso: boolean | null;
+  // migr 20261201232050.
   app_pide_valoracion: boolean | null;
 }
 
