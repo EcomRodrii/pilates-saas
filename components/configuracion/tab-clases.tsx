@@ -15,6 +15,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { btnPrimary, cardCls } from '@/components/configuracion/estilos';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { PanelTipoClase } from '@/components/configuracion/panel-tipo-clase';
+import { validarArchivoBanner } from '@/lib/configuracion/banner-clase';
 import { eliminarFotoClase, subirFotoClase, eliminarLogoClase, subirLogoClase } from '@/lib/portal-storage';
 import { colorSalaPorDefecto } from '@/components/configuracion/tab-salas';
 import { useStudio } from '@/lib/studio-context';
@@ -34,7 +35,7 @@ import {
   type ClaseForm,
 } from '@/lib/configuracion/tipo-clase-form';
 import type { PlanTarifa, TipoClase } from '@/lib/types';
-import { cn, fechaCortaEstudio } from '@/lib/utils';
+import { cn, fechaCortaEstudio, uid } from '@/lib/utils';
 import { AlertTriangle, Archive, ChevronDown, Copy, GripVertical, Pencil, Plus, Ticket, Trash2, Undo2, Video } from 'lucide-react';
 import { useTutorial } from '@/lib/tutorial-context';
 import { EJEMPLOS } from '@/lib/ayuda/ejemplos';
@@ -344,8 +345,8 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
   // enlace pegado— y solo la primera pasa por Storage.
   const subirFotoDeClase = useCallback(async (file: File) => {
     if (!editId) return { error: 'Guarda la clase antes de ponerle foto.' };
-    if (!file.type.startsWith('image/')) return { error: 'Elige un archivo de imagen' };
-    if (file.size > 5 * 1024 * 1024) return { error: 'La imagen no puede superar 5 MB' };
+    const errorMedidas = await validarArchivoBanner(file);
+    if (errorMedidas) return { error: errorMedidas };
     setSubiendoFoto(true);
     const result = await subirFotoClase(editId, file);
     setSubiendoFoto(false);
@@ -397,10 +398,13 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
 
   // Al crear: el banner de Tentare que se elige en el formulario y se guarda con la clase.
   const [bannerNuevo, setBannerNuevo] = useState<string | null>(null);
+  // El banner propio elegido al crear: se sube cuando la clase ya existe (Storage exige que exista).
+  const [bannerArchivo, setBannerArchivo] = useState<File | null>(null);
 
   const openNueva = useCallback(() => {
     setForm(emptyClaseForm(colorSalaPorDefecto(tiposClase.length)));
     setBannerNuevo(null);
+    setBannerArchivo(null);
     setEditId(null);
     setErrorGuardar(null);
     setConEjemplo(false);
@@ -450,10 +454,22 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
       // El logo nace vacío y subir un banner propio necesita el id de la clase (Storage): se hace con «Editar». Sí se
       // puede elegir al crear uno de los de Tentare, que es solo una dirección.
       const fields = camposParaGuardar(form, { modo: 'nueva', reglasDeDinero });
-      const res = await addTipoClase({ ...fields, fotoUrl: bannerNuevo, logoUrl: null });
+      const idNuevo = `tc-${uid()}`;
+      // Con archivo propio, la clase nace sin banner y se sube justo después (el blob del navegador no se guarda).
+      const res = await addTipoClase({ ...fields, fotoUrl: bannerArchivo ? null : bannerNuevo, logoUrl: null }, idNuevo);
+      if (!res.ok) { setGuardando(false); setErrorGuardar(res.error); return; }
+      let avisoBanner: string | null = null;
+      if (bannerArchivo) {
+        const subida = await subirFotoClase(idNuevo, bannerArchivo);
+        if ('error' in subida) avisoBanner = `No se pudo subir el banner (${subida.error}). Súbelo con «Editar».`;
+        else {
+          const r2 = await updateTipoClase(idNuevo, { fotoUrl: subida.url });
+          if (!r2.ok) avisoBanner = `El banner se subió pero no se pudo guardar (${r2.error}). Súbelo con «Editar».`;
+        }
+      }
       setGuardando(false);
-      if (!res.ok) { setErrorGuardar(res.error); return; }
-      showToast(`"${fields.nombre}" ya está guardado. Para subir tu logo o tu propio banner, pulsa «Editar»`);
+      if (avisoBanner) showToast(`"${fields.nombre}" ya está guardado. ${avisoBanner}`, { variant: 'error' });
+      else showToast(`"${fields.nombre}" ya está guardado. Para subir tu logo, pulsa «Editar»`);
       if (otra) {
         // Laura crea varias seguidas: la siguiente hereda lo que se repite
         // (duración, nivel, plazas, online) y empieza sin nombre.
@@ -465,6 +481,7 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
           esOnline: form.esOnline,
         });
         setBannerNuevo(null);
+        setBannerArchivo(null);
         return;
       }
     } else if (editId) {
@@ -479,7 +496,7 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
     }
     setModal(null);
     setConEjemplo(false);
-  }, [modal, editId, form, bannerNuevo, reglasDeDinero, addTipoClase, updateTipoClase, showToast, tiposClase.length]);
+  }, [modal, editId, form, bannerNuevo, bannerArchivo, reglasDeDinero, addTipoClase, updateTipoClase, showToast, tiposClase.length]);
 
   // Un PATCH por cada tipo cuya posición cambia (`cambiosDeOrden`), en paralelo,
   // y cada uno comprueba que tocó su fila (`dbUpdateTipoClase`). El contexto
@@ -693,6 +710,7 @@ export function TabClases({ showToast }: { showToast: MostrarToast }) {
         onCerrar={closeModal}
         coloresEnUso={tiposClase.map(t => t.color)}
         bannerNuevo={bannerNuevo}
+        onBannerArchivo={setBannerArchivo}
         onBannerNuevo={setBannerNuevo}
         ejemplo={conEjemplo && modal === 'nueva' ? EJEMPLOS['tipo-clase'] : undefined}
       />

@@ -761,7 +761,7 @@ interface StudioContextValue {
   quitarAveria: (id: string) => Promise<ResultadoEscritura>;
 
   // Tipos de clase (mutable)
-  addTipoClase: (fields: Omit<TipoClase, 'id' | 'studioId'>) => Promise<ResultadoEscritura>;
+  addTipoClase: (fields: Omit<TipoClase, 'id' | 'studioId'>, id?: string) => Promise<ResultadoEscritura>;
   updateTipoClase: (id: string, changes: Partial<Omit<TipoClase, 'id' | 'studioId'>>) => Promise<ResultadoEscritura>;
   deleteTipoClase: (id: string) => Promise<ResultadoEscritura>;
 
@@ -2265,8 +2265,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   // ── Tipos de clase ────────────────────────────────────────────────────────────
 
-  async function addTipoClase(fields: Omit<TipoClase, 'id' | 'studioId'>): Promise<ResultadoEscritura> {
-    const nuevo: TipoClase = { ...fields, id: `tc-${uid()}`, studioId: getCurrentStudioId() };
+  async function addTipoClase(fields: Omit<TipoClase, 'id' | 'studioId'>, id?: string): Promise<ResultadoEscritura> {
+    const nuevo: TipoClase = { ...fields, id: id ?? `tc-${uid()}`, studioId: getCurrentStudioId() };
     const res = await dbInsertTipoClase(nuevo);
     if (!res.ok) return res;
     // Siempre en el orden que ve la alumna: el nuevo nace «sin colocar».
