@@ -108,7 +108,7 @@ async function altaConCobro(page: Page, planId: string, opts: { pagado?: boolean
   await page.getByRole('textbox', { name: /^Nombre\s*\*?$/ }).fill('María');
   await page.getByRole('textbox', { name: 'Apellidos' }).fill('Soler Puig');
   await page.getByRole('textbox', { name: 'Email' }).fill('maria@example.com');
-  await page.getByRole('combobox', { name: /Plan/i }).selectOption(planId);
+  await page.getByRole('dialog').getByRole('combobox', { name: /Plan/i }).selectOption(planId);
   if (pagado) {
     await page.getByRole('button', { name: /Sí, ya está cobrado/ }).click();
     await page.getByRole('combobox', { name: 'Cómo te lo ha pagado' }).selectOption('BIZUM');
@@ -198,7 +198,7 @@ test.describe('Alta con «ya está cobrado»', () => {
   test('la domiciliación ya no se ofrece como método de un cobro ya hecho', async ({ page }) => {
     await montar(page);
     await page.getByRole('button', { name: /Nuevo cliente|Añadir primer cliente/ }).first().click({ timeout: 30_000 });
-    await page.getByRole('combobox', { name: /Plan/i }).selectOption('plan-1');
+    await page.getByRole('dialog').getByRole('combobox', { name: /Plan/i }).selectOption('plan-1');
     await page.getByRole('button', { name: /Sí, ya está cobrado/ }).click();
     const metodos = page.getByRole('combobox', { name: 'Cómo te lo ha pagado' }).locator('option');
     await expect(metodos).toHaveCount(4);

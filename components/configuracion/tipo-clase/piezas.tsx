@@ -286,3 +286,57 @@ export function SeccionPlegable({ titulo, fichas, ayuda, defaultOpen = false, ch
     </Collapsible>
   );
 }
+
+/** Colores de la paleta + selector libre + hexadecimal. `usos` dice cuántas veces ya se usa cada color (punto discreto). */
+export function SelectorColor({ value, onChange, paleta, usos, etiqueta }: {
+  value: string;
+  onChange: (c: string) => void;
+  paleta: readonly string[];
+  usos?: (c: string) => number;
+  etiqueta: string;
+}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-center gap-2">
+        {paleta.map(c => {
+          const elegido = value.toLowerCase() === c.toLowerCase();
+          const n = usos?.(c) ?? 0;
+          return (
+            <button
+              key={c}
+              type="button"
+              aria-label={`Color ${c}`}
+              aria-pressed={elegido}
+              title={n > 0 ? 'Ya lo usa otra' : undefined}
+              onClick={() => onChange(c)}
+              className={cn(
+                'relative flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
+                elegido ? 'shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--pn-boton,#101010)]' : 'shadow-[0_0_0_1px_#00000024]',
+              )}
+              style={{ backgroundColor: c }}
+            >
+              {elegido && <span className="h-2 w-2 rounded-full bg-[#101010]" aria-hidden="true" />}
+              {!elegido && n > 0 && <span className="h-1.5 w-1.5 rounded-full bg-black/35" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex items-center gap-2">
+        <input
+          type="color"
+          value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#c9ced6'}
+          onChange={e => onChange(e.target.value)}
+          className="h-8 w-8 shrink-0 cursor-pointer rounded-[10px] border-0 bg-card p-0.5 shadow-[var(--pn-sombra-control,0_0_0_1px_var(--input))] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11"
+          aria-label={`${etiqueta} (selector)`}
+        />
+        <input
+          className={cn(campoCls, 'w-28 font-mono')}
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          maxLength={7}
+          aria-label={`${etiqueta} en hexadecimal`}
+        />
+      </div>
+    </div>
+  );
+}

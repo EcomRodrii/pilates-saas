@@ -1,8 +1,8 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Check, Sparkles, X } from 'lucide-react';
-import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
+import { Check, Sparkles } from 'lucide-react';
+import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
 import { InfoTip } from '@/components/ui/tooltip';
 import { CampoImagen } from '@/components/ui/campo-imagen';
 import { Toggle } from '@/components/configuracion/estilos';
@@ -194,64 +194,53 @@ export function PanelTipoClase({
   const duracionSuelta = !DURACIONES_HABITUALES.includes(duracion);
   const esNueva = modo === 'nueva';
   const bannerAuto = imagenDeClase({ nombre: form.nombre });
-
   return (
-    <DashboardDrawer
+    <MarcoFormulario
       open={open}
       onClose={cerrar}
-      label={esNueva ? 'Nuevo tipo de clase' : 'Editar tipo de clase'}
-      // Sin portal, `.panel-page-in` ancla el `fixed` a la caja de la página y
-      // el panel sale corto y desplazado — ver el comentario de la prop.
-      portal
-      sheetClassName="relative w-full sm:w-[min(1040px,96vw)] bg-[var(--pn-superficie-3,var(--background))] h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]"
-    >
-      <div
-        className="flex min-h-0 flex-1 flex-col"
-        // ⌘ / Ctrl + Intro guarda desde cualquier campo, como en el resto del admin.
-        onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && !guardando) { e.preventDefault(); void intentarGuardar(); } }}
-      >
-        {/* ─── Cabecera fija ─── */}
-        <div className="flex items-start gap-3 bg-card px-5 pb-3 pt-4 shadow-[0_1px_0_0_var(--border)] sm:px-7">
-          <div className="min-w-0 flex-1">
-            <p className={ayudaCls}>Tipos de clase</p>
-            <h2 className="text-[20px] font-semibold leading-7 tracking-[-0.02em] text-foreground">
-              {esNueva ? 'Nuevo tipo de clase' : 'Editar tipo de clase'}
-            </h2>
-            <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-              Define cómo es esta clase y cómo la verán tus clientes. Lo demás lo hereda de tu estudio.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={cerrar}
-            aria-label="Cerrar"
-            className="-mr-2 shrink-0 rounded-[10px] p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-          >
-            <X size={16} />
+      etiqueta={esNueva ? 'Nuevo tipo de clase' : 'Editar tipo de clase'}
+      miga="Tipos de clase"
+      titulo={esNueva ? 'Nuevo tipo de clase' : 'Editar tipo de clase'}
+      descripcion="Define cómo es esta clase y cómo la verán tus clientes. Lo demás lo hereda de tu estudio."
+      ancho="amplio"
+      errorGuardar={errorGuardar}
+      atajo={esNueva ? 'crearla' : 'guardar'}
+      onAtajo={() => { if (!guardando) void intentarGuardar(); }}
+      aside={
+        <VistaPrevia
+          form={form}
+          fotoUrl={editando?.fotoUrl}
+          logoUrl={editando?.logoUrl}
+          bannerNuevo={esNueva ? bannerNuevo : null}
+          esNueva={esNueva}
+          onEditarImagenes={!esNueva ? llevarAImagenes : undefined}
+        />
+      }
+      pie={
+        <>
+          <button className={cn(botonSecundario, 'sm:flex-none')} onClick={cerrar} disabled={guardando}>
+            Cancelar
           </button>
-        </div>
-
-        {/* ─── Cuerpo ─── */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-7 sm:py-5">
-          {ejemplo && (
-            <p data-testid="banda-ejemplo" className="mx-auto mb-4 max-w-[980px] rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-[13px] leading-snug text-foreground">
-              {ejemplo.banda}
-            </p>
+          {esNueva && (
+            <button
+              className={cn(botonSecundario, 'sm:flex-none')}
+              onClick={() => intentarGuardar(true)}
+              disabled={guardando}
+            >
+              Crear y añadir otra
+            </button>
           )}
-          <div className="mx-auto flex w-full max-w-[980px] flex-col gap-4 lg:flex-row lg:items-start">
-            {/* A la derecha en pantalla ancha, arriba en el móvil. Siempre a la vista. */}
-            <aside className="order-first lg:sticky lg:top-0 lg:order-last lg:w-[320px] lg:shrink-0">
-              <VistaPrevia
-                form={form}
-                fotoUrl={editando?.fotoUrl}
-                logoUrl={editando?.logoUrl}
-                bannerNuevo={esNueva ? bannerNuevo : null}
-                esNueva={esNueva}
-                onEditarImagenes={!esNueva ? llevarAImagenes : undefined}
-              />
-            </aside>
-
-            <div className="min-w-0 flex-1 space-y-4">
+          <button className={cn(botonPrincipal, 'sm:flex-none', esNueva && 'col-span-2 sm:col-span-1')} onClick={() => intentarGuardar()} disabled={guardando}>
+            {guardando ? 'Guardando…' : esNueva ? 'Crear tipo de clase' : 'Guardar cambios'}
+          </button>
+        </>
+      }
+    >
+      {ejemplo && (
+        <p data-testid="banda-ejemplo" className="rounded-2xl border border-dashed border-border bg-card px-4 py-3 text-[13px] leading-snug text-foreground">
+          {ejemplo.banda}
+        </p>
+      )}
               {/* NIVEL 1 — lo básico, siempre a la vista */}
               <Tarjeta>
                 {esNueva && nombreVacio && !ejemplo && (
@@ -917,40 +906,7 @@ export function PanelTipoClase({
                   sin clases marcadas vale para todas.
                 </p>
               </div>
-            </div>
-          </div>
-        </div>
-
-        {/* ─── Pie fijo ─── */}
-        <div className="bg-card px-5 py-3 shadow-[0_-1px_0_0_var(--border)] sm:px-7">
-          {errorGuardar && (
-            <p role="alert" className="mb-2.5 text-[13px] text-destructive">
-              No se ha guardado. {errorGuardar}
-            </p>
-          )}
-          <div className="mx-auto grid max-w-[980px] grid-cols-2 items-center gap-2 sm:flex sm:justify-end">
-            <p className="mr-auto hidden text-[12px] leading-4 text-muted-foreground lg:block">
-              <kbd className="rounded bg-muted px-1 font-sans">⌘</kbd> + <kbd className="rounded bg-muted px-1 font-sans">Intro</kbd> para {esNueva ? 'crearla' : 'guardar'}
-            </p>
-            <button className={cn(botonSecundario, 'sm:flex-none')} onClick={cerrar} disabled={guardando}>
-              Cancelar
-            </button>
-            {esNueva && (
-              <button
-                className={cn(botonSecundario, 'sm:flex-none')}
-                onClick={() => intentarGuardar(true)}
-                disabled={guardando}
-              >
-                Crear y añadir otra
-              </button>
-            )}
-            <button className={cn(botonPrincipal, 'sm:flex-none', esNueva && 'col-span-2 sm:col-span-1')} onClick={() => intentarGuardar()} disabled={guardando}>
-              {guardando ? 'Guardando…' : esNueva ? 'Crear tipo de clase' : 'Guardar cambios'}
-            </button>
-          </div>
-        </div>
-      </div>
-    </DashboardDrawer>
+    </MarcoFormulario>
   );
 }
 

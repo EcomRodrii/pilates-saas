@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
 import type { Instructor, Rol, Sesion, TipoClase } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
+import { Campo, Tarjeta, areaCls, botonPrincipal, botonSecundario, campoCls } from '@/components/configuracion/tipo-clase/piezas';
 import {
   Plus, Pencil, Trash2, Users, Mail, Phone, Calendar, Check, X, ShieldCheck, KeyRound, History,
   CalendarClock, CalendarOff, Copy, Star, Search, MoreVertical, Camera, Loader2, Clock, Download,
@@ -804,199 +806,233 @@ export default function EquipoPage() {
       </>
       )}
 
-      {/* Create/edit modal */}
-      <Dialog open={modal !== null} onOpenChange={open => !open && setModal(null)}>
-        <DialogContent className="max-w-lg">
-          <DialogHeader>
-            <DialogTitle>{modal === 'nuevo' ? 'Nuevo miembro del equipo' : 'Editar miembro'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="relative shrink-0">
-                <ProfileAvatar avatarId={form.avatar} fotoUrl={form.fotoUrl} nombre={form.nombre || '?'} color={form.color} size="lg" />
-                {subiendoFoto && (
-                  <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
-                    <Loader2 size={16} className="text-white animate-spin" />
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center hover:bg-background transition-colors"
-                  aria-label="Subir foto"
-                >
-                  <Camera size={11} className="text-foreground" />
-                </button>
-                <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFotoChange} className="hidden" />
-              </div>
+      {/* Crear/editar: hoja flotante con tarjetas y vista previa, como el resto de formularios. */}
+      <MarcoFormulario
+        open={modal !== null}
+        onClose={() => setModal(null)}
+        etiqueta={modal === 'nuevo' ? 'Nuevo miembro del equipo' : 'Editar miembro'}
+        miga="Equipo"
+        titulo={modal === 'nuevo' ? 'Nuevo miembro del equipo' : 'Editar miembro'}
+        descripcion="Su foto, su rol y a qué puede entrar. Lo ven tus clientes y el resto del equipo."
+        errorGuardar={errorGuardar}
+        atajo="guardar"
+        onAtajo={() => { if (form.nombre.trim() && tarifaValida && horasContratoValidas && !guardando) void guardar(); }}
+        aside={
+          <section data-slot="card" className="rounded-2xl bg-card p-4 sm:p-5" aria-label="Vista previa">
+            <h3 className="mb-3 text-[13px] font-semibold leading-5 text-foreground">Así la verán</h3>
+            <div className="flex items-center gap-3 rounded-xl bg-[var(--pn-superficie-2,var(--muted))] p-3">
+              <ProfileAvatar avatarId={form.avatar} fotoUrl={form.fotoUrl} nombre={form.nombre || '?'} color={form.color} size="lg" />
               <div className="min-w-0">
-                <label htmlFor={`${uid}-1`} className={labelCls + ' mb-1'}>Nombre</label>
-                <input id={`${uid}-1`} className={inputCls} value={form.nombre} placeholder="Ej. María Soler" onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} autoFocus />
+                <p className="truncate text-[14px] font-semibold leading-5 text-foreground">{form.nombre.trim() || 'Nombre'}</p>
+                <p className="truncate text-[12px] leading-4 text-muted-foreground">{ETIQUETA_ROL[form.rol].label}{form.activo ? '' : ' · Inactivo'}</p>
+                {form.email.trim() && <p className="truncate text-[12px] leading-4 text-muted-foreground">{form.email.trim()}</p>}
               </div>
             </div>
-            <div className="flex items-center gap-3 -mt-2">
-              {form.fotoUrl && (
-                <button type="button" onClick={handleEliminarFoto} className="text-[11px] font-medium text-muted-foreground hover:text-foreground flex items-center gap-1">
-                  <Trash2 size={11} />Quitar foto
-                </button>
+            {form.bio.trim() && (
+              <p className="mt-3 line-clamp-4 text-[12px] leading-4 text-muted-foreground">{form.bio.trim()}</p>
+            )}
+            <p className="mt-3 text-[12px] leading-4 text-muted-foreground">
+              En la agenda, sus clases llevan <span className="inline-block h-2 w-2 rounded-full align-middle" style={{ backgroundColor: form.color }} aria-hidden="true" /> este color.
+            </p>
+          </section>
+        }
+        pie={
+          <>
+            <button type="button" onClick={() => setModal(null)} className={cn(botonSecundario, 'sm:flex-none')}>Cancelar</button>
+            <button
+              type="button"
+              onClick={guardar}
+              disabled={!form.nombre.trim() || !tarifaValida || !horasContratoValidas || guardando}
+              className={cn(botonPrincipal, 'sm:flex-none')}
+            >
+              {guardando ? <Loader2 size={14} className="animate-spin" /> : null}
+              {guardando ? 'Guardando…' : 'Guardar'}
+            </button>
+          </>
+        }
+      >
+        <Tarjeta>
+          <div className="flex items-start gap-3">
+            <div className="relative shrink-0">
+              <ProfileAvatar avatarId={form.avatar} fotoUrl={form.fotoUrl} nombre={form.nombre || '?'} color={form.color} size="lg" />
+              {subiendoFoto && (
+                <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center">
+                  <Loader2 size={16} className="text-white animate-spin" />
+                </div>
               )}
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-card border border-border flex items-center justify-center hover:bg-background transition-colors"
+                aria-label="Subir foto"
+              >
+                <Camera size={11} className="text-foreground" />
+              </button>
+              <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFotoChange} className="hidden" />
             </div>
-            <p className="text-[11px] text-muted-foreground -mt-2">Sube una foto de su cara — solo la cara, sin recortes raros: es la que verán los clientes y el resto del equipo.</p>
-            {errorFoto && <p className="text-[11px] text-destructive -mt-2">{errorFoto}</p>}
-            <div>
-              <span id={`${uid}-avatar`} className={labelCls}>Avatar</span>
-              <div role="group" aria-labelledby={`${uid}-avatar`}><AvatarPicker value={form.avatar} onChange={id => setForm(f => ({ ...f, avatar: id }))} /></div>
+            <div className="min-w-0 flex-1">
+              <Campo label="Nombre">
+                <input id={`${uid}-1`} aria-label="Nombre" className={campoCls} value={form.nombre} placeholder="Ej. María Soler" onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))} autoFocus />
+              </Campo>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor={`${uid}-2`} className={labelCls}>Email</label>
-                <input id={`${uid}-2`} className={inputCls} value={form.email} placeholder="maria@tentare.es" onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
-                {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (
-                  <p role="note" className="text-[11px] text-warning mt-1 flex items-start gap-1.5">
-                    <AlertTriangle size={12} className="shrink-0 mt-0.5" />
-                    Al guardar, dejará de entrar con su correo anterior y tendrá que volver a entrar con este.
-                  </p>
-                )}
-              </div>
-              <div>
-                <label htmlFor={`${uid}-3`} className={labelCls}>Teléfono</label>
-                <input id={`${uid}-3`} className={inputCls} value={form.telefono} placeholder="+34 600 000 000" onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))} />
-              </div>
-            </div>
-            <div>
-              <label htmlFor={`${uid}-bio`} className={labelCls}>Sobre mí (opcional)</label>
-              <textarea
-                id={`${uid}-bio`}
-                className={`${inputCls} resize-none`}
-                rows={3}
-                maxLength={400}
-                value={form.bio}
-                placeholder="Cuéntales a tus clientes quién eres — aparece en tu web pública."
-                onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
-              />
-              <p className="text-[11px] text-muted-foreground mt-1">{form.bio.length}/400</p>
-            </div>
-            <div>
-              <span id={`${uid}-rol`} className={labelCls}>Rol y acceso al panel</span>
-              <div role="group" aria-labelledby={`${uid}-rol`} className="space-y-1.5">
-                {rolesQuePuedeAsignar(miRol).map(r => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => setForm(f => ({ ...f, rol: r }))}
-                    className={`w-full flex items-start gap-2.5 text-left px-3.5 py-2.5 rounded-xl border transition-colors ${form.rol === r ? 'border-brand bg-brand/10' : 'border-border hover:bg-muted'}`}
-                  >
-                    <ShieldCheck size={15} className={form.rol === r ? 'text-brand-secondary mt-0.5 shrink-0' : 'text-muted-foreground mt-0.5 shrink-0'} />
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-bold text-foreground">{ETIQUETA_ROL[r].label}</p>
-                      <p className="text-[11px] text-muted-foreground mt-0.5">{ROL_DESC[r]}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-              {form.email.trim() && (
-                <p className="text-[11px] text-muted-foreground mt-2 flex items-start gap-1.5">
-                  <KeyRound size={12} className="shrink-0 mt-0.5" />
-                  {/* Antes decía que la cuenta «quedará vinculada automáticamente» al
-                      entrar con el email: eso se retiró (#471) y solo une el enlace
-                      de invitación o, para una instructora, «Como instructora» en
-                      la app del estudio (15-sep-2026). */}
-                  {form.rol === 'INSTRUCTOR'
-                    ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructora».</>
-                    : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
+          </div>
+          {form.fotoUrl && (
+            <button type="button" onClick={handleEliminarFoto} className="flex items-center gap-1 text-[12px] font-medium text-muted-foreground hover:text-foreground">
+              <Trash2 size={11} />Quitar foto
+            </button>
+          )}
+          <p className="text-[12px] leading-4 text-muted-foreground">Sube una foto de su cara — solo la cara, sin recortes raros: es la que verán los clientes y el resto del equipo.</p>
+          {errorFoto && <p className="text-[12px] text-destructive">{errorFoto}</p>}
+          <Campo label="Avatar" ayuda="Si no hay foto, se usa este dibujo.">
+            <div role="group" aria-label="Avatar"><AvatarPicker value={form.avatar} onChange={id => setForm(f => ({ ...f, avatar: id }))} /></div>
+          </Campo>
+        </Tarjeta>
+
+        <Tarjeta titulo="Contacto y presentación">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Campo label="Email">
+              <input id={`${uid}-2`} aria-label="Email" className={campoCls} value={form.email} placeholder="maria@tentare.es" onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
+              {modal === 'editar' && editId && accesoSeReinicia(editId, form.email.trim() || null) && (
+                <p role="note" className="mt-1.5 flex items-start gap-1.5 text-[12px] leading-4 text-warning">
+                  <AlertTriangle size={12} className="mt-0.5 shrink-0" />
+                  Al guardar, dejará de entrar con su correo anterior y tendrá que volver a entrar con este.
                 </p>
               )}
-              {/* Quien trabaja con el dinero en el panel tiene derecho a saber que se anota: el aviso va aquí,
-                  antes de dar de alta, y a ella en el correo de invitación. Una instructora (la app) no aparece en el libro. */}
-              {seAnotanSusCambios(form.rol) && <AvisoRegistroDeCambios variante="alta" />}
-            </div>
-            <div>
-              <span id={`${uid}-color`} className={labelCls}>Color</span>
-              <div role="group" aria-labelledby={`${uid}-color`} className="flex gap-2 flex-wrap">
-                {COLORES.map(c => (
-                  <button key={c} onClick={() => setForm(f => ({ ...f, color: c }))}
-                    className="w-8 h-8 rounded-full flex items-center justify-center transition-transform hover:scale-110"
-                    style={{ backgroundColor: c, outline: form.color === c ? '2px solid var(--foreground)' : 'none', outlineOffset: 2 }}>
-                    {form.color === c && <Check size={14} className="text-white" />}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <label className="flex items-center gap-3 cursor-pointer pt-1">
-              <input type="checkbox" checked={form.activo} onChange={e => setForm(f => ({ ...f, activo: e.target.checked }))} className="w-4 h-4 rounded accent-brand" />
-              <span className="text-sm font-medium text-foreground">Miembro activo (puede recibir clases y citas)</span>
-            </label>
-
-            {modal === 'editar' && (
-              <div>
-                <label htmlFor={`${uid}-tarifa`} className={labelCls}>Tarifa por hora (opcional)</label>
-                <div className="relative">
-                  <input
-                    id={`${uid}-tarifa`} type="number" min={0} max={999.99} step={0.01}
-                    className={inputCls + ' pr-8'} value={tarifaHoraInput} placeholder="Sin asignar"
-                    onChange={e => setTarifaHoraInput(e.target.value)}
-                  />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">€/h</span>
-                </div>
-                {!tarifaValida && (
-                  <p role="alert" className="text-[11px] text-destructive mt-1">
-                    Tiene que ser un número entre 0 y 999,99 €/h.
-                  </p>
-                )}
-                <label htmlFor={`${uid}-horas-contrato`} className={labelCls + ' mt-4'}>Horas semanales de contrato (opcional)</label>
-                <div className="relative">
-                  <input
-                    id={`${uid}-horas-contrato`} type="number" min={0} max={168} step={0.5}
-                    className={inputCls + ' pr-12'} value={horasContratoInput} placeholder="Sin contrato"
-                    onChange={e => setHorasContratoInput(e.target.value)}
-                  />
-                  <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[13px] text-muted-foreground">h/sem</span>
-                </div>
-                {horasContratoValidas ? (
-                  <p className="text-[11px] text-muted-foreground mt-1">
-                    Sirve para comparar en “Ver horas” lo que tiene asignado con lo que le pagas. En blanco, no se compara nada.
-                  </p>
-                ) : (
-                  <p role="alert" className="text-[11px] text-destructive mt-1">
-                    Tiene que ser un número entre 0 y 168 horas por semana.
-                  </p>
-                )}
-              </div>
-            )}
-
-            {modal === 'nuevo' && form.email.trim() !== '' && (
-              <label className="flex items-start gap-3 cursor-pointer rounded-xl border border-border p-3">
-                <input
-                  type="checkbox"
-                  checked={invitarAhora}
-                  onChange={e => setInvitarAhora(e.target.checked)}
-                  className="w-4 h-4 rounded accent-brand mt-0.5"
-                />
-                <span className="text-[13px] text-foreground">
-                  Enviarle ahora el email de invitación
-                  <span className="block text-[12px] text-muted-foreground mt-0.5">
-                    Le llega a {form.email.trim()} para que cree su acceso. Si lo dejas sin
-                    marcar podrás enviárselo cuando quieras desde la lista de equipo.
-                  </span>
-                </span>
-              </label>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button onClick={() => setModal(null)} className="px-4 py-2 rounded-xl border border-border text-[13px] font-medium text-foreground hover:bg-muted">Cancelar</button>
-              <button onClick={guardar} disabled={!form.nombre.trim() || !tarifaValida || !horasContratoValidas || guardando} className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand text-brand-foreground text-[13px] font-bold disabled:opacity-40">
-                {guardando ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
-                {guardando ? 'Guardando…' : 'Guardar'}
-              </button>
-            </div>
-            {errorGuardar && (
-              <p role="alert" className="mt-3 text-[13px] text-destructive">
-                No se ha guardado. {errorGuardar}
-              </p>
-            )}
+            </Campo>
+            <Campo label="Teléfono">
+              <input id={`${uid}-3`} aria-label="Teléfono" className={campoCls} value={form.telefono} placeholder="+34 600 000 000" onChange={e => setForm(f => ({ ...f, telefono: e.target.value }))} />
+            </Campo>
           </div>
-        </DialogContent>
-      </Dialog>
+          <Campo label="Sobre mí (opcional)" ayuda="Cuéntales a tus clientes quién eres — aparece en tu web pública.">
+            <textarea
+              id={`${uid}-bio`}
+              aria-label="Sobre mí (opcional)"
+              className={areaCls}
+              rows={3}
+              maxLength={400}
+              value={form.bio}
+              onChange={e => setForm(f => ({ ...f, bio: e.target.value }))}
+            />
+            <p className="mt-1 text-[12px] leading-4 text-muted-foreground">{form.bio.length}/400</p>
+          </Campo>
+        </Tarjeta>
+
+        <Tarjeta titulo="Rol y acceso al panel" descripcion="Decide qué puede ver y hacer en el panel.">
+          <div role="group" aria-label="Rol y acceso al panel" className="space-y-2">
+            {rolesQuePuedeAsignar(miRol).map(r => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setForm(f => ({ ...f, rol: r }))}
+                aria-pressed={form.rol === r}
+                className={cn(
+                  'flex w-full items-start gap-2.5 rounded-xl px-3.5 py-2.5 text-left transition-colors',
+                  form.rol === r
+                    ? 'bg-[var(--pn-superficie-2,var(--muted))] shadow-[0_0_0_2px_var(--pn-boton,#101010)]'
+                    : 'shadow-[var(--pn-sombra-control,0_0_0_1px_var(--input))] hover:bg-muted',
+                )}
+              >
+                <ShieldCheck size={15} className={form.rol === r ? 'mt-0.5 shrink-0 text-foreground' : 'mt-0.5 shrink-0 text-muted-foreground'} />
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-foreground">{ETIQUETA_ROL[r].label}</p>
+                  <p className="mt-0.5 text-[12px] leading-4 text-muted-foreground">{ROL_DESC[r]}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+          {form.email.trim() && (
+            <p className="flex items-start gap-1.5 text-[12px] leading-4 text-muted-foreground">
+              <KeyRound size={12} className="mt-0.5 shrink-0" />
+              {/* Antes decía que la cuenta «quedará vinculada automáticamente» al
+                  entrar con el email: eso se retiró (#471) y solo une el enlace
+                  de invitación o, para una instructora, «Como instructora» en
+                  la app del estudio (15-sep-2026). */}
+              {form.rol === 'INSTRUCTOR'
+                ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructora».</>
+                : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
+            </p>
+          )}
+          {/* Quien trabaja con el dinero en el panel tiene derecho a saber que se anota: el aviso va aquí,
+              antes de dar de alta, y a ella en el correo de invitación. Una instructora (la app) no aparece en el libro. */}
+          {seAnotanSusCambios(form.rol) && <AvisoRegistroDeCambios variante="alta" />}
+        </Tarjeta>
+
+        <Tarjeta titulo="Color y estado">
+          <Campo label="Color" ayuda="Distingue sus clases en la agenda.">
+            <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
+              {COLORES.map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  aria-label={`Color ${c}`}
+                  aria-pressed={form.color === c}
+                  onClick={() => setForm(f => ({ ...f, color: c }))}
+                  className={cn(
+                    'flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110 [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:w-9',
+                    form.color === c ? 'shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--pn-boton,#101010)]' : 'shadow-[0_0_0_1px_#00000024]',
+                  )}
+                  style={{ backgroundColor: c }}
+                >
+                  {form.color === c && <Check size={13} strokeWidth={3} className="text-white" aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          </Campo>
+          <label className="flex cursor-pointer items-center gap-3">
+            <input type="checkbox" checked={form.activo} onChange={e => setForm(f => ({ ...f, activo: e.target.checked }))} className="h-4 w-4 rounded accent-[var(--pn-boton,#101010)]" />
+            <span className="text-[13px] font-medium text-foreground">Miembro activo (puede recibir clases y citas)</span>
+          </label>
+        </Tarjeta>
+
+        {modal === 'editar' && (
+          <Tarjeta titulo="Tarifa y contrato" descripcion="Opcional. Solo lo ve el equipo de gestión.">
+            <Campo label="Tarifa por hora (opcional)" error={tarifaValida ? null : 'Tiene que ser un número entre 0 y 999,99 €/h.'}>
+              <div className="relative">
+                <input
+                  id={`${uid}-tarifa`} aria-label="Tarifa por hora (opcional)" type="number" min={0} max={999.99} step={0.01}
+                  className={cn(campoCls, 'pr-12')} value={tarifaHoraInput} placeholder="Sin asignar"
+                  onChange={e => setTarifaHoraInput(e.target.value)}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted-foreground">€/h</span>
+              </div>
+            </Campo>
+            <Campo
+              label="Horas semanales de contrato (opcional)"
+              ayuda={horasContratoValidas ? 'Sirve para comparar en “Ver horas” lo que tiene asignado con lo que le pagas. En blanco, no se compara nada.' : undefined}
+              error={horasContratoValidas ? null : 'Tiene que ser un número entre 0 y 168 horas por semana.'}
+            >
+              <div className="relative">
+                <input
+                  id={`${uid}-horas-contrato`} aria-label="Horas semanales de contrato (opcional)" type="number" min={0} max={168} step={0.5}
+                  className={cn(campoCls, 'pr-14')} value={horasContratoInput} placeholder="Sin contrato"
+                  onChange={e => setHorasContratoInput(e.target.value)}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] text-muted-foreground">h/sem</span>
+              </div>
+            </Campo>
+          </Tarjeta>
+        )}
+
+        {modal === 'nuevo' && form.email.trim() !== '' && (
+          <Tarjeta>
+            <label className="flex cursor-pointer items-start gap-3">
+              <input
+                type="checkbox"
+                checked={invitarAhora}
+                onChange={e => setInvitarAhora(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded accent-[var(--pn-boton,#101010)]"
+              />
+              <span className="text-[13px] text-foreground">
+                Enviarle ahora el email de invitación
+                <span className="mt-0.5 block text-[12px] leading-4 text-muted-foreground">
+                  Le llega a {form.email.trim()} para que cree su acceso. Si lo dejas sin
+                  marcar podrás enviárselo cuando quieras desde la lista de equipo.
+                </span>
+              </span>
+            </label>
+          </Tarjeta>
+        )}
+      </MarcoFormulario>
 
       {/* Enlace secundario ("avisar de una baja") — el de disponibilidad ahora
           se copia directo desde la acción principal de la tarjeta. */}
