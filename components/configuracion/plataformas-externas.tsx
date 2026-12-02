@@ -333,7 +333,6 @@ function DialogoRequisitos({ plataforma, enviar, onCerrar }: { plataforma: Plata
   }, []);
 
   if (!r) return null;
-  const nombre = NOMBRE_PLATAFORMA[plataforma];
   const aviso: Record<Envio, string | null> = {
     no: null,
     enviando: 'Mandándotelo también por correo…',
