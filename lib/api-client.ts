@@ -1722,6 +1722,36 @@ export async function reactivarBuzonRoto(email: string): Promise<{ ok: true } | 
   }
 }
 
+
+// Clientes que entraron en la app con una ficha nueva porque el estudio importó la suya sin correo, y las fichas con las que
+// podrían casar (ver app/api/clientas/unir/route.ts). Fail-open: es información de apoyo.
+export interface FichaPorUnir { id: string; nombre: string; email: string | null; sugerido: string | null; seguridad: 'alta' | 'media' | 'ninguna' }
+export async function fetchFichasPorUnir(): Promise<{ nuevas: FichaPorUnir[]; candidatas: { id: string; nombre: string }[] }> {
+  try {
+    const res = await fetch('/api/clientas/unir', { headers: await authHeader() });
+    if (!res.ok) return { nuevas: [], candidatas: [] };
+    const d = await res.json().catch(() => null);
+    return { nuevas: Array.isArray(d?.nuevas) ? d.nuevas : [], candidatas: Array.isArray(d?.candidatas) ? d.candidatas : [] };
+  } catch {
+    return { nuevas: [], candidatas: [] };
+  }
+}
+
+export async function unirFichasClienta(nuevaId: string, destinoId: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/clientas/unir', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ nuevaId, destinoId }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: data?.error ?? 'No se pudo unir' };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'No se pudo contactar con el servidor' };
+  }
+}
+
 // Importa membresías/bonos (suscripciones). Empareja por email de socia y nombre
 // de plan en el servidor; el studio_id sale del JWT. Misma forma de resultado.
 // F2 (B2.11) rescate: importa las plazas fijas del estudio desde CSV.
