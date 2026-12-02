@@ -338,8 +338,9 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
     setProbando(true);
     try {
       const res = await fetch('/api/integrations/whatsapp/probar', { method: 'POST', headers: await authHeader() });
-      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
-      if (res.ok && data.ok) showToast('Conexión con WhatsApp correcta');
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string; aviso?: string; chatListo?: boolean };
+      if (res.ok && data.ok && data.aviso) showToast(data.aviso, { variant: 'error' });
+      else if (res.ok && data.ok) showToast(data.chatListo ? 'Conexión correcta: el chat de reservas ya recibe mensajes' : 'Conexión con WhatsApp correcta');
       else showToast(`No funciona: ${data.error ?? 'no se ha podido conectar'}`, { variant: 'error' });
     } catch {
       showToast('No hemos podido hablar con el servidor', { variant: 'error' });
@@ -364,6 +365,8 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
     const res = await upsertIntegracion('WHATSAPP', rellenos, form, guardadas ?? {});
     if (!res.ok) return res.error;
     onGuardado(rellenos ? 'Datos de WhatsApp guardados: pruébalo' : 'WhatsApp actualizado');
+    // Con el chat encendido, la cuenta se suscribe al guardar, sin tener que acordarse de «Probar conexión».
+    if (rellenos && form.chatReservas === 'true') void probar();
     return null;
   }
 
@@ -409,6 +412,16 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
                 {c.label}
               </label>
             ))}
+            {form.chatReservas === 'true' && (
+              <>
+                <Campo label="ID de la cuenta de WhatsApp Business">
+                  {id => <input id={id} className={inputCls} inputMode="numeric" placeholder="183xxxxxxxxxxxx" value={form.cuentaId ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, cuentaId: v })); }} />}
+                </Campo>
+                <p className="text-sm text-muted-foreground text-pretty">
+                  Está en Meta junto al ID del número. El chat solo recibe mensajes si el token es de la app de Tentare: con una app propia, Meta se los manda a tu app y no a Tentare.
+                </p>
+              </>
+            )}
           </>
         )}
         {acciones}
