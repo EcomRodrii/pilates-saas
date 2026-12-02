@@ -3,7 +3,8 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
-import { probarWhatsApp } from '@/lib/whatsapp';
+import { probarWhatsApp, suscribirWabaAWebhook } from '@/lib/whatsapp';
+import { suscribirParaChat } from '@/lib/whatsapp-chat/suscripcion';
 
 // Botón "Probar conexión" de WhatsApp Business en Configuración →
 // Integraciones: prueba el token + ID de número que ESE ESTUDIO pegó y
@@ -31,5 +32,9 @@ export async function POST(req: NextRequest) {
   // integración de SIN_PROBAR sin esperar al próximo recordatorio.
   const admin = getSupabaseAdmin();
   if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', r);
-  return NextResponse.json(r, { status: r.ok ? 200 : 400 });
+  if (!r.ok) return NextResponse.json(r, { status: 400 });
+  // Con el chat de reservas encendido, además hay que suscribir la cuenta: sin eso Meta no entrega los mensajes y nada falla a
+  // la vista. El envío (recordatorios) funciona igual, así que un problema aquí es un aviso, no un «no funciona».
+  const s = await suscribirParaChat(intg?.config, token, suscribirWabaAWebhook);
+  return NextResponse.json({ ...r, ...(s.estado === 'aviso' ? { aviso: s.aviso } : {}), chatListo: s.estado === 'suscrita' });
 }
