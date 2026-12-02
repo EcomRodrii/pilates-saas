@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { Check, Sparkles } from 'lucide-react';
+import { BANNER_TEXTO, validarArchivoBanner } from '@/lib/configuracion/banner-clase';
 import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
 import { InfoTip } from '@/components/ui/tooltip';
 import { CampoImagen } from '@/components/ui/campo-imagen';
@@ -128,6 +129,7 @@ export function PanelTipoClase({
   coloresEnUso = [],
   bannerNuevo = null,
   onBannerNuevo,
+  onBannerArchivo,
 }: {
   open: boolean;
   modo: 'nueva' | 'editar';
@@ -158,6 +160,8 @@ export function PanelTipoClase({
   /** Al crear: el banner de Tentare elegido (se guarda con la clase). */
   bannerNuevo?: string | null;
   onBannerNuevo?: (url: string | null) => void;
+  /** Al crear: el archivo de banner propio elegido (se sube al guardar, cuando la clase ya tiene id). */
+  onBannerArchivo?: (file: File | null) => void;
 }) {
   // Los errores no saltan mientras se escribe: aparecen al intentar guardar y,
   // a partir de ahí, se corrigen en vivo. Un "Ponle un nombre" en rojo antes de
@@ -413,17 +417,38 @@ export function PanelTipoClase({
                   }
                 >
                   {esNueva ? (
-                    <Campo
-                      label="Banner"
-                      ayuda="La imagen ancha de cabecera al abrir la clase. Tu propio banner y tu logo los subes cuando la crees, con «Editar»."
-                    >
-                      <BannersPorDefecto
-                        actual={bannerNuevo}
-                        auto={bannerAuto}
-                        onElegir={url => onBannerNuevo?.(url === bannerNuevo ? null : url)}
-                        ocupado={false}
-                      />
-                    </Campo>
+                    <>
+                      <Campo
+                        label="Banner"
+                        ayuda={`La imagen ancha de cabecera al abrir la clase. Tiene que medir ${BANNER_TEXTO} (formato 16:9), hasta 5 MB. Tu logo lo subes después, con «Editar».`}
+                      >
+                        <CampoImagen
+                          etiqueta={`banner de ${form.nombre || 'la clase'}`}
+                          valor={bannerNuevo}
+                          respaldo={bannerAuto}
+                          onSubir={async file => {
+                            const error = await validarArchivoBanner(file);
+                            if (error) return { error };
+                            onBannerArchivo?.(file);
+                            return { url: URL.createObjectURL(file) };
+                          }}
+                          onCambiar={url => {
+                            if (url === null) onBannerArchivo?.(null);
+                            onBannerNuevo?.(url);
+                          }}
+                          clasePreview="w-24 h-14"
+                          textoSubir="Subir banner"
+                          textoCambiar="Cambiar banner"
+                          conEnlace={false}
+                        />
+                        <BannersPorDefecto
+                          actual={bannerNuevo}
+                          auto={bannerAuto}
+                          onElegir={url => { onBannerArchivo?.(null); onBannerNuevo?.(url === bannerNuevo ? null : url); }}
+                          ocupado={false}
+                        />
+                      </Campo>
+                    </>
                   ) : (
                     <>
                       <Campo
@@ -441,7 +466,7 @@ export function PanelTipoClase({
                           textoCambiar="Cambiar logo"
                         />
                       </Campo>
-                      <Campo label="Banner" ayuda="La imagen ancha de cabecera al abrir la clase. Lo ideal es 1600 × 900 px.">
+                      <Campo label="Banner" ayuda={`La imagen ancha de cabecera al abrir la clase. Tiene que medir ${BANNER_TEXTO} (formato 16:9), hasta 5 MB.`}>
                         <CampoImagen
                           etiqueta={`banner de ${form.nombre || 'la clase'}`}
                           valor={editando?.fotoUrl}
