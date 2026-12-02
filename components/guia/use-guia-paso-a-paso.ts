@@ -3,18 +3,21 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // La guía paso a paso de puesta en marcha: quién la ve y en qué va.
 // Qué está hecho lo dicen SIEMPRE los datos del estudio (lib/guia/ruta-puesta-en-marcha.ts);
-// lo único que guarda este navegador son los pasos que saltó (una comodidad de quien
-// mira, no un dato del estudio) y saltar nunca da un paso por hecho.
+// los pasos que saltó se guardan en el ESTUDIO (`studios.guia_pasos_saltados`, 2-dic-2026: antes solo
+// en este navegador y en otro dispositivo volvían a salir sin revisar), con el navegador como copia
+// por si la escritura falla, y saltar nunca da un paso por hecho. Las dos reglas (reserva y cancelación)
+// además se dan por revisadas solas si ya no son las de serie (`lib/guia/reglas-tocadas.ts`).
 //
 // Dos ganchos, como `use-pon-en-marcha.ts`: `useGuiaActiva()` es barato (solo `useCore`,
 // para el marco que se pinta en todas las pantallas) y `useGuiaPasoAPaso()` calcula la ruta.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useStudio } from '@/lib/studio-context';
 import { useGuiaPasoAPasoActiva } from '@/lib/estudio/panel-nuevo-cliente';
 import { calcularOnboarding, datosOnboardingDelEstudio, estudioActivado } from '@/lib/onboarding';
 import { rutaPuestaEnMarcha, type RutaPuestaEnMarcha } from '@/lib/guia/ruta-puesta-en-marcha';
+import { pasosDeReglasTocados } from '@/lib/guia/reglas-tocadas';
 import { useAltaNuevaPropia } from './use-pon-en-marcha';
 import type { EstadoAlta } from '@/lib/alta/estado';
 
@@ -78,9 +81,15 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
   const base = useGuiaActiva();
   const {
     studio, instructores, tiposClase, sesiones, socios, reservas,
-    salas, planesTarifa, suscripciones, automationRules, bannersPortal, dataLoaded, datosIncompletos,
+    salas, planesTarifa, suscripciones, automationRules, bannersPortal, dataLoaded, datosIncompletos, updateStudio,
   } = useStudio();
-  const saltados = useSaltados(base.studioId);
+  const enEsteNavegador = useSaltados(base.studioId);
+  const delEstudio = studio?.guiaPasosSaltados;
+  const tocadas = useMemo(() => pasosDeReglasTocados(studio), [studio]);
+  const saltados = useMemo(
+    () => [...new Set([...(delEstudio ?? []), ...enEsteNavegador, ...tocadas])],
+    [delEstudio, enEsteNavegador, tocadas],
+  );
 
   const ruta = useMemo(() => {
     // Con la carga a medias una lista vacía no quiere decir «no lo tiene», y sin la
@@ -111,6 +120,17 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
     suscripciones, automationRules, bannersPortal, dataLoaded, datosIncompletos, saltados]);
 
   const studioId = base.studioId;
-  const saltar = useCallback((id: string) => { if (studioId) saltarPaso(studioId, id); }, [studioId]);
+  const ultimos = useRef<string[]>([]);
+  useEffect(() => { ultimos.current = delEstudio ?? []; }, [delEstudio]);
+  // Cada marca va a la copia del navegador (al momento) y al estudio (se confirma con el servidor).
+  const saltar = useCallback((id: string) => {
+    if (!studioId) return;
+    saltarPaso(studioId, id);
+    // Una × que marca dos pasos llama dos veces seguidas: la lista sale de la ref, no del render.
+    const previos = ultimos.current;
+    if (previos.includes(id)) return;
+    ultimos.current = [...previos, id].slice(0, 20);
+    void updateStudio({ guiaPasosSaltados: ultimos.current });
+  }, [studioId, updateStudio]);
   return { ...base, ruta, ocultada: !!studio?.onboardingDescartadoEn, saltar };
 }

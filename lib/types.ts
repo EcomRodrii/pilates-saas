@@ -263,6 +263,8 @@ export interface Studio {
   appMuestraProgreso?: boolean;
   /** Si la app pide valorar la última clase, en Inicio y en la reserva (de serie sí). El correo y el aviso del móvil tienen su ajuste. */
   appPideValoracion?: boolean;
+  /** Pasos de la guía de puesta en marcha que la propietaria dio por revisados (migr 20261202113202). */
+  guiaPasosSaltados?: string[];
   /**
    * Si la alumna contesta en su app las preguntas de «Datos extra de la ficha»
    * antes de poder usarla (migr 20260925102844). Apagado por defecto.
