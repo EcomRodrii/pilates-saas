@@ -54,8 +54,8 @@ export default function RegistroPage() {
   const { estudio, slug } = useEstudio();
   const href = usePortalHref();
   const { online } = useOnline();
-  const { entrarConGoogle } = useAuthStudent(slug);
-  const { autenticado, isLoading, socia } = useSesionStudent(slug);
+  const { entrarConGoogle, logout } = useAuthStudent(slug);
+  const { autenticado, isLoading, socia, usuarioEmail } = useSesionStudent(slug);
 
   // ⚠️ Quien invita viaja en el enlace y hay que guardarlo: entre esta pantalla
   // y la que crea la ficha hay un correo o una vuelta por Google, y la query no
@@ -88,12 +88,16 @@ export default function RegistroPage() {
       />
     );
   }
-  return <TusDatos viaCodigo={sp.get('via') === 'codigo'} autenticado={autenticado} online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => r.replace(href('/acceso/verificar'))} />;
+  return <TusDatos viaCodigo={sp.get('via') === 'codigo'} autenticado={autenticado} online={online} entrarConGoogle={entrarConGoogle} alTerminar={() => r.replace(href('/acceso/verificar'))}
+    email={usuarioEmail} usarOtro={async () => { await logout(); r.replace(href('/acceso/login')); }} />;
 }
 
 const PASOS = ['Correo', 'Código', 'Tus datos'] as const;
 
-function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar }: {
+function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar, email, usarOtro }: {
+  /** Con qué cuenta ha entrado, y la salida si no es la suya. */
+  email: string | null;
+  usarOtro: () => void;
   /** Viene del código del correo: se pinta la tira «Correo · Código · Tus datos». */
   viaCodigo: boolean;
   autenticado: boolean;
@@ -276,8 +280,17 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar 
         {!online ? 'Sin conexión' : autenticado ? 'Entrar' : 'Aceptar y continuar con Google'}
       </Button>
 
-      <p className="t-meta" style={{ textAlign: 'center' }}>
-        <Link href={href('/acceso/login')} style={{ fontWeight: 800, color: 'var(--foreground)' }}>Volver a acceso</Link>
+      <p className="t-meta" style={{ textAlign: 'center', overflowWrap: 'anywhere' }}>
+        {autenticado && email ? (
+          <>
+            Has entrado como {email}.{' '}
+            <button type="button" onClick={usarOtro} style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', fontWeight: 800, color: 'var(--foreground)', cursor: 'pointer' }}>
+              Usar otro correo
+            </button>
+          </>
+        ) : (
+          <Link href={href('/acceso/login')} style={{ fontWeight: 800, color: 'var(--foreground)' }}>Volver a acceso</Link>
+        )}
       </p>
 
       <Sheet open={verLegal} onClose={() => setVerLegal(false)} label={`Condiciones y privacidad de ${estudio.nombre}`}>

@@ -92,7 +92,7 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
   const path = usePathname();
   const { slug, estudio } = useEstudio();
   const href = usePortalHref();
-  const { socia, autenticado, isLoading, segundoPaso } = useSesionStudent(slug);
+  const { socia, autenticado, isLoading, segundoPaso, sinFicha: fichaNoExiste } = useSesionStudent(slug);
   const sinFicha = !isLoading && autenticado && !socia && !segundoPaso;
   const enMarco = useEnVistaPreviaDelPanel();
   const soloMirar = useEnMarcoSoloMirar();
@@ -109,6 +109,16 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
     void debeElegirComoEntrar(slug).then((valor) => { if (vivo) setEleccion({ slug, elegir: valor }); });
     return () => { vivo = false; };
   }, [preguntarEleccion, slug]);
+
+  // Con sesión de otro estudio (la cuenta es una) y sin ficha en este: no se la
+  // deja entrar como si fuera alumna. `/acceso/verificar` le pide la firma y la
+  // da de alta. En la vista previa del panel no: es la dueña mirando su app.
+  const faltaAlta = fichaNoExiste && !socia && preguntarEleccion && elegir === false;
+  useEffect(() => {
+    if (!faltaAlta || enVistaPreviaDelPanel() || enMarcoSoloMirar()) return;
+    try { sessionStorage.setItem(`st_next_${slug}`, path); } catch { /* sin almacén, va al inicio */ }
+    r.replace(href('/acceso/verificar'));
+  }, [faltaAlta, slug, path, href, r]);
 
   // Ya es alumna y acaba de abrir el correo de invitación del estudio: a elegir
   // cómo entra. Solo mira el almacén del dispositivo, sin petición.
@@ -181,7 +191,7 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
     ? estadoPreguntas : null;
 
   const esperando = isLoading || (!autenticado && !verSinSesion) || segundoPaso || (sinFicha && cargandoInstructora) || instructora
-    || (preguntarEleccion && elegir !== false) || cargandoPreguntas;
+    || (preguntarEleccion && elegir !== false) || (faltaAlta && !enMarco) || cargandoPreguntas;
   const completarPreguntas = (nuevo: EstadoPreguntasAltaRemoto) => {
     if (nuevo.pendientes.length === 0) sinPreguntasPendientes.add(base);
     setPreguntas({ clave, estado: nuevo });
