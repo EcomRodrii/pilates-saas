@@ -259,6 +259,10 @@ export interface Studio {
   valoracionInicialActiva: boolean;
   /** Si se mandan por correo las invitaciones para valorar las clases asistidas. */
   pedirValoracionPorEmail?: boolean;
+  /** Si el Inicio de la app de la clienta enseña «Tu progreso esta semana» (de serie sí). */
+  appMuestraProgreso?: boolean;
+  /** Si la app pide valorar la última clase, en Inicio y en la reserva (de serie sí). El correo y el aviso del móvil tienen su ajuste. */
+  appPideValoracion?: boolean;
   /**
    * Si la alumna contesta en su app las preguntas de «Datos extra de la ficha»
    * antes de poder usarla (migr 20260925102844). Apagado por defecto.
