@@ -1184,7 +1184,7 @@ export interface RowStudios {
   app_muestra_progreso: boolean | null;
   // migr 20261201232050.
   app_pide_valoracion: boolean | null;
-  // migr 20261202100000.
+  // migr 20261202113202.
   guia_pasos_saltados: string[] | null;
 }
 
