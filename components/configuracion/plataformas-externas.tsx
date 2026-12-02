@@ -4,7 +4,7 @@ import { Interruptor } from '@/components/ui/interruptor';
 import { supabase } from '@/lib/db/supabase';
 
 import { uscVerificada } from '@/lib/plataformas/usc/proveedor-config';
-import { useEffect, useState, type ComponentType, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type FormEvent } from 'react';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,8 @@ import { uscPublicaPorApi } from '@/lib/plataformas/usc/horario';
 import { porQueSinVentaExterna, type MotivoSinVentaExterna } from '@/lib/plataformas/venta-externa';
 import { PLATAFORMAS_QUE_APARTAN } from '@/lib/plataformas/apartadas';
 import { esProximamente } from '@/lib/plataformas/pedir-acceso';
+import { requisitosDe, tieneRequisitos } from '@/lib/plataformas/requisitos';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { dbGuardarLiberarHorasPlataforma, dbLeerLiberarHorasPlataforma } from '@/lib/supabase-data';
 import { resumenPlataformaVenta } from '@/lib/configuracion/resumenes';
 import { ClassPassIcon, UrbanSportsClubIcon, WellhubIcon } from '@/components/icons/brand-icons';
@@ -176,6 +178,8 @@ export function DetallePlataformasExternas({ showToast, solo }: { showToast: Mos
   const [guardando, setGuardando] = useState<Plataforma | null>(null);
   // La que se acaba de encender: si aparta plazas, su pregunta sale con el foco.
   const [recienActivada, setRecienActivada] = useState<Plataforma | null>(null);
+  // El cuadro de requisitos: al conectar Wellhub o USC sale solo (y manda el correo); desde la fila se reabre sin mandarlo.
+  const [verRequisitos, setVerRequisitos] = useState<{ p: Plataforma; enviar: boolean } | null>(null);
   const { usc, setUsc, errorUsc } = useEstadoUsc();
 
   async function cambiar(p: Plataforma, activo: boolean) {
@@ -187,6 +191,7 @@ export function DetallePlataformasExternas({ showToast, solo }: { showToast: Mos
     setGuardando(null);
     if (!res.ok) { showToast(res.error, { variant: 'error' }); return; }
     setRecienActivada(activo ? p : null);
+    if (activo && tieneRequisitos(p)) setVerRequisitos({ p, enviar: true });
     showToast(activo
       ? `${NOMBRE_PLATAFORMA[p]} activada: ya puedes apuntar sus reservas desde la clase`
       : `${NOMBRE_PLATAFORMA[p]} desactivada`);
@@ -241,6 +246,16 @@ export function DetallePlataformasExternas({ showToast, solo }: { showToast: Mos
                 showToast={showToast}
               />
             )}
+            {tieneRequisitos(p) && !porApi && (
+              <button
+                type="button"
+                onClick={() => setVerRequisitos({ p, enviar: false })}
+                className="mt-3 text-xs font-semibold text-foreground underline underline-offset-2"
+                data-testid={`ver-requisitos-${p.toLowerCase()}`}
+              >
+                Qué necesito para empezar con {NOMBRE_PLATAFORMA[p]}
+              </button>
+            )}
             {p === 'WELLHUB' && !porApi && <PedirConexionWellhub />}
             {esProximamente(p) && (
               <PedirAcceso
@@ -271,7 +286,107 @@ export function DetallePlataformasExternas({ showToast, solo }: { showToast: Mos
           );
         })}
       </ul>
+      {verRequisitos && (
+        <DialogoRequisitos
+          plataforma={verRequisitos.p}
+          enviar={verRequisitos.enviar}
+          onCerrar={() => setVerRequisitos(null)}
+        />
+      )}
     </div>
+  );
+}
+
+/**
+ * Lo que necesita el estudio y lo que tiene que hacer para empezar con Wellhub o con Urban Sports Club
+ * (`lib/plataformas/requisitos.ts`). Sale al conectarla y manda el mismo texto al correo de la propietaria; se enseña lo que
+ * CONTESTA el servidor: «te lo hemos mandado» solo si el correo salió.
+ */
+function DialogoRequisitos({ plataforma, enviar, onCerrar }: { plataforma: Plataforma; enviar: boolean; onCerrar: () => void }) {
+  const r = requisitosDe(plataforma);
+  type Envio = 'no' | 'enviando' | 'enviado' | 'ya' | 'sin-correo' | 'fallo';
+  const [envio, setEnvio] = useState<Envio>(enviar ? 'enviando' : 'no');
+  const empezado = useRef(false);
+
+  async function mandar() {
+    setEnvio('enviando');
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) { setEnvio('fallo'); return; }
+      const res = await fetch('/api/plataformas/enviar-requisitos', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ plataforma }),
+      });
+      const j = (await res.json().catch(() => ({}))) as { enviado?: boolean; yaEnviado?: boolean };
+      setEnvio(res.ok && j.enviado ? 'enviado' : j.yaEnviado ? 'ya' : res.ok ? 'sin-correo' : 'fallo');
+    } catch {
+      setEnvio('fallo');
+    }
+  }
+
+  useEffect(() => {
+    if (!enviar || empezado.current) return;
+    empezado.current = true;
+    void mandar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  if (!r) return null;
+  const nombre = NOMBRE_PLATAFORMA[plataforma];
+  const aviso: Record<Envio, string | null> = {
+    no: null,
+    enviando: 'Mandándotelo también por correo…',
+    enviado: 'Te lo hemos mandado también por correo.',
+    ya: 'Ya te lo mandamos hoy: revisa tu correo.',
+    'sin-correo': 'No hemos podido mandártelo por correo. Lo tienes aquí.',
+    fallo: 'No hemos podido mandártelo por correo. Lo tienes aquí.',
+  };
+
+  return (
+    <Dialog open onOpenChange={abierto => { if (!abierto) onCerrar(); }}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-lg" data-testid={`requisitos-${plataforma.toLowerCase()}`}>
+        <DialogHeader>
+          <DialogTitle>{r.titulo}</DialogTitle>
+          <DialogDescription>{r.situacion}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 text-sm">
+          <div>
+            <p className="font-semibold text-foreground">Lo que necesitas</p>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+              {r.necesitas.map(n => <li key={n}>{n}</li>)}
+            </ul>
+          </div>
+          <div>
+            <p className="font-semibold text-foreground">Qué tienes que hacer</p>
+            <ol className="mt-1 list-decimal space-y-1.5 pl-5 text-muted-foreground">
+              {r.pasos.map(paso => (
+                <li key={paso.texto}>
+                  {paso.texto}
+                  {paso.enlace && (
+                    <>{' '}<a href={paso.enlace.href} target="_blank" rel="noopener noreferrer" className="font-semibold text-foreground underline underline-offset-2">{paso.enlace.texto}</a></>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+          {r.avisos.map(a => (
+            <p key={a} className="rounded-xl bg-muted/60 px-3 py-2 text-xs text-foreground">{a}</p>
+          ))}
+          {aviso[envio] && <p role="status" className="text-xs text-muted-foreground">{aviso[envio]}</p>}
+        </div>
+        <DialogFooter>
+          {envio !== 'enviando' && envio !== 'enviado' && envio !== 'ya' && (
+            <button type="button" onClick={() => void mandar()} className="rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-foreground">
+              Mandármelo por correo
+            </button>
+          )}
+          <button type="button" onClick={onCerrar} className="rounded-lg px-3 py-1.5 text-xs font-semibold text-brand-foreground" style={{ background: 'var(--brand)' }}>
+            Entendido
+          </button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
