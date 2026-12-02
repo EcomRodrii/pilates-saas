@@ -12,7 +12,7 @@
 // para el marco que se pinta en todas las pantallas) y `useGuiaPasoAPaso()` calcula la ruta.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useStudio } from '@/lib/studio-context';
 import { useGuiaPasoAPasoActiva } from '@/lib/estudio/panel-nuevo-cliente';
 import { calcularOnboarding, datosOnboardingDelEstudio, estudioActivado } from '@/lib/onboarding';
@@ -121,7 +121,7 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
 
   const studioId = base.studioId;
   const ultimos = useRef<string[]>([]);
-  ultimos.current = delEstudio ?? [];
+  useEffect(() => { ultimos.current = delEstudio ?? []; }, [delEstudio]);
   // Cada marca va a la copia del navegador (al momento) y al estudio (se confirma con el servidor).
   const saltar = useCallback((id: string) => {
     if (!studioId) return;
