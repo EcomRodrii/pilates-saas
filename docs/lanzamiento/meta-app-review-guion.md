@@ -6,9 +6,15 @@ motivo habitual de rechazo. Sin datos reales de nadie: usar cuenta de prueba y d
 
 ## 0. Tres hallazgos antes de grabar (leer primero)
 
-1. **Tentare no crea ni gestiona plantillas.** Solo ENVÍA plantillas ya aprobadas, por nombre (`recordatorio_clase`,
-   `hueco_disponible`, `sustitucion_urgente`); cada estudio las crea en su WhatsApp Manager. `META_SETUP.md` y el cierre de la
-   Fase C hablan de «administrar plantillas» en el vídeo: **no lo digas ni lo enseñes**, no es verdad y Meta lo contrasta.
+1. **Meta pide DOS vídeos distintos (comprobado en tu panel el 2-dic, Casos de uso → Hacerte proveedor de tecnología).**
+   - `whatsapp_business_messaging`: un vídeo donde se vea **enviar un mensaje desde tu aplicación** a un número de WhatsApp **y
+     recibirlo** en WhatsApp (web o móvil).
+   - `whatsapp_business_management`: **llamadas de prueba a la API** (Meta da su colección de Postman) y **un vídeo aparte creando y
+     guardando una plantilla de mensaje en WhatsApp Manager**. Meta lo dice así: «puedes utilizar WhatsApp Manager». Es decir, ese
+     vídeo NO tiene que salir de Tentare. (Una versión anterior de este fichero decía lo contrario: estaba equivocada.)
+   Tentare, por su lado, no crea plantillas por API: solo ENVÍA las que cada estudio tiene aprobadas. No digas en el formulario
+   que Tentare «gestiona plantillas»; di la verdad (lee los activos de la cuenta y suscribe la app) y enseña el vídeo que Meta pide.
+   Los datos de las llamadas de prueba pueden tardar **hasta 24 h** en aparecer en el formulario.
 2. **`business_management` no se usa en el código.** Las llamadas a Meta son solo: enviar mensajes (`/{phone}/messages`), leer
    nombre verificado y número (`/{phone}?fields=verified_name,display_phone_number`), comprobar el WABA (`/{waba}?fields=id`),
    canjear el código (`/oauth/access_token`) y suscribir la app al WABA (`/{waba}/subscribed_apps`). Pide **solo**
@@ -65,6 +71,16 @@ Secret ni el panel de variables de Vercel. Grabar en `www.tentare.app`, no en lo
 | 4:30 | Panel: casilla para apagar el chat | «The studio can turn this off at any time.» |
 
 No incluir: crear plantillas, ads, ni nada que Tentare no haga.
+
+## 4.bis Estado real de tu solicitud (2-dic-2026, leído en el panel de Meta)
+
+- La solicitud existe pero está **«Sin enviar»** y lleva `whatsapp_business_messaging`, `whatsapp_business_management` y `public_profile`
+  (no lleva `business_management`: bien). **No se ha enviado nada.**
+- Verificación de la empresa: **aprobada.**
+- Ajustes básicos de la app: **rellenados el 2-dic** la URL de privacidad (`/privacidad`), la de condiciones (`/terminos`), la de
+  instrucciones de eliminación de datos (`/privacidad`, que nombra la supresión y `privacidad@tentare.app`) y la categoría
+  «Empresa y páginas». **Falta el icono de 1024×1024**: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png`.
+- Meta revisa, además de lo nuevo, icono, nombre, URL de privacidad y URL de eliminación de datos.
 
 ## 5. Lo que Meta suele pedir además (comprobar que existe)
 

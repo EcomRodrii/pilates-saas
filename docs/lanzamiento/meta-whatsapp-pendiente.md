@@ -12,9 +12,9 @@ donde algo no consta, se dice «sin verificar». Sin secretos en este fichero.
 | Dominio del SDK `https://www.tentare.app` | ✅ autorizado |
 | **Modo de la app** | ❌ **Sin publicar (desarrollo)**: solo funciona para administradores y testers de la app |
 | **Verificación de la empresa** | ✅ **«Tentare · Verificado»** (comprobado en el panel de Meta el 2-dic; la versión anterior de este fichero la daba por pendiente: estaba desfasada) |
-| **Revisión de la app** (permisos avanzados + vídeo) | ❌ pendiente. `whatsapp_business_management` y `whatsapp_business_messaging` están «Listo para prueba» con **0 llamadas a la API**: Meta pide llamadas de prueba antes de dejar enviar a revisión |
+| **Revisión de la app** (permisos avanzados + vídeos) | ❌ pendiente: solicitud creada y **sin enviar**; ajustes básicos rellenados el 2-dic, falta el icono de 1024×1024 y los dos vídeos de `meta-app-review-guion.md`. `whatsapp_business_management` y `whatsapp_business_messaging` están «Listo para prueba» con **0 llamadas a la API**: Meta pide llamadas de prueba antes de dejar enviar a revisión |
 | Número de prueba de Meta | ✅ existe (+1 555 672 6786). **Sin destinatarios dados de alta** y sin token generado |
-| Variables de Meta en Vercel (producción) | ❌ **no existe ninguna** → el botón «Conectar WhatsApp» no aparece |
+| Variables de Meta en Vercel (producción) | `META_APP_SECRET` y `META_WEBHOOK_VERIFY_TOKEN` ✅ puestas el 2-dic y aplicadas (el webhook contesta 403 sin firma). Faltan `META_APP_ID` y las dos `NEXT_PUBLIC_*`: se ponen cuando la app esté Live, o el botón «Conectar WhatsApp» sale a todos y da error |
 | Webhook registrado en Meta | ❌ sin comprobar; necesita `META_WEBHOOK_VERIFY_TOKEN` puesta antes |
 | Estudios con WhatsApp conectado | ❌ **0** |
 
