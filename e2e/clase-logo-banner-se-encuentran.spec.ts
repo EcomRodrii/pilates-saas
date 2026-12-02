@@ -70,21 +70,21 @@ async function abrirEditarClase(page: Page) {
   await expect(page.getByText('Así la verá tu cliente')).toBeVisible({ timeout: 15_000 });
 }
 
-test('la sección plegada dice si la clase tiene logo y banner', async ({ page }) => {
+test('la tarjeta de imágenes dice si la clase tiene logo y banner', async ({ page }) => {
   await abrirEditarClase(page);
-  // Con la sección cerrada, su resumen es lo único que se lee. Antes decía
-  // «Se ofrece para todos los objetivos» y nada más.
+  // Ya no hay nada plegado: la tarjeta lo dice en su cabecera, a la vista.
   await expect(page.getByText('sin logo ni banner')).toBeVisible();
 });
 
-test('desde la previsualización se llega a subir logo y banner', async ({ page }) => {
+test('al abrir el panel ya se ve dónde subir logo y banner, y desde la previsualización se llega', async ({ page }) => {
   await abrirEditarClase(page);
 
-  // Los controles NO están a la vista al abrir el panel: ese era el reporte.
-  await expect(page.getByRole('button', { name: 'Subir logo' })).toBeHidden();
-
-  await page.getByRole('button', { name: 'Poner logo y banner' }).click();
-
+  // Los controles están a la vista al abrir el panel: ese era el reporte («no se puede agregar ni banner ni logo»).
   await expect(page.getByRole('button', { name: 'Subir logo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Subir banner' })).toBeVisible();
+
+  // Y la previsualización sigue llevando a ellos.
+  await expect(page.getByRole('button', { name: 'Poner logo y banner' })).toBeVisible();
+  await page.getByRole('button', { name: 'Poner logo y banner' }).click();
+  await expect(page.getByRole('button', { name: 'Subir logo' })).toBeInViewport();
 });

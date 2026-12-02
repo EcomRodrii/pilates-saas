@@ -63,6 +63,8 @@ const SOLO_MODO_A = new Set([
   // El mismo cajón cuando sube desde abajo (`desdeAbajo`): la ficha de la clase
   // del Calendario en el móvil.
   'animate-drawer-up-in', 'animate-drawer-up-out',
+  // El mismo cajón en su variante flotante (`flotante`): los formularios de crear/editar del panel.
+  'animate-drawer-flotante-in', 'animate-drawer-flotante-out',
   // `components/layout/whatsapp-fab.tsx` — botón flotante del panel.
   'animate-wa-fab-ring',
   // Icono de éxito del paso 'done' (diseño "Tentare Portal Reservas": anillo +

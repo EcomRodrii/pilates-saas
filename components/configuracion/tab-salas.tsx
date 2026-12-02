@@ -3,7 +3,9 @@
 import { AccionHerramienta } from '@/components/configuracion/shell/accion-herramienta';
 import { AyudaDelPaso } from '@/components/guia/ayuda-del-paso';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ColorInput, ColorSwatch, Field, btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
+import { ColorSwatch, Field, btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
+import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
+import { Campo, SelectorColor, Tarjeta, botonPrincipal, botonSecundario, campoCls } from '@/components/configuracion/tipo-clase/piezas';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useStudio } from '@/lib/studio-context';
@@ -377,102 +379,110 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
         </div>
       </div>
 
-      {/* Modal */}
-      <Dialog open={modal !== null} onOpenChange={open => !open && closeModal()}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-[15px] font-semibold text-foreground">
-              {modal === 'nueva' ? 'Nueva sala' : 'Editar sala'}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 mt-2">
-            <Field
-              label="Nombre de la sala"
-              description="Como la llamáis en el estudio. La verá el cliente al reservar."
+      {/* Formulario de sala: hoja flotante con tarjetas y vista previa, como el resto de formularios de Configuración. */}
+      <MarcoFormulario
+        open={modal !== null}
+        onClose={closeModal}
+        etiqueta={modal === 'nueva' ? 'Nueva sala' : 'Editar sala'}
+        miga="Salas"
+        titulo={modal === 'nueva' ? 'Nueva sala' : 'Editar sala'}
+        descripcion="Donde das la clase. Su aforo es el tope de reservas y su color la distingue en la agenda."
+        errorGuardar={errorGuardar}
+        atajo={modal === 'nueva' ? 'crearla' : 'guardar'}
+        onAtajo={() => { if (canGuardar && !guardando) void guardar(); }}
+        aside={
+          <section data-slot="card" className="rounded-2xl bg-card p-4 sm:p-5" aria-label="Vista previa">
+            <h3 className="mb-3 text-[13px] font-semibold leading-5 text-foreground">Así la verá tu cliente</h3>
+            <p className="mb-1.5 text-[12px] leading-4 text-muted-foreground">En la agenda</p>
+            <div
+              className="rounded-xl px-3 py-2"
+              style={{ backgroundColor: `color-mix(in srgb, ${form.color} 55%, #fff)`, borderLeft: `3px solid ${form.color}` }}
             >
-              <input
-                className={inputCls}
-                value={form.nombre}
-                onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
-                onKeyDown={e => { if (e.key === 'Enter' && canGuardar && !guardando) { e.preventDefault(); guardar(); } }}
-                placeholder="Ej: Sala Reformer"
-              />
-            </Field>
-            <Field
-              label="Capacidad (personas)"
-              description="Cuántas caben. Es el tope de reservas de cualquier clase en esta sala."
-            >
-              <input
-                className={inputCls}
-                type="number"
-                min={1}
-                max={200}
-                value={form.capacidad}
-                onChange={e => setForm(f => ({ ...f, capacidad: e.target.value }))}
-              />
-            </Field>
-            {/* Fuera de <Field>: ese wrapper solo asocia htmlFor/id con el
-                input cuando recibe EXACTAMENTE un hijo (useCampoAsociado,
-                components/ui/use-campo-asociado.ts) — un segundo hijo aquí
-                dentro rompía esa asociación en silencio (el e2e de
-                bajar-capacidad-de-sala.spec.ts dejó de encontrar el campo
-                por su etiqueta). */}
-            {form.capacidad !== '' && !capacidadValida && (
-              <p role="alert" className="text-xs text-destructive -mt-2.5">
-                Tiene que ser un número de al menos 1 persona.
+              <p className="truncate text-[13px] font-semibold leading-5 text-[#101010]">Clase de ejemplo</p>
+              <p className="truncate text-[12px] leading-4 text-[#303030]">
+                09:00 · {form.nombre.trim() || 'Tu sala'} · 0/{capacidadValida ? form.capacidad : '—'}
               </p>
-            )}
-            <Field
-              label="Color identificador"
-              description="Sirve para distinguirla de un vistazo en la agenda."
-            >
-              <ColorInput value={form.color} onChange={v => setForm(f => ({ ...f, color: v }))} />
-            </Field>
-            <Field
-              label="Imagen de la sala"
-              description="La app de tus clientes la usa como foto de las clases de esta sala cuyo tipo de clase no tenga foto propia (la del tipo de clase manda)."
-            >
-              <input
-                className={inputCls}
-                type="url"
-                inputMode="url"
-                placeholder="https://… o /por-defecto/clase-reformer.webp"
-                value={form.fotoUrl}
-                onChange={e => setForm(f => ({ ...f, fotoUrl: e.target.value }))}
+            </div>
+            <p className="mb-1.5 mt-4 text-[12px] leading-4 text-muted-foreground">Foto de las clases de esta sala</p>
+            {form.fotoUrl.trim() !== '' ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={form.fotoUrl.trim()}
+                alt=""
+                className="h-24 w-full rounded-xl object-cover"
+                onError={e => { e.currentTarget.style.opacity = '0'; }}
+                onLoad={e => { e.currentTarget.style.opacity = '1'; }}
               />
-              {form.fotoUrl.trim() !== '' && (
-                // Vista previa: una URL mal escrita se ve aquí y no en el móvil
-                // de una alumna.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={form.fotoUrl.trim()}
-                  alt=""
-                  className="mt-2 h-24 w-full rounded-lg object-cover border border-border"
-                  onError={e => { e.currentTarget.style.opacity = '0'; }}
-                  onLoad={e => { e.currentTarget.style.opacity = '1'; }}
-                />
-              )}
-            </Field>
-          </div>
-          {errorGuardar && (
-            <p role="alert" className="mt-3 text-[13px] text-destructive">
-              No se ha guardado. {errorGuardar}
-            </p>
-          )}
-          <div className="flex gap-2 mt-4">
-            <button className={cn(btnSecondary, 'flex-1 justify-center')} onClick={closeModal} disabled={guardando}>
+            ) : (
+              <div className="flex h-24 w-full items-center justify-center rounded-xl border border-dashed border-border bg-[var(--pn-superficie-2,var(--muted))] text-[12px] text-muted-foreground">
+                Sin foto
+              </div>
+            )}
+          </section>
+        }
+        pie={
+          <>
+            <button className={cn(botonSecundario, 'sm:flex-none')} onClick={closeModal} disabled={guardando}>
               Cancelar
             </button>
             <button
-              className={cn(btnPrimary, 'flex-1 justify-center')}
+              className={cn(botonPrincipal, 'sm:flex-none')}
               onClick={() => guardar()}
               disabled={!canGuardar || guardando}
             >
               {guardando ? 'Guardando…' : modal === 'nueva' ? 'Crear sala' : 'Guardar cambios'}
             </button>
-          </div>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <Tarjeta>
+          <Campo label="Nombre de la sala" ayuda="Como la llamáis en el estudio. La verá el cliente al reservar.">
+            <input
+              className={campoCls}
+              value={form.nombre}
+              onChange={e => setForm(f => ({ ...f, nombre: e.target.value }))}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing && canGuardar && !guardando) { e.preventDefault(); guardar(); } }}
+              placeholder="Ej: Sala Reformer"
+              autoFocus={modal === 'nueva'}
+            />
+          </Campo>
+          <Campo
+            label="Capacidad (personas)"
+            ayuda="Cuántas caben. Es el tope de reservas de cualquier clase en esta sala."
+            error={form.capacidad !== '' && !capacidadValida ? 'Tiene que ser un número de al menos 1 persona.' : null}
+          >
+            <input
+              className={campoCls}
+              type="number"
+              min={1}
+              max={200}
+              value={form.capacidad}
+              onChange={e => setForm(f => ({ ...f, capacidad: e.target.value }))}
+              aria-label="Capacidad (personas)"
+            />
+          </Campo>
+        </Tarjeta>
+        <Tarjeta titulo="Color identificador" descripcion="Sirve para distinguirla de un vistazo en la agenda.">
+          <SelectorColor
+            value={form.color}
+            onChange={v => setForm(f => ({ ...f, color: v }))}
+            paleta={COLORES_SALA}
+            usos={c => salas.filter(x => x.color.toLowerCase() === c.toLowerCase() && x.id !== editId).length}
+            etiqueta="Color de la sala"
+          />
+        </Tarjeta>
+        <Tarjeta titulo="Imagen de la sala" descripcion="La app de tus clientes la usa como foto de las clases de esta sala cuyo tipo de clase no tenga foto propia (la del tipo de clase manda).">
+          <input
+            className={campoCls}
+            type="url"
+            inputMode="url"
+            placeholder="https://… o /por-defecto/clase-reformer.webp"
+            aria-label="Imagen de la sala"
+            value={form.fotoUrl}
+            onChange={e => setForm(f => ({ ...f, fotoUrl: e.target.value }))}
+          />
+        </Tarjeta>
+      </MarcoFormulario>
 
       {/* Modal avería */}
       <Dialog open={averiaModal} onOpenChange={open => !open && setAveriaModal(false)}>
