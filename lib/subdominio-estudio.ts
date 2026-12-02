@@ -5,9 +5,8 @@
 //
 // Un subdominio solo funciona si además está dado de alta como dominio en
 // Vercel (de ahí sale su certificado): el DNS comodín por sí solo no basta.
+import { LEGAL } from './legal-info.ts';
 import { RESERVADAS, motivoSlugInvalido } from './slug.ts';
-
-const ORIGEN_APP = 'https://www.tentare.app';
 
 /** Nombres del dominio que no son de ningún estudio (web, panel, API, correo). */
 const SUBDOMINIOS_PROPIOS = new Set([
@@ -23,6 +22,6 @@ export function destinoDeSubdominio(hostname: string, pathname: string): string 
   // Verificaciones de dominio y apps: se contestan en el propio host.
   if (pathname.startsWith('/.well-known/')) return null;
 
-  if (pathname.startsWith('/portal/')) return `${ORIGEN_APP}${pathname}`;
-  return `${ORIGEN_APP}/portal/${slug}${pathname === '/' ? '' : pathname}`;
+  if (pathname.startsWith('/portal/')) return `${LEGAL.url}${pathname}`;
+  return `${LEGAL.url}/portal/${slug}${pathname === '/' ? '' : pathname}`;
 }
