@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-host';
+import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -54,6 +55,14 @@ import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-h
 const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)';
 
 export function proxy(req: NextRequest) {
+  // `<slug>.tentare.app`: dirección corta de la app de un estudio.
+  const app = destinoDeSubdominio(req.nextUrl.hostname, req.nextUrl.pathname);
+  if (app) {
+    const destino = new URL(app);
+    destino.search = req.nextUrl.search;
+    return NextResponse.redirect(destino);
+  }
+
   // Mientras se prepara un sitio de documentación independiente, el host docs
   // muestra el centro de ayuda que ya existe en la app. La URL pública queda en
   // la raíz de docs.tentare.app, sin enseñar la landing comercial.
