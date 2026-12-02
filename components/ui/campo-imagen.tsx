@@ -180,7 +180,7 @@ export function CampoImagen({
         </div>
       )}
 
-      {error && <span className="text-[11px] text-destructive block mt-1">{error}</span>}
+      {error && <span role="alert" className="text-[11px] text-destructive block mt-1">{error}</span>}
       {ayuda}
     </div>
   );

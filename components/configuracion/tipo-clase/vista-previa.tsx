@@ -61,7 +61,7 @@ export function VistaPrevia({ form, fotoUrl, logoUrl, bannerNuevo, esNueva, onEd
       <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <p className="text-[12px] leading-4 text-muted-foreground">
           {esNueva
-            ? 'Tu logo y tu propio banner los subes al crearla, con «Editar».'
+            ? 'Tu logo lo subes al crearla, con «Editar». El banner, ya aquí.'
             : 'Arriba, en el horario. Abajo, al abrir la clase.'}
         </p>
         {onEditarImagenes && (
