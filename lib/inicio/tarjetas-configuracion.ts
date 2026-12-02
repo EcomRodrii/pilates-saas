@@ -52,7 +52,7 @@ export function tarjetasDeConfiguracion(ruta: RutaPuestaEnMarcha): TarjetaInicio
       tarjetas.push({
         id: 'reglas',
         titulo: 'Decide cómo se reserva y se cancela',
-        texto: 'Con cuánta antelación se reserva, qué pasa si la clase se llena y hasta cuándo se cancela gratis.',
+        texto: 'Con cuánta antelación se reserva, qué pasa si la clase se llena y hasta cuándo se cancela gratis. Se marca sola al cambiar alguna regla; si te valen las de serie, pulsa la × de la tarjeta.',
         estado: revisadas === reglas.length ? 'hecha' : 'pendiente',
         boton: BOTON_DE_REGLAS,
         tareas: { hechas: revisadas, total: reglas.length },

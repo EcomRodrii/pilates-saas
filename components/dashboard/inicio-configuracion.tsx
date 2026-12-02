@@ -68,7 +68,8 @@ function Tarjeta({ t, i, columna, onCompartir, onSaltar }: {
           <button
             type="button"
             onClick={onSaltar}
-            aria-label={`Saltar: ${t.titulo}`}
+            aria-label={t.id === 'reglas' ? 'Dar por revisadas las reglas de serie' : `Saltar: ${t.titulo}`}
+            title={t.id === 'reglas' ? 'Me valen las reglas de serie' : undefined}
             className="ic-cerrar absolute right-2 top-2 z-10 inline-flex size-6 items-center justify-center rounded-full bg-white/80 text-[#1b1b1b]/70 shadow-[0_2px_8px_#0000001f] backdrop-blur-[8px] focus-visible:outline-2 focus-visible:outline-ring"
           >
             <X size={14} aria-hidden="true" />
