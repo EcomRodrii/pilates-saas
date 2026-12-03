@@ -412,6 +412,8 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
 // eso no basta — necesita saber si guardó ANTES de que le enseñemos el dato. Las
 // escrituras de ese tipo devuelven `ResultadoEscritura` y quien llama decide.
 const ESCRITURA_OK: ResultadoEscritura = { ok: true };
+const MENSAJE_CORREO_EN_OTRA_FICHA = 'Ese correo ya está en otra ficha: búscala en Clientes por el correo. Si es la que se creó vacía al entrar en la app, deja esta sin correo y únelas desde el aviso de arriba.';
+const MENSAJE_RESERVA_CAMBIADA = 'Esta reserva ya había cambiado. Recarga la página para ver cómo está.';
 
 /**
  * El cuerpo de error de una ruta propia (`/api/...`), con el 409 pegado.
@@ -2029,6 +2031,12 @@ export async function dbUpdateSocio(id: string, changes: Partial<Socio>): Promis
   // Solo cambió el NIF: ya está guardado, y un UPDATE vacío sería un error.
   if (Object.keys(db).length === 0) return ESCRITURA_OK;
   const { error } = await supabase.from('socios').update(db).eq('id', id);
+  // Correo que ya está en otra ficha: no es una avería y tiene salida, así que se dice cuál y no va a Sentry. Pasa sobre
+  // todo con la ficha vacía que nace cuando la clienta entra en la app con un correo que la suya no tenía.
+  if (error?.code === '23505' && /uq_socios_studio_email/i.test(error.message)) {
+    console.error('[dbUpdateSocio]', error);
+    return { ok: false, error: MENSAJE_CORREO_EN_OTRA_FICHA };
+  }
   return error ? falloEscritura('[dbUpdateSocio]', error) : ESCRITURA_OK;
 }
 
@@ -3387,6 +3395,12 @@ export async function dbUpdateReserva(
   const { data, error } = await query.select('id');
   if (error) return falloEscritura('[dbUpdateReserva]', error);
   if (!data?.length) {
+    // Con estado esperado, lo normal es que la pantalla esté atrasada (el barrido ya la marcó, o lo hizo otra persona):
+    // no es falta de permiso ni avería.
+    if (estadoEsperado) {
+      const { data: ahora } = await supabase.from('reservas').select('estado').eq('id', id).maybeSingle();
+      if (ahora && ahora.estado !== estadoEsperado) return { ok: false, error: MENSAJE_RESERVA_CAMBIADA };
+    }
     // `code: '42501'` para que `mensajeDeFalloAlGuardar` diga "no tienes
     // permiso" en vez de un genérico: la causa abrumadoramente más probable de
     // 0 filas aquí es la RLS (una instructora sobre una clase que no es suya)
