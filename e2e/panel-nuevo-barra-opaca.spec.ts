@@ -98,7 +98,7 @@ test.describe('capturas', () => {
           await abrir(page, ruta, w, h, oscuro);
           // Cargada de verdad: la barra pintada y ni un esqueleto (una captura gris no vale).
           await expect(page.locator('[data-panel-topbar]')).toBeVisible({ timeout: 300_000 });
-          await page.waitForFunction(() => !document.querySelector('.animate-pulse'), null, { timeout: 180_000 });
+          await page.waitForFunction(() => !document.querySelector('.animate-pulse:not([data-en-vivo])'), null, { timeout: 180_000 });
           await page.waitForTimeout(800);
           await page.mouse.move(w / 2, h / 2);
           // Se baja con la rueda sobre el contenido: lo que sube pasa por debajo de la barra.

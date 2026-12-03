@@ -539,7 +539,7 @@ export async function ir(page: Page, ruta: string) {
   // solo cuesta.
   await page.waitForSelector('#panel-portal-host', { state: 'attached', timeout: 20_000 }).catch(() => {});
   await page
-    .waitForFunction(() => !document.querySelector('.animate-pulse'), null, { timeout: 5_000 })
+    .waitForFunction(() => !document.querySelector('.animate-pulse:not([data-en-vivo])'), null, { timeout: 5_000 })
     .catch(() => {});
   // ⚠️ Y a que termine la animación de ENTRADA de la pantalla. `.panel-page-in`
   // hace un fundido de opacidad, y medir a mitad devuelve colores que no son de
