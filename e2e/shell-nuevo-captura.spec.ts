@@ -28,7 +28,7 @@ async function preparar(page: Page, shellNuevo: boolean) {
  */
 async function listo(page: Page) {
   await page.locator('aside[data-panel-menu]').waitFor({ state: 'attached', timeout: 300_000 });
-  await page.waitForFunction(() => !document.querySelector('.animate-pulse'), null, { timeout: 120_000 }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('.animate-pulse:not([data-en-vivo])'), null, { timeout: 120_000 }).catch(() => {});
   await page.waitForTimeout(600);
 }
 
@@ -59,7 +59,7 @@ test('a sangre — 1440 oscuro', async ({ page }) => {
   await ir(page, 'dashboard');
   await listo(page);
   await expect(page.locator('.panel-app.dark')).toHaveCount(1, { timeout: 60_000 });
-  await page.waitForFunction(() => !document.querySelector('.animate-pulse'), null, { timeout: 120_000 });
+  await page.waitForFunction(() => !document.querySelector('.animate-pulse:not([data-en-vivo])'), null, { timeout: 120_000 });
   await page.screenshot({ path: 'test-results/shell-sangre-1440-oscuro.png' });
 });
 

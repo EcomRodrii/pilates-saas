@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { esJwtCaducado, esSesionAnonimaInesperada, decidirRecuperacionJwt, VENTANA_ANTIBUCLE_MS } from './recuperar-sesion.ts';
+import { esJwtCaducado, esSesionAnonimaInesperada, esFalloDeSesion, decidirRecuperacionJwt, VENTANA_ANTIBUCLE_MS } from './recuperar-sesion.ts';
 
 // A-3 (auditoría 20-ago): tabla de verdad de la recuperación de sesión.
 
@@ -94,4 +94,11 @@ test('una recarga vieja no cuenta: pasada la ventana se vuelve a recargar con no
     }),
     'recargar',
   );
+});
+
+test('fallo de sesión: JWT caducado o petición anónima; un permiso denegado a quien sí tiene sesión, o un timeout, no', () => {
+  assert.equal(esFalloDeSesion({ code: 'PGRST303', message: 'JWT expired' }), true);
+  assert.equal(esFalloDeSesion({ code: '42501', message: 'permission denied for table suscripciones', hint: 'GRANT SELECT ON public.suscripciones TO anon;' }), true);
+  assert.equal(esFalloDeSesion({ code: '42501', message: 'permission denied for table suscripciones', hint: 'GRANT SELECT ON public.suscripciones TO authenticated;' }), false);
+  assert.equal(esFalloDeSesion({ code: '57014', message: 'canceling statement due to statement timeout' }), false);
 });
