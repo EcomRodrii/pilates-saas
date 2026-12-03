@@ -47,6 +47,11 @@ export function esSesionAnonimaInesperada(error: unknown): boolean {
   return code === '42501' && /\bto anon\b/i.test(hint);
 }
 
+/** La petición murió porque la sesión no iba o había caducado: se recupera la sesión, no es un fallo de la base. */
+export function esFalloDeSesion(error: unknown): boolean {
+  return esJwtCaducado(error) || esSesionAnonimaInesperada(error);
+}
+
 /**
  * ¿El error al refrescar la sesión es pasajero? (6-oct-2026: «recordar sesión
  * funciona a veces sí, a veces no»). Lo es si no hubo respuesta (sin red, el

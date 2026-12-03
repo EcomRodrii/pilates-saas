@@ -209,6 +209,10 @@ function useSubmenuALaVista(bloque: React.RefObject<HTMLDivElement | null>, abie
   }, [bloque, abierto]);
 }
 
+// Con las vistas en el menú, las pestañas de la pantalla están ocultas (`data-vistas-en-menu`): el paso del tutorial que
+// las señala tiene que encontrar aquí el mismo nombre (el foco usa el primero que se vea). Sin esto, «no se encontró».
+const TOUR_DE_LAS_VISTAS: Record<string, string> = { '/cobros': 'cobros-secciones', '/clientas': 'clientas-interesadas' };
+
 /**
  * Un módulo del menú a sangre con vistas (`lib/nav-submenus.ts`): su fila de siempre, un chevron que gira y debajo la lista
 
@@ -240,7 +244,7 @@ const NavItemAcordeon = memo(function NavItemAcordeon({ item, rol, puedeVer, nue
   const idLista = `sub-${item.href.replace(/\W/g, '')}`;
   return (
     <div
-      ref={bloque} className="relative" data-acordeon={item.href}
+      ref={bloque} className="relative" data-acordeon={item.href} data-tour={TOUR_DE_LAS_VISTAS[item.href]}
       onFocus={e => { if (e.target.matches(':focus-visible')) setConFoco(true); }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setConFoco(false); }}
     >

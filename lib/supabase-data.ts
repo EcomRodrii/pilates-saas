@@ -4,7 +4,7 @@ import type { FilaCobrada } from '@/lib/billing/export-cobrado';
 import { paginarTodo } from '@/lib/paginar-todo';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
 import { unaVez } from '@/lib/una-vez';
-import { esJwtCaducado, esSesionAnonimaInesperada } from '@/lib/recuperar-sesion';
+import { esFalloDeSesion } from '@/lib/recuperar-sesion';
 import { mapLimit } from '@/lib/concurrency';
 import { supabase } from '@/lib/db/supabase';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
@@ -250,6 +250,11 @@ export async function fetchAllRows<T>(
       // compañía) — mismo filtro que ya usa reportDbError() más abajo.
       // (M-11: el reintento de 504 transitorios vive en paginar-todo.ts.)
       if (esErrorDeRedCliente(error)) return;
+      // Sesión caducada o perdida: misma recuperación que reportDbError (en servidor no hay recuperador y sí va a Sentry).
+      if (esFalloDeSesion(error) && jwtCaducadoListener) {
+        try { jwtCaducadoListener({ recargable: false }); } catch { /* nunca romper la lectura */ }
+        return;
+      }
       capturarMensaje('fetchAllRows: fallo leyendo una página', 'error', {
         tags: { area: 'supabase-data', tabla },
         extra: { studioId, desde, error: error.message, reintentado },
@@ -368,7 +373,7 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
   // JAVASCRIPT-NEXTJS-29: mismo camino de recuperación que el JWT caducado —
   // ver el comentario de `esSesionAnonimaInesperada`, que es la otra forma en
   // que "la sesión murió sin que la pestaña se enterase a tiempo" se presenta.
-  if ((esJwtCaducado(error) || esSesionAnonimaInesperada(error)) && jwtCaducadoListener) {
+  if (esFalloDeSesion(error) && jwtCaducadoListener) {
     try {
       jwtCaducadoListener({ recargable: opts?.recargaTrasSesion === true });
     } catch {
