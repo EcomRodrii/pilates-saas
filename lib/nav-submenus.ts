@@ -50,6 +50,7 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
   ],
   '/cobros': [
     { href: '/cobros?tab=deudas', label: 'Quién me debe', porDefecto: true },
+    { href: '/cobros?tab=mes', label: 'Mes a mes' },
     { href: '/cobros?tab=cobrado', label: 'Cobrado' },
     { href: '/cobros?tab=facturas', label: 'Facturas' },
     { href: '/cobros?tab=historial', label: 'Historial', puede: puedeVerAuditoriaFinanciera },

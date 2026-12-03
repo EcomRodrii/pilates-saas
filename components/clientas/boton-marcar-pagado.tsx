@@ -14,19 +14,23 @@ import { euros } from '@/lib/clientas/euros';
 import { cn } from '@/lib/utils';
 import type { MetodoCobro } from '@/lib/types';
 
-export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className }: {
+export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className, reciboIds, sinNada = null }: {
   socioId: string;
   nombre: string;
   hoyISO: string;
   /** Solo cuando hay algo que contar: no se ha cobrado, o falta la factura o el plan. */
   onError: (texto: string) => void;
   className?: string;
+  /** Limita lo que se marca a estos recibos (la vista de un mes). */
+  reciboIds?: string[];
+  /** Qué enseñar cuando no hay nada que marcar todavía. */
+  sinNada?: React.ReactNode;
 }) {
   const { recibos, cobrarRecibosDeUnaClienta } = useStudio();
   const [abierto, setAbierto] = useState(false);
   const [cobrando, setCobrando] = useState(false);
-  const suyos = recibosPorMarcar(recibos, socioId, hoyISO);
-  if (suyos.length === 0) return null;
+  const suyos = recibosPorMarcar(recibos, socioId, hoyISO).filter((r) => !reciboIds || reciboIds.includes(r.id));
+  if (suyos.length === 0) return sinNada;
   const total = suyos.reduce((t, r) => t + r.importe, 0);
 
   async function cobrar(metodo: MetodoCobro) {

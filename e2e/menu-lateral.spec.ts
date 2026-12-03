@@ -17,9 +17,9 @@ const menu = (page: Page) => page.locator('aside[data-panel-menu]');
 const ancho = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--sidebar-w').trim());
 
 test('abierto: filas de 30 px a 12 px del borde, sin hueco, y en una vista solo se rellena la vista', async ({ page }) => {
-  await abrir(page, 'cobros?tab=cobrado');
+  await abrir(page, 'cobros?tab=mes');
   const fila = menu(page).getByRole('link', { name: 'Cobros', exact: true });
-  const vista = menu(page).locator('[data-acordeon="/cobros"]').getByRole('link', { name: 'Cobrado' });
+  const vista = menu(page).locator('[data-acordeon="/cobros"]').getByRole('link', { name: 'Mes a mes' });
   await expect(vista).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
   await page.waitForTimeout(900);
   const c = (await fila.boundingBox())!;
@@ -72,7 +72,7 @@ test('⌘B pliega a 60 px; con el ratón salen la tarjeta de vistas y el rótulo
 
   await cobros.hover();
   const tarjeta = page.locator('[data-menu-flotante="tarjeta"]');
-  await expect(tarjeta.getByRole('link')).toHaveText(['Cobros', 'Cobrado', 'Facturas', 'Historial']);
+  await expect(tarjeta.getByRole('link')).toHaveText(['Cobros', 'Mes a mes', 'Cobrado', 'Facturas', 'Historial']);
   await page.waitForTimeout(400);
   expect(Math.round((await tarjeta.boundingBox())!.x)).toBe(65);
   await page.screenshot({ path: 'test-results/menu-tarjeta.png' });
@@ -98,12 +98,16 @@ test('⌘B pliega a 60 px; con el ratón salen la tarjeta de vistas y el rótulo
   await page.keyboard.press('ArrowRight');
   await expect(tarjeta.getByRole('link', { name: 'Cobros' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
+  await expect(tarjeta.getByRole('link', { name: 'Mes a mes' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
   await expect(tarjeta.getByRole('link', { name: 'Cobrado' })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(cobros).toBeFocused();
   await expect(tarjeta).toHaveCount(0);
   await page.keyboard.press('ArrowRight');
   await expect(tarjeta.getByRole('link', { name: 'Cobros' })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(tarjeta.getByRole('link', { name: 'Mes a mes' })).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(tarjeta.getByRole('link', { name: 'Cobrado' })).toBeFocused();
   await page.keyboard.press('Enter');
