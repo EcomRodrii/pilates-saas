@@ -73,6 +73,7 @@ import { BOTON_BORDE, BOTON_MENU, PestanasVivas } from '@/components/dashboard/v
 import { GraficaAltas } from '@/components/dashboard/grafica-altas';
 import { CifrasClientas, type CifraClientas } from '@/components/clientas/cifras-clientas';
 import { AvisoSinCorreo } from '@/components/clientas/aviso-sin-correo';
+import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { FichasPorUnir } from '@/components/clientas/fichas-por-unir';
 import { resumenSinCorreo } from '@/lib/clientas/sin-correo';
 
@@ -1987,6 +1988,7 @@ export default function Socios() {
                       <span className="flex flex-wrap gap-1">
                         {f.aviso && <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} />}
                         {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} />}
+                        {mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} />}
                       </span>
                     </td>
                     {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
@@ -2054,6 +2056,8 @@ export default function Socios() {
                       </span>
                     </span>
                   </Link>
+                  {/* Fuera del enlace: un botón no puede ir dentro de él. */}
+                  {!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} className="mb-2.5 ml-[60px]" />}
                 </li>
               );
             })}
