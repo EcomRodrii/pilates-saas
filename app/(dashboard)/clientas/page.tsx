@@ -1988,7 +1988,7 @@ export default function Socios() {
                       <span className="flex flex-wrap gap-1">
                         {f.aviso && <PastillaAviso aviso={f.aviso} atendido={f.atendido} ella={trato(s.genero).ella} />}
                         {f.seguimiento && hoyISO && <PastillaSeguimiento titulo={f.seguimiento.titulo} atrasado={(f.seguimiento.venceEl ?? hoyISO) < hoyISO} />}
-                        {mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onAviso={setErrorFila} />}
+                        {mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} />}
                       </span>
                     </td>
                     {COLUMNAS_EXTRA.filter((c) => columnasExtra.includes(c.id)).map((c) => (
@@ -2057,7 +2057,7 @@ export default function Socios() {
                     </span>
                   </Link>
                   {/* Fuera del enlace: un botón no puede ir dentro de él. */}
-                  {!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onAviso={setErrorFila} className="mb-2.5 ml-[60px]" />}
+                  {!seleccionando && mueveDinero && hoyISO && <BotonMarcarPagado socioId={s.id} nombre={`${s.nombre} ${s.apellidos}`.trim()} hoyISO={hoyISO} onError={setErrorFila} className="mb-2.5 ml-[60px]" />}
                 </li>
               );
             })}

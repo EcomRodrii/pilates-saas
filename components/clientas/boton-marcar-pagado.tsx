@@ -14,12 +14,12 @@ import { euros } from '@/lib/clientas/euros';
 import { cn } from '@/lib/utils';
 import type { MetodoCobro } from '@/lib/types';
 
-export function BotonMarcarPagado({ socioId, nombre, hoyISO, onAviso, className }: {
+export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className }: {
   socioId: string;
   nombre: string;
   hoyISO: string;
   /** Solo cuando hay algo que contar: no se ha cobrado, o falta la factura o el plan. */
-  onAviso: (texto: string) => void;
+  onError: (texto: string) => void;
   className?: string;
 }) {
   const { recibos, cobrarRecibosDeUnaClienta } = useStudio();
@@ -34,9 +34,9 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onAviso, className 
     const desenlaces = await cobrarRecibosDeUnaClienta(suyos.map((r) => r.id), metodo);
     setCobrando(false);
     const mal = desenlaces.find((d) => !esCobroConfirmado(d));
-    if (mal) { onAviso(`${nombre}: ${mal.error ?? 'no se ha podido marcar el cobro.'}`); return; }
+    if (mal) { onError(`${nombre}: ${mal.error ?? 'no se ha podido marcar el cobro.'}`); return; }
     const resumen = resumenDeLote(desenlaces);
-    if (resumen.sinFactura || resumen.sinRenovar) onAviso(`${nombre}: ${textoLoteCobrado(resumen)}`);
+    if (resumen.sinFactura || resumen.sinRenovar) onError(`${nombre}: ${textoLoteCobrado(resumen)}`);
   }
 
   return (
