@@ -121,6 +121,8 @@ export function avisoDeClienta(
   veDinero: boolean,
 ): AvisoClienta | null {
   const c = delCentro.get(socioId);
-  if (c && (!c.dinero || veDinero)) return c;
+  // El Centro de Control se calcula dos veces al día: su aviso de dinero se queda puesto aunque ya se haya cobrado (y sirve
+  // también para riesgos que aún no son deuda). En la fila, «Recibo sin cobrar» solo si hoy hay un recibo suyo vencido.
+  if (c && (!c.dinero || (veDinero && deCobro.has(socioId)))) return c;
   return veDinero ? deCobro.get(socioId) ?? null : null;
 }
