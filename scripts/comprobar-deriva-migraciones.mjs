@@ -86,6 +86,11 @@ const ACEPTADAS = {
     'marca_e_iva',
     'res1_reservar_plaza_respeta_limite_y_solape',
     'studios_gestoria_email',
+    // Verificado en producción el 2026-12-03: la función `dar_plaza_fija_con_cupo` ya cuenta personas únicas (sin
+    // EXECUTE para anon ni authenticated), y `studios.pedir_valoracion_por_email` existe (boolean not null default
+    // true, con UPDATE para authenticated). Falta solo su nombre en el registro.
+    'plaza_fija_aforo_por_clienta',
+    'studios_pedir_valoracion_por_email',
   ],
 }
 
