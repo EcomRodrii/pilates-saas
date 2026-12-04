@@ -16,6 +16,16 @@ const MIGRACION_VIVA = readdirSync(DIR_MIGRACIONES)
 assert.ok(MIGRACION_VIVA, 'ninguna migración define public.evaluar_reserva');
 const MIGRACION = readFileSync(new URL(MIGRACION_VIVA, DIR_MIGRACIONES), 'utf8');
 const SIN_COMENTARIOS = MIGRACION.replace(/--.*$/gm, '');
+// El envoltorio atómico del máximo diario vive en SU migración: evaluar_reserva se ha vuelto a definir después (máximo
+// mensual, 20261203100000) y la vigente ya no es la misma.
+const MIGRACION_WRAPPER_NOMBRE = readdirSync(DIR_MIGRACIONES)
+  .filter((f) => f.endsWith('.sql'))
+  .sort()
+  .reverse()
+  .find((f) => readFileSync(new URL(f, DIR_MIGRACIONES), 'utf8').includes('create or replace function public.reservar_plaza_con_max_diario'));
+assert.ok(MIGRACION_WRAPPER_NOMBRE, 'ninguna migración define public.reservar_plaza_con_max_diario');
+const MIGRACION_WRAPPER = readFileSync(new URL(MIGRACION_WRAPPER_NOMBRE, DIR_MIGRACIONES), 'utf8');
+const WRAPPER_SIN_COMENTARIOS = MIGRACION_WRAPPER.replace(/--.*$/gm, '');
 const CUERPO = SIN_COMENTARIOS.slice(SIN_COMENTARIOS.indexOf('create or replace function public.evaluar_reserva'), SIN_COMENTARIOS.indexOf('revoke all on function public.evaluar_reserva'));
 
 /** Los miembros del tipo `CodigoReserva` (los tipos no existen en ejecución). */
@@ -65,10 +75,11 @@ test('⚠️ comprueba en el MISMO orden que reservar_plaza (el primer rechazo t
 test('usa las MISMAS funciones auxiliares que reservar_plaza: la paridad no depende de copiar su lógica', () => {
   for (const f of [
     'fecha_en_cierre', 'socio_tiene_impago', 'socio_tiene_entitlement_activo', 'aforo_efectivo',
-    'socio_tiene_conflicto_horario', 'calcular_excede_limite_semanal', 'elegir_bono_consumible', 'plan_cubre_tipo_clase',
+    'socio_tiene_conflicto_horario', 'calcular_excede_limite_semanal', 'calcular_excede_limite_mensual', 'elegir_bono_consumible', 'plan_cubre_tipo_clase',
   ]) assert.match(CUERPO, new RegExp(`public\\.${f}\\(`), `no usa ${f}`);
   // Y el tope semanal solo se mira al confirmar, como en reservar_plaza.
-  assert.match(CUERPO, /if v_estado = 'CONFIRMADA' then\s+select ce\.excede_total/);
+  // Y el máximo MENSUAL va justo antes, también solo al confirmar: ninguna recuperación lo paga.
+  assert.match(CUERPO, /if v_estado = 'CONFIRMADA' then\s+if public\.calcular_excede_limite_mensual\(p_studio_id, p_socio_id, v_tipo_clase_id, v_inicio\) then\s+return jsonb_build_object\('puede', false, 'codigo', 'limite-mensual', 'detalle', 'LIMITE_MENSUAL'\);\s+end if;\s+select ce\.excede_total/);
   // El solape, solo al confirmar o dejar pendiente (no en la lista de espera).
   assert.match(CUERPO, /if v_estado in \('CONFIRMADA', 'PENDIENTE_APROBACION'\)/);
 });
@@ -91,17 +102,17 @@ test('el máximo diario es un gate opcional y cuenta el día del estudio en la e
 });
 
 test('la RPC pública conserva el lock hasta insertar y está cerrada a anon/authenticated', () => {
-  const inicio = SIN_COMENTARIOS.indexOf('create or replace function public.reservar_plaza_con_max_diario');
-  const fin = SIN_COMENTARIOS.indexOf('revoke all on function public.reservar_plaza_con_max_diario', inicio);
+  const inicio = WRAPPER_SIN_COMENTARIOS.indexOf('create or replace function public.reservar_plaza_con_max_diario');
+  const fin = WRAPPER_SIN_COMENTARIOS.indexOf('revoke all on function public.reservar_plaza_con_max_diario', inicio);
   assert.ok(inicio >= 0 && fin > inicio, 'no se encontró la definición y revocación de la RPC pública');
-  const wrapper = SIN_COMENTARIOS.slice(inicio, fin);
+  const wrapper = WRAPPER_SIN_COMENTARIOS.slice(inicio, fin);
   assert.match(wrapper, /perform pg_advisory_xact_lock\(hashtext\(p_studio_id \|\| ':' \|\| p_socio_id\)\)/);
   assert.match(wrapper, /'aplicar_max_por_dia', true/);
   assert.match(wrapper, /return query select \* from public\.reservar_plaza\(/);
-  assert.match(MIGRACION, /revoke all on function public\.reservar_plaza_con_max_diario\([^;]+ from public, anon, authenticated;/);
-  assert.match(MIGRACION, /grant execute on function public\.reservar_plaza_con_max_diario\([^;]+ to service_role;/);
-  assert.match(MIGRACION, /has_function_privilege\('anon', 'public\.reservar_plaza_con_max_diario/);
-  assert.match(MIGRACION, /has_function_privilege\('authenticated', 'public\.reservar_plaza_con_max_diario/);
+  assert.match(MIGRACION_WRAPPER, /revoke all on function public\.reservar_plaza_con_max_diario\([^;]+ from public, anon, authenticated;/);
+  assert.match(MIGRACION_WRAPPER, /grant execute on function public\.reservar_plaza_con_max_diario\([^;]+ to service_role;/);
+  assert.match(MIGRACION_WRAPPER, /has_function_privilege\('anon', 'public\.reservar_plaza_con_max_diario/);
+  assert.match(MIGRACION_WRAPPER, /has_function_privilege\('authenticated', 'public\.reservar_plaza_con_max_diario/);
 });
 
 test('solo la reserva pública de la alumna usa el wrapper atómico y su rechazo se traduce', () => {

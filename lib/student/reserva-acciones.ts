@@ -44,6 +44,8 @@ export const ACCIONES_POR_CODIGO: Record<CodigoReserva, readonly TipoAccion[]> =
   // Topes de la cuota: no se arreglan comprando; el estudio decide si hace una excepción.
   'limite-semanal': ['elegir_otra_clase', 'contactar_estudio'],
   'limite-semanal-actividad': ['elegir_otra_clase', 'ver_clases_incluidas', 'contactar_estudio'],
+  // El mes se acaba el último día: otra clase del mes siguiente sí cabe; el estudio decide si hace una excepción.
+  'limite-mensual': ['elegir_otra_clase', 'contactar_estudio'],
   'max-simultaneas': ['ver_mis_reservas', 'elegir_otra_clase'],
   'max-por-dia': ['ver_mis_reservas', 'elegir_otra_clase'],
   // La clase.

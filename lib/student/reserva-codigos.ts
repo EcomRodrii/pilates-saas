@@ -30,6 +30,8 @@ export type CodigoReserva =
   // Cuota combinada (migr 20260907030553): ha gastado lo de ESA actividad, no
   // toda su cuota. Decirle «has llegado a tu tope» sería mentirle a medias.
   | 'limite-semanal-actividad'
+  // Máximo de clases al MES de una cuota mensual (migr 20261203100000).
+  | 'limite-mensual'
   | 'spot-ocupado'
   | 'spot-no-disponible'
   | 'sesion-no-encontrada'
@@ -78,7 +80,7 @@ export type CodigoReserva =
  * «me ha pasado algo que no sé nombrar», y eso sí hay que reportarlo.
  */
 const CODIGOS_DE_NEGOCIO: ReadonlySet<string> = new Set<CodigoReserva>([
-  'ya-reservada', 'conflicto-horario', 'aforo-lleno', 'limite-semanal', 'limite-semanal-actividad',
+  'ya-reservada', 'conflicto-horario', 'aforo-lleno', 'limite-semanal', 'limite-semanal-actividad', 'limite-mensual',
   'spot-ocupado', 'spot-no-disponible', 'sesion-no-encontrada', 'no-autorizado',
   'clase-cancelada', 'clase-ya-empezada', 'fuera-ventana-minima', 'fuera-ventana-maxima',
   'sin-plan', 'bono-no-cubre', 'max-simultaneas', 'max-por-dia', 'necesita-autorizacion',
@@ -222,6 +224,7 @@ function desenlaceDeRechazo(codigo: string | undefined, mensaje: string | undefi
     // tabla y `esRechazoConocido` no pueden divergir en silencio.
     case 'limite-semanal':
     case 'limite-semanal-actividad':
+    case 'limite-mensual':
     case 'spot-no-disponible':
     case 'sin-plan':
     case 'bono-no-cubre':

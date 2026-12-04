@@ -464,6 +464,7 @@ export interface RowPlanesTarifa {
   validez_dias: number | null;
   // migr 0079.
   limite_semanal: number | null;
+  limite_mensual: number | null;
   // migr 20260819202520.
   oferta_hasta: string | null;
   // migr 20260907031555.
@@ -5414,6 +5415,7 @@ export type PlanesTarifaInsert = {
   activo?: boolean | null | null;
   validez_dias?: number | null | null;
   limite_semanal?: number | null | null;
+  limite_mensual?: number | null | null;
   oferta_hasta?: string | null | null;
   periodicidad_meses?: number | null | null;
   matricula?: number | null | null;
@@ -5435,6 +5437,7 @@ export type PlanesTarifaUpdate = {
   activo?: boolean | null | null;
   validez_dias?: number | null | null;
   limite_semanal?: number | null | null;
+  limite_mensual?: number | null | null;
   oferta_hasta?: string | null | null;
   periodicidad_meses?: number | null | null;
   matricula?: number | null | null;

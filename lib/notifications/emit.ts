@@ -126,7 +126,7 @@ export async function emitirReservaAbandonada(
 // clase ya ha empezado", esta es "no aceptaste la plaza liberada a tiempo").
 export async function emitirReservaCancelada(
   admin: SupabaseClient,
-  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' },
+  p: { studioId: string; sesionId: string; socioId: string; reservaId: string; motivo?: 'rechazada' | 'expirada' | 'oferta_caducada' | 'plaza_ya_ocupada' | 'clase_ya_empezada' | 'clase_cancelada' | 'limite_semanal_propio' | 'limite_mensual_propio' | 'conflicto_horario_propio' | 'sin_entitlement_propio' },
 ): Promise<void> {
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
@@ -156,6 +156,8 @@ export async function emitirReservaCancelada(
                 // puede reservar otra clase que sí le quepa, así que aquí NO
                 // se menciona ninguna recuperación (no se le compensa: ver
                 // supabase-data-admin.ts, aceptarOfertaListaEspera).
+                : p.motivo === 'limite_mensual_propio'
+                  ? ' Ya habías alcanzado el máximo de clases de tu cuota para este mes, así que no hemos podido confirmarte esta plaza. Una recuperación no cuenta para este máximo.'
                 : p.motivo === 'limite_semanal_propio'
                   ? ' Ya habías alcanzado el máximo de clases de tu plan para esta semana, así que no hemos podido confirmarte esta plaza. El resto de tu cuota sigue disponible.'
                   : p.motivo === 'conflicto_horario_propio'
