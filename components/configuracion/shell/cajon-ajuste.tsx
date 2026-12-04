@@ -173,7 +173,7 @@ export function CajonAjuste({
           >
             {tarjeta.titulo}
           </h2>
-          <button type="button" onClick={pedirCerrar} aria-label="Cerrar" className={`hidden md:flex ${sangre ? 'size-7 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-black/[0.06] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50' : BOTON}`}>
+          <button type="button" onClick={pedirCerrar} aria-label="Cerrar" className={`hidden md:flex ${sangre ? 'size-7 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-black/[0.06] dark:hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50' : BOTON}`}>
             <X size={18} aria-hidden />
           </button>
         </div>
