@@ -17,7 +17,7 @@ assert.ok(MIGRACION_VIVA, 'ninguna migración define public.evaluar_reserva');
 const MIGRACION = readFileSync(new URL(MIGRACION_VIVA, DIR_MIGRACIONES), 'utf8');
 const SIN_COMENTARIOS = MIGRACION.replace(/--.*$/gm, '');
 // El envoltorio atómico del máximo diario vive en SU migración: evaluar_reserva se ha vuelto a definir después (máximo
-// mensual, 20261203100000) y la vigente ya no es la misma.
+// mensual, 20261204231502) y la vigente ya no es la misma.
 const MIGRACION_WRAPPER_NOMBRE = readdirSync(DIR_MIGRACIONES)
   .filter((f) => f.endsWith('.sql'))
   .sort()

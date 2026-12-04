@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { MENSAJE_RESERVA_RPC } from './errores-rpc.ts';
 
-// Máximo de clases AL MES en las cuotas mensuales (migr 20261203100000). Guardianes sobre el fuente de lo que no se puede
+// Máximo de clases AL MES en las cuotas mensuales (migr 20261204231502). Guardianes sobre el fuente de lo que no se puede
 // invocar desde node:test; el comportamiento contra Postgres real vive en `supabase/tests/rls-limite-mensual.test.ts`.
 
 const leer = (ruta: string) => readFileSync(new URL(`../../${ruta}`, import.meta.url), 'utf8');

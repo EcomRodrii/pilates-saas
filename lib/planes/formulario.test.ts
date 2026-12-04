@@ -475,7 +475,7 @@ test('agruparTiposClase: sin grupos de 2+, todo va en «Otras»', () => {
   assert.equal(g[0].clave, '_otras');
 });
 
-// ── Máximo de clases al mes (migr 20261203100000) ──────────────────────────────────────────────────────────────
+// ── Máximo de clases al mes (migr 20261204231502) ──────────────────────────────────────────────────────────────
 test('máximo mensual: una cuota MENSUAL lo guarda y vuelve igual al editarla', () => {
   const d = formularioAPlan(form({ nombre: 'Mensual', precio: '60', tipo: 'MENSUAL', limiteMensual: '4' }));
   assert.equal(d.limiteMensual, 4);

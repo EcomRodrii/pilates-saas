@@ -1,4 +1,4 @@
--- El rechazo por el máximo mensual de la cuota (20261203100000) también se apunta como intento fallido de reserva
+-- El rechazo por el máximo mensual de la cuota (20261204231502) también se apunta como intento fallido de reserva
 -- («quiere más clases de las que su cuota le da» es una señal de venta, igual que el semanal). El insert del
 -- servidor va sin `await` a propósito, así que un motivo que el CHECK no conoce se perdería EN SILENCIO.
 --

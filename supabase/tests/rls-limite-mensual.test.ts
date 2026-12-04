@@ -1,4 +1,4 @@
-// Máximo de clases AL MES en las cuotas mensuales (migración 20261203100000), contra una base de datos real.
+// Máximo de clases AL MES en las cuotas mensuales (migración 20261204231502), contra una base de datos real.
 //
 // Decisiones del fundador que fijan estos tests: el mes es el NATURAL en hora de Madrid, una recuperación NO paga lo que
 // pasa del tope mensual, y el mensual se combina con el semanal (los dos opcionales). Las cuatro funciones que deciden

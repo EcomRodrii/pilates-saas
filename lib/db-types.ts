@@ -480,7 +480,7 @@ export interface RowPlanesTarifa {
   es_prueba: boolean | null;
   // migr 20261121100000.
   archivado_en: string | null;
-  // migr 20261203100000.
+  // migr 20261204231502.
   limite_mensual: number | null;
 }
 

@@ -1,4 +1,4 @@
-// «Este mes» de una cuota con máximo mensual (migr 20261203100000): cuántas clases le cuentan de las que incluye. Puro y
+// «Este mes» de una cuota con máximo mensual (migr 20261204231502): cuántas clases le cuentan de las que incluye. Puro y
 // sin `@/` (lo prueba `node --test`); lo usa `/api/public/mis-bonos` con las reservas que lee de la base.
 //
 // ⚠️ La MISMA cuenta que el tope de verdad (`calcular_excede_limite_mensual`), para que la pantalla no diga «te quedan
