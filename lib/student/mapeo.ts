@@ -171,6 +171,7 @@ export interface PlanMin {
   tiposClaseIds?: string[];
   /** Clases por semana que permite (una cuota «2 clases/semana»). `null` = sin tope. */
   limiteSemanal?: number | null;
+  limiteMensual?: number | null;
   /** Topes por actividad (`plan_tipos_clase.limite_semanal`), por id de tipo. `null` = ese tipo sin tope. Lo cuelga
       `hidratarTiposDePlanes` en el payload público junto a `tiposClaseIds`. */
   limitePorTipo?: Record<string, number | null>;
@@ -250,6 +251,7 @@ export function bonoDeSuscripcion(
     // prometer «no pagas nada hoy» con un bono que no cubre esa clase.
     tiposClaseIds: plan?.tiposClaseIds,
     limiteSemanal: plan?.limiteSemanal ?? null,
+    limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
     tipoPlan,
     sesionesDelPlan: delPlan,

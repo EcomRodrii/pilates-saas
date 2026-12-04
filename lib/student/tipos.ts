@@ -263,6 +263,8 @@ export interface Bono {
   tiposClaseIds?: string[];
   /** Clases por semana que permite su plan (una cuota «2 clases/semana»). `null`/ausente = sin tope. */
   limiteSemanal?: number | null;
+  /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
+  limiteMensual?: number | null;
   /**
    * Topes por actividad de su plan (`plan_tipos_clase.limite_semanal`), por id de tipo de clase. Solo los de verdad
    * (> 0): un tipo sin tope no aparece. Vacío/ausente = sin topes por actividad.

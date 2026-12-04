@@ -3,6 +3,7 @@
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { MovimientoBonoVista } from '@/lib/student/movimientos-bono';
 import type { SemanaCuota } from '@/lib/student/semana-cuota';
+import type { MesCuota } from '@/lib/student/mes-cuota';
 
 // Lo que Bonos pide aparte del payload (`POST /api/public/mis-bonos`): los movimientos de un bono y «esta semana» de su
 // cuota. ⚠️ LANZA si la respuesta no es buena o no tiene la forma esperada, como `getMisDerechos`: la tarjeta pinta su
@@ -16,7 +17,11 @@ export interface MovimientosVista {
   desde: string | null;
 }
 
-export interface SemanaVista extends SemanaCuota { suscripcionId: string; desde: string; hasta: string }
+export interface SemanaVista extends SemanaCuota {
+  suscripcionId: string; desde: string; hasta: string;
+  /** Ausente en un servidor anterior al máximo mensual: se trata como «sin máximo al mes». */
+  mes?: MesCuota | null;
+}
 
 export interface DetalleBonos { movimientos: MovimientosVista | null; semanas: SemanaVista[] }
 
