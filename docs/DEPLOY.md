@@ -173,5 +173,14 @@ Todas son claves de **servidor** (sin `NEXT_PUBLIC_`), así que se leen en runti
 - **Crons** (`vercel.json`): protegidos con `CRON_SECRET` (header
   `Authorization: Bearer <CRON_SECRET>`). Incluye el semanal de riesgo de
   concentración por instructor (`/api/cron/dependency-risk`).
+- **Reproceso Stripe Connect**: Vercel llama `GET /api/stripe/webhook` cada
+  15 minutos, solo en production deployments. Vercel Cron se autentica con
+  `CRON_SECRET`; los disparadores internos existentes siguen autenticados con
+  `SUPABASE_CRON_SECRET`. Son secretos independientes para no rotar ni romper
+  otras tareas programadas. Si falta el secreto correspondiente, la ruta falla
+  cerrado y envía un evento de error a Sentry. El handler emite otro evento
+  agrupable cuando un reproceso falla; el
+  proyecto debe tener una regla de alertas para `tipo:reproceso-webhook-fallido`
+  y `tipo:reproceso-webhook-config`.
 - **Google Calendar**: `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (+ secreto de servidor).
 - **OAuth state**: `OAUTH_STATE_SECRET` (firma el `state` de los OAuth).
