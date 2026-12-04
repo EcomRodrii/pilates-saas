@@ -6652,6 +6652,15 @@ export async function cancelarCitaPublica(params: {
 // fila de la socia a su usuario de auth la primera vez (claim), igual que el
 // equipo con instructores.
 
+// Una ficha BORRADA no es la ficha de nadie: ni se entra en ella ni retiene la
+// cuenta. Hay un índice único (auth_user_id, studio_id), así que antes de unir la
+// cuenta a una ficha viva hay que soltarla de la borrada.
+async function soltarFichasBorradas(authUserId: string, studioId: string) {
+  const { error } = await getSupabaseAdmin()!.from('socios').update({ auth_user_id: null })
+    .eq('auth_user_id', authUserId).eq('studio_id', studioId).not('borrado_en', 'is', null);
+  if (error) throw new Error(error.message);
+}
+
 export async function resolverSociaAutenticada(slug: string, authUserId: string, email: string) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
@@ -6669,7 +6678,7 @@ export async function resolverSociaAutenticada(slug: string, authUserId: string,
     // pantallas sin pedir nada; leerla del catálogo habría disparado el payload
     // completo en las que hoy no lo necesitan.
     .from('socios').select('id, nombre, apellidos, email, foto_url')
-    .eq('auth_user_id', authUserId).eq('studio_id', studio.id).maybeSingle();
+    .eq('auth_user_id', authUserId).eq('studio_id', studio.id).is('borrado_en', null).maybeSingle();
   if (linked) {
     // ⚠️ El email de la ficha se REALINEA con el del JWT cuando difieren.
     //
@@ -6700,8 +6709,9 @@ export async function resolverSociaAutenticada(slug: string, authUserId: string,
     // verificado, pero `%` y `_` son caracteres legales en la parte local de un
     // email, así que el patrón se escapa igual — la defensa no puede depender
     // de qué valida el proveedor de identidad.
-    .ilike('email', escaparLike(email.trim())).eq('studio_id', studio.id).is('auth_user_id', null).maybeSingle();
+    .ilike('email', escaparLike(email.trim())).eq('studio_id', studio.id).is('auth_user_id', null).is('borrado_en', null).maybeSingle();
   if (!claimable) return null;
+  await soltarFichasBorradas(authUserId, studio.id);
   await admin.from('socios').update({ auth_user_id: authUserId }).eq('id', claimable.id);
   // Sus conversaciones vuelven a ser suyas. Si borró su cuenta y vuelve con
   // otra, su fila SOCIO de cada hilo se quedó con la cuenta a NULL (FK ON DELETE
@@ -6840,7 +6850,7 @@ export async function socioAutenticado(authUserId: string, studioId: string): Pr
   if (!admin) return null;
   const { data } = await admin
     .from('socios').select('id')
-    .eq('auth_user_id', authUserId).eq('studio_id', studioId).maybeSingle();
+    .eq('auth_user_id', authUserId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
   return data?.id ?? null;
 }
 
@@ -7110,6 +7120,7 @@ export async function registrarSociaPublica(params: {
   if (params.authUserId) {
     const yaSocia = await socioAutenticado(params.authUserId, params.studioId);
     if (yaSocia) return { ok: true as const, socioId: yaSocia };
+    await soltarFichasBorradas(params.authUserId, params.studioId);
   }
 
   // El referido solo es válido si existe una socia con ese id en el estudio.
@@ -7143,6 +7154,7 @@ export async function registrarSociaPublica(params: {
     // fantasma ARBITRARIA del estudio y le reasigna el bono ya cobrado.
     .ilike('email', escaparLike(params.email))
     .is('auth_user_id', null)
+    .is('borrado_en', null)
     .limit(1);
   const fantasma = fantasmas?.[0];
   if (fantasma) {
