@@ -58,7 +58,12 @@ export function cuotaConTope(c: Pick<Bono, 'limiteSemanal' | 'limitePorTipo'>): 
  * Lo que «Lo tuyo» dice de la cuota sin la cuenta de la semana: «2 clases a la semana», «con máximo por actividad» o
  * «sin máximo semanal». Lo dice también la tarjeta de Perfil (6-oct-2026): una sola frase para la misma cuota.
  */
-export function topeDeCuota(c: Pick<Bono, 'limiteSemanal' | 'limitePorTipo'>): string {
+/** ¿La cuota tiene máximo AL MES? (Su cuenta, «Este mes», va aparte de la de la semana.) */
+export function cuotaConTopeMensual(c: Pick<Bono, 'limiteMensual'>): boolean {
+  return (c.limiteMensual ?? 0) > 0;
+}
+
+export function topeDeCuota(c: Pick<Bono, 'limiteSemanal' | 'limiteMensual' | 'limitePorTipo'>): string {
   return textoTopes(c, {}) ?? (cuotaConTope(c) ? 'con máximo por actividad' : 'sin máximo semanal');
 }
 

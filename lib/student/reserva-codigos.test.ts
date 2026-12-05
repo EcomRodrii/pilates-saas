@@ -47,6 +47,7 @@ test('cada código del servidor cae en su estado del diseño', () => {
     ['spot-ocupado', 'full'],
     ['no-autorizado', 'session-expired'],
     ['limite-semanal', 'error'],
+    ['limite-mensual', 'error'],
     ['spot-no-disponible', 'error'],
     ['sesion-no-encontrada', 'error'],
     ['error', 'error'],

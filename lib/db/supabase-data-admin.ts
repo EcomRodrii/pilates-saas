@@ -2695,7 +2695,9 @@ type MotivoIntentoFallido =
   // Y el tope de clases al día (studios.reserva_max_por_dia). El mismo CHECK lo
   // amplía 20260930215029, que de paso vuelve a meter SIN_ENTITLEMENT: la
   // restricción viva lo había perdido y esas filas no se guardaban.
-  | 'MAX_POR_DIA';
+  | 'MAX_POR_DIA'
+  // Máximo de clases al mes de la cuota mensual: el CHECK lo amplía 20261203100100.
+  | 'LIMITE_MENSUAL';
 
 function registrarIntentoFallido(admin: SupabaseClient, params: {
   studioId: string; socioId: string; sesionId?: string | null; tipoClaseId?: string | null; motivo: MotivoIntentoFallido;
@@ -3162,6 +3164,10 @@ export async function crearReservaPublica(params: {
     // `includes` en el orden de siempre le pondría el mensaje del techo general
     // —«has llegado a tu tope»— a alguien a quien todavía le quedan clases de
     // la otra actividad de su cuota.
+    if (esCodigoReserva(error.message, 'LIMITE_MENSUAL')) {
+      registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_MENSUAL' });
+      return { error: 'Has alcanzado el máximo de clases por mes de tu cuota' as const, codigo: 'limite-mensual' as const };
+    }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL_ACTIVIDAD')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_SEMANAL_ACTIVIDAD' });
       return { error: 'Ya has hecho todas las clases de esta actividad que incluye tu cuota esta semana' as const, codigo: 'limite-semanal-actividad' as const };
@@ -3633,6 +3639,7 @@ export async function reservarPlazaTrasPagoPublico(params: {
     const RECHAZOS_DE_NEGOCIO: [string, string][] = [
       // `LIMITE_SEMANAL_ACTIVIDAD` antes que `LIMITE_SEMANAL`: el primero
       // contiene al segundo como subcadena y un `includes` los confundiría.
+      ['LIMITE_MENSUAL', 'ha llegado al máximo de clases del mes de su cuota'],
       ['LIMITE_SEMANAL_ACTIVIDAD', 'ha llegado al máximo semanal de esa actividad'],
       ['LIMITE_SEMANAL', 'ha llegado al máximo de clases de la semana'],
       ['ESTUDIO_CERRADO', 'el estudio está cerrado ese día'],
@@ -4104,6 +4111,9 @@ export async function resolverReservaPendiente(params: {
     // reservar_plaza). La excepción revierte todo, así que la reserva SIGUE
     // pendiente de aprobación — el mensaje se lo dice a quien aprueba para que
     // decida, en vez de dejarle un error críptico.
+    if (esCodigoReserva(error.message, 'LIMITE_MENSUAL')) {
+      return { error: 'La socia ya alcanzó el máximo de clases del mes de su cuota (una recuperación no lo paga). La reserva sigue pendiente: libera una clase de ese mes o recházala.' };
+    }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL_ACTIVIDAD')) {
       return { error: 'La socia ya hizo todas las clases de esa actividad que incluye su cuota esta semana, y no tiene recuperaciones. La reserva sigue pendiente: libera una de esa actividad o recházala.' };
     }
@@ -4326,14 +4336,15 @@ export async function aceptarOfertaListaEspera(params: {
   // D-2 (auditoría 22-sep): SIN_ENTITLEMENT entra en el mismo bucket — el
   // bono/plan se agotó o venció mientras la oferta estaba abierta, es SU
   // plan, no un fallo del estudio.
-  if (resultado === 'LIMITE_SEMANAL' || resultado === 'LIMITE_SEMANAL_ACTIVIDAD' || resultado === 'CONFLICTO_HORARIO' || resultado === 'SIN_ENTITLEMENT') {
+  if (resultado === 'LIMITE_SEMANAL' || resultado === 'LIMITE_SEMANAL_ACTIVIDAD' || resultado === 'LIMITE_MENSUAL' || resultado === 'CONFLICTO_HORARIO' || resultado === 'SIN_ENTITLEMENT') {
     if (sesionId) {
       const { emitirReservaCancelada } = await import('@/lib/notifications/emit');
       await emitirReservaCancelada(admin, {
         studioId: params.studioId, sesionId, socioId: params.socioId, reservaId: params.reservaId,
         motivo: resultado === 'CONFLICTO_HORARIO' ? 'conflicto_horario_propio'
           : resultado === 'SIN_ENTITLEMENT' ? 'sin_entitlement_propio'
-            : 'limite_semanal_propio',
+            : resultado === 'LIMITE_MENSUAL' ? 'limite_mensual_propio'
+              : 'limite_semanal_propio',
       });
       // La RPC ha cancelado su reserva y la plaza que tenía reservada está libre,
       // pero no la ofrece a nadie: sin esto la siguiente de la cola esperaba hasta

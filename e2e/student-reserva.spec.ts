@@ -95,6 +95,21 @@ test.describe('Student PWA · reservar', () => {
     await expect(page.getByRole('button', { name: 'Ver opciones' })).toHaveCount(0);
   });
 
+  test('el máximo de clases al MES de la cuota tampoco ofrece comprar, y lo dice con su motivo', async ({ page }) => {
+    let intentos = 0;
+    const mensaje = 'Has alcanzado el máximo de clases por mes de tu cuota';
+    await page.route('**/api/public/reserva', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      intentos += 1;
+      return r.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ error: mensaje, codigo: 'limite-mensual' }) });
+    });
+    await abrirHoja(page);
+    await expect(page.getByText(mensaje)).toBeVisible({ timeout: 30_000 });
+    expect(intentos, 'la reserva no llegó a intentarse: el test no prueba nada').toBeGreaterThan(0);
+    await expect(page.getByText('Reserva confirmada')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ver opciones' })).toHaveCount(0);
+  });
+
   test('solape con otra clase suya → conflict, con su copy propio', async ({ page }) => {
     await servidorResponde(page, { error: 'Ya tienes otra clase a esa hora', codigo: 'conflicto-horario' }, 400);
     await abrirHoja(page);

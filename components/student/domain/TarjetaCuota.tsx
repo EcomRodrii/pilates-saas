@@ -5,7 +5,7 @@ import type { Bono, Pago, PlazaFijaVista } from '@/lib/student/tipos';
 import { textoTopes } from '@/lib/student/saldo-bono';
 import { etiquetaPagos } from '@/lib/student/bonos-vista';
 import { resumenClaseFija, textoRenovacionCuota } from '@/lib/student/mi-plan-vista';
-import { SemanaCuota } from '@/components/student/domain/SemanaCuota';
+import { MesCuota, SemanaCuota } from '@/components/student/domain/SemanaCuota';
 import { Icono } from '@/components/student/ui/Icono';
 import { euros } from '@/lib/student/formato';
 
@@ -52,6 +52,7 @@ export function TarjetaCuota({ slug, cuota, pagos, fijas, nombresTipo, hoy, href
         {!conTope && <p className="t-meta" style={{ margin: '3px 0 0' }}>{topes ?? 'Sin máximo semanal'}</p>}
       </div>
       {conTope && <SemanaCuota slug={slug} suscripcionId={cuota.id} nombresTipo={nombresTipo} />}
+      {(cuota.limiteMensual ?? 0) > 0 && <MesCuota slug={slug} suscripcionId={cuota.id} />}
       {debe?.aviso
         ? <p className="t-meta" data-testid="cuota-vigencia" style={{ margin: 0 }}>{debe.concepto} · {euros(debe.importe)}. {debe.aviso}</p>
         : debe

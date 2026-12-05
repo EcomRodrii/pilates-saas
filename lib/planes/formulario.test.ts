@@ -62,7 +62,7 @@ test('los espacios se limpian y una descripción vacía es null, no ""', () => {
 test('editar y volver a guardar sin tocar nada no cambia el plan', () => {
   const guardado = {
     id: 'plan-1', studioId: 's-1', nombre: 'Bono 10 clases', descripcion: 'Diez sesiones',
-    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null,
+    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null, limiteMensual: null,
     tiposClaseIds: ['tc-1'], activo: true, ofertaHasta: null,
     periodicidadMeses: 1, matricula: 0,
     // Como `ofertaHasta`: se emiten siempre (es lo que permite APAGAR la
@@ -473,4 +473,45 @@ test('agruparTiposClase: sin grupos de 2+, todo va en «Otras»', () => {
   const g = agruparTiposClase([{ id: '1', nombre: 'Yoga' }, { id: '2', nombre: 'Taller' }]);
   assert.equal(g.length, 1);
   assert.equal(g[0].clave, '_otras');
+});
+
+// ── Máximo de clases al mes (migr 20261204231502) ──────────────────────────────────────────────────────────────
+test('máximo mensual: una cuota MENSUAL lo guarda y vuelve igual al editarla', () => {
+  const d = formularioAPlan(form({ nombre: 'Mensual', precio: '60', tipo: 'MENSUAL', limiteMensual: '4' }));
+  assert.equal(d.limiteMensual, 4);
+  assert.equal(d.limiteSemanal, null, 'el mensual no toca el semanal: son independientes');
+  const f = planAFormulario({ ...d, id: 'p1', studioId: 's1' } as never);
+  assert.equal(f.limiteMensual, '4');
+});
+
+test('máximo mensual: se combina con el semanal (los dos opcionales)', () => {
+  const d = formularioAPlan(form({ nombre: 'Mensual', precio: '60', tipo: 'MENSUAL', limiteSemanal: '2', limiteMensual: '4' }));
+  assert.equal(d.limiteSemanal, 2);
+  assert.equal(d.limiteMensual, 4);
+  const sin = formularioAPlan(form({ nombre: 'Mensual', precio: '60', tipo: 'MENSUAL' }));
+  assert.equal(sin.limiteMensual, null);
+});
+
+test('⚠️ máximo mensual: un bono o una clase suelta NUNCA lo guardan (la base lo rechaza con un CHECK)', () => {
+  // Pasar de cuota a bono dejando el campo escrito no puede acabar en la columna.
+  for (const tipo of ['BONO', 'PUNTUAL'] as const) {
+    const d = formularioAPlan(form({ nombre: 'X', precio: '10', tipo, sesiones: '5', limiteMensual: '4' }));
+    assert.equal(d.limiteMensual, null, tipo);
+  }
+});
+
+test('máximo mensual: 0, negativo o texto no se guardan como «sin máximo» en silencio', () => {
+  for (const malo of ['0', '-3', 'abc']) {
+    assert.ok(erroresPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: malo })).limiteMensual, malo);
+  }
+  assert.equal(erroresPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '' })).limiteMensual, undefined);
+  assert.equal(erroresPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '4' })).limiteMensual, undefined);
+  // En un bono el campo no está en pantalla: un valor suelto no puede impedir guardar.
+  assert.equal(erroresPlan(form({ nombre: 'B', precio: '10', tipo: 'BONO', sesiones: '5', limiteMensual: '0' })).limiteMensual, undefined);
+});
+
+test('máximo mensual: las condiciones del plan lo dicen', () => {
+  const l = resumenCondicionesPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '4' }));
+  assert.ok(l.includes('Máximo 4 clases por mes'), l.join(' | '));
+  assert.ok(resumenCondicionesPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '1' })).includes('Máximo 1 clase por mes'));
 });

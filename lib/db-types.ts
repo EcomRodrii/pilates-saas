@@ -480,6 +480,8 @@ export interface RowPlanesTarifa {
   es_prueba: boolean | null;
   // migr 20261121100000.
   archivado_en: string | null;
+  // migr 20261204231502.
+  limite_mensual: number | null;
 }
 
 export interface RowPostsComunidad {
@@ -5422,6 +5424,7 @@ export type PlanesTarifaInsert = {
   matricula_gratis_usados?: number | null | null;
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
+  limite_mensual?: number | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5443,6 +5446,7 @@ export type PlanesTarifaUpdate = {
   matricula_gratis_usados?: number | null | null;
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
+  limite_mensual?: number | null | null;
 }
 
 export type PostsComunidadInsert = {
