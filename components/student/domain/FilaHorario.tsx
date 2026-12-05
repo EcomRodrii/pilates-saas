@@ -15,28 +15,30 @@ import { CaraInstructora } from '@/components/student/domain/InstructorCard';
  * La fila de una clase en el HORARIO, copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): la foto de la
  * clase a la izquierda, el nombre, «08:00 · 50 min» con su reloj, la sala y la instructora con su cara; a la derecha, el
  * chip de plazas (`EstadoDeClase`: en curso, terminada o «se abre…» cuando toca) y la flecha. Toda la fila lleva a la
- * ficha, que es donde se reserva. Inicio y Calendario siguen con `ClassCard`.
+ * ficha. Cuando la clase se reserva sin pagar nada hoy (`accionDeFila`), en lugar de la flecha va «Reservar», que abre
+ * la MISMA hoja que la ficha (5-dic-2026: reservar en dos toques). Inicio y Calendario siguen con `ClassCard`.
  *
  * La foto es la de la clase (`fotoUrl`: la del tipo, la de su sala o la de por defecto de su disciplina), como en la
  * maqueta: antes solo se ponía la foto PROPIA y las demás filas salían con una inicial.
  */
-export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true }: {
+export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar }: {
   clase: Clase; instructora?: Instructora; estado: Disponibilidad; temporal: EstadoTemporal;
   delay?: number;
   /** Con su animación de entrada. Solo las primeras filas: una cascada de 40 tardaba más de 2 s en quedarse quieta. */
   entrada?: boolean;
+  /** Solo cuando se puede ofrecer el atajo; sin él, la flecha. */
+  onReservar?: () => void;
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
   return (
-    <Link
-      href={href('/reservar/' + clase.id)}
-      transitionTypes={TRANSICION_ADELANTE}
+    // Un botón dentro de un `<a>` no es válido: la tarjeta es un `div` y el enlace se ESTIRA sobre ella (`::after`).
+    <div
       className={'card card--tap fila-horario' + (entrada ? ' a-up' : '')}
       data-testid="fila-horario"
       data-clase={clase.id}
       style={{
-        display: 'flex', alignItems: 'stretch', gap: 12, padding: 8, animationDelay: entrada ? delay + 'ms' : undefined, color: 'var(--foreground)',
+        position: 'relative', display: 'flex', alignItems: 'stretch', gap: 12, padding: 8, animationDelay: entrada ? delay + 'ms' : undefined, color: 'var(--foreground)',
         borderColor: suya ? 'var(--accent)' : undefined, borderWidth: suya ? 1.5 : 1,
       }}
     >
@@ -46,7 +48,12 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
           <span data-testid="logo-clase" style={{ position: 'absolute', right: 5, bottom: 5, width: 20, height: 20, borderRadius: 6, background: 'url(' + clase.logoUrl + ') center/cover', border: '1px solid var(--card)' }} />
         )}
       </span>
-      <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, padding: '4px 0' }}>
+      <Link
+        href={href('/reservar/' + clase.id)}
+        transitionTypes={TRANSICION_ADELANTE}
+        className="fila-horario__enlace"
+        style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 3, padding: '4px 0', color: 'inherit' }}
+      >
         <span className="fila-horario__nombre" style={{ fontSize: 'var(--t-body)', fontWeight: 800, lineHeight: 1.2 }}>{clase.nombre}</span>
         <span className="t-meta t-num" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           <Icono nombre="reloj" tamano={14} />{clase.hora} · {temporal === 'en-curso' ? `hasta ${horaFin(clase.hora, clase.duracionMin)}` : `${clase.duracionMin} min`}
@@ -55,12 +62,18 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
           {instructora && <CaraInstructora i={instructora} lado={18} />}
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{[clase.sala, instructora?.nombre].filter(Boolean).join(' · ')}</span>
         </span>
-      </span>
-      <span style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between', padding: '4px 4px 4px 0' }}>
+      </Link>
+      <span className="fila-horario__derecha" style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', justifyContent: 'space-between', padding: '4px 4px 4px 0' }}>
         {/* En curso, solo el chip: la hora de fin va en la línea de la hora (a la derecha se comía la instructora). */}
         <EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />
-        <span aria-hidden className="flecha-fila"><Icono nombre="chevron-derecha" tamano={18} /></span>
+        {onReservar ? (
+          <button type="button" className="btn btn--primary btn--sm" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
+            Reservar
+          </button>
+        ) : (
+          <span aria-hidden className="flecha-fila"><Icono nombre="chevron-derecha" tamano={18} /></span>
+        )}
       </span>
-    </Link>
+    </div>
   );
 }

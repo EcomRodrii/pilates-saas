@@ -11,9 +11,16 @@ import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { getBonos, getClasesFrescas, getInstructoras, getReservas } from '@/lib/student/datos';
 import { getFavoritos } from '@/lib/student/favoritos';
-import { disponibilidad } from '@/lib/student/maquina-reserva';
+import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { addDias, hoyISO } from '@/lib/student/formato';
-import { estadoTemporalDeFila } from '@/lib/student/fila-horario';
+import { accionDeFila, cerradaPorAntelacion, estadoTemporalDeFila, topeSemanalLleno } from '@/lib/student/fila-horario';
+import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
+import { seReservaSinPagar } from '@/lib/student/como-se-paga';
+import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
+import { useHojaReserva } from '@/lib/student/use-hoja-reserva';
+import { useOnline } from '@/lib/student/useOnline';
+import { HojaReserva } from '@/components/student/domain/HojaReserva';
+import type { Clase } from '@/lib/student/tipos';
 import {
   avisoDeSalto, DIAS_TIRA_MIN, diasConClases, diasConReserva, diasDeLaTira, filtrarHorario, leerFiltrosGuardados, primerDiaConClases, salasDelHorario, type Franja,
 } from '@/lib/student/horario-dias';
@@ -139,6 +146,16 @@ export default function HorarioPage() {
   // ── La hoja de reserva de la fila (P12): la MISMA que la ficha ──
   // La clase elegida se busca en los datos VIVOS (aforo en vivo incluido); si desaparece, la hoja pinta la última
   // conocida con «ya no está en el horario» y no deja confirmar.
+  const { online } = useOnline();
+  const [elegida, setElegida] = useState<Clase | null>(null);
+  // Las que acaba de reservar desde aquí: sin botón hasta que los datos digan «reservada». Ni optimismo ni un segundo
+  // toque sobre la misma fila mientras se releen.
+  const [recien, setRecien] = useState<ReadonlySet<string>>(() => new Set());
+  const trasReservar = useCallback(async () => {
+    if (elegida) setRecien((r) => new Set(r).add(elegida.id));
+    await refrescar();
+  }, [elegida, refrescar]);
+  const hoja = useHojaReserva({ slug: estudio.slug, studioId: estudio.id, online, onCambio: trasReservar });
   const hoy = hoyISO();
   // La tira llega hasta la última clase publicada (mínimo dos semanas): con 14 fijos no se veía el mes siguiente.
   const diasTira = useMemo(() => (data ? diasDeLaTira(data.clases, hoy) : DIAS_TIRA_MIN), [data, hoy]);
@@ -193,6 +210,10 @@ export default function HorarioPage() {
   })();
 
   const filtrosActivos = (filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? 1 : 0) + (franja !== 'todo' ? 1 : 0) + (salaVisible ? 1 : 0) + (consulta ? 1 : 0);
+
+  const claseViva = elegida ? data?.clases.find((c) => c.id === elegida.id) ?? null : null;
+  const dispElegida = claseViva && data ? disponibilidad(claseViva, data.reservas, estudio.soportaListaEspera) : 'disponible';
+  const temporalElegida = claseViva ? estadoTemporalDeFila(claseViva, dispElegida, ahoraMs) : null;
 
   return (
     // Copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): sin la barra del estudio; volver, «Reservar»
@@ -265,13 +286,24 @@ export default function HorarioPage() {
           ) : (
             lista.map((c, i) => {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
+              const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
+              const bono = bonoParaClase(data.bonos, c.tipoClaseId);
+              const accion = accionDeFila({
+                disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada: cerradaPorAntelacion(c, ahoraMs),
+                salaConSitios: c.salaConSitios === true, requiereAprobacion: c.requiereAprobacion === true,
+                requiereAutorizacion: c.requiereAutorizacion === true,
+                aperturaSuave: etiquetaAperturaSuave(c.inicio, estudio.aperturaSuaveHasta) !== null,
+                online, relojListo: ahoraMs !== null, recienReservada: recien.has(c.id) && disp !== 'reservada',
+                topeLleno: topeSemanalLleno(c, bono, data.reservas, data.clases, hoy),
+              });
               return (
                 <FilaHorario
                   key={c.id}
                   clase={c}
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}
-                  temporal={estadoTemporalDeFila(c, disp, ahoraMs)}
+                  temporal={temporal}
+                  onReservar={accion === 'reservar' ? () => { setElegida(c); hoja.abrir(); } : undefined}
                   // Solo las seis primeras entran animadas, y seguidas (30 ms): lo que hay debajo de la pantalla no tiene que
                   // esperar su turno ni gastar fotogramas al hacer scroll.
                   entrada={i < 6}
@@ -339,6 +371,21 @@ export default function HorarioPage() {
           </button>
         </div>
       </Sheet>
+
+      {elegida && (
+        <HojaReserva
+          hoja={hoja}
+          clase={claseViva ?? elegida}
+          desaparecida={!claseViva}
+          instructora={data?.instructoras.find((x) => x.id === elegida.instructoraId)}
+          disp={dispElegida}
+          bono={claseViva && data ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
+          politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
+          yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}
+          contexto="fila"
+        />
+      )}
     </StudentShell>
   );
 }
