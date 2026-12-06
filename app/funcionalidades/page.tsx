@@ -64,7 +64,7 @@ const BLOQUES: Bloque[] = [
     icono: <CircleDollarSign size={15} strokeWidth={1.6} />,
     etiqueta: 'Cobros y facturas',
     titulo: 'Que el dinero entre y cuadre.',
-    texto: 'Bonos, cuotas y cobros con tarjeta o remesa SEPA, y una factura numerada por cada cobro que llega a tu gestoría sin que la emitas a mano.',
+    texto: 'Bonos y cuotas con límites por semana o mes, cobros con tarjeta o remesa SEPA y una factura numerada por cada cobro.',
     paths: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion'],
     escena: <EscenaCobros />,
   },

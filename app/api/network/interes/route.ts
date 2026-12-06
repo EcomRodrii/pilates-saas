@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
 
   if (!guardado && !puedeEnviar) {
     return NextResponse.json(
-      { error: 'No se ha podido registrar tu solicitud. Escríbenos a hola@tentare.app.' },
+      { error: 'No se ha podido registrar tu solicitud. Escríbenos a soporte@tentare.app.' },
       { status: 503 },
     );
   }

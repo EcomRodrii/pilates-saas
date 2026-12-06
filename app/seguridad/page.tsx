@@ -137,7 +137,7 @@ export default function SeguridadPage() {
             </ul>
           </Reveal>
           <p className="sec-dpa">
-            ¿Necesitas detalles para tu asesoría? Escríbenos a <a href="mailto:hola@tentare.app">hola@tentare.app</a>.
+            ¿Necesitas detalles para tu asesoría? Escríbenos a <a href="mailto:soporte@tentare.app">soporte@tentare.app</a>.
           </p>
         </div>
       </section>

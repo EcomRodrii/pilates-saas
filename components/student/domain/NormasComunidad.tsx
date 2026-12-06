@@ -13,7 +13,7 @@ import { aceptarNormasComunidad } from '@/lib/student/normas';
 // aceptan y el mismo envío se repite solo — el borrador no se pierde.
 
 /** Contacto de Tentare como desarrollador de la app (App Store 1.2). */
-export const CONTACTO_TENTARE = 'hola@tentare.app';
+export const CONTACTO_TENTARE = 'soporte@tentare.app';
 
 function ListaNormas() {
   return (

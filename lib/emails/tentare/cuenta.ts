@@ -231,28 +231,32 @@ export function correoCodigoAcceso(p: { codigo: string; minutos: number }): stri
   });
 }
 
-export function correoResumenSemanal(p: {
-  propietariaNombre: string;
+export function correoInformeMensual(p: {
+  propietariaNombre?: string;
   estudioNombre: string;
-  /** «4–10 de agosto». */
-  rangoTexto: string;
-  /** Solo presente si es > 0 (ver lib/decision/resumen-semanal-cron.ts). */
-  crecimientoPct?: number;
+  periodoTexto: string;
+  clases: number;
+  ingresos: string;
+  ocupacion: string;
+  dias: { cuando: string; que: string }[];
   /** /centro-de-control en el despliegue desde el que se manda. */
   urlCentroDeControl: string;
 }): string {
   return correoTentare({
-    preheader: `${p.estudioNombre}: nada urgente esta semana`,
-    antetitulo: `Semana del ${p.rangoTexto}`,
-    titular: 'Semana tranquila',
+    preheader: `${p.estudioNombre}: clases, ingresos y ocupación de ${p.periodoTexto}`,
+    antetitulo: `Informe mensual · ${p.periodoTexto}`,
+    titular: 'Así fue el mes en tu estudio',
     parrafos: [
-      `Hola ${p.propietariaNombre}, repasamos ${p.estudioNombre} cada día de la semana y no encontramos nada que mereciera interrumpirte. Sin sorpresas, sin nada pendiente de tu parte.`,
+      `${p.propietariaNombre ? `Hola ${p.propietariaNombre},` : 'Hola,'} aquí tienes el resumen de actividad de ${p.estudioNombre} durante ${p.periodoTexto.toLowerCase()}.`,
     ],
-    cifras: p.crecimientoPct !== undefined
-      ? [{ valor: `+${p.crecimientoPct} %`, etiqueta: 'Ingresos frente a la semana anterior' }]
-      : null,
+    agenda: { titulo: 'Clases y ocupación por día de la semana', filas: p.dias },
+    cifras: [
+      { valor: String(p.clases), etiqueta: 'Clases impartidas' },
+      { valor: p.ingresos, etiqueta: 'Ingresos netos cobrados' },
+      { valor: p.ocupacion, etiqueta: 'Ocupación global' },
+    ],
     boton: { href: p.urlCentroDeControl, texto: 'Abrir Centro de Control' },
-    nota: 'Es el único aviso que mandamos cuando una semana ha sido así de tranquila. Puedes desactivarlo desde Centro de Control.',
+    nota: 'Los ingresos son cobros recibidos menos devoluciones registradas. La ocupación cuenta plazas confirmadas o con asistencia en clases no canceladas. Este informe se envía una vez al mes.',
     motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
   });
 }
