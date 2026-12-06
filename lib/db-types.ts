@@ -4632,6 +4632,12 @@ export interface RowAvisosMargenGratis {
   avisado_en: string;
 }
 
+export interface RowResumenMensualEnvios {
+  studio_id: string;
+  mes: string;
+  enviado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -12815,6 +12821,18 @@ export type AvisosMargenGratisUpdate = {
   avisado_en?: string | null;
 }
 
+export type ResumenMensualEnviosInsert = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
+export type ResumenMensualEnviosUpdate = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14257,6 +14275,11 @@ export type Database = {
         Row: RowAvisosMargenGratis;
         Insert: AvisosMargenGratisInsert;
         Update: AvisosMargenGratisUpdate;
+      };
+      resumen_mensual_envios: {
+        Row: RowResumenMensualEnvios;
+        Insert: ResumenMensualEnviosInsert;
+        Update: ResumenMensualEnviosUpdate;
       };
     };
   };
