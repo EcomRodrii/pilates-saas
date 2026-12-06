@@ -11,6 +11,8 @@ create table if not exists public.resumen_mensual_envios (
 
 alter table public.resumen_mensual_envios enable row level security;
 revoke all on public.resumen_mensual_envios from public, anon, authenticated;
+create policy exige_doble_factor on public.resumen_mensual_envios as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 
 -- Retira el job semanal previo y programa el informe mensual el día 1 a las
 -- 09:15 UTC. El endpoint conserva su ruta y sigue validando SUPABASE_CRON_SECRET.
