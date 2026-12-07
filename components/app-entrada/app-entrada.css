@@ -1,0 +1,57 @@
+/* La casa de la app «Tentare»: explorar, mis estudios y perfil. Las variables de color son las de la app de la alumna. */
+.ae { min-height: 100dvh; background: var(--background); padding: calc(18px + var(--safe-top, 0px)) 0 calc(96px + var(--safe-bottom, 0px)); }
+.ae-col { max-width: 440px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px; }
+.ae-px { padding-inline: 18px; }
+.ae-cab { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ae-saludo { margin: 0; font-size: 13px; font-weight: 700; color: var(--muted-foreground); }
+.ae-titulo { margin: 2px 0 0; font-size: 30px; line-height: 1.08; letter-spacing: -.03em; font-weight: 800; }
+.ae-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; border: none; background: #222A33; color: #F7F4EE; font-weight: 800; font-size: 17px; }
+.ae-buscar { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(18, 22, 27, .07); }
+.ae-buscar input { flex: 1; min-width: 0; border: none; background: none; outline: none; font: inherit; font-size: 16px; color: inherit; }
+.ae-carril { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 18px 6px; scrollbar-width: none; scroll-padding-inline: 18px; }
+.ae-carril::-webkit-scrollbar { display: none; }
+.ae-carril > * { scroll-snap-align: start; flex: none; }
+.ae-disc { border: none; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 800; color: inherit; width: 72px; }
+.ae-disc span.img { width: 68px; height: 68px; border-radius: 50%; padding: 3px; border: 2px solid transparent; }
+.ae-disc span.img img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+.ae-disc[aria-pressed='true'] span.img { border-color: #963A62; }
+.ae-disc[aria-pressed='true'] { color: #963A62; }
+.ae-chip { border: 1.5px solid var(--border); background: var(--card); color: inherit; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; gap: 6px; }
+.ae-chip[aria-pressed='true'] { background: #222A33; border-color: #222A33; color: #F7F4EE; }
+.ae-h2 { margin: 0 0 10px; font-size: 19px; letter-spacing: -.02em; font-weight: 800; }
+.ae-clase { position: relative; width: 168px; height: 212px; border-radius: 20px; overflow: hidden; color: #fff; text-decoration: none; display: block; background: #222A33; }
+.ae-clase img, .ae-card .ae-foto img, .ae-hero img.fondo { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ae-velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(12,14,18,0) 34%, rgba(12,14,18,.86) 100%); }
+.ae-hora { position: absolute; top: 10px; left: 10px; background: #F7F4EE; color: #12161B; border-radius: 999px; padding: 5px 10px; font-size: 12px; font-weight: 800; }
+.ae-pie { position: absolute; left: 12px; right: 12px; bottom: 11px; }
+.ae-pie b { display: block; font-size: 15px; line-height: 1.2; }
+.ae-pie small { display: block; font-size: 12px; opacity: .86; margin-top: 2px; }
+.ae-card { display: block; border-radius: 24px; overflow: hidden; background: var(--card); border: 1px solid var(--border); color: inherit; text-decoration: none; box-shadow: 0 12px 30px rgba(18, 22, 27, .08); }
+.ae-card .ae-foto { position: relative; height: 188px; color: #fff; }
+.ae-card .ae-nombre { position: absolute; left: 14px; right: 14px; bottom: 12px; display: flex; align-items: center; gap: 11px; }
+.ae-card .ae-nombre b { display: block; font-size: 19px; letter-spacing: -.01em; }
+.ae-card .ae-nombre small { display: flex; align-items: center; gap: 4px; font-size: 12.5px; opacity: .9; }
+.ae-cuerpo { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ae-horas { display: flex; gap: 8px; flex-wrap: wrap; }
+.ae-hh { border-radius: 12px; background: var(--muted); padding: 7px 10px; font-size: 12.5px; font-weight: 800; }
+.ae-hh small { display: block; font-weight: 600; color: var(--muted-foreground); font-size: 11px; }
+.ae-hero { position: relative; border-radius: 26px; overflow: hidden; height: 330px; color: #fff; background: #222A33; }
+.ae-hero .dentro { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ae-hero h3 { margin: 0; font-size: 26px; letter-spacing: -.02em; }
+.ae-boton { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 52px; border-radius: 16px; border: none; font: inherit; font-size: 16px; font-weight: 800; text-decoration: none; background: #F7F4EE; color: #12161B; }
+.ae-boton.oscuro { background: #222A33; color: #F7F4EE; }
+.ae-boton.linea { background: var(--card); border: 1.5px solid var(--border); color: inherit; }
+.ae-bloque { border-radius: 22px; background: var(--card); border: 1px solid var(--border); overflow: hidden; }
+.ae-fila { display: flex; align-items: center; gap: 12px; width: 100%; padding: 15px 16px; border: none; border-top: 1px solid var(--border); background: none; font: inherit; font-weight: 700; color: inherit; text-align: left; text-decoration: none; }
+.ae-bloque > .ae-fila:first-child { border-top: none; }
+.ae-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(14px); border-top: 1px solid var(--border); padding: 8px 12px calc(8px + var(--safe-bottom, 0px)); display: flex; justify-content: space-around; }
+.ae-barra button { border: none; background: none; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 800; color: var(--muted-foreground); padding: 4px 18px; }
+.ae-barra button[aria-current='page'] { color: #963A62; }
+.ae-aparece { animation: ae-aparece .42s cubic-bezier(.2, .8, .2, 1) backwards; }
+@keyframes ae-aparece { from { opacity: 0; translate: 0 12px; } }
+@media (prefers-reduced-motion: reduce) { .ae-aparece { animation: none; } }
+
+/* El texto sobre foto va siempre en claro: la hoja de la alumna da color propio a `b` y `small`. */
+.student-app .ae-clase .ae-pie, .student-app .ae-clase .ae-pie b, .student-app .ae-clase .ae-pie small,
+.student-app .ae-card .ae-nombre b, .student-app .ae-card .ae-nombre small,
+.student-app .ae-hero h3, .student-app .ae-hero small { color: #fff; }
