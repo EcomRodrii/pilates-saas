@@ -29,6 +29,12 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   plantillaHueco: boolean;
   /** `sustitucion_urgente` (UTILITY) — aviso a la instructora candidata. */
   plantillaSustitucion: boolean;
+  /**
+   * La alumna puede reservar y cancelar escribiendo a este número (lib/whatsapp-chat). Apagado de serie: el número del
+   * estudio puede ser también donde le escribe la gente para otras cosas, y contestarles con un menú sin que el estudio lo
+   * haya querido sería peor que no contestar.
+   */
+  chatReservas: boolean;
 }
 
 /**
@@ -55,5 +61,6 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaRecordatorio: config.plantillaAprobada === 'true',
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
+    chatReservas: config.chatReservas === 'true',
   };
 }

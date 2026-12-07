@@ -76,6 +76,7 @@ const CLASIFICACION: Record<CodigoReserva, Clasificacion> = {
   'aforo-lleno': { resultado: 'COMPLETA', parar: false },
   'limite-semanal': { resultado: 'SUPERA_TOPE', parar: false },
   'limite-semanal-actividad': { resultado: 'SUPERA_TOPE', parar: false },
+  'limite-mensual': { resultado: 'SUPERA_TOPE', parar: false },
   'spot-ocupado': { resultado: 'ERROR', parar: true },
   'spot-no-disponible': { resultado: 'ERROR', parar: true },
   'sesion-no-encontrada': { resultado: 'CERRADA', parar: false },

@@ -3,27 +3,31 @@
 // actualizaciones de ESTADO de los mensajes salientes que ya manda el cron de
 // recordatorios (sent/delivered/read/failed → lib/integraciones/salud.ts,
 // mismo indicador que ya pinta la tarjeta de Integraciones). Los mensajes
-// ENTRANTES se reconocen (200, para que Meta no reintente) pero no se
-// procesan más allá — construir un inbox de verdad es una funcionalidad
-// aparte, no pedida aquí, y mismo criterio que ya usa
-// app/api/webhooks/twilio-inbound (medición, no bandeja).
+// ENTRANTES se reconocen (200, para que Meta no reintente) y, SOLO en los
+// estudios que encendieron «reservar y cancelar por WhatsApp» (config
+// `chatReservas`), los atiende lib/whatsapp-chat. No es un inbox: no se guarda
+// ninguna conversación, y lo que no es un texto o un botón se ignora.
 //
 // Configurar en el App Dashboard de Meta → WhatsApp → Configuración →
 // Webhooks: https://<dominio>/api/webhooks/whatsapp
-import { NextRequest, NextResponse } from 'next/server';
+import { after, NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { firmaMetaValida } from '@/lib/meta-firma';
 import { reclamarWebhookEvent, marcarWebhookProcesado, claveWebhook } from '@/lib/webhook-idempotencia';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
 import { acumuladorSalud } from '@/lib/integraciones/salud';
 import * as Sentry from '@sentry/nextjs';
+import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
+import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
+import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
 
 interface CambioWhatsapp {
   field?: string;
   value?: {
     metadata?: { phone_number_id?: string };
     statuses?: { id?: string; status?: string; timestamp?: string }[];
-    messages?: { id?: string }[];
+    messages?: MensajeEntrante[];
   };
 }
 
@@ -139,8 +143,25 @@ export async function POST(req: NextRequest) {
         await marcarWebhookProcesado(admin, clave);
       }
 
-      // Mensajes entrantes: reconocidos, no procesados (ver cabecera). No
-      // hace falta idempotencia aquí porque no se escribe nada.
+      // Mensajes entrantes: solo si el estudio encendió el chat de reservas. Cada mensaje se reclama por su id (Meta
+      // repite entregas) y se atiende DESPUÉS de contestar, porque Meta espera el 200 en pocos segundos y reservar o
+      // cancelar habla con la base de datos y con la API de WhatsApp.
+      const mensajes = (value.messages ?? []).filter((m) => m.id && (m.type === 'text' || m.type === 'interactive'));
+      if (mensajes.length > 0) {
+        const cfg = await dbGetIntegracionConfig(studioId, 'WHATSAPP');
+        const wa = whatsappDelEstudio(cfg);
+        if (wa?.chatReservas) {
+          const baseUrl = req.nextUrl.origin;
+          for (const mensaje of mensajes) {
+            const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);
+            if (!(await reclamarWebhookEvent(admin, clave, 'whatsapp_mensaje'))) continue;
+            after(async () => {
+              await atenderMensajeWhatsApp(admin, { studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl });
+              await marcarWebhookProcesado(admin, clave);
+            });
+          }
+        }
+      }
     }
   }
 

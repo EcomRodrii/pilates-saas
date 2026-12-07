@@ -41,7 +41,7 @@ test('penalizaciones-procesar: reducida de cada 30min a cada hora (auditoría #3
 // lista-espera-ofertas-expirar. Las cadencias reales (incluida la razonada
 // de O-1 para reservas-pendientes/checkin-automatico) NO cambiaron, solo el
 // motor que las dispara.
-test('bucket A (resto): cadencias preservadas en la migración pg_cron', () => {
+test('bucket A (resto): cadencias preservadas en la migración pg_cron, salvo informe mensual', () => {
   const migracion = leer('supabase/migrations/20260811140000_pg_cron_bucket_a_resto.sql');
   assert.equal(cronScheduleDeMigracion(migracion, 'checkin-automatico'), '*/30 * * * *');
   assert.equal(cronScheduleDeMigracion(migracion, 'minimo-asistentes-cancelar'), '*/15 * * * *');
@@ -52,6 +52,9 @@ test('bucket A (resto): cadencias preservadas en la migración pg_cron', () => {
   assert.equal(cronScheduleDeMigracion(migracion, 'notif-inactivas'), '0 10 * * 1');
   assert.equal(cronScheduleDeMigracion(migracion, 'revisiones-salud'), '0 7 * * *');
   assert.equal(cronScheduleDeMigracion(migracion, 'resumen-semanal'), '15 9 * * 1');
+  const nuevo = leer('supabase/migrations/20261207125732_informe_mensual_estudio.sql');
+  assert.equal(cronScheduleDeMigracion(nuevo, 'resumen-mensual'), '15 9 1 * *');
+  assert.match(nuevo, /cron\.unschedule[\s\S]*resumen-semanal/);
 });
 
 test('bucket A (resto): ninguno debe quedar registrado en Inngest', () => {

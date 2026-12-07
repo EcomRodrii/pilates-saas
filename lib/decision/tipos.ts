@@ -261,8 +261,8 @@ export interface MensajeDia {
 // P2-5: faltaba CAPTACION — hueco del catálogo (EspecialistaId ya la tenía),
 // no una reapertura de nada. Necesario para que el filtro por especialista
 // de motor.ts pueda apagar/encender los 7 especialistas, no solo 6.
-// RESUMEN_SEMANAL: no es un especialista, es el opt-out del email de "semana
-// tranquila" (lib/decision/resumen-semanal-cron.ts) — ausente o `true` = activo
+// RESUMEN_SEMANAL: nombre histórico del opt-out del informe mensual al estudio
+// (lib/decision/resumen-semanal-cron.ts) — ausente o `true` = activo
 // (por defecto para todas las propietarias), `false` = lo desactivó.
 // REDACCION_IA: tampoco es un especialista. Es el interruptor del estudio para
 // que nada redacte con IA sin pulsar un botón (sugerencias del Centro de

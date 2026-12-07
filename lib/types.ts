@@ -259,6 +259,12 @@ export interface Studio {
   valoracionInicialActiva: boolean;
   /** Si se mandan por correo las invitaciones para valorar las clases asistidas. */
   pedirValoracionPorEmail?: boolean;
+  /** Si el Inicio de la app de la clienta enseña «Tu progreso esta semana» (de serie sí). */
+  appMuestraProgreso?: boolean;
+  /** Si la app pide valorar la última clase, en Inicio y en la reserva (de serie sí). El correo y el aviso del móvil tienen su ajuste. */
+  appPideValoracion?: boolean;
+  /** Pasos de la guía de puesta en marcha que la propietaria dio por revisados (migr 20261202113202). */
+  guiaPasosSaltados?: string[];
   /**
    * Si la alumna contesta en su app las preguntas de «Datos extra de la ficha»
    * antes de poder usarla (migr 20260925102844). Apagado por defecto.
@@ -768,6 +774,9 @@ export interface PlanTarifa {
   // las filas cargadas de BD siempre las traen vía mapPlanTarifa.
   validezDias?: number | null;   // BONO/PUNTUAL: caduca a los N días de la compra (null = sin caducidad)
   limiteSemanal?: number | null; // máx. sesiones/semana ISO (null = sin tope); se aplica en el canje
+  // Máx. clases por MES NATURAL (hora de Madrid) de una cuota MENSUAL (null = sin tope). Lo decide la base de datos
+  // (`calcular_excede_limite_mensual`) y NINGUNA recuperación lo paga. Convive con `limiteSemanal`.
+  limiteMensual?: number | null;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.
@@ -1692,6 +1701,7 @@ export interface PasoFlujo {
 export type TriggerRule =
   | 'AUSENCIA_DIAS'
   | 'PAGO_PENDIENTE_DIAS'
+  | 'PAGO_MENSUAL_DIA_10'
   | 'BONO_SESIONES_BAJAS'
   | 'NUEVA_SOCIA'
   | 'CLASE_MANANA'
@@ -1704,6 +1714,7 @@ export type TriggerRule =
 export type AccionAutomatica =
   | 'ENVIAR_EMAIL'
   | 'ENVIAR_WHATSAPP'
+  | 'ENVIAR_PUSH'
   | 'COBRAR_RECIBO'
   | 'CREAR_NOTA'
   | 'NOTIFICAR_ADMIN'

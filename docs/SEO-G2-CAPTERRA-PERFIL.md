@@ -40,7 +40,7 @@ lanzado en 2026".
 | Nombre del producto | Tentare |
 | Nombre de la empresa/vendedor | ⚠️ TU DATO — legalmente hoy Tentare opera como autónomo (`Marcos Roca Rodríguez`, NIF `27361301H`, domicilio Barcelona — `lib/legal-info.ts`). Algunos formularios piden razón social de empresa; decide si pones tu nombre de autónomo o si prefieres esperar a tener una S.L. antes de publicar el perfil — es una decisión de negocio, no técnica, y no la tomo por ti. |
 | Web | https://www.tentare.app |
-| Email de contacto | hola@tentare.app |
+| Email de contacto | soporte@tentare.app |
 | País | España |
 | Idioma del producto | Español |
 | Año de lanzamiento | ⚠️ TU DATO (no está en el repo — cuándo empezó a operar Tentare con clientas reales) |

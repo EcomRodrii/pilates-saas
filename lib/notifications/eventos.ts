@@ -78,6 +78,7 @@ export const EVENTOS = {
   BAJA_REVISADA: 'baja.revisada',
   PAGO_FALLIDO: 'pago.fallido',
   PAGO_REALIZADO: 'pago.realizado',
+  PAGO_MENSUAL_PENDIENTE: 'pago.mensual_pendiente',
   // Mismo hecho que PAGO_REALIZADO (mismo recibo, mismo publish desde
   // emitirPagoRealizado), pero PAGO_REALIZADO es BAJA/sin canales porque su
   // destinataria es la socia (un recibo más, nada que celebrar desde su lado).

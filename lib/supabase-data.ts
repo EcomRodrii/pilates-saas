@@ -4,7 +4,7 @@ import type { FilaCobrada } from '@/lib/billing/export-cobrado';
 import { paginarTodo } from '@/lib/paginar-todo';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
 import { unaVez } from '@/lib/una-vez';
-import { esJwtCaducado, esSesionAnonimaInesperada } from '@/lib/recuperar-sesion';
+import { esFalloDeSesion } from '@/lib/recuperar-sesion';
 import { mapLimit } from '@/lib/concurrency';
 import { supabase } from '@/lib/db/supabase';
 import { actualizarFilaStudio } from '@/lib/db/actualizar-studio';
@@ -250,6 +250,11 @@ export async function fetchAllRows<T>(
       // compañía) — mismo filtro que ya usa reportDbError() más abajo.
       // (M-11: el reintento de 504 transitorios vive en paginar-todo.ts.)
       if (esErrorDeRedCliente(error)) return;
+      // Sesión caducada o perdida: misma recuperación que reportDbError (en servidor no hay recuperador y sí va a Sentry).
+      if (esFalloDeSesion(error) && jwtCaducadoListener) {
+        try { jwtCaducadoListener({ recargable: false }); } catch { /* nunca romper la lectura */ }
+        return;
+      }
       capturarMensaje('fetchAllRows: fallo leyendo una página', 'error', {
         tags: { area: 'supabase-data', tabla },
         extra: { studioId, desde, error: error.message, reintentado },
@@ -368,7 +373,7 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
   // JAVASCRIPT-NEXTJS-29: mismo camino de recuperación que el JWT caducado —
   // ver el comentario de `esSesionAnonimaInesperada`, que es la otra forma en
   // que "la sesión murió sin que la pestaña se enterase a tiempo" se presenta.
-  if ((esJwtCaducado(error) || esSesionAnonimaInesperada(error)) && jwtCaducadoListener) {
+  if (esFalloDeSesion(error) && jwtCaducadoListener) {
     try {
       jwtCaducadoListener({ recargable: opts?.recargaTrasSesion === true });
     } catch {
@@ -412,6 +417,8 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
 // eso no basta — necesita saber si guardó ANTES de que le enseñemos el dato. Las
 // escrituras de ese tipo devuelven `ResultadoEscritura` y quien llama decide.
 const ESCRITURA_OK: ResultadoEscritura = { ok: true };
+const MENSAJE_CORREO_EN_OTRA_FICHA = 'Ese correo ya está en otra ficha: búscala en Clientes por el correo. Si es la que se creó vacía al entrar en la app, deja esta sin correo y únelas desde el aviso de arriba.';
+const MENSAJE_RESERVA_CAMBIADA = 'Esta reserva ya había cambiado. Recarga la página para ver cómo está.';
 
 /**
  * El cuerpo de error de una ruta propia (`/api/...`), con el 409 pegado.
@@ -884,6 +891,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     sesiones: r.sesiones ?? null,
     validezDias: r.validez_dias ?? null,
     limiteSemanal: r.limite_semanal ?? null,
+    limiteMensual: r.limite_mensual ?? null,
     activo: r.activo,
     archivadoEn: r.archivado_en ?? null,
     ofertaHasta: r.oferta_hasta ?? null,
@@ -1634,6 +1642,7 @@ const COLUMNAS_PLAN = {
   sesiones: 'sesiones',
   validezDias: 'validez_dias',
   limiteSemanal: 'limite_semanal',
+  limiteMensual: 'limite_mensual',
   activo: 'activo',
   archivadoEn: 'archivado_en',
   ofertaHasta: 'oferta_hasta',
@@ -2029,6 +2038,12 @@ export async function dbUpdateSocio(id: string, changes: Partial<Socio>): Promis
   // Solo cambió el NIF: ya está guardado, y un UPDATE vacío sería un error.
   if (Object.keys(db).length === 0) return ESCRITURA_OK;
   const { error } = await supabase.from('socios').update(db).eq('id', id);
+  // Correo que ya está en otra ficha: no es una avería y tiene salida, así que se dice cuál y no va a Sentry. Pasa sobre
+  // todo con la ficha vacía que nace cuando la clienta entra en la app con un correo que la suya no tenía.
+  if (error?.code === '23505' && /uq_socios_studio_email/i.test(error.message)) {
+    console.error('[dbUpdateSocio]', error);
+    return { ok: false, error: MENSAJE_CORREO_EN_OTRA_FICHA };
+  }
   return error ? falloEscritura('[dbUpdateSocio]', error) : ESCRITURA_OK;
 }
 
@@ -3387,6 +3402,12 @@ export async function dbUpdateReserva(
   const { data, error } = await query.select('id');
   if (error) return falloEscritura('[dbUpdateReserva]', error);
   if (!data?.length) {
+    // Con estado esperado, lo normal es que la pantalla esté atrasada (el barrido ya la marcó, o lo hizo otra persona):
+    // no es falta de permiso ni avería.
+    if (estadoEsperado) {
+      const { data: ahora } = await supabase.from('reservas').select('estado').eq('id', id).maybeSingle();
+      if (ahora && ahora.estado !== estadoEsperado) return { ok: false, error: MENSAJE_RESERVA_CAMBIADA };
+    }
     // `code: '42501'` para que `mensajeDeFalloAlGuardar` diga "no tienes
     // permiso" en vez de un genérico: la causa abrumadoramente más probable de
     // 0 filas aquí es la RLS (una instructora sobre una clase que no es suya)
@@ -5112,6 +5133,9 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('requiereAprobacion' in changes) db.requiere_aprobacion = changes.requiereAprobacion;
   if ('valoracionInicialActiva' in changes) db.valoracion_inicial_activa = changes.valoracionInicialActiva;
   if ('pedirValoracionPorEmail' in changes) db.pedir_valoracion_por_email = changes.pedirValoracionPorEmail;
+  if ('appMuestraProgreso' in changes) db.app_muestra_progreso = changes.appMuestraProgreso;
+  if ('appPideValoracion' in changes) db.app_pide_valoracion = changes.appPideValoracion;
+  if ('guiaPasosSaltados' in changes) db.guia_pasos_saltados = changes.guiaPasosSaltados;
   if ('preguntasAltaActivas' in changes) db.preguntas_alta_activas = changes.preguntasAltaActivas;
   if ('listaEsperaPlazoAceptacionMinutos' in changes) db.lista_espera_plazo_aceptacion_minutos = changes.listaEsperaPlazoAceptacionMinutos;
   if ('minimoAsistentesPorClase' in changes) db.minimo_asistentes_por_clase = changes.minimoAsistentesPorClase;
@@ -5553,6 +5577,9 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     requiereAprobacion: r.requiere_aprobacion ?? false,
     valoracionInicialActiva: r.valoracion_inicial_activa ?? false,
     pedirValoracionPorEmail: r.pedir_valoracion_por_email ?? true,
+    appMuestraProgreso: r.app_muestra_progreso ?? true,
+    appPideValoracion: r.app_pide_valoracion ?? true,
+    guiaPasosSaltados: r.guia_pasos_saltados ?? [],
     preguntasAltaActivas: r.preguntas_alta_activas ?? false,
     listaEsperaPlazoAceptacionMinutos: r.lista_espera_plazo_aceptacion_minutos ?? 0,
     minimoAsistentesPorClase: r.minimo_asistentes_por_clase ?? 0,

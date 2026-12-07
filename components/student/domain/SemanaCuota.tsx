@@ -5,6 +5,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { getDetalleBonos } from '@/lib/student/mis-bonos';
 import { textoSemana } from '@/lib/student/semana-cuota';
 import { textoQuedaSemana } from '@/lib/student/mi-plan-vista';
+import { textoMes, textoQuedaMes } from '@/lib/student/mes-cuota';
 import { Skeleton } from '@/components/student/ui/States';
 
 // «Esta semana» de una cuota con tope (P4-E, 5-oct-2026; maqueta de Mi plan, 6-oct-2026): cuántas le cuentan de las que
@@ -72,6 +73,40 @@ export function SemanaCuota({ slug, suscripcionId, nombresTipo }: {
       {semana?.porTipo.filter((t) => nombresTipo[t.tipoClaseId]).map((t) => (
         <p key={t.tipoClaseId} className="t-meta t-num" style={{ margin: 0 }}>{nombresTipo[t.tipoClaseId]}: {t.cuentan} de {t.limite}</p>
       ))}
+    </div>
+  );
+}
+
+/**
+ * «Este mes» de una cuota con máximo mensual: la MISMA cuenta que el servidor usa para dejarla reservar
+ * (`calcular_excede_limite_mensual`), del mes natural. Comparte petición y memoria con «Esta semana» (misma clave).
+ * Sin una cifra del servidor (cargando, error, sin conexión) no se pinta ningún «0 de 4» inventado.
+ */
+export function MesCuota({ slug, suscripcionId }: { slug: string; suscripcionId: string }) {
+  const { semana, estado, reintentar } = useSemanaCuota(slug, suscripcionId);
+  const mes = semana?.mes ?? null;
+  return (
+    <div data-testid="mes-cuota" className="stack" style={{ ['--gap' as string]: '6px' }}>
+      <div className="row row--between" style={{ alignItems: 'baseline' }}>
+        <p style={{ margin: 0, fontSize: 'var(--t-body)', fontWeight: 800 }}>Este mes</p>
+        {estado === 'loading' && !mes && <Skeleton h={22} w={56} />}
+        {mes && (
+          <p className="t-num" data-testid="mes-cifra" style={{ margin: 0, fontSize: 'var(--t-h2)', fontWeight: 800 }}>
+            {mes.cuentan <= mes.limite
+              ? <>{mes.cuentan} <span style={{ fontSize: 'var(--t-body)', color: 'var(--muted-foreground)' }}>de {mes.limite}</span></>
+              : textoMes(mes)}
+          </p>
+        )}
+      </div>
+      {estado === 'error' && (
+        <div className="row row--between">
+          <p className="t-small">No hemos podido contar tu mes.</p>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={reintentar}>Reintentar</button>
+        </div>
+      )}
+      {estado === 'offline' && !mes && <p className="t-small">Sin conexión.</p>}
+      {mes && <BarraSemana cuentan={mes.cuentan} limite={mes.limite} />}
+      {mes && <p className="t-meta" data-testid="mes-queda" style={{ margin: 0 }}>{textoQuedaMes(mes)}</p>}
     </div>
   );
 }

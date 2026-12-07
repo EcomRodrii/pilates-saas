@@ -2,7 +2,8 @@
 
 import { useEffect } from 'react';
 import { capturarEvento } from '@/lib/posthog-cliente';
-import { CLAVE_ORIGEN_ALTA, destinoDeEnlace, EVENTOS_LANDING } from '@/lib/landing/medicion';
+import { destinoDeEnlace, EVENTOS_LANDING } from '@/lib/landing/medicion';
+import { llevarOrigenAlAlta } from '@/lib/landing/paso-al-alta';
 
 // Qué página pública (guía, comparativa, funcionalidad, solución…) trae cada
 // alta. La landing tiene su propia medición (MedicionLanding) por secciones;
@@ -22,9 +23,7 @@ export function MedicionPaginasPublicas() {
       if (!destino) return;
       const pagina = window.location.pathname;
       capturarEvento(destino === 'alta' ? EVENTOS_LANDING.clickAlta : EVENTOS_LANDING.clickWhatsapp, { ubicacion: 'pagina', pagina });
-      if (destino === 'alta') {
-        try { window.sessionStorage.setItem(CLAVE_ORIGEN_ALTA, pagina); } catch { /* sin sessionStorage */ }
-      }
+      if (destino === 'alta') llevarOrigenAlAlta(e, enlace, pagina);
     }
     // Captura: un enlace que abre pestaña nueva no deja otra ocasión.
     document.addEventListener('click', alPulsar, true);

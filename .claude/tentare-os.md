@@ -1506,6 +1506,17 @@ líneas de la MISMA suscripción de Stripe (29 + 9 = 38 €/mes). Catálogo y pr
   tres (`complementosALaVenta`), el checkout sigue vendiendo el Founding completo. Un
   complemento sin su precio sale como «Muy pronto» y la ruta contesta 503.
 
+## El margen del plan gratis, por correo (30-nov-2026, `lib/billing/aviso-margen-gratis.ts`)
+
+A la propietaria: un correo al empezar el margen y otro con 2 días o menos para el cierre, de 9 a 21 h de Madrid, desde el
+cron horario `notif-trial`. **Texto y momentos aprobados por el fundador**: cambiar una frase necesita su visto bueno.
+Apagado salvo `AVISO_MARGEN_GRATIS` (`on` o `estudios:<ids>`; antes, aplicar su migración).
+El texto habla de UN estudio: si el uso lo suman varios (o una cuenta vinculada) no se manda y queda en Sentry; esa variante
+está sin redactar ni aprobar (0 casos el 30-nov).
+⚠️ Solo LEE (`leerUsoGratis`): no mide ni escribe el plan, así que no decide quién se cierra ni cuándo. La medición la sigue
+disparando solo abrir el panel (cualquier rol, no solo la propietaria): un estudio que nadie abre no empieza margen ni
+recibe correo, y el margen de uno que ya bajó no se quita hasta que alguien entra (por eso el correo lo pide).
+
 ## ⚠️ Un merge de solo documentación NO despliega
 
 `vercel.json` lleva un `ignoreCommand` que **cancela el build** cuando el diff
@@ -2021,6 +2032,23 @@ mueven (la de avisos al llegar uno y al acercarse; la de las imágenes 3D, cada 
 producción se queda con una y en `next dev` no se ve. Así salió la bola de todos los interruptores de Configuración fuera
 de su pista solo en tentare.app. Lo vigilan `lib/panel-sistema.test.ts` y un e2e contra el build. Un cambio visual del
 panel se da por bueno mirando el build o producción, no solo en local.
+
+**Colores de estado de Shopify en el panel (30-nov-2026, decisión del fundador).** Dentro del marco nuevo y solo en
+claro, `--success`, `--info`, `--warning`, `--destructive`, `--ring` y el texto apuntan a valores medidos en su admin
+(`panel-sistema.css`), por encima de lo que pone `brand/legacy-bridge.css`; web, app de las clientas y modo oscuro no
+cambian. Van en PAREJA: ese color es el del texto; el relleno es otro (`bg-*/10` = aviso suave; píldora con `px-` y
+`text-*` = insignia viva; `bg-*` lleno = punto o barra, con su tono más claro). Una pantalla nueva usa las clases de
+siempre, nunca el hex.
+
+## El menú lateral como el de Shopify (1-dic-2026, decisión del fundador)
+
+Con `SHELL_NUEVO`, la columna se comporta como la del admin de Shopify, con medidas tomadas en vivo: 220 px abierta y 60 plegada,
+filas de 30 px pegadas, ⌘B / Ctrl B para plegar, tarjeta de vistas o rótulo al lado con el menú plegado
+(`components/layout/menu-flotante.tsx`) y las vistas desplegadas en línea al entrar en un módulo o al recorrerlo con el teclado.
+- **La vista de serie de un módulo no se repite debajo de él** (es la propia fila, como «Productos»); el móvil sí las lista todas.
+- En una vista, el relleno es de la vista y la fila del módulo queda solo encendida (regla CSS con `:has`).
+- No se copian iconos, fuentes ni hojas de estilo de Shopify: solo medidas y comportamiento, con recursos propios.
+- Lo vigilan `e2e/menu-lateral.spec.ts` y `e2e/shell-nuevo-captura.spec.ts`. La vista de Configuración va aparte.
 
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 

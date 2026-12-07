@@ -17,7 +17,7 @@ const COLUMNAS_ESTABLES =
 const COLUMNAS_JOVENES =
   'creditos_nombre, lema, frase_heroe, frase_manuscrita, subtitulo_heroe, titulo_acceso, imagen_bienvenida_url, '
   + 'plaza_fija_solicitar_desde_app, plaza_fija_pausa_desde_app, apertura_suave, fecha_apertura, preguntas_alta_activas, '
-  + 'control_acceso_qr, plaza_fija_aprobacion, normas_texto';
+  + 'control_acceso_qr, plaza_fija_aprobacion, normas_texto, app_muestra_progreso, app_pide_valoracion';
 
 /** La fila tal y como la lee esta función: las jóvenes pueden no venir. */
 interface FilaStudio {
@@ -36,6 +36,8 @@ interface FilaStudio {
   control_acceso_qr?: boolean | null;
   plaza_fija_aprobacion?: string | null;
   normas_texto?: string | null;
+  app_muestra_progreso?: boolean | null;
+  app_pide_valoracion?: boolean | null;
 }
 
 /**
@@ -139,6 +141,10 @@ export interface StudioSeo {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea (`studios.normas_texto`). `null` = no las ha escrito: la app no pinta la sección. */
   normasTexto: string | null;
+  /** «Tu progreso esta semana» en Inicio (migr 20261201232050). Sin la columna, «no sé» es «sale» (lo de antes). */
+  appMuestraProgreso: boolean;
+  /** La app pide valorar la última clase (migr 20261201232050). Sin la columna, «no sé» es «se pide» (lo de antes). */
+  appPideValoracion: boolean;
   /**
    * La portada del PORTAL — la que ve la alumna al abrir la app y al entrar.
    *
@@ -256,6 +262,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // «¿Qué te apetece hoy?» para saber que Inicio ha cargado.
       subtituloHeroe: process.env.E2E_SUBTITULO_HEROE ?? null,
       tituloAcceso: process.env.E2E_TITULO_ACCESO ?? null,
+      appMuestraProgreso: process.env.E2E_APP_SIN_PROGRESO !== '1',
+      appPideValoracion: process.env.E2E_APP_SIN_VALORACION !== '1',
       normasTexto: process.env.E2E_NORMAS ?? null,
       imagenBienvenidaUrl: process.env.E2E_PORTADA_URL ?? null,
       // Configurable para que el gate de página oculta se pueda ejercitar
@@ -390,6 +398,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     subtituloHeroe: (data.subtitulo_heroe as string | null) ?? null,
     tituloAcceso: (data.titulo_acceso as string | null) ?? null,
     normasTexto: (data.normas_texto as string | null) ?? null,
+    appMuestraProgreso: data.app_muestra_progreso !== false,
+    appPideValoracion: data.app_pide_valoracion !== false,
     imagenBienvenidaUrl: (data.imagen_bienvenida_url as string | null) ?? null,
     // `=== true` y no un truthy: sin la columna todavía aplicada, «no sé» tiene
     // que significar «no oculta» y no esconder la página de todo el mundo.

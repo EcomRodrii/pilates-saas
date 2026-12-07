@@ -24,7 +24,7 @@ import { WhatsAppIcon } from '@/components/icons/brand-icons';
  * pie del menú lateral: la ficha del estudio y su nombre, o la persona con su correo si `persona`; el
  * desplegable se abre hacia arriba).
  */
-export function ProfileMenu({ variante = 'barra', persona = false }: { variante?: 'barra' | 'menu'; persona?: boolean } = {}) {
+export function ProfileMenu({ variante = 'barra', persona = false, compacto = false }: { variante?: 'barra' | 'menu'; persona?: boolean; /** Solo el cuadrado de la tienda (menú plegado). */ compacto?: boolean } = {}) {
   const { user, signOut } = useAuth();
   const { studio, instructores } = useCore();
   // Con el panel nuevo no flota el botón de WhatsApp (dashboard-shell.tsx): el
@@ -96,9 +96,15 @@ export function ProfileMenu({ variante = 'barra', persona = false }: { variante?
             aria-label="Abrir menú de perfil"
             aria-expanded={open}
             aria-haspopup="menu"
-            className="zona-tactil flex w-full min-w-0 items-center gap-2.5 rounded-lg px-1 py-1 text-left text-white transition-colors hover:bg-white/10"
+            className={compacto
+              ? 'zona-tactil flex h-[30px] w-8 items-center justify-center rounded-[13px] transition-colors hover:bg-white/[0.06]'
+              : 'zona-tactil flex h-[30px] w-full min-w-0 items-center gap-2.5 rounded-[13px] pl-2 pr-1 text-left text-white transition-colors hover:bg-white/[0.06] tactil:h-11'}
           >
-            {persona ? (
+            {compacto ? (
+              <span className="flex size-5 items-center justify-center rounded-md bg-[var(--t-blue-500)] text-[9px] font-bold text-white">
+                {(studio?.nombre ?? 'T').trim().slice(0, 2).toUpperCase()}
+              </span>
+            ) : persona ? (
               <>
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/20 text-[10px] font-bold">{userInitials}</span>
                 <span className="min-w-0 flex-1 leading-tight">
@@ -108,13 +114,13 @@ export function ProfileMenu({ variante = 'barra', persona = false }: { variante?
               </>
             ) : (
               <>
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[var(--t-blue-500)] text-[10px] font-bold text-white">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--t-blue-500)] text-[9px] font-bold text-white">
                   {(studio?.nombre ?? 'T').trim().slice(0, 2).toUpperCase()}
                 </span>
-                <span className="min-w-0 flex-1 truncate text-[13px] text-white/90">{studio?.nombre ?? 'Tentare'}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] font-[450] text-[#dcdcdc]">{studio?.nombre ?? 'Tentare'}</span>
               </>
             )}
-            <ChevronDown size={14} aria-hidden className="shrink-0 text-white/50" />
+            {!compacto && <ChevronDown size={14} aria-hidden className="shrink-0 text-white/50" />}
           </button>
         ) : (
           <button

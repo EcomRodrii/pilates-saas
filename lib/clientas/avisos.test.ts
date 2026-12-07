@@ -40,3 +40,13 @@ test('como mucho un aviso: el del Centro de Control gana; los de dinero, solo a 
   assert.equal(avisoDeClienta('z', centro, cobro, true)?.origen, 'COBROS');
   assert.equal(avisoDeClienta('z', centro, cobro, false), null);
 });
+
+test('«Recibo sin cobrar» del Centro de Control solo si hoy sigue habiendo un recibo vencido (si ya pagó, no)', () => {
+  const centro = avisosDelCentroDeControl([rec('x', 'COBRAR_PENDIENTE', 50, 'Tiene un recibo sin pagar'), rec('y', 'RECUPERAR_PAGOS', 50)]);
+  const cobro = avisosDeCobro([
+    { socioId: 'x', estado: 'COBRADO', importe: 50, fechaVencimiento: '2026-11-30' },
+    { socioId: 'y', estado: 'PENDIENTE', importe: 50, fechaVencimiento: '2026-11-27' },
+  ], '2026-12-03');
+  assert.equal(avisoDeClienta('x', centro, cobro, true), null);
+  assert.equal(avisoDeClienta('y', centro, cobro, true)?.etiqueta, 'Recibo sin cobrar');
+});

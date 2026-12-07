@@ -38,6 +38,7 @@ import { usePanelPrivacy } from '@/lib/panel-privacy';
 import { TarjetaPasosMenu } from '@/components/guia/tarjeta-pasos-menu';
 import { huecosDelMenu, BARRA_ALTO_INICIAL } from '@/lib/panel-huecos';
 import { alPulsarEnlaceAConfiguracion } from '@/components/configuracion/shell/ir-a-configuracion';
+import { ConFlotante } from '@/components/layout/menu-flotante';
 import { EVENTO_MODO_MENU, guardarModoMenu, leerModoMenu, modoDelEvento } from '@/lib/nav-modo';
 import { activoEnModulos } from '@/lib/modulos/menu';
 
@@ -131,35 +132,49 @@ const NavItem = memo(function NavItem({ href, label, Icon, onClick, collapsed, n
   // Marco a sangre (`SHELL_NUEVO`): fila rectangular de radio 8 y selección neutra, no la píldora
   // de la marca del estudio. Con el menú arriba (`horizontal`) no cambia.
   const sangre = useShellNuevo() && !horizontal;
+  const nombre = sangre && href === '/dashboard' ? 'Inicio' : label;
+  const aviso = contador ? `${nombre} (${contador} ${contadorEtiqueta})` : nuevo ? `${nombre} (nuevo)` : nombre;
   return (
     <Link
       href={href}
       transitionTypes={TRANSICION_SECCION}
       // «Configuración» estando en una de sus secciones: vuelve al inicio por el shell (#2030).
       onClick={e => { onClick?.(); alPulsarEnlaceAConfiguracion(e, href); }}
-      title={collapsed ? (contador ? `${label} (${contador} ${contadorEtiqueta})` : nuevo ? `${label} (nuevo)` : label) : undefined}
+      // A sangre, plegado, el rótulo lo pone `ConFlotante` (como Shopify): sin `title`, que saldría encima.
+      title={collapsed && !sangre ? aviso : undefined}
+      aria-label={collapsed && sangre ? aviso : undefined}
+      aria-current={sangre && active ? (pathname === href ? 'page' : 'true') : undefined}
+      data-menu-fila={sangre ? '' : undefined}
       className={cn(
-        'zona-tactil flex items-center text-[13px] font-medium transition-all relative',
-        sangre ? 'rounded-xl' : 'rounded-full',
-        // Alto de siempre (~36), no los 40 de la guía: con 40, a 900 px de alto
-        // «Configuración» se quedaba bajo el pliegue del menú (OPEN DECISION 18).
-        // Con el dedo y el panel nuevo (el iPad), 44: las filas de un grupo van
-        // pegadas, así que la zona táctil no puede crecer sin meterse en la de
-        // al lado; tiene que crecer la fila. Ahí el menú se desliza con el dedo,
-        // y una fila que no se acierta cuesta más que una bajo el pliegue.
-        collapsed ? 'justify-center w-10 h-10 mx-auto tactil:size-11' : cn('gap-2.5 px-3 tactil:min-h-11', sangre ? 'h-[30px] py-0' : 'py-2'),
+        'group zona-tactil flex items-center text-[13px] relative',
+        sangre
+          // Medido en el admin de Shopify (1-dic-2026): fila de 30 px pegada a la siguiente, radio 13, icono a 8 px del
+          // borde y el texto a 10 px del icono. Plegado, una celda de 32 × 30.
+          ? cn('rounded-[13px] leading-5 transition-colors',
+              collapsed ? 'mx-auto h-[30px] w-8 justify-center tactil:size-11' : 'h-[30px] gap-2.5 pl-2 pr-1 tactil:min-h-11',
+              active ? 'shell-vidrio font-medium text-[#fcfcfc]' : 'font-[450] text-[#dcdcdc] hover:bg-white/[0.06] hover:text-white')
+          // Alto de siempre (~36), no los 40 de la guía: con 40, a 900 px de alto
+          // «Configuración» se quedaba bajo el pliegue del menú (OPEN DECISION 18).
+          // Con el dedo y el panel nuevo (el iPad), 44: las filas de un grupo van
+          // pegadas, así que la zona táctil no puede crecer sin meterse en la de
+          // al lado; tiene que crecer la fila. Ahí el menú se desliza con el dedo,
+          // y una fila que no se acierta cuesta más que una bajo el pliegue.
+          : cn('rounded-full font-medium transition-all',
+              collapsed ? 'justify-center w-10 h-10 mx-auto tactil:size-11' : 'gap-2.5 px-3 py-2 tactil:min-h-11',
+              active ? 'bg-brand text-brand-foreground font-semibold' : 'text-white/45 hover:text-white/80 hover:bg-card/5'),
         // ⚠️ Tumbado, el item NO se encoge ni parte la etiqueta. Sin esto,
         // «Centro de Control» se rompía en tres líneas y «Configuración» salía
         // cortada a media palabra: en una fila, flex reparte el hueco que falta
         // encogiendo a todos. Lo correcto es que la fila SE DESPLACE.
         horizontal && 'shrink-0 whitespace-nowrap',
-        active
-          ? (sangre ? 'shell-vidrio text-[#fcfcfc] font-[450]' : 'bg-brand text-brand-foreground font-semibold')
-          : (sangre ? 'text-[#dcdcdc] font-[450] hover:text-white hover:bg-white/[0.06]' : 'text-white/45 hover:text-white/80 hover:bg-card/5')
       )}
     >
-      <Icon size={17} className="shrink-0" strokeWidth={sangre ? 1.6 : active ? 2.5 : 2} />
-      {!collapsed && (sangre && href === '/dashboard' ? 'Inicio' : label)}
+      <Icon
+        size={sangre ? 16 : 17}
+        className={cn('shrink-0', sangre && (active ? 'text-white' : 'text-[#8a8a8a] group-hover:text-white group-focus-visible:text-white'))}
+        strokeWidth={sangre ? (active ? 2.2 : 1.7) : active ? 2.5 : 2}
+      />
+      {!collapsed && (sangre ? <span className="min-w-0 truncate">{nombre}</span> : label)}
       {Boolean(contador) ? <BadgeContador n={contador!} compacto={collapsed} etiqueta={contadorEtiqueta} /> : nuevo && <BadgeNuevo compacto={collapsed} />}
     </Link>
   );
@@ -194,6 +209,10 @@ function useSubmenuALaVista(bloque: React.RefObject<HTMLDivElement | null>, abie
   }, [bloque, abierto]);
 }
 
+// Con las vistas en el menú, las pestañas de la pantalla están ocultas (`data-vistas-en-menu`): el paso del tutorial que
+// las señala tiene que encontrar aquí el mismo nombre (el foco usa el primero que se vea). Sin esto, «no se encontró».
+const TOUR_DE_LAS_VISTAS: Record<string, string> = { '/cobros': 'cobros-secciones', '/clientas': 'clientas-interesadas' };
+
 /**
  * Un módulo del menú a sangre con vistas (`lib/nav-submenus.ts`): su fila de siempre, un chevron que gira y debajo la lista
 
@@ -211,23 +230,31 @@ const NavItemAcordeon = memo(function NavItemAcordeon({ item, rol, puedeVer, nue
   const pathname = usePathname();
   const hijos = submenuDe(item.href, rol, puedeVer);
   const dentro = pathname === item.href || pathname.startsWith(`${item.href}/`);
-  // Como Shopify: solo está desplegado el módulo en el que estás; al pasar a otro, el anterior se cierra. Sin flechita.
-  const abierto = dentro;
+  // Como Shopify: está desplegado el módulo en el que estás (al pasar a otro, el anterior se cierra) y el que se recorre
+  // con el teclado. Sin flechita.
+  const [conFoco, setConFoco] = useState(false);
+  const abierto = dentro || conFoco;
   const bloque = useRef<HTMLDivElement>(null);
-  useSubmenuALaVista(bloque, abierto && hijos.length > 1);
-  if (hijos.length < 2) {
+  // La vista de serie es la propia fila del módulo (como «Productos» en Shopify): debajo solo van las demás.
+  const vistas = hijos.filter(h => !h.porDefecto);
+  useSubmenuALaVista(bloque, dentro && vistas.length > 0);
+  if (vistas.length === 0) {
     return <NavItem href={item.href} label={item.label} Icon={item.icon} nuevo={nuevo} contador={contador} contadorEtiqueta={contadorEtiqueta} onClick={onNavegar} />;
   }
   const idLista = `sub-${item.href.replace(/\W/g, '')}`;
   return (
-    <div ref={bloque} className="relative" data-acordeon={item.href}>
+    <div
+      ref={bloque} className="relative" data-acordeon={item.href} data-tour={TOUR_DE_LAS_VISTAS[item.href]}
+      onFocus={e => { if (e.target.matches(':focus-visible')) setConFoco(true); }}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setConFoco(false); }}
+    >
       <NavItem
         href={item.href} label={item.label} Icon={item.icon} nuevo={nuevo} contador={contador} contadorEtiqueta={contadorEtiqueta}
         onClick={onNavegar}
       />
       <div id={idLista}>
         <Suspense fallback={null}>
-          <SubListaMenu abierta={abierto} hijos={hijos} etiqueta={item.label} onNavegar={onNavegar} />
+          <SubListaMenu abierta={abierto} hijos={vistas} etiqueta={item.label} onNavegar={onNavegar} />
         </Suspense>
       </div>
     </div>
@@ -325,21 +352,28 @@ function BotonBuscarMenu({ colapsado }: { colapsado: boolean }) {
   const atajo = useAtajoBuscar();
   const abrir = () => window.dispatchEvent(new Event(EVENTO_ABRIR_BUSCADOR));
   return colapsado ? (
-    <button type="button" onClick={abrir} data-tour="buscador" aria-label="Buscar" className="zona-tactil mx-auto mt-2 flex size-10 items-center justify-center rounded-xl text-white/70 transition-colors hover:bg-white/10 hover:text-white">
-      <Search size={17} aria-hidden="true" />
-    </button>
+    <ConFlotante etiqueta="Buscar" atajo={teclasDe(atajo, 'K')} className="flex justify-center">
+      <button type="button" onClick={abrir} data-tour="buscador" aria-label="Buscar" className="zona-tactil flex h-9 w-8 items-center justify-center rounded-[13px] text-[#8a8a8a] transition-colors hover:bg-white/[0.06] hover:text-white">
+        <Search size={16} strokeWidth={1.7} aria-hidden="true" />
+      </button>
+    </ConFlotante>
   ) : (
     <button
       type="button"
       onClick={abrir}
       data-tour="buscador"
-      className="shell-vidrio shell-vidrio-busqueda zona-tactil mx-3 mt-2 mb-2 flex h-9 items-center gap-2 px-3 text-[13px] text-[#a6a6a6] transition-colors hover:text-white"
+      className="shell-vidrio shell-vidrio-busqueda zona-tactil mb-1.5 ml-3 mr-4 mt-px flex h-[30px] shrink-0 items-center gap-2.5 pl-2 pr-2 text-[13px] text-[#a6a6a6] transition-colors hover:text-white tactil:h-11"
     >
-      <Search size={15} aria-hidden="true" className="shrink-0" />
+      <Search size={16} strokeWidth={1.7} aria-hidden="true" className="shrink-0" />
       <span className="flex-1 text-left">Buscar</span>
       <kbd className="font-sans text-[13px] leading-none text-[#a6a6a6]">{atajo}</kbd>
     </button>
   );
+}
+
+/** Las teclas de un atajo con el mismo modificador que enseña el buscador («⌘K» → ⌘ B; «Ctrl K» → Ctrl B). */
+function teclasDe(atajoBuscar: string, tecla: string): string[] {
+  return [atajoBuscar.includes('⌘') ? '⌘' : 'Ctrl', tecla];
 }
 
 // ─── Mobile: bottom nav item ──────────────────────────────────────────────────
@@ -580,8 +614,8 @@ const SIDEBAR_SIZES: Record<SidebarSize, { aside: string; cssVar: string; label:
  * `brand/design-tokens.json` (64 / 224 / 288).
  */
 const SIDEBAR_SANGRE: Record<SidebarSize, { aside: string; cssVar: string }> = {
-  compacto: { aside: 'w-16', cssVar: '64px' },
-  normal: { aside: 'w-56', cssVar: '224px' },
+  compacto: { aside: 'w-[60px]', cssVar: '60px' },
+  normal: { aside: 'w-[220px]', cssVar: '220px' },
   grande: { aside: 'w-72', cssVar: '288px' },
 };
 
@@ -660,12 +694,14 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
           {/* El rótulo del grupo no cabe tumbado: en horizontal manda el
               orden, que ya agrupa por sección. */}
           {section.label && !collapsed && !horizontal && conRotulo && (
-            <p className={sangre ? 'px-3 pb-1 pt-4 text-[12px] font-medium leading-4 text-[#a6a6a6]' : 't-label px-3 pt-3 pb-1 text-white/50'}>
+            <p className={sangre ? 'mb-0.5 mt-3 flex h-6 items-center px-2 text-[12px] font-medium leading-4 text-[#a6a6a6]' : 't-label px-3 pt-3 pb-1 text-white/50'}>
               {section.label}
             </p>
           )}
           {section.label && collapsed && si > 0 && !horizontal && conRotulo && (
-            <div className="mx-3 my-2 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)' }} />
+            sangre
+              ? <div aria-hidden className="mx-auto my-3.5 w-4 border-t border-white/15" />
+              : <div className="mx-3 my-2 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)' }} />
           )}
           {filas.map(item => {
             const fila = sangre && !collapsed && !horizontal && Boolean(SUBMENUS[item.href]) ? (
@@ -674,7 +710,7 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
                 nuevo={conNovedad.has(item.href)}
                 contador={item.href === '/mensajeria' ? sinLeerMensajes : undefined}
               />
-            ) : item.hijos ? (
+            ) : item.hijos && !(sangre && collapsed && !horizontal) ? (
               <NavItemConHijos
                 key={item.href} href={item.href} label={item.label} Icon={item.icon} hijos={item.hijos}
                 horizontal={horizontal} collapsed={horizontal ? false : collapsed}
@@ -693,6 +729,17 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
               contadorEtiqueta={item.href === '/dashboard' ? 'por decidir' : undefined}
             />
             );
+            // Plegado a sangre: al lado sale la tarjeta con sus vistas o, si no tiene, su nombre.
+            const vistas = sangre && collapsed && !horizontal ? submenuDe(item.href, rol, puedeVer) : [];
+            const conFlotante = sangre && collapsed && !horizontal ? (
+              <ConFlotante
+                key={item.href}
+                etiqueta={item.href === '/dashboard' ? 'Inicio' : item.label}
+                enlaces={vistas.length > 1 ? [{ href: item.href, label: item.label }, ...vistas.filter(v => !v.porDefecto)] : undefined}
+              >
+                {fila}
+              </ConFlotante>
+            ) : fila;
             // Configuración se ancla al borde de abajo del menú: en un portátil el
             // menú no cabe entero y quedaba cortada bajo el pliegue (auditoría UX,
             // 10-nov-2026; OPEN DECISION 18). Fondo opaco para tapar lo que pasa por
@@ -701,7 +748,7 @@ const FilasDelMenu = memo(function FilasDelMenu({ secciones, parte, horizontal, 
             // ese fondo cortaba el resplandor del menú.
             return item.href === ANCLADO && !horizontal && !parte
               ? <div key={item.href} className="sticky bottom-0 z-10 bg-[#0A0A0A] pt-1">{fila}</div>
-              : fila;
+              : conFlotante;
           })}
         </div>
         );
@@ -883,6 +930,32 @@ export function Sidebar() {
   const sizeRef = useRef(size);
   useEffect(() => { sizeRef.current = size; }, [size]);
   const barraRef = useRef<HTMLElement | null>(null);
+
+  // ⌘B / Ctrl B pliega y despliega, como en Shopify. Al desplegar vuelve el ancho que tuviera (normal o grande).
+  const anchoAbierto = useRef<SidebarSize>('normal');
+  const alternar = useRef(() => {});
+  useEffect(() => {
+    alternar.current = () => {
+      const actual = sizeRef.current;
+      if (actual !== 'compacto') anchoAbierto.current = actual;
+      applySize(actual === 'compacto' ? anchoAbierto.current : 'compacto');
+    };
+  });
+  useEffect(() => {
+    if (!sangre) return;
+    const tecla = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'b' || e.defaultPrevented) return;
+      // En un campo de texto, ⌘B es de quien escribe.
+      const t = e.target as HTMLElement | null;
+      if (t?.closest('input, textarea, select, [contenteditable="true"]') || !window.matchMedia('(min-width: 1024px)').matches) return;
+      e.preventDefault();
+      alternar.current();
+    };
+    window.addEventListener('keydown', tecla);
+    return () => window.removeEventListener('keydown', tecla);
+  }, [sangre]);
+  const atajoBuscar = useAtajoBuscar();
+
   useEffect(() => {
     if (!horizontal) return;
     const el = barraRef.current;
@@ -975,10 +1048,10 @@ export function Sidebar() {
         // contenido: sin él, flex la deja crecer y empuja el avatar y el
         // enlace al portal fuera de la barra.
         ? 'flex min-w-0 flex-row flex-wrap items-center gap-1 py-1'
-        : 'py-2 overflow-y-auto space-y-1',
-      sangre && !horizontal && 'min-h-0 flex-initial',
+        : cn('py-2 overflow-y-auto', !sangre && 'space-y-1'),
+      sangre && !horizontal && cn('menu-barra min-h-0 flex-initial', collapsed ? 'px-0' : 'pl-3 pr-4'),
       // A sangre, lo que queda por debajo se DESVANECE: un degradado negro encima cortaba en seco el resplandor del menú.
-      sangre && quedaMenuAbajo && '[mask-image:linear-gradient(to_top,transparent,#000_3rem)]',
+      sangre && quedaMenuAbajo && '[mask-image:linear-gradient(to_top,transparent,#000_2rem)]',
     )}>
       <FilasDelMenu
         parte={sangre && !horizontal ? 'lista' : undefined}
@@ -1060,32 +1133,37 @@ export function Sidebar() {
         data-panel-menu
         className={cn(
           'fixed z-20 items-center shrink-0 transition-[width] duration-200',
-          sangre && collapsed ? 'justify-center' : !sangre && 'justify-center',
-          sangre ? 'top-0 left-0 z-[32] h-14 px-5 justify-between' : 'top-4 left-4 h-20',
+          !sangre ? 'justify-center top-4 left-4 h-20' : cn('top-0 left-0 z-[32] h-14', collapsed ? 'justify-center' : 'justify-between pl-5 pr-2'),
           horizontal ? 'hidden' : 'hidden lg:flex',
           (sangre ? SIDEBAR_SANGRE : SIDEBAR_SIZES)[size].aside,
         )}
       >
         {sangre && collapsed ? (
-          // Como Shopify: con el menú contraído, el logo lo vuelve a ampliar (el ancho anima con la curva del marco).
-          <button type="button" onClick={() => applySize('normal')} aria-label="Ampliar el menú" title="Ampliar el menú" className="zona-tactil flex items-center justify-center rounded-lg transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-[#4f8ff7]">
-            <LogoTentare formato="isotipo" tinta="blanco" producto={producto} titulo={marca} alto={28} animacion={animacionLogo} />
-          </button>
+          // Como Shopify: con el menú contraído el logo lo vuelve a ampliar, y al acercarse enseña el icono de desplegar.
+          <ConFlotante etiqueta="Ampliar el menú" atajo={teclasDe(atajoBuscar, 'B')}>
+            <button type="button" onClick={() => alternar.current()} aria-label="Ampliar el menú" className="zona-tactil group relative flex h-[30px] w-8 items-center justify-center rounded-[13px] transition-colors hover:bg-white/[0.06] focus-visible:bg-white/[0.06]">
+              <span className="transition-opacity duration-150 group-hover:opacity-0 group-focus-visible:opacity-0">
+                <LogoTentare formato="isotipo" tinta="blanco" producto={producto} titulo={marca} alto={26} animacion={animacionLogo} />
+              </span>
+              <PanelLeft size={16} strokeWidth={1.7} aria-hidden="true" className="absolute text-white opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100" />
+            </button>
+          </ConFlotante>
         ) : collapsed || sangre ? (
           <LogoTentare formato="isotipo" tinta={sangre ? 'blanco' : 'auto'} producto={producto} titulo={marca} alto={sangre ? 28 : 46} animacion={animacionLogo} />
         ) : (
           <LogoTentare formato="horizontal" tinta="auto" producto={producto} titulo={marca} alto={52} animacion={animacionLogo} />
         )}
         {sangre && !collapsed && (
-          <button
-            type="button"
-            onClick={() => applySize('compacto')}
-            aria-label="Contraer el menú"
-            title="Contraer el menú"
-            className="zona-tactil flex size-7 items-center justify-center rounded-lg text-white/70 transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <PanelLeft size={16} aria-hidden="true" />
-          </button>
+          <ConFlotante etiqueta="Contraer el menú" atajo={teclasDe(atajoBuscar, 'B')} lado="abajo">
+            <button
+              type="button"
+              onClick={() => alternar.current()}
+              aria-label="Contraer el menú"
+              className="zona-tactil flex h-[30px] w-8 items-center justify-center rounded-[13px] text-[#a6a6a6] transition-colors hover:bg-white/[0.11] hover:text-white"
+            >
+              <PanelLeft size={16} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+          </ConFlotante>
         )}
       </div>
 
@@ -1163,18 +1241,29 @@ export function Sidebar() {
           <div className="flex min-h-0 flex-1 flex-col">
             <div className={cn('relative flex min-h-0 flex-col', sangre ? 'flex-initial' : 'flex-1')}>
               {menu}
-              {quedaMenuAbajo && (
+              {quedaMenuAbajo && !sangre && (
                 <div
                   aria-hidden
                   className="pointer-events-none absolute inset-x-0 bottom-0 flex h-12 items-end justify-center pb-1"
-                  style={sangre ? undefined : { background: 'linear-gradient(to top, #0A0A0A 35%, transparent)' }}
+                  style={{ background: 'linear-gradient(to top, #0A0A0A 35%, transparent)' }}
                 >
                   <ChevronDown size={14} className="text-white/50" />
                 </div>
               )}
             </div>
             {sangre && (
-              <nav aria-label="Ajustes del panel" data-menu-anclado className="shrink-0 px-2 pb-1">
+              <nav aria-label="Ajustes del panel" data-menu-anclado className={cn('shrink-0', collapsed ? 'px-0' : 'pl-3 pr-4')}>
+                {studioSlug && !collapsed && (
+                  <Link
+                    href={`/portal/${studioSlug}/acceso/login`}
+                    target="_blank"
+                    data-menu-fila
+                    className="group zona-tactil flex h-[30px] items-center gap-2.5 rounded-[13px] pl-2 pr-1 text-[13px] leading-5 text-[#dcdcdc] transition-colors hover:bg-white/[0.06] hover:text-white tactil:min-h-11"
+                  >
+                    <ExternalLink size={16} strokeWidth={1.7} aria-hidden="true" className="shrink-0 text-[#8a8a8a] group-hover:text-white" />
+                    <span>Portal clientes</span>
+                  </Link>
+                )}
                 <FilasDelMenu
                   parte="anclado" secciones={seccionesVisibles} horizontal={false} collapsed={collapsed} sangre
                   conNovedad={conNovedad} sinLeerMensajes={sinLeerMensajes} porDecidir={porDecidir} rol={rol} puedeVer={puedeVer}
@@ -1190,7 +1279,7 @@ export function Sidebar() {
         {!horizontal && !sangre && <TarjetaPasosMenu colapsado={collapsed} />}
 
         {/* External links — solo con la sede activa resuelta (F4·E5: sin slug ajeno) */}
-        {studioSlug && (collapsed || horizontal ? (
+        {studioSlug && !sangre && (collapsed || horizontal ? (
           <div className={cn('flex items-center gap-0.5', horizontal ? 'shrink-0' : 'px-2 pb-2 flex-col')}>
             <Link href={`/portal/${studioSlug}/acceso/login`} target="_blank" title="Portal clientes" className="zona-tactil flex items-center justify-center w-10 h-10 rounded-full transition-colors hover:bg-card/5 text-sidebar-primary-foreground">
               <ExternalLink size={15} />
@@ -1206,7 +1295,7 @@ export function Sidebar() {
             <Link
               href={`/portal/${studioSlug}/acceso/login`}
               target="_blank"
-              className={cn('zona-tactil flex items-center gap-2 px-3 py-2 rounded-lg font-medium transition-colors hover:bg-card/5', sangre ? 'text-[13px] text-white/80 hover:text-white' : 'text-[11px] text-sidebar-primary-foreground')}
+              className="zona-tactil flex items-center gap-2 px-3 py-2 rounded-lg text-[11px] font-medium text-sidebar-primary-foreground transition-colors hover:bg-card/5"
             >
               <ExternalLink size={12} className="shrink-0" />
               <span>Portal clientes</span>
@@ -1219,7 +1308,7 @@ export function Sidebar() {
             menú (sede, perfil, ayuda, modo oscuro, salir), la campana y el ojo de privacidad. Los desplegables salen
             hacia arriba (`data-pie-menu`, globals.css). */}
         {sangre && !collapsed && (
-          <div data-pie-menu className="flex shrink-0 flex-col gap-2 px-3 pb-3 pt-2">
+          <div data-pie-menu className="flex shrink-0 flex-col gap-2 pb-3 pl-3 pr-2 pt-px">
             <FelicidadesCrecimiento />
             <PildoraPrueba className="w-full" />
             <div className="flex items-center gap-0.5">
@@ -1230,16 +1319,27 @@ export function Sidebar() {
           </div>
         )}
         {sangre && collapsed && (
-          <div data-pie-menu className="flex shrink-0 flex-col items-center gap-1 pb-1">
+          <div data-pie-menu className="flex shrink-0 flex-col items-center gap-1.5 pb-3">
             <FelicidadesCrecimiento />
             <BotonOjoPrivacidad />
             <NotificationBell oscuro />
+            <ProfileMenu variante="menu" compacto />
+            {studioSlug && (
+              <>
+                <div aria-hidden className="my-1 w-5 border-t border-white/20" />
+                <ConFlotante etiqueta="Portal clientes">
+                  <Link href={`/portal/${studioSlug}/acceso/login`} target="_blank" aria-label="Portal clientes" className="zona-tactil flex h-[30px] w-8 items-center justify-center rounded-[13px] text-[#8a8a8a] transition-colors hover:bg-white/[0.06] hover:text-white">
+                    <ExternalLink size={16} strokeWidth={1.7} aria-hidden="true" />
+                  </Link>
+                </ConFlotante>
+              </>
+            )}
           </div>
         )}
 
         {/* User */}
         <div
-          className={cn(horizontal ? 'shrink-0 pl-2 border-l' : 'px-3 py-3 border-t', sangre && !collapsed && 'hidden')}
+          className={cn(horizontal ? 'shrink-0 pl-2 border-l' : 'px-3 py-3 border-t', sangre && 'hidden')}
           style={{ borderColor: 'rgba(255,255,255,0.07)' }}
         >
           <div className={cn('flex items-center gap-2.5 rounded-lg', (collapsed && !horizontal) ? 'justify-center px-0 py-2' : 'px-2 py-2')}>
@@ -1273,7 +1373,7 @@ export function Sidebar() {
             la columna, y tumbada no hay ancho que elegir. La preferencia se
             conserva guardada para cuando vuelva a la izquierda. */}
         {!horizontal && (
-        <div className="relative shrink-0 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)', ...(sangre && !collapsed && { display: 'none' }) }}>
+        <div className="relative shrink-0 border-t" style={{ borderColor: 'rgba(255,255,255,0.07)', ...(sangre && { display: 'none' }) }}>
           {sizeMenuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setSizeMenuOpen(false)} />

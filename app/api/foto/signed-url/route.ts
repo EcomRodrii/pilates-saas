@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
+import { esFotoQueNoEsta } from '@/lib/foto-no-esta';
 
 // RLS-1: Genera URLs firmadas para fotos de personas.
 // Rutas válidas (path): <socio_id>, instructor-<id>, network-<perfil>
@@ -115,6 +116,10 @@ export async function GET(req: NextRequest) {
   const { data, error } = await admin.storage
     .from(bucketDe(path))
     .createSignedUrl(path, DURACION_SEGUNDOS);
+
+  // Sin fichero no es una avería: la ficha dice que hay foto y ya no está. Se contesta 404 (la pantalla enseña las
+  // iniciales) y no se avisa a Sentry.
+  if (error && esFotoQueNoEsta(error)) return errorPeticion('No hay foto.', 404);
 
   if (error || !data) {
     return errorInterno('api/foto/signed-url', error ?? new Error('sin URL firmada'), 'No se ha podido cargar la foto.');

@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { COLUMNAS_LEDGER, TIPOS_DE_BONO, serializarMovimiento, type FilaLedger, type MovimientoBonoVista, type ReservaSuya, type SesionMin } from './movimientos-bono.ts';
 import { ESTADOS_QUE_USAN_LA_SEMANA, contarSemana, lunesDeLaSemana, ventanaSemana, type PlanSemana, type SemanaCuota } from './semana-cuota.ts';
+import { contarMes, limitesDelMes, type MesCuota } from './mes-cuota.ts';
 import { hoyEnEstudio, inicioDelDiaEstudio } from '../utils.ts';
 
 // Lo que la pantalla de Bonos necesita y NO viaja en el payload cacheado de studio-data (P4, 5-oct-2026): los
@@ -20,20 +21,22 @@ export interface SuscripcionSuya {
   saldo: number | null;
   tipoPlan: string | null;
   limiteSemanal: number | null;
+  limiteMensual: number | null;
 }
 
 /** Sus suscripciones con esos ids (las que no son suyas, simplemente no vuelven). */
 export async function suscripcionesSuyas(admin: Admin, p: { studioId: string; socioId: string; ids: string[] }): Promise<Map<string, SuscripcionSuya>> {
   if (p.ids.length === 0) return new Map();
   const { data, error } = await admin.from('suscripciones')
-    .select('id, plan_id, sesiones_restantes, planes_tarifa(tipo, limite_semanal)')
+    .select('id, plan_id, sesiones_restantes, planes_tarifa(tipo, limite_semanal, limite_mensual)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId).in('id', p.ids);
   if (error) throw error;
   const out = new Map<string, SuscripcionSuya>();
-  for (const f of (data ?? []) as unknown as Array<{ id: string; plan_id: string | null; sesiones_restantes: number | null; planes_tarifa: { tipo: string | null; limite_semanal: number | null } | null }>) {
+  for (const f of (data ?? []) as unknown as Array<{ id: string; plan_id: string | null; sesiones_restantes: number | null; planes_tarifa: { tipo: string | null; limite_semanal: number | null; limite_mensual: number | null } | null }>) {
     out.set(f.id, {
       id: f.id, planId: f.plan_id, saldo: f.sesiones_restantes,
       tipoPlan: f.planes_tarifa?.tipo ?? null, limiteSemanal: f.planes_tarifa?.limite_semanal ?? null,
+      limiteMensual: f.planes_tarifa?.limite_mensual ?? null,
     });
   }
   return out;
@@ -120,7 +123,11 @@ export async function leerMovimientosBono(admin: Admin, p: {
   };
 }
 
-export interface SemanaDeCuota extends SemanaCuota { suscripcionId: string; desde: string; hasta: string }
+export interface SemanaDeCuota extends SemanaCuota {
+  suscripcionId: string; desde: string; hasta: string;
+  /** «Este mes» de una cuota con máximo mensual; `null` = sin máximo al mes. */
+  mes: MesCuota | null;
+}
 
 /**
  * «Esta semana» de una cuota suya con tope: cuántas le cuentan, de las que cuántas pagó una recuperación, y lo mismo por
@@ -139,7 +146,8 @@ export async function leerSemanaCuota(admin: Admin, p: {
     tiposClaseIds: filasTipo.map((t) => t.tipo_clase_id),
     limitePorTipo: Object.fromEntries(filasTipo.filter((t) => (t.limite_semanal ?? 0) > 0).map((t) => [t.tipo_clase_id, t.limite_semanal as number])),
   };
-  if (!(plan.limiteSemanal && plan.limiteSemanal > 0) && Object.keys(plan.limitePorTipo).length === 0) return null;
+  const conMes = !!(p.suscripcion.limiteMensual && p.suscripcion.limiteMensual > 0);
+  if (!(plan.limiteSemanal && plan.limiteSemanal > 0) && Object.keys(plan.limitePorTipo).length === 0 && !conMes) return null;
 
   const ventana = ventanaSemana(inicioDelDiaEstudio(lunesDeLaSemana(hoyEnEstudio(p.ahora ?? new Date()))));
   const { data: rs, error: er } = await admin.from('reservas')
@@ -159,5 +167,21 @@ export async function leerSemanaCuota(admin: Admin, p: {
     for (const x of (recs ?? []) as Array<{ usada_en_reserva_id: string | null }>) if (x.usada_en_reserva_id) conRecuperacion.add(x.usada_en_reserva_id);
   }
 
-  return { suscripcionId: p.suscripcion.id, ...ventana, ...contarSemana(reservas, plan, ventana, conRecuperacion) };
+  // «Este mes»: el mes natural en hora del estudio, con la cuenta de `calcular_excede_limite_mensual`.
+  let mes: MesCuota | null = null;
+  if (conMes) {
+    const { primero, siguiente } = limitesDelMes(hoyEnEstudio(p.ahora ?? new Date()));
+    const ventanaMes = { desde: inicioDelDiaEstudio(primero), hasta: inicioDelDiaEstudio(siguiente) };
+    const { data: rm, error: erm } = await admin.from('reservas')
+      .select('estado, sesiones!inner(inicio, tipo_clase_id, cancelada)')
+      .eq('studio_id', p.studioId).eq('socio_id', p.socioId)
+      .in('estado', [...ESTADOS_QUE_USAN_LA_SEMANA])
+      .gte('sesiones.inicio', ventanaMes.desde).lt('sesiones.inicio', ventanaMes.hasta);
+    if (erm) throw erm;
+    const delMes = ((rm ?? []) as unknown as Array<{ estado: string; sesiones: { inicio: string; tipo_clase_id: string | null; cancelada: boolean | null } }>)
+      .map((r) => ({ estado: r.estado, inicio: r.sesiones.inicio, tipoClaseId: r.sesiones.tipo_clase_id, claseCancelada: r.sesiones.cancelada }));
+    mes = contarMes(delMes, { limiteMensual: p.suscripcion.limiteMensual, tiposClaseIds: plan.tiposClaseIds }, ventanaMes);
+  }
+
+  return { suscripcionId: p.suscripcion.id, ...ventana, ...contarSemana(reservas, plan, ventana, conRecuperacion), mes };
 }

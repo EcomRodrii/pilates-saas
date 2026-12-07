@@ -50,3 +50,37 @@ test('la última fila corta va centrada en la rejilla de 6 columnas', () => {
   assert.equal(columnaDeTarjeta(5, 7), null);
   assert.equal(columnaDeTarjeta(2, 9), null);
 });
+
+// ── Las reglas se dan por revisadas con lo guardado en el estudio (2-dic-2026) ──
+import { pasosDeReglasTocados } from '../guia/reglas-tocadas.ts';
+
+test('sin tocar nada, 0 de 2: los valores de serie no cuentan como revisados', () => {
+  assert.deepEqual(pasosDeReglasTocados({}), []);
+  assert.deepEqual(pasosDeReglasTocados(null), []);
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha({ ...VACIOS, saltados: pasosDeReglasTocados({}) })).find(x => x.id === 'reglas')!;
+  assert.deepEqual(t.tareas, { hechas: 0, total: 2 });
+  assert.equal(t.estado, 'pendiente');
+});
+
+test('reglas guardadas, otro navegador (sin localStorage) → 2 de 2', () => {
+  const estudio = { cancelacionVentanaHoras: 24, reservaVentanaMinimaMinutos: 60 };
+  const saltados = pasosDeReglasTocados(estudio);
+  assert.deepEqual(saltados, ['reglas-reserva', 'reglas-cancelacion']);
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha({ ...VACIOS, saltados })).find(x => x.id === 'reglas')!;
+  assert.deepEqual(t.tareas, { hechas: 2, total: 2 });
+  assert.equal(t.estado, 'hecha');
+});
+
+test('si solo cambió las de cancelación, es 1 de 2', () => {
+  const saltados = pasosDeReglasTocados({ penalizacionImporteEur: 5 });
+  assert.deepEqual(saltados, ['reglas-cancelacion']);
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha({ ...VACIOS, saltados })).find(x => x.id === 'reglas')!;
+  assert.deepEqual(t.tareas, { hechas: 1, total: 2 });
+});
+
+test('la marca guardada en el estudio (otro dispositivo) también vale, y el texto dice cómo se completa', () => {
+  const t = tarjetasDeConfiguracion(rutaPuestaEnMarcha({ ...VACIOS, saltados: ['reglas-reserva', 'reglas-cancelacion'] })).find(x => x.id === 'reglas')!;
+  assert.equal(t.estado, 'hecha');
+  assert.match(t.texto, /Se marca sola al cambiar alguna regla/);
+  assert.match(t.texto, /×/);
+});

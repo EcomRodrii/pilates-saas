@@ -480,6 +480,8 @@ export interface RowPlanesTarifa {
   es_prueba: boolean | null;
   // migr 20261121100000.
   archivado_en: string | null;
+  // migr 20261204231502.
+  limite_mensual: number | null;
 }
 
 export interface RowPostsComunidad {
@@ -1180,6 +1182,12 @@ export interface RowStudios {
   resena_premio_dias: number | null;
   // migr 20261128140100.
   pedir_valoracion_por_email: boolean | null;
+  // migr 20261201232050.
+  app_muestra_progreso: boolean | null;
+  // migr 20261201232050.
+  app_pide_valoracion: boolean | null;
+  // migr 20261202113202.
+  guia_pasos_saltados: string[] | null;
 }
 
 export interface RowSuscripciones {
@@ -4616,6 +4624,20 @@ export interface RowReservasEventos {
   despues: any | null;
 }
 
+export interface RowAvisosMargenGratis {
+  owner_auth_user_id: string;
+  cierra_el: string;
+  tipo: string;
+  studio_id: string;
+  avisado_en: string;
+}
+
+export interface RowResumenMensualEnvios {
+  studio_id: string;
+  mes: string;
+  enviado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -5408,6 +5430,7 @@ export type PlanesTarifaInsert = {
   matricula_gratis_usados?: number | null | null;
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
+  limite_mensual?: number | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5429,6 +5452,7 @@ export type PlanesTarifaUpdate = {
   matricula_gratis_usados?: number | null | null;
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
+  limite_mensual?: number | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -6147,6 +6171,9 @@ export type StudiosInsert = {
   resena_premio_valor?: number | null | null;
   resena_premio_dias?: number | null | null;
   pedir_valoracion_por_email?: boolean | null | null;
+  app_muestra_progreso?: boolean | null | null;
+  app_pide_valoracion?: boolean | null | null;
+  guia_pasos_saltados?: string[] | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6325,6 +6352,9 @@ export type StudiosUpdate = {
   resena_premio_valor?: number | null | null;
   resena_premio_dias?: number | null | null;
   pedir_valoracion_por_email?: boolean | null | null;
+  app_muestra_progreso?: boolean | null | null;
+  app_pide_valoracion?: boolean | null | null;
+  guia_pasos_saltados?: string[] | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -12775,6 +12805,34 @@ export type ReservasEventosUpdate = {
   despues?: any | null | null;
 }
 
+export type AvisosMargenGratisInsert = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  tipo?: string | null;
+  studio_id?: string | null;
+  avisado_en?: string | null;
+}
+
+export type AvisosMargenGratisUpdate = {
+  owner_auth_user_id?: string | null;
+  cierra_el?: string | null;
+  tipo?: string | null;
+  studio_id?: string | null;
+  avisado_en?: string | null;
+}
+
+export type ResumenMensualEnviosInsert = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
+export type ResumenMensualEnviosUpdate = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14212,6 +14270,16 @@ export type Database = {
         Row: RowReservasEventos;
         Insert: ReservasEventosInsert;
         Update: ReservasEventosUpdate;
+      };
+      avisos_margen_gratis: {
+        Row: RowAvisosMargenGratis;
+        Insert: AvisosMargenGratisInsert;
+        Update: AvisosMargenGratisUpdate;
+      };
+      resumen_mensual_envios: {
+        Row: RowResumenMensualEnvios;
+        Insert: ResumenMensualEnviosInsert;
+        Update: ResumenMensualEnviosUpdate;
       };
     };
   };

@@ -2,9 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { SLUG, SESION_ID, conBono, conSesiones, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 
 // La fila del horario, copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): la foto de la clase, el
-// nombre, la hora, la sala y la instructora, el chip de plazas y la flecha. Toda la fila lleva a la ficha, que es donde
-// se reserva: «Reservar» desde la fila (P11-P12, 5-oct) salió con la maqueta, y con él sus pruebas de escritura (las
-// mismas comprobaciones viven en las de la hoja de la ficha: student-hoja-reserva*.spec.ts).
+// nombre, la hora, la sala y la instructora y el chip de plazas. La fila lleva a la ficha; cuando algo la paga ya,
+// en lugar de la flecha va «Reservar», que abre la misma hoja que la ficha (5-dic-2026).
 
 const base = `/portal/${SLUG}`;
 const json = (b: unknown, status = 200) => ({ status, contentType: 'application/json', body: JSON.stringify(b) });
@@ -41,16 +40,37 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
   // `page.route` no los ve.
   test.use({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
 
-  test('la fila entera lleva a la ficha y no lleva botón de reservar', async ({ page }) => {
-    await montar(page, (f) => conBono(f));
+  test('sin nada que la pague, la fila no ofrece «Reservar» y lleva entera a la ficha', async ({ page }) => {
+    await montar(page);
     await abrirHorario(page);
-    await expect(fila(page)).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
+    await expect(fila(page).getByRole('link')).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
     await expect(fila(page).getByRole('button')).toHaveCount(0);
     await expect(fila(page)).toContainText('10:00 · 50 min');
     await fila(page).click();
     await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}`, { timeout: 30_000 });
-    await expect(page.getByRole('button', { name: /^Reservar clase$/ })).toBeVisible({ timeout: 30_000 });
   });
+
+  // El atajo escribe: se exige que el POST salga y que la pantalla diga lo que dijo el servidor.
+  for (const status of [200, 500]) {
+    test(`con bono, dos toques mandan una sola reserva (servidor ${status})`, async ({ page }) => {
+      await montar(page, (f) => conBono(f));
+      let intentos = 0;
+      await page.route('**/api/public/reserva', (r) => {
+        if (r.request().method() !== 'POST') return r.continue();
+        intentos += 1;
+        return r.fulfill(status === 200 ? json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' }) : json({ error: 'No se ha podido' }, 500));
+      });
+      await abrirHorario(page);
+      await fila(page).getByRole('button', { name: /^Reservar Reformer a las 10:00$/ }).click();
+      await expect(page).toHaveURL(`${base}/reservar`);
+      const confirmar = page.getByRole('dialog').getByRole('button', { name: /^(Reservar|Confirmar)/ });
+      await confirmar.click();
+      await expect.poll(() => intentos).toBe(1);
+      const hecho = page.getByRole('dialog').getByText(/reservada|confirmada/i).first();
+      if (status === 200) await expect(hecho).toBeVisible();
+      else await expect(page.getByRole('dialog')).toContainText(/no se ha podido|no hemos podido|inténtalo/i);
+    });
+  }
 
   test('el chip dice las plazas libres; la última, «1 plaza» y en el tono de alerta', async ({ page }) => {
     await montar(page, (f) => { f.aforoReservas = Array.from({ length: 9 }, (_, i) => ({ id: `a-${i}`, sesion_id: SESION_ID, estado: 'CONFIRMADA' })); });

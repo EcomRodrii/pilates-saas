@@ -270,7 +270,7 @@ function TarjetaEnVivo({
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
         <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-success"
           style={{ backgroundColor: 'color-mix(in srgb, var(--success) 14%, transparent)' }}>
-          <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-success" />
+          <span aria-hidden data-en-vivo className="size-1.5 animate-pulse rounded-full bg-success" />
           En vivo
         </span>
         <span className="text-[11.5px] tabular-nums text-muted-foreground">

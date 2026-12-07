@@ -73,6 +73,15 @@ export default function Contenido() {
         seguridad, «Exportar mis datos» te da un archivo por tabla que abre Excel.
       </p>
 
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Plataformas externas</h2>
+      <p>
+        La disponibilidad depende de cada plataforma. <strong>ClassPass</strong> no tiene conexión automática:
+        apunta sus reservas manualmente desde la clase. <strong>Urban Sports Club</strong> está en beta con estudios
+        participantes y todavía no está activa para todos; puedes solicitar participar desde Conexiones.{' '}
+        <strong>Wellhub</strong> aún no tiene la conexión abierta en Tentare: pídela desde tu Partner Portal de
+        Wellhub y, mientras tanto, registra las reservas manualmente. Wellhub no ha dado un plazo de activación.
+      </p>
+
       <AyudaResultado>
         Ninguna integración es obligatoria — Tentare funciona completo sin conectar ninguna. Relacionado:{' '}
         <Link href="/ayuda/pagos/conectar-stripe" style={{ color: 'inherit', textDecoration: 'underline' }}>conectar Stripe</Link>.

@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
           // `registrarSociaPublica`; si no, lo que pagó se quedaría huérfano.
           const { data: sinVincular, error: eSinVincular } = await adminGuardia
             .from('socios').select('id')
-            .eq('studio_id', body.studioId).is('auth_user_id', null)
+            .eq('studio_id', body.studioId).is('auth_user_id', null).is('borrado_en', null)
             .ilike('email', escaparLike(user.email.trim()))
             .limit(1);
           if (eSinVincular) throw eSinVincular;

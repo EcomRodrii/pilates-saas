@@ -287,6 +287,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
   // solo se pintan para algunos tipos.
   const enPantalla: Record<CampoPlan, boolean> = {
     nombre: true, precio: true, limiteSemanal: form.limiteSemanal.trim() !== '',
+    limiteMensual: form.tipo === 'MENSUAL' && form.limiteMensual.trim() !== '',
     sesiones: form.tipo === 'BONO', validezDias: form.tipo !== 'MENSUAL',
     matricula: form.matricula.trim() !== '',
     esPrueba: form.tipo !== 'MENSUAL',
@@ -322,8 +323,8 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
       // El error se pinta pegado a su campo, que con el modal desplazado queda
       // fuera de vista mientras el botón «Crear» está fijo abajo: se pulsaba y
       // «no pasaba nada». Se lleva el foco (y la vista) al primer campo con error.
-      const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'matricula', 'esPrueba'];
-      const sufijo: Partial<Record<CampoPlan, string>> = { nombre: 'nombre', precio: 'precio', sesiones: 'sesiones', validezDias: 'validez', limiteSemanal: 'limite', matricula: 'matricula', esPrueba: 'validez' };
+      const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'limiteMensual', 'matricula', 'esPrueba'];
+      const sufijo: Partial<Record<CampoPlan, string>> = { nombre: 'nombre', precio: 'precio', sesiones: 'sesiones', validezDias: 'validez', limiteSemanal: 'limite', limiteMensual: 'limite-mes', matricula: 'matricula', esPrueba: 'validez' };
       const primero = orden.find(c => errores[c] && enPantalla[c]);
       if (primero) {
         setTimeout(() => {
@@ -594,6 +595,44 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                     </div>
                   )}
                 </div>
+
+                {/* Máximo AL MES, solo en cuotas mensuales: «1 clase a la semana» no deja adelantar una
+                    clase a quien va a turnos, y sin tope semanal nada frena que vengan a más de las contratadas.
+                    Mes natural (del 1 al último día, hora de Madrid); una recuperación no paga lo que lo pasa.
+                    Se combina con el semanal de arriba y los dos son opcionales. */}
+                {form.tipo === 'MENSUAL' && (
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <Interruptor
+                        activo={form.limiteMensual.trim() !== ''}
+                        onChange={v => set('limiteMensual', v ? '4' : '')}
+                        labelledBy={`${uid}-limite-mes-tx`} />
+                      <span
+                        id={`${uid}-limite-mes-tx`}
+                        onClick={() => set('limiteMensual', form.limiteMensual.trim() ? '' : '4')}
+                        className="text-sm font-medium text-foreground cursor-pointer select-none">
+                        Limitar cuántas clases puede hacer al mes
+                      </span>
+                    </div>
+                    {form.limiteMensual.trim() !== '' && (
+                      <div className="mt-3 pl-[52px]">
+                        <Campo id={`${uid}-limite-mes`} etiqueta="Máximo por mes" error={visible('limiteMensual')}>
+                          {p => (
+                            <div className="flex items-center gap-2 max-w-[240px]">
+                              <input {...p} value={form.limiteMensual} onChange={e => set('limiteMensual', e.target.value)}
+                                onBlur={() => tocar('limiteMensual')} type="number" min="1" inputMode="numeric"
+                                className={cn(cajaCls(visible('limiteMensual')), 'tabular-nums')} />
+                              <span className="text-sm text-muted-foreground shrink-0">por mes</span>
+                            </div>
+                          )}
+                        </Campo>
+                        <p className="mt-2 text-xs text-muted-foreground max-w-[420px]">
+                          Cuenta el mes natural, del 1 al último día. Las clases de más no las puede pagar con una recuperación.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* «Clase de prueba» (Tentare Widgets): la oferta de primera
                     visita. Solo clase suelta o bono; con ella encendida no hay

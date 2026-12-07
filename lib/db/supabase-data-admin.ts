@@ -1,4 +1,5 @@
 import 'server-only';
+import { after } from 'next/server';
 import { trocear } from '@/lib/trocear';
 import { renovacionPorPagar, type FilaReciboRenovacion } from '@/lib/billing/renovacion-sin-tarjeta';
 import { cobrosDeRecibosAlumna, leTocaPagarlaAElla, type FilaReciboAlumna } from '@/lib/billing/cobro-recibo-alumna';
@@ -41,6 +42,7 @@ import {
   ocupaPlaza, interpretarBonoDeReservarPlaza, sesionDescontada, type ConsumoBono,
 } from '@/lib/reservas/consumo-bono-reserva';
 import { llamarCancelarReservasDeSesion, llamarLiberarDerecho, type MotivoLiberacion } from '@/lib/reservas/liberacion';
+import { escribirRegistro } from '@/lib/reservas/escribir-registro';
 import { LEGAL } from '@/lib/legal-info';
 import { selloParaCliente, type SelloCliente } from '@/lib/factura-sello-cliente';
 import {
@@ -2693,21 +2695,27 @@ type MotivoIntentoFallido =
   // Y el tope de clases al día (studios.reserva_max_por_dia). El mismo CHECK lo
   // amplía 20260930215029, que de paso vuelve a meter SIN_ENTITLEMENT: la
   // restricción viva lo había perdido y esas filas no se guardaban.
-  | 'MAX_POR_DIA';
+  | 'MAX_POR_DIA'
+  // Máximo de clases al mes de la cuota mensual: el CHECK lo amplía 20261203100100.
+  | 'LIMITE_MENSUAL';
 
 function registrarIntentoFallido(admin: SupabaseClient, params: {
   studioId: string; socioId: string; sesionId?: string | null; tipoClaseId?: string | null; motivo: MotivoIntentoFallido;
 }): void {
-  void admin.from('intentos_reserva_fallidos').insert({
+  // El id se fija aquí para que el reintento mande la misma fila.
+  const fila = {
     id: `irf-${uid()}`,
     studio_id: params.studioId,
     socio_id: params.socioId,
     sesion_id: params.sesionId ?? null,
     tipo_clase_id: params.tipoClaseId ?? null,
     motivo: params.motivo,
-  }).then(({ error }) => {
+  };
+  const tarea = escribirRegistro(() => admin.from('intentos_reserva_fallidos').insert(fila)).then((error) => {
     if (error) capturarExcepcion(new Error(`registrarIntentoFallido: ${error.message}`), { tags: { area: 'reservas' } });
   });
+  // Sin esto Vercel puede congelar la función en cuanto responde y dejar la escritura a medias.
+  try { after(tarea); } catch { /* fuera de una petición: la escritura ya está en marcha */ }
 }
 
 // Fase 2 "Growth Widget": evento anónimo del funnel del widget público
@@ -3156,6 +3164,10 @@ export async function crearReservaPublica(params: {
     // `includes` en el orden de siempre le pondría el mensaje del techo general
     // —«has llegado a tu tope»— a alguien a quien todavía le quedan clases de
     // la otra actividad de su cuota.
+    if (esCodigoReserva(error.message, 'LIMITE_MENSUAL')) {
+      registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_MENSUAL' });
+      return { error: 'Has alcanzado el máximo de clases por mes de tu cuota' as const, codigo: 'limite-mensual' as const };
+    }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL_ACTIVIDAD')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_SEMANAL_ACTIVIDAD' });
       return { error: 'Ya has hecho todas las clases de esta actividad que incluye tu cuota esta semana' as const, codigo: 'limite-semanal-actividad' as const };
@@ -3627,6 +3639,7 @@ export async function reservarPlazaTrasPagoPublico(params: {
     const RECHAZOS_DE_NEGOCIO: [string, string][] = [
       // `LIMITE_SEMANAL_ACTIVIDAD` antes que `LIMITE_SEMANAL`: el primero
       // contiene al segundo como subcadena y un `includes` los confundiría.
+      ['LIMITE_MENSUAL', 'ha llegado al máximo de clases del mes de su cuota'],
       ['LIMITE_SEMANAL_ACTIVIDAD', 'ha llegado al máximo semanal de esa actividad'],
       ['LIMITE_SEMANAL', 'ha llegado al máximo de clases de la semana'],
       ['ESTUDIO_CERRADO', 'el estudio está cerrado ese día'],
@@ -4098,6 +4111,9 @@ export async function resolverReservaPendiente(params: {
     // reservar_plaza). La excepción revierte todo, así que la reserva SIGUE
     // pendiente de aprobación — el mensaje se lo dice a quien aprueba para que
     // decida, en vez de dejarle un error críptico.
+    if (esCodigoReserva(error.message, 'LIMITE_MENSUAL')) {
+      return { error: 'La socia ya alcanzó el máximo de clases del mes de su cuota (una recuperación no lo paga). La reserva sigue pendiente: libera una clase de ese mes o recházala.' };
+    }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL_ACTIVIDAD')) {
       return { error: 'La socia ya hizo todas las clases de esa actividad que incluye su cuota esta semana, y no tiene recuperaciones. La reserva sigue pendiente: libera una de esa actividad o recházala.' };
     }
@@ -4320,14 +4336,15 @@ export async function aceptarOfertaListaEspera(params: {
   // D-2 (auditoría 22-sep): SIN_ENTITLEMENT entra en el mismo bucket — el
   // bono/plan se agotó o venció mientras la oferta estaba abierta, es SU
   // plan, no un fallo del estudio.
-  if (resultado === 'LIMITE_SEMANAL' || resultado === 'LIMITE_SEMANAL_ACTIVIDAD' || resultado === 'CONFLICTO_HORARIO' || resultado === 'SIN_ENTITLEMENT') {
+  if (resultado === 'LIMITE_SEMANAL' || resultado === 'LIMITE_SEMANAL_ACTIVIDAD' || resultado === 'LIMITE_MENSUAL' || resultado === 'CONFLICTO_HORARIO' || resultado === 'SIN_ENTITLEMENT') {
     if (sesionId) {
       const { emitirReservaCancelada } = await import('@/lib/notifications/emit');
       await emitirReservaCancelada(admin, {
         studioId: params.studioId, sesionId, socioId: params.socioId, reservaId: params.reservaId,
         motivo: resultado === 'CONFLICTO_HORARIO' ? 'conflicto_horario_propio'
           : resultado === 'SIN_ENTITLEMENT' ? 'sin_entitlement_propio'
-            : 'limite_semanal_propio',
+            : resultado === 'LIMITE_MENSUAL' ? 'limite_mensual_propio'
+              : 'limite_semanal_propio',
       });
       // La RPC ha cancelado su reserva y la plaza que tenía reservada está libre,
       // pero no la ofrece a nadie: sin esto la siguiente de la cola esperaba hasta
@@ -6646,6 +6663,15 @@ export async function cancelarCitaPublica(params: {
 // fila de la socia a su usuario de auth la primera vez (claim), igual que el
 // equipo con instructores.
 
+// Una ficha BORRADA no es la ficha de nadie: ni se entra en ella ni retiene la
+// cuenta. Hay un índice único (auth_user_id, studio_id), así que antes de unir la
+// cuenta a una ficha viva hay que soltarla de la borrada.
+async function soltarFichasBorradas(authUserId: string, studioId: string) {
+  const { error } = await getSupabaseAdmin()!.from('socios').update({ auth_user_id: null })
+    .eq('auth_user_id', authUserId).eq('studio_id', studioId).not('borrado_en', 'is', null);
+  if (error) throw new Error(error.message);
+}
+
 export async function resolverSociaAutenticada(slug: string, authUserId: string, email: string) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
@@ -6663,7 +6689,7 @@ export async function resolverSociaAutenticada(slug: string, authUserId: string,
     // pantallas sin pedir nada; leerla del catálogo habría disparado el payload
     // completo en las que hoy no lo necesitan.
     .from('socios').select('id, nombre, apellidos, email, foto_url')
-    .eq('auth_user_id', authUserId).eq('studio_id', studio.id).maybeSingle();
+    .eq('auth_user_id', authUserId).eq('studio_id', studio.id).is('borrado_en', null).maybeSingle();
   if (linked) {
     // ⚠️ El email de la ficha se REALINEA con el del JWT cuando difieren.
     //
@@ -6694,8 +6720,9 @@ export async function resolverSociaAutenticada(slug: string, authUserId: string,
     // verificado, pero `%` y `_` son caracteres legales en la parte local de un
     // email, así que el patrón se escapa igual — la defensa no puede depender
     // de qué valida el proveedor de identidad.
-    .ilike('email', escaparLike(email.trim())).eq('studio_id', studio.id).is('auth_user_id', null).maybeSingle();
+    .ilike('email', escaparLike(email.trim())).eq('studio_id', studio.id).is('auth_user_id', null).is('borrado_en', null).maybeSingle();
   if (!claimable) return null;
+  await soltarFichasBorradas(authUserId, studio.id);
   await admin.from('socios').update({ auth_user_id: authUserId }).eq('id', claimable.id);
   // Sus conversaciones vuelven a ser suyas. Si borró su cuenta y vuelve con
   // otra, su fila SOCIO de cada hilo se quedó con la cuenta a NULL (FK ON DELETE
@@ -6834,7 +6861,7 @@ export async function socioAutenticado(authUserId: string, studioId: string): Pr
   if (!admin) return null;
   const { data } = await admin
     .from('socios').select('id')
-    .eq('auth_user_id', authUserId).eq('studio_id', studioId).maybeSingle();
+    .eq('auth_user_id', authUserId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
   return data?.id ?? null;
 }
 
@@ -7104,6 +7131,7 @@ export async function registrarSociaPublica(params: {
   if (params.authUserId) {
     const yaSocia = await socioAutenticado(params.authUserId, params.studioId);
     if (yaSocia) return { ok: true as const, socioId: yaSocia };
+    await soltarFichasBorradas(params.authUserId, params.studioId);
   }
 
   // El referido solo es válido si existe una socia con ese id en el estudio.
@@ -7137,6 +7165,7 @@ export async function registrarSociaPublica(params: {
     // fantasma ARBITRARIA del estudio y le reasigna el bono ya cobrado.
     .ilike('email', escaparLike(params.email))
     .is('auth_user_id', null)
+    .is('borrado_en', null)
     .limit(1);
   const fantasma = fantasmas?.[0];
   if (fantasma) {

@@ -72,7 +72,7 @@ export function textoSaldoBono(b: BonoSaldo & { expiraEn: string | null; estado:
  * `hasta`: «hasta 2 clases a la semana», que es como lo dice la ficha antes de reservar.
  */
 export function textoTopes(
-  b: { limiteSemanal?: number | null; limitePorTipo?: Record<string, number> },
+  b: { limiteSemanal?: number | null; limiteMensual?: number | null; limitePorTipo?: Record<string, number> },
   nombresTipo: Record<string, string>,
   opciones: { soloTipo?: string | null; hasta?: boolean } = {},
 ): string | null {
@@ -80,6 +80,8 @@ export function textoTopes(
   const partes: string[] = [];
   const total = b.limiteSemanal ?? 0;
   if (total > 0) partes.push(`${h}${total} ${total === 1 ? 'clase' : 'clases'} a la semana`);
+  const mes = b.limiteMensual ?? 0;
+  if (mes > 0) partes.push(`${h}${mes} ${mes === 1 ? 'clase' : 'clases'} al mes`);
   for (const [tipo, limite] of Object.entries(b.limitePorTipo ?? {})) {
     if (!(limite > 0)) continue;
     if (opciones.soloTipo && tipo !== opciones.soloTipo) continue;

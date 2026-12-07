@@ -277,9 +277,10 @@ for (const vista of VISTAS) {
     if (vista.nombre.startsWith('móvil')) {
       test('11 · los modales dejan margen a los lados y no sacan la página de lado', async ({ page }) => {
         await panel(page);
-        const modales: [{ id: string; titulo: string }, () => Promise<void>][] = [
+        // `hoja`: formularios que en el móvil ocupan toda la pantalla (hoja flotante), sin margen a los lados.
+        const modales: [{ id: string; titulo: string; hoja?: boolean }, () => Promise<void>][] = [
           // Salas y correos, en la pantalla de su herramienta (15-sep, v2).
-          [{ id: 'estudio&abrir=salas', titulo: 'Salas' }, () => page.getByRole('button', { name: 'Nueva sala' }).click()],
+          [{ id: 'estudio&abrir=salas', titulo: 'Salas', hoja: true }, () => page.getByRole('button', { name: 'Nueva sala' }).click()],
           [{ id: 'clases', titulo: 'Mis clases y citas' }, () => page.getByRole('button', { name: 'Nuevo servicio' }).click()],
           [{ id: 'comunicacion&abrir=correos-automaticos', titulo: 'Correos automáticos' }, () => page.getByRole('button', { name: /Bienvenida/ }).click()],
         ];
@@ -288,10 +289,14 @@ for (const vista of VISTAS) {
           await abrirModal();
           const dialogo = page.getByRole('dialog');
           await expect(dialogo).toBeVisible();
-          await page.waitForTimeout(300); // la animación de entrada escala el modal
+          await page.waitForTimeout(700); // la animación de entrada: escala el modal, o desliza la hoja flotante (460 ms)
           const caja = (await dialogo.boundingBox())!;
-          expect(caja.x, `${seccion.id}: margen izquierdo del modal`).toBeGreaterThanOrEqual(16);
-          expect(375 - (caja.x + caja.width), `${seccion.id}: margen derecho del modal`).toBeGreaterThanOrEqual(16);
+          if (!seccion.hoja) {
+            expect(caja.x, `${seccion.id}: margen izquierdo del modal`).toBeGreaterThanOrEqual(16);
+            expect(375 - (caja.x + caja.width), `${seccion.id}: margen derecho del modal`).toBeGreaterThanOrEqual(16);
+          } else {
+            expect(caja.width, `${seccion.id}: la hoja cabe en el móvil`).toBeLessThanOrEqual(375);
+          }
           expect(await desborde(page), `${seccion.id}: con el modal abierto`).toBeLessThanOrEqual(0);
           await page.keyboard.press('Escape');
           await expect(dialogo).toHaveCount(0);

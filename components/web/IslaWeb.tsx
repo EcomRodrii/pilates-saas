@@ -122,8 +122,9 @@ function irSinAncla(e: MouseEvent<HTMLAnchorElement>) {
   });
 }
 
-export function IslaWeb({ enHome = false }: { enHome?: boolean }) {
+export function IslaWeb({ enHome = false, plana = false }: { enHome?: boolean; /** Barra blanca a lo ancho, sin encogerse (/comparativa). */ plana?: boolean }) {
   const isla = useRef<HTMLElement>(null);
+  const sinEncoger = useRef<HTMLElement>(null);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [seccionMovil, setSeccionMovil] = useState<Panel | null>(null);
@@ -135,7 +136,7 @@ export function IslaWeb({ enHome = false }: { enHome?: boolean }) {
   const precios = enHome ? '#precio' : '/precios';
 
   // La isla se encoge al bajar y se alarga al subir (use-isla-compacta.ts).
-  useIslaCompacta(isla);
+  useIslaCompacta(plana ? sinEncoger : isla);
 
   // Panel abierto: Esc lo cierra (y devuelve el foco a su botón) y un clic fuera
   // de la isla, también.
@@ -190,6 +191,7 @@ export function IslaWeb({ enHome = false }: { enHome?: boolean }) {
         className="v5-nav"
         aria-label="Principal"
         data-contexto={enHome ? 'home' : 'interior'}
+        data-plana={plana ? '' : undefined}
         {...(panel ? { 'data-menu-abierto': panel } : {})}
         onBlur={(e) => {
           // Si el foco sale de la isla con el teclado (Tab más allá del último
@@ -206,7 +208,7 @@ export function IslaWeb({ enHome = false }: { enHome?: boolean }) {
           </a>
         ) : (
           <Link href="/" className="v5-nav-logo" aria-label="Tentare — inicio">
-            <LogoTentare formato="isotipo" tinta="color" alto={30} decorativo />
+            <LogoTentare formato={plana ? 'horizontal' : 'isotipo'} tinta={plana ? 'tinta' : 'color'} alto={plana ? 28 : 30} decorativo />
           </Link>
         )}
         {/* Lo que se esconde al encogerse va dentro de un envoltorio de rejilla

@@ -87,13 +87,32 @@ test('móvil: el menú abre, se cierra con Esc y las fotos cargan', async ({ pag
   expect(errores).toEqual([]);
 });
 
-test('el héroe: la foto de fondo carga la primera, con prioridad, y «Pedir una demo» lleva a un sitio que existe', async ({ page }) => {
+test('el héroe: la foto carga con prioridad, el botón principal es empezar gratis y la demo lleva a un sitio que existe', async ({ page }) => {
   await page.goto('/', { waitUntil: 'load' });
   const fondo = page.locator('.lf-heroe .lf-fondo img');
   await expect(fondo).toHaveAttribute('fetchpriority', 'high');
   await expect(fondo).toHaveAttribute('loading', 'eager');
-  const demo = page.locator('.lf-heroe').getByRole('link', { name: 'Pedir una demo' });
+  await expect(page.locator('.lf-heroe-botones').getByRole('link').first()).toHaveAccessibleName('Empezar gratis');
+  await expect(page.locator('.lf-heroe').getByRole('link', { name: 'Empezar gratis' })).toHaveAttribute('href', '/crear-estudio');
+  const demo = page.locator('.lf-heroe').getByRole('link', { name: '¿Prefieres que te lo enseñe?' });
   expect(['/demo', '#contacto']).toContain(await demo.getAttribute('href'));
+});
+
+// El alta vive en otro origen (admin.tentare.app): el `sessionStorage` de la web no llega, así que de qué botón venía y con qué
+// campaña tiene que ir en la dirección y quedar guardado AL LLEGAR (lib/landing/paso-al-alta.ts). Se entra con `utm_*`, que además
+// han de sobrevivir al clic.
+test('de la home al alta: el botón y la campaña viajan en la dirección y quedan donde el alta los lee', async ({ page }) => {
+  await page.goto('/?utm_source=chatgpt.com&utm_campaign=e2e&fbclid=no-pasa', { waitUntil: 'load' });
+  await hidratada(page);
+  await page.locator('.lf-heroe').getByRole('link', { name: 'Empezar gratis' }).click();
+  await page.waitForURL(/\/crear-estudio\?/);
+  const destino = new URL(page.url());
+  expect(Object.fromEntries(destino.searchParams)).toEqual({ desde: 'hero', ia: 'chatgpt', utm_source: 'chatgpt.com', utm_campaign: 'e2e' });
+  // Esa misma dirección en una pestaña sin memoria (como en el otro dominio).
+  const otra = await page.context().newPage();
+  await otra.goto(`${destino.pathname}${destino.search}`, { waitUntil: 'load' });
+  await expect.poll(() => otra.evaluate(() => [sessionStorage.getItem('tentare:alta-desde'), sessionStorage.getItem('tentare:origen-ia')]))
+    .toEqual(['hero', 'chatgpt']);
 });
 
 // El LCP de la home en móvil era la foto de 389 KB (ampliada a 2400 px) y salía a 11 s en laboratorio (4G lenta, CPU ×4): un móvil con
@@ -108,7 +127,7 @@ test('el héroe pide la foto que le toca: en móvil el recorte vertical, en escr
 });
 
 // La home anterior decía «sin tarjeta, sin permanencia» bajo los botones y la nueva lo perdió (auditoría de visibilidad, 13-nov-2026):
-// quien duda de si «Pedir una demo» le compromete a algo tiene que leer, ahí mismo, lo que cuesta empezar. Sale de las constantes del plan gratis.
+// quien duda de si empezar le compromete a algo tiene que leer, ahí mismo, lo que cuesta empezar. Sale de las constantes del plan gratis.
 test('el héroe y la llamada final dicen lo que cuesta empezar: gratis hasta el tope de reservas, sin tarjeta, sin permanencia', async ({ page }) => {
   await page.goto('/', { waitUntil: 'load' });
   const lineas = page.locator('.lf-garantia');

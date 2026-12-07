@@ -174,7 +174,7 @@ export default function DetalleReservaPage() {
 
         {/* Solo tras asistir. El servidor lo vuelve a comprobar: la tarjeta
             no se pinta si él dice que no. */}
-        {res.estado === 'asistida' && (
+        {res.estado === 'asistida' && estudio.pideValoracion !== false && (
           <ValorarClase studioId={estudio.id} sesionId={c.id} instructora={i?.nombre} />
         )}
       </div>

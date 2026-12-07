@@ -25,7 +25,7 @@ const AHORA = `${FECHA}T08:00:00`;
 function studioDataFixture(socia?: { socioId: string; nombre: string; email: string }) {
   const hoy = FECHA;
   return {
-    studio: { id: 'studio-test', nombre: 'Tentare', slug: SLUG, ciudad: 'Málaga', direccion: 'Calle Test 1', email: 'hola@tentare.app', telefono: '+34 000 000 000' },
+    studio: { id: 'studio-test', nombre: 'Tentare', slug: SLUG, ciudad: 'Málaga', direccion: 'Calle Test 1', email: 'soporte@tentare.app', telefono: '+34 000 000 000' },
     tiposClase: [{ id: 'tc-1', studioId: 'studio-test', nombre: 'Reformer', color: '#F7A6C4', nivel: 'TODOS' }],
     salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 10 }],
     instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Ana Test', rol: 'INSTRUCTOR' }],

@@ -9,6 +9,8 @@ import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
 
 /** La sesión es buena pero le falta el segundo paso (lo dice `/api/public/session`). */
 class SegundoPasoPendiente extends Error {}
+/** El servidor ha dicho que esta cuenta no tiene ficha en el estudio (404), no que haya fallado. */
+class SinFicha extends Error {}
 
 // Compartida por TODAS las instancias del hook (guardia + pantalla + …): una
 // sola petición a /api/public/session por (estudio, usuario), no una por
@@ -68,6 +70,8 @@ export function useSesionWidget(slug: string, baseUrl = '') {
   // `/acceso/dos-pasos`; el widget le pide ahí mismo el código de la app. Quien
   // no la tiene activada nunca lo ve en `true`, y no paga ninguna petición.
   const [segundoPaso, setSegundoPaso] = useState(false);
+  // Solo con el 404 del servidor: un fallo de red o un 500 NO es «no eres alumna».
+  const [sinFicha, setSinFicha] = useState(false);
 
   const resolver = useCallback(async (forzar = false) => {
     const claveRecordada = `${baseUrl}|${slug}`;
@@ -75,7 +79,7 @@ export function useSesionWidget(slug: string, baseUrl = '') {
     const { data: { session: sb } } = soloMirar ? { data: { session: null } } : await supabasePortal.auth.getSession();
     if (!sb?.access_token) {
       recordadas.delete(claveRecordada);
-      cacheSocia.vaciar(); setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setIsLoading(false); return;
+      cacheSocia.vaciar(); setSocia(null); setUsuarioEmail(null); setSegundoPaso(false); setSinFicha(false); setIsLoading(false); return;
     }
     const token = sb.access_token;
     // El paso ANTES de dar la sesión por buena: así ninguna guardia llega a
@@ -103,14 +107,17 @@ export function useSesionWidget(slug: string, baseUrl = '') {
           const r = await res.json().catch(() => null) as { codigo?: string } | null;
           if (r?.codigo === CODIGO_SEGUNDO_PASO) throw new SegundoPasoPendiente();
         }
+        if (res.status === 404) throw new SinFicha();
         return res.ok ? await res.json() as SociaSesion : null;
       }, Date.now(), forzar);
       if (socia && sb.user?.id) recordadas.set(claveRecordada, { userId: sb.user.id, socia, email: sb.user.email ?? null });
       else recordadas.delete(claveRecordada);
       setSocia(socia);
+      setSinFicha(false);
     } catch (e) {
       recordadas.delete(claveRecordada);
       setSocia(null);
+      setSinFicha(e instanceof SinFicha);
       if (e instanceof SegundoPasoPendiente) { cacheSocia.vaciar(); setSegundoPaso(true); }
     } finally {
       setIsLoading(false);
@@ -135,5 +142,5 @@ export function useSesionWidget(slug: string, baseUrl = '') {
 
   // `refrescar` (tras login/alta/firma): siempre al servidor.
   const refrescar = useCallback(() => resolver(true), [resolver]);
-  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, refrescar };
+  return { socia, usuarioEmail, autenticado: !!usuarioEmail, isLoading, segundoPaso, sinFicha, refrescar };
 }

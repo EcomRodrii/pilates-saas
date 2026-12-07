@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { escaparLike } from '@/lib/escapar-like';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
+import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import {
   estudiosComoAlumna, estudiosDeLaCuenta, nombreDePila, type FilaEstudioCuenta,
 } from '@/lib/app-nativa/mis-estudios';
@@ -53,14 +54,16 @@ export async function GET(req: NextRequest) {
     if (ids.length === 0) return NextResponse.json({ estudios: [], nombre }, { headers: SIN_CACHE });
 
     const { data: studios, error } = await admin.from('studios')
-      .select('id, slug, nombre, ciudad, logo_url, color_primario').in('id', ids);
+      .select('id, slug, nombre, ciudad, logo_url, color_primario, imagen_bienvenida_url').in('id', ids);
     if (error) throw error;
 
     const filas = (studios ?? []) as FilaEstudioCuenta[];
+    const fotos = new Map((studios ?? []).map((f) => [f.id as string, (f as { imagen_bienvenida_url?: string | null }).imagen_bienvenida_url ?? null]));
     const porId = new Map(filas.map((f) => [f.slug, f]));
     const estudios = await Promise.all(estudiosDeLaCuenta(filas, comoAlumna, comoInstructora).map(async ({ logo, color, ...e }) => {
       const fila = porId.get(e.slug)!;
-      return { ...e, ...await marcaDelEstudio({ id: fila.id, nombre: e.nombre, logo_url: logo, color_primario: color }) };
+      const portada = imagenDeEstudio('portada', fotos.get(fila.id) ?? null, e.slug);
+      return { ...e, foto: portada, ...await marcaDelEstudio({ id: fila.id, nombre: e.nombre, logo_url: logo, color_primario: color }) };
     }));
     return NextResponse.json({ estudios, nombre }, { headers: SIN_CACHE });
   } catch (err) {

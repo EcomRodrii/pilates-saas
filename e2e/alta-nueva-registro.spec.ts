@@ -214,6 +214,22 @@ test.describe('Lo que dice gotrue', () => {
     expect(pendiente).not.toHaveProperty('ciudad');
   });
 
+  // De la web (otro origen) solo llega la dirección: `?desde=` tiene que acabar en `altas_estudio.llegada`, que sale de aquí.
+  test('el botón de la web que la trajo, en la dirección, viaja en la metadata del alta', async ({ page }) => {
+    let pendiente: Record<string, unknown> | undefined;
+    await silenciarApi(page);
+    await page.route('**/auth/v1/signup**', (route) => {
+      pendiente = (route.request().postDataJSON() as { data?: { pending_studio?: Record<string, unknown> } })?.data?.pending_studio;
+      return json(route, ALTA_PENDIENTE);
+    });
+    await page.goto(`${ALTA}&desde=hero`);
+    await rellenarTodo(page);
+    await crear(page).click();
+
+    await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+    expect(pendiente).toMatchObject({ llegada: 'hero' });
+  });
+
   test('un 4xx: lo dice, no anuncia ningún código y deja volver a intentarlo', async ({ page }) => {
     let intentos = 0;
     await page.route('**/auth/v1/signup**', (route) => {

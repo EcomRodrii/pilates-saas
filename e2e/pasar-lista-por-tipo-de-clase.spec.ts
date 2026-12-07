@@ -134,12 +134,12 @@ test.describe('Pasar lista por tipo de clase', () => {
     expect(tipos[0]).toMatchObject({ nombre: 'Mat abierto', requiere_checkin_qr: false });
 
     // Y se ve en la tarjeta sin abrir la clase.
-    await expect(page.getByText('Sin pasar lista')).toBeVisible();
+    await expect(page.getByTestId('fila-tipo-clase').getByText('Sin pasar lista')).toBeVisible();
 
     // La comprobación de la dueña: recargar y ver si le dijimos la verdad.
     await page.reload();
     await expect(page.getByRole('button', { name: 'Nuevo tipo de clase' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Sin pasar lista')).toBeVisible();
+    await expect(page.getByTestId('fila-tipo-clase').getByText('Sin pasar lista')).toBeVisible();
   });
 
   test('sin tocarla, sigue heredando del estudio', async ({ page }) => {

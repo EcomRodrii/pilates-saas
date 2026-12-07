@@ -20,6 +20,7 @@ import { BotonRemesaSepa, DialogoRemesaSepa } from '@/components/cobros/boton-re
 import { DialogoNuevoCobro } from '@/components/cobros/dialogo-nuevo-cobro';
 import { useAccionesRecibo, type AvisosCobros } from '@/components/cobros/use-acciones-recibo';
 import { useDatosCobros, type DatosCobros } from '@/components/cobros/use-datos-cobros';
+import { CuotasDelMes } from '@/components/cobros/cuotas-del-mes';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
 import { Toast, useToast } from '@/components/ui/toast';
 import { CifrasCobros, GraficaCobros, type DestinoCifra } from '@/components/cobros/cifras-cobros';
@@ -34,7 +35,7 @@ import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 // en «yo necesito dos cosas, quién me debe y cuánto he cobrado», y eso es la
 // línea de arriba y las dos primeras pestañas. La tercera depende de si factura
 // con Tentare: «Facturas» si sí, «Para tu gestoría» si no.
-const TABS = ['deudas', 'cobrado', 'facturas', 'historial'] as const;
+const TABS = ['deudas', 'mes', 'cobrado', 'facturas', 'historial'] as const;
 type TabId = (typeof TABS)[number];
 
 function tabDeLaUrl(v: string | null): TabId | null {
@@ -117,6 +118,7 @@ export default function Cobros() {
   const nDeudas = useMemo(() => agruparDeudas(recibos, id => !!datos.socioDe(id)).length, [recibos, datos]);
   const etiquetas: Record<TabId, string> = {
     deudas: 'Quién me debe',
+    mes: 'Mes a mes',
     cobrado: 'Lo que he cobrado',
     facturas: sinFacturacion ? 'Para tu gestoría' : 'Facturas',
     historial: 'Cambios del equipo',
@@ -222,6 +224,7 @@ export default function Cobros() {
           </div>
         </>
       )) : <QuienMeDebe datos={datos} acciones={acciones} avisos={avisos} />)}
+      {tab === 'mes' && <CuotasDelMes hoy={datos.hoy} onError={toast.showError} />}
       {tab === 'cobrado' && <LoQueHeCobrado datos={datos} acciones={acciones} avisos={avisos} nueva={panelNuevo} />}
       {tab === 'facturas' && (sinFacturacion ? <ParaTuGestoria hoy={datos.hoy} avisos={avisos} /> : <PanelFacturas />)}
       {tab === 'historial' && verHistorial && studio && <HistorialDinero studioId={studio.id} />}
