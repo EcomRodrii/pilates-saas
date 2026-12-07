@@ -52,7 +52,7 @@ test('bucket A (resto): cadencias preservadas en la migración pg_cron, salvo in
   assert.equal(cronScheduleDeMigracion(migracion, 'notif-inactivas'), '0 10 * * 1');
   assert.equal(cronScheduleDeMigracion(migracion, 'revisiones-salud'), '0 7 * * *');
   assert.equal(cronScheduleDeMigracion(migracion, 'resumen-semanal'), '15 9 * * 1');
-  const nuevo = leer('supabase/migrations/20261206100000_informe_mensual_estudio.sql');
+  const nuevo = leer('supabase/migrations/20261207125732_informe_mensual_estudio.sql');
   assert.equal(cronScheduleDeMigracion(nuevo, 'resumen-mensual'), '15 9 1 * *');
   assert.match(nuevo, /cron\.unschedule[\s\S]*resumen-semanal/);
 });

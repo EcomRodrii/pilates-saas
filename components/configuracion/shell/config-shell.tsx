@@ -167,6 +167,29 @@ export function ConfigShell() {
   const herramientaPorPush = useRef(false);
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
+  /** La barra dice algo que esta página no ha escrito: se abre eso. */
+  const abrirLoDeLaUrl = useCallback((query: string) => {
+    escritas.current = [];
+    herramientaPorPush.current = false;
+    const params = new URLSearchParams(query);
+    const destino = resolverDestino({
+      tab: params.get('tab'),
+      sub: params.get('sub'),
+      hash: window.location.hash,
+      params,
+    });
+    if ('redirect' in destino) {
+      router.replace(destino.redirect);
+      return;
+    }
+    setAbierto(prev => {
+      // Mismo sitio que ya está abierto (p. ej. Conexiones limpiando el
+      // `?stripe_connected=1` de la URL): no se toca nada.
+      if (prev && prev.tab === destino.tab && prev.abrir === destino.abrir && !destino.ancla) return prev;
+      return { tab: destino.tab, abrir: destino.abrir, ancla: destino.ancla, vista: (prev?.vista ?? 0) + 1 };
+    });
+  }, [router]);
+
   useEffect(() => {
     const query = searchParams.toString();
     if (query === urlVista.current) return;
@@ -178,26 +201,22 @@ export function ConfigShell() {
       escritas.current.splice(0, pos + 1);
       return;
     }
-    escritas.current = [];
-    herramientaPorPush.current = false;
-    const destino = resolverDestino({
-      tab: searchParams.get('tab'),
-      sub: searchParams.get('sub'),
-      hash: window.location.hash,
-      params: new URLSearchParams(query),
-    });
-    if ('redirect' in destino) {
-      router.replace(destino.redirect);
-      return;
+    abrirLoDeLaUrl(query);
+  }, [searchParams, abrirLoDeLaUrl]);
+
+  // ⚠️ El atrás se escucha aparte: si llega antes de que `useSearchParams` haya
+  // recogido lo que se acababa de abrir, para él la URL no ha cambiado y lo
+  // abierto se quedaba en pantalla con la sección en la barra.
+  useEffect(() => {
+    function alVolver() {
+      if (window.location.pathname !== '/configuracion') return;
+      const query = new URLSearchParams(window.location.search).toString();
+      urlVista.current = query;
+      abrirLoDeLaUrl(query);
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- Sincroniza con un sistema externo (la barra de direcciones) solo cuando cambia desde fuera; ver el comentario de `escritas`.
-    setAbierto(prev => {
-      // Mismo sitio que ya está abierto (p. ej. Conexiones limpiando el
-      // `?stripe_connected=1` de la URL): no se toca nada.
-      if (prev && prev.tab === destino.tab && prev.abrir === destino.abrir && !destino.ancla) return prev;
-      return { tab: destino.tab, abrir: destino.abrir, ancla: destino.ancla, vista: (prev?.vista ?? 0) + 1 };
-    });
-  }, [searchParams, router]);
+    window.addEventListener('popstate', alVolver);
+    return () => window.removeEventListener('popstate', alVolver);
+  }, [abrirLoDeLaUrl]);
 
   const irA = useCallback<NavegacionConfig['irA']>((tabPedida, { ancla: anclaPedida, abrir: abrirPedida, modo = 'replace', origen } = {}) => {
     const { tab, abrir, ancla } = lugarDe(tabPedida, { ancla: anclaPedida, abrir: abrirPedida });
