@@ -2514,7 +2514,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </ReanimarAlCambiar>
       </div>
 
-      <ReservarClase socio={socio} lo={t.lo} abierto={showReservar} onCerrar={() => setShowReservar(false)} onHecho={texto => { setShowReservar(false); setToast(texto); }} />
+      <ReservarClase socio={socio} lo={t.lo} pausa={pausas.abierta} abierto={showReservar} onCerrar={() => setShowReservar(false)} onHecho={texto => { setShowReservar(false); setToast(texto); }} />
 
       <DialogoRecordar
         socioId={socio.id}
