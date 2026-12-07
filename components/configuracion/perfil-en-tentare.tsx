@@ -15,11 +15,7 @@ import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 // usan su app y su página de reservas: se dice en pantalla. Todo se guarda al servidor antes de
 // decir que está hecho.
 
-export function PerfilEnTentare({ paginaOculta, showToast, enApp = false }: {
-  paginaOculta: boolean; showToast: (m: string) => void;
-  /** Dentro de la app: sin enlaces al panel (se abrirían fuera). */
-  enApp?: boolean;
-}) {
+export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boolean; showToast: (m: string) => void }) {
   const { studio, updateStudio } = useStudio();
   const [borrador, setBorrador] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<'visible' | 'portada' | 'texto' | null>(null);
@@ -58,7 +54,7 @@ export function PerfilEnTentare({ paginaOculta, showToast, enApp = false }: {
 
       <p className="mt-3 text-[13px] text-foreground" role="status">
         {paginaOculta ? 'Ahora no sales: tu página pública está oculta.'
-          : studio.visibleEnApp ? <>Ahora sales. <a className="underline" href={`/app/descubrir/${studio.slug}`} target={enApp ? undefined : '_blank'} rel="noreferrer">Ver cómo se ve</a></>
+          : studio.visibleEnApp ? <>Ahora sales. <a className="underline" href={`/app/descubrir/${studio.slug}`} target="_blank" rel="noreferrer">Ver cómo se ve</a></>
           : 'Ahora no sales.'}
       </p>
 
@@ -104,9 +100,9 @@ export function PerfilEnTentare({ paginaOculta, showToast, enApp = false }: {
         )}
       </div>
 
-      {!enApp && <p className="mt-5 text-[13px] text-muted-foreground">
+      <p className="mt-5 text-[13px] text-muted-foreground">
         El logo y el color se cambian en <a className="underline" href="/configuracion/apariencia">la apariencia de tu app</a>.
-      </p>}
+      </p>
       {error && <p role="alert" className="mt-3 text-[13px] text-destructive">{error}</p>}
     </section>
   );

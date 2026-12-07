@@ -23,15 +23,12 @@ async function contar(page: Page, tabla: string, falla = false) {
   return n;
 }
 
-test('el menú, el horario y crear una clase', async ({ page }) => {
+test('ve su ficha como las clientas y añade una clase desde ella', async ({ page }) => {
   await montar(page);
   const n = await contar(page, 'sesiones');
   await page.goto('/app/gestion');
   await expect(page.getByRole('heading', { name: 'Pilates Centro' })).toBeVisible({ timeout: 90_000 });
-  await foto(page, 'g1-menu');
-  await page.getByRole('link', { name: /Horario/ }).click();
-  await expect(page.getByRole('heading', { name: 'Horario' })).toBeVisible();
-  await foto(page, 'g2-horario');
+  await foto(page, 'g1-ficha');
   await page.getByRole('link', { name: 'Añadir clase' }).click();
   await page.getByLabel('Hora').fill('23:55');
   await foto(page, 'g3-nueva');
@@ -51,28 +48,25 @@ test('si el servidor rechaza la clase, no dice que está creada', async ({ page 
   expect(n.escrituras).toBeGreaterThan(0);
 });
 
-test('perfil y tipos de clase', async ({ page }) => {
+test('edita presentación y visibilidad sobre la propia ficha', async ({ page }) => {
   await montar(page);
   const estudio = await contar(page, 'studios');
-  await page.route('**/rest/v1/tipos_clase**', (r) => json(r, [
-    { id: 'tc-reformer', studio_id: STUDIO_ID, nombre: 'Reformer', duracion_minutos: 50, nivel: 'TODOS', color: '#7FB2E5' },
-  ]));
-  const tipos = await contar(page, 'tipos_clase');
-  await page.goto('/app/gestion?v=perfil');
-  await expect(page.getByText('Tu perfil en la app Tentare')).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByRole('switch', { name: 'Salir en la app Tentare' })).toBeVisible();
-  await foto(page, 'g4-perfil');
-  await page.getByRole('switch', { name: 'Salir en la app Tentare' }).click();
-  await expect.poll(() => estudio.escrituras).toBeGreaterThan(0);
-
-  await page.goto('/app/gestion?v=clases');
-  await expect(page.getByRole('link', { name: /Reformer/ })).toBeVisible({ timeout: 90_000 });
-  await foto(page, 'g5-clases');
-  await page.getByRole('link', { name: 'Nuevo tipo de clase' }).click();
-  await page.getByLabel('Nombre').fill('Barre suave');
+  await page.goto('/app/gestion');
+  await page.getByRole('button', { name: 'Añadir presentación' }).click({ timeout: 90_000 });
+  await page.getByLabel('Presentación').fill('Grupos pequeños.');
+  await foto(page, 'g2-editando');
   await page.getByRole('button', { name: 'Guardar' }).click();
-  await expect(page.getByText('Guardado.')).toBeVisible();
-  expect(tipos.escrituras).toBeGreaterThan(0);
+  await expect(page.getByText('Grupos pequeños.')).toBeVisible();
+  await page.getByRole('switch', { name: 'Salir en la app Tentare' }).click();
+  await expect.poll(() => estudio.escrituras).toBeGreaterThan(1);
+});
+
+test('una clase se ve como la ve la clienta, con sus botones', async ({ page }) => {
+  await montar(page);
+  await page.goto('/app/gestion?v=ver&id=ses-5');
+  await expect(page.getByRole('link', { name: 'Hora o cancelar' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('reservar')).toHaveCount(0);
+  await foto(page, 'g4-clase');
 });
 
 test('cancelar una clase con gente pide confirmación antes de escribir', async ({ page }) => {

@@ -1,6 +1,6 @@
 'use client';
 
-// El horario desde el móvil. Nada de lógica propia: crear, cambiar y cancelar son las
+// Crear, cambiar o cancelar una clase desde el móvil. Nada de lógica propia: crear, cambiar y cancelar son las
 // funciones del panel (avisos, devolución de bonos y permisos incluidos).
 import { useState } from 'react';
 import Link from 'next/link';
@@ -11,42 +11,6 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { cuandoEstudio, fechaLargaEstudio, horaEstudio, hoyEnEstudio, instanteEnEstudio, masDias } from '@/lib/utils';
 import type { Sesion } from '@/lib/types';
 import { Cabecera } from './piezas';
-
-const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
-
-export function Horario({ fecha, onFecha }: { fecha: string | null; onFecha: (f: string) => void }) {
-  const { sesiones, tiposClase, instructores, reservas } = useStudio();
-  const hoy = hoyEnEstudio();
-  const elegida = fecha ?? hoy;
-  const delDia = sesiones.filter((s) => diaEnEstudio(s.inicio) === elegida).sort((a, b) => a.inicio.localeCompare(b.inicio));
-  const apuntadas = (id: string) => reservas.filter((r) => r.sesionId === id && (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA')).length;
-
-  return (
-    <main className="dsc-hoja">
-      <Cabecera titulo="Horario" volver="/app/gestion" />
-      <div className="ges-dias">
-        {Array.from({ length: 28 }, (_, i) => masDias(hoy, i)).map((f) => (
-          <button key={f} type="button" aria-pressed={f === elegida} onClick={() => onFecha(f)}>{dia(f)}</button>
-        ))}
-      </div>
-      <ul className="ges-lista">
-        {delDia.map((s) => (
-          <li key={s.id}>
-            <Link className={`ges-fila${s.cancelada ? ' ges-cancelada' : ''}`} href={`/app/gestion?v=clase&id=${s.id}`}>
-              <span className="ges-hora">{horaEstudio(s.inicio)}</span>
-              <span>
-                <b>{tiposClase.find((t) => t.id === s.tipoClaseId)?.nombre ?? 'Clase'}</b>
-                <span>{instructores.find((x) => x.id === s.instructorId)?.nombre ?? 'Sin instructora'} · {s.cancelada ? 'Cancelada' : `${apuntadas(s.id)} de ${s.aforoMaximo}`}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {!delDia.length && <p className="dsc-sub">No hay clases este día.</p>}
-      <Link className="dsc-btn" href={`/app/gestion?v=nueva&fecha=${elegida}`}>Añadir clase</Link>
-    </main>
-  );
-}
 
 export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string | null; fechaInicial: string | null }) {
   const { sesiones, tiposClase, instructores, salas, reservas, addSesion, addSesionesSerie, updateSesion, cancelarSesionesConAviso } = useStudio();
@@ -138,8 +102,8 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
     setHecho([`Clase cancelada.`, res.avisoBono, res.sinAvisar ? `${res.sinAvisar} sin avisar: escríbeles tú.` : ''].filter(Boolean).join(' '));
   };
 
-  const volver = `/app/gestion?v=horario&fecha=${f.fecha}`;
-  if (sesionId && !sesion) return <main className="dsc-hoja"><Cabecera titulo="Clase" volver="/app/gestion?v=horario" /><p className="dsc-sub">Esa clase ya no está.</p></main>;
+  const volver = `/app/gestion?dia=${f.fecha}`;
+  if (sesionId && !sesion) return <main className="dsc-hoja"><Cabecera titulo="Clase" volver="/app/gestion" /><p className="dsc-sub">Esa clase ya no está.</p></main>;
   if (!tiposClase.length || !salas.length || !activas.length) {
     return (
       <main className="dsc-hoja">
@@ -156,6 +120,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
       <form className="ges-form" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         <fieldset disabled={cerrada || ocupado} className="ges-form" style={{ border: 0, padding: 0, margin: 0 }}>
           <label>Clase<select value={f.tipo} onChange={poner('tipo')}>{tiposClase.map((t) => <option key={t.id} value={t.id}>{t.nombre}</option>)}</select></label>
+          {!sesion && <Link className="ges-editar" href="/app/gestion?v=tipo">Crear un tipo de clase nuevo</Link>}
           <div className="ges-dos">
             <label>Día<input type="date" value={f.fecha} min={hoyEnEstudio()} onChange={poner('fecha')} /></label>
             <label>Hora<input type="time" value={f.hora} onChange={poner('hora')} /></label>
@@ -182,7 +147,7 @@ export function FormularioClase({ sesionId, fechaInicial }: { sesionId: string |
             {ocupado ? 'Un momento…' : !sesion ? 'Crear' : confirmando === 'guardar' ? 'Guardar y avisar' : 'Guardar cambios'}
           </button>
         )}
-        {hecho && !sesion && <Link className="dsc-btn" href={volver}>Ver el horario</Link>}
+        {hecho && !sesion && <Link className="dsc-btn" href={volver}>Ver tu estudio</Link>}
         {sesion && !cerrada && (
           <>
             {confirmando === 'cancelar' && (

@@ -3,7 +3,6 @@
 // Los tipos de clase (nombre, duración, nivel, descripción y foto), con las mismas
 // escrituras que Configuración. Las reglas de dinero no se tocan desde aquí.
 import { useState } from 'react';
-import Link from 'next/link';
 import { useStudio } from '@/lib/studio-context';
 import { camposParaGuardar, emptyClaseForm } from '@/lib/configuracion/tipo-clase-form';
 import { colorSalaPorDefecto } from '@/components/configuracion/tab-salas';
@@ -13,25 +12,6 @@ import type { NivelClase } from '@/lib/types';
 import { Cabecera } from './piezas';
 
 const NIVELES: [NivelClase, string][] = [['TODOS', 'Todos los niveles'], ['PRINCIPIANTE', 'Iniciación'], ['MEDIO', 'Medio'], ['AVANZADO', 'Avanzado']];
-
-export function Clases() {
-  const { tiposClase } = useStudio();
-  return (
-    <main className="dsc-hoja">
-      <Cabecera titulo="Clases" volver="/app/gestion" />
-      <ul className="ges-lista">
-        {tiposClase.map((t) => (
-          <li key={t.id}>
-            <Link className="ges-fila" href={`/app/gestion?v=tipo&id=${t.id}`}>
-              <span><b>{t.nombre}</b><span>{t.duracionMinutos} min · {NIVELES.find(([n]) => n === t.nivel)?.[1]}</span></span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      <Link className="dsc-btn" href="/app/gestion?v=tipo">Nuevo tipo de clase</Link>
-    </main>
-  );
-}
 
 export function FormularioTipo({ tipoId }: { tipoId: string | null }) {
   const { tiposClase, addTipoClase, updateTipoClase } = useStudio();
@@ -76,7 +56,7 @@ export function FormularioTipo({ tipoId }: { tipoId: string | null }) {
 
   return (
     <main className="dsc-hoja">
-      <Cabecera titulo={tipo ? tipo.nombre : 'Nuevo tipo de clase'} volver="/app/gestion?v=clases" />
+      <Cabecera titulo={tipo ? tipo.nombre : 'Nuevo tipo de clase'} volver="/app/gestion" />
       <form className="ges-form" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
         <label>Nombre<input value={f.nombre} maxLength={80} onChange={(e) => setF((v) => ({ ...v, nombre: e.target.value }))} /></label>
         <div className="ges-dos">
