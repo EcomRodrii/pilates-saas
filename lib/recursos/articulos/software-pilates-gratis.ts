@@ -11,7 +11,7 @@ const articulo: Articulo = {
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-09-25',
-  actualizado: '2026-10-16',
+  actualizado: '2026-12-07',
   consultaPrincipal: 'software de pilates gratis',
   consultas: [
     'programa de gestión de pilates gratis',
@@ -52,7 +52,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Con una combinación sensata —una página de reservas, WhatsApp Business para las dudas y la [plantilla de control de asistencia](/recursos/plantilla-control-de-asistencia-pilates) para los bonos— un estudio pequeño puede funcionar sin pagar suscripción. Un aviso sobre Google: según su ayuda, la página de reservas es siempre pública y enseña el nombre y la foto de la cuenta, así que mejor créala con una cuenta del estudio y no con la tuya personal.',
+            'Con una combinación sensata —una página de reservas, WhatsApp Business para las dudas y la [plantilla de control de asistencia](/recursos/plantilla-control-de-asistencia-pilates) para los bonos— un estudio pequeño puede funcionar sin pagar suscripción. Un aviso sobre Google: según su ayuda, la página de reservas es siempre pública y enseña el nombre y la foto de la cuenta, así que mejor créala con una cuenta del estudio y no con la tuya personal. Si prefieres tener reservas, bonos y cobros en un mismo sitio, nuestro [software para Pilates](/) es gratis hasta 150 reservas al mes.',
         },
       ],
     },
