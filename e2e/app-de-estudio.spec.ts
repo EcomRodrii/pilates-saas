@@ -67,6 +67,8 @@ test('la app de un estudio abre SU entrada: su nombre, sin buscador ni logo de T
   await expect(page.getByRole('heading', { name: 'Reserva en Luz Pilates' })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
   expect(n.bundles[0]).toBe('app.tentare.luz');
+  // La bienvenida es de la app «Tentare»: la de un estudio entra directa a su puerta.
+  await expect(page.getByTestId('bienvenida')).toHaveCount(0);
   // No hay otro estudio que buscar, y el logo de Tentare no se pinta.
   await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toHaveCount(0);
   await expect(page.getByText('¿Tu estudio te ha pasado un enlace o un QR?')).toHaveCount(0);
@@ -144,7 +146,8 @@ test('la app «Tentare» y la web no preguntan por ningún estudio', async ({ pa
   const n = await appDeEstudio(page, () => ({ status: 200, body: APP_LUZ }));
 
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toBeVisible();
   await expect(page.locator('svg.t-logo')).toBeVisible();
   expect(n.pedidas).toBe(0);
