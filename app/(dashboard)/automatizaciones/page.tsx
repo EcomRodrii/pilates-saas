@@ -6,7 +6,7 @@ import { authHeader } from '@/lib/api-client';
 import {
   Zap, CheckCircle2, Clock, AlertTriangle, XCircle,
   Play, ChevronRight, Loader2,
-  MessageSquare, Mail, CreditCard, Bell, Gift, TrendingUp,
+  MessageSquare, Mail, CreditCard, Bell, Gift, TrendingUp, Smartphone,
   Send, X, Eye,
   UserX, UserPlus, Repeat, BadgeCheck, Cake, ArrowDown, ListOrdered, Ticket, RefreshCw, Star,
 } from 'lucide-react';
@@ -56,7 +56,9 @@ function horasRestantes(iso: string) {
 const accionConfig: Record<AccionAutomatica, { label: string; icon: React.ElementType; color: string }> = {
   ENVIAR_EMAIL:      { label: 'Email', icon: Mail, color: 'var(--cat-1)' },
   ENVIAR_WHATSAPP:   { label: 'WhatsApp', icon: MessageSquare, color: 'var(--cat-2)' },
-  ENVIAR_PUSH:       { label: 'Aviso en la app', icon: Bell, color: 'var(--cat-9)' },
+  // Décima acción para nueve tonos: comparte el de CREAR_NOTA, que ningún motor produce hoy
+  // (nunca salen juntas en una lista), y se distingue de NOTIFICAR_ADMIN por el icono.
+  ENVIAR_PUSH:       { label: 'Aviso en la app', icon: Smartphone, color: 'var(--cat-3)' },
   COBRAR_RECIBO:     { label: 'Cobro automático', icon: CreditCard, color: 'var(--cat-4)' },
   CREAR_NOTA:        { label: 'Nota de progreso', icon: Eye, color: 'var(--cat-3)' },
   NOTIFICAR_ADMIN:   { label: 'Notificación admin', icon: Bell, color: 'var(--cat-9)' },

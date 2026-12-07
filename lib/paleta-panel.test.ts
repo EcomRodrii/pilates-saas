@@ -101,14 +101,28 @@ for (const [modo, selector] of [['claro', ':root'], ['oscuro', '.dark']] as cons
   });
 }
 
-test('las nueve acciones usan nueve tonos distintos, sin hex sueltos', () => {
+// Hay diez acciones y nueve tonos: una pareja comparte tono, y solo puede ser una cuyo motor no
+// produce nunca la segunda (no salen juntas en una lista). Ampliar esta lista es una decisión de
+// diseño, no un arreglo: la paleta categórica no admite un décimo tono a ≥ 40 de distancia.
+const COMPARTEN_TONO = [['ENVIAR_PUSH', 'CREAR_NOTA']] as const;
+
+test('cada acción usa un tono de la paleta, sin hex sueltos, y solo comparten tono las declaradas', () => {
   const mapa = paginaAutomatizaciones.slice(
     paginaAutomatizaciones.indexOf('const accionConfig'),
     paginaAutomatizaciones.indexOf('const tinte'),
   );
-  const usados = Array.from(mapa.matchAll(/color: 'var\(--cat-(\d)\)'/g)).map(m => m[1]);
-  assert.equal(usados.length, TONOS, 'alguna acción no usa un tono de la paleta categórica');
-  assert.equal(new Set(usados).size, TONOS, `dos acciones comparten tono: ${usados.join(', ')}`);
+  const acciones = Array.from(mapa.matchAll(/^\s{2}([A-Z_]+):\s*\{[^\n]*color: 'var\(--cat-(\d)\)'/gm))
+    .map(m => ({ accion: m[1], tono: m[2] }));
+  const lineasConColor = mapa.split('\n').filter(l => /color: 'var\(--cat-\d\)'/.test(l)).length;
+  assert.equal(acciones.length, lineasConColor, 'alguna acción no usa un tono de la paleta categórica');
+  assert.equal(acciones.length, TONOS + COMPARTEN_TONO.length, 'cambió el número de acciones: revisa los tonos');
+  assert.equal(new Set(acciones.map(a => a.tono)).size, TONOS, 'quedó algún tono de la paleta sin usar');
+  // Quien comparte tono tiene que estar declarado, y las declaradas tienen que compartirlo de verdad.
+  const porTono = new Map<string, string[]>();
+  for (const a of acciones) porTono.set(a.tono, [...(porTono.get(a.tono) ?? []), a.accion]);
+  const compartidos = [...porTono.values()].filter(v => v.length > 1).map(v => [...v].sort().join('+'));
+  const declarados = COMPARTEN_TONO.map(par => [...par].sort().join('+'));
+  assert.deepEqual(compartidos.sort(), declarados.sort(), 'dos acciones comparten tono sin estar declaradas');
   assert.equal(mapa.match(/#[0-9A-Fa-f]{6}/g), null, 'accionConfig ha vuelto a llevar un hex suelto');
 });
 
