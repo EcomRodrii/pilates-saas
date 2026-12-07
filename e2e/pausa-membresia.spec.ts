@@ -15,7 +15,7 @@ const json = (route: Route, body: unknown, status = 200) => route.fulfill({ stat
 
 const abierta = { id: 'pau-1', desde: HOY, vuelveEl: null, cuotaMensual: 20, cobroAutomatico: false, cobrarDesde: HOY, estado: 'ACTIVA', finalizadaEl: null, creadaEn: `${HOY}T08:00:00Z` };
 
-async function ficha(page: Page, opts: { pausas?: unknown[]; escritura?: { status: number; body: unknown } } = {}) {
+async function ficha(page: Page, opts: { pausas?: unknown[]; escritura?: { status: number; body: unknown }; conClase?: boolean } = {}) {
   await page.addInitScript(([key, uid]) => {
     localStorage.setItem(key, JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
@@ -41,6 +41,11 @@ async function ficha(page: Page, opts: { pausas?: unknown[]; escritura?: { statu
     pausas = metodo === 'DELETE' ? [] : [abierta];
     return json(r, { ok: true, id: 'pau-1', reservas: { canceladas: 0, sinCancelar: 0 } });
   });
+  if (opts.conClase) {
+    const manana = new Date(Date.now() + 86_400_000).toISOString();
+    await page.route('**/rest/v1/sesiones**', r => json(r, [{ id: 'ses-1', studio_id: STUDIO_ID, tipo_clase_id: 'tip-1', sala_id: null, instructor_id: null, inicio: manana, fin: manana, aforo_maximo: 8, cancelada: false }]));
+    await page.route('**/rest/v1/suscripciones**', r => json(r, [{ id: 'sus-1', studio_id: STUDIO_ID, socio_id: 'soc-1', plan_id: 'plan-cuota', estado: 'PAUSADA', fecha_inicio: HOY, fecha_fin: '2030-01-01', sesiones_restantes: null, stripe_subscription_id: null }]));
+  }
   await page.goto('/clientas/soc-1');
   await expect(page.getByText('Ana Gil').first()).toBeVisible({ timeout: 60_000 });
   return { escrituras };
@@ -78,6 +83,16 @@ test('si el servidor dice que no, se dice y la ficha no se da por pausada', asyn
   expect(escrituras.length).toBeGreaterThan(0);
   expect(escrituras[0].body).toMatchObject({ cuotaMensual: null, cobroAutomatico: false });
   await expect(page.getByTestId('estado-pausa')).toHaveCount(0);
+});
+
+test('al reservarle estando en pausa, se dice que está en pausa y no que no tiene plan', async ({ page }) => {
+  await ficha(page, { pausas: [abierta], conClase: true });
+  await expect(page.getByTestId('estado-pausa')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Reservar', exact: true }).first().click();
+  const dialogo = page.getByRole('dialog');
+  await expect(dialogo).toContainText('Tiene la membresía en pausa');
+  await expect(dialogo.getByRole('button', { name: /En pausa/ })).toBeDisabled();
+  await expect(dialogo).not.toContainText('clase suelta');
 });
 
 test('la alumna ve su pausa en Mi plan', async ({ page }) => {

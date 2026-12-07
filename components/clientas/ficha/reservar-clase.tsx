@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { useStudio } from '@/lib/studio-context';
 import { decidirReservaNueva, plazasOcupadas } from '@/lib/booking-logic';
 import { tieneEntitlementActivo } from '@/lib/bono-logic';
+import { enPausaElDia, type PausaMembresia } from '@/lib/pausas/reglas';
 import { cn, hoyEnEstudio } from '@/lib/utils';
 import type { Socio } from '@/lib/types';
 
@@ -22,8 +23,10 @@ import type { Socio } from '@/lib/types';
 const DIAS = 14;
 const ESTADOS_VIVOS = new Set(['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', 'ASISTIDA']);
 
-export function ReservarClase({ socio, lo = 'la', abierto, onCerrar, onHecho }: {
+export function ReservarClase({ socio, lo = 'la', pausa = null, abierto, onCerrar, onHecho }: {
   socio: Socio;
+  /** Su pausa abierta: las clases de esas fechas no se ofrecen (el servidor tampoco las daría). */
+  pausa?: Pick<PausaMembresia, 'desde' | 'vuelveEl'> | null;
   /** Pronombre «la» / «lo» (apuntarla / apuntarlo). */
   lo?: string;
   abierto: boolean;
@@ -31,10 +34,10 @@ export function ReservarClase({ socio, lo = 'la', abierto, onCerrar, onHecho }: 
   onHecho: (texto: string) => void;
 }) {
   if (!abierto) return null;
-  return <Contenido socio={socio} lo={lo} onCerrar={onCerrar} onHecho={onHecho} />;
+  return <Contenido socio={socio} lo={lo} pausa={pausa} onCerrar={onCerrar} onHecho={onHecho} />;
 }
 
-function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string; onCerrar: () => void; onHecho: (texto: string) => void }) {
+function Contenido({ socio, lo, pausa, onCerrar, onHecho }: { socio: Socio; lo: string; pausa: Pick<PausaMembresia, 'desde' | 'vuelveEl'> | null; onCerrar: () => void; onHecho: (texto: string) => void }) {
   const { sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, addReserva } = useStudio();
   // La hora se fija al abrir (React Compiler: nada de leer el reloj en render).
   const [ahora] = useState(() => new Date());
@@ -64,9 +67,10 @@ function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string;
           yaLaTiene: suyas.has(s.id),
           cubre: tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy, s.tipoClaseId),
           dia: hoyEnEstudio(new Date(s.inicio)),
+          enPausa: pausa !== null && enPausaElDia(pausa, hoyEnEstudio(new Date(s.inicio))),
         };
       });
-  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, socio.id, ahora, hoy]);
+  }, [sesiones, reservas, tiposClase, salas, instructores, suscripciones, planesTarifa, socio.id, ahora, hoy, pausa]);
 
   const porDia = useMemo(() => {
     const m = new Map<string, typeof clases>();
@@ -79,7 +83,7 @@ function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string;
   const sinNingunPlan = !tieneEntitlementActivo(socio.id, suscripciones, planesTarifa, hoy);
 
   async function confirmar() {
-    if (!seleccion || enviando || !seleccion.cubre || seleccion.yaLaTiene) return;
+    if (!seleccion || enviando || !seleccion.cubre || seleccion.yaLaTiene || seleccion.enPausa) return;
     setEnviando(true);
     setError(null);
     try {
@@ -102,7 +106,12 @@ function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string;
           <DialogDescription className="mt-0.5 text-[13px] text-muted-foreground">
             Las clases de los próximos {DIAS} días. Le llega el aviso de su reserva.
           </DialogDescription>
-          {sinNingunPlan && (
+          {clases.some(c => c.enPausa) ? (
+            <p className="mt-2 flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-[12.5px] text-foreground">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
+              <span>Tiene la membresía en pausa: no puede reservar clases en esas fechas.</span>
+            </p>
+          ) : sinNingunPlan && (
             <p className="mt-2 flex items-start gap-2 rounded-lg bg-warning/10 px-3 py-2 text-[12.5px] text-foreground">
               <AlertTriangle size={14} className="mt-0.5 shrink-0 text-warning" aria-hidden />
               <span>No tiene ningún plan ni bono con el que reservar. Para apuntar{lo} con una clase suelta, hazlo desde el <Link href="/calendario" className="font-semibold underline underline-offset-2">calendario</Link>, que te deja cobrársela.</span>
@@ -119,7 +128,7 @@ function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string;
               <p className="sticky top-0 z-10 bg-popover px-3 py-1.5 text-[11.5px] font-semibold uppercase tracking-wide text-muted-foreground">{etiquetaDia(dia, hoy)}</p>
               <ul>
                 {lista.map(c => {
-                  const desactivada = c.yaLaTiene || !c.cubre;
+                  const desactivada = c.yaLaTiene || !c.cubre || c.enPausa;
                   const activa = elegida === c.sesion.id;
                   return (
                     <li key={c.sesion.id}>
@@ -143,7 +152,7 @@ function Contenido({ socio, lo, onCerrar, onHecho }: { socio: Socio; lo: string;
                           </span>
                         </span>
                         <span className={cn('shrink-0 text-right text-[12px]', c.libres === 0 ? 'text-warning' : 'text-muted-foreground')}>
-                          {c.yaLaTiene ? 'Ya la tiene' : !c.cubre ? 'Su plan no la cubre' : c.libres === null ? 'Sin límite' : c.libres === 0 ? 'Llena' : `${c.libres} ${c.libres === 1 ? 'libre' : 'libres'}`}
+                          {c.yaLaTiene ? 'Ya la tiene' : c.enPausa ? 'En pausa' : !c.cubre ? 'Su plan no la cubre' : c.libres === null ? 'Sin límite' : c.libres === 0 ? 'Llena' : `${c.libres} ${c.libres === 1 ? 'libre' : 'libres'}`}
                         </span>
                       </button>
                     </li>
