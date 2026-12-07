@@ -21,6 +21,8 @@ import { navegoDesdeFueraHaceNada } from '@/lib/nativo/navegacion-desde-fuera';
 import { BotonApple } from '@/components/nativo/BotonApple';
 import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
+import { Bienvenida } from '@/components/app-entrada/Bienvenida';
+import { entradaNuevaActiva } from '@/lib/app-nativa/explorar';
 import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
@@ -57,11 +59,13 @@ import {
 // `color`: el de su tema, para la inicial que se ve mientras llega el icono (`AvatarEstudio`).
 type Estudio = EstudioDeLaCuenta & { icono: string; color?: string | null };
 type Encontrado = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
-type Fase = 'cargando' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
+type Fase = 'cargando' | 'bienvenida' | 'perfil' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
 
 const leerUltimo = () => { try { return localStorage.getItem(CLAVE_ULTIMO_ESTUDIO); } catch { return null; } };
 const guardarUltimo = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, slug); } catch { /* modo privado */ } };
 const SLUG = /^[a-z0-9-]{1,80}$/;
+// Entrada nueva (perfil, pestañas y explorar). Apagada de serie; no aplica a la app de UN estudio. La bienvenida va aparte.
+const NUEVA = entradaNuevaActiva();
 const emailValido = (e: string) => /.+@.+\..+/.test(e.trim());
 
 /**
@@ -132,6 +136,10 @@ export default function EntradaApp() {
   };
 
   const trasSegundoPaso = useRef(false);
+  // Entrada nueva: ¿ha entrado AHORA (no tenía sesión al abrir)? Entonces elige; en las siguientes aperturas va directa.
+  const entroAhora = useRef(false);
+  const [quiere, setQuiere] = useState<'registro' | 'entrar'>('entrar');
+  const [nombreNuevo, setNombreNuevo] = useState('');
   // Si la pantalla ya no está (un aviso o un enlace se llevó a la alumna a otra
   // parte mientras se cargaban sus estudios), no se navega: el router es global
   // y un `replace` tardío pisaría ese destino.
@@ -192,8 +200,26 @@ export default function EntradaApp() {
         else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(`/portal/${encodeURIComponent(estudio)}/acceso/registro`);
         return;
       }
-      const directo = elegir ? null : entradaDirecta(datos.estudios, leerUltimo());
+      const nueva = NUEVA && !app;
+      // Recién entrada, o sin estudio: antes de seguir, su nombre (solo si no lo tenemos).
+      if (nueva && entroAhora.current && !datos.nombre) {
+        const { data: u } = await supabasePortal.auth.getUser();
+        const guardado = (u.user?.user_metadata?.full_name ?? u.user?.user_metadata?.name) as string | undefined;
+        if (!guardado?.trim()) { setFase('perfil'); return; }
+        datos.nombre = guardado.trim().split(/\s+/)[0];
+      }
+      const directo = elegir || (nueva && entroAhora.current) ? null : entradaDirecta(datos.estudios, leerUltimo());
       if (directo) { ir(directo); return; }
+      // Entrada nueva: la casa de la app es la de pestañas. Con estudios, «Mis estudios»; sin ninguno, «Explorar».
+      if (nueva) {
+        if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(datos.estudios.length ? '/app/explorar?pestana=estudios' : '/app/explorar');
+        return;
+      }
+      // En la app «Tentare», quien no es de ningún estudio los ve (7-dic-2026). Salvo que ya haya dicho que va a uno.
+      if (!app && !datos.estudios.length && esAppNativa() && leerPreferencias().modo !== 'estudio') {
+        if (montada.current && !navegoDesdeFueraHaceNada()) r.replace('/app/descubrir');
+        return;
+      }
       setNombre(datos.nombre ?? null);
       setEstudios(conElUltimoPrimero(datos.estudios, leerUltimo()));
       setFase(datos.estudios.length ? 'elegir' : 'sin-estudios');
@@ -216,16 +242,9 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
-      if (data.session) { void cargarEstudios(); return; }
-      // Quien instala la app «Tentare» sin estudio no empieza pidiéndole el email: ve los estudios.
-      // Solo dentro de la app, nunca en la de un estudio, y no a quien ya entró alguna vez o vino con un enlace.
-      const { elegir, estudio } = param();
-      if (app === null && esAppNativa() && !elegir && !estudio && !leerUltimo()
-        && leerPreferencias().modo !== 'estudio' && !navegoDesdeFueraHaceNada()) {
-        r.replace('/app/descubrir');
-        return;
-      }
-      setFase('puerta');
+      if (data.session) void cargarEstudios();
+      // La bienvenida sale en la app «Tentare» (no en la de un estudio, ni si ya viene a por un estudio concreto).
+      else { entroAhora.current = true; setFase(!app && !param().estudio ? 'bienvenida' : 'puerta'); }
     })();
     const { data: escucha } = supabasePortal.auth.onAuthStateChange((evento, sesion) => {
       if (evento === 'SIGNED_IN' && sesion && vivo) void cargarEstudios();
@@ -285,19 +304,37 @@ export default function EntradaApp() {
     // Con éxito, `onAuthStateChange` carga sus estudios.
   };
 
-  const salir = async () => {
+  // «Salir» vuelve a la bienvenida; «Entrar con otro email», directa a escribirlo.
+  const salir = async (a: 'bienvenida' | 'puerta' = 'puerta') => {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
     setEstudios([]); setNombre(null); setPass(''); setGlobal('');
-    setFase('puerta');
+    setFase(fijo.app ? 'puerta' : a);
   };
 
-  const abrirBuscador = () => { setAntesDeBuscar(fase); setFase('buscar'); };
+  const abrirBuscador = () => {
+    if (NUEVA && !fijo.app) { r.push('/app/explorar'); return; }
+    setAntesDeBuscar(fase); setFase('buscar');
+  };
+
+  const guardarNombre = async () => {
+    const limpio = nombreNuevo.trim().slice(0, 80);
+    if (!limpio) { setGlobal('Escribe tu nombre'); return; }
+    setGlobal(''); setCargando(true);
+    const { error } = await supabasePortal.auth.updateUser({ data: { full_name: limpio } });
+    setCargando(false);
+    if (error) { setGlobal('No hemos podido guardar tu nombre. Inténtalo de nuevo.'); return; }
+    void cargarEstudios();
+  };
+
+  if (fase === 'bienvenida') {
+    return <Bienvenida onRegistro={() => { setQuiere('registro'); setFase('puerta'); }} onEntrar={() => { setQuiere('entrar'); setFase('puerta'); }} />;
+  }
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--background)', padding: 'calc(28px + var(--safe-top, 0px)) 22px calc(28px + var(--safe-bottom, 0px))' }}>
       <div style={{ maxWidth: 440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {(fase === 'cargando' || fase === 'puerta' || fase === 'elegir' || fase === 'sede' || fase === 'sin-estudios' || fase === 'error') && (
+        {(fase === 'cargando' || fase === 'perfil' || fase === 'puerta' || fase === 'elegir' || fase === 'sede' || fase === 'sin-estudios' || fase === 'error') && (
           <div style={{ display: 'flex', justifyContent: 'center', padding: fase === 'puerta' ? '18px 0 14px' : '4px 0' }}>
             {/* Nada hasta saber de qué app es: sin esto, en la de un estudio parpadearía el logo de Tentare. */}
             {fijo.listo && (fijo.app
@@ -330,10 +367,13 @@ export default function EntradaApp() {
 
         {fase === 'puerta' && (
           <form onSubmit={(e) => { e.preventDefault(); void continuar(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
+            {!fijo.app && <Atras onClick={() => { setGlobal(''); setFase('bienvenida'); }}>Volver</Atras>}
             <div>
-              <h1 className="t-h1">{fijo.app ? `Reserva en ${sedesDeLaApp(fijo.app) ? fijo.app.nombreApp : fijo.app.nombre}` : 'Reserva en tu estudio'}</h1>
+              <h1 className="t-h1">{!fijo.app && quiere === 'registro' ? 'Crea tu cuenta' : fijo.app ? `Reserva en ${sedesDeLaApp(fijo.app) ? fijo.app.nombreApp : fijo.app.nombre}` : 'Reserva en tu estudio'}</h1>
               <p className="t-meta" style={{ marginTop: 4 }}>
-                {fijo.app
+                {!fijo.app && quiere === 'registro'
+                  ? 'Escribe tu email y te mandamos un código. Sin contraseñas.'
+                  : fijo.app
                   ? 'Escribe tu email. Si ya eres cliente, te reconocemos; si no, te das de alta.'
                   : 'Escribe tu email. Si ya vas a un estudio con Tentare, te reconocemos.'}
               </p>
@@ -429,9 +469,21 @@ export default function EntradaApp() {
             slug={null}
             nombreEstudio={null}
             alTerminar={() => { trasSegundoPaso.current = true; void cargarEstudios(); }}
-            alSalir={salir}
+            alSalir={() => salir('bienvenida')}
             entrarHref="/app"
           />
+        )}
+
+        {fase === 'perfil' && (
+          <form onSubmit={(e) => { e.preventDefault(); void guardarNombre(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
+            <div>
+              <h1 className="t-h1">Completa tu perfil</h1>
+              <p className="t-meta" style={{ marginTop: 4 }}>¿Cómo te llamas? Es como te saludaremos.</p>
+            </div>
+            {global && <div role="alert" className="note note--danger">{global}</div>}
+            <Input label="Nombre y apellidos" autoComplete="name" value={nombreNuevo} onChange={(e) => setNombreNuevo(e.target.value)} autoFocus />
+            <Button type="submit" full loading={cargando}>Continuar</Button>
+          </form>
         )}
 
         {fase === 'elegir' && (
@@ -466,7 +518,7 @@ export default function EntradaApp() {
             <button type="button" onClick={abrirBuscador} style={{ ...enlace, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
               <Icono nombre="mas" tamano={16} /> Añadir otro estudio
             </button>
-            <button type="button" onClick={() => void salir()} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
+            <button type="button" onClick={() => void salir('bienvenida')} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
           </section>
         )}
 
@@ -498,7 +550,7 @@ export default function EntradaApp() {
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => void salir()} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
+            <button type="button" onClick={() => void salir('bienvenida')} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
           </section>
         )}
 

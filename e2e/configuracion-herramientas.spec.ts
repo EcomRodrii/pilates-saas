@@ -111,6 +111,25 @@ test.describe('En el portátil', () => {
     await expect(fila(page, 'widgets')).toBeFocused({ timeout: 15_000 });
   });
 
+  // Si el atrás llega antes de que `useSearchParams` recoja la herramienta, para él la dirección no ha
+  // cambiado: la herramienta se quedaba puesta con la sección en la barra.
+  test('el atrás cierra la herramienta aunque Next no haya apuntado que se abrió', async ({ page }) => {
+    await panel(page);
+    await ir(page, 'configuracion?tab=web');
+    await expect(fila(page, 'widgets')).toBeVisible({ timeout: 30_000 });
+    // Se apunta en el historial sin que Next se entere, que es lo que ve el shell cuando el atrás
+    // llega antes que la actualización: `useSearchParams` no cambia nunca.
+    await page.evaluate(() => {
+      window.history.pushState = (estado, titulo, url) => History.prototype.pushState.call(window.history, estado, titulo, url);
+    });
+    await fila(page, 'widgets').click();
+    await expect(h2(page, 'Widgets para tu web')).toBeFocused({ timeout: 30_000 });
+    await page.goBack();
+
+    await expect(page).toHaveURL(/\/configuracion\?tab=web$/);
+    await expect(fila(page, 'widgets')).toBeFocused({ timeout: 15_000 });
+  });
+
   test('los enlaces de antes llegan a su herramienta', async ({ page }) => {
     await panel(page);
 

@@ -44,7 +44,7 @@ export const LEGAL = {
   domicilio: 'Barcelona',
 
   // ── Contacto ────────────────────────────────────────────────────────────────
-  email: 'hola@tentare.app',
+  email: 'soporte@tentare.app',
   emailPrivacidad: 'privacidad@tentare.app',
 } as const;
 

@@ -1,7 +1,7 @@
 import 'server-only';
 // Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
 // sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
-// un estudio de demostración o con la página pública oculta.
+// un estudio de demostración, con la página pública oculta o que haya quitado «Salir en la app».
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
@@ -19,11 +19,12 @@ const DIAS_FICHA = 14;
 /** Por estudio: de sobra para «hoy», «mañana» y las horas de la tarjeta. */
 const TOPE_CLASES = 40;
 
-const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url';
+const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion';
 
 interface FilaEstudio {
   id: string; slug: string; nombre: string | null; direccion: string | null; ciudad: string | null;
   codigo_postal: string | null; logo_url: string | null; color_primario: string | null; imagen_bienvenida_url: string | null;
+  descripcion: string | null;
 }
 
 function admin() {
@@ -44,6 +45,7 @@ async function estudiosPublicos(slug?: string): Promise<FilaEstudio[]> {
     .not('slug', 'is', null)
     .not('pagina_publica_oculta', 'is', true)
     .not('es_demo', 'is', true)
+    .not('visible_en_app', 'is', false)
     .order('id').limit(1000);
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
@@ -133,6 +135,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       slug: e.slug,
       nombre: e.nombre ?? e.slug,
       direccion: e.direccion,
+      descripcion: e.descripcion?.trim() || null,
       ciudad: lugarDe(e.codigo_postal, e.ciudad).ciudad,
       color: await colorDe(e),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),

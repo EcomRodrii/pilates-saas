@@ -31,6 +31,7 @@ test('las malas noticias no se celebran ni meten prisa', () => {
   // Un ticket de bono para decirle que no se le ha podido cobrar.
   assert.equal(tipoDeAviso('pago.fallido', 'pagos'), 'atencion');
   assert.equal(tipoDeAviso('pago.penalizacion', 'pagos'), 'atencion');
+  assert.equal(tipoDeAviso('pago.mensual_pendiente', 'pagos'), 'atencion');
 });
 
 test('la categoría ya NO elige cara: es solo red de seguridad', () => {

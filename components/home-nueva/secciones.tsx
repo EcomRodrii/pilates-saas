@@ -292,7 +292,7 @@ export function Precios() {
                 // Los límites y lo que pasa al superarlos, enteros (la regla de precios de la web: el gratis no se vende sin sus topes), y la frase del fundador.
                 <p className="lf-plan-limites">{TOPE_GRATIS}; {SI_PASAS}. <span>{FRASE_FOUNDING}</span></p>
               )}
-              <Link href={p.nombre === 'Cadena' ? 'mailto:hola@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></Link>
+              <Link href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></Link>
             </div>
             <ul className="lf-plan-lista">
               {p.lista.map(l => (

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { correoFalloPagoSaas, correoImpagoSaas, correoEstudioVencido, correoAccesoActivado, correoResumenSemanal, correoDatosBorrados } from './cuenta.ts';
+import { correoFalloPagoSaas, correoImpagoSaas, correoEstudioVencido, correoAccesoActivado, correoInformeMensual, correoDatosBorrados } from './cuenta.ts';
 import { TENTARE, COLORES_TENTARE } from './plantilla.ts';
 
 /** ¿La regla bajo el logo es la de alerta? (El color también sale en el CSS del modo oscuro de todos los correos.) */
@@ -89,10 +89,19 @@ test('el acceso activado dice con qué rol entra, y a la instructora la manda a 
   assert.ok(!instructora.includes('al panel'));
 });
 
-test('el resumen semanal solo enseña crecimiento si lo hay', () => {
-  const base = { propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rangoTexto: '4–10 de agosto', urlCentroDeControl: `${URL}/centro-de-control` };
-  assert.ok(!correoResumenSemanal(base).includes('Ingresos frente'));
-  assert.match(correoResumenSemanal({ ...base, crecimientoPct: 12 }), /\+12 %/);
+test('el informe mensual incluye clases, ingresos, ocupación y desglose por día', () => {
+  const html = correoInformeMensual({
+    propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', periodoTexto: 'Noviembre de 2026',
+    clases: 42, ingresos: '3.200,00 €', ocupacion: '68 %',
+    dias: [{ cuando: 'Lunes', que: '8 clases · 68 % de ocupación (33/48 plazas)' }],
+    urlCentroDeControl: `${URL}/centro-de-control`,
+  });
+  assert.match(html, /Noviembre de 2026/);
+  assert.match(html, /42/);
+  assert.match(html, /3\.200,00 €/);
+  assert.match(html, /68 %/);
+  assert.match(html, /Lunes/);
+  assert.match(html, /33\/48 plazas/);
 });
 
 test('ninguno de estos correos lleva la marca de un estudio', () => {
@@ -101,7 +110,7 @@ test('ninguno de estos correos lleva la marca de un estudio', () => {
   const correos = [
     correoFalloPagoSaas({ estudioNombre: 'Casa Pilates', plan: 'Estudio', urlSuscripcion: URL }),
     correoAccesoActivado({ nombre: 'Marta', rol: 'INSTRUCTOR', emailCuenta: null, estudioNombre: 'Casa Pilates', urlEquipo: URL }),
-    correoResumenSemanal({ propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rangoTexto: 'x', urlCentroDeControl: URL }),
+    correoInformeMensual({ propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', periodoTexto: 'Octubre', clases: 3, ingresos: '0,00 €', ocupacion: '30 %', dias: [], urlCentroDeControl: URL }),
     correoDatosBorrados({ estudioNombre: 'Casa Pilates', fecha: '4 de noviembre de 2026' }),
   ];
   const kit = new Set(COLORES_TENTARE.map(c => c.toUpperCase()));

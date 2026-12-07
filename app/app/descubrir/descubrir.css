@@ -34,16 +34,6 @@
 .dsc .dsc-ib { width: 44px; height: 44px; border-radius: 999px; background: var(--d-paper); border: 1px solid var(--d-line); display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .dsc .dsc-pie { margin-top: auto; padding-top: 24px; }
 
-/* bienvenida */
-.dsc .dsc-bienvenida { display: flex; flex-direction: column; justify-content: flex-end; color: var(--d-cream); background: #12161b; overflow: hidden; }
-.dsc .dsc-bienvenida > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.dsc .dsc-bienvenida::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(18,22,27,.4), rgba(18,22,27,0) 20%, rgba(18,22,27,0) 34%, rgba(18,22,27,.78) 66%, rgba(18,22,27,.96)); }
-.dsc .dsc-marca { position: absolute; left: 24px; top: calc(var(--d-arriba) + 18px); z-index: 1; }
-.dsc .dsc-bienvenida > div { position: relative; z-index: 1; padding: 0 24px calc(var(--d-abajo) + 20px); }
-.dsc .dsc-bienvenida h1 { font-size: 46px; line-height: 1.04; font-weight: 600; letter-spacing: -.04em; }
-.dsc .dsc-bienvenida p { font-size: 17px; line-height: 26px; color: #d9d6ce; margin: 14px 0 26px; }
-.dsc .dsc-claro { background: var(--d-cream); color: var(--d-ink); }
-.dsc .dsc-cristal { margin-top: 10px; background: rgba(34,42,51,.42); border: 1px solid rgba(255,255,255,.26); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 
 /* preguntas */
 .dsc .dsc-otop { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }

@@ -162,6 +162,7 @@ export interface FichaEstudio {
     slug: string;
     nombre: string;
     direccion: string | null;
+    descripcion: string | null;
     ciudad: string | null;
     color: string | null;
     foto: string | null;

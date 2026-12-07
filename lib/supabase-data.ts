@@ -5169,6 +5169,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('recuperacionSoloEnLaSemana' in changes) db.recuperacion_solo_en_la_semana = changes.recuperacionSoloEnLaSemana;
   if ('instructorasCreanClases' in changes) db.instructoras_crean_clases = changes.instructorasCreanClases;
   if ('visibleEnNetwork' in changes) db.visible_en_network = changes.visibleEnNetwork;
+  if ('visibleEnApp' in changes) db.visible_en_app = changes.visibleEnApp;
   if ('onboardingDescartadoEn' in changes) db.onboarding_descartado_en = changes.onboardingDescartadoEn;
   if ('bienvenidaVistaEn' in changes) db.bienvenida_vista_en = changes.bienvenidaVistaEn;
   if ('onbCentros' in changes) db.onb_centros = changes.onbCentros;
@@ -5527,6 +5528,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     ownerAuthUserId: r.owner_auth_user_id ?? null,
     slug: r.slug ?? null,
     visibleEnNetwork: r.visible_en_network ?? false,
+    visibleEnApp: r.visible_en_app ?? true,
     creadoEn: r.creado_en,
     stripeAccountId: r.stripe_account_id ?? null,
     googleCalendarEmail: r.google_calendar_email ?? null,

@@ -153,6 +153,8 @@ export interface Studio {
   // en /network/estudios, donde puede encontrarlo alguien que no lo conocía
   // todavía. Sin RLS propia: hereda las políticas ya existentes de studios.
   visibleEnNetwork: boolean;
+  /** Sale en «Descubrir» de la app Tentare. De serie sí. */
+  visibleEnApp: boolean;
   creadoEn: string;
   stripeAccountId: string | null;
   googleCalendarEmail: string | null;
@@ -1701,6 +1703,7 @@ export interface PasoFlujo {
 export type TriggerRule =
   | 'AUSENCIA_DIAS'
   | 'PAGO_PENDIENTE_DIAS'
+  | 'PAGO_MENSUAL_DIA_10'
   | 'BONO_SESIONES_BAJAS'
   | 'NUEVA_SOCIA'
   | 'CLASE_MANANA'
@@ -1713,6 +1716,7 @@ export type TriggerRule =
 export type AccionAutomatica =
   | 'ENVIAR_EMAIL'
   | 'ENVIAR_WHATSAPP'
+  | 'ENVIAR_PUSH'
   | 'COBRAR_RECIBO'
   | 'CREAR_NOTA'
   | 'NOTIFICAR_ADMIN'

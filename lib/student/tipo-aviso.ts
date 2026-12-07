@@ -63,6 +63,8 @@ const POR_EVENTO: Record<string, TipoAviso> = {
   'reserva.plaza_fija_no_materializada': 'atencion',
   'clase.cancelada': 'atencion',
   'pago.fallido': 'atencion',
+  // Le recuerda que aún no consta una cuota: pide actuar, no es una buena noticia.
+  'pago.mensual_pendiente': 'atencion',
   'pago.devuelto': 'atencion',
   'pago.penalizacion': 'atencion',
   'renovacion.sin_tarjeta': 'atencion',

@@ -1,13 +1,13 @@
 'use client';
 
-// «Descubrir»: para quien instala la app Tentare sin tener estudio. Bienvenida, tres
+// «Descubrir»: para quien instala la app Tentare sin tener estudio. Tres
 // preguntas que se pueden saltar y la lista de estudios con sus horas libres.
 // La reserva no se hace aquí: se hace en la página de reservas del estudio.
 import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Check, ChevronDown, Heart, Map as IconoMapa, MapPin, Search } from 'lucide-react';
-import { Atras, Barra, Flecha, Linea, cuando, useBarraSobreFoto, usePreferencias } from '@/components/app-descubrir/piezas';
+import { Atras, Barra, Flecha, Linea, cuando, usePreferencias } from '@/components/app-descubrir/piezas';
 import { Mapa } from '@/components/app-descubrir/Mapa';
 import { LogoTentare } from '@/components/marca/logo-tentare';
 import {
@@ -18,7 +18,7 @@ import { conFavorito } from '@/lib/descubrir/preferencias';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, masDias } from '@/lib/utils';
 
-type Vista = 'bienvenida' | 'donde' | 'que' | 'cerca' | 'lista' | 'mapa' | 'favoritos';
+type Vista = 'donde' | 'que' | 'cerca' | 'lista' | 'mapa' | 'favoritos';
 type Estudios = EstudioDescubrir[] | 'error' | null;
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
@@ -96,8 +96,7 @@ function Pantalla() {
 
   const vista: Vista | null = !prefs ? null
     : (['donde', 'que', 'cerca', 'mapa', 'favoritos', 'lista'] as const).find((x) => x === v)
-      ?? (prefs.hecho ? 'lista' : 'bienvenida');
-  useBarraSobreFoto(vista === 'bienvenida');
+      ?? (prefs.hecho ? 'lista' : 'donde');
 
   if (!prefs || !vista) return null;
 
@@ -112,29 +111,15 @@ function Pantalla() {
     </div>
   );
 
-  if (vista === 'bienvenida') {
-    return (
-      <main className="dsc-bienvenida">
-        {/* eslint-disable-next-line @next/next/no-img-element -- Foto propia del repo, ya optimizada. */}
-        <img src="/landing/fotos/sala-pilates-espejos-arco-anoche-movil-1170.webp" alt="" />
-        <span className="dsc-marca"><LogoTentare alto={30} tinta="blanco" /></span>
-        <div>
-          <h1>Tu próxima <br />clase, cerca <br />de ti.</h1>
-          <p>Mira estudios, horarios y plazas libres. Sin crear cuenta.</p>
-          <button type="button" className="dsc-btn dsc-claro" onClick={() => ir('donde')}>Ver estudios <Flecha /></button>
-          <button type="button" className="dsc-btn dsc-cristal" onClick={() => { guardar({ modo: 'estudio' }); r.push('/app'); }}>
-            Ya voy a un estudio
-          </button>
-        </div>
-      </main>
-    );
-  }
-
   if (vista === 'donde') {
     const ciudades = ciudadesDe(todos, texto);
     return (
       <main className="dsc-hoja">
-        <Cabecera paso={1} onAtras={() => r.back()} onSaltar={() => { setTexto(''); guardar({ lugar: null }); ir('que'); }} />
+        <Cabecera paso={1} onAtras={() => {
+          // La primera vez no hay a dónde volver dentro de Descubrir: quien retrocede va a la entrada, y no se le vuelve a traer.
+          if (prefs.hecho) { r.back(); return; }
+          guardar({ modo: 'estudio' }); r.push('/app');
+        }} onSaltar={() => { setTexto(''); guardar({ lugar: null }); ir('que'); }} />
         <h1 className="dsc-q">¿Por dónde te mueves?</h1>
         <label className="dsc-campo">
           <Search size={18} strokeWidth={1.75} aria-hidden />

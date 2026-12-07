@@ -28,7 +28,7 @@ const ESTUDIOS = [
   estudio('linea', 'Línea Barre', 'Valencia', '46', { color: '#6B5B3E' }),
 ];
 const FICHA = {
-  estudio: { slug: 'aurora', nombre: 'Estudio Aurora', direccion: 'C/ de ejemplo, 12', ciudad: 'Barcelona', color: '#3E6A82', foto: '/landing/fotos/sala-pilates-espejos-arco-anoche-1120.webp' },
+  estudio: { slug: 'aurora', nombre: 'Estudio Aurora', direccion: 'C/ de ejemplo, 12', descripcion: 'Grupos pequeños y mucha calma.', ciudad: 'Barcelona', color: '#3E6A82', foto: '/landing/fotos/sala-pilates-espejos-arco-anoche-1120.webp' },
   clases: [
     { id: 's1', inicio: en(2), fin: en(2.84), nombre: 'Reformer inicial', foto: '/landing/fotos/reformers-madera-tapizado-negro-plazas-1024.webp', nivel: 'PRINCIPIANTE', descripcion: 'Primeros pasos en la máquina, en grupo pequeño y sin prisa.', instructora: 'Laia Prueba', instructoraFoto: null, sala: 'Sala 1', aforo: 8, libres: 3, precio: 18, abreEl: null },
     { id: 's5', inicio: en(3), fin: en(3.84), nombre: 'Mat fluido', foto: null, nivel: 'TODOS', descripcion: null, instructora: 'Núria Prueba', instructoraFoto: null, sala: null, aforo: 10, libres: 0, precio: null, abreEl: null },
@@ -46,14 +46,10 @@ async function montar(page: Page, lista: () => { status: number; body: unknown }
   return n;
 }
 
-test('la primera vez: bienvenida, tres preguntas y sus estudios', async ({ page }) => {
+test('la primera vez: tres preguntas y sus estudios', async ({ page }) => {
   const n = await montar(page);
   await page.goto('/app/descubrir');
-  await expect(page.getByRole('heading', { name: 'Tu próxima clase, cerca de ti.' })).toBeVisible({ timeout: 60_000 });
-  await foto(page, '1-bienvenida');
-  await page.getByRole('button', { name: 'Ver estudios' }).click();
-
-  await expect(page.getByRole('heading', { name: '¿Por dónde te mueves?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Por dónde te mueves?' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: /Barcelona.*2 estudios/ })).toBeVisible();
   await foto(page, '2-donde');
   await page.getByRole('button', { name: /Barcelona/ }).click();
@@ -92,6 +88,7 @@ test('del estudio a la clase, y reservar lleva a su página con la clase abierta
   await page.goto('/app/descubrir/aurora');
   await expect(page.getByRole('heading', { name: 'Estudio Aurora' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Mat fluido.*Completa/ })).toBeVisible();
+  await expect(page.getByText('Grupos pequeños y mucha calma.')).toBeVisible();
   await foto(page, '7-estudio');
   await page.getByRole('link', { name: /Reformer inicial/ }).click();
   await expect(page.getByRole('heading', { name: 'Reformer inicial' })).toBeVisible();
@@ -101,7 +98,7 @@ test('del estudio a la clase, y reservar lleva a su página con la clase abierta
   expect(n.ficha).toBeGreaterThan(0);
 });
 
-test('si la lista falla lo dice y deja reintentar; «Ya voy a un estudio» lleva a la entrada', async ({ page }) => {
+test('si la lista falla lo dice y deja reintentar; volver desde la primera pregunta lleva a la entrada', async ({ page }) => {
   let fallar = true;
   const n = await montar(page, () => (fallar ? { status: 500, body: { error: 'x' } } : { status: 200, body: { estudios: ESTUDIOS } }));
   await page.goto('/app/descubrir?v=lista');
@@ -113,6 +110,6 @@ test('si la lista falla lo dice y deja reintentar; «Ya voy a un estudio» lleva
   await foto(page, '9-todos');
 
   await page.goto('/app/descubrir');
-  await page.getByRole('button', { name: 'Ya voy a un estudio' }).click();
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Atrás' }).or(page.getByRole('button', { name: 'Volver' })).click();
+  await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
 });

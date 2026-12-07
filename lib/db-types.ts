@@ -1043,6 +1043,7 @@ export interface RowStudios {
   // migr 20260824191258.
   lng: number | null;
   // migr 20260824230506.
+  visible_en_app: boolean | null;
   visible_en_network: boolean | null;
   // migr 20260904015605.
   stripe_account_id_anterior: string | null;
@@ -4632,6 +4633,12 @@ export interface RowAvisosMargenGratis {
   avisado_en: string;
 }
 
+export interface RowResumenMensualEnvios {
+  studio_id: string;
+  mes: string;
+  enviado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6095,6 +6102,7 @@ export type StudiosInsert = {
   cancelacion_clase_devuelve_bono?: boolean | null | null;
   lat?: number | null | null;
   lng?: number | null | null;
+  visible_en_app?: boolean | null | null;
   visible_en_network?: boolean | null | null;
   stripe_account_id_anterior?: string | null | null;
   stripe_account_desconectado_en?: string | null | null;
@@ -6276,6 +6284,7 @@ export type StudiosUpdate = {
   cancelacion_clase_devuelve_bono?: boolean | null | null;
   lat?: number | null | null;
   lng?: number | null | null;
+  visible_en_app?: boolean | null | null;
   visible_en_network?: boolean | null | null;
   stripe_account_id_anterior?: string | null | null;
   stripe_account_desconectado_en?: string | null | null;
@@ -12815,6 +12824,18 @@ export type AvisosMargenGratisUpdate = {
   avisado_en?: string | null;
 }
 
+export type ResumenMensualEnviosInsert = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
+export type ResumenMensualEnviosUpdate = {
+  studio_id?: string | null;
+  mes?: string | null;
+  enviado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14257,6 +14278,11 @@ export type Database = {
         Row: RowAvisosMargenGratis;
         Insert: AvisosMargenGratisInsert;
         Update: AvisosMargenGratisUpdate;
+      };
+      resumen_mensual_envios: {
+        Row: RowResumenMensualEnvios;
+        Insert: ResumenMensualEnviosInsert;
+        Update: ResumenMensualEnviosUpdate;
       };
     };
   };

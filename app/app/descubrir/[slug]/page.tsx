@@ -118,6 +118,7 @@ function Pantalla() {
       <div className="dsc-cuerpo">
         <h1>{estudio.nombre}</h1>
         {direccion && <p className="dsc-dir">{direccion}</p>}
+        {estudio.descripcion && <p className="dsc-dir">{estudio.descripcion}</p>}
         <div className="dsc-acciones">
           {direccion && (
             <a href={`https://maps.apple.com/?q=${encodeURIComponent(`${estudio.nombre}, ${direccion}`)}`} target="_blank" rel="noreferrer">

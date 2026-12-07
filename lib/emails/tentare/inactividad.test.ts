@@ -10,7 +10,7 @@ test('dice los días y el estudio, y deja dos salidas: entrar y escribir', () =>
   assert.match(preheader, /34 días/);
   assert.match(html, /desde hace 34 días/);
   assert.match(html, /href="https:\/\/app\.example\.com\/dashboard"/);
-  assert.match(html, /href="mailto:hola@tentare\.app"/);
+  assert.match(html, /href="mailto:soporte@tentare\.app"/);
 });
 
 test('⚠️ no amenaza con nada que no esté decidido: ni baja, ni borrado, ni suspensión, ni plazos', () => {

@@ -59,7 +59,10 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
   const n = await misEstudios(page, () => ({ status: 200, body: { estudios: ESTUDIOS, nombre: 'Lucía' } }));
 
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible({ timeout: 60_000 });
+  // Primero, la bienvenida: registrarse o iniciar sesión.
+  await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
   // La privacidad, a la vista antes de dar el email.
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');
@@ -135,7 +138,8 @@ test('el buscador: resultados con su ciudad que llevan a la ficha, y un fallo no
   });
 
   await page.goto('/app');
-  await page.getByRole('button', { name: 'Buscar mi estudio' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Buscar mi estudio' }).click();
   await page.getByLabel('Nombre del estudio').fill('nucleo');
   const resultado = page.locator('[data-encontrado="nucleo-reformer"]');
   await expect(resultado).toBeVisible({ timeout: 30_000 });
@@ -165,7 +169,8 @@ test('el buscador: mientras el icono llega, o si no llega, se ve la inicial sobr
   });
 
   await page.goto('/app');
-  await page.getByRole('button', { name: 'Buscar mi estudio' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: 'Buscar mi estudio' }).click();
   await page.getByLabel('Nombre del estudio').fill('pilates');
   const lento = page.locator('[data-encontrado="nucleo-reformer"] [data-avatar-estudio]');
   const roto = page.locator('[data-encontrado="brisa"] [data-avatar-estudio]');

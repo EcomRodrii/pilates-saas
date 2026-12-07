@@ -52,6 +52,7 @@ test('«cerca de ti» es la provincia, y el texto busca también por nombre de c
 test('⚠️ el discovery nunca enseña estudios de demostración ni con la página oculta, y resta las plazas apartadas', () => {
   const s = readFileSync(join(import.meta.dirname, 'servidor.ts'), 'utf8');
   assert.match(s, /\.not\('es_demo', 'is', true\)/);
+  assert.match(s, /\.not\('visible_en_app', 'is', false\)/);
   assert.match(s, /\.not\('pagina_publica_oculta', 'is', true\)/);
   assert.match(s, /plazasLibresParaReservar\(.*apartadas\.get\(s\.id\)/);
   assert.doesNotMatch(s, /select\('\*'\)/);
