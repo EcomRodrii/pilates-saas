@@ -440,6 +440,27 @@ export async function emitirPagoFallido(
   }
 }
 
+/** Recordatorio opcional, activado por cada estudio desde Automatizaciones. */
+export async function emitirRecordatorioPagoMensual(
+  admin: SupabaseClient,
+  p: { studioId: string; socioId: string; mes: string },
+): Promise<boolean> {
+  try {
+    const { data: studio } = await admin.from('studios').select('slug').eq('id', p.studioId).maybeSingle();
+    const creadas = await publish({
+      type: EVENTOS.PAGO_MENSUAL_PENDIENTE,
+      studioId: p.studioId,
+      data: { socioId: p.socioId, slug: (studio?.slug as string | null) ?? '' },
+      resource: { type: 'socio', id: p.socioId },
+      dedupKey: `pago-mensual-pendiente:${p.studioId}:${p.socioId}:${p.mes}`,
+    });
+    return creadas.length > 0;
+  } catch (e) {
+    console.error('[notifications] emitirRecordatorioPagoMensual:', e instanceof Error ? e.message : e);
+    return false;
+  }
+}
+
 // Su renovación no se va a cobrar sola (sin tarjeta guardada): a la socia, una vez
 // por recibo. El estudio no recibe aviso: lo cuenta su bandeja «por decidir».
 // ⚠️ Solo si le toca pagarla a ELLA (`leTocaPagarlaAElla`, la misma regla con la que su

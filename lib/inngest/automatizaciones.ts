@@ -21,6 +21,8 @@ import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { rebotesDeEmails } from '@/lib/emails/rebotes-consulta';
 import { normalizarEmail } from '@/lib/emails/rebotes';
+import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
+import { hoyEnEstudio } from '@/lib/utils';
 import type { AutomationLog, ResultadoLog, TriggerRule } from '@/lib/types';
 import Anthropic from '@anthropic-ai/sdk';
 import * as Sentry from '@sentry/nextjs';
@@ -196,7 +198,22 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
   // `detalle` = SIEMPRE nota interna (para la propietaria). `mensajeCliente` =
   // SIEMPRE el texto que recibiría la clienta si se envía, o null si no aplica
   // — nunca el mismo campo para las dos cosas (ese solapamiento era el bug).
-  if (c.accion === 'COBRAR_RECIBO') {
+  if (c.accion === 'ENVIAR_PUSH' && c.rule.trigger === 'PAGO_MENSUAL_DIA_10' && c.socio) {
+    if (dry) {
+      log = { ...base, resultado: 'EJECUTADO' as ResultadoLog, detalle: `[DRY RUN] Recordatorio mensual en la app → ${c.socio.nombre}`, mensajeCliente: null };
+    } else {
+      const creado = await emitirRecordatorioPagoMensual(requireSupabaseAdmin(), {
+        studioId, socioId: c.socio.id, mes: hoyEnEstudio(new Date(nowISO)).slice(0, 7),
+      });
+      log = {
+        ...base, resultado: 'EJECUTADO' as ResultadoLog,
+        detalle: creado
+          ? 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos de la alumna.'
+          : 'El recordatorio ya se había creado o la alumna no tiene una cuenta vinculada en la app.',
+        mensajeCliente: null,
+      };
+    }
+  } else if (c.accion === 'COBRAR_RECIBO') {
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle: c.notaInterna ?? '', mensajeCliente: null };
   } else if (c.accion === 'OFRECER_DESCUENTO' && c.contextoIA) {
     const nombre = String(c.contextoIA.nombre);
@@ -302,6 +319,9 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
     // ENVIAR_EMAIL sin mensajeCliente sería exactamente el patrón del bug si
     // se intentara enviar otra cosa por defecto — mejor fallar explícito.
     log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Falta el mensaje para el cliente', mensajeCliente: null };
+  } else if (!resend) {
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: c.mensajeCliente ?? null,
+      detalle: 'No se ha podido enviar el email porque falta configurar Resend (RESEND_API_KEY).' };
   } else if (c.comercial && opts.emailsRotos?.has(normalizarEmail(c.socio.email))) {
     log = { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: c.mensajeCliente ?? null,
       detalle: `${c.socio.nombre} tiene el correo marcado como roto (rebote, queja o baja del proveedor): no se le escribe. Corrígelo en su ficha.` };
@@ -573,10 +593,6 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
 
     const apiKey = process.env.RESEND_API_KEY;
     const resend = apiKey && !apiKey.startsWith('re_XXXX') ? new Resend(apiKey) : null;
-    if (!dry && !resend) {
-      throw new Error('Resend no configurado (RESEND_API_KEY)');
-    }
-
     // WhatsApp del PROPIO estudio, leído FUERA de cualquier `step.run` a
     // propósito: lo que devuelve un step lo persiste Inngest como estado de la
     // ejecución, y el token de Meta de un cliente no tiene por qué acabar ahí.

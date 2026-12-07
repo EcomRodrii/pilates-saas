@@ -30,6 +30,7 @@ import { hoyEnEstudio, masDias, TZ_ESTUDIO } from '../utils.ts';
 const TRIGGERS_IMPLEMENTADOS: ReadonlySet<TriggerRule> = new Set<TriggerRule>([
   'AUSENCIA_DIAS',
   'PAGO_PENDIENTE_DIAS',
+  'PAGO_MENSUAL_DIA_10',
   'CLASE_MANANA',
   'CLASE_LLENA_RECURRENTE',
   'BONO_SESIONES_BAJAS',
@@ -303,6 +304,40 @@ export function computeAutomationCandidatos(
           comercial: true,
         });
       });
+    }
+
+    if (rule.trigger === 'PAGO_MENSUAL_DIA_10') {
+      // Desde el día 10 del mes del estudio, y sobre recibos pendientes de
+      // cuotas mensuales de este mes o anteriores. No se ata al día de alta o
+      // renovación del plan (el estudio cobra del 1 al 10), ni crea/modifica
+      // recibos, vencimientos, precios o permisos de reserva.
+      if (Number(hoy.slice(8, 10)) < 10) return;
+      const cuotasMensuales = new Set(suscripciones
+        .filter(s => s.estado === 'ACTIVA')
+        .filter(s => planById.get(s.planId)?.tipo === 'MENSUAL')
+        .map(s => s.id));
+      const pendientes = recibos.filter(r => r.estado === 'PENDIENTE'
+        && !!r.socioId && !!r.suscripcionId && cuotasMensuales.has(r.suscripcionId)
+        && r.fechaVencimiento.slice(0, 7) <= hoy.slice(0, 7));
+      const porSocia = new Map<string, Recibo[]>();
+      for (const recibo of pendientes) {
+        const filas = porSocia.get(recibo.socioId!) ?? [];
+        filas.push(recibo);
+        porSocia.set(recibo.socioId!, filas);
+      }
+      for (const [socioId, filas] of porSocia) {
+        const socio = socioById.get(socioId);
+        if (!socio || socio.activo === false) continue;
+        const yaAvisadaEsteMes = logsDe(rule.id, socioId).some(l =>
+          l.accion === 'ENVIAR_PUSH' && l.resultado !== 'FALLIDO' && l.ejecutadoEn.slice(0, 7) === hoy.slice(0, 7));
+        if (yaAvisadaEsteMes) continue;
+        const ultimoRecibo = filas.sort((a, b) => b.fechaVencimiento.localeCompare(a.fechaVencimiento))[0];
+        candidatos.push({
+          rule, socio, titulo: 'Recordatorio de cuota mensual',
+          notaInterna: `Recordatorio mensual del ${hoy}: ${filas.length} cuota(s) mensual(es) pendiente(s).`,
+          proximaAccionEn: null, accion: 'ENVIAR_PUSH', reciboId: ultimoRecibo.id,
+        });
+      }
     }
 
     if (rule.trigger === 'PAGO_PENDIENTE_DIAS') {
