@@ -36,7 +36,7 @@ export function Acceso() {
     const { error: e } = await supabase.auth.verifyOtp({ email: email.trim(), token: codigo.trim(), type: 'email' });
     if (e) { setOcupado(false); setError('Ese código no vale. Revísalo o pide otro.'); return; }
     try { localStorage.setItem(MARCA_GESTION, '1'); } catch { /* modo privado */ }
-    // Recarga entera: los datos del estudio se leen al arrancar.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: los datos del estudio se leen al arrancar.
     window.location.assign('/app/gestion');
   };
 

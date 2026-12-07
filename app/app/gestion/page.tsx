@@ -52,6 +52,7 @@ function Pantalla() {
   const salir = async () => {
     try { localStorage.removeItem(MARCA_GESTION); } catch { /* modo privado */ }
     await signOut();
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito: al salir no puede quedar en memoria nada del estudio.
     window.location.assign('/app');
   };
 
