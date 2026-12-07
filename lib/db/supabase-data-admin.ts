@@ -1192,7 +1192,7 @@ export async function fetchPublicStudioData(
   }
 
   const sid = member.socioId;
-  const [susRes, resRes, recRes, credRes, histRes, redRes, achProgRes, chalProgRes, txRes, citasRes, plazasRes, favRes, retoRes, recupRes, peticionesRes] =
+  const [susRes, resRes, recRes, credRes, histRes, redRes, achProgRes, chalProgRes, txRes, citasRes, plazasRes, favRes, retoRes, recupRes, peticionesRes, pausaRes] =
     await Promise.all([
       admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', sid),
       admin.from('reservas').select('*').eq('studio_id', studioId).eq('socio_id', sid),
@@ -1223,6 +1223,9 @@ export async function fetchPublicStudioData(
         // La petición de una clase fija entera (`CREAR_CLASE_FIJA`) viaja por su propio
         // endpoint (`/api/public/clases-fijas`): aquí solo lo que esta app ya sabe pintar.
         .in('tipo', ['CREAR', 'PAUSAR']),
+      // Su pausa de membresía abierta o programada (una como mucho, lo asegura la base de datos).
+      admin.from('pausas_membresia').select('desde, vuelve_el, cuota_mensual, estado')
+        .eq('studio_id', studioId).eq('socio_id', sid).neq('estado', 'FINALIZADA').limit(1),
     ]);
 
   // ⚠️ Si falla alguna de las lecturas de las que sale «no tiene nada» (suscripciones, reservas, clases fijas,
@@ -1306,6 +1309,10 @@ export async function fetchPublicStudioData(
         diaSemana: p.dia_semana ?? null, horaInicio: p.hora_inicio ?? null, salaId: p.sala_id ?? null,
         desde: p.desde_propuesta ?? null, hasta: p.hasta_propuesta ?? null, creadaEn: p.creada_en,
       })),
+      pausa: (pausaRes.data ?? []).map(p => ({
+        desde: p.desde as string, vuelveEl: (p.vuelve_el as string | null) ?? null,
+        cuotaMensual: p.cuota_mensual == null ? null : Number(p.cuota_mensual), estado: p.estado as 'PROGRAMADA' | 'ACTIVA',
+      }))[0] ?? null,
       // Ver `lecturaIncompleta` arriba: con esto la app no afirma «no tiene nada» por un fallo de lectura.
       incompleta: lecturaIncompleta,
     },
@@ -2699,6 +2706,15 @@ type MotivoIntentoFallido =
   // Máximo de clases al mes de la cuota mensual: el CHECK lo amplía 20261203100100.
   | 'LIMITE_MENSUAL';
 
+const ERROR_EN_PAUSA = 'Tienes la membresía en pausa. Habla con tu estudio si quieres volver antes.';
+
+/** ¿Una pausa de membresía le impide reservar esa clase? (hoy, o el día de la clase). Un fallo de lectura no decide. */
+async function sociaEnPausa(admin: SupabaseClient, studioId: string, socioId: string, inicioISO: string): Promise<boolean> {
+  const dias = [...new Set([hoyEnEstudio(), hoyEnEstudio(new Date(inicioISO))])];
+  const rs = await Promise.all(dias.map(p_fecha => admin.rpc('socio_en_pausa', { p_studio_id: studioId, p_socio_id: socioId, p_fecha })));
+  return rs.some(r => r.data === true);
+}
+
 function registrarIntentoFallido(admin: SupabaseClient, params: {
   studioId: string; socioId: string; sesionId?: string | null; tipoClaseId?: string | null; motivo: MotivoIntentoFallido;
 }): void {
@@ -3024,6 +3040,12 @@ export async function crearReservaPublica(params: {
   // gate de plan). Se define aquí para que esté disponible en ambos casos.
   const tipoDeLaClase = tipoClaseId;
 
+  // Pausa de membresía. La autoridad es `evaluar_reserva` (dentro de `reservar_plaza`); esto va ANTES del precheck de
+  // plan porque con la cuota congelada diría «necesitas un plan» a quien lo que tiene es una pausa.
+  if (await sociaEnPausa(admin, params.studioId, params.socioId, inicioISO)) {
+    return { error: ERROR_EN_PAUSA, codigo: 'en-pausa' as const };
+  }
+
   // Lo que se le pide a la RPC. `false` salvo que se exija plan Y haya algo que
   // comprar (`exigePlanAlReservar`). Si no se exige plan, ni se leen las tarifas.
   let exigirPlanEnRpc = false;
@@ -3175,6 +3197,9 @@ export async function crearReservaPublica(params: {
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_SEMANAL' });
       return { error: 'Has alcanzado el máximo de clases por semana de tu plan' as const, codigo: 'limite-semanal' as const };
+    }
+    if (error.message.includes('MEMBRESIA_EN_PAUSA')) {
+      return { error: ERROR_EN_PAUSA, codigo: 'en-pausa' as const };
     }
     if (error.message.includes('RESERVA_BLOQUEADA_IMPAGO')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'RESERVA_BLOQUEADA_IMPAGO' });
@@ -3645,6 +3670,7 @@ export async function reservarPlazaTrasPagoPublico(params: {
       ['ESTUDIO_CERRADO', 'el estudio está cerrado ese día'],
       ['CONFLICTO_HORARIO', 'ya tiene otra clase a esa hora'],
       ['NECESITA_AUTORIZACION', 'esa clase necesita autorización del estudio'],
+      ['MEMBRESIA_EN_PAUSA', 'tiene la membresía en pausa'],
     ];
     for (const [codigo, legible] of RECHAZOS_DE_NEGOCIO) {
       if (error.message.includes(codigo)) {
@@ -4739,6 +4765,8 @@ export async function ejecutarCancelacionReserva(
     // una cuenta que se está borrando no va a volver a canjear nada, y crear
     // la fila ahí es puro ruido sobre un socio_id a punto de desaparecer.
     otorgarRecuperacionPlazaFija?: boolean;
+    // Pausa de membresía: la cancela el estudio, así que la sesión del bono vuelve aunque sea dentro del plazo.
+    devolverSiempre?: boolean;
     // Solo `retirarReservasFuturasPlazaFija`: la cancela el servidor al pausar o
     // quitar la plaza fija, no la socia clase a clase. Se guarda en
     // `reservas.cancelada_motivo` para que el barrido semanal no la compense y
@@ -4844,7 +4872,7 @@ export async function ejecutarCancelacionReserva(
     // regalaría saldo. La decisión de política de la BD (`devolver_bono`) no lo
     // sabe: responde a «¿toca devolver?», no a «¿se cobró?».
     const nuncaCobrada = (await reservasSinCobroRegistrado(admin, params.studioId, [params.reservaId])).has(params.reservaId);
-    if (inicio && (row?.devolver_bono ?? true) && !nuncaCobrada) {
+    if (inicio && (params.devolverSiempre || (row?.devolver_bono ?? true)) && !nuncaCobrada) {
       // Se devuelve al bono que cubre esa clase: es del que se descontó.
       // I-5: `bonoDevuelto` sale de lo que REALMENTE pasó, no de haber llamado.
       // Antes se ponía a true a pelo, así que el email de cancelación le decía a

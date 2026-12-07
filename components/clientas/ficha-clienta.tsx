@@ -82,6 +82,7 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { contactoTrasElAviso, ETIQUETA_CANAL, ETIQUETA_RESULTADO, type CanalContacto, type ContactoApuntado, type ResultadoContacto } from '@/lib/clientas/contactos';
 import { DialogoApuntarContacto, PreguntaTrasContacto } from '@/components/clientas/ficha/apuntar-contacto';
 import { DialogoDobleFactor } from '@/components/clientas/ficha/dialogo-doble-factor';
+import { DialogoPausa, EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
 import { NotasDelEquipo } from '@/components/clientas/ficha/notas-equipo';
 import { DialogoRecordar, TarjetaSeguimiento } from '@/components/clientas/ficha/seguimiento';
 import { useSeguimientosDe } from '@/lib/clientas/use-seguimientos';
@@ -241,7 +242,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
     cargarFichaClienta,
     updateSocio, deleteSocio, volverADarDeAlta, assignPlan, marcarCobrado, cobrarTodosPendientes,
-    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, pausarSuscripcion, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
+    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
     programarBajaSuscripcion,
     cambiarFechaRenovacion,
     notasProgreso, addNotaProgreso,
@@ -249,6 +250,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     facturas,
     emailsRebotados,
     refrescarTrasVentaPOS,
+    refrescarTrasPausa,
     memberCredits,
   } = useStudio();
   // P2.8: con los filtros nuevos de Clientas encendidos, la media de la ficha es
@@ -303,6 +305,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [activeTab, setActiveTab] = useState<Tab>('resumen');
   const [showEdit, setShowEdit] = useState(false);
   const [showChangePlan, setShowChangePlan] = useState(false);
+  const [editandoPausa, setEditandoPausa] = useState(false);
   const [showAddRecibo, setShowAddRecibo] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [verDobleFactor, setVerDobleFactor] = useState(false);
@@ -576,6 +579,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       })
       .filter((x): x is { nombre: string; restantes: number | null } => x !== null);
   }, [suscripciones, planesTarifa, tiposClase, id, resumen.suscripcion]);
+
+  const pausas = usePausas(id, puedeGestionarClientas(rol));
 
   // ── Estado, aviso, pestaña con URL, historia ─────────────────────────────────
   const router = useRouter();
@@ -1514,7 +1519,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {/* Congelar, reanudar y cancelar escriben en `suscripciones`, y
                           estaban fuera de `verFinanzas`: una instructora las veía y
                           podía cancelarle el plan a una clienta. */}
-                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && (
+                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
                         <BotonTarjeta
                           icono={Pause}
                           // La política de congelación del estudio (Configuración → Cobros y facturas): la hace cumplir la base de
@@ -1523,12 +1528,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           title={studio?.congelacionPermitida === false
                             ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
                             : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
-                          onClick={async () => { const res = await pausarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}
+                          onClick={() => setEditandoPausa(true)}
                         >
                           Pausar
                         </BotonTarjeta>
                       )}
-                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && (
+                      {/* Solo un plan congelado suelto: el de una pausa de membresía se reanuda terminando la pausa. */}
+                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
                         <BotonTarjeta icono={Play} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</BotonTarjeta>
                       )}
                       {/* Hallazgo B (auditoría dunning 2026-08-10): reactiva ESTA misma
@@ -1656,6 +1662,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       )}
                     </div>
                   )}
+                  <EstadoPausa
+                    socioId={id}
+                    pausas={pausas}
+                    puedeEditar={puedeCobrar}
+                    onEditar={() => setEditandoPausa(true)}
+                    onCambio={() => refrescarTrasPausa(id)}
+                    onAviso={setToast}
+                  />
                 </TarjetaFicha>
 
                 {/* Sus próximas clases, por orden. */}
@@ -2515,6 +2529,18 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         onHecho={texto => { setRecordando(null); void recargarSeguimientos(); setToast(texto); }}
       />
 
+      {editandoPausa && (
+        <DialogoPausa
+          socioId={socio.id}
+          nombre={socio.nombre}
+          pausas={pausas}
+          reservasFuturas={proximasReservas.flatMap(r => { const ses = sesionById.get(r.sesionId); return ses ? [hoyEnEstudio(new Date(ses.inicio))] : []; })}
+          maxDias={studio?.congelacionMaxDias ?? null}
+          onCerrar={() => setEditandoPausa(false)}
+          onCambio={() => refrescarTrasPausa(socio.id)}
+          onAviso={setToast}
+        />
+      )}
       <DialogoDobleFactor
         socioId={socio.id}
         nombre={socio.nombre}

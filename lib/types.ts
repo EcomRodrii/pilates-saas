@@ -307,6 +307,8 @@ export interface Studio {
   // alarga su fecha de fin (null = sin tope, como siempre).
   congelacionPermitida: boolean;
   congelacionMaxDias: number | null;
+  /** Cuota de mantenimiento que se propone al pausar una membresía. `null` = sin cobro. */
+  pausaCuotaMensual?: number | null;
   // Factura SIEMPRE, Veri*Factu aparte (2-oct-2026). 'facturas' (por defecto):
   // Tentare emite la factura, sin huella, sin QR y sin envío a la AEAT.
   // 'verifactu': además la encadena y la envía (solo con el envío activado).

@@ -162,6 +162,7 @@ export interface PayloadPublico {
     retosApuntados?: string[];
     /** Su renovación que NO se va a cobrar sola (sin tarjeta guardada). Ver `lib/billing/renovacion-sin-tarjeta.ts`. */
     renovacionPorPagar?: RenovacionPorPagar | null;
+    pausa?: import('../pausas/reglas.ts').PausaDeAlumna | null;
     /** Quién cobra cada recibo que debe, por id (`lib/billing/cobro-recibo-alumna.ts`). */
     cobroRecibos?: Record<string, CobroDeReciboAlumna>;
     /** Sus citas: solo cuentan para saber si es una recién llegada (`huellaDeLaSocia`). */
