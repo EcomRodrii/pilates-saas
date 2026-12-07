@@ -35,7 +35,7 @@ import {
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
-  dbInsertRecibo, dbUpdateRecibosBatch, dbEliminarRecibo, dbLeerEstadoRecibos, dbLeerReciboDeCita, dbReleerTrasCobro,
+  dbInsertRecibo, dbUpdateRecibosBatch, dbEliminarRecibo, dbLeerEstadoRecibos, dbLeerReciboDeCita, dbReleerTrasCobro, dbReservasDeSocia,
   dbInsertCita, dbUpdateCita,
   dbInsertServicioCita, dbUpdateServicioCita, dbDeleteServicioCita, dbReplaceDisponibilidadCitas,
   dbInsertProductoPOS, dbUpdateProductoPOS, dbDeleteProductoPOS,
@@ -877,6 +877,8 @@ interface StudioContextValue {
    * la página entera — el mostrador quedaba desconectado del resto del panel.
    */
   refrescarTrasVentaPOS: () => Promise<void>;
+  /** Tras una pausa de membresía: planes, recibos y las reservas de esa persona. */
+  refrescarTrasPausa: (socioId: string) => Promise<void>;
 
   // Studio record (propietario) + avatar del admin
   studio: Studio | null;
@@ -1407,6 +1409,11 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       console.error('Error refrescando el panel tras una venta del TPV:', err);
     }
   }, []);
+
+  const refrescarTrasPausa = useCallback(async (socioId: string) => {
+    const [, suyas] = await Promise.all([refrescarTrasVentaPOS(), dbReservasDeSocia(socioId)]);
+    if (suyas) setReservas(prev => [...prev.filter(r => r.socioId !== socioId), ...suyas]);
+  }, [refrescarTrasVentaPOS]);
 
   function refrescarAforo() {
     if (!publicSlug) return;
@@ -6368,6 +6375,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     recargarPublico: cargarPublico,
     refrescarAforo,
     refrescarTrasVentaPOS,
+    refrescarTrasPausa,
     studio,
     updateAvatarAdmin,
     updateStudio,

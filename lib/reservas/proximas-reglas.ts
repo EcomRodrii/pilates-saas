@@ -92,6 +92,7 @@ const CLASIFICACION: Record<CodigoReserva, Clasificacion> = {
   'max-por-dia': { resultado: 'SUPERA_TOPE', parar: false },
   'necesita-autorizacion': { resultado: 'SIN_DERECHO', parar: true },
   'impago': { resultado: 'SIN_DERECHO', parar: true },
+  'en-pausa': { resultado: 'SIN_DERECHO', parar: true },
   'estudio-cerrado': { resultado: 'CERRADA', parar: false },
   'apertura-suave': { resultado: 'SIN_DERECHO', parar: true },
   'faltan-preguntas': { resultado: 'SIN_DERECHO', parar: true },

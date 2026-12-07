@@ -1,5 +1,6 @@
 'use client';
 
+import type { PausaDeAlumna } from '@/lib/pausas/reglas';
 import { catalogo, refrescarAforo } from '@/lib/student/catalogo';
 import {
   huellaDeLaSocia, proyectarAlumna, proyectarBonos, proyectarCalendarioClaseFija, proyectarClases, proyectarInstructoras, proyectarPagos, proyectarPlazasFijas, proyectarRecuperaciones, proyectarReservas,
@@ -118,6 +119,11 @@ export async function getPlazaFija(slug: string): Promise<{
 }
 
 /** Su renovación por pagar a mano (sin tarjeta guardada no se cobra sola). `null` si no hay. */
+export async function getPausa(slug: string): Promise<PausaDeAlumna | null> {
+  const d = await catalogo(slug);
+  return d?.socia?.pausa ?? null;
+}
+
 export async function getRenovacionPorPagar(slug: string): Promise<RenovacionPorPagar | null> {
   const d = await catalogo(slug);
   return d?.socia?.renovacionPorPagar ?? null;
