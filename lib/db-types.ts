@@ -1190,6 +1190,8 @@ export interface RowStudios {
   guia_pasos_saltados: string[] | null;
   // migr 20261207180516.
   pausa_cuota_mensual: number | null;
+  // migr 20261207190421.
+  visible_en_app: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -6198,6 +6200,7 @@ export type StudiosInsert = {
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;
   pausa_cuota_mensual?: number | null | null;
+  visible_en_app?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6380,6 +6383,7 @@ export type StudiosUpdate = {
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;
   pausa_cuota_mensual?: number | null | null;
+  visible_en_app?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {

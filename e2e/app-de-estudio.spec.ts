@@ -153,6 +153,17 @@ test('la app «Tentare» y la web no preguntan por ningún estudio', async ({ pa
   expect(n.pedidas).toBe(0);
 });
 
+test('⚠️ la app de un estudio nunca enseña otros: el discovery la devuelve a su entrada', async ({ page }) => {
+  await comoApp(page, 'app.tentare.luz');
+  await appDeEstudio(page, () => ({ status: 200, body: APP_LUZ }));
+  let pidioEstudios = 0;
+  await page.route('**/api/public/app/descubrir*', (r) => { pidioEstudios++; return r.fulfill(json({ estudios: [] })); });
+
+  await page.goto('/app/descubrir?v=lista');
+  await expect(page.getByRole('heading', { name: 'Reserva en Luz Pilates' })).toBeVisible({ timeout: 60_000 });
+  expect(pidioEstudios).toBe(0);
+});
+
 // ── App de una CADENA: una sola app con todas sus sedes (decisión del fundador, 15-oct-2026) ──
 const SEDE = (slug: string, nombre: string) => ({ slug, nombre, icono: APP_LUZ.icono, color: APP_LUZ.color });
 const APP_CADENA = { ...APP_LUZ, slug: 'luz-norte', nombre: 'Luz Norte', bundleId: 'app.tentare.cupo-001', sedes: [SEDE('luz-norte', 'Luz Norte'), SEDE('luz-sur', 'Luz Sur')] };

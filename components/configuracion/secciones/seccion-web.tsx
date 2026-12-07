@@ -9,6 +9,7 @@ import type { TarjetaId } from '@/lib/configuracion/secciones';
 import type { EstadoPaginaPublica } from '@/lib/configuracion/pagina-publica';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { DetalleDireccionYEnlaces, FilaDireccionYEnlaces, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
+import { PerfilEnTentare } from '@/components/configuracion/perfil-en-tentare';
 import { DetalleDescripcionWeb } from '@/components/configuracion/detalle-descripcion-web';
 import { MiWebGuiada } from '@/components/configuracion/secciones/mi-web-guiada';
 import { MiWebEscaparate } from '@/components/configuracion/escaparate/mi-web-escaparate';
@@ -132,6 +133,8 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
         {herramientas.map(f => <FilaHerramienta key={f.id} {...f} />)}
       </GrupoFilas>
       </>)}
+
+      {dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}
 
       <CajonAjuste id="direccion-y-enlaces" abierto={cajon === 'direccion-y-enlaces'} onCerrar={cerrar}>
         <DetalleDireccionYEnlaces showToast={showToast} />

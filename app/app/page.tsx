@@ -23,7 +23,8 @@ import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Bienvenida } from '@/components/app-entrada/Bienvenida';
 import { entradaNuevaActiva } from '@/lib/app-nativa/explorar';
-import { bundleIdDeLaApp } from '@/lib/nativo/puente';
+import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
+import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
   entradaEnCadena, esAppDeEstudio, sedesDeLaApp, tipoDeApp, type AppDeEstudio, type SedeDeLaApp,
 } from '@/lib/app-nativa/app-estudio';
@@ -214,6 +215,11 @@ export default function EntradaApp() {
         if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(datos.estudios.length ? '/app/explorar?pestana=estudios' : '/app/explorar');
         return;
       }
+      // En la app «Tentare», quien no es de ningún estudio los ve (7-dic-2026). Salvo que ya haya dicho que va a uno.
+      if (!app && !datos.estudios.length && esAppNativa() && leerPreferencias().modo !== 'estudio') {
+        if (montada.current && !navegoDesdeFueraHaceNada()) r.replace('/app/descubrir');
+        return;
+      }
       setNombre(datos.nombre ?? null);
       setEstudios(conElUltimoPrimero(datos.estudios, leerUltimo()));
       setFase(datos.estudios.length ? 'elegir' : 'sin-estudios');
@@ -236,6 +242,12 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
+      // Quien entró a gestionar su estudio vuelve ahí, no a la entrada de clientas.
+      if (!data.session && !app && esAppNativa() && !param().estudio && !navegoDesdeFueraHaceNada()) {
+        let gestiona = false;
+        try { gestiona = localStorage.getItem('tentare:gestion') === '1'; } catch { /* modo privado */ }
+        if (gestiona) { r.replace('/app/gestion'); return; }
+      }
       if (data.session) void cargarEstudios();
       // La bienvenida sale en la app «Tentare» (no en la de un estudio, ni si ya viene a por un estudio concreto).
       else { entroAhora.current = true; setFase(!app && !param().estudio ? 'bienvenida' : 'puerta'); }
@@ -244,7 +256,7 @@ export default function EntradaApp() {
       if (evento === 'SIGNED_IN' && sesion && vivo) void cargarEstudios();
     });
     return () => { vivo = false; escucha.subscription.unsubscribe(); };
-  }, [cargarEstudios, appDeEstudio]);
+  }, [cargarEstudios, appDeEstudio, r]);
 
   /** Manda el código. Si el email no tiene cuenta, gotrue la crea y el correo trae el mismo código. */
   const enviarCodigo = useCallback(async (): Promise<{ ok: true } | { error: string }> => {
@@ -395,6 +407,8 @@ export default function EntradaApp() {
                 <button type="button" onClick={abrirBuscador} style={{ ...enlace, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                   <Icono nombre="buscar" tamano={16} /> Buscar mi estudio
                 </button>
+                <Link href="/app/descubrir" style={{ ...enlace, textAlign: 'center' }}>Aún no voy a ninguno: ver estudios</Link>
+                <Link href="/app/gestion" style={{ ...enlace, textAlign: 'center' }}>Administro un estudio</Link>
               </>
             )}
             <p className="t-meta" style={{ textAlign: 'center', margin: 0 }}>
@@ -552,6 +566,7 @@ export default function EntradaApp() {
             <h1 className="t-h1">{nombre ? `Hola, ${nombre}` : 'Aún no tienes estudio'}</h1>
             <p className="t-meta" style={{ margin: 0 }}>Busca el tuyo para apuntarte, o abre en este móvil el enlace que te haya pasado tu estudio.</p>
             <BuscarEstudio />
+            {!deEstudio && <Link href="/app/descubrir" style={{ ...enlace, textAlign: 'center' }}>Ver estudios cerca de ti</Link>}
             <div style={{ marginTop: 8, padding: 14, borderRadius: 16, background: 'var(--muted)' }}>
               <p style={{ fontWeight: 800, margin: 0 }}>¿Tu estudio te tiene con otro email?</p>
               <p className="t-meta" style={{ margin: '4px 0 10px' }}>Entra con ese y te aparecerá.</p>

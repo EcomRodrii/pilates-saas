@@ -153,6 +153,8 @@ export interface Studio {
   // en /network/estudios, donde puede encontrarlo alguien que no lo conocía
   // todavía. Sin RLS propia: hereda las políticas ya existentes de studios.
   visibleEnNetwork: boolean;
+  /** Sale en «Descubrir» de la app Tentare. De serie sí. */
+  visibleEnApp: boolean;
   creadoEn: string;
   stripeAccountId: string | null;
   googleCalendarEmail: string | null;

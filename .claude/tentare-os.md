@@ -2061,6 +2061,15 @@ filas de 30 px pegadas, ⌘B / Ctrl B para plegar, tarjeta de vistas o rótulo a
 - No se copian iconos, fuentes ni hojas de estilo de Shopify: solo medidas y comportamiento, con recursos propios.
 - Lo vigilan `e2e/menu-lateral.spec.ts` y `e2e/shell-nuevo-captura.spec.ts`. La vista de Configuración va aparte.
 
+## La app Tentare: descubrir y gestionar (7-dic-2026, decisiones del fundador)
+
+- **Descubrir** (`/app/descubrir`, quien aún no va a ningún estudio): salen TODOS los estudios y cada uno puede quitarse
+  (`studios.visible_en_app`, encendido de serie; tampoco los de demostración ni con la página pública oculta). Solo lo que ya
+  es público en `/reservar`. Una app de un solo estudio nunca enseña otros.
+- **Gestionar** (`/app/gestion`): la propietaria ve LA MISMA pantalla que una clienta y la edita ahí (`components/app-descubrir/Ficha.tsx`
+  es una sola para las dos). No es un menú aparte ni el panel: no volver a proponerlo. Usa la sesión del panel (RLS) y no lleva
+  ninguna pantalla de pago (Apple).
+
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 
 El "Tentare Brain" es `lib/decision/`, que ya existe y corre dos veces al día

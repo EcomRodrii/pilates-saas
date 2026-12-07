@@ -1,0 +1,59 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ciudadesDe, disciplinaDe, filtrar, lugarDe, type EstudioDescubrir } from './modelo.ts';
+
+const clase = (inicio: string, nombre = 'Reformer') => ({ id: inicio, inicio, nombre, disciplina: disciplinaDe(nombre), libres: 3 });
+const estudio = (slug: string, resto: Partial<EstudioDescubrir> = {}): EstudioDescubrir => ({
+  slug, nombre: slug, ciudad: 'Madrid', provincia: '28', color: null, foto: null, disciplinas: [], clases: [], ...resto,
+});
+
+test('dónde está: por código postal y, sin él, por el nombre de la ciudad', () => {
+  assert.deepEqual(lugarDe('08012', 'barcelona'), { ciudad: 'Barcelona', provincia: '08' });
+  assert.deepEqual(lugarDe(null, 'Barakaldo, Bizkaia'), { ciudad: 'Barakaldo', provincia: '48' });
+  assert.deepEqual(lugarDe('', 'Mallorca'), { ciudad: 'Mallorca', provincia: '07' });
+  assert.deepEqual(lugarDe(null, 'SAN SEBASTIÁN DE LOS REYES'), { ciudad: 'San Sebastián de los Reyes', provincia: null });
+  assert.deepEqual(lugarDe(null, null), { ciudad: null, provincia: null });
+});
+
+test('la disciplina sale del nombre, y «Pilates» a secas no es ninguna', () => {
+  assert.equal(disciplinaDe('Pilates prenatal'), 'embarazo');
+  assert.equal(disciplinaDe('Reformer iniciación'), 'reformer');
+  assert.equal(disciplinaDe('Pilates'), null);
+});
+
+test('las ciudades se cuentan sin duplicar por tildes o mayúsculas', () => {
+  const r = ciudadesDe([estudio('a', { ciudad: 'Málaga', provincia: '29' }), estudio('b', { ciudad: 'Malaga', provincia: null }), estudio('c')]);
+  assert.deepEqual(r.map((l) => [l.nombre, l.estudios]), [['Málaga', 2], ['Madrid', 1]]);
+  assert.equal(ciudadesDe([estudio('a', { ciudad: null, provincia: '29' })], 'mal')[0].nombre, 'Málaga');
+});
+
+test('sin filtros salen TODOS, y primero los que tienen algo que reservar', () => {
+  const ahora = new Date('2026-12-07T10:00:00Z');
+  const r = filtrar([estudio('vacio'), estudio('lleno', { clases: [clase('2026-12-09T17:00:00Z')] })], {}, ahora);
+  assert.deepEqual(r.map((x) => x.estudio.slug), ['lleno', 'vacio']);
+});
+
+test('«hoy» es el día de Madrid y no enseña lo que ya empezó', () => {
+  const ahora = new Date('2026-12-07T23:30:00Z'); // en Madrid ya es el día 8
+  const e = estudio('a', { clases: [clase('2026-12-07T23:00:00Z'), clase('2026-12-08T08:00:00Z'), clase('2026-12-09T08:00:00Z')] });
+  assert.deepEqual(filtrar([e], { cuando: 'hoy' }, ahora)[0].clases.map((c) => c.inicio), ['2026-12-08T08:00:00Z']);
+  assert.deepEqual(filtrar([e], { cuando: 'manana' }, ahora)[0].clases.map((c) => c.inicio), ['2026-12-09T08:00:00Z']);
+});
+
+test('«cerca de ti» es la provincia, y el texto busca también por nombre de clase', () => {
+  const ahora = new Date('2026-12-07T10:00:00Z');
+  const lista = [estudio('getafe', { ciudad: 'Getafe' }), estudio('sevilla', { ciudad: 'Sevilla', provincia: '41', clases: [clase('2026-12-08T08:00:00Z', 'Yoga')] })];
+  assert.deepEqual(filtrar(lista, { lugar: { nombre: 'Madrid', provincia: '28' } }, ahora).map((x) => x.estudio.slug), ['getafe']);
+  assert.deepEqual(filtrar(lista, { texto: 'yoga' }, ahora).map((x) => x.estudio.slug), ['sevilla']);
+});
+
+test('⚠️ el discovery nunca enseña estudios de demostración ni con la página oculta, y resta las plazas apartadas', () => {
+  const s = readFileSync(join(import.meta.dirname, 'servidor.ts'), 'utf8');
+  assert.match(s, /\.not\('es_demo', 'is', true\)/);
+  assert.match(s, /\.not\('visible_en_app', 'is', false\)/);
+  assert.match(s, /\.not\('pagina_publica_oculta', 'is', true\)/);
+  assert.match(s, /plazasLibresParaReservar\(.*apartadas\.get\(s\.id\)/);
+  assert.doesNotMatch(s, /select\('\*'\)/);
+});

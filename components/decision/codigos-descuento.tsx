@@ -86,10 +86,8 @@ export function CodigosDescuento({ onToast }: { onToast: MostrarToast }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-heading text-[12px] font-semibold uppercase tracking-wide text-muted-foreground">
-          Códigos de descuento
-        </h2>
+      {/* Sin título propio: ya lo pone la herramienta, y con dos «Códigos de descuento» salía repetido. */}
+      <div className="flex items-center justify-end">
         <AccionHerramienta>
           <button
             onClick={() => setAbierto(a => !a)}
