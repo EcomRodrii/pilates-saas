@@ -16,7 +16,7 @@ function studioDataFixture() {
   return {
     studio: {
       id: 'studio-test', nombre: 'Tentare', slug: SLUG, ciudad: 'Málaga', direccion: 'Calle Test 1',
-      email: 'hola@tentare.app', telefono: '+34 000 000 000', cancelacionVentanaHoras: 12,
+      email: 'soporte@tentare.app', telefono: '+34 000 000 000', cancelacionVentanaHoras: 12,
       reservaAntelacionMaximaDias: 30,
     },
     // Reformer con ventana PROPIA de 24h; Mat sin override, hereda las 12h del estudio.

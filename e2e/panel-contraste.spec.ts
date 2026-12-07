@@ -227,6 +227,9 @@ for (const modo of ['claro', 'oscuro'] as const) {
       await page.setViewportSize({ width: 1440, height: 900 });
       await ir(page, ruta);
 
+      // El modo oscuro entra con el panel ya pintado y los botones tienen `transition`: medir a mitad
+      // da un fondo gris que no existe en ningún tema (1,2–1,9:1 en Comunidad, una de cada tres veces).
+      await page.waitForFunction(() => !document.getAnimations().some((x) => x instanceof CSSTransition && x.playState === 'running'));
       const { revisados, panel, fallos } = await medir(page, ruta);
       // ⚠️ Sin esto el test se pone verde por VACÍO: si la pantalla no llegó a
       // pintarse no hay texto que medir, no hay fallos, y pasa sin haber mirado

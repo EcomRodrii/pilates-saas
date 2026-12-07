@@ -102,6 +102,14 @@ export default function Contenido() {
         del periodo que estás viendo: el mismo fichero que Informes y el cierre del año.
       </p>
 
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Cuotas del mes, una a una</h2>
+      <p>
+        En «Mes a mes» puedes revisar quién tiene pagada la cuota mensual del periodo y quién la tiene pendiente.
+        Elige un mes, filtra «Solo sin pagar» y, si el pago se hizo fuera de Tentare, marca la cuota como pagada
+        desde su fila. En el mes actual también aparecen las cuotas activas que todavía no tienen recibo, para que
+        no se queden fuera del repaso. Esta vista es para cuotas mensuales; no incluye bonos ni clases sueltas.
+      </p>
+
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Facturas o «Para tu gestoría»</h2>
       <p>
         La pestaña «Facturas» enseña lo facturado este mes (base, IVA y total), los cobros en efectivo que se quedaron

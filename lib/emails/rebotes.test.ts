@@ -15,7 +15,7 @@ import { interpretarEventoResend, normalizarEmail, motivoLegible } from './rebot
 // evento que llega después se interpreta como lo que es.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const BASE = { email_id: 'e-1', from: 'hola@tentare.app', subject: 'Se ha quedado un hueco', created_at: '2026-09-11T01:12:09Z' };
+const BASE = { email_id: 'e-1', from: 'soporte@tentare.app', subject: 'Se ha quedado un hueco', created_at: '2026-09-11T01:12:09Z' };
 
 test('un rebote permanente marca la dirección', () => {
   const efecto = interpretarEventoResend({

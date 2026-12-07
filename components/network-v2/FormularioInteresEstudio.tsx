@@ -84,7 +84,7 @@ export function FormularioInteresEstudio({
       </button>
       {estado === 'error' && (
         <p className="text-[13px]" style={{ color: NW_MUTED }}>
-          No se ha podido enviar. Escríbenos a hola@tentare.app.
+          No se ha podido enviar. Escríbenos a soporte@tentare.app.
         </p>
       )}
     </form>

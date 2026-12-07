@@ -25,6 +25,15 @@ export default function Contenido() {
         </p>
       </AyudaPaso>
 
+      <AyudaPaso numero={3} titulo="Opcional: limita las clases de una cuota mensual">
+        <p style={{ margin: 0 }}>
+          En una cuota mensual puedes activar <strong>Máximo por semana</strong>, <strong>Máximo por mes</strong> o los
+          dos. El límite mensual cuenta el mes natural y solo las clases que cubre esa cuota. Las plazas fijas no lo
+          consumen.{' '}
+          <Link href="/ayuda/bonos/limite-mensual-de-clases" style={{ color: 'inherit', textDecoration: 'underline' }}>Ver cómo se cuenta el máximo mensual</Link>.
+        </p>
+      </AyudaPaso>
+
       <AyudaResultado>
         En cuanto lo guardas con «Disponible para vender» encendido (viene así), el plan ya está disponible para
         asignar a un cliente o para que ella lo compre desde el checkout de tu portal.

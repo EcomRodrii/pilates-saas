@@ -32,7 +32,7 @@ function studioDataFixture(cancelada: boolean) {
   return {
     studio: {
       id: 'studio-test', nombre: 'Tentare', slug: SLUG, ciudad: 'Málaga', direccion: 'Calle Test 1',
-      email: 'hola@tentare.app', telefono: '+34 000 000 000', cancelacionVentanaHoras: 12,
+      email: 'soporte@tentare.app', telefono: '+34 000 000 000', cancelacionVentanaHoras: 12,
     },
     tiposClase: [{ id: 'tc-reformer', studioId: 'studio-test', nombre: 'Reformer', color: '#F7A6C4', nivel: 'TODOS', ventanaCancelacionHoras: null }],
     salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 10 }],
