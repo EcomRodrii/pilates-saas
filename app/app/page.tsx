@@ -242,6 +242,12 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
+      // Quien entró a gestionar su estudio vuelve ahí, no a la entrada de clientas.
+      if (!data.session && !app && esAppNativa() && !param().estudio && !navegoDesdeFueraHaceNada()) {
+        let gestiona = false;
+        try { gestiona = localStorage.getItem('tentare:gestion') === '1'; } catch { /* modo privado */ }
+        if (gestiona) { r.replace('/app/gestion'); return; }
+      }
       if (data.session) void cargarEstudios();
       // La bienvenida sale en la app «Tentare» (no en la de un estudio, ni si ya viene a por un estudio concreto).
       else { entroAhora.current = true; setFase(!app && !param().estudio ? 'bienvenida' : 'puerta'); }
@@ -402,6 +408,7 @@ export default function EntradaApp() {
                   <Icono nombre="buscar" tamano={16} /> Buscar mi estudio
                 </button>
                 <Link href="/app/descubrir" style={{ ...enlace, textAlign: 'center' }}>Aún no voy a ninguno: ver estudios</Link>
+                <Link href="/app/gestion" style={{ ...enlace, textAlign: 'center' }}>Administro un estudio</Link>
               </>
             )}
             <p className="t-meta" style={{ textAlign: 'center', margin: 0 }}>

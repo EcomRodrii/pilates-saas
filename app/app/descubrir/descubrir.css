@@ -13,10 +13,11 @@
   font-synthesis-weight: none;
 }
 .dsc main { max-width: 480px; margin: 0 auto; position: relative; min-height: 100dvh; }
-.dsc h1, .dsc p, .dsc ul, .dsc dl, .dsc dd { margin: 0; padding: 0; }
+/* `.ges-panel`: piezas del panel dentro de «Mi estudio», con sus propios estilos. */
+.dsc :where(h1, p, ul, dl, dd):not(.ges-panel *) { margin: 0; padding: 0; }
 .dsc ul { list-style: none; }
 .dsc b { font-weight: 600; }
-.dsc :where(button) { border: 0; background: none; padding: 0; color: inherit; font: inherit; }
+.dsc :where(button:not(.ges-panel *)) { border: 0; background: none; padding: 0; color: inherit; font: inherit; }
 .dsc :focus-visible { outline: 2px solid var(--d-blue); outline-offset: 2px; }
 
 .dsc .dsc-hoja { padding: var(--d-arriba) 20px calc(var(--d-abajo) + 20px); display: flex; flex-direction: column; }

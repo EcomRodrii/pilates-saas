@@ -62,7 +62,7 @@ const SPECS_WEBKIT = [
   // Siete tests de unos segundos cada uno con todo mockeado.
   '**/app-entrada.spec.ts',
   // «Descubrir» de la app Tentare: lo mismo, el primer contacto de quien la instala sin estudio.
-  '**/app-descubrir.spec.ts',
+  '**/app-descubrir.spec.ts', '**/app-gestion.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.

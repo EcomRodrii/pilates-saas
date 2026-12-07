@@ -1,0 +1,24 @@
+/* «Mi estudio»: la gestión desde la app. Hereda de descubrir.css. */
+.ges .ges-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; min-height: 52px; }
+.ges .ges-t { font-size: 30px; line-height: 36px; font-weight: 600; letter-spacing: -.03em; margin: 14px 0 4px; }
+.ges .ges-menu { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+.ges .ges-menu a, .ges .ges-fila { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; background: var(--d-paper); border: 1px solid var(--d-line); border-radius: 18px; padding: 16px; }
+.ges .ges-menu b, .ges .ges-fila b { display: block; font-size: 16px; font-weight: 600; }
+.ges .ges-menu span, .ges .ges-fila span { display: block; font-size: 14px; color: var(--d-soft, #5c6470); }
+.ges .ges-menu a > svg:last-child { margin-left: auto; }
+.ges .ges-dias { display: flex; gap: 8px; overflow-x: auto; margin: 16px -20px 4px; padding: 0 20px 4px; }
+.ges .ges-dias button { flex: none; min-width: 58px; padding: 9px 8px; border-radius: 16px; border: 1px solid var(--d-line); background: var(--d-paper); font-size: 13px; line-height: 18px; }
+.ges .ges-dias button[aria-pressed='true'] { background: var(--d-ink); border-color: var(--d-ink); color: var(--d-cream); }
+.ges .ges-lista { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 16px; }
+.ges .ges-hora { font-family: var(--font-dm-mono, ui-monospace), monospace; font-size: 15px; min-width: 48px; }
+.ges .ges-cancelada { opacity: .55; }
+.ges .ges-form { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.ges .ges-form label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+.ges .ges-form input, .ges .ges-form select, .ges .ges-form textarea { font: inherit; font-size: 16px; font-weight: 400; background: var(--d-paper); border: 1px solid var(--d-line); border-radius: 14px; padding: 13px 14px; color: var(--d-ink); width: 100%; min-width: 0; }
+.ges .ges-form textarea { min-height: 96px; resize: vertical; }
+.ges .ges-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ges .ges-suave { background: transparent; color: var(--d-ink); border: 1px solid var(--d-line); }
+.ges .ges-peligro { background: transparent; color: #9b2f36; border: 1px solid #e3c3c5; }
+.ges .ges-aviso { background: var(--d-paper); border: 1px solid var(--d-line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
+.ges .ges-error { color: #9b2f36; font-size: 14px; }
+.ges .ges-ok { color: #24603f; font-size: 14px; }
