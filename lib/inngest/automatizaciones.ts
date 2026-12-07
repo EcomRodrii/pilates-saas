@@ -202,16 +202,23 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
     if (dry) {
       log = { ...base, resultado: 'EJECUTADO' as ResultadoLog, detalle: `[DRY RUN] Recordatorio mensual en la app → ${c.socio.nombre}`, mensajeCliente: null };
     } else {
-      const creado = await emitirRecordatorioPagoMensual(requireSupabaseAdmin(), {
+      const resultado = await emitirRecordatorioPagoMensual(requireSupabaseAdmin(), {
         studioId, socioId: c.socio.id, mes: hoyEnEstudio(new Date(nowISO)).slice(0, 7),
       });
-      log = {
-        ...base, resultado: 'EJECUTADO' as ResultadoLog,
-        detalle: creado
-          ? 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos de la alumna.'
-          : 'El recordatorio ya se había creado o la alumna no tiene una cuenta vinculada en la app.',
-        mensajeCliente: null,
-      };
+      // Solo `creado` y `ya-existia` cuentan como avisada este mes: el motor da por avisada a
+      // quien tiene un log que no sea FALLIDO, así que un fallo anotado como éxito la dejaría
+      // sin recordatorio hasta el mes siguiente.
+      log = resultado === 'creado'
+        ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
+            detalle: 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos de la alumna.' }
+        : resultado === 'ya-existia'
+          ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
+              detalle: 'Ya se le había avisado este mes: no se repite.' }
+          : resultado === 'sin-cuenta'
+            ? { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
+                detalle: `${c.socio.nombre} no tiene cuenta en la app: no se le puede avisar. Se volverá a intentar cuando la tenga.` }
+            : { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
+                detalle: 'No se ha creado el aviso (error al crearlo, o la alumna lo tiene desactivado en sus preferencias). Se reintentará en la próxima pasada.' };
     }
   } else if (c.accion === 'COBRAR_RECIBO') {
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle: c.notaInterna ?? '', mensajeCliente: null };

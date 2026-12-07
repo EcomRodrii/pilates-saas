@@ -11,6 +11,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { publish } from './engine.ts';
+import {
+  claveRecordatorioPagoMensual, resolverRecordatorioPagoMensual,
+  type ParamsRecordatorioPagoMensual, type ResultadoRecordatorioPagoMensual,
+} from './recordatorio-pago-mensual.ts';
 import type { Recipient } from './types.ts';
 import { EVENTOS } from './catalog.ts';
 import { criterioArchivadoMensajeDia } from './mensaje-dia-archivado.ts';
@@ -443,22 +447,19 @@ export async function emitirPagoFallido(
 /** Recordatorio opcional, activado por cada estudio desde Automatizaciones. */
 export async function emitirRecordatorioPagoMensual(
   admin: SupabaseClient,
-  p: { studioId: string; socioId: string; mes: string },
-): Promise<boolean> {
-  try {
+  p: ParamsRecordatorioPagoMensual,
+): Promise<ResultadoRecordatorioPagoMensual> {
+  return resolverRecordatorioPagoMensual(admin, p, async () => {
     const { data: studio } = await admin.from('studios').select('slug').eq('id', p.studioId).maybeSingle();
     const creadas = await publish({
       type: EVENTOS.PAGO_MENSUAL_PENDIENTE,
       studioId: p.studioId,
       data: { socioId: p.socioId, slug: (studio?.slug as string | null) ?? '' },
       resource: { type: 'socio', id: p.socioId },
-      dedupKey: `pago-mensual-pendiente:${p.studioId}:${p.socioId}:${p.mes}`,
+      dedupKey: claveRecordatorioPagoMensual(p),
     });
-    return creadas.length > 0;
-  } catch (e) {
-    console.error('[notifications] emitirRecordatorioPagoMensual:', e instanceof Error ? e.message : e);
-    return false;
-  }
+    return creadas.length;
+  });
 }
 
 // Su renovación no se va a cobrar sola (sin tarjeta guardada): a la socia, una vez
