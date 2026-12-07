@@ -818,7 +818,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   [`${EVENTOS.PAGO_MENSUAL_PENDIENTE}#SOCIA`]: {
     title: 'Cuota mensual pendiente',
-    body: 'Aún no consta el pago de tu cuota de este mes. Si ya has pagado, puedes ignorar este aviso.',
+    body: 'Aún no consta el pago de tu cuota mensual. Si ya has pagado, puedes ignorar este aviso.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/pagos`,
   },
   // Nueva venta → mostrador (dueña/manager/recepción). Mismo texto para las

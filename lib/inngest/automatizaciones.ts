@@ -327,6 +327,13 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
     // se intentara enviar otra cosa por defecto — mejor fallar explícito.
     log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Falta el mensaje para el cliente', mensajeCliente: null };
   } else if (!resend) {
+    // Antes toda la ejecución del estudio lanzaba «Resend no configurado» y Inngest lo reintentaba y lo
+    // enseñaba como fallo. Ya no tira abajo lo que no necesita Resend (el aviso en la app), pero esto
+    // sigue sin poder pasar callado: un despliegue sin la clave dejaría de mandar correos sin que nadie
+    // lo vea. Sentry lo agrupa en un solo aviso por el texto.
+    Sentry.captureMessage('[automatizaciones] sin RESEND_API_KEY: el correo no se envía', {
+      level: 'error', tags: { area: 'automatizaciones', tipo: 'sin-resend' }, extra: { studioId },
+    });
     log = { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: c.mensajeCliente ?? null,
       detalle: 'No se ha podido enviar el email porque falta configurar Resend (RESEND_API_KEY).' };
   } else if (c.comercial && opts.emailsRotos?.has(normalizarEmail(c.socio.email))) {
