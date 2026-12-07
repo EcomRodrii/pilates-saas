@@ -6,7 +6,7 @@ import { authHeader } from '@/lib/api-client';
 import {
   Zap, CheckCircle2, Clock, AlertTriangle, XCircle,
   Play, ChevronRight, Loader2,
-  MessageSquare, Mail, CreditCard, Bell, Gift, TrendingUp,
+  MessageSquare, Mail, CreditCard, Bell, Gift, TrendingUp, Smartphone,
   Send, X, Eye,
   UserX, UserPlus, Repeat, BadgeCheck, Cake, ArrowDown, ListOrdered, Ticket, RefreshCw, Star,
 } from 'lucide-react';
@@ -56,6 +56,9 @@ function horasRestantes(iso: string) {
 const accionConfig: Record<AccionAutomatica, { label: string; icon: React.ElementType; color: string }> = {
   ENVIAR_EMAIL:      { label: 'Email', icon: Mail, color: 'var(--cat-1)' },
   ENVIAR_WHATSAPP:   { label: 'WhatsApp', icon: MessageSquare, color: 'var(--cat-2)' },
+  // Décima acción para nueve tonos: comparte el de CREAR_NOTA, que ningún motor produce hoy
+  // (nunca salen juntas en una lista), y se distingue de NOTIFICAR_ADMIN por el icono.
+  ENVIAR_PUSH:       { label: 'Aviso en la app', icon: Smartphone, color: 'var(--cat-3)' },
   COBRAR_RECIBO:     { label: 'Cobro automático', icon: CreditCard, color: 'var(--cat-4)' },
   CREAR_NOTA:        { label: 'Nota de progreso', icon: Eye, color: 'var(--cat-3)' },
   NOTIFICAR_ADMIN:   { label: 'Notificación admin', icon: Bell, color: 'var(--cat-9)' },
@@ -82,6 +85,7 @@ const resultadoConfig: Record<ResultadoLog, { label: string; color: string; bg: 
 const triggerLabels: Record<string, string> = {
   AUSENCIA_DIAS:       'Ausencia de cliente',
   PAGO_PENDIENTE_DIAS: 'Pago pendiente',
+  PAGO_MENSUAL_DIA_10: 'Aviso mensual de cuota',
   BONO_SESIONES_BAJAS: 'Bono casi agotado',
   NUEVA_SOCIA:         'Nuevo cliente',
   CLASE_MANANA:        'Clase mañana',
@@ -105,6 +109,11 @@ const REGLAS_SUGERIDAS: Omit<AutomationRule, 'id' | 'studioId' | 'ejecutadaVeces
   {
     nombre: 'Pago pendiente', descripcion: 'Persigue pagos vencidos con dos avisos escalados — cobra directo si hay tarjeta guardada (con tu aprobación) o te avisa a ti si tras dos avisos sigue sin resolverse',
     icono: '💳', trigger: 'PAGO_PENDIENTE_DIAS', condicion: { dias: 3, diasSegundo: 8, diasEscalada: 15 }, pasos: [], activa: false,
+  },
+  {
+    nombre: 'Recordatorio mensual de pago',
+    descripcion: 'Desde el día 10 avisa una sola vez en la app a quienes tengan una cuota mensual pendiente. No cambia el cobro ni impide reservar.',
+    icono: '📅', trigger: 'PAGO_MENSUAL_DIA_10', condicion: {}, pasos: [], activa: false,
   },
   // «Recordatorio de clase» (CLASE_MANANA) ya NO se ofrece: el recordatorio lo
   // manda Tentare de serie a todos los estudios (lib/notificaciones/recordatorio-clase.ts:
@@ -148,6 +157,7 @@ const REGLA_CUMPLEANOS: Omit<AutomationRule, 'id' | 'studioId' | 'ejecutadaVeces
 const TRIGGERS_QUE_ESCRIBEN_A_CLIENTAS = new Set<AutomationRule['trigger']>([
   'AUSENCIA_DIAS',
   'PAGO_PENDIENTE_DIAS',
+  'PAGO_MENSUAL_DIA_10',
   'CLASE_MANANA',
   'NUEVA_SOCIA',
   'RENOVACION_COBRADA',
@@ -333,6 +343,10 @@ function pasosDeRegla(rule: AutomationRule): PasoVisible[] {
         { accion: 'ENVIAR_EMAIL', cuando: `Sin tarjeta: primer aviso a los ${n('dias', 3)} días del vencimiento` },
         { accion: 'ENVIAR_EMAIL', cuando: `Segundo aviso a los ${n('diasSegundo', 8)} días` },
         { accion: 'NOTIFICAR_ADMIN', cuando: `A los ${n('diasEscalada', 15)} días deja de insistir y te avisa para que la llames tú` },
+      ];
+    case 'PAGO_MENSUAL_DIA_10':
+      return [
+        { accion: 'ENVIAR_PUSH', cuando: 'Desde el día 10 de cada mes, una vez, si sigue pendiente el recibo de una cuota mensual. La alumna puede seguir reservando.' },
       ];
     case 'CLASE_MANANA':
       return [
@@ -819,6 +833,7 @@ function AlcanceDelCumple({ alcance }: { alcance: AlcanceCumpleCliente | null })
 const ICONO_DE_TRIGGER: Record<string, { Icono: React.ElementType; tono: Tono }> = {
   AUSENCIA_DIAS: { Icono: UserX, tono: 'magenta' },
   PAGO_PENDIENTE_DIAS: { Icono: CreditCard, tono: 'verde' },
+  PAGO_MENSUAL_DIA_10: { Icono: CreditCard, tono: 'verde' },
   BONO_SESIONES_BAJAS: { Icono: Repeat, tono: 'indigo' },
   NUEVA_SOCIA: { Icono: UserPlus, tono: 'verde' },
   CLASE_MANANA: { Icono: Bell, tono: 'azul' },
@@ -831,6 +846,7 @@ const ICONO_DE_TRIGGER: Record<string, { Icono: React.ElementType; tono: Tono }>
 const CUANDO_DE_TRIGGER: Record<string, string> = {
   AUSENCIA_DIAS: 'Cuando un cliente lleva días sin venir',
   PAGO_PENDIENTE_DIAS: 'Cuando un recibo lleva días sin pagarse',
+  PAGO_MENSUAL_DIA_10: 'Desde el día 10, si sigue pendiente la cuota mensual',
   BONO_SESIONES_BAJAS: 'Cuando un cliente compra el mismo bono varias veces',
   NUEVA_SOCIA: 'Cuando se da de alta un cliente nuevo',
   CLASE_MANANA: 'El día antes de cada clase',

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AutomationRule, AutomationLog, AutomationLogHistoricoIndice, Socio, Reserva, Sesion, TipoClase, Recibo, Suscripcion, PlanTarifa } from '@/lib/types';
-import { computeAutomationCandidatos, type AutomationEngineInput } from './automation-engine.ts';
+import { computeAutomationCandidatos, loCobraElSistemaSolo, type AutomationEngineInput } from './automation-engine.ts';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
 const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString();
@@ -588,3 +588,55 @@ test('CUMPLEANOS: con dos reglas iguales en el estudio, una sola felicitación (
   assert.equal(otraYaEnvio.length, 0);
 });
 
+
+// ── PAGO_MENSUAL_DIA_10 ──────────────────────────────────────────────────────────────────────────────────────
+// Recordatorio en la app, desde el día 10, de una cuota mensual pendiente. No cobra ni toca recibos.
+const CON_TARJETA = { stripePaymentMethodId: 'pm_1' };
+function escenarioCuota(over: { socio?: Partial<Socio>; recibo?: Partial<Recibo>; ahora?: Date; logs?: AutomationLog[] } = {}) {
+  const s = socio({ id: 'm1', ...over.socio });
+  const plan = planTarifa({ id: 'pm', tipo: 'MENSUAL' });
+  const sus = suscripcion({ socioId: 'm1', planId: 'pm' });
+  const r = recibo({ socioId: 'm1', estado: 'PENDIENTE', suscripcionId: sus.id, fechaVencimiento: '2026-07-01', ...over.recibo });
+  return computeAutomationCandidatos(input({
+    automationRules: [rule({ trigger: 'PAGO_MENSUAL_DIA_10' })], socios: [s], planesTarifa: [plan], suscripciones: [sus], recibos: [r],
+    automationLogs: over.logs ?? [],
+  }), over.ahora ?? NOW);
+}
+
+test('PAGO_MENSUAL_DIA_10: desde el día 10, una cuota mensual pendiente genera un aviso en la app', () => {
+  const c = escenarioCuota();
+  assert.equal(c.length, 1);
+  assert.equal(c[0].accion, 'ENVIAR_PUSH');
+});
+
+test('PAGO_MENSUAL_DIA_10: antes del día 10 no avisa', () => {
+  assert.equal(escenarioCuota({ ahora: new Date('2026-07-09T12:00:00.000Z') }).length, 0);
+});
+
+test('PAGO_MENSUAL_DIA_10: una vez al mes por alumna, y un FALLIDO no cuenta como avisada', () => {
+  const avisada = log({ ruleId: 'rule-PAGO_MENSUAL_DIA_10', socioId: 'm1', accion: 'ENVIAR_PUSH', resultado: 'EJECUTADO', ejecutadoEn: '2026-07-10T08:00:00.000Z' });
+  assert.equal(escenarioCuota({ logs: [avisada] }).length, 0);
+  assert.equal(escenarioCuota({ logs: [{ ...avisada, resultado: 'FALLIDO' }] }).length, 1);
+});
+
+test('PAGO_MENSUAL_DIA_10: un recibo de un mes futuro no se recuerda', () => {
+  assert.equal(escenarioCuota({ recibo: { fechaVencimiento: '2026-08-01' } }).length, 0);
+});
+
+test('⚠️ PAGO_MENSUAL_DIA_10: si el sistema la va a cobrar solo (reintento programado + tarjeta), no se avisa', () => {
+  const programado = { proximoReintento: '2026-07-11T08:00:00.000Z' };
+  assert.equal(escenarioCuota({ socio: CON_TARJETA, recibo: programado }).length, 0);
+  // Sin método guardado el dunning no la cobrará nunca: le toca pagarla a ella, y SÍ se le recuerda.
+  assert.equal(escenarioCuota({ recibo: programado }).length, 1);
+  // La marca «sin reintentos» saca el recibo del dunning: también se le recuerda.
+  assert.equal(escenarioCuota({ socio: CON_TARJETA, recibo: { ...programado, trasCancelarCuota: 'SIN_REINTENTOS' } }).length, 1);
+  // Con tarjeta pero sin reintento programado, nadie la cobra solo: se le recuerda.
+  assert.equal(escenarioCuota({ socio: CON_TARJETA }).length, 1);
+});
+
+test('loCobraElSistemaSolo: un cobro ya en marcha (pago abierto o datáfono) tampoco se recuerda', () => {
+  const s = socio({ id: 'm1' });
+  assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE', checkoutSessionId: 'cs_1' }), s), true);
+  assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE', cobroMostradorPi: 'pi_1' }), s), true);
+  assert.equal(loCobraElSistemaSolo(recibo({ socioId: 'm1', estado: 'PENDIENTE' }), s), false);
+});

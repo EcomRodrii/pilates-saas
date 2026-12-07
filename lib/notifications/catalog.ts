@@ -152,6 +152,7 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.BAJA_REVISADA]:         { category: 'sustituciones', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'instructora-del-evento' },
   // Sin EMAIL: el dunning ya manda su propio correo a la socia (1.er aviso).
   [EVENTOS.PAGO_FALLIDO]:          { category: 'pagos',    priority: 'ALTA',   canales: ['PUSH'], audiencia: 'mostrador-y-socia' },
+  [EVENTOS.PAGO_MENSUAL_PENDIENTE]: { category: 'pagos',   priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   [EVENTOS.PAGO_REALIZADO]:        { category: 'pagos',    priority: 'BAJA',   canales: [],       audiencia: 'socia-del-evento' },
   // Solo in-app a propósito: el canal que importa aquí es el toast+sonido en
   // tiempo real de la campana (realtime, no un "canal" del catálogo) cuando el
@@ -814,6 +815,11 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.PAGO_REALIZADO}#SOCIA`]: {
     title: 'Pago recibido',
     body: 'Hemos recibido tu pago de {concepto} ({importe} €). ¡Gracias!',
+  },
+  [`${EVENTOS.PAGO_MENSUAL_PENDIENTE}#SOCIA`]: {
+    title: 'Cuota mensual pendiente',
+    body: 'Aún no consta el pago de tu cuota mensual. Si ya has pagado, puedes ignorar este aviso.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/pagos`,
   },
   // Nueva venta → mostrador (dueña/manager/recepción). Mismo texto para las
   // tres, mismo criterio que el resto de plantillas `mostrador`.
