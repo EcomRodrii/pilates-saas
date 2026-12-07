@@ -19,6 +19,7 @@ const RUTAS_DE_COBRO = ['app/api/cobros/cobrar-online/route.ts', 'app/api/stripe
 
 const RUTAS: Array<{ ruta: string; acciones: string[] }> = [
   { ruta: 'app/api/reembolsos/route.ts', acciones: ['REEMBOLSO_PEDIDO'] },
+  { ruta: 'app/api/socios/[id]/pausa/route.ts', acciones: ['PAUSA_INICIADA', 'PAUSA_MODIFICADA', 'PAUSA_FINALIZADA'] },
   { ruta: 'app/api/cobros/marcar-devuelto/route.ts', acciones: [] }, // la anota lib/billing/marcar-devuelto.ts
   { ruta: 'app/api/ingresos-manuales/route.ts', acciones: ['INGRESO_MANUAL_CREADO', 'INGRESO_MANUAL_EDITADO', 'INGRESO_MANUAL_ELIMINADO'] },
   { ruta: 'app/api/devoluciones/revertir/route.ts', acciones: ['ENTREGA_REVERTIDA'] },

@@ -1879,6 +1879,17 @@ alumna «clase fija») pedida desde una clase normal, más el filtro que faltaba
   autoservicio de la clase fija con nombre por estudio, y que lo automático cubra también pausas (hoy las decide siempre el
   estudio).
 
+## Pausa de membresía (7-dic-2026)
+
+`pausas_membresia` (una abierta por persona; solo escribe el servidor: `crear/modificar/finalizar_pausa_membresia`).
+`vuelve_el` es el primer día FUERA; NULL = la termina una persona. Para cada plan reutiliza `congelaciones` (`pausa_id`).
+- El bloqueo de reservas sale de las FECHAS (`socio_en_pausa`), no de que haya corrido el cron. Una vía nueva que dé
+  plaza lo respeta.
+- ⚠️ La cuota de mantenimiento es un recibo `rec-mant-<pausa>-<día>` **sin suscripción y sin `es_renovacion`**: con
+  suscripción no se cobraría (`CUOTA_PAUSADA`) y un impago la cancelaría. No se cobran periodos atrasados ni se devuelve
+  nada solo.
+- Transiciones y cobros: pg_cron `pausas-membresia` (SQL, cada hora). Recuperaciones y créditos no se alargan.
+
 ## «Pregúntale a Tentare» — el asistente (fase 1, solo lectura, 6-oct-2026)
 
 Servidor en `lib/asistente/` + `app/api/asistente/**`; interfaz: un CHAT a pantalla completa en

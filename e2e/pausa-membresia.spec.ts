@@ -1,0 +1,94 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+import { sembrarSociaCompleta, SLUG } from './socia-completa';
+
+// Pausa de membresía: lo que ve el estudio en la ficha y la alumna en su app. El servidor se simula: aquí se mira qué se
+// le manda, que la pantalla solo cambia cuando él contesta, y que un «no» se dice. Las reglas de verdad (cobros,
+// bloqueo de reservas) se prueban contra Postgres en supabase/tests/pausas-membresia.test.ts.
+
+test.use({ timezoneId: 'Europe/Madrid', serviceWorkers: 'block' });
+test.describe.configure({ timeout: 150_000 });
+
+const AUTH_UID = 'auth-e2e-duena';
+const STUDIO_ID = 'studio-test';
+const HOY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+const json = (route: Route, body: unknown, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+const abierta = { id: 'pau-1', desde: HOY, vuelveEl: null, cuotaMensual: 20, cobroAutomatico: false, cobrarDesde: HOY, estado: 'ACTIVA', finalizadaEl: null, creadaEn: `${HOY}T08:00:00Z` };
+
+async function ficha(page: Page, opts: { pausas?: unknown[]; escritura?: { status: number; body: unknown } } = {}) {
+  await page.addInitScript(([key, uid]) => {
+    localStorage.setItem(key, JSON.stringify({
+      access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
+      user: { id: uid, email: 'duena@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+    }));
+  }, ['sb-example-auth-token', AUTH_UID] as const);
+  const escrituras: { metodo: string; body: Record<string, unknown> | null }[] = [];
+  let pausas = opts.pausas ?? [];
+  await page.route('**/api/**', r => json(r, {}));
+  await page.route('**/rest/v1/**', r => json(r, []));
+  await page.route('**/api/layout**', r => json(r, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
+  await page.route('**/api/billing/estado**', r => json(r, { bloqueado: false }));
+  await page.route('**/rest/v1/studios**', r => json(r, { id: STUDIO_ID, nombre: 'Pilates Centro', slug: 'pilates-centro', owner_auth_user_id: AUTH_UID, email: 'duena@example.com', moneda: 'EUR' }));
+  await page.route('**/rest/v1/rpc/current_studio_id', r => json(r, STUDIO_ID));
+  await page.route('**/rest/v1/socios**', r => json(r, [{ id: 'soc-1', studio_id: STUDIO_ID, nombre: 'Ana', apellidos: 'Gil', email: 'ana@example.com', telefono: null, activo: true, fecha_alta: `${HOY}T09:00:00+00:00`, campos_extra: {} }]));
+  await page.route('**/rest/v1/planes_tarifa**', r => json(r, [{ id: 'plan-cuota', studio_id: STUDIO_ID, nombre: 'Cuota mensual', descripcion: null, precio: 45, tipo: 'MENSUAL', sesiones: null, validez_dias: null, limite_semanal: 2, periodicidad_meses: 1, matricula: 0, activo: true }]));
+  await page.route('**/rest/v1/suscripciones**', r => json(r, [{ id: 'sus-1', studio_id: STUDIO_ID, socio_id: 'soc-1', plan_id: 'plan-cuota', estado: 'ACTIVA', fecha_inicio: HOY, fecha_fin: '2030-01-01', sesiones_restantes: null, stripe_subscription_id: null }]));
+  await page.route('**/api/socios/soc-1/pausa', r => {
+    const metodo = r.request().method();
+    if (metodo === 'GET') return json(r, { pausas, cuotaPorDefecto: 20, conMetodo: false });
+    escrituras.push({ metodo, body: metodo === 'DELETE' ? null : r.request().postDataJSON() as Record<string, unknown> });
+    if (opts.escritura) return json(r, opts.escritura.body, opts.escritura.status);
+    pausas = metodo === 'DELETE' ? [] : [abierta];
+    return json(r, { ok: true, id: 'pau-1', reservas: { canceladas: 0, sinCancelar: 0 } });
+  });
+  await page.goto('/clientas/soc-1');
+  await expect(page.getByText('Ana Gil').first()).toBeVisible({ timeout: 60_000 });
+  return { escrituras };
+}
+
+test('pausar con la cuota que propone el estudio, y terminarla', async ({ page }) => {
+  const { escrituras } = await ficha(page);
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click({ timeout: 30_000 });
+  const dialogo = page.getByTestId('dialogo-pausa');
+  await expect(dialogo.getByLabel('Importe al mes (€)')).toHaveValue('20');
+  await expect(dialogo).toContainText('No tiene tarjeta ni cuenta guardada');
+  await dialogo.getByRole('button', { name: 'Pausar', exact: true }).click();
+
+  const estado = page.getByTestId('estado-pausa');
+  await expect(estado).toContainText('Membresía en pausa', { timeout: 15_000 });
+  await expect(estado).toContainText('20 € al mes de mantenimiento');
+  expect(escrituras).toHaveLength(1);
+  expect(escrituras[0].metodo).toBe('POST');
+  expect(escrituras[0].body).toMatchObject({ desde: HOY, vuelveEl: null, cuotaMensual: 20, cobroAutomatico: false });
+  expect(String(escrituras[0].body!.id)).toMatch(/^pau-/);
+
+  await estado.getByRole('button', { name: 'Terminar pausa' }).click();
+  await page.getByRole('button', { name: 'Terminar', exact: true }).click();
+  await expect(estado).toHaveCount(0, { timeout: 15_000 });
+  expect(escrituras.map(e => e.metodo)).toEqual(['POST', 'DELETE']);
+});
+
+test('si el servidor dice que no, se dice y la ficha no se da por pausada', async ({ page }) => {
+  const { escrituras } = await ficha(page, { escritura: { status: 409, body: { error: 'No tiene ningún plan que pausar.' } } });
+  await page.getByRole('button', { name: 'Pausar', exact: true }).click({ timeout: 30_000 });
+  const dialogo = page.getByTestId('dialogo-pausa');
+  await dialogo.getByText('Sin cobrar').click();
+  await dialogo.getByRole('button', { name: 'Pausar', exact: true }).click();
+  await expect(dialogo.getByRole('alert')).toHaveText('No tiene ningún plan que pausar.');
+  expect(escrituras.length).toBeGreaterThan(0);
+  expect(escrituras[0].body).toMatchObject({ cuotaMensual: null, cobroAutomatico: false });
+  await expect(page.getByTestId('estado-pausa')).toHaveCount(0);
+});
+
+test('la alumna ve su pausa en Mi plan', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await sembrarSociaCompleta(page, {
+    relojMadrid: true, bono: null, cuota: true,
+    ajustar: f => { (f.socia as Record<string, unknown>).pausa = { desde: '2026-08-01', vuelveEl: '2026-10-01', cuotaMensual: 20, estado: 'ACTIVA' }; },
+  });
+  await page.goto(`/portal/${SLUG}/bonos`, { waitUntil: 'domcontentloaded' });
+  const aviso = page.getByTestId('membresia-en-pausa');
+  await expect(aviso).toContainText('Tu membresía está en pausa', { timeout: 60_000 });
+  await expect(aviso).toContainText('Vuelves el 01/10/2026');
+  await expect(aviso).toContainText('20 € al mes');
+});

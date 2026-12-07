@@ -805,11 +805,12 @@ export function resumenAlCancelarCuota(
 }
 
 /** La política de congelación: si se puede y cuánto alarga como máximo. `null` = sin cargar. */
-export function resumenCongelacion(s: Partial<Pick<Studio, 'congelacionPermitida' | 'congelacionMaxDias'>>): string | null {
+export function resumenCongelacion(s: Partial<Pick<Studio, 'congelacionPermitida' | 'congelacionMaxDias' | 'pausaCuotaMensual'>>): string | null {
   if (s.congelacionPermitida === undefined) return null;
   if (s.congelacionPermitida === false) return 'no se puede congelar';
   const max = s.congelacionMaxDias;
-  return typeof max === 'number' && max > 0 ? `alarga hasta ${max} días` : 'se puede, sin tope';
+  const base = typeof max === 'number' && max > 0 ? `alarga hasta ${max} días` : 'se puede, sin tope';
+  return s.pausaCuotaMensual ? `${base} · ${String(s.pausaCuotaMensual).replace('.', ',')} € de mantenimiento` : base;
 }
 
 /** «Cada alumna en su aniversario» o «Todas el día 1 de cada mes». */

@@ -32,6 +32,8 @@ export type CodigoReserva =
   | 'limite-semanal-actividad'
   // Máximo de clases al MES de una cuota mensual (migr 20261204231502).
   | 'limite-mensual'
+  // Pausa de membresía (migr pausas_membresia): ni ella ni el mostrador la apuntan mientras dure.
+  | 'en-pausa'
   | 'spot-ocupado'
   | 'spot-no-disponible'
   | 'sesion-no-encontrada'
@@ -84,7 +86,7 @@ const CODIGOS_DE_NEGOCIO: ReadonlySet<string> = new Set<CodigoReserva>([
   'spot-ocupado', 'spot-no-disponible', 'sesion-no-encontrada', 'no-autorizado',
   'clase-cancelada', 'clase-ya-empezada', 'fuera-ventana-minima', 'fuera-ventana-maxima',
   'sin-plan', 'bono-no-cubre', 'max-simultaneas', 'max-por-dia', 'necesita-autorizacion',
-  'impago', 'estudio-cerrado', 'apertura-suave', 'faltan-preguntas',
+  'impago', 'estudio-cerrado', 'apertura-suave', 'faltan-preguntas', 'en-pausa',
 ]);
 
 /**
@@ -242,6 +244,7 @@ function desenlaceDeRechazo(codigo: string | undefined, mensaje: string | undefi
     // Impago y cierre: el mensaje del servidor no detalla la deuda ni el
     // motivo a proposito, solo dice a quien escribir. Es lo que hay que pintar.
     case 'impago':
+    case 'en-pausa':
     case 'estudio-cerrado':
     // Apertura suave: el mensaje dice el día en que se abre a todas.
     case 'apertura-suave':

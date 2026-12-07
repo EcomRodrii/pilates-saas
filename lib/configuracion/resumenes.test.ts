@@ -974,6 +974,7 @@ test('la fila de congelación: sin cargar no dice nada; con la política dice si
   assert.equal(resumenCongelacion({ congelacionPermitida: true, congelacionMaxDias: null }), 'se puede, sin tope');
   assert.equal(resumenCongelacion({ congelacionPermitida: true, congelacionMaxDias: 30 }), 'alarga hasta 30 días');
   assert.equal(resumenCongelacion({ congelacionPermitida: false, congelacionMaxDias: 30 }), 'no se puede congelar');
+  assert.equal(resumenCongelacion({ congelacionPermitida: true, congelacionMaxDias: null, pausaCuotaMensual: 20 }), 'se puede, sin tope · 20 € de mantenimiento');
 });
 
 test('plataformas sin conexión todavía (ClassPass, Wellhub): «Próximamente» si no se vende allí, «Manual» si se apunta a mano', () => {
