@@ -163,7 +163,7 @@ export const CONTACTO = {
   titulo: 'Hablemos de tu estudio.',
   texto: 'Cuéntanos un poco cómo trabajas. Te enseñaremos cómo puede encajar tentare.app en tu estudio y con tus alumnas.',
   listos: '¿Listo para simplificar la gestión de tu estudio? Busquemos juntos la solución adecuada.',
-  boton: { texto: 'Escribir al equipo', href: 'mailto:hola@tentare.app' },
+  boton: { texto: 'Escribir al equipo', href: 'mailto:soporte@tentare.app' },
   formulario: {
     titulo: 'Planifiquemos tu siguiente paso.',
     nombre: { etiqueta: 'Nombre', marcador: 'Tu nombre' },
@@ -177,7 +177,7 @@ export const CONTACTO = {
     enviando: 'Enviando…',
     enviadoTitulo: 'Recibido. Te escribimos pronto.',
     enviadoTexto: 'Hemos recibido tu mensaje. Te responderemos al correo que nos has dado, normalmente en un día laborable.',
-    errorEnvio: 'No hemos podido enviar tu mensaje. Escríbenos a hola@tentare.app.',
+    errorEnvio: 'No hemos podido enviar tu mensaje. Escríbenos a soporte@tentare.app.',
     errorRed: 'No hemos podido enviarlo. Revisa tu conexión y vuelve a intentarlo.',
   },
 } as const;

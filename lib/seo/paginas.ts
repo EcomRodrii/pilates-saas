@@ -152,13 +152,13 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/bonos-y-membresias',
     titulo: 'Gestión de bonos y cuotas para Pilates y yoga | Tentare',
     descripcion:
-      'Bonos de sesiones con caducidad, cuotas mensuales, planes por tipo de clase y plazas fijas con recuperaciones: los cuatro modelos de cobro de un estudio.',
+      'Bonos de sesiones con caducidad, cuotas mensuales con límites por semana o mes, planes por tipo de clase y plazas fijas con recuperaciones.',
     grupo: 'funcionalidades',
     etiqueta: 'Bonos y membresías',
-    resumen: 'Bonos, cuotas, planes por tipo de clase y plazas fijas.',
+    resumen: 'Bonos, cuotas con límites de clases, planes por tipo de clase y plazas fijas.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: PUBLICADO,
+    actualizado: '2026-12-06',
     relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/plazas-fijas', '/recursos/bonos-de-pilates'],
   },
   {
@@ -823,7 +823,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Documentación oficial de Tentare, paso a paso.',
     prioridad: 0.8,
     changeFrequency: 'weekly',
-    actualizado: '2026-08-28',
+    actualizado: '2026-12-06',
   },
   {
     path: '/edicion/invierno-26',
@@ -844,7 +844,7 @@ export const PAGINAS: PaginaSeo[] = [
     etiqueta: 'Novedades',
     prioridad: 0.5,
     changeFrequency: 'weekly',
-    actualizado: '2026-08-28',
+    actualizado: '2026-12-06',
     relacionadas: ['/ayuda'],
   },
 
@@ -873,7 +873,7 @@ export const PAGINAS: PaginaSeo[] = [
     etiqueta,
     prioridad: 0.3,
     changeFrequency: 'yearly',
-    actualizado: '2026-08-13',
+    actualizado: path === '/soporte' ? '2026-12-06' : '2026-08-13',
   })),
 ];
 

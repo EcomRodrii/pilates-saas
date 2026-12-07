@@ -20,21 +20,25 @@ export default function Soporte() {
   return (
     <>
       <h1>Soporte</h1>
-      <p className="lead">Cómo pedir ayuda con {LEGAL.marca} y con su app.</p>
+      <p className="lead">Te ayudamos a encontrar a la persona adecuada y a resolver el problema con los datos necesarios.</p>
 
-      <h2>Si vas a clase en un estudio</h2>
-      <p>
-        Tus reservas, tus bonos, tu cuota y tus pagos los gestiona tu estudio. Para cambiar una reserva, una
-        devolución o cualquier duda sobre una clase, escríbele: en la app tienes su teléfono, su correo y cómo
-        llegar en <strong>Ayuda</strong>.
-      </p>
+      <section aria-labelledby="soporte-alumna">
+        <h2 id="soporte-alumna">Si vas a clase en un estudio</h2>
+        <p>
+          Tus reservas, bonos, cuotas y pagos los gestiona tu estudio. Para cambiar una reserva, pedir una devolución
+          o consultar una clase, escríbele desde <strong>Ayuda</strong> en la app: allí encontrarás sus datos de contacto.
+        </p>
+      </section>
 
-      <h2>Problemas con la app o con tu cuenta</h2>
-      <p>
-        Si la app no funciona, no puedes entrar o algo no se ve bien, escríbenos a{' '}
-        <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. Cuéntanos qué estabas haciendo, el modelo de tu
-        teléfono y, si puedes, una captura de pantalla.
-      </p>
+      <section aria-labelledby="soporte-cuenta">
+        <h2 id="soporte-cuenta">Problemas con la app o con tu cuenta</h2>
+        <p>
+          Si no puedes entrar, la app falla o algo no se muestra bien, escríbenos a{' '}
+          <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. Incluye el correo de tu cuenta, el nombre del estudio,
+          qué estabas intentando hacer, el modelo de teléfono y la hora aproximada. Una captura también puede ayudar.
+          No envíes contraseñas ni códigos de acceso.
+        </p>
+      </section>
 
       <h2>Borrar tu cuenta</h2>
       <p>
@@ -55,8 +59,10 @@ export default function Soporte() {
 
       <h2>Si tienes un estudio</h2>
       <p>
-        La guía de cada pantalla está en el <Link href="/ayuda">Centro de Ayuda</Link>. Desde el panel también puedes
-        escribirnos directamente.
+        Busca instrucciones paso a paso en el <Link href="/ayuda">Centro de Ayuda</Link> y las últimas novedades en{' '}
+        <Link href="/ayuda/novedades">Novedades</Link>. Desde el panel puedes abrir soporte directamente; también
+        puedes escribir a <a href={`mailto:${LEGAL.email}`}>{LEGAL.email}</a>. Para poder investigarlo, indica el
+        nombre del estudio, el correo de acceso y los pasos que reprodujeron el problema.
       </p>
     </>
   );

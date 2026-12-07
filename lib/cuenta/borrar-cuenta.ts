@@ -71,7 +71,7 @@ export function decidirAutoborrado(recuento: RecuentoVinculos): DecisionAutoborr
   return { borrar: false, motivo, vinculos };
 }
 
-const CORREO = 'hola@tentare.app';
+const CORREO = 'soporte@tentare.app';
 
 /** Qué le decimos, y qué puede hacer. Sin ids ni nombres: le basta con saber el porqué. */
 export const MENSAJE_NO_BORRABLE: Record<MotivoNoBorrable | 'no_verificable', string> = {

@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { secretoValido } from '@/lib/salud/secreto';
-import { enviarResumenesSemanalesDeTodos } from '@/lib/decision/resumen-semanal-cron';
+import { enviarInformesMensualesDeTodos } from '@/lib/decision/resumen-semanal-cron';
 import { errorInterno } from '@/lib/errores-servidor';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-// Piloto (2026-08-11): reemplaza lib/inngest/resumen-semanal.ts
-// (dispatcher+estudio). Disparado por Postgres (pg_cron + pg_net, ver
-// migración), lunes a las 09:15 UTC. Autenticado con SUPABASE_CRON_SECRET
-// (Vault).
+// Endpoint histórico del informe. pg_cron + pg_net lo ejecuta el día 1 de
+// cada mes (ver migración). Autenticado con SUPABASE_CRON_SECRET (Vault).
 export async function POST(req: NextRequest) {
   const secret = process.env.SUPABASE_CRON_SECRET;
   if (!secret) {
@@ -20,10 +18,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   try {
-    const resumen = await enviarResumenesSemanalesDeTodos();
+    const resumen = await enviarInformesMensualesDeTodos();
     return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
   } catch (err) {
-    Sentry.captureException(err, { tags: { cron: 'resumen-semanal' } });
-    return errorInterno('cron/resumen-semanal:POST', err, 'Error enviando resúmenes semanales del Umbral.');
+    Sentry.captureException(err, { tags: { cron: 'informe-mensual-estudio' } });
+    return errorInterno('cron/resumen-semanal:POST', err, 'Error enviando los informes mensuales de los estudios.');
   }
 }

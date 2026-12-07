@@ -1,22 +1,24 @@
 import { Resend } from 'resend';
-import { correoResumenSemanal } from '@/lib/emails/tentare/cuenta';
+import { correoInformeMensual } from '@/lib/emails/tentare/cuenta';
 import { remitentePorMarca } from '@/lib/emails/remitente';
 import { LEGAL } from '@/lib/legal-info';
 import { nombreAppPorRol } from '@/lib/permisos-reglas';
 
-// Envío del resumen de "semana tranquila" (lib/decision/resumen-semanal-cron.ts).
+// Envío del informe mensual al estudio (lib/decision/resumen-semanal-cron.ts).
 // Va siempre a la PROPIETARIA (equipo, no una socia), así que el remitente
 // usa nombreAppPorRol('PROPIETARIO') = 'Tentare Manager' — mismo criterio que
 // invitacion-equipo-server.ts para el resto de emails al equipo del estudio.
 // Best-effort: si Resend no está configurado, {skipped:true} sin romper el
 // cron (mismo patrón que el resto de *-server.ts).
-export async function enviarEmailResumenSemanal(params: {
+export async function enviarEmailInformeMensual(params: {
   to: string;
-  propietariaNombre: string;
-  studioId: string;
+  propietariaNombre?: string;
   estudioNombre: string;
-  rangoTexto: string;
-  crecimientoPct?: number;
+  periodoTexto: string;
+  clases: number;
+  ingresos: string;
+  ocupacion: string;
+  dias: { cuando: string; que: string }[];
 }): Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }> {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || apiKey.startsWith('re_XXXX')) return { ok: false, skipped: true };
@@ -25,11 +27,14 @@ export async function enviarEmailResumenSemanal(params: {
   try {
     // Sin `resolverMarcaEstudio`: este correo lo firma Tentare, no el estudio,
     // así que ahorra las tres consultas que hacía solo para el logo y el color.
-    const html = correoResumenSemanal({
+    const html = correoInformeMensual({
       propietariaNombre: params.propietariaNombre,
       estudioNombre: params.estudioNombre,
-      rangoTexto: params.rangoTexto,
-      crecimientoPct: params.crecimientoPct,
+      periodoTexto: params.periodoTexto,
+      clases: params.clases,
+      ingresos: params.ingresos,
+      ocupacion: params.ocupacion,
+      dias: params.dias,
       urlCentroDeControl: `${process.env.NEXT_PUBLIC_APP_URL || LEGAL.url}/centro-de-control`,
     });
     const marca = nombreAppPorRol('PROPIETARIO');
@@ -37,7 +42,7 @@ export async function enviarEmailResumenSemanal(params: {
     const { data, error } = await resend.emails.send({
       from: remitentePorMarca(marca),
       to: [params.to],
-      subject: `${params.estudioNombre}: semana tranquila, sin nada pendiente`,
+      subject: `${params.estudioNombre}: informe mensual de ${params.periodoTexto}`,
       html,
     });
     if (error) { console.error('[resumen-semanal-server]', error); return { ok: false, error: error.message }; }

@@ -43,9 +43,9 @@ test('remitenteProspeccion cae al usuario del buzón si no hay SPACEMAIL_FROM', 
   const antesFrom = process.env.SPACEMAIL_FROM;
   const antesUser = process.env.SPACEMAIL_USER;
   delete process.env.SPACEMAIL_FROM;
-  process.env.SPACEMAIL_USER = 'hola@tentare.app';
+  process.env.SPACEMAIL_USER = 'soporte@tentare.app';
   try {
-    assert.match(remitenteProspeccion(), /hola@tentare\.app/);
+    assert.match(remitenteProspeccion(), /soporte@tentare\.app/);
   } finally {
     if (antesFrom !== undefined) process.env.SPACEMAIL_FROM = antesFrom;
     if (antesUser === undefined) delete process.env.SPACEMAIL_USER;

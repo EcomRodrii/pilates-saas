@@ -19,7 +19,7 @@ import { remitentePorMarca } from '@/lib/emails/remitente';
 // aparte). El correo es el registro, y por eso un correo que no sale es un ERROR para la visitante: decirle «recibido» sería mentirle.
 // Nunca se registra el cuerpo ni la dirección en los logs (datos de un tercero).
 
-const SIN_SERVICIO = 'No hemos podido enviar tu mensaje ahora mismo. Escríbenos a hola@tentare.app o vuelve a intentarlo en un rato.';
+const SIN_SERVICIO = 'No hemos podido enviar tu mensaje ahora mismo. Escríbenos a soporte@tentare.app o vuelve a intentarlo en un rato.';
 /** Solicitudes al día entre todas: muy por encima de lo real, muy por debajo de un abuso. */
 const TOPE_GLOBAL_DIARIO = 100;
 
