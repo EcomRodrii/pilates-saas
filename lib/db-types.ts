@@ -1188,7 +1188,7 @@ export interface RowStudios {
   app_pide_valoracion: boolean | null;
   // migr 20261202113202.
   guia_pasos_saltados: string[] | null;
-  // migr 20261207180000.
+  // migr 20261207180516.
   pausa_cuota_mensual: number | null;
 }
 
@@ -1782,7 +1782,7 @@ export interface RowCongelaciones {
   dias_aplicados: number | null;
   motivo: string | null;
   creada_en: string;
-  // migr 20261207180000.
+  // migr 20261207180516.
   pausa_id: string | null;
 }
 

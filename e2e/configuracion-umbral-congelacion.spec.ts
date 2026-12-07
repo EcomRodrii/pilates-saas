@@ -111,6 +111,17 @@ test.describe('Congelar una cuota o un bono', () => {
     await expect(valor(page, 'congelar-una-cuota')).toHaveText('no se puede congelar');
   });
 
+  test('la cuota de mantenimiento que se propone al pausar se guarda y la fila la dice', async ({ page }) => {
+    const { patches } = await abrir(page, 'configuracion?tab=cobros');
+    await expect(valor(page, 'congelar-una-cuota')).toHaveText('se puede, sin tope', { timeout: 30_000 });
+    await page.locator('#congelar-una-cuota').click();
+    await cajon(page).getByLabel('Cuota de mantenimiento al pausar (€ al mes)').fill('20');
+    await guardar(page).click();
+    await expect(page.getByText('Guardada la política de congelación')).toBeVisible({ timeout: 15_000 });
+    expect(patches).toEqual([{ congelacion_permitida: true, congelacion_max_dias: null, pausa_cuota_mensual: 20 }]);
+    await expect(valor(page, 'congelar-una-cuota')).toHaveText('se puede, sin tope · 20 € de mantenimiento');
+  });
+
   test('si el servidor dice que no, la fila sigue como estaba', async ({ page }) => {
     const { patches } = await abrir(page, 'configuracion?tab=cobros', { fallo: true });
     await expect(valor(page, 'congelar-una-cuota')).toHaveText('se puede, sin tope', { timeout: 30_000 });

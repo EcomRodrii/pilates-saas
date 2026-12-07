@@ -92,7 +92,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   pausas_membresia: {
     accion: 'CONSERVAR',
     detalle: 'Fechas, importes de la cuota de mantenimiento y quién del equipo la puso: respalda sus recibos. Sin texto libre.',
-    documentadaEn: '20261207180000_pausas_membresia.sql',
+    documentadaEn: '20261207180516_pausas_membresia.sql',
   },
   bajas_clienta: { accion: 'BORRAR', detalle: 'Motivo de cada baja y su vuelta.' },
   intentos_reserva_fallidos: { accion: 'BORRAR', detalle: 'Log de intentos.' },

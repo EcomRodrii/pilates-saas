@@ -436,7 +436,8 @@ export function FormCongelacion({ onGuardado }: PropsFormularioCajon) {
     const cuota = enviado.cuota.trim() ? Math.round(Number(enviado.cuota.trim().replace(',', '.')) * 100) / 100 : null;
     if (cuota !== null && !(cuota >= 1 && cuota <= 1000)) return 'La cuota de mantenimiento tiene que ser un importe entre 1 y 1000 €, o quedarse vacía.';
     const res = await updateStudio({
-      pausaCuotaMensual: cuota,
+      // Solo si se ha tocado: guardar el resto de la política no la reescribe.
+      ...(enviado.cuota !== base.cuota ? { pausaCuotaMensual: cuota } : {}),
       congelacionPermitida: enviado.permitida,
       congelacionMaxDias: enviado.permitida && enviado.tope ? enviado.dias : null,
     });
@@ -496,7 +497,7 @@ export function FormCongelacion({ onGuardado }: PropsFormularioCajon) {
           {!form.permitida
             ? 'Nadie del equipo podrá congelar una cuota o un bono mientras esté apagado.'
             : form.tope
-              ? `Si un cliente está congelado 40 días, su cuota o bono se alarga como máximo ${form.dias}.`
+              ? `Si un cliente está congelada 40 días, su cuota o bono se alarga como máximo ${form.dias}.`
               : 'Cada día congelado alarga su cuota o bono, sin límite: como hasta ahora.'}
         </p>
       </div>
