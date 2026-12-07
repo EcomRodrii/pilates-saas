@@ -1043,7 +1043,6 @@ export interface RowStudios {
   // migr 20260824191258.
   lng: number | null;
   // migr 20260824230506.
-  visible_en_app: boolean | null;
   visible_en_network: boolean | null;
   // migr 20260904015605.
   stripe_account_id_anterior: string | null;
@@ -1191,6 +1190,8 @@ export interface RowStudios {
   guia_pasos_saltados: string[] | null;
   // migr 20261207180516.
   pausa_cuota_mensual: number | null;
+  // migr 20261207190421.
+  visible_en_app: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -6125,7 +6126,6 @@ export type StudiosInsert = {
   cancelacion_clase_devuelve_bono?: boolean | null | null;
   lat?: number | null | null;
   lng?: number | null | null;
-  visible_en_app?: boolean | null | null;
   visible_en_network?: boolean | null | null;
   stripe_account_id_anterior?: string | null | null;
   stripe_account_desconectado_en?: string | null | null;
@@ -6200,6 +6200,7 @@ export type StudiosInsert = {
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;
   pausa_cuota_mensual?: number | null | null;
+  visible_en_app?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6308,7 +6309,6 @@ export type StudiosUpdate = {
   cancelacion_clase_devuelve_bono?: boolean | null | null;
   lat?: number | null | null;
   lng?: number | null | null;
-  visible_en_app?: boolean | null | null;
   visible_en_network?: boolean | null | null;
   stripe_account_id_anterior?: string | null | null;
   stripe_account_desconectado_en?: string | null | null;
@@ -6383,6 +6383,7 @@ export type StudiosUpdate = {
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;
   pausa_cuota_mensual?: number | null | null;
+  visible_en_app?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
