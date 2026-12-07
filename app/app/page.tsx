@@ -21,7 +21,8 @@ import { navegoDesdeFueraHaceNada } from '@/lib/nativo/navegacion-desde-fuera';
 import { BotonApple } from '@/components/nativo/BotonApple';
 import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
-import { bundleIdDeLaApp } from '@/lib/nativo/puente';
+import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
+import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
   entradaEnCadena, esAppDeEstudio, sedesDeLaApp, tipoDeApp, type AppDeEstudio, type SedeDeLaApp,
 } from '@/lib/app-nativa/app-estudio';
@@ -215,14 +216,22 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
-      if (data.session) void cargarEstudios();
-      else setFase('puerta');
+      if (data.session) { void cargarEstudios(); return; }
+      // Quien instala la app «Tentare» sin estudio no empieza pidiéndole el email: ve los estudios.
+      // Solo dentro de la app, nunca en la de un estudio, y no a quien ya entró alguna vez o vino con un enlace.
+      const { elegir, estudio } = param();
+      if (app === null && esAppNativa() && !elegir && !estudio && !leerUltimo()
+        && leerPreferencias().modo !== 'estudio' && !navegoDesdeFueraHaceNada()) {
+        r.replace('/app/descubrir');
+        return;
+      }
+      setFase('puerta');
     })();
     const { data: escucha } = supabasePortal.auth.onAuthStateChange((evento, sesion) => {
       if (evento === 'SIGNED_IN' && sesion && vivo) void cargarEstudios();
     });
     return () => { vivo = false; escucha.subscription.unsubscribe(); };
-  }, [cargarEstudios, appDeEstudio]);
+  }, [cargarEstudios, appDeEstudio, r]);
 
   /** Manda el código. Si el email no tiene cuenta, gotrue la crea y el correo trae el mismo código. */
   const enviarCodigo = useCallback(async (): Promise<{ ok: true } | { error: string }> => {
@@ -352,6 +361,7 @@ export default function EntradaApp() {
                 <button type="button" onClick={abrirBuscador} style={{ ...enlace, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
                   <Icono nombre="buscar" tamano={16} /> Buscar mi estudio
                 </button>
+                <Link href="/app/descubrir" style={{ ...enlace, textAlign: 'center' }}>Aún no voy a ninguno: ver estudios</Link>
               </>
             )}
             <p className="t-meta" style={{ textAlign: 'center', margin: 0 }}>
@@ -497,6 +507,7 @@ export default function EntradaApp() {
             <h1 className="t-h1">{nombre ? `Hola, ${nombre}` : 'Aún no tienes estudio'}</h1>
             <p className="t-meta" style={{ margin: 0 }}>Busca el tuyo para apuntarte, o abre en este móvil el enlace que te haya pasado tu estudio.</p>
             <BuscarEstudio />
+            {!deEstudio && <Link href="/app/descubrir" style={{ ...enlace, textAlign: 'center' }}>Ver estudios cerca de ti</Link>}
             <div style={{ marginTop: 8, padding: 14, borderRadius: 16, background: 'var(--muted)' }}>
               <p style={{ fontWeight: 800, margin: 0 }}>¿Tu estudio te tiene con otro email?</p>
               <p className="t-meta" style={{ margin: '4px 0 10px' }}>Entra con ese y te aparecerá.</p>

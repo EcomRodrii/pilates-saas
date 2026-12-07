@@ -1,0 +1,158 @@
+import 'server-only';
+// Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
+// sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
+// un estudio de demostración o con la página pública oculta.
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
+import { fetchAllRows } from '@/lib/supabase-data';
+import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
+import { MARCA_DE_FABRICA } from '@/lib/panel-marca';
+import { apartadasPorSesion, plazasLibresParaReservar } from '@/lib/booking-logic';
+import { construirSlots } from '@/lib/reservar/construir-slots';
+import { fotoPropia } from '@/lib/imagenes-por-defecto';
+import { trocear } from '@/lib/trocear';
+import type { Reserva } from '@/lib/types';
+import { disciplinaDe, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio } from './modelo';
+
+const DIAS_LISTA = 7;
+const DIAS_FICHA = 14;
+/** Por estudio: de sobra para «hoy», «mañana» y las horas de la tarjeta. */
+const TOPE_CLASES = 40;
+
+const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url';
+
+interface FilaEstudio {
+  id: string; slug: string; nombre: string | null; direccion: string | null; ciudad: string | null;
+  codigo_postal: string | null; logo_url: string | null; color_primario: string | null; imagen_bienvenida_url: string | null;
+}
+
+function admin() {
+  const a = getSupabaseAdmin();
+  if (!a) throw new Error('Service role no configurada (SUPABASE_SERVICE_ROLE_KEY)');
+  return a;
+}
+
+/** Su color, o `null` si no ha elegido ninguno: el oliva de fábrica es la marca antigua de Tentare, no la suya. */
+async function colorDe(e: FilaEstudio): Promise<string | null> {
+  const { color } = await marcaDelEstudio(e);
+  return color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color;
+}
+
+/** Los estudios que pueden salir. `slug` = solo ese. */
+async function estudiosPublicos(slug?: string): Promise<FilaEstudio[]> {
+  let q = admin().from('studios').select(COLUMNAS_ESTUDIO)
+    .not('slug', 'is', null)
+    .not('pagina_publica_oculta', 'is', true)
+    .not('es_demo', 'is', true)
+    .order('id').limit(1000);
+  if (slug) q = q.eq('slug', slug);
+  const { data, error } = await q;
+  if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  return (data ?? []) as unknown as FilaEstudio[];
+}
+
+export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
+  const db = admin();
+  const estudios = await estudiosPublicos();
+  const ids = estudios.map((e) => e.id);
+  if (!ids.length) return [];
+  const hasta = new Date(ahora.getTime() + DIAS_LISTA * 86_400_000);
+
+  const [tipos, sesiones] = await Promise.all([
+    fetchAllRows<{ id: string; studio_id: string; nombre: string; foto_url: string | null }>('descubrir', 'tipos_clase', (de, a) =>
+      db.from('tipos_clase').select('id, studio_id, nombre, foto_url').in('studio_id', ids).order('id').range(de, a)),
+    fetchAllRows<{ id: string; studio_id: string; tipo_clase_id: string; inicio: string; aforo_maximo: number }>('descubrir', 'sesiones', (de, a) =>
+      db.from('sesiones').select('id, studio_id, tipo_clase_id, inicio, aforo_maximo').in('studio_id', ids)
+        .not('cancelada', 'is', true).gt('inicio', ahora.toISOString()).lt('inicio', hasta.toISOString())
+        .order('id').range(de, a)),
+  ]);
+  if (tipos.error || sesiones.error) throw new Error(`descubrir: horarios: ${(tipos.error ?? sesiones.error)!.message}`);
+
+  // Las plazas ocupadas, solo para contar: ni un dato de quién.
+  const reservas = await Promise.all(trocear(sesiones.data.map((s) => s.id), 150).map((trozo) =>
+    fetchAllRows<{ sesion_id: string }>('descubrir', 'reservas', (de, a) =>
+      db.from('reservas').select('sesion_id').in('sesion_id', trozo).in('estado', ['CONFIRMADA', 'ASISTIDA']).order('id').range(de, a))));
+  const mal = reservas.find((r) => r.error)?.error;
+  // Un aforo a medias no se sirve como si fuera el bueno.
+  if (mal) throw new Error(`descubrir: plazas: ${mal.message}`);
+  const ocupadas = new Map<string, number>();
+  for (const r of reservas.flatMap((x) => x.data)) ocupadas.set(r.sesion_id, (ocupadas.get(r.sesion_id) ?? 0) + 1);
+
+  const sesionesPor = new Map<string, typeof sesiones.data>();
+  for (const s of sesiones.data) sesionesPor.set(s.studio_id, [...(sesionesPor.get(s.studio_id) ?? []), s]);
+  const tipoPor = new Map(tipos.data.map((t) => [t.id, t]));
+
+  return Promise.all(estudios.map(async (e) => {
+    const suyas = (sesionesPor.get(e.id) ?? []).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    const apartadas = apartadasPorSesion(await aforoApartadasDe(db as never, e.id, suyas.map((s) => s.id)));
+    const clases: ClaseProxima[] = [];
+    for (const s of suyas) {
+      const libres = plazasLibresParaReservar(s.aforo_maximo, ocupadas.get(s.id) ?? 0, apartadas.get(s.id) ?? 0);
+      if (libres <= 0) continue;
+      const nombre = tipoPor.get(s.tipo_clase_id)?.nombre ?? 'Clase';
+      clases.push({ id: s.id, inicio: s.inicio, nombre, disciplina: disciplinaDe(nombre), libres });
+      if (clases.length >= TOPE_CLASES) break;
+    }
+    const susTipos = tipos.data.filter((t) => t.studio_id === e.id);
+    return {
+      slug: e.slug,
+      nombre: e.nombre ?? e.slug,
+      ...lugarDe(e.codigo_postal, e.ciudad),
+      color: await colorDe(e),
+      foto: fotoPropia(e.imagen_bienvenida_url, ...susTipos.map((t) => t.foto_url)),
+      disciplinas: [...new Set(susTipos.map((t) => disciplinaDe(t.nombre)).filter((d): d is Disciplina => d !== null))],
+      clases,
+    };
+  }));
+}
+
+export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<FichaEstudio | null> {
+  const [e] = await estudiosPublicos(slug);
+  if (!e) return null;
+  // El mismo catálogo y las mismas cuentas de plazas que su página de reservas.
+  const datos = await fetchPublicStudioData(slug, undefined, { liviano: true });
+  if (!datos || !('sesiones' in datos)) return null;
+  const hasta = ahora.getTime() + DIAS_FICHA * 86_400_000;
+  const slots = construirSlots({
+    sesiones: datos.sesiones.filter((s) => new Date(s.inicio).getTime() < hasta),
+    tiposClase: datos.tiposClase,
+    salas: datos.salas,
+    instructores: datos.instructores,
+    reservas: datos.aforoReservas.map((r) => ({ id: r.id, sesionId: r.sesion_id, estado: r.estado, spotId: r.spot_id }) as Reserva),
+    apartadas: apartadasPorSesion(datos.aforoApartadas),
+    spots: datos.spots,
+    sustitucionesConfirmadas: datos.sustitucionesConfirmadas,
+    suscripciones: [],
+    planesTarifa: datos.planesTarifa,
+    socia: null,
+    nowMs: ahora.getTime(),
+    apertura: { dias: datos.studio.reservaAntelacionMaximaDias ?? null, hora: datos.studio.reservaAntelacionHora ?? null },
+  });
+  return {
+    estudio: {
+      slug: e.slug,
+      nombre: e.nombre ?? e.slug,
+      direccion: e.direccion,
+      ciudad: lugarDe(e.codigo_postal, e.ciudad).ciudad,
+      color: await colorDe(e),
+      foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
+    },
+    clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
+      id: s.id,
+      inicio: s.inicio,
+      fin: s.fin,
+      nombre: s.claseNombre,
+      foto: s.claseFotoUrl ?? null,
+      nivel: s.nivel ?? null,
+      descripcion: s.descripcion ?? null,
+      instructora: s.instructorNombre ?? null,
+      instructoraFoto: s.instructorFotoUrl ?? null,
+      sala: s.salaNombre ?? null,
+      aforo: s.aforoMaximo,
+      // `ocupadas` ya trae las apartadas para ClassPass (construirSlots).
+      libres: plazasLibresParaReservar(s.aforoMaximo, s.ocupadas),
+      precio: s.precio ?? null,
+      abreEl: s.abreEl ?? null,
+    })),
+  };
+}

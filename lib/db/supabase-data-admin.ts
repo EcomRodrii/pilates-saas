@@ -600,7 +600,7 @@ export const AFORO_VENTANA_DIAS = 60;
  * vacío y aviso: la base de datos sigue decidiendo al reservar, así que lo peor
  * es enseñar una plaza que acaba en «completa».
  */
-async function aforoApartadasDe(admin: SupabaseClient, studioId: string, sesionIds: string[]): Promise<AforoApartado[]> {
+export async function aforoApartadasDe(admin: SupabaseClient, studioId: string, sesionIds: string[]): Promise<AforoApartado[]> {
   if (sesionIds.length === 0) return [];
   const { data, error } = await admin.rpc('plazas_apartadas_de', { p_studio_id: studioId, p_sesion_ids: sesionIds });
   if (error) {
