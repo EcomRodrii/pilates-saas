@@ -5,7 +5,7 @@ import { join } from 'node:path';
 
 const fuente = readFileSync(join(import.meta.dirname, 'resumen-semanal-cron.ts'), 'utf8');
 const email = readFileSync(join(import.meta.dirname, '../emails/tentare/cuenta.ts'), 'utf8');
-const migracion = readFileSync(join(import.meta.dirname, '../../supabase/migrations/20261206100000_informe_mensual_estudio.sql'), 'utf8');
+const migracion = readFileSync(join(import.meta.dirname, '../../supabase/migrations/20261207125732_informe_mensual_estudio.sql'), 'utf8');
 
 test('el informe mensual reclama deduplicación por estudio y mes antes de enviar', () => {
   const idxInsert = fuente.indexOf(".from('resumen_mensual_envios')");
