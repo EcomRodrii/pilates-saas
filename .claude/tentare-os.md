@@ -2085,6 +2085,12 @@ al dominio, lo crea el fundador); las direcciones se sitúan en el móvil, sin e
 **Estilo:** blanco, fotos grandes y listas; sin cajas con borde, ilustraciones ni degradados (rechazó unas maquetas «muy IA»
 y, después, la versión de solo listas: «muy básico»). Un estudio solo enseña SU foto como portada; sin ella, su color.
 
+**Dentro del estudio, la misma capa** (aprobado el 8-dic-2026 mirando Momence lado a lado): cabecera del estudio con
+«Mensaje» y su QR, secciones arriba (Inicio, Clases, Bonos, Comunidad) y **sin barra abajo**; Actividad, bono, fidelidad,
+favoritos, instructoras y perfil se abren desde Inicio. Va tras el mismo interruptor (`useCapaNueva`, `data-capa="nueva"`,
+`student-nuevo.css`); apagado, la app de la alumna es la de siempre. Rechazó antes una capa de solo estilos sobre las
+pantallas viejas: un rediseño copia la estructura de una app real y se enseña al lado antes de programar.
+
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 
 El "Tentare Brain" es `lib/decision/`, que ya existe y corre dos veces al día

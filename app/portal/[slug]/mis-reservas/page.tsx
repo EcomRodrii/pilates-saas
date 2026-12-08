@@ -557,7 +557,7 @@ function HeroProxima({ r, c, instructora, hrefDetalle, enCurso, esFija, puedeCan
     <section
       aria-label={enCurso ? 'Tu clase de ahora' : 'Tu próxima clase'}
       data-testid="proxima-clase"
-      className="a-pop"
+      className="a-pop hero-actividad"
       style={{ position: 'relative', borderRadius: 'var(--radius-hero)', overflow: 'hidden', boxShadow: 'var(--shadow-hero)', color: 'var(--accent-deep-foreground)' }}
     >
       {c.fotoUrl && <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url(${c.fotoUrl}) center/cover` }} />}

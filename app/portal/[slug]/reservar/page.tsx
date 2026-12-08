@@ -32,6 +32,7 @@ import { Icono } from '@/components/student/ui/Icono';
 import { tiposDeLasClases } from '@/lib/student/mapeo';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // El día que estaba mirando, por estudio, para volver a él al cambiar de
 // pestaña (con su scroll, que pone el marco). En memoria: se va al recargar. Un
@@ -75,6 +76,7 @@ export default function HorarioPage() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
   const sp = useSearchParams();
+  const nueva = useCapaNueva();
   const ahoraMs = useAhoraMs();
   // El instante en que se abrió la pantalla, para el día automático (el patrón de `useAsync`): nada de `setState` en
   // render ni en un efecto.
@@ -224,6 +226,7 @@ export default function HorarioPage() {
       {/* Fijo arriba al hacer scroll: la cabecera, las píldoras y la tira de días se quedan a mano mientras la lista pasa
           por debajo, como en una app (fondo opaco, sin desenfoque: el blur sobre una lista con fotos cuesta en iPhone). */}
       <div className="reservar-fijo" ref={fijo}>
+      {!nueva && (
       <header className="px cabecera-pantalla">
         <button type="button" onClick={volver} aria-label="Volver" className="tap tap--icono cabecera-pantalla__boton">
           <Icono nombre="chevron-izquierda" tamano={22} />
@@ -234,7 +237,9 @@ export default function HorarioPage() {
           {filtrosActivos > 0 && <span aria-hidden className="cabecera-pantalla__punto" />}
         </button>
       </header>
+      )}
 
+      {!nueva && (
       <div className="px no-scrollbar" style={{ display: 'flex', gap: 7, overflowX: 'auto', marginTop: 8 }}>
         {pildoras.map((t) => (
           <button key={t} type="button" className="pill pill--maqueta" aria-pressed={filtroReal === t} onClick={() => setFiltro(t)} style={{ flexShrink: 0 }}>
@@ -242,8 +247,9 @@ export default function HorarioPage() {
           </button>
         ))}
       </div>
+      )}
 
-      <div style={{ marginTop: 12, paddingBottom: 10 }}>
+      <div style={{ marginTop: nueva ? 0 : 12, paddingBottom: 10 }}>
         <DateSelector
           value={dia}
           onChange={setDia}
@@ -315,6 +321,15 @@ export default function HorarioPage() {
         )}
       </div>
 
+      {nueva && (
+        <div className="pie-horario">
+          <span>{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
+          <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
+            <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}
+          </button>
+        </div>
+      )}
+
       {/* La hoja de filtros: lo que la maqueta no enseña en la pantalla, a un toque. */}
       <Sheet open={verFiltros} onClose={() => setVerFiltros(false)} label="Filtros">
         <h3 className="t-h2">Filtros</h3>
@@ -335,6 +350,19 @@ export default function HorarioPage() {
               style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 999, border: 'none', background: 'var(--muted)', color: 'var(--muted-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icono nombre="cerrar" tamano={16} /></button>
           )}
         </div>
+        {/* Con el diseño nuevo las píldoras de tipos viven aquí, no sobre el horario. */}
+        {nueva && pildoras.length > 2 && (
+          <>
+            <p className="t-label" style={{ margin: '16px 0 8px' }}>Tipo de clase</p>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {pildoras.map((t) => (
+                <button key={t} type="button" className="pill" aria-pressed={filtroReal === t} onClick={() => setFiltro(t)}>
+                  {t === 'Todo' ? 'Todos' : t}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <p className="t-label" style={{ margin: '16px 0 8px' }}>Mostrar</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {(['Todo', ...(data?.favoritos.size ? ['Favoritas'] : []), 'Con hueco'] as const).map((t) => (

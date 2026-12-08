@@ -136,6 +136,8 @@ const TRAZOS = {
   ],
   /** Tick02 */
   hecho: ['M5 14L8.5 17.5L19 6.5'],
+  /** El QR de acceso (cabecera del estudio): tres esquinas y unos puntos. */
+  qr: ['M4 4H10V10H4Z', 'M14 4H20V10H14Z', 'M4 14H10V20H4Z', 'M14 14H16V16H14Z', 'M18 18H20V20H18Z', 'M18 14H20', 'M14 20V19'],
   /** Clock: «pendiente» (lo has pedido y falta que contesten). */
   reloj: ['M12 21C16.9706 21 21 16.9706 21 12C21 7.02944 16.9706 3 12 3C7.02944 3 3 7.02944 3 12C3 16.9706 7.02944 21 12 21Z', 'M12 7.5V12L14.75 13.75'],
   /** ExclamationMark */

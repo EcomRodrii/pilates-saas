@@ -10,6 +10,8 @@ import { horaFin } from '@/lib/student/formato';
 import { EstadoDeClase } from '@/components/student/domain/EstadoDeClase';
 import { Icono } from '@/components/student/ui/Icono';
 import { CaraInstructora } from '@/components/student/domain/InstructorCard';
+import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 /**
  * La fila de una clase en el HORARIO, copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): la foto de la
@@ -31,6 +33,17 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
+  const nueva = useCapaNueva();
+  if (nueva) {
+    return (
+      <TarjetaClaseNueva
+        clase={clase} instructora={instructora} onReservar={onReservar}
+        cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
+        chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
+        texto={suya ? 'Ver reserva' : 'Ver clase'}
+      />
+    );
+  }
   return (
     // Un botón dentro de un `<a>` no es válido: la tarjeta es un `div` y el enlace se ESTIRA sobre ella (`::after`).
     <div

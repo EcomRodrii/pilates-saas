@@ -27,6 +27,12 @@ export function capaGlobalActiva(): boolean {
   return decidirCapaGlobal(process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL, param, marca);
 }
 
+/** Lo mismo antes de pintar, para la app de un estudio: marca el marco que envuelve al script. */
+export const scriptCapaEstudio = (interruptor: string | undefined) =>
+  `(function(){try{var p=new URLSearchParams(location.search).get('nueva'),k='${CLAVE_CAPA_GLOBAL}';`
+  + `if(p==='1'||p==='0')localStorage.setItem(k,p);var m=localStorage.getItem(k),on=${interruptor?.trim() === 'on'};`
+  + `var d=document.currentScript.parentElement;if(m==='1'||(m!=='0'&&on))d.setAttribute('data-capa','nueva');else d.removeAttribute('data-capa');}catch(e){}})();`;
+
 export interface ReservaConSesion {
   studio_id: string;
   sesiones: { inicio: string; tipo_clase_id: string | null; instructor_id: string | null; cancelada: boolean | null };
