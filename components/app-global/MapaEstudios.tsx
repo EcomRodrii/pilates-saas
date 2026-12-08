@@ -128,7 +128,9 @@ export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar }: {
     const { kit, mapa, sitios } = mapaRef.current;
     const pins = estudios.filter((e) => claves.split('|').includes(e.slug) && sitios[e.slug]).map((e) => new kit.MarkerAnnotation(
       new kit.Coordinate(sitios[e.slug].lat, sitios[e.slug].lng),
-      { title: e.nombre, data: { slug: e.slug }, ...(e.color ? { color: e.color } : {}) },
+      // Sin animación de entrada: MapKit retrasa cada pin animado con un temporizador que no cancela
+      // al destruir el mapa, y al salir de la pantalla reventaba uno por pin.
+      { animates: false, title: e.nombre, data: { slug: e.slug }, ...(e.color ? { color: e.color } : {}) },
     ));
     mapa.removeAnnotations(mapa.annotations);
     mapa.addAnnotations(pins);

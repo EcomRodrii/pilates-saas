@@ -6,7 +6,8 @@ import { listarEstudios } from '@/lib/descubrir/servidor';
 export const dynamic = 'force-dynamic';
 
 // GET /api/public/app/descubrir — los estudios y sus próximas clases con plaza, para quien
-// abre la app Tentare sin tener estudio (decisión del fundador, 7-dic-2026: salen todos).
+// abre la app Tentare sin tener estudio (decisión del fundador,
+// 8-dic-2026: salen los que tienen dirección, equipo y clases).
 // Cacheado en el CDN un minuto: la plaza la decide la reserva, no esta lista.
 export async function GET(req: NextRequest) {
   const limitado = await enforceRateLimit(req, 'app-descubrir', { max: 60, windowSeconds: 600 });

@@ -9,6 +9,7 @@ import { CampoImagen } from '@/components/ui/campo-imagen';
 import { Button } from '@/components/ui/button';
 import { subirImagenBienvenida, eliminarImagenBienvenida } from '@/lib/portal-storage';
 import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
+import { faltaParaSalir, fraseFalta } from '@/lib/descubrir/modelo';
 
 // Cómo sale el estudio en «Descubrir», el buscador de la app Tentare (7-dic-2026): salir o no,
 // la foto de portada y la presentación. La portada y la presentación son LOS MISMOS campos que
@@ -16,13 +17,19 @@ import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 // decir que está hecho.
 
 export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boolean; showToast: (m: string) => void }) {
-  const { studio, updateStudio } = useStudio();
+  const { studio, updateStudio, instructores, sesiones } = useStudio();
+  const [ahora] = useState(() => new Date().toISOString());
   const [borrador, setBorrador] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<'visible' | 'portada' | 'texto' | null>(null);
   const [error, setError] = useState('');
   if (!studio) return null;
 
   const texto = borrador ?? studio.descripcion ?? '';
+  const falta = faltaParaSalir({
+    direccion: studio.direccion,
+    conEquipo: instructores.some((i) => i.activo),
+    conClases: sesiones.some((s) => !s.cancelada && s.inicio > ahora),
+  });
   const cambiado = texto.trim() !== (studio.descripcion ?? '').trim();
 
   async function guardar(que: 'visible' | 'portada' | 'texto', cambios: Parameters<typeof updateStudio>[0], hecho: string) {
@@ -54,6 +61,7 @@ export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boo
 
       <p className="mt-3 text-[13px] text-foreground" role="status">
         {paginaOculta ? 'Ahora no sales: tu página pública está oculta.'
+          : studio.visibleEnApp && falta.length > 0 ? `Aún no sales. ${fraseFalta(falta)}`
           : studio.visibleEnApp ? <>Ahora sales. <a className="underline" href={`/app/descubrir/${studio.slug}`} target="_blank" rel="noreferrer">Ver cómo se ve</a></>
           : 'Ahora no sales.'}
       </p>
