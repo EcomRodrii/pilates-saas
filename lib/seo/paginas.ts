@@ -663,6 +663,18 @@ export const PAGINAS: PaginaSeo[] = [
   // Índice de /soluciones: hasta el 23-sep era un 404 aunque colgaran de él
   // tres páginas.
   {
+    path: '/estudios',
+    titulo: 'Estudios de Pilates y yoga con reserva online | Tentare',
+    descripcion:
+      'Encuentra un estudio de Pilates o yoga: dirección, horario, precios y reserva online. Estudios que gestionan sus clases con Tentare.',
+    grupo: 'software',
+    etiqueta: 'Estudios',
+    resumen: 'Los estudios en los que puedes reservar online.',
+    prioridad: 0.7,
+    changeFrequency: 'daily',
+    relacionadas: ['/soluciones'],
+  },
+  {
     path: '/soluciones',
     titulo: 'Soluciones: Pilates, reformer y yoga | Tentare',
     descripcion:

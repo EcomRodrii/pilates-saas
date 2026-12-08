@@ -3,6 +3,7 @@ import { PAGINAS, urlDe, BASE_URL } from '@/lib/seo/paginas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { ciudadesIndexables, slugCiudadUrl } from '@/lib/network/publico';
 import { slugsEstudiosIndexables } from '@/lib/seo/estudio-indexable-servidor';
+import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
 
@@ -95,7 +96,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // la página (lib/seo/estudio-indexable.ts). Hasta el 25-sep-2026 bastaba con
   // tener una clase futura, y eso metía en el sitemap la demo del equipo y
   // pruebas caducadas con cientos de clases y ninguna alumna.
-  const paginasEstudio: MetadataRoute.Sitemap = (await slugsEstudiosIndexables(admin)).map((slug) => ({
+  const indexables = await slugsEstudiosIndexables(admin);
+  // La ficha de cada uno (/estudios/<slug>): solo la de quien está en el buscador. Si no se puede leer, el sitemap sale sin ellas.
+  const enBuscador = new Set((await directorioDeEstudios().catch(() => [])).map((e) => e.slug));
+  const fichasEstudio: MetadataRoute.Sitemap = indexables.filter((s) => enBuscador.has(s)).map((slug) => ({
+    url: `${BASE_URL}/estudios/${slug}`,
+    changeFrequency: 'daily',
+    priority: 0.8,
+  }));
+  const paginasEstudio: MetadataRoute.Sitemap = indexables.map((slug) => ({
     url: `${BASE_URL}/reservar/${slug}`,
     // El horario cambia cada semana: es de lo más vivo que hay en el sitio.
     changeFrequency: 'daily',
@@ -116,5 +125,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
 
-  return [...estaticas, ...perfiles, ...paginasCiudad, ...paginasEstudio, ...paginasCategoriaAyuda, ...paginasArticuloAyuda];
+  return [...estaticas, ...perfiles, ...paginasCiudad, ...fichasEstudio, ...paginasEstudio, ...paginasCategoriaAyuda, ...paginasArticuloAyuda];
 }

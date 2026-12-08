@@ -163,6 +163,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/funcionalidades/multi-centro', label: 'Varias sedes' },
       { href: '/soluciones/cambiar-de-software', label: 'Cambiar de software' },
       { href: '/soluciones', label: 'Todas las soluciones' },
+      { href: '/estudios', label: 'Estudios donde reservar' },
     ],
   },
   {

@@ -13,6 +13,7 @@ import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
+import { tarifasPublicas } from './ficha-google';
 import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio } from './modelo';
 
 const DIAS_LISTA = 7;
@@ -59,6 +60,21 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
   return ((data ?? []) as unknown as FilaEstudio[])
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+}
+
+export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null }
+
+/** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
+export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
+  const estudios = await estudiosPublicos(undefined, ahora);
+  return Promise.all(estudios.map(async (e) => ({
+    slug: e.slug,
+    nombre: e.nombre ?? e.slug,
+    ...lugarDe(e.codigo_postal, e.ciudad),
+    direccion: e.direccion,
+    foto: fotoPropia(e.imagen_bienvenida_url),
+    color: (await marcaDe(e)).color,
+  })));
 }
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
@@ -142,6 +158,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
     apertura: { dias: datos.studio.reservaAntelacionMaximaDias ?? null, hora: datos.studio.reservaAntelacionHora ?? null },
   });
   return {
+    tarifas: tarifasPublicas(datos.planesTarifa),
     estudio: {
       slug: e.slug,
       nombre: e.nombre ?? e.slug,

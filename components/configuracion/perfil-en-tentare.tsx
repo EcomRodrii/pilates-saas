@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { subirImagenBienvenida, eliminarImagenBienvenida } from '@/lib/portal-storage';
 import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import { faltaParaSalir, fraseFalta } from '@/lib/descubrir/modelo';
+import { mejorasDeFicha } from '@/lib/descubrir/ficha-google';
 
 // Cómo sale el estudio en «Descubrir», el buscador de la app Tentare (7-dic-2026): salir o no,
 // la foto de portada y la presentación. La portada y la presentación son LOS MISMOS campos que
@@ -30,6 +31,8 @@ export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boo
     conEquipo: instructores.some((i) => i.activo),
     conClases: sesiones.some((s) => !s.cancelada && s.inicio > ahora),
   });
+  const mejoras = mejorasDeFicha({ descripcion: studio.descripcion, foto: studio.imagenBienvenidaUrl, telefono: studio.telefono });
+  const sale = !paginaOculta && studio.visibleEnApp && falta.length === 0;
   const cambiado = texto.trim() !== (studio.descripcion ?? '').trim();
 
   async function guardar(que: 'visible' | 'portada' | 'texto', cambios: Parameters<typeof updateStudio>[0], hecho: string) {
@@ -65,6 +68,13 @@ export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boo
           : studio.visibleEnApp ? <>Ahora sales. <a className="underline" href={`/app/descubrir/${studio.slug}`} target="_blank" rel="noreferrer">Ver cómo se ve</a></>
           : 'Ahora no sales.'}
       </p>
+
+      {sale && (
+        <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">
+          También tienes una <a className="underline" href={`/estudios/${studio.slug}`} target="_blank" rel="noreferrer">ficha pública para Google y las IAs</a>.
+          {mejoras.length > 0 && ` Mejórala con ${mejoras.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`}
+        </p>
+      )}
 
       <div className="mt-5">
         <p className="mb-2 text-[13px] font-medium text-foreground">Portada</p>
