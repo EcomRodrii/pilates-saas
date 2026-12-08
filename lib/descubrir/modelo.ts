@@ -25,6 +25,20 @@ export function disciplinaDe(nombre: string | null | undefined): Disciplina | nu
   return familia === 'generica' ? null : familia;
 }
 
+/**
+ * Lo que le falta a un estudio para salir en el buscador (decisión del fundador, 8-dic-2026): dirección, alguien en el
+ * equipo y alguna clase por delante. El servidor filtra con esto y las pantallas del estudio lo dicen. Vacío = sale.
+ */
+export function faltaParaSalir(e: { direccion: string | null | undefined; conEquipo: boolean; conClases: boolean }): string[] {
+  return [
+    !e.direccion?.trim() && 'la dirección',
+    !e.conEquipo && 'una instructora',
+    !e.conClases && 'clases programadas',
+  ].filter((x): x is string => x !== false);
+}
+
+export const fraseFalta = (falta: string[]) => `Te falta ${falta.join(', ').replace(/, ([^,]*)$/, ' y $1')}.`;
+
 export interface ClaseProxima {
   id: string;
   inicio: string;
