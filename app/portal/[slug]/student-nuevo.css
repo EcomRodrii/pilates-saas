@@ -80,3 +80,44 @@
 .student-app[data-capa='nueva'] .estado-vacio { border: 0 !important; background: var(--card); }
 .student-app[data-capa='nueva'] .estado-vacio > svg:first-child { display: none !important; }
 .student-app[data-capa='nueva'] [data-baldosa] { background: none !important; width: 22px !important; }
+
+/* Fidelidad: el saldo con una marca por premio, pestañas y listas (la pantalla de Starbucks Rewards). */
+.student-app .saldo-fid { display: flex; flex-direction: column; gap: 4px; padding: 18px 16px 16px; border-radius: var(--radius-card); background: var(--card); color: var(--foreground); }
+.student-app .saldo-fid__rotulo { font-size: var(--t-micro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+.student-app .saldo-fid__cifra { font-size: 42px; font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.student-app .saldo-fid__barra { display: block; margin: 10px 8px 0; }
+.student-app .saldo-fid__via { position: relative; display: block; height: 6px; border-radius: 99px; background: var(--muted); }
+.student-app .saldo-fid__via i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); }
+.student-app .saldo-fid__via b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--border-strong); border-radius: 99px; background: var(--card); }
+.student-app .saldo-fid__via b[data-hecho] { border-color: var(--accent); background: var(--accent); }
+.student-app .saldo-fid__escala { position: relative; display: block; height: 18px; margin-top: 6px; font-size: var(--t-micro); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.student-app .saldo-fid__escala span { position: absolute; transform: translateX(-50%); }
+.student-app .saldo-fid__frase { margin-top: 6px; font-size: var(--t-small); }
+.student-app .saldo-fid__aviso { font-size: var(--t-small); font-weight: 600; color: var(--accent); }
+.student-app .saldo-fid__nivel { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.student-app .saldo-fid__nivel > span { display: flex; flex-direction: column; font-size: var(--t-small); }
+.student-app .saldo-fid__nivel small { color: var(--muted-foreground); }
+.student-app a.saldo-fid .boton-suave { margin-top: 10px; }
+
+.student-app .pestanas-fid { display: flex; gap: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.student-app .pestanas-fid button { flex-shrink: 0; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--muted-foreground); }
+.student-app .pestanas-fid button[aria-selected='true'] { color: var(--foreground); border-bottom-color: var(--accent); }
+
+.student-app .grupo-fid { display: flex; flex-direction: column; }
+.student-app .grupo-fid + .grupo-fid { margin-top: 20px; }
+.student-app .grupo-fid > .card { margin-top: 12px; }
+.student-app .lista-fid { list-style: none; margin: 0; padding: 0 16px; border-radius: var(--radius-card); background: var(--card); }
+.student-app .lista-fid li { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.student-app .lista-fid li + li { border-top: 1px solid var(--border); }
+.student-app .lista-fid__icono { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px; background: var(--muted); }
+.student-app .lista-fid li[data-apagada] .lista-fid__icono { filter: grayscale(1); opacity: .6; }
+.student-app .lista-fid__texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.student-app .lista-fid__texto b { font-size: var(--t-body); font-weight: 600; }
+.student-app .lista-fid__texto small { font-size: var(--t-meta); color: var(--muted-foreground); line-height: 1.4; }
+.student-app .lista-fid__boton { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: var(--t-small); font-weight: 600; }
+.student-app .lista-fid__boton:disabled { opacity: .5; }
+.student-app .lista-fid__nota { flex-shrink: 0; font-size: var(--t-meta); color: var(--muted-foreground); }
+.student-app .lista-fid__nota[data-estado='PENDIENTE'] { color: var(--accent); font-weight: 600; }
+.student-app .lista-fid__suma { flex-shrink: 0; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.student-app .codigo-fid { display: flex; flex-direction: column; align-self: flex-start; margin-top: 8px; padding: 8px 14px; border-radius: 8px; background: var(--muted); font-size: 20px; font-weight: 700; letter-spacing: .08em; }
+.student-app .codigo-fid small { font-weight: 400; letter-spacing: 0; }

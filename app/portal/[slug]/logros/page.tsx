@@ -11,11 +11,14 @@ import { getGamificacion, getRacha, apuntarseReto, canjearRecompensa, type Racha
 import { useCreditosEnVivoPortal } from '@/lib/student/use-creditos-portal';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 import { fechaCorta } from '@/lib/student/formato';
+import { diaDeReto as diaDeMadrid } from '@/lib/student/gamificacion';
 import { Button } from '@/components/student/ui/Button';
 import { Badge } from '@/components/student/ui/Badge';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
 import { Insignia } from '@/components/student/ui/Insignia';
 import { INSIGNIA_DE_FORMA, insigniaDeNivel, insigniaOPorDefecto } from '@/lib/gamificacion/insignias';
+import { FidelidadNueva } from '@/components/student/domain/FidelidadNueva';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Logros y recompensas (§ gamificación).
 //
@@ -47,6 +50,7 @@ export default function LogrosPage() {
   // Cómo llama ESTE estudio a su moneda. Sin esto la pantalla decía «créditos»
   // aunque el estudio los llamara «puntos» en todo lo demás.
   const moneda = nombreCreditos(estudio.creditosNombre);
+  const nueva = useCapaNueva();
   const { online } = useOnline();
   const { toast } = useToast();
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -82,11 +86,11 @@ export default function LogrosPage() {
   };
 
   const canjear = async (id: string, esClaseGratis: boolean, nombre: string) => {
-    if (ocupado) return;
+    if (ocupado) return false;
     setOcupado(id);
     const r = await canjearRecompensa(estudio.slug, estudio.id, id);
     setOcupado(null);
-    if (!r.ok) { toast(r.error, { variant: 'error' }); return; }
+    if (!r.ok) { toast(r.error, { variant: 'error' }); return false; }
     // ⚠️ El aviso NO es el resultado del canje, es solo el acuse. El resultado
     // vive abajo, en «Tus canjes», y sigue ahí mañana. Cuando esto era solo un
     // toast, el fundador canjeó una botella, no vio nada al desvanecerse, y
@@ -100,11 +104,12 @@ export default function LogrosPage() {
         ? `Canjeada: ${nombre}. Tu código es ${r.codigo}`
         : `Has canjeado: ${nombre}. El estudio te avisará.`);
     await refrescar();
+    return true;
   };
 
   return (
     <StudentShell>
-      <PageHeader titulo="Logros y recompensas" back />
+      <PageHeader titulo={nueva ? `Tus ${moneda}` : 'Logros y recompensas'} back />
       <div className="px stack" style={{ ['--gap' as string]: 'var(--s-4)', marginTop: 14, maxWidth: 560, paddingBottom: 90 }}>
         {estado === 'loading' && <ListSkeleton n={3} h={110} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
@@ -117,7 +122,15 @@ export default function LogrosPage() {
           />
         )}
 
-        {estado === 'ready' && data && (
+        {nueva && estado === 'ready' && data && (
+          <FidelidadNueva
+            datos={data} moneda={moneda} racha={racha} online={online} ocupado={ocupado}
+            onCanjear={(p) => canjear(p.id, p.efecto === 'CLASE_GRATIS', p.nombre)}
+            onReto={(id, apuntada) => void alternarReto(id, apuntada)}
+          />
+        )}
+
+        {!nueva && estado === 'ready' && data && (
           <>
             {/* ── NIVEL Y CRÉDITOS ─────────────────────────────────────────
                 El nivel sale del total GANADO, no del saldo: canjear nunca
@@ -372,7 +385,7 @@ export default function LogrosPage() {
                         <div style={{ minWidth: 0 }}>
                           <p className="t-card-title">{c.recompensa}</p>
                           <p className="t-meta" style={{ marginTop: 2 }}>
-                            {c.creditos} {moneda}{c.fecha ? ` · ${fechaCorta(c.fecha)}` : ''}
+                            {c.creditos} {moneda}{c.fecha ? ` · ${fechaCorta(diaDeMadrid(c.fecha))}` : ''}
                           </p>
                         </div>
                         {/* El estado con palabras, no solo con color: «pendiente»
