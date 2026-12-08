@@ -1,57 +1,36 @@
 'use client';
 
-// «Seguir» un estudio: solo trae sus novedades públicas a Inicio. Cambia cuando contesta el servidor,
-// nunca antes; si no se puede saber a quién sigue, no se pinta.
-import { useEffect, useState } from 'react';
+// «Seguir» y «Compartir» un estudio, con el aspecto de cada pantalla. Seguir pide cuenta de Tentare:
+// sin sesión, el botón lleva a entrar y no sigue a nadie.
 import Link from 'next/link';
-import { supabasePortal } from '@/lib/db/supabase-portal';
-import { portalAuthHeader } from '@/lib/student/api-publica';
+import { Share } from 'lucide-react';
+import { BASE_URL } from '@/lib/seo/paginas';
+import { useCompartir } from '@/lib/student/use-compartir';
+import type { useSeguir } from '@/lib/student/use-seguir';
 
-export function Seguir({ slug }: { slug: string }) {
-  const [estado, setEstado] = useState<'sin-sesion' | boolean | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [fallo, setFallo] = useState(false);
-
-  useEffect(() => {
-    let vivo = true;
-    void (async () => {
-      try {
-        const { data } = await supabasePortal.auth.getSession();
-        if (!data.session) { if (vivo) setEstado('sin-sesion'); return; }
-        const res = await fetch('/api/app/seguir', { headers: await portalAuthHeader(), cache: 'no-store' });
-        const d = res.ok ? (await res.json()) as { slugs?: string[] } : null;
-        if (vivo && d?.slugs) setEstado(d.slugs.includes(slug));
-      } catch { /* sin botón */ }
-    })();
-    return () => { vivo = false; };
-  }, [slug]);
-
-  if (estado === null) return null;
-  if (estado === 'sin-sesion') return <Link href="/app" className="gl-contorno">Seguir</Link>;
-
-  const alternar = async () => {
-    setEnviando(true);
-    setFallo(false);
-    try {
-      const res = await fetch('/api/app/seguir', {
-        method: estado ? 'DELETE' : 'PUT',
-        headers: { 'Content-Type': 'application/json', ...await portalAuthHeader() },
-        body: JSON.stringify({ slug }),
-      });
-      if (res.ok) setEstado(!estado); else setFallo(true);
-    } catch {
-      setFallo(true);
-    } finally {
-      setEnviando(false);
-    }
-  };
-
+export function BotonSeguir({ s, className }: { s: ReturnType<typeof useSeguir>; className: string }) {
+  if (s.estado === null) return null;
+  if (s.estado === 'sin-sesion') return <Link href="/app" className={className}>Seguir</Link>;
   return (
     <>
-      <button type="button" className="gl-contorno" aria-pressed={estado} disabled={enviando} onClick={() => void alternar()}>
-        {estado ? 'Siguiendo' : 'Seguir'}
+      <button type="button" className={className} aria-pressed={s.estado} disabled={s.enviando} onClick={() => void s.alternar()}>
+        {s.estado ? 'Siguiendo' : 'Seguir'}
       </button>
-      {fallo && <small role="alert">No se ha podido. Inténtalo otra vez.</small>}
+      {s.fallo && <small role="alert">No se ha podido. Inténtalo otra vez.</small>}
+    </>
+  );
+}
+
+/** Se comparte la ficha pública: se abre sin cuenta y sin tener la app. */
+export function BotonCompartirEstudio({ slug, nombre, className, icono }: { slug: string; nombre: string; className: string; icono?: React.ReactNode }) {
+  const { compartir, copiado } = useCompartir();
+  return (
+    <>
+      <button type="button" className={className} aria-label="Compartir el estudio"
+        onClick={() => void compartir({ titulo: nombre, texto: `Mira ${nombre}`, url: `${BASE_URL}/estudios/${encodeURIComponent(slug)}` })}>
+        {icono ?? <Share size={18} aria-hidden />}
+      </button>
+      {copiado !== null && <small role="status">{copiado ? 'Enlace copiado' : 'No se ha podido copiar'}</small>}
     </>
   );
 }

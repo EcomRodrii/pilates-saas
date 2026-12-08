@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
+import { textoSeguidores } from '@/lib/descubrir/modelo';
+import { useSeguir } from '@/lib/student/use-seguir';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { useAppNativa } from '@/lib/nativo/use-app-nativa';
@@ -22,6 +25,9 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   const href = usePortalHref();
   const path = usePathname();
   const nativa = useAppNativa();
+  const seguir = useSeguir(estudio.slug);
+  // Solo si el estudio puede salir en la app (hay cifra) o ya lo sigue, para poder dejar de hacerlo.
+  const seSigue = seguir.seguidores !== null || seguir.estado === true;
   return (
     <header className="cabecera-estudio">
       <div className="cabecera-estudio__arriba">
@@ -41,13 +47,16 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
         <div style={{ minWidth: 0 }}>
           <p className="cabecera-estudio__nombre">{estudio.nombre}</p>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <Link href={href('/mensajes')} className="tap boton-gris"><Icono nombre="comentario" tamano={18} />Mensaje</Link>
-            {estudio.qrAcceso && (
-              <Link href={href('/perfil/qr')} aria-label="Tu QR de acceso" className="tap boton-gris boton-gris--cuadrado"><Icono nombre="qr" tamano={20} /></Link>
-            )}
-          </div>
+          {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
         </div>
+      </div>
+      <div className="cabecera-estudio__acciones">
+        {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
+        <Link href={href('/mensajes')} className="tap boton-gris"><Icono nombre="comentario" tamano={18} />Mensaje</Link>
+        {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris boton-gris--cuadrado" icono={<Icono nombre="compartir" tamano={20} />} />}
+        {estudio.qrAcceso && (
+          <Link href={href('/perfil/qr')} aria-label="Tu QR de acceso" className="tap boton-gris boton-gris--cuadrado"><Icono nombre="qr" tamano={20} /></Link>
+        )}
       </div>
       <nav aria-label="Principal" className="pestanas-estudio">
         {PESTANAS_ESTUDIO.map((p) => {

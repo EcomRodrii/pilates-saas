@@ -190,6 +190,9 @@ export interface Novedad {
   evento: { fecha: string; lugar: string | null } | null;
 }
 
+/** «1 seguidor», «128 seguidores». */
+export const textoSeguidores = (n: number): string => (n === 1 ? '1 seguidor' : `${n.toLocaleString('es-ES')} seguidores`);
+
 export interface FichaEstudio {
   novedades?: Novedad[];
   estudio: {
@@ -201,6 +204,8 @@ export interface FichaEstudio {
     color: string | null;
     icono?: string;
     foto: string | null;
+    /** Cuántas cuentas lo siguen; `null` si no se ha podido contar. */
+    seguidores?: number | null;
   };
   clases: ClaseFicha[];
   /** Las que ofrece su página de reservas. */
