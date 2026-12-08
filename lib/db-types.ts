@@ -4405,7 +4405,7 @@ export interface RowEstudioMarcasUso {
   app_dia: string | null;
   panel_origen: string | null;
   actualizado_en: string;
-  // migr 20261208130000.
+  // migr 20261208123324.
   pausa_avisada_dia: string | null;
 }
 
