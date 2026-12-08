@@ -507,6 +507,8 @@ export interface RowPostsComunidad {
   evento_aforo: number | null;
   // migr 20260826095321.
   evento_lugar: string | null;
+  // migr 20261208124723.
+  visible_fuera: boolean | null;
 }
 
 export interface RowPreferenciasSocio {
@@ -4663,6 +4665,12 @@ export interface RowPausasMembresia {
   finalizada_por: string | null;
 }
 
+export interface RowEstudiosSeguidos {
+  auth_user_id: string;
+  studio_id: string;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -5497,6 +5505,7 @@ export type PostsComunidadInsert = {
   evento_fecha?: string | null | null;
   evento_aforo?: number | null | null;
   evento_lugar?: string | null | null;
+  visible_fuera?: boolean | null | null;
 }
 
 export type PostsComunidadUpdate = {
@@ -5516,6 +5525,7 @@ export type PostsComunidadUpdate = {
   evento_fecha?: string | null | null;
   evento_aforo?: number | null | null;
   evento_lugar?: string | null | null;
+  visible_fuera?: boolean | null | null;
 }
 
 export type PreferenciasSocioInsert = {
@@ -12902,6 +12912,18 @@ export type PausasMembresiaUpdate = {
   finalizada_por?: string | null | null;
 }
 
+export type EstudiosSeguidosInsert = {
+  auth_user_id?: string | null;
+  studio_id?: string | null;
+  creado_en?: string | null;
+}
+
+export type EstudiosSeguidosUpdate = {
+  auth_user_id?: string | null;
+  studio_id?: string | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14354,6 +14376,11 @@ export type Database = {
         Row: RowPausasMembresia;
         Insert: PausasMembresiaInsert;
         Update: PausasMembresiaUpdate;
+      };
+      estudios_seguidos: {
+        Row: RowEstudiosSeguidos;
+        Insert: EstudiosSeguidosInsert;
+        Update: EstudiosSeguidosUpdate;
       };
     };
   };

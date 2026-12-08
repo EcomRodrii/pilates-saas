@@ -1,4 +1,4 @@
-// Inicio general de la app (migr 20261208120000): sacar algo fuera y saber quién sigue a quién
+// Inicio general de la app (migr 20261208124723): sacar algo fuera y saber quién sigue a quién
 // es cosa del servidor. Contra Postgres de verdad (job `calidad-rls`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
