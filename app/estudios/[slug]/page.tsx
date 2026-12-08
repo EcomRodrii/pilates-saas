@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { MarcoEstudios } from '@/components/web/estudios/MarcoEstudios';
+import { SeguirEnFicha } from '@/components/web/estudios/SeguirEnFicha';
 import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { EstudioStructuredData } from '@/components/seo/estudio-structured-data';
 import { dondeEsta, horarioPorDias, preguntasFicha, resumenFicha, tituloFicha, type DatosFicha } from '@/lib/descubrir/ficha-google';
@@ -90,7 +91,10 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
       )}
       {datos.telefono && <p className="pt-1 text-neutral-600">Teléfono: <a className="underline" href={`tel:${datos.telefono.replace(/\s/g, '')}`}>{datos.telefono}</a></p>}
       <p className="max-w-2xl pt-4 text-lg leading-relaxed text-neutral-700">{ficha.estudio.descripcion || resumenFicha(datos)}</p>
-      <Link href={reservar} className="mt-6 inline-flex h-12 items-center rounded-full bg-neutral-900 px-7 text-[15px] font-medium text-white hover:bg-neutral-700">Reservar clase</Link>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <Link href={reservar} className="inline-flex h-12 items-center rounded-full bg-neutral-900 px-7 text-[15px] font-medium text-white hover:bg-neutral-700">Reservar clase</Link>
+        <SeguirEnFicha slug={slug} nombre={datos.nombre} seguidores={ficha.estudio.seguidores ?? null} />
+      </div>
 
       {horario.length > 0 && (
         <section className="pt-12">

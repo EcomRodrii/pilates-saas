@@ -26,7 +26,11 @@
 .student-app .boton-redondo__punto { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 99px; background: var(--accent); }
 .student-app .cabecera-estudio__quien { display: flex; align-items: center; gap: 16px; padding: 12px 20px 8px; }
 .student-app .cabecera-estudio__quien > :is(img, span):first-child { width: 60px !important; height: 60px !important; max-width: 60px !important; border-radius: 999px !important; font-size: 22px !important; object-fit: contain; }
-.student-app .cabecera-estudio__nombre { margin: 0 0 8px; font-size: 18px; font-weight: 600; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .cabecera-estudio__nombre { margin: 0; font-size: 18px; font-weight: 600; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .cabecera-estudio__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 20px 8px; }
+.student-app .cabecera-estudio__acciones > .boton-gris:not(.boton-gris--cuadrado) { flex: 1; }
+.student-app .cabecera-estudio__seguidores { margin: 0; font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app button.boton-gris { border: 0; font-family: inherit; }
 .student-app .boton-gris { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 8px; background: var(--muted); color: var(--foreground); font-size: var(--t-small); font-weight: 500; }
 .student-app .boton-gris--cuadrado { width: 40px; padding: 0; }
 .student-app .pestanas-estudio { display: flex; justify-content: space-around; padding: 4px 8px 0; }

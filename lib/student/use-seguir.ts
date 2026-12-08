@@ -1,0 +1,55 @@
+'use client';
+
+// Seguir un estudio. Cambia cuando contesta el servidor, nunca antes, y la cifra es la que él devuelve.
+import { useEffect, useState } from 'react';
+import { supabasePortal } from '@/lib/db/supabase-portal';
+import { portalAuthHeader } from '@/lib/student/api-publica';
+
+interface Respuesta { slugs?: string[]; siguiendo?: boolean; seguidores?: number | null }
+
+export function useSeguir(slug: string, cifraInicial?: number | null) {
+  /** `null` = aún no se sabe (o no se pudo saber): sin botón. */
+  const [estado, setEstado] = useState<'sin-sesion' | boolean | null>(null);
+  const [cifra, setCifra] = useState<number | null>(null);
+  const [enviando, setEnviando] = useState(false);
+  const [fallo, setFallo] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      try {
+        const { data } = await supabasePortal.auth.getSession();
+        if (!data.session) { if (vivo) setEstado('sin-sesion'); return; }
+        const res = await fetch(`/api/app/seguir?slug=${encodeURIComponent(slug)}`, { headers: await portalAuthHeader(), cache: 'no-store' });
+        const d = res.ok ? (await res.json()) as Respuesta : null;
+        if (!vivo || !d?.slugs) return;
+        setEstado(d.slugs.includes(slug));
+        if (typeof d.seguidores === 'number') setCifra(d.seguidores);
+      } catch { /* sin botón */ }
+    })();
+    return () => { vivo = false; };
+  }, [slug]);
+
+  const alternar = async () => {
+    if (typeof estado !== 'boolean') return;
+    setEnviando(true);
+    setFallo(false);
+    try {
+      const res = await fetch('/api/app/seguir', {
+        method: estado ? 'DELETE' : 'PUT',
+        headers: { 'Content-Type': 'application/json', ...await portalAuthHeader() },
+        body: JSON.stringify({ slug }),
+      });
+      if (!res.ok) { setFallo(true); return; }
+      const d = (await res.json().catch(() => null)) as Respuesta | null;
+      setEstado(!estado);
+      if (typeof d?.seguidores === 'number') setCifra(d.seguidores);
+    } catch {
+      setFallo(true);
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return { estado, seguidores: cifra ?? cifraInicial ?? null, enviando, fallo, alternar };
+}

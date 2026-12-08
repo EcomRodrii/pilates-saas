@@ -318,11 +318,11 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }));
   let falla = true;
   const escrituras: string[] = [];
-  await page.route('**/api/app/seguir', (r) => {
+  await page.route(/\/api\/app\/seguir/, (r) => {
     const m = r.request().method();
-    if (m === 'GET') return r.fulfill(json({ slugs: [] }));
+    if (m === 'GET') return r.fulfill(json({ slugs: [], seguidores: 127 }));
     escrituras.push(m);
-    return r.fulfill(falla ? json({ error: 'no' }, 500) : json({ siguiendo: true }));
+    return r.fulfill(falla ? json({ error: 'no' }, 500) : json({ siguiendo: true, seguidores: 128 }));
   });
   await page.route('**/api/public/app/descubrir/alba-pilates', (r) => r.fulfill(json({
     estudio: { slug: 'alba-pilates', nombre: 'Alba', direccion: 'Calle de la Prueba 1', descripcion: 'Reformer y suelo en grupos pequeños.', ciudad: 'Madrid', color: '#3d4a36', icono: novedad.icono, foto: novedad.imagen },
@@ -338,8 +338,10 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await seguir.click({ timeout: 60_000 });
   await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
   await expect(seguir).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByText('127 seguidores')).toBeVisible();
   falla = false;
   await seguir.click();
+  await expect(page.getByText('128 seguidores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
   await captura(page, 'ficha-siguiendo');

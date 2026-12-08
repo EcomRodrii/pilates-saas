@@ -10,10 +10,11 @@ import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
 import { fondo } from '@/components/app-global/foto';
 import { Novedades } from '@/components/app-global/Novedades';
-import { Seguir } from '@/components/app-global/Seguir';
+import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { monogramaDeEstudio } from '@/lib/monograma-estudio';
-import type { ClaseFicha, FichaEstudio } from '@/lib/descubrir/modelo';
+import { textoSeguidores, type ClaseFicha, type FichaEstudio } from '@/lib/descubrir/modelo';
+import { useSeguir } from '@/lib/student/use-seguir';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
@@ -49,6 +50,7 @@ export default function FichaDeBuscar() {
   // Quien llega con un enlace directo no tiene a dónde «volver».
   const volver = () => (window.history.length > 1 ? r.back() : r.push('/app/buscar'));
   const ficha = datos && typeof datos === 'object' ? datos : null;
+  const seguir = useSeguir(slug, ficha?.estudio.seguidores);
   const dias = new Map<string, ClaseFicha[]>();
   for (const c of ficha?.clases ?? []) dias.set(diaEnEstudio(c.inicio), [...(dias.get(diaEnEstudio(c.inicio)) ?? []), c]);
   const estado = datos === null ? 'cargando' : datos === 'error' ? 'error' : 'listo';
@@ -68,6 +70,7 @@ export default function FichaDeBuscar() {
           <div className="gl-quien">
             <AvatarEstudio icono={e.icono ?? ''} nombre={e.nombre} color={e.color} lado={72} radio={36} />
             <h1>{e.nombre}</h1>
+            {seguir.seguidores !== null && <small className="gl-seguidores">{textoSeguidores(seguir.seguidores)}</small>}
             {direccion && (
               <a href={`https://maps.apple.com/?q=${encodeURIComponent(`${e.nombre}, ${direccion}`)}`} target="_blank" rel="noreferrer">
                 <MapPin size={14} aria-hidden /> {direccion}
@@ -75,8 +78,9 @@ export default function FichaDeBuscar() {
             )}
             {e.descripcion && <p>{e.descripcion}</p>}
             <div className="gl-acciones">
-              <Seguir slug={slug} />
+              <BotonSeguir s={seguir} className="gl-contorno" />
               <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
+              <BotonCompartirEstudio slug={slug} nombre={e.nombre} className="gl-contorno" />
             </div>
           </div>
 

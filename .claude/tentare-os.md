@@ -2102,6 +2102,8 @@ pantallas viejas: un rediseño copia la estructura de una app real y se enseña 
 **Fuera del estudio solo sale lo que el estudio marca** (8-dic-2026): `posts_comunidad.visible_fuera` (de serie `false`,
 solo audiencia «Todas», la escribe SOLO el servidor) y `estudios_seguidos` (seguir no crea ficha ni da datos al estudio; el
 panel solo ve cuántas cuentas). En el panel, «fuera» solo aparece con `NEXT_PUBLIC_APP_CAPA_GLOBAL=on`.
+**La cifra de seguidores es pública** (fundador, 8-dic-2026; quiénes, nunca) y solo se sigue con cuenta de Tentare. Lo que se
+comparte de un estudio es su ficha pública `/estudios/<slug>`.
 
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 

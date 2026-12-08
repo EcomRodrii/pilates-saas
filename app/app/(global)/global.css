@@ -49,6 +49,7 @@
 .gl .gl-quien h1 { font-size: 26px; margin: 4px 0 0; }
 .gl .gl-quien a { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--g-gris); }
 .gl .gl-quien p { color: var(--g-gris); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.gl .gl-seguidores { font-size: 13px; font-weight: 600; color: var(--g-gris); margin-top: -4px; }
 .gl .gl-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
 .gl .gl-quien .gl-contorno { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #dcdcd8; border-radius: 99px; background: none; color: var(--g-ink); font: inherit; font-size: 13px; font-weight: 600; }
 .gl .gl-quien button.gl-contorno[aria-pressed='true'] { background: var(--g-ink); border-color: var(--g-ink); color: #fff; }

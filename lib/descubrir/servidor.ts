@@ -85,6 +85,13 @@ export async function estudioVisible(slug: string): Promise<string | null> {
   return (await estudiosPublicos(slug))[0]?.id ?? null;
 }
 
+/** Cuántas cuentas lo siguen: la cifra, nunca quiénes. `null` si no se puede contar (no se inventa un 0). */
+export async function seguidoresDe(studioId: string): Promise<number | null> {
+  const { count, error } = await admin().from('estudios_seguidos').select('studio_id', { count: 'exact', head: true }).eq('studio_id', studioId);
+  if (error) console.error('[descubrir:seguidores]', error.message);
+  return error ? null : count;
+}
+
 /**
  * Lo que esos estudios han sacado fuera. Si no se puede leer (o la columna aún no existe),
  * ninguna: las novedades nunca tumban la pantalla que las enseña.
@@ -227,6 +234,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       descripcion: e.descripcion?.trim() || null,
       ciudad: lugarDe(e.codigo_postal, e.ciudad).ciudad,
       ...await marcaDe(e),
+      seguidores: await seguidoresDe(e.id),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
