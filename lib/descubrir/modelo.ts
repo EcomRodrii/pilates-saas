@@ -4,6 +4,7 @@ import { familiaDeClase } from '../imagenes-por-defecto.ts';
 import { PROVINCIAS, provinciaDeCp } from '../geo/provincias.ts';
 import { diaEnEstudio } from '../calendario-hora-estudio.ts';
 import { franjaLocalDe, masDias } from '../utils.ts';
+import type { Tarifa } from './ficha-google.ts';
 
 export type Disciplina = 'reformer' | 'mat' | 'yoga' | 'maquina' | 'hiit' | 'embarazo';
 
@@ -188,4 +189,6 @@ export interface FichaEstudio {
     foto: string | null;
   };
   clases: ClaseFicha[];
+  /** Las que ofrece su página de reservas. */
+  tarifas?: Tarifa[];
 }
