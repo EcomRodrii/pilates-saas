@@ -1,4 +1,4 @@
-// Estudios en pausa por abandono (migr 20261208130000): la regla vive en `estudios_en_pausa()`; aquí
+// Estudios en pausa por abandono (migr 20261208123324): la regla vive en `estudios_en_pausa()`; aquí
 // solo se pregunta. Si no se puede preguntar, nadie está en pausa: un fallo nuestro no cierra estudios.
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
