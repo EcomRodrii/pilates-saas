@@ -214,21 +214,21 @@ export function LoginNuevoTarjeta(p: LoginNuevoProps) {
             {avisos}
             <button type="submit" className={BOTON_OSCURO}>Continuar</button>
           </form>
-          <div className="my-5 flex items-center gap-3.5 text-[13px] text-[color:var(--t-ink-400)]" aria-hidden>
+          <div data-fuera-manager className="my-5 flex items-center gap-3.5 text-[13px] text-[color:var(--t-ink-400)]" aria-hidden>
             <span className="h-px flex-1 bg-[color:color-mix(in_srgb,var(--t-ink-900)_10%,white)]" /> o <span className="h-px flex-1 bg-[color:color-mix(in_srgb,var(--t-ink-900)_10%,white)]" />
           </div>
-          <button type="button" onClick={p.onGoogle} disabled={p.conectandoGoogle} className={BOTON_SOCIAL}>
+          <button data-fuera-manager type="button" onClick={p.onGoogle} disabled={p.conectandoGoogle} className={BOTON_SOCIAL}>
             <GoogleIcon size={20} /> {p.conectandoGoogle ? 'Conectando…' : 'Continuar con Google'}
           </button>
           {p.apple && (
-            <button type="button" onClick={p.onApple} disabled={p.conectandoApple} className={`${BOTON_SOCIAL} mt-2.5`}>
+            <button data-fuera-manager type="button" onClick={p.onApple} disabled={p.conectandoApple} className={`${BOTON_SOCIAL} mt-2.5`}>
               <AppleIcon size={20} /> {p.conectandoApple ? 'Conectando…' : 'Continuar con Apple'}
             </button>
           )}
-          <p className="mt-6 text-center text-[14px] text-[color:var(--t-ink-500)] max-sm:text-[15px]">
+          <p data-fuera-manager className="mt-6 text-center text-[14px] text-[color:var(--t-ink-500)] max-sm:text-[15px]">
             ¿Primera vez en Tentare? <Link href="/crear-estudio" className={ENLACE}>Crea tu estudio</Link>
           </p>
-          <p className="mt-2 text-center text-[13px] text-[color:var(--t-ink-500)]">
+          <p data-fuera-manager className="mt-2 text-center text-[13px] text-[color:var(--t-ink-500)]">
             ¿Eres del equipo y aún no tienes cuenta?{' '}
             <button type="button" onClick={() => p.onCambiarModo('crear')} className="font-medium text-[color:var(--t-ink-950)] hover:underline">Crear cuenta</button>
           </p>

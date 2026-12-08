@@ -621,6 +621,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           )}
 
           <button
+            data-fuera-manager
             type="button"
             disabled={conectandoGoogle}
             onClick={() => void conectarConGoogle()}
@@ -630,7 +631,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
             {conectandoGoogle ? 'Conectando…' : 'Continuar con Google'}
           </button>
 
-          <div className="flex items-center gap-3 mb-4">
+          <div data-fuera-manager className="flex items-center gap-3 mb-4">
             <div className="h-px flex-1 bg-[#E7E7E0]" />
             <span className="text-[11px] text-[#A8A89F] font-medium">o</span>
             <div className="h-px flex-1 bg-[#E7E7E0]" />
@@ -708,7 +709,7 @@ export function LoginCliente({ nuevo = false, apple = false }: { nuevo?: boolean
           </form>
         </div>
 
-        <p className="text-center text-[12px] text-[#A8A89F] mt-5">
+        <p data-fuera-manager className="text-center text-[12px] text-[#A8A89F] mt-5">
           {modo === 'entrar' ? (
             <>¿Eres del equipo y aún no tienes cuenta?{' '}
               <button onClick={() => { setModo('crear'); setError(''); setInfo(''); }} className="font-semibold text-[#3A3A34] hover:underline">

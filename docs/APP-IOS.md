@@ -780,3 +780,22 @@ Comprobado en el simulador (iPhone 17) compilando con `server.url` apuntando a u
 - `PrivacyInfo.xcprivacy` declara `CA92.1` además de `1C8F.1`: `BloqueoPlugin` usa `UserDefaults.standard`.
 - Número de compilación: **2** (app y widget). La versión sigue en 1.0, que es la que está rechazada en App Store Connect (nunca se publicó): para reenviar se sube una compilación nueva de la misma versión.
 - `loggingBehavior: 'debug'` se queda: es el valor por defecto de Capacitor (solo registra en compilaciones de desarrollo).
+
+## Tentare Manager (la app del panel)
+
+Segunda app (`app.tentare.manager`, nombre bajo el icono «Manager») con la misma carcasa, abriendo
+`https://admin.tentare.app/dashboard`. La web la reconoce por `TentareManager` en el User-Agent
+(`lib/app-manager/reglas.ts`). No lleva compras, precios ni alta (Apple no lo permite): el servidor
+contesta 403 a las rutas de compra, `/suscripcion`, `/precios` y la reactivación van a `/en-la-app`, y los
+botones se esconden. ⚠️ Una pantalla de compra NUEVA tiene que entrar en esas reglas.
+
+```sh
+npm run app:manager              # compila para el simulador
+npm run app:manager -- --abrir   # deja el proyecto preparado en Xcode; Intro al terminar
+```
+
+Sin widget, atajos de Siri, Entrar con Apple, enlaces universales ni notificaciones. Lleva Face ID al abrir
+(Mi perfil). La app carga la web publicada: los cambios de la web tienen que estar desplegados.
+
+Pendiente antes de enviarla: notificaciones, probar descargas de PDF y CSV, crear el App ID y la ficha en
+App Store Connect, y un estudio de demostración con cuenta para la revisión.

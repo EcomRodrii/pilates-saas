@@ -1,5 +1,6 @@
 'use client';
 
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import { useId } from 'react';
 import Link from 'next/link';
 import type { LucideIcon } from 'lucide-react';
@@ -54,6 +55,7 @@ export function TusModulos({ onCambio, bloqueado = false, onGuardando }: {
   /** Para que la sección no abra un cajón mientras esto guarda. */
   onGuardando?: (guardando: boolean) => void;
 }) {
+  const enAppManager = useAppManager();
   const { studio } = useStudio();
   const tutorial = useTutorial();
   const idTitulo = useId();
@@ -97,7 +99,9 @@ export function TusModulos({ onCambio, bloqueado = false, onGuardando }: {
             // quien ya lo tiene sería mentir; y el Founding gratis lo tiene todo).
             const falta = planQueFalta(m, studio);
             const complemento = complementoQueFalta(m, studio);
-            const estadoPlan = complemento
+            const estadoPlan = enAppManager && (complemento || falta)
+              ? { tono: 'neutro' as const, etiqueta: 'No incluido' }
+              : complemento
               ? { tono: 'neutro' as const, etiqueta: `Complemento · +${ADDONS[complemento].precioMes}€/mes` }
               : falta ? estadoDelPlan({ enTuPlan: false, activo: true, planMinimo: falta }) : undefined;
             // Sin el menú leído no se sabe si está puesto: ni interruptor ni nota

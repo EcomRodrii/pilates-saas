@@ -1,5 +1,6 @@
 'use client';
 
+import { useAppManager } from '@/components/app-manager/RaizAppManager';
 import Link from 'next/link';
 import { Lock } from 'lucide-react';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -22,6 +23,7 @@ export function CentroNoIncluido({ pruebaVencida, complemento = false }: { prueb
   const plan = PLAN_INFO[planMinimoPara('decisiones') ?? 'ESTUDIO'].nombre;
   const puertaAsistente = usePuertaAsistente();
   const { abrir } = useAsistente();
+  const enAppManager = useAppManager();
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center gap-5 py-16 text-center" data-testid="centro-no-incluido">
       <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -29,10 +31,10 @@ export function CentroNoIncluido({ pruebaVencida, complemento = false }: { prueb
       </span>
       <div className="flex flex-col gap-2">
         <h1 className="font-heading text-[22px] font-semibold tracking-tight text-foreground">
-          {pruebaVencida ? 'Tu prueba gratuita ha terminado' : complemento ? 'El Centro de Control es un complemento' : `El Centro de Control es del plan ${plan}`}
+          {enAppManager ? 'El Centro de Control no está incluido' : pruebaVencida ? 'Tu prueba gratuita ha terminado' : complemento ? 'El Centro de Control es un complemento' : `El Centro de Control es del plan ${plan}`}
         </h1>
         <p className="text-[14.5px] leading-relaxed text-muted-foreground text-pretty">
-          {pruebaVencida
+          {enAppManager ? 'Tus datos siguen guardados tal como los dejaste.' : pruebaVencida
             ? 'Elige un plan para volver a entrar. Tus datos siguen guardados tal como los dejaste.'
             : 'Cada día te dice lo único que merece tu atención —un impago, una clase que no se llena, un cliente que se te va— y, si quieres, hace solo lo que ya has aprobado muchas veces.'}
         </p>

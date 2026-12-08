@@ -8,6 +8,7 @@
 // La instructora ya no: Tentare Core se retiró (14-sep-2026) y su perfil,
 // disponibilidad, ausencias y estudios están en la app del estudio.
 
+import { BloqueoManager } from '@/components/app-manager/BloqueoManager';
 import { useCallback } from 'react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Toast, useToast, type MostrarToast } from '@/components/ui/toast';
@@ -26,6 +27,7 @@ export default function MiPerfilPage() {
     <div className="space-y-6">
       <PageHeader title="Mi perfil" description="Tu nombre, tu foto y cómo accedes a tu cuenta." />
       <TabPerfil showToast={showToast} />
+      <BloqueoManager />
       {toastMsg && <Toast message={toastMsg} variant={toastVariant} onDismiss={dismissToast} />}
     </div>
   );

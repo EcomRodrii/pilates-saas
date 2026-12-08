@@ -1,0 +1,44 @@
+// La app «Tentare Manager» de iOS: la misma carcasa que «Tentare», abriendo el panel.
+//
+// La web la reconoce por el User-Agent que añade la carcasa (capacitor.config.ts), igual en el
+// servidor (proxy.ts) y en el navegador.
+//
+// ⚠️ Apple no deja vender dentro de la app lo que Tentare cobra al estudio (suscripción,
+// complementos, packs), ni invitar a comprarlo fuera. Por eso aquí: las pantallas de compra no se
+// abren, sus rutas de escritura contestan 403 y los enlaces a ellas no se pintan. En la web no
+// cambia nada. Tampoco hay alta: la app es para quien ya tiene su estudio.
+
+export const BUNDLE_MANAGER = 'app.tentare.manager';
+export const MARCA_UA_MANAGER = 'TentareManager';
+export const URL_ARRANQUE_MANAGER = 'https://admin.tentare.app/dashboard';
+export const RUTA_NO_EN_LA_APP = '/en-la-app';
+
+export function esAppManager(userAgent: string | null | undefined): boolean {
+  return !!userAgent && userAgent.includes(MARCA_UA_MANAGER);
+}
+
+const bajo = (ruta: string, prefijo: string) => ruta === prefijo || ruta.startsWith(`${prefijo}/`);
+
+const APIS_DE_COMPRA = [
+  '/api/billing/checkout', '/api/billing/addons', '/api/billing/cambiar-plan', '/api/billing/cambio-periodo',
+  '/api/billing/intervalo', '/api/billing/portal', '/api/billing/vista-previa', '/api/asistente/packs',
+] as const;
+
+export type DecisionManager =
+  | { tipo: 'prohibido' }
+  | { tipo: 'ir'; ruta: string }
+  | null;
+
+/** Qué hace el servidor con una petición que llega desde la app Manager. `null` = nada especial. */
+export function decisionEnAppManager(ruta: string, metodo: string): DecisionManager {
+  if (APIS_DE_COMPRA.some((p) => bajo(ruta, p))) {
+    return metodo === 'GET' || metodo === 'HEAD' ? null : { tipo: 'prohibido' };
+  }
+  if (bajo(ruta, '/suscripcion') || bajo(ruta, '/precios') || /^\/studio\/[^/]+\/access_account(\/|$)/.test(ruta)) {
+    return { tipo: 'ir', ruta: RUTA_NO_EN_LA_APP };
+  }
+  // `/app` es la entrada de la app de las alumnas: aquí llega el «Reintentar» de «Sin conexión».
+  if (ruta === '/' || ruta === '/app') return { tipo: 'ir', ruta: '/dashboard' };
+  if (bajo(ruta, '/crear-estudio')) return { tipo: 'ir', ruta: '/login' };
+  return null;
+}

@@ -353,7 +353,7 @@ export function TabPerfil({ showToast }: { showToast: MostrarToast }) {
             </span>
           </div>
 
-          <div className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-border">
+          <div data-fuera-manager className="flex items-center justify-between px-3.5 py-3 rounded-xl border border-border">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-full bg-accent flex items-center justify-center">
                 <GoogleIcon size={15} />
