@@ -1920,7 +1920,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   {/* Filter row */}
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
                     <Filter size={14} className="text-muted-foreground" />
                     {(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => (
                       <button
@@ -1946,7 +1946,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
@@ -1954,7 +1954,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Clase</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructora</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Sala</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
@@ -1972,10 +1972,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                       <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: info.color }} />
                                       <span className="font-semibold text-foreground">{info.label}</span>
                                     </div>
+                                    <span className="sm:hidden mt-1.5 inline-block text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
+                                      {badge.label}
+                                    </span>
                                   </td>
                                   <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">{info.instructor}</td>
                                   <td className="px-4 py-3 text-muted-foreground hidden lg:table-cell">{info.sala}</td>
-                                  <td className="px-4 py-3 text-right">
+                                  <td className="hidden sm:table-cell px-4 py-3 text-right">
                                     <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
                                       {badge.label}
                                     </span>
@@ -2177,31 +2180,20 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
+                              <th className="hidden sm:table-cell text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Concepto</th>
                               <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Importe</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                               <th className="px-4 py-3" />
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
-                            {misRecibos.map(r => (
-                              <tr key={r.id} className="hover:bg-muted transition-colors">
-                                <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                                  {fecha(r.fechaVencimiento)}
-                                </td>
-                                <td className="px-4 py-3 font-semibold text-foreground max-w-[200px] truncate">
-                                  {r.concepto}
-                                </td>
-                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums">
-                                  {formatEuro(r.importe)}
-                                </td>
-                                <td className="px-4 py-3 text-right">
-                                  {(() => {
+                            {misRecibos.map(r => {
+                              const etiquetaEstado = (() => {
                                     // Una devolución en vuelo manda sobre el estado del recibo:
                                     // mientras Stripe no confirma, el recibo sigue diciendo
                                     // "Cobrado" y eso es justo lo que confundía.
@@ -2235,7 +2227,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                         {LABEL_RECIBO[r.estado]}
                                       </span>
                                     );
-                                  })()}
+                                  })();
+                              return (
+                              <tr key={r.id} className="hover:bg-muted transition-colors">
+                                <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                                  {fecha(r.fechaVencimiento)}
+                                </td>
+                                <td className="px-4 py-3 font-semibold text-foreground sm:max-w-[200px] sm:truncate">
+                                  {r.concepto}
+                                  <span className="sm:hidden mt-1 flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-medium text-muted-foreground">{fecha(r.fechaVencimiento)}</span>
+                                    {etiquetaEstado}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums whitespace-nowrap">
+                                  {formatEuro(r.importe)}
+                                </td>
+                                <td className="hidden sm:table-cell px-4 py-3 text-right">
+                                  {etiquetaEstado}
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   {r.estado === 'PENDIENTE' && (
@@ -2298,7 +2307,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                   })()}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -2347,7 +2357,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                         Pagos históricos (importados)
                       </p>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
