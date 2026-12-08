@@ -19,7 +19,9 @@ import { SCRIPT_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { ProveedorMuestra } from '@/components/student/muestra/proveedor-muestra';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
 import { DEFAULT_THEME } from '@/lib/theme-schema';
+import { MarcaCapaNueva } from '@/components/student/shell/MarcaCapaNueva';
 import './student.css';
+import './student-nuevo.css';
 
 // Raíz de la Student PWA. Server Component a propósito.
 //
@@ -177,7 +179,13 @@ export default async function StudentLayout({
   const appTienda = await appDeTiendaPublicada(estudio.id);
 
   return (
-    <div className="student-app">
+    // El diseño nuevo va con la capa global (apagado de serie): `student-nuevo.css` cuelga de `data-capa`,
+    // que pone `MarcaCapaNueva`. Con `suppressHydrationWarning`: la pone antes de que React hidrate.
+    <div
+      className="student-app" suppressHydrationWarning
+      data-estilo={estudio.apariencia.estilo} data-tipografia={estudio.apariencia.tipografia}
+    >
+      <MarcaCapaNueva />
       {/* Dentro del marco del alta nueva (y solo ahí), la app se puede tocar
           pero no escribe nada: lib/student/solo-mirar.ts. Va lo primero, antes
           que el código de la app. */}
