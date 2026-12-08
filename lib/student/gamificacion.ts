@@ -172,6 +172,34 @@ export function recompensasDe(
     });
 }
 
+/** Lo que se puede perseguir hoy: ni agotado, ni ya llevado, ni sin empezar. */
+const enJuego = (r: RecompensaVista) => !r.agotada && !r.limiteAlcanzado && !r.aunNoDisponible;
+
+/**
+ * La barra del saldo, como la de Starbucks: una marca por cada precio del catálogo, TODAS a la misma distancia (con
+ * precios juntos y uno muy caro, a escala real las cifras se pisan). `pct` es lo andado, de 0 a 1.
+ */
+export function barraDePremios(recompensas: ReadonlyArray<RecompensaVista>, saldo: number, maximo = 5): { hitos: number[]; pct: number } {
+  const costes = [...new Set(recompensas.filter(enJuego).map((r) => r.costeCreditos).filter((c) => c > 0))].sort((a, b) => a - b);
+  // Con más precios de los que caben, se reparten y se conservan el primero y el último.
+  const hitos = costes.length <= maximo ? costes
+    : Array.from({ length: maximo }, (_, i) => costes[Math.round((i * (costes.length - 1)) / (maximo - 1))]);
+  if (hitos.length === 0) return { hitos, pct: 0 };
+  const i = hitos.findIndex((h) => saldo < h);
+  if (i === -1) return { hitos, pct: 1 };
+  const desde = i === 0 ? 0 : hitos[i - 1];
+  return { hitos, pct: (i + Math.max(0, saldo - desde) / (hitos[i] - desde)) / hitos.length };
+}
+
+/** La frase bajo el saldo: lo siguiente a por lo que va; si ya llega a todo, que lo canjee. `null` = nada en juego. */
+export function siguientePremio(recompensas: ReadonlyArray<RecompensaVista>, moneda: string): string | null {
+  const vivas = recompensas.filter(enJuego);
+  const siguiente = vivas.filter((r) => r.faltan > 0).sort((a, b) => a.faltan - b.faltan)[0];
+  if (siguiente) return `Te faltan ${siguiente.faltan} ${moneda} para «${siguiente.nombre}»`;
+  const lista = vivas.filter((r) => r.alcanzable).sort((a, b) => b.costeCreditos - a.costeCreditos)[0];
+  return lista ? `Ya puedes canjear «${lista.nombre}»` : null;
+}
+
 /** ¿Hay algo que enseñar? Sin nada configurado, la pantalla no debe existir. */
 export function hayGamificacion(p: {
   niveles: unknown[]; logros: unknown[]; retos: unknown[]; recompensas: unknown[];
