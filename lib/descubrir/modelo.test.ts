@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ciudadesDe, disciplinaDe, filtrar, lugarDe, type EstudioDescubrir } from './modelo.ts';
+import { ciudadesDe, disciplinaDe, filtrar, lugarDe, faltaParaSalir, fraseFalta, type EstudioDescubrir } from './modelo.ts';
 
 const clase = (inicio: string, nombre = 'Reformer') => ({ id: inicio, inicio, nombre, disciplina: disciplinaDe(nombre), libres: 3 });
 const estudio = (slug: string, resto: Partial<EstudioDescubrir> = {}): EstudioDescubrir => ({
@@ -56,4 +56,11 @@ test('⚠️ el discovery nunca enseña estudios de demostración ni con la pág
   assert.match(s, /\.not\('pagina_publica_oculta', 'is', true\)/);
   assert.match(s, /plazasLibresParaReservar\(.*apartadas\.get\(s\.id\)/);
   assert.doesNotMatch(s, /select\('\*'\)/);
+});
+
+test('al buscador solo se sale con dirección, equipo y clases', () => {
+  assert.deepEqual(faltaParaSalir({ direccion: 'Calle Mayor 1', conEquipo: true, conClases: true }), []);
+  assert.deepEqual(faltaParaSalir({ direccion: '   ', conEquipo: true, conClases: true }), ['la dirección']);
+  assert.equal(fraseFalta(faltaParaSalir({ direccion: null, conEquipo: false, conClases: false })),
+    'Te falta la dirección, una instructora y clases programadas.');
 });

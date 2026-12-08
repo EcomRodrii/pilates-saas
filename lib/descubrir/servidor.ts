@@ -1,7 +1,8 @@
 import 'server-only';
 // Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
 // sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
-// un estudio de demostración, con la página pública oculta o que haya quitado «Salir en la app».
+// un estudio de demostración, con la página pública oculta, que haya quitado «Salir en la app» o sin
+// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`).
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
@@ -12,7 +13,7 @@ import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
-import { disciplinaDe, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
+import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
@@ -39,17 +40,37 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
   return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
-/** Los estudios que pueden salir. `slug` = solo ese; `ids` = solo esos. */
-async function estudiosPublicos(slug?: string, ids?: string[]): Promise<FilaEstudio[]> {
-  let q = admin().from('studios').select(COLUMNAS_ESTUDIO)
-    .not('slug', 'is', null)
-    .not('pagina_publica_oculta', 'is', true)
-    .not('es_demo', 'is', true)
-    .not('visible_en_app', 'is', false)
+/** Lo que nunca sale: sin dirección web, página oculta, de demostración o quitado de la app. */
+function sinLosOcultos<Q>(consulta: Q): Q {
+  // El tipo del constructor de supabase-js es demasiado hondo para un genérico: se estrecha a lo que se usa.
+  const q = consulta as unknown as { not(col: string, op: string, v: unknown): typeof q };
+  return q.not('slug', 'is', null).not('pagina_publica_oculta', 'is', true)
+    .not('es_demo', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
+}
+
+/** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
+async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<FilaEstudio[]> {
+  // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
+  let q = sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`))
+    .eq('instructores.activo', true)
+    .gt('sesiones.inicio', ahora.toISOString())
+    .not('sesiones.cancelada', 'is', true)
+    .limit(1, { referencedTable: 'instructores' })
+    .limit(1, { referencedTable: 'sesiones' })
     .order('id').limit(1000);
   if (slug) q = q.eq('slug', slug);
-  if (ids) q = q.in('id', ids);
   const { data, error } = await q;
+  if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  return ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+}
+
+/**
+ * Esos estudios, para quien ya va a ellos o los sigue. Sin exigir clases por delante: un estudio
+ * cerrado por vacaciones sigue pudiendo contar cuándo vuelve.
+ */
+async function estudiosConocidos(ids: string[]): Promise<FilaEstudio[]> {
+  const { data, error } = await sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ids);
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
   return (data ?? []) as unknown as FilaEstudio[];
 }
@@ -66,7 +87,7 @@ export async function estudioVisible(slug: string): Promise<string | null> {
 export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[]> {
   if (!ids.length) return [];
   try {
-    const visibles = new Map((await estudiosPublicos(undefined, ids)).map((e) => [e.id, e]));
+    const visibles = new Map((await estudiosConocidos(ids)).map((e) => [e.id, e]));
     if (!visibles.size) return [];
     const { data, error } = await admin().from('posts_comunidad')
       .select('id, studio_id, texto, imagen_url, creado_en, tipo, evento_fecha, evento_lugar')
@@ -98,7 +119,7 @@ export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
   const db = admin();
-  const estudios = await estudiosPublicos();
+  const estudios = await estudiosPublicos(undefined, ahora);
   const ids = estudios.map((e) => e.id);
   if (!ids.length) return [];
   const hasta = new Date(ahora.getTime() + DIAS_LISTA * 86_400_000);
@@ -155,7 +176,7 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
 }
 
 export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<FichaEstudio | null> {
-  const [e] = await estudiosPublicos(slug);
+  const [e] = await estudiosPublicos(slug, ahora);
   if (!e) return null;
   // El mismo catálogo y las mismas cuentas de plazas que su página de reservas.
   const datos = await fetchPublicStudioData(slug, undefined, { liviano: true });

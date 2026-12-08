@@ -2063,7 +2063,8 @@ filas de 30 px pegadas, ⌘B / Ctrl B para plegar, tarjeta de vistas o rótulo a
 
 ## La app Tentare: descubrir y gestionar (7-dic-2026, decisiones del fundador)
 
-- **Descubrir** (`/app/descubrir`, quien aún no va a ningún estudio): salen TODOS los estudios y cada uno puede quitarse
+- **Descubrir** (`/app/descubrir`, quien aún no va a ningún estudio): salen los estudios con dirección, alguien en el
+  equipo y alguna clase por delante (`faltaParaSalir`, 8-dic-2026; antes salían todos) y cada uno puede quitarse
   (`studios.visible_en_app`, encendido de serie; tampoco los de demostración ni con la página pública oculta). Solo lo que ya
   es público en `/reservar`. Una app de un solo estudio nunca enseña otros.
 - **Gestionar** (`/app/gestion`): la propietaria ve LA MISMA pantalla que una clienta y la edita ahí (`components/app-descubrir/Ficha.tsx`

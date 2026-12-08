@@ -11,7 +11,7 @@ import { VistaClase, VistaFicha } from '@/components/app-descubrir/Ficha';
 import { Interruptor } from '@/components/ui/interruptor';
 import { subirFotoClase, subirImagenBienvenida } from '@/lib/portal-storage';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
-import type { ClaseFicha, FichaEstudio } from '@/lib/descubrir/modelo';
+import { faltaParaSalir, fraseFalta, type ClaseFicha, type FichaEstudio } from '@/lib/descubrir/modelo';
 
 function useFichaPropia(): FichaEstudio {
   const { sesiones, tiposClase, salas, reservas } = useStudio();
@@ -109,10 +109,11 @@ export function MiFicha({ duena, oculta, dia, onDia, onSalir }: {
   duena: boolean; oculta: boolean; dia: string | null; onDia: (d: string) => void; onSalir: () => void;
 }) {
   const ficha = useFichaPropia();
-  const { studio } = useCore();
+  const { studio, instructores } = useCore();
   const { updateStudio } = useStudio();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
+  const falta = faltaParaSalir({ direccion: ficha.estudio.direccion, conEquipo: instructores.some((i) => i.activo), conClases: ficha.clases.length > 0 });
 
   return (
     <VistaFicha
@@ -135,7 +136,7 @@ export function MiFicha({ duena, oculta, dia, onDia, onSalir }: {
         ),
         arriba: duena && (
           <div className="ges-visible">
-            <p>{oculta ? 'No sales en la app: tu página pública está oculta.' : studio!.visibleEnApp ? 'Sales en la app. Así te ven.' : 'No sales en la app.'}</p>
+            <p>{oculta ? 'No sales en la app: tu página pública está oculta.' : !studio!.visibleEnApp ? 'No sales en la app.' : falta.length ? `Aún no sales en la app. ${fraseFalta(falta)}` : 'Sales en la app. Así te ven.'}</p>
             <Interruptor on={studio!.visibleEnApp} ocupado={ocupado} ariaLabel="Salir en la app Tentare" onChange={async (v) => {
               setOcupado(true); setError('');
               const res = await updateStudio({ visibleEnApp: v });
