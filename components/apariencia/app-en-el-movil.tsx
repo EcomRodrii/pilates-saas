@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic';
 import { urlIconoEstudio } from '@/lib/monograma-estudio';
 import { qrSvgMarkup } from '@/lib/qr-svg';
 import { copiarAlPortapapeles } from '@/lib/utils';
+import { codigoDeEstudio } from '@/lib/app-nativa/codigo-estudio';
 
 // «Instalar en el móvil» (Apariencia de tu app). Qué verá una alumna que instale
 // la app del estudio y cómo hacérselo llegar: el enlace, su QR y los pasos.
@@ -19,7 +20,8 @@ import { copiarAlPortapapeles } from '@/lib/utils';
 // El diálogo del cartel (con su generador de PDF) solo se carga al abrirlo, como en «Tu estudio está listo».
 const BotonQr = dynamic(() => import('@/components/configuracion/dialogo-qr').then((m) => m.BotonQr), { ssr: false });
 
-export function AppEnElMovil({ nombre, slug, colorPrimario, faviconUrl, logoUrl }: {
+export function AppEnElMovil({ studioId, nombre, slug, colorPrimario, faviconUrl, logoUrl }: {
+  studioId: string;
   nombre: string;
   slug: string;
   colorPrimario: string;
@@ -80,6 +82,14 @@ export function AppEnElMovil({ nombre, slug, colorPrimario, faviconUrl, logoUrl 
           </div>
         </div>
       </div>
+
+      {/* Solo con la app Tentare nueva encendida para todos: antes no hay dónde escribirlo. */}
+      {process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL === 'on' && (
+        <p className="text-[13px] leading-relaxed text-foreground">
+          <span className="font-medium">Tu código en la app Tentare:</span>{' '}
+          <span className="font-mono text-[15px] font-semibold tracking-widest" data-testid="codigo-estudio">{codigoDeEstudio(studioId)}</span>
+        </p>
+      )}
 
       <ul className="flex flex-col gap-2 text-[13px] leading-relaxed text-foreground">
         <li>

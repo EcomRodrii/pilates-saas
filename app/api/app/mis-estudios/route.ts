@@ -9,6 +9,7 @@ import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import {
   estudiosComoAlumna, estudiosDeLaCuenta, nombreDePila, type FilaEstudioCuenta,
 } from '@/lib/app-nativa/mis-estudios';
+import { proximasDe, type ReservaConSesion } from '@/lib/app-nativa/capa-global';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,7 +40,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const [suyas, porEmail, equipo] = await Promise.all([
-      admin.from('socios').select('studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null),
+      admin.from('socios').select('id, studio_id, nombre').eq('auth_user_id', userId).is('borrado_en', null),
       admin.from('socios').select('studio_id, nombre')
         .ilike('email', escaparLike(email.trim())).is('auth_user_id', null).is('borrado_en', null),
       admin.from('instructores').select('studio_id, nombre').eq('auth_user_id', userId).neq('activo', false),
@@ -51,22 +52,65 @@ export async function GET(req: NextRequest) {
     const comoInstructora = new Set((equipo.data ?? []).map((f) => f.studio_id as string));
     const ids = [...new Set([...comoAlumna, ...comoInstructora])];
     const nombre = nombreDePila([...(suyas.data ?? []), ...(equipo.data ?? []), ...(porEmail.data ?? [])].map((f) => f.nombre as string | null));
-    if (ids.length === 0) return NextResponse.json({ estudios: [], nombre }, { headers: SIN_CACHE });
+    // `?capa=1` (el camino nuevo de la app) añade lo que administra y sus próximas clases: todo de su cuenta.
+    const capaGlobal = req.nextUrl.searchParams.get('capa') === '1';
+    let propios: FilaEstudioCuenta[] = [];
+    if (capaGlobal) {
+      const r = await admin.from('studios').select('id, slug, nombre, ciudad, logo_url, color_primario').eq('owner_auth_user_id', userId);
+      if (r.error) throw r.error;
+      propios = (r.data ?? []) as FilaEstudioCuenta[];
+    }
 
-    const { data: studios, error } = await admin.from('studios')
-      .select('id, slug, nombre, ciudad, logo_url, color_primario, imagen_bienvenida_url').in('id', ids);
-    if (error) throw error;
+    let studios: (FilaEstudioCuenta & { imagen_bienvenida_url?: string | null })[] = [];
+    if (ids.length > 0) {
+      const r = await admin.from('studios')
+        .select('id, slug, nombre, ciudad, logo_url, color_primario, imagen_bienvenida_url').in('id', ids);
+      if (r.error) throw r.error;
+      studios = r.data ?? [];
+    }
 
-    const filas = (studios ?? []) as FilaEstudioCuenta[];
-    const fotos = new Map((studios ?? []).map((f) => [f.id as string, (f as { imagen_bienvenida_url?: string | null }).imagen_bienvenida_url ?? null]));
-    const porId = new Map(filas.map((f) => [f.slug, f]));
-    const estudios = await Promise.all(estudiosDeLaCuenta(filas, comoAlumna, comoInstructora).map(async ({ logo, color, ...e }) => {
-      const fila = porId.get(e.slug)!;
+    const fotos = new Map(studios.map((f) => [f.id, f.imagen_bienvenida_url ?? null]));
+    const porSlug = new Map(studios.map((f) => [f.slug, f]));
+    const estudios = await Promise.all(estudiosDeLaCuenta(studios, comoAlumna, comoInstructora).map(async ({ logo, color, ...e }) => {
+      const fila = porSlug.get(e.slug)!;
       const portada = imagenDeEstudio('portada', fotos.get(fila.id) ?? null, e.slug);
       return { ...e, foto: portada, ...await marcaDelEstudio({ id: fila.id, nombre: e.nombre, logo_url: logo, color_primario: color }) };
     }));
-    return NextResponse.json({ estudios, nombre }, { headers: SIN_CACHE });
+    if (!capaGlobal) return NextResponse.json({ estudios, nombre }, { headers: SIN_CACHE });
+
+    const propias = await Promise.all(estudiosDeLaCuenta(propios, new Set(), new Set()).map(async ({ slug, nombre: n, ciudad, logo, color }) => {
+      const id = propios.find((p) => p.slug === slug)!.id;
+      return { slug, nombre: n, ciudad, ...await marcaDelEstudio({ id, nombre: n, logo_url: logo, color_primario: color }) };
+    }));
+    // Solo las de las fichas que ya son suyas: una ficha unida por el email aún no enseña nada aquí.
+    const proximas = await proximasClases(admin, (suyas.data ?? []).map((f) => f.id as string), new Map(studios.map((f) => [f.id, f.slug ?? ''])));
+    return NextResponse.json({ estudios, nombre, propias, proximas }, { headers: SIN_CACHE });
   } catch (err) {
     return errorInterno('app/mis-estudios:GET', err, 'No se han podido cargar tus estudios.');
   }
+}
+
+async function proximasClases(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioIds: string[], slugs: Map<string, string>) {
+  if (socioIds.length === 0) return [];
+  const ahora = new Date();
+  const r = await admin.from('reservas')
+    .select('studio_id, sesiones!inner(inicio, tipo_clase_id, instructor_id, cancelada)')
+    .in('socio_id', socioIds).eq('estado', 'CONFIRMADA').gt('sesiones.inicio', ahora.toISOString()).limit(500);
+  if (r.error) throw r.error;
+  const filas = proximasDe((r.data ?? []) as unknown as ReservaConSesion[], ahora);
+  const unicos = (v: (string | null)[]) => [...new Set(v.filter((x): x is string => !!x))];
+  const [tipos, quien] = await Promise.all([
+    admin.from('tipos_clase').select('id, nombre').in('id', unicos(filas.map((f) => f.sesiones.tipo_clase_id))),
+    admin.from('instructores').select('id, nombre').in('id', unicos(filas.map((f) => f.sesiones.instructor_id))),
+  ]);
+  if (tipos.error) throw tipos.error;
+  if (quien.error) throw quien.error;
+  const clase = new Map((tipos.data ?? []).map((t) => [t.id as string, t.nombre as string]));
+  const instructora = new Map((quien.data ?? []).map((t) => [t.id as string, nombreDePila([t.nombre as string])]));
+  return filas.map((f) => ({
+    slug: slugs.get(f.studio_id) ?? '',
+    inicio: f.sesiones.inicio,
+    clase: clase.get(f.sesiones.tipo_clase_id ?? '') ?? 'Clase',
+    instructora: instructora.get(f.sesiones.instructor_id ?? '') ?? null,
+  }));
 }

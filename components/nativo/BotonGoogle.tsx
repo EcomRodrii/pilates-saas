@@ -26,7 +26,8 @@ export function LogoGoogle() {
  * si lo trae) y la recoge `detectSessionInUrl`.
  * Google vincula la cuenta que ya existiera con ese email: no crea otra.
  */
-export function BotonGoogle({ onEntrado, onError, disabled }: {
+export function BotonGoogle({ onEntrado, onError, disabled, texto = 'Continuar con Google' }: {
+  texto?: string;
   onEntrado: () => void;
   onError: (mensaje: string) => void;
   disabled?: boolean;
@@ -60,7 +61,7 @@ export function BotonGoogle({ onEntrado, onError, disabled }: {
       data-testid="entrar-con-google" className="btn btn--secondary" style={{ width: '100%', gap: 8 }}
     >
       <LogoGoogle />
-      {abriendo ? 'Abriendo Google…' : 'Continuar con Google'}
+      {abriendo ? 'Abriendo Google…' : texto}
     </button>
   );
 }

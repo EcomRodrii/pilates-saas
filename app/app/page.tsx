@@ -22,7 +22,8 @@ import { BotonApple } from '@/components/nativo/BotonApple';
 import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Bienvenida } from '@/components/app-entrada/Bienvenida';
-import { entradaNuevaActiva } from '@/lib/app-nativa/explorar';
+import { capaGlobalActiva, CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
+import { AccesoNuevo } from '@/components/app-entrada/AccesoNuevo';
 import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
@@ -54,18 +55,20 @@ import {
  * esta misma entrada, pero fijada en su estudio: no lista ni busca otros, y entra
  * directa en él (o a darse de alta, si aún no es suya). Lo decide el bundle id de
  * la carcasa; sin una fila activa para él, esto es la app «Tentare» de siempre.
+ *
+ * Con la capa global (`lib/app-nativa/capa-global.ts`) la entrada es `AccesoNuevo` (bienvenida,
+ * iniciar sesión, crear cuenta y código); luego, su estudio si es uno, o Inicio. Sin ninguno,
+ * `/app/codigo` (código del estudio, buscarlo o escanear su QR).
  */
 
 // `color`: el de su tema, para la inicial que se ve mientras llega el icono (`AvatarEstudio`).
 type Estudio = EstudioDeLaCuenta & { icono: string; color?: string | null };
 type Encontrado = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
-type Fase = 'cargando' | 'bienvenida' | 'perfil' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
+type Fase = 'cargando' | 'bienvenida' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
 
 const leerUltimo = () => { try { return localStorage.getItem(CLAVE_ULTIMO_ESTUDIO); } catch { return null; } };
 const guardarUltimo = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, slug); } catch { /* modo privado */ } };
 const SLUG = /^[a-z0-9-]{1,80}$/;
-// Entrada nueva (perfil, pestañas y explorar). Apagada de serie; no aplica a la app de UN estudio. La bienvenida va aparte.
-const NUEVA = entradaNuevaActiva();
 const emailValido = (e: string) => /.+@.+\..+/.test(e.trim());
 
 /**
@@ -136,10 +139,11 @@ export default function EntradaApp() {
   };
 
   const trasSegundoPaso = useRef(false);
-  // Entrada nueva: ¿ha entrado AHORA (no tenía sesión al abrir)? Entonces elige; en las siguientes aperturas va directa.
-  const entroAhora = useRef(false);
   const [quiere, setQuiere] = useState<'registro' | 'entrar'>('entrar');
-  const [nombreNuevo, setNombreNuevo] = useState('');
+  // El camino nuevo. Se lee en el navegador, antes de pintar nada.
+  const [capa, setCapa] = useState(false);
+  // `AccesoNuevo` la pone mientras falta elegir la contraseña nueva: la sesión ya abierta no la saca de ahí.
+  const retenerRef = useRef(false);
   // Si la pantalla ya no está (un aviso o un enlace se llevó a la alumna a otra
   // parte mientras se cargaban sus estudios), no se navega: el router es global
   // y un `replace` tardío pisaría ese destino.
@@ -161,9 +165,10 @@ export default function EntradaApp() {
       if (app === 'error') { consulta.current = null; setFase('error'); return; }
       if (app === 'no-disponible') { consulta.current = null; setFijo({ listo: true, app: null }); setFase('no-disponible'); return; }
       setFijo({ listo: true, app });
-      const res = await fetch('/api/app/mis-estudios', { headers: await portalAuthHeader(), cache: 'no-store' });
+      const conCapa = !app && capaGlobalActiva();
+      const res = await fetch(`/api/app/mis-estudios${conCapa ? '?capa=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
       if (res.status === 401) { setFase('puerta'); return; }
-      const datos = (await res.json().catch(() => null)) as { estudios?: Estudio[]; nombre?: string | null; error?: string } | null;
+      const datos = (await res.json().catch(() => null)) as { estudios?: Estudio[]; nombre?: string | null; error?: string; propias?: unknown[] } | null;
       if (res.status === 403 && datos?.error === CODIGO_SEGUNDO_PASO) {
         // Si la pantalla del código acaba de decir «no hace falta» y el servidor
         // sigue pidiéndolo, otra vuelta sería un bucle: mejor decirlo.
@@ -200,21 +205,19 @@ export default function EntradaApp() {
         else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(`/portal/${encodeURIComponent(estudio)}/acceso/registro`);
         return;
       }
-      const nueva = NUEVA && !app;
-      // Recién entrada, o sin estudio: antes de seguir, su nombre (solo si no lo tenemos).
-      if (nueva && entroAhora.current && !datos.nombre) {
-        const { data: u } = await supabasePortal.auth.getUser();
-        const guardado = (u.user?.user_metadata?.full_name ?? u.user?.user_metadata?.name) as string | undefined;
-        if (!guardado?.trim()) { setFase('perfil'); return; }
-        datos.nombre = guardado.trim().split(/\s+/)[0];
-      }
-      const directo = elegir || (nueva && entroAhora.current) ? null : entradaDirecta(datos.estudios, leerUltimo());
-      if (directo) { ir(directo); return; }
-      // Entrada nueva: la casa de la app es la de pestañas. Con estudios, «Mis estudios»; sin ninguno, «Explorar».
-      if (nueva) {
-        if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(datos.estudios.length ? '/app/explorar?pestana=estudios' : '/app/explorar');
+      if (conCapa) {
+        // Con un solo estudio y sin administrar ninguno, directa a él, como siempre. Si no, a su Inicio.
+        if (!elegir && datos.estudios.length === 1 && !datos.propias?.length) { ir(datos.estudios[0]); return; }
+        // Sin ningún estudio: primero, su código; si ya dijo que no tiene, los estudios cerca.
+        const sinNinguno = !datos.estudios.length && !datos.propias?.length;
+        let dijoQueNo = false;
+        try { dijoQueNo = localStorage.getItem(CLAVE_SIN_ESTUDIO) === '1'; } catch { /* modo privado */ }
+        const destino = !sinNinguno ? '/app/inicio' : dijoQueNo ? '/app/buscar' : '/app/codigo';
+        if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(destino);
         return;
       }
+      const directo = elegir ? null : entradaDirecta(datos.estudios, leerUltimo());
+      if (directo) { ir(directo); return; }
       // En la app «Tentare», quien no es de ningún estudio los ve (7-dic-2026). Salvo que ya haya dicho que va a uno.
       if (!app && !datos.estudios.length && esAppNativa() && leerPreferencias().modo !== 'estudio') {
         if (montada.current && !navegoDesdeFueraHaceNada()) r.replace('/app/descubrir');
@@ -240,6 +243,8 @@ export default function EntradaApp() {
       if (app === 'error') { consulta.current = null; setFase('error'); return; }
       if (app === 'no-disponible') { consulta.current = null; setFijo({ listo: true, app: null }); setFase('no-disponible'); return; }
       setFijo({ listo: true, app });
+      const conCapa = !app && capaGlobalActiva();
+      setCapa(conCapa);
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
       // Quien entró a gestionar su estudio vuelve ahí, no a la entrada de clientas.
@@ -250,10 +255,10 @@ export default function EntradaApp() {
       }
       if (data.session) void cargarEstudios();
       // La bienvenida sale en la app «Tentare» (no en la de un estudio, ni si ya viene a por un estudio concreto).
-      else { entroAhora.current = true; setFase(!app && !param().estudio ? 'bienvenida' : 'puerta'); }
+      else setFase(!app && !conCapa && !param().estudio ? 'bienvenida' : 'puerta');
     })();
     const { data: escucha } = supabasePortal.auth.onAuthStateChange((evento, sesion) => {
-      if (evento === 'SIGNED_IN' && sesion && vivo) void cargarEstudios();
+      if (evento === 'SIGNED_IN' && sesion && vivo && !retenerRef.current) void cargarEstudios();
     });
     return () => { vivo = false; escucha.subscription.unsubscribe(); };
   }, [cargarEstudios, appDeEstudio, r]);
@@ -315,23 +320,14 @@ export default function EntradaApp() {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
     setEstudios([]); setNombre(null); setPass(''); setGlobal('');
-    setFase(fijo.app ? 'puerta' : a);
+    setFase(fijo.app || capa ? 'puerta' : a);
   };
 
   const abrirBuscador = () => {
-    if (NUEVA && !fijo.app) { r.push('/app/explorar'); return; }
     setAntesDeBuscar(fase); setFase('buscar');
   };
 
-  const guardarNombre = async () => {
-    const limpio = nombreNuevo.trim().slice(0, 80);
-    if (!limpio) { setGlobal('Escribe tu nombre'); return; }
-    setGlobal(''); setCargando(true);
-    const { error } = await supabasePortal.auth.updateUser({ data: { full_name: limpio } });
-    setCargando(false);
-    if (error) { setGlobal('No hemos podido guardar tu nombre. Inténtalo de nuevo.'); return; }
-    void cargarEstudios();
-  };
+  if (fase === 'puerta' && capa) return <AccesoNuevo alEntrar={() => void cargarEstudios()} retenerRef={retenerRef} />;
 
   if (fase === 'bienvenida') {
     return <Bienvenida onRegistro={() => { setQuiere('registro'); setFase('puerta'); }} onEntrar={() => { setQuiere('entrar'); setFase('puerta'); }} />;
@@ -340,7 +336,7 @@ export default function EntradaApp() {
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--background)', padding: 'calc(28px + var(--safe-top, 0px)) 22px calc(28px + var(--safe-bottom, 0px))' }}>
       <div style={{ maxWidth: 440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {(fase === 'cargando' || fase === 'perfil' || fase === 'puerta' || fase === 'elegir' || fase === 'sede' || fase === 'sin-estudios' || fase === 'error') && (
+        {(fase === 'cargando' || fase === 'puerta' || fase === 'elegir' || fase === 'sede' || fase === 'sin-estudios' || fase === 'error') && (
           <div style={{ display: 'flex', justifyContent: 'center', padding: fase === 'puerta' ? '18px 0 14px' : '4px 0' }}>
             {/* Nada hasta saber de qué app es: sin esto, en la de un estudio parpadearía el logo de Tentare. */}
             {fijo.listo && (fijo.app
@@ -479,18 +475,6 @@ export default function EntradaApp() {
             alSalir={() => salir('bienvenida')}
             entrarHref="/app"
           />
-        )}
-
-        {fase === 'perfil' && (
-          <form onSubmit={(e) => { e.preventDefault(); void guardarNombre(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
-            <div>
-              <h1 className="t-h1">Completa tu perfil</h1>
-              <p className="t-meta" style={{ marginTop: 4 }}>¿Cómo te llamas? Es como te saludaremos.</p>
-            </div>
-            {global && <div role="alert" className="note note--danger">{global}</div>}
-            <Input label="Nombre y apellidos" autoComplete="name" value={nombreNuevo} onChange={(e) => setNombreNuevo(e.target.value)} autoFocus />
-            <Button type="submit" full loading={cargando}>Continuar</Button>
-          </form>
         )}
 
         {fase === 'elegir' && (

@@ -157,4 +157,22 @@ test.describe('Alta de cliente con el código del correo', () => {
     await expect(page).toHaveURL(/\/acceso\/registro\?firma=1/, { timeout: 30_000 });
     expect(c.intentos).toEqual([CODIGO_BUENO]);
   });
+
+  test('quien toca una clase sin cuenta (app Tentare) se une y acaba en ESA clase', async ({ page }) => {
+    const c = await montar(page);
+    const clase = fixtureSociaLista().sesiones[0].id;
+    // El enlace de la ficha de Buscar: la guardia manda a entrar recordando la clase.
+    await page.goto(`${base}/reservar/${clase}`, { waitUntil: 'domcontentloaded' });
+    await expect(page).toHaveURL(/\/acceso\/login\?next=/, { timeout: 60_000 });
+    const codigo = page.getByTestId('codigo-correo');
+    await expect(async () => {
+      await page.getByLabel('Tu correo').fill('nueva@example.com');
+      await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+      await expect(codigo).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await codigo.fill(CODIGO_BUENO);
+    await rellenarTusDatos(page);
+    await expect.poll(() => c.fichas.length, { timeout: 30_000 }).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`/reservar/${clase}$`), { timeout: 30_000 });
+  });
 });

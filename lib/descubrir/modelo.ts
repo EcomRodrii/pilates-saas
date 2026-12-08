@@ -40,6 +40,11 @@ export interface EstudioDescubrir {
   /** Las dos primeras cifras del código postal, o `null` si no se sabe dónde está. */
   provincia: string | null;
   color: string | null;
+  icono?: string;
+  /** Para situarlo en el mapa: su dirección y, si las tiene guardadas, sus coordenadas. */
+  direccion?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   /** Solo una foto SUYA; sin ella, la pantalla pinta su color. */
   foto: string | null;
   disciplinas: Disciplina[];
@@ -165,6 +170,7 @@ export interface FichaEstudio {
     descripcion: string | null;
     ciudad: string | null;
     color: string | null;
+    icono?: string;
     foto: string | null;
   };
   clases: ClaseFicha[];

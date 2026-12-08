@@ -2070,6 +2070,21 @@ filas de 30 px pegadas, ⌘B / Ctrl B para plegar, tarjeta de vistas o rótulo a
   es una sola para las dos). No es un menú aparte ni el panel: no volver a proponerlo. Usa la sesión del panel (RLS) y no lleva
   ninguna pantalla de pago (Apple).
 
+## La capa global de la app Tentare (8-dic-2026)
+
+**Un solo camino** (decisión del fundador: «ni registrarse, ni entrar, ni buscar… todo es un caos»): `/app` (bienvenida,
+iniciar sesión y crear cuenta CON contraseña, y código, según su maqueta: `components/app-entrada/AccesoNuevo.tsx`; el código
+sigue siendo la salida de quien no tiene contraseña) → su estudio si es uno, o `/app/inicio` → `/app/buscar` (campo y lista) → `/app/buscar/<slug>` → tocar una
+clase la abre en `/portal/<slug>`, que pide entrar o unirse y vuelve a ella. Apagado de serie:
+`NEXT_PUBLIC_APP_CAPA_GLOBAL=on`, o `/app?nueva=1` en un móvil para probarlo (`lib/app-nativa/capa-global.ts`).
+Al encenderlo para todos se borran la bienvenida, `/app/descubrir` y `/app/estudio/<slug>`; no añadas nada en ellas.
+Sin ningún estudio, tras el código del correo va `/app/codigo` (código del estudio, buscarlo o escanear su QR; «No tengo
+estudio» → Buscar). El código sale del id (`codigo-estudio.ts`, sin columna; no se puede cambiar) y el panel solo lo enseña
+con el interruptor en `on`. Buscar lleva el mapa de Apple (MapKit JS) solo con `NEXT_PUBLIC_MAPKIT_TOKEN` (token restringido
+al dominio, lo crea el fundador); las direcciones se sitúan en el móvil, sin escribir en la BD.
+**Estilo:** blanco, fotos grandes y listas; sin cajas con borde, ilustraciones ni degradados (rechazó unas maquetas «muy IA»
+y, después, la versión de solo listas: «muy básico»). Un estudio solo enseña SU foto como portada; sin ella, su color.
+
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 
 El "Tentare Brain" es `lib/decision/`, que ya existe y corre dos veces al día

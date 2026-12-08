@@ -699,6 +699,7 @@ export function EditorAparienciaApp() {
               detalle="Cómo se instala la app de tu estudio y cómo hacérselo llegar a tus clientes."
             >
               <AppEnElMovil
+                studioId={studio.id}
                 nombre={studio.nombre}
                 slug={studio.slug}
                 // El color del icono real (el manifest de su app) es el del tema publicado, no la

@@ -1,0 +1,310 @@
+import { test, expect, type Page } from '@playwright/test';
+import { tokenDeSesion } from './enlace-de-correo';
+
+// El camino nuevo de la app Tentare (puerta, Inicio, Buscar, ficha y Cuenta). Se enciende en el
+// móvil con `/app?nueva=1`; aquí, con la marca que eso deja guardada.
+// Con CAPTURAS=<carpeta> guarda además las pantallas. Datos inventados.
+
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+test.describe.configure({ timeout: 120_000 });
+
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
+const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
+const USUARIO = { id: 'auth-lucia', email: 'lucia@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' };
+const estudio = (slug: string, nombre: string, color: string) =>
+  ({ slug, nombre, como: 'alumna', ciudad: 'Madrid', color, icono: `/icono-estudio?inicial=${nombre[0]}&color=${encodeURIComponent(color)}&size=192` });
+const enDias = (d: number) => { const t = new Date(Date.now() + d * 86_400_000); t.setUTCHours(17, 0, 0, 0); return t.toISOString(); };
+
+const encender = (page: Page) => page.addInitScript(() => { if (localStorage.getItem('tentare:capa-global') === null) localStorage.setItem('tentare:capa-global', '1'); });
+
+const DATOS = {
+  nombre: 'Lucía',
+  estudios: [estudio('alba-pilates', 'Alba', '#3d4a36'), estudio('nucleo-reformer', 'Núcleo', '#7a4b3a')],
+  propias: [{ slug: 'estudio-propio', nombre: 'Sala Lucía', ciudad: 'Madrid', icono: '/icono-estudio?inicial=S&color=%232f3f55&size=192' }],
+  proximas: [
+    { slug: 'alba-pilates', inicio: enDias(2), clase: 'Reformer', instructora: 'Marta' },
+    { slug: 'nucleo-reformer', inicio: enDias(4), clase: 'Mat Pilates', instructora: null },
+  ],
+};
+
+async function montar(page: Page, responder: () => { status: number; body: unknown }) {
+  await encender(page);
+  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(USUARIO)));
+  await page.addInitScript(([token, usuario]) => {
+    localStorage.setItem('sb-portal-auth', JSON.stringify({
+      access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999, user: usuario,
+    }));
+  }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
+  const n = { pedidas: 0 };
+  await page.route('**/api/app/mis-estudios*', (r) => { n.pedidas++; const x = responder(); return r.fulfill(json(x.body, x.status)); });
+  return n;
+}
+
+const captura = (page: Page, nombre: string) =>
+  process.env.CAPTURAS ? page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` }) : Promise.resolve();
+
+test('con varios estudios, /app lleva a Inicio: sus estudios, sus clases y Cuenta', async ({ page }) => {
+  const n = await montar(page, () => ({ status: 200, body: DATOS }));
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  await expect(page.locator('[data-estudio]')).toHaveCount(2, { timeout: 60_000 });
+  await expect(page.locator('[data-proxima]')).toHaveCount(2);
+  await expect(page.locator('[data-proxima]').first()).toContainText('Reformer');
+  await expect(page.locator('[data-proxima]').first()).toHaveAttribute('href', '/portal/alba-pilates/mis-reservas');
+  await expect(page.locator('[data-propio]')).toContainText('Sala Lucía');
+  await captura(page, 'inicio');
+
+  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cuenta' }).click();
+  await expect(page.getByRole('heading', { name: 'Cuenta' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('lucia@example.com')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: 'Administrar mi estudio' })).toBeVisible();
+  // Borrar la cuenta sigue a mano (lo exige Apple) y no se puede sin escribir la palabra.
+  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeDisabled();
+  await captura(page, 'cuenta');
+  expect(n.pedidas).toBeGreaterThan(0);
+});
+
+test('con un solo estudio y sin administrar ninguno, entra directa como siempre', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: { ...DATOS, estudios: [DATOS.estudios[0]], propias: [] } }));
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/portal\/alba-pilates/, { timeout: 60_000 });
+});
+
+test('sin estudios ni clases: lo dice en una línea y ofrece buscar', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: { nombre: null, estudios: [], propias: [], proximas: [] } }));
+  await page.goto('/app/inicio');
+  await expect(page.getByText('Aún no vas a ningún estudio con esta cuenta.', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('link', { name: 'Buscar' }).first()).toHaveAttribute('href', '/app/buscar');
+  await captura(page, 'sin-estudios');
+});
+
+test('apagada con ?nueva=0, Inicio devuelve a la lista de siempre', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: { estudios: DATOS.estudios, nombre: 'Lucía' } }));
+  await page.goto('/app/inicio?nueva=0');
+  await expect(page).toHaveURL(/\/app\?elegir=1$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 60_000 });
+});
+
+test('si el servidor falla, no se queda cargando ni enseña nada inventado', async ({ page }) => {
+  let falla = true;
+  const n = await montar(page, () => (falla ? { status: 500, body: { error: 'x' } } : { status: 200, body: DATOS }));
+  await page.goto('/app/inicio');
+  await expect(page.locator('.gl [role="alert"]')).toContainText('No hemos podido cargarlo', { timeout: 60_000 });
+  await expect(page.locator('[data-estudio]')).toHaveCount(0);
+  falla = false;
+  await page.getByRole('button', { name: 'Reintentar' }).click();
+  await expect(page.locator('[data-estudio]')).toHaveCount(2, { timeout: 60_000 });
+  expect(n.pedidas).toBeGreaterThan(1);
+});
+
+const CLASE = (id: string, dias: number, libres: number) => ({
+  id, inicio: enDias(dias), fin: enDias(dias), nombre: 'Reformer', foto: null, nivel: null, descripcion: null,
+  instructora: 'Marta', instructoraFoto: null, sala: null, aforo: 8, libres, precio: null, abreEl: null,
+});
+const icono = (n: string, c: string) => `/icono-estudio?inicial=${n}&color=${encodeURIComponent(c)}&size=192`;
+const ESTUDIOS = [
+  { slug: 'alba-pilates', nombre: 'Alba Pilates', ciudad: 'Madrid', provincia: '28', color: '#3d4a36', icono: icono('A', '#3d4a36'), foto: null, disciplinas: [], clases: [{ id: 'ses-1', inicio: enDias(1), nombre: 'Reformer', disciplina: 'reformer', libres: 3 }] },
+  { slug: 'nucleo-reformer', nombre: 'Núcleo Reformer', ciudad: 'Bilbao', provincia: '48', color: '#7a4b3a', icono: icono('N', '#7a4b3a'), foto: null, disciplinas: [], clases: [] },
+];
+
+test('sin cuenta: desde la bienvenida a buscar, la ficha y la clase', async ({ page }) => {
+  await encender(page);
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
+  await page.route('**/api/public/app/descubrir/alba-pilates', (r) => r.fulfill(json({
+    estudio: { slug: 'alba-pilates', nombre: 'Alba Pilates', direccion: 'Calle Mayor 1', descripcion: null, ciudad: 'Madrid', color: '#3d4a36', icono: icono('A', '#3d4a36'), foto: null },
+    clases: [CLASE('ses-1', 1, 3), CLASE('ses-2', 2, 0)],
+  })));
+  await page.goto('/app');
+  await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
+  await captura(page, 'bienvenida');
+  await page.getByRole('link', { name: 'Ver estudios sin cuenta' }).click();
+  await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
+  await captura(page, 'buscar');
+  await page.getByLabel('Estudio o ciudad').fill('madrid');
+  await expect(page.locator('[data-resultado]')).toHaveCount(1);
+
+  await page.locator('[data-resultado="alba-pilates"]').click();
+  await expect(page.getByRole('heading', { name: 'Alba Pilates' })).toBeVisible({ timeout: 60_000 });
+  // Un día cada vez.
+  await expect(page.locator('[data-dia]')).toHaveCount(2);
+  await expect(page.locator('[data-clase]')).toHaveCount(1);
+  await expect(page.locator('[data-clase="ses-1"]')).toHaveAttribute('href', '/portal/alba-pilates/reservar/ses-1');
+  await expect(page.locator('[data-clase="ses-1"]')).toContainText('Reservar');
+  await captura(page, 'ficha');
+  await page.locator('[data-dia]').nth(1).click();
+  await expect(page.locator('[data-clase="ses-2"]')).toContainText('Completa');
+});
+
+/** Abre la entrada sin sesión, con gotrue y el código de mentira. */
+async function sinSesion(page: Page) {
+  await encender(page);
+  const n = { alta: [] as Record<string, unknown>[], clave: 0, otp: [] as Record<string, unknown>[], codigos: [] as string[], nuevaClave: [] as string[] };
+  const usuario = { ...USUARIO, identities: [{ id: '1' }] };
+  const cors = (body: unknown, status = 200) => json(body, status);
+  const opciones = (r: import('@playwright/test').Route) => r.request().method() === 'OPTIONS';
+  await page.route('**/auth/v1/signup*', (r) => {
+    if (opciones(r)) return r.fulfill({ status: 204, headers: CORS });
+    n.alta.push(r.request().postDataJSON()); return r.fulfill(cors(usuario));
+  });
+  await page.route('**/auth/v1/otp*', (r) => {
+    if (opciones(r)) return r.fulfill({ status: 204, headers: CORS });
+    n.otp.push(r.request().postDataJSON()); return r.fulfill(cors({}));
+  });
+  await page.route('**/auth/v1/token*', (r) => {
+    if (opciones(r)) return r.fulfill({ status: 204, headers: CORS });
+    n.clave++; return r.fulfill(cors({ error: 'invalid_grant', error_description: 'Invalid login credentials' }, 400));
+  });
+  await page.route('**/auth/v1/user*', (r) => {
+    if (opciones(r)) return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() === 'PUT') n.nuevaClave.push((r.request().postDataJSON() as { password: string }).password);
+    return r.fulfill(cors(usuario));
+  });
+  await page.route('**/api/app/cuenta-revision', (r) => r.fulfill(cors({ contrasena: false })));
+  await page.route('**/api/auth/otp/verificar', (r) => {
+    n.codigos.push((r.request().postDataJSON() as { token: string }).token);
+    return r.fulfill(cors({ ok: true, session: { access_token: tokenDeSesion('auth-lucia'), refresh_token: 'e2e-refresh' } }));
+  });
+  await page.route('**/api/app/mis-estudios*', (r) => r.fulfill(cors(DATOS)));
+  await page.goto('/app');
+  await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
+  return n;
+}
+
+test('crear cuenta: valida, verifica el email con el código y entra', async ({ page }) => {
+  const n = await sinSesion(page);
+  await page.getByRole('button', { name: 'Registrarse' }).click();
+  await page.getByLabel('Nombre').fill('Lucía Pérez');
+  await page.getByLabel('Email').fill('lucia@example.com');
+  await page.getByLabel('Contraseña', { exact: true }).fill('sololetras');
+  await captura(page, 'crear');
+  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
+  await expect(page.locator('.acc-error')).toContainText('una letra y un número');
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave1234');
+  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
+  await expect(page.locator('.acc-error')).toContainText('Marca que aceptas');
+  expect(n.alta).toHaveLength(0);
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
+
+  await expect(page.getByRole('heading', { name: 'Verifica tu email' })).toBeVisible();
+  expect(n.alta).toHaveLength(1);
+  expect(n.alta[0]).toMatchObject({ email: 'lucia@example.com', data: { full_name: 'Lucía Pérez' } });
+  await expect(page.getByRole('button', { name: 'Verificar email' })).toBeDisabled();
+  await captura(page, 'verifica');
+  await page.getByTestId('codigo-correo').fill('482913');
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(n.codigos).toEqual(['482913']);
+});
+
+test('iniciar sesión con la contraseña mal lo dice y no entra', async ({ page }) => {
+  const n = await sinSesion(page);
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await captura(page, 'entrar');
+  await page.getByLabel('Email').fill('lucia@example.com');
+  await page.getByLabel('Contraseña', { exact: true }).fill('equivocada1');
+  await page.getByRole('button', { name: 'Iniciar sesión', exact: true }).click();
+  await expect(page.locator('.acc-error')).toBeVisible();
+  expect(n.clave).toBeGreaterThan(0);
+  await expect(page).toHaveURL(/\/app$/);
+});
+
+test('contraseña olvidada: código, contraseña nueva y entra', async ({ page }) => {
+  const n = await sinSesion(page);
+  await page.getByRole('button', { name: 'Iniciar sesión' }).click();
+  await page.getByLabel('Email').fill('lucia@example.com');
+  await page.getByRole('button', { name: '¿Has olvidado la contraseña?' }).click();
+  await page.getByTestId('codigo-correo').fill('482913');
+  // La sesión ya está abierta, pero no la saca de aquí hasta elegirla.
+  await expect(page.getByRole('heading', { name: 'Nueva contraseña' })).toBeVisible();
+  // Entrar sin contraseña no crea cuentas.
+  expect(n.otp[0]).toMatchObject({ create_user: false });
+  await page.getByLabel('Contraseña nueva').fill('otraclave9');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(n.nuevaClave).toEqual(['otraclave9']);
+});
+
+const NINGUNO = { nombre: null, estudios: [], propias: [], proximas: [] };
+
+test('sin ningún estudio pregunta el código; con uno que no existe lo dice, con el bueno entra en ese estudio', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  const pedidos: string[] = [];
+  await page.route('**/api/public/app/codigo*', (r) => {
+    const c = new URL(r.request().url()).searchParams.get('c')!;
+    pedidos.push(c);
+    return r.fulfill(c === 'ABC234'
+      ? json({ estudio: { slug: 'alba-pilates', nombre: 'Alba Pilates', ciudad: 'Madrid', icono: '' } })
+      : json({ error: 'Ese código no es de ningún estudio.' }, 404));
+  });
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: '¿Tienes un código de tu estudio?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
+  await captura(page, 'codigo');
+  await page.getByLabel('Código de tu estudio').fill('zzz999');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.locator('.gl-fallo')).toContainText('no es de ningún estudio');
+  await page.getByLabel('Código de tu estudio').fill('abc-234');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  // Aún no es suyo: a darse de alta en él.
+  await expect(page).toHaveURL(/\/portal\/alba-pilates\/acceso\/registro/, { timeout: 60_000 });
+  expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
+});
+
+test('buscar el estudio por nombre desde la pantalla del código', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.route('**/api/public/app/estudios*', (r) => r.fulfill(json({ estudios: [{ slug: 'nucleo-reformer', nombre: 'Núcleo Reformer', ciudad: 'Bilbao', icono: '' }] })));
+  await page.goto('/app/codigo');
+  await page.getByRole('button', { name: 'Buscar mi estudio' }).click();
+  await page.getByLabel('Nombre del estudio').fill('nucleo');
+  await expect(page.locator('[data-resultado="nucleo-reformer"]')).toBeVisible({ timeout: 60_000 });
+  await captura(page, 'codigo-buscar');
+  await page.locator('[data-resultado="nucleo-reformer"]').click();
+  await expect(page).toHaveURL(/\/portal\/nucleo-reformer\/acceso\/registro/, { timeout: 60_000 });
+});
+
+test('«No tengo estudio» va a los estudios y no vuelve a preguntar', async ({ page }) => {
+  const n = await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'No tengo estudio' }).click();
+  await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });
+  expect(n.pedidas).toBeGreaterThan(1);
+});
+
+// Con NEXT_PUBLIC_MAPKIT_TOKEN en el arranque. El MapKit es de mentira: comprueba lo que le pedimos, no cómo se ve.
+test('mapa: un pin por estudio situado, tocarlo lo enseña y «Cerca de mí» ordena', async ({ page, context }) => {
+  test.skip(!process.env.NEXT_PUBLIC_MAPKIT_TOKEN, 'sin token de mapa');
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 43.263, longitude: -2.935 });
+  await encender(page);
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({
+    estudios: ESTUDIOS.map((e, i) => (i === 0 ? { ...e, lat: 40.4168, lng: -3.7038 } : { ...e, direccion: 'Gran Vía 1' })),
+  })));
+  await page.route('https://cdn.apple-mapkit.com/**', (r) => r.fulfill({
+    contentType: 'application/javascript', headers: CORS,
+    body: `
+      const escuchas = {}; let anotaciones = [];
+      window.mapkit = {
+        Map: class { constructor(el) { this.el = el; } get annotations() { return anotaciones; }
+          addAnnotations(a) { anotaciones = a; this.el.innerHTML = ''; a.forEach((x) => { const b = document.createElement('button'); b.textContent = x.title; b.dataset.pin = x.data.slug; b.onclick = () => escuchas.select({ annotation: x }); this.el.appendChild(b); }); }
+          removeAnnotations() { anotaciones = []; } showItems() {} addEventListener(t, f) { escuchas[t] = f; } destroy() {} },
+        Coordinate: class { constructor(a, b) { this.latitude = a; this.longitude = b; } },
+        MarkerAnnotation: class { constructor(c, o) { Object.assign(this, o); } },
+        Padding: class {},
+        Geocoder: class { lookup(s, cb) { cb(null, { results: [{ coordinate: { latitude: 43.26, longitude: -2.93 } }] }); } },
+      };
+      window.tentareMapKit();`,
+  }));
+  await page.goto('/app/buscar');
+  await expect(page.locator('[data-pin]')).toHaveCount(2, { timeout: 60_000 });
+  await page.locator('[data-pin="nucleo-reformer"]').click();
+  await expect(page.locator('[data-elegido="nucleo-reformer"]')).toContainText('Gran Vía 1');
+  await page.getByRole('button', { name: 'Cerca de mí' }).click();
+  await expect(page.locator('li [data-resultado]').first()).toHaveAttribute('data-resultado', 'nucleo-reformer');
+  await expect(page.locator('li [data-resultado]').first()).toContainText('m');
+});

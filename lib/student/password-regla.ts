@@ -26,3 +26,10 @@ export function motivoPasswordInvalida(nueva: string, repetida: string, actual: 
   }
   return null;
 }
+
+/** La regla que dice la pantalla al crear la cuenta en la app, o `null` si vale. */
+export function motivoClaveDeAlta(clave: string): string | null {
+  return clave.length >= MINIMO_PASSWORD && /\p{L}/u.test(clave) && /\d/.test(clave)
+    ? null
+    : `La contraseña necesita ${MINIMO_PASSWORD} caracteres, con una letra y un número.`;
+}
