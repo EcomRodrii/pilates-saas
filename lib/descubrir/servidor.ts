@@ -19,12 +19,12 @@ const DIAS_FICHA = 14;
 /** Por estudio: de sobra para «hoy», «mañana» y las horas de la tarjeta. */
 const TOPE_CLASES = 40;
 
-const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion';
+const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion, lat, lng';
 
 interface FilaEstudio {
   id: string; slug: string; nombre: string | null; direccion: string | null; ciudad: string | null;
   codigo_postal: string | null; logo_url: string | null; color_primario: string | null; imagen_bienvenida_url: string | null;
-  descripcion: string | null;
+  descripcion: string | null; lat: number | null; lng: number | null;
 }
 
 function admin() {
@@ -33,10 +33,10 @@ function admin() {
   return a;
 }
 
-/** Su color, o `null` si no ha elegido ninguno: el oliva de fábrica es la marca antigua de Tentare, no la suya. */
-async function colorDe(e: FilaEstudio): Promise<string | null> {
-  const { color } = await marcaDelEstudio(e);
-  return color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color;
+/** Su icono y su color; `null` si no ha elegido ninguno: el oliva de fábrica es la marca antigua de Tentare, no la suya. */
+async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string | null }> {
+  const { icono, color } = await marcaDelEstudio({ ...e, nombre: e.nombre ?? e.slug });
+  return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
 /** Los estudios que pueden salir. `slug` = solo ese. */
@@ -100,7 +100,10 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
       slug: e.slug,
       nombre: e.nombre ?? e.slug,
       ...lugarDe(e.codigo_postal, e.ciudad),
-      color: await colorDe(e),
+      ...await marcaDe(e),
+      direccion: e.direccion,
+      lat: e.lat,
+      lng: e.lng,
       foto: fotoPropia(e.imagen_bienvenida_url, ...susTipos.map((t) => t.foto_url)),
       disciplinas: [...new Set(susTipos.map((t) => disciplinaDe(t.nombre)).filter((d): d is Disciplina => d !== null))],
       clases,
@@ -137,7 +140,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       direccion: e.direccion,
       descripcion: e.descripcion?.trim() || null,
       ciudad: lugarDe(e.codigo_postal, e.ciudad).ciudad,
-      color: await colorDe(e),
+      ...await marcaDe(e),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({

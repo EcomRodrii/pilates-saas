@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { MINUTOS_CADUCIDAD_CODIGO } from '@/lib/student/entrada-codigo';
@@ -85,12 +85,17 @@ function Verificar() {
    * `?next=`: sin esa comprobación, cualquiera que pueda escribir en el
    * `sessionStorage` de la pestaña convierte esta pantalla en un redirector
    * abierto.
+   *
+   * ⚠️ Se pide DOS veces al dar de alta (el `refrescar()` de `firmarAlta` vuelve a
+   * disparar el efecto): lo leído se recuerda, o la segunda la mandaba al inicio.
    */
+  const destino = useRef<string | null>(null);
   const destinoTrasEntrar = () => {
+    if (destino.current) return destino.current;
     try {
       const n = sessionStorage.getItem(`st_next_${slug}`);
       sessionStorage.removeItem(`st_next_${slug}`);
-      return n && n.startsWith(href() + '/') ? n : href();
+      return (destino.current = n && n.startsWith(href() + '/') ? n : href());
     } catch {
       return href();
     }
