@@ -228,3 +228,10 @@ test('el calendario incrustado pinta el aviso de la página, sin calendario ni e
   // El mismo texto que la pantalla de /reservar y la app.
   assert.ok(fuente('components/publico/pagina-oculta.tsx').includes('{AVISO_PAGINA_OCULTA}'));
 });
+
+test('un estudio en pausa por abandono no reserva ni cobra; escribirle sí', () => {
+  const gate = fuente('lib/publico/pagina-cerrada-peticion.ts');
+  assert.ok(gate.includes('!opciones.aunEnPausa && (await estudiosEnPausa(admin, studioId)).has(studioId)'));
+  assert.ok(fuente('app/api/public/contacto/route.ts').includes('{ aunEnPausa: true }'));
+  assert.ok(fuente('lib/descubrir/servidor.ts').includes('await estudiosEnPausa('));
+});

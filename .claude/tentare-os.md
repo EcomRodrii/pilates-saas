@@ -2071,6 +2071,13 @@ filas de 30 px pegadas, ⌘B / Ctrl B para plegar, tarjeta de vistas o rótulo a
   es una sola para las dos). No es un menú aparte ni el panel: no volver a proponerlo. Usa la sesión del panel (RLS) y no lleva
   ninguna pantalla de pago (Apple).
 
+## Estudio en pausa por abandono (8-dic-2026, decisión del fundador)
+
+Si nadie del equipo entra en 30 días, el estudio sale del buscador y no acepta reservas ni compras públicas; vuelve solo
+cuando alguien entra. Aviso por correo a los 21. Quien paga y las demos, nunca; la actividad de alumnas no cuenta. La regla
+vive en `estudios_en_pausa()` y la aplica la puerta de siempre (`paginaCerradaParaPeticion`). Escribir al estudio y pagar
+un recibo que se debe siguen abiertos. ⚠️ Un panel cerrado por el límite gratis NO pausa a sus alumnas (decisión del 16-oct).
+
 ## La capa global de la app Tentare (8-dic-2026)
 
 **Un solo camino** (decisión del fundador: «ni registrarse, ni entrar, ni buscar… todo es un caos»): `/app` (bienvenida,

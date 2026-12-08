@@ -4407,6 +4407,8 @@ export interface RowEstudioMarcasUso {
   app_dia: string | null;
   panel_origen: string | null;
   actualizado_en: string;
+  // migr 20261208123324.
+  pausa_avisada_dia: string | null;
 }
 
 export interface RowEstudioSituacionDiaria {
@@ -12396,6 +12398,7 @@ export type EstudioMarcasUsoInsert = {
   app_dia?: string | null | null;
   panel_origen?: string | null | null;
   actualizado_en?: string | null;
+  pausa_avisada_dia?: string | null | null;
 }
 
 export type EstudioMarcasUsoUpdate = {
@@ -12404,6 +12407,7 @@ export type EstudioMarcasUsoUpdate = {
   app_dia?: string | null | null;
   panel_origen?: string | null | null;
   actualizado_en?: string | null;
+  pausa_avisada_dia?: string | null | null;
 }
 
 export type EstudioSituacionDiariaInsert = {

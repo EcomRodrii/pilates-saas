@@ -2,8 +2,9 @@ import 'server-only';
 // Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
 // sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
 // un estudio de demostración, con la página pública oculta, que haya quitado «Salir en la app» o sin
-// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`).
+// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`). Tampoco uno en pausa por abandono.
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { estudiosEnPausa } from '@/lib/publico/estudio-en-pausa';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
@@ -13,6 +14,7 @@ import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
+import { tarifasPublicas } from './ficha-google';
 import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
@@ -61,7 +63,9 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  const pausados = await estudiosEnPausa(admin());
   return ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => !pausados.has(e.id))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
 }
 
@@ -72,7 +76,8 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
 async function estudiosConocidos(ids: string[]): Promise<FilaEstudio[]> {
   const { data, error } = await sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ids);
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
-  return (data ?? []) as unknown as FilaEstudio[];
+  const pausados = await estudiosEnPausa(admin());
+  return ((data ?? []) as unknown as FilaEstudio[]).filter((e) => !pausados.has(e.id));
 }
 
 /** El id de un estudio que puede salir en la app, o `null`. */
@@ -115,6 +120,21 @@ export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[
     console.error('[descubrir:novedades]', err);
     return [];
   }
+}
+
+export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null }
+
+/** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
+export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
+  const estudios = await estudiosPublicos(undefined, ahora);
+  return Promise.all(estudios.map(async (e) => ({
+    slug: e.slug,
+    nombre: e.nombre ?? e.slug,
+    ...lugarDe(e.codigo_postal, e.ciudad),
+    direccion: e.direccion,
+    foto: fotoPropia(e.imagen_bienvenida_url),
+    color: (await marcaDe(e)).color,
+  })));
 }
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
@@ -199,6 +219,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
   });
   return {
     novedades: await novedadesDe([e.id], 5),
+    tarifas: tarifasPublicas(datos.planesTarifa),
     estudio: {
       slug: e.slug,
       nombre: e.nombre ?? e.slug,
