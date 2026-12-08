@@ -308,3 +308,39 @@ test('mapa: un pin por estudio situado, tocarlo lo enseña y «Cerca de mí» or
   await expect(page.locator('li [data-resultado]').first()).toHaveAttribute('data-resultado', 'nucleo-reformer');
   await expect(page.locator('li [data-resultado]').first()).toContainText('m');
 });
+
+test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servidor dice que sí', async ({ page }) => {
+  const novedad = {
+    id: 'post-1', slug: 'alba-pilates', estudio: 'Alba', color: '#3d4a36', icono: '/icono-estudio?inicial=A&color=%233d4a36&size=192',
+    texto: 'Abrimos un grupo de reformer los sábados por la mañana.', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp',
+    fecha: enDias(-1), evento: null,
+  };
+  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }));
+  let falla = true;
+  const escrituras: string[] = [];
+  await page.route('**/api/app/seguir', (r) => {
+    const m = r.request().method();
+    if (m === 'GET') return r.fulfill(json({ slugs: [] }));
+    escrituras.push(m);
+    return r.fulfill(falla ? json({ error: 'no' }, 500) : json({ siguiendo: true }));
+  });
+  await page.route('**/api/public/app/descubrir/alba-pilates', (r) => r.fulfill(json({
+    estudio: { slug: 'alba-pilates', nombre: 'Alba', direccion: 'Calle de la Prueba 1', descripcion: 'Reformer y suelo en grupos pequeños.', ciudad: 'Madrid', color: '#3d4a36', icono: novedad.icono, foto: novedad.imagen },
+    clases: [], novedades: [novedad],
+  })));
+  await page.goto('/app/inicio');
+  await expect(page.locator('[data-novedad]')).toContainText('grupo de reformer', { timeout: 60_000 });
+  await page.locator('[data-novedad]').scrollIntoViewIfNeeded();
+  await captura(page, 'inicio-novedades');
+
+  await page.locator('[data-novedad] a').click();
+  const seguir = page.getByRole('button', { name: 'Seguir' });
+  await seguir.click({ timeout: 60_000 });
+  await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
+  await expect(seguir).toHaveAttribute('aria-pressed', 'false');
+  falla = false;
+  await seguir.click();
+  await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
+  expect(escrituras).toEqual(['PUT', 'PUT']);
+  await captura(page, 'ficha-siguiendo');
+});

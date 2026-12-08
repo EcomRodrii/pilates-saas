@@ -15,7 +15,7 @@ import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
 import { tarifasPublicas } from './ficha-google';
-import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio } from './modelo';
+import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
@@ -42,19 +42,23 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
   return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
-/** Los estudios que pueden salir. `slug` = solo ese. */
+/** Lo que nunca sale: sin dirección web, página oculta, de demostración o quitado de la app. */
+function sinLosOcultos<Q>(consulta: Q): Q {
+  // El tipo del constructor de supabase-js es demasiado hondo para un genérico: se estrecha a lo que se usa.
+  const q = consulta as unknown as { not(col: string, op: string, v: unknown): typeof q };
+  return q.not('slug', 'is', null).not('pagina_publica_oculta', 'is', true)
+    .not('es_demo', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
+}
+
+/** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
 async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<FilaEstudio[]> {
   // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
-  let q = admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`)
+  let q = sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`))
     .eq('instructores.activo', true)
     .gt('sesiones.inicio', ahora.toISOString())
     .not('sesiones.cancelada', 'is', true)
     .limit(1, { referencedTable: 'instructores' })
     .limit(1, { referencedTable: 'sesiones' })
-    .not('slug', 'is', null)
-    .not('pagina_publica_oculta', 'is', true)
-    .not('es_demo', 'is', true)
-    .not('visible_en_app', 'is', false)
     .order('id').limit(1000);
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
@@ -63,6 +67,59 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
   return ((data ?? []) as unknown as FilaEstudio[])
     .filter((e) => !pausados.has(e.id))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+}
+
+/**
+ * Esos estudios, para quien ya va a ellos o los sigue. Sin exigir clases por delante: un estudio
+ * cerrado por vacaciones sigue pudiendo contar cuándo vuelve.
+ */
+async function estudiosConocidos(ids: string[]): Promise<FilaEstudio[]> {
+  const { data, error } = await sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ids);
+  if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  const pausados = await estudiosEnPausa(admin());
+  return ((data ?? []) as unknown as FilaEstudio[]).filter((e) => !pausados.has(e.id));
+}
+
+/** El id de un estudio que puede salir en la app, o `null`. */
+export async function estudioVisible(slug: string): Promise<string | null> {
+  return (await estudiosPublicos(slug))[0]?.id ?? null;
+}
+
+/**
+ * Lo que esos estudios han sacado fuera. Si no se puede leer (o la columna aún no existe),
+ * ninguna: las novedades nunca tumban la pantalla que las enseña.
+ */
+export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[]> {
+  if (!ids.length) return [];
+  try {
+    const visibles = new Map((await estudiosConocidos(ids)).map((e) => [e.id, e]));
+    if (!visibles.size) return [];
+    const { data, error } = await admin().from('posts_comunidad')
+      .select('id, studio_id, texto, imagen_url, creado_en, tipo, evento_fecha, evento_lugar')
+      .in('studio_id', [...visibles.keys()])
+      // Las dos condiciones, aunque la base ya apaga la primera si no es para todas.
+      .eq('visible_fuera', true).eq('audiencia', 'TODAS')
+      .order('creado_en', { ascending: false }).limit(cuantas);
+    if (error) throw new Error(error.message);
+    const marcas = new Map(await Promise.all([...new Set((data ?? []).map((p) => p.studio_id as string))]
+      .map(async (id) => [id, await marcaDe(visibles.get(id)!)] as const)));
+    return (data ?? []).map((p) => {
+      const e = visibles.get(p.studio_id as string)!;
+      return {
+        id: p.id as string,
+        slug: e.slug,
+        estudio: e.nombre ?? e.slug,
+        ...marcas.get(e.id)!,
+        texto: p.texto as string,
+        imagen: (p.imagen_url as string | null) ?? null,
+        fecha: p.creado_en as string,
+        evento: p.tipo === 'EVENTO' && p.evento_fecha ? { fecha: p.evento_fecha as string, lugar: (p.evento_lugar as string | null) ?? null } : null,
+      };
+    });
+  } catch (err) {
+    console.error('[descubrir:novedades]', err);
+    return [];
+  }
 }
 
 export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null }
@@ -161,6 +218,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
     apertura: { dias: datos.studio.reservaAntelacionMaximaDias ?? null, hora: datos.studio.reservaAntelacionHora ?? null },
   });
   return {
+    novedades: await novedadesDe([e.id], 5),
     tarifas: tarifasPublicas(datos.planesTarifa),
     estudio: {
       slug: e.slug,

@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
+
+// El diseño nuevo dentro del estudio, pantalla a pantalla. Con CAPTURAS=<carpeta> las guarda. Datos inventados.
+
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
+test.describe.configure({ timeout: 120_000 });
+
+const PANTALLAS: Array<[string, string]> = [
+  ['ficha-clase', `/reservar/${SESION_ID}`],
+  ['pagos', '/pagos'],
+  ['recibo', '/pagos/rec-2'],
+  ['tienda', '/comprar'],
+  ['mensajes', '/mensajes'],
+  ['hilo', '/mensajes/conv-0'],
+  ['avisos', '/notificaciones'],
+  ['perfil', '/perfil'],
+  ['perfil-datos', '/perfil/datos'],
+  ['perfil-pago', '/perfil/pago'],
+  ['perfil-preferencias', '/perfil/preferencias'],
+  ['perfil-privacidad', '/perfil/privacidad'],
+  ['perfil-seguridad', '/perfil/seguridad'],
+  ['perfil-qr', '/perfil/qr'],
+];
+
+for (const [nombre, ruta] of PANTALLAS) {
+  test(`diseño nuevo · ${nombre}`, async ({ page }) => {
+    const andamiaje = await sembrarSociaCompleta(page, {
+      recibos: 3, conTarjeta: true, conversaciones: 2, relojMadrid: true,
+      avisos: [
+        { id: 'a1', title: 'Plaza confirmada', body: 'Reformer, miércoles a las 10:00.', category: 'reservas', eventType: 'reserva.confirmada' },
+        { id: 'a2', title: 'Recibo pendiente', body: 'Mensual ilimitado, 89 €.', category: 'pagos', eventType: 'pago.pendiente', leido: true },
+      ],
+    });
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    await page.goto(`/portal/${SLUG}${ruta}`);
+    await expect(page.locator('.student-app[data-capa="nueva"]')).toBeAttached({ timeout: 60_000 });
+    await expect(page.locator('main')).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    // Las interiores no repiten la cabecera del estudio; la ficha de clase abre con su foto.
+    if (nombre !== 'ficha-clase') await expect(page.locator('.shell[data-interior]')).toBeAttached();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    await page.clock.runFor(1500);
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true });
+    if (andamiaje.sinMockear().length) console.log(nombre, 'sin mockear:', andamiaje.sinMockear().join(', '));
+  });
+}

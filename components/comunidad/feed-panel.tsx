@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { SEGMENTOS_AUDIENCIA, etiquetaSegmento } from '@/lib/marketing/segmentos';
+import { Interruptor } from '@/components/ui/interruptor';
 import type { DestinatariosCampana, PostComunidad } from '@/lib/types';
 
 // ─── Paleta categórica de avatares (NO es marca: distingue personas) ────────
@@ -196,9 +197,10 @@ export type OpcionesPublicar = {
   eventoFecha: string | null;
   eventoAforo: number | null;
   eventoLugar: string | null;
+  visibleFuera?: boolean;
 };
 
-export function eventoDraftAOpts(draft: BorradorEvento): Omit<OpcionesPublicar, 'audiencia' | 'imagenUrl'> {
+export function eventoDraftAOpts(draft: BorradorEvento): Omit<OpcionesPublicar, 'audiencia' | 'imagenUrl' | 'visibleFuera'> {
   if (!draft.activo || !draft.fecha) return { tipo: 'TEXTO', eventoFecha: null, eventoAforo: null, eventoLugar: null };
   const aforo = Number(draft.aforo);
   return {
@@ -220,7 +222,7 @@ export type OpcionesEditarPost = Partial<OpcionesPublicar>;
 // Inverso de `new Date(draft.fecha).toISOString()` de `eventoDraftAOpts`: un
 // `<input type="datetime-local">` necesita hora LOCAL del navegador, no UTC
 // — `toISOString().slice(0,16)` desplazaría la hora mostrada según el huso.
-function isoADatetimeLocal(iso: string): string {
+export function isoADatetimeLocal(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -259,6 +261,8 @@ export function CompositorPost({
   const [evento, setEvento] = useState<BorradorEvento>(eventoDraftVacio());
   const [audiencia, setAudiencia] = useState<DestinatariosCampana>('TODAS');
   const [intento, setIntento] = useState(false);
+  // Fuera de su estudio, en la app Tentare. Apagado en cada publicación: es una decisión de cada vez.
+  const [fuera, setFuera] = useState(false);
   const [enfocado, setEnfocado] = useState(false);
   // ⚠️ `enfocado` NO puede ser lo que decide si se ve el bloque de audiencia:
   // el `blur` del textarea se dispara en el `mousedown` de cualquier chip, así
@@ -288,7 +292,8 @@ export function CompositorPost({
   function publicar() {
     setIntento(true);
     if (!puedePublicar) return;
-    onPublicar(texto.trim(), { ...eventoDraftAOpts(evento), audiencia, imagenUrl });
+    onPublicar(texto.trim(), { ...eventoDraftAOpts(evento), audiencia, imagenUrl, visibleFuera: fuera && audiencia === 'TODAS' });
+    setFuera(false);
     setTexto('');
     setEvento(eventoDraftVacio());
     setAudiencia('TODAS');
@@ -430,6 +435,18 @@ export function CompositorPost({
         <div className="contenido-anim mt-4 sm:ml-14">
           <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Quién lo verá</p>
           <SelectorAudiencia valor={audiencia} onChange={setAudiencia} recuento={recuentoAudiencia} />
+
+          {process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL === 'on' && audiencia === 'TODAS' && (
+            <div className="mt-4 flex items-start justify-between gap-4 border-t border-border pt-4">
+              <div className="min-w-0">
+                <p id={`${idFecha}-fuera`} className="text-[13px] font-semibold text-foreground">Que se vea también fuera</p>
+                <p id={`${idFecha}-fuera-que`} className="text-[12px] leading-relaxed text-muted-foreground">
+                  Saldrá en tu ficha de la app Tentare y a quien te siga, aunque no sea clienta. No pongas nombres ni caras sin permiso.
+                </p>
+              </div>
+              <Interruptor on={fuera} onChange={setFuera} labelledBy={`${idFecha}-fuera`} describedBy={`${idFecha}-fuera-que`} />
+            </div>
+          )}
 
           <div className="mt-4 flex items-center justify-end gap-3">
             <span className="text-[12px] text-muted-foreground">
@@ -617,7 +634,7 @@ export function PostCardPanel({
               Es lo primero que se pregunta al releer un aviso antiguo. */}
           <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-[11px] font-semibold text-muted-foreground sm:inline-flex">
             <Users size={11} aria-hidden />
-            {etiquetaSegmento(post.audiencia)}
+            {etiquetaSegmento(post.audiencia)}{post.visibleFuera && post.audiencia === 'TODAS' ? ' · también fuera' : ''}
           </span>
           {!editando && (onEditar || onBorrar || onFijar) && (
             <div className="flex shrink-0 items-center gap-0.5">

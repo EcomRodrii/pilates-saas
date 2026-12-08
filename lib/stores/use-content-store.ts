@@ -23,7 +23,7 @@ import {
   dbCrearPostComunidad,
   dbToggleLikePost,
   dbUpdatePostComunidad,
-  dbDeletePostComunidad,
+  dbDeletePostComunidad, dbOcultarFueraPost,
 } from '@/lib/supabase-data';
 
 // Exportado para que `lib/studio-context.tsx` tipe `addPost` con la firma
@@ -35,6 +35,7 @@ export type OpcionesAddPost = {
   tipo?: 'TEXTO' | 'EVENTO'; eventoFecha?: string | null; eventoAforo?: number | null; eventoLugar?: string | null;
   /** Fijar arriba del tablón. `dbUpdatePostComunidad` ya lo escribía (F-26); solo faltaba un botón que lo pidiera. */
   fijado?: boolean;
+  visibleFuera?: boolean;
 };
 
 export function useContentStore() {
@@ -85,6 +86,7 @@ export function useContentStore() {
       eventoFecha: opts?.eventoFecha ?? null,
       eventoAforo: opts?.eventoAforo ?? null,
       eventoLugar: opts?.eventoLugar ?? null,
+      visibleFuera: opts?.visibleFuera ?? false,
       likes: 0,
       comentariosCount: 0,
       fijado: false,
@@ -158,6 +160,13 @@ export function useContentStore() {
     void dbUpdatePostComunidad(postId, { texto, ...opts });
   }
 
+  // Sin optimismo: «ya no se ve fuera» solo se pinta cuando lo confirma el servidor.
+  async function ocultarFueraPost(postId: string): Promise<boolean> {
+    const ok = await dbOcultarFueraPost(postId);
+    if (ok) setPostsComunidad(prev => prev.map(p => p.id === postId ? { ...p, visibleFuera: false } : p));
+    return ok;
+  }
+
   // 19ª auditoría · F-2: el borrado NO puede ser optimista-sin-vuelta como el
   // texto. Un post que sigue en la BD sigue sirviéndose a todas las socias
   // desde el feed público, así que "desaparece del panel" sin haberse borrado
@@ -197,5 +206,6 @@ export function useContentStore() {
     toggleLikePost,
     updatePost,
     deletePost,
+    ocultarFueraPost,
   };
 }

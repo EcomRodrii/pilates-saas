@@ -81,6 +81,21 @@
 .student-app[data-capa='nueva'] .estado-vacio > svg:first-child { display: none !important; }
 .student-app[data-capa='nueva'] [data-baldosa] { background: none !important; width: 22px !important; }
 
+/* Pantallas interiores: una sola barra arriba; sin la cabecera del estudio su hueco no cuenta. */
+.student-app[data-capa='nueva'] .shell[data-interior] { --header-height: 0px; }
+.student-app .barra-interior { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px; min-height: 52px; margin: calc(-1 * var(--safe-top)) 0 14px; padding: var(--safe-top) 8px 0; background: var(--card); border-bottom: 1px solid var(--border); }
+.student-app .barra-interior__volver { justify-self: start; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--foreground); }
+.student-app .barra-interior h1 { grid-column: 2; margin: 0; max-width: 60vw; font-size: 17px; font-weight: 600; color: var(--foreground); }
+.student-app .barra-interior__accion { grid-column: 3; justify-self: end; min-width: 0; }
+.student-app .barra-interior__accion :is(.btn, button, a) { min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--accent); font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+
+/* El botón de la ficha de clase va en un pie sólido, no flotando sobre el texto. */
+.student-app[data-capa='nueva'] .cta-flotante { bottom: 0 !important; padding-bottom: calc(12px + var(--safe-bottom)) !important; background: var(--card) !important; border-top: 1px solid var(--border); }
+.student-app[data-capa='nueva'] .tarjeta-qr { --on-dark: var(--foreground); --accent-deep-foreground: var(--foreground); --accent-deep-muted: var(--muted-foreground); background: var(--card) !important; color: var(--foreground) !important; }
+/* Mensajes: una lista continua, como una bandeja, no tarjetas sueltas. */
+.student-app[data-capa='nueva'] .lista-chats { gap: 0 !important; margin-top: -14px !important; }
+.student-app[data-capa='nueva'] .lista-chats > a.card { margin: 0 calc(-1 * var(--px)); padding-left: var(--px) !important; padding-right: var(--px) !important; border-radius: 0; border-bottom: 1px solid var(--border); }
+
 /* Fidelidad: el saldo con una marca por premio, pestañas y listas (la pantalla de Starbucks Rewards). */
 .student-app .saldo-fid { display: flex; flex-direction: column; gap: 4px; padding: 18px 16px 16px; border-radius: var(--radius-card); background: var(--card); color: var(--foreground); }
 .student-app .saldo-fid__rotulo { font-size: var(--t-micro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }

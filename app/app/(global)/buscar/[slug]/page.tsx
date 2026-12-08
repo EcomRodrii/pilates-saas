@@ -9,6 +9,8 @@ import { ChevronLeft, MapPin } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
 import { fondo } from '@/components/app-global/foto';
+import { Novedades } from '@/components/app-global/Novedades';
+import { Seguir } from '@/components/app-global/Seguir';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { monogramaDeEstudio } from '@/lib/monograma-estudio';
 import type { ClaseFicha, FichaEstudio } from '@/lib/descubrir/modelo';
@@ -72,7 +74,10 @@ export default function FichaDeBuscar() {
               </a>
             )}
             {e.descripcion && <p>{e.descripcion}</p>}
-            <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
+            <div className="gl-acciones">
+              <Seguir slug={slug} />
+              <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
+            </div>
           </div>
 
           {!dia && (
@@ -107,6 +112,7 @@ export default function FichaDeBuscar() {
               </ul>
             </>
           )}
+          <Novedades novedades={ficha?.novedades ?? []} enSuFicha />
         </>
       )}
     </Marco>

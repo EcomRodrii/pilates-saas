@@ -165,8 +165,8 @@ export const TIPOGRAFIAS: readonly Tipografia[] = [
 
 /** `suave`: el tono de su marca dentro de la gama apagada del kit (lo de siempre). `fiel`: su color tal cual. */
 export type IntensidadMarca = 'suave' | 'fiel';
-/** `tinta`: botón principal oscuro, como el kit. `marca`: en el color del estudio. */
-export type ColorBoton = 'tinta' | 'marca';
+/** `tinta`: botón principal oscuro, como el kit. `marca`: en el color del estudio. `propio`: en `botonColor`. */
+export type ColorBoton = 'tinta' | 'marca' | 'propio';
 /** Qué parte de la foto de portada se ve. `null` = la de siempre en cada pantalla. */
 export type EncuadrePortada = 'arriba' | 'centro' | 'abajo' | null;
 
@@ -176,7 +176,14 @@ export interface AparienciaApp {
   marca: IntensidadMarca;
   boton: ColorBoton;
   encuadre: EncuadrePortada;
+  /** Solo en la app: color de los detalles (enlaces, sección activa) distinto del de la marca. Sin él, el de siempre. */
+  acento?: string;
+  /** El color de los botones cuando `boton` es `propio`. */
+  botonColor?: string;
 }
+
+const COLOR = /^#[0-9a-fA-F]{6}$/;
+const colorDe = (crudo: unknown) => (typeof crudo === 'string' && COLOR.test(crudo) ? crudo : undefined);
 
 /** El aspecto de hoy. ⚠️ Cambiar un valor aquí cambia la app de todos los estudios que no han elegido nada. */
 export const APARIENCIA_POR_DEFECTO: AparienciaApp = {
@@ -194,11 +201,15 @@ function valorDe<T extends string>(crudo: unknown, validos: readonly T[], porDef
 export function resolverApariencia(crudo: unknown): AparienciaApp {
   const o = crudo && typeof crudo === 'object' ? (crudo as Record<string, unknown>) : {};
   const d = APARIENCIA_POR_DEFECTO;
+  const acento = colorDe(o.acento);
+  const botonColor = colorDe(o.botonColor);
   return {
+    ...(acento ? { acento } : {}),
+    ...(botonColor ? { botonColor } : {}),
     estilo: valorDe(o.estilo, ESTILOS.map(e => e.id), d.estilo),
     tipografia: valorDe(o.tipografia, TIPOGRAFIAS.map(t => t.id), d.tipografia),
     marca: valorDe(o.marca, ['suave', 'fiel'] as const, d.marca),
-    boton: valorDe(o.boton, ['tinta', 'marca'] as const, d.boton),
+    boton: valorDe(o.boton, ['tinta', 'marca', 'propio'] as const, d.boton),
     encuadre: typeof o.encuadre === 'string' && (ENCUADRES as readonly string[]).includes(o.encuadre)
       ? (o.encuadre as EncuadrePortada) : null,
   };
@@ -280,9 +291,20 @@ function acentoClaroSobreOscuro(colorPrimario: string | null | undefined, e: Est
 
 /** El acento que se verá, sea cual sea la intensidad. Lo usa también el editor para pintar muestras. */
 export function acentoDe(colorPrimario: string | null | undefined, a: AparienciaApp): AcentoStudent {
+  if (a.acento) return colorCorregido(a.acento, a);
   const e = estiloPorId(a.estilo);
   if (e.oscuro) return acentoClaroSobreOscuro(colorPrimario, e, a.marca);
   return a.marca === 'fiel' ? acentoFiel(colorPrimario, e.background) : acentoDeEstudio(colorPrimario);
+}
+
+/**
+ * Un color elegido a mano (acento o botones): tal cual, y solo se le cambia la luz lo justo para que se lea.
+ * En «Crema» se mide contra el gris del diseño nuevo, que es algo más oscuro que el crema: vale para los dos.
+ */
+export function colorCorregido(color: string, a: AparienciaApp): AcentoStudent {
+  const e = estiloPorId(a.estilo);
+  if (e.oscuro) return acentoClaroSobreOscuro(color, e, 'fiel');
+  return acentoFiel(color, e.id === 'crema' ? '#F4F4F6' : e.background);
 }
 
 // ── El CSS ───────────────────────────────────────────────────────────────────
@@ -309,7 +331,7 @@ export function temaAppCssText(
   { completo = false }: { completo?: boolean } = {},
 ): string {
   const a = resolverApariencia(crudo);
-  if (!completo && a.marca === 'suave' && a.estilo === 'crema' && a.tipografia === 'moderna' && a.boton === 'tinta' && !a.encuadre) {
+  if (!completo && a.marca === 'suave' && a.estilo === 'crema' && a.tipografia === 'moderna' && a.boton === 'tinta' && !a.encuadre && !a.acento) {
     return selector === '.student-app' ? acentoCssText(colorPrimario) : acentoCssText(colorPrimario).replace('.student-app{', `${selector}{`);
   }
   const acento = acentoDe(colorPrimario, a);
@@ -336,8 +358,10 @@ export function temaAppCssText(
       `--radius-hero:${e.radios.hero}px`, `--radius-sheet:${e.radios.sheet}px`, `--radius-pill:${e.radios.pill}px`,
     );
   }
-  if (a.boton === 'marca') {
-    decl.push(`--primary:${acento.accent}`, `--primary-foreground:${acento.accentForeground}`);
+  const boton = a.boton === 'marca' ? acentoDe(colorPrimario, { ...a, acento: undefined })
+    : a.boton === 'propio' && a.botonColor ? colorCorregido(a.botonColor, a) : null;
+  if (boton) {
+    decl.push(`--primary:${boton.accent}`, `--primary-foreground:${boton.accentForeground}`);
   } else if (completo || e.id !== 'crema') {
     decl.push(`--primary:${e.tinta}`, `--primary-foreground:${e.tintaForeground}`);
   }

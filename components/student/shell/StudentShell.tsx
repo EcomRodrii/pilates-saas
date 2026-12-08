@@ -192,15 +192,17 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
   // Con él quedaba una franja en blanco de ~100 px arriba (fundador, 20-oct-2026, captura de Reservar en el iPhone).
   const { nueva, pestana } = useMarcoNuevo(modo);
+  // Diseño nuevo: una pantalla interior no repite la cabecera del estudio; su barra es la de `PageHeader`.
+  const interior = nueva && !pestana && !sinCabecera;
   if (headerTransparente || sinCabecera || pestana) estiloPage.paddingTop = 0;
   if (sinNav) estiloPage.paddingBottom = 'var(--safe-bottom)';
   const contenido = (
-    <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined}>
+    <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined} data-interior={interior ? '' : undefined}>
       {pestana ? <CabeceraEstudio noLeidas={noLeidas || sinLeer} />
-        : !sinCabecera && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
+        : !sinCabecera && !interior && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
       <PantallaConTransicion>
         <main className="page" style={Object.keys(estiloPage).length ? estiloPage : undefined}>
-          <OfflineBanner sinCabecera={sinCabecera || pestana} />
+          <OfflineBanner sinCabecera={sinCabecera || pestana || interior} />
           {children}
         </main>
       </PantallaConTransicion>

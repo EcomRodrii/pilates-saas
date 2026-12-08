@@ -177,7 +177,21 @@ export interface ClaseFicha {
   abreEl: string | null;
 }
 
+/** Una publicación que su estudio ha sacado fuera. Sin autora, comentarios ni «me gusta». */
+export interface Novedad {
+  id: string;
+  slug: string;
+  estudio: string;
+  icono: string;
+  color: string | null;
+  texto: string;
+  imagen: string | null;
+  fecha: string;
+  evento: { fecha: string; lugar: string | null } | null;
+}
+
 export interface FichaEstudio {
+  novedades?: Novedad[];
   estudio: {
     slug: string;
     nombre: string;

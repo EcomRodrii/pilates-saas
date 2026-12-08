@@ -6,11 +6,12 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
 import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
+import type { Novedad } from '@/lib/descubrir/modelo';
 
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
 export type EstudioPropio = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
 export type Proxima = { slug: string; inicio: string; clase: string; instructora: string | null };
-export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[] };
+export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[] };
 
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
 export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
@@ -39,6 +40,7 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
           estudios: conElUltimoPrimero(d.estudios, ultimo),
           propias: d.propias ?? [],
           proximas: d.proximas ?? [],
+          novedades: d.novedades ?? [],
         });
       } catch { if (vivo) setCuenta('error'); }
     })();

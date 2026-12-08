@@ -57,7 +57,7 @@ export default function QrAccesoPage() {
           <>
             <section
               aria-label="Tu QR de acceso"
-              className="a-pop"
+              className="a-pop tarjeta-qr"
               style={{
                 background: 'var(--accent-deep)', color: 'var(--accent-deep-foreground)',
                 borderRadius: 'var(--radius-hero)', padding: '22px 18px 20px', textAlign: 'center', boxShadow: 'var(--shadow-hero)',
