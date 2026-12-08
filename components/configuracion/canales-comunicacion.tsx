@@ -18,6 +18,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import { Campo } from '@/components/configuracion/formulario-estudio';
 import { BarraGuardar } from '@/components/configuracion/shell/barra-guardar';
+import { MAX_SALUDO_NUEVAS } from '@/lib/whatsapp-chat/dialogo';
 import { FILA } from '@/components/configuracion/shell/fila-herramienta';
 import { TituloFila, ValorFila } from '@/components/configuracion/shell/fila-ajuste';
 import type { PropsFormularioCajon } from '@/components/configuracion/shell/cajon-ajuste';
@@ -307,8 +308,31 @@ const CASILLAS_WHATSAPP = [
   { key: 'plantillaAprobada', label: 'Ya me aprobaron la plantilla «recordatorio_clase» en Meta' },
   { key: 'plantillaHuecoAprobada', label: 'Ya me aprobaron la plantilla «hueco_disponible» en Meta' },
   { key: 'plantillaSustitucionAprobada', label: 'Ya me aprobaron la plantilla «sustitucion_urgente» en Meta' },
-  { key: 'chatReservas', label: 'Que mis alumnas reserven y cancelen escribiendo a este número (Tentare les contesta con botones)' },
 ] as const;
+
+const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: mis alumnas reservan y cancelan, y quien aún no viene puede pedir probar';
+
+/** La casilla del chat y su saludo: iguales se conecte el número a mano o por Meta. */
+function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev: Credenciales) => Credenciales) => void }) {
+  return (
+    <>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+        <input
+          type="checkbox"
+          className="size-5 shrink-0 accent-[var(--brand)]"
+          checked={form.chatReservas === 'true'}
+          onChange={e => { const v = e.target.checked ? 'true' : 'false'; setForm(f => ({ ...f, chatReservas: v })); }}
+        />
+        {CASILLA_CHAT}
+      </label>
+      {form.chatReservas === 'true' && (
+        <Campo label="Saludo a quien aún no viene (opcional)">
+          {id => <textarea id={id} className={inputCls} rows={3} maxLength={MAX_SALUDO_NUEVAS} placeholder="¡Hola! Soy el asistente del estudio. ¿En qué te ayudo?" value={form.saludoNuevas ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, saludoNuevas: v })); }} />}
+        </Campo>
+      )}
+    </>
+  );
+}
 
 export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp } & PropsFormularioCajon) {
   const { upsertIntegracion } = useStudio();
@@ -392,6 +416,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
               <p className="text-sm text-muted-foreground">{guardadas.displayPhoneNumber || '—'}</p>
             </div>
             <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>
+            <CamposChat form={form} setForm={setForm} />
           </>
         ) : (
           <>
@@ -412,6 +437,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
                 {c.label}
               </label>
             ))}
+            <CamposChat form={form} setForm={setForm} />
             {form.chatReservas === 'true' && (
               <>
                 <Campo label="ID de la cuenta de WhatsApp Business">
@@ -435,14 +461,12 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
           </div>
         )}
       </div>
-      {!porMeta && (
-        <BarraGuardar
-          seccion="comunicacion"
-          cambios={hayCambios(form, guardadas) ? ['WhatsApp'] : []}
-          onGuardar={alGuardar}
-          onDescartar={() => setForm(guardadas)}
-        />
-      )}
+      <BarraGuardar
+        seccion="comunicacion"
+        cambios={hayCambios(form, guardadas) ? ['WhatsApp'] : []}
+        onGuardar={alGuardar}
+        onDescartar={() => setForm(guardadas)}
+      />
       <ConfirmDialog
         open={preguntando}
         onOpenChange={setPreguntando}

@@ -35,6 +35,8 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
    * haya querido sería peor que no contestar.
    */
   chatReservas: boolean;
+  /** Con qué saluda el chat a quien no tiene ficha. `null` = el saludo de serie. */
+  saludoNuevas: string | null;
 }
 
 /**
@@ -62,5 +64,6 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaHueco: config.plantillaHuecoAprobada === 'true',
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     chatReservas: config.chatReservas === 'true',
+    saludoNuevas: config.saludoNuevas?.trim() || null,
   };
 }
