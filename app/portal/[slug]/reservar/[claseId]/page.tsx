@@ -426,6 +426,7 @@ export default function FichaClasePage() {
         contexto="ficha"
         sinBono={sinBono?.caso ?? null}
         pagaRecuperacion={pagaRecuperacion}
+        onFicha={refrescar}
         onVerOpciones={(spotId) => { hoja.cerrar(); setPagar({ spotId }); }}
       />
 

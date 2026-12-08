@@ -2088,7 +2088,10 @@ clase la abre en `/portal/<slug>`, que pide entrar o unirse y vuelve a ella. Apa
 Al encenderlo para todos se borran la bienvenida, `/app/descubrir` y `/app/estudio/<slug>`; no añadas nada en ellas.
 Cuenta nueva sin estudio (8-dic-2026, decisión del fundador): `/app/datos` (nombre y móvil opcional) y después
 `/app/codigo` con tres caminos: «Unirme a mi estudio» (QR o código), «Buscar cerca de mí» y «Soy un centro»
-(`/app/gestion`, sin enlace de alta ni de pago: Apple). El código sale del id (`codigo-estudio.ts`, sin columna; no se puede cambiar) y el panel solo lo enseña
+(`/app/gestion`, sin enlace de alta ni de pago: Apple).
+**Entrar a un estudio no pide nada; la ficha se crea al reservar** (8-dic-2026): sin ficha se ven inicio, horario, clase y
+bonos (`abiertaSinFicha`); en la primera reserva, una casilla con las condiciones de ese estudio y el nombre/móvil de la
+cuenta (`useAltaAlReservar`). Con clase de pago, la ficha se crea al ir a pagar. Lo demás sigue pidiendo el alta. El código sale del id (`codigo-estudio.ts`, sin columna; no se puede cambiar) y el panel solo lo enseña
 con el interruptor en `on`. Buscar lleva el mapa de Apple (MapKit JS) solo con `NEXT_PUBLIC_MAPKIT_TOKEN` (token restringido
 al dominio, lo crea el fundador); las direcciones se sitúan en el móvil, sin escribir en la BD.
 **Estilo:** blanco, fotos grandes y listas; sin cajas con borde, ilustraciones ni degradados (rechazó unas maquetas «muy IA»

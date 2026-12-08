@@ -251,8 +251,9 @@ test('sin ningún estudio ofrece tres caminos; con uno que no existe lo dice, co
   await expect(page.locator('.gl-fallo')).toContainText('no es de ningún estudio');
   await page.getByLabel('Código de tu estudio').fill('abc-234');
   await page.getByRole('button', { name: 'Continuar' }).click();
-  // Aún no es suyo: a darse de alta en él.
-  await expect(page).toHaveURL(/\/portal\/alba-pilates\/acceso\/registro/, { timeout: 60_000 });
+  // Aún no es suyo: entra a mirarlo, sin formulario (la ficha se crea al reservar). Lo que pida
+  // el estudio después (acceso, en este mock sin sesión del portal) ya es cosa suya.
+  await expect(page).toHaveURL(/\/portal\/alba-pilates(?!\/acceso\/registro)/, { timeout: 60_000 });
   expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
 });
 
