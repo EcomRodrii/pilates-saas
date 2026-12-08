@@ -27,14 +27,15 @@ const DATOS = {
   ],
 };
 
-async function montar(page: Page, responder: () => { status: number; body: unknown }) {
+async function montar(page: Page, responder: () => { status: number; body: unknown }, metadatos: Record<string, unknown> = { datos_app: true }) {
+  const usuario = { ...USUARIO, user_metadata: metadatos };
   await encender(page);
-  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(USUARIO)));
+  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(usuario)));
   await page.addInitScript(([token, usuario]) => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999, user: usuario,
     }));
-  }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
+  }, [tokenDeSesion('auth-lucia'), usuario] as const);
   const n = { pedidas: 0 };
   await page.route('**/api/app/mis-estudios*', (r) => { n.pedidas++; const x = responder(); return r.fulfill(json(x.body, x.status)); });
   return n;
@@ -174,7 +175,6 @@ async function sinSesion(page: Page) {
 test('crear cuenta: valida, verifica el email con el código y entra', async ({ page }) => {
   const n = await sinSesion(page);
   await page.getByRole('button', { name: 'Registrarse' }).click();
-  await page.getByLabel('Nombre').fill('Lucía Pérez');
   await page.getByLabel('Email').fill('lucia@example.com');
   await page.getByLabel('Contraseña', { exact: true }).fill('sololetras');
   await captura(page, 'crear');
@@ -189,7 +189,7 @@ test('crear cuenta: valida, verifica el email con el código y entra', async ({ 
 
   await expect(page.getByRole('heading', { name: 'Verifica tu email' })).toBeVisible();
   expect(n.alta).toHaveLength(1);
-  expect(n.alta[0]).toMatchObject({ email: 'lucia@example.com', data: { full_name: 'Lucía Pérez' } });
+  expect(n.alta[0]).toMatchObject({ email: 'lucia@example.com' });
   await expect(page.getByRole('button', { name: 'Verificar email' })).toBeDisabled();
   await captura(page, 'verifica');
   await page.getByTestId('codigo-correo').fill('482913');
@@ -227,7 +227,7 @@ test('contraseña olvidada: código, contraseña nueva y entra', async ({ page }
 
 const NINGUNO = { nombre: null, estudios: [], propias: [], proximas: [] };
 
-test('sin ningún estudio pregunta el código; con uno que no existe lo dice, con el bueno entra en ese estudio', async ({ page }) => {
+test('sin ningún estudio ofrece tres caminos; con uno que no existe lo dice, con el bueno entra en ese estudio', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: NINGUNO }));
   const pedidos: string[] = [];
   await page.route('**/api/public/app/codigo*', (r) => {
@@ -239,7 +239,11 @@ test('sin ningún estudio pregunta el código; con uno que no existe lo dice, co
   });
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: '¿Tienes un código de tu estudio?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Por dónde empezamos?' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Soy un centro/ })).toHaveAttribute('href', '/app/gestion');
+  await captura(page, 'tres-caminos');
+  await page.getByRole('button', { name: /Unirme a mi estudio/ }).click();
+  await expect(page.getByRole('button', { name: 'Escanear su QR' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Continuar' })).toBeDisabled();
   await captura(page, 'codigo');
   await page.getByLabel('Código de tu estudio').fill('zzz999');
@@ -252,24 +256,32 @@ test('sin ningún estudio pregunta el código; con uno que no existe lo dice, co
   expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
 });
 
-test('buscar el estudio por nombre desde la pantalla del código', async ({ page }) => {
-  await montar(page, () => ({ status: 200, body: NINGUNO }));
-  await page.route('**/api/public/app/estudios*', (r) => r.fulfill(json({ estudios: [{ slug: 'nucleo-reformer', nombre: 'Núcleo Reformer', ciudad: 'Bilbao', icono: '' }] })));
-  await page.goto('/app/codigo');
-  await page.getByRole('button', { name: 'Buscar mi estudio' }).click();
-  await page.getByLabel('Nombre del estudio').fill('nucleo');
-  await expect(page.locator('[data-resultado="nucleo-reformer"]')).toBeVisible({ timeout: 60_000 });
-  await captura(page, 'codigo-buscar');
-  await page.locator('[data-resultado="nucleo-reformer"]').click();
-  await expect(page).toHaveURL(/\/portal\/nucleo-reformer\/acceso\/registro/, { timeout: 60_000 });
+test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }), {});
+  const guardado: Record<string, unknown>[] = [];
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() === 'PUT') guardado.push((r.request().postDataJSON() as { data: Record<string, unknown> }).data);
+    return r.fulfill(json({ ...USUARIO, user_metadata: guardado[0] ?? {} }));
+  });
+  await page.goto('/app');
+  await expect(page).toHaveURL(/\/app\/datos$/, { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.locator('.gl-fallo')).toContainText('Escribe tu nombre');
+  expect(guardado).toHaveLength(0);
+  await page.getByLabel('Nombre').fill('Lucía Pérez');
+  await captura(page, 'datos');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
+  expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
-test('«No tengo estudio» va a los estudios y no vuelve a preguntar', async ({ page }) => {
+test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async ({ page }) => {
   const n = await montar(page, () => ({ status: 200, body: NINGUNO }));
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
-  await page.getByRole('button', { name: 'No tengo estudio' }).click();
+  await page.getByRole('button', { name: /Buscar cerca de mí/ }).click();
   await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });

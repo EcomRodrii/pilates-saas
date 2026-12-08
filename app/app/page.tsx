@@ -58,7 +58,7 @@ import {
  *
  * Con la capa global (`lib/app-nativa/capa-global.ts`) la entrada es `AccesoNuevo` (bienvenida,
  * iniciar sesión, crear cuenta y código); luego, su estudio si es uno, o Inicio. Sin ninguno,
- * `/app/codigo` (código del estudio, buscarlo o escanear su QR).
+ * `/app/datos` la primera vez (nombre y móvil) y `/app/codigo` (unirse con QR o código, cerca, o soy un centro).
  */
 
 // `color`: el de su tema, para la inicial que se ve mientras llega el icono (`AvatarEstudio`).
@@ -212,7 +212,9 @@ export default function EntradaApp() {
         const sinNinguno = !datos.estudios.length && !datos.propias?.length;
         let dijoQueNo = false;
         try { dijoQueNo = localStorage.getItem(CLAVE_SIN_ESTUDIO) === '1'; } catch { /* modo privado */ }
-        const destino = !sinNinguno ? '/app/inicio' : dijoQueNo ? '/app/buscar' : '/app/codigo';
+        // Una cuenta nueva sin estudio dice antes cómo se llama.
+        const sinDatos = sinNinguno && (await supabasePortal.auth.getSession()).data.session?.user.user_metadata?.datos_app !== true;
+        const destino = !sinNinguno ? '/app/inicio' : sinDatos ? '/app/datos' : dijoQueNo ? '/app/buscar' : '/app/codigo';
         if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(destino);
         return;
       }

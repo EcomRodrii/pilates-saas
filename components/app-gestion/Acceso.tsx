@@ -60,6 +60,7 @@ export function Acceso() {
         <Link href="/app" className="dsc-btn ges-suave" onClick={() => { try { localStorage.removeItem(MARCA_GESTION); } catch { /* modo privado */ } }}>
           No administro un estudio
         </Link>
+        <p className="dsc-sub">¿Aún no usas Tentare? Crea tu estudio desde el ordenador, en tentare.app.</p>
       </form>
     </main>
   );

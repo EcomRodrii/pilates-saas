@@ -122,7 +122,8 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     let vigente = true;
     void supabasePortal.auth.getUser().then(({ data }) => {
       const guardado = nombreGuardado(data.user?.user_metadata?.nombre);
-      if (vigente && guardado) setF((prev) => (prev.nombre ? prev : { ...prev, nombre: guardado }));
+      const movil = nombreGuardado(data.user?.user_metadata?.telefono);
+      if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
     });
     return () => { vigente = false; };
   }, [autenticado]);
