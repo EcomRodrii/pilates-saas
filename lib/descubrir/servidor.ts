@@ -2,8 +2,9 @@ import 'server-only';
 // Los datos de «Descubrir» (app Tentare). Corre con service-role y lo lee cualquiera sin
 // sesión: solo columnas con nombre, solo lo que ya es público en /reservar/<slug>, y nunca
 // un estudio de demostración, con la página pública oculta, que haya quitado «Salir en la app» o sin
-// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`).
+// montar (sin dirección, equipo o clases por delante: `faltaParaSalir`). Tampoco uno en pausa por abandono.
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { estudiosEnPausa } from '@/lib/publico/estudio-en-pausa';
 import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
@@ -58,7 +59,9 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
+  const pausados = await estudiosEnPausa(admin());
   return ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => !pausados.has(e.id))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
 }
 
