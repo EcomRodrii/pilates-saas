@@ -4,18 +4,21 @@ import Link from 'next/link';
 import { usePortalHref } from '@/components/student/contexto';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva';
+import { SaldoFidelidad } from '@/components/student/domain/SaldoFidelidad';
 import { etiquetaDia } from '@/lib/student/formato';
 import type { Clase, Instructora } from '@/lib/student/tipos';
 
 export interface FilaInicio { href: string; icono: NombreIcono; label: string; valor?: string }
 
 /** Inicio con el diseño nuevo: su próxima clase y, en una lista, todo lo suyo en el estudio. */
-export function InicioNuevo({ proxima, hoy, primeraClase, filas }: {
+export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
   proxima: { clase: Clase; instructora?: Instructora; reservaId: string } | null;
   hoy: string;
   /** A la recién llegada le habla su propia tarjeta: aquí no se repite «no tienes reservas». */
   primeraClase: boolean;
   filas: FilaInicio[];
+  /** Sus créditos, con el nombre de su estudio. Sin nada configurado, no hay tarjeta. */
+  fidelidad?: { href: string; saldo: number; moneda: string; frase: string | null; hitos: number[]; pct: number } | null;
 }) {
   const href = usePortalHref();
   return (
@@ -37,6 +40,12 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas }: {
             </div>
           )}
         </section>
+      )}
+      {fidelidad && (
+        <Link href={fidelidad.href} className="saldo-fid" data-testid="fidelidad-inicio">
+          <SaldoFidelidad {...fidelidad} />
+          <span className="boton-suave">Ver y canjear</span>
+        </Link>
       )}
       <nav aria-label="Accesos rápidos">
         <h2 className="titulo-seccion">Lo tuyo</h2>
