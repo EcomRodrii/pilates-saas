@@ -1,7 +1,7 @@
 import type { DestinatariosCampana } from '../types.ts';
 import { SEGMENTOS_AUDIENCIA } from '../marketing/segmentos.ts';
 import { NOMBRE_ETAPA, type EtapaVista } from './etapas.ts';
-import { LEGAL } from '../legal-info.ts';
+import { LEGAL, origenPublico } from '../legal-info.ts';
 import { rutaApp, urlAbsoluta } from '../enlaces-estudio.ts';
 
 // Atajos de Opening OS a Mensajería: la tarjeta de apertura PROPONE el envío
@@ -34,7 +34,7 @@ function segmentoValido(s: string | null): DestinatariosCampana | null {
  * quien se invita (lib/enlaces-estudio.ts).
  */
 export function enlaceApp(slug: string): string {
-  const origen = typeof window !== 'undefined' ? window.location.origin : LEGAL.url;
+  const origen = typeof window !== 'undefined' ? origenPublico(window.location.origin) : LEGAL.url;
   return urlAbsoluta(origen, rutaApp(slug));
 }
 

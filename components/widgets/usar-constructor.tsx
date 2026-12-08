@@ -6,7 +6,7 @@ import { ArrowUpRight } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { authHeader } from '@/lib/api-client';
 import { cn } from '@/lib/utils';
-import { LEGAL } from '@/lib/legal-info';
+import { LEGAL, origenPublico } from '@/lib/legal-info';
 import { widgetPorId, esDisponible, type MetodoIntegracion, type WidgetDisponible, WIDGETS } from '@/lib/widgets/catalogo';
 import {
   CONFIG_POR_DEFECTO, anchoPopupDe, anchoPorDefecto, esLaMismaCopia, etiquetaEfectiva, fusionarWidgetBuilder, leerConfigs, leerCopiados, nuevaCopia,
@@ -100,7 +100,10 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   const textos = TEXTOS[opciones.textos ?? 'v1'];
   const v2 = opciones.textos === 'v2';
   const { sesiones, tiposClase, salas, instructores, planesTarifa, citasServicios, studio, updateStudio, reflejarStudioGuardado } = useStudio();
-  const origen = typeof window !== 'undefined' ? window.location.origin : ORIGEN_POR_DEFECTO;
+  // Dos orígenes a propósito: el código que se copia lleva el de la web (nunca el
+  // de `admin.`); las vistas previas cargan en el del panel, donde está.
+  const origenPanel = typeof window !== 'undefined' ? window.location.origin : ORIGEN_POR_DEFECTO;
+  const origen = origenPublico(origenPanel);
   const rol = useRol();
   const estiloWeb = useEstiloWeb();
   // Lo publicado de cada widget por id. Solo lo lee y lo aplica la propietaria.
@@ -491,14 +494,15 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
     ? 'Elige la clase y aquí verás cómo queda.'
     : null;
   const paginaCompleta = metodo === 'boton' || metodo === 'enlace';
-  const urlReal = paginaCompleta ? urlPagina(entrada) : urlEmbebido(entrada, metodo);
+  const entradaAqui: EntradaIntegracion = { ...entrada, origen: origenPanel };
+  const urlReal = paginaCompleta ? urlPagina(entradaAqui) : urlEmbebido(entradaAqui, metodo);
   // El estilo de sus widgets que está probando, solo mientras no lo aplica:
   // aplicado, la previa ya lo recibe del servidor como cualquier web.
   const borradorWeb = estiloWeb.pendiente ? estiloWeb.borrador : undefined;
   const urlConBorrador = conVistaPrevia(urlReal, borradorWeb ? { borradorWeb } : undefined);
   // La ventana de verdad la abre /widget-popup.js con `ventana=1` (ahí el
   // estilo no se funde): la previa carga exactamente la misma URL que ella.
-  const urlPrevia = metodo === 'popup' ? urlPopupPermitida(urlConBorrador, origen) ?? urlConBorrador : urlConBorrador;
+  const urlPrevia = metodo === 'popup' ? urlPopupPermitida(urlConBorrador, origenPanel) ?? urlConBorrador : urlConBorrador;
   // Un color a medio elegir recargaría la vista previa a cada paso: se espera
   // a que se deje de tocar. El código sí cambia al momento.
   const [srcPrevia, setSrcPrevia] = useState(urlPrevia);
@@ -535,7 +539,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
           />
         ),
       }
-      : { tipo: 'iframe', src: srcPrevia, titulo: w.nombre, origen, slug, altoInicial: paginaCompleta ? 900 : w.alto };
+      : { tipo: 'iframe', src: srcPrevia, titulo: w.nombre, origen: origenPanel, slug, altoInicial: paginaCompleta ? 900 : w.alto };
   }
   // Sin marco y sin letra elegida (ni en el estilo de sus widgets ni en un diseño propio), la letra es la
   // de su web: la vista previa lo dice, porque aquí su web es un dibujo.
@@ -553,7 +557,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
       : null;
   // El botón de la previa, con el estilo que está PROBANDO (el código lleva lo publicado).
   const entradaPrevia: EntradaIntegracion = {
-    ...entrada,
+    ...entradaAqui,
     botonVivo: estiloWeb.base ? botonDeLaVentana(borradorWeb ?? estiloWeb.publicado, estiloWeb.base) : entrada.botonVivo,
   };
   const forma: FormaPrevia = metodo === 'popup' || metodo === 'boton'
@@ -631,7 +635,7 @@ export function useConstructorWidgets({ slug, showToast, ...opciones }: {
   }
 
   return {
-    studio, rol, origen, slug, showToast, estiloWeb, publicacion,
+    studio, rol, origen, origenPanel, slug, showToast, estiloWeb, publicacion,
     activoId, setActivoId, w, configs, copiados, web, config, publicada, configEfectiva, entrada,
     guardado, cambiar, guardarWeb, plataforma, colorEstudio, receta, metodo, elegirMetodo,
     veResultados, resultadosMes, paginaOculta, sinAplicar, creando, prepararCodigo, aplicando, aplicarPieza, aplicarContenido,

@@ -42,7 +42,7 @@ const ESTUDIO: DatosConfiguracion = {
   studio: {
     nombre: 'Pilates Centro', nif: NIF_BUENO, ivaPorDefecto: 21, stripeAccountId: null,
     horarioSemana: L_V_Y_SABADO, cancelacionVentanaHoras: 12, permiteListaEspera: true,
-    listaEsperaPlazoAceptacionMinutos: 0, reservaExigirPlan: true, logoUrl: null, visibleEnNetwork: false,
+    listaEsperaPlazoAceptacionMinutos: 0, reservaExigirPlan: true, logoUrl: null, visibleEnApp: false,
     instructorasCreanClases: true, compraPublicaModo: 'EXIGIR_REGISTRO', valoracionInicialActiva: false,
     gmailEmail: null, googleCalendarEmail: null, zoomEmail: null, klaviyoAccountName: null,
   },
@@ -76,7 +76,7 @@ test('cada sección resume lo guardado, y las que no se pueden saber no dicen na
   // WhatsApp se gestiona en Integraciones: Cómo me comunico ya no resume nada.
   assert.equal(r.comunicacion.valor, null);
   assert.equal(r.equipo.valor, 'Las instructoras crean sus clases');
-  assert.equal(r.web.valor, 'Fuera de Tentare Network');
+  assert.equal(r.web.valor, 'Fuera del buscador de la app');
   // Sin el tema cargado, del color no se dice nada.
   assert.equal(r.marca.valor, 'Sin logo');
   // Nada conectado que se sepa, la motivación y tus avisos se cargan aparte,
@@ -111,7 +111,7 @@ test('cambiar un valor guardado cambia su resumen', () => {
 
   assert.equal(valor(con({ compraPublicaModo: 'CREAR_FICHA' }), 'altas'), 'Paga sin registrarse antes');
   assert.equal(valor(con({ instructorasCreanClases: false }), 'equipo'), 'Las instructoras no crean clases');
-  assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png', visibleEnNetwork: true }), 'web'), 'En Tentare Network');
+  assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png', visibleEnApp: true }), 'web'), 'En el buscador de la app');
   assert.equal(valor(con({ logoUrl: 'https://example.com/logo.png' }, { colorPropio: true }), 'marca'), 'Con logo · tu color');
   assert.equal(valor(con({}, { colorPropio: false }), 'marca'), 'Sin logo · color de Tentare');
   assert.equal(valor(con({}, { panel: { menuPosition: 'lateral', oscuro: false } }), 'panel'), 'Menú a la izquierda · modo claro');

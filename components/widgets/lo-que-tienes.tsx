@@ -20,7 +20,7 @@ import type { EstiloWebPanel } from './usar-estilo-web';
 // widgets y el botón para poner otra cosa. Las frases salen de
 // lib/widgets/en-tu-web.ts, donde está también lo que NUNCA se dice.
 //
-// ⚠️ Solo lo copiado desde aquí: con el botón o a mano desde «Ver el código»
+// ⚠️ Solo lo copiado desde aquí: con el botón o a mano desde el código a la vista
 // (Fase D: la copia a mano del código entero también se guarda). Si lo pegó
 // por otro camino, no sale, y el subtítulo lo dice. Su web se nombra como
 // TEXTO, nunca como enlace: el anfitrión llega de fuera y no se le ofrece ir a

@@ -21,6 +21,7 @@
 //   · Si aún no hay ninguna clase que reservar, se dice antes de mandarlo.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { origenPublico } from '@/lib/legal-info';
 import { useState } from 'react';
 import Link from 'next/link';
 import { Check, Copy, ExternalLink, MessageCircle, Share2 } from 'lucide-react';
@@ -45,7 +46,7 @@ export function CompartirEnlace({ abierto, onCerrar, slug, nombreEstudio, esProp
 }) {
   const [copiado, setCopiado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const url = typeof window === 'undefined' ? rutaApp(slug) : `${window.location.origin}${rutaApp(slug)}`;
+  const url = typeof window === 'undefined' ? rutaApp(slug) : `${origenPublico(window.location.origin)}${rutaApp(slug)}`;
   const textoWhatsApp = encodeURIComponent(`¡Ya tienes la app de ${nombreEstudio}! Entra aquí con tu email y reserva tus clases: ${url}`);
   const puedeCompartirNativo = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
     && typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;

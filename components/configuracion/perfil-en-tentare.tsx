@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
 import { cn } from '@/lib/utils';
 import { inputCls } from '@/components/configuracion/estilos';
-import { Interruptor } from '@/components/ui/interruptor';
 import { CampoImagen } from '@/components/ui/campo-imagen';
 import { Button } from '@/components/ui/button';
 import { subirImagenBienvenida, eliminarImagenBienvenida } from '@/lib/portal-storage';
@@ -12,30 +11,38 @@ import { imagenDeEstudio } from '@/lib/imagenes-por-defecto';
 import { faltaParaSalir, fraseFalta } from '@/lib/descubrir/modelo';
 import { mejorasDeFicha } from '@/lib/descubrir/ficha-google';
 
-// Cómo sale el estudio en «Descubrir», el buscador de la app Tentare (7-dic-2026): salir o no,
-// la foto de portada y la presentación. La portada y la presentación son LOS MISMOS campos que
+// Cómo sale el estudio en el buscador de la app Tentare (7-dic-2026): si sale (el interruptor está
+// arriba, uno solo desde el 9-dic-2026), la foto de portada y la presentación. La portada y la presentación son LOS MISMOS campos que
 // usan su app y su página de reservas: se dice en pantalla. Todo se guarda al servidor antes de
 // decir que está hecho.
+
+/** Lo que le falta para salir en el buscador, con los datos del panel. La misma regla que aplica el servidor. */
+export function faltaDelEstudio(
+  studio: { direccion?: string | null }, instructores: { activo: boolean }[],
+  sesiones: { cancelada?: boolean | null; inicio: string }[], ahora: string,
+): string[] {
+  return faltaParaSalir({
+    direccion: studio.direccion,
+    conEquipo: instructores.some((i) => i.activo),
+    conClases: sesiones.some((s) => !s.cancelada && s.inicio > ahora),
+  });
+}
 
 export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boolean; showToast: (m: string) => void }) {
   const { studio, updateStudio, instructores, sesiones } = useStudio();
   const [ahora] = useState(() => new Date().toISOString());
   const [borrador, setBorrador] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState<'visible' | 'portada' | 'texto' | null>(null);
+  const [ocupado, setOcupado] = useState<'portada' | 'texto' | null>(null);
   const [error, setError] = useState('');
   if (!studio) return null;
 
   const texto = borrador ?? studio.descripcion ?? '';
-  const falta = faltaParaSalir({
-    direccion: studio.direccion,
-    conEquipo: instructores.some((i) => i.activo),
-    conClases: sesiones.some((s) => !s.cancelada && s.inicio > ahora),
-  });
+  const falta = faltaDelEstudio(studio, instructores, sesiones, ahora);
   const mejoras = mejorasDeFicha({ descripcion: studio.descripcion, foto: studio.imagenBienvenidaUrl, telefono: studio.telefono });
   const sale = !paginaOculta && studio.visibleEnApp && falta.length === 0;
   const cambiado = texto.trim() !== (studio.descripcion ?? '').trim();
 
-  async function guardar(que: 'visible' | 'portada' | 'texto', cambios: Parameters<typeof updateStudio>[0], hecho: string) {
+  async function guardar(que: 'portada' | 'texto', cambios: Parameters<typeof updateStudio>[0], hecho: string) {
     setOcupado(que); setError('');
     const res = await updateStudio(cambios);
     setOcupado(null);
@@ -46,21 +53,10 @@ export function PerfilEnTentare({ paginaOculta, showToast }: { paginaOculta: boo
 
   return (
     <section id="perfil-en-tentare" aria-labelledby="perfil-en-tentare-titulo" className="mt-8 rounded-2xl border border-border bg-card p-5">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h2 id="perfil-en-tentare-titulo" className="text-[15px] font-semibold text-foreground">Tu perfil en la app Tentare</h2>
-          <p id="perfil-en-tentare-detalle" className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-            Quien abre la app sin estudio puede encontrarte, ver tus horarios y reservar.
-          </p>
-        </div>
-        <Interruptor
-          on={studio.visibleEnApp}
-          ocupado={ocupado === 'visible'}
-          ariaLabel="Salir en la app Tentare"
-          describedBy="perfil-en-tentare-detalle"
-          onChange={(v) => void guardar('visible', { visibleEnApp: v }, v ? 'Tu estudio ya sale en la app Tentare' : 'Tu estudio ya no sale en la app Tentare')}
-        />
-      </div>
+      <h2 id="perfil-en-tentare-titulo" className="text-[15px] font-semibold text-foreground">Tu ficha en el buscador de la app</h2>
+      <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+        Es lo que ve quien te encuentra en la app Tentare sin ser aún de tu estudio.
+      </p>
 
       <p className="mt-3 text-[13px] text-foreground" role="status">
         {paginaOculta ? 'Ahora no sales: tu página pública está oculta.'

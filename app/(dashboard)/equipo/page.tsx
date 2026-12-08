@@ -1,5 +1,6 @@
 'use client';
 
+import { origenPublico } from '@/lib/legal-info';
 import { AyudaDelPaso } from '@/components/guia/ayuda-del-paso';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useId, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
@@ -169,7 +170,7 @@ export default function EquipoPage() {
   // El dominio de la app: el de producción (como el correo de invitación) y, si
   // no está configurado, el de la pestaña ('' al pintar en el servidor).
   const origenPestana = useSyncExternalStore(sinSuscripcion, () => window.location.origin, () => '');
-  const origen = process.env.NEXT_PUBLIC_APP_URL || origenPestana;
+  const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL || origenPestana);
   // A quién se le ha mandado la invitación por correo en esta pantalla: a gerencia
   // y recepción solo se les dice «mira tu correo» si es verdad.
   const [invitadosAhora, setInvitadosAhora] = useState<ReadonlySet<string>>(() => new Set());

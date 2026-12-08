@@ -189,6 +189,7 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
               <b>{paso('network').titulo}</b>
               <p className={e.suave}>{paso('network').porque}</p>
               <p className={e.suave}>{paso('network').nota}</p>
+              <div className={e.estado}><Etiqueta tono={paso('network').tono === 'hecho' ? 'ok' : paso('network').tono === 'falta' ? 'falta' : 'neutra'}>{paso('network').estado}</Etiqueta></div>
             </div>
             <InterruptorNetwork {...network} />
           </div>
@@ -243,7 +244,7 @@ function PaginaEnGrande({ url }: { url: string }) {
   );
 }
 
-/** El interruptor de Network: se guarda al tocarlo y solo se mueve con la fila confirmada. */
+/** El interruptor del buscador: se guarda al tocarlo y solo se mueve con la fila confirmada. */
 function InterruptorNetwork({ on, onCambiar }: Comun['network']): ReactNode {
   const [pedido, setPedido] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -262,7 +263,7 @@ function InterruptorNetwork({ on, onCambiar }: Comun['network']): ReactNode {
   }
   return (
     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-      <Interruptor on={pedido ?? on ?? false} onChange={v => { void cambiar(v); }} ariaLabel="Aparecer en Tentare Network" disabled={on === null} ocupado={pedido !== null} />
+      <Interruptor on={pedido ?? on ?? false} onChange={v => { void cambiar(v); }} ariaLabel="Salir en el buscador de la app" disabled={on === null} ocupado={pedido !== null} />
       {error && <span role="alert" className="max-w-[16rem] text-[12px] font-medium text-destructive">{error}</span>}
     </div>
   );
