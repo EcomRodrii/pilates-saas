@@ -3,11 +3,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { enviarWhatsAppBotones, enviarWhatsAppLista, enviarWhatsAppTexto, type WhatsAppCredenciales } from '../whatsapp.ts';
 import { telefonoE164 } from '../decision/mensajes-socia.ts';
-import { rutaApp, urlAbsoluta } from '../enlaces-estudio.ts';
+import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
+import { tarifasPublicas } from '../descubrir/ficha-google.ts';
+import { estudiosEnPausa } from '../publico/estudio-en-pausa.ts';
+import { emitirConsultaContacto } from '../notifications/emit.ts';
+import { uid } from '../utils.ts';
 import { cancelarReservaPublica, crearReservaPublica } from '../db/supabase-data-admin.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
-import { ids, interpretarMensaje, textos, cuandoCorto, type ClaseResumen, type Intencion, type MensajeEntrante } from './dialogo.ts';
+import {
+  ids, interpretarMensaje, textos, cuandoCorto, type ClaseResumen, type Intencion, type MensajeEntrante,
+  interpretarNueva, textosNueva, botonesBienvenida, anadirAConsulta, ORIGEN_CHAT, MENSAJE_CONSULTA,
+} from './dialogo.ts';
 
 // Reservar y cancelar por el chat de WhatsApp (ver `dialogo.ts` para el diseño sin estado).
 //
@@ -179,12 +186,118 @@ async function reservar(c: Contexto, socia: Socia, sesionId: string) {
   ]);
 }
 
+// ── Quien escribe y no tiene ficha ──────────────────────────────────────────
+
+interface Consulta { id: string; mensaje: string; origen: string | null }
+
+/** La consulta que este número abrió por el chat en las últimas 24 h y que el estudio aún no ha atendido. */
+async function consultaAbierta(c: Contexto, telefono: string): Promise<Consulta | null> {
+  const { data, error } = await c.admin.from('consultas_contacto')
+    .select('id, mensaje, origen').eq('studio_id', c.studioId).eq('canal', 'WHATSAPP').eq('telefono', telefono)
+    .eq('estado', 'nueva').like('origen', 'chat-%').gt('creada_en', new Date(Date.now() - 86_400_000).toISOString())
+    .order('creada_en', { ascending: false }).limit(1);
+  if (error) throw new Error(`whatsapp: consulta abierta: ${error.message}`);
+  return (data?.[0] as Consulta | undefined) ?? null;
+}
+
+/** Una consulta abierta por número, no una por botón pulsado. */
+async function apuntarConsulta(c: Contexto, telefono: string, nombre: string, origen: string, mensaje: string): Promise<string | null> {
+  const abierta = await consultaAbierta(c, telefono);
+  if (abierta) {
+    if (abierta.origen === origen) return null;
+    const { error } = await c.admin.from('consultas_contacto')
+      .update({ origen, mensaje: anadirAConsulta(abierta.mensaje, mensaje) }).eq('studio_id', c.studioId).eq('id', abierta.id);
+    if (error) throw new Error(`whatsapp: actualizar consulta: ${error.message}`);
+    return abierta.id;
+  }
+  // La tabla exige saber quién registra lo que no viene del formulario web (`procedencia`): lo registra el chat de la
+  // propietaria, así que va a su nombre.
+  const { data: st } = await c.admin.from('studios').select('owner_auth_user_id').eq('id', c.studioId).maybeSingle();
+  const id = uid();
+  const { error } = await c.admin.from('consultas_contacto').insert({
+    id, studio_id: c.studioId, nombre, email: null, telefono, mensaje, origen, canal: 'WHATSAPP',
+    registrada_por: st?.owner_auth_user_id as string, estado: 'nueva',
+  });
+  if (error) throw new Error(`whatsapp: apuntar consulta: ${error.message}`);
+  return id;
+}
+
+/** Lo que se le enseña a quien quiere probar: lo mismo que ya es público en su página. Con la página cerrada, nada. */
+async function escaparate(c: Contexto, slug: string | null, baseUrl: string) {
+  const nada = { clases: [] as ClaseResumen[], tarifas: [], enlace: null };
+  const { data: st, error } = await c.admin.from('studios')
+    .select('pagina_publica_oculta, pagina_publica_clave_hash').eq('id', c.studioId).maybeSingle();
+  if (error || !st || st.pagina_publica_oculta || st.pagina_publica_clave_hash) return nada;
+  if (await bloqueoPorSuspension(c.studioId)) return nada;
+  if ((await estudiosEnPausa(c.admin, c.studioId)).has(c.studioId)) return nada;
+  const desde = new Date().toISOString();
+  const hasta = new Date(Date.now() + HORIZONTE_RESERVAR_DIAS * 86_400_000).toISOString();
+  const [ses, planes] = await Promise.all([
+    c.admin.from('sesiones').select('id').eq('studio_id', c.studioId).eq('cancelada', false)
+      .gt('inicio', desde).lt('inicio', hasta).order('inicio', { ascending: true }).limit(5),
+    c.admin.from('planes_tarifa').select('nombre, precio, tipo, sesiones, activo, es_prueba, archivado_en').eq('studio_id', c.studioId),
+  ]);
+  const idsSesion = (ses.data ?? []).map((s) => s.id as string);
+  const resumenes = await resumenesDeSesiones(c.admin, c.studioId, idsSesion);
+  return {
+    clases: idsSesion.map((id) => resumenes.get(id)).filter((x): x is ClaseResumen => !!x),
+    tarifas: tarifasPublicas((planes.data ?? []).filter((p) => !p.archivado_en).map((p) => ({
+      nombre: p.nombre as string, precio: Number(p.precio), tipo: p.tipo as string,
+      sesiones: p.sesiones as number | null, activo: p.activo === true, esPrueba: p.es_prueba === true,
+    }))).slice(0, 5),
+    enlace: slug ? urlAbsoluta(baseUrl, rutaPaginaReservas(slug)) : null,
+  };
+}
+
+async function atenderNueva(c: Contexto, p: {
+  mensaje: MensajeEntrante; slug: string | null; baseUrl: string; nombrePerfil: string | null; saludo: string | null;
+}) {
+  const telefono = telefonoE164(c.de) ?? c.de.slice(0, 30);
+  const nombre = p.nombrePerfil?.trim().slice(0, 120) || 'Contacto de WhatsApp';
+  const bienvenida = () => enviarWhatsAppBotones(c.creds, c.de, textosNueva.bienvenida(c.estudio, p.saludo), botonesBienvenida);
+  const pide = interpretarNueva(p.mensaje);
+  const avisar = (consultaId: string | null) => (consultaId ? emitirConsultaContacto({ studioId: c.studioId, consultaId }) : null);
+  switch (pide.tipo) {
+    case 'menu': await bienvenida(); return;
+    case 'probar': {
+      await avisar(await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.probar, MENSAJE_CONSULTA.probar));
+      await enviarWhatsAppTexto(c.creds, c.de, textosNueva.probar({ estudio: c.estudio, ...await escaparate(c, p.slug, p.baseUrl) }));
+      return;
+    }
+    case 'ya-voy':
+      await avisar(await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.yaVoy, MENSAJE_CONSULTA.yaVoy));
+      await enviarWhatsAppTexto(c.creds, c.de, textosNueva.yaVoy(c.estudio, c.urlApp));
+      return;
+    case 'otra':
+      // El aviso al estudio sale cuando escriba la consulta, no ahora.
+      await apuntarConsulta(c, telefono, nombre, ORIGEN_CHAT.dudaPendiente, MENSAJE_CONSULTA.dudaPendiente);
+      await enviarWhatsAppTexto(c.creds, c.de, textosNueva.pideConsulta);
+      return;
+    case 'texto': {
+      const abierta = await consultaAbierta(c, telefono);
+      if (!abierta) { await bienvenida(); return; }
+      const pendiente = abierta.origen === ORIGEN_CHAT.dudaPendiente;
+      const { error } = await c.admin.from('consultas_contacto').update({
+        mensaje: anadirAConsulta(abierta.mensaje.replace(MENSAJE_CONSULTA.dudaPendiente, 'Consulta por WhatsApp:'), pide.texto),
+        ...(pendiente ? { origen: ORIGEN_CHAT.duda } : {}),
+      }).eq('studio_id', c.studioId).eq('id', abierta.id);
+      if (error) throw new Error(`whatsapp: guardar consulta: ${error.message}`);
+      // Ya está hablando con el estudio: lo que escriba después se guarda sin contestarle otra vez con el menú.
+      if (!pendiente) return;
+      await avisar(abierta.id);
+      await enviarWhatsAppTexto(c.creds, c.de, textosNueva.consultaRecibida(c.estudio));
+      return;
+    }
+  }
+}
+
 /**
  * Atiende UN mensaje entrante. Nunca lanza: lo que falle se anota y se le dice a la alumna que no ha podido (un webhook que
  * da 500 hace que Meta reintente el mensaje, y reintentar una reserva a medias es lo que no queremos).
  */
 export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
   studioId: string; creds: WhatsAppCredenciales; mensaje: MensajeEntrante; baseUrl: string;
+  nombrePerfil?: string | null; saludoNuevas?: string | null;
 }): Promise<void> {
   const de = p.mensaje.from;
   if (!de) return;
@@ -197,7 +310,11 @@ export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
       urlApp: slug ? urlAbsoluta(p.baseUrl, rutaApp(slug)) : null,
     };
     const socia = await resolverSocia(admin, p.studioId, de);
-    if (socia === 'ninguna') { await enviarWhatsAppTexto(c.creds, de, textos.noTeConozco(c.estudio)); return; }
+    if (socia === 'ninguna') {
+      return await atenderNueva(c, {
+        mensaje: p.mensaje, slug, baseUrl: p.baseUrl, nombrePerfil: p.nombrePerfil ?? null, saludo: p.saludoNuevas ?? null,
+      });
+    }
     if (socia === 'repetida') { await enviarWhatsAppTexto(c.creds, de, textos.numeroRepetido(c.estudio)); return; }
 
     const intencion: Intencion = interpretarMensaje(p.mensaje);
