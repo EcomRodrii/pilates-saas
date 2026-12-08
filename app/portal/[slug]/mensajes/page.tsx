@@ -51,7 +51,7 @@ export default function MensajesPage() {
         back
         accion={<Button size="sm" onClick={() => void escribirAlEstudio()} loading={abriendo}>Escribir</Button>}
       />
-      <div className="px" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
+      <div className="px lista-chats" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8, maxWidth: 560 }}>
         {estado === 'loading' && <ListSkeleton n={4} h={68} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
         {estado === 'offline' && <OfflineState cuerpo="Necesitas conexión para ver tus mensajes." />}

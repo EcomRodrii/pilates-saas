@@ -12,7 +12,7 @@ import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
-import { disciplinaDe, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio } from './modelo';
+import { disciplinaDe, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
@@ -39,8 +39,8 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
   return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
-/** Los estudios que pueden salir. `slug` = solo ese. */
-async function estudiosPublicos(slug?: string): Promise<FilaEstudio[]> {
+/** Los estudios que pueden salir. `slug` = solo ese; `ids` = solo esos. */
+async function estudiosPublicos(slug?: string, ids?: string[]): Promise<FilaEstudio[]> {
   let q = admin().from('studios').select(COLUMNAS_ESTUDIO)
     .not('slug', 'is', null)
     .not('pagina_publica_oculta', 'is', true)
@@ -48,9 +48,52 @@ async function estudiosPublicos(slug?: string): Promise<FilaEstudio[]> {
     .not('visible_en_app', 'is', false)
     .order('id').limit(1000);
   if (slug) q = q.eq('slug', slug);
+  if (ids) q = q.in('id', ids);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
   return (data ?? []) as unknown as FilaEstudio[];
+}
+
+/** El id de un estudio que puede salir en la app, o `null`. */
+export async function estudioVisible(slug: string): Promise<string | null> {
+  return (await estudiosPublicos(slug))[0]?.id ?? null;
+}
+
+/**
+ * Lo que esos estudios han sacado fuera. Si no se puede leer (o la columna aún no existe),
+ * ninguna: las novedades nunca tumban la pantalla que las enseña.
+ */
+export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[]> {
+  if (!ids.length) return [];
+  try {
+    const visibles = new Map((await estudiosPublicos(undefined, ids)).map((e) => [e.id, e]));
+    if (!visibles.size) return [];
+    const { data, error } = await admin().from('posts_comunidad')
+      .select('id, studio_id, texto, imagen_url, creado_en, tipo, evento_fecha, evento_lugar')
+      .in('studio_id', [...visibles.keys()])
+      // Las dos condiciones, aunque la base ya apaga la primera si no es para todas.
+      .eq('visible_fuera', true).eq('audiencia', 'TODAS')
+      .order('creado_en', { ascending: false }).limit(cuantas);
+    if (error) throw new Error(error.message);
+    const marcas = new Map(await Promise.all([...new Set((data ?? []).map((p) => p.studio_id as string))]
+      .map(async (id) => [id, await marcaDe(visibles.get(id)!)] as const)));
+    return (data ?? []).map((p) => {
+      const e = visibles.get(p.studio_id as string)!;
+      return {
+        id: p.id as string,
+        slug: e.slug,
+        estudio: e.nombre ?? e.slug,
+        ...marcas.get(e.id)!,
+        texto: p.texto as string,
+        imagen: (p.imagen_url as string | null) ?? null,
+        fecha: p.creado_en as string,
+        evento: p.tipo === 'EVENTO' && p.evento_fecha ? { fecha: p.evento_fecha as string, lugar: (p.evento_lugar as string | null) ?? null } : null,
+      };
+    });
+  } catch (err) {
+    console.error('[descubrir:novedades]', err);
+    return [];
+  }
 }
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
@@ -134,6 +177,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
     apertura: { dias: datos.studio.reservaAntelacionMaximaDias ?? null, hora: datos.studio.reservaAntelacionHora ?? null },
   });
   return {
+    novedades: await novedadesDe([e.id], 5),
     estudio: {
       slug: e.slug,
       nombre: e.nombre ?? e.slug,

@@ -2091,6 +2091,10 @@ favoritos, instructoras y perfil se abren desde Inicio. Va tras el mismo interru
 `student-nuevo.css`); apagado, la app de la alumna es la de siempre. Rechazó antes una capa de solo estilos sobre las
 pantallas viejas: un rediseño copia la estructura de una app real y se enseña al lado antes de programar.
 
+**Fuera del estudio solo sale lo que el estudio marca** (8-dic-2026): `posts_comunidad.visible_fuera` (de serie `false`,
+solo audiencia «Todas», la escribe SOLO el servidor) y `estudios_seguidos` (seguir no crea ficha ni da datos al estudio; el
+panel solo ve cuántas cuentas). En el panel, «fuera» solo aparece con `NEXT_PUBLIC_APP_CAPA_GLOBAL=on`.
+
 ## Tentare Brain = Decision OS (no construir uno nuevo)
 
 El "Tentare Brain" es `lib/decision/`, que ya existe y corre dos veces al día

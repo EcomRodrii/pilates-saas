@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as {
     texto?: unknown; audiencia?: unknown; imagenUrl?: unknown;
     tipo?: unknown; eventoFecha?: unknown; eventoAforo?: unknown; eventoLugar?: unknown;
+    visibleFuera?: unknown;
   } | null;
   const texto = typeof body?.texto === 'string' ? body.texto.trim() : '';
   if (!texto) return NextResponse.json({ error: 'Falta el texto del post' }, { status: 400 });
@@ -120,6 +121,8 @@ export async function POST(req: NextRequest) {
     comentarios_count: 0,
     fijado: false,
     creado_en: new Date().toISOString(),
+    // Solo cuando lo pide: así publicar sigue funcionando aunque la columna aún no exista.
+    ...(body?.visibleFuera === true && audiencia === 'TODAS' ? { visible_fuera: true } : {}),
   };
   const { error } = await admin.from('posts_comunidad').insert(fila);
   if (error) return NextResponse.json({ error: 'No se pudo guardar el post' }, { status: 500 });

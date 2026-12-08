@@ -10,6 +10,7 @@ import {
   estudiosComoAlumna, estudiosDeLaCuenta, nombreDePila, type FilaEstudioCuenta,
 } from '@/lib/app-nativa/mis-estudios';
 import { proximasDe, type ReservaConSesion } from '@/lib/app-nativa/capa-global';
+import { novedadesDe } from '@/lib/descubrir/servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -84,7 +85,10 @@ export async function GET(req: NextRequest) {
     }));
     // Solo las de las fichas que ya son suyas: una ficha unida por el email aún no enseña nada aquí.
     const proximas = await proximasClases(admin, (suyas.data ?? []).map((f) => f.id as string), new Map(studios.map((f) => [f.id, f.slug ?? ''])));
-    return NextResponse.json({ estudios, nombre, propias, proximas }, { headers: SIN_CACHE });
+    // De los estudios a los que va y de los que sigue. Seguir no le da nada al estudio.
+    const seguidos = await admin.from('estudios_seguidos').select('studio_id').eq('auth_user_id', userId).limit(200);
+    const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])]);
+    return NextResponse.json({ estudios, nombre, propias, proximas, novedades }, { headers: SIN_CACHE });
   } catch (err) {
     return errorInterno('app/mis-estudios:GET', err, 'No se han podido cargar tus estudios.');
   }

@@ -10,6 +10,7 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { fondo } from '@/components/app-global/foto';
+import { Novedades } from '@/components/app-global/Novedades';
 
 const dia = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', timeZone: TZ_ESTUDIO });
 const cuandoEs = (iso: string) => {
@@ -102,6 +103,8 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
           <Link href="/app/buscar" className="gl-boton">Buscar estudios</Link>
         </div>
       )}
+
+      <Novedades novedades={cuenta.novedades} />
 
       {propias.length > 0 && (
         <>

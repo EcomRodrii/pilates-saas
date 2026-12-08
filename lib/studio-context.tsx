@@ -702,6 +702,7 @@ interface StudioContextValue {
   toggleLikePost: (postId: string) => void;
   updatePost: (postId: string, texto: string, opts?: OpcionesAddPost) => void;
   deletePost: (postId: string) => void;
+  ocultarFueraPost: (postId: string) => Promise<boolean>;
   integraciones: Integracion[];
   /** ¿Está encendida esta conexión? Vale para todo el equipo: `integraciones` solo la ve la propietaria. */
   integracionActiva: (tipo: TipoIntegracion) => boolean;
@@ -6302,6 +6303,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     toggleLikePost: content.toggleLikePost,
     updatePost: content.updatePost,
     deletePost: content.deletePost,
+    ocultarFueraPost: content.ocultarFueraPost,
     integraciones,
     integracionActiva: (tipo: TipoIntegracion) =>
       integracionActiva(tipo, integrationsStore.integraciones, integrationsStore.activasDelServidor),

@@ -1954,6 +1954,8 @@ export interface VideoOnDemand {
 }
 
 export interface PostComunidad {
+  /** El estudio lo ha sacado a la app Tentare (solo lo escribe el servidor, al publicar). */
+  visibleFuera?: boolean;
   id: string;
   studioId: string;
   autorId: string | null;

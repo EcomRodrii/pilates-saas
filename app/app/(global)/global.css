@@ -49,7 +49,13 @@
 .gl .gl-quien h1 { font-size: 26px; margin: 4px 0 0; }
 .gl .gl-quien a { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--g-gris); }
 .gl .gl-quien p { color: var(--g-gris); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.gl .gl-quien a.gl-contorno { min-height: 40px; padding: 0 16px; margin-top: 4px; border: 1px solid #dcdcd8; border-radius: 99px; color: var(--g-ink); font-weight: 600; }
+.gl .gl-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 4px; }
+.gl .gl-quien .gl-contorno { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #dcdcd8; border-radius: 99px; background: none; color: var(--g-ink); font: inherit; font-size: 13px; font-weight: 600; }
+.gl .gl-quien button.gl-contorno[aria-pressed='true'] { background: var(--g-ink); border-color: var(--g-ink); color: #fff; }
+
+.gl .gl-novedad { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--g-linea); }
+.gl .gl-novedad-quien { display: flex; align-items: center; gap: 10px; }
+.gl .gl-novedad p { white-space: pre-line; overflow-wrap: anywhere; }
 
 .gl .gl-dias { display: flex; gap: 8px; overflow-x: auto; margin: 22px -20px 6px; padding: 2px 20px; scrollbar-width: none; }
 .gl .gl-dias button { flex: none; width: 52px; height: 62px; border: 0; border-radius: 16px; background: #f4f4f2; color: var(--g-ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }

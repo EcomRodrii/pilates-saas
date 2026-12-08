@@ -1500,6 +1500,7 @@ export function mapPostComunidad(r: RowPostsComunidad): PostComunidad {
     eventoFecha: r.evento_fecha ?? null,
     eventoAforo: r.evento_aforo ?? null,
     eventoLugar: r.evento_lugar ?? null,
+    visibleFuera: (r as { visible_fuera?: boolean }).visible_fuera === true,
   } as PostComunidad;
 }
 
@@ -4489,6 +4490,7 @@ export async function dbCrearPostComunidad(p: PostComunidad): Promise<PostComuni
       body: JSON.stringify({
         id: p.id, texto: p.texto, audiencia: p.audiencia, imagenUrl: p.imagenUrl ?? null,
         tipo: p.tipo, eventoFecha: p.eventoFecha ?? null, eventoAforo: p.eventoAforo ?? null, eventoLugar: p.eventoLugar ?? null,
+        visibleFuera: p.visibleFuera ?? false,
       }),
     });
     if (!res.ok) {
@@ -4569,6 +4571,23 @@ export async function dbDeletePostComunidad(id: string): Promise<boolean> {
     return false;
   } catch (e) {
     reportDbError('[dbDeletePostComunidad]', e);
+    return false;
+  }
+}
+
+/** «Dejar de enseñar fuera». Solo el servidor escribe esa marca; `false` si no lo ha hecho. */
+export async function dbOcultarFueraPost(id: string): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/comunidad/posts/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) },
+      body: JSON.stringify({ visibleFuera: false }),
+    });
+    if (res.status === 204) return true;
+    reportDbError('[dbOcultarFueraPost]', await cuerpoDeError(res));
+    return false;
+  } catch (e) {
+    reportDbError('[dbOcultarFueraPost]', e);
     return false;
   }
 }
