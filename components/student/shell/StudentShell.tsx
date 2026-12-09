@@ -13,6 +13,7 @@ import { StudioHeader } from './StudioHeader';
 import { CabeceraEstudio, PESTANAS_ESTUDIO } from './CabeceraEstudio';
 import { usePathname } from 'next/navigation';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
+import { useLatido } from '@/lib/student/use-latido';
 import { usePortalHref } from '@/components/student/contexto';
 import { BottomNavigation } from './BottomNavigation';
 import { OfflineBanner } from './OfflineBanner';
@@ -157,6 +158,7 @@ function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTranspa
   const revisita = useMemoriaDePestana(estudio.slug);
   const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
   const { nueva } = useMarcoNuevo('alumna');
+  useLatido(estudio.id, !vistaPrevia && !esperando);
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
@@ -188,6 +190,7 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   const { estudio } = useEstudio();
   const sinLeer = useNoLeidas(estudio.id);
   const revisita = useMemoriaDePestana(estudio.slug);
+  useLatido(estudio.id, modo === 'alumna' && !vistaPrevia);
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
   // Con él quedaba una franja en blanco de ~100 px arriba (fundador, 20-oct-2026, captura de Reservar en el iPhone).

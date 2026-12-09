@@ -328,6 +328,9 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.DENUNCIA_NUEVA]: { category: 'mensajeria', priority: 'ALTA', canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.DENUNCIA_RESUELTA]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
   [EVENTOS.CONTENIDO_RETIRADO]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
+  // Amigas: solo PUSH y avisos de la app, nunca correo.
+  [EVENTOS.AMIGA_SOLICITUD]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
+  [EVENTOS.AMIGA_AVISA_CLASE]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   // Digest de baja frecuencia (cron cada 3h, dedup por día): el ÚNICO canal
   // EMAIL de toda la mensajería, para no saturar Resend con un correo por
   // mensaje. BAJA prioridad — es un recordatorio, no algo urgente.
@@ -695,6 +698,16 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     title: 'Tu clase fija termina pronto',
     body: '«{nombre}» termina el {hasta}. {cierre}',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas?tab=fijas`,
+  },
+  [`${EVENTOS.AMIGA_SOLICITUD}#SOCIA`]: {
+    title: '{quien} quiere ser tu amiga',
+    body: 'Si aceptas, podréis ver cuándo vais a clase según lo que cada una tenga encendido.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/amigas`,
+  },
+  [`${EVENTOS.AMIGA_AVISA_CLASE}#SOCIA`]: {
+    title: '{quien} te avisa de una clase',
+    body: '{clase}, {cuando}. ¿Te apuntas?',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   // Reserva pendiente de aprobar → mostrador (propietaria/manager/recepción)
   [`${EVENTOS.RESERVA_PENDIENTE_APROBACION}#PROPIETARIO`]: {

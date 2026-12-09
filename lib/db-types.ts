@@ -814,6 +814,9 @@ export interface RowSocios {
   consentimiento_marketing_por: string | null;
   // migr 20260826202949.
   visible_en_clase: boolean | null;
+  amigas_ven_mis_clases: boolean;
+  app_vista_en: string | null;
+  app_conexion_oculta: boolean;
   // migr 20260828005124.
   usuario: string | null;
   // migr 20260909003015.
@@ -1184,6 +1187,7 @@ export interface RowStudios {
   resena_premio_dias: number | null;
   // migr 20261128140100.
   pedir_valoracion_por_email: boolean | null;
+  amigas_activas: boolean;
   // migr 20261201232050.
   app_muestra_progreso: boolean | null;
   // migr 20261201232050.
@@ -5928,6 +5932,9 @@ export type SociosInsert = {
   consentimiento_marketing_texto?: string | null | null;
   consentimiento_marketing_por?: string | null | null;
   visible_en_clase?: boolean | null | null;
+  amigas_ven_mis_clases?: boolean;
+  app_vista_en?: string | null;
+  app_conexion_oculta?: boolean;
   usuario?: string | null | null;
   consentimiento_salud_texto?: string | null | null;
   objetivo_clases_mes?: number | null | null;
@@ -5980,6 +5987,9 @@ export type SociosUpdate = {
   consentimiento_marketing_texto?: string | null | null;
   consentimiento_marketing_por?: string | null | null;
   visible_en_clase?: boolean | null | null;
+  amigas_ven_mis_clases?: boolean;
+  app_vista_en?: string | null;
+  app_conexion_oculta?: boolean;
   usuario?: string | null | null;
   consentimiento_salud_texto?: string | null | null;
   objetivo_clases_mes?: number | null | null;
@@ -6208,6 +6218,7 @@ export type StudiosInsert = {
   resena_premio_valor?: number | null | null;
   resena_premio_dias?: number | null | null;
   pedir_valoracion_por_email?: boolean | null | null;
+  amigas_activas?: boolean;
   app_muestra_progreso?: boolean | null | null;
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;
@@ -6391,6 +6402,7 @@ export type StudiosUpdate = {
   resena_premio_valor?: number | null | null;
   resena_premio_dias?: number | null | null;
   pedir_valoracion_por_email?: boolean | null | null;
+  amigas_activas?: boolean;
   app_muestra_progreso?: boolean | null | null;
   app_pide_valoracion?: boolean | null | null;
   guia_pasos_saltados?: string[] | null | null;

@@ -33,6 +33,8 @@ import { useFotoUrl } from '@/lib/foto-signed-url';
 import { CajaQr, useQrAcceso } from '@/components/student/domain/QrAcceso';
 import { CambiarDeEstudio } from '@/components/student/domain/CambiarDeEstudio';
 import { CREDITO_ICONOS } from '@/lib/gamificacion/insignias';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
+import { getAmigas } from '@/lib/student/amigas';
 
 // Perfil (§A.17). Cerrar sesión es de verdad: `supabasePortal.auth.signOut()`.
 // El paquete solo navega a /login, que dejaría la sesión viva — y en un móvil
@@ -87,7 +89,16 @@ export default function PerfilPage() {
   const { logout } = useAuthStudent(estudio.slug);
   const [salir, setSalir] = useState(false);
   const [saliendo, setSaliendo] = useState(false);
-  const qrAcceso = useQrAcceso(estudio.slug, estudio.qrAcceso === true);
+  // En el diseño nuevo el QR vive en la cabecera del estudio: aquí no se pide.
+  const capaNueva = useCapaNueva();
+  const qrAcceso = useQrAcceso(estudio.slug, estudio.qrAcceso === true && !capaNueva);
+
+  // Diseño nuevo: el Perfil es solo la cuenta. El QR, los mensajes, la tienda, la comunidad y los logros ya están arriba,
+  // en las pestañas y en Inicio.
+  const nueva = capaNueva;
+  const cargarAmigas = useCallback(() => (nueva ? getAmigas(estudio.id).catch(() => null) : Promise.resolve(null)), [nueva, estudio.id]);
+  const { data: amigas } = useAsync(cargarAmigas, () => false);
+  const solicitudes = amigas?.activo ? amigas.solicitudes.length : 0;
 
   const nombreCompleto = [socia?.nombre, socia?.apellidos].filter(Boolean).join(' ') || 'Tu perfil';
 
@@ -96,6 +107,74 @@ export default function PerfilPage() {
     await logout();
     router.push(href('/acceso/login'));
   };
+
+  const dialogoSalir = (
+    <ConfirmationDialog
+      open={salir}
+      onClose={() => { if (!saliendo) setSalir(false); }}
+      titulo="¿Cerrar sesión?"
+      cuerpo="Tendrás que volver a identificarte para reservar."
+      confirmar="Cerrar sesión"
+      tono="danger"
+      loading={saliendo}
+      onConfirm={() => void cerrarSesion()}
+    />
+  );
+  const creditoIconos = (
+    <p className="t-meta" style={{ textAlign: 'center', color: 'var(--subtle-foreground)' }}>
+      App de {estudio.nombre} · con Tentare
+      {/* Lo exige la licencia gratuita de los iconos de logros y recompensas (lib/gamificacion/insignias.ts):
+          un enlace visible a icons8.com. Quitarlo obliga a comprar la licencia de pago. */}
+      {' · '}
+      <a href={CREDITO_ICONOS.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{CREDITO_ICONOS.texto}</a>
+    </p>
+  );
+
+  if (nueva) {
+    return (
+      <StudentShell>
+        <PageHeader titulo="Perfil" />
+        {estado === 'error' && <div className="px" style={{ marginTop: 14 }}><ErrorState cuerpo="No hemos podido cargar tus datos. Lo demás de esta pantalla sigue funcionando." onRetry={reintentar} /></div>}
+        <div className="px lista-amigas" data-testid="perfil-nuevo">
+          <Link href={href('/amigas/mi-perfil')} transitionTypes={TRANSICION_ADELANTE} className="perfil-cabeza tap">
+            <AvatarSocia nombre={socia?.nombre} apellidos={socia?.apellidos} fotoUrl={fotoFirmada} size={84} />
+            <span className="t-h2">{nombreCompleto}</span>
+            <span className="t-meta">Ver mi perfil</span>
+          </Link>
+
+          {amigas?.activo !== false && (
+            <ProfileSection items={[{
+              label: 'Amigas', href: href('/amigas'), icono: 'personas',
+              valor: solicitudes > 0 ? `${solicitudes} ${solicitudes === 1 ? 'solicitud' : 'solicitudes'}` : undefined,
+              valorDestacado: solicitudes > 0,
+            }]} />
+          )}
+
+          <ProfileSection
+            items={[
+              { label: 'Mis datos', href: href('/perfil/datos'), icono: 'perfil' },
+              { label: 'Avisos', href: href('/perfil/preferencias'), icono: 'campana' },
+              { label: 'Pagos', href: href('/pagos'), icono: 'tarjeta', valor: valorRecibos ?? valorMetodo, valorDestacado: !!valorRecibos },
+              { label: 'Seguridad', href: href('/perfil/seguridad'), icono: 'candado' },
+              { label: 'Privacidad', href: href('/perfil/privacidad'), icono: 'escudo' },
+            ]}
+          />
+
+          <ProfileSection items={[{ label: 'Ayuda y contacto', href: href('/ayuda'), icono: 'ayuda' }]} />
+
+          {sesion?.socioId && (
+            <InvitarAmiga slug={estudio.slug} socioId={sesion.socioId} nombreEstudio={estudio.nombre} premio={premio} />
+          )}
+          <CambiarDeEstudio />
+          <InstalarApp nombreEstudio={estudio.nombre} urlTienda={estudio.appTienda?.url ?? null} />
+
+          <button type="button" className="tap perfil-salir" onClick={() => setSalir(true)}>Cerrar sesión</button>
+          {creditoIconos}
+        </div>
+        {dialogoSalir}
+      </StudentShell>
+    );
+  }
 
   return (
     <StudentShell>
@@ -225,6 +304,7 @@ export default function PerfilPage() {
             // ya se llegaba desde aquí.
             { label: 'Escribir al estudio', href: href('/mensajes'), icono: 'mensaje' },
             { label: 'Notificaciones', href: href('/notificaciones'), icono: 'campana' },
+            { label: 'Amigas', href: href('/amigas'), icono: 'personas' },
             { label: 'Comunidad', href: href('/comunidad'), icono: 'feed' },
             { label: 'Logros y recompensas', href: href('/logros'), icono: 'trofeo' },
             // Descargar, retirar el consentimiento de salud y pedir que borren
@@ -241,25 +321,10 @@ export default function PerfilPage() {
         />
 
 
-        <p className="t-meta" style={{ textAlign: 'center', color: 'var(--subtle-foreground)' }}>
-          App de {estudio.nombre} · con Tentare
-          {/* Lo exige la licencia gratuita de los iconos de logros y recompensas (lib/gamificacion/insignias.ts):
-              un enlace visible a icons8.com. Quitarlo obliga a comprar la licencia de pago. */}
-          {' · '}
-          <a href={CREDITO_ICONOS.url} target="_blank" rel="noopener noreferrer" style={{ color: 'inherit' }}>{CREDITO_ICONOS.texto}</a>
-        </p>
+        {creditoIconos}
       </div>
 
-      <ConfirmationDialog
-        open={salir}
-        onClose={() => { if (!saliendo) setSalir(false); }}
-        titulo="¿Cerrar sesión?"
-        cuerpo="Tendrás que volver a identificarte para reservar."
-        confirmar="Cerrar sesión"
-        tono="danger"
-        loading={saliendo}
-        onConfirm={() => void cerrarSesion()}
-      />
+      {dialogoSalir}
     </StudentShell>
   );
 }

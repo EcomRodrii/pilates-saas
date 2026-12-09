@@ -1,5 +1,6 @@
 'use client';
 import Link from 'next/link';
+import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { BaldosaIcono } from '@/components/student/ui/BaldosaIcono';
 
@@ -33,7 +34,7 @@ export function ProfileSection({ titulo, items }: { titulo?: string; items: Fila
             // Con baldosa la fila mide 52 px (la baldosa es de 32) y el texto pasa
             // a cuerpo: es la fila de Ajustes del iPhone que aprobó el fundador.
             padding: conIcono ? '10px 15px' : '13px 15px', minHeight: conIcono ? 52 : 48,
-            border: 'none', borderBottom: i < items.length - 1 ? '1px solid var(--muted)' : 'none', background: 'none',
+            border: 'none', borderBottom: i < items.length - 1 ? '1px solid var(--muted)' : 'none',
             fontSize: conIcono ? 'var(--t-body)' : 'var(--t-small)', fontWeight: conIcono ? 600 : 700,
             color: it.destructivo ? 'var(--destructive)' : 'var(--foreground)', textAlign: 'left',
           };
@@ -51,7 +52,9 @@ export function ProfileSection({ titulo, items }: { titulo?: string; items: Fila
               </span>
             </>
           );
-          return it.href ? <Link key={it.label} href={it.href} style={st}>{inner}</Link> : <button key={it.label} type="button" onClick={it.onClick} style={st}>{inner}</button>;
+          return it.href
+            ? <Link key={it.label} href={it.href} transitionTypes={TRANSICION_ADELANTE} className="fila-toque" style={st}>{inner}</Link>
+            : <button key={it.label} type="button" onClick={it.onClick} className="fila-toque" style={st}>{inner}</button>;
         })}
       </div>
     </section>

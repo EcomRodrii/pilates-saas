@@ -1,0 +1,195 @@
+'use client';
+
+import { Suspense, useCallback, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { StudentShell } from '@/components/student/shell/StudentShell';
+import { PageHeader } from '@/components/student/shell/PageHeader';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { useAsync } from '@/lib/student/useAsync';
+import { useToast } from '@/components/student/ui/Toast';
+import { Button } from '@/components/student/ui/Button';
+import { Sheet } from '@/components/student/ui/Sheet';
+import { ConfirmationDialog } from '@/components/student/ui/ConfirmationDialog';
+import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
+import { Icono } from '@/components/student/ui/Icono';
+import { FilaPersona } from '@/components/student/domain/FilaPersona';
+import { useCompartir } from '@/lib/student/use-compartir';
+import { qrSvgMarkup } from '@/lib/qr-svg';
+import { aceptarAmiga, getAmigas, pedirPorEnlace, quitarAmiga, type Amiga } from '@/lib/student/amigas';
+import { cuandoEstudio } from '@/lib/utils';
+
+export default function AmigasPage() {
+  return (
+    <Suspense fallback={null}>
+      <Amigas />
+    </Suspense>
+  );
+}
+
+function Amigas() {
+  const { estudio } = useEstudio();
+  const href = usePortalHref();
+  const router = useRouter();
+  const codigoRecibido = useSearchParams().get('anadir');
+  const { toast } = useToast();
+  const { compartir, hayHoja } = useCompartir();
+  const cargar = useCallback(() => getAmigas(estudio.id), [estudio.id]);
+  const { data, estado, reintentar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:amigas`);
+  const [verQr, setVerQr] = useState(false);
+  const [abierta, setAbierta] = useState<Amiga | null>(null);
+  const [ocupada, setOcupada] = useState<string | null>(null);
+
+  const hacer = async (clave: string, accion: () => ReturnType<typeof quitarAmiga>, bien: string) => {
+    setOcupada(clave);
+    const r = await accion();
+    setOcupada(null);
+    if (!r.ok) { toast(r.error, { variant: 'error' }); return false; }
+    toast(bien);
+    reintentar();
+    return true;
+  };
+
+  const enlace = () => (data?.activo ? `${window.location.origin}${href('/amigas')}?anadir=${encodeURIComponent(data.codigo)}` : '');
+  const compartirEnlace = async () => {
+    const r = await compartir({ titulo: `Amigas en ${estudio.nombre}`, texto: `Añádeme como amiga en ${estudio.nombre}`, url: enlace() });
+    if (r === 'copiado') toast('Enlace copiado. Pégalo donde quieras.');
+    else if (r === 'no-copiado') toast('No hemos podido copiarlo. Enseña el código QR.', { variant: 'error' });
+  };
+
+  // Quien abre un enlace de otra: se le pregunta antes de mandar nada.
+  const cerrarEnlace = () => router.replace(href('/amigas'), { scroll: false });
+  const enviarPorEnlace = async () => {
+    if (!codigoRecibido) return;
+    await hacer('enlace', () => pedirPorEnlace(estudio.id, codigoRecibido), 'Solicitud enviada. Tiene que aceptarla.');
+    cerrarEnlace();
+  };
+
+  return (
+    <StudentShell>
+      <PageHeader
+        titulo="Amigas"
+        back
+        accion={data?.activo ? (
+          <Link href={href('/amigas/mi-perfil')} className="tap tap--icono" aria-label="Lo que ven tus amigas">
+            <Icono nombre="ajustes" tamano={22} />
+          </Link>
+        ) : undefined}
+      />
+      <div className="px lista-amigas">
+        {estado === 'loading' && <ListSkeleton n={3} h={68} />}
+        {estado === 'error' && <ErrorState onRetry={reintentar} />}
+        {estado === 'offline' && <ErrorState cuerpo="Necesitas conexión para ver a tus amigas." onRetry={reintentar} />}
+
+        {data && !data.activo && <p className="t-meta">{estudio.nombre} no tiene activadas las amigas.</p>}
+
+        {data?.activo && (
+          <>
+            {data.solicitudes.length > 0 && (
+              <section>
+                <p className="t-label">Quieren ser tus amigas</p>
+                <div className="card">
+                  {data.solicitudes.map((s) => (
+                    <FilaPersona
+                      key={s.id}
+                      nombre={s.nombre}
+                      derecha={(
+                        <span className="fila-persona__botones">
+                          <Button size="sm" loading={ocupada === s.id} onClick={() => void hacer(s.id, () => aceptarAmiga(estudio.id, s.id), 'Ya sois amigas.')}>Aceptar</Button>
+                          <Button size="sm" variant="secondary" disabled={ocupada === s.id} onClick={() => void hacer(s.id, () => quitarAmiga(estudio.id, s.id), 'Solicitud rechazada.')}>No</Button>
+                        </span>
+                      )}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <section>
+              <p className="t-label">Tus amigas</p>
+              {data.amigas.length === 0 ? (
+                <p className="t-meta">Todavía no tienes ninguna. Comparte tu enlace con quien vaya a {estudio.nombre}, o añádela desde «Quién va» en una clase.</p>
+              ) : (
+                <div className="card">
+                  {data.amigas.map((a) => (
+                    <FilaPersona
+                      key={a.id}
+                      nombre={a.nombre}
+                      enLinea={a.conexion?.enLinea}
+                      sub={a.conexion?.texto ?? null}
+                      derecha={(
+                        <button type="button" className="tap tap--icono" aria-label={`Quitar a ${a.nombre}`} onClick={() => setAbierta(a)}>
+                          <Icono nombre="cerrar" tamano={18} />
+                        </button>
+                      )}
+                    >
+                      {a.clases && a.clases.length > 0 && (
+                        <div className="fila-persona__clases">
+                          {a.clases.map((c) => (
+                            <Link key={c.sesionId} href={href(`/reservar/${c.sesionId}`)} className="chip-clase tap">
+                              <strong>{c.clase}</strong>
+                              <span>{cuandoEstudio(new Date(c.inicio))}</span>
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+                    </FilaPersona>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {data.enviadas.length > 0 && (
+              <section>
+                <p className="t-label">Esperando respuesta</p>
+                <div className="card">
+                  {data.enviadas.map((s) => (
+                    <FilaPersona
+                      key={s.id}
+                      nombre={s.nombre}
+                      derecha={<Button size="sm" variant="secondary" loading={ocupada === s.id} onClick={() => void hacer(s.id, () => quitarAmiga(estudio.id, s.id), 'Solicitud retirada.')}>Retirar</Button>}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            <div className="stack">
+              <Button full onClick={() => void compartirEnlace()}>{hayHoja ? 'Compartir mi enlace' : 'Copiar mi enlace'}</Button>
+              <Button full variant="secondary" onClick={() => setVerQr(true)}>Enseñar mi código QR</Button>
+            </div>
+          </>
+        )}
+      </div>
+
+      <Sheet open={verQr} onClose={() => setVerQr(false)} label="Mi código para añadirme">
+        <h3 className="t-h2" style={{ textAlign: 'center' }}>Añádeme</h3>
+        <p className="t-meta" style={{ textAlign: 'center', marginTop: 4 }}>Que lo escanee con la cámara. Después aceptas tú.</p>
+        {verQr && data?.activo && (
+          <div className="qr-amiga" dangerouslySetInnerHTML={{ __html: qrSvgMarkup(enlace(), { margen: 2, etiqueta: 'Código QR para añadirme como amiga' }) }} />
+        )}
+      </Sheet>
+
+      <ConfirmationDialog
+        open={abierta !== null}
+        onClose={() => setAbierta(null)}
+        titulo={abierta ? `¿Quitar a ${abierta.nombre}?` : ''}
+        cuerpo="Dejaréis de ver vuestras clases y vuestra última conexión. No se le avisa."
+        confirmar="Quitar"
+        tono="danger"
+        loading={ocupada !== null && ocupada === abierta?.id}
+        onConfirm={() => { if (abierta) void hacer(abierta.id, () => quitarAmiga(estudio.id, abierta.id), 'Quitada.').then((ok) => { if (ok) setAbierta(null); }); }}
+      />
+
+      <ConfirmationDialog
+        open={!!codigoRecibido && !!data?.activo}
+        onClose={cerrarEnlace}
+        titulo="¿Pedir amistad?"
+        cuerpo="Has abierto el enlace de otra clienta del estudio. Si lo envías, tendrá que aceptarte."
+        confirmar="Enviar solicitud"
+        loading={ocupada === 'enlace'}
+        onConfirm={() => void enviarPorEnlace()}
+      />
+    </StudentShell>
+  );
+}

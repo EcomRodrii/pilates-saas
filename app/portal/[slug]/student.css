@@ -1008,3 +1008,40 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
    pasa por debajo (`data-pegado`, lo pone un IntersectionObserver), sin backdrop-filter. */
 .student-app .reservar-fijo { position: sticky; top: 0; z-index: 20; background: var(--background); transition: box-shadow .2s; }
 .student-app .reservar-fijo[data-pegado] { box-shadow: 0 1px 0 var(--border), 0 6px 14px -10px rgba(26,26,26,.18); }
+
+/* ── Amigas ─────────────────────────────────────────────────────────────── */
+.lista-amigas { display: flex; flex-direction: column; gap: 20px; margin-top: 14px; max-width: 520px; }
+.lista-amigas .t-label, .quien-va .t-label { margin: 0 0 7px; }
+.lista-amigas .card { overflow: hidden; }
+.fila-persona { padding: 12px 15px; border-bottom: 1px solid var(--muted); }
+.fila-persona:last-child { border-bottom: 0; }
+.fila-persona__linea { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.fila-persona__avatar { position: relative; flex-shrink: 0; display: flex; }
+.fila-persona__punto { position: absolute; right: 0; bottom: 0; width: 12px; height: 12px; border-radius: 99px; background: var(--success); border: 2px solid var(--card); }
+.fila-persona__texto { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.fila-persona__nombre { font-weight: 700; font-size: var(--t-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-persona__botones { display: flex; gap: 6px; flex-shrink: 0; }
+.fila-persona__clases { display: flex; gap: 8px; overflow-x: auto; padding: 10px 0 2px 56px; scrollbar-width: none; }
+.chip-clase { display: flex; flex-direction: column; flex-shrink: 0; padding: 8px 12px; border-radius: 12px; background: var(--muted); font-size: var(--t-meta); color: var(--foreground); }
+.quien-va { display: flex; flex-direction: column; gap: 4px; }
+.quien-va .fila-persona { padding-inline: 0; }
+.qr-amiga { width: min(240px, 70vw); margin: 16px auto 8px; background: #fff; border-radius: 16px; padding: 12px; }
+.qr-amiga svg { width: 100%; height: auto; display: block; }
+.perfil-cabeza { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
+.perfil-salir { border: 0; background: none; color: var(--destructive); font-weight: 700; font-size: var(--t-small); padding: 10px; }
+.perfil-detalle { border: 0; background: none; width: 100%; padding: 12px; font-weight: 700; font-size: var(--t-small); color: var(--foreground); }
+
+/* Las filas de lista responden al dedo. */
+.student-app .fila-toque { background: transparent; transition: background-color var(--dur-fast) var(--ease); }
+.student-app .fila-toque:active { background: var(--muted); }
+.student-app .chip-clase, .student-app .perfil-cabeza.tap, .student-app .perfil-salir { transition: transform var(--dur-fast) var(--ease); }
+.student-app .chip-clase:active, .student-app .perfil-cabeza.tap:active, .student-app .perfil-salir:active { transform: scale(.97); }
+
+/* Las listas entran escalonadas la primera vez (al volver no se repite). */
+.student-app .lista-amigas > * { animation: apUp var(--dur-card) both; }
+.student-app .lista-amigas > :nth-child(2) { animation-delay: 40ms; }
+.student-app .lista-amigas > :nth-child(3) { animation-delay: 80ms; }
+.student-app .lista-amigas > :nth-child(4) { animation-delay: 120ms; }
+.student-app .lista-amigas > :nth-child(n+5) { animation-delay: 160ms; }
+.student-app .shell[data-revisita] > main .lista-amigas > * { animation: none; }
+.student-app .fila-persona__punto { animation: apDot .35s both; }

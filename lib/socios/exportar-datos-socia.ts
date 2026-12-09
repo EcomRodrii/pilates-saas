@@ -216,7 +216,7 @@ const COLUMNAS_SOCIA = [
   'aceptacion_fecha', 'aceptacion_origen', 'aceptacion_firma', 'aceptacion_version',
   'consentimiento_salud_fecha', 'consentimiento_salud_revocado_en', 'consentimiento_salud_texto',
   'consentimiento_marketing_en', 'consentimiento_marketing_texto',
-  'visible_en_clase', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
+  'visible_en_clase', 'amigas_ven_mis_clases', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
 ].join(', ');
 
 export interface OpcionesExportacion {
@@ -523,6 +523,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       preferencias: {
         noUsarParaRecomendacionesAutomaticas: s.excluir_de_perfilado === true,
         visibleParaOtrasAlumnasEnClase: s.visible_en_clase === true,
+        amigasVenMisClases: s.amigas_ven_mis_clases === true,
         objetivoClasesMes: num(s.objetivo_clases_mes),
         clases: preferenciasClase[0]
           ? {

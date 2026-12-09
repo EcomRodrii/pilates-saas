@@ -6,6 +6,8 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { uid } from '@/lib/utils';
 import type { RowSocioCompaneras } from '@/lib/db-types';
+import { AMIGAS_APAGADAS, amigasActivas } from '@/lib/social/amigas-servidor';
+import { emitirAmigaSolicitud } from '@/lib/notifications/emit';
 import {
   ESTADOS_CLASE_COMPARTIDA, compartenClase, esIdSociaValido, inicioVentanaClaseCompartida,
   nombreOtraParte, puedeSolicitarCompanera,
@@ -72,6 +74,8 @@ export async function POST(req: NextRequest) {
   if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const solicitanteId = await socioAutenticado(user.userId, body.studioId);
   if (!solicitanteId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+
+  if (!(await amigasActivas(admin, body.studioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
 
   if (body.destinatariaSocioId === solicitanteId) {
     return errorPeticion('No puedes enviarte una solicitud a ti misma.');
@@ -150,6 +154,8 @@ export async function POST(req: NextRequest) {
     .select('id, estado')
     .single();
   if (error) return errorInterno('public/social/companeras:POST', error, 'No se ha podido enviar la solicitud.');
+
+  await emitirAmigaSolicitud(admin, { studioId: body.studioId, deSocioId: solicitanteId, paraSocioId: destinatariaId, solicitudId: creada.id as string });
 
   return NextResponse.json({ id: creada.id as string, estado: creada.estado as string, yaExistia: false });
 }

@@ -31,6 +31,8 @@ async function abrir(page: Page, o: OpcionesSocia = {}) {
  */
 const RUTAS_DE_LA_FICHA = new Set([
   '/api/notifications', '/api/public/aforo', '/api/public/clases-fijas', '/api/public/session', '/api/public/studio-data',
+  // «Quién va» y el latido de amigas (dic-2026).
+  '/api/public/social/amigas', '/api/public/social/clase/ses-10',
 ]);
 
 test.describe('Student PWA · ficha de una clase', () => {
