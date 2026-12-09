@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Smartphone, X } from 'lucide-react';
 import { APP_STORE_URL } from '@/lib/landing/app-store';
 import { CLAVE_AVISO_APP_STORE, debeVerAvisoAppStore } from '@/lib/aviso-app-store';
 
-// «Descarga Tentare en la App Store para tus alumnas»: una notificación flotante que se cierra con la X y no
+// «Descarga Tentare en la App Store para tus clientes»: una notificación flotante que se cierra con la X y no
 // vuelve. Se lee localStorage en un efecto porque no existe en el render del servidor.
 export function AvisoAppStore({ rol }: { rol: string | null | undefined }) {
+  const enInicio = usePathname() === '/dashboard'; // solo en Inicio: en el resto del panel flotaría sobre lo que se está haciendo
   const [descartado, setDescartado] = useState(true); // cerrado hasta saber que no lo estaba: sin parpadeo
 
   useEffect(() => {
@@ -17,7 +19,7 @@ export function AvisoAppStore({ rol }: { rol: string | null | undefined }) {
     } catch { setDescartado(false); /* modo privado: se enseña, y se cierra por esta sesión */ }
   }, []);
 
-  if (!debeVerAvisoAppStore(rol, descartado)) return null;
+  if (!enInicio || !debeVerAvisoAppStore(rol, descartado)) return null;
 
   function cerrar() {
     setDescartado(true);
@@ -35,9 +37,9 @@ export function AvisoAppStore({ rol }: { rol: string | null | undefined }) {
         <Smartphone size={18} aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="text-[14px] font-semibold text-foreground">Descarga Tentare en la App Store para tus alumnas</p>
+        <p className="text-[14px] font-semibold text-foreground">Descarga Tentare en la App Store para tus clientes</p>
         <p className="mt-0.5 text-[13px] leading-snug text-muted-foreground">
-          Ya está disponible. Ellas la descargan, entran con su correo y ven tu estudio.
+          Ya está disponible. Tus clientes la descargan, entran con su correo y ven tu estudio.
         </p>
         <a
           href={APP_STORE_URL}

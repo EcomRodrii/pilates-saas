@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 
-// El aviso «Descarga Tentare en la App Store para tus alumnas»: sale a la propietaria, lleva a la ficha de la app
+// El aviso «Descarga Tentare en la App Store para tus clientes»: sale a la propietaria, lleva a la ficha de la app
 // y, al cerrarlo, no vuelve en ese navegador.
 
 test('sale, lleva a la App Store y al cerrarlo no vuelve', async ({ page }) => {
@@ -14,7 +14,7 @@ test('sale, lleva a la App Store y al cerrarlo no vuelve', async ({ page }) => {
   await ir(page, 'dashboard');
   const aviso = page.getByTestId('aviso-app-store');
   await expect(aviso).toBeVisible({ timeout: 30_000 });
-  await expect(aviso).toContainText('Descarga Tentare en la App Store para tus alumnas');
+  await expect(aviso).toContainText('Descarga Tentare en la App Store para tus clientes');
   const enlace = aviso.getByRole('link', { name: 'Ver en la App Store' });
   await expect(enlace).toHaveAttribute('href', /^https:\/\/apps\.apple\.com\/es\/app\/tentare-pilates-y-yoga\/id\d+$/);
   await expect(enlace).toHaveAttribute('rel', /noopener/);
