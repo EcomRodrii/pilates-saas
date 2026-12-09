@@ -58,7 +58,7 @@ import {
  *
  * Con la capa global (`lib/app-nativa/capa-global.ts`) la entrada es `AccesoNuevo` (bienvenida,
  * iniciar sesión, crear cuenta y código); luego, su estudio si es uno, o Inicio. Sin ninguno,
- * `/app/codigo` (código del estudio, buscarlo o escanear su QR).
+ * `/app/datos` la primera vez (nombre y móvil) y `/app/codigo` (unirse con QR o código, cerca, o soy un centro).
  */
 
 // `color`: el de su tema, para la inicial que se ve mientras llega el icono (`AvatarEstudio`).
@@ -103,6 +103,9 @@ function Atras({ onClick, children }: { onClick: () => void; children: string })
     </button>
   );
 }
+
+// Un estudio en el que aún no está: con la app nueva entra a mirar (la ficha se crea al reservar).
+const alEstudioNuevo = (slug: string) => `/portal/${encodeURIComponent(slug)}${capaGlobalActiva() ? '' : '/acceso/registro'}`;
 
 export default function EntradaApp() {
   const r = useRouter();
@@ -187,7 +190,7 @@ export default function EntradaApp() {
         if (d.tipo === 'ir') { ir(suyas.get(d.slug)!); return; }
         if (d.tipo === 'alta') {
           guardarUltimo(d.slug);
-          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(`/portal/${encodeURIComponent(d.slug)}/acceso/registro`);
+          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(d.slug));
           return;
         }
         setNombre(datos.nombre ?? null);
@@ -202,7 +205,7 @@ export default function EntradaApp() {
         const suyo = datos.estudios.find((e) => e.slug === estudio);
         // Aún no es suya: a darse de alta en él, con la cuenta que ya tiene.
         if (suyo) ir(suyo);
-        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(`/portal/${encodeURIComponent(estudio)}/acceso/registro`);
+        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(estudio));
         return;
       }
       if (conCapa) {
@@ -212,7 +215,9 @@ export default function EntradaApp() {
         const sinNinguno = !datos.estudios.length && !datos.propias?.length;
         let dijoQueNo = false;
         try { dijoQueNo = localStorage.getItem(CLAVE_SIN_ESTUDIO) === '1'; } catch { /* modo privado */ }
-        const destino = !sinNinguno ? '/app/inicio' : dijoQueNo ? '/app/buscar' : '/app/codigo';
+        // Una cuenta nueva sin estudio dice antes cómo se llama.
+        const sinDatos = sinNinguno && (await supabasePortal.auth.getSession()).data.session?.user.user_metadata?.datos_app !== true;
+        const destino = !sinNinguno ? '/app/inicio' : sinDatos ? '/app/datos' : dijoQueNo ? '/app/buscar' : '/app/codigo';
         if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(destino);
         return;
       }
@@ -527,14 +532,14 @@ export default function EntradaApp() {
                     onClick={() => {
                       if (s.suya) { ir(s.suya); return; }
                       guardarUltimo(s.slug);
-                      if (montada.current) r.replace(`/portal/${encodeURIComponent(s.slug)}/acceso/registro`);
+                      if (montada.current) r.replace(alEstudioNuevo(s.slug));
                     }}
                     style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: 12, textAlign: 'left', border: '1.5px solid var(--border)', borderRadius: 18, background: 'var(--card)', color: 'inherit' }}
                   >
                     <AvatarEstudio icono={s.icono} nombre={s.nombre} color={s.color} lado={48} radio={13} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', fontWeight: 800 }}>{s.nombre}</span>
-                      <span className="t-meta" style={{ display: 'block', fontSize: 12 }}>{s.suya ? 'Ya eres cliente' : 'Te das de alta al entrar'}</span>
+                      <span className="t-meta" style={{ display: 'block', fontSize: 12 }}>{s.suya ? 'Ya eres cliente' : capaGlobalActiva() ? 'Te das de alta al reservar' : 'Te das de alta al entrar'}</span>
                     </span>
                     <Icono nombre="chevron-derecha" tamano={18} />
                   </button>

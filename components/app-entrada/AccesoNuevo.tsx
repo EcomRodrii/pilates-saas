@@ -49,7 +49,6 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
 }) {
   const [paso, setPaso] = useState<Paso>('bienvenida');
   const [motivo, setMotivo] = useState<Motivo>('alta');
-  const [nombre, setNombre] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [acepta, setAcepta] = useState(false);
@@ -108,8 +107,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
   };
 
   const registrar = async () => {
-    const falta = !nombre.trim() ? 'Escribe tu nombre'
-      : !emailValido(email) ? 'Escribe tu email'
+    const falta = !emailValido(email) ? 'Escribe tu email'
       : motivoClaveDeAlta(pass) ?? (acepta ? null : 'Marca que aceptas la política de privacidad y los términos');
     if (falta) { setError(falta); return; }
     setError(''); setCargando(true);
@@ -117,7 +115,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
     if (token === null) { setCargando(false); setError(ERROR_CAPTCHA); return; }
     const { data, error: e } = await supabasePortal.auth.signUp({
       email: email.trim(), password: pass,
-      options: { data: { full_name: nombre.trim().slice(0, 80) }, captchaToken: token || undefined },
+      options: { captchaToken: token || undefined },
     });
     if (token) captchaGastado();
     setCargando(false);
@@ -195,10 +193,6 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
           <h1>Crear cuenta</h1>
           <p className="acc-sub">Crea tu cuenta y empieza a disfrutar de tu estudio.</p>
           {aviso}
-          <label className="acc-campo">
-            <span>Nombre</span>
-            <input autoComplete="name" placeholder="Tu nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-          </label>
           {campoEmail}
           <Clave etiqueta="Contraseña" valor={pass} alCambiar={setPass} nueva />
           <p className="acc-ayuda">Mínimo 8 caracteres, con una letra y un número.</p>

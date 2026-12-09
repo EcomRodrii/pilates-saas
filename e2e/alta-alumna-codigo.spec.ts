@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, fixtureSociaLista } from './socia-lista';
+import { AHORA, SLUG, fixtureSociaLista } from './socia-lista';
 import { tokenDeSesion } from './enlace-de-correo';
 
 // Una alumna que se da de alta en la app del estudio recibe un correo con un
@@ -174,5 +174,55 @@ test.describe('Alta de cliente con el código del correo', () => {
     await rellenarTusDatos(page);
     await expect.poll(() => c.fichas.length, { timeout: 30_000 }).toBe(1);
     await expect(page).toHaveURL(new RegExp(`/reservar/${clase}$`), { timeout: 30_000 });
+  });
+});
+
+test.describe('App nueva: se entra a mirar y la ficha se crea al reservar', () => {
+  test.describe.configure({ timeout: 120_000 });
+
+  test('entra sin rellenar nada y solo al reservar se crea su ficha', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+    // La clase del fixture es de agosto: el reloj, el de su día.
+    await page.clock.setFixedTime(new Date(AHORA));
+    const c = await montar(page);
+    const reservas: unknown[] = [];
+    await page.route((u) => u.pathname === '/api/public/reserva', (r) => {
+      reservas.push(r.request().postDataJSON());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, estado: 'CONFIRMADA', id: 'res-nueva' }) });
+    });
+    const clase = fixtureSociaLista().sesiones[0].id;
+    await page.goto(`${base}/reservar/${clase}`, { waitUntil: 'domcontentloaded' });
+    const codigo = page.getByTestId('codigo-correo');
+    await expect(async () => {
+      await page.getByLabel('Tu correo').fill('nueva@example.com');
+      await page.getByRole('button', { name: 'Seguir', exact: true }).click();
+      await expect(codigo).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    await codigo.fill(CODIGO_BUENO);
+
+    // Directa a la clase: ni «Tus datos» ni ficha.
+    await expect(page).toHaveURL(new RegExp(`/reservar/${clase}$`), { timeout: 30_000 });
+    const abrir = page.locator('.cta-flotante').getByRole('button');
+    await expect(abrir).toBeVisible({ timeout: 30_000 });
+    expect(c.fichas).toHaveLength(0);
+
+    await abrir.click();
+    const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(hoja.getByTestId('alta-al-reservar')).toBeVisible({ timeout: 30_000 });
+    const confirmar = hoja.getByRole('button', { name: /^(Confirmar|Reservar)/ });
+
+    // Sin aceptar las condiciones no hay ficha ni reserva.
+    await hoja.getByLabel('Tu nombre').fill('Ana Nueva');
+    await confirmar.click();
+    await expect(hoja.getByRole('alert')).toContainText('Acepta las condiciones');
+    expect(c.fichas).toHaveLength(0);
+    expect(reservas).toHaveLength(0);
+
+    await hoja.getByRole('checkbox').check();
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/primera-reserva.png` });
+    await confirmar.click();
+    await expect.poll(() => reservas.length, { timeout: 30_000 }).toBe(1);
+    expect(c.fichas).toHaveLength(1);
+    expect(c.fichas[0].nombre).toBe('Ana Nueva');
   });
 });
