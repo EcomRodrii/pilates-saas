@@ -8,6 +8,7 @@ import { LATIDO_MS, conexionDe } from '@/lib/student/amigas-reglas';
 import { esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
 import { emitirAmigaAvisa, emitirAmigaSolicitud } from '@/lib/notifications/emit';
 import { uid } from '@/lib/utils';
+import { escaparLike } from '@/lib/escapar-like';
 import { normalizarBusqueda } from '@/lib/social/nombre-usuario.ts';
 
 // «Amigas» de la app de la alumna: lo que ve en esa pantalla y lo que puede
@@ -194,7 +195,7 @@ export async function POST(req: NextRequest) {
     const noHay = 'No encontramos a nadie con ese nombre de usuario en tu estudio.';
     const nombre = normalizarBusqueda(body.nombreUsuario ?? '');
     if (!nombre) return errorPeticion('Escribe un nombre de usuario completo, por ejemplo LunaVeloz482.');
-    const { data: cuenta, error: eC } = await admin.from('nombres_usuario').select('auth_user_id').ilike('nombre', nombre).maybeSingle();
+    const { data: cuenta, error: eC } = await admin.from('nombres_usuario').select('auth_user_id').ilike('nombre', escaparLike(nombre)).maybeSingle();
     if (eC) return fallo(eC);
     if (!cuenta) return errorPeticion(noHay, 404);
     const { data: socia, error: eS } = await admin.from('socios').select('id').eq('studio_id', studioId)
