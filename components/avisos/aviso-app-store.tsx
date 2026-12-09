@@ -29,7 +29,7 @@ export function AvisoAppStore({ rol }: { rol: string | null | undefined }) {
       role="status"
       aria-label="Aviso: la app de Tentare"
       data-testid="aviso-app-store"
-      className="fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl sm:right-auto sm:max-w-sm lg:left-[272px]"
+      className="fixed bottom-4 left-4 right-4 z-40 flex items-start gap-3 rounded-2xl border border-border bg-card p-4 shadow-xl sm:right-auto sm:max-w-sm lg:left-[236px]"
     >
       <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-foreground text-background">
         <Smartphone size={18} aria-hidden />
