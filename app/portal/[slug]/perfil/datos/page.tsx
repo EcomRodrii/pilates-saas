@@ -3,7 +3,9 @@
 import { useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
-import { useEstudio } from '@/components/student/contexto';
+import { ProfileSection } from '@/components/student/domain/ProfileSection';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { getAlumna } from '@/lib/student/datos';
 import { useOnline } from '@/lib/student/useOnline';
@@ -29,6 +31,8 @@ import { useFotoUrl } from '@/lib/foto-signed-url';
 // «Cambiar contraseña» tampoco lanza un toast de «pendiente»: lleva a la
 // recuperación de verdad, que sí existe (F3).
 export default function DatosPage() {
+  const nueva = useCapaNueva();
+  const href = usePortalHref();
   const { estudio } = useEstudio();
   const { online } = useOnline();
   // ⚠️ La ficha sale del PAYLOAD, no del hook de sesión: `SociaSesion` solo
@@ -217,6 +221,7 @@ export default function DatosPage() {
         <Button full loading={guardando} disabled={!online || !socia} onClick={() => void guardar()} style={{ marginTop: 6 }}>
           {online ? 'Guardar cambios' : 'Sin conexión'}
         </Button>
+        {nueva && <ProfileSection items={[{ label: 'Valoración inicial', href: href('/valoracion'), icono: 'editar' }]} />}
       </div>
     </StudentShell>
   );

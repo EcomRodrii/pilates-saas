@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import { usePortalHref } from '@/components/student/contexto';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva';
@@ -42,7 +43,7 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
         </section>
       )}
       {fidelidad && (
-        <Link href={fidelidad.href} className="saldo-fid" data-testid="fidelidad-inicio">
+        <Link href={fidelidad.href} transitionTypes={TRANSICION_ADELANTE} className="saldo-fid" data-testid="fidelidad-inicio">
           <SaldoFidelidad {...fidelidad} />
           <span className="boton-suave">Ver y canjear</span>
         </Link>
@@ -52,7 +53,7 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
         <ul className="lista-inicio">
           {filas.map((f) => (
             <li key={f.label}>
-              <Link href={f.href}>
+              <Link href={f.href} transitionTypes={TRANSICION_ADELANTE} className="fila-toque">
                 <Icono nombre={f.icono} tamano={21} />
                 <span>{f.label}</span>
                 {f.valor && <em>{f.valor}</em>}

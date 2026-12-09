@@ -1834,3 +1834,46 @@ export async function emitirContenidoRetirado(
     console.error('[notifications] emitirContenidoRetirado:', e instanceof Error ? e.message : e);
   }
 }
+
+// ── Amigas (app de la alumna) ────────────────────────────────────────────────
+// Solo el nombre de pila de quien lo provoca: es lo único que la otra necesita.
+async function quienYDonde(admin: SupabaseClient, studioId: string, deSocioId: string) {
+  const [{ data: socia }, { data: studio }] = await Promise.all([
+    admin.from('socios').select('nombre').eq('id', deSocioId).eq('studio_id', studioId).maybeSingle(),
+    admin.from('studios').select('slug').eq('id', studioId).maybeSingle(),
+  ]);
+  return { quien: (socia?.nombre as string | null)?.trim() || 'Una compañera', slug: (studio?.slug as string | null) ?? '' };
+}
+
+export async function emitirAmigaSolicitud(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; solicitudId: string },
+): Promise<void> {
+  try {
+    const d = await quienYDonde(admin, p.studioId, p.deSocioId);
+    await publish({
+      type: EVENTOS.AMIGA_SOLICITUD, studioId: p.studioId,
+      data: { socioId: p.paraSocioId, ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      // Por pareja y día: quitar y volver a pedir no manda un aviso cada vez.
+      dedupKey: `amiga-solicitud:${p.deSocioId}:${p.paraSocioId}:${hoyEnEstudio()}`,
+    });
+  } catch (e) {
+    console.error('[notifications] emitirAmigaSolicitud:', e instanceof Error ? e.message : e);
+  }
+}
+
+export async function emitirAmigaAvisa(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; sesionId: string },
+): Promise<void> {
+  try {
+    const [d, clase] = await Promise.all([quienYDonde(admin, p.studioId, p.deSocioId), ctxSesion(admin, p.studioId, p.sesionId)]);
+    await publish({
+      type: EVENTOS.AMIGA_AVISA_CLASE, studioId: p.studioId,
+      data: { ...clase, socioId: p.paraSocioId, sesionId: p.sesionId, ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      dedupKey: `amiga-avisa:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}`,
+    });
+  } catch (e) {
+    console.error('[notifications] emitirAmigaAvisa:', e instanceof Error ? e.message : e);
+  }
+}

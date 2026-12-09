@@ -160,6 +160,11 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
     return r.fulfill(json({ error: `ENDPOINT SIN MOCKEAR EN socia-completa.ts: ${p}` }, 500));
   });
 
+  // Amigas: Inicio, Perfil, la ficha de clase y el latido la preguntan. Por defecto, apagadas;
+  // la spec que las quiera registra su propia ruta después.
+  await page.route('**/api/public/social/amigas*', (r) => { contar(r); return r.fulfill(json({ activo: false })); });
+  await page.route('**/api/public/social/clase/**', (r) => { contar(r); return r.fulfill(json({ activo: false, companeras: [], otrasSinNombre: 0 })); });
+
   // Supabase directo (no es `/api/`): red de seguridad aparte.
   await page.route('**/rest/v1/**', (r) => r.fulfill({
     ...json({ id: STUDIO_ID }), headers: { 'access-control-allow-origin': '*' },

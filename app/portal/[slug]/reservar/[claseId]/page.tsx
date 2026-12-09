@@ -48,6 +48,7 @@ import { OpcionesDeClaseLista } from '@/components/student/domain/OpcionesDeClas
 import { HojaPagarYReservar } from '@/components/student/domain/HojaPagarYReservar';
 import { configLegalDe } from '@/lib/legal-textos';
 import { CompartirClase, InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
+import { QuienVa } from '@/components/student/domain/QuienVa';
 import { formasDeGanar, premioPorInvitar } from '@/lib/student/gamificacion';
 import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
@@ -359,6 +360,7 @@ export default function FichaClasePage() {
               <FilaDato icono="estrella" fila="creditos">{textoCreditosAlAsistir(clase.creditosAlAsistir, nombreCreditos(estudio.creditosNombre))}</FilaDato>
             )}
           </div>
+          {data?.socioId && !empezada && <QuienVa sesionId={clase.id} />}
           {/* El interruptor «Clase fija»: no se mueve al tocarlo, abre lo que toque y sigue lo que conteste el servidor. Se carga aparte: no frena la reserva. */}
           {!autoEnElBono && autoReservable(false)}
 

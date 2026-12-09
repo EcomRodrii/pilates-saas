@@ -6,6 +6,8 @@ import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import Link from 'next/link';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { ProfileSection } from '@/components/student/domain/ProfileSection';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useAsync } from '@/lib/student/useAsync';
 import { getPagos, getRenovacionPorPagar } from '@/lib/student/datos';
 import { catalogo, invalidarCatalogo } from '@/lib/student/catalogo';
@@ -32,6 +34,7 @@ import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components
 function Pagos() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
+  const nueva = useCapaNueva();
   const cargar = useCallback(async () => {
     const [pagos, renovacion, d] = await Promise.all([getPagos(estudio.slug), getRenovacionPorPagar(estudio.slug), catalogo(estudio.slug)]);
     return { pagos, renovacion, stripeAccountId: d?.studio?.stripeAccountId ?? null };
@@ -100,7 +103,7 @@ function Pagos() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Recibos" back />
+      <PageHeader titulo={nueva ? 'Pagos' : 'Recibos'} back />
 
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 9, marginTop: 14 }}>
         {estado === 'loading' && <ListSkeleton n={3} h={66} />}
@@ -154,6 +157,13 @@ function Pagos() {
             {g.pagos.map((p, i) => <PaymentItem key={p.id} p={p} delay={i * 55} />)}
           </section>
         ))}
+        {/* Diseño nuevo: «Pagos» reúne lo que antes eran tres filas del Perfil. */}
+        {nueva && (
+          <ProfileSection items={[
+            { label: 'Método de pago', href: href('/perfil/pago'), icono: 'tarjeta' },
+            { label: 'Tarjeta regalo', href: href('/regalo'), icono: 'bolsa' },
+          ]} />
+        )}
         {data && <Link href={href('/bonos')} className="t-small tap" style={{ alignSelf: 'center', marginTop: 6, fontWeight: 800, color: 'var(--accent)' }}>Ver Mi plan</Link>}
       </div>
       {pago.elemento}

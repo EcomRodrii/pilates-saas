@@ -46,6 +46,9 @@ export const EVENTOS = {
   // clase fija (`DIAS_AVISO_CLASE_FIJA_TERMINA`) — el cron diario avisa para
   // que pueda ampliarla antes de que venza, en vez de perder el sitio sin saberlo.
   CLASE_FIJA_TERMINA_PRONTO: 'clase_fija.termina_pronto',
+  // Amigas en la app de la alumna: quien pide serlo y quien avisa de una clase.
+  AMIGA_SOLICITUD: 'amiga.solicitud',
+  AMIGA_AVISA_CLASE: 'amiga.avisa_clase',
   // I-3 (auditoría 19-ago): checkout embebido — el pago se confirmó y el
   // plan ya se entregó, pero la clase concreta que la socia intentaba
   // reservar no se pudo confirmar (aforo lleno/cancelada entre crear el

@@ -132,6 +132,8 @@ const ICONO_POR_EVENTO: Record<string, string> = {
   'clase.sustituta': 'instructoras',
   'plaza_fija.respuesta': 'calendario',
   'clase_fija.termina_pronto': 'calendario',
+  'amiga.solicitud': 'instructoras',
+  'amiga.avisa_clase': 'calendario',
   'reserva.plaza_fija_no_materializada': 'alerta',
   'bono.por_caducar': 'bono',
   'bono.agotado': 'bono',

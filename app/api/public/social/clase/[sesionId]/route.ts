@@ -5,23 +5,14 @@ import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import type { RowReservas, RowSocioCompaneras, RowSocios } from '@/lib/db-types';
+import { amigasActivas } from '@/lib/social/amigas-servidor';
+import { nombreEnClase } from '@/lib/student/amigas-reglas';
 
 // "Quién más va a esta clase" — lee `reservas` CONFIRMADA de la sesión,
-// excluye a la propia socia, y decide qué nombre enseñar de cada compañera:
-//
-//   - relación `aceptada` con la socia de la sesión → nombre completo.
-//   - si no hay relación aceptada pero `socios.visible_en_clase = true`
-//     (opt-in general, no depende de conocerse) → solo nombre de pila.
-//   - si no se cumple ninguna → NO se incluye ni con nombre ni "alguien
-//     más" suelto; solo suma al contador `otrasSinNombre`. Decisión: dar la
-//     sensación de "no estás sola" sin filtrar identidad de nadie que no dio
-//     su opt-in ni aceptó la solicitud — enseñar aunque sea una silueta
-//     anónima ya sería más de lo que esa socia consintió.
-//
-// Una relación `bloqueada` nunca cambia este cálculo respecto a "sin
-// relación": si A bloqueó a B (o viceversa), esa fila simplemente no es
-// `aceptada`, así que cae en la misma rama que "no se conocen" — ninguna de
-// las dos partes ve nada raro, ni un hueco, ni un aviso.
+// excluye a la propia socia, y decide qué nombre enseñar de cada una
+// (`nombreEnClase`): ser amiga no basta, manda el interruptor de la otra. Quien
+// no sale solo suma al contador. Un bloqueo en cualquier sentido la deja sin
+// nombre. Con las amigas apagadas por el estudio no se enseña a nadie.
 export async function GET(req: NextRequest, { params }: { params: Promise<{ sesionId: string }> }) {
   const limited = await enforceRateLimit(req, 'public-social-clase', { max: 30, windowSeconds: 60 });
   if (limited) return limited;
@@ -39,6 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
   const { sesionId } = await params;
+  if (!(await amigasActivas(admin, studioId))) return NextResponse.json({ activo: false, companeras: [], otrasSinNombre: 0 });
 
   // F-23 (auditoría 20ª pasada): la sesión tiene que ser de ESTE estudio —
   // sin esto, `sesionId` de otro estudio filtraría quién reservó una clase
@@ -76,50 +68,49 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   ));
 
   if (otrasSocioIds.length === 0) {
-    return NextResponse.json({ companeras: [], otrasSinNombre: 0 });
+    return NextResponse.json({ activo: true, companeras: [], otrasSinNombre: 0 });
   }
 
   const [{ data: sociosData, error: errorSocios }, { data: relacionesData, error: errorRelaciones }] = await Promise.all([
     admin
       .from('socios')
-      .select('id, nombre, apellidos, visible_en_clase')
+      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases')
+      .eq('studio_id', studioId)
       .in('id', otrasSocioIds),
     admin
       .from('socio_companeras')
       .select('*')
       .eq('studio_id', studioId)
-      .eq('estado', 'aceptada')
+      .in('estado', ['aceptada', 'bloqueada'])
       .or(`solicitante_id.eq.${socioId},destinataria_id.eq.${socioId}`),
   ]);
   if (errorSocios) return errorInterno('public/social/clase:GET', errorSocios, 'No se ha podido cargar quién va a esta clase.');
   if (errorRelaciones) return errorInterno('public/social/clase:GET', errorRelaciones, 'No se ha podido cargar quién va a esta clase.');
 
-  const aceptadasConmigo = new Set(
-    ((relacionesData ?? []) as RowSocioCompaneras[])
-      .map(r => (r.solicitante_id === socioId ? r.destinataria_id : r.solicitante_id)),
+  const relaciones = (relacionesData ?? []) as RowSocioCompaneras[];
+  const conmigo = (estado: string) => new Set(
+    relaciones.filter(r => r.estado === estado).map(r => (r.solicitante_id === socioId ? r.destinataria_id : r.solicitante_id)),
   );
+  const amigas = conmigo('aceptada');
+  const bloqueadas = conmigo('bloqueada');
 
-  const socios = (sociosData ?? []) as Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'>[];
+  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null })[];
 
-  const companeras: Array<{ socioId: string; nombre: string; nombreCompleto: boolean }> = [];
+  const companeras: Array<{ socioId: string; nombre: string; amiga: boolean }> = [];
   let otrasSinNombre = 0;
 
   for (const otraId of otrasSocioIds) {
     const socio = socios.find(s => s.id === otraId);
     if (!socio) continue; // fila huérfana (socia borrada), no cuenta ni con nombre ni sin él.
-
-    if (aceptadasConmigo.has(otraId)) {
-      companeras.push({
-        socioId: otraId,
-        nombre: `${socio.nombre} ${socio.apellidos}`.trim(),
-        nombreCompleto: true,
-      });
-    } else if (socio.visible_en_clase) {
-      companeras.push({ socioId: otraId, nombre: socio.nombre, nombreCompleto: false });
-    } else {
-      otrasSinNombre += 1;
-    }
+    const visible = nombreEnClase({
+      nombre: socio.nombre, apellidos: socio.apellidos,
+      amiga: amigas.has(otraId), bloqueada: bloqueadas.has(otraId),
+      amigasVenMisClases: socio.amigas_ven_mis_clases === true,
+      visibleEnClase: socio.visible_en_clase === true,
+    });
+    if (visible) companeras.push({ socioId: otraId, ...visible });
+    else otrasSinNombre += 1;
   }
 
-  return NextResponse.json({ companeras, otrasSinNombre });
+  return NextResponse.json({ activo: true, companeras, otrasSinNombre });
 }

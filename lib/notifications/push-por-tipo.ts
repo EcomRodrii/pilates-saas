@@ -75,6 +75,8 @@ export const PUSH_POR_TIPO: Record<RolConPushPorTipo, GrupoPush[]> = {
       titulo: 'Mensajes',
       tipos: [
         { evento: EVENTOS.MENSAJE_RECIBIDO, titulo: 'Mensajes nuevos' },
+        { evento: EVENTOS.AMIGA_SOLICITUD, titulo: 'Solicitudes de amistad' },
+        { evento: EVENTOS.AMIGA_AVISA_CLASE, titulo: 'Una amiga te avisa de una clase' },
         { evento: EVENTOS.POST_COMUNIDAD_NUEVO, titulo: 'Novedades en el tablón' },
         { evento: EVENTOS.DOCUMENTO_SOCIO_NUEVO, titulo: 'Documentos nuevos' },
         { evento: EVENTOS.OPENING_ABRIMOS, titulo: 'Aviso de que el estudio abre' },

@@ -16,6 +16,7 @@ import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estad
 import { OposicionPerfilado } from '@/components/student/domain/OposicionPerfilado';
 import { PushPorTipo, estadoInicialPush } from '@/components/student/domain/PushPorTipo';
 import { Interruptor } from '@/components/student/ui/Interruptor';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Preferencias de aviso (§A.19).
 //
@@ -33,6 +34,7 @@ export default function PreferenciasPage() {
   const { estudio } = useEstudio();
   const { online } = useOnline();
   const { toast } = useToast();
+  const nueva = useCapaNueva();
   const [emailPagos, setEmailPagos] = useState(false);
   // Novedades del estudio (consentimiento de marketing). null = no se pudo
   // leer: entonces no se pinta el interruptor en vez de adivinar su estado.
@@ -136,7 +138,7 @@ export default function PreferenciasPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Preferencias" back />
+      <PageHeader titulo={nueva ? 'Avisos' : 'Preferencias'} back />
       <div className="px" style={{ marginTop: 14, maxWidth: 520 }}>
         {estado === 'loading' && <ListSkeleton n={2} h={120} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
@@ -193,7 +195,7 @@ export default function PreferenciasPage() {
             <p className="t-meta" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
               Elige qué te avisamos al móvil. Lo que apagues seguirá apareciendo en tus avisos dentro de la app.
             </p>
-            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} />}
+            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} agrupado={nueva} />}
 
             <p className="t-label" style={{ margin: '16px 0 7px' }}>Email</p>
             <div className="card" style={{ overflow: 'hidden' }}>

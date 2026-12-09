@@ -22,33 +22,67 @@ export function estadoInicialPush(rol: RolConPushPorTipo, prefs: PreferenciaCate
   return estado;
 }
 
-export function PushPorTipo({ rol, studioId, inicial, online }: {
+export function PushPorTipo({ rol, studioId, inicial, online, agrupado = false }: {
   rol: RolConPushPorTipo;
   studioId: string;
   inicial: Record<string, boolean>;
   online: boolean;
+  /** Un interruptor por grupo, y el detalle uno a uno solo si se pide. */
+  agrupado?: boolean;
 }) {
   const { toast } = useToast();
   const [estado, setEstado] = useState(inicial);
   const [guardando, setGuardando] = useState<ReadonlySet<string>>(new Set());
+  const [detalle, setDetalle] = useState(false);
 
-  const cambiar = async (evento: string, valor: boolean) => {
-    const antes = estado[evento];
+  // Sin avisar de cada fallo por separado: quien llama dice una vez que no se pudo.
+  const guardar = async (evento: string, valor: boolean): Promise<boolean> => {
+    const antes = estado[evento] ?? true;
     setEstado((s) => ({ ...s, [evento]: valor }));
     setGuardando((g) => new Set(g).add(evento));
     const ok = await guardarPushEvento({ studioId, evento, push: valor });
     setGuardando((g) => { const n = new Set(g); n.delete(evento); return n; });
     // Dejarlo cambiado si el servidor dijo que no sería enseñarle una
     // preferencia que el motor no tiene.
-    if (!ok) {
-      setEstado((s) => ({ ...s, [evento]: antes }));
-      toast('No hemos podido guardar ese cambio.', { variant: 'error' });
-    }
+    if (!ok) setEstado((s) => ({ ...s, [evento]: antes }));
+    return ok;
   };
+
+  const cambiar = async (eventos: string[], valor: boolean) => {
+    // De uno en uno: todos escriben en la misma fila de preferencias.
+    let bien = true;
+    for (const evento of eventos) bien = (await guardar(evento, valor)) && bien;
+    if (!bien) toast('No hemos podido guardar ese cambio.', { variant: 'error' });
+  };
+
+  const grupos = PUSH_POR_TIPO[rol];
 
   return (
     <div data-testid="push-por-tipo">
-      {PUSH_POR_TIPO[rol].map((grupo, i) => (
+      {agrupado && (
+        <>
+          <div className="card" style={{ overflow: 'hidden' }}>
+            {grupos.map((grupo) => {
+              const eventos = grupo.tipos.map((t) => t.evento);
+              const encendidos = eventos.filter((e) => estado[e] ?? true).length;
+              return (
+                <Interruptor
+                  key={grupo.titulo}
+                  label={grupo.titulo}
+                  sub={encendidos > 0 && encendidos < eventos.length ? `${encendidos} de ${eventos.length} encendidos` : undefined}
+                  on={encendidos > 0}
+                  disabled={!online || eventos.some((e) => guardando.has(e))}
+                  onChange={(v) => void cambiar(eventos, v)}
+                />
+              );
+            })}
+          </div>
+          <button type="button" className="tap perfil-detalle" aria-expanded={detalle} onClick={() => setDetalle((d) => !d)}>
+            {detalle ? 'Ocultar el detalle' : 'Elegir uno a uno'}
+          </button>
+        </>
+      )}
+      {(!agrupado || detalle) && grupos.map((grupo, i) => (
         <section key={grupo.titulo}>
           <p className="t-label" style={{ margin: i === 0 ? '0 0 7px' : '16px 0 7px' }}>{grupo.titulo}</p>
           <div className="card" style={{ overflow: 'hidden' }}>
@@ -59,7 +93,7 @@ export function PushPorTipo({ rol, studioId, inicial, online }: {
                 sub={t.detalle}
                 on={estado[t.evento] ?? true}
                 disabled={!online || guardando.has(t.evento)}
-                onChange={(v) => void cambiar(t.evento, v)}
+                onChange={(v) => void cambiar([t.evento], v)}
               />
             ))}
           </div>

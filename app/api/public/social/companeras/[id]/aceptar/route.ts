@@ -5,6 +5,7 @@ import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import type { RowSocioCompaneras } from '@/lib/db-types';
+import { AMIGAS_APAGADAS, amigasActivas } from '@/lib/social/amigas-servidor';
 
 // Acepta una solicitud pendiente. Solo la destinataria de ESA fila concreta
 // (resuelta desde la sesión, nunca del body) puede aceptar — igual que
@@ -24,6 +25,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const socioId = await socioAutenticado(user.userId, body.studioId);
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+
+  if (!(await amigasActivas(admin, body.studioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
 
   const { id } = await params;
   const { data: fila } = await admin
