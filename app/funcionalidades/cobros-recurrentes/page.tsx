@@ -110,6 +110,14 @@ export default function CobrosPage() {
         </Limite>
       </Seccion>
 
+      <Seccion id="mes-a-mes" titulo="Mes a mes: quién ha pagado y quién no">
+        <p>
+          En Cobros, la vista <strong>«Mes a mes»</strong> enseña quién tiene pagada la cuota de cada mes y quién la tiene
+          pendiente, también cuando cobras en efectivo, por Bizum o por transferencia.{' '}
+          <Link href="/ayuda/pagos/la-pantalla-de-cobros">La pantalla de cobros, explicada</Link>.
+        </p>
+      </Seccion>
+
       <Seccion id="casos" titulo="Tres situaciones que se resuelven solas">
         <div style={{ margin: '24px 0 0' }}>
           <CasoDeUso hora="Día 1" titulo="Cobro del mes">

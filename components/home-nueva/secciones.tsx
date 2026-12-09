@@ -10,7 +10,8 @@ import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
 import { SelectorPreciosHome } from './selector-precios-home';
 import type { LogoCliente } from '@/lib/landing/logos-clientes';
-import { ALT, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
+import { BadgeAppStore } from '@/components/web/BadgeAppStore';
+import { ALT, APP, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
 import { Foto } from './foto';
 import { FormularioContacto } from './formulario-contacto';
 
@@ -230,6 +231,27 @@ export function Beneficios() {
           ))}
         </ul>
       </div>
+    </section>
+  );
+}
+
+export function AppTentare() {
+  return (
+    <section id="app" className="lf-app" aria-labelledby="lf-app-t">
+      <div className="lf-cabeza">
+        <h2 id="lf-app-t">{APP.titulo}</h2>
+        <p>{APP.texto}</p>
+        <BadgeAppStore alto={52} />
+      </div>
+      {/* En móvil se desliza en horizontal: por eso es enfocable y tiene nombre. */}
+      <ul className="lf-app-fila" tabIndex={0} aria-label="Pantallas de la app">
+        {APP.pantallas.map(p => (
+          <li key={p.n}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ya optimizada, dos anchos */}
+            <img src={`/landing/app-store/${p.n}-480.webp`} srcSet={`/landing/app-store/${p.n}-480.webp 480w, /landing/app-store/${p.n}-720.webp 720w`} sizes="232px" width={480} height={1043} alt={p.alt} loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
