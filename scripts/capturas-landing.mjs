@@ -2,7 +2,7 @@
 // crudos que deja e2e/landing-capturas.spec.ts.
 //
 //   1. Arranca el servidor de desarrollo con el estudio de muestra:
-//        E2E_COLOR_PRIMARIO=#55603F E2E_PORTADA_URL=/landing/fotos/sala-pilates-reformers-madera-cierre-1280.webp \
+//        E2E_COLOR_PRIMARIO=#4A3F8C E2E_PORTADA_URL=/landing/fotos/sala-pilates-reformers-madera-cierre-1280.webp \
 //        E2E_PORT=3219 npm run dev   (con las variables de e2e de playwright.config.ts)
 //   2. CAPTURAS_LANDING=<carpeta> E2E_PORT=3219 npx playwright test e2e/landing-capturas.spec.ts --project=chromium --workers=1
 //   3. node scripts/capturas-landing.mjs <carpeta>
@@ -27,14 +27,15 @@ const MOVIL = [390, 780];
 // `barra`: 'fondo' rellena con el color de la app; 'foto' prolonga la foto en espejo
 // (como en un iPhone, la foto de la clase sube por debajo de la barra).
 const BARRA_ESTADO = 59 * 3;
-const FONDO_APP = { r: 250, g: 249, b: 245 };
+const FONDO_APP = { r: 255, g: 255, b: 255 };
 
-// Las que usan las páginas (components/web/home/piezas.tsx, CAPTURAS_APP). La de
-// Inicio (app-alumna-inicio-v2-estudio-pilates) no sale de aquí: es la del fundador.
+// Las que usan las páginas (components/web/home/piezas.tsx, CAPTURAS_APP). Se arranca
+// con E2E_COLOR_PRIMARIO=#4A3F8C: el mismo estudio de muestra que la ficha del App Store.
 export const CAPTURAS = {
-  'app-alumna-reservar-manana': { crudo: 'app-horario-manana', anchos: MOVIL, barra: 'fondo' },
-  'app-alumna-mi-plan': { crudo: 'app-plan-al-dia', anchos: MOVIL, barra: 'fondo' },
-  'app-alumna-elegir-reformer': { crudo: 'app-elegir-reformer-4', anchos: MOVIL, barra: 'foto' },
+  'app-alumna-inicio-v3': { crudo: 'app-inicio', anchos: MOVIL, barra: 'fondo' },
+  'app-alumna-reservar-v3': { crudo: 'app-horario-manana', anchos: MOVIL, barra: 'fondo' },
+  'app-alumna-mi-plan-v3': { crudo: 'app-plan-al-dia', anchos: MOVIL, barra: 'fondo' },
+  'app-alumna-elegir-reformer-v3': { crudo: 'app-elegir-reformer-4', anchos: MOVIL, barra: 'foto' },
 };
 
 await mkdir(SALIDA, { recursive: true });

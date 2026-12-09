@@ -12,16 +12,9 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Pausar la membresía</h2>
       <p>
-        Si un cliente deja de venir una temporada sin darse de baja, en su ficha pulsas «Pausar». Eliges desde qué día,
-        cuándo vuelve (o lo dejas sin fecha) y si le cobras una cuota mensual de mantenimiento por conservar su plaza.
-        Mientras dura no puede reservar, se cancelan sin penalización las reservas que caen dentro y sus cuotas y bonos
-        se congelan: al terminar, su fecha de fin se alarga los días que estuvo en pausa (con el máximo que hayas puesto
-        en Configuración).
-      </p>
-      <p>
-        Con fecha de vuelta termina sola; sin ella, pulsas «Terminar pausa». La cuota de mantenimiento queda como un
-        cobro pendiente cada mes, o se cobra sola si tiene tarjeta o cuenta guardada y marcas esa opción. Terminar antes
-        no devuelve lo ya cobrado.
+        Si un cliente deja de venir una temporada, puedes pausar su membresía: sus cuotas y bonos se congelan mientras
+        dura.{' '}
+        <Link href="/ayuda/bonos/pausar-la-membresia" style={{ color: 'inherit', textDecoration: 'underline' }}>Cómo pausar una membresía</Link>.
       </p>
 
       <AyudaResultado>
