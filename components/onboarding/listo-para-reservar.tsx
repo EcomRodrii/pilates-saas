@@ -35,6 +35,7 @@
 // con `conQr`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { origenPublico } from '@/lib/legal-info';
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, ArrowRight, Check, CircleCheck, Copy, ExternalLink, MessageCircle, Share2 } from 'lucide-react';
@@ -162,7 +163,7 @@ export function ListoParaReservar({
   // `window.location.origin` y no una variable de entorno: el enlace que se
   // copia tiene que ser el del sitio donde ESTÁ, no el de producción cuando
   // alguien lo prueba en otro dominio.
-  const url = typeof window === 'undefined' ? rutaApp(slug) : `${window.location.origin}${rutaApp(slug)}`;
+  const url = typeof window === 'undefined' ? rutaApp(slug) : `${origenPublico(window.location.origin)}${rutaApp(slug)}`;
 
   const copiar = useCallback(async () => {
     setError(null);

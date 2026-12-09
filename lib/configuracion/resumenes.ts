@@ -62,7 +62,7 @@ export interface ResumenSeccion {
 export type EstudioResumible = Partial<Pick<Studio,
   | 'nombre' | 'nif' | 'ivaPorDefecto' | 'stripeAccountId' | 'horarioSemana'
   | 'cancelacionVentanaHoras' | 'permiteListaEspera' | 'listaEsperaPlazoAceptacionMinutos'
-  | 'reservaExigirPlan' | 'logoUrl' | 'visibleEnNetwork' | 'instructorasCreanClases'
+  | 'reservaExigirPlan' | 'logoUrl' | 'visibleEnApp' | 'instructorasCreanClases'
   | 'compraPublicaModo' | 'valoracionInicialActiva' | 'preguntasAltaActivas' | 'gmailEmail'
   | 'googleCalendarEmail' | 'zoomEmail' | 'klaviyoAccountName' | 'modoFacturacion'
 >>;
@@ -350,7 +350,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
 
     case 'web':
       return unir([
-        s.visibleEnNetwork === undefined ? null : s.visibleEnNetwork ? 'en Tentare Network' : 'fuera de Tentare Network',
+        s.visibleEnApp === undefined ? null : s.visibleEnApp ? 'en el buscador de la app' : 'fuera del buscador de la app',
       ]);
 
     case 'panel':

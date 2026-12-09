@@ -9,7 +9,7 @@ import type { TarjetaId } from '@/lib/configuracion/secciones';
 import type { EstadoPaginaPublica } from '@/lib/configuracion/pagina-publica';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
 import { DetalleDireccionYEnlaces, FilaDireccionYEnlaces, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
-import { PerfilEnTentare } from '@/components/configuracion/perfil-en-tentare';
+import { PerfilEnTentare, faltaDelEstudio } from '@/components/configuracion/perfil-en-tentare';
 import { DetalleDescripcionWeb } from '@/components/configuracion/detalle-descripcion-web';
 import { MiWebGuiada } from '@/components/configuracion/secciones/mi-web-guiada';
 import { MiWebEscaparate } from '@/components/configuracion/escaparate/mi-web-escaparate';
@@ -37,7 +37,7 @@ import { useMiWebNueva } from '@/lib/estudio/panel-nuevo-cliente';
 const CAJONES = ['direccion-y-enlaces', 'pagina-publica', 'presentacion-web'] as const satisfies readonly TarjetaId[];
 
 export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
-  const { studio, dataLoaded, updateStudio, bannersPortal } = useStudio();
+  const { studio, dataLoaded, updateStudio, bannersPortal, instructores, sesiones } = useStudio();
   const { cajon, abrir, cerrar } = useCajonAbierto(CAJONES);
   // «Mi web» (MI_WEB_NUEVA): solo lo de la web, en el orden del fundador (dirección, widgets, ocultar la
   // página) y Network aparte. «Contenido de tu app» se pinta en «Mi app» (seccion-marca.tsx).
@@ -76,12 +76,13 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
     showToast(texto);
   }
 
-  // Pone al estudio delante de gente que aún no lo conoce: apagado por defecto y
-  // se da por bueno solo con la fila guardada (updateStudio cuenta filas).
+  // Pone al estudio delante de gente que aún no lo conoce, y se da por bueno solo con la fila guardada
+  // (updateStudio cuenta filas). Un solo sí/no para el buscador de la app y el directorio web de Network:
+  // eran dos, y «Network activado» no hacía salir en la app.
   async function cambiarNetwork(v: boolean): Promise<string | null> {
-    const res = await updateStudio({ visibleEnNetwork: v });
+    const res = await updateStudio({ visibleEnApp: v, visibleEnNetwork: v });
     if (!res.ok) return res.error;
-    showToast(v ? 'Tu estudio ya aparece en Tentare Network' : 'Tu estudio ya no aparece en Tentare Network');
+    showToast(v ? 'Tu estudio ya está en el buscador de Tentare' : 'Tu estudio ya no está en el buscador de Tentare');
     return null;
   }
 
@@ -109,7 +110,8 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
               direccion: resumenDireccion({ slug: studio.slug, origen }),
               descripcion: !!studio.descripcion?.trim(),
               pagina: paginaPublica ? { oculta: paginaPublica.oculta, tieneClave: paginaPublica.tieneClave } : null,
-              network: studio.visibleEnNetwork,
+              network: studio.visibleEnApp,
+              faltaParaSalir: faltaDelEstudio(studio, instructores, sesiones, new Date(ahoraMs).toISOString()),
             }}
             acciones={{
               direccion: { tipo: 'cajon', abrir: () => abrir('direccion-y-enlaces'), texto: studio.slug ? 'Cambiar' : 'Ponerle dirección' },
@@ -117,7 +119,7 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
               widgets: { tipo: 'enlace', href: hrefDeHerramienta('widgets'), texto: 'Abrir tus widgets' },
               'quien-la-ve': { tipo: 'cajon', abrir: () => abrir('pagina-publica'), texto: 'Cambiar' },
             }}
-            network={{ on: studio.visibleEnNetwork, onCambiar: cambiarNetwork }}
+            network={{ on: studio.visibleEnApp, onCambiar: cambiarNetwork }}
           />
         ) : (
           <div aria-busy className="h-64 animate-pulse rounded-2xl bg-muted" />
@@ -126,7 +128,7 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
       <GrupoFilas titulo="Tu página y tu app">
         <FilaDireccionYEnlaces onAbrir={() => abrir('direccion-y-enlaces')} showToast={showToast} />
         <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
-        <FilaInterruptor id="network" icono={Globe} on={dataLoaded && studio ? studio.visibleEnNetwork : null} onCambiar={cambiarNetwork} />
+        <FilaInterruptor id="network" icono={Globe} on={dataLoaded && studio ? studio.visibleEnApp : null} onCambiar={cambiarNetwork} />
       </GrupoFilas>
 
       <GrupoFilas titulo="Lo que ven en tu app y en tu web">

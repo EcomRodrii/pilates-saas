@@ -3,7 +3,7 @@ import { montar, ir, STUDIO_ROW } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Mi app» y «Mi web» con la forma de la «Tienda online» de Shopify (`miWebShopify`, 27-nov-2026): los mismos
-// asuntos que la guiada, cada uno con su sitio, y que Network no se dé por puesto si el servidor dice que no.
+// asuntos que la guiada, cada uno con su sitio, y que el buscador no se dé por puesto si el servidor dice que no.
 // ─────────────────────────────────────────────────────────────────────────────
 
 test.use({ timezoneId: 'Europe/Madrid' });
@@ -59,7 +59,7 @@ test('Mi web: dirección, widgets, quién te encuentra y presentación; un «no�
   await expect(page.getByRole('dialog').getByLabel('Cómo te presentas')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  const interruptor = p.getByRole('switch', { name: 'Aparecer en Tentare Network' });
+  const interruptor = p.getByRole('switch', { name: 'Salir en el buscador de la app' });
   const antes = await interruptor.getAttribute('aria-checked');
   await interruptor.click();
   await expect(p.getByRole('alert')).toBeVisible();
