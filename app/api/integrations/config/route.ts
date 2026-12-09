@@ -98,6 +98,14 @@ export async function PUT(req: NextRequest) {
   }
   let config = cuerpo.config;
   let verificada: boolean | undefined;
+  // Conectado por Meta, el navegador no tiene el token (el GET no se lo da): guardar las casillas no puede borrarlo.
+  if (tipo === 'WHATSAPP' && cuerpo.activo && config.wabaId && !config.token) {
+    const guardada = (await dbGetIntegracionConfig(sesion.studioId, tipo))?.config ?? {};
+    if (guardada.wabaId !== config.wabaId || !guardada.token) {
+      return NextResponse.json({ error: 'La conexión ha cambiado. Vuelve a abrir WhatsApp e inténtalo.' }, { status: 409 });
+    }
+    config = { ...config, token: guardada.token };
+  }
   if (tipo === 'URBAN_SPORTS_CLUB') {
     // Los IDs de USC se comprueban en el servidor (ni repetidos entre estudios
     // ni inventados) y «verificado» lo pone solo el servidor.

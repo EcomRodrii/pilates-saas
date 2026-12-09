@@ -19,7 +19,7 @@ test('conectado sin ninguna casilla marcada: credenciales sí, plantillas no', (
   const w = whatsappDelEstudio(CONECTADO);
   assert.deepEqual(w, {
     token: 'EAAx', phoneId: '109',
-    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false,
+    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null,
   });
 });
 
