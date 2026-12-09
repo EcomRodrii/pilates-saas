@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
-import { AMIGAS_APAGADAS, amigasActivas, sesionDeAlumna } from '@/lib/social/amigas-servidor';
+import { AMIGAS_APAGADAS, amigasActivas, nombreUsuarioDe, sesionDeAlumna } from '@/lib/social/amigas-servidor';
 import { firmarEnlaceAmiga, leerEnlaceAmiga } from '@/lib/social/amigas-enlace';
 import { LATIDO_MS, conexionDe } from '@/lib/student/amigas-reglas';
 import { esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
 import { emitirAmigaAvisa, emitirAmigaSolicitud } from '@/lib/notifications/emit';
 import { uid } from '@/lib/utils';
+import { normalizarBusqueda } from '@/lib/social/nombre-usuario.ts';
 
 // «Amigas» de la app de la alumna: lo que ve en esa pantalla y lo que puede
 // hacer en ella. Pedir y aceptar siguen en `social/companeras`.
@@ -33,7 +34,7 @@ export async function GET(req: NextRequest) {
   if (!studioId) return errorPeticion('Falta el estudio.');
   const sesion = await sesionDeAlumna(req, studioId);
   if (sesion.fallo) return sesion.fallo;
-  const { admin, socioId } = sesion;
+  const { admin, socioId, userId } = sesion;
 
   if (!(await amigasActivas(admin, studioId))) return NextResponse.json({ activo: false });
 
@@ -89,6 +90,7 @@ export async function GET(req: NextRequest) {
       mostrarConexion: porId.get(socioId)?.app_conexion_oculta !== true,
     },
     codigo: firmarEnlaceAmiga(studioId, socioId),
+    miNombreUsuario: await nombreUsuarioDe(admin, userId),
     solicitudes: filas.filter((f) => f.estado === 'pendiente' && f.destinataria_id === socioId && porId.has(otra(f)))
       .map((f) => ({ id: f.id, nombre: nombre(f) })),
     enviadas: filas.filter((f) => f.estado === 'pendiente' && f.solicitante_id === socioId && porId.has(otra(f)))
@@ -108,7 +110,7 @@ export async function GET(req: NextRequest) {
 }
 
 type Cuerpo = {
-  studioId?: string; accion?: string; id?: string; codigo?: string; amigaSocioId?: string; sesionId?: string;
+  studioId?: string; accion?: string; id?: string; codigo?: string; amigaSocioId?: string; sesionId?: string; nombreUsuario?: string;
   verMisClases?: boolean; salirEnQuienVa?: boolean; mostrarConexion?: boolean;
 };
 
@@ -162,17 +164,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (body.accion === 'enlace') {
-    const otraId = body.codigo ? leerEnlaceAmiga(body.codigo, studioId) : null;
-    if (!otraId || !esIdSociaValido(otraId)) return errorPeticion('Este enlace ya no vale. Pide que te lo vuelvan a enviar.');
-    if (otraId === socioId) return errorPeticion('Este es tu propio enlace: compártelo con ella.');
+  // Pedir amistad a otra socia de ESTE estudio (por su enlace o por su nombre de usuario).
+  const pedirA = async (otraId: string, noHay: string) => {
+    if (otraId === socioId) return errorPeticion('Ese eres tú.');
     const { data: destinataria, error } = await admin.from('socios').select('id').eq('id', otraId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
     if (error) return fallo(error);
-    if (!destinataria) return errorPeticion('Este enlace ya no vale. Pide que te lo vuelvan a enviar.');
+    if (!destinataria) return errorPeticion(noHay);
     const { data: filas, error: eFilas } = await misFilas(admin, studioId, socioId);
     if (eFilas) return fallo(eFilas);
     const previa = ((filas ?? []) as Fila[]).find((f) => f.solicitante_id === otraId || f.destinataria_id === otraId);
-    if (previa?.estado === 'bloqueada') return errorPeticion('No se puede enviar la solicitud.', 403);
+    // Una sola respuesta para «no existe» y «hay un bloqueo»: no se puede usar para saber quién te bloqueó.
+    if (previa?.estado === 'bloqueada') return errorPeticion(noHay, 404);
     if (previa) return NextResponse.json({ ok: true, estado: previa.estado });
     const id = `comp-${uid()}`;
     const { error: eAlta } = await admin.from('socio_companeras')
@@ -180,6 +182,26 @@ export async function POST(req: NextRequest) {
     if (eAlta) return fallo(eAlta);
     await emitirAmigaSolicitud(admin, { studioId, deSocioId: socioId, paraSocioId: otraId, solicitudId: id });
     return NextResponse.json({ ok: true, estado: 'pendiente' });
+  };
+
+  if (body.accion === 'enlace') {
+    const otraId = body.codigo ? leerEnlaceAmiga(body.codigo, studioId) : null;
+    if (!otraId || !esIdSociaValido(otraId)) return errorPeticion('Este enlace ya no vale. Pide que te lo vuelvan a enviar.');
+    return pedirA(otraId, 'Este enlace ya no vale. Pide que te lo vuelvan a enviar.');
+  }
+
+  if (body.accion === 'usuario') {
+    const noHay = 'No encontramos a nadie con ese nombre de usuario en tu estudio.';
+    const nombre = normalizarBusqueda(body.nombreUsuario ?? '');
+    if (!nombre) return errorPeticion('Escribe un nombre de usuario completo, por ejemplo LunaVeloz482.');
+    const { data: cuenta, error: eC } = await admin.from('nombres_usuario').select('auth_user_id').ilike('nombre', nombre).maybeSingle();
+    if (eC) return fallo(eC);
+    if (!cuenta) return errorPeticion(noHay, 404);
+    const { data: socia, error: eS } = await admin.from('socios').select('id').eq('studio_id', studioId)
+      .eq('auth_user_id', (cuenta as { auth_user_id: string }).auth_user_id).is('borrado_en', null).limit(1).maybeSingle();
+    if (eS) return fallo(eS);
+    if (!socia) return errorPeticion(noHay, 404);
+    return pedirA((socia as { id: string }).id, noHay);
   }
 
   if (body.accion === 'avisar') {

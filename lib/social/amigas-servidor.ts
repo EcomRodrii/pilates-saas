@@ -6,6 +6,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { generarNombreUsuario } from '@/lib/social/nombre-usuario.ts';
 
 export const AMIGAS_APAGADAS = 'Tu estudio tiene desactivadas las amigas.';
 
@@ -22,5 +23,22 @@ export async function sesionDeAlumna(req: NextRequest, studioId: string) {
   const user = await verificarUsuarioSupabase(req);
   const socioId = user ? await socioAutenticado(user.userId, studioId) : null;
   if (!socioId) return { fallo: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) } as const;
-  return { admin, socioId } as const;
+  return { admin, socioId, userId: user!.userId } as const;
+}
+
+/** El nombre de usuario de la cuenta; si aún no tiene, se le da uno (la unicidad la manda la base de datos). `null` si no se pudo. */
+export async function nombreUsuarioDe(admin: SupabaseClient, authUserId: string): Promise<string | null> {
+  const { data, error } = await admin.from('nombres_usuario').select('nombre').eq('auth_user_id', authUserId).maybeSingle();
+  if (error) return null;
+  if (data) return (data as { nombre: string }).nombre;
+  for (let i = 0; i < 10; i++) {
+    const nombre = generarNombreUsuario();
+    const { error: e } = await admin.from('nombres_usuario').insert({ auth_user_id: authUserId, nombre });
+    if (!e) return nombre;
+    if (e.code !== '23505') return null;
+    // 23505 = ya existe: o el nombre (se prueba otro) o la cuenta (otra petición se adelantó).
+    const otra = await admin.from('nombres_usuario').select('nombre').eq('auth_user_id', authUserId).maybeSingle();
+    if (otra.data) return (otra.data as { nombre: string }).nombre;
+  }
+  return null;
 }
