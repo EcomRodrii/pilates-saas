@@ -43,6 +43,8 @@ const CONTENIDO: Record<string, () => Promise<{ default: ComponentType }>> = {
   'app/comunidad': () => import('@/components/ayuda/articulos/app-comunidad'),
   'bonos/tipos-de-bono': () => import('@/components/ayuda/articulos/bonos-tipos-de-bono'),
   'bonos/crear-un-plan': () => import('@/components/ayuda/articulos/bonos-crear-un-plan'),
+  'bonos/pausar-la-membresia': () => import('@/components/ayuda/articulos/bonos-pausar-la-membresia'),
+  'portal/descargar-la-app': () => import('@/components/ayuda/articulos/portal-descargar-la-app'),
   'bonos/limite-mensual-de-clases': () => import('@/components/ayuda/articulos/bonos-limite-mensual-de-clases'),
   'bonos/caducidad-de-un-bono': () => import('@/components/ayuda/articulos/bonos-caducidad-de-un-bono'),
   'bonos/recuperaciones': () => import('@/components/ayuda/articulos/bonos-recuperaciones'),

@@ -46,9 +46,8 @@ export function softwareApplicationLd() {
     '@id': `${BASE_URL}/#software`,
     name: 'Tentare',
     applicationCategory: 'BusinessApplication',
-    // «Web» y no «iOS, Android»: no hay app nativa en las tiendas. La app de la
-    // alumna se instala desde el navegador (PWA) y el panel es web.
-    operatingSystem: 'Web',
+    // Web (panel y app de la alumna desde el navegador) e iOS (la app Tentare en App Store). Android no: no hay app en Google Play.
+    operatingSystem: 'Web, iOS',
     url: BASE_URL,
     publisher: { '@id': ID_ORGANIZACION },
     description:

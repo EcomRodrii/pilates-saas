@@ -17,7 +17,7 @@ const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().s
 
 /** El portal montado y con las fechas puestas en el presente (las del mock son de agosto). */
 async function portalDeMuestra(page: Page, { alDia = false }: { alDia?: boolean } = {}) {
-  await page.addInitScript(() => localStorage.setItem('tenti-traje', 'ninguno'));
+  await page.addInitScript(() => { localStorage.setItem('tenti-traje', 'ninguno'); localStorage.setItem('tentare:capa-global', '1'); });
   await page.clock.setFixedTime(new Date(new Date().setHours(15, 48, 0, 0)));
   await montarPortal(page, { conSesion: true, conTarjeta: true });
   // Se lee lo que el mock contesta, se ajusta y se vuelve a contestar.
@@ -107,7 +107,7 @@ test.describe('app del cliente', () => {
     await page.waitForTimeout(800);
     await nombrar(page);
     await page.screenshot({ path: `${DESTINO}/app-horario-manana.png` });
-    await page.getByText('10:15 · 55 min').click();
+    await page.getByText('Ver clase', { exact: true }).nth(1).click();
     await page.waitForURL(/reservar\/ses-4/, { timeout: 60_000 });
     await page.waitForTimeout(2500);
     await page.waitForTimeout(1500);

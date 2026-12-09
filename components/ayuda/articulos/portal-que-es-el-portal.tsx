@@ -21,7 +21,8 @@ export default function Contenido() {
       <p>
         Es <code>tentare.app/portal/tu-estudio</code>: la app con el nombre, el logo y los colores de tu estudio. Tus
         clientes entran con su email y un código que les llega a ese correo —sin contraseña y sin descargarse nada— y
-        se puede instalar en el móvil. Es lo que pones en tu bio de Instagram, en tu WhatsApp Business o en el grupo de
+        se puede instalar en el móvil (en iPhone está además{' '}
+        <Link href="/ayuda/portal/descargar-la-app" style={{ color: 'inherit', textDecoration: 'underline' }}>la app Tentare en el App Store</Link>). Es lo que pones en tu bio de Instagram, en tu WhatsApp Business o en el grupo de
         tus clientes.
       </p>
       <ul style={{ margin: '0 0 20px', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, lineHeight: 1.6 }}>

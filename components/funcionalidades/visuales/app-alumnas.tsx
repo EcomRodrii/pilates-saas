@@ -8,9 +8,9 @@ import { PanelClaro, PanelOscuro } from './comunes';
 // lib/notifications/push-client.ts (web push; en iPhone exige la PWA instalada
 // e iOS 16.4+).
 //
-// ⚠️ Encuadre no negociable: es una app instalable desde el navegador, NO una
-// app nativa en App Store/Play. La propia /comparativa/tentare-vs-bsport lo
-// admite; prometer lo contrario aquí contradiría a otra página del sitio.
+// ⚠️ Encuadre no negociable: la app CON EL NOMBRE DEL ESTUDIO se instala desde el
+// navegador y no está en las tiendas. En App Store está «Tentare» (4-dic-2026), con
+// la marca del estudio dentro. Nada en Google Play.
 
 const PANTALLAS = [
   { t: 'Inicio', d: 'Su próxima clase, y qué le conviene hacer ahora' },
@@ -98,7 +98,7 @@ export function InstalableVsNativa() {
     ['Se instala en el móvil', 'Sí — desde el navegador', 'Sí — desde la tienda'],
     ['Icono y nombre de tu estudio', 'Sí', 'Sí'],
     ['Avisos al móvil', 'Sí (en iPhone, con la app instalada)', 'Sí'],
-    ['Aparece en App Store / Play', 'No', 'Sí'],
+    ['Sale en las tiendas con tu nombre', 'No', 'Sí'],
     ['Tiempo hasta estar disponible', 'Inmediato', 'Semanas de revisión'],
     ['Actualizaciones', 'Solas, al abrirla', 'La alumna tiene que actualizar'],
     ['Coste de publicación', 'Ninguno', 'Cuentas de desarrollador'],
@@ -106,7 +106,7 @@ export function InstalableVsNativa() {
   return (
     <PanelClaro
       titulo="Instalable desde el navegador vs. app de tienda"
-      nota="Lo decimos así de claro porque el sector vende «app propia» sin matizar. La diferencia que sí notarás: no aparece buscándola en la tienda. Todo lo demás se comporta igual para tu alumna."
+      nota="Lo decimos así de claro porque el sector vende «app propia» sin matizar. La diferencia que sí notarás: en la tienda no sale con tu nombre. En iPhone, tus alumnas tienen además la app de Tentare en App Store."
     >
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 540, borderCollapse: 'separate', borderSpacing: 0, fontSize: 13.5 }}>

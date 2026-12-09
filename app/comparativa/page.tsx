@@ -470,8 +470,8 @@ export default async function ComparativaPage() {
             <h2 id="cm-nohay-t">Lo que Tentare todavía no tiene.</h2>
             <div className="cm-nohay">
               <article>
-                <h4>App nativa para tus alumnas</h4>
-                <p>Hoy tus alumnas usan una app web (funciona en cualquier móvil, sin pasar por la App Store). Bsport, Eversports, Mindbody y otros ofrecen apps propias para los clientes del estudio; la de Tentare se instala desde el navegador, con el nombre, el icono, el logo y los colores de tu estudio en todos los planes, pero no está en las tiendas de aplicaciones.</p>
+                <h4>Una app con tu nombre en las tiendas</h4>
+                <p>Tus alumnas tienen la app de Tentare en App Store, con el logo y los colores de tu estudio dentro, y en cualquier móvil pueden instalarla desde el navegador con tu nombre y tu icono. Lo que no hay es una app publicada con el nombre de tu estudio, ni app de Tentare en Google Play. Bsport, Eversports, Mindbody y otros ofrecen apps propias para los clientes del estudio.</p>
               </article>
               <article>
                 <h4>Un marketplace que te traiga clientas</h4>

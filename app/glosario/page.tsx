@@ -68,8 +68,8 @@ const TERMINOS: Termino[] = [
     categoria: 'producto',
     name: 'App de marca instalable (PWA)',
     description:
-      'Aplicación web progresiva con el nombre, el logo y los colores del estudio, que una alumna puede instalar en la pantalla de inicio de su móvil desde el navegador, sin pasar por App Store ni Google Play. Se diferencia de una app nativa en que no requiere descarga desde una tienda de aplicaciones.',
-    guia: { href: '/funcionalidades/app-para-alumnas', label: 'App de marca instalable, no nativa' },
+      'Aplicación web progresiva con el nombre, el logo y los colores del estudio, que una alumna puede instalar en la pantalla de inicio de su móvil desde el navegador, sin pasar por App Store ni Google Play. Se diferencia de una app nativa en que no requiere descarga desde una tienda de aplicaciones. Tentare ofrece las dos: esta, con el nombre del estudio, y su app para iPhone en App Store.',
+    guia: { href: '/funcionalidades/app-para-alumnas', label: 'La app para tus alumnas' },
   },
   {
     slug: 'multi-centro-cadena',
