@@ -4736,6 +4736,12 @@ export interface RowOndemandDirectos {
   creado_en: string;
 }
 
+export interface RowNombresUsuario {
+  auth_user_id: string;
+  nombre: string;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13093,6 +13099,18 @@ export type OndemandDirectosUpdate = {
   creado_en?: string | null;
 }
 
+export type NombresUsuarioInsert = {
+  auth_user_id?: string | null;
+  nombre?: string | null;
+  creado_en?: string | null;
+}
+
+export type NombresUsuarioUpdate = {
+  auth_user_id?: string | null;
+  nombre?: string | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14570,6 +14588,11 @@ export type Database = {
         Row: RowOndemandDirectos;
         Insert: OndemandDirectosInsert;
         Update: OndemandDirectosUpdate;
+      };
+      nombres_usuario: {
+        Row: RowNombresUsuario;
+        Insert: NombresUsuarioInsert;
+        Update: NombresUsuarioUpdate;
       };
     };
   };
