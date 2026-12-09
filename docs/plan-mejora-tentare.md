@@ -15,7 +15,7 @@ permisos o migraciones se presenta antes y espera aprobación.
 | 1 | PR #3077 (nombres de usuario, bloquear amigas) | P0 | ✅ Resuelto | Ya estaba fusionado en `main` (`2657d0923`). La auditoría lo daba por abierto. Falta probarlo con sesión real. |
 | 2 | Tests unitarios que fallan en local | P0 | ✅ Diagnosticado, sin cambio de código | Bloque 1.1. Desfase de `node_modules`, no fallo del código. |
 | 3 | Restos de Cloudflare Stream | P1 | 🟡 Código retirado; columna pendiente de OK | Bloque 1.2. |
-| 4 | Dos diseños (antiguo y nuevo) | P1 | ⏳ Medido, sin tocar | Acotado: 12 ficheros usan `useCapaNueva` + `student-nuevo.css` (142 líneas). Siguiente bloque. |
+| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 Medido; migración de specs pendiente | Bloque 2: CI prueba el diseño que nadie ve. |
 | 5 | «Reportar» a una amiga | P1 | ⏳ Necesita aprobación | Escribe datos nuevos (tabla y permisos): se presenta primero. |
 | 6 | Capacitor / iOS sin validar | P1 | ⛔ Bloqueado por el fundador | Subir el build 3 desde Xcode con su cuenta de Apple y probar en un iPhone real. No se ha tocado el build. |
 | 7 | Dynamic Type y accesibilidad | P2 | ⏳ | Solo escala lo medido en `--t-*`; lo que lleva `px` fijo no. Falta inventariar. |
@@ -69,11 +69,43 @@ desde `origin/main` `2657d0923`). **Sin commit todavía.**
   `CLOUDFLARE_STREAM_TOKEN` y `NEXT_PUBLIC_CLOUDFLARE_STREAM_CUSTOMER_CODE` de
   Vercel si existen.
 
+## Bloque 2 — 10-dic-2026: el diseño doble, medido
+
+- **Hallazgo nuevo (real):** producción corre el diseño nuevo
+  (`NEXT_PUBLIC_APP_CAPA_GLOBAL=on` en Vercel), pero `ci.yml` no pone esa
+  variable. De ~135 specs de la app de la alumna, solo 9 fuerzan el diseño
+  nuevo; el resto **prueba el diseño antiguo**. CI en verde no garantiza que la
+  app que ve la alumna funcione.
+- **Prueba hecha:** se hizo el diseño nuevo el valor por defecto del código
+  (`off` / `?nueva=0` como salida) y se lanzaron los 93 `student-*.spec.ts` en
+  Chromium. Se paró en el test 405 de 641 (lento en este Mac) con **≈68 fallos
+  en 21 ficheros**:
+  `student-gamificacion` (20), `student-inicio-recien-llegada` (9),
+  `student-cabecera-alineada` (6), `student-contraste` (5),
+  `student-inicio-segun-el-momento` (3), `student-horario-reservar-fila` (3),
+  `student-hilo-mensajes` (3), `student-bonos-movimientos` (3),
+  `student-inicio-baldosas` (2), `student-clase-en-curso` (2),
+  `student-bonos-heroe` (2) y uno cada uno: `ilustraciones`,
+  `heroe-sobre-la-foto`, `fuentes-precargadas`, `foto-perfil`, `ficha-clase`,
+  `descubre`, `comunidad`, `cita-manuscrita`, `cabos`, `andamiaje`.
+  Los otros ~230 tests ejecutados pasaron. No se vieron los ~236 restantes.
+- **Sin determinar:** cuántos de esos fallos son expectativas del diseño antiguo
+  y cuántos son fallos reales del nuevo. Hay que abrir cada spec.
+- **Cambio de código:** revertido a propósito. Dejarlo habría puesto CI en rojo.
+  Funcionaba así: `capaGlobalDeSerie()` = «encendida salvo `off`», usada en
+  `decidirCapaGlobal`, `scriptCapaEstudio`, `useCapaNueva` y los 3 usos del
+  panel.
+- **Cómo hacerlo bien (siguiente paso):** migrar los 21 ficheros uno a uno al
+  diseño nuevo, luego cambiar el valor por defecto, luego borrar la rama antigua
+  (12 componentes y `student.css` frente a `student-nuevo.css`).
+  Alternativa de una línea para el fundador: añadir
+  `NEXT_PUBLIC_APP_CAPA_GLOBAL: on` en el `env` de `ci.yml` (mi token no puede
+  editar workflows); mismo efecto de tener que migrar los 21 specs.
+
 ## Siguientes bloques (por orden)
 
-1. **Diseño doble:** retirar la rama antigua de los 12 ficheros con
-   `useCapaNueva`, con los e2e de esas pantallas. Antes, decidir si se mantiene
-   el interruptor por dispositivo (`?nueva=0`).
+1. **Diseño doble:** migrar los 21 specs, cambiar el valor por defecto y
+   retirar la rama antigua. Se mantiene `?nueva=0` hasta el final.
 2. **Reportar a una amiga:** diseño (tabla, permisos, a quién llega) para
    aprobación antes de escribir nada.
 3. **Cobertura WebKit** de Amigas, Perfil y On Demand.
