@@ -24,7 +24,7 @@ test('no se puede señalar como nuevo un módulo congelado', () => {
   // entrada real del menú y sí se puede señalar. Se comprueba contra las que
   // siguen congeladas, que es lo que este test vino a proteger.
   assert.equal(esHrefDeMenu('/kiosk'), false, '/kiosk está congelada');
-  assert.equal(esHrefDeMenu('/ondemand'), false, '/ondemand está congelada');
+  assert.equal(esHrefDeMenu('/ondemand'), true, '/ondemand salió del freeze (9-dic-2026): Clases online');
   assert.equal(esHrefDeMenu('/pos'), true, '/pos ya no está congelada');
   assert.equal(opcionesDeMenu().length, MODULOS.length);
 });

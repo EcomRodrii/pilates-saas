@@ -70,6 +70,7 @@ const CONTENIDO: Record<string, () => Promise<{ default: ComponentType }>> = {
   'widget/instalar-en-wordpress': () => import('@/components/ayuda/articulos/widget-instalar-en-wordpress'),
   'automatizaciones/recordatorios-automaticos': () => import('@/components/ayuda/articulos/automatizaciones-recordatorios-automaticos'),
   'integraciones/integraciones-disponibles': () => import('@/components/ayuda/articulos/integraciones-integraciones-disponibles'),
+  'app/clases-online': () => import('@/components/ayuda/articulos/app-clases-online'),
   'app/que-ve-una-alumna': () => import('@/components/ayuda/articulos/app-que-ve-una-alumna'),
   'configuracion/datos-del-estudio': () => import('@/components/ayuda/articulos/configuracion-datos-del-estudio'),
   'configuracion/usuarios-y-permisos': () => import('@/components/ayuda/articulos/configuracion-usuarios-y-permisos'),

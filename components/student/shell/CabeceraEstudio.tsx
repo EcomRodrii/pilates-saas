@@ -6,20 +6,14 @@ import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Segu
 import { textoSeguidores } from '@/lib/descubrir/modelo';
 import { useSeguir } from '@/lib/student/use-seguir';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
-import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
+import { Icono } from '@/components/student/ui/Icono';
 import { useAppNativa } from '@/lib/nativo/use-app-nativa';
 import { TRANSICION_PESTANA } from '@/lib/student/transiciones';
 import { MarcaEstudio } from './StudioHeader';
+import { pestanasDelEstudio } from '@/lib/student/pestanas-estudio';
 
 // El estudio por dentro, como lo aprobó el fundador (8-dic-2026, la estructura de Momence): quién es el estudio,
-// «Mensaje» y su QR, y las secciones arriba. Sin barra abajo: reservas y cuenta se abren desde Inicio.
-export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreIcono }> = [
-  { ruta: '', label: 'Inicio', icono: 'inicio' },
-  { ruta: '/reservar', label: 'Clases', icono: 'calendario' },
-  { ruta: '/bonos', label: 'Bonos', icono: 'bono' },
-  { ruta: '/comunidad', label: 'Comunidad', icono: 'instructoras' },
-];
-
+// «Mensaje» y su QR, y las secciones arriba (`lib/student/pestanas-estudio.ts`). Sin barra abajo: reservas y cuenta se abren desde Inicio.
 export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   const { estudio } = useEstudio();
   const href = usePortalHref();
@@ -59,7 +53,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         )}
       </div>
       <nav aria-label="Principal" className="pestanas-estudio">
-        {PESTANAS_ESTUDIO.map((p) => {
+        {pestanasDelEstudio(estudio.ondemandActivo === true).map((p) => {
           const destino = href(p.ruta);
           return (
             <Link key={p.label} href={destino} scroll={false} transitionTypes={TRANSICION_PESTANA} aria-current={path === destino ? 'page' : undefined}>

@@ -10,7 +10,8 @@ import { PreguntasAlta } from '@/components/student/PreguntasAlta';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
 import { GuardiaInstructora } from '@/components/student/GuardiaInstructora';
 import { StudioHeader } from './StudioHeader';
-import { CabeceraEstudio, PESTANAS_ESTUDIO } from './CabeceraEstudio';
+import { CabeceraEstudio } from './CabeceraEstudio';
+import { pestanasDelEstudio } from '@/lib/student/pestanas-estudio';
 import { usePathname } from 'next/navigation';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useLatido } from '@/lib/student/use-latido';
@@ -132,7 +133,8 @@ function useMarcoNuevo(modo: 'alumna' | 'instructora') {
   const nueva = useCapaNueva() && modo === 'alumna';
   const path = usePathname();
   const href = usePortalHref();
-  return { nueva, pestana: nueva && PESTANAS_ESTUDIO.some((p) => href(p.ruta) === path) };
+  const { estudio } = useEstudio();
+  return { nueva, pestana: nueva && pestanasDelEstudio(estudio.ondemandActivo === true).some((p) => href(p.ruta) === path) };
 }
 
 /**

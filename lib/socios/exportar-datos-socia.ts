@@ -80,6 +80,9 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   valoraciones: { seccion: 'valoraciones' },
   preferencias_socio: { seccion: 'preferencias' },
   favoritos_clase: { seccion: 'preferencias' },
+  // Clases online: lo que vio y guardó, y a qué colecciones se la autorizó.
+  ondemand_progreso: { seccion: 'otros' },
+  ondemand_autorizadas: { seccion: 'otros' },
   documentos_socio: { seccion: 'documentos' },
   condiciones_salud: { seccion: 'salud' },
   respuestas_cuestionario_salud: { seccion: 'salud' },
@@ -275,6 +278,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, consentimientosMarketing, memoria, recomendaciones,
     accesos, bajas, pausas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
     meGusta, bloqueosTablon, normasAceptadas,
+    videosVistos, coleccionesAbiertas,
     valoracionesIniciales, valoracionesInicialesSalud, condiciones, respuestasCuestionario, respuestasSesion, notasProgreso,
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
@@ -352,6 +356,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     esLaAlumna && authUserId
       ? leer(db, 'normas_comunidad_aceptaciones', 'version, aceptada_en', [['eq', 'auth_user_id', authUserId]], 'aceptada_en')
       : sinFilas,
+    tabla('ondemand_progreso', 'video_id, segundos, visto, favorito, actualizado_en', 'video_id'),
+    tabla('ondemand_autorizadas', 'coleccion_id, creado_en', 'coleccion_id'),
     conSalud ? tabla('valoraciones_iniciales', 'id, estado, objetivos, objetivo_principal, experiencia, nivel, actividad_habitual, frecuencia, expectativas, creado_en, actualizado_en, completada_en') : sinFilas,
     conSalud ? tabla('valoraciones_iniciales_salud', 'valoracion_id, tiene_molestias, zonas, detalle, estado_cuerpo, creado_en', 'valoracion_id') : sinFilas,
     conSalud ? tabla('condiciones_salud', 'id, categoria, etiqueta, zona, restricciones, severidad, estado, inicio, fin, revisar_en, notas, creado_en, actualizado_en') : sinFilas,
@@ -389,6 +395,11 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       [...sesiones, ...citas, ...valoraciones, ...notasProgreso, ...preferenciasClase].map(f => f.instructor_id ?? f.instructor_favorito_id)),
   ]);
 
+  const [videos, colecciones] = await Promise.all([
+    leerPorIds(db, 'videos_on_demand', 'id, titulo', studioId, 'id', videosVistos.map(f => f.video_id)),
+    leerPorIds(db, 'ondemand_colecciones', 'id, titulo', studioId, 'id', coleccionesAbiertas.map(f => f.coleccion_id)),
+  ]);
+  const mVideo = porId(videos), mColeccion = porId(colecciones);
   const mSesion = porId(sesiones), mTipo = porId(tipos), mSala = porId(salas), mInstr = porId(instructoras);
   const mPlan = porId(planes), mPregunta = porId(preguntas), mCampo = porId(camposPersonalizados);
   const nombre = (m: Map<string, Fila>, id: unknown) => (id == null ? null : str(m.get(String(id))?.nombre));
@@ -586,6 +597,13 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         // Sus bajas: por qué y, si volvió, cuándo.
         bajas: bajas.map(b => ({ motivo: str(b.motivo), fecha: str(b.baja_en), volvio: str(b.alta_en) })),
         pausas: pausas.map(p => ({ desde: str(p.desde), vuelve: str(p.vuelve_el), cuotaMensual: p.cuota_mensual == null ? null : Number(p.cuota_mensual), estado: str(p.estado), terminada: str(p.finalizada_el) })),
+        clasesOnline: {
+          videos: videosVistos.map(v => ({
+            video: str(mVideo.get(String(v.video_id))?.titulo), minuto: Math.floor(Number(v.segundos ?? 0) / 60),
+            visto: bool(v.visto), guardado: bool(v.favorito), ultimaVez: str(v.actualizado_en),
+          })),
+          coleccionesAutorizadas: coleccionesAbiertas.map(c => ({ coleccion: str(mColeccion.get(String(c.coleccion_id))?.titulo), desde: str(c.creado_en) })),
+        },
         // Lo que preguntó al estudio antes de ser clienta.
         consultas: consultasSuyas.map(c => ({ canal: str(c.canal), mensaje: str(c.mensaje), estado: str(c.estado), fecha: str(c.creada_en) })),
         // Su historial de accesos: cada lectura de su QR y lo que decidió el estudio.

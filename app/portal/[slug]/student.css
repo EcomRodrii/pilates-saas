@@ -1045,3 +1045,48 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .lista-amigas > :nth-child(n+5) { animation-delay: 160ms; }
 .student-app .shell[data-revisita] > main .lista-amigas > * { animation: none; }
 .student-app .fila-persona__punto { animation: apDot .35s both; }
+
+/* ── On Demand (clases online, 9-dic-2026) ────────────────────────────────────────────────────────────────────────
+   Blanco, sin cajas con borde y con el color del estudio solo donde se pulsa. Sin tienda ni candados: lo que no le toca
+   a la alumna no llega a la app. */
+.student-app .od-pagina { margin-top: 8px; display: flex; flex-direction: column; gap: 20px; padding-bottom: 32px; max-width: 720px; }
+.student-app .od-segmentos { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--muted); }
+.student-app .od-segmentos button { flex: 1; min-height: 38px; border-radius: 999px; font-size: var(--t-small); font-weight: 600; color: var(--muted-foreground); }
+.student-app .od-segmentos button[aria-selected='true'] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
+.student-app .od-fila { display: flex; flex-direction: column; gap: 10px; }
+.student-app .od-fila__cab { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.student-app .od-fila__cab h2 { font-size: var(--t-h3); font-weight: 600; margin: 0; }
+.student-app .od-fila__cab a { font-size: var(--t-small); color: var(--accent); font-weight: 600; }
+.student-app .od-fila__scroll { display: flex; gap: 12px; overflow-x: auto; margin: 0 calc(var(--px, 20px) * -1); padding: 0 var(--px, 20px) 4px; scroll-snap-type: x proximity; scroll-padding-left: var(--px, 20px); scrollbar-width: none; }
+.student-app .od-fila__scroll::-webkit-scrollbar { display: none; }
+.student-app .od-fila__scroll > * { flex-shrink: 0; scroll-snap-align: start; }
+.student-app .od-tarjeta { display: flex; flex-direction: column; gap: 6px; min-width: 0; color: var(--foreground); }
+.student-app .od-tarjeta__img { position: relative; display: block; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--muted); }
+.student-app .od-tarjeta__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.student-app .od-tarjeta__play { position: absolute; right: 8px; bottom: 8px; width: 30px; height: 30px; border-radius: 999px; display: grid; place-items: center; background: rgb(0 0 0 / .55); color: #fff; }
+.student-app .od-tarjeta__avance { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgb(255 255 255 / .5); }
+.student-app .od-tarjeta__avance > span { display: block; height: 100%; background: var(--accent); }
+.student-app .od-tarjeta__titulo { font-size: var(--t-small); font-weight: 600; line-height: 1.25; }
+.student-app .od-tarjeta__meta { font-size: var(--t-micro); color: var(--muted-foreground); }
+.student-app .od-cuadricula { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
+.student-app .od-vacio { color: var(--muted-foreground); font-size: var(--t-body); padding: 8px 0; }
+.student-app .od-descripcion { color: var(--muted-foreground); font-size: var(--t-body); line-height: 1.45; margin: 0; }
+.student-app .od-programas, .student-app .od-lista, .student-app .od-directos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.student-app .od-programa { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; color: var(--foreground); border-bottom: 1px solid var(--border); }
+.student-app .od-programa__titulo { display: block; font-size: var(--t-h3); font-weight: 600; }
+.student-app .od-programa__meta { display: block; font-size: var(--t-small); color: var(--muted-foreground); margin-top: 2px; }
+.student-app .od-leccion { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--foreground); }
+.student-app .od-leccion img { width: 120px; height: 68px; border-radius: 10px; object-fit: cover; background: var(--muted); flex-shrink: 0; }
+.student-app .od-leccion__n { display: block; font-size: var(--t-micro); font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: .04em; }
+.student-app .od-leccion__titulo { display: block; font-size: var(--t-small); font-weight: 600; line-height: 1.25; }
+.student-app .od-leccion__meta { display: block; font-size: var(--t-micro); color: var(--muted-foreground); margin-top: 2px; }
+.student-app .od-directo { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.student-app .od-directo__titulo { font-size: var(--t-body); font-weight: 600; margin: 0; }
+.student-app .od-directo__meta { font-size: var(--t-small); color: var(--muted-foreground); margin: 2px 0 0; }
+.student-app .od-reproductor { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000; }
+.student-app .od-reproductor__hueco, .student-app .od-reproductor__hueco iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.student-app .od-video__titulo { font-size: var(--t-h2); font-weight: 700; margin: 0; }
+.student-app .od-video__meta { font-size: var(--t-small); color: var(--muted-foreground); margin: -14px 0 0; }
+.student-app .od-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.student-app .od-acciones .btn { gap: 6px; }
+.student-app .od-error { color: var(--destructive); font-size: var(--t-small); margin: 0; }

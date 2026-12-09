@@ -127,7 +127,7 @@ test('selectorCss: un id tal cual, un data-tour como atributo', () => {
 
 test('lo que el menú de hoy no enseña (Marketing apagado) se detecta, y lo que no es del menú no', () => {
   assert.equal(rutaFueraDelMenu('/marketing'), true, 'Marketing está apagado por flag: no existe para la propietaria');
-  assert.equal(rutaFueraDelMenu('/ondemand'), true);
+  assert.equal(rutaFueraDelMenu('/ondemand'), false, 'Clases online ya es del menú');
   assert.equal(rutaFueraDelMenu('/calendario'), false);
   assert.equal(rutaFueraDelMenu('/primeros-pasos'), false, 'no es del menú: no cuenta como oculta');
 });

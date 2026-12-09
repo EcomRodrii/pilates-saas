@@ -372,6 +372,8 @@ export interface Studio {
    *  y el equipo puede escanearlo. Encendido de serie. Si un 🟢 marca asistencia lo
    *  sigue decidiendo `requiereCheckinQr`. */
   controlAccesoQr?: boolean;
+  /** El estudio muestra «On Demand» (clases online) en la app de sus clientes. Apagado de serie. */
+  ondemandActivo?: boolean;
   /** Impedir reservar con un recibo FALLIDO o DEVUELTO. Solo autoservicio. */
   bloquearReservaImpago: boolean;
   /** Otorgar recuperaciones solas al cerrar la semana. Solo planes con límite semanal. */

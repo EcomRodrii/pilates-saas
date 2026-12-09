@@ -5635,6 +5635,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     reembolsoSoloSinUsar: r.reembolso_solo_sin_usar ?? true,
     requiereCheckinQr: r.requiere_checkin_qr ?? true,
     controlAccesoQr: r.control_acceso_qr ?? true,
+    ondemandActivo: r.ondemand_activo === true,
     bloquearReservaImpago: r.bloquear_reserva_impago ?? false,
     recuperacionAutoSemanal: r.recuperacion_auto_semanal ?? false,
     recuperacionSoloEnLaSemana: r.recuperacion_solo_en_la_semana ?? false,

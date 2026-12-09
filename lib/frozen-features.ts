@@ -72,7 +72,6 @@
  */
 export const RUTAS_CONGELADAS = [
   '/kiosk',
-  '/ondemand',
   '/chat',
   '/network/buscar',
   '/network/vacantes',
