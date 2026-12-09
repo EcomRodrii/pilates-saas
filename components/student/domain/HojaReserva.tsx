@@ -13,7 +13,7 @@ import { BookingSummary } from '@/components/student/domain/BookingSummary';
 import { BookingStatus } from '@/components/student/domain/BookingStatus';
 import { OfertaAvisosTrasReserva } from '@/components/student/domain/OfertaAvisosTrasReserva';
 import { ElegirHueco, type SpotMin } from '@/components/student/domain/ElegirHueco';
-import { useAltaAlReservar } from '@/components/student/domain/useAltaAlReservar';
+import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 
 /**
  * La hoja de reserva: la de la ficha de la clase, y la que abre «Reservar» desde la fila del horario. Una sola, para
@@ -63,14 +63,6 @@ export function HojaReserva({
   // El sitio elegido. `null` = que lo asigne el estudio.
   const [hueco, setHueco] = useState<string | null>(null);
   const { bk, desenlace, modoEnviado } = hoja;
-  // Primera reserva en este estudio: antes de reservar o pagar se crea su ficha.
-  const alta = useAltaAlReservar();
-  const conFicha = async (seguir: () => unknown) => {
-    const nueva = alta.campos !== null;
-    if (!(await alta.asegurar())) return;
-    if (nueva) await onFicha?.();
-    await seguir();
-  };
 
   // Mientras envía, el modo con el que se envió: el aforo en vivo puede traer SU propia reserva y llenar la clase.
   const modo: ModoHoja = bk === 'submitting' && modoEnviado ? modoEnviado : disp === 'completa' ? 'espera' : 'reservar';
@@ -100,7 +92,8 @@ export function HojaReserva({
   return (
     <Sheet open={abierta} onClose={hoja.cerrar} label="Reservar clase">
       {(bk === 'reviewing' || bk === 'submitting') && (
-        <>
+        // Primera reserva en este estudio: antes de reservar o pagar se crea su ficha.
+        <ConAlta onFicha={onFicha}>{(alta) => (<>
           <h3 className="t-h2">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
           <div style={{ marginTop: 12 }}>
             <BookingSummary
@@ -139,7 +132,7 @@ export function HojaReserva({
             <Button full disabled style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>La clase ya ha empezado</Button>
           ) : caso?.caso === 'PAGA_AQUI' && !enEspera && onVerOpciones ? (
             // No se reserva aquí: sin nada que la cubra y con el plan exigido, primero se paga (la tienda con esta clase).
-            <Button full loading={alta.creando} onClick={() => void conFicha(() => onVerOpciones(hueco))} data-testid="ver-como-venir" style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>
+            <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones(hueco))} data-testid="ver-como-venir" style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>
               {`Ver cómo venir · desde ${euros(caso.desde)}`}
             </Button>
           ) : exigePlanSinBono ? (
@@ -153,15 +146,15 @@ export function HojaReserva({
               <Button full data-testid="ver-opciones" onClick={() => router.push(`${href('/comprar')}?para=${encodeURIComponent(clase.id)}`)} style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>
                 Ver opciones
               </Button>
-              <Button full variant="secondary" loading={alta.creando || bk === 'submitting'} onClick={() => void conFicha(() => hoja.confirmar(clase.id, hueco, modo))} style={{ marginTop: 8 }}>
+              <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting'} onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, hueco, modo))} style={{ marginTop: 8 }}>
                 {`Confirmar ${clase.hora} igualmente`}
               </Button>
             </>
           ) : (
             <Button
               full
-              loading={alta.creando || bk === 'submitting'}
-              onClick={() => void conFicha(() => hoja.confirmar(clase.id, enEspera ? null : hueco, modo))}
+              loading={alta.ocupado || bk === 'submitting'}
+              onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, enEspera ? null : hueco, modo))}
               style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}
             >
               {enEspera
@@ -178,7 +171,7 @@ export function HojaReserva({
               Confirmando con el estudio… no cierres la app.
             </p>
           )}
-        </>
+        </>)}</ConAlta>
       )}
 
       {/* Sin respuesta del servidor (no había red al tocar) no hay desenlace: el copy de la máquina. */}

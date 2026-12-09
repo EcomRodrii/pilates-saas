@@ -13,7 +13,6 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { debeElegirComoEntrar, useSesionInstructora } from '@/lib/student/sesion-instructora';
 import { leerFirma, olvidarFirma } from '@/lib/student/consentimiento';
 import { errorDeRetornoOAuth } from '@/lib/student/oauth-retorno';
-import { supabasePortal } from '@/lib/db/supabase-portal';
 import { enviarAlta } from '@/lib/student/enviar-alta';
 import { abiertaSinFicha } from '@/lib/student/sin-ficha';
 import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';

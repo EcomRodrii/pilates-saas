@@ -14,16 +14,27 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { textoLegalCompleto } from '@/lib/legal-textos';
 
-export function useAltaAlReservar(): {
+export interface Alta {
   /** La casilla (y el nombre, si su cuenta no lo tiene). `null` si ya es alumna. */
   campos: ReactNode;
-  creando: boolean;
-  /** Antes de reservar o pagar. `false` = no seguir (falta algo, o el alta no ha salido). */
-  asegurar: () => Promise<boolean>;
-} {
+  /** Creando la ficha, o aún sin saber si la tiene: no dejar reservar. */
+  ocupado: boolean;
+  /** Reservar o pagar, con la ficha creada antes si hace falta. */
+  conFicha: (seguir: () => unknown) => Promise<void>;
+}
+
+/**
+ * Va DENTRO de la hoja abierta, no en la hoja: si fuera la hoja quien escuchara la sesión, se
+ * redibujaría ella sola estando cerrada y cambiaría de sitio entre las demás hojas de la pantalla.
+ */
+export function ConAlta({ onFicha, children }: { onFicha?: () => unknown; children: (alta: Alta) => ReactNode }) {
+  return <>{children(useAltaAlReservar(onFicha))}</>;
+}
+
+function useAltaAlReservar(onFicha?: () => unknown): Alta {
   const { estudio, slug } = useEstudio();
   const capa = useCapaNueva();
-  const { sinFicha } = useSesionStudent(slug);
+  const { sinFicha, isLoading } = useSesionStudent(slug);
   const falta = capa && sinFicha;
 
   const [cuenta, setCuenta] = useState<{ nombre: string; telefono: string } | null>(null);
@@ -91,5 +102,11 @@ export function useAltaAlReservar(): {
     </div>
   );
 
-  return { campos, creando, asegurar };
+  const conFicha = async (seguir: () => unknown) => {
+    if (!(await asegurar())) return;
+    if (falta) await onFicha?.();
+    await seguir();
+  };
+
+  return { campos, ocupado: creando || (capa && isLoading), conFicha };
 }
