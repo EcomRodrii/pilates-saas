@@ -10,7 +10,7 @@ export interface Amiga { id: string; socioId: string; nombre: string; conexion: 
 export interface MisAjustes { verMisClases: boolean; salirEnQuienVa: boolean; mostrarConexion: boolean }
 export type Amigas =
   | { activo: false }
-  | { activo: true; yo: MisAjustes; codigo: string; solicitudes: { id: string; nombre: string }[]; enviadas: { id: string; nombre: string }[]; amigas: Amiga[] };
+  | { activo: true; yo: MisAjustes; codigo: string; miNombreUsuario: string | null; solicitudes: { id: string; nombre: string }[]; enviadas: { id: string; nombre: string }[]; amigas: Amiga[] };
 
 export interface QuienVa { activo: boolean; companeras: { socioId: string; nombre: string; amiga: boolean }[]; otrasSinNombre: number }
 
@@ -77,3 +77,5 @@ export async function latir(studioId: string): Promise<void> {
     await fetch(RUTA, { method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: JSON.stringify({ studioId, accion: 'latido' }) });
   } catch { /* sin red o sin almacenamiento: no pasa nada */ }
 }
+export const pedirPorUsuario = (studioId: string, nombreUsuario: string) => enviar(RUTA, { studioId, accion: 'usuario', nombreUsuario });
+export const bloquearAmiga = (studioId: string, id: string) => enviar(`/api/public/social/companeras/${encodeURIComponent(id)}/bloquear`, { studioId });
