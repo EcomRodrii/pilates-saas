@@ -1,0 +1,23 @@
+import { test, expect } from '@playwright/test';
+import { montar, ir } from './panel-sembrado';
+
+// El aviso «Descarga Tentare en la App Store para tus alumnas»: sale a la propietaria, lleva a la ficha de la app
+// y, al cerrarlo, no vuelve en ese navegador.
+
+test('sale, lleva a la App Store y al cerrarlo no vuelve', async ({ page }) => {
+  await montar(page, { avisoAppStore: true });
+  await ir(page, 'dashboard');
+  const aviso = page.getByTestId('aviso-app-store');
+  await expect(aviso).toBeVisible({ timeout: 30_000 });
+  await expect(aviso).toContainText('Descarga Tentare en la App Store para tus alumnas');
+  const enlace = aviso.getByRole('link', { name: 'Ver en la App Store' });
+  await expect(enlace).toHaveAttribute('href', /^https:\/\/apps\.apple\.com\/es\/app\/tentare-pilates-y-yoga\/id\d+$/);
+  await expect(enlace).toHaveAttribute('rel', /noopener/);
+  await page.screenshot({ path: '/private/tmp/claude-501/s/859172836134/scratchpad/aviso-app-store.png' });
+
+  await aviso.getByRole('button', { name: 'Cerrar aviso' }).click();
+  await expect(aviso).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('a[href="/calendario"]:visible').first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('aviso-app-store')).toHaveCount(0);
+});
