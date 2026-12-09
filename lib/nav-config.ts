@@ -143,7 +143,7 @@ const allSections: NavSection[] = [
       // /contenido, que a su vez enlaza al resto — ver ACCESOS en
       // app/(dashboard)/contenido/page.tsx).
       { href: '/marketing', label: 'Marketing', icon: Megaphone },
-      { href: '/ondemand', label: 'Oferta digital', icon: Play },
+      { href: '/ondemand', label: 'Clases online', icon: Play },
     ],
   },
   {
@@ -188,7 +188,7 @@ const allSections: NavSection[] = [
 // lib/feature-flags.ts. /ondemand queda aparte a propósito: lo congela
 // lib/frozen-features.ts (feature-freeze PMF), no este flag — filtrarlo
 // aquí también es defensivo, no la fuente de verdad.
-const OCULTOS_MARKETING = ['/marketing', '/ondemand'];
+const OCULTOS_MARKETING = ['/marketing'];
 const conMarketing: NavSection[] = MARKETING_MODULE_ENABLED
   ? allSections
   : allSections

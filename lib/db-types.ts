@@ -1202,6 +1202,10 @@ export interface RowStudios {
   visible_en_app: boolean | null;
   // migr 20261209000435.
   amigas_activas: boolean | null;
+  // migr 20261209101156.
+  ondemand_activo: boolean | null;
+  // migr 20261209101156.
+  directo_minutos_antes: number | null;
 }
 
 export interface RowSuscripciones {
@@ -1347,6 +1351,18 @@ export interface RowVideosOnDemand {
   creado_en: string | null;
   // migr 0013.
   stream_uid: string | null;
+  // migr 20261209101156.
+  coleccion_id: string | null;
+  // migr 20261209101156.
+  youtube_id: string | null;
+  // migr 20261209101156.
+  orden: number | null;
+  // migr 20261209101156.
+  zonas: string[] | null;
+  // migr 20261209101156.
+  material: string | null;
+  // migr 20261209101156.
+  portada_url: string | null;
 }
 
 export interface RowDecisionSessions {
@@ -4681,6 +4697,45 @@ export interface RowEstudiosSeguidos {
   creado_en: string;
 }
 
+export interface RowOndemandColecciones {
+  id: string;
+  studio_id: string;
+  tipo: string;
+  titulo: string;
+  descripcion: string | null;
+  portada_url: string | null;
+  orden: number;
+  publicada: boolean;
+  destacada: boolean;
+  acceso: string;
+  plan_ids: string[];
+  creado_en: string;
+}
+
+export interface RowOndemandAutorizadas {
+  coleccion_id: string;
+  studio_id: string;
+  socio_id: string;
+  creado_en: string;
+}
+
+export interface RowOndemandProgreso {
+  socio_id: string;
+  video_id: string;
+  studio_id: string;
+  segundos: number;
+  visto: boolean;
+  favorito: boolean;
+  actualizado_en: string;
+}
+
+export interface RowOndemandDirectos {
+  sesion_id: string;
+  studio_id: string;
+  url: string;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6228,6 +6283,8 @@ export type StudiosInsert = {
   pausa_cuota_mensual?: number | null | null;
   visible_en_app?: boolean | null | null;
   amigas_activas?: boolean | null | null;
+  ondemand_activo?: boolean | null | null;
+  directo_minutos_antes?: number | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6412,6 +6469,8 @@ export type StudiosUpdate = {
   pausa_cuota_mensual?: number | null | null;
   visible_en_app?: boolean | null | null;
   amigas_activas?: boolean | null | null;
+  ondemand_activo?: boolean | null | null;
+  directo_minutos_antes?: number | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -6588,6 +6647,12 @@ export type VideosOnDemandInsert = {
   activo?: boolean | null | null;
   creado_en?: string | null | null;
   stream_uid?: string | null | null;
+  coleccion_id?: string | null | null;
+  youtube_id?: string | null | null;
+  orden?: number | null | null;
+  zonas?: string[] | null | null;
+  material?: string | null | null;
+  portada_url?: string | null | null;
 }
 
 export type VideosOnDemandUpdate = {
@@ -6604,6 +6669,12 @@ export type VideosOnDemandUpdate = {
   activo?: boolean | null | null;
   creado_en?: string | null | null;
   stream_uid?: string | null | null;
+  coleccion_id?: string | null | null;
+  youtube_id?: string | null | null;
+  orden?: number | null | null;
+  zonas?: string[] | null | null;
+  material?: string | null | null;
+  portada_url?: string | null | null;
 }
 
 export type DecisionSessionsInsert = {
@@ -12944,6 +13015,84 @@ export type EstudiosSeguidosUpdate = {
   creado_en?: string | null;
 }
 
+export type OndemandColeccionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  titulo?: string | null;
+  descripcion?: string | null | null;
+  portada_url?: string | null | null;
+  orden?: number | null;
+  publicada?: boolean | null;
+  destacada?: boolean | null;
+  acceso?: string | null;
+  plan_ids?: string[] | null;
+  creado_en?: string | null;
+}
+
+export type OndemandColeccionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  titulo?: string | null;
+  descripcion?: string | null | null;
+  portada_url?: string | null | null;
+  orden?: number | null;
+  publicada?: boolean | null;
+  destacada?: boolean | null;
+  acceso?: string | null;
+  plan_ids?: string[] | null;
+  creado_en?: string | null;
+}
+
+export type OndemandAutorizadasInsert = {
+  coleccion_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  creado_en?: string | null;
+}
+
+export type OndemandAutorizadasUpdate = {
+  coleccion_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  creado_en?: string | null;
+}
+
+export type OndemandProgresoInsert = {
+  socio_id?: string | null;
+  video_id?: string | null;
+  studio_id?: string | null;
+  segundos?: number | null;
+  visto?: boolean | null;
+  favorito?: boolean | null;
+  actualizado_en?: string | null;
+}
+
+export type OndemandProgresoUpdate = {
+  socio_id?: string | null;
+  video_id?: string | null;
+  studio_id?: string | null;
+  segundos?: number | null;
+  visto?: boolean | null;
+  favorito?: boolean | null;
+  actualizado_en?: string | null;
+}
+
+export type OndemandDirectosInsert = {
+  sesion_id?: string | null;
+  studio_id?: string | null;
+  url?: string | null;
+  creado_en?: string | null;
+}
+
+export type OndemandDirectosUpdate = {
+  sesion_id?: string | null;
+  studio_id?: string | null;
+  url?: string | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14401,6 +14550,26 @@ export type Database = {
         Row: RowEstudiosSeguidos;
         Insert: EstudiosSeguidosInsert;
         Update: EstudiosSeguidosUpdate;
+      };
+      ondemand_colecciones: {
+        Row: RowOndemandColecciones;
+        Insert: OndemandColeccionesInsert;
+        Update: OndemandColeccionesUpdate;
+      };
+      ondemand_autorizadas: {
+        Row: RowOndemandAutorizadas;
+        Insert: OndemandAutorizadasInsert;
+        Update: OndemandAutorizadasUpdate;
+      };
+      ondemand_progreso: {
+        Row: RowOndemandProgreso;
+        Insert: OndemandProgresoInsert;
+        Update: OndemandProgresoUpdate;
+      };
+      ondemand_directos: {
+        Row: RowOndemandDirectos;
+        Insert: OndemandDirectosInsert;
+        Update: OndemandDirectosUpdate;
       };
     };
   };

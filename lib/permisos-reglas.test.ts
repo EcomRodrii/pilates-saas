@@ -92,7 +92,6 @@ test('ni siquiera la propietaria ve un módulo congelado', () => {
   // El feature-freeze manda sobre el rol: si no, reactivar por accidente un
   // módulo se lo enseñaría solo a ella y nadie lo notaría.
   assert.equal(puedeVer('PROPIETARIO', '/kiosk'), false);
-  assert.equal(puedeVer('PROPIETARIO', '/ondemand'), false);
   assert.equal(puedeVer('PROPIETARIO', '/chat'), false);
 });
 

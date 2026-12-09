@@ -26,7 +26,7 @@ test('cada módulo del menú está, con su frase, y solo las pantallas del menú
 test('nada congelado, ni en los módulos ni en «Configurar»', () => {
   for (const m of todos()) assert.ok(!congelado(m.href), `${m.href} está congelado`);
   for (const destino of Object.values(CONFIGURAR)) assert.ok(!congelado(destino!), destino);
-  for (const h of ['/chat', '/ondemand', '/network/buscar']) assert.ok(!todos().some(m => m.href === h), h);
+  for (const h of ['/chat', '/network/buscar']) assert.ok(!todos().some(m => m.href === h), h);
 });
 
 test('frases verdaderas y cortas: sin «próximamente» ni palabras vacías', () => {

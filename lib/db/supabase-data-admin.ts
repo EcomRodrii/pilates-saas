@@ -125,6 +125,7 @@ import type {
   RowRewardCatalog,
   RowSocios,
   RowStudios,
+  RowVideosOnDemand,
 } from '@/lib/db-types';
 import type {
   AutomationLog,
@@ -801,7 +802,9 @@ export async function fetchPublicStudioData(
     ] = liviano
       ? [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]
       : await Promise.all([
-        admin.from('videos_on_demand').select('*').eq('studio_id', studioId),
+        // Los vídeos ya NO viajan en este payload público (9-dic-2026): llevan el enlace de YouTube de lo que el estudio
+        // reserva a quien tiene plan. Cada alumna los recibe de `/api/public/ondemand`, ya filtrados por sus permisos.
+        Promise.resolve({ data: [] as RowVideosOnDemand[], error: null }),
         admin.from('reward_rules').select('*').eq('studio_id', studioId),
         admin.from('reward_catalog').select('*').eq('studio_id', studioId),
         admin.from('level_definitions').select('*').eq('studio_id', studioId),

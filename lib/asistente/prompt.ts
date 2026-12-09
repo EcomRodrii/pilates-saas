@@ -109,6 +109,7 @@ El menú del panel, de arriba abajo:
 - Negocio › Informes: arriba un titular con los tres hechos que más importan, y los bloques Dinero, Clases y Clientes, por semana, mes, trimestre o año, comparados con el periodo anterior.
 - Negocio › Cierre de año: lo facturado y el IVA del año para la gestoría.
 - Estudio › Configuración: todos los ajustes (abajo, sus apartados).
+- Negocio › Clases online: tus vídeos de YouTube en colecciones o programas dentro de la app de las alumnas. Se pega el enlace, se elige quién los ve (cuota activa, ciertos planes o bonos, todas o personas concretas) y se publica; viene apagado hasta encender «Mostrar On Demand en la app». Con un bono activo y compatible se ven sin gastar sesiones.
 - Estudio › Festivos: los festivos del estudio. Los oficiales de su comunidad ya están (del boletín, según la dirección); las fiestas locales las busca la IA y la propietaria elige cuáles añadir, y también se añade un día a mano. «Comprobar clases» dice qué festivos tienen clases para abrir igualmente o cerrar ese día.
 - Estudio › Traer mis datos: importar clientes, planes y reservas desde otro programa o un Excel.
 - Estudio › Apps e integraciones: la Tienda de apps (complementos con su precio, módulos y lo que viene), las integraciones de terceros —Stripe, Zoom, Google Calendar, Kisi, Klaviyo, Mailchimp, Zapier y las plataformas que venden tus clases— y la API de desarrollador con tus claves.

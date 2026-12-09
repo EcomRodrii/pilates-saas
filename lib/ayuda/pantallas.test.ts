@@ -89,7 +89,6 @@ const SIN_FICHA_A_PROPOSITO: Record<string, string> = {
   // Congeladas o escondidas tras un flag: no se ven en el menú, así que no hay
   // "sección" que explicar (lib/frozen-features.ts, MARKETING_MODULE_ENABLED).
   '/chat': 'congelada',
-  '/ondemand': 'congelada',
   '/network/buscar': 'congelada (Tentare Network, 2-oct-2026)',
   '/marketing': 'oculta tras MARKETING_MODULE_ENABLED',
 };
