@@ -32,3 +32,13 @@ export function sugerirUniones(nuevas: readonly FichaMinima[], candidatas: reado
     return { nuevaId: n.id, destinoId: null, seguridad: 'ninguna' as const };
   });
 }
+
+/**
+ * Solo se avisa de una ficha nueva si el estudio tiene alguna sin correo que PUEDA ser la misma persona (comparten alguna
+ * palabra del nombre). Sin eso, cualquier clienta nueva de verdad salía como duplicada, con la lista para unir vacía o
+ * llena de nombres que no eran ella, y no había forma de quitar el aviso.
+ */
+export function conPosibleFicha<T extends FichaMinima>(nuevas: readonly T[], candidatas: readonly FichaMinima[]): T[] {
+  const delEstudio = new Set(candidatas.flatMap(palabras).filter((w) => w.length > 2));
+  return nuevas.filter((n) => palabras(n).some((w) => delEstudio.has(w)));
+}
