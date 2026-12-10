@@ -4198,6 +4198,7 @@ export interface RowDenuncias {
   resuelta_en: string | null;
   resuelta_por: string | null;
   revisada_por: string | null;
+  // migr 20261210012106.
   socia_denunciada_id: string | null;
 }
 
@@ -12028,6 +12029,7 @@ export type DenunciasInsert = {
   resuelta_en?: string | null | null;
   resuelta_por?: string | null | null;
   revisada_por?: string | null | null;
+  socia_denunciada_id?: string | null | null;
 }
 
 export type DenunciasUpdate = {
@@ -12048,6 +12050,7 @@ export type DenunciasUpdate = {
   resuelta_en?: string | null | null;
   resuelta_por?: string | null | null;
   revisada_por?: string | null | null;
+  socia_denunciada_id?: string | null | null;
 }
 
 export type NormasComunidadAceptacionesInsert = {
