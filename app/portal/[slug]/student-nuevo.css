@@ -53,11 +53,17 @@
 /* Tarjeta de clase */
 .student-app .tarjeta-clase { background: var(--card); border-radius: var(--radius-card); padding: 16px; color: var(--foreground); }
 .student-app .tarjeta-clase__arriba { display: flex; align-items: center; gap: 14px; color: inherit; }
-.student-app .tarjeta-clase__foto { width: 54px; height: 54px; flex-shrink: 0; overflow: hidden; border-radius: 10px; background: var(--muted); }
-.student-app .tarjeta-clase__nombre { flex: 1; min-width: 0; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 500; line-height: 1.25; }
-.student-app .tarjeta-clase__datos { display: grid; grid-template-columns: 1fr 1fr; row-gap: 8px; column-gap: 10px; margin: 14px 0; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app .tarjeta-clase__foto { width: 72px; height: 72px; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: var(--muted); }
+.student-app .tarjeta-clase__titulo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.student-app .tarjeta-clase__quien { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app .tarjeta-clase__quien > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .tarjeta-clase__nombre { font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; line-height: 1.25; }
+.student-app .tarjeta-clase__datos { display: flex; flex-wrap: wrap; row-gap: 8px; column-gap: 18px; margin: 14px 0; padding: 12px 0; border-block: 1px solid var(--border); font-size: var(--t-small); color: var(--muted-foreground); }
 .student-app .tarjeta-clase__datos span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.student-app .tarjeta-clase__datos .tarjeta-clase__cuando { color: var(--foreground); font-weight: 600; }
 .student-app .boton-suave { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 46px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: var(--t-small); font-weight: 600; }
+/* Reservar es lo que se viene a hacer: sólido. Ver, esperar y lo demás, suaves. */
+.student-app .boton-suave--fuerte { background: var(--primary); color: var(--primary-foreground); }
 .student-app .boton-suave small { font-size: calc(10px * var(--escala-texto, 1)); font-weight: 600; text-transform: uppercase; }
 
 /* Inicio */
