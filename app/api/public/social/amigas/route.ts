@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
   if (sesion.fallo) return sesion.fallo;
   const { admin, socioId, userId } = sesion;
 
-  if (!(await amigasActivas(admin, studioId))) return NextResponse.json({ activo: false });
+  if (!(await amigasActivas(admin, studioId, socioId))) return NextResponse.json({ activo: false });
 
   const fallo = (e: unknown) => errorInterno('public/social/amigas:GET', e, 'No se han podido cargar tus amigas.');
   const { data: filasData, error: eFilas } = await misFilas(admin, studioId, socioId);
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
 
   const personas = await admin.from('socios')
     .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, app_vista_en, app_conexion_oculta')
-    .eq('studio_id', studioId).is('borrado_en', null).in('id', [...ids, socioId]);
+    .eq('studio_id', studioId).is('borrado_en', null).is('amigas_suspendidas_en', null).in('id', [...ids, socioId]);
   if (personas.error) return fallo(personas.error);
 
   const porId = new Map(((personas.data ?? []) as Persona[]).map((p) => [p.id, p]));
@@ -153,7 +153,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true });
   }
 
-  if (!(await amigasActivas(admin, studioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
+  if (!(await amigasActivas(admin, studioId, socioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
 
   if (body.accion === 'latido') {
     // Con la conexión oculta no se apunta nada, y como mucho una escritura cada pocos minutos.
@@ -168,7 +168,8 @@ export async function POST(req: NextRequest) {
   // Pedir amistad a otra socia de ESTE estudio (por su enlace o por su nombre de usuario).
   const pedirA = async (otraId: string, noHay: string) => {
     if (otraId === socioId) return errorPeticion('Ese eres tú.');
-    const { data: destinataria, error } = await admin.from('socios').select('id').eq('id', otraId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
+    const { data: destinataria, error } = await admin.from('socios').select('id').eq('id', otraId).eq('studio_id', studioId)
+      .is('borrado_en', null).is('amigas_suspendidas_en', null).maybeSingle();
     if (error) return fallo(error);
     if (!destinataria) return errorPeticion(noHay);
     const { data: filas, error: eFilas } = await misFilas(admin, studioId, socioId);

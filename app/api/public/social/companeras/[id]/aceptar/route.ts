@@ -26,7 +26,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const socioId = await socioAutenticado(user.userId, body.studioId);
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  if (!(await amigasActivas(admin, body.studioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
+  if (!(await amigasActivas(admin, body.studioId, socioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
 
   const { id } = await params;
   const { data: fila } = await admin

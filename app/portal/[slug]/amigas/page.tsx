@@ -16,7 +16,7 @@ import { Icono } from '@/components/student/ui/Icono';
 import { FilaPersona } from '@/components/student/domain/FilaPersona';
 import { useCompartir } from '@/lib/student/use-compartir';
 import { qrSvgMarkup } from '@/lib/qr-svg';
-import { aceptarAmiga, bloquearAmiga, getAmigas, pedirPorEnlace, pedirPorUsuario, quitarAmiga, type Amiga } from '@/lib/student/amigas';
+import { aceptarAmiga, bloquearAmiga, getAmigas, pedirPorEnlace, pedirPorUsuario, quitarAmiga, reportarAmiga, type Amiga } from '@/lib/student/amigas';
 import { cuandoEstudio } from '@/lib/utils';
 
 export default function AmigasPage() {
@@ -41,6 +41,9 @@ function Amigas() {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [aBloquear, setABloquear] = useState<Amiga | null>(null);
   const [usuario, setUsuario] = useState('');
+  const [aReportar, setAReportar] = useState<{ id: string; nombre: string } | null>(null);
+  const [detalle, setDetalle] = useState('');
+  const pedirReporte = (quien: { id: string; nombre: string }) => { setDetalle(''); setAReportar(quien); };
 
   const hacer = async (clave: string, accion: () => ReturnType<typeof quitarAmiga>, bien: string) => {
     setOcupada(clave);
@@ -101,7 +104,9 @@ function Amigas() {
                           <Button size="sm" variant="secondary" disabled={ocupada === s.id} onClick={() => void hacer(s.id, () => quitarAmiga(estudio.id, s.id), 'Solicitud rechazada.')}>No</Button>
                         </span>
                       )}
-                    />
+                    >
+                      <button type="button" className="tap t-meta" aria-label={`Reportar a ${s.nombre}`} onClick={() => pedirReporte(s)}>Reportar</button>
+                    </FilaPersona>
                   ))}
                 </div>
               </section>
@@ -121,6 +126,7 @@ function Amigas() {
                       sub={a.conexion?.texto ?? null}
                       derecha={(
                         <span className="fila-persona__botones">
+                          <button type="button" className="tap" aria-label={`Reportar a ${a.nombre}`} onClick={() => pedirReporte(a)}>Reportar</button>
                           <button type="button" className="tap" aria-label={`Bloquear a ${a.nombre}`} onClick={() => setABloquear(a)}>Bloquear</button>
                           <button type="button" className="tap tap--icono" aria-label={`Quitar a ${a.nombre}`} onClick={() => setAbierta(a)}>
                             <Icono nombre="cerrar" tamano={18} />
@@ -211,6 +217,23 @@ function Amigas() {
         loading={ocupada !== null && ocupada === aBloquear?.id}
         onConfirm={() => { if (aBloquear) void hacer(aBloquear.id, () => bloquearAmiga(estudio.id, aBloquear.id), 'Bloqueada.').then((ok) => { if (ok) setABloquear(null); }); }}
       />
+
+      <ConfirmationDialog
+        open={aReportar !== null}
+        onClose={() => setAReportar(null)}
+        titulo={aReportar ? `¿Reportar a ${aReportar.nombre}?` : ''}
+        cuerpo="Lo revisará tu estudio. Además la bloquearemos. No se le dice que has sido tú."
+        confirmar="Reportar y bloquear"
+        tono="danger"
+        loading={ocupada !== null && ocupada === aReportar?.id}
+        onConfirm={() => { if (aReportar) void hacer(aReportar.id, () => reportarAmiga(estudio.id, aReportar.id, detalle), 'Gracias. Lo revisaremos.').then((ok) => { if (ok) setAReportar(null); }); }}
+      >
+        <textarea
+          className="input" value={detalle} onChange={(e) => setDetalle(e.target.value)} maxLength={500} rows={3}
+          aria-label="Qué ha pasado (opcional)" placeholder="Qué ha pasado (opcional)"
+          style={{ marginTop: 12, width: '100%', height: 'auto', paddingTop: 10, resize: 'none' }}
+        />
+      </ConfirmationDialog>
 
       <ConfirmationDialog
         open={!!codigoRecibido && !!data?.activo}
