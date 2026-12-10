@@ -10,13 +10,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Flag, Loader2 } from 'lucide-react';
 import { decidirDenunciaInterno, fetchDenunciasInterno, SinAcceso, type DenunciaInterna } from '@/lib/interno/client';
-import { etiquetaAmbito } from '@/lib/moderacion/denuncias';
-
-const ETIQUETA_ACCION: Record<DenunciaInterna['acciones'][number], string> = {
-  MANTENER: 'Mantener',
-  OCULTAR: 'Retirar',
-  CERRAR_CONVERSACION: 'Cerrar conversación',
-};
+import { etiquetaAccion, etiquetaAmbito } from '@/lib/moderacion/denuncias';
 
 const POR_QUE: Record<DenunciaInterna['porQue'], string> = {
   CONTRA_EL_ESTUDIO: 'Contra el estudio',
@@ -56,7 +50,7 @@ export default function DenunciasInternoPage() {
     try {
       await decidirDenunciaInterno(d.id, accion);
       setAviso({ error: false, texto: accion === 'MANTENER' ? 'Mantenido. Avisamos a quien la hizo.' : accion === 'OCULTAR'
-        ? 'Retirado. Avisamos a quien la hizo y a quien lo escribió.' : 'Conversación cerrada.' });
+        ? d.ambito === 'AMIGAS' ? 'Esa persona ya no puede usar Amigas.' : 'Retirado. Avisamos a quien la hizo y a quien lo escribió.' : 'Conversación cerrada.' });
     } catch (e) {
       // Ya decidida (por el estudio o por otra persona de Tentare): se relee igual.
       setAviso({ error: true, texto: e instanceof Error ? e.message : 'No se ha podido guardar la decisión.' }); // toast-no-es-error: lleva `error` y se pinta como alert en rojo
@@ -116,7 +110,7 @@ export default function DenunciasInternoPage() {
                     className={a === 'MANTENER'
                       ? 'px-3 py-1.5 rounded-lg border border-border text-[12.5px] font-semibold text-foreground disabled:opacity-50'
                       : 'px-3 py-1.5 rounded-lg bg-brand text-brand-foreground text-[12.5px] font-semibold disabled:opacity-50'}>
-                    {enviando === d.id && a !== 'MANTENER' ? 'Guardando…' : ETIQUETA_ACCION[a]}
+                    {enviando === d.id && a !== 'MANTENER' ? 'Guardando…' : etiquetaAccion(a, d.ambito)}
                   </button>
                 ))}
               </div>

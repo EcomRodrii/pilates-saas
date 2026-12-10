@@ -494,6 +494,7 @@ function plantillasModeracion(): Record<string, Plantilla> {
   const enApp = (d: Datos, rol: 'SOCIA' | 'INSTRUCTOR'): string | null => {
     if (!d.slug) return null;
     if (d.ambito === 'TABLON') return `/portal/${s(d.slug)}/comunidad`;
+    if (d.ambito === 'AMIGAS') return `/portal/${s(d.slug)}/amigas`;
     if (!d.conversacionId) return rol === 'SOCIA' ? `/portal/${s(d.slug)}/mensajes` : `/portal/${s(d.slug)}/equipo/mensajes`;
     return rol === 'SOCIA'
       ? `/portal/${s(d.slug)}/mensajes/${s(d.conversacionId)}`

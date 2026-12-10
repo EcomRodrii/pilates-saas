@@ -216,8 +216,11 @@ test('socios: authenticated pierde el grant de TABLA y ninguna columna de consen
 //  · amigas_ven_mis_clases, app_vista_en y app_conexion_oculta (20261209000435): lo que
 //    la alumna enseña a sus amigas y cuándo abrió la app. Solo las toca su propia ruta
 //    (service_role); el equipo del estudio no tiene por qué verlo.
+//  · amigas_suspendidas_en (reportar_amiga): la pone solo `resolver_denuncia`; con
+//    escritura desde el navegador, alguien del equipo podría deshacer lo que decidió Tentare.
 const SOCIOS_SOLO_SERVIDOR = new Set<string>([
   'excluir_de_perfilado', 'cumple_mm_dd', 'resena_pedida_en', 'amigas_ven_mis_clases', 'app_vista_en', 'app_conexion_oculta',
+  'amigas_suspendidas_en',
 ]);
 
 test('una columna NUEVA de socios necesita su grant por columna (o ser solo de servidor)', () => {

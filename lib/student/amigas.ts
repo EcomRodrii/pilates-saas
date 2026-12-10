@@ -79,3 +79,5 @@ export async function latir(studioId: string): Promise<void> {
 }
 export const pedirPorUsuario = (studioId: string, nombreUsuario: string) => enviar(RUTA, { studioId, accion: 'usuario', nombreUsuario });
 export const bloquearAmiga = (studioId: string, id: string) => enviar(`/api/public/social/companeras/${encodeURIComponent(id)}/bloquear`, { studioId });
+/** Reportar también bloquea. */
+export const reportarAmiga = (studioId: string, id: string, detalle: string) => enviar(`/api/public/social/companeras/${encodeURIComponent(id)}/reportar`, { studioId, detalle });

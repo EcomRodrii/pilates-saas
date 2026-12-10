@@ -545,7 +545,7 @@ export const accionVerifactuEstudios = (cuerpo: Record<string, unknown>) =>
 // ── Moderación de la app (App Store 1.2) ─────────────────────────────────────
 export interface DenunciaInterna {
   id: string;
-  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON';
+  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON' | 'AMIGAS';
   motivo: 'DENUNCIA' | 'BLOQUEO';
   creadaEn: string;
   detalle: string | null;

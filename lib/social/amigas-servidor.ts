@@ -10,11 +10,18 @@ import { generarNombreUsuario } from '@/lib/social/nombre-usuario.ts';
 
 export const AMIGAS_APAGADAS = 'Tu estudio tiene desactivadas las amigas.';
 
-/** `false` solo si el estudio lo apagó. Si no se puede leer, se da por apagado: es lo que no enseña nada de nadie. */
-export async function amigasActivas(admin: SupabaseClient, studioId: string): Promise<boolean> {
-  const { data, error } = await admin.from('studios').select('amigas_activas').eq('id', studioId).maybeSingle();
-  if (error || !data) return false;
-  return (data as { amigas_activas?: boolean }).amigas_activas !== false;
+/**
+ * `false` si el estudio lo apagó, o si a ESTA persona se lo quitaron al revisar una
+ * denuncia. Si no se puede leer, se da por apagado: es lo que no enseña nada de nadie.
+ */
+export async function amigasActivas(admin: SupabaseClient, studioId: string, socioId: string): Promise<boolean> {
+  const [estudio, socia] = await Promise.all([
+    admin.from('studios').select('amigas_activas').eq('id', studioId).maybeSingle(),
+    admin.from('socios').select('amigas_suspendidas_en').eq('id', socioId).eq('studio_id', studioId).maybeSingle(),
+  ]);
+  if (estudio.error || !estudio.data || socia.error || !socia.data) return false;
+  if ((socia.data as { amigas_suspendidas_en?: string | null }).amigas_suspendidas_en) return false;
+  return (estudio.data as { amigas_activas?: boolean }).amigas_activas !== false;
 }
 
 export async function sesionDeAlumna(req: NextRequest, studioId: string) {
