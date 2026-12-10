@@ -23,7 +23,7 @@ import { useCapaNueva } from '@/lib/student/use-capa-nueva';
  * La foto es la de la clase (`fotoUrl`: la del tipo, la de su sala o la de por defecto de su disciplina), como en la
  * maqueta: antes solo se ponía la foto PROPIA y las demás filas salían con una inicial.
  */
-export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar, usaRecuperacion = false, semanaLlena = false }: {
+export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar, usaRecuperacion = false, semanaLlena = false, atajoFicha }: {
   clase: Clase; instructora?: Instructora; estado: Disponibilidad; temporal: EstadoTemporal;
   delay?: number;
   /** Con su animación de entrada. Solo las primeras filas: una cascada de 40 tardaba más de 2 s en quedarse quieta. */
@@ -34,6 +34,9 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
   usaRecuperacion?: boolean;
   /** Ya tiene sus clases de la semana y no le quedan recuperaciones: se dice, en vez de un «Ver clase» sin explicación. */
   semanaLlena?: boolean;
+  /** Se puede reservar (o apuntarse a la espera) pero antes hay que pagar o elegir sitio: el botón abre la ficha con la
+   *  hoja ya puesta. Solo en el diseño nuevo. */
+  atajoFicha?: 'reservar' | 'espera';
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
@@ -44,7 +47,9 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
         clase={clase} instructora={instructora} onReservar={onReservar}
         cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
         chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
-        texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana' : 'Ver clase'}
+        texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana'
+          : atajoFicha === 'reservar' ? 'Reservar clase' : atajoFicha === 'espera' ? 'Apuntarme a la lista de espera' : 'Ver clase'}
+        destinoBoton={atajoFicha ? href(`/reservar/${clase.id}?reservar=1`) : undefined}
         detalle={usaRecuperacion ? 'Usa tu recuperación' : undefined}
       />
     );

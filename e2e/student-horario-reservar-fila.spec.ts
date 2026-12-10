@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, SESION_ID, conBono, conSesiones, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 import { sembrarSociaCompleta } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
 
 // La fila del horario, copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): la foto de la clase, el
 // nombre, la hora, la sala y la instructora y el chip de plazas. La fila lleva a la ficha; cuando algo la paga ya,
@@ -49,6 +50,16 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await expect(fila(page)).toContainText('10:00 · 50 min');
     await fila(page).click();
     await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}`, { timeout: 30_000 });
+  });
+
+  test('en el diseño nuevo, sin bono el botón dice «Reservar clase» y abre la ficha con la reserva puesta', async ({ page }) => {
+    await encenderDisenoNuevo(page);
+    await montar(page);
+    await abrirHorario(page);
+    await fila(page).getByRole('link', { name: 'Reservar clase: Reformer a las 10:00' }).click();
+    await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}?reservar=1`, { timeout: 30_000 });
+    // La hoja ya abierta, sin tocar nada más. Reservar sigue siendo un toque suyo.
+    await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
   });
 
   // El atajo escribe: se exige que el POST salga y que la pantalla diga lo que dijo el servidor.
