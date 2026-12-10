@@ -15,10 +15,10 @@ permisos o migraciones se presenta antes y espera aprobación.
 | 1 | PR #3077 (nombres de usuario, bloquear amigas) | P0 | ✅ Resuelto | Ya estaba fusionado en `main` (`2657d0923`). La auditoría lo daba por abierto. Falta probarlo con sesión real. |
 | 2 | Tests unitarios que fallan en local | P0 | ✅ Diagnosticado, sin cambio de código | Bloque 1.1. Desfase de `node_modules`, no fallo del código. |
 | 3 | Restos de Cloudflare Stream | P1 | 🟡 Código retirado; columna pendiente de OK | Bloque 1.2. |
-| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 Medido; migración de specs pendiente | Bloque 2: CI prueba el diseño que nadie ve. |
-| 5 | «Reportar» a una amiga | P1 | ⏳ Necesita aprobación | Escribe datos nuevos (tabla y permisos): se presenta primero. |
+| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 2 fallos reales arreglados; falta migrar 52 tests | Bloques 2 y 4: CI prueba el diseño que nadie ve. |
+| 5 | «Reportar» a una amiga | P1 | 🟡 Construido, PR #3082 abierto | Migración aplicada. Falta fusionar y probarlo con sesión real. |
 | 6 | Capacitor / iOS sin validar | P1 | ⛔ Bloqueado por el fundador | Subir el build 3 desde Xcode con su cuenta de Apple y probar en un iPhone real. No se ha tocado el build. |
-| 7 | Dynamic Type y accesibilidad | P2 | ⏳ | Solo escala lo medido en `--t-*`; lo que lleva `px` fijo no. Falta inventariar. |
+| 7 | Dynamic Type y accesibilidad | P2 | 🟡 Diseño nuevo hecho | Bloque 4. Quedan tamaños fijos sueltos en componentes. |
 | 8 | Safari / WebKit en pantallas nuevas | P2 | ✅ Cubierto en CI | Bloque 3.1. Falta Safari real en iPhone. |
 | 9 | On Demand sin validar con estudios | P2 | ⛔ Necesita un estudio real | 0 estudios lo tienen activo. |
 | 10 | Tarjeta regalo: IVA y caducidad | P1 | ⛔ Gestoría | No activar en estudios reales hasta cerrarlo. |
@@ -27,7 +27,7 @@ permisos o migraciones se presenta antes y espera aprobación.
 ## Bloque 1 — 10-dic-2026
 
 Rama: `claude/mejora-estabilidad` (worktree `.claude/worktrees/mejora-tentare`,
-desde `origin/main` `2657d0923`). **Sin commit todavía.**
+desde `origin/main` `2657d0923`). PR #3080.
 
 ### 1.1 Tests unitarios «que fallan en local»
 
@@ -126,32 +126,48 @@ desde `origin/main` `2657d0923`). **Sin commit todavía.**
 - **Siguiente:** si interesa, enseñarlo en `/interno` con una consulta de solo
   lectura (sin migración).
 
-## Propuesta: reportar a una amiga (sin construir, espera aprobación)
+## Bloque 4 — 10-dic-2026
 
-Se apoya en la moderación que ya existe (tabla `denuncias`, bandeja del estudio,
-paso a Tentare si el estudio no la revisa a tiempo). No es un sistema nuevo.
+### 4.1 Reportar a una amiga (PR #3082)
 
-- **En la app:** «Reportar» junto a «Bloquear», con un texto opcional (500
-  caracteres). Reportar también bloquea. Respuesta: «Gracias. Lo revisaremos.»
-- **Quién lo revisa:** el estudio (propietaria, gerencia o recepción). Si la
-  persona reportada es propietaria, Tentare.
-- **Qué puede decidir:** dejarlo como está, o apagarle Amigas a la persona
-  reportada (`socios.amigas_activas = false`, columna que ya existe). No se
-  borra nada.
-- **Base de datos (migración, sin borrar datos):** nuevo ámbito `AMIGAS` en
-  `denuncias`, columna con la ficha reportada, ajustar tres restricciones y el
-  índice único, y ampliar `resolver_denuncia`. Sin permisos nuevos para el
-  navegador: sigue siendo solo servidor.
-- **Pruebas:** reglas puras, que no se pueda reportar a alguien de otro estudio
-  ni sin relación, que quien está reportada no pueda resolverlo.
+- Aprobado y construido sobre la moderación que ya había (`denuncias`).
+  Reportar también bloquea. Lo revisa el estudio, que puede quitarle Amigas.
+- Quitarle Amigas usa una columna nueva, `socios.amigas_suspendidas_en`
+  (migración `20261210012106`, aplicada). No se borra nada.
+- **Pendiente:** no hay botón para devolverle Amigas a quien se le quitó.
+- **No comprobado:** el recorrido con una sesión real.
+
+### 4.2 Los 21 specs contra el diseño nuevo (pasada completa)
+
+175 tests en Chromium: 121 pasan, 54 fallan. Una primera causa común era del
+andamiaje (faltaba simular `/api/app/seguir`).
+
+- **Fallos reales, arreglados:**
+  - Inicio anunciaba como «Próximamente para ti» una clase que se estaba dando.
+    Ahora dice «Tu clase, en curso» y hasta qué hora. Test nuevo con `?nueva=1`.
+  - «Cerrar sesión» no llegaba a contraste AA (4,25). Usa el rojo de texto.
+- **El resto, revisado por su mensaje de error:** apuntan a cambios de diseño
+  (pestañas en fidelidad, sin barra inferior, otros títulos y accesos). Solo se
+  ha abierto el código de unos pocos: pueden esconder algún fallo más.
+- **Pruebas:** `student-clase-en-curso` 12/12; `student-contraste` con el diseño
+  nuevo 14/14; `npm test` solo los 4 fallos conocidos.
+
+### 4.3 Letra grande del iPhone
+
+- Los 9 tamaños fijos de `student-nuevo.css` siguen ahora `--escala-texto`
+  (en la web vale 1: no cambia nada). La inicial del logo no crece: va en un
+  círculo de tamaño fijo.
+- **Comprobado:** captura de Inicio forzando la escala a 1,35, sin cortes.
+- **No comprobado:** las demás pantallas ni un iPhone real.
+- **Quedan:** unos 28 tamaños numéricos en línea en componentes y 7 en
+  `student.css` (varios son cifras grandes o campos de formulario).
 
 ## Siguientes bloques (por orden)
 
-1. **Diseño doble:** migrar los 21 specs, cambiar el valor por defecto y
-   retirar la rama antigua. Se mantiene `?nueva=0` hasta el final.
-2. **Reportar a una amiga:** diseño (tabla, permisos, a quién llega) para
-   aprobación antes de escribir nada.
-3. **Dynamic Type:** inventario de tamaños fijos en `student.css`.
+1. **Diseño doble:** migrar los tests que quedan (`student-gamificacion` es el
+   grueso), cambiar el valor por defecto y retirar la rama antigua. Se mantiene
+   `?nueva=0` hasta el final.
+2. **Letra grande:** los tamaños en línea que quedan.
 
 ## Bloqueos que dependen del fundador
 
