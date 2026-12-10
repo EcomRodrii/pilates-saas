@@ -192,7 +192,7 @@ export default function InicioPage() {
     <StudentShell conLema vistaPrevia>
       <TirarParaActualizar onRefrescar={actualizar} />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingTop: 6, paddingBottom: 8 }}>
-        {!nueva && <h1 className="saludo-inicio a-up" suppressHydrationWarning>{nombrePila ? `Hola, ${nombrePila}` : 'Hola'}</h1>}
+        <h1 className="saludo-inicio a-up" suppressHydrationWarning>{nombrePila ? `Hola, ${nombrePila}` : 'Hola'}</h1>
 
         {estado === 'loading' && (
           <>

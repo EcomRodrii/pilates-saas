@@ -9,7 +9,7 @@ import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
-import { getBonos, getClasesFrescas, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, getReservas } from '@/lib/student/datos';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { addDias, hoyISO } from '@/lib/student/formato';
@@ -120,10 +120,11 @@ export default function HorarioPage() {
   }, []);
 
   const cargar = useCallback(async () => {
-    const [clases, reservas, bonos, instructoras, favoritos] = await Promise.all([
+    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones] = await Promise.all([
       getClasesFrescas(estudio.slug), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug),
+      getRecuperacionesVivas(estudio.slug),
     ]);
-    return { clases, reservas, bonos, instructoras, favoritos };
+    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:horario`);
@@ -157,6 +158,8 @@ export default function HorarioPage() {
     if (elegida) setRecien((r) => new Set(r).add(elegida.id));
     await refrescar();
   }, [elegida, refrescar]);
+  // La hoja abierta desde una clase con la semana llena: la paga una recuperación, y la hoja lo dice.
+  const [conRecuperacion, setConRecuperacion] = useState(false);
   const hoja = useHojaReserva({ slug: estudio.slug, studioId: estudio.id, online, onCambio: trasReservar });
   const hoy = hoyISO();
   // La tira llega hasta la última clase publicada (mínimo dos semanas): con 14 fijos no se veía el mes siguiente.
@@ -301,6 +304,7 @@ export default function HorarioPage() {
                 aperturaSuave: etiquetaAperturaSuave(c.inicio, estudio.aperturaSuaveHasta) !== null,
                 online, relojListo: ahoraMs !== null, recienReservada: recien.has(c.id) && disp !== 'reservada',
                 topeLleno: topeSemanalLleno(c, bono, data.reservas, data.clases, hoy),
+                recuperaciones: data.recuperaciones,
               });
               return (
                 <FilaHorario
@@ -309,7 +313,9 @@ export default function HorarioPage() {
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}
                   temporal={temporal}
-                  onReservar={accion === 'reservar' ? () => { setElegida(c); hoja.abrir(); } : undefined}
+                  onReservar={accion === 'reservar' || accion === 'recuperacion' ? () => { setElegida(c); setConRecuperacion(accion === 'recuperacion'); hoja.abrir(); } : undefined}
+                  usaRecuperacion={accion === 'recuperacion'}
+                  semanaLlena={accion === 'semana-llena'}
                   // Solo las seis primeras entran animadas, y seguidas (30 ms): lo que hay debajo de la pantalla no tiene que
                   // esperar su turno ni gastar fotogramas al hacer scroll.
                   entrada={i < 6}
@@ -407,7 +413,8 @@ export default function HorarioPage() {
           desaparecida={!claseViva}
           instructora={data?.instructoras.find((x) => x.id === elegida.instructoraId)}
           disp={dispElegida}
-          bono={claseViva && data ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          pagaRecuperacion={conRecuperacion}
           bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
           politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
           yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}
