@@ -122,7 +122,7 @@ export function VistaClase({ clase, estudio, acciones, sobreFoto, pie }: {
   const nivel = clase.nivel ? NIVELES[clase.nivel] ?? null : null;
   return (
     <main className="dsc-ficha dsc-conpie">
-      <div className="dsc-portada dsc-alta" style={{ backgroundImage: `url(${clase.foto ?? estudio.foto ?? imagenDeClase({ nombre: clase.nombre })})` }}>
+      <div className="dsc-portada dsc-alta" style={{ backgroundImage: `url(${imagenDeClase({ fotoUrl: clase.foto, nombre: clase.nombre })})` }}>
         {acciones}
         {sobreFoto}
       </div>
