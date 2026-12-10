@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { SLUG, SESION_ID, sembrarSociaCompleta } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // El andamiaje probándose a sí mismo.
 //

@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SESION_ID, SLUG, STUDIO_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // Los cabos sueltos del backlog de la auditoría: cosas que la app se callaba,
 // decía mal, o dejaba tocar de una forma que no acertaba el dedo.
@@ -166,8 +169,8 @@ test.describe('Student PWA · cabos sueltos de la auditoría', () => {
     // completamente inalcanzable: una alumna sin forma de escribir a su
     // estudio. Comunidad no tenía ese problema, ya se llegaba desde Perfil.
     await montar(page);
-    await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
-    const enlace = page.getByRole('link', { name: 'Escribir al estudio' });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    const enlace = page.getByRole('link', { name: 'Mensaje', exact: true });
     await expect(enlace).toBeVisible({ timeout: 30_000 });
     await enlace.click();
     await expect(page).toHaveURL(new RegExp(`${base}/mensajes$`));

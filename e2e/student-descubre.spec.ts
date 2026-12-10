@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // «Descubre» en la home de la alumna. Pinta `contenido_portal_banners`, la
 // tabla que se quedó huérfana al borrar el portal viejo (#1591).
