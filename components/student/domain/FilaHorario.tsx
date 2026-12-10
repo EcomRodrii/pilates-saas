@@ -23,13 +23,17 @@ import { useCapaNueva } from '@/lib/student/use-capa-nueva';
  * La foto es la de la clase (`fotoUrl`: la del tipo, la de su sala o la de por defecto de su disciplina), como en la
  * maqueta: antes solo se ponía la foto PROPIA y las demás filas salían con una inicial.
  */
-export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar }: {
+export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar, usaRecuperacion = false, semanaLlena = false }: {
   clase: Clase; instructora?: Instructora; estado: Disponibilidad; temporal: EstadoTemporal;
   delay?: number;
   /** Con su animación de entrada. Solo las primeras filas: una cascada de 40 tardaba más de 2 s en quedarse quieta. */
   entrada?: boolean;
   /** Solo cuando se puede ofrecer el atajo; sin él, la flecha. */
   onReservar?: () => void;
+  /** El «Reservar» gasta una de sus recuperaciones: se dice en el propio botón. */
+  usaRecuperacion?: boolean;
+  /** Ya tiene sus clases de la semana y no le quedan recuperaciones: se dice, en vez de un «Ver clase» sin explicación. */
+  semanaLlena?: boolean;
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
@@ -40,7 +44,8 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
         clase={clase} instructora={instructora} onReservar={onReservar}
         cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
         chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
-        texto={suya ? 'Ver reserva' : 'Ver clase'}
+        texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana' : 'Ver clase'}
+        detalle={usaRecuperacion ? 'Usa tu recuperación' : undefined}
       />
     );
   }

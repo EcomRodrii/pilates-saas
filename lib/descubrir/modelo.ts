@@ -138,18 +138,20 @@ export function filtrar(estudios: readonly EstudioDescubrir[], f: Filtros, ahora
   const hoy = diaEnEstudio(ahora);
   const dia = f.cuando === 'hoy' ? hoy : f.cuando === 'manana' ? masDias(hoy, 1) : null;
   const disciplinas = f.disciplinas ?? [];
-  const texto = sinTildes(f.texto ?? '');
+  // Palabra a palabra y en cualquier orden: «indira pilates» encuentra a «Indira Herrero», que da clases de Pilates.
+  const palabras = sinTildes(f.texto ?? '').split(/\s+/).filter(Boolean);
   const porClase = Boolean(dia || f.tarde);
   const ciudad = sinTildes(f.lugar?.nombre ?? '');
   const salida: Resultado[] = [];
   for (const estudio of estudios) {
     if (!estaEnLugar(estudio, f.lugar)) continue;
-    const delEstudio = !texto || sinTildes(`${estudio.nombre} ${estudio.ciudad ?? ''}`).includes(texto);
+    const suyo = sinTildes(`${estudio.nombre} ${estudio.ciudad ?? ''}`);
+    const delEstudio = palabras.every((p) => suyo.includes(p));
     const clases = estudio.clases.filter((c) => new Date(c.inicio) > ahora
       && (!dia || diaEnEstudio(c.inicio) === dia)
       && (!f.tarde || franjaLocalDe(c.inicio).hora >= 16)
       && (!disciplinas.length || (c.disciplina !== null && disciplinas.includes(c.disciplina)))
-      && (delEstudio || sinTildes(c.nombre).includes(texto)));
+      && (delEstudio || palabras.every((p) => suyo.includes(p) || sinTildes(c.nombre).includes(p))));
     if (porClase && !clases.length) continue;
     // Sin filtro de día, un estudio que da esa disciplina sale aunque no tenga horario publicado.
     if (disciplinas.length && !clases.length && !disciplinas.some((d) => estudio.disciplinas.includes(d))) continue;

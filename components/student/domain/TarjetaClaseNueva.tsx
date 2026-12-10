@@ -9,11 +9,13 @@ import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import type { Clase, Instructora } from '@/lib/student/tipos';
 
 /** La clase en el diseño nuevo (la tarjeta de Momence): foto y nombre, cuatro datos y un solo botón. */
-export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, onReservar }: {
+export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, onReservar, detalle }: {
   clase: Clase; instructora?: Instructora; cuando: string; chip?: ReactNode;
   /** El botón cuando no se puede reservar aquí mismo: lleva a la ficha (o a `destino`). */
   texto: string; destino?: string;
   onReservar?: () => void;
+  /** Bajo «Reservar ahora»; sin él, las plazas que quedan. */
+  detalle?: string;
 }) {
   const href = usePortalHref();
   const ficha = destino ?? href('/reservar/' + clase.id);
@@ -35,7 +37,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
       {onReservar ? (
         <button type="button" className="tap boton-suave" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
           Reservar ahora
-          <small>{clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`}</small>
+          <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>
         </button>
       ) : (
         <Link href={ficha} transitionTypes={TRANSICION_ADELANTE} className="tap boton-suave">{texto}</Link>
