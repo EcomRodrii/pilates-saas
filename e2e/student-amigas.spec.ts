@@ -67,3 +67,25 @@ test('la ficha de una clase dice quién va y deja avisar a una amiga', async ({ 
   await expect.poll(() => enviados.length).toBeGreaterThan(0);
   expect(enviados[0]).toMatchObject({ accion: 'avisar', amigaSocioId: 's2', sesionId: SESION_ID });
 });
+
+// El contador es lo que importa: sin él, «no dio las gracias» sería verdad por no haber intentado nada.
+for (const estado of [200, 500]) {
+  test(`reportar pide confirmación y solo da las gracias si el servidor lo acepta (${estado})`, async ({ page }) => {
+    await montar(page);
+    const reportes: Record<string, unknown>[] = [];
+    await page.route('**/api/public/social/companeras/*/reportar', (r) => {
+      reportes.push(r.request().postDataJSON() as Record<string, unknown>);
+      return r.fulfill({ status: estado, json: estado === 200 ? { ok: true } : { error: 'No se ha podido enviar.' } });
+    });
+    await page.goto(`/portal/${SLUG}/amigas`);
+    await page.getByRole('button', { name: 'Reportar a Marta Ruiz' }).click();
+    expect(reportes).toHaveLength(0);
+    await page.getByRole('textbox', { name: 'Qué ha pasado (opcional)' }).fill('Mensajes que no quiero');
+    if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/reportar-${estado}.png` });
+    await page.getByRole('button', { name: 'Reportar y bloquear' }).click();
+    await expect.poll(() => reportes.length).toBeGreaterThan(0);
+    expect(reportes[0]).toMatchObject({ detalle: 'Mensajes que no quiero' });
+    await expect(page.getByText(estado === 200 ? 'Gracias. Lo revisaremos.' : 'No se ha podido enviar.')).toBeVisible();
+    if (estado !== 200) await expect(page.getByText('Gracias. Lo revisaremos.')).toHaveCount(0);
+  });
+}

@@ -4180,7 +4180,7 @@ export type ResultadoModeracion = { ok: true } | { error: string; status: number
 
 export interface DenunciaPorRevisar {
   id: string;
-  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON';
+  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON' | 'AMIGAS';
   motivo: 'DENUNCIA' | 'BLOQUEO';
   destino: 'ESTUDIO' | 'TENTARE';
   creadaEn: string;

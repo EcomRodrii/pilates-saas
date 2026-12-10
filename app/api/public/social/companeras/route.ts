@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
   const solicitanteId = await socioAutenticado(user.userId, body.studioId);
   if (!solicitanteId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  if (!(await amigasActivas(admin, body.studioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
+  if (!(await amigasActivas(admin, body.studioId, solicitanteId))) return errorPeticion(AMIGAS_APAGADAS, 403);
 
   if (body.destinatariaSocioId === solicitanteId) {
     return errorPeticion('No puedes enviarte una solicitud a ti misma.');
@@ -87,14 +87,14 @@ export async function POST(req: NextRequest) {
   // es, la misma negativa que a una socia no elegible.
   const { data: destinataria, error: errorDestinataria } = await admin
     .from('socios')
-    .select('id, visible_en_clase')
+    .select('id, visible_en_clase, amigas_suspendidas_en')
     .eq('id', destinatariaId)
     .eq('studio_id', body.studioId)
     .maybeSingle();
   if (errorDestinataria) {
     return errorInterno('public/social/companeras:POST', errorDestinataria, 'No se ha podido enviar la solicitud.');
   }
-  if (!destinataria) return errorPeticion(NO_SE_PUEDE, 403);
+  if (!destinataria || destinataria.amigas_suspendidas_en) return errorPeticion(NO_SE_PUEDE, 403);
 
   const existente = await buscarRelacion(admin, body.studioId, solicitanteId, destinatariaId);
   if (existente) {
@@ -202,11 +202,12 @@ export async function GET(req: NextRequest) {
     filas.map(f => (f.solicitante_id === socioId ? f.destinataria_id : f.solicitante_id)),
   ));
   const { data: otrasPartes } = otrasPartesIds.length > 0
-    ? await admin.from('socios').select('id, nombre, apellidos, visible_en_clase').eq('studio_id', studioId).in('id', otrasPartesIds)
+    ? await admin.from('socios').select('id, nombre, apellidos, visible_en_clase').eq('studio_id', studioId).is('amigas_suspendidas_en', null).in('id', otrasPartesIds)
     : { data: [] as { id: string; nombre: string; apellidos: string | null; visible_en_clase: boolean | null }[] };
   const sociaPorId = new Map((otrasPartes ?? []).map(s => [s.id as string, s]));
 
-  const conNombre = filas.map(f => {
+  // Quien tiene Amigas suspendida no sale en la lista de nadie.
+  const conNombre = filas.filter(f => sociaPorId.has(f.solicitante_id === socioId ? f.destinataria_id : f.solicitante_id)).map(f => {
     const otraEsSolicitante = f.solicitante_id !== socioId;
     const otra = sociaPorId.get(otraEsSolicitante ? f.solicitante_id : f.destinataria_id);
     return {

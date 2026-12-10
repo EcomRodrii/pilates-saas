@@ -836,6 +836,8 @@ export interface RowSocios {
   app_vista_en: string | null;
   // migr 20261209000435.
   app_conexion_oculta: boolean | null;
+  // migr 20261210012106.
+  amigas_suspendidas_en: string | null;
 }
 
 export interface RowSoporteSolicitudes {
@@ -4196,6 +4198,7 @@ export interface RowDenuncias {
   resuelta_en: string | null;
   resuelta_por: string | null;
   revisada_por: string | null;
+  socia_denunciada_id: string | null;
 }
 
 export interface RowNormasComunidadAceptaciones {
@@ -6010,6 +6013,7 @@ export type SociosInsert = {
   amigas_ven_mis_clases?: boolean | null | null;
   app_vista_en?: string | null | null;
   app_conexion_oculta?: boolean | null | null;
+  amigas_suspendidas_en?: string | null | null;
 }
 
 export type SociosUpdate = {
@@ -6065,6 +6069,7 @@ export type SociosUpdate = {
   amigas_ven_mis_clases?: boolean | null | null;
   app_vista_en?: string | null | null;
   app_conexion_oculta?: boolean | null | null;
+  amigas_suspendidas_en?: string | null | null;
 }
 
 export type SoporteSolicitudesInsert = {

@@ -30,7 +30,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
   const { sesionId } = await params;
-  if (!(await amigasActivas(admin, studioId))) return NextResponse.json({ activo: false, companeras: [], otrasSinNombre: 0 });
+  if (!(await amigasActivas(admin, studioId, socioId))) return NextResponse.json({ activo: false, companeras: [], otrasSinNombre: 0 });
 
   // F-23 (auditoría 20ª pasada): la sesión tiene que ser de ESTE estudio —
   // sin esto, `sesionId` de otro estudio filtraría quién reservó una clase
@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const [{ data: sociosData, error: errorSocios }, { data: relacionesData, error: errorRelaciones }] = await Promise.all([
     admin
       .from('socios')
-      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases')
+      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, amigas_suspendidas_en')
       .eq('studio_id', studioId)
       .in('id', otrasSocioIds),
     admin
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const amigas = conmigo('aceptada');
   const bloqueadas = conmigo('bloqueada');
 
-  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null })[];
+  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null; amigas_suspendidas_en?: string | null })[];
 
   const companeras: Array<{ socioId: string; nombre: string; amiga: boolean }> = [];
   let otrasSinNombre = 0;
@@ -104,7 +104,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     if (!socio) continue; // fila huérfana (socia borrada), no cuenta ni con nombre ni sin él.
     const visible = nombreEnClase({
       nombre: socio.nombre, apellidos: socio.apellidos,
-      amiga: amigas.has(otraId), bloqueada: bloqueadas.has(otraId),
+      amiga: amigas.has(otraId), bloqueada: bloqueadas.has(otraId) || Boolean(socio.amigas_suspendidas_en),
       amigasVenMisClases: socio.amigas_ven_mis_clases === true,
       visibleEnClase: socio.visible_en_clase === true,
     });

@@ -1773,7 +1773,7 @@ export async function emitirDenunciaNueva(
 ): Promise<void> {
   if (p.recipients.length === 0) return;
   try {
-    const que = p.motivo === 'BLOQUEO'
+    const que = p.ambito === 'AMIGAS' ? 'Han reportado a una persona en Amigas.' : p.motivo === 'BLOQUEO'
       ? (p.ambito === 'TABLON' ? 'Un cliente ha bloqueado a otra en el tablón.' : 'Han bloqueado a alguien en un chat con su instructora.')
       : (p.ambito === 'TABLON' ? 'Han denunciado un comentario del tablón.' : 'Han denunciado un mensaje del chat con una instructora.');
     await publish({
