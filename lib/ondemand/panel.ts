@@ -74,7 +74,6 @@ async function cambiar(tabla: 'ondemand_colecciones' | 'videos_on_demand', id: s
 }
 
 export const publicarColeccion = (studioId: string, id: string, publicada: boolean) => cambiar('ondemand_colecciones', id, studioId, { publicada });
-export const activarVideo = (studioId: string, id: string, activo: boolean) => cambiar('videos_on_demand', id, studioId, { activo });
 
 export async function borrarColeccion(studioId: string, id: string): Promise<Resultado> {
   // Sus vídeos no se borran: quedan sin colección (y sin verse) por la clave foránea.
@@ -90,6 +89,9 @@ export async function borrarVideo(studioId: string, id: string): Promise<Resulta
 }
 
 export interface BorradorVideo {
+  id?: string;
+  coleccionId: string;
+  publicado: boolean;
   enlace: string;
   titulo: string;
   descripcion: string;
@@ -99,22 +101,27 @@ export interface BorradorVideo {
   zonas: string[];
 }
 
-export async function anadirVideo(studioId: string, coleccionId: string, b: BorradorVideo, orden: number): Promise<Resultado<Video>> {
+export async function guardarVideo(studioId: string, b: BorradorVideo, orden: number): Promise<Resultado<string>> {
   const youtubeId = idDeYouTube(b.enlace);
   if (!youtubeId) return { ok: false, error: 'Ese enlace no parece de YouTube. Vale el de «Compartir» o el de la barra de direcciones.' };
   const titulo = b.titulo.trim();
   if (!titulo) return { ok: false, error: 'Ponle un título.' };
+  if (!b.coleccionId) return { ok: false, error: 'Elige en qué programa o colección va.' };
   const duracion = b.duracionMinutos.trim() === '' ? null : Number(b.duracionMinutos);
   if (duracion !== null && (!Number.isInteger(duracion) || duracion < 1 || duracion > 600)) return { ok: false, error: 'La duración son minutos, entre 1 y 600.' };
-  const fila = {
-    id: uid(), studio_id: studioId, coleccion_id: coleccionId, youtube_id: youtubeId, titulo,
-    descripcion: b.descripcion.trim() || null, duracion_minutos: duracion, nivel: b.nivel,
-    material: b.material || null, zonas: b.zonas, orden, categoria: 'GENERAL', activo: true,
+  const campos = {
+    coleccion_id: b.coleccionId, youtube_id: youtubeId, titulo, descripcion: b.descripcion.trim() || null,
+    duracion_minutos: duracion, nivel: b.nivel, material: b.material || null, zonas: b.zonas, activo: b.publicado,
   };
-  const { data, error } = await supabase.from('videos_on_demand').insert(fila).select('*');
+  if (b.id) {
+    const r = await cambiar('videos_on_demand', b.id, studioId, campos);
+    return r.ok ? { ok: true, datos: b.id } : r;
+  }
+  const { data, error } = await supabase.from('videos_on_demand')
+    .insert({ ...campos, id: uid(), studio_id: studioId, orden, categoria: 'GENERAL' }).select('id');
   if (error) return { ok: false, error: NO_GUARDADO };
   if (!data?.length) return { ok: false, error: SIN_PERMISO };
-  return { ok: true, datos: data[0] as Video };
+  return { ok: true, datos: data[0].id as string };
 }
 
 /** Intercambia el orden de dos vídeos vecinos. */

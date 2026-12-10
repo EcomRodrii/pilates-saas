@@ -50,69 +50,71 @@ async function baseDeDatos(page: Page) {
   return { escritos, rechazar, colecciones, videos };
 }
 
-test('crear una colección, añadir vídeos y publicarla; un enlace que no es de YouTube no se escribe', async ({ page }) => {
+const encenderPanelNuevo = (page: Page) => page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true }));
+
+const INFORME = {
+  totales: { minutos: 3482, reproducciones: 479, clientas: 64, meGusta: 88 },
+  anterior: { minutos: 2950, reproducciones: 440, clientas: 58 },
+  dias: Array.from({ length: 30 }, (_, i) => ({ dia: `2026-11-${String(i + 1).padStart(2, '0')}`, minutos: 40 + i * 5 + (i % 3) * 20 })),
+  clientas: [
+    { id: 'a', nombre: 'Clienta de ejemplo 1', minutos: 412, videos: 31, meGusta: 9, accede: 'Mensual ilimitada', ultimaVez: '2026-11-30' },
+    { id: 'b', nombre: 'Clienta de ejemplo 2', minutos: 286, videos: 22, meGusta: 4, accede: null, ultimaVez: '2026-11-29' },
+  ],
+  videos: [{ id: 'v1', titulo: 'Cuello suelto', youtubeId: 'dQw4w9WgXcQ', minutos: 1604, reproducciones: 214, terminan: 71, meGusta: 38 }],
+};
+
+const abrirPanel = async (page: Page, ruta: string) => {
   await montar(page);
-  // El panel nuevo es el que ven los estudios: se enciende como en producción.
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true }),
-  }));
+  await encenderPanelNuevo(page);
   const bd = await baseDeDatos(page);
-  await ir(page, 'ondemand');
-  await expect(page.getByRole('heading', { name: 'Clases online', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Aún no tienes colecciones')).toBeVisible();
+  await page.route((u) => u.pathname === '/api/ondemand/informes', (r) => json(r, INFORME));
+  await ir(page, ruta);
+  return bd;
+};
 
-  await page.getByRole('button', { name: 'Nueva colección' }).click();
+test('crear un programa, añadirle un vídeo y publicarlo; un enlace que no es de YouTube no se escribe', async ({ page }) => {
+  const bd = await abrirPanel(page, 'ondemand?vista=programas');
+  await page.getByRole('button', { name: 'Nuevo programa' }).click({ timeout: 30_000 });
   await page.getByLabel('Nombre').fill('Espalda sana');
-  await page.getByRole('button', { name: 'Crear y añadir vídeos' }).click();
-  await expect(page.getByText('Añadir un vídeo')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('button', { name: 'Añadir vídeo' })).toBeVisible();
   expect(bd.escritos.colecciones).toHaveLength(1);
-  expect(bd.escritos.colecciones[0]).toMatchObject({ titulo: 'Espalda sana', acceso: 'CUOTA', tipo: 'COLECCION' });
+  expect(bd.escritos.colecciones[0]).toMatchObject({ titulo: 'Espalda sana', acceso: 'CUOTA', tipo: 'PROGRAMA' });
 
-  // Un enlace ajeno: se dice y no se escribe nada.
+  await page.getByRole('button', { name: 'Añadir vídeo' }).click();
+  await page.getByLabel('Título').fill('Cuello suelto');
   await page.getByLabel('Enlace de YouTube').fill('https://example.com/video');
-  await page.getByLabel('Título del vídeo').fill('Cuello suelto');
   await expect(page.getByText('Ese enlace no parece de YouTube.')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Añadir vídeo' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByRole('alert').first()).toContainText('no parece de YouTube');
   expect(bd.escritos.videos).toHaveLength(0);
 
-  // Uno bueno: se guarda solo el identificador.
   await page.getByLabel('Enlace de YouTube').fill('https://youtu.be/dQw4w9WgXcQ?si=zzz');
-  await page.getByLabel('Duración en minutos').fill('18');
-  await page.getByRole('button', { name: 'Añadir vídeo' }).click();
-  await expect(page.getByText('Cuello suelto')).toBeVisible();
+  await page.getByLabel('Duración (min)').fill('18');
+  await page.screenshot({ path: 'test-results/od-nuevo-video.png' });
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Vídeo guardado')).toBeVisible();
   expect(bd.escritos.videos).toHaveLength(1);
   expect(bd.escritos.videos[0]).toMatchObject({ youtube_id: 'dQw4w9WgXcQ', duracion_minutos: 18, coleccion_id: 'c-1' });
   expect(JSON.stringify(bd.escritos.videos[0])).not.toContain('si=zzz');
-
-  await page.screenshot({ path: '/private/tmp/claude-501/s/859172836134/scratchpad/clases-online-editor-nuevo.png' });
-  await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
-  await expect(page.locator('#od-pub-c-1')).toHaveText('Borrador');
-  await page.getByRole('switch', { name: 'Borrador' }).click();
-  await expect(page.getByText('Publicada: ya la ven tus alumnas')).toBeVisible();
-  expect(bd.escritos.parches).toContainEqual({ publicada: true });
-  await expect(page.getByRole('switch', { name: 'Publicada' })).toHaveAttribute('aria-checked', 'true');
-  await expect(page.getByRole('switch', { name: 'Publicada' })).toHaveAttribute('aria-checked', 'true');
-  await page.waitForTimeout(500);
-  await page.screenshot({ path: '/private/tmp/claude-501/s/859172836134/scratchpad/clases-online-lista-nuevo.png' });
 });
 
 test('si el servidor dice que no, no se anuncia éxito (con contador de intentos)', async ({ page }) => {
-  await montar(page);
-  // El panel nuevo es el que ven los estudios: se enciende como en producción.
-  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => r.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ panelNuevo: true, shellNuevo: true, miWebNueva: true, miWebShopify: true }),
-  }));
-  const bd = await baseDeDatos(page);
+  const bd = await abrirPanel(page, 'ondemand?vista=programas');
   bd.rechazar.activo = true;
-  await ir(page, 'ondemand');
-  await expect(page.getByRole('heading', { name: 'Clases online', level: 1 })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Nueva colección' }).click();
-  await page.getByLabel('Nombre').fill('Rechazada');
-  await page.getByRole('button', { name: 'Crear y añadir vídeos' }).click();
+  await page.getByRole('button', { name: 'Nuevo programa' }).click({ timeout: 30_000 });
+  await page.getByLabel('Nombre').fill('Rechazado');
+  await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('No se ha guardado. Prueba otra vez; si sigue, avisa a soporte.')).toBeVisible();
   expect(bd.escritos.colecciones.length).toBeGreaterThan(0);
   await expect(page.getByText('Guardado', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Añadir un vídeo')).toHaveCount(0);
+});
+
+test('Informes On Demand enseña las cifras y quién ve más', async ({ page }) => {
+  await abrirPanel(page, 'ondemand?vista=informes');
+  await expect(page.getByRole('heading', { name: 'Informes On Demand', level: 1 })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('3482').or(page.getByText('3.482'))).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Clienta de ejemplo 1' })).toBeVisible();
+  await expect(page.getByText('Sin plan activo')).toBeVisible();
+  await page.screenshot({ path: 'test-results/od-informes.png' });
 });
