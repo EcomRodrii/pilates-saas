@@ -64,3 +64,12 @@ test('al buscador solo se sale con dirección, equipo y clases', () => {
   assert.equal(fraseFalta(faltaParaSalir({ direccion: null, conEquipo: false, conClases: false })),
     'Te falta la dirección, una instructora y clases programadas.');
 });
+
+test('busca palabra a palabra, en cualquier orden, juntando nombre, ciudad y clases', () => {
+  const indira = estudio('indira', { nombre: 'Indira Herrero', ciudad: 'Elda', clases: [clase('2026-12-09T17:00:00Z', 'Pilates Mat')] });
+  const ahora = new Date('2026-12-08T07:00:00Z');
+  for (const texto of ['indira', 'herrero indira', 'indira pilates', 'pilates elda', '  Indira   Elda ']) {
+    assert.equal(filtrar([indira], { texto }, ahora).length, 1, texto);
+  }
+  assert.equal(filtrar([indira], { texto: 'indira yoga' }, ahora).length, 0);
+});
