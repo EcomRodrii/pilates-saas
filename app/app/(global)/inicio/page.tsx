@@ -57,7 +57,7 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
         <>
           <h2>Tu próxima clase</h2>
           <Link href={reservas(primera.slug)} className="gl-tarjeta" data-proxima onClick={() => recordar(primera.slug)}>
-            <span className="gl-portada" style={fondo(porSlug.get(primera.slug)?.foto ?? imagenDeClase({ nombre: primera.clase }))}>
+            <span className="gl-portada" style={fondo(imagenDeClase({ nombre: primera.clase }))}>
               <em>{cuandoEs(primera.inicio)} · {horaEstudio(primera.inicio)}</em>
             </span>
             <span className="gl-pie">

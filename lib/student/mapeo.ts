@@ -528,7 +528,7 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       // convertía el banner por clase en una función que no se ve nunca. Sin
       // banner propio, todo sigue exactamente igual que antes.
       //
-      // ⚠️ Y si NINGUNO de los tres tiene foto, la por defecto de su familia
+      // ⚠️ Y si NINGUNO de los dos tiene foto, la por defecto de su familia
       // de disciplina. Sin esto la cadena acababa en `''`, y una cadena vacía
       // no es «sin foto»: es un `<img src="">` y una cabecera de 290 px de
       // negro liso en el detalle de la clase — el hueco roto que el diseño
@@ -542,12 +542,10 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       // en el caso excluido (las miniaturas de los listados, donde la misma
       // foto ocho veces se lee como un error).
       //
-      // ⚠️ El último escalón es `imagenBienvenidaUrl`, NO `fotoUrl`. Heredaba
-      // `studios.foto_url`, que es la foto de perfil de LA PROPIETARIA: una
-      // clase sin foto propia y en una sala sin foto salía ilustrada con la
-      // cara de la dueña. Mismo fallo que tenía la portada de Inicio, y el
-      // mismo campo.
-      fotoUrl: imagenDeClase({ fotoUrl: tipo?.fotoUrl ?? sala?.fotoUrl ?? d.studio?.imagenBienvenidaUrl, nombre: tipo?.nombre }),
+      // ⚠️ La portada del estudio NO entra en esta cadena (10-dic-2026): es de su
+      // ficha. Con ella, subir un banner se lo ponía a todas las clases sin foto.
+      // Tampoco `studios.foto_url`, que es la foto de perfil de la propietaria.
+      fotoUrl: imagenDeClase({ fotoUrl: tipo?.fotoUrl ?? sala?.fotoUrl, nombre: tipo?.nombre }),
       // La miniatura del horario: SOLO la foto propia del tipo o de su sala (nunca la del estudio ni una por defecto).
       fotoPropiaUrl: fotoPropia(tipo?.fotoUrl, sala?.fotoUrl) ?? undefined,
       // Lo que la fila del horario necesita para NO ofrecer «Reservar» donde el servidor exige algo más (quien decide

@@ -72,6 +72,13 @@ test.describe('Student PWA · ficha de una clase', () => {
     expect(pedidas.filter((r) => !RUTAS_DE_LA_FICHA.has(r)), 'la ficha pide algo que no pedía').toEqual([]);
   });
 
+  test('la portada del estudio no se le pone a una clase sin foto propia', async ({ page }) => {
+    await abrir(page, { ajustar: (f) => { (f.studio as Record<string, unknown>).imagenBienvenidaUrl = '/banner-del-estudio.webp'; } });
+    const foto = page.getByTestId('ficha-heroe').locator('img');
+    await expect(foto).toHaveAttribute('src', /por-defecto/);
+    expect(await foto.getAttribute('src')).not.toContain('banner-del-estudio');
+  });
+
   test('una sola fila de controles sobre la foto: volver, favorita y compartir, sin la barra del estudio', async ({ page }) => {
     // Decisión del fundador (6-oct-2026): antes eran dos filas de botones flotando sobre la misma foto (estudio,
     // campana y avatar; debajo, volver, favorita y compartir). El diseño nuevo no tiene barra abajo: se sale con «Volver».

@@ -50,14 +50,20 @@ export interface CondicionesFila {
   recienReservada: boolean;
   /** La cuota que la paga ya llenó su tope de esa semana (`topeSemanalLleno`): el servidor la rechazaría o le gastaría una recuperación. */
   topeLleno: boolean;
+  /** Recuperaciones suyas sin gastar y sin caducar: con la semana llena, el servidor deja reservar usando una. */
+  recuperaciones?: number;
 }
 
-/** ¿Se ofrece «Reservar» en la fila? Solo con plaza y con TODO en verde; cualquier duda, a la ficha. */
-export function accionDeFila(c: CondicionesFila): 'reservar' | 'ninguna' {
+/**
+ * ¿Se ofrece «Reservar» en la fila? Solo con plaza y con TODO en verde; cualquier duda, a la ficha. Con la semana llena:
+ * `recuperacion` si tiene una (reserva desde la fila, diciéndole que la usa) y `semana-llena` si no (se le dice por qué).
+ */
+export function accionDeFila(c: CondicionesFila): 'reservar' | 'recuperacion' | 'semana-llena' | 'ninguna' {
   if (c.disp !== 'disponible' && c.disp !== 'pocas') return 'ninguna';
   if (!c.sinPagar || c.temporal !== 'plazas') return 'ninguna';
   if (c.cerrada || c.salaConSitios || c.requiereAprobacion || c.requiereAutorizacion || c.aperturaSuave) return 'ninguna';
-  if (!c.online || !c.relojListo || c.recienReservada || c.topeLleno) return 'ninguna';
+  if (!c.online || !c.relojListo || c.recienReservada) return 'ninguna';
+  if (c.topeLleno) return (c.recuperaciones ?? 0) > 0 ? 'recuperacion' : 'semana-llena';
   return 'reservar';
 }
 

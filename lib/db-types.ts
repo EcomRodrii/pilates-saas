@@ -4727,6 +4727,8 @@ export interface RowOndemandProgreso {
   visto: boolean;
   favorito: boolean;
   actualizado_en: string;
+  // migr 20261210003449.
+  vistas_por_dia: any | null;
 }
 
 export interface RowOndemandDirectos {
@@ -13073,6 +13075,7 @@ export type OndemandProgresoInsert = {
   visto?: boolean | null;
   favorito?: boolean | null;
   actualizado_en?: string | null;
+  vistas_por_dia?: any | null | null;
 }
 
 export type OndemandProgresoUpdate = {
@@ -13083,6 +13086,7 @@ export type OndemandProgresoUpdate = {
   visto?: boolean | null;
   favorito?: boolean | null;
   actualizado_en?: string | null;
+  vistas_por_dia?: any | null | null;
 }
 
 export type OndemandDirectosInsert = {
