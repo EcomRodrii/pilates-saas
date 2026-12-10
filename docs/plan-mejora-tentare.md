@@ -19,10 +19,10 @@ permisos o migraciones se presenta antes y espera aprobación.
 | 5 | «Reportar» a una amiga | P1 | ⏳ Necesita aprobación | Escribe datos nuevos (tabla y permisos): se presenta primero. |
 | 6 | Capacitor / iOS sin validar | P1 | ⛔ Bloqueado por el fundador | Subir el build 3 desde Xcode con su cuenta de Apple y probar en un iPhone real. No se ha tocado el build. |
 | 7 | Dynamic Type y accesibilidad | P2 | ⏳ | Solo escala lo medido en `--t-*`; lo que lleva `px` fijo no. Falta inventariar. |
-| 8 | Safari / WebKit en pantallas nuevas | P2 | ⏳ | El proyecto `webkit-publico` ya cubre la app de la alumna; falta ver si incluye Amigas, Perfil y On Demand. |
+| 8 | Safari / WebKit en pantallas nuevas | P2 | ✅ Cubierto en CI | Bloque 3.1. Falta Safari real en iPhone. |
 | 9 | On Demand sin validar con estudios | P2 | ⛔ Necesita un estudio real | 0 estudios lo tienen activo. |
 | 10 | Tarjeta regalo: IVA y caducidad | P1 | ⛔ Gestoría | No activar en estudios reales hasta cerrarlo. |
-| 11 | Analítica de producto | P2 | ⏳ | Ya hay `posthog-js` y `components/analitica/hitos-activacion.tsx`; falta mapear qué eventos existen en la app de la alumna antes de añadir ninguno. |
+| 11 | Analítica de producto | P2 | 🟡 Mapeada, con primeras cifras | Bloque 3.2. |
 
 ## Bloque 1 — 10-dic-2026
 
@@ -102,16 +102,37 @@ desde `origin/main` `2657d0923`). **Sin commit todavía.**
   `NEXT_PUBLIC_APP_CAPA_GLOBAL: on` en el `env` de `ci.yml` (mi token no puede
   editar workflows); mismo efecto de tener que migrar los 21 specs.
 
+## Bloque 3 — 10-dic-2026
+
+### 3.1 WebKit
+
+- `student-amigas`, `app-alumna-on-demand` y `student-perfil-tarjeta` no corrían
+  en WebKit. Añadidos al proyecto `webkit-publico` de `playwright.config.ts`.
+- **Prueba:** 12 de 12 pasan en WebKit en local.
+- **No comprobado:** lo que cuesta en CI (medirlo en los artefactos `timings-*`
+  del PR) ni Safari de iOS real.
+
+### 3.2 Analítica de la app de la alumna
+
+- PostHog **excluye a propósito** `/portal` y `/app` (privacidad y declaración
+  «App Privacy» de Apple, `lib/posthog-privacidad.ts`). No se añade seguimiento.
+- En servidor hay eventos por estudio, sin datos personales
+  (`lib/analytics-eventos.ts`: reservas, pagos, suscripción, activación).
+- Activación y retención de alumnas **se pueden calcular desde la base de datos**
+  sin seguir a nadie: comprobado con una consulta de solo lectura. Las cifras no
+  se versionan (repo público).
+- **Límites:** incluyen reservas hechas desde el mostrador (no solo desde la app)
+  y estudios de prueba.
+- **Siguiente:** si interesa, enseñarlo en `/interno` con una consulta de solo
+  lectura (sin migración).
+
 ## Siguientes bloques (por orden)
 
 1. **Diseño doble:** migrar los 21 specs, cambiar el valor por defecto y
    retirar la rama antigua. Se mantiene `?nueva=0` hasta el final.
 2. **Reportar a una amiga:** diseño (tabla, permisos, a quién llega) para
    aprobación antes de escribir nada.
-3. **Cobertura WebKit** de Amigas, Perfil y On Demand.
-4. **Mapa de analítica** de la app de la alumna (qué eventos hay y cuáles faltan
-   para activación y retención).
-5. **Dynamic Type:** inventario de tamaños fijos en `student.css`.
+3. **Dynamic Type:** inventario de tamaños fijos en `student.css`.
 
 ## Bloqueos que dependen del fundador
 
