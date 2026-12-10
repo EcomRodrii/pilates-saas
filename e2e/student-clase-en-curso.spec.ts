@@ -120,6 +120,20 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await expect(page.getByText(/hasta las\s+10:50/)).toBeVisible();
   });
 
+  // El diseño nuevo seguía anunciándola como «Próximamente para ti» mientras se daba.
+  test('en el Inicio nuevo también dice que está en curso, y hasta cuándo', async ({ page }) => {
+    await montar(page, { conReserva: true });
+    await page.route('**/api/app/seguir*', (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ slugs: [], seguidores: null }) }));
+    await page.clock.setFixedTime(A_LAS('10:30'));
+    await page.goto(`${base}?nueva=1`);
+
+    const ahora = page.getByRole('region', { name: 'Tu clase de ahora' });
+    await expect(ahora.getByRole('heading', { name: 'Tu clase, en curso' })).toBeVisible({ timeout: 30_000 });
+    await expect(ahora.getByText('Hasta las 10:50')).toBeVisible();
+    await expect(page.getByText('Próximamente para ti')).toHaveCount(0);
+  });
+
   // El bug que había al lado y que este cambio deja arreglado: con el filtro por
   // DÍA, una clase de la mañana ya terminada seguía siendo «tu próxima clase»
   // toda la tarde.
