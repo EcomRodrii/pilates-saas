@@ -86,7 +86,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     // Antes de empezar: nada de «en curso», y sí el badge de plazas.
-    await expect(page.getByText('10 plazas').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('0/10 ocupadas').first()).toBeVisible({ timeout: 30_000 });
     await expect(badgeEnCurso(page)).toHaveCount(0);
 
     // Pasan 40 minutos con la pestaña abierta. `fastForward` dispara los
@@ -95,8 +95,8 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
 
     await expect(badgeEnCurso(page).first()).toBeVisible();
     // Y las plazas dejan de anunciarse: ya no se puede reservar, así que seguir
-    // ofreciendo «10 plazas» sería prometer algo que el servidor rechaza.
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    // ofreciendo plazas sería prometer algo que el servidor rechaza.
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('cuando termina, el badge se va solo', async ({ page }) => {
@@ -172,7 +172,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     await expect(page.getByTestId('badge-terminada').first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('la ficha de una clase ya empezada no ofrece reservar', async ({ page }) => {

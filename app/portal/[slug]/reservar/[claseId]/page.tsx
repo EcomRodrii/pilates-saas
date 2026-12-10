@@ -278,7 +278,7 @@ export default function FichaClasePage() {
               // Sin reloj todavía (hidratación) no se dice «hoy» ni «mañana»: la fecha sola.
               : aunNoAbre
                 ? <span data-se-abre="" style={{ fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>{ahoraMs === null ? etiquetaSeAbre(aunNoAbre) : `La reserva se abre ${cuandoSeAbre(new Date(aunNoAbre), new Date(ahoraMs))}`}</span>
-                : <AvailabilityBadge estado={disp} plazas={clase.plazasLibres} />}
+                : <AvailabilityBadge estado={disp} plazas={clase.plazasLibres} total={clase.capacidad} />}
           </div>
 
           {inst && (

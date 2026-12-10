@@ -133,11 +133,11 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-saludo.png` });
   });
 
-  test('el chip dice las plazas libres; la última, «1 plaza» y en el tono de alerta', async ({ page }) => {
+  test('el chip dice las ocupadas sobre el total; con una sola libre, en el tono de alerta', async ({ page }) => {
     await montar(page, (f) => { f.aforoReservas = Array.from({ length: 9 }, (_, i) => ({ id: `a-${i}`, sesion_id: SESION_ID, estado: 'CONFIRMADA' })); });
     await abrirHorario(page);
     const chip = fila(page).locator('.badge');
-    await expect(chip).toHaveText('1 plaza');
+    await expect(chip).toHaveText('9/10 ocupadas');
     await expect(chip).toHaveClass(/badge--ultima/);
   });
 

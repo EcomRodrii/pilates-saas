@@ -47,7 +47,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
       {onReservar ? (
         <button type="button" className="tap boton-suave boton-suave--fuerte" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
           Reservar clase
-          <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>
+          <small>{detalle ?? (clase.plazasLibres === 1 ? 'Queda 1 plaza' : `Quedan ${clase.plazasLibres} plazas`)}</small>
         </button>
       ) : (
         <Link
