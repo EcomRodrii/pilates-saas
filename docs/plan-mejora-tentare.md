@@ -126,6 +126,25 @@ desde `origin/main` `2657d0923`). **Sin commit todavía.**
 - **Siguiente:** si interesa, enseñarlo en `/interno` con una consulta de solo
   lectura (sin migración).
 
+## Propuesta: reportar a una amiga (sin construir, espera aprobación)
+
+Se apoya en la moderación que ya existe (tabla `denuncias`, bandeja del estudio,
+paso a Tentare si el estudio no la revisa a tiempo). No es un sistema nuevo.
+
+- **En la app:** «Reportar» junto a «Bloquear», con un texto opcional (500
+  caracteres). Reportar también bloquea. Respuesta: «Gracias. Lo revisaremos.»
+- **Quién lo revisa:** el estudio (propietaria, gerencia o recepción). Si la
+  persona reportada es propietaria, Tentare.
+- **Qué puede decidir:** dejarlo como está, o apagarle Amigas a la persona
+  reportada (`socios.amigas_activas = false`, columna que ya existe). No se
+  borra nada.
+- **Base de datos (migración, sin borrar datos):** nuevo ámbito `AMIGAS` en
+  `denuncias`, columna con la ficha reportada, ajustar tres restricciones y el
+  índice único, y ampliar `resolver_denuncia`. Sin permisos nuevos para el
+  navegador: sigue siendo solo servidor.
+- **Pruebas:** reglas puras, que no se pueda reportar a alguien de otro estudio
+  ni sin relación, que quien está reportada no pueda resolverlo.
+
 ## Siguientes bloques (por orden)
 
 1. **Diseño doble:** migrar los 21 specs, cambiar el valor por defecto y
