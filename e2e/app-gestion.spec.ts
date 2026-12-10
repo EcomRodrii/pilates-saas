@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, STUDIO_ID } from './panel-sembrado';
+import { montar, STUDIO_ID, STUDIO_ROW } from './panel-sembrado';
 
 // «Mi estudio» dentro de la app Tentare (7-dic-2026): quien administra cambia su perfil,
 // su horario y sus clases. Cada escritura se cuenta: «no mintió» sin haber escrito no vale.
@@ -67,6 +67,17 @@ test('una clase se ve como la ve la clienta, con sus botones', async ({ page }) 
   await expect(page.getByRole('link', { name: 'Hora o cancelar' })).toBeVisible({ timeout: 90_000 });
   await expect(page.getByTestId('reservar')).toHaveCount(0);
   await foto(page, 'g4-clase');
+});
+
+test('la portada del estudio no se le pone a una clase sin foto propia', async ({ page }) => {
+  await montar(page);
+  await page.route('**/rest/v1/studios**', (r) => json(r, { ...STUDIO_ROW, imagen_bienvenida_url: '/banner-del-estudio.webp' }));
+  await page.goto('/app/gestion');
+  const portada = page.locator('.dsc-portada');
+  await expect(portada).toHaveAttribute('style', /banner-del-estudio/, { timeout: 90_000 });
+  await page.goto('/app/gestion?v=ver&id=ses-5');
+  await expect(page.getByRole('link', { name: 'Hora o cancelar' })).toBeVisible({ timeout: 90_000 });
+  await expect(portada).toHaveAttribute('style', /por-defecto/);
 });
 
 test('cancelar una clase con gente pide confirmación antes de escribir', async ({ page }) => {

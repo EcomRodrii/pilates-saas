@@ -188,8 +188,8 @@ export interface Clase {
    */
   exigePlan?: boolean | null;
   /**
-   * Banner ancho de la cabecera. Hereda: tipo de clase → sala → portada del estudio → la por defecto de su familia
-   * (`imagenDeClase`). Este comentario decía «sala → tipo → estudio»: el orden real es el de `proyectarClases`.
+   * Banner ancho de la cabecera. Hereda: tipo de clase → sala → la por defecto de su familia
+   * (`imagenDeClase`). Nunca la portada del estudio.
    */
   fotoUrl: string;
   /**
