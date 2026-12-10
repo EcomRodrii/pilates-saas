@@ -86,7 +86,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     // Antes de empezar: nada de «en curso», y sí el badge de plazas.
-    await expect(page.getByText('10 plazas').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('0/10 ocupadas').first()).toBeVisible({ timeout: 30_000 });
     await expect(badgeEnCurso(page)).toHaveCount(0);
 
     // Pasan 40 minutos con la pestaña abierta. `fastForward` dispara los
@@ -95,8 +95,8 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
 
     await expect(badgeEnCurso(page).first()).toBeVisible();
     // Y las plazas dejan de anunciarse: ya no se puede reservar, así que seguir
-    // ofreciendo «10 plazas» sería prometer algo que el servidor rechaza.
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    // ofreciendo plazas sería prometer algo que el servidor rechaza.
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('cuando termina, el badge se va solo', async ({ page }) => {
@@ -118,6 +118,20 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await expect(rotuloEnCurso(page)).toBeVisible({ timeout: 30_000 });
     await expect(rotuloProxima(page)).toHaveCount(0);
     await expect(page.getByText(/hasta las\s+10:50/)).toBeVisible();
+  });
+
+  // El diseño nuevo seguía anunciándola como «Próximamente para ti» mientras se daba.
+  test('en el Inicio nuevo también dice que está en curso, y hasta cuándo', async ({ page }) => {
+    await montar(page, { conReserva: true });
+    await page.route('**/api/app/seguir*', (r) =>
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ slugs: [], seguidores: null }) }));
+    await page.clock.setFixedTime(A_LAS('10:30'));
+    await page.goto(`${base}?nueva=1`);
+
+    const ahora = page.getByRole('region', { name: 'Tu clase de ahora' });
+    await expect(ahora.getByRole('heading', { name: 'Tu clase, en curso' })).toBeVisible({ timeout: 30_000 });
+    await expect(ahora.getByText('Hasta las 10:50')).toBeVisible();
+    await expect(page.getByText('Próximamente para ti')).toHaveCount(0);
   });
 
   // El bug que había al lado y que este cambio deja arreglado: con el filtro por
@@ -158,7 +172,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/reservar`);
 
     await expect(page.getByTestId('badge-terminada').first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('10 plazas')).toHaveCount(0);
+    await expect(page.getByText('0/10 ocupadas')).toHaveCount(0);
   });
 
   test('la ficha de una clase ya empezada no ofrece reservar', async ({ page }) => {

@@ -165,6 +165,9 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   await page.route('**/api/public/social/amigas*', (r) => { contar(r); return r.fulfill(json({ activo: false })); });
   await page.route('**/api/public/social/clase/**', (r) => { contar(r); return r.fulfill(json({ activo: false, companeras: [], otrasSinNombre: 0 })); });
 
+  // Seguir el estudio: la cabecera del diseño nuevo lo pregunta. Por defecto, no lo sigue.
+  await page.route('**/api/app/seguir*', (r) => { contar(r); return r.fulfill(json({ slugs: [], seguidores: null })); });
+
   // Supabase directo (no es `/api/`): red de seguridad aparte.
   await page.route('**/rest/v1/**', (r) => r.fulfill({
     ...json({ id: STUDIO_ID }), headers: { 'access-control-allow-origin': '*' },

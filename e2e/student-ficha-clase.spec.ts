@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, SESION_ID, sembrarSociaCompleta, type OpcionesSocia } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // La ficha de una clase (P10 + P02, 5-oct-2026): la foto entera y el título DEBAJO, «Cómo vienes» con sus datos, las
 // filas con icono, «Cómo llegar» y «Escribe al estudio». Todo afirmado dentro de su testid o `data-fila`. Desde el
@@ -78,7 +81,7 @@ test.describe('Student PWA · ficha de una clase', () => {
 
   test('una sola fila de controles sobre la foto: volver, favorita y compartir, sin la barra del estudio', async ({ page }) => {
     // Decisión del fundador (6-oct-2026): antes eran dos filas de botones flotando sobre la misma foto (estudio,
-    // campana y avatar; debajo, volver, favorita y compartir). Inicio y Perfil siguen a un toque en la barra de abajo.
+    // campana y avatar; debajo, volver, favorita y compartir). El diseño nuevo no tiene barra abajo: se sale con «Volver».
     await abrir(page);
     const heroe = (await page.getByTestId('ficha-heroe').boundingBox())!;
     await expect(page.locator('header[data-vt-ancla="cabecera"]')).toHaveCount(0);
@@ -100,9 +103,7 @@ test.describe('Student PWA · ficha de una clase', () => {
     }
     expect(Math.max(...ys) - Math.min(...ys), 'los tres controles van en UNA fila').toBeLessThanOrEqual(2);
 
-    const nav = page.getByRole('navigation', { name: 'Principal' });
-    await expect(nav.getByRole('link', { name: /Inicio/ })).toBeVisible();
-    await expect(nav.getByRole('link', { name: /Perfil/ })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
   });
 
   test('cuota con tope: «Incluida en tu cuota» y su tope, sin contador de sesiones', async ({ page }) => {

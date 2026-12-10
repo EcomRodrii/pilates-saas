@@ -54,6 +54,9 @@ function conGamificacion() {
 
 async function montar(page: Page, payload: unknown, opts: { canje?: number; reto?: number } = {}) {
   await sembrarSociaLista(page);
+  // El diseño nuevo, que es el que ve la alumna: CI no enciende el interruptor.
+  await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+  await page.route('**/api/app/seguir*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ slugs: [], seguidores: null }) }));
   await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(payload) }));
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
   await page.route((u) => u.pathname === '/api/public/comunidad/posts', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ posts: [] }) }));
@@ -71,6 +74,11 @@ async function montar(page: Page, payload: unknown, opts: { canje?: number; reto
   return peticiones;
 }
 
+/** Fidelidad va por pestañas: canjear es la primera, lo demás hay que abrirlo. */
+const abrir = (page: Page, pestana: 'Cómo ganar' | 'Mis canjes' | 'Retos') =>
+  page.getByRole('tab', { name: pestana }).click({ timeout: 30_000 });
+const confirmarCanje = (page: Page) => page.getByRole('dialog').getByRole('button', { name: 'Canjear' }).click();
+
 test.describe('Student PWA · gamificación', () => {
   test('nivel desde el total GANADO, no desde el saldo', async ({ page }) => {
     await montar(page, conGamificacion());
@@ -87,6 +95,7 @@ test.describe('Student PWA · gamificación', () => {
   test('solo los retos vigentes, con su progreso real', async ({ page }) => {
     await montar(page, conGamificacion());
     await page.goto(`${base}/logros`);
+    await abrir(page, 'Retos');
     const retos = page.getByTestId('retos');
     await expect(retos).toBeVisible({ timeout: 30_000 });
     await expect(retos.getByText('Agosto activo', { exact: false })).toBeVisible();
@@ -97,6 +106,7 @@ test.describe('Student PWA · gamificación', () => {
   test('apuntarse a un reto manda la acción al servidor', async ({ page }) => {
     const p = await montar(page, conGamificacion());
     await page.goto(`${base}/logros`);
+    await abrir(page, 'Retos');
     const boton = page.getByTestId('retos').getByRole('button', { name: /ya no participo/i });
     await expect(boton).toBeVisible({ timeout: 30_000 });
     await boton.click();
@@ -122,7 +132,8 @@ test.describe('Student PWA · gamificación', () => {
   test('«Me apunto» manda el id del reto y avisa de que ya está apuntada', async ({ page }) => {
     const p = await montar(page, conRetosDeLosDosTipos());
     await page.goto(`${base}/logros`);
-    const tarjeta = page.getByTestId('retos').locator('div.card').filter({ hasText: 'Reto con inscripción' });
+    await abrir(page, 'Retos');
+    const tarjeta = page.getByTestId('retos').locator('li').filter({ hasText: 'Reto con inscripción' });
     await expect(tarjeta.getByText(/apúntate para que cuente/i)).toBeVisible({ timeout: 30_000 });
     await tarjeta.getByRole('button', { name: /me apunto/i }).click();
     await expect.poll(() => p.length).toBe(1);
@@ -133,7 +144,8 @@ test.describe('Student PWA · gamificación', () => {
   test('un reto del estudio no tiene botón: participa automáticamente y no se manda nada', async ({ page }) => {
     const p = await montar(page, conRetosDeLosDosTipos());
     await page.goto(`${base}/logros`);
-    const tarjeta = page.getByTestId('retos').locator('div.card').filter({ hasText: 'Reto de todo el estudio' });
+    await abrir(page, 'Retos');
+    const tarjeta = page.getByTestId('retos').locator('li').filter({ hasText: 'Reto de todo el estudio' });
     await expect(tarjeta.getByText(/participas automáticamente/i)).toBeVisible({ timeout: 30_000 });
     await expect(tarjeta.getByRole('button')).toHaveCount(0);
     expect(p.length).toBe(0);
@@ -143,7 +155,8 @@ test.describe('Student PWA · gamificación', () => {
     test(`si el servidor dice ${estado} al apuntarse, se avisa y el botón sigue siendo «Me apunto»`, async ({ page }) => {
       const p = await montar(page, conRetosDeLosDosTipos(), { reto: estado });
       await page.goto(`${base}/logros`);
-      const tarjeta = page.getByTestId('retos').locator('div.card').filter({ hasText: 'Reto con inscripción' });
+      await abrir(page, 'Retos');
+      const tarjeta = page.getByTestId('retos').locator('li').filter({ hasText: 'Reto con inscripción' });
       await tarjeta.getByRole('button', { name: /me apunto/i }).click({ timeout: 30_000 });
       await expect(page.getByText(/no hemos podido guardar el cambio/i)).toBeVisible();
       // Sin contador un test de fallo pasa también si nunca se intentó escribir.
@@ -158,7 +171,8 @@ test.describe('Student PWA · gamificación', () => {
     let intentos = 0;
     await page.route('**/api/public/retos', (r) => { intentos++; return r.abort('failed'); });
     await page.goto(`${base}/logros`);
-    const tarjeta = page.getByTestId('retos').locator('div.card').filter({ hasText: 'Reto con inscripción' });
+    await abrir(page, 'Retos');
+    const tarjeta = page.getByTestId('retos').locator('li').filter({ hasText: 'Reto con inscripción' });
     await tarjeta.getByRole('button', { name: /me apunto/i }).click({ timeout: 30_000 });
     await expect(page.getByText(/no hemos podido guardar el cambio/i)).toBeVisible();
     expect(intentos).toBeGreaterThan(0);
@@ -172,6 +186,7 @@ test.describe('Student PWA · gamificación', () => {
     ];
     await montar(page, f);
     await page.goto(`${base}/logros`);
+    await abrir(page, 'Retos');
     await expect(page.getByTestId('retos').getByText('Empieza hoy')).toBeVisible({ timeout: 30_000 });
   });
 
@@ -180,12 +195,15 @@ test.describe('Student PWA · gamificación', () => {
     await page.goto(`${base}/logros`);
     const rec = page.getByTestId('recompensas');
     await expect(rec).toBeVisible({ timeout: 30_000 });
-    // 150 de saldo: la de 100 se puede, la de 500 no y dice cuánto falta.
-    await expect(rec.getByText('te faltan 350', { exact: false })).toBeVisible();
-    const botones = rec.getByRole('button', { name: /canjear/i });
-    await expect(botones.nth(0)).toBeEnabled();
-    await expect(botones.nth(1)).toBeDisabled();
-    await botones.nth(0).click();
+    // 150 de saldo: la de 100 se puede; la de 500 no tiene botón y dice cuánto falta.
+    await expect(rec.getByText('Faltan 350')).toBeVisible();
+    const botones = rec.getByRole('button', { name: 'Canjear' });
+    await expect(botones).toHaveCount(1);
+    await botones.click();
+    // Gastar créditos pide confirmación: hasta entonces no se manda nada.
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(p.length).toBe(0);
+    await confirmarCanje(page);
     await expect.poll(() => p.length).toBe(1);
     expect(p[0].body).toEqual({ studioId: STUDIO_ID, catalogItemId: 'p1', idempotencyKey: expect.any(String) });
     // Una clase gratis ya está en su cuenta: mandarla a esperar un aviso del
@@ -238,8 +256,8 @@ test.describe('Student PWA · gamificación', () => {
     await page.goto(`${base}/logros`);
     const rec = page.getByTestId('recompensas');
     await expect(rec).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Canjea tus créditos')).toBeVisible();
-    await expect(rec.getByText('100 créditos')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tus créditos' })).toBeVisible();
+    await expect(rec.getByRole('heading', { name: '100 créditos' })).toBeVisible();
   });
 
   test('cada recompensa dice qué recibe y qué tiene que hacer después', async ({ page }) => {
@@ -256,10 +274,12 @@ test.describe('Student PWA · gamificación', () => {
   });
 
   test('si el servidor rechaza el canje, se dice lo que él dijo', async ({ page }) => {
-    await montar(page, conGamificacion(), { canje: 400 });
+    const p = await montar(page, conGamificacion(), { canje: 400 });
     await page.goto(`${base}/logros`);
-    await page.getByTestId('recompensas').getByRole('button', { name: /canjear/i }).first().click({ timeout: 30_000 });
+    await page.getByTestId('recompensas').getByRole('button', { name: 'Canjear' }).click({ timeout: 30_000 });
+    await confirmarCanje(page);
     await expect(page.getByText(/no tienes créditos suficientes/i)).toBeVisible();
+    expect(p.length).toBeGreaterThan(0);
   });
 
   test('un estudio que no usa gamificación no ve un tablero a cero', async ({ page }) => {
@@ -269,7 +289,8 @@ test.describe('Student PWA · gamificación', () => {
     await expect(page.getByTestId('nivel')).toHaveCount(0);
     // Y en Inicio tampoco aparece la tarjeta.
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('fidelidad-inicio')).toHaveCount(0);
     await expect(page.getByTestId('nivel-inicio')).toHaveCount(0);
     await expect(page.getByTestId('reto-de-ahora')).toHaveCount(0);
   });
@@ -313,9 +334,9 @@ test.describe('Student PWA · gamificación', () => {
     await expect(seccion.getByText('Promo de julio')).toHaveCount(0);
     // Esta sí se enseña, con su fecha, y con el botón bloqueado.
     await expect(seccion.getByText('Promo de septiembre')).toBeVisible();
-    const futura = seccion.locator('div.card').filter({ hasText: 'Promo de septiembre' });
+    const futura = seccion.locator('li').filter({ hasText: 'Promo de septiembre' });
     await expect(futura.getByText(/desde el/i)).toBeVisible();
-    await expect(futura.getByRole('button', { name: /canjear/i })).toBeDisabled();
+    await expect(futura.getByRole('button')).toHaveCount(0);
   });
 
   test('la que ya se ha llevado sigue a la vista, marcada y sin poder canjear', async ({ page }) => {
@@ -330,13 +351,13 @@ test.describe('Student PWA · gamificación', () => {
     await montar(page, f);
     await page.goto(`${base}/logros`);
 
-    const tarjeta = page.getByTestId('recompensas').locator('div.card').filter({ hasText: 'Una por cabeza' });
+    const tarjeta = page.getByTestId('recompensas').locator('li').filter({ hasText: 'Una por cabeza' });
     await expect(tarjeta).toBeVisible({ timeout: 30_000 });
     // Desaparecer daría a entender que el estudio la ha retirado, y no es eso.
-    await expect(tarjeta.getByText(/ya la has canjeado/i)).toBeVisible();
-    await expect(tarjeta.getByRole('button', { name: 'Canjeada' })).toBeDisabled();
+    await expect(tarjeta.getByText('Ya la tienes')).toBeVisible();
+    await expect(tarjeta.getByRole('button')).toHaveCount(0);
     // Y NO se le dice lo que le falta: tiene saldo de sobra, el problema es otro.
-    await expect(tarjeta.getByText(/te faltan/i)).toHaveCount(0);
+    await expect(tarjeta.getByText(/faltan/i)).toHaveCount(0);
   });
 
   test('un canje CANCELADO le devuelve el derecho a volver a canjearla', async ({ page }) => {
@@ -353,7 +374,7 @@ test.describe('Student PWA · gamificación', () => {
     await montar(page, f);
     await page.goto(`${base}/logros`);
 
-    const tarjeta = page.getByTestId('recompensas').locator('div.card').filter({ hasText: 'Una por cabeza' });
+    const tarjeta = page.getByTestId('recompensas').locator('li').filter({ hasText: 'Una por cabeza' });
     await expect(tarjeta.getByRole('button', { name: 'Canjear' })).toBeEnabled({ timeout: 30_000 });
   });
 });
@@ -378,6 +399,7 @@ test.describe('Tus canjes', () => {
     ];
     await montar(page, f);
     await page.goto(`/portal/${SLUG}/logros`);
+    await abrir(page, 'Mis canjes');
 
     const canjes = page.getByTestId('mis-canjes');
     await expect(canjes).toBeVisible({ timeout: 30_000 });
@@ -388,6 +410,7 @@ test.describe('Tus canjes', () => {
     // Lo que de verdad se vigila: NO es un mensaje de la sesión. Se recarga
     // entera —como cerrar y volver a abrir la app— y sigue ahí.
     await page.reload();
+    await abrir(page, 'Mis canjes');
     await expect(page.getByTestId('mis-canjes')).toContainText('TNT-AH6YDD', { timeout: 30_000 });
   });
 
@@ -402,6 +425,7 @@ test.describe('Tus canjes', () => {
     ];
     await montar(page, f);
     await page.goto(`/portal/${SLUG}/logros`);
+    await abrir(page, 'Mis canjes');
 
     const canjes = page.getByTestId('mis-canjes');
     await expect(canjes).toBeVisible({ timeout: 30_000 });
@@ -409,13 +433,12 @@ test.describe('Tus canjes', () => {
     await expect(canjes).not.toContainText('TNT-2755W4');
   });
 
-  test('sin canjes, la sección no aparece', async ({ page }) => {
-    // Una sección vacía en una pantalla que ya lleva nivel, logros, retos y
-    // recompensas es ruido.
+  test('sin canjes, la pestaña lo dice y no pinta una lista vacía', async ({ page }) => {
     await montar(page, conGamificacion());
     await page.goto(`/portal/${SLUG}/logros`);
-    await expect(page.getByTestId('recompensas')).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByTestId('mis-canjes')).toHaveCount(0);
+    await abrir(page, 'Mis canjes');
+    await expect(page.getByText('Aún no has canjeado nada')).toBeVisible();
+    await expect(page.getByTestId('canje')).toHaveCount(0);
   });
 });
 
@@ -429,9 +452,9 @@ test.describe('Student PWA · saldo y cómo se ganan los créditos', () => {
   test('Logros dice cómo ganar: solo las reglas activas, con su cantidad', async ({ page }) => {
     await montar(page, conGamificacion());
     await page.goto(`${base}/logros`);
+    await abrir(page, 'Cómo ganar');
     const seccion = page.getByTestId('como-ganar');
     await expect(seccion).toBeVisible({ timeout: 30_000 });
-    await expect(seccion.getByText('Cómo ganar créditos')).toBeVisible();
     const filas = seccion.getByTestId('forma-de-ganar');
     await expect(filas).toHaveCount(2);
     await expect(filas.nth(0)).toContainText('Asistir a una clase');
@@ -455,7 +478,7 @@ test.describe('Student PWA · saldo y cómo se ganan los créditos', () => {
     // Antes: «Tu estudio aún no ha configurado esto», con créditos en la cuenta.
     await expect(page.getByText(/aún no ha configurado esto/i)).toHaveCount(0);
     const nivel = page.getByTestId('nivel');
-    await expect(nivel.getByText('Tus créditos')).toBeVisible();
+    await expect(nivel.getByText('Saldo de créditos')).toBeVisible();
     await expect(nivel.getByText('30', { exact: true })).toBeVisible();
     await expect(nivel.getByText(/Aún sin nivel|Tu nivel/)).toHaveCount(0);
   });
@@ -496,6 +519,7 @@ test.describe('Student PWA · saldo y cómo se ganan los créditos', () => {
       ] }) });
     });
     await page.goto(`${base}/logros`);
+    await abrir(page, 'Retos');
     const racha = page.getByTestId('racha');
     await expect(racha).toBeVisible({ timeout: 30_000 });
     await expect(racha.getByText('3 semanas seguidas')).toBeVisible();
@@ -510,6 +534,8 @@ test.describe('Student PWA · saldo y cómo se ganan los créditos', () => {
     await page.goto(`${base}/logros`);
     await expect(page.getByTestId('nivel')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => pedidas).toBeGreaterThan(0);
+    await abrir(page, 'Retos');
+    await expect(page.getByTestId('retos')).toBeVisible();
     await expect(page.getByTestId('racha')).toHaveCount(0);
   });
 });

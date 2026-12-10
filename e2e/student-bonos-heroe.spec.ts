@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG, SOCIO_ID, type OpcionesSocia } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // Mi plan (antes «Bonos»; P4-C y E, 6-oct-2026, y el rediseño «Clase fija y bonos, ordenados»): el bono que se gasta
 // primero con su anillo, y la tarjeta de la cuota. Lo que se prueba es que NADA de dinero se dice sin un dato que lo

@@ -6,14 +6,14 @@ import { usePortalHref } from '@/components/student/contexto';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva';
 import { SaldoFidelidad } from '@/components/student/domain/SaldoFidelidad';
-import { etiquetaDia } from '@/lib/student/formato';
+import { etiquetaDia, horaFin } from '@/lib/student/formato';
 import type { Clase, Instructora } from '@/lib/student/tipos';
 
 export interface FilaInicio { href: string; icono: NombreIcono; label: string; valor?: string }
 
 /** Inicio con el diseño nuevo: su próxima clase y, en una lista, todo lo suyo en el estudio. */
 export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
-  proxima: { clase: Clase; instructora?: Instructora; reservaId: string } | null;
+  proxima: { clase: Clase; instructora?: Instructora; reservaId: string; enCurso: boolean } | null;
   hoy: string;
   /** A la recién llegada le habla su propia tarjeta: aquí no se repite «no tienes reservas». */
   primeraClase: boolean;
@@ -25,12 +25,14 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
   return (
     <>
       {!primeraClase && (
-        <section aria-label="Tu próxima clase" style={{ marginTop: 10 }}>
-          <h2 className="titulo-seccion">Próximamente para ti</h2>
+        <section aria-label={proxima?.enCurso ? 'Tu clase de ahora' : 'Tu próxima clase'} style={{ marginTop: 10 }}>
+          <h2 className="titulo-seccion">{proxima?.enCurso ? 'Tu clase, en curso' : 'Próximamente para ti'}</h2>
           {proxima ? (
             <TarjetaClaseNueva
               clase={proxima.clase} instructora={proxima.instructora}
-              cuando={`${proxima.clase.fecha === hoy ? 'Hoy' : etiquetaDia(proxima.clase.fecha)}, ${proxima.clase.hora}`}
+              cuando={proxima.enCurso
+                ? `Hasta las ${horaFin(proxima.clase.hora, proxima.clase.duracionMin)}`
+                : `${proxima.clase.fecha === hoy ? 'Hoy' : etiquetaDia(proxima.clase.fecha)}, ${proxima.clase.hora}`}
               texto="Ver reserva" destino={href('/mis-reservas/' + proxima.reservaId)}
             />
           ) : (

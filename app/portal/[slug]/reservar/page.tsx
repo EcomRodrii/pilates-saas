@@ -297,8 +297,9 @@ export default function HorarioPage() {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
               const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
               const bono = bonoParaClase(data.bonos, c.tipoClaseId);
+              const cerrada = cerradaPorAntelacion(c, ahoraMs);
               const accion = accionDeFila({
-                disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada: cerradaPorAntelacion(c, ahoraMs),
+                disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada,
                 salaConSitios: c.salaConSitios === true, requiereAprobacion: c.requiereAprobacion === true,
                 requiereAutorizacion: c.requiereAutorizacion === true,
                 aperturaSuave: etiquetaAperturaSuave(c.inicio, estudio.aperturaSuaveHasta) !== null,
@@ -316,6 +317,8 @@ export default function HorarioPage() {
                   onReservar={accion === 'reservar' || accion === 'recuperacion' ? () => { setElegida(c); setConRecuperacion(accion === 'recuperacion'); hoja.abrir(); } : undefined}
                   usaRecuperacion={accion === 'recuperacion'}
                   semanaLlena={accion === 'semana-llena'}
+                  atajoFicha={accion !== 'ninguna' || temporal !== 'plazas' || cerrada || recien.has(c.id) ? undefined
+                    : disp === 'disponible' || disp === 'pocas' ? 'reservar' : disp === 'completa' ? 'espera' : undefined}
                   // Solo las seis primeras entran animadas, y seguidas (30 ms): lo que hay debajo de la pantalla no tiene que
                   // esperar su turno ni gastar fotogramas al hacer scroll.
                   entrada={i < 6}

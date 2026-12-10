@@ -213,7 +213,7 @@ export default function InicioPage() {
             {valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
             {nueva ? (
               <InicioNuevo
-                proxima={proxima ? { clase: proxima.c, instructora: data.instructoras.find((i) => i.id === proxima.c.instructoraId), reservaId: proxima.r.id } : null}
+                proxima={proxima ? { clase: proxima.c, instructora: data.instructoras.find((i) => i.id === proxima.c.instructoraId), reservaId: proxima.r.id, enCurso: estaEnCurso(proxima.c, ahoraMs) } : null}
                 hoy={hoy}
                 primeraClase={!proxima && recienLlegada && !!primera}
                 fidelidad={gamificacion?.hay ? {

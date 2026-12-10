@@ -917,7 +917,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 /* ── Inicio, copia de la maqueta (19-oct-2026) ── */
 .student-app .saludo-inicio {
   margin: 4px 0 0; font-family: var(--font-heading); font-weight: var(--heading-weight);
-  font-size: calc(32px * var(--heading-scale, 1)); letter-spacing: -.03em; line-height: 1.08;
+  font-size: calc(32px * var(--heading-scale, 1) * var(--escala-texto, 1)); letter-spacing: -.03em; line-height: 1.08;
 }
 .student-app .enlace-ver {
   display: inline-flex; align-items: center; gap: 4px;
@@ -1028,7 +1028,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .qr-amiga { width: min(240px, 70vw); margin: 16px auto 8px; background: #fff; border-radius: 16px; padding: 12px; }
 .qr-amiga svg { width: 100%; height: auto; display: block; }
 .perfil-cabeza { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; }
-.perfil-salir { border: 0; background: none; color: var(--destructive); font-weight: 700; font-size: var(--t-small); padding: 10px; }
+.perfil-salir { border: 0; background: none; color: var(--destructive-foreground); font-weight: 700; font-size: var(--t-small); padding: 10px; }
 .perfil-detalle { border: 0; background: none; width: 100%; padding: 12px; font-weight: 700; font-size: var(--t-small); color: var(--foreground); }
 
 /* Las filas de lista responden al dedo. */

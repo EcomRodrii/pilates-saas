@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, STUDIO_ID, sembrarSociaLista } from './socia-lista';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // El tablón del estudio en la Student PWA.
 //
