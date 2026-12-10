@@ -15,7 +15,7 @@ permisos o migraciones se presenta antes y espera aprobación.
 | 1 | PR #3077 (nombres de usuario, bloquear amigas) | P0 | ✅ Resuelto | Ya estaba fusionado en `main` (`2657d0923`). La auditoría lo daba por abierto. Falta probarlo con sesión real. |
 | 2 | Tests unitarios que fallan en local | P0 | ✅ Diagnosticado, sin cambio de código | Bloque 1.1. Desfase de `node_modules`, no fallo del código. |
 | 3 | Restos de Cloudflare Stream | P1 | 🟡 Código retirado; columna pendiente de OK | Bloque 1.2. |
-| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 2 fallos reales arreglados; falta migrar 52 tests | Bloques 2 y 4: CI prueba el diseño que nadie ve. |
+| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 2 fallos reales arreglados; fidelidad migrada | Bloques 2 y 4: el resto de CI sigue probando el diseño antiguo. |
 | 5 | «Reportar» a una amiga | P1 | 🟡 Construido, PR #3082 abierto | Migración aplicada. Falta fusionar y probarlo con sesión real. |
 | 6 | Capacitor / iOS sin validar | P1 | ⛔ Bloqueado por el fundador | Subir el build 3 desde Xcode con su cuenta de Apple y probar en un iPhone real. No se ha tocado el build. |
 | 7 | Dynamic Type y accesibilidad | P2 | 🟡 Diseño nuevo hecho | Bloque 4. Quedan tamaños fijos sueltos en componentes. |
@@ -152,6 +152,10 @@ andamiaje (faltaba simular `/api/app/seguir`).
 - **Pruebas:** `student-clase-en-curso` 12/12; `student-contraste` con el diseño
   nuevo 14/14; `npm test` solo los 4 fallos conocidos.
 
+- **Migrado:** `student-gamificacion` al diseño nuevo (29/29). Lo enciende el
+  propio test, así que CI lo prueba sin tocar el workflow. Los demás ficheros
+  siguen pendientes.
+
 ### 4.3 Letra grande del iPhone
 
 - Los 9 tamaños fijos de `student-nuevo.css` siguen ahora `--escala-texto`
@@ -164,9 +168,10 @@ andamiaje (faltaba simular `/api/app/seguir`).
 
 ## Siguientes bloques (por orden)
 
-1. **Diseño doble:** migrar los tests que quedan (`student-gamificacion` es el
-   grueso), cambiar el valor por defecto y retirar la rama antigua. Se mantiene
-   `?nueva=0` hasta el final.
+1. **Diseño doble:** migrar los ficheros que quedan, cambiar el valor por
+   defecto y retirar la rama antigua. Se mantiene `?nueva=0` hasta el final.
+   Los de Inicio y horario, después de los cambios que otra sesión está
+   haciendo ahí.
 2. **Letra grande:** los tamaños en línea que quedan.
 
 ## Bloqueos que dependen del fundador
