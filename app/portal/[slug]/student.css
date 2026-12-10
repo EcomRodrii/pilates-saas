@@ -917,7 +917,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 /* ── Inicio, copia de la maqueta (19-oct-2026) ── */
 .student-app .saludo-inicio {
   margin: 4px 0 0; font-family: var(--font-heading); font-weight: var(--heading-weight);
-  font-size: calc(32px * var(--heading-scale, 1)); letter-spacing: -.03em; line-height: 1.08;
+  font-size: calc(32px * var(--heading-scale, 1) * var(--escala-texto, 1)); letter-spacing: -.03em; line-height: 1.08;
 }
 .student-app .enlace-ver {
   display: inline-flex; align-items: center; gap: 4px;
