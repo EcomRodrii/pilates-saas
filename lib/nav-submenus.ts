@@ -67,6 +67,12 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
     { href: '/informes?pestana=clientas', label: 'Clientes' },
     { href: '/informes?pestana=bonos', label: 'Bonos' },
   ],
+  '/ondemand': [
+    { href: '/ondemand', label: 'Vídeos', porDefecto: true },
+    { href: '/ondemand?vista=programas', label: 'Programas' },
+    { href: '/ondemand?vista=directos', label: 'Directos' },
+    { href: '/ondemand?vista=informes', label: 'Informes On Demand' },
+  ],
   '/apps': [
     { href: '/apps', label: 'Tienda de apps', porDefecto: true },
     { href: '/apps/integraciones', label: 'Integraciones de terceros' },
