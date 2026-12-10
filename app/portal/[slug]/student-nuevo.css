@@ -37,7 +37,10 @@
 .student-app .pestanas-estudio a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; min-height: 46px; padding: 4px 4px 8px; border-bottom: 2px solid transparent; color: var(--foreground); font-size: var(--t-micro); font-weight: 500; }
 .student-app .pestanas-estudio a[aria-current='page'] { color: var(--accent); border-bottom-color: var(--accent); }
 /* En las cuatro secciones manda la cabecera del estudio: la pantalla no repite título. */
-.student-app .shell[data-pestana] .cabecera-titulo { display: none !important; }
+.student-app .shell[data-pestana] .cabecera-titulo:not(.barra-interior) { display: none !important; }
+/* El título no se ve, pero sigue ahí para VoiceOver: es el encabezado por el que se salta a la pantalla. */
+.student-app .shell[data-pestana] .barra-interior { display: block; position: absolute !important; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.student-app .shell[data-pestana] .barra-interior > :not(h1) { display: none; }
 .student-app .shell[data-pestana] .page > .px:first-of-type, .student-app .shell[data-pestana] .page > .cabecera-titulo + * { margin-top: 16px; }
 
 /* Horario */

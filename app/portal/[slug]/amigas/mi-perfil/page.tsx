@@ -21,7 +21,8 @@ export default function MiPerfilPage() {
   const { online } = useOnline();
   const { toast } = useToast();
   const cargar = useCallback(async () => {
-    const [alumna, amigas] = await Promise.all([getAlumna(estudio.slug), getAmigas(estudio.id)]);
+    // Si Amigas no carga, su perfil sale igual: desde aquí se cambian la foto y los datos.
+    const [alumna, amigas] = await Promise.all([getAlumna(estudio.slug), getAmigas(estudio.id).catch(() => null)]);
     return { alumna, amigas };
   }, [estudio.slug, estudio.id]);
   const { data, estado, reintentar } = useAsync(cargar, () => false);
@@ -30,7 +31,7 @@ export default function MiPerfilPage() {
   const [cambios, setCambios] = useState<Partial<MisAjustes>>({});
   const [guardando, setGuardando] = useState<keyof MisAjustes | null>(null);
 
-  const yo = data?.amigas.activo ? { ...data.amigas.yo, ...cambios } : null;
+  const yo = data?.amigas?.activo ? { ...data.amigas.yo, ...cambios } : null;
 
   const cambiar = async (clave: keyof MisAjustes, valor: boolean) => {
     if (!yo) return;
@@ -61,7 +62,8 @@ export default function MiPerfilPage() {
           </div>
         )}
 
-        {data && !data.amigas.activo && <p className="t-meta">{estudio.nombre} no tiene activadas las amigas.</p>}
+        {data && !data.amigas && <ErrorState cuerpo="No hemos podido cargar tus ajustes de amigas." onRetry={reintentar} />}
+        {data?.amigas && !data.amigas.activo && <p className="t-meta">{estudio.nombre} no tiene activadas las amigas.</p>}
 
         {yo && (
           <section>
