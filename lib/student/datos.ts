@@ -102,7 +102,7 @@ export async function getPagos(slug: string): Promise<Pago[]> {
 export async function getRecuperacionesVivas(slug: string): Promise<number> {
   const d = await catalogo(slug);
   const hoy = hoyISO();
-  return (d.socia?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
+  return (d?.socia?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
 }
 
 export async function getPlazaFija(slug: string): Promise<{
