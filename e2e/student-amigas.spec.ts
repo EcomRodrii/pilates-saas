@@ -4,7 +4,7 @@ import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
 // «Amigas» de la app de la alumna. Lo que se vigila: que la privacidad nunca se
 // quede enseñando algo que el servidor no guardó, y que quitar pida confirmación.
 
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 
 const AMIGAS = {
   activo: true,

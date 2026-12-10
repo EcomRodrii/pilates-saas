@@ -6,6 +6,9 @@ import { sembrarSociaCompleta, SLUG, SOCIO_ID, type OpcionesSocia } from './soci
 // invitar solo si el estudio lo da. Con contador de studio-data en cada test, y `sinMockear()` vacío.
 
 test.describe.configure({ timeout: 150_000 });
+// El service worker solo se registra en el build (CI): en WebKit, una segunda carga ya controlada por él se salta
+// `page.route` y la pantalla se queda sin datos.
+test.use({ serviceWorkers: 'block' });
 
 const PERFIL = `/portal/${SLUG}/perfil`;
 

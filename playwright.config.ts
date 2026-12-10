@@ -168,6 +168,8 @@ const SPECS_WEBKIT = [
   // El mensaje destacado arriba del inicio (decisión 11A de «Mi app y mi web» v2): lo lee la
   // alumna en su móvil, y lo que prueba —`pre-line` y una palabra larguísima que no puede
   // desbordar— es justo lo que un motor resuelve distinto. Dos tests cortos, todo mockeado.
+  // Amigas, On Demand y Perfil: pantallas nuevas que la alumna usa desde el móvil (10-dic-2026).
+  '**/student-amigas.spec.ts', '**/app-alumna-on-demand.spec.ts', '**/student-perfil-tarjeta.spec.ts',
   '**/student-mensaje-destacado.spec.ts',
   '**/student-anadir-al-calendario.spec.ts',
   '**/student-cabos.spec.ts',

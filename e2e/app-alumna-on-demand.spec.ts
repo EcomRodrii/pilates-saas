@@ -43,7 +43,7 @@ export async function montar(page: Page, progresoStatus = 200) {
 
 test.describe('App del cliente · On Demand', () => {
   test.describe.configure({ timeout: 120_000 });
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 
   test('lista lo que el servidor reparte, sin tienda ni candados; el directo solo entra con entrada', async ({ page }) => {
     const intentos = await montar(page);
