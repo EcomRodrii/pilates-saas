@@ -15,7 +15,7 @@ permisos o migraciones se presenta antes y espera aprobación.
 | 1 | PR #3077 (nombres de usuario, bloquear amigas) | P0 | ✅ Resuelto | Ya estaba fusionado en `main` (`2657d0923`). La auditoría lo daba por abierto. Falta probarlo con sesión real. |
 | 2 | Tests unitarios que fallan en local | P0 | ✅ Diagnosticado, sin cambio de código | Bloque 1.1. Desfase de `node_modules`, no fallo del código. |
 | 3 | Restos de Cloudflare Stream | P1 | 🟡 Código retirado; columna pendiente de OK | Bloque 1.2. |
-| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 2 fallos reales arreglados; fidelidad migrada | Bloques 2 y 4: el resto de CI sigue probando el diseño antiguo. |
+| 4 | Dos diseños (antiguo y nuevo) | P1 | 🟡 4 fallos reales arreglados; 11 ficheros de tests migrados | Bloques 2 y 4: el resto de CI sigue probando el diseño antiguo. |
 | 5 | «Reportar» a una amiga | P1 | 🟡 Construido, PR #3082 abierto | Migración aplicada. Falta fusionar y probarlo con sesión real. |
 | 6 | Capacitor / iOS sin validar | P1 | ⛔ Bloqueado por el fundador | Subir el build 3 desde Xcode con su cuenta de Apple y probar en un iPhone real. No se ha tocado el build. |
 | 7 | Dynamic Type y accesibilidad | P2 | 🟡 Diseño nuevo hecho | Bloque 4. Quedan tamaños fijos sueltos en componentes. |
@@ -155,6 +155,16 @@ andamiaje (faltaba simular `/api/app/seguir`).
 - **Migrado:** `student-gamificacion` al diseño nuevo (29/29). Lo enciende el
   propio test, así que CI lo prueba sin tocar el workflow. Los demás ficheros
   siguen pendientes.
+
+- **Segunda tanda:** diez ficheros más migrados con `e2e/diseno-nuevo.ts`. Al
+  hacerlo salieron dos fallos reales más, arreglados:
+  - Si Amigas no cargaba, «Mi perfil» quedaba entero en error y sin acceso a
+    cambiar la foto.
+  - En las secciones, el título estaba oculto también para VoiceOver.
+- **Sin migrar a propósito:** Inicio y horario (otra sesión los está cambiando)
+  y los de ilustraciones y cita manuscrita, que prueban piezas del diseño
+  antiguo y se irán con él.
+- **Observado, sin cambiar:** Clases no tiene encabezado en el diseño nuevo.
 
 ### 4.3 Letra grande del iPhone
 
