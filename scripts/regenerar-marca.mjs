@@ -1,6 +1,6 @@
 // Regenera TODOS los derivados ráster de la marca desde el kit SVG.
 //
-//   node scripts/regenerar-marca.mjs [ruta-al-kit]
+//   node --experimental-strip-types scripts/regenerar-marca.mjs [ruta-al-kit]
 //
 // El kit (docs/marca/) es la única fuente de verdad del logotipo: en la app se
 // pinta en línea con <LogoTentare> (components/marca/logo-tentare.tsx) y todo
@@ -17,24 +17,21 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { encuadre } from '../components/marca/dibujo.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KIT = process.argv[2] ?? path.join(REPO, 'docs/marca');
 
-// Encuadres ceñidos al dibujo — los MISMOS que usa components/marca/logo-tentare.tsx.
-// El lienzo del kit trae hasta un 22 % de aire abajo; usarlo tal cual es lo que
-// hacía que un `height` acabara midiendo el aire en vez del logo.
+// Encuadres: los MISMOS de components/marca/dibujo.ts (ceñidos al dibujo).
+const caja = (c) => c.join(' ');
+const [hx, hy, hw, hh] = encuadre('horizontal');
+// La cabecera de los correos de acceso tiene un hueco fijo de 132×35 en las
+// plantillas de Supabase (que no se despliegan solas): el PNG conserva esa
+// proporción, con aire arriba y abajo.
+const altoCorreo = (hw * 35) / 132;
 const CAJA = {
-  isotipo: '7 11 106 98',
-  horizontal: '7 17 369.08 98',
-  horizontalProducto: '7 17 369.08 111.22',
-  vertical: '26.82 11 181.86 169.54',
-  verticalProducto: '26.82 11 181.86 197.16',
-  // Cuadrado para todo lo que ES un icono: un favicon o un .ico no cuadrado
-  // se deforma. Es el mismo dibujo centrado en un lienzo de 106×106.
-  isotipoCuadrado: '7 7 106 106',
-  // Los iconos de app sí llevan su placa de fondo, que ocupa el lienzo entero.
-  placa: '0 0 120 120',
+  correo: caja([hx, hy - (altoCorreo - hh) / 2, hw, altoCorreo]),
+  placa: '0 0 1024 1024',
 };
 
 /** [destino, svg del kit, encuadre, ancho en px] — el alto sale del encuadre. */
@@ -45,22 +42,13 @@ const TRABAJOS = [
   // al quedarse sin un solo llamador: la app pinta el logo en línea con
   // <LogoTentare>. Si vuelve a hacer falta alguno, se añade aquí y sale del
   // mismo kit — docs/marca/ los tiene todos en SVG.
-  ['public/logo-horizontal.png', 'horizontal/tentare-horizontal-degradado.svg', CAJA.horizontal, 1200],
+  ['public/logo-horizontal.png', 'horizontal/tentare-horizontal-degradado.svg', CAJA.correo, 1200],
   // Iconos de app y de notificación push (app/manifest.ts, panel.webmanifest,
-  // portal/[slug]/manifest.webmanifest, public/sw.js): placa completa.
-  //
-  // 7-oct-2026: placa OSCURA del kit, no la de color. El fundador: el icono
-  // «parece hecho con IA con ese fondo» (el degradado turquesa→magenta a toda la
-  // placa). La oscura es del mismo kit y deja el color solo en el tallo.
-  ['public/icon-192.png', 'icono-app/tentare-icono-oscuro.svg', CAJA.placa, 192],
-  ['public/icon-512.png', 'icono-app/tentare-icono-oscuro.svg', CAJA.placa, 512],
-  ['app/apple-icon.png', 'icono-app/tentare-icono-oscuro.svg', CAJA.placa, 180],
-  // Favicons por convención de fichero de Next (más `app/icon.svg`, la versión
-  // vectorial, que copia este mismo SVG). Regla 5 del kit: por debajo de 24 px
-  // a una tinta. Hasta el 7-oct eran el isotipo suelto, sin placa: borroso a
-  // 16 px y, con la pestaña en modo oscuro, las hojas color tinta desaparecían
-  // y quedaba solo el tallo. La placa oscura con la «t» en blanco se lee igual
-  // sobre una pestaña clara que sobre una oscura.
+  // network.webmanifest, public/sw.js): placa blanca con el símbolo.
+  ['public/icon-192.png', 'icono-app/tentare-icono-claro.svg', CAJA.placa, 192],
+  ['public/icon-512.png', 'icono-app/tentare-icono-claro.svg', CAJA.placa, 512],
+  ['app/apple-icon.png', 'icono-app/tentare-icono-claro.svg', CAJA.placa, 180],
+  // Favicons por convención de fichero de Next (más `app/icon.svg`).
   ['app/icon1.png', 'favicon/tentare-favicon-placa.svg', CAJA.placa, 256],
   ['app/icon2.png', 'favicon/tentare-favicon-placa.svg', CAJA.placa, 48],
   ['app/icon3.png', 'favicon/tentare-favicon-placa.svg', CAJA.placa, 32],

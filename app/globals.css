@@ -456,21 +456,12 @@
    invertido sino uno más claro — decisión de contraste del kit. Sin esto, las
    hojas (#222A33) desaparecen sobre --background: #16161A. */
 .marca-auto {
-  --marca-solido: #222A33;
-  --marca-disco: var(--marca-disco-producto, #B4537E);
-  --marca-a: #4C9CB0;
-  --marca-b: #B4537E;
-  --marca-producto: #5C6779;
+  --marca-solido: #060815;
+  --marca-producto: #5C5966;
 }
 .dark .marca-auto {
   --marca-solido: #FFFFFF;
-  /* A una tinta el disco pierde su color: ahí el producto se distingue por su
-     nombre, no por el disco (regla 4 del kit). Por eso se ignora
-     --marca-disco-producto en vez de heredarlo. */
-  --marca-disco: #FFFFFF;
-  --marca-a: #8FD0DF;
-  --marca-b: #E9A7C2;
-  --marca-producto: #A9B4C0;
+  --marca-producto: #B9B6C2;
 }
 
 /* ── La marca dentro del panel (Brand System, fases 2, 4 y 5) ──────────────
@@ -1420,47 +1411,36 @@ body:has([data-barra-seleccion]) .panel-wa-fab { display: none; }
 }
 
 /* ── Motion de marca ───────────────────────────────────────────────────────
-   Tres de las diez del kit (docs/marca/animaciones/tentare-motion.css); las
-   otras siete siguen ahí sin enganchar. Se activan con la prop `animacion` de
-   <LogoTentare>, que pone la clase de estado en el <svg>.
-
-   Ninguna gira: girar el isotipo rompe el degradado a 135° y la lectura de la
-   «t». El isotipo se mueve por piezas.
+   Se activan con la prop `animacion` de <LogoTentare>, que pone la clase de
+   estado en el <svg>. El símbolo se mueve por piezas, nunca gira.
 
    Van ANTES del bloque de prefers-reduced-motion de abajo, que las anula con
-   !important — que es justo lo que se quiere: sin movimiento, cada pieza se
-   queda en su sitio y la marca nunca deja de verse. */
-.t-logo * {
-  /* transform-origin relativo a cada pieza, no al lienzo del SVG: sin esto
-     cualquier escala se descoloca. */
+   !important: sin movimiento, cada pieza se queda en su sitio. */
+.t-logo :is(.t-pieza, .t-brillo) {
+  /* Relativo a cada pieza, no al lienzo. Solo en ellas: un transform-origin en
+     el resto del dibujo descolocaría la palabra. */
   transform-box: fill-box;
   transform-origin: 50% 50%;
 }
 
-/* Construcción — el logo se monta solo al abrir el panel. */
-.t-construccion .t-hoja-i { animation: t-cons-hoja-i .5s var(--pn-ease-out-expo) both; }
-.t-construccion .t-hoja-d { animation: t-cons-hoja-d .5s var(--pn-ease-out-expo) .07s both; }
-.t-construccion .t-tallo  { animation: t-cons-tallo .55s var(--pn-ease-out-expo) .2s both; transform-origin: 50% 100%; }
-.t-construccion .t-disco  { animation: t-cons-disco .45s var(--pn-ease-out-expo) .45s both; transform-origin: 0% 50%; }
+/* Construcción — el logo se monta solo: bandas de izquierda a derecha. */
+.t-construccion .t-pieza { animation: t-cons .5s var(--pn-ease-out-expo) both; }
+.t-construccion .t-hueco1 { animation-delay: .07s; }
+.t-construccion .t-banda2 { animation-delay: .16s; }
+.t-construccion .t-hueco2 { animation-delay: .23s; }
+.t-construccion .t-banda3 { animation-delay: .32s; }
+@keyframes t-cons { from { opacity: 0; transform: translateY(40px) scale(.9); } to { opacity: 1; transform: none; } }
 
-@keyframes t-cons-hoja-i { from { opacity: 0; transform: translate(-16px,-12px) rotate(-8deg); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-hoja-d { from { opacity: 0; transform: translate(16px,-12px) rotate(8deg); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-tallo  { from { opacity: 0; transform: scaleY(.06); } to { opacity: 1; transform: none; } }
-@keyframes t-cons-disco  { from { opacity: 0; transform: scaleX(0); } to { opacity: 1; transform: none; } }
+/* Cargando — espera larga. Una ola por las tres bandas. */
+.t-cargando .t-pieza { animation: t-carga 1.4s ease-in-out infinite; }
+.t-cargando :is(.t-hueco1, .t-banda2) { animation-delay: .18s; }
+.t-cargando :is(.t-hueco2, .t-banda3) { animation-delay: .36s; }
+@keyframes t-carga { 0%,100% { opacity: 1; } 50% { opacity: .55; } }
 
-/* Cargando — espera larga. Respira, no gira. */
-.t-cargando .t-disco { animation: t-carga-disco 1.4s ease-in-out infinite; transform-origin: 0% 50%; }
-.t-cargando .t-tallo { animation: t-carga-tallo 1.4s ease-in-out infinite; }
-
-@keyframes t-carga-disco { 0%,100% { transform: scale(1); opacity: 1; } 50% { transform: scale(.82); opacity: .5; } }
-@keyframes t-carga-tallo { 0%,100% { opacity: 1; } 50% { opacity: .62; } }
-
-/* Barrido de luz — hover en el logo de la cabecera. El <rect> y su recorte
-   solo existen cuando se pide `animacion="barrido"`, así que este selector no
-   alcanza a ningún otro logo de la app. */
+/* Barrido de luz — hover en el logo de la cabecera. El <rect> solo existe
+   cuando se pide `animacion="barrido"`. */
 .t-barrido:hover .t-brillo { animation: t-brillo .9s ease-in-out both; }
-
-@keyframes t-brillo { 0% { transform: translateX(-90px); } 100% { transform: translateX(90px); } }
+@keyframes t-brillo { from { transform: translateX(0); } to { transform: translateX(450%); } }
 
 /* Rediseño del Calendario, punto 10 — respeta prefers-reduced-motion. Global
    a propósito (no solo el módulo de calendario): ninguna otra pantalla lo
