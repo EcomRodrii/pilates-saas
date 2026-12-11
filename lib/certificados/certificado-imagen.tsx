@@ -19,8 +19,6 @@ export const CERTIFICADO_IMAGE_SIZE = { width: 2000, height: 1414 };
 const SOLIDO = '#222A33';
 const GRIS = '#6B6B6B';
 const DISCO = '#B4537E';
-const MARCA_A = '#4C9CB0';
-const MARCA_B = '#B4537E';
 
 function fechaLarga(iso: string): string {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
