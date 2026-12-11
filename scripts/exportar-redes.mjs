@@ -1,6 +1,6 @@
 // Exporta el pack de marca para redes sociales desde el kit SVG.
 //
-//   node scripts/exportar-redes.mjs [ruta-al-kit] [destino]
+//   node --experimental-strip-types scripts/exportar-redes.mjs [ruta-al-kit] [destino]
 //
 // Hermano de regenerar-marca.mjs, con un consumidor distinto: aquel produce los
 // derivados que la APP necesita (favicons, iconos PWA, cabecera de correos);
@@ -20,25 +20,23 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { encuadre } from '../components/marca/dibujo.ts';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KIT = process.argv[2] ?? path.join(REPO, 'docs/marca');
 const DESTINO = process.argv[3] ?? path.join(KIT, 'redes');
 
-// Encuadres ceñidos al dibujo — los MISMOS que usan regenerar-marca.mjs y
-// components/marca/logo-tentare.tsx. El lienzo del kit trae hasta un 22 % de
-// aire abajo: usarlo tal cual descentra el logo dentro de la pieza y deja la
-// marca alta en un avatar (que además se recorta en círculo).
+// Encuadres: los MISMOS de components/marca/dibujo.ts (ceñidos al dibujo).
 const CAJA = {
-  isotipo: '7 11 106 98',
-  horizontal: '7 17 369.08 98',
-  vertical: '26.82 11 181.86 169.54',
+  isotipo: encuadre('isotipo').join(' '),
+  horizontal: encuadre('horizontal').join(' '),
+  vertical: encuadre('vertical').join(' '),
 };
 
 const FONDO = {
-  degradado: 'linear-gradient(135deg,#4C9CB0 0%,#B4537E 100%)', // el de marca, 135°
-  claro: '#F8FAFC',
-  oscuro: '#111827',
+  degradado: 'linear-gradient(135deg,#FF2A93 0%,#C9006E 100%)',
+  claro: '#F8F7F5',
+  oscuro: '#0F0F23',
 };
 
 /** Pieza compuesta: fondo de marca + logotipo centrado.
