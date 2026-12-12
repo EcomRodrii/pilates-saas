@@ -474,7 +474,7 @@ function ResumenLimpio(props: ResumenNuevoProps & {
     );
   }
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-10 pb-12 pt-1" data-testid="resumen-nuevo" data-resumen-limpio data-bienvenida={bienvenida ? 'on' : undefined}>
+    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-8 pb-12 pt-1 md:gap-10" data-testid="resumen-nuevo" data-resumen-limpio data-bienvenida={bienvenida ? 'on' : undefined}>
       <header className="text-center">
         <h1 className="text-balance text-[28px] font-medium leading-[1.2] tracking-[-0.025em] text-foreground">
           {bienvenida ? <PalabrasQueEntran texto={props.titulo} /> : props.titulo}
@@ -483,38 +483,35 @@ function ResumenLimpio(props: ResumenNuevoProps & {
           {bienvenida ? <PalabrasQueEntran texto={props.fecha} desde={palabrasTitulo} /> : props.fecha}
         </p>
       </header>
-      <div className="mx-auto w-full max-w-[620px]"><CompositorInicio /></div>
-
       {props.avisos}
 
-      {/* Como «Empieza a crear la tienda» de Shopify: las tarjetas, a todo el ancho y justo bajo el compositor. */}
-      {conPrimerosPasos && altaNueva === true && <EmpiezaTarjetas />}
-      {conPrimerosPasos && altaNueva === true && <div className="empty:hidden"><TuPlanTarjeta /></div>}
-      {conPrimerosPasos && altaNueva === false && <PrimerosPasosTarjeta />}
-
-      {/* Lo que espera tu visto bueno, antes que nada: si no hay nada, no ocupa sitio. */}
-      <div className="flex flex-col gap-4 empty:hidden">
-        {props.bandeja}
-        {visible('accion') && props.centroDeControl}
-      </div>
-
       {visible('hoy') && (
-        // La tarjeta lleva su propio título («Hoy en el estudio»): no se repite.
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-4 md:gap-5">
           <HoyEnElEstudio nueva />
           {visible('proximas') && <div className="empty:hidden"><ProximasClases nueva /></div>}
         </div>
       )}
 
-      {kpis && <SeccionLimpia titulo="Tu estudio de un vistazo">{kpis}</SeccionLimpia>}
+      {/* Las decisiones pendientes quedan junto a la agenda y no ocupan sitio cuando no las hay. */}
+      <div className="flex flex-col gap-4 empty:hidden">
+        {props.bandeja}
+        {visible('accion') && props.centroDeControl}
+      </div>
 
-      <SeccionLimpia titulo="Atajos"><AccesosRapidos {...props} slug={slug} /></SeccionLimpia>
+      {conPrimerosPasos && altaNueva === true && <EmpiezaTarjetas />}
+      {conPrimerosPasos && altaNueva === true && <div className="empty:hidden"><TuPlanTarjeta /></div>}
+      {conPrimerosPasos && altaNueva === false && <PrimerosPasosTarjeta />}
 
       <details data-resumen-mas className="group rounded-[20px] bg-card shadow-[0_0_2px_#0000003d,0_2px_12px_#00000005,0_4px_16px_#00000005,0_4px_48px_#00000005] open:pb-5">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden">
           <span>Más detalle del estudio</span>
           <span aria-hidden className="text-muted-foreground transition-transform duration-300 ease-(--pn-ease-out-emphasized) group-open:rotate-90"><ArrowRight size={14} /></span>
         </summary>
+        <div className="mx-auto mb-5 w-full max-w-[620px] px-5 empty:hidden"><CompositorInicio /></div>
+        <div className="flex flex-col gap-5 px-5 pb-5">
+          {kpis && <SeccionLimpia titulo="Tu estudio de un vistazo">{kpis}</SeccionLimpia>}
+          <SeccionLimpia titulo="Atajos"><AccesosRapidos {...props} slug={slug} /></SeccionLimpia>
+        </div>
         <div className="grid grid-cols-1 items-start gap-5 px-5 xl:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-5">
             {verFinanzas && visible('principal') && (
