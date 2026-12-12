@@ -6,6 +6,7 @@
 // que devuelve su serializador (lib/api-publica/serializar.ts), y cada ruta de
 // app/api/v1 tiene que estar aquí (y al revés).
 
+import { LEGAL } from '../legal-info.ts';
 import { DESCRIPCION_SCOPE, SCOPES_VALIDOS } from './catalogo-scopes.ts';
 import { SCOPE_DE_RECURSO, TIPOS_EVENTO } from './webhooks/catalogo.ts';
 
@@ -267,15 +268,22 @@ export function documentoOpenApi(servidor: string) {
       version: '1',
       description: 'API pública v1. Autenticación con `Authorization: Bearer <clave de API del estudio o token OAuth>`. '
         + 'Una clave de cadena llega a todas sus sedes: cada petición lleva la cabecera `Tentare-Estudio` con la sede (GET /estudios las lista). '
-        + 'Importes en céntimos, fechas del estudio en AAAA-MM-DD. Guía completa: docs/api-publica.md.\n\n'
+        + `Importes en céntimos, fechas del estudio en AAAA-MM-DD. Guía pública: ${LEGAL.url}/desarrolladores.\n\n`
         + 'Permisos (scopes):\n' + SCOPES_VALIDOS.map(s => `- \`${s}\`: ${DESCRIPCION_SCOPE[s]}`).join('\n'),
     },
+    externalDocs: { description: 'Guía pública de la API', url: `${LEGAL.url}/desarrolladores` },
     servers: [{ url: `${servidor}/api/v1` }],
     components: {
       securitySchemes: { bearer: { type: 'http', scheme: 'bearer', description: 'Clave de API (tnt_sk_…, de una sede o de toda la cadena) o token de acceso OAuth.' } },
       schemas: ESQUEMAS,
     },
-    paths: RUTAS,
+    paths: Object.fromEntries(Object.entries(RUTAS).map(([path, item]) => [path,
+      Object.fromEntries(Object.entries(item as Record<string, unknown>).map(([method, operation]) => [method,
+        ['get', 'post', 'put', 'patch', 'delete'].includes(method)
+          ? { ...(operation as Record<string, unknown>), operationId: `${method}_${path.replace(/[{}]/g, '').split('/').filter(Boolean).join('_')}` }
+          : operation,
+      ])),
+    ])),
     webhooks: WEBHOOKS,
   };
 }

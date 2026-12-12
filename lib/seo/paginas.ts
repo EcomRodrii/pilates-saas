@@ -335,6 +335,21 @@ const REVISADAS_7_OCT = new Set<string>(['tentare-vs-bsport', 'tentare-vs-eversp
 
 export const PAGINAS: PaginaSeo[] = [
   {
+    path: '/network/estudios',
+    titulo: 'Estudios de Pilates y Yoga | Tentare Network',
+    descripcion: 'Descubre estudios de Pilates y Yoga publicados en Tentare Network: consulta su descripción, ciudad e instructoras y accede a sus reservas.',
+    grupo: 'recursos', etiqueta: 'Estudios en Network', prioridad: 0.5,
+    changeFrequency: 'weekly', relacionadas: ['/network/instructoras', '/estudios'],
+  },
+  {
+    path: '/desarrolladores',
+    titulo: 'API de Tentare: documentación para desarrolladores',
+    descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
+    grupo: 'software', etiqueta: 'API y desarrolladores',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
+  },
+  {
     // Título y descripción de la home (6-oct-2026): `app/page.tsx` los lee de
     // aquí (`paginaDe('/')`), igual que el sitemap y los tests. Título ≤ 60 y
     // descripción ≤ 155 para que Google no los recorte; la keyword principal

@@ -36,7 +36,7 @@ const cargar = cache(async (slug: string) => {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const detalle = await cargar(slug);
-  if (!detalle) return { title: 'Estudio no encontrado | Tentare Network' };
+  if (!detalle) return { title: 'Estudio no encontrado | Tentare Network', robots: { index: false, follow: true } };
 
   const { estudio } = detalle;
   const ciudad = estudio.ciudad ? ` en ${estudio.ciudad}` : '';
@@ -65,6 +65,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
+    '@id': `${url}#estudio`,
     name: estudio.nombre,
     ...(estudio.ciudad ? { address: { '@type': 'PostalAddress', addressLocality: estudio.ciudad } } : {}),
     ...(estudio.lat != null && estudio.lng != null
@@ -73,7 +74,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
     ...(estudio.fotoUrl ? { image: estudio.fotoUrl } : {}),
     ...(estudio.descripcion ? { description: estudio.descripcion } : {}),
     url,
-    isPartOf: { '@type': 'WebSite', name: LEGAL.marca, url: LEGAL.url },
+    subjectOf: { '@type': 'WebPage', '@id': `${url}#pagina`, url, isPartOf: { '@id': `${LEGAL.url}/#web` } },
   };
 
   const breadcrumbLd = {
@@ -81,7 +82,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Instructoras', item: `${LEGAL.url}/network/instructoras` },
+      { '@type': 'ListItem', position: 2, name: 'Estudios', item: `${LEGAL.url}/network/estudios` },
       { '@type': 'ListItem', position: 3, name: estudio.nombre, item: url },
     ],
   };
@@ -93,8 +94,8 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
       <NavPublico />
 
       <div className="max-w-[1240px] mx-auto px-6 pt-8 pb-24">
-        <Link href="/network/instructoras" className="inline-flex items-center gap-1.5 text-[13px] font-semibold mb-6" style={{ color: NW_MUTED }}>
-          <ArrowLeft size={14} /> Volver a instructoras
+        <Link href="/network/estudios" className="inline-flex items-center gap-1.5 text-[13px] font-semibold mb-6" style={{ color: NW_MUTED }}>
+          <ArrowLeft size={14} /> Volver a estudios
         </Link>
 
         <div className="grid lg:grid-cols-[420px_1fr] gap-10">

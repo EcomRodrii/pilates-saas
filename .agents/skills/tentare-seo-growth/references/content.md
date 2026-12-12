@@ -1,0 +1,11 @@
+# Contenido comercial, GEO, AEO e IAO
+
+Mapear intención a páginas existentes antes de crear: Pilates general y reformer → soluciones; yoga → solución propia; reservas, bonos, equipo y multi-centro → funcionalidades; alternativas → comparativas y guías existentes. Barre solo merece una página si explica reglas y casos concretos respaldados por el producto, no una copia de yoga con otra palabra.
+
+Investigar SERP española y páginas oficiales de competidores; guardar URL, fecha y dato comprobado. No tratar snippets como evidencia suficiente de precios o funciones. No inferir volumen, dificultad o posición de una búsqueda puntual. Comparar precio total, IVA, límites, permanencia, app web/nativa, cobros y migración con sus condiciones. Explicitar que Tentare escribe la comparación. Sustituir superlativos como «Nº1» por criterios de elección si no hay estudio independiente que los respalde.
+
+Cada página debe contestar pronto a su intención y demostrar una diferencia: aforo por reformer, cancelación tardía y devolución del bono, oferta de plaza con plazo, límites de cuota, permisos de instructoras o separación de sedes. Enlazar la documentación que explica esas reglas. Preguntas sobre «el mejor» deben indicar criterios y casos, sin declarar un ganador universal. No prometer reducir ausencias un porcentaje sin datos.
+
+Entidad: mantener coherentes home, funcionalidades, empresa, precios, ayuda, llms.txt y Schema.org. No copiar precios en más superficies si pueden enlazarse a la fuente mantenida. Diferenciar pagos con Stripe, remesa bancaria y conexiones beta/futuras. llms.txt es un resumen opcional, no un requisito ni una garantía de visibilidad.
+
+IAO: reutilizar `lib/api-publica/openapi.ts`, `/api/v1/openapi.json` y `/desarrolladores`; no crear API paralela. Mantener operationId únicos, ids de recursos, permisos, autenticación, paginación, errores y reglas de reintento. Los endpoints `/api/public/*` no son todos datos abiertos: algunos exigen sesión o token firmado. No exponer datos de alumnas ni secretos. La documentación puede ser pública mientras la API de negocio exige autorización. B2Agents debe identificarse como futuro hasta verificar su lanzamiento; no inventar MCP, OAuth o acciones nuevas.

@@ -111,7 +111,7 @@ export const PREFIJOS_NO_INDEXABLES = [
 // /network/terminos y /network/privacidad (2026-08-30): páginas legales
 // propias del marketplace — indexables por la misma razón que las legales
 // generales (/legal, /privacidad, /terminos, /cookies) lo son.
-export const EXCEPCIONES_INDEXABLES: readonly string[] = ['/network/instructoras', '/network/crear-perfil', '/network/terminos', '/network/privacidad'];
+export const EXCEPCIONES_INDEXABLES: readonly string[] = ['/network/estudios', '/network/instructoras', '/network/crear-perfil', '/network/terminos', '/network/privacidad'];
 
 /**
  * Rutas bloqueadas que llevan además su PROPIO `noindex` en la página.

@@ -5,6 +5,7 @@ import { buscarEstudiosPublicos, filtroEstudiosDesdeSearchParams } from '@/lib/n
 import { NavPublico } from '@/components/network-v2/NavPublico';
 import { PieNetwork } from '@/components/network-v2/PieNetwork';
 import { TarjetaEstudio } from '@/components/network-v2/TarjetaEstudio';
+import { paginaDe } from '@/lib/seo/paginas';
 import { LEGAL } from '@/lib/legal-info';
 import { NW_FONDO, NW_TINTA, NW_MUTED, NW_SAND_2, NW_PRODUCTO } from '@/components/network-v2/tokens';
 
@@ -25,9 +26,13 @@ import { NW_FONDO, NW_TINTA, NW_MUTED, NW_SAND_2, NW_PRODUCTO } from '@/componen
 // FormularioInteresEstudio aquí: su copy ("perfiles que puedan encajar")
 // es específico de la demanda de instructoras, no encaja con un directorio
 // de estudios vacío.
+const pagina = paginaDe('/network/estudios')!;
 export const metadata: Metadata = {
-  title: 'Estudios de Pilates y Yoga | Tentare Network',
-  description: 'Descubre estudios de Pilates y Yoga en el directorio de Tentare Network.',
+  title: pagina.titulo,
+  description: pagina.descripcion,
+  alternates: { canonical: `${LEGAL.url}/network/estudios` },
+  openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title: pagina.titulo, description: pagina.descripcion, url: `${LEGAL.url}/network/estudios` },
+  twitter: { card: 'summary', title: pagina.titulo, description: pagina.descripcion },
 };
 
 export default async function MarketplaceEstudiosPage({

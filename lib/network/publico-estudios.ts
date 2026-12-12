@@ -235,3 +235,19 @@ export async function obtenerEstudioPublicoPorSlug(
 
   return { estudio, instructorasDestacadas };
 }
+
+
+/** Slugs con consentimiento público; paginación para no truncar el sitemap a 1000 filas. */
+export async function slugsEstudiosNetworkPublicos(admin: SupabaseClient): Promise<string[]> {
+  const slugs = new Set<string>();
+  const lote = 500;
+  for (let desde = 0; ; desde += lote) {
+    const { data, error } = await admin.from('studios').select('slug')
+      .eq('visible_en_network', true).not('slug', 'is', null)
+      .order('id').range(desde, desde + lote - 1);
+    // Una incidencia no debe publicarse como un sitemap dinámico vacío y aparentemente correcto.
+    if (error) throw new Error('No se pudieron leer los estudios públicos de Network para el sitemap', { cause: error });
+    for (const fila of data ?? []) if (fila.slug) slugs.add(fila.slug as string);
+    if ((data ?? []).length < lote) return [...slugs];
+  }
+}

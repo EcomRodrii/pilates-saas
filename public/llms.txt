@@ -76,3 +76,9 @@ Soporte: soporte@tentare.app
 ## Términos relacionados
 
 software para estudios de Pilates · software de gestión para Pilates · reservas para estudios de Pilates · software Pilates reformer · gestión de estudios de yoga · calendario de clases · bonos y cuotas de Pilates · cobros recurrentes para estudios · facturación para estudios · sustitución de instructoras
+
+## API e interoperabilidad
+
+- [Guía pública de API v1](https://www.tentare.app/desarrolladores): permisos, sedes, identificadores y paginación.
+- [Contrato OpenAPI 3.1](https://www.tentare.app/api/v1/openapi.json): operaciones implementadas; los datos requieren autorización.
+- Tentare B2Agents es un proyecto futuro, no un servicio anunciado como disponible.
