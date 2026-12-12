@@ -791,15 +791,15 @@ export const PAGINAS: PaginaSeo[] = [
   // las guías y el JSON-LD de la organización (`founder`).
   {
     path: '/sobre-tentare',
-    titulo: 'Sobre Tentare: quién hay detrás del software',
+    titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software de gestión para estudios de Pilates y yoga hecho en España. Quién lo hace, cómo trabajamos y cómo contactar con nosotros.',
+      'Tentare es un software para estudios de Pilates y yoga en España. Conoce sus funciones, precios, integraciones disponibles y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-12',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {

@@ -26,3 +26,13 @@ test('Google, Meta, directo y los sitios que solo se parecen no cuentan', () => 
   assert.equal(motorDeIA('https://claude.ai.evil.example/'), null);
   assert.equal(motorDeIA(null, 'meta_ads'), null);
 });
+
+
+test('una campaña que menciona una IA o un dominio parecido no demuestra una visita de esa IA', () => {
+  for (const utm of ['notchatgpt', 'chatgpt.com.evil.example', 'curso-claude', 'copilot_github', 'mi-campana-gemini', 'perplexity-competidores']) {
+    assert.equal(motorDeIA(null, utm), null, utm);
+  }
+  assert.equal(motorDeIA(null, ' GEMINI.GOOGLE.COM '), 'gemini');
+  assert.equal(motorDeIA(null, 'claude.ai'), 'claude');
+  assert.equal(motorDeIA('https://www.google.com/', 'chatgpt.com'), 'chatgpt');
+});

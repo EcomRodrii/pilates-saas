@@ -10,3 +10,5 @@ Fuentes oficiales para verificar cambios de criterio cuando haga falta:
 - https://developers.google.com/search/docs/fundamentals/ai-optimization-guide
 - https://developers.google.com/search/docs/crawling-indexing/consolidate-duplicate-urls
 - https://developers.google.com/search/docs/appearance/structured-data/sd-policies
+
+La atribución de visitas ya existe en `lib/landing/origen-ia.ts` y viaja al alta mediante `paso-al-alta.ts`. Usar hosts o aliases explícitos: que una campaña contenga «chatgpt» o «claude» no demuestra que esa IA haya enviado la visita. UTM es atribución declarada, no prueba de una cita.

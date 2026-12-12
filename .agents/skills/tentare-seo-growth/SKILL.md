@@ -15,6 +15,8 @@ Trabaja sobre el repositorio y confirma rama, SHA y diferencias con producción 
 
 Ejecuta `python3 .agents/skills/tentare-seo-growth/scripts/check_seo.py --base https://www.tentare.app --path / --path /precios` para verificar el HTML del servidor, metadata, canonical, robots y JSON-LD. Añade `--sitemap --max-pages 30` para muestrear su sitemap. Produce JSON, sale con código 1 ante errores y 2 ante fallos de ejecución. Si el entorno no tiene certificados raíz configurados, indicar un bundle de confianza existente mediante `SSL_CERT_FILE`; no desactivar TLS. No sustituye una inspección renderizada ni un validador completo de Schema.org. Verifica rutas privadas con `--private-path /login`: deben llevar noindex o exigir autenticación; robots no es control de acceso.
 
+Conservar las afirmaciones «Nº1» existentes por indicación expresa del propietario.
+
 Network está bloqueado intencionalmente por decisión del propietario. No habilitarlo, añadir excepciones de robots, publicarlo en sitemaps ni cambiar su enrutado como parte de una corrección SEO. Conservar su estado previo salvo instrucción explícita de activarlo. Un bloqueo puede ser una decisión de producto, no un fallo técnico.
 
 No inventes capacidades, disponibilidad, precios, reseñas, rankings, métricas ni integraciones. Usa el código y las páginas vigentes como evidencia; distingue implementado, beta y futuro. No prometas citas de IA ni resultados enriquecidos. Publicar una documentación no autoriza a un agente a acceder a datos o escribir en nombre de un estudio.

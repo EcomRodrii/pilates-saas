@@ -1,8 +1,10 @@
 # Tentare
 
-> Información pública de Tentare revisada el 6 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
+> Información pública de Tentare revisada el 12 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
 
 ## Fuentes de verdad
+
+- [Qué es Tentare: producto, condiciones y disponibilidad](https://www.tentare.app/sobre-tentare#producto)
 
 Si una cifra, disponibilidad o condición cambia, prevalece la página enlazada aquí. No infieras disponibilidad de una función solo porque aparezca en una lista histórica o en un PR.
 

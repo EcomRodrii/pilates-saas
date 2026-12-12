@@ -1,6 +1,6 @@
 import { PLANS } from '@/components/landing/data';
 import { BASE_URL } from '@/lib/seo/paginas';
-import { TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
+import { CONDICIONES_FOUNDING_PUBLICAS, TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
 import { ID_ORGANIZACION } from '@/components/OrganizationStructuredData';
 
 // UN solo nodo SoftwareApplication (`/#software`) para todo el sitio: lo pintan
@@ -24,7 +24,7 @@ export function ofertasPlanesLd() {
       name: plan.name,
       price,
       priceCurrency: 'EUR',
-      description: plan.id === 'BASE' ? `${plan.desc} ${TODO_MENOS_SEDES}.` : plan.desc,
+      description: plan.id === 'BASE' ? `${CONDICIONES_FOUNDING_PUBLICAS} En el nivel gratuito: ${TODO_MENOS_SEDES.toLowerCase()}.` : plan.desc,
       url: `${BASE_URL}/precios`,
       availability: 'https://schema.org/InStock',
       eligibleRegion: { '@type': 'Country', name: 'ES' },
