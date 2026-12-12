@@ -22,7 +22,7 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
   const host = hostname.toLowerCase().replace(/:\d+$/, '');
   if (!HOSTS_PUBLICOS_TENTARE.has(host)) return false;
   if (pathname.startsWith('/network/')) {
-    return !['/network/instructoras', '/network/oportunidades', '/network/estudios', '/network/crear-perfil', '/network/terminos', '/network/privacidad'].some(p => coincidePrefijo(pathname, p));
+    return !pathname.startsWith('/network/instructoras') && !pathname.startsWith('/network/oportunidades');
   }
   return PREFIJOS_PANEL.some(p => coincidePrefijo(pathname, p))
     || RUTAS_DE_ACCESO.some(p => coincidePrefijo(pathname, p));

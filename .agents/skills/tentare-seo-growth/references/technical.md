@@ -5,7 +5,7 @@
 - `lib/seo/paginas.ts`: registro público, titles, descripciones, relacionadas y fechas reales. Añadir páginas aquí; no mantener otro catálogo.
 - `lib/seo/no-indexables.ts` y `app/robots.ts`: rutas privadas y excepciones. No bloquear una URL que necesite ser rastreada para leer su noindex.
 - `app/sitemap.ts`: páginas estáticas, ayuda y consultas dinámicas. No inventar lastmod. Mantener el mismo criterio de publicación e indexabilidad de las fichas.
-- `/estudios/[slug]` y `/reservar/[slug]`: directorio y reserva. `/network/estudios/[slug]` es otro directorio público con opt-in; no confundirlo con `/network/mensajes` privado. Revisar también `lib/auth/admin-host.ts`: una redirección entre hosts puede anular la intención SEO.
+- `/estudios/[slug]` y `/reservar/[slug]`: directorio y reserva. Network está bloqueado intencionalmente. No confundir sus rutas existentes con una autorización para activarlo. Revisar `lib/auth/admin-host.ts` para entender el estado actual y conservarlo. El directorio principal `/estudios` es una superficie distinta.
 - Dominio canónico: `LEGAL.url`; no duplicar el origen en helpers nuevos.
 
 ## Correcciones

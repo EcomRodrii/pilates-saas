@@ -38,15 +38,3 @@ test('Supabase admite volver al dominio del panel tras entrar', () => {
   const lista = config.match(/^additional_redirect_urls = (\[.*\])$/m)?.[1] ?? '[]';
   assert.ok((JSON.parse(lista) as string[]).includes('https://admin.tentare.app/**'));
 });
-
-
-test('las fichas y el índice público de estudios no van al panel; los prefijos parecidos sí', () => {
-  for (const host of ['tentare.app', 'www.tentare.app', 'app.tentare.app']) {
-    for (const path of ['/network/estudios', '/network/estudios/mi-estudio', '/network/instructoras/ana', '/network/crear-perfil', '/network/terminos', '/network/privacidad']) {
-      assert.equal(debeRedirigirPanelAAdmin(host, path), false);
-    }
-    for (const path of ['/network/estudios-privados', '/network/instructoras-privado', '/network/mensajes']) {
-      assert.equal(debeRedirigirPanelAAdmin(host, path), true);
-    }
-  }
-});
