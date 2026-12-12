@@ -56,7 +56,7 @@ export function CabeceraSeccion({
             id="seccion-titulo"
             ref={tituloRef}
             tabIndex={-1}
-            className={cn('min-w-0 truncate text-base font-semibold text-foreground outline-none md:whitespace-normal md:text-balance', sangre ? 'md:text-[26px] md:font-medium md:leading-8 md:tracking-normal md:text-[#101010]' : 'md:text-xl')}
+            className={cn('min-w-0 truncate text-base font-semibold text-foreground outline-none md:whitespace-normal md:text-balance', sangre ? 'md:text-[26px] md:font-medium md:leading-8 md:tracking-normal' : 'md:text-xl')}
           >
             {sangre && NOMBRE_CORTO[seccion.id] ? nombreCortoDe(seccion.id, NOMBRE_CORTO[seccion.id], miWebNueva) : seccion.titulo}
           </h2>

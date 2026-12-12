@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { montar, ir, STUDIO_ROW } from './panel-sembrado';
+import { montar, ir, enOscuro, STUDIO_ROW } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // «Mi app» y «Mi web» con la forma de la «Tienda online» de Shopify (`miWebShopify`, 27-nov-2026): los mismos
@@ -65,6 +65,14 @@ test('Mi web: dirección, widgets, quién te encuentra y presentación; un «no�
   await expect(p.getByRole('alert')).toBeVisible();
   expect(intentos).toBeGreaterThan(0);
   await expect(interruptor).toHaveAttribute('aria-checked', antes!);
+});
+
+test('en oscuro, las miniaturas claras de «Mi app» conservan la tinta oscura', async ({ page }) => {
+  await enOscuro(page);
+  await abrir(page, 'configuracion?tab=marca');
+  const clase = page.getByTestId('mi-app-escaparate').getByText('Pilates Suelo', { exact: true }).first();
+  await expect(clase).toBeAttached({ timeout: 90_000 });
+  await expect(clase).toHaveCSS('color', 'rgb(16, 16, 16)');
 });
 
 test('en el móvil no hay desplazamiento horizontal', async ({ page }) => {

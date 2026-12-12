@@ -8,9 +8,9 @@ import type { Page } from '@playwright/test';
 // volver por una copia vieja.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/** Todo el texto que no llega al mínimo de contraste sobre su fondo real. */
-export async function ilegibles(page: Page) {
-  return page.evaluate(() => {
+/** Todo el texto que no llega al mínimo de contraste sobre su fondo real. `raiz`: medir solo dentro de ese selector. */
+export async function ilegibles(page: Page, raiz = 'body') {
+  return page.evaluate((raiz) => {
     // ⚠️ Los colores hay que NORMALIZARLOS, no parsearlos a mano. Tailwind v4
     // emite `oklab(...)`, y sacarle los números con una expresión regular los
     // lee como si fueran RGB: `text-white/45` pasaba por casi negro y el
@@ -114,7 +114,7 @@ export async function ilegibles(page: Page) {
     let medidos = 0;
     // Textos con un color que este medidor no sabe convertir a sRGB.
     let noMedibles = 0;
-    for (const el of Array.from(document.querySelectorAll<HTMLElement>('body *'))) {
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>(`${raiz} *`))) {
       const cs = getComputedStyle(el);
       if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.3) continue;
       const propio = Array.from(el.childNodes)
@@ -135,6 +135,6 @@ export async function ilegibles(page: Page) {
       }
     }
     return { out, medidos, noMedibles };
-  });
+  }, raiz);
 }
 

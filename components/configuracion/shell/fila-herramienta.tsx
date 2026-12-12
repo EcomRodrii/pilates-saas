@@ -85,7 +85,7 @@ export function IconoFila({ icono: Icono }: { icono: LucideIcon }) {
   const panelNuevo = usePanelNuevo();
   const sangre = useShellNuevo();
   // Como Shopify: el icono de contorno, a secas (20 px), a la izquierda del título.
-  if (sangre) return <span className="flex size-5 shrink-0 items-center justify-center self-start text-[#303030] sm:self-center"><Icono size={20} aria-hidden /></span>;
+  if (sangre) return <span className="flex size-5 shrink-0 items-center justify-center self-start text-[color:var(--pn-texto-icono,var(--foreground))] sm:self-center"><Icono size={20} aria-hidden /></span>;
   if (panelNuevo) return null;
   return (
     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
@@ -119,10 +119,10 @@ export function FilaHerramienta({ id, valor, estado }: { id: HerramientaId; valo
           {sangre && <IconoFila icono={ICONOS_HERRAMIENTA[id]} />}
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-[#101010]' : 'text-[15px] font-semibold text-foreground'}>{h.titulo}</span>
+              <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-foreground' : 'text-[15px] font-semibold text-foreground'}>{h.titulo}</span>
               {estado && <EstadoAjuste tono={estado.tono}>{estado.etiqueta}</EstadoAjuste>}
             </span>
-            <span data-resumen={valor ? 'valor' : 'descripcion'} className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5 group-data-[sangre]/config:text-[#4a4a4a]">{sangre ? (valor ?? h.resumen) : h.resumen}</span>
+            <span data-resumen={valor ? 'valor' : 'descripcion'} className="mt-0.5 block text-[13px] text-muted-foreground text-pretty group-data-[sangre]/config:mt-0 group-data-[sangre]/config:leading-5">{sangre ? (valor ?? h.resumen) : h.resumen}</span>
           </span>
           {sangre ? <Flechita /> : <CajaValor valor={valor} />}
         </Link>
@@ -144,7 +144,7 @@ export function FilaHerramienta({ id, valor, estado }: { id: HerramientaId; valo
         <IconoFila icono={ICONOS_HERRAMIENTA[id]} />
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-[#101010]' : 'text-[15px] font-semibold text-foreground'}>{h.titulo}</span>
+            <span className={sangre ? 'text-[13px] font-normal leading-5 tracking-[-0.13px] text-foreground' : 'text-[15px] font-semibold text-foreground'}>{h.titulo}</span>
             {estado && <EstadoAjuste tono={estado.tono}>{estado.etiqueta}</EstadoAjuste>}
           </span>
           <span data-resumen={valor ? 'valor' : 'descripcion'} className="block text-sm text-muted-foreground text-pretty">
