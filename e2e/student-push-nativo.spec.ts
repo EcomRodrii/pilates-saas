@@ -81,3 +81,18 @@ test('iOS no dice activado cuando el servidor falla al comprobar su registro', a
   await page.goto(`${base}/notificaciones`);
   await expect(page.getByTestId('avisos-interruptor')).toHaveAttribute('data-estado', 'granted-off', { timeout: 30_000 });
 });
+
+test('iPhone registrado con todos los tipos apagados explica el silencio sin encenderlos', async ({ page }) => {
+  await fingirIOSNativo(page, { permiso: 'granted', endpoint: true });
+  await montarPreferencias(page);
+  let escrituras = 0;
+  await page.route('**/api/notifications/preferences', (r) => {
+    if (r.request().method() !== 'GET') escrituras++;
+    return r.fulfill({ json: { prefs: Object.fromEntries(['reservas', 'clases', 'pagos', 'mensajeria', 'sistema', 'red', 'marketing'].map((c) => [c, { push: false, inapp: false, pushEventos: {} }])) } });
+  });
+  await page.route((u) => u.pathname === '/api/notifications/subscribe', (r) => r.fulfill({ json: { registrada: true } }));
+  await page.goto(`${base}/notificaciones`);
+  await expect(page.getByText('Dispositivo registrado; avisos silenciados')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('link', { name: 'Elegir qué avisos recibir' })).toHaveAttribute('href', `${base}/perfil/preferencias#avisos-movil`);
+  expect(escrituras).toBe(0);
+});

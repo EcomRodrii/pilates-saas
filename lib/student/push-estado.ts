@@ -61,7 +61,7 @@ export interface TextoPush {
 export function textoPush(e: EstadoPush, nativa = false): TextoPush {
   switch (e) {
     case 'granted-on':
-      return { titulo: 'Avisos activados en este dispositivo', cuerpo: 'Te avisaremos aunque tengas la app cerrada.', accion: 'desactivar', encendido: true };
+      return { titulo: 'Avisos activados en este dispositivo', cuerpo: 'Este dispositivo puede recibir los tipos de aviso que tengas elegidos.', accion: 'desactivar', encendido: true };
     case 'granted-off':
     case 'default':
       return { titulo: 'Avisos en este dispositivo', cuerpo: 'Recibe plazas liberadas y recordatorios aunque la app esté cerrada.', accion: 'activar', encendido: false };

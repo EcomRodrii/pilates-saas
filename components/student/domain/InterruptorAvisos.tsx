@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { usePortalHref } from '@/components/student/contexto';
+import { getPreferencias } from '@/lib/student/perfil-y-avisos';
+import { hayPushElegido } from '@/lib/student/avisos-seleccion';
 import { useCallback, useEffect, useState } from 'react';
 import { activarPushStudent, contextoPushStudent, desactivarPushStudent } from '@/lib/student/push';
 import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estado';
@@ -17,6 +21,8 @@ import { Interruptor } from '@/components/student/ui/Interruptor';
 // dispositivo no admite avisos, no se pinta nada.
 
 export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug: string }) {
+  const href = usePortalHref();
+  const [hayElegidos, setHayElegidos] = useState<boolean | null>(null);
   const { online } = useOnline();
   const { toast } = useToast();
   const [estado, setEstado] = useState<EstadoPush | null>(null);
@@ -24,6 +30,7 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
 
   const leer = useCallback(async () => {
     setEstado(estadoPush(await contextoPushStudent(slug, estudioId)));
+    try { setHayElegidos(hayPushElegido(await getPreferencias())); } catch { setHayElegidos(null); }
   }, [slug, estudioId]);
 
   useEffect(() => {
@@ -36,7 +43,9 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
   }, [leer]);
 
   if (!estado) return null;
-  const t = textoPush(estado, esAppNativa());
+  const silenciados = estado === 'granted-on' && hayElegidos === false;
+  const base = textoPush(estado, esAppNativa());
+  const t = silenciados ? { ...base, titulo: 'Dispositivo registrado; avisos silenciados', cuerpo: 'Has apagado todos los tipos de aviso al móvil. Elige cuáles quieres recibir.' } : base;
 
   async function alternar() {
     if (!t.accion || ocupado) return;
@@ -68,6 +77,7 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
           </div>
         )}
       </div>
+      {silenciados && <p className="t-meta" style={{ marginTop: 8 }}><Link href={href('/perfil/preferencias') + '#avisos-movil'} className="tap">Elegir qué avisos recibir</Link></p>}
     </div>
   );
 }

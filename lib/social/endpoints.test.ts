@@ -25,6 +25,8 @@ const admin = { from(tabla: string) {
 const dobles = {
   sesionDeAlumna: async () => autorizada ? { admin, socioId: 'socia-yo', userId: 'cuenta-yo' } : { fallo: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) },
   nombreUsuarioDe: async () => 'Auto123', amigasActivas: async () => activa, AMIGAS_APAGADAS: 'Apagadas',
+  verificarUsuarioSupabase: async () => autorizada ? { userId: 'cuenta-yo' } : null,
+  verificarSesionStaff: async () => null, socioAutenticado: async () => 'socia-yo', getSupabaseAdmin: () => admin,
   enforceRateLimit: async () => null,
   errorPeticion: (error: string, status = 400) => NextResponse.json({ error }, { status }),
   errorInterno: () => NextResponse.json({ error: 'Error interno' }, { status: 500 }),
@@ -33,7 +35,7 @@ const dobles = {
 Object.assign(globalThis, { __socialEndpointDobles: dobles });
 
 async function ruta(archivo: string) {
-  const simuladas = new Set(['@/lib/social/amigas-servidor', '@/lib/rate-limit', '@/lib/errores-servidor', '@/lib/notifications/emit']);
+  const simuladas = new Set(['@/lib/social/amigas-servidor', '@/lib/rate-limit', '@/lib/errores-servidor', '@/lib/notifications/emit', '@/lib/auth-server', '@/lib/db/supabase-admin', '@/lib/db/supabase-data-admin']);
   const r = await build({
     entryPoints: [archivo], bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external',
     plugins: [{ name: 'fronteras', setup(b) {
@@ -43,7 +45,7 @@ async function ruta(archivo: string) {
   });
   const m = { exports: {} };
   new Function('require', 'module', 'exports', r.outputFiles[0].text)(require, m, m.exports);
-  return m.exports as { POST: (r: NextRequest) => Promise<Response> };
+  return m.exports as { POST: (r: NextRequest) => Promise<Response>; GET: (r: NextRequest) => Promise<Response> };
 }
 const nombre = await ruta('app/api/public/social/nombre-usuario/route.ts');
 const amigas = await ruta('app/api/public/social/amigas/route.ts');
@@ -87,4 +89,16 @@ test('invitar exige amistad aceptada y reserva confirmada de la remitente en ese
   for (const [k, v] of [['studio_id', 'estudio'], ['socio_id', 'socia-yo'], ['sesion_id', 'clase'], ['estado', 'CONFIRMADA']]) {
     assert.ok(reserva?.pasos.some((p) => p[0] === 'eq' && p[1] === k && p[2] === v));
   }
+});
+
+
+test('si no se pueden leer las preferencias, no se inventan los defaults encendidos', async () => {
+  const preferencias = await ruta('app/api/notifications/preferences/route.ts');
+  reiniciar();
+  resultados = [{ data: null, error: { code: 'fallo-lectura' } }];
+  assert.equal((await preferencias.GET(new NextRequest('http://localhost/api/notifications/preferences'))).status, 500);
+  resultados = [{ data: [], error: null }];
+  const r = await preferencias.GET(new NextRequest('http://localhost/api/notifications/preferences'));
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { prefs: {} });
 });
