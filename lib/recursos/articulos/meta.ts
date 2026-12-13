@@ -79,8 +79,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/soluciones/cambiar-de-software",
       "/precios"
     ],
-    "palabras": 2961,
-    "actualizado": "2026-12-07"
+    "palabras": 2988,
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "bsport-vs-timp",
@@ -118,8 +118,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/app-para-alumnas"
     ],
-    "palabras": 2578,
-    "actualizado": "2026-10-15"
+    "palabras": 2605,
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "alternativas-a-timp",
@@ -138,8 +138,8 @@ export const ARTICULOS_META: ArticuloMeta[] = [
       "/recursos/mejor-software-para-estudios-de-pilates",
       "/funcionalidades/sustituciones"
     ],
-    "palabras": 2488,
-    "actualizado": "2026-10-15"
+    "palabras": 2512,
+    "actualizado": "2026-12-12"
   },
   {
     "slug": "cuanto-cuesta-abrir-un-estudio-de-pilates",

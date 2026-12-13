@@ -335,6 +335,14 @@ const REVISADAS_7_OCT = new Set<string>(['tentare-vs-bsport', 'tentare-vs-eversp
 
 export const PAGINAS: PaginaSeo[] = [
   {
+    path: '/desarrolladores',
+    titulo: 'API de Tentare: documentación para desarrolladores',
+    descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
+    grupo: 'software', etiqueta: 'API y desarrolladores',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
+  },
+  {
     // Título y descripción de la home (6-oct-2026): `app/page.tsx` los lee de
     // aquí (`paginaDe('/')`), igual que el sitemap y los tests. Título ≤ 60 y
     // descripción ≤ 155 para que Google no los recorte; la keyword principal
@@ -783,15 +791,15 @@ export const PAGINAS: PaginaSeo[] = [
   // las guías y el JSON-LD de la organización (`founder`).
   {
     path: '/sobre-tentare',
-    titulo: 'Sobre Tentare: quién hay detrás del software',
+    titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software de gestión para estudios de Pilates y yoga hecho en España. Quién lo hace, cómo trabajamos y cómo contactar con nosotros.',
+      'Tentare es un software para estudios de Pilates y yoga en España. Conoce sus funciones, precios, integraciones disponibles y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-12',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {
