@@ -40,7 +40,15 @@ test('resuelve dependencias, ciclos y alcance inverso', () => {
     const output = execFileSync(
       process.execPath,
       [analyzer, 'src/b.ts'],
-      { cwd: dir, encoding: 'utf8' }
+      {
+        cwd: dir,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          NO_COLOR: '1',
+          FORCE_COLOR: '0'
+        }
+      }
     );
 
     assert.match(output, /^Archivos: 6$/m);
