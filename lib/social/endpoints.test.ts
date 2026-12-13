@@ -12,17 +12,24 @@ let resultados: unknown[] = [];
 let autorizada = true;
 let activa = true;
 let emisiones = 0;
-const admin = { from(tabla: string) {
+let moderadora = false;
+const admin = { rpc(funcion: string, args: unknown) {
+  consultas.push({ tabla: funcion, pasos: [['rpc', args]] });
+  const resolver = () => Promise.resolve(resultados.shift() ?? { data: null, error: null });
+  return { single: resolver, then: (ok: (r: unknown) => void, no: (e: unknown) => void) => resolver().then(ok, no) };
+}, from(tabla: string) {
   const pasos: unknown[][] = [];
   consultas.push({ tabla, pasos });
   const q: Record<string, unknown> = {};
-  for (const metodo of ['select', 'update', 'eq', 'or', 'limit', 'neq', 'is']) q[metodo] = (...args: unknown[]) => { pasos.push([metodo, ...args]); return q; };
+  for (const metodo of ['select', 'update', 'eq', 'or', 'limit', 'neq', 'is', 'order', 'gt']) q[metodo] = (...args: unknown[]) => { pasos.push([metodo, ...args]); return q; };
   const resolver = () => Promise.resolve(resultados.shift() ?? { data: null, error: null });
   q.single = resolver; q.maybeSingle = resolver;
   q.then = (ok: (r: unknown) => void, no: (e: unknown) => void) => resolver().then(ok, no);
   return q;
 } };
 const dobles = {
+  exigirPermiso: async (_r: unknown, permiso: string) => moderadora && permiso === 'app.moderate' ? { admin: { userId: 'operadora-real' } } : { error: NextResponse.json({ error: 'No autorizado' }, { status: 403 }) },
+  registrar: async () => {},
   sesionDeAlumna: async () => autorizada ? { admin, socioId: 'socia-yo', userId: 'cuenta-yo' } : { fallo: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) },
   nombreUsuarioDe: async () => 'Auto123', amigasActivas: async () => activa, AMIGAS_APAGADAS: 'Apagadas',
   verificarUsuarioSupabase: async () => autorizada ? { userId: 'cuenta-yo' } : null,
@@ -35,7 +42,7 @@ const dobles = {
 Object.assign(globalThis, { __socialEndpointDobles: dobles });
 
 async function ruta(archivo: string) {
-  const simuladas = new Set(['@/lib/social/amigas-servidor', '@/lib/rate-limit', '@/lib/errores-servidor', '@/lib/notifications/emit', '@/lib/auth-server', '@/lib/db/supabase-admin', '@/lib/db/supabase-data-admin']);
+  const simuladas = new Set(['@/lib/social/amigas-servidor', '@/lib/rate-limit', '@/lib/errores-servidor', '@/lib/notifications/emit', '@/lib/auth-server', '@/lib/db/supabase-admin', '@/lib/db/supabase-data-admin', '@/lib/interno/auth', '@/lib/interno/auditoria']);
   const r = await build({
     entryPoints: [archivo], bundle: true, write: false, platform: 'node', format: 'cjs', packages: 'external',
     plugins: [{ name: 'fronteras', setup(b) {
@@ -50,7 +57,7 @@ async function ruta(archivo: string) {
 const nombre = await ruta('app/api/public/social/nombre-usuario/route.ts');
 const amigas = await ruta('app/api/public/social/amigas/route.ts');
 const req = (body: unknown) => new NextRequest('http://localhost/api/public/social/amigas', { method: 'POST', body: JSON.stringify(body) });
-function reiniciar() { consultas.length = 0; resultados = []; autorizada = true; activa = true; emisiones = 0; }
+function reiniciar() { consultas.length = 0; resultados = []; autorizada = true; activa = true; emisiones = 0; moderadora = false; }
 
 test('editar usuario exige sesión y nunca usa la identidad que llegue en el cuerpo', async () => {
   reiniciar(); autorizada = false;
@@ -58,9 +65,9 @@ test('editar usuario exige sesión y nunca usa la identidad que llegue en el cue
   assert.equal(consultas.length, 0);
   autorizada = true;
   resultados = [{ data: { nombre: 'Ana123', elegido: true, cambios: 1 }, error: null }];
-  assert.equal((await nombre.POST(req({ studioId: 'estudio', nombre: '@Ana123', auth_user_id: 'otra' }))).status, 200);
-  assert.ok(consultas[0].pasos.some((p) => p[0] === 'eq' && p[1] === 'auth_user_id' && p[2] === 'cuenta-yo'));
-  assert.deepEqual(consultas[0].pasos.find((p) => p[0] === 'update'), ['update', { nombre: 'Ana123' }]);
+  assert.equal((await nombre.POST(req({ studioId: 'estudio', nombre: 'Ana123', auth_user_id: 'otra' }))).status, 200);
+  assert.equal(consultas[0].tabla, 'cambiar_nombre_usuario');
+  assert.deepEqual(consultas[0].pasos[0], ['rpc', { p_auth_user_id: 'cuenta-yo', p_nombre: 'ana123' }]);
 });
 
 test('usuario inválido, ocupado y límite agotado devuelven errores accionables', async () => {
@@ -101,4 +108,53 @@ test('si no se pueden leer las preferencias, no se inventan los defaults encendi
   const r = await preferencias.GET(new NextRequest('http://localhost/api/notifications/preferences'));
   assert.equal(r.status, 200);
   assert.deepEqual(await r.json(), { prefs: {} });
+});
+
+test('un despliegue sin migración mantiene el perfil legible y la edición cerrada', async () => {
+  reiniciar();
+  resultados = [{ data: null, error: { code: '42703' } }, { data: { nombre: 'Legado123' }, error: null }];
+  const r = await nombre.GET(new NextRequest('http://localhost/api/public/social/nombre-usuario?studioId=estudio'));
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), { nombre: 'Legado123', edicionDisponible: false });
+  resultados = [{ error: { code: 'PGRST202' } }];
+  assert.equal((await nombre.POST(req({ studioId: 'estudio', nombre: 'ana123' }))).status, 503);
+  assert.ok(!consultas.some(c => c.pasos.some(p => p[0] === 'update')));
+});
+
+test('la política denegada devuelve un mensaje genérico, sin filtrar el catálogo', async () => {
+  reiniciar();
+  resultados = [{ error: { code: 'P0001', message: 'USERNAME_POLICY_DENIED' } }];
+  const r = await nombre.POST(req({ studioId: 'estudio', nombre: 'admin' }));
+  assert.equal(r.status, 400);
+  assert.deepEqual(await r.json(), { error: 'Elige otro nombre de usuario.' });
+  assert.equal((await nombre.POST(req({ studioId: 'estudio', nombre: '@ana123' }))).status, 400);
+});
+
+test('la moderación exige permiso interno y obtiene el actor de la sesión, nunca del cuerpo', async () => {
+  const rutaModeracion = await ruta('app/api/interno/nombres-usuario/route.ts');
+  reiniciar();
+  const b = { accion: 'revisar', cuenta: '12345678-1234-1234-1234-123456789012', motivo: 'Revisión humana justificada', p_actor: 'atacante' };
+  assert.equal((await rutaModeracion.POST(req(b))).status, 403);
+  assert.equal(consultas.length, 0);
+  moderadora = true;
+  resultados = [{ data: null, error: null }];
+  assert.equal((await rutaModeracion.POST(req(b))).status, 200);
+  assert.equal(consultas[0].tabla, 'moderar_nombre_usuario');
+  assert.deepEqual(consultas[0].pasos[0][1], {
+    p_actor: 'operadora-real', p_accion: 'revisar', p_motivo: b.motivo, p_cuenta: b.cuenta,
+    p_nombre: null, p_tipo: null, p_modo: 'exacto', p_studio: null, p_activo: true,
+  });
+  assert.equal((await rutaModeracion.POST(req({ ...b, motivo: 'no' }))).status, 400);
+});
+
+test('una excepción que conserva el derecho gratuito lo comunica solo a su propia cuenta', async () => {
+  reiniciar();
+  resultados = [
+    { data: { nombre: 'Legado482', elegido: true, cambios: 2, estado: 'exception' }, error: null },
+    { data: { cambio_gratuito: true }, error: null },
+  ];
+  const r = await nombre.GET(new NextRequest('http://localhost/api/public/social/nombre-usuario?studioId=estudio'));
+  assert.equal((await r.json()).cambioGratuito,true);
+  assert.equal(consultas[1].tabla,'nombres_usuario_revision');
+  assert.ok(consultas[1].pasos.some(p => p[0] === 'eq' && p[1] === 'auth_user_id' && p[2] === 'cuenta-yo'));
 });

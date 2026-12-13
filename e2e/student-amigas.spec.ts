@@ -111,14 +111,14 @@ for (const falla of [false, true]) {
     await montar(page);
     let escrituras = 0;
     await page.route('**/api/public/social/nombre-usuario**', (r) => {
-      if (r.request().method() === 'GET') return r.fulfill({ json: { nombre: 'AnaSerena', elegido: true, cambios: 1 } });
+      if (r.request().method() === 'GET') return r.fulfill({ json: { nombre: 'anaserena', elegido: true, cambios: 1, estado: 'active' } });
       escrituras++;
       expect(r.request().headers().authorization).toBeTruthy();
       expect(r.request().postDataJSON()).toMatchObject({ studioId: 'studio-test', nombre: 'AnaMar' });
-      return r.fulfill({ status: falla ? 409 : 200, json: falla ? { error: 'Ese nombre de usuario ya está ocupado.' } : { nombre: 'AnaMar', elegido: true, cambios: 2 } });
+      return r.fulfill({ status: falla ? 409 : 200, json: falla ? { error: 'Ese nombre de usuario ya está ocupado.' } : { nombre: 'anamar', elegido: true, cambios: 2, estado: 'active' } });
     });
     await page.goto(`/portal/${SLUG}/amigas/mi-perfil`);
-    await expect(page.getByText('@AnaSerena', { exact: true })).toBeVisible();
+    await expect(page.getByText('@anaserena', { exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Cambiar usuario', exact: true }).click();
     await page.getByLabel('Nombre de usuario', { exact: true }).fill('AnaMar');
     await page.getByRole('button', { name: 'Guardar usuario', exact: true }).click();
@@ -129,9 +129,45 @@ for (const falla of [false, true]) {
       await expect(page.getByRole('region', { name: 'Tu nombre de usuario' }).getByRole('alert')).toHaveText('Ese nombre de usuario ya está ocupado.');
       await expect(page.getByText('Te queda 1 cambio de usuario.')).toBeVisible();
     } else {
-      await expect(page.getByText('@AnaMar', { exact: true })).toBeVisible();
+      await expect(page.getByText('@anamar', { exact: true })).toBeVisible();
       await expect(page.getByText('Te quedan 0 cambios de usuario.')).toBeVisible();
       await expect(page.getByRole('button', { name: 'Cambiar usuario', exact: true })).toHaveCount(0);
     }
   });
 }
+
+for (const estado of ['pending_review', 'exception'] as const) test(`un usuario ${estado} conserva el nombre y puede sustituirlo gratis con el cupo agotado`, async ({ page }) => {
+  await montar(page);
+  let escrituras = 0;
+  await page.route('**/api/public/social/nombre-usuario**', r => {
+    if (r.request().method() === 'GET') return r.fulfill({ json: { nombre: 'FénixSerena482', elegido: true, cambios: 2, estado, cambioGratuito: true } });
+    escrituras++;
+    return r.fulfill({ json: { nombre: 'fenixserena482', elegido: true, cambios: 2, estado: 'active' } });
+  });
+  await page.goto(`/portal/${SLUG}/amigas/mi-perfil`);
+  const region = page.getByRole('region', { name: 'Tu nombre de usuario' });
+  await expect(region.getByText('@FénixSerena482', { exact: true })).toBeVisible();
+  await expect(region.getByText(/sin gastar cambios/)).toBeVisible();
+  await region.getByRole('button', { name: 'Cambiar usuario', exact: true }).click();
+  const input = page.getByLabel('Nombre de usuario', { exact: true });
+  await input.fill('niño');
+  await expect(region.getByRole('button', { name: 'Guardar usuario' })).toBeDisabled();
+  await input.fill('fenixserena482');
+  await region.getByRole('button', { name: 'Guardar usuario' }).click();
+  await expect(page.getByText('Sustituir este usuario no gasta ninguno de tus cambios. Tus amigas actuales se mantienen.')).toBeVisible();
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect.poll(() => escrituras).toBe(1);
+  await expect(region.getByText('@fenixserena482', { exact: true })).toBeVisible();
+  await expect(region.getByRole('button', { name: 'Cambiar usuario', exact: true })).toHaveCount(0);
+});
+
+test('si falta la migración, el perfil muestra el usuario sin ofrecer una edición insegura', async ({ page }) => {
+  await montar(page);
+  await page.route('**/api/public/social/nombre-usuario**', r => r.fulfill({ json: { nombre: 'Legado482', edicionDisponible: false } }));
+  await page.goto(`/portal/${SLUG}/amigas/mi-perfil`);
+  const region = page.getByRole('region', { name: 'Tu nombre de usuario' });
+  await expect(region.getByText('@Legado482', { exact: true })).toBeVisible();
+  await expect(region.getByText('La edición de usuario no está disponible temporalmente. Inténtalo más tarde.')).toBeVisible();
+  await expect(region.getByRole('button')).toHaveCount(0);
+  await expect(region.getByText(/Te quedan/)).toHaveCount(0);
+});
