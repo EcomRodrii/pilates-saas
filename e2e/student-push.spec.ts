@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, STUDIO_ID, sembrarSociaLista } from './socia-lista';
+import { SLUG, STUDIO_ID, sembrarSociaCompleta } from './socia-completa';
 
 // Avisos push en ESTE dispositivo (Preferencias).
 //
@@ -60,7 +60,7 @@ interface Peticion { method: string; auth: string | undefined; body: Record<stri
 
 /** Mocks de lectura de la pantalla + captura de lo que va a /subscribe. */
 async function montarPreferencias(page: Page, respuestaSubscribe = 200) {
-  await sembrarSociaLista(page);
+  await sembrarSociaCompleta(page);
   const peticiones: Peticion[] = [];
   const consultas: string[] = [];
   const registrada = { valor: true };

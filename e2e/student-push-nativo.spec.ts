@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, STUDIO_ID, sembrarSociaLista } from './socia-lista';
+import { SLUG, STUDIO_ID, sembrarSociaCompleta } from './socia-completa';
 
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 const base = `/portal/${SLUG}`;
 async function montarPreferencias(page: Page) {
-  await sembrarSociaLista(page);
+  await sembrarSociaCompleta(page);
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ json: { items: [] } }));
   await page.route('**/api/notifications/preferences', (r) => r.fulfill({ json: { prefs: {} } }));
 }
@@ -18,6 +18,8 @@ async function fingirIOSNativo(page: Page, opts: { permiso?: 'prompt' | 'granted
     const escuchas: { evento: string; cb: (v: unknown) => void }[] = [];
     const w = window as unknown as Record<string, unknown>;
     if (endpoint) localStorage.setItem('tentare:push-nativo:endpoint', `apns://app.tentare/${'a'.repeat(64)}`);
+    // Capacitor core detecta iOS por el WKWebView al importar el plugin.
+    w.webkit = { messageHandlers: { bridge: {} } };
     w.Capacitor = {
       isNativePlatform: () => true, getPlatform: () => 'ios',
       PluginHeaders: [
