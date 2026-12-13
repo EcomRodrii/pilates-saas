@@ -202,6 +202,14 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
   }, [datos.sesiones, datos.reservas, ahora, conflictos]);
 
   const resumen = useMemo(() => resumirDia(clases), [clases]);
+  const actividad = useMemo(() => clases.reduce((total, clase) => {
+    if (clase.estado === 'CANCELADA') return total;
+    total.ocupadas += clase.ocupadas;
+    total.aforo += clase.aforo;
+    if (!clase.finalizada) total.espera += clase.enEspera;
+    if (clase.enCurso || clase.finalizada) total.sinCheckin += clase.sinPasarLista;
+    return total;
+  }, { ocupadas: 0, aforo: 0, espera: 0, sinCheckin: 0 }), [clases]);
 
   // ── Lo que ha visto Tentare hoy ────────────────────────────────────────────
   const esHoy = fecha !== null && fecha === hoy;
@@ -384,6 +392,21 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
         </div>
 
         <h3 className="sr-only">Tu día en el estudio</h3>
+
+        {!cargando && !fallo && resumen.clases > 0 && (
+          <dl aria-label="Actividad del día" className="grid grid-cols-3 gap-3 border-b border-muted px-5 py-3">
+            {[
+              ['Ocupación', `${actividad.ocupadas}/${actividad.aforo}`],
+              ['Sin check-in', actividad.sinCheckin],
+              ['En espera', actividad.espera],
+            ].map(([etiqueta, valor]) => (
+              <div key={etiqueta}>
+                <dt className="text-[12px] text-muted-foreground">{etiqueta}</dt>
+                <dd className="text-[16px] font-semibold tabular-nums text-foreground">{valor}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
         {/* Con clases, lo que ha visto Tentare va arriba de la lista. Sin
             clases, su frase es el vacío (abajo): nunca las dos. */}

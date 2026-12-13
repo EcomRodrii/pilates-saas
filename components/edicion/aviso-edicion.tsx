@@ -18,14 +18,14 @@ export function AvisoEdicion() {
   useEffect(() => { try { setCerrado(localStorage.getItem(CLAVE) === '1'); } catch { setCerrado(false); } }, []);
   if (!enInicio || cerrado !== false) return null;
   return (
-    <section data-aviso-edicion="" aria-label={`Novedad: ${EDICION.nombre} ${EDICION.temporada}`} className="relative mb-4">
-      <p className="mb-2 text-[13px] text-muted-foreground">Hemos estrenado panel nuevo. Mira todo lo que ha cambiado:</p>
+    <section data-aviso-edicion="" aria-label={`Novedad: ${EDICION.nombre} ${EDICION.temporada}`} className="relative mb-5">
+      <p className="mb-2 hidden text-[13px] text-muted-foreground md:block">Hemos estrenado panel nuevo. Mira todo lo que ha cambiado:</p>
       <BannerEdicion className="ed-banner--aviso" />
       <button
         type="button"
         aria-label="Cerrar este aviso"
         onClick={() => { try { localStorage.setItem(CLAVE, '1'); } catch { /* se cierra solo esta vez */ } setCerrado(true); }}
-        className="absolute right-3 top-9 z-10 grid size-7 place-items-center rounded-full bg-white/90 text-[#101010] shadow-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        className="absolute right-2 top-2 z-10 grid size-9 place-items-center rounded-full bg-white/90 text-[#101010] shadow-sm transition-colors hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:right-3 md:top-9 md:size-7"
       >
         <X size={14} aria-hidden="true" />
       </button>

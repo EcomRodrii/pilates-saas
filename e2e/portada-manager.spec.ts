@@ -1,0 +1,14 @@
+import { test, expect } from '@playwright/test';
+
+// La portada para quien lleva un estudio: el mensaje y las dos salidas. No escribe nada.
+test.use({ viewport: { width: 390, height: 844 } });
+
+test('la portada del manager dice su frase y lleva a entrar y a crear el estudio', async ({ page }) => {
+  await page.goto('/manager', { waitUntil: 'domcontentloaded' });
+  const portada = page.getByTestId('portada-manager');
+  await expect(portada).toBeVisible({ timeout: 45_000 });
+  await expect(portada.getByText('Tu pasión merece crecer.')).toBeVisible();
+  await expect(portada.getByRole('link', { name: 'Iniciar sesión' })).toHaveAttribute('href', '/login');
+  await expect(portada.getByRole('link', { name: 'Crear mi estudio' })).toHaveAttribute('href', '/crear-estudio');
+  if (process.env.CAPTURA_PORTADA) await page.screenshot({ path: process.env.CAPTURA_PORTADA });
+});

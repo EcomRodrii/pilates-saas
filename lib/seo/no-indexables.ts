@@ -26,6 +26,8 @@ export const PREFIJOS_NO_INDEXABLES = [
   '/empieza',
   // La demo personalizada con Tenti (app/demo): una herramienta con estado, no contenido.
   '/demo',
+  // La portada de la app Tentare Manager (app/manager): una puerta de entrada, no contenido.
+  '/manager',
   // Puente del magic link para el widget embebido (Modo B) — se abre en una
   // pestaña emergente y se cierra sola, nunca contenido a visitar (Fase 2 del
   // Booking Engine, docs/auth-widget-diseno.md §2/§6).

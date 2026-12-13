@@ -6,7 +6,8 @@ import {
   CAJA_PALABRA, CAJA_SIMBOLO, DEGRADADOS, HUECO_2, NOMBRE_PRODUCTO, PALABRA, SILUETA, SIMBOLO,
 } from './trazados.ts';
 
-export type FormatoMarca = 'isotipo' | 'horizontal' | 'vertical';
+/** `palabra`: solo el nombre en curvas, sin el símbolo (portadas donde el símbolo va aparte o no va). */
+export type FormatoMarca = 'isotipo' | 'horizontal' | 'vertical' | 'palabra';
 export type TintaMarca = 'auto' | 'color' | 'negativo' | 'tinta' | 'blanco';
 export type ProductoMarca = 'core' | 'manager' | 'network';
 
@@ -56,6 +57,7 @@ const ALTO_PRODUCTO = 80;
 /** viewBox ceñido al dibujo, para que `alto` mida el logo y no aire. */
 export function encuadre(formato: FormatoMarca, producto?: ProductoMarca): [number, number, number, number] {
   if (formato === 'isotipo') return [sx, sy, sw, sh];
+  if (formato === 'palabra') return [wx, wy, ww, wh];
   const extra = producto ? ALTO_PRODUCTO + 30 : 0;
   if (formato === 'horizontal') return [sx, sy, ANCHO_H, sh + extra];
   return [wx, sy, ww, ALTO_V + extra];
@@ -91,6 +93,7 @@ export function dibujoMarca({ formato, tinta, producto, uid, barrido = false }: 
   }
 
   const palabra = `<g class="t-palabra" fill="${t.palabra}">${PALABRA.map((d) => `<path fill-rule="evenodd" d="${d}"/>`).join('')}</g>`;
+  if (formato === 'palabra') return `<defs>${defs}</defs>${palabra}`;
   let cuerpo = `<g class="t-marca">${piezas}${luz}</g>`;
   const xPalabraH = sx + sw + HUECO_H;
   if (formato === 'vertical') cuerpo += palabra;

@@ -273,6 +273,7 @@ test('a sangre — el compositor de Inicio abre la columna con la pregunta envia
   await ir(page, 'dashboard?vista=resumen');
   await listo(page);
   const compositor = page.locator('[data-compositor-inicio]');
+  await page.getByText('Más detalle del estudio', { exact: true }).click();
   await expect(compositor).toBeVisible({ timeout: 120_000 });
   await page.screenshot({ path: 'test-results/shell-sangre-compositor-inicio.png' });
   await compositor.getByLabel('Pregúntale a Tentare').fill('¿Cuántos clientes activos tengo?');
