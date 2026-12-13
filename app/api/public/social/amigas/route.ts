@@ -56,19 +56,30 @@ export async function GET(req: NextRequest) {
 
   // Próximas clases SOLO de las amigas que lo han encendido.
   const conClases = aceptadas.map(otra).filter((id) => porId.get(id)?.amigas_ven_mis_clases === true);
-  const proximas = new Map<string, { sesionId: string; inicio: string; clase: string }[]>();
+  const { data: propias, error: ePropias } = await admin.from('reservas')
+    .select('sesion_id, sesiones!inner(inicio, cancelada, tipos_clase(nombre))')
+    .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'CONFIRMADA')
+    .gte('sesiones.inicio', new Date().toISOString()).eq('sesiones.cancelada', false).eq('sesiones.studio_id', studioId)
+    .order('sesiones(inicio)', { ascending: true }).limit(10);
+  if (ePropias) return fallo(ePropias);
+  type Propia = { sesion_id: string; sesiones: { inicio: string; tipos_clase: { nombre: string } | null } };
+  const misClases = ((propias ?? []) as unknown as Propia[]).map((r) => ({
+    sesionId: r.sesion_id, inicio: r.sesiones.inicio, clase: r.sesiones.tipos_clase?.nombre ?? 'Clase',
+  }));
+  const misSesiones = new Set(misClases.map((c) => c.sesionId));
+  const proximas = new Map<string, { sesionId: string; inicio: string; clase: string; vaisJuntas: boolean }[]>();
   if (conClases.length > 0) {
     const { data, error } = await admin.from('reservas')
       .select('socio_id, sesion_id, sesiones!inner(inicio, cancelada, tipos_clase(nombre))')
       .eq('studio_id', studioId).eq('estado', 'CONFIRMADA').in('socio_id', conClases)
       .gte('sesiones.inicio', new Date().toISOString())
-      .eq('sesiones.cancelada', false)
-      .limit(200);
+      .eq('sesiones.cancelada', false).eq('sesiones.studio_id', studioId)
+      .order('sesiones(inicio)', { ascending: true }).limit(200);
     if (error) return fallo(error);
     type R = { socio_id: string; sesion_id: string; sesiones: { inicio: string; tipos_clase: { nombre: string } | null } };
     for (const r of ((data ?? []) as unknown as R[]).sort((a, b) => a.sesiones.inicio.localeCompare(b.sesiones.inicio))) {
       const lista = proximas.get(r.socio_id) ?? [];
-      if (lista.length < CLASES_POR_AMIGA) lista.push({ sesionId: r.sesion_id, inicio: r.sesiones.inicio, clase: r.sesiones.tipos_clase?.nombre ?? 'Clase' });
+      if (lista.length < CLASES_POR_AMIGA) lista.push({ sesionId: r.sesion_id, inicio: r.sesiones.inicio, clase: r.sesiones.tipos_clase?.nombre ?? 'Clase', vaisJuntas: misSesiones.has(r.sesion_id) });
       proximas.set(r.socio_id, lista);
     }
   }
@@ -90,6 +101,7 @@ export async function GET(req: NextRequest) {
       salirEnQuienVa: porId.get(socioId)?.visible_en_clase === true,
       mostrarConexion: porId.get(socioId)?.app_conexion_oculta !== true,
     },
+    misClases,
     codigo: firmarEnlaceAmiga(studioId, socioId),
     miNombreUsuario: await nombreUsuarioDe(admin, userId),
     solicitudes: filas.filter((f) => f.estado === 'pendiente' && f.destinataria_id === socioId && porId.has(otra(f)))
@@ -217,7 +229,13 @@ export async function POST(req: NextRequest) {
     if (eClase) return fallo(eClase);
     const c = clase as { inicio: string; cancelada: boolean | null } | null;
     if (!c || c.cancelada || new Date(c.inicio).getTime() < Date.now()) return errorPeticion('Esa clase ya no está disponible.', 404);
-    await emitirAmigaAvisa(admin, { studioId, deSocioId: socioId, paraSocioId: amigaSocioId, sesionId });
+    const { data: reserva, error: eReserva } = await admin.from('reservas').select('id')
+      .eq('studio_id', studioId).eq('socio_id', socioId).eq('sesion_id', sesionId).eq('estado', 'CONFIRMADA').limit(1).maybeSingle();
+    if (eReserva) return fallo(eReserva);
+    if (!reserva) return errorPeticion('Reserva primero esta clase para invitar a una amiga.', 409);
+    if (!(await amigasActivas(admin, studioId, amigaSocioId))) return errorPeticion('No se puede enviar esta invitación.', 403);
+    const enviado = await emitirAmigaAvisa(admin, { studioId, deSocioId: socioId, paraSocioId: amigaSocioId, sesionId });
+    if (!enviado) return errorPeticion('No se ha podido enviar la invitación. Inténtalo de nuevo.', 503);
     return NextResponse.json({ ok: true });
   }
 

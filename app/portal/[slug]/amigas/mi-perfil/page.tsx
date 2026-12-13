@@ -12,6 +12,7 @@ import { Interruptor } from '@/components/student/ui/Interruptor';
 import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
 import { useFotoUrl } from '@/lib/foto-signed-url';
+import { NombreUsuario } from '@/components/student/domain/NombreUsuario';
 import { getAlumna } from '@/lib/student/datos';
 import { getAmigas, guardarAjustes, type MisAjustes } from '@/lib/student/amigas';
 
@@ -61,6 +62,8 @@ export default function MiPerfilPage() {
             <Link href={href('/perfil/datos')} className="t-meta tap">Cambiar foto o datos</Link>
           </div>
         )}
+
+        {data?.alumna && <NombreUsuario studioId={estudio.id} />}
 
         {data && !data.amigas && <ErrorState cuerpo="No hemos podido cargar tus ajustes de amigas." onRetry={reintentar} />}
         {data?.amigas && !data.amigas.activo && <p className="t-meta">{estudio.nombre} no tiene activadas las amigas.</p>}

@@ -57,6 +57,8 @@ const USA_BUILD = process.env.E2E_USA_BUILD === '1';
 // del estudio. El panel no entra — se usa desde el iPad de recepción, sí, pero
 // ahí hay alguien que puede avisar; una socia con el widget roto se va.
 const SPECS_WEBKIT = [
+  // El permiso y el registro de APNs: el JS de la app se ejecuta en WKWebView.
+  '**/student-push-nativo.spec.ts',
   // La entrada de la app de iOS (/app): la app es la web en un WKWebView, así que
   // ESTE es su motor de verdad. Pública, la sufre la alumna antes de tener nada.
   // Siete tests de unos segundos cada uno con todo mockeado.

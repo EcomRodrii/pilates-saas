@@ -1,3 +1,4 @@
+import { escaparLike } from '../escapar-like.ts';
 // ─────────────────────────────────────────────────────────────────────────────
 // Notification Engine — emisores de dominio (server-only).
 //
@@ -1864,16 +1865,25 @@ export async function emitirAmigaSolicitud(
 
 export async function emitirAmigaAvisa(
   admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; sesionId: string },
-): Promise<void> {
+): Promise<boolean> {
   try {
     const [d, clase] = await Promise.all([quienYDonde(admin, p.studioId, p.deSocioId), ctxSesion(admin, p.studioId, p.sesionId)]);
-    await publish({
+    const creadas = await publish({
       type: EVENTOS.AMIGA_AVISA_CLASE, studioId: p.studioId,
       data: { ...clase, socioId: p.paraSocioId, sesionId: p.sesionId, ...d },
       resource: { type: 'socio', id: p.paraSocioId },
       dedupKey: `amiga-avisa:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}`,
     });
+    if (creadas.length > 0) return true;
+    // publish también devuelve [] ante fallo. Solo confirmar el reintento si
+    // la invitación idempotente ya existe de verdad.
+    const { data: previa, error } = await admin.from('notification').select('id')
+      .eq('studio_id', p.studioId).eq('recipient_socio_id', p.paraSocioId).eq('recipient_role', 'SOCIA')
+      .like('dedup_key', `${escaparLike(`amiga-avisa:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}:`)}%`)
+      .limit(1).maybeSingle();
+    return !error && !!previa;
   } catch (e) {
     console.error('[notifications] emitirAmigaAvisa:', e instanceof Error ? e.message : e);
+    return false;
   }
 }

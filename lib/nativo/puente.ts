@@ -232,34 +232,38 @@ export async function estiloBarraDeEstado(tinta: TintaBarra): Promise<void> {
  */
 export async function registrarPushNativo(): Promise<{ token: string } | { error: string }> {
   if (!esAppNativa()) return { error: 'solo-en-la-app' };
-  const { PushNotifications } = await import('@capacitor/push-notifications');
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
 
-  let permiso = await PushNotifications.checkPermissions();
-  if (permiso.receive === 'prompt' || permiso.receive === 'prompt-with-rationale') {
-    permiso = await PushNotifications.requestPermissions();
+    let permiso = await PushNotifications.checkPermissions();
+    if (permiso.receive === 'prompt' || permiso.receive === 'prompt-with-rationale') {
+      permiso = await PushNotifications.requestPermissions();
+    }
+    if (permiso.receive !== 'granted') return { error: 'permiso-denegado' };
+
+    return await new Promise<{ token: string } | { error: string }>((resolve) => {
+      const asas: Promise<PluginListenerHandle>[] = [];
+      let hecho = false;
+      const terminar = (r: { token: string } | { error: string }) => {
+        if (hecho) return;
+        hecho = true;
+        clearTimeout(reloj);
+        for (const a of asas) void a.then((h) => h.remove()).catch(() => {});
+        resolve(r);
+      };
+      // Si iOS no llega a contestar (sin red hasta APNs, por ejemplo), mejor un
+      // error claro que una promesa colgada.
+      const reloj = setTimeout(() => terminar({ error: 'sin-respuesta-de-apns' }), ESPERA_PUSH_MS);
+      asas.push(PushNotifications.addListener('registration', (t) => terminar({ token: t.value })));
+      asas.push(PushNotifications.addListener('registrationError', (e) => terminar({ error: e.error || 'error-de-registro' })));
+      // Los oyentes, ANTES de registrar: si no, un token rápido se pierde.
+      void Promise.all(asas)
+        .then(() => PushNotifications.register())
+        .catch((e: unknown) => terminar({ error: e instanceof Error ? e.message : 'error-de-registro' }));
+    });
+  } catch {
+    return { error: 'no-se-ha-podido-pedir-permiso' };
   }
-  if (permiso.receive !== 'granted') return { error: 'permiso-denegado' };
-
-  return new Promise((resolve) => {
-    const asas: Promise<PluginListenerHandle>[] = [];
-    let hecho = false;
-    const terminar = (r: { token: string } | { error: string }) => {
-      if (hecho) return;
-      hecho = true;
-      clearTimeout(reloj);
-      for (const a of asas) void a.then((h) => h.remove()).catch(() => {});
-      resolve(r);
-    };
-    // Si iOS no llega a contestar (sin red hasta APNs, por ejemplo), mejor un
-    // error claro que una promesa colgada.
-    const reloj = setTimeout(() => terminar({ error: 'sin-respuesta-de-apns' }), ESPERA_PUSH_MS);
-    asas.push(PushNotifications.addListener('registration', (t) => terminar({ token: t.value })));
-    asas.push(PushNotifications.addListener('registrationError', (e) => terminar({ error: e.error || 'error-de-registro' })));
-    // Los oyentes, ANTES de registrar: si no, un token rápido se pierde.
-    void Promise.all(asas)
-      .then(() => PushNotifications.register())
-      .catch((e: unknown) => terminar({ error: e instanceof Error ? e.message : 'error-de-registro' }));
-  });
 }
 
 /** El permiso de avisos de la app, SIN pedirlo: para pintar el estado. */

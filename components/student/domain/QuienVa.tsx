@@ -16,18 +16,19 @@ export function QuienVa({ sesionId }: { sesionId: string }) {
   const { estudio } = useEstudio();
   const { toast } = useToast();
   const [datos, setDatos] = useState<Datos | null>(null);
+  const [reservada, setReservada] = useState(false);
   const [amigas, setAmigas] = useState<Amiga[]>([]);
   const [eligiendo, setEligiendo] = useState(false);
   const [hechas, setHechas] = useState<ReadonlySet<string>>(new Set());
 
   const leer = useCallback(async () => {
     const [q, a] = await Promise.all([getQuienVa(estudio.id, sesionId), getAmigas(estudio.id).catch(() => null)]);
-    return { q, a: a?.activo ? a.amigas : [] };
+    return { q, a: a?.activo ? a.amigas : [], reservada: a?.activo === true && (a.misClases ?? []).some((c) => c.sesionId === sesionId) };
   }, [estudio.id, sesionId]);
 
   useEffect(() => {
     let vivo = true;
-    void leer().then((r) => { if (vivo) { setDatos(r.q); setAmigas(r.a); } });
+    void leer().then((r) => { if (vivo) { setDatos(r.q); setAmigas(r.a); setReservada(r.reservada); } });
     return () => { vivo = false; };
   }, [leer]);
 
@@ -67,7 +68,7 @@ export function QuienVa({ sesionId }: { sesionId: string }) {
       {datos.otrasSinNombre > 0 && (
         <p className="t-meta">{datos.companeras.length > 0 ? 'y ' : ''}{datos.otrasSinNombre} {datos.otrasSinNombre === 1 ? 'persona más' : 'personas más'}</p>
       )}
-      {amigas.length > 0 && <Button variant="secondary" full onClick={() => setEligiendo(true)}>Avisar a una amiga de esta clase</Button>}
+      {reservada && amigas.length > 0 && <Button variant="secondary" full onClick={() => setEligiendo(true)}>Avisar a una amiga de esta clase</Button>}
 
       <Sheet open={eligiendo} onClose={() => setEligiendo(false)} label="Avisar a una amiga">
         <h3 className="t-h2" style={{ textAlign: 'center' }}>¿A quién avisas?</h3>
