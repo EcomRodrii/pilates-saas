@@ -23,7 +23,7 @@ El OS original tenía 2183 líneas y se conserva en 56 fragmentos exactos. El in
 | 233–249 | Convenciones que hay que seguir sin preguntar — API pública () | `docs/agent-knowledge/sections/16-convenciones-que-hay-que-seguir-sin-preguntar-api-publica.md` |
 | 250–259 | Convenciones que hay que seguir sin preguntar — Packs de consultas del asistente (6-oct-2026) | `docs/agent-knowledge/sections/17-convenciones-que-hay-que-seguir-sin-preguntar-packs-de-consultas-del-asi.md` |
 | 260–269 | Convenciones que hay que seguir sin preguntar — Modo de Stripe | `docs/agent-knowledge/sections/18-convenciones-que-hay-que-seguir-sin-preguntar-modo-de-stripe.md` |
-| 270–291 | Repo público: ni informes de auditoría ni datos personales | `docs/agent-knowledge/sections/19-repo-publico-ni-informes-de-auditoria-ni-datos-personales.md` |
+| 270–291 | Repo público: ni informes de auditoría ni datos personales | `docs/agent-knowledge/sections/19-repo-publico-y-privacidad.md` |
 | 292–444 | Decisiones de producto/arquitectura ya cerradas (no reabrir sin pedirlo expresamente) | `docs/agent-knowledge/sections/20-decisiones-de-producto-arquitectura-ya-cerradas-no-reabrir-sin-pedirlo-e.md` |
 | 445–457 | El logotipo: un componente en línea, y un solo dibujo | `docs/agent-knowledge/sections/21-el-logotipo-un-componente-en-linea-y-un-solo-dibujo.md` |
 | 458–604 | Tenti es Tentare (releva al Orb, 5-oct-2026, decisión del fundador) | `docs/agent-knowledge/sections/22-tenti-es-tentare-releva-al-orb-5-oct-2026-decision-del-fundador.md` |

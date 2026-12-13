@@ -38,7 +38,7 @@ Fuente: OS completo de `.claude/tentare-os.md` en `origin/main` (commit `f1efef1
 - [Convenciones que hay que seguir sin preguntar — Migraciones](./sections/07-convenciones-que-hay-que-seguir-sin-preguntar-migraciones.md) — líneas originales 89–100.
 - [Convenciones que hay que seguir sin preguntar — Seguridad](./sections/09-convenciones-que-hay-que-seguir-sin-preguntar-seguridad.md) — líneas originales 116–137.
 - [Convenciones que hay que seguir sin preguntar — Secretos cifrados en la app, y la BD lo exige](./sections/11-convenciones-que-hay-que-seguir-sin-preguntar-secretos-cifrados-en-la-ap.md) — líneas originales 199–208.
-- [Repo público: ni informes de auditoría ni datos personales](./sections/19-repo-publico-ni-informes-de-auditoria-ni-datos-personales.md) — líneas originales 270–291.
+- [Repo público: ni informes de auditoría ni datos personales](./sections/19-repo-publico-y-privacidad.md) — líneas originales 270–291.
 - [El captcha invisible: `appearance` NO basta, hace falta `execution`](./sections/30-el-captcha-invisible-appearance-no-basta-hace-falta-execution.md) — líneas originales 1327–1390.
 
 ### Frontend, marca y experiencia
@@ -96,7 +96,7 @@ Fuente: OS completo de `.claude/tentare-os.md` en `origin/main` (commit `f1efef1
 - [Convenciones que hay que seguir sin preguntar — Commits](./sections/05-convenciones-que-hay-que-seguir-sin-preguntar-commits.md) — líneas originales 66–69.
 - [Convenciones que hay que seguir sin preguntar — Despliegues — la cuota de Vercel es un recurso compartido y se agota. El plan](./sections/06-convenciones-que-hay-que-seguir-sin-preguntar-despliegues-la-cuota-de-ve.md) — líneas originales 70–88.
 - [Convenciones que hay que seguir sin preguntar — Verificación en dos pasos del equipo (2-oct-2026, )](./sections/10-convenciones-que-hay-que-seguir-sin-preguntar-verificacion-en-dos-pasos-.md) — líneas originales 138–198.
-- [Repo público: ni informes de auditoría ni datos personales](./sections/19-repo-publico-ni-informes-de-auditoria-ni-datos-personales.md) — líneas originales 270–291.
+- [Repo público: ni informes de auditoría ni datos personales](./sections/19-repo-publico-y-privacidad.md) — líneas originales 270–291.
 - [⚠️ Un merge de solo documentación NO despliega](./sections/34-un-merge-de-solo-documentacion-no-despliega.md) — líneas originales 1500–1520.
 - [Arquitectura operativa: cuatro capas (2026-09-14)](./sections/37-arquitectura-operativa-cuatro-capas-2026-09-14.md) — líneas originales 1557–1661.
 - [Loop de calidad — conecta con las skills que ya existen, no las reinventes](./sections/44-loop-de-calidad-conecta-con-las-skills-que-ya-existen-no-las-reinventes.md) — líneas originales 1920–1947.
