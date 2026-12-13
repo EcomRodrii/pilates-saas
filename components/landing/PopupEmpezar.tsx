@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import Link from 'next/link';
 import { X, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
@@ -187,14 +186,14 @@ export function PopupEmpezar() {
             Sin tarjeta y sin permanencia. Tu horario y tu página de reservas, listos en tu primera sesión.
           </p>
 
-          <Link
+          <a
             href="/crear-estudio"
             onClick={() => cerrar(true)}
             className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl bg-brand px-6 py-4 text-[16px] font-bold text-brand-foreground transition-all duration-200 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none"
           >
             {CTA_ALTA}
             <ArrowRight size={17} aria-hidden="true" />
-          </Link>
+          </a>
 
           <button
             type="button"
