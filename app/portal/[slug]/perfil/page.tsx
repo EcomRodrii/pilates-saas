@@ -139,6 +139,7 @@ export default function PerfilPage() {
           <Link href={href('/amigas/mi-perfil')} transitionTypes={TRANSICION_ADELANTE} className="perfil-cabeza tap">
             <AvatarSocia nombre={socia?.nombre} apellidos={socia?.apellidos} fotoUrl={fotoFirmada} size={84} />
             <span className="t-h2">{nombreCompleto}</span>
+            {amigas?.activo && amigas.miNombreUsuario && <span className="t-meta">@{amigas.miNombreUsuario}</span>}
             <span className="t-meta">Ver mi perfil</span>
           </Link>
 

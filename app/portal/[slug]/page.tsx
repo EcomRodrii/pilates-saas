@@ -207,6 +207,7 @@ export default function InicioPage() {
         {data && estado !== 'loading' && estado !== 'error' && (
           <>
             {/* La clase recién terminada que puede valorar y lo que el estudio le espera: solo cuando los hay. */}
+            <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />
             {tarjetaValorar}
             {/* La recién llegada (P03): la valoración inicial va DELANTE de su primera clase; es lo que el estudio espera de
                 ella. A las demás, debajo de las baldosas. */}
@@ -270,7 +271,6 @@ export default function InicioPage() {
 
             {hayQuePagar && loTuyo}
             {!valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
-            <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />
 
             {estudio.muestraProgreso !== false && <TuProgreso studioId={estudio.id} minimoSemanal={data.rachaActiva ? 1 : (data.minimoRacha ?? 1)} hrefMas={href('/bonos') + '#estadisticas'} />}
             {gamificacion && <RetoDeAhora retos={gamificacion.retos} href={href('/logros')} fotoUrl={estudio.fotoPortada} />}

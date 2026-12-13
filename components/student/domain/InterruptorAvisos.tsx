@@ -26,10 +26,16 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
     setEstado(estadoPush(await contextoPushStudent(slug, estudioId)));
   }, [slug, estudioId]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void leer().catch(() => setEstado(null)); }, [leer]);
+  useEffect(() => {
+    const actualizar = () => { if (document.visibilityState === 'visible') void leer().catch(() => setEstado(null)); };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void leer().catch(() => setEstado(null));
+    window.addEventListener('focus', actualizar);
+    document.addEventListener('visibilitychange', actualizar);
+    return () => { window.removeEventListener('focus', actualizar); document.removeEventListener('visibilitychange', actualizar); };
+  }, [leer]);
 
-  if (!estado || estado === 'unsupported' || estado === 'sin-clave') return null;
+  if (!estado) return null;
   const t = textoPush(estado, esAppNativa());
 
   async function alternar() {
@@ -43,6 +49,8 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
         toast('No hemos podido desactivar los avisos en este dispositivo.', { variant: 'error' });
       }
       await leer();
+    } catch {
+      toast('No hemos podido comprobar los avisos. Revisa tu conexión e inténtalo de nuevo.', { variant: 'error' });
     } finally {
       setOcupado(false);
     }

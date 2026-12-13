@@ -23,23 +23,27 @@ type Resultado = { ok: true } | { ok: false; motivo: 'unsupported' | 'denied' | 
 
 /** Registra el token en APNs y lo guarda en el servidor para ESTE estudio. */
 async function registrar(studioId: string): Promise<Resultado> {
-  const t = await registrarPushNativo();
-  if ('error' in t) return { ok: false, motivo: t.error === 'permiso-denegado' ? 'denied' : 'error', detalle: t.error };
-  const nativo = await datosRegistroToken(t.token);
-  if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
-  const res = await fetch('/api/notifications/subscribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
-    body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
-  });
-  const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
-  if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
-  escribir(CLAVE_ENDPOINT, datos.endpoint);
-  escribir(CLAVE_RENOVADO, String(Date.now()));
-  return { ok: true };
+  try {
+    const t = await registrarPushNativo();
+    if ('error' in t) return { ok: false, motivo: t.error === 'permiso-denegado' ? 'denied' : 'error', detalle: t.error };
+    const nativo = await datosRegistroToken(t.token);
+    if (!nativo) return { ok: false, motivo: 'error', detalle: 'sin identificador de la app' };
+    const res = await fetch('/api/notifications/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      body: JSON.stringify({ studioId, nativo, userAgent: 'TentareApp iOS' }),
+    });
+    const datos = (await res.json().catch(() => null)) as { endpoint?: string } | null;
+    if (!res.ok || !datos?.endpoint) return { ok: false, motivo: 'error', detalle: `el servidor respondió ${res.status}` };
+    escribir(CLAVE_ENDPOINT, datos.endpoint);
+    escribir(CLAVE_RENOVADO, String(Date.now()));
+    return { ok: true };
+  } catch {
+    return { ok: false, motivo: 'error', detalle: 'No se ha podido registrar este iPhone. Inténtalo de nuevo.' };
+  }
 }
 
-export async function contextoPushNativo(): Promise<ContextoPush> {
+export async function contextoPushNativo(studioId?: string): Promise<ContextoPush> {
   const permiso = await permisoPushNativo();
   let suscrita = false;
   const endpoint = leer(CLAVE_ENDPOINT);
@@ -47,10 +51,11 @@ export async function contextoPushNativo(): Promise<ContextoPush> {
     try {
       const res = await fetch(`/api/notifications/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: await portalAuthHeader() });
       const d = (await res.json().catch(() => null)) as { registrada?: boolean } | null;
-      // Sin red no se contradice a lo que sabe el aparato.
-      suscrita = res.ok ? d?.registrada === true : true;
+      // El permiso de iOS no prueba que exista un registro válido en el servidor.
+      suscrita = res.ok && d?.registrada === true;
+      if (res.ok && !suscrita && studioId) suscrita = (await registrar(studioId)).ok;
     } catch {
-      suscrita = true;
+      suscrita = false;
     }
   }
   // Dentro de la app no hay «instálala» ni clave VAPID que falte: es la app.

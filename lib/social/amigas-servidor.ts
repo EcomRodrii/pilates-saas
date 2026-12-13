@@ -17,7 +17,7 @@ export const AMIGAS_APAGADAS = 'Tu estudio tiene desactivadas las amigas.';
 export async function amigasActivas(admin: SupabaseClient, studioId: string, socioId: string): Promise<boolean> {
   const [estudio, socia] = await Promise.all([
     admin.from('studios').select('amigas_activas').eq('id', studioId).maybeSingle(),
-    admin.from('socios').select('amigas_suspendidas_en').eq('id', socioId).eq('studio_id', studioId).maybeSingle(),
+    admin.from('socios').select('amigas_suspendidas_en').eq('id', socioId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle(),
   ]);
   if (estudio.error || !estudio.data || socia.error || !socia.data) return false;
   if ((socia.data as { amigas_suspendidas_en?: string | null }).amigas_suspendidas_en) return false;
