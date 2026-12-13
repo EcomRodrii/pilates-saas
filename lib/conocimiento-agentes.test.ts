@@ -57,7 +57,7 @@ test('el contexto permanente tiene presupuesto y no importa el archivo completo'
 });
 
 test('cada skill Tentare tiene una fuente canónica Codex y un puente Claude funcional', () => {
-  const names = ['context7', 'tentare-reservas', 'tentare-pagos', 'tentare-supabase', 'tentare-frontend', 'tentare-integraciones', 'tentare-producto', 'tentare-calidad'];
+  const names = ['context7', 'tentare-reservas', 'tentare-pagos', 'tentare-supabase', 'tentare-frontend', 'tentare-integraciones', 'tentare-producto', 'tentare-calidad', 'tentare-seo-growth'];
   let descriptions = 0;
   for (const name of names) {
     const canonical = `.agents/skills/${name}/SKILL.md`;
