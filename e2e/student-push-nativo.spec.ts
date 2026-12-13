@@ -24,7 +24,7 @@ async function fingirIOSNativo(page: Page, opts: { permiso?: 'prompt' | 'granted
       isNativePlatform: () => true, getPlatform: () => 'ios',
       PluginHeaders: [
         { name: 'PushNotifications', methods: ['checkPermissions', 'requestPermissions', 'register', 'removeListener'].map((name) => ({ name, rtype: 'promise' })).concat([{ name: 'addListener', rtype: 'callback' }]) },
-        { name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }] },
+        { name: 'App', methods: [{ name: 'getInfo', rtype: 'promise' }, { name: 'removeListener', rtype: 'promise' }, { name: 'addListener', rtype: 'callback' }] },
       ],
       nativeCallback: (_p: string, m: string, o: { eventName?: string }, cb: (d: unknown) => void) => {
         if (m === 'addListener' && o.eventName) escuchas.push({ evento: o.eventName, cb });
@@ -32,6 +32,7 @@ async function fingirIOSNativo(page: Page, opts: { permiso?: 'prompt' | 'granted
       },
       nativePromise: async (p: string, m: string) => {
         if (p === 'App' && m === 'getInfo') return { id: 'app.tentare', name: 'Tentare', version: '1', build: '1' };
+        if (p === 'App') return {};
         if (p !== 'PushNotifications') throw new Error('plugin ajeno a la prueba');
         if (m === 'checkPermissions') return { receive: permiso };
         if (m === 'requestPermissions') { peticiones++; if (falla) throw new Error('puente no disponible'); permiso = 'granted'; return { receive: permiso }; }
