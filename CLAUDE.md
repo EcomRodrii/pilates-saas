@@ -1,5 +1,4 @@
 @AGENTS.md
-@.claude/tentare-os.md
 
 ## Estilo de respuesta (conciso)
 

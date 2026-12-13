@@ -6,5 +6,19 @@
 set -uo pipefail
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 command -v node >/dev/null 2>&1 && command -v git >/dev/null 2>&1 || { echo "skills externas: faltan node o git, no se restauran" >&2; exit 0; }
-node scripts/restaurar-skills.mjs || echo "skills externas: NO se pudieron restaurar (ver arriba). La sesión sigue sin ellas." >&2
+salida=$(node scripts/restaurar-skills.mjs 2>&1) || {
+  echo "$salida" >&2
+  echo "skills externas: NO se pudieron restaurar. La sesión sigue sin ellas." >&2
+  exit 0
+}
+case "$salida" in
+  *restaurada*|*"enlace Claude verificado"*)
+    # Claude descubre skills antes de SessionStart; debe volver a escanearlas.
+    echo '{"hookSpecificOutput":{"hookEventName":"SessionStart","reloadSkills":true}}'
+    ;;
+  *)
+    # Evita introducir en el contexto de cada sesión el log rutinario del restaurador.
+    [ -z "$salida" ] || echo "$salida" >&2
+    ;;
+esac
 exit 0
