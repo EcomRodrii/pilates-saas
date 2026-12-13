@@ -101,6 +101,11 @@ function contexto(result) {
   return `Tentare: la intención/ruta detecta los dominios ${list(result.domains)}. Skills candidatas: ${list(result.skills)}. Abre solo las secciones pertinentes: ${list(sections)}. Si falta contexto, usa docs/agent-knowledge/INDEX.md como respaldo. Combina dominios en cambios cruzados. Verificaciones a considerar: ${list(result.verifications)}. El clasificador orienta; inspecciona el cambio completo y no omitas gates críticos si clasifica incompleto.`;
 }
 
+function contextoCompacto(result) {
+  if (!result.domains.length) return '';
+  return `Tentare: dominios ${result.domains.join(', ')}. Skills: ${result.skills.join(', ')}. Consulta docs/agent-knowledge/INDEX.md y abre solo las secciones pertinentes de docs/agent-knowledge/sections/. Combina dominios y aplica las verificaciones de AGENTS.md según el riesgo.`;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   if (args.includes('--help')) {
@@ -135,7 +140,7 @@ async function main() {
   if (hookEvent) {
     const additionalContext = hookEvent === 'PreToolUse'
       ? (result.domains.length ? `Rutas afectadas: ${result.domains.join(', ')}; combina estas áreas con el contexto ya recuperado para la tarea.` : '')
-      : contexto(result);
+      : (args.includes('--compact') ? contextoCompacto(result) : contexto(result));
     if (!additionalContext) return;
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: hookEvent, additionalContext } }));
   } else console.log(args.includes('--json') ? JSON.stringify(result, null, 2) : contexto(result) || 'Sin dominio detectado; continúa con AGENTS.md y la evidencia del código.');

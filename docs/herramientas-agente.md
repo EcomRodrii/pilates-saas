@@ -56,3 +56,28 @@ Auditado y compilado con `cargo build --release --locked` (4 min, Rust 1.97): n�
 | `git status`, `git show`, `node --test`, `cat` | — | — | 0–24 % |
 
 Medido solo en bytes de salida de herramienta (≈ contexto), no en consumo total de tokens: no se hizo la prueba A/B de sesiones completas. El ahorro grande viene de ocultar resultados (`+414 more files [+5565 hidden]`; `ls` sin tamaños ni fechas; un hunk de 24 menos en un diff). Este repo decide cosas con `grep` («no declares nada huérfano con un grep parcial»), y un resultado recortado empuja a conclusiones falsas o a pedir `rtk recall` en turnos extra. Reabrir si: el hook se limita a comandos sin pérdida de información, o hay una A/B de sesiones completas que muestre ahorro neto sin más turnos.
+
+## Optimización de Claude Code — 13 diciembre 2026
+
+### Cambios
+- 16 agentes especializados: 1 Haiku, 11 Sonnet y 4 Opus.
+- Máximo de dos subagentes simultáneos como instrucción operativa.
+- Recuperación condicional compacta exclusiva de Claude.
+- Buscador local de memorias bajo demanda, sin servicios externos.
+- Memorias privadas conservadas fuera del repositorio.
+
+### Resultados medidos
+- Contexto permanente estimado: 54.900 a 46.600 tokens.
+- Memoria cargada: 11.500 a 3.800 tokens.
+- Índice local de memoria: reducción del 88,69 %.
+- Salida del hook de intención: reducción del 87,5 % en cinco consultas de prueba.
+- 13 pruebas de infraestructura y 8 del buscador superadas.
+
+### Limitaciones
+- No se ha demostrado el ahorro efectivo de cuota.
+- Validación autónoma del buscador pendiente por límite semanal.
+- La búsqueda es léxica, no semántica.
+- Las memorias históricas deben contrastarse con el código actual.
+- El límite de agentes no constituye una restricción del runtime.
+- Los cambios locales de plugins, MCP y memoria no forman parte del commit.
+- El comportamiento de los hooks de Codex permanece intacto.

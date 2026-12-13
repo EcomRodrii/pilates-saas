@@ -157,3 +157,80 @@ test('el hook PreToolUse entiende patch de Codex y recupera varios dominios ante
   assert.match(payload.hookSpecificOutput.additionalContext, /pagos/);
   assert.ok(Buffer.byteLength(payload.hookSpecificOutput.additionalContext) < 400, 'el hook repetido debe ser compacto');
 });
+
+
+test('los 16 agentes Claude tienen modelos, herramientas y límites explícitos', () => {
+  const groups = {
+    haiku: ['Explore'],
+    opus: ['tentare-arquitecto', 'tentare-seguridad', 'tentare-stripe', 'tentare-supabase'],
+    sonnet: [
+      'tentare-backend', 'tentare-frontend', 'tentare-ios',
+      'tentare-reservas', 'tentare-integraciones', 'tentare-qa',
+      'tentare-performance', 'tentare-refactor', 'tentare-producto',
+      'tentare-ux', 'tentare-devops',
+    ],
+  };
+
+  const writers = new Set([
+    'tentare-backend', 'tentare-frontend',
+    'tentare-ios', 'tentare-refactor',
+  ]);
+
+  for (const [model, names] of Object.entries(groups)) {
+    for (const name of names) {
+      const body = read(`.claude/agents/${name}.md`);
+      const front = body.split('---')[1] ?? '';
+
+      assert.match(front, new RegExp(`^name: ${name}$`, 'm'));
+      assert.match(front, new RegExp(`^model: ${model}$`, 'm'));
+      assert.match(front, /^effort: (low|medium|high)$/m);
+
+      const turns = Number(front.match(/^maxTurns: (\d+)$/m)?.[1]);
+      assert.ok(turns >= 1 && turns <= 35, `${name}: límite inválido`);
+
+      const tools = front.match(/^tools: (.+)$/m)?.[1]
+        .split(',').map(tool => tool.trim()) ?? [];
+
+      const expected = writers.has(name)
+        ? ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'Bash']
+        : ['Read', 'Grep', 'Glob'];
+
+      assert.deepEqual(tools.sort(), expected.sort(), `${name}: herramientas incorrectas`);
+      assert.doesNotMatch(front, /^permissionMode: bypassPermissions$/m);
+      assert.doesNotMatch(front, /^isolation:/m);
+      assert.doesNotMatch(front, /^memory:/m);
+
+      for (const skill of front.matchAll(/^  - (tentare-[\w-]+)$/gm)) {
+        assert.ok(existsSync(join(root, `.agents/skills/${skill[1]}/SKILL.md`)));
+      }
+    }
+  }
+});
+
+
+test('Claude compacta el contexto sin alterar el comportamiento de Codex', () => {
+  const input = JSON.stringify({
+    prompt: 'Revisa reservas, Stripe, webhooks y permisos RLS',
+  });
+
+  const run = (args: string[]) => JSON.parse(execFileSync(
+    process.execPath,
+    ['scripts/agent-context.mjs', '--hook-intent', ...args],
+    { cwd: root, input, encoding: 'utf8' },
+  )).hookSpecificOutput.additionalContext;
+
+  const original = run([]);
+  const compact = run(['--compact']);
+
+  assert.ok(Buffer.byteLength(compact) < Buffer.byteLength(original) * 0.5);
+
+  for (const domain of ['reservas', 'pagos', 'supabase-seguridad']) {
+    assert.ok(original.includes(domain));
+    assert.ok(compact.includes(domain));
+  }
+
+  assert.ok(compact.includes('docs/agent-knowledge/INDEX.md'));
+
+  assert.match(read('.claude/settings.json'), /--hook-intent --compact/);
+  assert.doesNotMatch(read('.codex/hooks.json'), /--compact/);
+});
