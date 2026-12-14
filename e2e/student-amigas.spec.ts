@@ -37,13 +37,14 @@ async function montar(page: Page, estadoPost = 200) {
   return enviados;
 }
 
-test('quitar a una amiga pide confirmación y manda la petición', async ({ page }) => {
+test('eliminar a una amiga pide confirmación y manda la petición', async ({ page }) => {
   const enviados = await montar(page);
   await page.goto(`/portal/${SLUG}/amigas`);
   await expect(page.getByText('En línea')).toBeVisible();
-  await page.getByRole('button', { name: 'Quitar a Marta Ruiz' }).click();
+  await page.getByRole('button', { name: 'Opciones de Marta Ruiz' }).click();
+  await page.getByRole('button', { name: 'Eliminar a Marta Ruiz' }).click();
   expect(enviados).toHaveLength(0);
-  await page.getByRole('button', { name: 'Quitar', exact: true }).click();
+  await page.getByRole('button', { name: 'Eliminar', exact: true }).click();
   await expect.poll(() => enviados.length).toBeGreaterThan(0);
   expect(enviados[0]).toMatchObject({ accion: 'quitar', id: 'comp-2' });
 });
@@ -82,6 +83,7 @@ for (const estado of [200, 500]) {
       return r.fulfill({ status: estado, json: estado === 200 ? { ok: true } : { error: 'No se ha podido enviar.' } });
     });
     await page.goto(`/portal/${SLUG}/amigas`);
+    await page.getByRole('button', { name: 'Opciones de Marta Ruiz' }).click();
     await page.getByRole('button', { name: 'Reportar a Marta Ruiz' }).click();
     expect(reportes).toHaveLength(0);
     await page.getByRole('textbox', { name: 'Qué ha pasado (opcional)' }).fill('Mensajes que no quiero');
@@ -100,7 +102,7 @@ test('Amigas propone tus reservas y permite invitar sin reservar por tu amiga', 
   await page.setViewportSize({ width: 320, height: 844 });
   const enviados = await montar(page);
   await page.goto(`/portal/${SLUG}/amigas`);
-  await expect(page.getByRole('heading', { name: 'Better Together' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Vamos juntas?' })).toBeVisible();
   await expect(page.getByText('Vais juntas · Ver mi reserva')).toBeVisible();
   await page.getByRole('button', { name: 'Invitar a una amiga', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Girl Time', exact: true })).toBeVisible();

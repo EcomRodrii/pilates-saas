@@ -43,8 +43,9 @@ const ALUMNA = 'Cliente Prueba';
 
 /** El saludo de Inicio sin nombre: el de la propietaria, que no es alumna. */
 // El saludo de Inicio desde la maqueta de oct-2026: «Hola» sin sesión, «Hola, <nombre de pila>» con ella.
-const SALUDO_SIN_NOMBRE = /^Hola$/;
-const SALUDO_ALUMNA = new RegExp(`^Hola, ${ALUMNA.split(' ')[0]}$`);
+const SALUDO = '(Hola|Buenos días|Buenas tardes|Buenas noches)';
+const SALUDO_SIN_NOMBRE = new RegExp(`^${SALUDO}$`);
+const SALUDO_ALUMNA = new RegExp(`^${SALUDO}, ${ALUMNA.split(' ')[0]}$`);
 const VISTA_PREVIA = 'iframe[title="Vista previa de la app de tus clientes"]';
 
 /**

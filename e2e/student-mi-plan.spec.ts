@@ -163,7 +163,7 @@ test.describe('Inicio · lo que tiene vive en Mi plan', () => {
       payload: (f) => { socia(f).plazasFijas = [PLAZA]; },
     });
     await abrir(page, '');
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('link', { name: 'Mi plan' })).toHaveAttribute('href', `${base}/bonos`);
     await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tu ritmo' })).toHaveCount(0);
@@ -302,7 +302,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
   test('lo que cobrará su banco no se le pide: ni en Inicio ni en Perfil', async ({ page }) => {
     await conRecibo(page, { como: 'BANCO', via: 'sepa', desde: '2026-08-20' });
     await abrir(page, '');
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 45_000 });
     // Nada que pague ella: Inicio no saca «Lo tuyo» (su bono vive en Mi plan).
     await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByTestId('lo-tuyo-pago')).toHaveCount(0);

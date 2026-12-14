@@ -4,20 +4,25 @@ import type { ReactNode } from 'react';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
 
 /** Una persona en una lista: avatar con sus iniciales, nombre, una línea y lo que se puede hacer. */
-export function FilaPersona({ nombre, sub, enLinea, derecha, children }: {
+export function FilaPersona({ nombre, sub, enLinea, derecha, children, adorno }: {
+  adorno?: { color: string | null; marco: string | null; titulo: string | null } | null;
   nombre: string; sub?: string | null; enLinea?: boolean; derecha?: ReactNode; children?: ReactNode;
 }) {
   const [primero, ...resto] = nombre.split(' ');
   return (
     <div className="fila-persona">
       <div className="fila-persona__linea">
-        <span className="fila-persona__avatar">
+        <span className="fila-persona__avatar" style={adorno?.marco ? { border: `3px solid ${adorno.marco}`, borderRadius: 999 } : undefined}>
           <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={44} />
           {enLinea && <span className="fila-persona__punto" aria-hidden />}
         </span>
         <span className="fila-persona__texto">
-          <span className="fila-persona__nombre">{nombre}</span>
-          {sub && <span className="t-meta">{sub}</span>}
+          <span className="fila-persona__nombre" style={adorno?.color ? { color: adorno.color } : undefined}>{nombre}</span>
+          {(adorno?.titulo || sub) && (
+            <span className="t-meta" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              {[adorno?.titulo, sub].filter(Boolean).join(' · ')}
+            </span>
+          )}
         </span>
         {derecha}
       </div>

@@ -81,7 +81,7 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
 
   // Con las seis cifras buenas entra sola, sin pulsar.
   await page.getByLabel('Código de 6 cifras').fill('482913');
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 30_000 });
   expect(intentos).toEqual(['111111', '482913']);
   expect(n.pedidas).toBeGreaterThan(0);
   await expect(page.locator('[data-estudio]')).toHaveCount(2);
@@ -106,7 +106,7 @@ test('«Cambiar de estudio» (?elegir=1) enseña la lista aunque solo tenga uno'
   await montar(page, { conSesion: true });
   const n = await misEstudios(page, () => ({ status: 200, body: { estudios: ESTUDIOS.slice(0, 1), nombre: 'Lucía' } }));
   await page.goto('/app?elegir=1');
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
   await expect(page).toHaveURL(/\/app\?elegir=1$/);
 });

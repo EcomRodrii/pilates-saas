@@ -9,6 +9,7 @@ import { hoyISO } from '@/lib/student/formato';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { Icono } from '@/components/student/ui/Icono';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
+import { ObjetivosPersonales } from '@/components/student/domain/ObjetivosPersonales';
 
 /**
  * «Tu progreso esta semana», copia de la maqueta (fundador, 19-oct-2026): anillo «hechas / mínimo», «N clases
@@ -73,6 +74,7 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
         </span>
         <Icono nombre="chevron-derecha" tamano={18} />
       </Link>
+      <ObjetivosPersonales studioId={studioId} />
     </section>
   );
 }

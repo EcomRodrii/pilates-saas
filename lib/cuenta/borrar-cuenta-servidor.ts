@@ -8,8 +8,8 @@ import { decidirAutoborrado, type MotivoNoBorrable } from './borrar-cuenta.ts';
 //
 // Con service-role y SOLO sobre la cuenta del JWT (quien llama pasa `userId` ya
 // verificado). Cada paso comprueba su resultado; nada se da por borrado sin
-// confirmarlo con Auth. Reintentar es seguro: los tres pasos de escritura son
-// idempotentes (quitar avisos, desvincular, borrar una cuenta que ya no existe).
+// confirmarlo con Auth. Reintentar es seguro: los pasos de escritura son
+// idempotentes (quitar avisos y amistades, desvincular, borrar una cuenta que ya no existe).
 //
 // Orden, y por qué:
 //   1. Comprobar los vínculos ANTES de escribir nada: si no se puede borrar,
@@ -19,7 +19,9 @@ import { decidirAutoborrado, type MotivoNoBorrable } from './borrar-cuenta.ts';
 //   2b. Sus «me gusta» del tablón (`post_likes.user_id`, tampoco tiene FK: se
 //      quedarían contando para siempre a nombre de nadie), y el contador de cada
 //      publicación, recontado como lo hace `toggle_like_post`.
-//   3. Desvincular sus fichas (`socios.auth_user_id = null`). La FK ya lo haría
+//   2c. Sus amistades y solicitudes (`socio_companeras`), salvo los bloqueos.
+//   3. Desvincular sus fichas (`socios.auth_user_id = null`) y apagar lo que las
+//      muestra a otras alumnas («quién va», sus clases, «en línea»). La FK ya lo haría
 //      al borrar (SET NULL), pero va explícito para no depender de esa regla: si
 //      algún día cambiara a NO ACTION, el borrado fallaría en vez de llevarse nada.
 //      Si el paso 4 falla, la cuenta queda viva y sin fichas, y reintentar termina.
@@ -40,7 +42,7 @@ import { decidirAutoborrado, type MotivoNoBorrable } from './borrar-cuenta.ts';
 export type ResultadoBorrarCuenta =
   | { ok: true }
   | { ok: false; motivo: MotivoNoBorrable | 'no_verificable'; vinculos?: string[] }
-  | { ok: false; motivo: 'fallo'; paso: 'avisos' | 'meGusta' | 'fichas' | 'cuenta' | 'confirmar'; error: string };
+  | { ok: false; motivo: 'fallo'; paso: 'avisos' | 'meGusta' | 'amistades' | 'fichas' | 'cuenta' | 'confirmar'; error: string };
 
 export async function borrarMiCuenta(
   admin: SupabaseClient,
@@ -60,7 +62,15 @@ export async function borrarMiCuenta(
   const meGusta = await quitarMeGusta(admin, userId);
   if (meGusta) return { ok: false, motivo: 'fallo', paso: 'meGusta', error: meGusta };
 
-  const fichas = await admin.from('socios').update({ auth_user_id: null }).eq('auth_user_id', userId);
+  // Antes de desvincular: después ya no se sabría cuáles eran sus fichas.
+  const amistades = await quitarAmistades(admin, userId);
+  if (amistades) return { ok: false, motivo: 'fallo', paso: 'amistades', error: amistades };
+
+  // La ficha queda en el estudio, pero sin presencia ante otras alumnas.
+  const fichas = await admin.from('socios').update({
+    auth_user_id: null, amigas_ven_mis_clases: false, visible_en_clase: false,
+    app_vista_en: null, app_conexion_oculta: true,
+  }).eq('auth_user_id', userId);
   if (fichas.error) return { ok: false, motivo: 'fallo', paso: 'fichas', error: mensajeDe(fichas.error) };
 
   const borrado = await conReintentos(async () => {
@@ -79,6 +89,17 @@ export async function borrarMiCuenta(
   } catch (e) {
     return { ok: false, motivo: 'fallo', paso: 'confirmar', error: mensajeDe(e) };
   }
+}
+
+/** Borra sus amistades y solicitudes en todos sus estudios; los bloqueos se quedan. */
+async function quitarAmistades(admin: SupabaseClient, userId: string): Promise<string | null> {
+  const { data, error } = await admin.from('socios').select('id').eq('auth_user_id', userId);
+  if (error) return mensajeDe(error);
+  const ids = ((data ?? []) as { id: string }[]).map((s) => s.id).join(',');
+  if (!ids) return null;
+  const borrado = await admin.from('socio_companeras').delete().neq('estado', 'bloqueada')
+    .or(`solicitante_id.in.(${ids}),destinataria_id.in.(${ids})`);
+  return borrado.error ? mensajeDe(borrado.error) : null;
 }
 
 /** Borra sus «me gusta» y recuenta cada publicación afectada. Devuelve el error, o `null` si fue bien. */

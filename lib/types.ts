@@ -2072,7 +2072,7 @@ export interface RewardHistory {
   creadoEn: string;
 }
 
-// REVERSION: créditos de una renovación cuyo cobro se devolvió. COMPENSACION: lo
+// REVERSION: créditos de una renovación cuyo cobro se devolvió o de una asistencia corregida. COMPENSACION: lo
 // ya gastado de esa renovación, descontado de una ganancia posterior (migr
 // 20260917010429). Los dos van en negativo.
 export type TipoTransaccion = 'GANANCIA' | 'CANJE' | 'REVERSION' | 'COMPENSACION';

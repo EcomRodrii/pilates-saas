@@ -1790,6 +1790,11 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
   // tanto para logros como para retos vigentes.
   await evaluarGamificacionServidor(admin, p.studioId, p.socioId);
 
+  if (p.estado === 'CONFIRMADA') {
+    const { avisarInvitantes } = await import('@/lib/social/invitaciones-clase-servidor');
+    await avisarInvitantes(admin, p.studioId, p.sesionId, p.socioId);
+  }
+
   // Notification Engine (server-only): la socia recibe confirmación / lista de
   // espera y la propietaria "nueva reserva". Import dinámico para no arrastrar el
   // motor (node:crypto, Inngest) al bundle de cliente de este módulo.
@@ -6939,7 +6944,9 @@ function estadoDeReserva(
   r: { estado?: string }[] | { estado?: string } | null,
 ): ClaseAsistida['estado'] {
   const bruto = Array.isArray(r) ? r[0]?.estado : r?.estado;
-  return bruto === 'CANCELADA' || bruto === 'NO_SHOW' ? bruto : 'ASISTIDA';
+  // La base dice `NO_ASISTIO`; el contrato con la app, `NO_SHOW`.
+  if (bruto === 'NO_ASISTIO') return 'NO_SHOW';
+  return bruto === 'CANCELADA' ? bruto : 'ASISTIDA';
 }
 
 export interface ClaseAsistida {
@@ -7010,7 +7017,7 @@ export async function historialAsistidasPublico(params: {
     // ⚠️ Las tres, no solo las asistidas. «Completadas» de la agenda SÍ filtra
     // a `ASISTIDA` al pintarlas: si no, una clase cancelada aparecería como
     // completada, que es exactamente lo contrario de lo que pasó.
-    .in('reservas.estado', ['ASISTIDA', 'CANCELADA', 'NO_SHOW'])
+    .in('reservas.estado', ['ASISTIDA', 'CANCELADA', 'NO_ASISTIO'])
     .lt('inicio', new Date().toISOString())
     .order('inicio', { ascending: false })
     .limit(limite);
@@ -7834,7 +7841,8 @@ async function evaluarRetosServidor(
       id: `chah-${uid()}`, studio_id: studioId, socio_id: socioId, challenge_id: reto.id,
       nombre: reto.nombre, icono: reto.icono, creado_en: now.toISOString(),
     });
-    if (histError) reportDbError('[evaluarRetosServidor] historial', histError);
+    // 23505: otra evaluación a la vez ya lo apuntó.
+    if (histError && histError.code !== '23505') reportDbError('[evaluarRetosServidor] historial', histError);
   }));
 }
 
@@ -7858,7 +7866,7 @@ export async function pagarSemanaCompletaUnica(
 // la disparó siguen adelante — perder un logro es mucho menos malo que perder
 // la plaza por culpa del logro.
 
-async function evaluarGamificacionServidor(
+export async function evaluarGamificacionServidor(
   admin: SupabaseClient, studioId: string, socioId: string,
 ): Promise<void> {
   try {
@@ -8094,7 +8102,8 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   const [{ data: sociaRow }, { data: rulesRows }, { data: actionRows }] = await Promise.all([
     admin.from('socios').select('*').eq('id', reserva.socioId).maybeSingle(),
     admin.from('reward_rules').select('*').eq('studio_id', params.studioId),
-    admin.from('reward_actions').select('*').eq('studio_id', params.studioId),
+    // Solo lo que cuenta para el tope (el mes en curso): sin filtrar, PostgREST corta la lectura.
+    admin.from('reward_actions').select('*').eq('studio_id', params.studioId).eq('trigger', 'REFERIDO_AMIGO').gte('creado_en', new Date(Date.now() - 35 * 86_400_000).toISOString()),
   ]);
   const regla = (rulesRows ?? []).map(mapRewardRule).find(r => r.trigger === 'REFERIDO_AMIGO' && r.activa) ?? null;
   const { premiar, referidorId } = decidirPremioReferido({

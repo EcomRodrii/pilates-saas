@@ -30,9 +30,13 @@ export function traducirEnlace(enlace: string | null | undefined, slug: string):
   // (`resto.startsWith('compras')` NO casa con `comprar`), así que los dos
   // únicos avisos cuyo objetivo es que la alumna vuelva a comprar salían en la
   // bandeja como texto sin enlace.
-  if (/^\/portal\/[^/]+\/(reservar|mis-reservas|bonos|comprar|pagos|notificaciones|perfil|ayuda|calendario|mensajes)(\/|\?|$)/.test(enlace)) {
+  if (/^\/portal\/[^/]+\/(reservar|mis-reservas|bonos|comprar|pagos|notificaciones|perfil|ayuda|calendario|mensajes|amigas)(\/|\?|$)/.test(enlace)) {
     return enlace;
   }
+
+  // Apertura del estudio y respuesta de plaza fija llevan a su inicio; la reserva abandonada, al horario.
+  if (/^\/portal\/[^/]+\/?$/.test(enlace)) return base;
+  if (/^\/reservar\/[^/]+\/?$/.test(enlace)) return `${base}/reservar`;
 
   const m = enlace.match(/^\/portal\/[^/]+\/(.*)$/);
   if (!m) return undefined; // ruta de staff u otra cosa: no es de esta app
