@@ -2,6 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
 import { emailDeLaPropietaria } from '@/lib/notifications/recipients';
+import { hoyEnEstudio } from '@/lib/utils';
 import { detectarBloqueo, type Bloqueo, type SenalesEstudio, type TipoBloqueo } from './motor';
 import {
   MAX_ENVIOS_POR_PASADA, decidirEnvio, resolucionDe, type CasoPrevio, type CanalRecuperacion, type EstadoRecuperacion,
@@ -35,7 +36,7 @@ export interface FilaSenales {
 
 export function senalesDeFila(f: FilaSenales, ahora: Date): SenalesEstudio {
   return {
-    hoy: ahora.toISOString().slice(0, 10), ahora: ahora.toISOString(), creadoEn: f.alta_en, altaNueva: true,
+    hoy: hoyEnEstudio(ahora), ahora: ahora.toISOString(), creadoEn: f.alta_en, altaNueva: true,
     datosBasicos: true, salas: f.tiene_sala, instructoras: f.tiene_instructora, tipos: f.tiene_tipo_clase,
     clasesProgramadas: f.tiene_clase, tarifas: f.tiene_tarifa, cobrosOnline: false, clientas: f.tiene_clientas,
     marcaPersonalizada: f.marca_personalizada, enlaceCompartido: f.enlace_compartido,
