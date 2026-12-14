@@ -9,22 +9,14 @@ import { cn, hoyEnEstudio } from '@/lib/utils';
 import { memoriaDeAprendido, recomendar, RECOMENDACIONES, type SenalesEstudio, type UsoEstudio } from '@/lib/activacion/motor';
 import { useGuiaPasoAPaso } from './use-guia-paso-a-paso';
 import { useAprendido } from './use-aprendido';
+import { IlustracionRecomendacion } from '@/components/ilustraciones/recomendaciones';
 
 // La recomendación que toca ahora (lib/activacion/motor.ts): UNA, con su beneficio, su acción directa y «Ahora no» /
 // «Más tarde». Solo la propietaria de un estudio del alta nueva con la guía hecha o en curso. Lo que no se puede medir
 // con lo que ya carga el panel queda en `null` y no dispara nada (mejor callar que recomendar a ciegas).
 // Desaparece sola cuando se hace la acción; descartar enfría (14-30 días); aplazar espera 7 días. Cada una trae su
-// imagen 3D (las de `public/ilustraciones/3d`, al estilo de las tarjetas de Shopify). Al descartarla o aplazarla sale
+// ilustración propia que dibuja lo que dice (`components/ilustraciones/recomendaciones.tsx`, al estilo de las tarjetas de Shopify). Al descartarla o aplazarla sale
 // con una transición corta y entra la siguiente que toque; cuando no queda ninguna, la tarjeta no ocupa sitio.
-const IMAGEN: Record<string, string> = {
-  'lista-espera': 'clock',
-  'politica-cancelacion': 'calendar',
-  'sustituciones': 'girl',
-  'cobros-automaticos': 'credit-card',
-  'app-sin-personalizar': 'mobile',
-  'compartir-enlace': 'chat-bubble',
-  'imagenes-clases': 'folder',
-};
 const MS_SALIDA = 220;
 export function TarjetaRecomendacion() {
   const guia = useGuiaPasoAPaso();
@@ -68,7 +60,6 @@ export function TarjetaRecomendacion() {
     setSaliendo(true);
     window.setTimeout(() => { apuntar(); setSaliendo(false); }, MS_SALIDA);
   }
-  const imagen = IMAGEN[rec.id];
   return (
     <section
       key={rec.id}
@@ -77,18 +68,12 @@ export function TarjetaRecomendacion() {
       data-activacion-recomendacion={rec.id}
       data-saliendo={saliendo ? '' : undefined}
       className={cn(
-        'flex overflow-hidden rounded-[20px] bg-card shadow-t-card ring-1 ring-border transition-all duration-200',
+        'flex items-center overflow-hidden rounded-[20px] bg-card shadow-t-card ring-1 ring-border transition-all duration-200',
         'motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 motion-safe:duration-500',
         saliendo && 'pointer-events-none translate-y-1 opacity-0',
       )}
     >
-      {imagen && (
-        <div aria-hidden className="hidden w-[132px] shrink-0 items-center justify-center bg-[#f1f2f3] sm:flex sm:w-[168px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={`/ilustraciones/3d/${imagen}.webp`} alt="" width={140} height={140} loading="lazy" decoding="async"
-            className="size-[104px] object-contain motion-safe:animate-[lp-floatY_5s_ease-in-out_infinite] sm:size-[128px]" />
-        </div>
-      )}
+      <div className="hidden shrink-0 p-[7px] sm:block sm:w-[300px]"><IlustracionRecomendacion id={rec.id} /></div>
       <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-start gap-3">
           <div className="min-w-0 flex-1">
