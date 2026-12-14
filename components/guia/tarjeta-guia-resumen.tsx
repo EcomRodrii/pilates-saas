@@ -5,7 +5,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, Flag, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronUp, Flag } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hrefPaso, RUTA_GUIA } from '@/lib/guia/ruta-puesta-en-marcha';
 import { BOTON_DESTACADO, Baldosa, fondoTenido } from '@/components/dashboard/vivo';
@@ -17,40 +17,62 @@ import { BarraTramos, ICONOS_PASO, TONO_PASO } from './guia-paso-a-paso-vista';
 export function TarjetaGuiaResumen({ siempre = false }: { siempre?: boolean } = {}) {
   const { studio, updateStudio } = useStudio();
   const { ruta, ocultada, saltar } = useGuiaPasoAPaso();
-  const [ocultando, setOcultando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
   const [fallo, setFallo] = useState(false);
-  // La hora de entrar, una vez: el render no puede leer el reloj (react-hooks/purity).
-  const [alMontar] = useState(() => Date.now());
-  if (!studio || !ruta || (ocultada && !siempre)) return null;
+  if (!studio || !ruta) return null;
 
-  async function ocultar() {
-    if (ocultando) return;
-    setOcultando(true);
+  // Minimizar y recuperar: la guía NO se descarta nunca. `onboardingDescartadoEn` (del estudio, vale en
+  // cualquier dispositivo) solo dice «la tengo plegada»; recuperarla lo borra. El progreso no se toca.
+  const minimizada = ocultada && !siempre;
+  async function plegar(plegada: boolean) {
+    if (guardando) return;
+    setGuardando(true);
     setFallo(false);
-    const res = await Promise.resolve(updateStudio({ onboardingDescartadoEn: new Date().toISOString() })).catch(() => ({ ok: false }));
+    const res = await Promise.resolve(updateStudio({ onboardingDescartadoEn: plegada ? new Date().toISOString() : null })).catch(() => ({ ok: false }));
     if ((res as { ok?: boolean } | undefined)?.ok === false) setFallo(true);
-    setOcultando(false);
+    setGuardando(false);
   }
-  const botonOcultar = (
-    <button type="button" onClick={ocultar} disabled={ocultando} aria-label="Ocultar la guía"
+  const botonPlegar = (
+    <button type="button" onClick={() => plegar(!minimizada)} disabled={guardando}
+      aria-expanded={!minimizada} aria-controls="guia-resumen-cuerpo"
+      aria-label={minimizada ? 'Mostrar la guía' : 'Minimizar la guía'}
       className="-m-1.5 flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50">
-      <X size={16} />
+      {minimizada ? <ChevronDown size={16} aria-hidden /> : <ChevronUp size={16} aria-hidden />}
     </button>
   );
-  const error = fallo && <p role="alert" className="mt-2 text-[12px] text-destructive">No se ha podido ocultar. Inténtalo otra vez.</p>;
+  const error = fallo && <p role="alert" className="mt-2 text-[12px] text-destructive">No se ha podido guardar. Inténtalo otra vez.</p>;
+
+  if (minimizada) {
+    return (
+      <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-minimizada="" className="rounded-t-card border px-5 py-3 shadow-t-card">
+        <div className="flex items-center gap-3">
+          <Baldosa tono={ruta.terminada ? 'verde' : 'magenta'} Icono={ruta.terminada ? Check : Flag} tamano="sm" />
+          <h2 id="guia-resumen-titulo" className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
+            Guía de configuración <span className="font-normal text-muted-foreground">· {ruta.hechos} de {ruta.total}</span>
+          </h2>
+          {botonPlegar}
+        </div>
+        {error}
+      </section>
+    );
+  }
 
   if (ruta.terminada) {
-    const dias = studio.creadoEn ? (alMontar - Date.parse(studio.creadoEn)) / 86_400_000 : Infinity;
-    if (!(dias <= 30)) return null;
     return (
       <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-terminada="" className="rounded-t-card border p-5 shadow-t-card sm:p-6" style={fondoTenido('verde', 18)}>
         <div className="flex items-start gap-3">
           <Baldosa tono="verde" Icono={Check} tamano="sm" />
           <div className="min-w-0 flex-1">
-            <h2 id="guia-resumen-titulo" className="text-[16px] font-semibold leading-tight text-foreground">Tu estudio está en marcha</h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">Has hecho lo esencial y ya recibes reservas.</p>
+            <h2 id="guia-resumen-titulo" className="text-[16px] font-semibold leading-tight text-foreground">Tu estudio está preparado para operar</h2>
+            <p className="mt-0.5 text-[13px] text-muted-foreground">{ruta.hechos} de {ruta.total} hechos. Aquí tienes la guía cuando quieras repasarla.</p>
           </div>
-          {botonOcultar}
+          {botonPlegar}
+        </div>
+        <div id="guia-resumen-cuerpo" className="mt-3">
+          <div className="mt-1"><BarraTramos ruta={ruta} actual="" /></div>
+          <Link href={RUTA_GUIA} className="zona-tactil mt-2 inline-flex rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[color:var(--t-text-link)] hover:bg-muted">
+            Repasar los {ruta.pasos.length} pasos
+          </Link>
         </div>
         {error}
       </section>
@@ -79,9 +101,9 @@ export function TarjetaGuiaResumen({ siempre = false }: { siempre?: boolean } = 
           </h2>
           <p className="mt-0.5 text-[13px] text-muted-foreground">Te llevamos por todo, paso a paso. Se marca solo cuando lo haces.</p>
         </div>
-        {botonOcultar}
+        {botonPlegar}
       </div>
-      <div className="mt-4 flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
+      <div id="guia-resumen-cuerpo" className="mt-4 flex items-baseline justify-between gap-3 text-[13px] text-muted-foreground">
         <b className="text-[15px] font-semibold text-foreground" data-testid="paso-de-cinco">{ruta.etiqueta}</b>
         <span>{ruta.hechos} de {ruta.total} hechos</span>
       </div>

@@ -315,7 +315,9 @@ function ElegirInicio() {
   if (shell !== true || pideResumen) return <Dashboard />;
   // Mientras no se sabe, nada: pintar el resumen y cambiarlo un instante después es el parpadeo que ya se quitó.
   if ((puede && disponible === null) || guia.activo === null) return null;
-  const enPuestaEnMarcha = guia.activo && puedeVer(rol, '/primeros-pasos') && !guia.ruta?.terminada;
+  // 14-dic-2026: la guía NO cede el Inicio al chat al llegar al 100 % (decisión de la fundadora; sustituye ese
+  // cambio de la del 25-nov-2026 solo para los estudios con guía). Tenti sigue en /asistente, ⌘J y la barra.
+  const enPuestaEnMarcha = guia.activo && puedeVer(rol, '/primeros-pasos');
   if (!puerta || enPuestaEnMarcha) return <Dashboard />;
   return <InicioTenti />;
 }
