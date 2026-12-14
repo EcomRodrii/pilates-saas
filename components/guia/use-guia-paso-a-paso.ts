@@ -102,6 +102,10 @@ export function useGuiaPasoAPaso(): GuiaPasoAPaso {
     const hecho = new Map(calcularOnboarding(datos).categorias.flatMap(c => c.pasos).map(p => [p.id, p.done]));
     const e = base.estado;
     return rutaPuestaEnMarcha({
+      // Hitos de arranque: existen de verdad si estás dentro con tu estudio y tiene nombre y dirección.
+      cuenta: true,
+      estudioCreado: !!studio.id,
+      datosBasicos: !!studio.nombre?.trim() && !!studio.direccion?.trim(),
       // Los datos que ya sabe el panel: nada se marca por un clic.
       estudio: hecho.get('estudio') === true,
       salas: hecho.get('salas') === true,
