@@ -90,6 +90,7 @@ const POR_EVENTO: Record<string, TipoAviso> = {
   'clase_fija.termina_pronto': 'estudio',
   'amiga.solicitud': 'estudio',
   'amiga.avisa_clase': 'estudio',
+  'amiga.responde': 'estudio',
 };
 
 /** Los eventos nombrados aquí. Lo usa el guardia de `tipo-aviso.test.ts`. */

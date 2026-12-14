@@ -5,11 +5,12 @@ import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { rachaUnicaEncendida } from '@/lib/interruptor-por-estudio';
-import { pagarSemanaCompletaUnica } from '@/lib/db/supabase-data-admin';
+import { evaluarGamificacionServidor, pagarSemanaCompletaUnica } from '@/lib/db/supabase-data-admin';
 
 export const dynamic = 'force-dynamic';
 
-// «Semana completa» al pasar lista desde el PANEL (racha única, PR 3.3-B).
+// Recompensas al pasar lista desde el PANEL: logros, retos y objetivo siempre;
+// «semana completa» según la racha única (PR 3.3-B).
 //
 // Antes el navegador calculaba la racha y pedía el crédito; ahora lo decide el servidor con la MISMA
 // función que la app de la alumna y el motor de logros. El navegador solo avisa «he marcado esta
@@ -34,8 +35,7 @@ export async function POST(req: NextRequest) {
   const reservaId = typeof body?.reservaId === 'string' ? body.reservaId : '';
   if (!reservaId) return NextResponse.json({ error: 'Falta la reserva' }, { status: 400 });
 
-  if (!rachaUnicaEncendida(sesion.studioId)) return NextResponse.json({ unica: false });
-
+  const unica = rachaUnicaEncendida(sesion.studioId);
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
@@ -46,6 +46,9 @@ export async function POST(req: NextRequest) {
     if (!data || !socioId || (data as { estado: string }).estado !== 'ASISTIDA') {
       return NextResponse.json({ error: 'No encontramos esa asistencia.' }, { status: 404 });
     }
+    // Logros, retos y objetivo de esa asistencia, con el mismo motor que la app de la alumna.
+    await evaluarGamificacionServidor(admin, sesion.studioId, socioId);
+    if (!unica) return NextResponse.json({ unica: false });
     const completa = await pagarSemanaCompletaUnica(admin, sesion.studioId, socioId);
     return NextResponse.json({ unica: true, completa });
   } catch (err) {

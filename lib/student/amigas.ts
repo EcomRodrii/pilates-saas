@@ -2,6 +2,9 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { LATIDO_MS, type Conexion } from '@/lib/student/amigas-reglas';
+import type { Invitacion } from '@/lib/social/invitaciones-clase';
+
+export type { Invitacion };
 
 // «Amigas» en el navegador: leer y pedir al servidor, sin decidir nada aquí.
 
@@ -10,7 +13,7 @@ export interface Amiga { id: string; socioId: string; nombre: string; conexion: 
 export interface MisAjustes { verMisClases: boolean; salirEnQuienVa: boolean; mostrarConexion: boolean }
 export type Amigas =
   | { activo: false }
-  | { activo: true; yo: MisAjustes; codigo: string; miNombreUsuario: string | null; misClases?: ClaseDeAmiga[]; solicitudes: { id: string; nombre: string }[]; enviadas: { id: string; nombre: string }[]; amigas: Amiga[] };
+  | { activo: true; yo: MisAjustes; codigo: string; miNombreUsuario: string | null; misClases?: ClaseDeAmiga[]; invitaciones?: Invitacion[]; solicitudes: { id: string; nombre: string }[]; enviadas: { id: string; nombre: string }[]; amigas: Amiga[] };
 
 export interface QuienVa { activo: boolean; companeras: { socioId: string; nombre: string; amiga: boolean }[]; otrasSinNombre: number }
 
@@ -65,6 +68,7 @@ export const guardarAjustes = (studioId: string, cambios: Partial<MisAjustes>) =
 export const quitarAmiga = (studioId: string, id: string) => enviar(RUTA, { studioId, accion: 'quitar', id });
 export const pedirPorEnlace = (studioId: string, codigo: string) => enviar(RUTA, { studioId, accion: 'enlace', codigo });
 export const avisarAmiga = (studioId: string, amigaSocioId: string, sesionId: string) => enviar(RUTA, { studioId, accion: 'avisar', amigaSocioId, sesionId });
+export const noPuedoIr = (studioId: string, id: string) => enviar(RUTA, { studioId, accion: 'no_puedo', id });
 export const aceptarAmiga = (studioId: string, id: string) => enviar(`/api/public/social/companeras/${encodeURIComponent(id)}/aceptar`, { studioId });
 export const pedirAmistad = (studioId: string, destinatariaSocioId: string) => enviar('/api/public/social/companeras', { studioId, destinatariaSocioId });
 

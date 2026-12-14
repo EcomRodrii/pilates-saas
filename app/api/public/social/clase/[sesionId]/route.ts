@@ -74,7 +74,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const [{ data: sociosData, error: errorSocios }, { data: relacionesData, error: errorRelaciones }] = await Promise.all([
     admin
       .from('socios')
-      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, amigas_suspendidas_en')
+      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, amigas_suspendidas_en, auth_user_id')
       .eq('studio_id', studioId)
       .in('id', otrasSocioIds),
     admin
@@ -94,7 +94,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const amigas = conmigo('aceptada');
   const bloqueadas = conmigo('bloqueada');
 
-  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null; amigas_suspendidas_en?: string | null })[];
+  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null; amigas_suspendidas_en?: string | null; auth_user_id?: string | null })[];
 
   const companeras: Array<{ socioId: string; nombre: string; amiga: boolean }> = [];
   let otrasSinNombre = 0;
@@ -104,7 +104,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     if (!socio) continue; // fila huérfana (socia borrada), no cuenta ni con nombre ni sin él.
     const visible = nombreEnClase({
       nombre: socio.nombre, apellidos: socio.apellidos,
-      amiga: amigas.has(otraId), bloqueada: bloqueadas.has(otraId) || Boolean(socio.amigas_suspendidas_en),
+      amiga: amigas.has(otraId), // Sin cuenta (borrada) cuenta como asistente, pero sin nombre.
+      bloqueada: bloqueadas.has(otraId) || Boolean(socio.amigas_suspendidas_en) || !socio.auth_user_id,
       amigasVenMisClases: socio.amigas_ven_mis_clases === true,
       visibleEnClase: socio.visible_en_clase === true,
     });
