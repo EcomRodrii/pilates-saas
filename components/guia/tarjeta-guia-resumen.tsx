@@ -5,10 +5,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Check, ChevronDown, ChevronUp, Flag } from 'lucide-react';
+import { ArrowRight, ChevronDown, ChevronUp, Flag } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hrefPaso, RUTA_GUIA } from '@/lib/guia/ruta-puesta-en-marcha';
-import { BOTON_DESTACADO, Baldosa, fondoTenido } from '@/components/dashboard/vivo';
+import { BOTON_DESTACADO, Baldosa } from '@/components/dashboard/vivo';
 import { cn } from '@/lib/utils';
 import { useGuiaPasoAPaso } from './use-guia-paso-a-paso';
 import { BarraTramos, ICONOS_PASO, TONO_PASO } from './guia-paso-a-paso-vista';
