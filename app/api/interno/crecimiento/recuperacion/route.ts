@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
 
   const [activo, casos, pausas] = await Promise.all([
     interruptorGlobal(db),
-    db.from('recuperaciones').select('id, studio_id, tipo_bloqueo, canal, estado, tarea, motivo, horas_sin_actividad, ultima_pantalla, error, creado_en, enviado_en, entregado_en, resuelto_en, resolucion, gestion, aplazada_hasta')
+    db.from('recuperacion_casos').select('id, studio_id, tipo_bloqueo, canal, estado, tarea, motivo, horas_sin_actividad, ultima_pantalla, error, creado_en, enviado_en, entregado_en, resuelto_en, resolucion, gestion, aplazada_hasta')
       .order('creado_en', { ascending: false }).limit(300),
     db.from('recuperacion_pausas').select('studio_id'),
   ]);
@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
   }
 
   const hasta = a.gestion === 'aplazada' ? masDias(hoyEnEstudio(), a.dias ?? 7) : null;
-  const { data, error } = await db.from('recuperaciones').update({
+  const { data, error } = await db.from('recuperacion_casos').update({
     gestion: a.gestion, aplazada_hasta: hasta, gestion_en: new Date().toISOString(), gestion_por: g.admin.userId,
     ...(a.gestion === 'cerrada' ? { resuelto_en: new Date().toISOString(), resolucion: 'manual' } : {}),
   }).eq('id', a.id).select('id, studio_id').maybeSingle();

@@ -83,7 +83,7 @@ test('la migración: lista de bloqueos igual a la de TypeScript, tablas cerradas
   const sql = readFileSync(`supabase/migrations/${f}`, 'utf8');
   const lista = [...(sql.match(/tipo_bloqueo in \(([^)]*)\)/)?.[1].matchAll(/'([a-z_]+)'/g) ?? [])].map(m => m[1]);
   assert.deepEqual(lista, [...TIPOS_BLOQUEO]);
-  for (const t of ['recuperaciones', 'recuperacion_pausas']) {
+  for (const t of ['recuperacion_casos', 'recuperacion_pausas']) {
     assert.match(sql, new RegExp(`alter table public\\.${t} enable row level security`));
     assert.match(sql, new RegExp(`create policy exige_doble_factor on public\\.${t} as restrictive`));
   }

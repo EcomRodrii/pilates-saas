@@ -4769,6 +4769,53 @@ export interface RowNombresUsuarioRevision {
   cambio_gratuito: boolean;
 }
 
+export interface RowActivacionEventos {
+  studio_id: string;
+  usuario_id: string;
+  tipo: string;
+  clave: string;
+  dia: string;
+  ocurrido_en: string;
+}
+
+export interface RowActivacionAprendizaje {
+  studio_id: string;
+  usuario_id: string;
+  clave: string;
+  estado: string;
+  hasta: string | null;
+  actualizado_en: string;
+}
+
+export interface RowRecuperacionCasos {
+  id: string;
+  studio_id: string;
+  tipo_bloqueo: string;
+  canal: string;
+  estado: string;
+  tarea: string;
+  motivo: string;
+  horas_sin_actividad: number;
+  ultima_pantalla: string | null;
+  mensaje_id: string | null;
+  error: string | null;
+  creado_en: string;
+  enviado_en: string | null;
+  entregado_en: string | null;
+  resuelto_en: string | null;
+  resolucion: string | null;
+  gestion: string | null;
+  aplazada_hasta: string | null;
+  gestion_en: string | null;
+  gestion_por: string | null;
+}
+
+export interface RowRecuperacionPausas {
+  studio_id: string;
+  creado_en: string;
+  por: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13180,6 +13227,100 @@ export type NombresUsuarioRevisionUpdate = {
   cambio_gratuito?: boolean | null;
 }
 
+export type ActivacionEventosInsert = {
+  studio_id?: string | null;
+  usuario_id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  dia?: string | null;
+  ocurrido_en?: string | null;
+}
+
+export type ActivacionEventosUpdate = {
+  studio_id?: string | null;
+  usuario_id?: string | null;
+  tipo?: string | null;
+  clave?: string | null;
+  dia?: string | null;
+  ocurrido_en?: string | null;
+}
+
+export type ActivacionAprendizajeInsert = {
+  studio_id?: string | null;
+  usuario_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  hasta?: string | null | null;
+  actualizado_en?: string | null;
+}
+
+export type ActivacionAprendizajeUpdate = {
+  studio_id?: string | null;
+  usuario_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  hasta?: string | null | null;
+  actualizado_en?: string | null;
+}
+
+export type RecuperacionCasosInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo_bloqueo?: string | null;
+  canal?: string | null;
+  estado?: string | null;
+  tarea?: string | null;
+  motivo?: string | null;
+  horas_sin_actividad?: number | null;
+  ultima_pantalla?: string | null | null;
+  mensaje_id?: string | null | null;
+  error?: string | null | null;
+  creado_en?: string | null;
+  enviado_en?: string | null | null;
+  entregado_en?: string | null | null;
+  resuelto_en?: string | null | null;
+  resolucion?: string | null | null;
+  gestion?: string | null | null;
+  aplazada_hasta?: string | null | null;
+  gestion_en?: string | null | null;
+  gestion_por?: string | null | null;
+}
+
+export type RecuperacionCasosUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo_bloqueo?: string | null;
+  canal?: string | null;
+  estado?: string | null;
+  tarea?: string | null;
+  motivo?: string | null;
+  horas_sin_actividad?: number | null;
+  ultima_pantalla?: string | null | null;
+  mensaje_id?: string | null | null;
+  error?: string | null | null;
+  creado_en?: string | null;
+  enviado_en?: string | null | null;
+  entregado_en?: string | null | null;
+  resuelto_en?: string | null | null;
+  resolucion?: string | null | null;
+  gestion?: string | null | null;
+  aplazada_hasta?: string | null | null;
+  gestion_en?: string | null | null;
+  gestion_por?: string | null | null;
+}
+
+export type RecuperacionPausasInsert = {
+  studio_id?: string | null;
+  creado_en?: string | null;
+  por?: string | null | null;
+}
+
+export type RecuperacionPausasUpdate = {
+  studio_id?: string | null;
+  creado_en?: string | null;
+  por?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14672,6 +14813,26 @@ export type Database = {
         Row: RowNombresUsuarioRevision;
         Insert: NombresUsuarioRevisionInsert;
         Update: NombresUsuarioRevisionUpdate;
+      };
+      activacion_eventos: {
+        Row: RowActivacionEventos;
+        Insert: ActivacionEventosInsert;
+        Update: ActivacionEventosUpdate;
+      };
+      activacion_aprendizaje: {
+        Row: RowActivacionAprendizaje;
+        Insert: ActivacionAprendizajeInsert;
+        Update: ActivacionAprendizajeUpdate;
+      };
+      recuperacion_casos: {
+        Row: RowRecuperacionCasos;
+        Insert: RecuperacionCasosInsert;
+        Update: RecuperacionCasosUpdate;
+      };
+      recuperacion_pausas: {
+        Row: RowRecuperacionPausas;
+        Insert: RecuperacionPausasInsert;
+        Update: RecuperacionPausasUpdate;
       };
     };
   };

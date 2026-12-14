@@ -3,7 +3,7 @@
 -- Un estudio del alta nueva con una tarea clave pendiente y 24 h sin actuar recibe UN correo contextual
 -- (lib/activacion/recuperacion-servidor.ts, colgado del cron horario `notif-trial`: sin cron nuevo).
 --
--- · `recuperaciones`: el caso y su historial de comunicación. UNA fila por estudio, tipo de bloqueo y canal:
+-- · `recuperacion_casos`: el caso y su historial de comunicación. UNA fila por estudio, tipo de bloqueo y canal:
 --   el mismo mensaje no se repite nunca (la clave única es la reclamación ANTES de enviar: dos pasadas a la vez
 --   no mandan dos correos). Estados: pendiente → enviado → entregado | fallido; o cancelado. `resuelto_en`
 --   dice cuándo volvió la persona o resolvió la tarea. Sin cuerpo del correo ni datos personales.
@@ -14,7 +14,7 @@
 --   reales (clase, reserva, clienta, hitos del embudo), nunca una visita (`panel_abierto`).
 --
 -- Solo service_role. Aditiva, sin datos que migrar.
-create table if not exists public.recuperaciones (
+create table if not exists public.recuperacion_casos (
   id uuid primary key default gen_random_uuid(),
   studio_id text not null references public.studios(id) on delete cascade,
   tipo_bloqueo text not null check (tipo_bloqueo in ('sin_primera_clase', 'sin_bases', 'sin_tarifas', 'app_sin_publicar', 'sin_reservas')),
@@ -40,8 +40,8 @@ create table if not exists public.recuperaciones (
   unique (studio_id, tipo_bloqueo, canal),
   check ((gestion = 'aplazada') = (aplazada_hasta is not null))
 );
-create index if not exists recuperaciones_estudio_idx on public.recuperaciones (studio_id, creado_en desc);
-create index if not exists recuperaciones_mensaje_idx on public.recuperaciones (mensaje_id) where mensaje_id is not null;
+create index if not exists recuperacion_casos_estudio_idx on public.recuperacion_casos (studio_id, creado_en desc);
+create index if not exists recuperacion_casos_mensaje_idx on public.recuperacion_casos (mensaje_id) where mensaje_id is not null;
 
 create table if not exists public.recuperacion_pausas (
   studio_id text primary key references public.studios(id) on delete cascade,
@@ -49,11 +49,11 @@ create table if not exists public.recuperacion_pausas (
   por uuid
 );
 
-alter table public.recuperaciones enable row level security;
+alter table public.recuperacion_casos enable row level security;
 alter table public.recuperacion_pausas enable row level security;
-revoke all on public.recuperaciones, public.recuperacion_pausas from public, anon, authenticated;
-grant select, insert, update, delete on public.recuperaciones, public.recuperacion_pausas to service_role;
-create policy exige_doble_factor on public.recuperaciones as restrictive for all to authenticated
+revoke all on public.recuperacion_casos, public.recuperacion_pausas from public, anon, authenticated;
+grant select, insert, update, delete on public.recuperacion_casos, public.recuperacion_pausas to service_role;
+create policy exige_doble_factor on public.recuperacion_casos as restrictive for all to authenticated
   using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 create policy exige_doble_factor on public.recuperacion_pausas as restrictive for all to authenticated
   using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));

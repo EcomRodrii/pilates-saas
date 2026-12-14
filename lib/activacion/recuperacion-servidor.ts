@@ -71,9 +71,9 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
   const porEstudio = new Map((filas as FilaSenales[] ?? []).map(f => [f.studio_id, f]));
   r.estudios = porEstudio.size;
 
-  const { data: casosBd, error: eCasos } = await admin.from('recuperaciones').select('id, studio_id, tipo_bloqueo, canal, estado, creado_en, enviado_en, resuelto_en, gestion, aplazada_hasta')
+  const { data: casosBd, error: eCasos } = await admin.from('recuperacion_casos').select('id, studio_id, tipo_bloqueo, canal, estado, creado_en, enviado_en, resuelto_en, gestion, aplazada_hasta')
     .order('creado_en', { ascending: false }).limit(5000);
-  if (eCasos) throw new Error(`recuperaciones: ${eCasos.message}`);
+  if (eCasos) throw new Error(`recuperacion_casos: ${eCasos.message}`);
   const casos = casosBd ?? [];
 
   // 1. Cerrar lo resuelto.
@@ -91,7 +91,7 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
       if (!res) continue;
       const cambios: Record<string, unknown> = { resuelto_en: ahora.toISOString(), resolucion: res };
       if (c.estado === 'pendiente') cambios.estado = 'cancelado';
-      const { error: e } = await admin.from('recuperaciones').update(cambios).eq('id', c.id).is('resuelto_en', null);
+      const { error: e } = await admin.from('recuperacion_casos').update(cambios).eq('id', c.id).is('resuelto_en', null);
       if (!e) { r.resueltos++; c.resuelto_en = ahora.toISOString(); }
     }
   }
@@ -118,7 +118,7 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
     if (!opciones.enviar) { r.simulados++; continue; }
 
     // Reclamar ANTES de enviar.
-    const { data: reclamo, error: eRec } = await admin.from('recuperaciones').insert({
+    const { data: reclamo, error: eRec } = await admin.from('recuperacion_casos').insert({
       studio_id: f.studio_id, tipo_bloqueo: bloqueo.tipo, canal: 'email', tarea: bloqueo.tarea, motivo: bloqueo.motivo,
       horas_sin_actividad: bloqueo.horasSinActividad, ultima_pantalla: f.ultima_pantalla,
     }).select('id').single();
@@ -130,19 +130,19 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
     const ahora2 = new Date();
     const b2 = fresca ? detectarBloqueo(senalesDeFila(fresca, ahora2)) : null;
     if (!b2 || b2.tipo !== bloqueo.tipo) {
-      await admin.from('recuperaciones').update({ estado: 'cancelado', resuelto_en: ahora2.toISOString(), resolucion: 'volvio' }).eq('id', reclamo.id);
+      await admin.from('recuperacion_casos').update({ estado: 'cancelado', resuelto_en: ahora2.toISOString(), resolucion: 'volvio' }).eq('id', reclamo.id);
       continue;
     }
 
     const env = await opciones.enviar({ to: email, estudioNombre: f.nombre ?? 'tu estudio', tipo: bloqueo.tipo, href: bloqueo.href });
     if (env.ok) {
-      await admin.from('recuperaciones').update({ estado: 'enviado', enviado_en: new Date().toISOString(), mensaje_id: env.id ?? null }).eq('id', reclamo.id);
+      await admin.from('recuperacion_casos').update({ estado: 'enviado', enviado_en: new Date().toISOString(), mensaje_id: env.id ?? null }).eq('id', reclamo.id);
       r.enviados++;
       continue;
     }
-    if (env.skipped) { await admin.from('recuperaciones').delete().eq('id', reclamo.id); break; } // Resend sin configurar: sin rastro
+    if (env.skipped) { await admin.from('recuperacion_casos').delete().eq('id', reclamo.id); break; } // Resend sin configurar: sin rastro
     r.fallidos++;
-    await admin.from('recuperaciones').update({ estado: 'fallido', error: (env.error ?? 'No salió').slice(0, 200) }).eq('id', reclamo.id);
+    await admin.from('recuperacion_casos').update({ estado: 'fallido', error: (env.error ?? 'No salió').slice(0, 200) }).eq('id', reclamo.id);
     Sentry.captureMessage('[recuperacion] el correo no salió', { level: 'warning', tags: { area: 'activacion' }, extra: { studioId: f.studio_id } });
     break; // si Resend falla, insistir con el siguiente solo repite el fallo
   }
@@ -153,6 +153,6 @@ export async function recuperarEstudios(admin: Admin, opciones: { enviar: Enviar
 export async function apuntarEntrega(admin: Admin, mensajeId: string, estado: 'entregado' | 'fallido'): Promise<void> {
   try {
     const cambios = estado === 'entregado' ? { estado, entregado_en: new Date().toISOString() } : { estado, error: 'Rebotó o fue marcado como spam' };
-    await admin.from('recuperaciones').update(cambios).eq('mensaje_id', mensajeId).in('estado', ['enviado', 'entregado']);
+    await admin.from('recuperacion_casos').update(cambios).eq('mensaje_id', mensajeId).in('estado', ['enviado', 'entregado']);
   } catch (err) { Sentry.captureException(err); }
 }
