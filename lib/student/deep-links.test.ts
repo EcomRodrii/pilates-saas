@@ -113,3 +113,10 @@ test('mensajes ya tiene pantalla propia, con hilo concreto si lleva cola', () =>
   assert.equal(destinoPortalViejo(['mensajes']), '/mensajes');
   assert.equal(destinoPortalViejo(['mensajes', 'm-1']), '/mensajes/m-1');
 });
+
+test('los avisos de Amigas, del estudio y de reserva abandonada no se quedan sin destino', () => {
+  const b = `/portal/${SLUG}`;
+  assert.equal(traducirEnlace(`${b}/amigas`, SLUG), `${b}/amigas`);
+  assert.equal(traducirEnlace(b, SLUG), b);
+  assert.equal(traducirEnlace(`/reservar/${SLUG}`, SLUG), `${b}/reservar`);
+});

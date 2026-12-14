@@ -144,6 +144,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   challenge_history: { accion: 'BORRAR', detalle: 'Retos conseguidos.' },
   reto_participaciones: { accion: 'BORRAR', detalle: 'Participación en retos.' },
   socio_companeras: { accion: 'BORRAR', detalle: 'Relaciones con otras socias (solicitante, destinataria o bloqueo).' },
+  invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 
   // ── Operativa ──────────────────────────────────────────────────────────────
   plazas_fijas: { accion: 'BORRAR', detalle: 'Clase fija: si no, el cron la seguiría materializando.' },

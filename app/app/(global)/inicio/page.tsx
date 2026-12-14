@@ -11,6 +11,8 @@ import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { fondo } from '@/components/app-global/foto';
 import { Novedades } from '@/components/app-global/Novedades';
+import { saludoDe } from '@/lib/student/saludo';
+import { useAhoraMs } from '@/lib/student/use-ahora';
 
 const dia = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', timeZone: TZ_ESTUDIO });
 const cuandoEs = (iso: string) => {
@@ -21,10 +23,11 @@ const recordar = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_EST
 
 export default function InicioGlobal() {
   const { cuenta, reintentar } = useCuentaGlobal();
+  const ahoraMs = useAhoraMs();
   const estado = cuenta === null ? 'cargando' : cuenta === 'error' ? 'error' : 'listo';
   const nombre = cuenta && cuenta !== 'error' ? cuenta.nombre : null;
   return (
-    <Marco titulo={nombre ? `Hola, ${nombre}` : 'Inicio'} activa="inicio" estado={estado} reintentar={reintentar}>
+    <Marco titulo={nombre ? saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombre) : 'Inicio'} activa="inicio" estado={estado} reintentar={reintentar}>
       {estado === 'listo' && <Contenido cuenta={cuenta as CuentaGlobal} />}
     </Marco>
   );

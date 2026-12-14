@@ -90,6 +90,8 @@ export async function POST(req: NextRequest) {
     .select('id, visible_en_clase, amigas_suspendidas_en')
     .eq('id', destinatariaId)
     .eq('studio_id', body.studioId)
+    .is('borrado_en', null)
+    .not('auth_user_id', 'is', null)
     .maybeSingle();
   if (errorDestinataria) {
     return errorInterno('public/social/companeras:POST', errorDestinataria, 'No se ha podido enviar la solicitud.');
@@ -202,7 +204,7 @@ export async function GET(req: NextRequest) {
     filas.map(f => (f.solicitante_id === socioId ? f.destinataria_id : f.solicitante_id)),
   ));
   const { data: otrasPartes } = otrasPartesIds.length > 0
-    ? await admin.from('socios').select('id, nombre, apellidos, visible_en_clase').eq('studio_id', studioId).is('amigas_suspendidas_en', null).in('id', otrasPartesIds)
+    ? await admin.from('socios').select('id, nombre, apellidos, visible_en_clase').eq('studio_id', studioId).is('amigas_suspendidas_en', null).not('auth_user_id', 'is', null).in('id', otrasPartesIds)
     : { data: [] as { id: string; nombre: string; apellidos: string | null; visible_en_clase: boolean | null }[] };
   const sociaPorId = new Map((otrasPartes ?? []).map(s => [s.id as string, s]));
 

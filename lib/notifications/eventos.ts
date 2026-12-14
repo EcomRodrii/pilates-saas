@@ -49,6 +49,7 @@ export const EVENTOS = {
   // Amigas en la app de la alumna: quien pide serlo y quien avisa de una clase.
   AMIGA_SOLICITUD: 'amiga.solicitud',
   AMIGA_AVISA_CLASE: 'amiga.avisa_clase',
+  AMIGA_RESPONDE: 'amiga.responde',
   // I-3 (auditoría 19-ago): checkout embebido — el pago se confirmó y el
   // plan ya se entregó, pero la clase concreta que la socia intentaba
   // reservar no se pudo confirmar (aforo lleno/cancelada entre crear el

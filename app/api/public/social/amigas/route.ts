@@ -6,7 +6,9 @@ import { AMIGAS_APAGADAS, amigasActivas, nombreUsuarioDe, sesionDeAlumna } from 
 import { firmarEnlaceAmiga, leerEnlaceAmiga } from '@/lib/social/amigas-enlace';
 import { LATIDO_MS, conexionDe } from '@/lib/student/amigas-reglas';
 import { esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
-import { emitirAmigaAvisa, emitirAmigaSolicitud } from '@/lib/notifications/emit';
+import { emitirAmigaAvisa, emitirAmigaResponde, emitirAmigaSolicitud } from '@/lib/notifications/emit';
+import { decoracionDe } from '@/lib/social/decoracion-servidor';
+import { leerInvitaciones } from '@/lib/social/invitaciones-clase-servidor';
 import { uid } from '@/lib/utils';
 import { escaparLike } from '@/lib/escapar-like';
 import { normalizarBusqueda } from '@/lib/social/nombre-usuario.ts';
@@ -48,7 +50,7 @@ export async function GET(req: NextRequest) {
 
   const personas = await admin.from('socios')
     .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, app_vista_en, app_conexion_oculta')
-    .eq('studio_id', studioId).is('borrado_en', null).is('amigas_suspendidas_en', null).in('id', [...ids, socioId]);
+    .eq('studio_id', studioId).is('borrado_en', null).is('amigas_suspendidas_en', null).not('auth_user_id', 'is', null).in('id', [...ids, socioId]);
   if (personas.error) return fallo(personas.error);
 
   const porId = new Map(((personas.data ?? []) as Persona[]).map((p) => [p.id, p]));
@@ -84,6 +86,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const adornos = await decoracionDe(admin, studioId, aceptadas.map(otra));
   const ahora = new Date();
   const nombre = (f: Fila) => {
     const p = porId.get(otra(f));
@@ -102,6 +105,7 @@ export async function GET(req: NextRequest) {
       mostrarConexion: porId.get(socioId)?.app_conexion_oculta !== true,
     },
     misClases,
+    invitaciones: await leerInvitaciones(admin, studioId, socioId, new Map(aceptadas.map((f) => [otra(f), nombre(f)]))),
     codigo: firmarEnlaceAmiga(studioId, socioId),
     miNombreUsuario: await nombreUsuarioDe(admin, userId),
     solicitudes: filas.filter((f) => f.estado === 'pendiente' && f.destinataria_id === socioId && porId.has(otra(f)))
@@ -115,6 +119,7 @@ export async function GET(req: NextRequest) {
         id: f.id,
         socioId: id,
         nombre: nombre(f),
+        adorno: adornos.get(id) ?? null,
         conexion: conexionDe(p ? { vistoEn: p.app_vista_en, oculta: p.app_conexion_oculta === true } : null, ahora),
         clases: porId.get(id)?.amigas_ven_mis_clases === true ? (proximas.get(id) ?? []) : null,
       };
@@ -158,14 +163,36 @@ export async function POST(req: NextRequest) {
     // Rechazar, retirar una solicitud o quitar a una amiga: es borrar la fila en
     // la que YO soy parte. Un bloqueo nunca se borra por aquí.
     if (!body.id) return errorPeticion('Faltan datos.');
-    const { error } = await admin.from('socio_companeras').delete()
+    const { data: borradas, error } = await admin.from('socio_companeras').delete()
       .eq('id', body.id).eq('studio_id', studioId).neq('estado', 'bloqueada')
-      .or(`solicitante_id.eq.${socioId},destinataria_id.eq.${socioId}`);
+      .or(`solicitante_id.eq.${socioId},destinataria_id.eq.${socioId}`)
+      .select('solicitante_id, destinataria_id');
     if (error) return fallo(error);
+    for (const f of (borradas ?? []) as { solicitante_id: string; destinataria_id: string }[]) {
+      const { error: eInv } = await admin.from('invitaciones_clase').delete().eq('studio_id', studioId)
+        .or(`and(de_socio_id.eq.${f.solicitante_id},para_socio_id.eq.${f.destinataria_id}),and(de_socio_id.eq.${f.destinataria_id},para_socio_id.eq.${f.solicitante_id})`);
+      if (eInv) return fallo(eInv);
+    }
     return NextResponse.json({ ok: true });
   }
 
   if (!(await amigasActivas(admin, studioId, socioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
+
+  if (body.accion === 'no_puedo') {
+    if (!body.id) return errorPeticion('Faltan datos.');
+    // Solo la invitada, y una vez.
+    const { data, error } = await admin.from('invitaciones_clase').update({ declinada_en: new Date().toISOString() })
+      .eq('id', body.id).eq('studio_id', studioId).eq('para_socio_id', socioId).is('declinada_en', null)
+      .select('de_socio_id, sesion_id');
+    if (error) return fallo(error);
+    const inv = (data as { de_socio_id: string; sesion_id: string }[] | null)?.[0];
+    if (inv) {
+      const { data: filas } = await misFilas(admin, studioId, socioId);
+      const amiga = ((filas ?? []) as Fila[]).some((f) => f.estado === 'aceptada' && (f.solicitante_id === inv.de_socio_id || f.destinataria_id === inv.de_socio_id));
+      if (amiga) await emitirAmigaResponde(admin, { studioId, deSocioId: socioId, paraSocioId: inv.de_socio_id, sesionId: inv.sesion_id, seApunta: false });
+    }
+    return NextResponse.json({ ok: true });
+  }
 
   if (body.accion === 'latido') {
     // Con la conexión oculta no se apunta nada, y como mucho una escritura cada pocos minutos.
@@ -181,7 +208,7 @@ export async function POST(req: NextRequest) {
   const pedirA = async (otraId: string, noHay: string) => {
     if (otraId === socioId) return errorPeticion('Ese eres tú.');
     const { data: destinataria, error } = await admin.from('socios').select('id').eq('id', otraId).eq('studio_id', studioId)
-      .is('borrado_en', null).is('amigas_suspendidas_en', null).maybeSingle();
+      .is('borrado_en', null).is('amigas_suspendidas_en', null).not('auth_user_id', 'is', null).maybeSingle();
     if (error) return fallo(error);
     if (!destinataria) return errorPeticion(noHay);
     const { data: filas, error: eFilas } = await misFilas(admin, studioId, socioId);
@@ -234,6 +261,11 @@ export async function POST(req: NextRequest) {
     if (eReserva) return fallo(eReserva);
     if (!reserva) return errorPeticion('Reserva primero esta clase para invitar a una amiga.', 409);
     if (!(await amigasActivas(admin, studioId, amigaSocioId))) return errorPeticion('No se puede enviar esta invitación.', 403);
+    // Se apunta antes de avisar, para que al abrir el aviso ya esté. Repetir no duplica.
+    const { error: eInv } = await admin.from('invitaciones_clase').upsert(
+      { id: `inv-${uid()}`, studio_id: studioId, sesion_id: sesionId, de_socio_id: socioId, para_socio_id: amigaSocioId },
+      { onConflict: 'sesion_id,de_socio_id,para_socio_id', ignoreDuplicates: true });
+    if (eInv) console.error('[amigas] invitación sin apuntar:', eInv.message);
     const enviado = await emitirAmigaAvisa(admin, { studioId, deSocioId: socioId, paraSocioId: amigaSocioId, sesionId });
     if (!enviado) return errorPeticion('No se ha podido enviar la invitación. Inténtalo de nuevo.', 503);
     return NextResponse.json({ ok: true });

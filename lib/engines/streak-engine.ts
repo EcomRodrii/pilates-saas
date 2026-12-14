@@ -342,10 +342,10 @@ export function claveMesActual(now: Date): string {
 
 /**
  * La socia ya alcanzo su objetivoClasesMes dentro del mes de calendario en
- * curso? Mismo criterio de "hecha" que cuentaComoHecha (lib/student/ritmo.ts)
- * y que la rama OBJETIVO_MENSUAL de otorgar_credito_disparador: ASISTIDA, o
- * CONFIRMADA con la sesion ya pasada. null/undefined/menor que 1 = sin
- * objetivo fijado, nunca "alcanzado".
+ * curso? Paga creditos, asi que solo cuenta ASISTIDA (no `cuentaComoHecha`, que
+ * es para pintar): mismo criterio que la rama OBJETIVO_MENSUAL de
+ * otorgar_credito_disparador. null/undefined/menor que 1 = sin objetivo
+ * fijado, nunca "alcanzado".
  */
 export function objetivoMensualAlcanzado(
   reservas: Reserva[], sesiones: Sesion[], objetivoClasesMes: number | null | undefined, now: Date,
@@ -359,8 +359,7 @@ export function objetivoMensualAlcanzado(
     if (!s) continue;
     const inicio = new Date(s.inicio);
     if (claveMesActual(inicio) !== mesActual) continue;
-    const hecha = r.estado === 'ASISTIDA' || (r.estado === 'CONFIRMADA' && inicio < now);
-    if (hecha) hechas++;
+    if (r.estado === 'ASISTIDA') hechas++;
   }
   return hechas >= objetivoClasesMes;
 }

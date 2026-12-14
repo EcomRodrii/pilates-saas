@@ -4197,7 +4197,7 @@ export async function dbInsertChallengeHistory(h: ChallengeHistory) {
     nombre: h.nombre, icono: h.icono, creado_en: h.creadoEn,
   };
   const { error } = await supabase.from('challenge_history').insert(row);
-  if (error) reportDbError('[dbInsertChallengeHistory]', error);
+  if (error && error.code !== '23505') reportDbError('[dbInsertChallengeHistory]', error);
 }
 
 // ─── Dashboard: gráficos personalizados ────────────────────────────────────────

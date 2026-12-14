@@ -93,7 +93,7 @@ test('con sesión, el cliente del estudio entra directa en él, sin lista', asyn
   await expect(page).toHaveURL(/\/portal\/luz-pilates(\/|$|\?)/, { timeout: 60_000 });
   // Preguntó de verdad por sus estudios, y la lista nunca se enseñó.
   expect(misEstudios).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toHaveCount(0);
 });
 
 test('con sesión pero sin ser cliente de ese estudio: a darse de alta en él', async ({ page }) => {

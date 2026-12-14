@@ -1846,6 +1846,22 @@ async function quienYDonde(admin: SupabaseClient, studioId: string, deSocioId: s
   return { quien: (socia?.nombre as string | null)?.trim() || 'Una compañera', slug: (studio?.slug as string | null) ?? '' };
 }
 
+export async function emitirAmigaResponde(
+  admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; sesionId: string; seApunta: boolean },
+): Promise<void> {
+  try {
+    const [d, clase] = await Promise.all([quienYDonde(admin, p.studioId, p.deSocioId), ctxSesion(admin, p.studioId, p.sesionId)]);
+    await publish({
+      type: EVENTOS.AMIGA_RESPONDE, studioId: p.studioId,
+      data: { ...clase, socioId: p.paraSocioId, sesionId: p.sesionId, respuesta: p.seApunta ? 'se apunta' : 'no puede', ...d },
+      resource: { type: 'socio', id: p.paraSocioId },
+      dedupKey: `amiga-responde:${p.deSocioId}:${p.paraSocioId}:${p.sesionId}:${p.seApunta ? 'si' : 'no'}`,
+    });
+  } catch (e) {
+    console.error('[notifications] emitirAmigaResponde:', e instanceof Error ? e.message : e);
+  }
+}
+
 export async function emitirAmigaSolicitud(
   admin: SupabaseClient, p: { studioId: string; deSocioId: string; paraSocioId: string; solicitudId: string },
 ): Promise<void> {

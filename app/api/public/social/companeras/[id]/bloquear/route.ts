@@ -48,7 +48,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       bloqueada_por: socioId,
       resuelto_en: new Date().toISOString(),
     })
-    .eq('id', id);
+    // Un bloqueo que ya existe no se reescribe: si no, la bloqueada se lo
+    // quedaría y podría deshacerlo. Se responde igual, sin revelar nada.
+    .eq('id', id).eq('studio_id', body.studioId).neq('estado', 'bloqueada');
   if (error) return errorInterno('public/social/companeras/bloquear:POST', error, 'No se ha podido bloquear.');
 
   return NextResponse.json({ id, estado: 'bloqueada' });

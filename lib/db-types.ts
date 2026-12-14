@@ -4769,6 +4769,36 @@ export interface RowNombresUsuarioRevision {
   cambio_gratuito: boolean;
 }
 
+export interface RowInvitacionesClase {
+  id: string;
+  studio_id: string;
+  sesion_id: string;
+  de_socio_id: string;
+  para_socio_id: string;
+  declinada_en: string | null;
+  creado_en: string;
+}
+
+export interface RowObjetivosPersonales {
+  id: number;
+  auth_user_id: string;
+  hueco: number;
+  periodo: string;
+  meta: number;
+  pausado_en: string | null;
+  creado_en: string;
+  quitado_en: string | null;
+}
+
+export interface RowPerfilGlobal {
+  auth_user_id: string;
+  color: string | null;
+  marco: string | null;
+  titulo: string | null;
+  visible_estudios: boolean;
+  actualizado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13180,6 +13210,66 @@ export type NombresUsuarioRevisionUpdate = {
   cambio_gratuito?: boolean | null;
 }
 
+export type InvitacionesClaseInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  de_socio_id?: string | null;
+  para_socio_id?: string | null;
+  declinada_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type InvitacionesClaseUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  sesion_id?: string | null;
+  de_socio_id?: string | null;
+  para_socio_id?: string | null;
+  declinada_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ObjetivosPersonalesInsert = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  hueco?: number | null;
+  periodo?: string | null;
+  meta?: number | null;
+  pausado_en?: string | null | null;
+  creado_en?: string | null;
+  quitado_en?: string | null | null;
+}
+
+export type ObjetivosPersonalesUpdate = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  hueco?: number | null;
+  periodo?: string | null;
+  meta?: number | null;
+  pausado_en?: string | null | null;
+  creado_en?: string | null;
+  quitado_en?: string | null | null;
+}
+
+export type PerfilGlobalInsert = {
+  auth_user_id?: string | null;
+  color?: string | null | null;
+  marco?: string | null | null;
+  titulo?: string | null | null;
+  visible_estudios?: boolean | null;
+  actualizado_en?: string | null;
+}
+
+export type PerfilGlobalUpdate = {
+  auth_user_id?: string | null;
+  color?: string | null | null;
+  marco?: string | null | null;
+  titulo?: string | null | null;
+  visible_estudios?: boolean | null;
+  actualizado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14672,6 +14762,21 @@ export type Database = {
         Row: RowNombresUsuarioRevision;
         Insert: NombresUsuarioRevisionInsert;
         Update: NombresUsuarioRevisionUpdate;
+      };
+      invitaciones_clase: {
+        Row: RowInvitacionesClase;
+        Insert: InvitacionesClaseInsert;
+        Update: InvitacionesClaseUpdate;
+      };
+      objetivos_personales: {
+        Row: RowObjetivosPersonales;
+        Insert: ObjetivosPersonalesInsert;
+        Update: ObjetivosPersonalesUpdate;
+      };
+      perfil_global: {
+        Row: RowPerfilGlobal;
+        Insert: PerfilGlobalInsert;
+        Update: PerfilGlobalUpdate;
       };
     };
   };

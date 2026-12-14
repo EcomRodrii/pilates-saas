@@ -43,6 +43,8 @@ function Amigas() {
   const [ocupada, setOcupada] = useState<string | null>(null);
   const [aBloquear, setABloquear] = useState<Amiga | null>(null);
   const [usuario, setUsuario] = useState('');
+  const [anadir, setAnadir] = useState(false);
+  const [opciones, setOpciones] = useState<Amiga | null>(null);
   const [aReportar, setAReportar] = useState<{ id: string; nombre: string } | null>(null);
   const [detalle, setDetalle] = useState('');
   const pedirReporte = (quien: { id: string; nombre: string }) => { setDetalle(''); setAReportar(quien); };
@@ -114,40 +116,47 @@ function Amigas() {
               </section>
             )}
 
-            <section aria-label="Planes con amigas" className="stack">
-              <h2 className="t-h2">Better Together</h2>
-              <p className="t-meta">Invítala a tu clase reservada. Ella reserva su plaza.</p>
-              {(data.misClases ?? []).length > 0 ? <div className="card">
-                {(data.misClases ?? []).slice(0, 3).map((c) => <div key={c.sesionId} style={{ padding: 16 }} className="stack">
-                  <Link href={href(`/reservar/${c.sesionId}`)}><strong>{c.clase}</strong> · {cuandoEstudio(new Date(c.inicio))}</Link>
-                  {data.amigas.length > 0 && <Button variant="secondary" onClick={() => setInvitar(c)}>Invitar a una amiga</Button>}
-                </div>)}
-              </div> : <Link className="t-meta tap" href={href('/reservar')}>Elegid vuestro próximo plan.</Link>}
-            </section>
+            {(() => {
+              const c = (data.misClases ?? [])[0];
+              return (
+                <section aria-label="Planes con amigas" className="card stack" style={{ padding: 18 }}>
+                  <h2 className="t-h2">¿Vamos juntas?</h2>
+                  {c ? (
+                    <>
+                      <Link href={href(`/reservar/${c.sesionId}`)}><strong>{c.clase}</strong> · {cuandoEstudio(new Date(c.inicio))}</Link>
+                      {data.amigas.length > 0
+                        ? <Button full onClick={() => setInvitar(c)}>Invitar a una amiga</Button>
+                        : <Button full onClick={() => setAnadir(true)}>Añadir amiga</Button>}
+                    </>
+                  ) : (
+                    <>
+                      <p className="t-meta">Reserva una clase e invita a una amiga. Ella reserva su plaza.</p>
+                      <Link className="btn btn--primary btn--full" href={href('/reservar')}>Ver clases</Link>
+                    </>
+                  )}
+                </section>
+              );
+            })()}
 
             <section>
-              <p className="t-label">Your Girls</p>
+              <p className="t-label">Mis amigas</p>
               {data.amigas.length === 0 ? (
-                <p className="t-meta">Invita con tu enlace o conecta desde «Quién va» en {estudio.nombre}.</p>
+                <p className="t-meta">Añade a una amiga o conecta desde «Quién va» en {estudio.nombre}.</p>
               ) : (
                 <div className="card">
                   {data.amigas.map((a) => (
                     <FilaPersona
                       key={a.id}
                       nombre={a.nombre}
+                      adorno={a.adorno}
                       enLinea={a.conexion?.enLinea}
                       sub={a.conexion?.texto ?? null}
                       derecha={(
-                        <span className="fila-persona__botones">
-                          <button type="button" className="tap" aria-label={`Reportar a ${a.nombre}`} onClick={() => pedirReporte(a)}>Reportar</button>
-                          <button type="button" className="tap" aria-label={`Bloquear a ${a.nombre}`} onClick={() => setABloquear(a)}>Bloquear</button>
-                          <button type="button" className="tap tap--icono" aria-label={`Quitar a ${a.nombre}`} onClick={() => setAbierta(a)}>
-                            <Icono nombre="cerrar" tamano={18} />
-                          </button>
-                        </span>
+                        <button type="button" className="tap tap--icono" aria-label={`Opciones de ${a.nombre}`} onClick={() => setOpciones(a)}>
+                          <Icono nombre="opciones" tamano={20} />
+                        </button>
                       )}
                     >
-                      {a.clases === null && <p className="t-meta">No comparte sus próximas clases.</p>}
                       {a.clases && a.clases.length > 0 && (
                         <div className="fila-persona__clases">
                           {a.clases.map((c) => (
@@ -180,25 +189,7 @@ function Amigas() {
               </section>
             )}
 
-            <section>
-              <p className="t-label">Conecta por @usuario</p>
-              <p className="t-meta">Tu @usuario, en <Link href={href('/amigas/mi-perfil')}>Ver mi perfil</Link>.</p>
-              <form
-                className="stack"
-                onSubmit={(e) => { e.preventDefault(); void hacer('usuario', () => pedirPorUsuario(estudio.id, usuario), 'Solicitud enviada.').then((ok) => { if (ok) setUsuario(''); }); }}
-              >
-                <input
-                  className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@tuamiga"
-                  aria-label="Nombre de usuario de tu amiga" autoCapitalize="none" autoCorrect="off" maxLength={31}
-                />
-                <Button full type="submit" loading={ocupada === 'usuario'} disabled={usuario.trim().length < 3}>Añadir</Button>
-              </form>
-            </section>
-
-            <div className="stack">
-              <Button full onClick={() => void compartirEnlace()}>{hayHoja ? 'Compartir mi enlace' : 'Copiar mi enlace'}</Button>
-              <Button full variant="secondary" onClick={() => setVerQr(true)}>Enseñar mi código QR</Button>
-            </div>
+            <Button full variant="secondary" onClick={() => setAnadir(true)}>Añadir amiga</Button>
           </>
         )}
       </div>
@@ -218,6 +209,37 @@ function Amigas() {
         </div>
       </Sheet>
 
+      <Sheet open={anadir} onClose={() => setAnadir(false)} label="Añadir amiga">
+        <h2 className="t-h2">Añadir amiga</h2>
+        <form
+          className="stack"
+          style={{ marginTop: 12 }}
+          onSubmit={(e) => { e.preventDefault(); void hacer('usuario', () => pedirPorUsuario(estudio.id, usuario), 'Solicitud enviada.').then((ok) => { if (ok) { setUsuario(''); setAnadir(false); } }); }}
+        >
+          <input
+            className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@tuamiga"
+            aria-label="Nombre de usuario de tu amiga" autoCapitalize="none" autoCorrect="off" maxLength={31}
+          />
+          <Button full type="submit" loading={ocupada === 'usuario'} disabled={usuario.trim().length < 3}>Enviar solicitud</Button>
+        </form>
+        <div className="stack" style={{ marginTop: 16 }}>
+          <Button full variant="secondary" onClick={() => void compartirEnlace()}>{hayHoja ? 'Compartir mi enlace' : 'Copiar mi enlace'}</Button>
+          <Button full variant="secondary" onClick={() => { setAnadir(false); setVerQr(true); }}>Enseñar mi código QR</Button>
+          <p className="t-meta">Tu @usuario, en <Link href={href('/amigas/mi-perfil')}>Ver mi perfil</Link>.</p>
+        </div>
+      </Sheet>
+
+      <Sheet open={opciones !== null} onClose={() => setOpciones(null)} label="Opciones">
+        <h2 className="t-h2">{opciones?.nombre}</h2>
+        {opciones && (
+          <div className="stack" style={{ marginTop: 16 }}>
+            <Button full variant="secondary" aria-label={`Eliminar a ${opciones.nombre}`} onClick={() => { setAbierta(opciones); setOpciones(null); }}>Eliminar</Button>
+            <Button full variant="secondary" aria-label={`Bloquear a ${opciones.nombre}`} onClick={() => { setABloquear(opciones); setOpciones(null); }}>Bloquear</Button>
+            <Button full variant="secondary" aria-label={`Reportar a ${opciones.nombre}`} onClick={() => { pedirReporte(opciones); setOpciones(null); }}>Reportar</Button>
+          </div>
+        )}
+      </Sheet>
+
       <Sheet open={verQr} onClose={() => setVerQr(false)} label="Mi código para añadirme">
         <h3 className="t-h2" style={{ textAlign: 'center' }}>Añádeme</h3>
         <p className="t-meta" style={{ textAlign: 'center', marginTop: 4 }}>Que lo escanee con la cámara. Después aceptas tú.</p>
@@ -229,12 +251,12 @@ function Amigas() {
       <ConfirmationDialog
         open={abierta !== null}
         onClose={() => setAbierta(null)}
-        titulo={abierta ? `¿Quitar a ${abierta.nombre}?` : ''}
+        titulo={abierta ? `¿Eliminar a ${abierta.nombre}?` : ''}
         cuerpo="Dejaréis de ver vuestras clases y vuestra última conexión. No se le avisa."
-        confirmar="Quitar"
+        confirmar="Eliminar"
         tono="danger"
         loading={ocupada !== null && ocupada === abierta?.id}
-        onConfirm={() => { if (abierta) void hacer(abierta.id, () => quitarAmiga(estudio.id, abierta.id), 'Quitada.').then((ok) => { if (ok) setAbierta(null); }); }}
+        onConfirm={() => { if (abierta) void hacer(abierta.id, () => quitarAmiga(estudio.id, abierta.id), 'Eliminada.').then((ok) => { if (ok) setAbierta(null); }); }}
       />
 
       <ConfirmationDialog

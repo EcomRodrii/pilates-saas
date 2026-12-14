@@ -21,7 +21,7 @@ const admin = { rpc(funcion: string, args: unknown) {
   const pasos: unknown[][] = [];
   consultas.push({ tabla, pasos });
   const q: Record<string, unknown> = {};
-  for (const metodo of ['select', 'update', 'eq', 'or', 'limit', 'neq', 'is', 'order', 'gt']) q[metodo] = (...args: unknown[]) => { pasos.push([metodo, ...args]); return q; };
+  for (const metodo of ['select', 'update', 'eq', 'or', 'limit', 'neq', 'is', 'not', 'order', 'gt', 'upsert', 'delete', 'in']) q[metodo] = (...args: unknown[]) => { pasos.push([metodo, ...args]); return q; };
   const resolver = () => Promise.resolve(resultados.shift() ?? { data: null, error: null });
   q.single = resolver; q.maybeSingle = resolver;
   q.then = (ok: (r: unknown) => void, no: (e: unknown) => void) => resolver().then(ok, no);
@@ -37,7 +37,7 @@ const dobles = {
   enforceRateLimit: async () => null,
   errorPeticion: (error: string, status = 400) => NextResponse.json({ error }, { status }),
   errorInterno: () => NextResponse.json({ error: 'Error interno' }, { status: 500 }),
-  emitirAmigaAvisa: async () => { emisiones++; return true; }, emitirAmigaSolicitud: async () => {},
+  emitirAmigaAvisa: async () => { emisiones++; return true; }, emitirAmigaSolicitud: async () => {}, emitirAmigaResponde: async () => {},
 };
 Object.assign(globalThis, { __socialEndpointDobles: dobles });
 
@@ -157,4 +157,25 @@ test('una excepción que conserva el derecho gratuito lo comunica solo a su prop
   assert.equal((await r.json()).cambioGratuito,true);
   assert.equal(consultas[1].tabla,'nombres_usuario_revision');
   assert.ok(consultas[1].pasos.some(p => p[0] === 'eq' && p[1] === 'auth_user_id' && p[2] === 'cuenta-yo'));
+});
+
+const bloquear = await ruta('app/api/public/social/companeras/[id]/bloquear/route.ts');
+const aceptar = await ruta('app/api/public/social/companeras/[id]/aceptar/route.ts');
+const conId = { params: Promise.resolve({ id: 'comp-1' }) };
+type ConParams = (r: NextRequest, c: typeof conId) => Promise<Response>;
+
+test('bloquear nunca reescribe un bloqueo que ya existe (la bloqueada no puede quedárselo)', async () => {
+  reiniciar();
+  resultados = [{ data: { id: 'comp-1', solicitante_id: 'socia-yo', destinataria_id: 'otra', estado: 'bloqueada', bloqueada_por: 'otra' }, error: null }];
+  assert.equal((await (bloquear.POST as unknown as ConParams)(req({ studioId: 'estudio' }), conId)).status, 200);
+  const escritura = consultas.find((c) => c.pasos.some((p) => p[0] === 'update'));
+  assert.ok(escritura?.pasos.some((p) => p[0] === 'neq' && p[1] === 'estado' && p[2] === 'bloqueada'), 'la escritura se condiciona en la base de datos');
+});
+
+test('aceptar solo escribe sobre una solicitud que sigue pendiente', async () => {
+  reiniciar();
+  resultados = [{ data: { id: 'comp-1', solicitante_id: 'otra', destinataria_id: 'socia-yo', estado: 'pendiente' }, error: null }];
+  await (aceptar.POST as unknown as ConParams)(req({ studioId: 'estudio' }), conId);
+  const escritura = consultas.find((c) => c.pasos.some((p) => p[0] === 'update'));
+  assert.ok(escritura?.pasos.some((p) => p[0] === 'eq' && p[1] === 'estado' && p[2] === 'pendiente'));
 });

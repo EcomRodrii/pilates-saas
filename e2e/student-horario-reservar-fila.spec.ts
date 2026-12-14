@@ -128,7 +128,7 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
     await sembrarSociaCompleta(page, { relojMadrid: true });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { level: 1, name: /^Hola, \S+/ })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { level: 1, name: /^(Hola|Buen[oa]s \S+), \S+/ })).toBeVisible({ timeout: 45_000 });
     await page.waitForTimeout(1200);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-saludo.png` });
   });
