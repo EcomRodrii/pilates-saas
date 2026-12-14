@@ -123,7 +123,7 @@ test('sin estudios: lo dice, ofrece buscar y entrar con el email que tiene su es
   await montar(page, { conSesion: true });
   await misEstudios(page, () => ({ status: 200, body: { estudios: [], nombre: null } }));
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Aún no tienes estudio' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Encuentra tu lugar' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Entrar con otro email' })).toBeVisible();
   await expect(page.getByLabel('Nombre del estudio')).toBeVisible();
 });

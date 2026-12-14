@@ -4,7 +4,7 @@ import { conSesiones } from './socia-lista';
 
 // Inicio de la recién llegada (P03, 5-oct-2026). Quien todavía no tiene NADA en el estudio —ni una reserva, ni un bono o
 // cuota, ni una clase fija, ni una recuperación, ni una cita— y se dio de alta hace 60 días o menos ve «Bienvenida a…» y
-// su primera clase en lugar de «¿Un poquito de Me Time?» y «Tu ritmo» a cero. Con la duda (sin ficha, o el servidor
+// su primera clase en lugar de «Un momento para ti» y «Tu ritmo» a cero. Con la duda (sin ficha, o el servidor
 // avisa de que una lectura falló) NO: Inicio queda como siempre.
 //
 // Reloj: las 08:00 de Madrid del 12-ago (miércoles). Con contador de studio-data en cada test: «no salió la tarjeta»
@@ -94,7 +94,7 @@ test('recién llegada: bienvenida, la cifra real de clases con plaza y su primer
   // Sin «Tu ritmo» ni sus ceros; lo de siempre sigue.
   await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
   await expect(page.getByText('Sin bono activo')).toHaveCount(0);
-  await expect(page.getByText('¿Un poquito de Me Time?')).toHaveCount(0);
+  await expect(page.getByText('Un momento para ti')).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible();
 
   await tarjeta.getByRole('link', { name: 'Elegir mi primera clase' }).click();
@@ -134,7 +134,7 @@ test('una reserva CANCELADA no cuenta (sigue siendo recién llegada); una pendie
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   const otra = await montar(page, { payload: reserva('PENDIENTE_APROBACION') });
   await abrir(page);
-  await expect(page.getByText('¿Un poquito de Me Time?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Un momento para ti')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByTestId('primera-clase')).toHaveCount(0);
   expect(otra.pedidas()).toBeGreaterThan(0);
 });
@@ -155,7 +155,7 @@ for (const [titulo, payload] of [
   test(`${titulo}: no se sabe quién es, así que Inicio queda como siempre`, async ({ page }) => {
     const { pedidas } = await montar(page, { payload });
     await abrir(page);
-    await expect(page.getByText('¿Un poquito de Me Time?')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('Un momento para ti')).toBeVisible({ timeout: 45_000 });
     await expect(page.getByTestId('primera-clase')).toHaveCount(0);
     expect(pedidas()).toBeGreaterThan(0);
   });
@@ -164,7 +164,7 @@ for (const [titulo, payload] of [
 test('alta de hace años (importada con su fecha): no es recién llegada', async ({ page }) => {
   const { a, pedidas } = await montar(page, { payload: (f) => { ((f.socia as Record<string, unknown>).socio as Record<string, unknown>).fechaAlta = '2019-03-04'; } });
   await abrir(page);
-  await expect(page.getByText('¿Un poquito de Me Time?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Un momento para ti')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByTestId('primera-clase')).toHaveCount(0);
   // Sin clase asistida ni bono, «Tu ritmo» se esconde igual: eran ceros.
   await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
@@ -176,7 +176,7 @@ test('alta de hace años (importada con su fecha): no es recién llegada', async
 test('con su bono: ni tarjeta de bienvenida ni «Lo tuyo» en Inicio', async ({ page }) => {
   const { a, pedidas } = await montar(page, { bono: 5 });
   await abrir(page);
-  await expect(page.getByText('¿Un poquito de Me Time?')).toBeVisible({ timeout: 45_000 });
+  await expect(page.getByText('Un momento para ti')).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
   await expect(page.getByTestId('primera-clase')).toHaveCount(0);
   expect(pedidas()).toBeGreaterThan(0);

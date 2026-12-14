@@ -120,7 +120,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await expect(page.getByText(/hasta las\s+10:50/)).toBeVisible();
   });
 
-  // El diseño nuevo seguía anunciándola como «Tu próximo momento» mientras se daba.
+  // El diseño nuevo seguía anunciándola como «Tu próximo Me Time» mientras se daba.
   test('en el Inicio nuevo también dice que está en curso, y hasta cuándo', async ({ page }) => {
     await montar(page, { conReserva: true });
     await page.route('**/api/app/seguir*', (r) =>
@@ -131,7 +131,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     const ahora = page.getByRole('region', { name: 'Tu clase de ahora' });
     await expect(ahora.getByRole('heading', { name: 'Tu clase, en curso' })).toBeVisible({ timeout: 30_000 });
     await expect(ahora.getByText('Hasta las 10:50')).toBeVisible();
-    await expect(page.getByText('Tu próximo momento')).toHaveCount(0);
+    await expect(page.getByText('Tu próximo Me Time')).toHaveCount(0);
   });
 
   // El bug que había al lado y que este cambio deja arreglado: con el filtro por

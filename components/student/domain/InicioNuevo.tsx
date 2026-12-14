@@ -26,7 +26,7 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
     <>
       {!primeraClase && (
         <section aria-label={proxima?.enCurso ? 'Tu clase de ahora' : 'Tu próxima clase'} style={{ marginTop: 10 }}>
-          <h2 className="titulo-seccion">{proxima?.enCurso ? 'Tu clase, en curso' : 'Tu próximo momento'}</h2>
+          <h2 className="titulo-seccion">{proxima?.enCurso ? 'Tu clase, en curso' : 'Tu próximo Me Time'}</h2>
           {proxima ? (
             <TarjetaClaseNueva
               clase={proxima.clase} instructora={proxima.instructora}
@@ -37,8 +37,8 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
             />
           ) : (
             <div className="tarjeta-vacia">
-              <p>¿Un poquito de Me Time?</p>
-              <span>Elige una clase y hazte un hueco. Tu próxima reserva aparecerá aquí.</span>
+              <p>Un momento para ti</p>
+              <span>Elige tu clase. Este rato es para ti.</span>
               <Link href={href('/reservar')} className="btn btn--primary">Ver el horario</Link>
             </div>
           )}
@@ -51,7 +51,7 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad }: {
         </Link>
       )}
       <nav aria-label="Accesos rápidos">
-        <h2 className="titulo-seccion">Tu espacio</h2>
+        <h2 className="titulo-seccion">My Space</h2>
         <ul className="lista-inicio">
           {filas.map((f) => (
             <li key={f.label}>

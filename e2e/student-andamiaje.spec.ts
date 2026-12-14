@@ -28,7 +28,7 @@ test.describe('Student PWA · el andamiaje hace lo que dice', () => {
     await page.goto(`${base}/comunidad`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByText('Publicación 1 del estudio.')).toBeVisible({ timeout: 30_000 });
     const texto = await page.locator('body').innerText();
-    expect(texto, 'se sembraron 3 publicaciones y sale el estado vacío').not.toContain('Un espacio para conectar');
+    expect(texto, 'se sembraron 3 publicaciones y sale el estado vacío').not.toContain('Welcome to the Club');
     expect([...new Set(and.sinMockear())]).toEqual([]);
   });
 

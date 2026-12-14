@@ -73,7 +73,7 @@ export default function OnDemandPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="On Demand" sub="Tu ritual, estés donde estés." back />
+      <PageHeader titulo="On Demand" sub="Move Anywhere" back />
       <div className="px od-pagina">
         {estado === 'loading' && <ListSkeleton n={3} h={140} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}

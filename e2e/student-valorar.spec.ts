@@ -61,7 +61,7 @@ test.describe('Student PWA · valorar la clase', () => {
     expect(post.auth).toMatch(/^Bearer /);
     expect(post.body).toEqual({ studioId: STUDIO_ID, sesionId: SESION_ID, puntuacion: 4, comentario: 'Genial, muy atenta' });
 
-    await expect(page.getByText(/gracias por tu valoración/i)).toBeVisible();
+    await expect(page.getByText(/gracias por compartir tu experiencia/i)).toBeVisible();
     await expect(tarjeta(page).getByText('Tu valoración')).toBeVisible();
     await expect(tarjeta(page).getByRole('img', { name: '4 de 5 estrellas' })).toBeVisible();
     await expect(tarjeta(page).getByText('«Genial, muy atenta»')).toBeVisible();
@@ -77,7 +77,7 @@ test.describe('Student PWA · valorar la clase', () => {
     await page.getByRole('button', { name: /^enviar valoración$/i }).click();
     await expect.poll(() => peticiones.filter((p) => p.method === 'POST').length).toBe(1);
     expect(peticiones.find((p) => p.method === 'POST')!.body).toMatchObject({ puntuacion: 5 });
-    await expect(page.getByText(/valoración actualizada/i)).toBeVisible();
+    await expect(page.getByText(/tu valoración está actualizada/i)).toBeVisible();
   });
 
   test('reserva confirmada (no asistida) → sin estrellas', async ({ page }) => {
@@ -163,7 +163,7 @@ test.describe('Student PWA · valorar la clase', () => {
     const peticiones = await montar(page);
     await valorar(page, 4);
     await expect.poll(() => peticiones.filter((p) => p.method === 'POST').length).toBeGreaterThan(0);
-    await expect(page.getByText(/gracias por tu valoración/i)).toBeVisible();
+    await expect(page.getByText(/gracias por compartir tu experiencia/i)).toBeVisible();
     await expect(page.getByTestId('premio-valoracion')).toHaveCount(0);
   });
 
@@ -171,7 +171,7 @@ test.describe('Student PWA · valorar la clase', () => {
     const peticiones = await montar(page, { postExtra: { enlaceResenas: 'https://evil.example/resena/x' } });
     await valorar(page, 4);
     await expect.poll(() => peticiones.filter((p) => p.method === 'POST').length).toBeGreaterThan(0);
-    await expect(page.getByText(/gracias por tu valoración/i)).toBeVisible();
+    await expect(page.getByText(/gracias por compartir tu experiencia/i)).toBeVisible();
     await expect(page.getByTestId('enlace-resenas')).toHaveCount(0);
   });
 

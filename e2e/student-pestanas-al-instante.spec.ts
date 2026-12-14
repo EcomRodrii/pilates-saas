@@ -95,7 +95,7 @@ test.describe('Student PWA · pestañas al instante', () => {
 
     await vigilar(page, 'Reformer');
     await pestana(page, 'Actividad').click();
-    await expect(page.getByText('Tu próximo momento te espera')).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('Tu próximo Me Time te espera')).toBeVisible({ timeout: 45_000 });
     // Contador: la pantalla de verdad se pidió con la sesión de la segunda.
     expect(pedidasPorB).toBeGreaterThan(0);
     expect((await visto(page)).texto, 'la clase del primer cliente no puede asomar en la pantalla de la segunda').toBe(false);

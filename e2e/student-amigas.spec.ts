@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
 
 // «Amigas» de la app de la alumna. Lo que se vigila: que la privacidad nunca se
 // quede enseñando algo que el servidor no guardó, y que quitar pida confirmación.
@@ -95,11 +96,16 @@ for (const estado of [200, 500]) {
 
 
 test('Amigas propone tus reservas y permite invitar sin reservar por tu amiga', async ({ page }) => {
+  await encenderDisenoNuevo(page);
+  await page.setViewportSize({ width: 320, height: 844 });
   const enviados = await montar(page);
   await page.goto(`/portal/${SLUG}/amigas`);
   await expect(page.getByRole('heading', { name: 'Better Together' })).toBeVisible();
   await expect(page.getByText('Vais juntas · Ver mi reserva')).toBeVisible();
   await page.getByRole('button', { name: 'Invitar a una amiga', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Girl Time', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/08-girl-time-320.png`, animations: 'disabled' });
   await page.getByRole('button', { name: 'Invitar a Paula Sanz' }).click();
   await expect.poll(() => enviados.some((p) => p.accion === 'avisar')).toBe(true);
   expect(enviados.find((p) => p.accion === 'avisar')).toMatchObject({ sesionId: SESION_ID, amigaSocioId: 's3' });

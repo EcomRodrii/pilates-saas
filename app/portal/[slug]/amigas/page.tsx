@@ -116,19 +116,19 @@ function Amigas() {
 
             <section aria-label="Planes con amigas" className="stack">
               <h2 className="t-h2">Better Together</h2>
-              <p className="t-meta">Los buenos momentos se comparten. Invita a una amiga a una clase que ya tengas reservada. Su plaza se confirma cuando ella reserva.</p>
+              <p className="t-meta">Invítala a tu clase reservada. Ella reserva su plaza.</p>
               {(data.misClases ?? []).length > 0 ? <div className="card">
                 {(data.misClases ?? []).slice(0, 3).map((c) => <div key={c.sesionId} style={{ padding: 16 }} className="stack">
                   <Link href={href(`/reservar/${c.sesionId}`)}><strong>{c.clase}</strong> · {cuandoEstudio(new Date(c.inicio))}</Link>
                   {data.amigas.length > 0 && <Button variant="secondary" onClick={() => setInvitar(c)}>Invitar a una amiga</Button>}
                 </div>)}
-              </div> : <Link className="t-meta tap" href={href('/reservar')}>Encuentra una clase y proponed vuestro próximo plan.</Link>}
+              </div> : <Link className="t-meta tap" href={href('/reservar')}>Elegid vuestro próximo plan.</Link>}
             </section>
 
             <section>
-              <p className="t-label">Tus amigas</p>
+              <p className="t-label">Your Girls</p>
               {data.amigas.length === 0 ? (
-                <p className="t-meta">Encuentra a tu gente. Comparte tu enlace con quien vaya a {estudio.nombre}, o conecta desde «Quién va» en una clase.</p>
+                <p className="t-meta">Invita con tu enlace o conecta desde «Quién va» en {estudio.nombre}.</p>
               ) : (
                 <div className="card">
                   {data.amigas.map((a) => (
@@ -181,14 +181,14 @@ function Amigas() {
             )}
 
             <section>
-              <p className="t-label">Añadir por nombre de usuario</p>
-              <p className="t-meta">Tu @usuario está en <Link href={href('/amigas/mi-perfil')}>Ver mi perfil</Link>.</p>
+              <p className="t-label">Conecta por @usuario</p>
+              <p className="t-meta">Tu @usuario, en <Link href={href('/amigas/mi-perfil')}>Ver mi perfil</Link>.</p>
               <form
                 className="stack"
                 onSubmit={(e) => { e.preventDefault(); void hacer('usuario', () => pedirPorUsuario(estudio.id, usuario), 'Solicitud enviada.').then((ok) => { if (ok) setUsuario(''); }); }}
               >
                 <input
-                  className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@LunaVeloz482"
+                  className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@tuamiga"
                   aria-label="Nombre de usuario de tu amiga" autoCapitalize="none" autoCorrect="off" maxLength={31}
                 />
                 <Button full type="submit" loading={ocupada === 'usuario'} disabled={usuario.trim().length < 3}>Añadir</Button>
@@ -204,8 +204,8 @@ function Amigas() {
       </div>
 
       <Sheet open={!!invitar} onClose={() => setInvitar(null)} label="Invitar a una amiga">
-        <h2 className="t-h2">¿Quién se viene?</h2>
-        <p className="t-meta">{invitar?.clase}. Recibirá una invitación en sus avisos. No reservamos por ella.</p>
+        <h2 className="t-h2">Girl Time</h2>
+        <p className="t-meta">{invitar?.clase}. La invitación va a sus avisos. Ella reserva su plaza.</p>
         <div className="stack" style={{ marginTop: 16 }}>
           {data?.activo && data.amigas.map((a) => {
             const clave = `${invitar?.sesionId}:${a.socioId}`;

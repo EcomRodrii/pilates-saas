@@ -225,7 +225,7 @@ function MiPlan() {
                 // B-1: si ya tuvo un plan, renovar ESE (mismo plan, mismo precio) es más directo que elegir de nuevo.
                 <div className="card card--pad stack" style={{ ['--gap' as string]: 'var(--s-2)', alignItems: 'center', textAlign: 'center' }}>
                   <Ilustracion nombre="bono" alto={76} />
-                  <p className="t-small" style={{ fontWeight: 800 }}>Retoma tu ritmo</p>
+                  <p className="t-small" style={{ fontWeight: 800 }}>Back to your Ritual</p>
                   <p className="t-meta">Tu cuota o bono anterior está agotado o ha caducado.</p>
                   <button type="button" className="btn btn--primary btn--sm" disabled={renovando} onClick={() => void renovar()}>
                     {renovando ? 'Preparando el pago…' : esCuota(t.anteriores[0]) ? 'Renovar mi cuota' : 'Renovar mi bono'}

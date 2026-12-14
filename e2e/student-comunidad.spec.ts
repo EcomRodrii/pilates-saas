@@ -139,7 +139,7 @@ test.describe('Student PWA · comunidad', () => {
   test('sin publicaciones → estado vacío honesto', async ({ page }) => {
     await montar(page, { posts: [] });
     await page.goto(`${base}/comunidad`);
-    await expect(page.getByText(/un espacio para conectar/i)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/welcome to the club/i)).toBeVisible({ timeout: 30_000 });
   });
 });
 

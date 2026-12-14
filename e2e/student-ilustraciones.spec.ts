@@ -40,7 +40,7 @@ test.describe('Student PWA · ilustraciones de los estados vacíos', () => {
   test('el estado vacío trae ilustración, no un recuadro con texto', async ({ page }) => {
     await montar(page);
     await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('Tu próximo momento te espera')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Tu próximo Me Time te espera')).toBeVisible({ timeout: 30_000 });
     const svg = page.locator('svg[viewBox="0 0 160 120"]').first();
     await expect(svg, 'no se pinta ninguna ilustración').toBeVisible();
   });

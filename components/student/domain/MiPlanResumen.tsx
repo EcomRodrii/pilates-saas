@@ -96,7 +96,7 @@ export function MisEstadisticas({ studioId }: { studioId: string }) {
   return (
     <section id="estadisticas" aria-labelledby="mp-estadisticas-t" data-testid="mi-plan-estadisticas" className="stack" style={{ ['--gap' as string]: 'var(--s-2)', scrollMarginTop: 80 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-        <h2 id="mp-estadisticas-t" className="t-h2" style={{ margin: 0 }}>Tu recorrido</h2>
+        <h2 id="mp-estadisticas-t" className="t-h2" style={{ margin: 0 }}>My Journey</h2>
         {/* Un botón con su hoja y no un <select>: con letra de menos de 16 px, iOS hace zoom al tocar un select. */}
         <button type="button" className="tap selector-periodo" onClick={() => setEligiendo(true)} aria-haspopup="dialog">
           Últimas {semanas} semanas <Icono nombre="chevron-derecha" tamano={14} style={{ transform: 'rotate(90deg)' }} aria-hidden />

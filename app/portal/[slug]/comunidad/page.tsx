@@ -57,7 +57,7 @@ export default function ComunidadPage() {
           : <ErrorState onRetry={reintentar} />)}
         {estado === 'offline' && <OfflineState cuerpo="Necesitas conexión para ver el tablón." />}
         {estado === 'empty' && (
-          <EmptyState ilustracion="charla" titulo="Un espacio para conectar" cuerpo="Las publicaciones, novedades y experiencias de tu estudio, en tu Wellness Club." />
+          <EmptyState ilustracion="charla" titulo="Welcome to the Club" cuerpo="Novedades, experiencias y buena compañía. Tu estudio, también aquí." />
         )}
         {estado === 'ready' && posts.map((p, i) => <PostCard key={p.id} post={p} studioId={estudio.id} delay={Math.min(i, 8) * 50} />)}
         {estado === 'ready' && puedeCargarMas && (

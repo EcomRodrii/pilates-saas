@@ -24,7 +24,7 @@ for (const ancho of [320, 390]) test(`identidad verbal sin desbordamientos a ${a
     ['/amigas/mi-perfil', 'Mi perfil', '04-perfil'],
     ['/bonos', 'Mi plan', '05-mi-plan'],
     ['/ondemand', 'On Demand', '06-online'],
-    ['/mis-reservas', 'Tu recorrido', '07-actividad'],
+    ['/mis-reservas', 'My Journey', '07-actividad'],
   ];
   for (const [ruta, titulo, nombre] of pantallas) {
     await page.goto(`/portal/${SLUG}${ruta}`, { waitUntil: 'domcontentloaded' });
