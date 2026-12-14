@@ -7,6 +7,9 @@ import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
 
+// Refrescar altas y cambios de publicación sin esperar al siguiente despliegue.
+export const revalidate = 3600;
+
 // El sitemap se DERIVA del registro (lib/seo/paginas.ts); aquí no se mantiene
 // ninguna lista.
 //

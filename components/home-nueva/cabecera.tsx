@@ -67,9 +67,9 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
         </div>
 
         <div className="lf-col lf-col-entrar">
-          <Link href={NAV.login.href} className="lf-acceso-login">{NAV.login.texto}</Link>
+          <a href={NAV.login.href} className="lf-acceso-login">{NAV.login.texto}</a>
         </div>
-        <Link href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</Link>
+        <a href={NAV.empezar.href} className="lf-acceso-empezar">{NAV.empezar.texto}</a>
 
         <button
           ref={boton}
@@ -91,8 +91,8 @@ export function Cabecera({ fija }: { fija?: 'producto' | 'soluciones' | 'precios
           ))}
         </nav>
         <div className="lf-panel-acciones">
-          <Link href={NAV.login.href} onClick={() => setAbierto(false)}>{NAV.login.texto}</Link>
-          <Link href={NAV.empezar.href} className="lf-acceso-empezar" onClick={() => setAbierto(false)}>{NAV.empezar.texto}</Link>
+          <a href={NAV.login.href} onClick={() => setAbierto(false)}>{NAV.login.texto}</a>
+          <a href={NAV.empezar.href} className="lf-acceso-empezar" onClick={() => setAbierto(false)}>{NAV.empezar.texto}</a>
         </div>
       </div>
     </header>

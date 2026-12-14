@@ -81,7 +81,7 @@ export default function LogrosPage() {
     const ok = await apuntarseReto(estudio.slug, estudio.id, retoId, !apuntada);
     setOcupado(null);
     if (!ok) { toast('No hemos podido guardar el cambio.', { variant: 'error' }); return; }
-    toast(!apuntada ? '¡Apuntada al reto!' : 'Te has borrado del reto');
+    toast(!apuntada ? 'Ya formas parte del reto.' : 'Has salido del reto.');
     await refrescar();
   };
 
@@ -117,8 +117,8 @@ export default function LogrosPage() {
         {estado === 'empty' && (
           <EmptyState
             ilustracion="trofeo"
-            titulo="Tu estudio aún no ha configurado esto"
-            cuerpo="Cuando active logros, niveles o recompensas, los verás aquí."
+            titulo="Cada paso cuenta"
+            cuerpo="Si tu estudio activa logros, niveles o recompensas, podrás consultarlos aquí."
           />
         )}
 
@@ -234,7 +234,7 @@ export default function LogrosPage() {
                 Solo los vigentes: uno terminado no se puede ganar. */}
             {data.retos.length > 0 && (
               <section data-testid="retos">
-                <p className="t-label" style={{ marginBottom: 'var(--s-2)' }}>Retos de ahora</p>
+                <p className="t-label" style={{ marginBottom: 'var(--s-2)' }}>Un reto a tu ritmo</p>
                 <div className="stack" style={{ ['--gap' as string]: 'var(--s-2)' }}>
                   {data.retos.map((r) => (
                     <div key={r.id} className="card card--pad">

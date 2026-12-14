@@ -1,0 +1,43 @@
+import { PLAN_INFO } from '../billing/entitlements.ts';
+import { CONDICIONES_FOUNDING_PUBLICAS } from '../landing/founding-gratis.ts';
+
+// Respuestas públicas de la página de entidad. El HTML y FAQPage consumen el mismo
+// contenido; las condiciones numéricas se derivan de las reglas del producto.
+export const RESUMEN_PRODUCTO = [
+  {
+    id: 'que-es',
+    q: '¿Qué es Tentare y para quién está pensado?',
+    a: 'Tentare es un software de gestión para estudios de Pilates y yoga en España. Reúne reservas, calendario por salas, alumnas, bonos, cuotas, pagos, facturación y equipo. Está pensado para estudios independientes y para varias sedes bajo una misma marca.',
+    fuentes: [{ href: '/funcionalidades', texto: 'Ver las funcionalidades' }, { href: '/soluciones', texto: 'Soluciones por tipo de estudio' }],
+  },
+  {
+    id: 'reservas-y-espera',
+    q: '¿Cómo gestiona las reservas, las cancelaciones y la lista de espera?',
+    a: 'Las alumnas pueden reservar y cancelar desde su portal. El estudio configura las reglas de reserva y cancelación por tipo de clase. Cuando queda una plaza libre, la lista de espera permite ofrecerla a la siguiente persona con un plazo de aceptación; el bono se descuenta al confirmar, no al recibir la oferta.',
+    fuentes: [{ href: '/funcionalidades/reservas-online', texto: 'Reservas online' }, { href: '/funcionalidades/lista-de-espera', texto: 'Reglas de la lista de espera' }, { href: '/funcionalidades/cancelaciones-y-politicas', texto: 'Cancelaciones y políticas' }],
+  },
+  {
+    id: 'precios-y-condiciones',
+    q: '¿Cuánto cuesta Tentare y qué condiciones tiene el plan gratis?',
+    a: `${CONDICIONES_FOUNDING_PUBLICAS} Estudio cuesta ${PLAN_INFO.ESTUDIO.precioMes} €/mes y Cadena ${PLAN_INFO.CADENA.precioMes} €/mes, con IVA incluido. No hay permanencia. Las condiciones y opciones de pago vigentes se explican en la página de precios.`,
+    fuentes: [{ href: '/precios', texto: 'Precios, límites y complementos' }],
+  },
+  {
+    id: 'app-y-sedes',
+    q: '¿Incluye una app para alumnas y permite gestionar varias sedes?',
+    a: 'El portal para alumnas puede llevar el nombre, logo y colores del estudio y se instala desde el navegador. La gestión de varias sedes corresponde al plan Cadena: un solo acceso y un selector de sede, con datos separados. No hay una vista que sume todas las sedes a la vez.',
+    fuentes: [{ href: '/funcionalidades/app-para-alumnas', texto: 'App y portal para alumnas' }, { href: '/funcionalidades/multi-centro', texto: 'Qué comparte cada sede' }],
+  },
+  {
+    id: 'integraciones',
+    q: '¿Qué integraciones tiene y cuáles están en beta o pendientes?',
+    a: 'La ayuda documenta Stripe, WhatsApp, Google Calendar, Zoom, Kisi, Klaviyo, Mailchimp y Zapier, con las condiciones de cada conexión. Google Calendar y las sincronizaciones de Klaviyo y Mailchimp se ejecutan al pulsar «Sincronizar ahora». ClassPass se registra manualmente. Urban Sports Club está en beta con estudios participantes, sin disponibilidad general. Wellhub todavía no tiene la conexión general abierta ni un plazo de activación confirmado.',
+    fuentes: [{ href: '/ayuda/integraciones/integraciones-disponibles', texto: 'Disponibilidad y límites de cada integración' }],
+  },
+  {
+    id: 'facturacion-y-api',
+    q: '¿Qué facturación ofrece y cómo se conecta un programa externo?',
+    a: 'Tentare emite facturas con numeración legal correlativa. El envío automático de registros a la AEAT mediante Veri*Factu no está activo actualmente. Para integraciones propias existe una API v1 con contrato OpenAPI; los datos de un estudio requieren credenciales y permisos. Tentare B2Agents es un proyecto futuro, no un servicio anunciado como disponible.',
+    fuentes: [{ href: '/funcionalidades/facturacion', texto: 'Facturación y estado de Veri*Factu' }, { href: '/desarrolladores', texto: 'API, autenticación y permisos' }],
+  },
+] as const;

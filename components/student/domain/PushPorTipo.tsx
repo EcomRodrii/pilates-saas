@@ -59,6 +59,7 @@ export function PushPorTipo({ rol, studioId, inicial, online, agrupado = false }
 
   return (
     <div data-testid="push-por-tipo">
+      {!grupos.some((g) => g.tipos.some((t) => estado[t.evento] ?? true)) && <p role="status" className="t-meta" style={{ marginBottom: 12 }}>Todos los avisos al móvil están apagados. Elige cuáles quieres recibir; activar el dispositivo no cambia esta selección.</p>}
       {agrupado && (
         <>
           <div className="card" style={{ overflow: 'hidden' }}>

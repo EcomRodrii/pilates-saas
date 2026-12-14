@@ -133,12 +133,13 @@ export default function PerfilPage() {
   if (nueva) {
     return (
       <StudentShell>
-        <PageHeader titulo="Perfil" />
+        <PageHeader titulo="Perfil" sub="Tu bienestar tiene su espacio." />
         {estado === 'error' && <div className="px" style={{ marginTop: 14 }}><ErrorState cuerpo="No hemos podido cargar tus datos. Lo demás de esta pantalla sigue funcionando." onRetry={reintentar} /></div>}
         <div className="px lista-amigas" data-testid="perfil-nuevo">
           <Link href={href('/amigas/mi-perfil')} transitionTypes={TRANSICION_ADELANTE} className="perfil-cabeza tap">
             <AvatarSocia nombre={socia?.nombre} apellidos={socia?.apellidos} fotoUrl={fotoFirmada} size={84} />
             <span className="t-h2">{nombreCompleto}</span>
+            {amigas?.activo && amigas.miNombreUsuario && <span className="t-meta">@{amigas.miNombreUsuario}</span>}
             <span className="t-meta">Ver mi perfil</span>
           </Link>
 
@@ -178,7 +179,7 @@ export default function PerfilPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Perfil" />
+      <PageHeader titulo="Perfil" sub="Tu bienestar tiene su espacio." />
       {/* Sin sus datos la cabecera se quedaba en «Tu perfil» con un «?» y nada decía que algo había fallado. Las filas de
           abajo siguen: cerrar sesión, la ayuda o la privacidad no dependen de esta lectura. */}
       {estado === 'error' && <div className="px" style={{ marginTop: 14 }}><ErrorState cuerpo="No hemos podido cargar tus datos. Lo demás de esta pantalla sigue funcionando." onRetry={reintentar} /></div>}

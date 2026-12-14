@@ -44,7 +44,7 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
   return (
     <section aria-labelledby="tu-progreso-t" data-testid="tu-progreso" className="a-fade" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <h2 id="tu-progreso-t" className="t-h2" style={{ margin: 0 }}>Tu progreso esta semana</h2>
+        <h2 id="tu-progreso-t" className="t-h2" style={{ margin: 0 }}>Weekly Ritual</h2>
         <Link href={hrefMas} transitionTypes={TRANSICION_ADELANTE} className="tap enlace-ver">
           Ver más <Icono nombre="flecha-derecha" tamano={16} />
         </Link>

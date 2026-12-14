@@ -10,6 +10,8 @@ import { PageBreadcrumb } from '@/components/recursos/ArticleStructuredData';
 import { ID_ORGANIZACION, OrganizationStructuredData } from '@/components/OrganizationStructuredData';
 import { LEGAL } from '@/lib/legal-info';
 import { G2_URL } from '@/lib/seo/g2';
+import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
+import { RESUMEN_PRODUCTO } from '@/lib/seo/resumen-producto';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 
 // «Sobre Tentare» (fase 5b del rediseño, 23-sep): la página de entidad. Es lo
@@ -33,6 +35,7 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
+  twitter: { card: 'summary_large_image', title: pagina.titulo, description: pagina.descripcion },
   openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
 };
 
@@ -73,7 +76,7 @@ export default function SobreTentarePage() {
         name: pagina.titulo,
         inLanguage: 'es-ES',
         isPartOf: { '@id': `${LEGAL.url}/#web` },
-        about: { '@id': ID_ORGANIZACION },
+        about: [{ '@id': ID_ORGANIZACION }, { '@id': `${LEGAL.url}/#software` }],
         dateModified: pagina.actualizado,
       },
     ],
@@ -82,6 +85,7 @@ export default function SobreTentarePage() {
   return (
     <PageShell>
       <OrganizationStructuredData />
+      <FaqStructuredData items={RESUMEN_PRODUCTO.map(({ q, a }) => ({ q, a }))} />
       <PageBreadcrumb path={PATH} name="Sobre Tentare" />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, '\\u003c') }} />
       <IslaWeb />
@@ -96,6 +100,21 @@ export default function SobreTentarePage() {
       </header>
 
       <div className="st-ancho st-cuerpo">
+        <section id="producto" className="st-bloque" aria-labelledby="resumen-tentare">
+          <h2 id="resumen-tentare">Tentare: producto, condiciones y disponibilidad</h2>
+          <p>Resumen del producto revisado el <time dateTime="2026-12-12">12 de diciembre de 2026</time>. Cada respuesta enlaza la página que explica sus reglas.</p>
+          <div className="st-respuestas">
+            {RESUMEN_PRODUCTO.map((item) => (
+              <section key={item.id} id={item.id} className="st-respuesta">
+                <h3>{item.q}</h3>
+                <p>{item.a}</p>
+                <ul aria-label={`Más información: ${item.q}`}>
+                  {item.fuentes.map((fuente) => <li key={fuente.href}><Link href={fuente.href}>{fuente.texto}</Link></li>)}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </section>
         <section id="quien" className="st-bloque">
           <h2>Quién está detrás</h2>
           <p>
@@ -180,6 +199,10 @@ export default function SobreTentarePage() {
         .st-principios li { background: var(--w-papel); border: 1px solid var(--w-linea); border-radius: 20px; padding: 20px 22px; }
         .st-principios strong { display: block; margin-bottom: 6px; font-size: 16px; font-weight: var(--w-peso-enfasis); color: var(--w-texto); }
         .st-principios span { font-size: 15px; line-height: 1.55; color: var(--w-texto-2); }
+        .st-respuesta { padding: 18px 0; scroll-margin-top: 100px; }
+        .st-respuesta + .st-respuesta { border-top: 1px solid var(--w-linea); }
+        .st-respuesta h3 { margin: 0 0 10px; font-size: 19px; line-height: 1.4; font-weight: var(--w-peso-enfasis); }
+        .st-respuesta ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.65; }
         .st-metodo { margin: 0 0 14px; padding-left: 22px; display: grid; gap: 8px; }
         .st-metodo li { font-size: 16px; line-height: 1.6; color: var(--w-texto); }
         .st-metodo li::marker { color: var(--w-texto-3); }

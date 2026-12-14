@@ -16,10 +16,11 @@ export async function GET(req: NextRequest) {
   const user = await verificarUsuarioSupabase(req);
   if (!user) return NextResponse.json({ error: 'No autenticado' }, { status: 401 });
   const admin = getSupabaseAdmin();
-  if (!admin) return NextResponse.json({ prefs: {} });
+  if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
-  const { data } = await admin.from('notification_preference')
+  const { data, error } = await admin.from('notification_preference')
     .select('category, inapp, push, email, whatsapp, sms, push_eventos').eq('user_id', user.userId);
+  if (error) return errorInterno('notifications/preferences:get', error, 'No se han podido leer tus preferencias.');
   const prefs: Record<string, unknown> = {};
   for (const r of data ?? []) {
     prefs[r.category as string] = {

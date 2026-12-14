@@ -35,7 +35,7 @@ export default function LoginPage() {
   return (
     <PuertaDeEntrada
       titulo={`Entra en ${estudio.nombre}`}
-      subtitulo="Te mandamos un código a tu correo. Si es tu primera vez, te damos de alta con él."
+      subtitulo="Tu espacio te espera. Te enviamos un código al correo; si es tu primera vez, también sirve para crear tu cuenta."
       destino={destino}
     />
   );

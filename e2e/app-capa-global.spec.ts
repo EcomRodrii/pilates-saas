@@ -75,7 +75,7 @@ test('con un solo estudio y sin administrar ninguno, entra directa como siempre'
 test('sin estudios ni clases: lo dice en una línea y ofrece buscar', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: { nombre: null, estudios: [], propias: [], proximas: [] } }));
   await page.goto('/app/inicio');
-  await expect(page.getByText('Aún no vas a ningún estudio con esta cuenta.', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Tu próximo espacio de bienestar está por descubrir.', { exact: false })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Buscar' }).first()).toHaveAttribute('href', '/app/buscar');
   await captura(page, 'sin-estudios');
 });

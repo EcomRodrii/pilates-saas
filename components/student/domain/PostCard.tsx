@@ -139,7 +139,7 @@ export function PostCard({ post, studioId, delay = 0, ahora = new Date() }: { po
           <p style={{ margin: '2px 0 0', fontSize: 'var(--t-micro)', fontWeight: 600, color: 'var(--subtle-foreground)' }}>{relativo(post.creadoEn)}</p>
         </div>
         {post.fijado && <span style={{ alignSelf: 'flex-start' }} data-testid="post-fijado"><Badge tone="neutral">Fijado</Badge></span>}
-        {esEvento && <span style={{ alignSelf: 'flex-start' }}><Badge tone="neutral">Evento</Badge></span>}
+        {esEvento && <span style={{ alignSelf: 'flex-start' }}><Badge tone="neutral">Experiencia</Badge></span>}
       </div>
 
       <p style={{ margin: '10px 0 0', fontSize: 'var(--t-body)', lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>{post.texto}</p>
@@ -198,7 +198,7 @@ export function PostCard({ post, studioId, delay = 0, ahora = new Date() }: { po
         <div style={{ marginTop: 8, paddingTop: 8, borderTop: '1px solid var(--border)', display: 'flex', flexDirection: 'column', gap: 8 }}>
           {cargandoComentarios && <p className="t-meta" style={{ margin: 0 }}>Cargando…</p>}
           {!cargandoComentarios && comentarios?.length === 0 && (
-            <p className="t-meta" style={{ margin: 0 }}>Todavía no hay comentarios.</p>
+            <p className="t-meta" style={{ margin: 0 }}>La conversación empieza contigo.</p>
           )}
           {comentarios?.map(c => (
             <div

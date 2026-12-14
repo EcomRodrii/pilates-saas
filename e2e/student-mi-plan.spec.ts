@@ -108,7 +108,7 @@ test.describe('Mi plan · los tres perfiles', () => {
   test('recién llegada sin nada: no se le promete lo que su estudio no vende', async ({ page }) => {
     const a = await montar(page, { bono: null, conTienda: false });
     await abrir(page, '/bonos');
-    await expect(page.getByText('Aún no tienes cuota ni bono')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Un plan para tu ritmo')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/clases sueltas desde el horario/i)).toHaveCount(0);
     await expect(page.getByTestId('mi-plan-tienda')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ver la tienda' })).toHaveCount(0);

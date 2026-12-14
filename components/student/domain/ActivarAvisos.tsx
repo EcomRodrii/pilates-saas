@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { supabasePortal } from '@/lib/db/supabase-portal';
+import { esAppNativa } from '@/lib/nativo/puente';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { activarPushStudent, avisosApagadosAposta, contextoPushStudent } from '@/lib/student/push';
 import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estado';
@@ -41,22 +43,33 @@ export function ActivarAvisos({ estudioId, slug }: { estudioId: string; slug: st
     setVisible(!losApagoElla && debeInvitar(e, oculta, Date.now(), haySesion));
   }, [slug, estudioId]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void leer().catch(() => setVisible(false)); }, [leer]);
+  useEffect(() => {
+    let viva = true;
+    const actualizar = () => { if (viva) void leer().catch(() => setVisible(false)); };
+    actualizar();
+    // La sesión puede llegar después del primer montaje. No pedir permiso aquí.
+    const { data: { subscription } } = supabasePortal.auth.onAuthStateChange(() => { setTimeout(actualizar, 0); });
+    window.addEventListener('focus', actualizar);
+    return () => { viva = false; subscription.unsubscribe(); window.removeEventListener('focus', actualizar); };
+  }, [leer]);
 
   if (!visible || !estado) return null;
 
   const instalar = estado === 'ios-sin-instalar';
-  const t = textoPush(estado);
+  const bloqueado = estado === 'denied';
+  const informativo = instalar || bloqueado;
+  const t = textoPush(estado, esAppNativa());
 
   async function activar() {
     setOcupado(true);
     setError(null);
-    const r = await activarPushStudent(estudioId, slug);
-    setOcupado(false);
-    if (r.ok) { await leer(); return; }
-    if (r.motivo === 'denied') { await leer(); return; } // pasa a «bloqueados» y deja de ofrecerse
-    setError((MENSAJES_ERROR[r.motivo] ?? MENSAJES_ERROR.error) + (r.detalle ? ` (${r.detalle})` : ''));
+    try {
+      const r = await activarPushStudent(estudioId, slug);
+      if (r.ok) { await leer(); return; }
+      if (r.motivo === 'denied') { setEstado('denied'); setVisible(true); return; }
+      setError(MENSAJES_ERROR[r.motivo] ?? MENSAJES_ERROR.error);
+    } catch { setError(MENSAJES_ERROR.error); }
+    finally { setOcupado(false); }
   }
 
   function ahoraNo() {
@@ -68,21 +81,21 @@ export function ActivarAvisos({ estudioId, slug }: { estudioId: string; slug: st
     <section className="a-up card" data-testid="invitacion-avisos" data-estado={estado}
       style={{ padding: 'var(--s-4)', display: 'flex', flexDirection: 'column', gap: 'var(--s-2)' }}>
       <p className="t-card-title" style={{ margin: 0 }}>
-        {instalar ? t.titulo : 'Activa los avisos'}
+        {informativo ? t.titulo : 'Activa los avisos'}
       </p>
       <p className="t-small t-dim" style={{ margin: 0 }}>
-        {instalar ? t.cuerpo : 'Te avisamos cuando se libera una plaza y antes de tu clase, aunque tengas la app cerrada.'}
+        {informativo ? t.cuerpo : 'Te avisamos cuando se libera una plaza y antes de tu clase, aunque tengas la app cerrada.'}
       </p>
       {error && <p role="alert" className="t-small" style={{ margin: 0, color: 'var(--danger, #b3261e)' }}>{error}</p>}
       <div style={{ display: 'flex', gap: 'var(--s-2)', marginTop: 'var(--s-1)' }}>
-        {!instalar && (
+        {!informativo && (
           <button type="button" className="btn btn--primary btn--sm tap" disabled={ocupado}
             style={{ boxShadow: 'none' }} onClick={() => void activar()}>
             {ocupado ? 'Activando…' : 'Activar avisos'}
           </button>
         )}
         <button type="button" className="btn btn--ghost btn--sm tap" onClick={ahoraNo}>
-          {instalar ? 'Entendido' : 'Ahora no'}
+          {informativo ? 'Entendido' : 'Ahora no'}
         </button>
       </div>
     </section>

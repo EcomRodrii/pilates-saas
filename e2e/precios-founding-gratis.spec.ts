@@ -121,7 +121,12 @@ test('el schema.org de la home y el de /precios dan lo mismo: Founding Studio a 
 
   expect(enPrecios).toEqual(enHome);
   expect(enHome['Founding Studio'].price).toBe(0);
-  expect(enHome['Founding Studio'].description).toContain('150 reservas al mes; si pasas de ahí, 29 €/mes');
+  const condiciones = enHome['Founding Studio'].description;
+  expect(condiciones).toContain('150 reservas en los últimos 30 días');
+  expect(condiciones).toContain('7 días para elegir un plan de pago');
+  expect(condiciones).toContain('Founding Studio de pago cuesta 29 €/mes con IVA');
+  expect(condiciones).toContain('se contratan aparte');
+  expect(condiciones).toContain('En el nivel gratuito: todas las funcionalidades, menos varias sedes');
   expect(enHome['Estudio'].price).toBe(79);
   expect(enHome['Cadena'].price).toBe(249);
   for (const o of Object.values(enHome)) expect(o.description).not.toMatch(/prueba/i);

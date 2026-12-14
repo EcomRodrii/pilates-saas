@@ -138,7 +138,7 @@ test.describe('Student PWA · gamificación', () => {
     await tarjeta.getByRole('button', { name: /me apunto/i }).click();
     await expect.poll(() => p.length).toBe(1);
     expect(p[0].body).toEqual({ studioId: STUDIO_ID, challengeId: 'r-insc', accion: 'marcar' });
-    await expect(page.getByText('¡Apuntada al reto!')).toBeVisible();
+    await expect(page.getByText('Ya formas parte del reto.')).toBeVisible();
   });
 
   test('un reto del estudio no tiene botón: participa automáticamente y no se manda nada', async ({ page }) => {
@@ -162,7 +162,7 @@ test.describe('Student PWA · gamificación', () => {
       // Sin contador un test de fallo pasa también si nunca se intentó escribir.
       expect(p.length).toBeGreaterThan(0);
       await expect(tarjeta.getByRole('button', { name: /me apunto/i })).toBeVisible();
-      await expect(page.getByText('¡Apuntada al reto!')).toHaveCount(0);
+      await expect(page.getByText('Ya formas parte del reto.')).toHaveCount(0);
     });
   }
 
@@ -176,7 +176,7 @@ test.describe('Student PWA · gamificación', () => {
     await tarjeta.getByRole('button', { name: /me apunto/i }).click({ timeout: 30_000 });
     await expect(page.getByText(/no hemos podido guardar el cambio/i)).toBeVisible();
     expect(intentos).toBeGreaterThan(0);
-    await expect(page.getByText('¡Apuntada al reto!')).toHaveCount(0);
+    await expect(page.getByText('Ya formas parte del reto.')).toHaveCount(0);
   });
 
   test('un reto que empieza hoy se ve hoy aunque el panel lo guardara como medianoche UTC', async ({ page }) => {
@@ -285,7 +285,7 @@ test.describe('Student PWA · gamificación', () => {
   test('un estudio que no usa gamificación no ve un tablero a cero', async ({ page }) => {
     await montar(page, fixtureSociaLista());
     await page.goto(`${base}/logros`);
-    await expect(page.getByText(/aún no ha configurado esto/i)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Cada paso cuenta', { exact: true })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('nivel')).toHaveCount(0);
     // Y en Inicio tampoco aparece la tarjeta.
     await page.goto(base);
@@ -437,7 +437,7 @@ test.describe('Tus canjes', () => {
     await montar(page, conGamificacion());
     await page.goto(`/portal/${SLUG}/logros`);
     await abrir(page, 'Mis canjes');
-    await expect(page.getByText('Aún no has canjeado nada')).toBeVisible();
+    await expect(page.getByText('Tus recompensas, en un solo lugar')).toBeVisible();
     await expect(page.getByTestId('canje')).toHaveCount(0);
   });
 });
@@ -476,7 +476,7 @@ test.describe('Student PWA · saldo y cómo se ganan los créditos', () => {
     await page.goto(`${base}/logros`);
     await expect(page.getByTestId('como-ganar')).toBeVisible({ timeout: 30_000 });
     // Antes: «Tu estudio aún no ha configurado esto», con créditos en la cuenta.
-    await expect(page.getByText(/aún no ha configurado esto/i)).toHaveCount(0);
+    await expect(page.getByText('Cada paso cuenta', { exact: true })).toHaveCount(0);
     const nivel = page.getByTestId('nivel');
     await expect(nivel.getByText('Saldo de créditos')).toBeVisible();
     await expect(nivel.getByText('30', { exact: true })).toBeVisible();

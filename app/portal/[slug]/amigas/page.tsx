@@ -16,7 +16,7 @@ import { Icono } from '@/components/student/ui/Icono';
 import { FilaPersona } from '@/components/student/domain/FilaPersona';
 import { useCompartir } from '@/lib/student/use-compartir';
 import { qrSvgMarkup } from '@/lib/qr-svg';
-import { aceptarAmiga, bloquearAmiga, getAmigas, pedirPorEnlace, pedirPorUsuario, quitarAmiga, reportarAmiga, type Amiga } from '@/lib/student/amigas';
+import { aceptarAmiga, avisarAmiga, bloquearAmiga, getAmigas, pedirPorEnlace, pedirPorUsuario, quitarAmiga, reportarAmiga, type Amiga, type ClaseDeAmiga } from '@/lib/student/amigas';
 import { cuandoEstudio } from '@/lib/utils';
 
 export default function AmigasPage() {
@@ -36,6 +36,8 @@ function Amigas() {
   const { compartir, hayHoja } = useCompartir();
   const cargar = useCallback(() => getAmigas(estudio.id), [estudio.id]);
   const { data, estado, reintentar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:amigas`);
+  const [invitar, setInvitar] = useState<ClaseDeAmiga | null>(null);
+  const [invitadas, setInvitadas] = useState<string[]>([]);
   const [verQr, setVerQr] = useState(false);
   const [abierta, setAbierta] = useState<Amiga | null>(null);
   const [ocupada, setOcupada] = useState<string | null>(null);
@@ -92,7 +94,7 @@ function Amigas() {
           <>
             {data.solicitudes.length > 0 && (
               <section>
-                <p className="t-label">Quieren ser tus amigas</p>
+                <p className="t-label">Quieren conectar contigo</p>
                 <div className="card">
                   {data.solicitudes.map((s) => (
                     <FilaPersona
@@ -112,10 +114,21 @@ function Amigas() {
               </section>
             )}
 
+            <section aria-label="Planes con amigas" className="stack">
+              <h2 className="t-h2">Better Together</h2>
+              <p className="t-meta">Invítala a tu clase reservada. Ella reserva su plaza.</p>
+              {(data.misClases ?? []).length > 0 ? <div className="card">
+                {(data.misClases ?? []).slice(0, 3).map((c) => <div key={c.sesionId} style={{ padding: 16 }} className="stack">
+                  <Link href={href(`/reservar/${c.sesionId}`)}><strong>{c.clase}</strong> · {cuandoEstudio(new Date(c.inicio))}</Link>
+                  {data.amigas.length > 0 && <Button variant="secondary" onClick={() => setInvitar(c)}>Invitar a una amiga</Button>}
+                </div>)}
+              </div> : <Link className="t-meta tap" href={href('/reservar')}>Elegid vuestro próximo plan.</Link>}
+            </section>
+
             <section>
-              <p className="t-label">Tus amigas</p>
+              <p className="t-label">Your Girls</p>
               {data.amigas.length === 0 ? (
-                <p className="t-meta">Todavía no tienes ninguna. Comparte tu enlace con quien vaya a {estudio.nombre}, o añádela desde «Quién va» en una clase.</p>
+                <p className="t-meta">Invita con tu enlace o conecta desde «Quién va» en {estudio.nombre}.</p>
               ) : (
                 <div className="card">
                   {data.amigas.map((a) => (
@@ -134,12 +147,14 @@ function Amigas() {
                         </span>
                       )}
                     >
+                      {a.clases === null && <p className="t-meta">No comparte sus próximas clases.</p>}
                       {a.clases && a.clases.length > 0 && (
                         <div className="fila-persona__clases">
                           {a.clases.map((c) => (
                             <Link key={c.sesionId} href={href(`/reservar/${c.sesionId}`)} className="chip-clase tap">
                               <strong>{c.clase}</strong>
                               <span>{cuandoEstudio(new Date(c.inicio))}</span>
+                              <span>{c.vaisJuntas ? 'Vais juntas · Ver mi reserva' : 'Ver clase y reservar'}</span>
                             </Link>
                           ))}
                         </div>
@@ -166,14 +181,14 @@ function Amigas() {
             )}
 
             <section>
-              <p className="t-label">Añadir por nombre de usuario</p>
-              {data.miNombreUsuario && <p className="t-meta">Tu nombre de usuario: <strong>@{data.miNombreUsuario}</strong>. Díselo a quien quieras que te añada.</p>}
+              <p className="t-label">Conecta por @usuario</p>
+              <p className="t-meta">Tu @usuario, en <Link href={href('/amigas/mi-perfil')}>Ver mi perfil</Link>.</p>
               <form
                 className="stack"
                 onSubmit={(e) => { e.preventDefault(); void hacer('usuario', () => pedirPorUsuario(estudio.id, usuario), 'Solicitud enviada.').then((ok) => { if (ok) setUsuario(''); }); }}
               >
                 <input
-                  className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@LunaVeloz482"
+                  className="input" value={usuario} onChange={(e) => setUsuario(e.target.value)} placeholder="@tuamiga"
                   aria-label="Nombre de usuario de tu amiga" autoCapitalize="none" autoCorrect="off" maxLength={31}
                 />
                 <Button full type="submit" loading={ocupada === 'usuario'} disabled={usuario.trim().length < 3}>Añadir</Button>
@@ -187,6 +202,21 @@ function Amigas() {
           </>
         )}
       </div>
+
+      <Sheet open={!!invitar} onClose={() => setInvitar(null)} label="Invitar a una amiga">
+        <h2 className="t-h2">Girl Time</h2>
+        <p className="t-meta">{invitar?.clase}. La invitación va a sus avisos. Ella reserva su plaza.</p>
+        <div className="stack" style={{ marginTop: 16 }}>
+          {data?.activo && data.amigas.map((a) => {
+            const clave = `${invitar?.sesionId}:${a.socioId}`;
+            const enviada = invitadas.includes(clave);
+            return <Button key={a.id} variant="secondary" loading={ocupada === clave} disabled={enviada || !!ocupada} onClick={() => {
+              if (!invitar) return;
+              void hacer(clave, () => avisarAmiga(estudio.id, a.socioId, invitar.sesionId), 'Invitación enviada a sus avisos.').then((ok) => { if (ok) setInvitadas((v) => [...v, clave]); });
+            }}>{enviada ? `Invitada · ${a.nombre}` : `Invitar a ${a.nombre}`}</Button>;
+          })}
+        </div>
+      </Sheet>
 
       <Sheet open={verQr} onClose={() => setVerQr(false)} label="Mi código para añadirme">
         <h3 className="t-h2" style={{ textAlign: 'center' }}>Añádeme</h3>
