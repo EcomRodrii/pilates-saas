@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { emailValido, parsearFecha } from '@/lib/csv';
+import { claveNombre, emailValido, nombresExistentes, parsearFecha } from '@/lib/csv';
 import { uid } from '@/lib/utils';
 import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { catalogo } from '@/lib/migracion/catalogo';
@@ -67,9 +67,9 @@ export async function POST(req: NextRequest) {
   // avisar, el catálogo llega incompleto y reimportar DUPLICA a las clientas
   // que no entraron en esas 1000. En un estudio de 850 no se nota; en uno de
   // 1200, la segunda pasada del CSV le crea 200 fichas repetidas.
-  const { data: existentes, error: errLeer } = await catalogo<{ email: string | null }>(
+  const { data: existentes, error: errLeer } = await catalogo<{ email: string | null; nombre: string; apellidos: string | null }>(
     (desde, hasta) =>
-      admin.from('socios').select('email').eq('studio_id', sesion.studioId).order('id').range(desde, hasta),
+      admin.from('socios').select('email, nombre, apellidos').eq('studio_id', sesion.studioId).order('id').range(desde, hasta),
   );
   if (errLeer) {
     return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
@@ -78,6 +78,8 @@ export async function POST(req: NextRequest) {
 
   const errores: { fila: number; email: string; motivo: string }[] = [];
   const vistosEnLote = new Set<string>();
+  const nombres = nombresExistentes(existentes ?? []);
+  const nombresSinEmailEnLote = new Set<string>();
   const paraInsertar: Record<string, unknown>[] = [];
   const ahora = new Date().toISOString();
   let duplicadas = 0;
@@ -93,15 +95,20 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Falta el nombre' });
       return;
     }
-    if (!emailRaw || !emailValido(emailRaw)) {
+    // Vacío se admite (se completa después en la ficha); mal escrito, no.
+    if (emailRaw && !emailValido(emailRaw)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Email no válido' });
       return;
     }
-    if (emailsBD.has(email) || vistosEnLote.has(email)) {
+    const clave = claveNombre(nombre, apellidos);
+    if (email
+      ? emailsBD.has(email) || vistosEnLote.has(email) || nombres.sinEmail.has(clave)
+      : nombres.todos.has(clave) || nombresSinEmailEnLote.has(clave)) {
       duplicadas++;
       return;
     }
-    vistosEnLote.add(email);
+    if (email) vistosEnLote.add(email);
+    else nombresSinEmailEnLote.add(clave);
 
     const tags = Array.isArray(f.tags) ? f.tags.map((t) => String(t).trim()).filter(Boolean) : [];
     // Migración: preserva la fecha de alta original (antigüedad) si viene y es
@@ -114,7 +121,8 @@ export async function POST(req: NextRequest) {
       studio_id: sesion.studioId, // autoridad: el estudio del JWT, no el del body
       nombre,
       apellidos, // '' permitido (columna NOT NULL, no acepta null)
-      email,
+      // NULL y no '': el índice único de email solo deja fuera los NULL.
+      email: email || null,
       telefono: (f.telefono ?? '') === '' ? null : String(f.telefono).trim(),
       nif: (f.nif ?? '') === '' ? null : String(f.nif).trim(),
       fecha_alta: fechaAlta,

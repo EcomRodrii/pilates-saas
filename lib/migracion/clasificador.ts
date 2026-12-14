@@ -58,6 +58,9 @@ export const ENTIDADES: Record<EntidadMigracion, DefEntidad> = {
   socias: {
     etiqueta: 'Clientes',
     campos: CAMPOS_SOCIA,
+    // El email ya no es obligatorio en cada fila, pero un archivo con solo una
+    // columna «nombre» podría ser cualquier otra cosa (clases, tarifas…).
+    requiereAlguno: ['email', 'telefono'],
     mapear: (h) => autoMapear(h) as Record<string, number>,
     validar: (r, m) => validarFilas(r, m as Parameters<typeof validarFilas>[1]) as unknown as FilaValidadaComun[],
   },
