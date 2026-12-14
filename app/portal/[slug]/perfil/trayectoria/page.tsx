@@ -5,7 +5,9 @@ import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { Insignia } from '@/components/student/ui/Insignia';
 import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
-import { useEstudio } from '@/components/student/contexto';
+import Link from 'next/link';
+import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useMiCara } from '@/lib/student/perfil-global';
 import { MiNivel } from '@/components/student/domain/MiNivel';
 import { useAsync } from '@/lib/student/useAsync';
@@ -20,6 +22,7 @@ const ICONO: Record<string, ClaveInsignia> = {
 
 export default function TrayectoriaPage() {
   const { estudio } = useEstudio();
+  const href = usePortalHref();
   const cara = useMiCara(estudio.slug, estudio.id);
   const cargar = useCallback(async () => {
     const res = await fetch(`/api/public/trayectoria?studioId=${encodeURIComponent(estudio.id)}`, { headers: await portalAuthHeader() });
@@ -37,6 +40,10 @@ export default function TrayectoriaPage() {
         {data && estado !== 'loading' && estado !== 'error' && (
           <>
             <MiNivel studioId={estudio.id} nombre={cara.nombre} fotoUrl={cara.fotoUrl} />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <Link href={href('/perfil/resumen')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Tu mes</Link>
+              <Link href={href('/perfil/ranking')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Reto del mes</Link>
+            </div>
             <div className="card" data-testid="trayectoria-total" style={{ padding: '18px 16px', textAlign: 'center' }}>
               <p className="t-h1 t-num" style={{ margin: 0 }}>{data.total}</p>
               <p className="t-meta" style={{ margin: 0 }}>{data.total === 1 ? 'clase completada' : 'clases completadas'}</p>

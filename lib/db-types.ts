@@ -838,6 +838,8 @@ export interface RowSocios {
   app_conexion_oculta: boolean | null;
   // migr 20261210012106.
   amigas_suspendidas_en: string | null;
+  // migr 20261214200000.
+  ranking_desde: string | null;
 }
 
 export interface RowSoporteSolicitudes {
@@ -6066,6 +6068,7 @@ export type SociosInsert = {
   app_vista_en?: string | null | null;
   app_conexion_oculta?: boolean | null | null;
   amigas_suspendidas_en?: string | null | null;
+  ranking_desde?: string | null | null;
 }
 
 export type SociosUpdate = {
@@ -6122,6 +6125,7 @@ export type SociosUpdate = {
   app_vista_en?: string | null | null;
   app_conexion_oculta?: boolean | null | null;
   amigas_suspendidas_en?: string | null | null;
+  ranking_desde?: string | null | null;
 }
 
 export type SoporteSolicitudesInsert = {
