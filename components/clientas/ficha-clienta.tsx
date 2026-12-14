@@ -35,6 +35,7 @@ import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autoriz
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
 import { FichaMandatoSepa } from '@/components/socios/ficha-mandato-sepa';
 import { FichaDocumentos } from '@/components/socios/ficha-documentos';
+import { NivelGlobal } from '@/components/clientas/nivel-global';
 import { DerechosRgpdFicha } from '@/components/socios/derechos-rgpd-ficha';
 import { BotonBajaRecuperacion } from '@/components/socios/boton-baja-recuperacion';
 import { BotonDevolverRecibo } from '@/components/socios/boton-devolver-recibo';
@@ -1335,6 +1336,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           nombre={nombreCompleto}
           pastillas={
             <>
+              <NivelGlobal socioId={socio.id} />
               {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} grande />}
               {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
               {plazaFijaViva && (

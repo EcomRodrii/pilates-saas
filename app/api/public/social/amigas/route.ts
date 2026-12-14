@@ -7,6 +7,7 @@ import { firmarEnlaceAmiga, leerEnlaceAmiga } from '@/lib/social/amigas-enlace';
 import { LATIDO_MS, conexionDe } from '@/lib/student/amigas-reglas';
 import { esIdSociaValido, nombreOtraParte } from '@/lib/social-companeras-reglas';
 import { emitirAmigaAvisa, emitirAmigaResponde, emitirAmigaSolicitud } from '@/lib/notifications/emit';
+import { decoracionDe } from '@/lib/social/decoracion-servidor';
 import { leerInvitaciones } from '@/lib/social/invitaciones-clase-servidor';
 import { uid } from '@/lib/utils';
 import { escaparLike } from '@/lib/escapar-like';
@@ -85,6 +86,7 @@ export async function GET(req: NextRequest) {
     }
   }
 
+  const adornos = await decoracionDe(admin, studioId, aceptadas.map(otra));
   const ahora = new Date();
   const nombre = (f: Fila) => {
     const p = porId.get(otra(f));
@@ -117,6 +119,7 @@ export async function GET(req: NextRequest) {
         id: f.id,
         socioId: id,
         nombre: nombre(f),
+        adorno: adornos.get(id) ?? null,
         conexion: conexionDe(p ? { vistoEn: p.app_vista_en, oculta: p.app_conexion_oculta === true } : null, ahora),
         clases: porId.get(id)?.amigas_ven_mis_clases === true ? (proximas.get(id) ?? []) : null,
       };

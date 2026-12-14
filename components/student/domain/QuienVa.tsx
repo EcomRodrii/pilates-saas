@@ -80,6 +80,7 @@ export function QuienVa({ sesionId }: { sesionId: string }) {
         <FilaPersona
           key={p.socioId}
           nombre={p.nombre}
+          adorno={p.adorno}
           sub={p.amiga ? 'Tu amiga' : null}
           derecha={!p.amiga && !amigas.some((a) => a.socioId === p.socioId) ? (
             <Button size="sm" variant="secondary" disabled={hechas.has(`pedida:${p.socioId}`)} onClick={() => void pedir(p.socioId)}>

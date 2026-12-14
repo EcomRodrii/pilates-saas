@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import type { RowReservas, RowSocioCompaneras, RowSocios } from '@/lib/db-types';
 import { amigasActivas } from '@/lib/social/amigas-servidor';
+import { decoracionDe } from '@/lib/social/decoracion-servidor';
 import { nombreEnClase } from '@/lib/student/amigas-reglas';
 
 // "Quién más va a esta clase" — lee `reservas` CONFIRMADA de la sesión,
@@ -113,5 +114,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     else otrasSinNombre += 1;
   }
 
-  return NextResponse.json({ activo: true, companeras, otrasSinNombre });
+  // Solo de quien ya sale con nombre.
+  const adornos = await decoracionDe(admin, studioId, companeras.map((p) => p.socioId));
+  return NextResponse.json({ activo: true, companeras: companeras.map((p) => ({ ...p, adorno: adornos.get(p.socioId) ?? null })), otrasSinNombre });
 }
