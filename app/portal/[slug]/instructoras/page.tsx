@@ -48,7 +48,7 @@ export default function InstructorasPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Instructoras" back />
+      <PageHeader titulo="Instructoras" sub="Quienes te acompañan en cada movimiento." back />
 
       <div className="px" style={{ marginTop: 4 }}>
         {estado === 'loading' && <ListSkeleton />}

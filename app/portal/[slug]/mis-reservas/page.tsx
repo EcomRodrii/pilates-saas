@@ -266,7 +266,7 @@ export default function MisReservasPage() {
   return (
     <StudentShell>
       <TirarParaActualizar onRefrescar={actualizar} />
-      <PageHeader titulo="Actividad" />
+      <PageHeader titulo="Tu recorrido" />
 
       {/* Segmentado con píldora deslizante (§I). `tablist` alrededor: unas
           pestañas sueltas (`role="tab"`) sin su lista no se anuncian como tales. */}
@@ -340,8 +340,8 @@ export default function MisReservasPage() {
             prox.length === 0 ? (
               <EmptyState
                 ilustracion="postura"
-                titulo="No tienes clases próximas"
-                cuerpo="Reserva tu siguiente sesión — puede que hoy queden plazas."
+                titulo="Tu próximo momento te espera"
+                cuerpo="Elige una clase en el horario y reserva ese tiempo para ti."
                 accion="Ver horario"
                 href={href('/reservar')}
               />
@@ -403,7 +403,7 @@ export default function MisReservasPage() {
             )
           ) : (
             hist.length === 0 ? (
-              <EmptyState ilustracion="recibo" titulo="Aún no hay historial" cuerpo="Aquí verás las clases a las que has ido." />
+              <EmptyState ilustracion="recibo" titulo="Tu recorrido empieza contigo" cuerpo="Aquí encontrarás el historial de tus reservas y clases." />
             ) : (
               hist.map(({ r, c }) => (
                 <Link

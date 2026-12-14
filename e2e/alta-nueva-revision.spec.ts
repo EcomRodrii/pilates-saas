@@ -134,7 +134,7 @@ test.describe('paso 5: la app del cliente se toca y no escribe', () => {
     // Inicio, como una recién llegada; y las pestañas abren su pantalla, no «Entra».
     await expect(app.getByRole('heading', { name: 'Hola' })).toBeVisible({ timeout: 30_000 });
     await app.getByRole('link', { name: 'Actividad' }).click();
-    await expect(app.getByText('No tienes clases próximas')).toBeVisible({ timeout: 30_000 });
+    await expect(app.getByText('Tu próximo momento te espera')).toBeVisible({ timeout: 30_000 });
     await app.getByRole('link', { name: 'Perfil' }).click();
     await expect(app.getByText('Tu perfil')).toBeVisible({ timeout: 30_000 });
     await expect(app.getByRole('heading', { name: /^Entra en/ })).toHaveCount(0);

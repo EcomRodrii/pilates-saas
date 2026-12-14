@@ -1,8 +1,7 @@
 // `lib/booking-machine.ts` del paquete de diseño: estados, transiciones y COPY.
 //
-// El COPY es LITERAL del paquete y no se toca — el handoff lo marca como «no
-// cambiar» (§L) porque es lo que la alumna lee en el peor momento: cuando su
-// reserva no ha salido.
+// Los rechazos conservan el lenguaje preciso del handoff (§L). La confirmación
+// usa la identidad verbal de alumnas sin cambiar estados ni prometer recordatorios.
 //
 // Lo que sí cambia respecto al paquete es de dónde sale la verdad:
 //   · `disponibilidad()` sigue siendo un cálculo de PINTURA. Lo que enseña es
@@ -100,9 +99,9 @@ export function transicionValida(de: BookingState, a: BookingState): boolean {
 
 export type EstadoFinal = Exclude<BookingState, 'idle' | 'reviewing' | 'submitting'>;
 
-/** Copy LITERAL del paquete (§L: no cambiar). */
+/** Mensajes por estado: confirmación editorial; rechazos operativos en español. */
 export const COPY: Record<EstadoFinal, { titulo: string; cuerpo: string; tono: 'ok' | 'warn' | 'error' }> = {
-  confirmed: { titulo: 'Reserva confirmada', cuerpo: 'Te esperamos. Te recordaremos la clase antes de que empiece.', tono: 'ok' },
+  confirmed: { titulo: 'Reserva confirmada', cuerpo: 'Tu plaza está confirmada. Un momento reservado para ti.', tono: 'ok' },
   waitlisted: { titulo: 'Estás en la lista de espera', cuerpo: 'Te avisamos al momento si se libera una plaza.', tono: 'warn' },
   full: { titulo: 'Se ha llenado mientras reservabas', cuerpo: 'Otro cliente ha cogido la última plaza. Puedes apuntarte a la lista de espera o elegir otra hora.', tono: 'warn' },
   conflict: { titulo: 'Ya tienes una clase a esa hora', cuerpo: 'Coincide con otra reserva tuya. Cancela una de las dos para continuar.', tono: 'warn' },

@@ -94,7 +94,7 @@ function Amigas() {
           <>
             {data.solicitudes.length > 0 && (
               <section>
-                <p className="t-label">Quieren ser tus amigas</p>
+                <p className="t-label">Quieren conectar contigo</p>
                 <div className="card">
                   {data.solicitudes.map((s) => (
                     <FilaPersona
@@ -115,20 +115,20 @@ function Amigas() {
             )}
 
             <section aria-label="Planes con amigas" className="stack">
-              <h2 className="t-h2">Mejor juntas</h2>
-              <p className="t-meta">Invita a una amiga a una clase que ya tengas reservada. Ella decide si se apunta; su plaza se confirma al reservar.</p>
+              <h2 className="t-h2">Better Together</h2>
+              <p className="t-meta">Los buenos momentos se comparten. Invita a una amiga a una clase que ya tengas reservada. Su plaza se confirma cuando ella reserva.</p>
               {(data.misClases ?? []).length > 0 ? <div className="card">
                 {(data.misClases ?? []).slice(0, 3).map((c) => <div key={c.sesionId} style={{ padding: 16 }} className="stack">
                   <Link href={href(`/reservar/${c.sesionId}`)}><strong>{c.clase}</strong> · {cuandoEstudio(new Date(c.inicio))}</Link>
                   {data.amigas.length > 0 && <Button variant="secondary" onClick={() => setInvitar(c)}>Invitar a una amiga</Button>}
                 </div>)}
-              </div> : <Link className="t-meta tap" href={href('/reservar')}>Busca tu próxima clase para proponer un plan.</Link>}
+              </div> : <Link className="t-meta tap" href={href('/reservar')}>Encuentra una clase y proponed vuestro próximo plan.</Link>}
             </section>
 
             <section>
               <p className="t-label">Tus amigas</p>
               {data.amigas.length === 0 ? (
-                <p className="t-meta">Todavía no tienes ninguna. Comparte tu enlace con quien vaya a {estudio.nombre}, o añádela desde «Quién va» en una clase.</p>
+                <p className="t-meta">Encuentra a tu gente. Comparte tu enlace con quien vaya a {estudio.nombre}, o conecta desde «Quién va» en una clase.</p>
               ) : (
                 <div className="card">
                   {data.amigas.map((a) => (

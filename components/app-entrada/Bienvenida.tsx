@@ -27,7 +27,7 @@ export function Bienvenida({ onRegistro, onEntrar }: { onRegistro: () => void; o
     }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}>
         <LogoTentare alto={48} tinta="blanco" />
-        <p style={{ margin: 0, fontSize: 17, opacity: 0.92, textAlign: 'center' }}>Tus clases, en tu bolsillo</p>
+        <p style={{ margin: 0, fontSize: 17, opacity: 0.92, textAlign: 'center' }}>Tu nueva era empieza aquí.</p>
       </div>
       <div style={{ width: '100%', maxWidth: 440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
         <button type="button" className="tap" onClick={onRegistro} style={{ ...boton, background: '#F7F4EE', color: '#222A33' }}>Registrarse</button>

@@ -142,7 +142,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
       <main className="acc acc-bienvenida" data-testid="bienvenida">
         <div className="acc-marca">
           <h1>tentare</h1>
-          <p>Tu estudio, en una sola app.</p>
+          <p>Tu bienestar, a tu ritmo.</p>
         </div>
         <button type="button" className="acc-boton acc-claro" onClick={() => ir('crear')}>Registrarse</button>
         <button type="button" className="acc-boton" onClick={() => ir('entrar')}>Iniciar sesión</button>
@@ -175,7 +175,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
         <form noValidate onSubmit={(e) => { e.preventDefault(); void entrar(); }}>
           {atras('bienvenida')}
           <h1>Iniciar sesión</h1>
-          <p className="acc-sub">Accede a tu cuenta y gestiona tus reservas, clases y más.</p>
+          <p className="acc-sub">Vuelve a tu espacio. Tus clases y tu comunidad te esperan.</p>
           {aviso}
           {campoEmail}
           <Clave etiqueta="Contraseña" valor={pass} alCambiar={setPass} />
@@ -191,7 +191,7 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
         <form noValidate onSubmit={(e) => { e.preventDefault(); void registrar(); }}>
           {atras('bienvenida')}
           <h1>Crear cuenta</h1>
-          <p className="acc-sub">Crea tu cuenta y empieza a disfrutar de tu estudio.</p>
+          <p className="acc-sub">Tu primer paso hacia más movimiento y tiempo para ti.</p>
           {aviso}
           {campoEmail}
           <Clave etiqueta="Contraseña" valor={pass} alCambiar={setPass} nueva />

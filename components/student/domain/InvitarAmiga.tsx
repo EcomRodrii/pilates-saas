@@ -50,7 +50,7 @@ export function InvitarAmiga({ slug, socioId, nombreEstudio, premio = null }: {
       >
         <span className="stack" style={{ ['--gap' as string]: '2px' }}>
           <span className="t-card-title">Invita a una amiga</span>
-          <span className="t-meta">Comparte {nombreEstudio} con quien quieras</span>
+          <span className="t-meta">Tu lugar favorito, en buena compañía</span>
           {premio && <span className="t-meta" data-testid="premio-invitar">{premio}</span>}
         </span>
         <Icono nombre="chevron-derecha" tamano={18} stroke="var(--subtle-foreground)" className="no-shrink" />
@@ -60,7 +60,7 @@ export function InvitarAmiga({ slug, socioId, nombreEstudio, premio = null }: {
         <div className="stack" style={{ ['--gap' as string]: 'var(--s-3)', paddingBottom: 'var(--s-4)' }}>
           <h2 className="t-title">Invita a una amiga</h2>
           <p className="t-small t-dim">
-            Este enlace la lleva a darse de alta en {nombreEstudio}. Cuando se apunte,
+            Comparte un momento en {nombreEstudio}. Este enlace la lleva a darse de alta. Cuando se apunte,
             quedará registrado que la trajiste tú.
           </p>
 

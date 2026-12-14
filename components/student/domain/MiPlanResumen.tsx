@@ -48,7 +48,7 @@ export function ProximasClases({ reservas, clases, instructoras, hoy, href, href
   if (proximas.length === 0) return null;
   return (
     <section aria-labelledby="mp-proximas-t" data-testid="mi-plan-proximas" className="stack" style={{ ['--gap' as string]: 'var(--s-2)' }}>
-      <Cabecera id="mp-proximas-t" titulo="Próximas clases" href={hrefTodas} enlace="Ver todas" />
+      <Cabecera id="mp-proximas-t" titulo="Tus próximos momentos" href={hrefTodas} enlace="Ver todas" />
       {proximas.map(({ r, c }) => {
         const inst = instructoras.find((i) => i.id === c.instructoraId);
         return (
@@ -96,14 +96,14 @@ export function MisEstadisticas({ studioId }: { studioId: string }) {
   return (
     <section id="estadisticas" aria-labelledby="mp-estadisticas-t" data-testid="mi-plan-estadisticas" className="stack" style={{ ['--gap' as string]: 'var(--s-2)', scrollMarginTop: 80 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-        <h2 id="mp-estadisticas-t" className="t-h2" style={{ margin: 0 }}>Mis estadísticas</h2>
+        <h2 id="mp-estadisticas-t" className="t-h2" style={{ margin: 0 }}>Tu recorrido</h2>
         {/* Un botón con su hoja y no un <select>: con letra de menos de 16 px, iOS hace zoom al tocar un select. */}
         <button type="button" className="tap selector-periodo" onClick={() => setEligiendo(true)} aria-haspopup="dialog">
           Últimas {semanas} semanas <Icono nombre="chevron-derecha" tamano={14} style={{ transform: 'rotate(90deg)' }} aria-hidden />
         </button>
       </div>
       {vacio ? (
-        <p className="card card--pad t-meta" style={{ margin: 0 }}>Aún no hay clases marcadas como hechas en estas semanas.</p>
+        <p className="card card--pad t-meta" style={{ margin: 0 }}>Cada clase cuenta. Cuando el estudio registre tus asistencias, las verás aquí.</p>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }} aria-busy={e === null || undefined}>
           <Cifra icono={<Icono nombre="actividad" tamano={24} />} valor={e ? String(e.clases) : null} rotulo={e?.clases === 1 ? 'Clase' : 'Clases'} />

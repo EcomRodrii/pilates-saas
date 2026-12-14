@@ -97,7 +97,7 @@ for (const estado of [200, 500]) {
 test('Amigas propone tus reservas y permite invitar sin reservar por tu amiga', async ({ page }) => {
   const enviados = await montar(page);
   await page.goto(`/portal/${SLUG}/amigas`);
-  await expect(page.getByRole('heading', { name: 'Mejor juntas' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Better Together' })).toBeVisible();
   await expect(page.getByText('Vais juntas · Ver mi reserva')).toBeVisible();
   await page.getByRole('button', { name: 'Invitar a una amiga', exact: true }).click();
   await page.getByRole('button', { name: 'Invitar a Paula Sanz' }).click();

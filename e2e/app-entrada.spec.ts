@@ -62,7 +62,7 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
   // Primero, la bienvenida: registrarse o iniciar sesión.
   await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toBeVisible();
   // La privacidad, a la vista antes de dar el email.
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');
@@ -99,7 +99,7 @@ test('con la verificación en dos pasos sin pasar: pide el código, no la manda 
   await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
   await expect.poll(() => usar).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
 });
 
 test('«Cambiar de estudio» (?elegir=1) enseña la lista aunque solo tenga uno', async ({ page }) => {

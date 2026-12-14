@@ -138,7 +138,7 @@ export function FidelidadNueva({ datos, moneda, racha, online, ocupado, onCanjea
       {activa === 'canjes' && (
         <section data-testid="mis-canjes">
           {datos.canjes.length === 0 ? (
-            <div className="tarjeta-vacia"><p>Aún no has canjeado nada</p><span>Lo que canjees se quedará aquí.</span></div>
+            <div className="tarjeta-vacia"><p>Tus recompensas, en un solo lugar</p><span>Cuando hagas tu primer canje, podrás consultarlo aquí.</span></div>
           ) : (
             <ul className="lista-fid">
               {datos.canjes.map((c) => (
@@ -180,7 +180,7 @@ export function FidelidadNueva({ datos, moneda, racha, online, ocupado, onCanjea
           )}
           {datos.retos.length > 0 && (
             <section data-testid="retos" className="grupo-fid">
-              <h2 className="titulo-seccion">Retos de ahora</h2>
+              <h2 className="titulo-seccion">Un reto a tu ritmo</h2>
               <ul className="lista-fid">
                 {datos.retos.map((r) => (
                   <li key={r.id}>
