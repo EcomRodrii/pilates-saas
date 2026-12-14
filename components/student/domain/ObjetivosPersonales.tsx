@@ -38,9 +38,10 @@ export function ObjetivosPersonales({ studioId }: { studioId: string }) {
   return (
     <>
       <Button variant="ghost" full onClick={() => setAbierta(true)} data-testid="mis-objetivos">
-        {lista.length === 0 ? 'Ponte un objetivo' : lista.filter((o) => !o.pausado).map((o) => `${o.hechas}/${o.meta} ${o.periodo}`).join(' · ') || 'Objetivos en pausa'}
+        {lista.length === 0 ? 'Ponte un objetivo' : lista.filter((o) => !o.pausado).map((o) => `${o.hechas} de ${o.meta} ${o.periodo === 'semana' ? 'esta semana' : 'este mes'}`).join(' · ') || 'Objetivos en pausa'}
       </Button>
       <Sheet open={abierta} onClose={() => setAbierta(false)} label="Mis objetivos">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h3 className="t-h2" style={{ textAlign: 'center' }}>Mis objetivos</h3>
         <p className="t-meta" style={{ textAlign: 'center' }}>Cuentan tus clases en todos tus estudios. Solo los ves tú.</p>
         {lista.map((o) => (
@@ -71,6 +72,7 @@ export function ObjetivosPersonales({ studioId }: { studioId: string }) {
             <Button full loading={enviando} onClick={() => void hacer(crearObjetivo(studioId, periodo, meta))}>Añadir objetivo</Button>
           </>
         )}
+        </div>
       </Sheet>
     </>
   );

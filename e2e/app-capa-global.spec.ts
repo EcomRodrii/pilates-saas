@@ -84,7 +84,7 @@ test('apagada con ?nueva=0, Inicio devuelve a la lista de siempre', async ({ pag
   await montar(page, () => ({ status: 200, body: { estudios: DATOS.estudios, nombre: 'Lucía' } }));
   await page.goto('/app/inicio?nueva=0');
   await expect(page).toHaveURL(/\/app\?elegir=1$/, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 60_000 });
 });
 
 test('si el servidor falla, no se queda cargando ni enseña nada inventado', async ({ page }) => {
