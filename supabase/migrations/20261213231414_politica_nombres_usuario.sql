@@ -20,6 +20,12 @@ create table public.nombres_usuario_revision (
 );
 alter table public.nombres_usuario_reglas enable row level security;
 alter table public.nombres_usuario_revision enable row level security;
+-- Invariante del proyecto: MFA restrictivo en toda tabla con RLS. Sin políticas
+-- permisivas y sin grants al navegador, esto NO concede acceso a estas tablas.
+create policy exige_doble_factor on public.nombres_usuario_reglas as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+create policy exige_doble_factor on public.nombres_usuario_revision as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 revoke all on public.nombres_usuario_reglas, public.nombres_usuario_revision from public, anon, authenticated;
 grant select, insert, update, delete on public.nombres_usuario_reglas, public.nombres_usuario_revision to service_role;
 
