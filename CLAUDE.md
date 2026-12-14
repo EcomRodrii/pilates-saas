@@ -81,3 +81,16 @@ No cierres tareas con bloqueos críticos pendientes.
 Cuando una tarea dependa de decisiones previas, incidencias o preferencias, utiliza `python3 scripts/buscar-memoria.py` con términos específicos y `--limit 5`.
 Lee solo los resultados pertinentes. Contrasta las memorias históricas con Git y el código actual.
 Si no existe memoria local, continúa con el conocimiento versionado. No copies memorias privadas al repositorio.
+
+## Estrategia B2C — Tentare Alumna
+
+Cuando trabajes en Tentare Alumna, comunidad, amigas, objetivos,
+branding B2C, vocabulario, Glow Up, retos, rankings o Experiences,
+consulta bajo demanda `docs/producto/estrategia-comunidad-alumna.md`.
+
+Respeta su dirección creativa inspirada en MOOVE: wellness,
+lifestyle, comunidad femenina, fotografía editorial y español
+con inglés aspiracional. No conviertas esta visión de producto
+en una auditoría técnica genérica.
+
+No cargues el documento en tareas ajenas a Tentare Alumna.
