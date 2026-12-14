@@ -38,11 +38,11 @@ export async function nombreUsuarioDe(admin: SupabaseClient, authUserId: string)
   const { data, error } = await admin.from('nombres_usuario').select('nombre').eq('auth_user_id', authUserId).maybeSingle();
   if (error) return null;
   if (data) return (data as { nombre: string }).nombre;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 20; i++) {
     const nombre = generarNombreUsuario();
     const { error: e } = await admin.from('nombres_usuario').insert({ auth_user_id: authUserId, nombre });
     if (!e) return nombre;
-    if (e.code !== '23505') return null;
+    if (e.code !== '23505' && !(e.code === 'P0001' && e.message === 'USERNAME_POLICY_DENIED')) return null;
     // 23505 = ya existe: o el nombre (se prueba otro) o la cuenta (otra petición se adelantó).
     const otra = await admin.from('nombres_usuario').select('nombre').eq('auth_user_id', authUserId).maybeSingle();
     if (otra.data) return (otra.data as { nombre: string }).nombre;
