@@ -51,3 +51,12 @@ test('aprendizaje: hecha es final y vista no deshace un descarte', () => {
   assert.equal(estadoResultante('vista', 'cerrada'), 'cerrada');
   assert.equal(estadoResultante(null, 'vista'), 'vista');
 });
+
+test('la migración de adopción: función solo para service_role y ventana acotada', () => {
+  const f = readdirSync('supabase/migrations').find(x => x.endsWith('_adopcion_resumen.sql'))!;
+  const m = readFileSync(`supabase/migrations/${f}`, 'utf8');
+  assert.match(m, /revoke execute on function public\.adopcion_eventos\(integer\) from authenticated/);
+  assert.match(m, /grant execute on function public\.adopcion_eventos\(integer\) to service_role/);
+  assert.match(m, /least\(coalesce\(p_dias, 30\), 365\)/);
+  assert.doesNotMatch(m, /usuario_id\s*(,|as)/, 'nunca devuelve una persona');
+});

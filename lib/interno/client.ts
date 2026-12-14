@@ -233,6 +233,10 @@ export const fetchRecuperacion = () => pedir<Recuperacion>('/crecimiento/recuper
 export const accionRecuperacion = (cuerpo: import('../activacion/recuperacion.ts').AccionRecuperacion) =>
   pedir<{ ok: true }>('/crecimiento/recuperacion', { method: 'POST', body: JSON.stringify(cuerpo) });
 
+/** Adopción de producto de los estudios nuevos (`growth.read`). Ver lib/activacion/adopcion.ts. */
+export type ResumenAdopcionInterno = import('../activacion/adopcion.ts').ResumenAdopcion & { sinMedir: string[]; eventosMedidos: boolean };
+export const fetchAdopcion = () => pedir<ResumenAdopcionInterno>('/crecimiento/adopcion');
+
 /** Activación de estudios nuevos: embudo del alta y cohortes (`growth.read`). Ver lib/alta/embudo.ts. */
 export const fetchActivacion = () => pedir<import('../alta/embudo.ts').ResumenActivacion>('/crecimiento/activacion');
 

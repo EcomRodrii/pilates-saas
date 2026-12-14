@@ -26,6 +26,7 @@ import { Prospeccion } from './prospeccion';
 import { AltasSinTerminarSeccion } from './altas-sin-terminar';
 import { EstudiosAtascadosSeccion } from './estudios-atascados';
 import { RecuperacionSeccion } from './recuperacion';
+import { AdopcionSeccion } from './adopcion';
 import { ActivacionYAltas } from './activacion';
 
 const fecha = (iso: string | null) =>
@@ -278,6 +279,7 @@ export default function CrecimientoInterno() {
       )}
 
       <EstudiosAtascadosSeccion />
+      <AdopcionSeccion />
       <RecuperacionSeccion />
 
       <AltasSinTerminarSeccion />

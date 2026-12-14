@@ -26,7 +26,7 @@ type Admin = SupabaseClient;
 export type Enviar = (p: { to: string; estudioNombre: string; tipo: TipoBloqueo; href: string }) =>
   Promise<{ ok: boolean; skipped?: boolean; error?: string; id?: string }>;
 
-interface FilaSenales {
+export interface FilaSenales {
   studio_id: string; nombre: string | null; owner_auth_user_id: string | null; alta_en: string;
   tiene_sala: boolean; tiene_instructora: boolean; tiene_tipo_clase: boolean; tiene_clase: boolean; tiene_tarifa: boolean;
   tiene_clientas: boolean; marca_personalizada: boolean; enlace_compartido: boolean;
