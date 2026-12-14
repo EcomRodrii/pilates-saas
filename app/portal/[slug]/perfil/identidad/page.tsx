@@ -9,6 +9,7 @@ import { Interruptor } from '@/components/student/ui/Interruptor';
 import { ListSkeleton } from '@/components/student/ui/States';
 import { TarjetaIdentidad } from '@/components/student/domain/TarjetaIdentidad';
 import { useMiCara, usePerfilGlobal } from '@/lib/student/perfil-global';
+import { marcoDe, marcoReto } from '@/lib/student/reto';
 import { COLORES, MARCOS, TITULOS, type Cosmetico } from '@/lib/student/nivel';
 
 const CAMPOS = [['titulo', 'Título', TITULOS], ['marco', 'Marco', MARCOS], ['color', 'Color de tu nombre', COLORES]] as const;
@@ -31,12 +32,12 @@ export default function IdentidadPage() {
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
         {!d ? <ListSkeleton /> : (
           <>
-            <TarjetaIdentidad nombre={nombre} fotoUrl={cara.fotoUrl} nivel={d.nivel} color={valorDe(COLORES, d.color)} marco={valorDe(MARCOS, d.marco)} titulo={valorDe(TITULOS, d.titulo)} />
+            <TarjetaIdentidad nombre={nombre} fotoUrl={cara.fotoUrl} nivel={d.nivel} color={valorDe(COLORES, d.color)} marco={marcoDe(d.marco)?.valor} titulo={valorDe(TITULOS, d.titulo)} />
             {CAMPOS.map(([campo, titulo, opciones]) => (
               <section key={campo} aria-label={titulo}>
                 <p className="t-label" style={{ margin: '0 0 7px' }}>{titulo}</p>
                 <div className="card" style={{ overflow: 'hidden' }}>
-                  {opciones.map((o) => {
+                  {(campo === 'marco' ? [...opciones, ...(d.retos ?? []).flatMap((id) => marcoReto(id) ?? [])] : opciones).map((o) => {
                     const libre = d.nivel >= o.nivel;
                     const puesto = d[campo] === o.id;
                     const muestra = campo !== 'titulo' && (

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { COLORES, MARCOS, TITULOS } from '@/lib/student/nivel';
+import { marcoDe } from '@/lib/student/reto';
+import { COLORES, TITULOS } from '@/lib/student/nivel';
 
 export interface Decoracion { color: string | null; marco: string | null; titulo: string | null }
 
@@ -22,7 +23,7 @@ export async function decoracionDe(admin: SupabaseClient, studioId: string, soci
       if (!p) continue;
       salida.set(f.id, {
         color: COLORES.find((c) => c.id === p.color)?.valor ?? null,
-        marco: MARCOS.find((c) => c.id === p.marco)?.valor ?? null,
+        marco: marcoDe(p.marco)?.valor ?? null,
         titulo: TITULOS.find((c) => c.id === p.titulo)?.valor ?? null,
       });
     }

@@ -5,6 +5,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { errorInterno } from '@/lib/errores-servidor';
 import { diasAsistidos } from '@/lib/student/asistencias-cuenta-servidor';
+import { marcoDe, marcoReto } from '@/lib/student/reto';
 import { COLORES, MARCOS, desbloqueado, nivelDe } from '@/lib/student/nivel';
 
 // Lo que un estudio ve de la identidad global de SU clienta, y solo si ella lo ha activado:
@@ -32,7 +33,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     return NextResponse.json({
       visible: true, nivel,
       color: desbloqueado(COLORES, p.color, nivel)?.valor ?? null,
-      marco: desbloqueado(MARCOS, p.marco, nivel)?.valor ?? null,
+      marco: (marcoReto(p.marco) ? marcoDe(p.marco) : desbloqueado(MARCOS, p.marco, nivel))?.valor ?? null,
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     return errorInterno('socios/perfil-global:GET', e, 'No se ha podido cargar su nivel.');

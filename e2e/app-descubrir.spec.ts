@@ -11,7 +11,9 @@ const foto = async (page: Page, nombre: string) => {
   if (process.env.CAPTURAS) { await page.waitForTimeout(600); await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` }); }
 };
 
-const en = (horas: number) => new Date(Date.now() + horas * 3_600_000).toISOString();
+// Reloj fijo a media mañana: con la hora real, de noche «dentro de 3 horas» ya es mañana y la clase cae en otro día.
+const AHORA = new Date(new Date().setUTCHours(9, 0, 0, 0));
+const en = (horas: number) => new Date(AHORA.getTime() + horas * 3_600_000).toISOString();
 const clase = (id: string, horas: number, nombre: string, disciplina: string, libres = 4) => ({ id, inicio: en(horas), nombre, disciplina, libres });
 const estudio = (slug: string, nombre: string, ciudad: string, provincia: string, resto: object = {}) => ({
   slug, nombre, ciudad, provincia, color: '#3E6A82', foto: null, disciplinas: ['reformer'], clases: [], ...resto,
@@ -37,6 +39,7 @@ const FICHA = {
 
 async function montar(page: Page, lista: () => { status: number; body: unknown } = () => ({ status: 200, body: { estudios: ESTUDIOS } })) {
   const n = { lista: 0, ficha: 0 };
+  await page.clock.setFixedTime(AHORA);
   await page.route('**/api/public/app/descubrir', (r) => {
     n.lista++;
     const x = lista();
