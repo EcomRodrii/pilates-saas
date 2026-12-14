@@ -1,7 +1,7 @@
 'use client';
 
 // La tarjeta del Resumen con la guía paso a paso: el paso que toca, explicado en una frase, con su
-// botón. «Se marca solo cuando lo haces». Terminada, «Tu estudio está en marcha» (solo el primer mes).
+// botón. «Se marca solo cuando lo haces». Terminada, una línea discreta.
 
 import { useState } from 'react';
 import Link from 'next/link';
@@ -42,37 +42,30 @@ export function TarjetaGuiaResumen() {
   );
   const error = fallo && <p role="alert" className="mt-2 text-[12px] text-destructive">No se ha podido guardar. Inténtalo otra vez.</p>;
 
-  if (minimizada) {
+  // Al terminar no hay tarjeta ni barra ni recuento: una línea discreta, con voz de estudio, que sigue ahí
+  // (nunca desaparece) y lleva a repasar la guía. Plegada o no, es la misma línea.
+  if (ruta.terminada) {
     return (
-      <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-minimizada="" className="rounded-t-card border px-5 py-3 shadow-t-card">
-        <div className="flex items-center gap-3">
-          <Baldosa tono={ruta.terminada ? 'verde' : 'magenta'} Icono={ruta.terminada ? Check : Flag} tamano="sm" />
-          <h2 id="guia-resumen-titulo" className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
-            Guía de configuración <span className="font-normal text-muted-foreground">· {ruta.hechos} de {ruta.total}</span>
-          </h2>
-          {botonPlegar}
-        </div>
-        {error}
+      <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-terminada="" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-1 py-1">
+        <h2 id="guia-resumen-titulo" className="text-[14px] font-normal text-muted-foreground">
+          Tu estudio ya está abierto a reservas. Cuando quieras afinar algo, la guía sigue aquí.
+        </h2>
+        <Link href={RUTA_GUIA} className="zona-tactil rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[color:var(--t-text-link)] hover:bg-muted">
+          Ver la guía
+        </Link>
       </section>
     );
   }
 
-  if (ruta.terminada) {
+  if (minimizada) {
     return (
-      <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-terminada="" className="rounded-t-card border p-5 shadow-t-card sm:p-6" style={fondoTenido('verde', 18)}>
-        <div className="flex items-start gap-3">
-          <Baldosa tono="verde" Icono={Check} tamano="sm" />
-          <div className="min-w-0 flex-1">
-            <h2 id="guia-resumen-titulo" className="text-[16px] font-semibold leading-tight text-foreground">Tu estudio está preparado para operar</h2>
-            <p className="mt-0.5 text-[13px] text-muted-foreground">{ruta.hechos} de {ruta.total} hechos. Aquí tienes la guía cuando quieras repasarla.</p>
-          </div>
+      <section aria-labelledby="guia-resumen-titulo" data-testid="pon-en-marcha" data-minimizada="" className="rounded-t-card border px-5 py-3 shadow-t-card">
+        <div className="flex items-center gap-3">
+          <Baldosa tono="magenta" Icono={Flag} tamano="sm" />
+          <h2 id="guia-resumen-titulo" className="min-w-0 flex-1 truncate text-[14px] font-semibold text-foreground">
+            Tu puesta en marcha <span className="font-normal text-muted-foreground">· {ruta.hechos} de {ruta.total}</span>
+          </h2>
           {botonPlegar}
-        </div>
-        <div id="guia-resumen-cuerpo" className="mt-3">
-          <div className="mt-1"><BarraTramos ruta={ruta} actual="" /></div>
-          <Link href={RUTA_GUIA} className="zona-tactil mt-2 inline-flex rounded-full px-2.5 py-1.5 text-[13px] font-medium text-[color:var(--t-text-link)] hover:bg-muted">
-            Repasar los {ruta.pasos.length} pasos
-          </Link>
         </div>
         {error}
       </section>
@@ -99,7 +92,7 @@ export function TarjetaGuiaResumen() {
           <h2 id="guia-resumen-titulo" className="text-[16px] font-semibold leading-tight text-foreground">
             <span data-recorrido="lista" className="inline-block">Pon en marcha tu estudio</span>
           </h2>
-          <p className="mt-0.5 text-[13px] text-muted-foreground">Te llevamos por todo, paso a paso. Se marca solo cuando lo haces.</p>
+          <p className="mt-0.5 text-[13px] text-muted-foreground">Un paso cada vez, en el orden que mejor funciona. Se marca solo cuando lo haces.</p>
         </div>
         {botonPlegar}
       </div>
