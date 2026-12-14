@@ -180,7 +180,7 @@ export interface CampoMeta {
 export const CAMPOS_SOCIA: CampoMeta[] = [
   { campo: 'nombre', etiqueta: 'Nombre', obligatorio: true },
   { campo: 'apellidos', etiqueta: 'Apellidos', obligatorio: false },
-  { campo: 'email', etiqueta: 'Email', obligatorio: true },
+  { campo: 'email', etiqueta: 'Email', obligatorio: false },
   { campo: 'telefono', etiqueta: 'Teléfono', obligatorio: false },
   { campo: 'nif', etiqueta: 'NIF / DNI', obligatorio: false },
   { campo: 'tags', etiqueta: 'Etiquetas', obligatorio: false },
@@ -482,12 +482,30 @@ export interface FilaValidada {
  * (el servidor también los omite en `app/api/socios/import`, red de
  * seguridad final si esta lista no llegó a tiempo o quedó desactualizada).
  */
+/** Nombre completo sin tildes, mayúsculas ni espacios de más: para reconocer una ficha que no tiene email. */
+export function claveNombre(nombre: string, apellidos: string): string {
+  return normaliza(`${nombre} ${apellidos}`).replace(/\s+/g, ' ');
+}
+
+export interface NombresExistentes {
+  /** Todas las fichas del estudio. */
+  todos: ReadonlySet<string>;
+  /** Solo las que aún no tienen email. */
+  sinEmail: ReadonlySet<string>;
+}
+
+export function nombresExistentes(fichas: readonly { nombre: string; apellidos?: string | null; email?: string | null }[]): NombresExistentes {
+  const clave = (f: { nombre: string; apellidos?: string | null }) => claveNombre(f.nombre, f.apellidos ?? '');
+  return { todos: new Set(fichas.map(clave)), sinEmail: new Set(fichas.filter((f) => !f.email).map(clave)) };
+}
+
 export function validarFilas(
   rows: string[][],
   mapeo: Record<CampoSocia, number>,
-  opts?: { emailsExistentes?: ReadonlySet<string> },
+  opts?: { emailsExistentes?: ReadonlySet<string>; nombresExistentes?: NombresExistentes },
 ): FilaValidada[] {
   const emailsVistos = new Set<string>();
+  const nombresSinEmailVistos = new Set<string>();
   const emailsExistentes = opts?.emailsExistentes;
   const val = (fila: string[], idx: number) => (idx >= 0 && idx < fila.length ? fila[idx].trim() : '');
 
@@ -519,12 +537,20 @@ export function validarFilas(
     const base = { fila: i + 1, datos };
 
     if (!nombre) return { ...base, estado: 'error' as const, motivo: 'Falta el nombre' };
-    if (!emailRaw) return { ...base, estado: 'error' as const, motivo: 'Falta el email' };
-    if (!emailValido(emailRaw)) return { ...base, estado: 'error' as const, motivo: 'Email no válido' };
-    if (emailsVistos.has(email)) return { ...base, estado: 'duplicada' as const, motivo: 'Email repetido en el archivo' };
-    if (emailsExistentes?.has(email)) return { ...base, estado: 'duplicada' as const, motivo: 'Ya existe en tu lista de clientes' };
+    // Sin email se importa igual (se completa después en su ficha). Uno MAL
+    // escrito sí se rechaza: guardado, nadie vería que no llega a ningún sitio.
+    if (emailRaw && !emailValido(emailRaw)) return { ...base, estado: 'error' as const, motivo: 'Email no válido' };
+    if (email && emailsVistos.has(email)) return { ...base, estado: 'duplicada' as const, motivo: 'Email repetido en el archivo' };
+    if (email && emailsExistentes?.has(email)) return { ...base, estado: 'duplicada' as const, motivo: 'Ya existe en tu lista de clientes' };
+    // Sin email, lo único que evita crear dos veces la misma ficha al volver a
+    // subir el archivo es el nombre.
+    const clave = claveNombre(nombre, apellidos);
+    const existentes = email ? opts?.nombresExistentes?.sinEmail : opts?.nombresExistentes?.todos;
+    if (existentes?.has(clave)) return { ...base, estado: 'duplicada' as const, motivo: 'Ya hay una ficha con este nombre' };
+    if (!email && nombresSinEmailVistos.has(clave)) return { ...base, estado: 'duplicada' as const, motivo: 'Nombre repetido en el archivo' };
 
-    emailsVistos.add(email);
+    if (email) emailsVistos.add(email);
+    else nombresSinEmailVistos.add(clave);
     const avisoTelefono = !!telefono && !telefonoValido(telefono);
     return { ...base, estado: 'ok' as const, ...(avisoTelefono ? { avisoTelefono: true } : {}) };
   });

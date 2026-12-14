@@ -142,7 +142,7 @@ export const EJEMPLOS: EjemploPlataforma[] = [
           'Nora Ruiz,611333444,nora.ruiz@ejemplo.test,2/5/23,Mensual\n' +
           'Lucía García,622555666,lucia.g@ejemplo.test,20/1/24,Bono 10\n' +
           'Ana,633777888,ana.fernandez@ejemplo.test,11/6/24,Bono 5\n' +
-          'Sin Email,644000000,,1/2/24,Bono 10\n',
+          'Correo Mal,644000000,correo-mal,1/2/24,Bono 10\n',
       },
     ],
   },

@@ -6,7 +6,7 @@ import {
   detectarCabeceraYFilas,
   serializeCsv,
   autoMapear,
-  validarFilas,
+  validarFilas, nombresExistentes,
   parsearTags,
   parsearFecha,
   emailValido,
@@ -138,6 +138,24 @@ test('validarFilas normaliza el email a minúsculas en los datos', () => {
   const mapeo: Record<CampoSocia, number> = { nombre: 0, apellidos: -1, email: 1, telefono: -1, nif: -1, tags: -1, fecha_alta: -1, direccion: -1, fecha_nacimiento: -1 };
   const filas = validarFilas([['Ana', 'Ana@B.com']], mapeo);
   assert.equal(filas[0].datos.email, 'ana@b.com');
+});
+
+test('validarFilas admite filas sin email y no las repite por nombre', () => {
+  const mapeo: Record<CampoSocia, number> = { nombre: 0, apellidos: 1, email: 2, telefono: -1, nif: -1, tags: -1, fecha_alta: -1, direccion: -1, fecha_nacimiento: -1 };
+  const ya = nombresExistentes([{ nombre: 'Marta', apellidos: 'Sanz', email: '' }, { nombre: 'Eva', apellidos: 'Gil', email: 'eva@example.com' }]);
+  const filas = validarFilas(
+    [
+      ['Ana', 'García', ''],
+      ['Luis', 'Ruiz', ''], // dos sin email no chocan entre sí
+      ['ANA', 'garcia', ''], // mismo nombre, sin tildes ni mayúsculas
+      ['Marta', 'Sanz', 'marta@example.com'], // ya está, sin email
+      ['Eva', 'Gil', ''], // ya está, con email
+      ['Eva', 'Gil', 'otra-eva@example.com'], // otra persona: tiene su email
+    ],
+    mapeo,
+    { nombresExistentes: ya },
+  );
+  assert.deepEqual(filas.map((f) => f.estado), ['ok', 'ok', 'duplicada', 'duplicada', 'duplicada', 'ok']);
 });
 
 test('parsearFecha acepta europeo DD/MM/YYYY e ISO, y rechaza lo inválido', () => {

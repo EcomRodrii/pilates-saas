@@ -71,11 +71,11 @@ test('Excel casero: del mismo archivo salen los clientes Y sus bonos', () => {
   assert.deepEqual(plan.orden, ['socias', 'membresias']);
 });
 
-test('Excel casero: "Nombre y apellidos" combinado se reconoce como nombre; fila sin email a cuarentena', () => {
+test('Excel casero: "Nombre y apellidos" combinado se reconoce como nombre; fila con email mal escrito a cuarentena', () => {
   const plan = analizarDeterminista(EJEMPLOS.find(e => e.id === 'excel')!.archivos);
   const a = plan.archivos.find(x => x.entidad === 'socias')!;
   assert.equal(a.entidad, 'socias');
-  // "Sin Email" (última fila, email vacío) no debe entrar → cuarentena visible.
+  // "Correo Mal" (última fila) no debe entrar → cuarentena visible.
   assert.ok(a.cuarentena.length >= 1);
   assert.ok(a.cuarentena.every(c => c.motivo.length > 0));
 });
