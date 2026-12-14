@@ -18,7 +18,7 @@ for (const ancho of [320, 390]) test(`identidad verbal sin desbordamientos a ${a
   await page.route('**/api/public/social/nombre-usuario*', r => r.fulfill({ json: { nombre: 'anatest', elegido: false, cambios: 0, estado: 'active', edicionDisponible: true } }));
   await page.route('**/api/public/ondemand', r => r.fulfill({ json: { activo: true, videos: [], colecciones: [], programas: [], directos: [], seguirViendo: [] } }));
   const pantallas = [
-    ['', 'Hola, Ana', '01-inicio'],
+    ['', /^(Hola|Buen[oa]s \S+), Ana/, '01-inicio'],
     ['/comunidad', 'Tu Wellness Club', '02-comunidad'],
     ['/amigas', 'Amigas', '03-amigas'],
     ['/amigas/mi-perfil', 'Mi perfil', '04-perfil'],

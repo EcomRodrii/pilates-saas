@@ -28,7 +28,7 @@ test('con clase hoy, «Próxima clase» con su foto, la hora grande y «Ver rese
   await expect(clase).toContainText('Reformer');
   await expect(clase.getByRole('link', { name: 'Ver reserva' })).toHaveAttribute('href', `${INICIO}/mis-reservas/res-1`);
   // Debajo del saludo, encima de las baldosas.
-  const cajaHola = await page.getByRole('heading', { name: /^Hola/ }).boundingBox();
+  const cajaHola = await page.getByRole('heading', { name: /^(Hola|Buen)/ }).boundingBox();
   const cajaClase = await clase.boundingBox();
   const cajaBaldosas = await page.getByRole('navigation', { name: 'Accesos rápidos' }).boundingBox();
   expect(cajaHola && cajaClase && cajaBaldosas && cajaHola.y < cajaClase.y && cajaClase.y < cajaBaldosas.y).toBe(true);
