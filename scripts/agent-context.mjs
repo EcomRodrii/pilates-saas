@@ -7,12 +7,12 @@ import { dirname, join, resolve } from 'node:path';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOMAINS = {
-  reservas: { skill: 'tentare-reservas', words: ['reserva', 'booking', 'plaza', 'clase', 'aforo', 'asistencia', 'cancelacion', 'lista de espera', 'bono', 'socia', 'alumna', 'instructora'] },
+  reservas: { skill: 'tentare-reservas', words: ['reserva', 'booking', 'plaza', 'clase', 'aforo', 'asistencia', 'cancelacion', 'lista de espera', 'bono'] },
   pagos: { skill: 'tentare-pagos', words: ['stripe', 'connect', 'cobro', 'pago', 'recibo', 'devolucion', 'refund', 'factura', 'facturacion', 'liquidacion', 'saldo', 'billing', 'checkout'] },
   'supabase-seguridad': { skill: 'tentare-supabase', words: ['supabase', 'postgres', 'migracion', 'rls', 'multi tenant', 'tenant', 'rol', 'permiso', 'auth', 'aislamiento', 'privacidad', 'rgpd', 'sql'] },
   frontend: { skill: 'tentare-frontend', words: ['frontend', 'pantalla', 'componente', 'interfaz', 'diseno', 'accesibilidad', 'css', 'tailwind', 'marca', 'visual', 'responsive', 'ux', 'ui'] },
   'integraciones-producto': { skill: 'tentare-integraciones', words: ['webhook', 'api', 'integracion', 'cron', 'correo', 'email', 'asistente', 'mcp', 'vercel', 'sentry', 'resend', 'external'] },
-  producto: { skill: 'tentare-producto', words: ['funcionalidad', 'producto', 'plan', 'precio', 'pricing', 'onboarding', 'copy', 'landing', 'competencia', 'comercial', 'decision'] },
+  producto: { skill: 'tentare-producto', words: ['funcionalidad', 'producto', 'plan', 'precio', 'pricing', 'onboarding', 'copy', 'landing', 'competencia', 'comercial', 'decision', 'comunidad', 'amigas', 'amigos', 'social'] },
   calidad: { skill: 'tentare-calidad', words: ['bug', 'error', 'fallo', 'regresion', 'test', 'prueba', 'ci', 'lint', 'typecheck', 'build', 'refactor', 'rendimiento', 'performance', 'arquitectura', 'graphify', 'rtk', 'context mode'] },
 };
 
@@ -25,10 +25,10 @@ function dominiosDeRutas(paths) {
     const path = normalizar(raw).replaceAll('\\', '/');
     if (/^(supabase\/|lib\/(db|permisos)|.*migraciones?\/)/.test(path)) found.add('supabase-seguridad');
     if (/billing|stripe|connect|checkout|recibo|factur|liquidacion|bono/.test(path)) found.add('pagos');
-    if (/reserv|booking|clase|asistencia|lista.?espera|socia|alumna|instructor/.test(path)) found.add('reservas');
+    if (/reserv|booking|clase|asistencia|lista.?espera/.test(path)) found.add('reservas');
     if (/^(components\/|app\/|brand\/)|\.(css|scss)$|theme|design-token/.test(path)) found.add('frontend');
     if (/webhook|integracion|correo|email|cron|api\/|sentry|resend/.test(path)) found.add('integraciones-producto');
-    if (/landing|pricing|precios|producto|marketing/.test(path)) found.add('producto');
+    if (/landing|pricing|precios|producto|marketing|(?:^|\/)(?:social|comunidad)(?:\/|-)|(?:^|\/)(?:amigas?|amigos?|companeras?|ranking)(?:[.\/-]|$)/.test(path)) found.add('producto');
     if (/\.github\/|scripts\/|\.claude\/|\.agents\/|AGENTS\.md|CLAUDE\.md|package(-lock)?\.json/.test(path)) found.add('calidad');
   }
   return found;
