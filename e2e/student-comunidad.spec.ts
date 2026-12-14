@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, STUDIO_ID, sembrarSociaLista } from './socia-lista';
+import { SLUG, STUDIO_ID, sembrarSociaCompleta } from './socia-completa';
 import { encenderDisenoNuevo } from './diseno-nuevo';
 
 test.beforeEach(({ page }) => encenderDisenoNuevo(page));
@@ -25,7 +25,7 @@ function posts() {
 interface Peticion { method: string; url: string; auth: string | undefined; body: Record<string, unknown> | null }
 
 async function montar(page: Page, opts: { posts?: unknown[]; rsvp?: number } = {}) {
-  await sembrarSociaLista(page);
+  await sembrarSociaCompleta(page);
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
   // Predicado, no glob: en Playwright `?` es comodín de UN carácter, así que
   // `posts?**` no casa con `posts?studioId=…` y el mock no se aplicaba.
@@ -48,7 +48,7 @@ test.describe('Student PWA · comunidad', () => {
   test('pinta texto y eventos; solo el evento futuro con hueco ofrece «Me apunto»', async ({ page }) => {
     await montar(page);
     await page.goto(`${base}/comunidad`);
-    await expect(page.getByRole('heading', { name: 'Comunidad' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator('[data-testid=post]')).toHaveCount(4);
 
     // `likedByMe: false` en el mock → corazón vacío: esta socia no lo ha dado
@@ -139,7 +139,7 @@ test.describe('Student PWA · comunidad', () => {
   test('sin publicaciones → estado vacío honesto', async ({ page }) => {
     await montar(page, { posts: [] });
     await page.goto(`${base}/comunidad`);
-    await expect(page.getByText(/aún no hay publicaciones/i)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/welcome to the club/i)).toBeVisible({ timeout: 30_000 });
   });
 });
 

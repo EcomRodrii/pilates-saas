@@ -73,12 +73,12 @@ export default function OnDemandPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="On Demand" back />
+      <PageHeader titulo="On Demand" sub="Move Anywhere" back />
       <div className="px od-pagina">
         {estado === 'loading' && <ListSkeleton n={3} h={140} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
         {estado === 'offline' && <OfflineState cuerpo="Necesitas conexión para ver las clases." />}
-        {estado === 'empty' && <EmptyState ilustracion="postura" titulo="Aquí irán las clases online" cuerpo="Cuando tu estudio publique vídeos o clases en directo para ti, las verás aquí." />}
+        {estado === 'empty' && <EmptyState ilustracion="postura" titulo="Un espacio para tu ritual" cuerpo="Aquí encontrarás los vídeos y clases en directo que tu estudio publique para ti." />}
         {estado === 'ready' && cat && (
           <>
             <div role="tablist" aria-label="On Demand" className="od-segmentos">
@@ -98,13 +98,13 @@ export default function OnDemandPage() {
                   </section>
                 )}
                 {colecciones.map((c) => <FilaColeccion key={c.id} c={c} />)}
-                {colecciones.length === 0 && cat.seguirViendo.length === 0 && <p className="od-vacio">Todavía no hay vídeos sueltos para ti.</p>}
+                {colecciones.length === 0 && cat.seguirViendo.length === 0 && <p className="od-vacio">Tu estudio aún no ha publicado vídeos para ti.</p>}
               </>
             )}
 
             {pestana === 'programas' && (
               programas.length === 0
-                ? <p className="od-vacio">Todavía no hay programas para ti.</p>
+                ? <p className="od-vacio">Tu estudio aún no ha publicado programas para ti.</p>
                 : (
                   <ul className="od-programas">
                     {programas.map((p) => {

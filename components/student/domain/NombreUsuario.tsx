@@ -52,7 +52,7 @@ export function NombreUsuario({ studioId }: { studioId: string }) {
     {estado === 'error' && <ErrorState cuerpo="No hemos podido cargar tu usuario." onRetry={reintentar} />}
     {usuario && <>
       <p className="t-h2" style={{ textAlign: 'center', overflowWrap: 'anywhere' }}>@{usuario.nombre}</p>
-      <p className="t-meta">Tu usuario es el mismo en todos tus estudios. Compártelo para que tus amigas te encuentren en su estudio.</p>
+      <p className="t-meta">Un @usuario para todos tus estudios. Compártelo y conecta.</p>
       {!disponible && <p className="t-meta">La edición de usuario no está disponible temporalmente. Inténtalo más tarde.</p>}
       {pendiente && <p role="status" className="t-meta">Tu usuario está pendiente de revisión. Puedes elegir otro sin gastar cambios. Mientras tanto conservas el actual.</p>}
       {gratis && !pendiente && <p className="t-meta">Puedes elegir otro usuario sin gastar cambios.</p>}

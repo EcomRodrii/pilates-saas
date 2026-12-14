@@ -83,7 +83,7 @@ export default function RegistroPage() {
     return (
       <PuertaDeEntrada
         titulo={`Únete a ${estudio.nombre}`}
-        subtitulo="Te mandamos un código a tu correo. Después solo te pedimos tu nombre."
+        subtitulo="Tu primer paso: un código en tu correo. Después, tu nombre para que el estudio te reconozca."
         destino={href()}
       />
     );

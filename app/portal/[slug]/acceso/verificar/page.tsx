@@ -337,7 +337,7 @@ function Verificar() {
       <div className="a-pop" style={{ textAlign: 'center' }}>
         <Sello />
         <h2 className="t-h1" style={{ marginTop: 16 }}>Todo listo</h2>
-        <p className="t-meta" style={{ marginTop: 6 }}>Te llevamos a tu estudio…</p>
+        <p className="t-meta" style={{ marginTop: 6 }}>Tu espacio está listo. Te llevamos a tu estudio…</p>
       </div>
     );
   }

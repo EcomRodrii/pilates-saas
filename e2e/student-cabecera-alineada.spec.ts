@@ -31,7 +31,7 @@ for (const [ancho, alto] of [[600, 900], [768, 1024], [1280, 860]] as const) {
       await sembrarSociaCompleta(page, { bono: 5 });
       // Actividad: lleva la barra del estudio y un título (Reservar y Mi plan van sin ella, como en la maqueta).
       await page.goto(`${base}/mis-reservas`);
-      const titulo = page.getByRole('heading', { name: 'Actividad', exact: true });
+      const titulo = page.getByRole('heading', { name: 'My Journey', exact: true });
       await expect(titulo).toBeVisible({ timeout: 30_000 });
       const logo = await caja(page, page.locator('header a'));
       const h1 = await caja(page, titulo);

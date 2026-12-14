@@ -50,7 +50,7 @@ export default function MiPerfilPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Mi perfil" back />
+      <PageHeader titulo="Mi perfil" sub="Your Space, Your Rules" back />
       <div className="px lista-amigas">
         {estado === 'loading' && <ListSkeleton n={2} h={90} />}
         {(estado === 'error' || estado === 'offline') && <ErrorState onRetry={reintentar} />}

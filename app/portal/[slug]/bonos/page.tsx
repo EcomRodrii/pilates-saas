@@ -136,7 +136,7 @@ function MiPlan() {
       <TirarParaActualizar onRefrescar={actualizar} />
       <div style={{ paddingTop: 'calc(8px + var(--safe-top))' }}>
         <PageHeader
-          titulo="Mi plan"
+          titulo="Mi plan" sub="Tu bienestar, a tu ritmo."
           accion={(
             <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono cabecera-pantalla__boton">
               <Icono nombre="ajustes" tamano={24} />
@@ -225,8 +225,8 @@ function MiPlan() {
                 // B-1: si ya tuvo un plan, renovar ESE (mismo plan, mismo precio) es más directo que elegir de nuevo.
                 <div className="card card--pad stack" style={{ ['--gap' as string]: 'var(--s-2)', alignItems: 'center', textAlign: 'center' }}>
                   <Ilustracion nombre="bono" alto={76} />
-                  <p className="t-small" style={{ fontWeight: 800 }}>Sin cuota ni bono activos</p>
-                  <p className="t-meta">Lo que tenías está agotado o ha caducado.</p>
+                  <p className="t-small" style={{ fontWeight: 800 }}>Back to your Ritual</p>
+                  <p className="t-meta">Tu cuota o bono anterior está agotado o ha caducado.</p>
                   <button type="button" className="btn btn--primary btn--sm" disabled={renovando} onClick={() => void renovar()}>
                     {renovando ? 'Preparando el pago…' : esCuota(t.anteriores[0]) ? 'Renovar mi cuota' : 'Renovar mi bono'}
                   </button>
@@ -235,10 +235,10 @@ function MiPlan() {
                 // La recién llegada: no se le promete nada que su estudio no venda.
                 <EmptyState
                   ilustracion="bono"
-                  titulo="Aún no tienes cuota ni bono"
+                  titulo="Un plan para tu ritmo"
                   cuerpo={tienda
-                    ? 'Cuando compres una cuota o un bono, aquí verás lo que te queda y hasta cuándo.'
-                    : 'Cuando tu estudio te dé una cuota o un bono, aquí verás lo que te queda y hasta cuándo.'}
+                    ? 'Elige tu cuota o bono en la tienda. Aquí verás las clases disponibles y su fecha de validez.'
+                    : 'Cuando tu estudio te asigne una cuota o un bono, aquí verás tus clases disponibles y su fecha de validez.'}
                   accion={tienda ? 'Ver la tienda' : undefined}
                   href={tienda ? href('/comprar') : undefined}
                 />

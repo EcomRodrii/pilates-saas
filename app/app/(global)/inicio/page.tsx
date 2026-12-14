@@ -55,7 +55,7 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
 
       {primera && (
         <>
-          <h2>Tu próxima clase</h2>
+          <h2>Tu próximo Me Time</h2>
           <Link href={reservas(primera.slug)} className="gl-tarjeta" data-proxima onClick={() => recordar(primera.slug)}>
             <span className="gl-portada" style={fondo(imagenDeClase({ nombre: primera.clase }))}>
               <em>{cuandoEs(primera.inicio)} · {horaEstudio(primera.inicio)}</em>
@@ -69,7 +69,7 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
       )}
       {resto.length > 0 && (
         <>
-          <h2>Después</h2>
+          <h2>Más momentos para ti</h2>
           <ul>
             {resto.map((c) => (
               <li key={`${c.slug}-${c.inicio}`}>
@@ -86,7 +86,7 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
 
       {estudios.length > 0 && !primera && (
         <>
-          <h2>Reserva tu próxima clase</h2>
+          <h2>Hazte un hueco</h2>
           {estudios.map((e) => (
             <Link key={e.slug} href={rutaDeEntrada(e)} className="gl-tarjeta" onClick={() => recordar(e.slug)}>
               {e.foto && <span className="gl-portada" style={fondo(e.foto)} />}
@@ -99,7 +99,7 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
       {estudios.length === 0 && (
         <div className="gl-tarjeta">
           <span className="gl-portada" style={fondo('/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp')} />
-          <p className="gl-nota">Aún no vas a ningún estudio con esta cuenta. Búscalo o abre en este móvil el enlace que te haya pasado.</p>
+          <p className="gl-nota">Tu próximo espacio de bienestar está por descubrir. Busca tu estudio o abre en este móvil el enlace que te haya enviado.</p>
           <Link href="/app/buscar" className="gl-boton">Buscar estudios</Link>
         </div>
       )}

@@ -34,7 +34,7 @@ test('las cuatro baldosas de la maqueta, en su orden, y cada una lleva a su siti
   // Comunidad: el tablón del estudio.
   await baldosas(page).nth(2).click();
   await expect(page).toHaveURL(`${INICIO}/comunidad`, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Comunidad' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Publicación 1 del estudio.')).toBeVisible();
   expect(a.llamadas()['/api/public/comunidad/posts']).toBeGreaterThan(0);
 

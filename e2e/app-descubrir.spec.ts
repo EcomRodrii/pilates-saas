@@ -49,12 +49,12 @@ async function montar(page: Page, lista: () => { status: number; body: unknown }
 test('la primera vez: tres preguntas y sus estudios', async ({ page }) => {
   const n = await montar(page);
   await page.goto('/app/descubrir');
-  await expect(page.getByRole('heading', { name: '¿Por dónde te mueves?' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: '¿Dónde empieza tu ritual?' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: /Barcelona.*2 estudios/ })).toBeVisible();
   await foto(page, '2-donde');
   await page.getByRole('button', { name: /Barcelona/ }).click();
 
-  await expect(page.getByRole('heading', { name: '¿Qué quieres probar?' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué te apetece explorar?' })).toBeVisible();
   await page.getByRole('button', { name: /Reformer/ }).click();
   await foto(page, '3-que');
   await page.getByRole('button', { name: 'Seguir' }).click();
