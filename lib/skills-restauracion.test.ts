@@ -68,6 +68,19 @@ test('el lock solo admite nombres, repos y commits bien formados', () => {
   ]) assert.equal(mod.entradaValida(mala), false, JSON.stringify(mala));
 });
 
+test('la skill con ruta Codex se restaura allí y Claude recibe un único puente relativo', () => {
+  const raiz = '/repo/prueba';
+  const impeccable = { nombre: 'impeccable', carpeta: '.agents/skills/impeccable' };
+  const marketing = { nombre: 'pricing', carpeta: 'skills/pricing' };
+  assert.equal(mod.directorioDestino(impeccable, raiz), '/repo/prueba/.agents/skills/impeccable');
+  assert.deepEqual(mod.destinoPuenteClaude(impeccable, raiz), {
+    enlace: '/repo/prueba/.claude/skills/impeccable',
+    target: '../../.agents/skills/impeccable',
+  });
+  assert.equal(mod.destinoPuenteClaude(marketing, raiz), null);
+  assert.equal(mod.directorioDestino(marketing, raiz), '/repo/prueba/.claude/skills/pricing');
+});
+
 test('el manifiesto ignora rutas con «..» y líneas ajenas a una skill declarada', () => {
   const h = 'b'.repeat(64);
   const m = mod.parsearManifiesto([`# skill s a/b ${'c'.repeat(40)}`, `${h}  s/ok.md`, `${h}  s/../fuera.md`, `${h}  otra/x.md`].join('\n'));
