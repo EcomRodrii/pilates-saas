@@ -137,6 +137,8 @@ export function detectarBloqueo(s: SenalesEstudio, opciones: { sinInactividad?: 
   if (h === null) return null;
   const { madurez: m } = madurez(s);
   if (m === 'operativo' || m === 'avanzado') return null;
+  // El acompañamiento del arranque es para quien aún no recibió su primera reserva real: después, no es un bloqueo.
+  if ((s.reservasTotal ?? 0) > 0) return null;
   const base = { horasSinActividad: h };
   const salt = new Set(s.saltados ?? []);
   if (!(s.salas && s.instructoras && s.tipos)) {
