@@ -9,6 +9,7 @@ import type { Progreso, siguientePremioNivel } from '@/lib/student/nivel';
 export type MiPerfilGlobal = Progreso & {
   color: string | null; marco: string | null; titulo: string | null; visible: boolean;
   premio: ReturnType<typeof siguientePremioNivel>;
+  retos?: string[];
 };
 type Cambios = Partial<Pick<MiPerfilGlobal, 'color' | 'marco' | 'titulo' | 'visible'>>;
 
