@@ -66,6 +66,8 @@ type Falso = {
   vinculos?: Record<string, number | 'error'>;
   errorAvisos?: boolean;
   errorFichas?: boolean;
+  errorAmistades?: boolean;
+  fichas?: string[];
   errorBorrado?: { message?: string; status?: number; code?: string };
   sigueExistiendo?: boolean;
 };
@@ -78,6 +80,7 @@ function adminFalso(o: Falso = {}) {
         select(columna: string) {
           return {
             eq(_c: string, _v: string) {
+              if (tabla === 'socios' && columna === 'id') return Promise.resolve({ data: (o.fichas ?? []).map((id) => ({ id })), error: null });
               const clave = VINCULOS_CUENTA.find((v) => v.tabla === tabla && v.columna === columna)?.clave ?? `${tabla}.${columna}`;
               const r = o.vinculos?.[clave] ?? 0;
               return Promise.resolve(r === 'error' ? { count: null, error: { message: 'boom' } } : { count: r, error: null });
@@ -86,6 +89,14 @@ function adminFalso(o: Falso = {}) {
         },
         delete() {
           return {
+            neq(c: string, v: string) {
+              return {
+                or(filtro: string) {
+                  pasos.push(`delete ${tabla} ${c}!=${v} ${filtro}`);
+                  return Promise.resolve({ error: o.errorAmistades ? { message: 'amistades caídas' } : null });
+                },
+              };
+            },
             eq(c: string, v: string) {
               pasos.push(`delete ${tabla} ${c}=${v}`);
               return Promise.resolve({ error: o.errorAvisos ? { message: 'avisos caídos' } : null });
@@ -126,10 +137,23 @@ test('cliente: quita sus avisos, desvincula sus fichas, borra la cuenta y lo con
   assert.deepEqual(pasos, [
     'delete push_subscription user_id=uid-1',
     'delete post_likes user_id=uid-1',
-    'update socios {"auth_user_id":null} auth_user_id=uid-1',
+    'update socios {"auth_user_id":null,"amigas_ven_mis_clases":false,"visible_en_clase":false,"app_vista_en":null,"app_conexion_oculta":true} auth_user_id=uid-1',
     'deleteUser uid-1',
     'getUserById uid-1',
   ]);
+});
+
+test('lo social se apaga antes de desvincular, y los bloqueos se conservan', async () => {
+  const { admin, pasos } = adminFalso({ fichas: ['soc-1', 'soc-2'] });
+  assert.deepEqual(await borrarMiCuenta(admin, 'uid-1', { esperaBaseMs: 0 }), { ok: true });
+  const amistades = pasos.indexOf('delete socio_companeras estado!=bloqueada solicitante_id.in.(soc-1,soc-2),destinataria_id.in.(soc-1,soc-2)');
+  assert.ok(amistades >= 0, 'borra amistades y solicitudes, no bloqueos');
+  assert.ok(amistades < pasos.indexOf('update socios {"auth_user_id":null,"amigas_ven_mis_clases":false,"visible_en_clase":false,"app_vista_en":null,"app_conexion_oculta":true} auth_user_id=uid-1'), 'antes de perder el vínculo con sus fichas');
+
+  const caida = adminFalso({ fichas: ['soc-1'], errorAmistades: true });
+  const r = await borrarMiCuenta(caida.admin, 'uid-1', { esperaBaseMs: 0 });
+  assert.equal(r.ok === false && r.motivo === 'fallo' && r.paso, 'amistades');
+  assert.equal(caida.pasos.some((p) => p.startsWith('update socios') || p.startsWith('deleteUser')), false);
 });
 
 test('dueña o equipo: no se escribe NADA', async () => {

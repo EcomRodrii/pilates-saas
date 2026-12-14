@@ -46,11 +46,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return errorPeticion('Esta solicitud ya no está pendiente.', 409, { estado: relacion.estado });
   }
 
-  const { error } = await admin
+  const { data: aceptadas, error } = await admin
     .from('socio_companeras')
     .update({ estado: 'aceptada', resuelto_en: new Date().toISOString() })
-    .eq('id', id);
+    // Condicionado: un bloqueo que llegue a la vez no se pisa.
+    .eq('id', id).eq('estado', 'pendiente')
+    .select('id');
   if (error) return errorInterno('public/social/companeras/aceptar:POST', error, 'No se ha podido aceptar la solicitud.');
+
+  if (!aceptadas?.length) return errorPeticion('Esta solicitud ya no está pendiente.', 409);
 
   return NextResponse.json({ id, estado: 'aceptada' });
 }

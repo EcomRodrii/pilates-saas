@@ -219,7 +219,7 @@ const COLUMNAS_SOCIA = [
   'aceptacion_fecha', 'aceptacion_origen', 'aceptacion_firma', 'aceptacion_version',
   'consentimiento_salud_fecha', 'consentimiento_salud_revocado_en', 'consentimiento_salud_texto',
   'consentimiento_marketing_en', 'consentimiento_marketing_texto',
-  'visible_en_clase', 'amigas_ven_mis_clases', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
+  'visible_en_clase', 'amigas_ven_mis_clases', 'ranking_desde', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
 ].join(', ');
 
 export interface OpcionesExportacion {
@@ -279,6 +279,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     accesos, bajas, pausas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
     meGusta, bloqueosTablon, normasAceptadas,
     videosVistos, coleccionesAbiertas,
+    invitacionesEnviadas, invitacionesRecibidas, objetivosPersonales, perfilGlobal,
     valoracionesIniciales, valoracionesInicialesSalud, condiciones, respuestasCuestionario, respuestasSesion, notasProgreso,
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
@@ -358,6 +359,16 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       : sinFilas,
     tabla('ondemand_progreso', 'video_id, segundos, visto, favorito, actualizado_en', 'video_id'),
     tabla('ondemand_autorizadas', 'coleccion_id, creado_en', 'coleccion_id'),
+    // Sus objetivos son de la cuenta: solo en su propia descarga.
+    esLaAlumna && authUserId
+      ? leer(db, 'objetivos_personales', 'hueco, periodo, meta, pausado_en, creado_en, quitado_en', [['eq', 'auth_user_id', authUserId]], 'hueco')
+      : sinFilas,
+    esLaAlumna && authUserId
+      ? leer(db, 'perfil_global', 'color, marco, titulo, visible_estudios, actualizado_en', [['eq', 'auth_user_id', authUserId]], 'actualizado_en')
+      : sinFilas,
+    // Invitaciones a clase, sin la identidad de la otra persona.
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'de_socio_id', socioId]], 'id'),
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'para_socio_id', socioId]], 'id'),
     conSalud ? tabla('valoraciones_iniciales', 'id, estado, objetivos, objetivo_principal, experiencia, nivel, actividad_habitual, frecuencia, expectativas, creado_en, actualizado_en, completada_en') : sinFilas,
     conSalud ? tabla('valoraciones_iniciales_salud', 'valoracion_id, tiene_molestias, zonas, detalle, estado_cuerpo, creado_en', 'valoracion_id') : sinFilas,
     conSalud ? tabla('condiciones_salud', 'id, categoria, etiqueta, zona, restricciones, severidad, estado, inicio, fin, revisar_en, notas, creado_en, actualizado_en') : sinFilas,
@@ -535,6 +546,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         noUsarParaRecomendacionesAutomaticas: s.excluir_de_perfilado === true,
         visibleParaOtrasAlumnasEnClase: s.visible_en_clase === true,
         amigasVenMisClases: s.amigas_ven_mis_clases === true,
+        enElRankingDesde: str(s.ranking_desde),
         objetivoClasesMes: num(s.objetivo_clases_mes),
         clases: preferenciasClase[0]
           ? {
@@ -631,6 +643,14 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
           ],
           normasDeLaComunidadAceptadas: normasAceptadas.map(n => ({ version: str(n.version), fecha: str(n.aceptada_en) })),
         } : {}),
+        ...(esLaAlumna ? {
+          perfilGlobal: perfilGlobal.map(p => ({ color: str(p.color), marco: str(p.marco), titulo: str(p.titulo), visibleParaMisEstudios: bool(p.visible_estudios), actualizadoEn: str(p.actualizado_en) })),
+          objetivosPersonales: objetivosPersonales.map(o => ({ periodo: str(o.periodo), meta: num(o.meta), enPausaDesde: str(o.pausado_en), creadoEn: str(o.creado_en), quitadoEn: str(o.quitado_en) })),
+        } : {}),
+        invitacionesAClase: [
+          ...invitacionesEnviadas.map(i => ({ sentido: 'enviada', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+          ...invitacionesRecibidas.map(i => ({ sentido: 'recibida', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+        ],
         perfilado: {
           hechos: memoria.map(m => ({ clave: str(m.clave), origen: str(m.origen), evidencia: str(m.evidencia), activo: bool(m.activa), fecha: str(m.creado_en), caduca: str(m.expira_en) })),
           recomendaciones: recomendaciones.map(r => ({ tipo: str(r.tipo), titulo: str(r.titulo), motivo: str(r.motivo), estado: str(r.estado), fecha: str(r.creado_en) })),

@@ -46,7 +46,7 @@ for (const [ancho, alto] of [[600, 900], [768, 1024], [1280, 860]] as const) {
     test('en Inicio, el logo empieza donde empieza el saludo', async ({ page }) => {
       await sembrarSociaCompleta(page, { bono: 5 });
       await page.goto(base);
-      const hola = page.getByRole('heading', { name: /^Hola/ });
+      const hola = page.getByRole('heading', { name: /^(Hola|Buen)/ });
       await expect(hola).toBeVisible({ timeout: 30_000 });
       const logo = await caja(page, page.locator('header a'));
       const h = await caja(page, hola);

@@ -54,7 +54,7 @@ test('Inicio no pide ni las conversaciones ni el tablón al cargar', async ({ pa
   await page.goto(INICIO);
   await expect(baldosas(page)).toHaveCount(4, { timeout: 60_000 });
   // Con el saludo ya pintado y los datos de Inicio cargados (las baldosas salen con ellos).
-  await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
   expect(a.llamadas()[CONVERSACIONES] ?? 0).toBe(0);
   expect(a.llamadas()['/api/public/comunidad/posts'] ?? 0).toBe(0);
   expect(a.sinMockear()).toEqual([]);

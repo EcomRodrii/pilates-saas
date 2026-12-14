@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import type { RowReservas, RowSocioCompaneras, RowSocios } from '@/lib/db-types';
 import { amigasActivas } from '@/lib/social/amigas-servidor';
+import { decoracionDe } from '@/lib/social/decoracion-servidor';
 import { nombreEnClase } from '@/lib/student/amigas-reglas';
 
 // "Quién más va a esta clase" — lee `reservas` CONFIRMADA de la sesión,
@@ -74,7 +75,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const [{ data: sociosData, error: errorSocios }, { data: relacionesData, error: errorRelaciones }] = await Promise.all([
     admin
       .from('socios')
-      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, amigas_suspendidas_en')
+      .select('id, nombre, apellidos, visible_en_clase, amigas_ven_mis_clases, amigas_suspendidas_en, auth_user_id')
       .eq('studio_id', studioId)
       .in('id', otrasSocioIds),
     admin
@@ -94,7 +95,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
   const amigas = conmigo('aceptada');
   const bloqueadas = conmigo('bloqueada');
 
-  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null; amigas_suspendidas_en?: string | null })[];
+  const socios = (sociosData ?? []) as (Pick<RowSocios, 'id' | 'nombre' | 'apellidos' | 'visible_en_clase'> & { amigas_ven_mis_clases?: boolean | null; amigas_suspendidas_en?: string | null; auth_user_id?: string | null })[];
 
   const companeras: Array<{ socioId: string; nombre: string; amiga: boolean }> = [];
   let otrasSinNombre = 0;
@@ -104,7 +105,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     if (!socio) continue; // fila huérfana (socia borrada), no cuenta ni con nombre ni sin él.
     const visible = nombreEnClase({
       nombre: socio.nombre, apellidos: socio.apellidos,
-      amiga: amigas.has(otraId), bloqueada: bloqueadas.has(otraId) || Boolean(socio.amigas_suspendidas_en),
+      amiga: amigas.has(otraId), // Sin cuenta (borrada) cuenta como asistente, pero sin nombre.
+      bloqueada: bloqueadas.has(otraId) || Boolean(socio.amigas_suspendidas_en) || !socio.auth_user_id,
       amigasVenMisClases: socio.amigas_ven_mis_clases === true,
       visibleEnClase: socio.visible_en_clase === true,
     });
@@ -112,5 +114,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     else otrasSinNombre += 1;
   }
 
-  return NextResponse.json({ activo: true, companeras, otrasSinNombre });
+  // Solo de quien ya sale con nombre.
+  const adornos = await decoracionDe(admin, studioId, companeras.map((p) => p.socioId));
+  return NextResponse.json({ activo: true, companeras: companeras.map((p) => ({ ...p, adorno: adornos.get(p.socioId) ?? null })), otrasSinNombre });
 }

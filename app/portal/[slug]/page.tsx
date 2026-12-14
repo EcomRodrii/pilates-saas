@@ -39,6 +39,9 @@ import { QueTalLaClase } from '@/components/student/domain/QueTalLaClase';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { InicioNuevo } from '@/components/student/domain/InicioNuevo';
 import { nombreCreditos } from '@/lib/creditos-nombre';
+import { AvisoDeInicio, useInvitaciones } from '@/components/student/domain/AvisoDeInicio';
+import { elegirAviso } from '@/lib/student/aviso-inicio';
+import { saludoDe } from '@/lib/student/saludo';
 import { barraDePremios, siguientePremio } from '@/lib/student/gamificacion';
 
 // Inicio: copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026). Ver el comentario del `return`.
@@ -94,6 +97,7 @@ export default function InicioPage() {
     await refrescar();
   }, [estudio.slug, refrescar]);
   const gamificacion = data?.gamificacion ?? null;
+  const invitaciones = useInvitaciones(estudio.id);
 
   // Lo que tiene (cuota, bono, clase fija, recuperaciones), del MISMO selector que Mi plan y Perfil (`loQueTengo`): «la
   // mensual gana» y el bono que el servidor gastaría primero, con su saldo de `saldoBono`.
@@ -184,6 +188,15 @@ export default function InicioPage() {
   // La recién llegada sin clase reservada ve su primera clase: la valoración inicial va delante (P03).
   const valoracionDelante = !proxima && recienLlegada && !!primera;
 
+  // Un solo aviso arriba, y solo si hay algo que hacer. Antes de hidratar (sin reloj) no se decide.
+  const aviso = data && ahoraMs !== null ? elegirAviso({
+    hoy, ahoraMs, reservas: data.reservas, hayQuePagar, invitaciones,
+    clasesFuturas: new Set(data.clases.filter((c) => c.fecha >= hoy && !estaEnCurso(c, ahoraMs) && !yaTermino(c, ahoraMs)).map((c) => c.id)),
+    bono: loTengo && !loTengo.cuota && loTengo.bono && loTengo.saldo ? { expiraEn: loTengo.bono.expiraEn, quedan: loTengo.saldo.quedan } : null,
+  }) : null;
+  // El pago ya tiene su tarjeta («Lo tuyo»): cuando manda, sube; no se repite.
+  const pagoArriba = aviso?.tipo === 'pago';
+
   return (
     // Inicio copia la maqueta de los cuatro iPhones (fundador, 19-oct-2026: «copia exacta»): cabecera sobre crema con el
     // logo, el nombre y la ciudad; «Hola, Andrea»; la próxima clase con su foto; cuatro baldosas; el progreso de la
@@ -192,7 +205,7 @@ export default function InicioPage() {
     <StudentShell conLema vistaPrevia>
       <TirarParaActualizar onRefrescar={actualizar} />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingTop: 6, paddingBottom: 8 }}>
-        <h1 className="saludo-inicio a-up" suppressHydrationWarning>{nombrePila ? `Hola, ${nombrePila}` : 'Hola'}</h1>
+        <h1 className="saludo-inicio a-up" suppressHydrationWarning>{saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombrePila)}</h1>
 
         {estado === 'loading' && (
           <>
@@ -212,6 +225,7 @@ export default function InicioPage() {
             {/* La recién llegada (P03): la valoración inicial va DELANTE de su primera clase; es lo que el estudio espera de
                 ella. A las demás, debajo de las baldosas. */}
             {valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
+            {pagoArriba ? loTuyo : aviso && <AvisoDeInicio aviso={aviso} href={href} />}
             {nueva ? (
               <InicioNuevo
                 proxima={proxima ? { clase: proxima.c, instructora: data.instructoras.find((i) => i.id === proxima.c.instructoraId), reservaId: proxima.r.id, enCurso: estaEnCurso(proxima.c, ahoraMs) } : null}
@@ -269,7 +283,7 @@ export default function InicioPage() {
               />
             )}
 
-            {hayQuePagar && loTuyo}
+            {hayQuePagar && !pagoArriba && loTuyo}
             {!valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
 
             {estudio.muestraProgreso !== false && <TuProgreso studioId={estudio.id} minimoSemanal={data.rachaActiva ? 1 : (data.minimoRacha ?? 1)} hrefMas={href('/bonos') + '#estadisticas'} />}

@@ -116,11 +116,13 @@ export async function bloquearAutoraDelComentario(
     if (e && (e as { code?: string }).code !== '23505') throw e;
     nuevo = !e;
   } else if (existente.estado !== 'bloqueada') {
-    const { error: e } = await admin.from('socio_companeras')
+    // Condicionado: si la otra bloquea entre medias, su bloqueo manda.
+    const { data: escritas, error: e } = await admin.from('socio_companeras')
       .update({ estado: 'bloqueada', bloqueada_por: p.socioId, resuelto_en: ahora })
-      .eq('id', existente.id as string);
+      .eq('id', existente.id as string).eq('studio_id', p.studioId).neq('estado', 'bloqueada')
+      .select('id');
     if (e) throw e;
-    nuevo = true;
+    nuevo = (escritas?.length ?? 0) > 0;
   }
   // Si ya estaba bloqueada (por ella o por la otra), no se dice nada más ni se avisa otra vez.
   if (nuevo) {

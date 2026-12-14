@@ -4417,8 +4417,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // RPC con `socioId` null solo daría errores.
     if (!reserva.socioId) return res;
     otorgarCreditos(reserva.socioId, 'ASISTENCIA_CLASE', reservaId);
-    evaluarLogrosSocio(reserva.socioId, reservasActualizadas);
-    evaluarRetosSocio(reserva.socioId, reservasActualizadas);
+    // Logros y retos los evalúa el SERVIDOR en la llamada de abajo: aquí el panel
+    // no tiene las definiciones cargadas y no concedía nada.
     // Racha: si esta es la primera clase de la semana, se premia "semana
     // completa" — refId por semana evita otorgarlo dos veces la misma semana.
     // Racha única (PR 3.3-B): con `RACHA_UNICA` encendida, el SERVIDOR decide y paga «semana completa» con la
