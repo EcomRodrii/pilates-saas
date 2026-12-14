@@ -99,3 +99,10 @@ test('cada recomendación es completa y sus textos caben', () => {
     assert.ok(r.enfriamientoDias >= 7, r.id);
   }
 });
+
+test('sinInactividad: la tarea sigue pendiente aunque la persona haya vuelto hoy', () => {
+  const reciente = { ...base, ultimaAccion: '2026-12-14T11:00:00Z' };
+  assert.equal(detectarBloqueo(reciente), null);
+  assert.equal(detectarBloqueo(reciente, { sinInactividad: true })?.tipo, 'sin_bases');
+  assert.equal(detectarBloqueo({ ...base, ultimaAccion: null }, { sinInactividad: true }), null);
+});

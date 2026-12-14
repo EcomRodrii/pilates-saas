@@ -129,10 +129,12 @@ export interface Bloqueo {
  * un bloqueo. Sin dato de actividad (`null`) no se actúa: no se sabe. Un estudio que no es del alta nueva, o ya
  * operativo, nunca se señala. Devuelve el PRIMER bloqueo en el orden del camino (la dependencia manda).
  */
-export function detectarBloqueo(s: SenalesEstudio): Bloqueo | null {
+export function detectarBloqueo(s: SenalesEstudio, opciones: { sinInactividad?: boolean } = {}): Bloqueo | null {
   if (!s.altaNueva) return null;
   const h = horasSinActividad(s);
-  if (h === null || h < HORAS_HASTA_RECUPERAR) return null;
+  // `sinInactividad`: ¿sigue pendiente la tarea? (para cerrar un caso: volver al panel no la resuelve).
+  if (!opciones.sinInactividad && (h === null || h < HORAS_HASTA_RECUPERAR)) return null;
+  if (h === null) return null;
   const { madurez: m } = madurez(s);
   if (m === 'operativo' || m === 'avanzado') return null;
   const base = { horasSinActividad: h };

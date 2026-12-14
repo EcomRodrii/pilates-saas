@@ -25,6 +25,7 @@ import type { ResumenReviewBoost } from '@/lib/interno/review-boost';
 import { Prospeccion } from './prospeccion';
 import { AltasSinTerminarSeccion } from './altas-sin-terminar';
 import { EstudiosAtascadosSeccion } from './estudios-atascados';
+import { RecuperacionSeccion } from './recuperacion';
 import { ActivacionYAltas } from './activacion';
 
 const fecha = (iso: string | null) =>
@@ -277,6 +278,7 @@ export default function CrecimientoInterno() {
       )}
 
       <EstudiosAtascadosSeccion />
+      <RecuperacionSeccion />
 
       <AltasSinTerminarSeccion />
 
