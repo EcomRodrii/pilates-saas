@@ -284,3 +284,16 @@ export function recomendar(
     .sort((a, b) => a.prioridad - b.prioridad)
     .slice(0, Math.max(0, limite));
 }
+
+/** Lo aprendido por una persona (`activacion_aprendizaje`) → la memoria que usa `recomendar`. */
+export function memoriaDeAprendido(
+  filas: readonly { clave: string; estado: string; hasta: string | null; actualizadoEn?: string }[],
+): MemoriaRecomendacion[] {
+  return filas.flatMap((f): MemoriaRecomendacion[] => {
+    const dia = f.actualizadoEn?.slice(0, 10);
+    if (f.estado === 'descartada') return [{ id: f.clave, descartadaEn: dia }];
+    if (f.estado === 'aplazada' && f.hasta) return [{ id: f.clave, hasta: f.hasta }];
+    if (f.estado === 'hecha') return [{ id: f.clave, hechaEn: dia ?? f.hasta ?? '1970-01-01' }];
+    return [];
+  });
+}

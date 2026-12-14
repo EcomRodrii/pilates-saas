@@ -13,8 +13,8 @@ import { cn } from '@/lib/utils';
 import { useGuiaPasoAPaso } from './use-guia-paso-a-paso';
 import { BarraTramos, ICONOS_PASO, TONO_PASO } from './guia-paso-a-paso-vista';
 
-/** `siempre`: el Inicio del panel nuevo la enseña aunque la propietaria la cerrara alguna vez (como la guía de arranque de Shopify, no se esconde mientras quede algo). */
-export function TarjetaGuiaResumen({ siempre = false }: { siempre?: boolean } = {}) {
+/** Nunca desaparece: plegada es una línea con su botón para volver a abrirla (14-dic-2026). */
+export function TarjetaGuiaResumen() {
   const { studio, updateStudio } = useStudio();
   const { ruta, ocultada, saltar } = useGuiaPasoAPaso();
   const [guardando, setGuardando] = useState(false);
@@ -23,7 +23,7 @@ export function TarjetaGuiaResumen({ siempre = false }: { siempre?: boolean } = 
 
   // Minimizar y recuperar: la guía NO se descarta nunca. `onboardingDescartadoEn` (del estudio, vale en
   // cualquier dispositivo) solo dice «la tengo plegada»; recuperarla lo borra. El progreso no se toca.
-  const minimizada = ocultada && !siempre;
+  const minimizada = ocultada;
   async function plegar(plegada: boolean) {
     if (guardando) return;
     setGuardando(true);

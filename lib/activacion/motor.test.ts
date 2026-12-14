@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  RECOMENDACIONES, detectarBloqueo, madurez, recomendar, regresiones,
+  RECOMENDACIONES, detectarBloqueo, madurez, memoriaDeAprendido, recomendar, regresiones,
   type ContextoRecomendacion, type SenalesEstudio, type UsoEstudio,
 } from './motor.ts';
 
@@ -105,4 +105,14 @@ test('sinInactividad: la tarea sigue pendiente aunque la persona haya vuelto hoy
   assert.equal(detectarBloqueo(reciente), null);
   assert.equal(detectarBloqueo(reciente, { sinInactividad: true })?.tipo, 'sin_bases');
   assert.equal(detectarBloqueo({ ...base, ultimaAccion: null }, { sinInactividad: true }), null);
+});
+
+test('memoria: descartada enfría, aplazada espera, hecha desaparece y lo visto no cuenta', () => {
+  const mem = memoriaDeAprendido([
+    { clave: 'a', estado: 'descartada', hasta: null, actualizadoEn: '2026-12-05T10:00:00Z' },
+    { clave: 'b', estado: 'aplazada', hasta: '2026-12-20' },
+    { clave: 'c', estado: 'hecha', hasta: null, actualizadoEn: '2026-12-01T10:00:00Z' },
+    { clave: 'd', estado: 'vista', hasta: null },
+  ]);
+  assert.deepEqual(mem, [{ id: 'a', descartadaEn: '2026-12-05' }, { id: 'b', hasta: '2026-12-20' }, { id: 'c', hechaEn: '2026-12-01' }]);
 });

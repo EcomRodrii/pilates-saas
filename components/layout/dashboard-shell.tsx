@@ -65,6 +65,7 @@ const MarcoRutaAlta = dynamic(
   () => import('@/components/alta-nueva/marco-ruta-alta').then(m => m.MarcoRutaAlta),
   { loading: () => <PanelSkeleton /> },
 );
+const AyudaDeSeccion = dynamic(() => import('@/components/guia/ayuda-de-seccion').then(m => m.AyudaDeSeccion), { ssr: false });
 const PrimeraVezAqui = dynamic(() => import('@/components/guia/primera-vez-aqui').then(m => m.PrimeraVezAqui), { ssr: false });
 // Los hitos de activación (primer tipo de clase, primera clase, primera tarifa)
 // para el embudo de PostHog. No pinta nada y solo se carga para la propietaria
@@ -572,6 +573,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                     {conSiguientePaso && <SiguientePaso key={studio?.id} />}
                     {shellNuevo && <AvisoEdicion />}
                     {conPrimeraVez && <PrimeraVezAqui />}
+                    <AyudaDeSeccion />
                     {children}
                   </>
                 )}

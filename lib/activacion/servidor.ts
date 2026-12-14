@@ -9,7 +9,7 @@ import { estadoDeEvento, estadoResultante, type EstadoAprendizaje, type EventoDe
 
 type Admin = Pick<SupabaseClient, 'from'>;
 
-export interface Aprendido { clave: string; estado: EstadoAprendizaje; hasta: string | null }
+export interface Aprendido { clave: string; estado: EstadoAprendizaje; hasta: string | null; actualizadoEn: string }
 
 /** Apunta un evento y, si cambia lo que sabe la persona, su aprendizaje. Devuelve si quedó guardado. */
 export async function apuntarEvento(
@@ -38,10 +38,10 @@ export async function apuntarEvento(
 }
 
 export async function leerAprendido(admin: Admin, studioId: string, usuarioId: string): Promise<Aprendido[] | null> {
-  const { data, error } = await admin.from('activacion_aprendizaje').select('clave, estado, hasta')
+  const { data, error } = await admin.from('activacion_aprendizaje').select('clave, estado, hasta, actualizado_en')
     .eq('studio_id', studioId).eq('usuario_id', usuarioId).limit(500);
   if (error || !data) return null;
-  return data.map(r => ({ clave: r.clave as string, estado: r.estado as EstadoAprendizaje, hasta: (r.hasta as string | null) ?? null }));
+  return data.map(r => ({ clave: r.clave as string, estado: r.estado as EstadoAprendizaje, hasta: (r.hasta as string | null) ?? null, actualizadoEn: r.actualizado_en as string }));
 }
 
 export type { EventoDelNavegador };
