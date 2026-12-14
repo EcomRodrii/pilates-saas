@@ -83,6 +83,11 @@ graphify-out/
 # explícita para que no parezca un descuido que una sola esté dentro.
 /.claude/skills/*
 !/.claude/skills/context7/
+!/.claude/skills/context7
+!/.claude/skills/tentare-*
+
+# Skills de terceros restauradas por commit; solo se restauran localmente.
+/.agents/skills/impeccable/
 
 # Capturas de scripts de comparación visual (se regeneran)
 .comparacion-visual/

@@ -25,7 +25,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync,
-  rmSync, writeFileSync,
+  readlinkSync, rmSync, symlinkSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -34,8 +34,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = join(RAIZ, 'skills-lock.json');
 const MANIFIESTO = join(RAIZ, '.claude', 'skills-externas.sha256');
-const DESTINO = join(RAIZ, '.claude', 'skills');
+const DESTINO_CLAUDE = join(RAIZ, '.claude', 'skills');
 const args = new Set(process.argv.slice(2));
+const log = (...values) => { if (!args.has('--quiet')) console.log(...values); };
 
 const sha = (ruta) => createHash('sha256').update(readFileSync(ruta)).digest('hex');
 
@@ -73,6 +74,48 @@ export function skillsDelLock() {
     res.push(e);
   }
   return res.sort((a, b) => a.nombre.localeCompare(b.nombre));
+}
+
+/** Respeta el destino declarado por el lock; `skills/...` mantiene compatibilidad Claude. */
+export function directorioDestino(e, raiz = RAIZ) {
+  if (e.carpeta.startsWith('.agents/skills/')) return resolve(raiz, e.carpeta);
+  return join(raiz, '.claude', 'skills', e.nombre);
+}
+
+/** Ruta relativa del puente para que Claude descubra una skill compartida con Codex. */
+export function destinoPuenteClaude(e, raiz = RAIZ) {
+  if (!e.carpeta.startsWith('.agents/skills/')) return null;
+  const destino = directorioDestino(e, raiz);
+  const enlace = join(raiz, '.claude', 'skills', e.nombre);
+  return { enlace, target: relative(dirname(enlace), destino) };
+}
+
+function problemasPuenteClaude(e) {
+  const puente = destinoPuenteClaude(e);
+  if (!puente) return [];
+  if (!existsSync(puente.enlace)) return ['falta enlace de descubrimiento Claude'];
+  try {
+    if (!lstatSync(puente.enlace).isSymbolicLink() || readlinkSync(puente.enlace) !== puente.target) {
+      return ['enlace de descubrimiento Claude incorrecto'];
+    }
+  } catch { return ['no se pudo leer el enlace de descubrimiento Claude']; }
+  return [];
+}
+
+function asegurarPuenteClaude(e, esperado) {
+  const puente = destinoPuenteClaude(e);
+  if (!puente || !problemasPuenteClaude(e).length) return;
+  mkdirSync(dirname(puente.enlace), { recursive: true });
+  if (existsSync(puente.enlace) || (() => { try { lstatSync(puente.enlace); return true; } catch { return false; } })()) {
+    let st;
+    try { st = lstatSync(puente.enlace); } catch { st = null; }
+    if (!st?.isSymbolicLink()) {
+      const mal = problemas(puente.enlace, esperado);
+      if (mal.length) throw new Error(`Claude ya tiene contenido local distinto; no se sustituye (${mal.slice(0, 2).join(', ')})`);
+      rmSync(puente.enlace, { recursive: true, force: true });
+    } else rmSync(puente.enlace, { force: true });
+  }
+  symlinkSync(puente.target, puente.enlace, 'dir');
 }
 
 export function parsearManifiesto(texto) {
@@ -114,13 +157,13 @@ function generarManifiesto() {
     '# con `node scripts/restaurar-skills.mjs --generar-manifiesto` EN EL MISMO commit que el lock.',
   ];
   for (const s of skillsDelLock()) {
-    const dir = join(DESTINO, s.nombre);
+    const dir = directorioDestino(s);
     if (!existsSync(dir)) throw new Error(`${s.nombre}: no está instalada, no se puede sellar`);
     lineas.push(`# skill ${s.nombre} ${s.fuente} ${s.commit}`);
     for (const f of ficheros(dir)) lineas.push(`${sha(join(dir, f))}  ${s.nombre}/${f}`);
   }
   writeFileSync(MANIFIESTO, lineas.join('\n') + '\n');
-  console.log(`Manifiesto escrito: ${skillsDelLock().length} skills.`);
+  log(`Manifiesto escrito: ${skillsDelLock().length} skills.`);
 }
 
 function traerCommit(fuente, commit, tmp) {
@@ -146,48 +189,64 @@ function main() {
   }
   const pendientes = [];
   let fallos = 0;
-  for (const s of skillsDelLock()) {
+  const seleccion = [...args].find((arg) => arg.startsWith('--skills='))?.slice('--skills='.length).split(',').filter(Boolean);
+  const candidatas = skillsDelLock().filter((skill) => !seleccion || seleccion.includes(skill.nombre));
+  for (const s of candidatas) {
     const esperado = manifiesto.get(s.nombre);
     if (!esperado || esperado.commit !== s.commit) {
       console.error(`✗ ${s.nombre}: el lock apunta a ${s.commit.slice(0, 7)} y lo auditado es ${esperado ? esperado.commit.slice(0, 7) : 'nada'}. No se instala una versión sin auditar.`);
       fallos++;
       continue;
     }
-    const dir = join(DESTINO, s.nombre);
+    const dir = directorioDestino(s);
     const mal = existsSync(dir) ? problemas(dir, esperado) : ['no instalada'];
-    if (mal.length) pendientes.push({ ...s, esperado, mal });
+    const malPuente = problemasPuenteClaude(s);
+    if (mal.length || malPuente.length) pendientes.push({ ...s, esperado, mal, malPuente });
   }
 
   // Carpetas en .claude/skills que ni están auditadas ni versionadas: Claude las cargaría igual.
-  const desconocidas = existsSync(DESTINO) ? readdirSync(DESTINO).filter((d) => {
-    if (manifiesto.has(d)) return false;
-    try { return !execFileSync('git', ['ls-files', '--', `.claude/skills/${d}`], { cwd: RAIZ }).toString().trim(); }
-    catch { return true; }
-  }) : [];
-  for (const d of desconocidas) console.error(`⚠ .claude/skills/${d}: no está en el manifiesto auditado ni versionada. Revísala o bórrala.`);
+  const desconocidas = [];
+  for (const [dir, prefijo] of [[DESTINO_CLAUDE, '.claude/skills'], [join(RAIZ, '.agents', 'skills'), '.agents/skills']]) {
+    if (!existsSync(dir)) continue;
+    for (const d of readdirSync(dir)) {
+      if (manifiesto.has(d)) continue;
+      try {
+        if (!execFileSync('git', ['ls-files', '--', `${prefijo}/${d}`], { cwd: RAIZ }).toString().trim()) desconocidas.push(`${prefijo}/${d}`);
+      } catch { desconocidas.push(`${prefijo}/${d}`); }
+    }
+  }
+  for (const d of desconocidas) console.error(`⚠ ${d}: no está en el manifiesto auditado ni versionada. Revísala o bórrala.`);
   if (desconocidas.length && args.has('--verificar')) fallos++;
 
   if (!pendientes.length && !fallos) {
-    console.log('Skills externas al día (nada que instalar).');
+    log('Skills externas al día (nada que instalar).');
     return;
   }
   if (args.has('--verificar')) {
-    for (const p of pendientes) console.error(`✗ ${p.nombre}: ${p.mal.slice(0, 3).join(', ')}`);
+    for (const p of pendientes) console.error(`✗ ${p.nombre}: ${[...p.mal, ...p.malPuente].slice(0, 3).join(', ')}`);
     process.exit(1);
   }
 
   const tmp = mkdtempSync(join(tmpdir(), 'skills-restaurar-'));
   try {
-    mkdirSync(DESTINO, { recursive: true });
     for (const p of pendientes) {
       try {
+        const destino = directorioDestino(p);
+        mkdirSync(dirname(destino), { recursive: true });
+        const erroresLocales = existsSync(destino) ? problemas(destino, p.esperado) : ['no instalada'];
+        if (!erroresLocales.length) {
+          asegurarPuenteClaude(p, p.esperado);
+          log(`✓ ${p.nombre}: enlace Claude verificado.`);
+          continue;
+        }
         const repo = traerCommit(p.fuente, p.commit, tmp);
         const origen = join(repo, p.carpeta);
         const mal = problemas(origen, p.esperado);
         if (mal.length) throw new Error(`no cuadra con lo auditado (${mal.slice(0, 3).join(', ')})`);
-        rmSync(join(DESTINO, p.nombre), { recursive: true, force: true });
-        cpSync(origen, join(DESTINO, p.nombre), { recursive: true, preserveTimestamps: true });
-        console.log(`✓ ${p.nombre} restaurada (${p.commit.slice(0, 7)}).`);
+        rmSync(destino, { recursive: true, force: true });
+        cpSync(origen, destino, { recursive: true, preserveTimestamps: true });
+        asegurarPuenteClaude(p, p.esperado);
+        log(`✓ ${p.nombre} restaurada (${p.commit.slice(0, 7)}).`);
       } catch (e) {
         fallos++;
         console.error(`✗ ${p.nombre}: ${e.message.split('\n')[0]}`);
