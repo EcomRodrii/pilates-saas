@@ -12,7 +12,7 @@ export default function Contenido() {
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Sube tu archivo">
-        <p>Desde Clientes &gt; Importar, arrastra tu CSV o Excel. Las columnas mínimas que necesita son <strong>Nombre</strong> y <strong>Email</strong>; puedes descargar una plantilla de ejemplo si no la tienes clara.</p>
+        <p>Desde Clientes &gt; Importar, arrastra tu CSV o Excel. La única columna imprescindible es <strong>Nombre</strong>: si todavía no tienes el email de alguien, se importa igual y lo añades después en su ficha. Sin email no podrá entrar en la app ni recibir correos; puedes descargar una plantilla de ejemplo si no la tienes clara.</p>
         <AyudaCaptura
           src="/help/clientes/importar-clientes.png"
           alt="Pantalla de importación de clientes: subir archivo CSV o Excel, con enlaces a migración automática, importar bonos e importar clases fijas"
