@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio, masDias } from '../utils.ts';
 import { estadoDeEvento, estadoResultante, type EstadoAprendizaje, type EventoDelNavegador, type TipoEvento } from './eventos.ts';
 
-// Persistencia de la adopción (`activacion_eventos` y `activacion_aprendizaje`, migración 20261214120000).
+// Persistencia de la adopción (`activacion_eventos` y `activacion_aprendizaje`, migración 20261214184834).
 // Cliente service-role: las tablas no tienen políticas para el cliente. El estudio y la persona salen SIEMPRE de
 // la sesión, nunca del cuerpo. Idempotente: un evento por estudio, persona, tipo, clave y día.
 

@@ -6,11 +6,11 @@ Un solo motor, determinista y del servidor, para la guía de configuración, la 
 
 - **Guía permanente** (`lib/guia/ruta-puesta-en-marcha.ts`, `components/guia/tarjeta-guia-resumen.tsx`). Tres hitos reales al inicio (cuenta, estudio, nombre y dirección), nivel por paso (obligatoria, recomendada, opcional). Al 100 % la guía sigue con todo su historial, se pliega y se recupera (`studios.onboardingDescartadoEn`, vale en cualquier dispositivo) y el Inicio ya no cede a Tenti. Tenti sigue en `/asistente`, ⌘J y la barra.
 - **Motor** (`lib/activacion/motor.ts`, puro). Madurez (registrado → en configuración → preparado → activado → operativo → avanzado) por conducta y riesgo de abandono; detección de bloqueo (tarea pendiente + 24 h sin acción real); recomendaciones con prioridad, enfriamiento y condición de fin; `regresiones` para avisar sin borrar historia.
-- **Eventos y aprendizaje por persona** (migración `20261214120000`, `/api/activacion/evento`). Lista cerrada: el navegador solo apunta lo que únicamente él ve; uso y configuración los mide el servidor. Idempotente por día.
+- **Eventos y aprendizaje por persona** (migración `20261214184834`, `/api/activacion/evento`). Lista cerrada: el navegador solo apunta lo que únicamente él ve; uso y configuración los mide el servidor. Idempotente por día.
 - **Ayuda contextual** (`lib/activacion/ayudas.ts`, `components/guia/ayuda-de-seccion.tsx`). Seis secciones; sale una vez por persona, se cierra y se reabre; no sale si el rol no toca o si ya se usa bien.
 - **Recomendaciones** (`components/guia/tarjeta-recomendacion.tsx`). Una por vez, con beneficio, acción, «Más tarde» y descartar.
-- **Recuperación automática** (migración `20261214130000`, `lib/activacion/recuperacion*.ts`, `/interno`). Cron horario existente; correo contextual por Resend; interruptor global (nace apagado) y pausa por estudio; reclamación antes de enviar, recomprobación justo antes, un solo correo por estudio y semana, 9–20 h entre semana; estado de entrega por el webhook de Resend. Fuera de producción corre en modo seguro (no escribe ni envía).
-- **Métricas** (migración `20261214140000`, `/interno` → Crecimiento → Adopción). Madurez, situaciones, uso por función, fricción, embudo por semana, ayudas y recomendaciones.
+- **Recuperación automática** (migración `20261214184942`, `lib/activacion/recuperacion*.ts`, `/interno`). Cron horario existente; correo contextual por Resend; interruptor global (nace apagado) y pausa por estudio; reclamación antes de enviar, recomprobación justo antes, un solo correo por estudio y semana, 9–20 h entre semana; estado de entrega por el webhook de Resend. Fuera de producción corre en modo seguro (no escribe ni envía).
+- **Métricas** (migración `20261214184949`, `/interno` → Crecimiento → Adopción). Madurez, situaciones, uso por función, fricción, embudo por semana, ayudas y recomendaciones.
 
 ## Qué se ha reutilizado
 
@@ -18,7 +18,7 @@ Un solo motor, determinista y del servidor, para la guía de configuración, la 
 
 ## Decisiones
 
-- **Contradice «Inicio es Tenti» (25-nov)** solo para estudios con guía: el Inicio no pasa al chat al 100 %. Pedido del fundador el 14-dic.
+- **Contradice «Inicio es Tenti» (25-nov)** solo para estudios con guía: el Inicio no pasa al chat al 100 %. Pedido y aprobado por el fundador el 14-dic.
 - **Activado ≠ guía completa.** Activado es una reserva real; operativo, 10 reservas en 30 días con actividad reciente.
 - **Un dato que falta es `null`/«—», nunca 0.** Sin dato de actividad no se actúa.
 - **El acompañamiento de arranque acaba con la primera reserva real.** Después no es un bloqueo.

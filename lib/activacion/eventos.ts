@@ -4,7 +4,7 @@
 // La misma regla que `lib/alta/embudo.ts`: el NAVEGADOR solo puede pedir apuntar lo que únicamente él ve (una
 // ayuda enseñada, una recomendación descartada, una pantalla visitada). Que algo se usó o se configuró lo mide el
 // servidor con los datos reales: si el navegador pudiera escribir «uso», mediríamos lo que dice la pantalla.
-// Lista = la del CHECK de supabase/migrations/20261214120000_activacion_adopcion.sql (la cruza eventos.test.ts).
+// Lista = la del CHECK de supabase/migrations/20261214184834_activacion_adopcion.sql (la cruza eventos.test.ts).
 // ───────────────────────────────────────────────────────────
 
 export const TIPOS_EVENTO = [
