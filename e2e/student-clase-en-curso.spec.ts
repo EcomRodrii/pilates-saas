@@ -145,7 +145,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     // Afirmación POSITIVA, no solo la ausencia de la tarjeta: la pantalla tiene
     // que caer en su estado vacío («Mira el horario…»). Un `toHaveCount(0)` a
     // secas también pasaría con la página en blanco o con un error de carga.
-    await expect(page.getByText(/Mira el horario para encontrar tu próxima clase/i)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Encuentra una clase y reserva un momento para ti/i)).toBeVisible({ timeout: 30_000 });
     await expect(rotuloProxima(page)).toHaveCount(0);
     await expect(rotuloEnCurso(page)).toHaveCount(0);
   });

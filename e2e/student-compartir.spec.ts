@@ -49,7 +49,7 @@ test.describe('Student PWA · compartir', () => {
     const [d] = await compartidos(page);
     expect(d.url).toContain(`${base}/acceso/registro`);
     expect(d.url).toContain('ref=socio-e2e-1');
-    expect(d.text).toContain('Te invito a probar');
+    expect(d.text).toContain('Los buenos momentos se comparten.');
     // La frase va sin el enlace: el enlace viaja aparte y no se duplica.
     expect(d.text).not.toContain('http');
     // Compartido por la hoja: no se dice «Copiado».
@@ -67,7 +67,7 @@ test.describe('Student PWA · compartir', () => {
 
     await expect(page.getByTestId('copiado')).toHaveText(/Copiado/);
     const copiado = await page.evaluate(() => navigator.clipboard.readText());
-    expect(copiado).toContain('Te invito a probar');
+    expect(copiado).toContain('Los buenos momentos se comparten.');
     expect(copiado).toContain('/acceso/registro?ref=socio-e2e-1');
   });
 
