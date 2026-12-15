@@ -354,7 +354,15 @@ export default function HorarioPage() {
 
       {/* La hoja de filtros: lo que la maqueta no enseña en la pantalla, a un toque. */}
       <Sheet open={verFiltros} onClose={() => setVerFiltros(false)} label="Filtros">
-        <h3 className="t-h2">Filtros</h3>
+        {nueva ? (
+          <>
+            <div className="cabecera-hoja cabecera-hoja--filtros">
+              <button type="button" className="cabecera-hoja__cerrar" onClick={() => setVerFiltros(false)} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
+              <h3 className="t-h2">Filtrar clases</h3>
+            </div>
+            <p className="t-small" style={{ color: 'var(--muted-foreground)', margin: '0 0 4px' }}>Selecciona filtros para acotar las clases.</p>
+          </>
+        ) : <h3 className="t-h2">Filtros</h3>}
         <div style={{ position: 'relative', marginTop: 12 }}>
           <span aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--subtle-foreground)', display: 'flex' }}>
             <Icono nombre="buscar" tamano={18} />

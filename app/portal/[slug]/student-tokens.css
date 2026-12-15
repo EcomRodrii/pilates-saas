@@ -147,8 +147,8 @@
 .student-app[data-capa='nueva'] { --alto-heroe: 166px; }
 .student-app[data-capa='nueva'] .cabecera-hoja { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 14px; font-weight: 600; }
 .student-app[data-capa='nueva'] .cabecera-hoja__cerrar { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; color: var(--foreground); cursor: pointer; }
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) > div:last-child { height: calc(100dvh - 110px); display: flex; flex-direction: column; }
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) .btn--primary.btn--full { margin-top: auto !important; flex-shrink: 0; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { height: calc(100dvh - 110px); display: flex; flex-direction: column; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) .btn--primary.btn--full { margin-top: auto !important; flex-shrink: 0; }
 
 /* La ficha, como en la referencia: fondo blanco, plana, filas con icono, mapa y secciones. */
 .student-app[data-capa='nueva']:has(.ficha) { background: var(--card); }
@@ -177,9 +177,9 @@
 .student-app[data-capa='nueva']:has(.ficha) .cta-flotante .btn svg { display: none; }
 
 /* Reserva: pantalla completa en tarjetas, con el total y la acción en la barra de abajo. */
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) { border-radius: 0; }
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) > div:first-child { display: none; }
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) > div:last-child { height: 100dvh; max-height: 100dvh !important; padding: calc(var(--safe-top) + 12px) 16px 0 !important; gap: 0; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { border-radius: 0; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:first-child { display: none; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { height: 100dvh; max-height: 100dvh !important; padding: calc(var(--safe-top) + 12px) 16px 0 !important; gap: 0; }
 .student-app .contents { display: contents; }
 .student-app .bloque-reserva { margin-top: 16px; padding: 16px; border-radius: 16px; background: var(--card); flex-shrink: 0; }
 .student-app .bloque-reserva h4 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
@@ -220,7 +220,7 @@
 .student-app[data-capa='nueva'] .cabecera-estudio__texto { grid-column: 2; grid-row: 2; align-self: end; padding: 10px 16px 6px; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones { grid-column: 2; grid-row: 3; padding: 0 16px 10px; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones > .boton-gris:not(.boton-gris--cuadrado) { flex: 0 1 auto; }
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) { border-radius: 0 !important; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { border-radius: 0 !important; }
 .student-app[data-capa='nueva'] .cabecera-estudio { grid-template-columns: 96px minmax(0, 1fr); }
 .student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { justify-self: start; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones { flex-wrap: nowrap; justify-content: flex-start; }
