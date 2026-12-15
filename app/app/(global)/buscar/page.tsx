@@ -4,7 +4,7 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { ArrowRight, Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
@@ -27,9 +27,19 @@ function cuando(iso: string): string {
 const ficha = (slug: string) => `/app/buscar/${encodeURIComponent(slug)}`;
 
 /** Con foto suya, tarjeta con sus próximas horas a un toque; sin ella, una fila. */
-function Estudio({ r: { estudio: e, clases }, km }: { r: Resultado; km: number | null }) {
-  const donde = [e.ciudad, km === null ? null : textoDistancia(km)].filter(Boolean).join(' · ');
+function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resultado; km: number | null; eligiendo?: boolean }) {
+  const distancia = km === null ? null : textoDistancia(km);
+  const donde = [e.ciudad, distancia].filter(Boolean).join(' · ');
   const avatar = <AvatarEstudio icono={e.icono ?? ''} nombre={e.nombre} color={e.color} lado={44} radio={22} />;
+  if (eligiendo) {
+    // El paso de elegir (como la referencia): nombre, dirección y distancia en tres líneas.
+    return (
+      <Link href={ficha(e.slug)} className="gl-fila" data-resultado={e.slug}>
+        {avatar}
+        <span><b>{e.nombre}</b><small>{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</small>{distancia && <small>{distancia}</small>}</span>
+      </Link>
+    );
+  }
   if (!e.foto) {
     return (
       <Link href={ficha(e.slug)} className="gl-fila" data-resultado={e.slug}>
@@ -130,7 +140,7 @@ export default function Buscar() {
   // La misma lista mientras no cambien los datos: el mapa se monta una vez.
   const mapa = useMemo(() => (Array.isArray(estudios) ? estudios : []), [estudios]);
   return (
-    <Marco titulo="Buscar" activa="inicio" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
+    <Marco titulo={eligiendo ? 'Estudios cerca de ti' : 'Buscar'} activa="inicio" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
       {eligiendo && !preguntado && (
         <div className="gl-vacio gl-ubicacion">
           <p><b>Estudios cerca de ti</b></p>
@@ -141,7 +151,7 @@ export default function Buscar() {
       )}
       <label className="gl-campo">
         <Search size={18} strokeWidth={1.8} aria-hidden />
-        <input type="search" value={texto} onChange={(e) => escribir(e.target.value)} placeholder="Estudio o ciudad" aria-label="Estudio o ciudad" />
+        <input type="search" value={texto} onChange={(e) => escribir(e.target.value)} placeholder={eligiendo ? 'Buscar estudios por nombre…' : 'Estudio o ciudad'} aria-label="Estudio o ciudad" />
       </label>
       {TOKEN_MAPA && mapa.length > 0 && (
         <>
@@ -165,7 +175,7 @@ export default function Buscar() {
       <ul>
         {ordenados.map(({ item, km }) => (
           <li key={item.estudio.slug} className={eligiendo ? 'gl-elegible' : undefined}>
-            <Estudio r={item} km={km} />
+            <Estudio r={item} km={km} eligiendo={eligiendo} />
             {eligiendo && (
               <button type="button" className="gl-marcar" aria-pressed={seguidos.has(item.estudio.slug)} aria-label={`Seguir ${item.estudio.nombre}`} onClick={() => void alternar(item.estudio.slug)}>
                 <Bookmark size={20} aria-hidden fill={seguidos.has(item.estudio.slug) ? 'currentColor' : 'none'} />
@@ -175,7 +185,10 @@ export default function Buscar() {
         ))}
       </ul>
       {eligiendo && (
-        <Link href="/app/inicio" className="gl-boton gl-continuar">{seguidos.size > 0 ? `Continuar (${seguidos.size})` : 'Continuar'}</Link>
+        <div className="gl-continuar">
+          {seguidos.size > 0 && <span className="gl-contados" aria-label={`${seguidos.size} elegidos`}>+{seguidos.size}</span>}
+          <Link href="/app/inicio" className="gl-boton">Continuar <ArrowRight size={18} aria-hidden /></Link>
+        </div>
       )}
     </Marco>
   );
