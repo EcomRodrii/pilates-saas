@@ -1975,7 +1975,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab'] {
     height: 28px; min-height: 28px; padding-inline: 10px; border-radius: 8px !important; font-size: 13px; font-weight: 500;
-    background: transparent; box-shadow: none !important; color: #4a4a4a;
+    background: transparent; box-shadow: none !important; color: var(--pn-texto-2, var(--muted-foreground));
     transition: background-color 0.15s var(--pn-ease), color 0.15s var(--pn-ease);
   }
   .panel-app[data-shell-nuevo] [role='tablist']:not([data-sin-estilo-shell]) > [role='tab']:hover { background: #f7f7f7; color: #101010; }
@@ -2018,8 +2018,8 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
     position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }
   .panel-app[data-shell-nuevo] [data-config-grupos] { grid-template-columns: minmax(0, 1fr) !important; gap: 24px; }
-  .panel-app[data-shell-nuevo] [data-config-icono] { width: 20px !important; height: 20px !important; border-radius: 0 !important; background: transparent !important; color: #101010 !important; }
-  .panel-app[data-shell-nuevo] [data-config-icono] svg { width: 16px; height: 16px; color: #303030 !important; }
+  .panel-app[data-shell-nuevo] [data-config-icono] { width: 20px !important; height: 20px !important; border-radius: 0 !important; background: transparent !important; color: var(--pn-texto, var(--foreground)) !important; }
+  .panel-app[data-shell-nuevo] [data-config-icono] svg { width: 16px; height: 16px; color: var(--pn-texto-icono, var(--foreground)) !important; }
   .panel-app[data-shell-nuevo] [data-config-raiz] h2 { letter-spacing: -0.01em; }
   /* La vista general como los ajustes de Shopify: el título de cada bloque va fuera y la tarjeta son sus filas. */
   .panel-app[data-shell-nuevo] [data-config-raiz] section[aria-labelledby^='inicio-'] { border: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: visible; }
@@ -2593,7 +2593,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
     border-color: rgba(0, 0, 0, 0.2);
   }
   .cajon-modal textarea { border-radius: 8px; font-size: 13px; line-height: 20px; border-color: rgba(0, 0, 0, 0.2); }
-  .cajon-modal label { font-size: 13px; line-height: 20px; font-weight: 500; color: #101010; }
+  .cajon-modal label { font-size: 13px; line-height: 20px; font-weight: 500; color: var(--pn-texto, var(--foreground)); }
 }
 
 /* Botones de Configuración como los de Shopify (`SHELL_NUEVO`): la acción principal es tinta en píldora de 28 px
@@ -2639,7 +2639,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   }
   .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
   .cajon-modal button[role='switch'][aria-checked='true'] { background-color: #101010 !important; }
-  .dark .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
+  .panel-app.dark[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'],
   .dark .cajon-modal button[role='switch'][aria-checked='true'] { background-color: var(--foreground) !important; }
   /* La bola: blanca con una sombra fina (así se ve también sobre una pista clara), y centrada. ⚠️ Con el interruptor encendido la pista
      es el color de la TINTA, que en oscuro es claro: la bola lleva entonces el color de la tarjeta, no blanco, o desaparecería (23-nov-2026:
@@ -2650,7 +2650,7 @@ html:has(.panel-app[data-shell-nuevo]) { background-color: var(--shell-marco, #0
   .cajon-modal button[role='switch'] > span { width: 12px !important; height: 12px !important; background-color: #fff !important; box-shadow: 0 0 0 .5px #0000001f, 0 1px 2px #00000033; translate: 2px 0 !important; }
   .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
   .cajon-modal button[role='switch'][aria-checked='true'] > span { translate: 18px 0 !important; }
-  .dark .panel-app[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
+  .panel-app.dark[data-shell-nuevo] [data-config-raiz] button[role='switch'][aria-checked='true'] > span,
   .dark .cajon-modal button[role='switch'][aria-checked='true'] > span { background-color: var(--card) !important; }
 }
 
