@@ -4,7 +4,8 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
 import { fondo } from '@/components/app-global/foto';
@@ -55,6 +56,29 @@ function Estudio({ r: { estudio: e, clases }, km }: { r: Resultado; km: number |
   );
 }
 
+/** Los que sigue, para marcarlos desde la lista. Optimista: si falla, vuelve a como estaba. */
+function useSeguidos(activo: boolean) {
+  const [seguidos, setSeguidos] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!activo) return;
+    void (async () => {
+      const r = await fetch('/api/app/seguir', { headers: await portalAuthHeader() }).catch(() => null);
+      const d = r?.ok ? (await r.json()) as { slugs?: string[] } : null;
+      if (d?.slugs) setSeguidos(new Set(d.slugs));
+    })();
+  }, [activo]);
+  const alternar = async (slug: string) => {
+    const lo = seguidos.has(slug);
+    const poner = (si: boolean) => setSeguidos((v) => { const n = new Set(v); if (si) n.add(slug); else n.delete(slug); return n; });
+    poner(!lo);
+    const r = await fetch('/api/app/seguir', {
+      method: lo ? 'DELETE' : 'PUT', headers: { ...await portalAuthHeader(), 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+    }).catch(() => null);
+    if (!r?.ok) poner(lo);
+  };
+  return { seguidos, alternar };
+}
+
 export default function Buscar() {
   const [estudios, setEstudios] = useState<EstudioDescubrir[] | 'error' | null>(null);
   // Lo escrito se guarda en la dirección: al volver de una ficha sigue ahí.
@@ -71,6 +95,14 @@ export default function Buscar() {
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- La carga es asíncrona.
   useEffect(() => { void cargar(); }, [cargar]);
+
+  // `?elegir=1`: la primera vez, para seguir estudios. Se puede pasar sin ubicación y sin elegir ninguno.
+  // En un efecto: al llegar navegando, la dirección aún no está puesta en el primer render.
+  const [eligiendo, setEligiendo] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- La dirección solo existe en el navegador.
+  useEffect(() => { setEligiendo(new URLSearchParams(window.location.search).has('elegir')); }, []);
+  const [preguntado, setPreguntado] = useState(false);
+  const { seguidos, alternar } = useSeguidos(eligiendo);
 
   const [sitios, setSitios] = useState<Record<string, Punto>>({});
   const [yo, setYo] = useState<Punto | null>(null);
@@ -98,7 +130,15 @@ export default function Buscar() {
   // La misma lista mientras no cambien los datos: el mapa se monta una vez.
   const mapa = useMemo(() => (Array.isArray(estudios) ? estudios : []), [estudios]);
   return (
-    <Marco titulo="Buscar" activa="buscar" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
+    <Marco titulo="Buscar" activa="inicio" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
+      {eligiendo && !preguntado && (
+        <div className="gl-vacio gl-ubicacion">
+          <p><b>Estudios cerca de ti</b></p>
+          <p className="gl-suave">Con tu ubicación los ordenamos por distancia. No se guarda.</p>
+          <button type="button" className="gl-boton" onClick={() => { setPreguntado(true); cercaDeMi(); }}>Permitir</button>
+          <button type="button" className="gl-enlace" onClick={() => setPreguntado(true)}>Más tarde</button>
+        </div>
+      )}
       <label className="gl-campo">
         <Search size={18} strokeWidth={1.8} aria-hidden />
         <input type="search" value={texto} onChange={(e) => escribir(e.target.value)} placeholder="Estudio o ciudad" aria-label="Estudio o ciudad" />
@@ -123,8 +163,20 @@ export default function Buscar() {
       )}
       {salen.length === 0 && <p className="gl-nota">No sale ningún estudio. Puede que el tuyo aún no use Tentare.</p>}
       <ul>
-        {ordenados.map(({ item, km }) => <li key={item.estudio.slug}><Estudio r={item} km={km} /></li>)}
+        {ordenados.map(({ item, km }) => (
+          <li key={item.estudio.slug} className={eligiendo ? 'gl-elegible' : undefined}>
+            <Estudio r={item} km={km} />
+            {eligiendo && (
+              <button type="button" className="gl-marcar" aria-pressed={seguidos.has(item.estudio.slug)} aria-label={`Seguir ${item.estudio.nombre}`} onClick={() => void alternar(item.estudio.slug)}>
+                <Bookmark size={20} aria-hidden fill={seguidos.has(item.estudio.slug) ? 'currentColor' : 'none'} />
+              </button>
+            )}
+          </li>
+        ))}
       </ul>
+      {eligiendo && (
+        <Link href="/app/inicio" className="gl-boton gl-continuar">{seguidos.size > 0 ? `Continuar (${seguidos.size})` : 'Continuar'}</Link>
+      )}
     </Marco>
   );
 }

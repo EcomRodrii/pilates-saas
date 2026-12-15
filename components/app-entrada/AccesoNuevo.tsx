@@ -19,7 +19,7 @@ import { motivoClaveDeAlta } from '@/lib/student/password-regla';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import './acceso.css';
 
-type Paso = 'bienvenida' | 'entrar' | 'crear' | 'codigo' | 'clave';
+type Paso = 'bienvenida' | 'entrar' | 'crear' | 'crear-clave' | 'codigo' | 'clave';
 /** Para qué es el código: confirmar la cuenta nueva, entrar, o entrar para poner contraseña nueva. */
 type Motivo = 'alta' | 'entrar' | 'olvido';
 
@@ -39,6 +39,15 @@ function Clave({ etiqueta, valor, alCambiar, nueva }: { etiqueta: string; valor:
         </button>
       </span>
     </label>
+  );
+}
+
+/** Los cuatro pasos del alta: email, contraseña, código y sus datos. */
+function Progreso({ paso }: { paso: number }) {
+  return (
+    <div className="acc-progreso" role="progressbar" aria-label="Paso del registro" aria-valuemin={1} aria-valuemax={4} aria-valuenow={paso}>
+      {[1, 2, 3, 4].map((n) => <i key={n} data-hecho={n <= paso ? '' : undefined} />)}
+    </div>
   );
 }
 
@@ -106,9 +115,15 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
     alEntrar();
   };
 
+  // Paso 1 del alta: el email y las condiciones. La contraseña va en el siguiente.
+  const seguirAlta = () => {
+    const falta = !emailValido(email) ? 'Escribe tu email' : acepta ? null : 'Marca que aceptas la política de privacidad y los términos';
+    if (falta) { setError(falta); return; }
+    ir('crear-clave');
+  };
+
   const registrar = async () => {
-    const falta = !emailValido(email) ? 'Escribe tu email'
-      : motivoClaveDeAlta(pass) ?? (acepta ? null : 'Marca que aceptas la política de privacidad y los términos');
+    const falta = motivoClaveDeAlta(pass);
     if (falta) { setError(falta); return; }
     setError(''); setCargando(true);
     const token = await pedirToken();
@@ -188,29 +203,42 @@ export function AccesoNuevo({ alEntrar, retenerRef }: {
       )}
 
       {paso === 'crear' && (
-        <form noValidate onSubmit={(e) => { e.preventDefault(); void registrar(); }}>
+        <form noValidate onSubmit={(e) => { e.preventDefault(); seguirAlta(); }}>
           {atras('bienvenida')}
+          <Progreso paso={1} />
           <h1>Crear cuenta</h1>
           <p className="acc-sub">Tu primer paso hacia más movimiento y tiempo para ti.</p>
           {aviso}
           {campoEmail}
-          <Clave etiqueta="Contraseña" valor={pass} alCambiar={setPass} nueva />
-          <p className="acc-ayuda">Mínimo 8 caracteres, con una letra y un número.</p>
           <div className="acc-acepto">
             <input id="acc-acepto" type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
             <label htmlFor="acc-acepto">
               Acepto la <Link href="/privacidad" target="_blank">política de privacidad</Link> y los <Link href="/terminos" target="_blank">términos de uso</Link>.
             </label>
           </div>
-          <button type="submit" className="acc-boton" disabled={cargando}>{cargando ? 'Un momento…' : 'Registrarse'}</button>
+          <button type="submit" className="acc-boton" disabled={cargando}>Continuar</button>
           {sociales('Registrarse', 'o regístrate con')}
           <p className="acc-pie">¿Ya tienes cuenta? <button type="button" onClick={() => ir('entrar')}>Iniciar sesión</button></p>
+        </form>
+      )}
+
+      {paso === 'crear-clave' && (
+        <form noValidate onSubmit={(e) => { e.preventDefault(); void registrar(); }}>
+          {atras('crear')}
+          <Progreso paso={2} />
+          <h1>Crea tu contraseña</h1>
+          <p className="acc-sub">Para volver a entrar en {email.trim()}.</p>
+          {aviso}
+          <Clave etiqueta="Contraseña" valor={pass} alCambiar={setPass} nueva />
+          <p className="acc-ayuda">Mínimo 8 caracteres, con una letra y un número.</p>
+          <button type="submit" className="acc-boton acc-abajo" disabled={cargando}>{cargando ? 'Un momento…' : 'Registrarse'}</button>
         </form>
       )}
 
       {paso === 'codigo' && (
         <form noValidate className="acc-codigo" onSubmit={(e) => { e.preventDefault(); void codigo.verificar(); }}>
           {atras(motivo === 'alta' ? 'crear' : 'entrar')}
+          {motivo === 'alta' && <Progreso paso={3} />}
           <h1>Verifica tu email</h1>
           <p className="acc-sub">Te hemos enviado un código a<br /><b>{email.trim()}</b></p>
           {codigo.error && <p className="acc-error" role="alert">{codigo.error}</p>}

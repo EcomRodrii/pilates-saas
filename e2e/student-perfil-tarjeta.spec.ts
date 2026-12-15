@@ -86,7 +86,7 @@ test('recién llegada: «Aún no has venido a ninguna clase»; la misma con alta
 });
 
 test('las filas: una baldosa por fila, «Seguridad», sin «Mi plan», y el método de pago a la vista', async ({ page }) => {
-  const { a, pedidas } = await montar(page, { conTarjeta: true });
+  const { a, pedidas } = await montar(page, { conTarjeta: true, valoracionActiva: true });
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'Seguridad' })).toHaveAttribute('href', `/portal/${SLUG}/perfil/seguridad`, { timeout: 45_000 });
   await expect(main.getByText('Contraseña y verificación')).toHaveCount(0);

@@ -59,7 +59,7 @@ export default function FichaDeBuscar() {
   const direccion = [e?.direccion, e?.ciudad].filter(Boolean).join(' · ');
 
   return (
-    <Marco activa="buscar" estado={estado} conFoto={Boolean(ficha)} reintentar={() => { setDatos(null); void cargar(); }}>
+    <Marco activa="inicio" estado={estado} conFoto={Boolean(ficha)} reintentar={() => { setDatos(null); void cargar(); }}>
       {!ficha && <button type="button" className="gl-atras" onClick={volver}><ChevronLeft size={18} aria-hidden /> Atrás</button>}
       {datos === 'no' && <p className="gl-nota">Este estudio no está disponible en la app.</p>}
       {e && (

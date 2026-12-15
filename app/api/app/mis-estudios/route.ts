@@ -88,10 +88,19 @@ export async function GET(req: NextRequest) {
     // De los estudios a los que va y de los que sigue. Seguir no le da nada al estudio.
     const seguidos = await admin.from('estudios_seguidos').select('studio_id').eq('auth_user_id', userId).limit(200);
     const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])]);
-    return NextResponse.json({ estudios, nombre, propias, proximas, novedades }, { headers: SIN_CACHE });
+    const completadas = await clasesCompletadas(admin, (suyas.data ?? []).map((f) => f.id as string));
+    return NextResponse.json({ estudios, nombre, propias, proximas, novedades, completadas }, { headers: SIN_CACHE });
   } catch (err) {
     return errorInterno('app/mis-estudios:GET', err, 'No se han podido cargar tus estudios.');
   }
+}
+
+/** Cuántas clases ha asistido: solo un número, y solo de las fichas que ya son suyas. */
+async function clasesCompletadas(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioIds: string[]) {
+  if (socioIds.length === 0) return 0;
+  const r = await admin.from('reservas').select('id', { count: 'exact', head: true }).in('socio_id', socioIds).eq('estado', 'ASISTIDA');
+  if (r.error) throw r.error;
+  return r.count ?? 0;
 }
 
 async function proximasClases(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>, socioIds: string[], slugs: Map<string, string>) {

@@ -10,6 +10,7 @@ import type { Post } from '@/lib/student/tipos';
 import { PostCard } from '@/components/student/domain/PostCard';
 import { Button } from '@/components/student/ui/Button';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
+import { RetoDelClub } from '@/components/student/domain/RetoDelClub';
 import { useEnMarcoSoloMirar } from '@/lib/student/vista-previa-panel';
 
 // El tablón del estudio: lo que publica desde Comunidad en el panel (texto,
@@ -51,6 +52,7 @@ export default function ComunidadPage() {
     <StudentShell>
       <PageHeader titulo="Tu Wellness Club" back />
       <div className="px" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+        {!soloMirar && <RetoDelClub studioId={estudio.id} />}
         {estado === 'loading' && <ListSkeleton n={3} h={120} />}
         {estado === 'error' && (soloMirar
           ? <EmptyState ilustracion="charla" titulo="Tu tablón" cuerpo="Aquí verán tus clientes lo que publiques en Comunidad, al entrar con su cuenta." />

@@ -40,6 +40,7 @@ export default function TrayectoriaPage() {
         {data && estado !== 'loading' && estado !== 'error' && (
           <>
             <MiNivel studioId={estudio.id} nombre={cara.nombre} fotoUrl={cara.fotoUrl} />
+            <Link href={href('/reservar')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--primary btn--full">{data.total === 0 ? 'Elegir mi primera clase' : 'Reservar la siguiente'}</Link>
             <div style={{ display: 'flex', gap: 8 }}>
               <Link href={href('/perfil/resumen')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Tu mes</Link>
               <Link href={href('/perfil/ranking')} transitionTypes={TRANSICION_ADELANTE} className="btn btn--secondary btn--full">Reto del mes</Link>

@@ -9,7 +9,7 @@ import { CaraInstructora } from '@/components/student/domain/InstructorCard';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import type { Clase, Instructora } from '@/lib/student/tipos';
 
-/** La clase en el diseño nuevo: foto y nombre, quién la da con su cara, tres datos con su icono y un solo botón. */
+/** La clase en el diseño nuevo: foto y nombre, quién la da con su cara, sus datos en dos columnas y un solo botón. */
 export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, destinoBoton, onReservar, detalle }: {
   clase: Clase; instructora?: Instructora; cuando: string; chip?: ReactNode;
   /** El botón cuando no se puede reservar aquí mismo: lleva a la ficha (o a `destino`). */
@@ -30,24 +30,28 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
         </span>
         <span className="tarjeta-clase__titulo">
           <span className="tarjeta-clase__nombre">{clase.nombre}</span>
-          {instructora && (
-            <span className="tarjeta-clase__quien">
-              <CaraInstructora i={instructora} lado={26} />
-              <span>{instructora.nombre}</span>
-            </span>
-          )}
         </span>
         {chip}
       </Link>
       <div className="tarjeta-clase__datos">
-        <span className="t-num tarjeta-clase__cuando"><Icono nombre="reloj" tamano={16} />{cuando}</span>
-        <span className="t-num"><Icono nombre="duracion" tamano={16} />{clase.duracionMin} min</span>
-        {clase.sala && <span><Icono nombre="ubicacion" tamano={16} />{clase.sala}</span>}
+        <span className="tarjeta-clase__columna">
+          <span className="t-num tarjeta-clase__cuando">{cuando}</span>
+          <span className="t-num">{clase.duracionMin} min</span>
+        </span>
+        <span className="tarjeta-clase__columna">
+          {instructora && (
+            <span className="tarjeta-clase__quien">
+              <CaraInstructora i={instructora} lado={22} />
+              <span>{instructora.nombre}</span>
+            </span>
+          )}
+          {clase.sala && <span>{clase.sala}</span>}
+        </span>
       </div>
       {onReservar ? (
         <button type="button" className="tap boton-suave boton-suave--fuerte" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
           Reservar clase
-          <small>{detalle ?? (clase.plazasLibres === 1 ? 'Queda 1 plaza' : `Quedan ${clase.plazasLibres} plazas`)}</small>
+          <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>
         </button>
       ) : (
         <Link

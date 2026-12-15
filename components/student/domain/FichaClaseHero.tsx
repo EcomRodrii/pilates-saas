@@ -40,7 +40,7 @@ export function FichaClaseHero({ clase, derecha }: { clase: Pick<Clase, 'fotoUrl
     // tinta que el kit pone bajo la foto del layout de acceso (`.st-auth-hero`).
     <section
       data-testid="ficha-heroe"
-      style={{ position: 'relative', height: 'calc(314px + var(--safe-top))', overflow: 'hidden', background: '#0F0F0C' }}
+      style={{ position: 'relative', height: 'calc(var(--alto-heroe, 314px) + var(--safe-top))', overflow: 'hidden', background: '#0F0F0C' }}
     >
       <Foto
         src={clase.fotoUrl}
