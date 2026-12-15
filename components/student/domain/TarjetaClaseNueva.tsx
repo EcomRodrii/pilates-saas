@@ -4,7 +4,6 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { usePortalHref } from '@/components/student/contexto';
 import { Foto } from '@/components/student/ui/Foto';
-import { Icono } from '@/components/student/ui/Icono';
 import { CaraInstructora } from '@/components/student/domain/InstructorCard';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import type { Clase, Instructora } from '@/lib/student/tipos';

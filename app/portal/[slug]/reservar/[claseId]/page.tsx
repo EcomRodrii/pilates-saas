@@ -480,10 +480,13 @@ export default function FichaClasePage() {
         )}
       </div>
 
-      <InstructoraSheet
-        instructora={inst ?? null} clases={data?.clases ?? []} reservas={data?.reservas ?? []} soportaEspera={estudio.soportaListaEspera} href={href}
-        open={verInstructora} onClose={() => setVerInstructora(false)}
-      />
+      {/* Solo montada abierta: cerrada no deja un diálogo vacío en el DOM detrás de la hoja de reserva (que es la última). */}
+      {verInstructora && (
+        <InstructoraSheet
+          instructora={inst ?? null} clases={data?.clases ?? []} reservas={data?.reservas ?? []} soportaEspera={estudio.soportaListaEspera} href={href}
+          open={verInstructora} onClose={() => setVerInstructora(false)}
+        />
+      )}
 
       <HojaReserva
         hoja={hoja}
