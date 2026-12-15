@@ -131,7 +131,13 @@ export function DialogoPlazaFija({
   // Mismo recuento que el servidor al crear: las activas que no han vencido.
   const yaTiene = plazasFijas.filter(p => p.socioId === socioId && p.estado === 'ACTIVA' && (!p.vigenciaHasta || p.vigenciaHasta >= hoy)).length;
   const avisoLimite = varias ? avisoLimiteSemanal(cuota?.limiteSemanal, yaTiene, elegidas.length) : null;
-  const completas = elegidas.filter(f => numeroDeClientasFijas(f.fijas.filter(p => p.id !== plaza?.id)) >= f.aforo);
+  // Una clienta con plaza fija pero sin cuota vigente (política «avisar y liberar») ya no tiene su
+  // sitio reservado: no cuenta como ocupado ni deja la clase «completa». Su plaza sigue activa y
+  // se lo vuelve a reservar si renueva; aquí solo se le avisa aparte. Sin datos de cuotas
+  // cargados (ahoraMs = 0) se cuenta a todas, como siempre.
+  const ocupanSitio = (f: FranjaSemanal, excluirId?: string) => f.fijas.filter(p => p.id !== excluirId
+    && (ahoraMs === 0 || !!cuotaParaPlazaFija(p.socioId, suscripciones, planesTarifa, hoy, f.tipoClaseId)));
+  const completas = elegidas.filter(f => numeroDeClientasFijas(ocupanSitio(f, plaza?.id)) >= f.aforo);
   const puedeGuardar = elegidas.length > 0 && !!desde && !rangoInvertido && !guardando;
 
   function alternar(f: FranjaSemanal) {
@@ -241,7 +247,8 @@ export function DialogoPlazaFija({
                       const hora = f.horaInicio.slice(0, 5);
                       const yaLaTiene = [...f.fijas, ...f.pausadas].some(p => p.socioId === socioId && p.id !== plaza?.id);
                       const seleccionada = elegidas.some(e => e.clave === f.clave);
-                      const fijasUnicas = numeroDeClientasFijas(f.fijas);
+                      const fijasUnicas = numeroDeClientasFijas(ocupanSitio(f));
+                      const sinCuota = numeroDeClientasFijas(f.fijas) - fijasUnicas;
                       const completa = fijasUnicas >= f.aforo;
                       return (
                         <button
@@ -291,7 +298,7 @@ export function DialogoPlazaFija({
                             </span>
                           </span>
                           <span className={cn('shrink-0 text-xs font-semibold', completa ? 'text-warning' : 'text-muted-foreground')}>
-                            {fijasUnicas}/{f.aforo} fijas
+                            {fijasUnicas}/{f.aforo} fijas{sinCuota > 0 ? ` · +${sinCuota} sin cuota` : ''}
                           </span>
                         </button>
                       );
