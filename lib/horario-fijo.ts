@@ -20,6 +20,9 @@ export interface PlazaEnTarjeta {
   socioId: string;
   /** PAUSADA o con una pausa con fechas en curso. */
   enPausa: boolean;
+  /** Plaza activa pero la clienta no tiene cuota vigente que cubra la clase: su sitio ya se liberó
+   *  (política «avisar y liberar») y no cuenta como ocupado hasta que renueve. Solo si se pasó `tieneCuota`. */
+  sinCuota: boolean;
 }
 
 export interface TarjetaHorario {
@@ -60,6 +63,8 @@ export function construirHorario(
   series: SerieHorario[],
   plazas: PlazaFija[],
   ahoraMs: number,
+  /** ¿Tiene la clienta una cuota vigente que cubra ese tipo de clase? Sin él no se distingue a nadie. */
+  tieneCuota?: (socioId: string, tipoClaseId: string) => boolean,
 ): HorarioFijo {
   const hoy = hoyEnEstudio(new Date(ahoraMs));
   const flags = new Map(series.map(s => [s.id, s]));
@@ -93,7 +98,10 @@ export function construirHorario(
         && pf.diaSemana === dow
         && normalizarHoraInicio(pf.horaInicio) === horaSS
         && (!pf.tipoClaseId || pf.tipoClaseId === ultima.tipoClaseId))
-      .map(pf => ({ id: pf.id, socioId: pf.socioId, enPausa: pf.estado === 'PAUSADA' || estadoPausa(pf, hoy) === 'en_curso' }));
+      .map(pf => {
+        const enPausa = pf.estado === 'PAUSADA' || estadoPausa(pf, hoy) === 'en_curso';
+        return { id: pf.id, socioId: pf.socioId, enPausa, sinCuota: !enPausa && !!tieneCuota && !tieneCuota(pf.socioId, ultima.tipoClaseId) };
+      });
 
     tarjetas.push({
       serieId: ultima.serieId as string,
