@@ -145,7 +145,7 @@ export function Sheet({ open, onClose, children, label }: {
         onClick={onClose}
         aria-hidden
         style={{
-          position: 'fixed', inset: 0, zIndex: 50, background: 'rgba(15,15,15,.42)',
+          position: 'fixed', inset: 0, zIndex: 50, background: 'var(--overlay, rgba(15,15,15,.42))',
           opacity: open ? 1 : 0, pointerEvents: open ? 'auto' : 'none', transition: 'opacity .3s',
         }}
       />

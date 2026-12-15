@@ -25,7 +25,7 @@ export interface FilaPerfil {
 export function ProfileSection({ titulo, items }: { titulo?: string; items: FilaPerfil[] }) {
   return (
     <section>
-      {titulo && <p className="t-label" style={{ margin: '0 0 7px' }}>{titulo}</p>}
+      {titulo && <p className="t-label perfil-grupo" style={{ margin: '0 0 7px' }}>{titulo}</p>}
       <div className="card" style={{ overflow: 'hidden' }}>
         {items.map((it, i) => {
           const conIcono = !!it.icono;

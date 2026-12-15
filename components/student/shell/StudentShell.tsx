@@ -134,7 +134,7 @@ function useMarcoNuevo(modo: 'alumna' | 'instructora') {
   const path = usePathname();
   const href = usePortalHref();
   const { estudio } = useEstudio();
-  return { nueva, pestana: nueva && pestanasDelEstudio(estudio.ondemandActivo === true).some((p) => href(p.ruta) === path) };
+  return { nueva, pestana: nueva && (href('/comprar') === path || pestanasDelEstudio(estudio.ondemandActivo === true).some((p) => href(p.ruta) === path)) };
 }
 
 /**

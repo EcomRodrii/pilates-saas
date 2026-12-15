@@ -166,6 +166,7 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   await page.route('**/api/public/social/clase/**', (r) => { contar(r); return r.fulfill(json({ activo: false, companeras: [], otrasSinNombre: 0 })); });
 
   // Objetivos personales: Inicio los pregunta. Por defecto, ninguno.
+  await page.route('**/api/public/ranking*', (r) => { contar(r); return r.fulfill(json({ reto: { mes: '2026-12', semanas: 0, meta: 4, siguiente: 'ahora' }, completaron: null })); });
   await page.route('**/api/public/objetivos*', (r) => { contar(r); return r.fulfill(json({ objetivos: [] })); });
 
   // Seguir el estudio: la cabecera del diseño nuevo lo pregunta. Por defecto, no lo sigue.

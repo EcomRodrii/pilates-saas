@@ -1,5 +1,6 @@
 'use client';
 
+import { useValoracionActiva } from '@/lib/student/use-valoracion-activa';
 import { useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
@@ -34,6 +35,7 @@ export default function DatosPage() {
   const nueva = useCapaNueva();
   const href = usePortalHref();
   const { estudio } = useEstudio();
+  const valoracion = useValoracionActiva(estudio.id);
   const { online } = useOnline();
   // ⚠️ La ficha sale del PAYLOAD, no del hook de sesión: `SociaSesion` solo
   // lleva socioId, nombre y email. Con eso, apellidos, teléfono y dirección
@@ -221,7 +223,7 @@ export default function DatosPage() {
         <Button full loading={guardando} disabled={!online || !socia} onClick={() => void guardar()} style={{ marginTop: 6 }}>
           {online ? 'Guardar cambios' : 'Sin conexión'}
         </Button>
-        {nueva && <ProfileSection items={[{ label: 'Valoración inicial', href: href('/valoracion'), icono: 'editar' }]} />}
+        {nueva && valoracion && <ProfileSection items={[{ label: 'Valoración inicial', href: href('/valoracion'), icono: 'editar' }]} />}
       </div>
     </StudentShell>
   );

@@ -1,21 +1,22 @@
 import Link from 'next/link';
-import { Compass, House, UserRound } from 'lucide-react';
+import { House, CircleUser, MessageCircle, Rows2 } from 'lucide-react';
 
 /** Cada pantalla de la capa global: título, contenido y la barra. Los estados de carga y error, aquí. */
-export function Marco({ titulo, activa, estado, reintentar, conFoto, children }: {
+export function Marco({ titulo, activa, ocultarTitulo, estado, reintentar, conFoto, children }: {
   /** La pantalla empieza con una foto a sangre. */
   conFoto?: boolean;
   /** Sin título, la pantalla pone su propia cabecera. */
-  titulo?: string; activa: 'inicio' | 'buscar' | 'cuenta'; estado: 'cargando' | 'error' | 'listo'; reintentar: () => void; children?: React.ReactNode;
+  titulo?: string; ocultarTitulo?: boolean; activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta'; estado: 'cargando' | 'error' | 'listo'; reintentar: () => void; children?: React.ReactNode;
 }) {
   const barra = [
     { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
-    { id: 'buscar', href: '/app/buscar', nombre: 'Buscar', Icono: Compass },
-    { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: UserRound },
+    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Rows2 },
+    { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
+    { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
   ];
   return (
     <main className={conFoto ? 'gl-confoto' : undefined}>
-      {titulo && <h1>{titulo}</h1>}
+      {titulo && <h1 className={ocultarTitulo ? 'gl-oculto' : undefined}>{titulo}</h1>}
       {estado === 'cargando' && <p className="gl-nota" role="status">Un momento…</p>}
       {estado === 'error' && (
         <div role="alert" className="gl-nota">

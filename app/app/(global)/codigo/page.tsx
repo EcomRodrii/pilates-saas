@@ -59,7 +59,7 @@ export default function CodigoDeEstudio() {
 
   const cerca = () => {
     try { localStorage.setItem(CLAVE_SIN_ESTUDIO, '1'); } catch { /* modo privado */ }
-    r.replace('/app/buscar');
+    r.replace('/app/buscar?elegir=1');
   };
 
   const valido = normalizarCodigo(codigo);

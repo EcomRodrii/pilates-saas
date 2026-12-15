@@ -40,7 +40,7 @@ import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { InicioNuevo } from '@/components/student/domain/InicioNuevo';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 import { AvisoDeInicio, useInvitaciones } from '@/components/student/domain/AvisoDeInicio';
-import { elegirAviso } from '@/lib/student/aviso-inicio';
+import { elegirAvisos } from '@/lib/student/aviso-inicio';
 import { saludoDe } from '@/lib/student/saludo';
 import { barraDePremios, siguientePremio } from '@/lib/student/gamificacion';
 
@@ -189,11 +189,14 @@ export default function InicioPage() {
   const valoracionDelante = !proxima && recienLlegada && !!primera;
 
   // Un solo aviso arriba, y solo si hay algo que hacer. Antes de hidratar (sin reloj) no se decide.
-  const aviso = data && ahoraMs !== null ? elegirAviso({
+  const avisos = data && ahoraMs !== null ? elegirAvisos({
     hoy, ahoraMs, reservas: data.reservas, hayQuePagar, invitaciones,
+    recuperaciones: loTengo?.recuperaciones,
+    proxima: proxima ? { claseId: proxima.c.id, inicio: proxima.c.inicio } : null,
     clasesFuturas: new Set(data.clases.filter((c) => c.fecha >= hoy && !estaEnCurso(c, ahoraMs) && !yaTermino(c, ahoraMs)).map((c) => c.id)),
     bono: loTengo && !loTengo.cuota && loTengo.bono && loTengo.saldo ? { expiraEn: loTengo.bono.expiraEn, quedan: loTengo.saldo.quedan } : null,
-  }) : null;
+  }) : [];
+  const [aviso, ...otrosAvisos] = avisos;
   // El pago ya tiene su tarjeta («Lo tuyo»): cuando manda, sube; no se repite.
   const pagoArriba = aviso?.tipo === 'pago';
 
@@ -220,7 +223,6 @@ export default function InicioPage() {
         {data && estado !== 'loading' && estado !== 'error' && (
           <>
             {/* La clase recién terminada que puede valorar y lo que el estudio le espera: solo cuando los hay. */}
-            <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />
             {tarjetaValorar}
             {/* La recién llegada (P03): la valoración inicial va DELANTE de su primera clase; es lo que el estudio espera de
                 ella. A las demás, debajo de las baldosas. */}
@@ -228,6 +230,13 @@ export default function InicioPage() {
             {pagoArriba ? loTuyo : aviso && <AvisoDeInicio aviso={aviso} href={href} />}
             {nueva ? (
               <InicioNuevo
+                completadas={data.reservas.filter((r) => r.estado === 'asistida').length}
+                destacado={!proxima && recienLlegada && primera && (
+                  <PrimeraClaseCard
+                    estudio={estudio.nombre} genero={data.alumna?.genero} clasesConPlaza={primera.total} soloConBono={primera.soloConBono}
+                    hrefReservar={href('/reservar')} hrefPrecios={data.hayAlgoALaVenta ? href('/comprar') : null}
+                  />
+                )}
                 proxima={proxima ? { clase: proxima.c, instructora: data.instructoras.find((i) => i.id === proxima.c.instructoraId), reservaId: proxima.r.id, enCurso: estaEnCurso(proxima.c, ahoraMs) } : null}
                 hoy={hoy}
                 primeraClase={!proxima && recienLlegada && !!primera}
@@ -264,12 +273,10 @@ export default function InicioPage() {
             ) : (
               <ProximaClaseVacia huecosHoy={libresHoy.length} hrefReservar={href('/reservar')} />
             ))}
-            {nueva && !proxima && recienLlegada && primera && (
-              <PrimeraClaseCard
-                estudio={estudio.nombre} genero={data.alumna?.genero} clasesConPlaza={primera.total} soloConBono={primera.soloConBono}
-                hrefReservar={href('/reservar')} hrefPrecios={data.hayAlgoALaVenta ? href('/comprar') : null}
-              />
-            )}
+
+            {/* Como mucho dos avisos más, debajo de su clase. La invitación a activar avisos, solo sin nada pendiente. */}
+            {otrosAvisos.map((a) => a.tipo !== 'pago' && <AvisoDeInicio key={a.tipo} aviso={a} href={href} />)}
+            {!aviso && <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />}
 
             {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
             <MensajeDestacado slug={estudio.slug} />

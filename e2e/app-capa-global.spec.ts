@@ -56,7 +56,7 @@ test('con varios estudios, /app lleva a Inicio: sus estudios, sus clases y Cuent
   await captura(page, 'inicio');
 
   await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cuenta' }).click();
-  await expect(page.getByRole('heading', { name: 'Cuenta' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Cuenta', level: 1 })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('lucia@example.com')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Administrar mi estudio' })).toBeVisible();
   // Borrar la cuenta sigue a mano (lo exige Apple) y no se puede sin escribir la palabra.
@@ -176,15 +176,16 @@ test('crear cuenta: valida, verifica el email con el código y entra', async ({ 
   const n = await sinSesion(page);
   await page.getByRole('button', { name: 'Registrarse' }).click();
   await page.getByLabel('Email').fill('lucia@example.com');
-  await page.getByLabel('Contraseña', { exact: true }).fill('sololetras');
   await captura(page, 'crear');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.locator('.acc-error')).toContainText('Marca que aceptas');
+  await page.getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByLabel('Contraseña', { exact: true }).fill('sololetras');
   await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
   await expect(page.locator('.acc-error')).toContainText('una letra y un número');
-  await page.getByLabel('Contraseña', { exact: true }).fill('clave1234');
-  await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
-  await expect(page.locator('.acc-error')).toContainText('Marca que aceptas');
   expect(n.alta).toHaveLength(0);
-  await page.getByRole('checkbox').check();
+  await page.getByLabel('Contraseña', { exact: true }).fill('clave1234');
   await page.getByRole('button', { name: 'Registrarse', exact: true }).click();
 
   await expect(page.getByRole('heading', { name: 'Verifica tu email' })).toBeVisible();
@@ -277,6 +278,31 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
+test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
+  const guardado: Record<string, unknown>[] = [];
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() === 'PUT') guardado.push((r.request().postDataJSON() as { data: Record<string, unknown> }).data);
+    return r.fulfill(json({ ...USUARIO, user_metadata: { datos_app: true, ...(guardado[0] ?? { nombre: 'Lucía', telefono: '600111222' }) } }));
+  });
+  await page.goto('/app/cuenta');
+  await page.getByRole('link', { name: 'Información personal' }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/, { timeout: 60_000 });
+  const guardar = page.getByRole('button', { name: 'Guardar cambios' });
+  await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
+  await expect(page.getByLabel('Email')).toBeDisabled();
+  await expect(guardar).toBeDisabled();
+  await page.getByLabel('Nombre').fill('Lucía Pérez');
+  await captura(page, 'info-personal');
+  await expect(guardar).toBeEnabled();
+  await guardar.click();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
+  expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', full_name: 'Lucía Pérez', telefono: '600111222' });
+  expect(guardado[0]).not.toHaveProperty('datos_app');
+  await expect(guardar).toBeDisabled();
+});
+
 test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async ({ page }) => {
   const n = await montar(page, () => ({ status: 200, body: NINGUNO }));
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
@@ -284,6 +310,11 @@ test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async 
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
   await page.getByRole('button', { name: /Buscar cerca de mí/ }).click();
   await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
+  // Se puede seguir sin dar la ubicación, y continuar sin elegir ninguno.
+  await captura(page, 'ubicacion');
+  await page.getByRole('button', { name: 'Más tarde' }).click();
+  await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/app/inicio');
+  await captura(page, 'elegir');
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(1);
@@ -341,10 +372,10 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
     estudio: { slug: 'alba-pilates', nombre: 'Alba', direccion: 'Calle de la Prueba 1', descripcion: 'Reformer y suelo en grupos pequeños.', ciudad: 'Madrid', color: '#3d4a36', icono: novedad.icono, foto: novedad.imagen },
     clases: [], novedades: [novedad],
   })));
-  await page.goto('/app/inicio');
+  await page.goto('/app/feed');
   await expect(page.locator('[data-novedad]')).toContainText('grupo de reformer', { timeout: 60_000 });
   await page.locator('[data-novedad]').scrollIntoViewIfNeeded();
-  await captura(page, 'inicio-novedades');
+  await captura(page, 'feed');
 
   await page.locator('[data-novedad] a').click();
   const seguir = page.getByRole('button', { name: 'Seguir' });
@@ -358,4 +389,22 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
   await captura(page, 'ficha-siguiendo');
+});
+
+test('un solo buscador: con el diseño nuevo, «Descubrir» lleva a «Buscar»', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }));
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
+  await page.goto('/app/descubrir');
+  await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
+});
+
+test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }));
+  await page.goto('/app/inicio');
+  const barra = page.getByRole('navigation', { name: 'Principal' });
+  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
+  await barra.getByRole('link', { name: 'Bandeja' }).click();
+  await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
+  await captura(page, 'bandeja');
 });

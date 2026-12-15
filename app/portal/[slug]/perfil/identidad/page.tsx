@@ -6,7 +6,7 @@ import { useEstudio } from '@/components/student/contexto';
 import { useToast } from '@/components/student/ui/Toast';
 import { Icono } from '@/components/student/ui/Icono';
 import { Interruptor } from '@/components/student/ui/Interruptor';
-import { ListSkeleton } from '@/components/student/ui/States';
+import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { TarjetaIdentidad } from '@/components/student/domain/TarjetaIdentidad';
 import { useMiCara, usePerfilGlobal } from '@/lib/student/perfil-global';
 import { marcoDe, marcoReto } from '@/lib/student/reto';
@@ -18,7 +18,7 @@ const CAMPOS = [['titulo', 'Título', TITULOS], ['marco', 'Marco', MARCOS], ['co
 export default function IdentidadPage() {
   const { estudio } = useEstudio();
   const cara = useMiCara(estudio.slug, estudio.id);
-  const { datos: d, guardar } = usePerfilGlobal(estudio.id);
+  const { datos: d, guardar, error, recargar } = usePerfilGlobal(estudio.id);
   const { toast } = useToast();
   const cambiar = async (c: Parameters<typeof guardar>[0]) => {
     if (!(await guardar(c))) toast('No se ha podido guardar.', { variant: 'error' });
@@ -30,7 +30,7 @@ export default function IdentidadPage() {
     <StudentShell>
       <PageHeader titulo="Editar perfil" />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, marginTop: 14 }}>
-        {!d ? <ListSkeleton /> : (
+        {!d ? (error ? <ErrorState onRetry={recargar} /> : <ListSkeleton />) : (
           <>
             <TarjetaIdentidad nombre={nombre} fotoUrl={cara.fotoUrl} nivel={d.nivel} color={valorDe(COLORES, d.color)} marco={marcoDe(d.marco)?.valor} titulo={valorDe(TITULOS, d.titulo)} />
             {CAMPOS.map(([campo, titulo, opciones]) => (

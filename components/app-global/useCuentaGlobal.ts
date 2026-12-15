@@ -11,7 +11,7 @@ import type { Novedad } from '@/lib/descubrir/modelo';
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
 export type EstudioPropio = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
 export type Proxima = { slug: string; inicio: string; clase: string; instructora: string | null };
-export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[] };
+export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number };
 
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
 export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
@@ -41,6 +41,7 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
           propias: d.propias ?? [],
           proximas: d.proximas ?? [],
           novedades: d.novedades ?? [],
+          completadas: d.completadas ?? 0,
         });
       } catch { if (vivo) setCuenta('error'); }
     })();

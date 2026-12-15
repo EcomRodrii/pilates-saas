@@ -289,7 +289,7 @@ export function HojaPagarYReservar({
                   <p role="status" className="note note--warn" data-testid="aviso-prueba" style={{ marginBottom: 'var(--s-3)' }}>{estado.aviso}</p>
                 )}
                 <p className="t-label" style={{ marginBottom: 'var(--s-2)' }}>Cómo vienes</p>
-                <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="stack" style={{ ['--gap' as string]: 'var(--s-2)' }}>
+                <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="stack opciones-pago" style={{ ['--gap' as string]: 'var(--s-2)' }}>
                   {estado.opciones.filter((o) => o.gratis || !sinCobro).map((o) => (
                     <label
                       key={o.planId}
