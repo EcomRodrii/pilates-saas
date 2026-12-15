@@ -4,7 +4,7 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { ArrowRight, Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
@@ -142,11 +142,14 @@ export default function Buscar() {
   return (
     <Marco titulo={eligiendo ? 'Estudios cerca de ti' : 'Buscar'} activa="inicio" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
       {eligiendo && !preguntado && (
-        <div className="gl-vacio gl-ubicacion">
-          <p><b>Estudios cerca de ti</b></p>
-          <p className="gl-suave">Con tu ubicación los ordenamos por distancia. No se guarda.</p>
+        <div className="gl-ubicacion" role="group" aria-label="Estudios cerca de ti">
+          <div className="gl-ubicacion__mapa" aria-hidden>
+            <MapPin size={26} className="p1" /><MapPin size={32} className="p2" /><MapPin size={22} className="p3" />
+          </div>
+          <h2>¡Encuentra estudios cerca de ti!</h2>
+          <p className="gl-suave">Con tu ubicación los ordenamos por distancia. Puedes cambiar los permisos cuando quieras en los ajustes del teléfono. No se guarda.</p>
           <button type="button" className="gl-boton" onClick={() => { setPreguntado(true); cercaDeMi(); }}>Permitir</button>
-          <button type="button" className="gl-enlace" onClick={() => setPreguntado(true)}>Más tarde</button>
+          <button type="button" className="gl-boton gl-claro" onClick={() => setPreguntado(true)}>Más tarde</button>
         </div>
       )}
       <label className="gl-campo">

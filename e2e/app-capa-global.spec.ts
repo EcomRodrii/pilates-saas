@@ -311,6 +311,7 @@ test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async 
   await page.getByRole('button', { name: /Buscar cerca de mí/ }).click();
   await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
   // Se puede seguir sin dar la ubicación, y continuar sin elegir ninguno.
+  await captura(page, 'ubicacion');
   await page.getByRole('button', { name: 'Más tarde' }).click();
   await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/app/inicio');
   await captura(page, 'elegir');
