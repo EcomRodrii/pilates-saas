@@ -183,7 +183,5 @@
 .gl .gl-ubicacion { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 8px 0 20px; padding: 20px 16px; border-radius: var(--radius-card, 16px); background: var(--card); text-align: center; }
 .gl .gl-ubicacion h2 { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
 .gl .gl-ubicacion p { margin: 0; font-size: 14px; line-height: 1.5; }
-.gl .gl-ubicacion__mapa { position: relative; align-self: center; width: 120px; height: 96px; border-radius: 22px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--card)), color-mix(in srgb, var(--accent) 24%, var(--card))); color: var(--accent); }
-.gl .gl-ubicacion__mapa svg { position: absolute; }
-.gl .gl-ubicacion__mapa .p1 { left: 18px; top: 14px; } .gl .gl-ubicacion__mapa .p2 { left: 44px; top: 40px; } .gl .gl-ubicacion__mapa .p3 { right: 16px; top: 22px; }
+.gl .gl-ubicacion__mapa { align-self: center; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
 .gl button.gl-boton.gl-claro { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }

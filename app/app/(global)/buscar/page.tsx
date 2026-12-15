@@ -4,10 +4,11 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Bookmark, ChevronRight, LocateFixed, MapPin, Search } from 'lucide-react';
+import { ArrowRight, Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
+import { PinEstrella } from '@/components/app-global/PinEstrella';
 import { fondo } from '@/components/app-global/foto';
 import { MapaEstudios, TOKEN_MAPA } from '@/components/app-global/MapaEstudios';
 import { porCercania, textoDistancia, type Punto } from '@/lib/app-nativa/cerca';
@@ -144,7 +145,7 @@ export default function Buscar() {
       {eligiendo && !preguntado && (
         <div className="gl-ubicacion" role="group" aria-label="Estudios cerca de ti">
           <div className="gl-ubicacion__mapa" aria-hidden>
-            <MapPin size={26} className="p1" /><MapPin size={32} className="p2" /><MapPin size={22} className="p3" />
+            <PinEstrella lado={76} />
           </div>
           <h2>¡Encuentra estudios cerca de ti!</h2>
           <p className="gl-suave">Con tu ubicación los ordenamos por distancia. Puedes cambiar los permisos cuando quieras en los ajustes del teléfono. No se guarda.</p>
