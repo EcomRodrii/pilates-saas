@@ -1,0 +1,234 @@
+/* Sistema de diseño de la capa nueva. ÚNICA fuente de color, letra, espacio, radios, capas y movimiento.
+   Referencia: docs/producto/tentare-alumna-referencia-video-y-fases.md §2.
+   [M] medido sobre el vídeo a 1206×2622 (±2 pt, ±3 por canal) · [E] estimado: la grabación no permite medirlo.
+   `!important` en los tokens porque el acento del estudio llega en una etiqueta <style> posterior. */
+
+@font-face { font-family: 'Inter App'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../../_fuentes/inter/inter-latin-wght-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Inter App'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../../_fuentes/inter/inter-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+
+.student-app[data-capa='nueva'], .student-app.app-tentare {
+  /* Superficies [M] */
+  --background: #f1f1f3 !important; --card: #ffffff !important; --muted: #e6e5ea !important;
+  --border: #e6e6e6 !important; --border-strong: #dcdce2 !important; --velo: rgba(255,255,255,.97) !important;
+  --esqueleto: #cac8d5; --esqueleto-brillo: #dddce5; /* brillo [E] */
+  /* Texto [M]; contraste sobre blanco ≥ 4,5:1 salvo placeholder y deshabilitado */
+  --foreground: #222226 !important; --muted-foreground: #4b4a53 !important; --subtle-foreground: #6d6c75 !important;
+  --placeholder: #83828a;
+  /* Acento [M] y estados */
+  --accent: #594bd6 !important; --accent-foreground: #fff !important; --primary: #594bd6 !important; --primary-foreground: #fff !important;
+  --ring: #594bd6 !important; --primary-pulsado: #4a3db8; /* [E] */
+  --primary-apagado: #c8c5f0; --progreso-pendiente: #a096f7;
+  --accent-soft: #e4e2fa !important; --accent-soft-foreground: #383271 !important;
+  /* Semánticos: error [M]; éxito y aviso [E] */
+  --destructive: #a5233f !important; --destructive-foreground: #8d2039 !important; --destructive-soft: #fdecef !important;
+  --success: #1f8a4c !important;
+
+  /* Letra: Inter [E: la referencia usa Inter o una casi igual] */
+  --font-sans: 'Inter App', system-ui, -apple-system, sans-serif !important;
+  --font-heading: var(--font-sans) !important; --heading-weight: 600 !important; --heading-tracking: -.01em !important; /* tracking [E] */
+  --t-h1: calc(22px * var(--escala-texto, 1)) !important; --t-h2: calc(20px * var(--escala-texto, 1)) !important;
+  --t-h3: calc(18px * var(--escala-texto, 1)) !important; --t-body: calc(16px * var(--escala-texto, 1)) !important;
+  --t-small: calc(15px * var(--escala-texto, 1)) !important; --t-meta: calc(13px * var(--escala-texto, 1)) !important;
+  --t-micro: calc(11px * var(--escala-texto, 1)) !important;
+  --lh-titulo: 1.25; --lh-cuerpo: 1.45; /* [E] */
+
+  /* Espacio: escala de 4 [M: márgenes 16, entre tarjetas 16, relleno 16] */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
+  /* Radios [M] */
+  --r-control: 8px; --radius-card: 16px !important; --radius-hero: 16px !important; --radius-sheet: 40px !important; --r-pill: 999px;
+  /* Alturas y áreas táctiles [M] */
+  --h-control-lg: 44px !important; --h-toque: 44px; --h-fila: 64px; --h-tabbar: 83px;
+  --miniatura: 56px; --logo: 64px;
+
+  /* Cristal [E: el desenfoque no se puede medir en un vídeo] */
+  --cristal: rgba(255,255,255,.72); --cristal-hoja: rgba(255,255,255,.94);
+  --cristal-filtro: blur(20px) saturate(1.7); --cristal-borde: rgba(255,255,255,.8);
+  /* Capas: overlay [M]; sombras [E] */
+  --overlay: rgba(0,0,0,.23);
+  --sombra-flotante: 0 6px 24px rgba(20,16,50,.10);
+  --z-cabecera: 30; --z-barra: 40; --z-hoja: 50; --z-aviso: 60;
+  /* Movimiento: duración [M 300–400 ms]; curvas [E] */
+  --dur-fast: .15s !important; --dur-card: .25s !important; --dur-sheet: .36s !important;
+  --ease: cubic-bezier(.32,.72,0,1) !important; --ease-salida: cubic-bezier(.4,0,1,1);
+}
+
+/* Componentes compartidos: solo tokens. */
+.student-app[data-capa='nueva'] :is(.btn, .input, .boton-suave, .boton-gris) { border-radius: var(--r-control); }
+.student-app[data-capa='nueva'] .btn { transition: transform var(--dur-fast) var(--ease), background-color var(--dur-fast); }
+.student-app[data-capa='nueva'] .btn--primary:active:not(:disabled) { background: var(--primary-pulsado); }
+.student-app[data-capa='nueva'] .btn--primary:disabled { background: var(--primary-apagado); color: #fff; opacity: 1; }
+.student-app[data-capa='nueva'] .input::placeholder { color: var(--placeholder); }
+.student-app[data-capa='nueva'] .skel { background: linear-gradient(90deg, var(--esqueleto) 25%, var(--esqueleto-brillo) 45%, var(--esqueleto) 65%); background-size: 400px 100%; }
+.student-app[data-capa='nueva'] :is(.boton-redondo, .tap--icono) {
+  width: var(--h-toque) !important; height: var(--h-toque) !important; border: 1px solid var(--cristal-borde) !important;
+  background: var(--cristal) !important; box-shadow: var(--sombra-flotante);
+  -webkit-backdrop-filter: var(--cristal-filtro); backdrop-filter: var(--cristal-filtro);
+}
+.student-app[data-capa='nueva'] [role='dialog'] {
+  background: var(--cristal-hoja) !important; border-radius: var(--radius-sheet) !important;
+  margin: 0 6px 6px; /* hoja flotante [M] */
+  -webkit-backdrop-filter: var(--cristal-filtro); backdrop-filter: var(--cristal-filtro);
+}
+/* Sin desenfoque disponible o si pide menos transparencia: superficie opaca. */
+@media (prefers-reduced-transparency: reduce) {
+  .student-app[data-capa='nueva'] :is([role='dialog'], .boton-redondo, .tap--icono) { background: var(--card) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student-app[data-capa='nueva'] :is(.btn, .skel) { transition: none; animation: none; }
+}
+
+/* Ajustes tras comparar pantalla a pantalla con la referencia. */
+.student-app[data-capa='nueva'] :is(.boton-redondo, .tap--icono) { border-radius: var(--r-pill) !important; }
+.student-app[data-capa='nueva'] :is(h1, h2, h3, .t-h1, .t-h2) { font-weight: var(--heading-weight) !important; }
+.student-app[data-capa='nueva'] .boton-suave--fuerte { background: var(--accent-soft); color: var(--accent-soft-foreground); }
+.student-app[data-capa='nueva'] .tarjeta-clase__foto { width: var(--miniatura); height: var(--miniatura); border-radius: var(--r-control); }
+.student-app[data-capa='nueva'] .tarjeta-clase__nombre { font-weight: 500; }
+
+/* Clases: tarjeta y semana como en la referencia. */
+.student-app[data-capa='nueva'] .tarjeta-clase__datos { display: grid; grid-template-columns: 1fr 1fr; column-gap: var(--s-4); border-top: 0; color: var(--foreground); }
+.student-app .tarjeta-clase__columna { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); min-width: 0; }
+.student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__cuando { font-weight: 400; }
+.student-app[data-capa='nueva'] .day.day--semana { width: 46px; min-width: 46px; border-radius: var(--r-control); }
+.student-app[data-capa='nueva'] .day--semana .day__semana { text-transform: uppercase; font-size: var(--t-micro); font-weight: 500; }
+.student-app[data-capa='nueva'] .day--semana .day__numero { font-weight: 400; }
+.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] { background: var(--muted); color: var(--accent); }
+.student-app[data-capa='nueva'] .day.day--semana[aria-selected='true'] .day__semana { color: var(--accent); }
+/* Inicio */
+.student-app[data-capa='nueva'] .saludo-inicio { font-size: var(--t-h1); letter-spacing: var(--heading-tracking); }
+.student-app .fila-completadas { display: flex; align-items: center; gap: var(--s-3); min-height: 64px; margin-bottom: var(--s-4); padding: 0 var(--s-4); border-radius: var(--radius-card); background: linear-gradient(90deg, var(--accent-soft), var(--primary-apagado, var(--accent-soft))); color: var(--foreground); }
+.student-app .fila-completadas span { flex: 1; }
+.student-app .fila-completadas strong { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-pill, 999px); background: var(--primary); color: var(--primary-foreground); }
+.student-app[data-capa='nueva'] .tarjeta-clase__datos .tarjeta-clase__columna { align-items: flex-start; }
+.student-app[data-capa='nueva'] .tarjeta-vacia { align-items: center; }
+.student-app[data-capa='nueva'] .tarjeta-vacia .btn { align-self: stretch; }
+.student-app .tarjeta-vacia .tarjeta-vacia__icono { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-bottom: var(--s-2); border-radius: 12px; background: var(--card); color: var(--accent); box-shadow: var(--sombra-flotante); }
+.student-app[data-capa='nueva'] .tarjeta-vacia p { font-size: var(--t-small); }
+.student-app[data-capa='nueva'] .tarjeta-vacia > span:not(.tarjeta-vacia__icono) { font-size: var(--t-meta); }
+
+/* Cuenta: ficha con cifras, grupos con título y «Cerrar sesión» gris. */
+.student-app .ficha-cuenta { display: flex; flex-direction: column; gap: var(--s-3, 12px); padding: var(--s-4, 16px); border-radius: var(--radius-card); background: var(--card); color: var(--foreground); }
+.student-app .ficha-cuenta__quien { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.student-app .ficha-cuenta__quien > span:last-child { display: flex; flex-direction: column; min-width: 0; }
+.student-app .ficha-cuenta__nombre { font-size: var(--t-body); font-weight: 600; }
+.student-app .ficha-cuenta__cifras { display: flex; flex-direction: column; gap: 6px; padding-top: 12px; border-top: 1px solid var(--border); }
+.student-app .ficha-cuenta__ver { color: var(--accent); font-weight: 600; }
+.student-app[data-capa='nueva'] .perfil-grupo, .student-app[data-capa='nueva'] .titulo-seccion--grupo { margin-bottom: 8px !important; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--foreground); }
+.student-app[data-capa='nueva'] [data-testid='perfil-nuevo'] .fila-toque { min-height: var(--h-toque) !important; font-size: var(--t-small) !important; font-weight: 500 !important; }
+.student-app[data-capa='nueva'] .perfil-salir { min-height: var(--h-toque); border-radius: var(--r-control); background: var(--muted); color: var(--foreground); font-weight: 600; }
+/* Comunidad: publicaciones como un feed (autora, imagen grande, texto, me gusta). */
+.student-app[data-capa='nueva'] article[data-testid='post'] { display: flex; flex-direction: column; padding: 16px 0 !important; border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+.student-app[data-capa='nueva'] article[data-testid='post'] > :first-child { order: -2; }
+.student-app[data-capa='nueva'] article[data-testid='post'] > img { order: -1; max-height: none !important; aspect-ratio: 4 / 3; border-radius: var(--radius-card) !important; }
+/* Tienda: comprar en botón suave. */
+.student-app[data-capa='nueva'] .boton-comprar.btn--primary { background: var(--accent-soft); color: var(--accent-soft-foreground); }
+
+/* Fase 3: cabecera compacta del horario y filtros en filas. */
+.student-app .reservar-fijo__estudio { display: none; margin: 0; padding: calc(var(--safe-top, 0px) + 12px) 16px 4px; text-align: center; font-size: var(--t-body); font-weight: 600; }
+.student-app .reservar-fijo[data-pegado] .reservar-fijo__estudio { display: block; }
+.student-app .fila-filtro { display: block; padding: 4px 0; }
+.student-app .fila-filtro summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--h-fila, 64px); cursor: pointer; list-style: none; }
+.student-app .fila-filtro summary::-webkit-details-marker { display: none; }
+.student-app .fila-filtro summary::after { content: '›'; font-size: 22px; color: var(--muted-foreground); transition: transform var(--dur-fast); }
+.student-app .fila-filtro[open] summary::after { transform: rotate(90deg); }
+.student-app .fila-filtro summary b { display: block; font-size: var(--t-small); font-weight: 600; }
+.student-app .fila-filtro summary small { display: block; font-size: var(--t-meta); color: var(--muted-foreground); }
+.student-app .fila-filtro > div { padding-bottom: 12px; }
+.student-app .fila-filtro--enlace { min-height: var(--h-toque, 44px); display: flex; align-items: center; color: var(--accent); font-weight: 600; font-size: var(--t-small); }
+
+/* Fase 4: hoja de reserva y pago. Tarjetas blancas, opción elegida en lavanda y la acción siempre abajo. */
+.student-app[data-capa='nueva'] [role='dialog'] .tarjeta-clase { border: 1px solid var(--border); }
+.student-app[data-capa='nueva'] [role='dialog'] .tarjeta-clase__datos { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.student-app[data-capa='nueva'] .opciones-pago label { border: 1px solid var(--border); outline: 0 !important; }
+.student-app[data-capa='nueva'] .opciones-pago label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-soft-foreground); }
+.student-app[data-capa='nueva'] .opciones-pago input, .student-app[data-capa='nueva'] [role='dialog'] input[type='checkbox'] { accent-color: var(--accent); width: 20px; height: 20px; }
+.student-app[data-capa='nueva'] [role='dialog'] .btn--primary.btn--full { position: sticky; bottom: 0; z-index: 1; min-height: var(--h-control-lg); }
+
+/* Comparado con el vídeo: ficha con foto baja y datos en filas; reserva como pantalla con cerrar y título. */
+.student-app[data-capa='nueva'] { --alto-heroe: 166px; }
+.student-app[data-capa='nueva'] .cabecera-hoja { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 14px; font-weight: 600; }
+.student-app[data-capa='nueva'] .cabecera-hoja__cerrar { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border: 0; border-radius: 999px; background: var(--card); box-shadow: 0 2px 10px rgba(0,0,0,.08); display: flex; align-items: center; justify-content: center; color: var(--foreground); cursor: pointer; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { height: calc(100dvh - 110px); display: flex; flex-direction: column; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) .btn--primary.btn--full { margin-top: auto !important; flex-shrink: 0; }
+
+/* La ficha, como en la referencia: fondo blanco, plana, filas con icono, mapa y secciones. */
+.student-app[data-capa='nueva']:has(.ficha) { background: var(--card); }
+.student-app[data-capa='nueva'] [data-testid='ficha-heroe'] .tap--icono { width: 44px !important; height: 44px !important; }
+.student-app .ficha { display: flex; flex-direction: column; padding: 16px 16px 150px; }
+.student-app .ficha h1, .student-app .ficha h2, .student-app .ficha p, .student-app .ficha ul { margin: 0; padding: 0; list-style: none; }
+.student-app .ficha__antetitulo { font-size: 11px; text-transform: uppercase; letter-spacing: .02em; }
+.student-app .ficha__titulo { margin-top: 10px !important; font-family: inherit; font-size: 20px; font-weight: 600; line-height: 1.35; }
+.student-app .ficha__datos { display: flex; flex-direction: column; gap: 12px; margin: 18px 0 !important; font-size: 14px; }
+.student-app .ficha__datos li { display: flex; align-items: center; gap: 8px; }
+.student-app .ficha__datos svg { color: var(--accent); flex-shrink: 0; }
+.student-app .ficha__mapa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 184px; border: 0; border-radius: 16px; background: var(--background); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.student-app .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--accent); color: #fff; }
+.student-app .ficha section { margin-top: 24px; }
+.student-app .ficha h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; }
+.student-app .ficha__fila { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-radius: 12px; background: var(--background); color: inherit; font: inherit; font-size: 15px; text-align: left; text-decoration: none; cursor: pointer; }
+.student-app .ficha__logo { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+.student-app .ficha__cabeza { display: flex; justify-content: space-between; align-items: baseline; }
+.student-app .ficha__cabeza a { color: var(--accent); font-size: 15px; }
+.student-app .ficha__chips { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.student-app [data-testid='etiquetas-clase'].ficha__chips { flex-direction: row; flex-wrap: wrap; }
+.student-app .ficha__chips li { padding: 9px 16px; border-radius: 999px; background: var(--background); font-size: 13px; }
+.student-app .ficha__chips small { color: var(--accent); font-size: 12px; }
+.student-app .ficha__extras { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+.student-app .ficha__extras .card { background: var(--background); border: 0; box-shadow: none; }
+.student-app[data-capa='nueva']:has(.ficha) .cta-flotante .btn svg { display: none; }
+
+/* Reserva: pantalla completa en tarjetas, con el total y la acción en la barra de abajo. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { border-radius: 0; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:first-child { display: none; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { height: 100dvh; max-height: 100dvh !important; padding: calc(var(--safe-top) + 12px) 16px 0 !important; gap: 0; }
+.student-app .contents { display: contents; }
+.student-app .bloque-reserva { margin-top: 16px; padding: 16px; border-radius: 16px; background: var(--card); flex-shrink: 0; }
+.student-app .bloque-reserva h4 { margin: 0 0 12px; font-size: 15px; font-weight: 600; }
+.student-app .bloque-reserva__fila { display: flex; gap: 10px; align-items: center; margin: 0 0 10px; padding: 12px 14px; border-radius: 12px; background: var(--background); font-size: 14px; }
+.student-app .bloque-reserva__fila > span:first-child { display: flex; color: var(--accent); }
+.student-app .ficha__chips--fila { flex-direction: row; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; }
+.student-app .ficha__chips a { color: inherit; text-decoration: none; }
+.student-app .barra-total { display: flex; align-items: center; gap: 16px; position: sticky; bottom: 0; margin: auto -16px 0; padding: 12px 16px calc(var(--safe-bottom) + 12px); background: var(--card); border-top: 1px solid var(--border); flex-shrink: 0; }
+.student-app .barra-total__importe { font-size: 16px; flex-shrink: 0; }
+.student-app[data-capa='nueva'] [role='dialog'] .barra-total .btn { margin: 0 !important; flex: 1; min-width: 0; position: static; }
+/* Bonos y cuotas: chips de familia y tarjeta nombre · créditos · caducidad · comprar. */
+.student-app .chips-tienda { display: flex; gap: 8px; overflow-x: auto; }
+.student-app .chips-tienda button { flex-shrink: 0; padding: 9px 16px; border: 0; border-radius: 999px; background: transparent; color: var(--foreground); font: inherit; font-size: 14px; cursor: pointer; }
+.student-app .chips-tienda button[aria-pressed='true'] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.student-app .tarjeta-bono { padding: 16px; }
+.student-app .tarjeta-bono h3 { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.student-app .tarjeta-bono__datos { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 14px; font-size: 13px; }
+.student-app .tarjeta-bono__datos > span { display: flex; flex-direction: column; gap: 2px; }
+.student-app .tarjeta-bono__datos small { color: var(--muted-foreground); }
+.student-app .tarjeta-bono__cuando { text-align: right; color: var(--muted-foreground); }
+
+.student-app .bloque-reserva h4 em { color: var(--destructive); font-style: normal; }
+.student-app .bloque-reserva--desplegable summary { list-style: none; cursor: pointer; }
+.student-app .bloque-reserva--desplegable summary::-webkit-details-marker { display: none; }
+.student-app .bloque-reserva--desplegable summary .bloque-reserva__fila { justify-content: center; margin: 0; }
+.student-app .bloque-reserva--desplegable[open] summary .bloque-reserva__fila { margin-bottom: 12px; }
+.student-app .bloque-reserva--desplegable a { font-size: 13px; color: var(--accent); }
+.student-app .metodo-elegido { margin: 0; padding: 12px; border: 1.5px solid var(--accent); border-radius: 10px; background: var(--accent-soft); color: var(--accent); text-align: center; font-size: 14px; }
+.student-app .bloque-reserva__rotulo { margin: 14px 0 8px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted-foreground); }
+.student-app .desglose { display: flex; justify-content: space-between; gap: 12px; margin: 0 0 8px; font-size: 13px; }
+.student-app .desglose--total { font-weight: 600; margin: 0; }
+.student-app .titulo-familia { margin: 0; font-size: 16px; font-weight: 500; }
+/* Cabecera del estudio como en el vídeo: foto a la izquierda; nombre y «Mensaje» apilados a su derecha. */
+.student-app[data-capa='nueva'] .cabecera-estudio { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba, .student-app[data-capa='nueva'] .pestanas-estudio { grid-column: 1 / -1; }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien { display: contents; }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { grid-column: 1; grid-row: 2 / span 2; align-self: center; margin-left: 20px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__texto { grid-column: 2; grid-row: 2; align-self: end; padding: 10px 16px 6px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones { grid-column: 2; grid-row: 3; padding: 0 16px 10px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones > .boton-gris:not(.boton-gris--cuadrado) { flex: 0 1 auto; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { border-radius: 0 !important; }
+.student-app[data-capa='nueva'] .cabecera-estudio { grid-template-columns: 96px minmax(0, 1fr); }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { justify-self: start; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones { flex-wrap: nowrap; justify-content: flex-start; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones > .boton-gris { flex: 0 0 auto !important; }
+
+.student-app .ficha__datos li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.student-app .ficha__datos small { color: var(--muted-foreground); }
+.student-app .ficha__como { flex-shrink: 0; min-height: 44px; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; }
+.student-app .ficha__mapa { margin-top: 12px; }
+.student-app .ficha [data-testid='como-vienes'] { background: var(--background); border: 0; box-shadow: none; }
+@media (min-width: 1024px) { .student-app .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; } .student-app .ficha__extras { margin-top: 0; } }

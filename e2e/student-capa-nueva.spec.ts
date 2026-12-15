@@ -36,9 +36,11 @@ for (const [nombre, ruta] of PANTALLAS) {
     await page.goto(`/portal/${SLUG}${ruta}`);
     await expect(page.locator('.student-app[data-capa="nueva"]')).toBeAttached({ timeout: 60_000 });
     await expect(page.locator('main')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+    // La tienda es la pestaña «Bonos» del estudio (con su cabecera y pestañas); el resto no lleva barra.
+    if (nombre === 'tienda') await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
+    else await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
     // Las interiores no repiten la cabecera del estudio; la ficha de clase abre con su foto.
-    if (nombre !== 'ficha-clase') await expect(page.locator('.shell[data-interior]')).toBeAttached();
+    if (nombre !== 'ficha-clase' && nombre !== 'tienda') await expect(page.locator('.shell[data-interior]')).toBeAttached();
     await page.waitForLoadState('networkidle').catch(() => {});
     await page.clock.runFor(1500);
     if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true });

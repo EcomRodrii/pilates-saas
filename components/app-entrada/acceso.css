@@ -2,7 +2,7 @@
 .student-app main.acc {
   --accent: #4b35d6; --border-strong: #dcdbe6; --card: #fff; --foreground: #0c0b1d;
   min-height: 100dvh; display: flex; flex-direction: column; background: #f8f7fa; color: #0c0b1d;
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+  font-family: var(--font-sans);
   padding: calc(max(env(safe-area-inset-top), 14px) + 4px) 22px calc(max(env(safe-area-inset-bottom), 14px) + 14px);
 }
 .student-app .acc form { flex: 1; width: 100%; max-width: 420px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -53,3 +53,10 @@
 .student-app .acc-bienvenida .acc-boton { max-width: 420px; margin: 0 auto; background: rgba(91,77,224,.82); }
 .student-app .acc-bienvenida .acc-claro { background: rgba(255,255,255,.95); color: #0c0b1d; }
 .student-app .acc .acc-sincuenta { align-self: center; color: #fff; font-weight: 500; font-size: 14px; padding: 8px; opacity: .92; }
+.student-app .acc .acc-progreso { display: flex; gap: 6px; margin-top: 4px; }
+.student-app .acc .acc-progreso i { flex: 1; height: 3px; border-radius: 99px; background: #a096f7; opacity: .55; }
+.student-app .acc .acc-progreso i[data-hecho] { background: #594bd6; opacity: 1; }
+/* Alta como en la referencia: título discreto, texto a la izquierda, etiquetas finas. */
+.student-app .acc:not(.acc-bienvenida) h1 { font-size: 19px; font-weight: 500; letter-spacing: 0; margin-top: 18px; }
+.student-app .acc:not(.acc-bienvenida) .acc-sub { text-align: left; max-width: none; margin: 14px 0 6px; font-size: 14px; color: #3b3a52; }
+.student-app .acc .acc-campo { font-size: 13px; font-weight: 500; }

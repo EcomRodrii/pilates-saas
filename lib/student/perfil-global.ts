@@ -16,14 +16,20 @@ type Cambios = Partial<Pick<MiPerfilGlobal, 'color' | 'marco' | 'titulo' | 'visi
 /** `datos === null` = cargando o sin poder leerlo: no se pinta nada. `guardar` devuelve si se guardó. */
 export function usePerfilGlobal(studioId: string) {
   const [datos, setDatos] = useState<MiPerfilGlobal | null>(null);
+  const [error, setError] = useState(false);
+  const [vuelta, setVuelta] = useState(0);
   useEffect(() => {
     let vivo = true;
     void (async () => {
       const res = await fetch(`/api/public/perfil-global?studioId=${encodeURIComponent(studioId)}`, { headers: await portalAuthHeader() }).catch(() => null);
-      if (vivo && res?.ok) setDatos((await res.json()) as MiPerfilGlobal);
+      const json = res?.ok ? ((await res.json()) as MiPerfilGlobal) : null;
+      if (!vivo) return;
+      setError(!json);
+      if (json) setDatos(json);
     })();
     return () => { vivo = false; };
-  }, [studioId]);
+  }, [studioId, vuelta]);
+  const recargar = useCallback(() => { setError(false); setVuelta((v) => v + 1); }, []);
   const guardar = useCallback(async (cambios: Cambios) => {
     const res = await fetch('/api/public/perfil-global', {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
@@ -32,7 +38,7 @@ export function usePerfilGlobal(studioId: string) {
     if (res?.ok) setDatos((d) => (d ? { ...d, ...cambios } : d));
     return !!res?.ok;
   }, [studioId]);
-  return { datos, guardar };
+  return { datos, guardar, error, recargar };
 }
 
 /** Su nombre completo y su foto, para la cabecera del perfil. */

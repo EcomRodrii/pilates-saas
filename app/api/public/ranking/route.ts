@@ -3,8 +3,8 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import { amigasActivas, sesionDeAlumna } from '@/lib/social/amigas-servidor';
 import { decoracionDe } from '@/lib/social/decoracion-servidor';
-import { MINIMO_PARTICIPANTES, clasificar, puedeSerMayor, semanasDe } from '@/lib/student/ranking';
-import { estadoReto } from '@/lib/student/reto';
+import { MINIMO_AGREGADO, MINIMO_PARTICIPANTES, clasificar, completaron, puedeSerMayor, semanasDe } from '@/lib/student/ranking';
+import { META_RETO, RETO_DESDE, estadoReto } from '@/lib/student/reto';
 import { hoyEnEstudio } from '@/lib/utils';
 
 // Ranking de constancia del estudio, este mes. Voluntario y recíproco: solo lo ve quien está dentro.
@@ -15,7 +15,8 @@ type Participante = { id: string; nombre: string; apellidos: string | null; fech
 export async function GET(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-ranking-get', { max: 30, windowSeconds: 60 });
   if (limited) return limited;
-  const studioId = new URL(req.url).searchParams.get('studioId');
+  const params = new URL(req.url).searchParams;
+  const studioId = params.get('studioId');
   if (!studioId) return errorPeticion('Falta el estudio.');
   const sesion = await sesionDeAlumna(req, studioId);
   if (sesion.fallo) return sesion.fallo;
@@ -31,6 +32,25 @@ export async function GET(req: NextRequest) {
       .gte('sesiones.inicio', new Date(Date.parse(`${hoy.slice(0, 7)}-01T00:00:00Z`) - 86_400_000).toISOString());
     if (mias.error) throw mias.error;
     const reto = estadoReto(((mias.data ?? []) as unknown as { sesiones: { inicio: string } }[]).map((m) => hoyEnEstudio(new Date(m.sesiones.inicio))), hoy);
+    // Para la comunidad: cuántas completaron el reto del mes pasado. Solo la cifra, y solo si no señala a nadie.
+    if (params.get('club') === '1') {
+      const pasado = new Date(Date.parse(`${hoy.slice(0, 7)}-01T12:00:00Z`) - 86_400_000).toISOString().slice(0, 7);
+      if (pasado < RETO_DESDE) return NextResponse.json({ reto, completaron: null });
+      const todas = new Map<string, string[]>();
+      for (let de = 0; ; de += 500) {
+        const { data, error } = await admin.from('reservas').select('id, socio_id, sesiones!inner(inicio)')
+          .eq('studio_id', studioId).eq('estado', 'ASISTIDA')
+          .gte('sesiones.inicio', new Date(Date.parse(`${pasado}-01T00:00:00Z`) - 86_400_000).toISOString())
+          .lt('sesiones.inicio', new Date(Date.parse(`${hoy.slice(0, 7)}-02T00:00:00Z`)).toISOString())
+          .order('id').range(de, de + 499);
+        if (error) throw error;
+        const filas = (data ?? []) as unknown as { socio_id: string; sesiones: { inicio: string } }[];
+        for (const r of filas) todas.set(r.socio_id, [...(todas.get(r.socio_id) ?? []), hoyEnEstudio(new Date(r.sesiones.inicio))]);
+        if (filas.length < 500) break;
+      }
+      const n = completaron(todas, pasado, META_RETO);
+      return NextResponse.json({ reto, completaron: n >= MINIMO_AGREGADO ? { mes: pasado, n } : null });
+    }
     // `apuntada` va también apagado: siempre tiene que poder salirse.
     if (!(await amigasActivas(admin, studioId, socioId))) return NextResponse.json({ activo: false, apuntada, reto });
     // A quien no está dentro no se le dice ni cuántas son.

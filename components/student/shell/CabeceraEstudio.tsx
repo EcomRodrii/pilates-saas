@@ -39,7 +39,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
       </div>
       <div className="cabecera-estudio__quien">
         <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
-        <div style={{ minWidth: 0 }}>
+        <div className="cabecera-estudio__texto" style={{ minWidth: 0 }}>
           <p className="cabecera-estudio__nombre">{estudio.nombre}</p>
           {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
         </div>
@@ -56,7 +56,8 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         {pestanasDelEstudio(estudio.ondemandActivo === true).map((p) => {
           const destino = href(p.ruta);
           return (
-            <Link key={p.label} href={destino} scroll={false} transitionTypes={TRANSICION_PESTANA} aria-current={path === destino ? 'page' : undefined}>
+            <Link key={p.label} href={destino} scroll={false} transitionTypes={TRANSICION_PESTANA} // La tienda es la sección de bonos.
+              aria-current={path === destino || (p.ruta === '/bonos' && path === href('/comprar')) ? 'page' : undefined}>
               <Icono nombre={p.icono} tamano={21} />
               <span>{p.label}</span>
             </Link>

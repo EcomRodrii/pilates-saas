@@ -1,7 +1,11 @@
+'use client';
+
 import type { Bono, Clase, Instructora } from '@/lib/student/tipos';
 import { etiquetaDia } from '@/lib/student/formato';
 import { comoSePaga, type TonoPago } from '@/lib/student/como-se-paga';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
+import { Foto } from '@/components/student/ui/Foto';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
 
 /**
@@ -54,17 +58,33 @@ export function BookingSummary({ clase, instructora, bono, bonoNoCubre = false, 
 }) {
   const { texto, tono } = nota ?? comoSePaga(clase, bono, bonoNoCubre);
   const cara = CARA[tono];
+  const nueva = useCapaNueva();
   return (
     <div>
-      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px' }}>
-        {/* Sin foto, sus iniciales: el disco vacío parecía una imagen que no cargó. */}
-        <AvatarSocia nombre={instructora?.nombre} fotoUrl={instructora?.fotoUrl} size={36} className="no-shrink" />
-        <div style={{ flex: 1 }}>
-          <p style={{ margin: 0, fontWeight: 800 }}>{clase.nombre}</p>
-          <p className="t-meta" style={{ marginTop: 1 }}>{etiquetaDia(clase.fecha)} · {clase.hora} · {clase.duracionMin} min · {instructora?.nombre}</p>
+      {nueva ? (
+        <div className="tarjeta-clase">
+          <div className="tarjeta-clase__arriba">
+            <span aria-hidden className="tarjeta-clase__foto"><Foto src={clase.fotoUrl} ancho={56} alto={56} sizes="56px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} /></span>
+            <span className="tarjeta-clase__titulo"><span className="tarjeta-clase__nombre">{clase.nombre}</span></span>
+          </div>
+          <div className="tarjeta-clase__datos">
+            <span className="tarjeta-clase__columna"><span className="t-num">{etiquetaDia(clase.fecha)} · {clase.hora}</span><span className="t-num">{clase.duracionMin} min</span></span>
+            <span className="tarjeta-clase__columna">{instructora?.nombre && <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}><AvatarSocia nombre={instructora.nombre} fotoUrl={instructora.fotoUrl} size={16} />{instructora.nombre}</span>}{clase.sala && <span>{clase.sala}</span>}</span>
+          </div>
         </div>
-      </div>
-      {!enEspera && (
+      ) : (
+      <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px' }}>
+          {/* Sin foto, sus iniciales: el disco vacío parecía una imagen que no cargó. */}
+          <AvatarSocia nombre={instructora?.nombre} fotoUrl={instructora?.fotoUrl} size={36} className="no-shrink" />
+          <div style={{ flex: 1 }}>
+            <p style={{ margin: 0, fontWeight: 800 }}>{clase.nombre}</p>
+            <p className="t-meta" style={{ marginTop: 1 }}>{etiquetaDia(clase.fecha)} · {clase.hora} · {clase.duracionMin} min · {instructora?.nombre}</p>
+          </div>
+        </div>
+      )}
+      {!enEspera && (nueva ? (
+        <p className="bloque-reserva bloque-reserva__fila" data-tono={tono}><span aria-hidden><Icono nombre={cara.icono} tamano={18} /></span><span>{texto}</span></p>
+      ) : (
         <>
           <div className={'note note--simbolo ' + cara.clase} data-tono={tono} style={{ marginTop: 9 }}>
             <span aria-hidden className="note-simbolo"><span style={{ display: 'flex' }}><Icono nombre={cara.icono} tamano={14} grosor={2} /></span></span>
@@ -72,7 +92,7 @@ export function BookingSummary({ clase, instructora, bono, bonoNoCubre = false, 
           </div>
           <p className="t-meta" style={{ margin: '9px 0 0', textAlign: 'center', color: 'var(--subtle-foreground)' }}>Cancelación gratuita hasta {politicaHoras} h antes — recuperas la sesión.</p>
         </>
-      )}
+      ))}
     </div>
   );
 }

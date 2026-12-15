@@ -7,6 +7,13 @@ export const PUESTOS_VISIBLES = 20;
 export const semanasDe = (dias: readonly string[], mes: string): number =>
   new Set(dias.filter((d) => d.startsWith(mes)).map(lunesDe)).size;
 
+/** Cuántas personas llegaron a la meta en un mes (`dias`: los días con clase de cada una). */
+export const completaron = (dias: ReadonlyMap<string, readonly string[]>, mes: string, meta: number): number =>
+  [...dias.values()].filter((d) => semanasDe(d, mes) >= meta).length;
+
+/** Por debajo, la cifra agregada señalaría a personas concretas: no se dice. */
+export const MINIMO_AGREGADO = 5;
+
 /** Puestos con empates compartidos (1, 1, 3). Sin ninguna semana no se sale, salvo una misma. */
 export function clasificar<T extends { id: string; semanas: number }>(filas: readonly T[], yo: string): (T & { puesto: number })[] {
   const orden = [...filas].sort((a, b) => b.semanas - a.semanas);

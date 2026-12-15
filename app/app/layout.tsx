@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import '../portal/[slug]/student.css';
+import '../portal/[slug]/student-nuevo.css';
 import { PuenteNativo } from '@/components/nativo/PuenteNativo';
 
 // La entrada de la app de iOS (`server.url` de Capacitor → /app). Con el aspecto
@@ -14,9 +15,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
-  themeColor: '#FAF9F5',
+  themeColor: '#F1F1F3',
 };
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return <div className="student-app"><PuenteNativo />{children}</div>;
+  return <div className="student-app app-tentare"><PuenteNativo />{children}</div>;
 }
