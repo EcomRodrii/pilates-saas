@@ -60,7 +60,7 @@ async function captura(
   }
 }
 const AUTH_UID = "auth-e2e-duena",
-  STUDIO_ID = "studio-test",
+  STUDIO_ID = "studio-1",
   STORAGE_KEY = "sb-example-auth-token";
 const json = (r: Route, b: unknown, status = 200) =>
   r.fulfill({

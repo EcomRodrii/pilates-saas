@@ -6,6 +6,7 @@ import { getSupabaseAdmin } from "@/lib/db/supabase-admin";
 import { puedeVerFinanzas } from "@/lib/permisos-reglas";
 import { comprobarModoStripe, modoDeClave } from "@/lib/billing/modo-stripe";
 import { enforceRateLimit } from "@/lib/rate-limit";
+import { paymentsActivo } from "@/lib/payments/estudios";
 
 export async function contextoPayments(req: NextRequest, propietario = false) {
   const sesion = await verificarSesionStaff(req);
@@ -20,6 +21,14 @@ export async function contextoPayments(req: NextRequest, propietario = false) {
     return {
       error: NextResponse.json(
         { error: "Tu rol no puede realizar esta operación" },
+        { status: 403 },
+      ),
+    } as const;
+  // Antes que nada con efectos: un estudio sin Payments no lee ni mueve dinero por aquí.
+  if (!paymentsActivo(sesion.studioId))
+    return {
+      error: NextResponse.json(
+        { error: "Tentare Payments no está activado en este estudio" },
         { status: 403 },
       ),
     } as const;

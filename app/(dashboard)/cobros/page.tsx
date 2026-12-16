@@ -4,6 +4,7 @@ import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PanelPayments } from '@/components/cobros/payments/panel-payments';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
+import { paymentsActivo } from '@/lib/payments/estudios';
 import { CreditCard, Landmark, Plus } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
@@ -55,7 +56,7 @@ export default function Cobros() {
   const { studio, recibos, suscripciones, dataLoaded, resetDatosPilates } = useStudio();
   const rol = useRol();
   const verHistorial = puedeVerAuditoriaFinanciera(rol);
-  const verPayments = puedeVerFinanzas(rol);
+  const verPayments = puedeVerFinanzas(rol) && paymentsActivo(studio?.id);
   const datos = useDatosCobros();
   // Un solo canal de avisos para toda la pantalla, con el error en su color.
   const avisos: AvisosCobros = useMemo(() => ({ ok: toast.show, error: toast.showError }), [toast.show, toast.showError]);
