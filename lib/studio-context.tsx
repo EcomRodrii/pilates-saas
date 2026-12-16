@@ -1,5 +1,6 @@
 'use client';
 
+import { idReciboDeAlta, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
 import { createContext, useContext, useState, useEffect, useMemo, useCallback, useRef, type ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 import { fijarEtiqueta, capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
@@ -2675,7 +2676,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         const cobrado = cobroAlta?.pagado === true;
         // Con el cobro proporcional, el id lleva el motivo (`rec-prorrateo-…`) y el
         // concepto el porqué: «parte proporcional de octubre: 17 de 31 días».
-        const reciboId = `${cicloAlta.prefijoRecibo}${uid()}`;
+        // A precio entero, el id es la marca de origen «alta de esta cuota» (lib/billing/renovacion-con-alta-pendiente.ts).
+        const reciboId = cicloAlta.prefijoRecibo === 'rec-' ? idReciboDeAlta(susId) : `${cicloAlta.prefijoRecibo}${uid()}`;
         const reciboAlta: Recibo = {
           id: reciboId,
           studioId: getCurrentStudioId(),
@@ -3260,7 +3262,9 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const importeCuota = cicloAlta?.importe ?? 0;
     if (nueva && plan && importeCuota > 0) {
       const rec: Recibo = {
-        id: `${cicloAlta?.prefijoRecibo ?? 'rec-'}${uid()}`,
+        // Marca de origen solo en un alta: un cambio de cuota no lo es.
+        id: plan.tipo === 'MENSUAL' && !sustituyeCuotaActiva && (cicloAlta?.prefijoRecibo ?? 'rec-') === 'rec-'
+          ? idReciboDeAlta(nueva.id) : `${cicloAlta?.prefijoRecibo ?? 'rec-'}${uid()}`,
         studioId: getCurrentStudioId(),
         socioId,
         suscripcionId: nueva.id,
@@ -4522,6 +4526,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         r => r.socioId === sus.socioId && r.suscripcionId === sus.id && (r.estado === 'PENDIENTE' || r.estado === 'EN_CURSO')
       );
       if (yaHayReciboPendiente) return;
+      // Ese periodo ya tuvo su renovación debiendo el alta (cobrada o anulada): no se crea otra.
+      if (yaRenovadaDebiendoElAlta(recibos.filter(r => r.suscripcionId === sus.id), sus.fechaFin, hoy.slice(0, 7))) return;
       const nombreSocio = socio ? `${socio.nombre} ${socio.apellidos}` : 'Socia';
       const reciboVencido: Recibo = {
         id: `rec-venc-${uid()}`,
