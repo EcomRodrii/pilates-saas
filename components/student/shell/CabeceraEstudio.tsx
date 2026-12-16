@@ -16,6 +16,7 @@ import { TRANSICION_PESTANA } from '@/lib/student/transiciones';
 import { MarcaEstudio } from './StudioHeader';
 import { pestanasDelEstudio, repartirPestanas } from '@/lib/student/pestanas-estudio';
 import { Sheet } from '@/components/student/ui/Sheet';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
 import { IconoSeccion } from '@/components/student/ui/IconoSeccion';
 
 // El estudio por dentro, como lo aprobó el fundador (8-dic-2026, la estructura de Momence): quién es el estudio,
@@ -24,6 +25,8 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   const { estudio } = useEstudio();
   const href = usePortalHref();
   const nativa = useAppNativa();
+  // Quien entra directa a su estudio no pasa por Inicio ni por el buscador de Tentare: el aviso de iOS se pide también aquí.
+  usePedirAvisos();
   const { socia, autenticado, isLoading } = useSesionStudent(estudio.slug);
   // Sin ficha en este estudio, «Tu cuenta» es la de Tentare: la del estudio le pediría darse de alta.
   const cuenta = !isLoading && autenticado && !socia && capaGlobalActiva() ? '/app/cuenta' : href('/perfil');
