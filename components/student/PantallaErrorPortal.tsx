@@ -21,6 +21,9 @@ import { useParams, usePathname } from 'next/navigation';
 // comprimidos en el camino crítico, anulando la carga diferida de Sentry.
 import { capturarExcepcion } from '@/lib/sentry-cliente';
 import { Icono } from '@/components/student/ui/Icono';
+import { esErrorDeVersion, tocaRecargar } from '@/lib/student/error-de-version';
+
+const CLAVE_RECARGA = 'tentare:recarga-por-version';
 
 export function PantallaErrorPortal({ error, onReintentar, operacion }: {
   error: Error & { digest?: string };
@@ -45,6 +48,16 @@ export function PantallaErrorPortal({ error, onReintentar, operacion }: {
       extra: { digest: error.digest, ruta },
     });
   }, [error, ruta, slug, operacion]);
+
+  // Se acaba de publicar una versión y esta pantalla pedía trozos de la anterior: se recarga entera, que es lo que lo arregla.
+  useEffect(() => {
+    if (!esErrorDeVersion(error)) return;
+    try {
+      if (!tocaRecargar(sessionStorage.getItem(CLAVE_RECARGA), Date.now())) return;
+      sessionStorage.setItem(CLAVE_RECARGA, String(Date.now()));
+    } catch { return; /* sin almacenamiento no hay freno para el bucle */ }
+    window.location.reload();
+  }, [error]);
 
   // ⚠️ Una sola copia, y NEUTRA a propósito. Next borra el mensaje de los
   // errores de servidor antes de que lleguen al cliente en producción, así que
@@ -84,7 +97,7 @@ export function PantallaErrorPortal({ error, onReintentar, operacion }: {
 
       <button
         type="button"
-        onClick={onReintentar}
+        onClick={() => (esErrorDeVersion(error) ? window.location.reload() : onReintentar())}
         style={{
           marginTop: 6, height: 48, padding: '0 26px', borderRadius: 999, border: 'none',
           cursor: 'pointer', fontSize: 'var(--t-body, 13.5px)', fontWeight: 800, fontFamily: 'inherit',

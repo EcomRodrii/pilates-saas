@@ -5,6 +5,7 @@
 // es quien fija la regla de vigencia en servidor. Import relativo por el
 // mismo motivo que el resto del fichero.
 import type { PausaDeAlumna } from '../pausas/reglas.ts';
+import { diaISO } from './formato.ts';
 import { horaEstudio, hoyEnEstudio } from '../utils.ts';
 import { importeIngresado, situacionRecibo } from '../billing/situacion-recibo.ts';
 import { horasDeCobroTardio, penalizacionTardiaQueSeCobraria } from '../billing/penalizacion-importe.ts';
@@ -278,8 +279,7 @@ export function bonoDeSuscripcion(
 
 /** Fecha ISO local (YYYY-MM-DD) del instante dado, en la zona del estudio. */
 export function fechaLocal(iso: string): string {
-  // `sv-SE` da exactamente `YYYY-MM-DD`, que es el formato del diseño.
-  return new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  return diaISO(new Date(iso));
 }
 
 /** Hora local HH:mm. */
