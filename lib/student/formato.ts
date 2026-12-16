@@ -20,10 +20,23 @@ const MESES_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
 /** La zona del negocio. Todos los estudios de Tentare están en España. */
 export const ZONA = 'Europe/Madrid';
 
+const PARTES_DIA = new Intl.DateTimeFormat('en-US', { timeZone: ZONA, year: 'numeric', month: '2-digit', day: '2-digit' });
+
+/**
+ * El día de un instante en Madrid, «YYYY-MM-DD».
+ *
+ * ⚠️ Se monta por partes y no con `en-CA`/`sv-SE`: qué patrón usa cada locale lo decide el ICU del aparato, y hay iPhones
+ * que con `en-CA` devuelven «12/16/2026». El horario salía entero «HOY NaN» (16-dic-2026).
+ */
+export function diaISO(d: Date): string {
+  const p: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const { type, value } of PARTES_DIA.formatToParts(d)) p[type] = value;
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
 /** El día de HOY en Madrid, no en UTC. Ver la nota de arriba. */
 export function hoyISO(ahora: Date = new Date()): string {
-  // 'en-CA' da directamente YYYY-MM-DD, que es lo que necesitamos.
-  return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(ahora);
+  return diaISO(ahora);
 }
 
 /**
@@ -71,7 +84,7 @@ export function addDias(iso: string, n: number): string {
   const d = new Date(iso + 'T12:00:00');
   if (Number.isNaN(d.getTime())) return iso;
   d.setDate(d.getDate() + n);
-  return new Intl.DateTimeFormat('en-CA', { timeZone: ZONA }).format(d);
+  return diaISO(d);
 }
 
 /**
