@@ -1210,6 +1210,14 @@ export interface RowStudios {
   ondemand_activo: boolean | null;
   // migr 20261209101156.
   directo_minutos_antes: number | null;
+  // migr 20261216020130.
+  firma_acuerdos_activa: boolean | null;
+  // migr 20261216020130.
+  firma_acuerdos_modo: string | null;
+  // migr 20261216020130.
+  firma_acuerdos_texto: string | null;
+  // migr 20261216020130.
+  firma_acuerdos_hash: string | null;
 }
 
 export interface RowSuscripciones {
@@ -4848,6 +4856,25 @@ export interface RowRecuperacionPausas {
   por: string | null;
 }
 
+export interface RowAcuerdosFirmaVersiones {
+  studio_id: string;
+  hash: string;
+  texto: string;
+  creada_en: string;
+}
+
+export interface RowFirmasAcuerdos {
+  id: string;
+  studio_id: string;
+  socio_id: string;
+  texto_hash: string;
+  sesion_id: string | null;
+  trazo: any;
+  firmado_en: string;
+  ip_hmac: string | null;
+  user_agent: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6401,6 +6428,10 @@ export type StudiosInsert = {
   amigas_activas?: boolean | null | null;
   ondemand_activo?: boolean | null | null;
   directo_minutos_antes?: number | null | null;
+  firma_acuerdos_activa?: boolean | null | null;
+  firma_acuerdos_modo?: string | null | null;
+  firma_acuerdos_texto?: string | null | null;
+  firma_acuerdos_hash?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6587,6 +6618,10 @@ export type StudiosUpdate = {
   amigas_activas?: boolean | null | null;
   ondemand_activo?: boolean | null | null;
   directo_minutos_antes?: number | null | null;
+  firma_acuerdos_activa?: boolean | null | null;
+  firma_acuerdos_modo?: string | null | null;
+  firma_acuerdos_texto?: string | null | null;
+  firma_acuerdos_hash?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -13415,6 +13450,44 @@ export type RecuperacionPausasUpdate = {
   por?: string | null | null;
 }
 
+export type AcuerdosFirmaVersionesInsert = {
+  studio_id?: string | null;
+  hash?: string | null;
+  texto?: string | null;
+  creada_en?: string | null;
+}
+
+export type AcuerdosFirmaVersionesUpdate = {
+  studio_id?: string | null;
+  hash?: string | null;
+  texto?: string | null;
+  creada_en?: string | null;
+}
+
+export type FirmasAcuerdosInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  texto_hash?: string | null;
+  sesion_id?: string | null | null;
+  trazo?: any | null;
+  firmado_en?: string | null;
+  ip_hmac?: string | null | null;
+  user_agent?: string | null | null;
+}
+
+export type FirmasAcuerdosUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  texto_hash?: string | null;
+  sesion_id?: string | null | null;
+  trazo?: any | null;
+  firmado_en?: string | null;
+  ip_hmac?: string | null | null;
+  user_agent?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14942,6 +15015,16 @@ export type Database = {
         Row: RowRecuperacionPausas;
         Insert: RecuperacionPausasInsert;
         Update: RecuperacionPausasUpdate;
+      };
+      acuerdos_firma_versiones: {
+        Row: RowAcuerdosFirmaVersiones;
+        Insert: AcuerdosFirmaVersionesInsert;
+        Update: AcuerdosFirmaVersionesUpdate;
+      };
+      firmas_acuerdos: {
+        Row: RowFirmasAcuerdos;
+        Insert: FirmasAcuerdosInsert;
+        Update: FirmasAcuerdosUpdate;
       };
     };
   };

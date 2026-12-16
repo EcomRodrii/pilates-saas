@@ -7,6 +7,7 @@
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
+import { avisarFaltaFirma } from '@/lib/student/firma-acuerdos';
 import type { ResultadoOcurrencia } from '@/lib/reservas/proximas-reglas';
 
 export interface OcurrenciaVista {
@@ -33,6 +34,7 @@ async function enviar(cuerpo: Record<string, unknown>): Promise<ResultadoProxima
     if (!res.ok || !d || !Array.isArray(d.ocurrencias)) {
       const codigo = typeof d?.codigo === 'string' ? d.codigo : undefined;
       if (codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+      if (codigo === 'falta-firma') avisarFaltaFirma(typeof cuerpo.sesionId === 'string' ? cuerpo.sesionId : null);
       return { ok: false, error: typeof d?.error === 'string' && d.error ? d.error : 'No se han podido reservar las clases. Inténtalo de nuevo.', codigo };
     }
     return { ok: true, datos: d as DatosProximas };

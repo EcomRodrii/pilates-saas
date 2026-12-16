@@ -23,6 +23,7 @@ import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { desenlaceDeRespuesta, esRechazoConocido, type DesenlaceReserva, type RespuestaReserva } from '@/lib/student/reserva-codigos';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
+import { avisarFaltaFirma } from '@/lib/student/firma-acuerdos';
 // Diferido, como el resto de la app: ver `lib/sentry-cliente`.
 import { capturarMensaje } from '@/lib/sentry-cliente';
 
@@ -82,6 +83,8 @@ export async function confirmarReserva(
   const codigo = respuesta && 'codigo' in respuesta ? respuesta.codigo : undefined;
   // Le faltan las preguntas del estudio: se le abren encima de esta pantalla.
   if (codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+  // Falta firmar los acuerdos del estudio: se le abre la firma encima de esta pantalla.
+  if (codigo === 'falta-firma') avisarFaltaFirma(claseId);
 
   // Los desenlaces de NEGOCIO (lleno, duplicada, conflicto) son normales y no
   // se reportan: son parte del producto, no averías. Lo que sí se reporta es

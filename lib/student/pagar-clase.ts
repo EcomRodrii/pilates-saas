@@ -10,6 +10,7 @@
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { OfertaPrueba } from '@/lib/billing/clase-prueba';
+import { avisarFaltaFirma } from '@/lib/student/firma-acuerdos';
 import { avisarFaltanPreguntas } from '@/lib/student/preguntas-alta';
 import {
   esperaAntesDeConsultar, leerInicioPagoClase, leerOpcionesClase, leerReservaPagada, leerReservaPrueba,
@@ -102,6 +103,7 @@ export async function reservarPruebaGratis(p: {
     });
     const cuerpo = await res.json().catch(() => null);
     if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
+    if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'falta-firma') avisarFaltaFirma(null);
     return leerReservaPrueba(res.status, cuerpo);
   } catch {
     // No se sabe si llegó: el texto honesto es mirar sus reservas antes de reintentar.
