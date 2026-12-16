@@ -76,3 +76,50 @@ test('oscuro, panel nuevo: Calendario (Semana, Horario por clase y por cliente) 
   malos.push(...await medir(page, 'calendario-horario-alumna'));
   expect(malos, 'texto por debajo del contraste mínimo en oscuro').toEqual([]);
 });
+
+// Marco a sangre (`shellNuevo`): sus filas, cabeceras y diálogo copian medidas de claro, y los colores escritos a
+// mano dejaron los títulos casi negros sobre el fondo oscuro (1,05:1). Se mide solo Configuración y su diálogo.
+async function configuracionAsangre(page: Page, ruta: string) {
+  await montar(page);
+  await page.route((u) => u.pathname === '/api/estudio/interruptores', (r) => json(r, { panelNuevo: true, shellNuevo: true }));
+  await ir(page, ruta);
+  await expect(page.locator('[data-config-raiz][data-sangre] h2').first()).toBeVisible({ timeout: 90_000 });
+  await page.waitForTimeout(800); // el fundido de entrada de la sección
+}
+
+async function sinIlegibles(page: Page, raiz: string, donde: string, minimo: number) {
+  const r = await ilegibles(page, raiz);
+  expect(r.medidos, `${donde}: solo ${r.medidos} textos medidos`).toBeGreaterThan(minimo);
+  expect(r.out.map(m => `${donde}  ${m.ratio}:1  «${m.texto}»  tinta=${m.color} fondo=${m.fondo}`)).toEqual([]);
+}
+
+const color = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).color);
+const ICONO_DE_FILA = '[data-config-raiz] [data-tarjeta-ajuste] li svg';
+const TITULO = '[data-config-raiz] #seccion-titulo';
+
+test('oscuro, marco nuevo: Configuración se lee en la sección, el diálogo y una herramienta', async ({ page }) => {
+  await enOscuro(page);
+  for (const [ruta, minimo] of [['configuracion?tab=reservas', 20], ['configuracion?tab=estudio&abrir=salas', 5], ['configuracion?tab=comunicacion&abrir=avisos-del-movil', 10], ['configuracion?tab=estudio', 10]] as const) {
+    await configuracionAsangre(page, ruta);
+    await sinIlegibles(page, '[data-config-raiz]', ruta, minimo);
+  }
+  // El icono no es texto y el medidor no lo ve: va con la tinta del título, no con el gris oscuro de claro.
+  expect(await color(page, ICONO_DE_FILA)).toBe(await color(page, TITULO));
+  await page.locator('[data-config-raiz] button[aria-haspopup="dialog"][id]').first().click();
+  await expect(page.locator('.cajon-modal label').first()).toBeVisible();
+  await page.waitForTimeout(800);
+  await sinIlegibles(page, '.cajon-modal', 'diálogo', 5);
+});
+
+test('claro, marco nuevo: Configuración conserva sus tintas', async ({ page }) => {
+  await configuracionAsangre(page, 'configuracion?tab=estudio');
+  expect(await color(page, TITULO)).toBe('rgb(16, 16, 16)');
+  expect(await color(page, ICONO_DE_FILA)).toBe('rgb(48, 48, 48)');
+  expect(await color(page, '[data-config-raiz] [data-tarjeta-ajuste] li .text-muted-foreground')).toBe('rgb(74, 74, 74)');
+  await page.locator('[data-config-raiz] button[aria-haspopup="dialog"][id]').first().click();
+  expect(await color(page, '.cajon-modal label')).toBe('rgb(16, 16, 16)');
+  const cancelar = page.locator('.cajon-modal').getByRole('button', { name: 'Cancelar' });
+  expect(await cancelar.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor])).toEqual(['rgb(16, 16, 16)', 'rgb(255, 255, 255)']);
+  await configuracionAsangre(page, 'configuracion?tab=comunicacion&abrir=avisos-del-movil');
+  expect(await color(page, '[data-config-raiz] [role="tab"][aria-selected="false"]')).toBe('rgb(74, 74, 74)');
+});
