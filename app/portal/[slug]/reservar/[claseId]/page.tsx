@@ -24,6 +24,7 @@ import {
   antetituloClase, consultaMapa, textoCancelacion, textoCreditosAlAsistir, textoCuando, textoDonde, textoPlazas,
 } from '@/lib/student/ficha-clase-textos';
 import { urlComoLlegar } from '@/lib/student/enlaces-clase';
+import { MapaFicha } from '@/components/student/domain/MapaFicha';
 import { useHojaReserva } from '@/lib/student/use-hoja-reserva';
 
 import { useAhoraMs } from '@/lib/student/use-ahora';
@@ -317,8 +318,7 @@ export default function FichaClasePage() {
           </ul>
           {comoVienesCaja}
           {donde.sub && (
-            // ponytail: el mapa de Apple necesita NEXT_PUBLIC_MAPKIT_TOKEN; hasta tenerla, el hueco lleva a Mapas.
-            <div className="ficha__mapa" aria-hidden onClick={comoLlegar}><span className="ficha__pin"><Icono nombre="ubicacion" tamano={20} /></span></div>
+            <MapaFicha estudio={estudio} alTocar={comoLlegar} />
           )}
           {inst && (
             <section>

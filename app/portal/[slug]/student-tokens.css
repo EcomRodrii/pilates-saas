@@ -161,6 +161,8 @@
 .student-app .ficha__datos li { display: flex; align-items: center; gap: 8px; }
 .student-app .ficha__datos svg { color: var(--accent); flex-shrink: 0; }
 .student-app .ficha__mapa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 184px; border: 0; border-radius: 16px; background: var(--background); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.student-app .ficha__mapa--vivo { position: relative; overflow: hidden; }
+.student-app .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .student-app .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--accent); color: #fff; }
 .student-app .ficha section { margin-top: 24px; }
 .student-app .ficha h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; }
@@ -232,3 +234,11 @@
 .student-app .ficha__mapa { margin-top: 12px; }
 .student-app .ficha [data-testid='como-vienes'] { background: var(--background); border: 0; box-shadow: none; }
 @media (min-width: 1024px) { .student-app .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; } .student-app .ficha__extras { margin-top: 0; } }
+
+/* Nombres largos (instructora, sala, clase): parten de línea dentro de su columna en vez de salirse de la pantalla. */
+.student-app[data-capa='nueva'] .tarjeta-clase__datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.student-app .tarjeta-clase__columna,
+.student-app .tarjeta-clase__columna span,
+.student-app .tarjeta-clase__nombre,
+.student-app .ficha__fila > span,
+.student-app .fila-instructora { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

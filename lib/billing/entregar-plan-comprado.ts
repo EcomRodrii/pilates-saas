@@ -14,6 +14,7 @@
 // se ignora en vez de duplicar el bono o la factura.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 // Relativo y con `.ts` explícita: el alias `@/` no lo resuelve el runner de
 // `node --test`, y este módulo sí tiene test unitario propio. Por el mismo
@@ -239,6 +240,7 @@ export async function entregarPlanComprado(
     .maybeSingle();
   if (errPlan) return { ok: false, motivo: 'error', detalle: errPlan.message };
   if (!plan) return { ok: false, motivo: 'plan-no-encontrado' };
+  plan.sesiones = sesionesDeTarifa(plan.tipo as string, plan.sesiones as number | null);
 
   const ids = idsDe(compra.sessionId);
   const ahora = new Date().toISOString();

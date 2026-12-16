@@ -94,6 +94,15 @@ export default function PerfilPage() {
   const { data: amigas } = useAsync(cargarAmigas, () => false);
   const solicitudes = amigas?.activo ? amigas.solicitudes.length : 0;
 
+  // La puerta a su clase fija, a quien tiene la pestaña en Actividad (con cuota o con una ya): misma condición que allí.
+  const filaClaseFija = data?.plazaFija && (data.plazaFija.tieneCuota || data.plazaFija.plazas.length > 0)
+    ? [{
+      label: data.plazaFija.plazas.length > 1 ? 'Mis clases fijas' : 'Clase fija',
+      href: `${href('/mis-reservas')}?tab=fija`, icono: 'calendario' as const,
+      valor: data.plazaFija.plazas.length === 0 ? 'Qué es y cómo se pide' : undefined,
+    }]
+    : [];
+
   const nombreCompleto = [socia?.nombre, socia?.apellidos].filter(Boolean).join(' ') || 'Tu perfil';
 
   const cerrarSesion = async () => {
@@ -157,6 +166,7 @@ export default function PerfilPage() {
           <ProfileSection
             titulo="Cuenta"
             items={[
+              ...filaClaseFija,
               { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad' },
               { label: 'Mis datos', href: href('/perfil/datos'), icono: 'perfil' },
               { label: 'Avisos', href: href('/perfil/preferencias'), icono: 'campana' },

@@ -84,7 +84,11 @@ async function situar(kit: MapKit, estudios: readonly EnElMapa[]): Promise<Recor
   return sitios;
 }
 
-export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar }: {
+export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar, clase = 'gl-mapa', alFallar }: {
+  /** La clase de la caja, para quien lo pinta fuera de la capa global. */
+  clase?: string;
+  /** MapKit no ha cargado: quien lo pinta enseña otra cosa. */
+  alFallar?: () => void;
   /** Todos, para situarlos una sola vez. */
   estudios: readonly EnElMapa[];
   /** Los que pasan la búsqueda: los que llevan pin. */
@@ -98,7 +102,8 @@ export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar }: {
   const [listo, setListo] = useState<'si' | 'error' | null>(null);
   const elegir = useRef(alElegir);
   const situados = useRef(alSituar);
-  useEffect(() => { elegir.current = alElegir; situados.current = alSituar; });
+  const fallar = useRef(alFallar);
+  useEffect(() => { elegir.current = alElegir; situados.current = alSituar; fallar.current = alFallar; });
 
   useEffect(() => {
     let vivo = true;
@@ -116,7 +121,7 @@ export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar }: {
         mapaRef.current = { kit, mapa, sitios };
         setListo('si');
       } catch {
-        if (vivo) setListo('error');
+        if (vivo) { setListo('error'); fallar.current?.(); }
       }
     })();
     return () => { vivo = false; mapaRef.current = null; setListo(null); mapa?.destroy(); };
@@ -146,5 +151,5 @@ export function MapaEstudios({ estudios, visibles, yo, alElegir, alSituar }: {
   }, [listo, claves, yo, estudios]);
 
   if (listo === 'error') return null;
-  return <div ref={caja} className="gl-mapa" role="region" aria-label="Mapa de estudios" />;
+  return <div ref={caja} className={clase} role="region" aria-label="Mapa de estudios" />;
 }

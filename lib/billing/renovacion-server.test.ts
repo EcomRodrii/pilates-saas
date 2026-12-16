@@ -441,3 +441,14 @@ test('lo que se entrega bien no lleva `fallo`', async () => {
   assert.equal(r.aplicada, true);
   assert.equal('fallo' in r, false);
 });
+
+// Regresión (16-dic-2026): con `sesiones` vacío la RPC recibía null y la renovación se cobraba sin entregar.
+test('clase suelta con las sesiones vacías: renovar entrega UNA clase', async () => {
+  const { admin, rpcs } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: 0, fecha_fin: null, estado: 'ACTIVA' },
+    plan: { tipo: 'PUNTUAL', sesiones: null },
+    rpcSaldo: 1,
+  });
+  await aplicarRenovacionServidor(admin, params);
+  assert.equal(rpcs[0]?.args.p_sesiones, 1);
+});

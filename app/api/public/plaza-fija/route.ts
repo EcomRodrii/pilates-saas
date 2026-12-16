@@ -7,6 +7,7 @@ import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { bloqueoPorFirmaEnTanda } from '@/lib/db/firma-acuerdos-admin';
 
 // La aprobación automática de una clase fija puede reservar el motor de varias
 // franjas dentro de esta misma petición (hasta MAX_FRANJAS): el límite por
@@ -68,6 +69,8 @@ export async function POST(req: NextRequest) {
       if (cerrada) return cerrada;
       const sesionId = texto(body.sesionId);
       if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+      const sinFirma = await bloqueoPorFirmaEnTanda(body.studioId, socioId, sesionId);
+      if (sinFirma) return sinFirma;
       // `duracionMeses` es opcional (sin ella, sin fecha de fin) y el servidor la valida contra las duraciones cerradas:
       // la fecha de fin la pone él, nunca el body.
       const r = await solicitarPlazaFijaAlumna(admin, { studioId: body.studioId, socioId, sesionId, duracionMeses: body.duracionMeses });

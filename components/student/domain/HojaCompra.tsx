@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
-import { MODO_TOKENS } from '@/lib/portal-paleta';
+import { tokensDePago } from '@/lib/student/tokens-pago';
 import { comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -425,7 +425,7 @@ export function HojaCompra({ textosLegales,
             )}
             <CheckoutEmbebido
           textosLegales={textosLegales}
-            t={MODO_TOKENS.dia}
+            t={tokensDePago()}
             plan={plan}
             clientSecret={estado.clientSecret}
             publishableKey={publishableKey}

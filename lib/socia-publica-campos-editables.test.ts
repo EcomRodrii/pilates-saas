@@ -86,3 +86,8 @@ test('foto_url solo acepta el id de la PROPIA socia como path, o vaciarla', () =
     'la guarda de foto_url debe exigir que el path sea exactamente el id de la propia socia (lo único que escribe la subida legítima)',
   );
 });
+
+test('actualizarSociaPublica valida los apellidos en el servidor', () => {
+  const cuerpo = cuerpoDe('actualizarSociaPublica');
+  assert.match(cuerpo, /typeof v !== 'string' \|\| v\.trim\(\)\.length > 120/);
+});

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { reservarProximasPublico, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
+import { bloqueoPorFirmaEnTanda } from '@/lib/db/firma-acuerdos-admin';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -55,6 +56,8 @@ export async function POST(req: NextRequest) {
       if (bloqueo) return bloqueo;
       const sinPreguntas = await bloqueoPorPreguntasAlta(studioId, socioId, 'reservar');
       if (sinPreguntas) return sinPreguntas;
+      const sinFirma = await bloqueoPorFirmaEnTanda(studioId, socioId, sesionId);
+      if (sinFirma) return sinFirma;
     }
     const r = await reservarProximasPublico({
       studioId, socioId, authUserId: user.userId, sesionId, n, accion, intentoId: intentoId ?? undefined,

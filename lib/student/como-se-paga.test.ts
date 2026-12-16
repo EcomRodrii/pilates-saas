@@ -145,3 +145,11 @@ test('la fila del horario sin bono: «Sin pagar» si el estudio no exige plan y 
   // Con bono, lo de su bono.
   assert.equal(textoPagoFila({ ...sinPrecio, exigePlan: false }, { nombre: 'Bono 8', creditosTotales: 8, creditosUsados: 2, tipoPlan: 'BONO' }), '1 sesión');
 });
+
+test('regresión: con la clase suelta archivada no se promete «clase suelta», solo el bono', async () => {
+  const m = await import('./como-se-paga.ts');
+  const c = m.comoVieneSinBono({ exigePlan: true, pagosOnline: true, desde: 96, precioEspecial: false, importeEnEstudio: null, haySuelta: false });
+  assert.doesNotMatch(m.notaSinBono(c, false).texto, /suelta/);
+  const con = m.comoVieneSinBono({ exigePlan: true, pagosOnline: true, desde: 1, precioEspecial: false, importeEnEstudio: 1 });
+  assert.match(m.notaSinBono(con, false).texto, /clase suelta o bono/);
+});

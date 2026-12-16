@@ -96,6 +96,7 @@ const CLASIFICACION: Record<CodigoReserva, Clasificacion> = {
   'estudio-cerrado': { resultado: 'CERRADA', parar: false },
   'apertura-suave': { resultado: 'SIN_DERECHO', parar: true },
   'faltan-preguntas': { resultado: 'SIN_DERECHO', parar: true },
+  'falta-firma': { resultado: 'SIN_DERECHO', parar: true },
   'error': { resultado: 'ERROR', parar: true },
 };
 

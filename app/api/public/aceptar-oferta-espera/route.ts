@@ -5,6 +5,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { bloqueoPorFirmaDeReserva } from '@/lib/db/firma-acuerdos-admin';
 
 // Fase 5 (Booking Engine — widget): equivalente CORS-aware de
 // app/api/reservas/aceptar-oferta-espera/route.ts, para el Modo B (bundle
@@ -33,6 +34,8 @@ export async function POST(req: NextRequest) {
   // Aceptar la plaza la CONFIRMA: con la página oculta, desde fuera no.
   const cerrada = await paginaCerradaParaPeticion(req, body.studioId);
   if (cerrada) return conCorsWidget(req, cerrada);
+  const sinFirma = await bloqueoPorFirmaDeReserva(body.studioId, socioId, body.reservaId);
+  if (sinFirma) return conCorsWidget(req, sinFirma);
 
   try {
     const r = await aceptarOfertaListaEspera({ studioId: body.studioId, reservaId: body.reservaId, socioId });
