@@ -20,7 +20,7 @@ import { idsEstudios } from './estudios.ts';
 import { repartirVencidas } from '@/lib/billing/baja-al-vencer';
 import { puedeArmarReintento, type ReciboParaCobrar } from '@/lib/billing/cobro-permitido';
 import { primerDiaDeCobro, renovacionAdoptable, tipoPlanEmbebido } from '@/lib/billing/renovacion-adoptable';
-import { soloDebeElAlta, type ReciboVivoDeCuota } from '@/lib/billing/renovacion-con-alta-pendiente';
+import { soloDebeElAlta, idRenovacionConAltaPendiente, yaRenovadaDebiendoElAlta } from '@/lib/billing/renovacion-con-alta-pendiente';
 import { renovacionConAltaPendienteEncendida } from '@/lib/interruptor-por-estudio';
 import { debeAvisarSubidaPrecio } from '@/lib/billing/aviso-subida-precio';
 import { PREFIJO_RECIBO_PRORRATEO, PREFIJO_RECIBO_CAMBIO_PLAN, PREFIJO_RECIBO_ALINEACION, MARCA_CONCEPTO_PARCIAL } from '@/lib/billing/prorrateo';
@@ -115,6 +115,27 @@ async function sociosConMetodoCobro(studioId: string): Promise<string[]> {
   return (data ?? []).map(s => s.id as string);
 }
 
+// Por cuota, sus renovaciones nacidas debiendo el alta, en cualquier estado
+// (lib/billing/renovacion-con-alta-pendiente.ts). Se mira esté como esté el interruptor:
+// apagarlo no puede devolver esos periodos al cobro automático.
+async function renovacionesDebiendoElAlta(studioId: string, suscripcionIds: string[]) {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('Service role no configurada');
+  const { data, error } = await admin.from('recibos')
+    .select('id, suscripcion_id, fecha_vencimiento')
+    .eq('studio_id', studioId)
+    .in('suscripcion_id', suscripcionIds)
+    .like('id', 'rec-renov-%-sa');
+  if (error) throw new Error(error.message);
+  const porCuota = new Map<string, { id: string; fechaVencimiento: string | null }[]>();
+  for (const r of data ?? []) {
+    const lista = porCuota.get(r.suscripcion_id as string) ?? [];
+    lista.push({ id: r.id as string, fechaVencimiento: r.fecha_vencimiento as string | null });
+    porCuota.set(r.suscripcion_id as string, lista);
+  }
+  return porCuota;
+}
+
 // Adopción de recibos huérfanos: los de renovación generados por el
 // NAVEGADOR (efecto del studio-context, sin proximo_reintento) — incluidos
 // los que ya existen en prod de antes de este cron — no entraban nunca al
@@ -183,21 +204,7 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
   if (bajaErr) throw new Error(bajaErr.message);
   const cuotaPorId = new Map((cuotas ?? []).map(s => [s.id as string, s]));
   const hoy = nowISO.slice(0, 10);
-  // Con `RENOVACION_CON_ALTA_PENDIENTE`, la renovación de una cuota que aún debe su
-  // recibo de alta la cobra el estudio: tampoco se le arma después (p. ej. si la
-  // alumna guarda una tarjeta). Sin el interruptor no se lee ni cambia nada.
-  const cuotasQueDebenElAlta = new Set<string>();
-  if (renovacionConAltaPendienteEncendida(studioId)) {
-    const { data: altas, error: altaErr } = await admin.from('recibos')
-      .select('suscripcion_id')
-      .eq('studio_id', studioId)
-      // Mientras el alta siga sin cobrarse del todo: pendiente, en el banco o fallida.
-      .in('estado', ['PENDIENTE', 'EN_CURSO', 'FALLIDO'])
-      .eq('es_renovacion', false)
-      .in('suscripcion_id', idsSuscripcion);
-    if (altaErr) throw new Error(altaErr.message);
-    for (const a of altas ?? []) cuotasQueDebenElAlta.add(a.suscripcion_id as string);
-  }
+  const debiendoElAlta = await renovacionesDebiendoElAlta(studioId, idsSuscripcion);
   // Cuándo se cobra cada uno: ya (`nowISO`), o el día siguiente al vencimiento de su
   // cuota. Revisión del 5-oct (#12): una cuota aún sin vencer, con método de cobro, se
   // quedaba SIN reintento hasta su día, y mientras tanto la app de la alumna y la
@@ -208,8 +215,10 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
   const cuandoPorRecibo = new Map<string, string>();
   for (const r of candidatos ?? []) {
     if (!conMetodoCobro.has(r.socio_id as string)) continue;
-    if (cuotasQueDebenElAlta.has(r.suscripcion_id as string)) continue;
     const cuota = cuotaPorId.get(r.suscripcion_id as string);
+    // La renovación que nació debiendo el alta la cobra el estudio, y ninguna otra de ese
+    // periodo se cobra sola: tampoco cuando el alta se pague o la alumna guarde una tarjeta.
+    if (yaRenovadaDebiendoElAlta(debiendoElAlta.get(r.suscripcion_id as string) ?? [], (cuota?.fecha_fin as string | null) ?? null, hoy.slice(0, 7))) continue;
     if (!cuota || cuota.baja_al_vencer === true) continue;
     if (!puedeArmarReintento(
       { estado: r.estado as string, proximoReintento: null, trasCancelarCuota: (r.tras_cancelar_cuota as ReciboParaCobrar['trasCancelarCuota']) ?? null },
@@ -344,17 +353,13 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
   // o creado a mano.
   const { data: pendientes, error: penErr } = await admin
     .from('recibos')
-    .select('suscripcion_id, estado, es_renovacion, fecha_vencimiento')
+    .select('suscripcion_id')
     .eq('studio_id', studioId)
     .in('estado', ['PENDIENTE', 'EN_CURSO'])
     .in('suscripcion_id', vencidas.map(s => s.id as string));
   if (penErr) throw new Error(penErr.message);
-  const vivosPorCuota = new Map<string, ReciboVivoDeCuota[]>();
-  for (const r of pendientes ?? []) {
-    const lista = vivosPorCuota.get(r.suscripcion_id as string) ?? [];
-    lista.push({ estado: r.estado as string, esRenovacion: r.es_renovacion as boolean | null, fechaVencimiento: r.fecha_vencimiento as string | null });
-    vivosPorCuota.set(r.suscripcion_id as string, lista);
-  }
+  const conRecibo = new Set((pendientes ?? []).map(r => r.suscripcion_id as string));
+  const debiendoElAlta = await renovacionesDebiendoElAlta(studioId, vencidas.map(s => s.id as string));
 
   // Modo B (alinear al día 1 cobrando la parte proporcional). Con él apagado —lo
   // normal— `decidirRenovacion` devuelve siempre `normal` y esto no cambia nada.
@@ -376,10 +381,26 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
   for (const sus of vencidas) {
     // Con un recibo vivo no se crea otro, salvo (solo con el interruptor del estudio)
     // que lo único que deba sea el recibo con el que se le asignó la cuota.
-    const vivos = vivosPorCuota.get(sus.id as string);
-    const debeElAlta = !!vivos && renovacionConAltaPendienteEncendida(studioId) && !ajustes.proporcional
-      && soloDebeElAlta(vivos, (sus.fecha_fin as string | null) ?? null);
-    if (vivos && !debeElAlta) continue;
+    if (yaRenovadaDebiendoElAlta(debiendoElAlta.get(sus.id as string) ?? [], (sus.fecha_fin as string | null) ?? null, hoy.slice(0, 7))) continue;
+    let debeElAlta = false;
+    if (conRecibo.has(sus.id as string)) {
+      if (!renovacionConAltaPendienteEncendida(studioId) || ajustes.proporcional) continue;
+      // Todos sus recibos, en cualquier estado: el del mes siguiente puede existir ya,
+      // hecho a mano, cobrado o sin colgar de la cuota.
+      const { data: suyos, error: suyosErr } = await admin.from('recibos')
+        .select('id, suscripcion_id, estado, es_renovacion, fecha_vencimiento')
+        .eq('studio_id', studioId)
+        .eq('socio_id', sus.socio_id as string)
+        .limit(1000);
+      if (suyosErr) throw new Error(suyosErr.message);
+      // Una lectura cortada podría esconder ese recibo: entonces no se crea nada.
+      if (!suyos || suyos.length >= 1000) continue;
+      debeElAlta = soloDebeElAlta(sus.id as string, (sus.fecha_fin as string | null) ?? null, suyos.map(r => ({
+        id: r.id as string, suscripcionId: r.suscripcion_id as string | null, estado: r.estado as string | null,
+        esRenovacion: r.es_renovacion as boolean | null, fechaVencimiento: r.fecha_vencimiento as string | null,
+      })));
+      if (!debeElAlta) continue;
+    }
     const plan = planById.get(sus.plan_id as string)!;
     const decision = decidirRenovacion({
       modoProporcional: ajustes.proporcional,
@@ -400,7 +421,9 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
     const parcial = decision.accion === 'cobrar' ? decision.plan : null;
     // Id determinista por (suscripción, mes): un reintento del step o dos
     // ejecuciones el mismo día no duplican el recibo (choca por PK).
-    const id = parcial ? parcial.reciboId : `rec-renov-${sus.id}-${hoy.slice(0, 7)}`;
+    const id = parcial ? parcial.reciboId
+      : debeElAlta ? idRenovacionConAltaPendiente(sus.id as string, hoy.slice(0, 7))
+      : `rec-renov-${sus.id}-${hoy.slice(0, 7)}`;
     // Sin tarjeta/SEPA guardados no hay a quién cobrarle off-session — se
     // crea el recibo igual (para /cobros), pero sin entrar al dunning.
     // Debiendo aún el alta, ni se cobra sola ni se le avisa: lo decide el estudio.
