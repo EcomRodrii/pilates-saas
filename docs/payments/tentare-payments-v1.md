@@ -26,7 +26,7 @@ Los casos aprobado/rechazado usan los métodos de prueba de Stripe, sin customer
 
 ## Migración y operación
 
-La migración `20261216040000_payments_devoluciones.sql` es aditiva. Debe revisarse y aplicarse mediante el proceso habitual antes de usar devoluciones. El navegador solo puede leer su estudio con rol propietario o recepción; las escrituras son exclusivas del servidor. Una restricción única parcial impide dos solicitudes activas del mismo recibo.
+La migración `20261216111601_payments_devoluciones.sql` es aditiva. Aplicada en producción el 16-dic-2026. El navegador solo puede leer su estudio con rol propietario o recepción; las escrituras son exclusivas del servidor. Una restricción única parcial impide dos solicitudes activas del mismo recibo.
 
 No se ha aplicado esta migración a ningún proyecto remoto. El SQL de prueba se ejecuta únicamente sobre un PostgreSQL local vacío y revierte sus cambios. Sus funciones de sesión son stubs explícitos: prueba la política nueva, no toda la integración Supabase.
 

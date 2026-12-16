@@ -8,7 +8,7 @@ create role service_role bypassrls;
 create table public.studios(id text primary key);
 create function public.current_studio_id() returns text language sql stable as $$select current_setting('test.studio',true)$$;
 create function public.current_rol() returns text language sql stable as $$select current_setting('test.rol',true)$$;
-\ir ../../supabase/migrations/20261216040000_payments_devoluciones.sql
+\ir ../../supabase/migrations/20261216111601_payments_devoluciones.sql
 insert into public.studios values ('studio_a'),('studio_b');
 insert into public.payments_devoluciones(id,studio_id,recibo_id,stripe_account_id,payment_intent_id,importe_centimos,moneda,actor_id)
 values ('12345678-1234-1234-1234-123456789012','studio_a','rec_a','acct_a','pi_a',1000,'eur','11111111-1111-1111-1111-111111111111'),
