@@ -268,11 +268,12 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   });
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/datos$/, { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.locator('.gl-fallo')).toContainText('Escribe tu nombre');
   expect(guardado).toHaveLength(0);
   await page.getByLabel('Nombre').fill('Lucía Pérez');
   await captura(page, 'datos');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
