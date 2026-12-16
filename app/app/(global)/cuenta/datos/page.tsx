@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { Marco } from '@/components/app-global/Marco';
+import { MisFichas } from '@/components/app-global/MisFichas';
 
 export default function InformacionPersonal() {
   const r = useRouter();
@@ -47,8 +48,8 @@ export default function InformacionPersonal() {
   return (
     <Marco titulo="Información personal" activa="cuenta" estado={listo ? 'listo' : 'cargando'} reintentar={() => r.refresh()}>
       {listo && (
+        <>
         <form noValidate className="gl-datos" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
-          <span className="gl-avatar-grande" aria-hidden>{(nombre.trim()[0] ?? email[0] ?? '?').toUpperCase()}</span>
           <label className="gl-dato">
             <span>Nombre</span>
             <input autoComplete="name" value={nombre} onChange={(e) => { setNombre(e.target.value); setMensaje(null); }} />
@@ -64,6 +65,8 @@ export default function InformacionPersonal() {
           {mensaje && <p role={mensaje.tipo === 'error' ? 'alert' : 'status'} className={mensaje.tipo === 'error' ? 'gl-fallo' : 'gl-nota'}>{mensaje.texto}</p>}
           <button type="submit" className="gl-boton" disabled={!cambiado || guardando}>{guardando ? 'Un momento…' : 'Guardar cambios'}</button>
         </form>
+        <MisFichas />
+        </>
       )}
     </Marco>
   );

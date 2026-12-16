@@ -11,6 +11,7 @@ import {
 } from '@/lib/app-nativa/mis-estudios';
 import { proximasDe, type ReservaConSesion } from '@/lib/app-nativa/capa-global';
 import { novedadesDe } from '@/lib/descubrir/servidor';
+import { bandejaDeLaCuenta } from '@/lib/mensajeria/bandeja-global';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,7 +90,13 @@ export async function GET(req: NextRequest) {
     const seguidos = await admin.from('estudios_seguidos').select('studio_id').eq('auth_user_id', userId).limit(200);
     const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])]);
     const completadas = await clasesCompletadas(admin, (suyas.data ?? []).map((f) => f.id as string));
-    return NextResponse.json({ estudios, nombre, propias, proximas, novedades, completadas }, { headers: SIN_CACHE });
+    // Solo para la Bandeja (`&mensajes=1`), y solo de las fichas que ya son suyas. Si falla, la
+    // Bandeja se queda en la lista de estudios sin previsualización.
+    const mensajes = req.nextUrl.searchParams.get('mensajes') === '1'
+      ? await bandejaDeLaCuenta(admin, userId, (suyas.data ?? []) as { id: string; studio_id: string }[], new Map(studios.map((f) => [f.id, f.slug])))
+        .catch((e) => { console.error('app/mis-estudios:GET:mensajes', e); return []; })
+      : undefined;
+    return NextResponse.json({ estudios, nombre, propias, proximas, novedades, completadas, mensajes }, { headers: SIN_CACHE });
   } catch (err) {
     return errorInterno('app/mis-estudios:GET', err, 'No se han podido cargar tus estudios.');
   }

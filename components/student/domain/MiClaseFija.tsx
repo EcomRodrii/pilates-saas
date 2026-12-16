@@ -475,6 +475,12 @@ export function ClaseFijaVacia({ hrefHorario, tieneCuota }: { hrefHorario: strin
         ))}
       </ol>
       {conBono && <p data-testid="clase-fija-con-bono" className="t-meta" style={{ margin: '0 4px' }}>{conBono}</p>}
+      <p className="t-label" style={{ margin: '4px 4px 0' }}>{TEXTOS_PLAZA_FIJA.luegoTitulo}</p>
+      <ul data-testid="clase-fija-luego" className="t-meta" style={{ margin: '0 4px', paddingLeft: 18, listStyle: 'disc', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 'var(--t-small)', lineHeight: 1.5 }}>
+        <li>{TEXTOS_PLAZA_FIJA.luegoReserva}</li>
+        <li>{TEXTOS_PLAZA_FIJA.luegoUnDia}</li>
+        <li>{TEXTOS_PLAZA_FIJA.luegoDejarla(estudio.puedePedirPlazaFija === true)}</li>
+      </ul>
       {muestraInterruptor && (
         // Cómo se verá en la ficha de la clase: el interruptor de verdad, de muestra (no hace nada aquí).
         <figure style={{ margin: 0 }}>

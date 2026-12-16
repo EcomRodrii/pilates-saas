@@ -24,6 +24,16 @@ import { formatEuro, hoyEnEstudio, TZ_ESTUDIO } from '../utils.ts';
 export const PREFIJO_SUSCRIPCION_DE_CLASE_SUELTA = 'sus-suelta-';
 
 /**
+ * Las sesiones de una tarifa tal y como se venden y se entregan. Una PUNTUAL con
+ * el campo vacío es UNA clase (el formulario de Paquetes la guarda así): sin
+ * esto la tienda la enseñaba, el cobro de la clase la descartaba —solo quedaba
+ * el bono— y, comprada, se entregaba sin ninguna clase dentro.
+ */
+export function sesionesDeTarifa(tipo: string | null | undefined, sesiones: number | null | undefined): number | null {
+  return sesiones ?? (tipo === 'PUNTUAL' ? 1 : null);
+}
+
+/**
  * La clase suelta de esta reserva: `sus-suelta-<reserva>`, gemela del recibo
  * `rec-suelta-<reserva>`. Un reintento de la misma reserva la encuentra en vez
  * de crear otra. `null` si el id de la reserva no da un id válido (mismo largo

@@ -117,7 +117,7 @@ export function comoVienes({ clase, bonos, disp, reservas, yaNoSeReserva, planes
       return {
         caso: tieneBonoQueNoCubre(bonos, clase.tipoClaseId) ? 'bono-no-cubre' : 'sin-nada',
         titulo: 'Sin bono para esta clase',
-        detalle: `Clase suelta o bono, desde ${euros(sinBono.desde)}`,
+        detalle: `${sinBono.soloBono ? 'Bono' : 'Clase suelta o bono'}, desde ${euros(sinBono.desde)}`,
         enlace: { texto: 'Ver opciones', destino: 'tienda' },
         tono: 'coste',
       };

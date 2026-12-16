@@ -9,6 +9,8 @@ import { useSesionStudent } from '@/lib/student/sesion';
 import { debeElegirComoEntrar, hayInvitacionParaEstaSesion, useSesionInstructora } from '@/lib/student/sesion-instructora';
 import { alFaltarPreguntas, getPreguntasAlta, type EstadoPreguntasAltaRemoto } from '@/lib/student/preguntas-alta';
 import { PreguntasAlta } from '@/components/student/PreguntasAlta';
+import { FirmaAcuerdos } from '@/components/student/FirmaAcuerdos';
+import { alFaltarFirma } from '@/lib/student/firma-acuerdos';
 import { enVistaPreviaDelPanel, useEnMarcoSoloMirar, useEnVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
 import { enMarcoSoloMirar } from '@/lib/student/solo-mirar';
 
@@ -58,6 +60,9 @@ const sinPreguntasPendientes = new Set<string>();
  */
 export function GuardiaSesion({ children, vistaPrevia = false }: { children: ReactNode; vistaPrevia?: boolean }) {
   const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  // Reservar devolvió «falta la firma de acuerdos»: se abre la firma encima y, al firmar, vuelve a lo que hacía.
+  const [firma, setFirma] = useState<{ sesionId: string | null } | null>(null);
+  useEffect(() => alFaltarFirma((sesionId) => setFirma({ sesionId })), []);
   if (esperando) {
     return (
       <div className="shell" aria-busy="true">
@@ -68,6 +73,7 @@ export function GuardiaSesion({ children, vistaPrevia = false }: { children: Rea
     );
   }
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
+  if (firma) return <FirmaAcuerdos sesionId={firma.sesionId} onCerrar={() => setFirma(null)} />;
   return <>{children}</>;
 }
 

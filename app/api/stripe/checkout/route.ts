@@ -45,6 +45,7 @@ import { planDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
+import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
@@ -432,6 +433,11 @@ export async function POST(req: NextRequest) {
       // de arriba) sigue abierto.
       const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
       if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
+    }
+    // Pagar Y reservar: la firma de acuerdos se comprueba ANTES de cobrar, nunca después.
+    if (body.sesionId && !body.reciboId) {
+      const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId ?? null, body.sesionId);
+      if (sinFirma) return conCorsWidget(req, sinFirma);
     }
     // Comprar un plan sin ficha: decide el estudio (0110). En EXIGIR_REGISTRO
     // no se cobra a quien no se ha registrado — sin ficha no hay contrato

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { crearReservaPublica, cancelarReservaPublica, valorarExperienciaReservaPublica, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
+import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -67,6 +68,9 @@ export async function POST(req: NextRequest) {
       // El estudio pide sus preguntas antes de reservar y le falta alguna.
       const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'reservar');
       if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
+      // El estudio pide firmar sus acuerdos antes de reservar y no los ha firmado (lib/firma-acuerdos.ts).
+      const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId, body.sesionId);
+      if (sinFirma) return conCorsWidget(req, sinFirma);
       // «Clase de prueba» gratis: primero se le concede su bono de prueba (una
       // sola vez, lib/billing/clase-prueba.ts) y la reserva de siempre lo gasta.
       // Si ya lo tenía, se sigue igual: gasta lo que le quede o dice «sin plan».

@@ -710,10 +710,27 @@ test.describe('Student PWA · clases fijas · enlaces viejos', () => {
     await expect(vacia.getByRole('heading', { name: 'Tu clase, cada semana' })).toBeVisible({ timeout: 30_000 });
     // En e2e el estudio deja pedirla desde la app (E2E_PLAZA_FIJA_APP): los pasos hablan del interruptor.
     // Sin ese ajuste dicen «Pídesela a tu estudio» (lo fija `clase-fija-vista.test.ts`: es del servidor, no se cambia por test).
-    await expect(vacia.getByRole('listitem')).toHaveText([/Abre la clase a la que vas siempre$/, /Activa «Clase fija» y elige hasta cuándo$/, /Tu estudio la confirma y ya está$/]);
+    await expect(vacia.locator('ol').getByRole('listitem')).toHaveText([/Abre la clase a la que vas siempre$/, /Activa «Clase fija» y elige hasta cuándo$/, /Tu estudio la confirma y ya está$/]);
+    // Y qué pasa después y cómo se deja.
+    await expect(vacia.getByTestId('clase-fija-luego').getByRole('listitem')).toHaveText([/Se te reserva sola/, /Cancelas solo ese día/, /«Dejar mi clase fija»/]);
     // El interruptor de muestra no es un control de verdad: nada que tocar aquí.
     await expect(vacia.getByRole('switch')).toHaveCount(0);
     await expect(vacia.getByRole('link', { name: 'Ver el horario' })).toHaveAttribute('href', `${base}/reservar`);
+  });
+
+  test('desde Perfil se llega con un toque a la clase fija', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('link', { name: /Clase fija/ }).click({ timeout: 60_000 });
+    await expect(page).toHaveURL(new RegExp(`${base}/mis-reservas\\?tab=fija$`), { timeout: 30_000 });
+    await expect(page.getByTestId('clase-fija-vacia')).toBeVisible({ timeout: 30_000 });
+  });
+
+  test('solo con bono, Perfil no ofrece la clase fija', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'bono');
+    await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('link', { name: 'Mi trayectoria' })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('link', { name: /Clase fija/ })).toHaveCount(0);
   });
 
   test('sin cuota ni clase fija (solo bono), no hay pestaña «Clase fija»: ni el tutorial, aunque se pida por el enlace', async ({ page }) => {

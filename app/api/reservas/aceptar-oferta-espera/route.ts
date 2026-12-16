@@ -4,6 +4,7 @@ import { aceptarOfertaListaEspera, socioAutenticado } from '@/lib/db/supabase-da
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
+import { bloqueoPorFirmaDeReserva } from '@/lib/db/firma-acuerdos-admin';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,8 @@ export async function POST(req: NextRequest) {
   // pase (app/portal/[slug]/layout.tsx): mismo criterio aquí.
   const cerrada = await paginaCerradaParaPeticion(req, body.studioId);
   if (cerrada) return cerrada;
+  const sinFirma = await bloqueoPorFirmaDeReserva(body.studioId, socioId, body.reservaId);
+  if (sinFirma) return sinFirma;
 
   try {
     const r = await aceptarOfertaListaEspera({ studioId: body.studioId, reservaId: body.reservaId, socioId });
