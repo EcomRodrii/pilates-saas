@@ -123,7 +123,7 @@ export function proveedorDevoluciones(stripe: Stripe): ProveedorDevoluciones {
         pi.currency !== s.moneda
       )
         throw new Error("El cobro no permite una devolución");
-      return ch.amount - ch.amount_refunded;
+      return pi.amount_received - ch.amount_refunded;
     },
     crear: async (s) => {
       const pi = await stripe.paymentIntents.retrieve(

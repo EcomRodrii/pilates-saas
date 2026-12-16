@@ -32,6 +32,7 @@ test("la recuperación de respuesta perdida conserva la clave Stripe, importe, c
         assert.equal(opts.stripeAccount, s.cuenta);
         return {
           status: "succeeded",
+          amount_received: 5900,
           currency: "eur",
           application_fee_amount: 20,
           latest_charge: { amount: 5900, amount_refunded: 0 },
@@ -71,4 +72,48 @@ test("la recuperación de respuesta perdida conserva la clave Stripe, importe, c
   await assert.rejects(p.crear(s));
   assert.equal((await p.crear(s)).id, "re_unica");
   assert.equal(creadas, 1);
+});
+
+test("la devolución disponible usa lo capturado y descuenta lo ya devuelto", async () => {
+  const stripe = {
+    paymentIntents: {
+      retrieve: async () => ({
+        status: "succeeded",
+        amount_received: 3000,
+        currency: "eur",
+        latest_charge: { amount: 5900, amount_refunded: 500 },
+      }),
+    },
+  } as unknown as Stripe;
+  assert.equal(
+    await proveedorDevoluciones(stripe).disponible({
+      pagoId: "pi_parcial",
+      cuenta: "acct_a",
+      moneda: "eur",
+    } as SolicitudDevolucion),
+    2500,
+  );
+});
+test("un cobro fallido o en otra moneda no autoriza devolver dinero", async () => {
+  for (const pi of [
+    { status: "requires_payment_method", currency: "eur" },
+    { status: "succeeded", currency: "usd" },
+  ]) {
+    const stripe = {
+      paymentIntents: {
+        retrieve: async () => ({
+          ...pi,
+          amount_received: 5900,
+          latest_charge: { amount: 5900, amount_refunded: 0 },
+        }),
+      },
+    } as unknown as Stripe;
+    await assert.rejects(
+      proveedorDevoluciones(stripe).disponible({
+        pagoId: "pi_ficticio",
+        cuenta: "acct_a",
+        moneda: "eur",
+      } as SolicitudDevolucion),
+    );
+  }
 });
