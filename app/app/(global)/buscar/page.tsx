@@ -4,7 +4,7 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { Check, ChevronRight, LocateFixed, Plus, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
@@ -33,7 +33,7 @@ const ficha = (slug: string) => `/app/buscar/${encodeURIComponent(slug)}`;
 function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resultado; km: number | null; eligiendo?: boolean }) {
   const distancia = km === null ? null : textoDistancia(km);
   const donde = [e.ciudad, distancia].filter(Boolean).join(' · ');
-  const avatar = <AvatarEstudio icono={e.icono ?? ''} nombre={e.nombre} color={e.color} lado={44} radio={22} />;
+  const avatar = <AvatarEstudio icono={e.icono ?? ''} nombre={e.nombre} color={e.color} lado={eligiendo ? 56 : 44} radio={eligiendo ? 16 : 22} />;
   if (eligiendo) {
     // El paso de elegir (como la referencia): nombre, dirección y distancia en tres líneas.
     return (
@@ -156,6 +156,7 @@ export default function Buscar() {
           <button type="button" className="gl-boton gl-claro" onClick={() => setPreguntado(true)}>Más tarde</button>
         </div>
       )}
+      {eligiendo && <p className="gl-elegir-sub">Elige dónde entrenas. Puedes marcar más de uno.</p>}
       <label className="gl-campo">
         <Search size={18} strokeWidth={1.8} aria-hidden />
         <input type="search" value={texto} onChange={(e) => escribir(e.target.value)} placeholder={eligiendo ? 'Buscar estudios por nombre…' : 'Estudio o ciudad'} aria-label="Estudio o ciudad" />
@@ -185,7 +186,7 @@ export default function Buscar() {
             <Estudio r={item} km={km} eligiendo={eligiendo} />
             {eligiendo && (
               <button type="button" className="gl-marcar" aria-pressed={seguidos.has(item.estudio.slug)} aria-label={`Seguir ${item.estudio.nombre}`} onClick={() => void alternar(item.estudio.slug)}>
-                <Bookmark size={20} aria-hidden fill={seguidos.has(item.estudio.slug) ? 'currentColor' : 'none'} />
+                <i aria-hidden>{seguidos.has(item.estudio.slug) ? <Check size={18} strokeWidth={2.6} /> : <Plus size={18} strokeWidth={2.2} />}</i>
               </button>
             )}
           </li>

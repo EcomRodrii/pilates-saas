@@ -230,3 +230,19 @@
 .gl .gl-continuar .gl-boton { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .gl .gl-continuar .gl-acepto + .gl-continuar, .gl .gl-acepto + .gl-continuar { margin-top: 8px; }
 .gl .gl-acepto + .gl-fallo { margin: 8px 4px 0; text-align: center; font-size: 13px; }
+
+/* Elegir estudios: tarjetas con aire, el gesto de añadir a la vista y «Continuar» siempre al alcance. */
+.gl:has(.gl-elegible) h1 { text-align: left; font-size: 28px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; margin-bottom: 0; }
+.gl .gl-elegir-sub { margin: 8px 0 18px; font-size: 15px; line-height: 1.45; color: var(--muted-foreground); }
+.gl:has(.gl-elegible) .gl-campo { min-height: 50px; border-radius: 99px; background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.05), 0 6px 20px rgba(20,16,50,.05); margin-bottom: 16px; }
+.gl li.gl-elegible { margin-bottom: 12px; padding: 4px 14px; border: 1.5px solid transparent; border-radius: 22px; box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 8px 24px rgba(20,16,50,.06); transition: border-color .25s ease, background-color .25s ease, box-shadow .25s ease, transform .15s ease; }
+.gl li.gl-elegible[data-guardado] { border-color: var(--g-marca); background: color-mix(in srgb, var(--g-marca) 5%, var(--card)); box-shadow: 0 10px 28px color-mix(in srgb, var(--g-marca) 14%, transparent); }
+.gl .gl-elegible .gl-fila { min-height: 76px; padding: 10px 50px 10px 0; }
+.gl .gl-elegible .gl-fila b { font-size: 16px; }
+.gl .gl-elegible .gl-marcar { right: 10px; }
+.gl .gl-marcar i { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 99px; background: var(--muted); color: var(--g-marca); transition: background-color .25s ease, color .25s ease, transform .35s cubic-bezier(.3,1.6,.5,1); }
+.gl .gl-marcar[aria-pressed='true'] i { background: var(--g-marca); color: #fff; transform: scale(1.06); }
+.gl .gl-marcar[aria-pressed='true'] svg { transform: none; }
+.gl .gl-continuar .gl-boton { height: 54px; border-radius: 99px; box-shadow: 0 10px 24px color-mix(in srgb, var(--g-marca) 28%, transparent); }
+.gl .gl-contados { height: 54px; min-width: 54px; }
+@media (prefers-reduced-motion: reduce) { .gl .gl-marcar i { transition: none; } }
