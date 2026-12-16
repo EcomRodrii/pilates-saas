@@ -1,7 +1,10 @@
 'use client';
 
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { PanelPayments } from '@/components/cobros/payments/panel-payments';
+import { puedeVerFinanzas } from '@/lib/permisos-reglas';
+import { paymentsActivo } from '@/lib/payments/estudios';
 import { CreditCard, Landmark, Plus } from 'lucide-react';
 import { cn, formatEuro } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
@@ -35,7 +38,7 @@ import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 // en «yo necesito dos cosas, quién me debe y cuánto he cobrado», y eso es la
 // línea de arriba y las dos primeras pestañas. La tercera depende de si factura
 // con Tentare: «Facturas» si sí, «Para tu gestoría» si no.
-const TABS = ['deudas', 'mes', 'cobrado', 'facturas', 'historial'] as const;
+const TABS = ['deudas', 'mes', 'cobrado', 'facturas', 'historial', 'payments'] as const;
 type TabId = (typeof TABS)[number];
 
 function tabDeLaUrl(v: string | null): TabId | null {
@@ -51,7 +54,9 @@ export default function Cobros() {
   const [remesa, setRemesa] = useState(false);
   const toast = useToast();
   const { studio, recibos, suscripciones, dataLoaded, resetDatosPilates } = useStudio();
-  const verHistorial = puedeVerAuditoriaFinanciera(useRol());
+  const rol = useRol();
+  const verHistorial = puedeVerAuditoriaFinanciera(rol);
+  const verPayments = puedeVerFinanzas(rol) && paymentsActivo(studio?.id);
   const datos = useDatosCobros();
   // Un solo canal de avisos para toda la pantalla, con el error en su color.
   const avisos: AvisosCobros = useMemo(() => ({ ok: toast.show, error: toast.showError }), [toast.show, toast.showError]);
@@ -63,6 +68,11 @@ export default function Cobros() {
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
 
+  const secciones = useRef<HTMLElement>(null);
+  useEffect(() => {
+    secciones.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }, [tab]);
+
   // Se lee de window.location y no con useSearchParams para no suspender el
   // árbol (mismo motivo que en el resto de pantallas del panel).
   useEffect(() => {
@@ -70,10 +80,10 @@ export default function Cobros() {
     const t = tabDeLaUrl(params.get('tab'));
     // `?tab=historial` no abre la pestaña a quien no puede verla.
     // eslint-disable-next-line react-hooks/set-state-in-effect -- lee la URL al entrar
-    if (t && (t !== 'historial' || verHistorial)) setTab(t);
+    if (t && (t !== 'historial' || verHistorial) && (t !== 'payments' || verPayments)) setTab(t);
     // «Emitir una factura» / «Cobrar una mensualidad» del buscador: abre «Nuevo cobro».
     if (params.get('nuevo') === 'cobro') setNuevoCobro(true);
-  }, [verHistorial]);
+  }, [verHistorial, verPayments]);
 
   // Vuelta de un pago de Stripe. SEGURIDAD: aquí no se escribe nada —el webhook
   // marca el recibo con el importe verificado contra Stripe—; solo se relee el
@@ -122,8 +132,9 @@ export default function Cobros() {
     cobrado: 'Lo que he cobrado',
     facturas: sinFacturacion ? 'Para tu gestoría' : 'Facturas',
     historial: 'Cambios del equipo',
+    payments: 'Tentare Payments',
   };
-  const tabs = TABS.filter(t => t !== 'historial' || verHistorial);
+  const tabs = TABS.filter(t => (t !== 'historial' || verHistorial) && (t !== 'payments' || verPayments));
   // Un estudio que aún no ha cobrado nada ni vendido ninguna cuota o bono: en el
   // panel nuevo, el vacío que enseña en vez de una lista, una gráfica y unas
   // próximas cuotas vacías. Solo con los datos ya cargados (si no, parpadea).
@@ -133,10 +144,10 @@ export default function Cobros() {
     // `pb-24`: lo último de la pantalla (el ⋯ de «En el banco») puede subir por encima de
     // la burbuja de ayuda del panel, que vive en la esquina de abajo.
     <div data-tour="cobros-vista" className="space-y-5 pb-24">
-      <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if (t !== 'historial' || verHistorial) setTab(t); }} /></Suspense>
+      <Suspense fallback={null}><VistaDeLaUrl nombre="tab" onValor={v => { const t = tabDeLaUrl(v) ?? 'deudas'; if ((t !== 'historial' || verHistorial) && (t !== 'payments' || verPayments)) setTab(t); }} /></Suspense>
       <PageHeader
         title="Cobros"
-        description={panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
+        description={tab === 'payments' ? 'Tus transacciones, ingresos al banco y cuenta de pagos' : panelNuevo ? 'Quién te debe, lo que has cobrado y lo que viene' : <LineaResumen datos={datos} />}
         actions={panelNuevo ? (
           <div className="flex items-center gap-2">
             {datos.estudioHaceRemesas && (
@@ -178,10 +189,10 @@ export default function Cobros() {
         )}
       />
 
-      {panelNuevo && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
+      {panelNuevo && tab !== 'payments' && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
 
       {/* `max-w-full` + scroll: en un móvil de 375 px las cuatro no caben. */}
-      <nav data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
+      <nav ref={secciones} data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
         {tabs.map(t => (
           <button
             key={t} type="button" aria-current={tab === t ? 'page' : undefined}
@@ -229,6 +240,7 @@ export default function Cobros() {
       {tab === 'facturas' && (sinFacturacion ? <ParaTuGestoria hoy={datos.hoy} avisos={avisos} /> : <PanelFacturas />)}
       {tab === 'historial' && verHistorial && studio && <HistorialDinero studioId={studio.id} />}
 
+      {tab === 'payments' && verPayments && <PanelPayments key={studio?.id} />}
       {acciones.dialogos}
       <DialogoNuevoCobro abierto={nuevoCobro} onCerrar={() => setNuevoCobro(false)} avisos={avisos} />
       {datos.estudioHaceRemesas && <DialogoRemesaSepa abierto={remesa} onCerrar={() => setRemesa(false)} />}
