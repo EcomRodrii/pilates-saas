@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { Suspense, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useLoQueOfrece } from '@/lib/student/use-lo-que-ofrece';
+import { useSesionStudent } from '@/lib/student/sesion';
+import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
 import { textoSeguidores } from '@/lib/descubrir/modelo';
 import { useSeguir } from '@/lib/student/use-seguir';
@@ -20,6 +22,9 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   const { estudio } = useEstudio();
   const href = usePortalHref();
   const nativa = useAppNativa();
+  const { socia, autenticado, isLoading } = useSesionStudent(estudio.slug);
+  // Sin ficha en este estudio, «Tu cuenta» es la de Tentare: la del estudio le pediría darse de alta.
+  const cuenta = !isLoading && autenticado && !socia && capaGlobalActiva() ? '/app/cuenta' : href('/perfil');
   const seguir = useSeguir(estudio.slug);
   // Solo si el estudio puede salir en la app (hay cifra) o ya lo sigue, para poder dejar de hacerlo.
   const seSigue = seguir.seguidores !== null || seguir.estado === true;
@@ -35,7 +40,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
             <Icono nombre="campana" tamano={20} />
             {noLeidas > 0 && <span aria-hidden className="boton-redondo__punto" />}
           </Link>
-          <Link href={href('/perfil')} aria-label="Tu cuenta" className="tap tap--icono boton-redondo"><Icono nombre="perfil" tamano={20} /></Link>
+          <Link href={cuenta} aria-label="Tu cuenta" className="tap tap--icono boton-redondo"><Icono nombre="perfil" tamano={20} /></Link>
         </span>
       </div>
       <Buscador />
