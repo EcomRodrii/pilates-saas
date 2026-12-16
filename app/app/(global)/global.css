@@ -287,3 +287,6 @@
 .gl .gl-alta__estado { display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: 50px; text-align: center; }
 .gl .gl-alta__estado h1 { margin: 6px 0 0; }
 .gl .gl-alta__estado p { margin: 0; font-size: 15px; color: #3f3e4a; }
+/* Un solo botón principal en toda la app: el mismo que `.btn` de la app del estudio (44 px, radio 8, 600). */
+.gl .gl-boton, .gl .gl-alta__pie .gl-boton, .gl .gl-pie-elegir .gl-continuar .gl-boton, .gl .gl-ubicacion .gl-boton { height: 44px; min-height: 44px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: none; }
+.gl .gl-ubicacion .gl-boton:not(.gl-claro) { bottom: calc(70px + env(safe-area-inset-bottom)); }
