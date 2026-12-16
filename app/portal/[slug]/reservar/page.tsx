@@ -278,7 +278,7 @@ export default function HorarioPage() {
               />
             )
           ) : (
-            lista.map((c, i) => {
+            lista.map((c) => {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
               const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
               const bono = bonoParaClase(data.bonos, c.tipoClaseId);

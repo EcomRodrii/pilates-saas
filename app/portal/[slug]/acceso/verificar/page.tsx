@@ -15,7 +15,6 @@ import { leerFirma, olvidarFirma } from '@/lib/student/consentimiento';
 import { errorDeRetornoOAuth } from '@/lib/student/oauth-retorno';
 import { enviarAlta } from '@/lib/student/enviar-alta';
 import { abiertaSinFicha } from '@/lib/student/sin-ficha';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { Sello } from '@/components/student/ui/Sello';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
@@ -180,9 +179,9 @@ function Verificar() {
       // termina mandándola dentro sin ficha. Se le pide lo único que falta:
       // «Tus datos». `via=codigo` (viene del código del correo) solo añade allí
       // la tira «Correo · Código · Tus datos».
-      // App nueva: se entra a mirar sin rellenar nada y la ficha se crea al reservar. Solo si a donde va
+      // Se entra a mirar sin rellenar nada y la ficha se crea al reservar. Solo si a donde va
       // se puede ver sin ficha; si no, la guardia la devolvería aquí en bucle.
-      if (res.motivo === 'sin-firma' && capaGlobalActiva()) {
+      if (res.motivo === 'sin-firma') {
         const va = destinoTrasEntrar();
         if (abiertaSinFicha(va, href())) { r.replace(va); return; }
       }

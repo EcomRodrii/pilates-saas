@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import type { Novedad } from '@/lib/descubrir/modelo';
 
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
@@ -23,7 +22,6 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
     let vivo = true;
     void (async () => {
       try {
-        if (!capaGlobalActiva()) { r.replace('/app?elegir=1'); return; }
         const { data } = await supabasePortal.auth.getSession();
         if (!data.session) { if (vivo) r.replace('/app'); return; }
         const res = await fetch('/api/app/mis-estudios?capa=1', { headers: await portalAuthHeader(), cache: 'no-store' });

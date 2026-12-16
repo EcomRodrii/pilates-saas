@@ -21,8 +21,7 @@ import { navegoDesdeFueraHaceNada } from '@/lib/nativo/navegacion-desde-fuera';
 import { BotonApple } from '@/components/nativo/BotonApple';
 import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
-import { Bienvenida } from '@/components/app-entrada/Bienvenida';
-import { capaGlobalActiva, CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
+import { CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
 import { AccesoNuevo } from '@/components/app-entrada/AccesoNuevo';
 import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
@@ -64,7 +63,7 @@ import {
 // `color`: el de su tema, para la inicial que se ve mientras llega el icono (`AvatarEstudio`).
 type Estudio = EstudioDeLaCuenta & { icono: string; color?: string | null };
 type Encontrado = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
-type Fase = 'cargando' | 'bienvenida' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
+type Fase = 'cargando' | 'puerta' | 'codigo' | 'contrasena' | 'dos-pasos' | 'elegir' | 'sin-estudios' | 'buscar' | 'error' | 'no-disponible' | 'sede';
 
 const leerUltimo = () => { try { return localStorage.getItem(CLAVE_ULTIMO_ESTUDIO); } catch { return null; } };
 const guardarUltimo = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, slug); } catch { /* modo privado */ } };
@@ -104,8 +103,8 @@ function Atras({ onClick, children }: { onClick: () => void; children: string })
   );
 }
 
-// Un estudio en el que aún no está: con la app nueva entra a mirar (la ficha se crea al reservar).
-const alEstudioNuevo = (slug: string) => `/portal/${encodeURIComponent(slug)}${capaGlobalActiva() ? '' : '/acceso/registro'}`;
+// Un estudio en el que aún no está: entra a mirar (la ficha se crea al reservar).
+const alEstudioNuevo = (slug: string) => `/portal/${encodeURIComponent(slug)}`;
 
 export default function EntradaApp() {
   const r = useRouter();
@@ -142,9 +141,6 @@ export default function EntradaApp() {
   };
 
   const trasSegundoPaso = useRef(false);
-  const [quiere, setQuiere] = useState<'registro' | 'entrar'>('entrar');
-  // El camino nuevo. Se lee en el navegador, antes de pintar nada.
-  const [capa, setCapa] = useState(false);
   // `AccesoNuevo` la pone mientras falta elegir la contraseña nueva: la sesión ya abierta no la saca de ahí.
   const retenerRef = useRef(false);
   // Si la pantalla ya no está (un aviso o un enlace se llevó a la alumna a otra
@@ -168,7 +164,7 @@ export default function EntradaApp() {
       if (app === 'error') { consulta.current = null; setFase('error'); return; }
       if (app === 'no-disponible') { consulta.current = null; setFijo({ listo: true, app: null }); setFase('no-disponible'); return; }
       setFijo({ listo: true, app });
-      const conCapa = !app && capaGlobalActiva();
+      const conCapa = !app;
       const res = await fetch(`/api/app/mis-estudios${conCapa ? '?capa=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
       if (res.status === 401) { setFase('puerta'); return; }
       const datos = (await res.json().catch(() => null)) as { estudios?: Estudio[]; nombre?: string | null; error?: string; propias?: unknown[] } | null;
@@ -248,8 +244,6 @@ export default function EntradaApp() {
       if (app === 'error') { consulta.current = null; setFase('error'); return; }
       if (app === 'no-disponible') { consulta.current = null; setFijo({ listo: true, app: null }); setFase('no-disponible'); return; }
       setFijo({ listo: true, app });
-      const conCapa = !app && capaGlobalActiva();
-      setCapa(conCapa);
       const { data } = await supabasePortal.auth.getSession();
       if (!vivo) return;
       // Quien entró a gestionar su estudio vuelve ahí, no a la entrada de clientas.
@@ -259,8 +253,7 @@ export default function EntradaApp() {
         if (gestiona) { r.replace('/app/gestion'); return; }
       }
       if (data.session) void cargarEstudios();
-      // La bienvenida sale en la app «Tentare» (no en la de un estudio, ni si ya viene a por un estudio concreto).
-      else setFase(!app && !conCapa && !param().estudio ? 'bienvenida' : 'puerta');
+      else setFase('puerta');
     })();
     const { data: escucha } = supabasePortal.auth.onAuthStateChange((evento, sesion) => {
       if (evento === 'SIGNED_IN' && sesion && vivo && !retenerRef.current) void cargarEstudios();
@@ -320,23 +313,19 @@ export default function EntradaApp() {
     // Con éxito, `onAuthStateChange` carga sus estudios.
   };
 
-  // «Salir» vuelve a la bienvenida; «Entrar con otro email», directa a escribirlo.
-  const salir = async (a: 'bienvenida' | 'puerta' = 'puerta') => {
+  const salir = async () => {
     await supabasePortal.auth.signOut({ scope: 'local' });
     try { localStorage.removeItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
     setEstudios([]); setNombre(null); setPass(''); setGlobal('');
-    setFase(fijo.app || capa ? 'puerta' : a);
+    setFase('puerta');
   };
 
   const abrirBuscador = () => {
     setAntesDeBuscar(fase); setFase('buscar');
   };
 
-  if (fase === 'puerta' && capa) return <AccesoNuevo alEntrar={() => void cargarEstudios()} retenerRef={retenerRef} />;
-
-  if (fase === 'bienvenida') {
-    return <Bienvenida onRegistro={() => { setQuiere('registro'); setFase('puerta'); }} onEntrar={() => { setQuiere('entrar'); setFase('puerta'); }} />;
-  }
+  // La app «Tentare» tiene su propia entrada; la de un estudio entra por el formulario de abajo.
+  if (fase === 'puerta' && !fijo.app) return <AccesoNuevo alEntrar={() => void cargarEstudios()} retenerRef={retenerRef} />;
 
   return (
     <main style={{ minHeight: '100dvh', background: 'var(--background)', padding: 'calc(28px + var(--safe-top, 0px)) 22px calc(28px + var(--safe-bottom, 0px))' }}>
@@ -374,7 +363,6 @@ export default function EntradaApp() {
 
         {fase === 'puerta' && (
           <form onSubmit={(e) => { e.preventDefault(); void continuar(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
-            {!fijo.app && <Atras onClick={() => { setGlobal(''); setFase('bienvenida'); }}>Volver</Atras>}
             <div>
               <h1 className="t-h1">{!fijo.app && quiere === 'registro' ? 'Crea tu cuenta' : fijo.app ? `Reserva en ${sedesDeLaApp(fijo.app) ? fijo.app.nombreApp : fijo.app.nombre}` : 'Tu bienestar empieza aquí'}</h1>
               <p className="t-meta" style={{ marginTop: 4 }}>
@@ -477,7 +465,7 @@ export default function EntradaApp() {
             slug={null}
             nombreEstudio={null}
             alTerminar={() => { trasSegundoPaso.current = true; void cargarEstudios(); }}
-            alSalir={() => salir('bienvenida')}
+            alSalir={() => salir()}
             entrarHref="/app"
           />
         )}
@@ -514,7 +502,7 @@ export default function EntradaApp() {
             <button type="button" onClick={abrirBuscador} style={{ ...enlace, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}>
               <Icono nombre="mas" tamano={16} /> Añadir otro estudio
             </button>
-            <button type="button" onClick={() => void salir('bienvenida')} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
+            <button type="button" onClick={() => void salir()} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
           </section>
         )}
 
@@ -539,14 +527,14 @@ export default function EntradaApp() {
                     <AvatarEstudio icono={s.icono} nombre={s.nombre} color={s.color} lado={48} radio={13} />
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'block', fontWeight: 800 }}>{s.nombre}</span>
-                      <span className="t-meta" style={{ display: 'block', fontSize: 12 }}>{s.suya ? 'Ya eres cliente' : capaGlobalActiva() ? 'Te das de alta al reservar' : 'Te das de alta al entrar'}</span>
+                      <span className="t-meta" style={{ display: 'block', fontSize: 12 }}>{s.suya ? 'Ya eres cliente' : 'Te das de alta al reservar'}</span>
                     </span>
                     <Icono nombre="chevron-derecha" tamano={18} />
                   </button>
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => void salir('bienvenida')} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
+            <button type="button" onClick={() => void salir()} className="btn btn--secondary" style={{ marginTop: 4 }}>Salir</button>
           </section>
         )}
 
