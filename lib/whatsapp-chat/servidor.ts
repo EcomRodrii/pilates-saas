@@ -11,6 +11,7 @@ import { uid } from '../utils.ts';
 import { cancelarReservaPublica, crearReservaPublica } from '../db/supabase-data-admin.ts';
 import { bloqueoPorSuspension } from '../billing/billing-guard.ts';
 import { bloqueoPorPreguntasAlta } from '../db/preguntas-alta-admin.ts';
+import { bloqueoPorFirmaAcuerdos } from '../db/firma-acuerdos-admin.ts';
 import {
   ids, interpretarMensaje, textos, cuandoCorto, type ClaseResumen, type Intencion, type MensajeEntrante,
   interpretarNueva, textosNueva, botonesBienvenida, anadirAConsulta, ORIGEN_CHAT, MENSAJE_CONSULTA,
@@ -160,17 +161,19 @@ async function cancelarEjecutar(c: Contexto, socia: Socia, reservaId: string) {
 }
 
 /** Las puertas que `/api/public/reserva` aplica antes de CREAR y que no viven en `crearReservaPublica`. */
-async function puedeReservarPorAqui(c: Contexto, socia: Socia): Promise<boolean> {
+async function puedeReservarPorAqui(c: Contexto, socia: Socia, sesionId: string): Promise<boolean> {
   if (await bloqueoPorSuspension(c.studioId)) return false;
   const { data: st } = await c.admin.from('studios').select('pagina_publica_oculta').eq('id', c.studioId).maybeSingle();
   // Con la página oculta no se reserva desde fuera de Tentare (decisión ya tomada para el widget): tampoco por aquí.
   if (!st || st.pagina_publica_oculta) return false;
   if (await bloqueoPorPreguntasAlta(c.studioId, socia.id, 'reservar')) return false;
+  // La firma se hace con el dedo en la app: por WhatsApp no se reserva si el estudio la exige y falta.
+  if (await bloqueoPorFirmaAcuerdos(c.studioId, socia.id, sesionId)) return false;
   return true;
 }
 
 async function reservar(c: Contexto, socia: Socia, sesionId: string) {
-  if (!(await puedeReservarPorAqui(c, socia))) { await enviarWhatsAppTexto(c.creds, c.de, textos.noSePuedeAqui(c.urlApp)); return; }
+  if (!(await puedeReservarPorAqui(c, socia, sesionId))) { await enviarWhatsAppTexto(c.creds, c.de, textos.noSePuedeAqui(c.urlApp)); return; }
   const clase = (await resumenesDeSesiones(c.admin, c.studioId, [sesionId])).get(sesionId);
   if (!clase) { await enviarWhatsAppTexto(c.creds, c.de, textos.sinClases); return; }
   const res = await crearReservaPublica({ studioId: c.studioId, sesionId, socioId: socia.id, authUserId: socia.authUserId });

@@ -32,6 +32,8 @@ export type TipoAccion =
   | 'contactar_estudio'
   /** Contestar las preguntas que el estudio pide antes de reservar. */
   | 'completar_preguntas'
+  /** Firmar los acuerdos que el estudio pide antes de reservar. */
+  | 'firmar_acuerdos'
   /** Volver a iniciar sesión. */
   | 'iniciar_sesion'
   /** Intentarlo de nuevo: solo cuando el fallo NO es una regla de negocio. */
@@ -66,6 +68,7 @@ export const ACCIONES_POR_CODIGO: Record<CodigoReserva, readonly TipoAccion[]> =
   'en-pausa': ['contactar_estudio'],
   'apertura-suave': ['contactar_estudio'],
   'faltan-preguntas': ['completar_preguntas'],
+  'falta-firma': ['firmar_acuerdos'],
   // La sesión.
   'no-autorizado': ['iniciar_sesion'],
   // El comodín: «me ha pasado algo que no sé nombrar».

@@ -73,6 +73,9 @@ export type CodigoReserva =
   // El estudio pide sus preguntas antes de reservar y le falta alguna
   // (`bloqueoPorPreguntasAlta`). La app abre las preguntas al verlo.
   | 'faltan-preguntas'
+  // El estudio pide firmar sus acuerdos antes de reservar y falta la firma
+  // (`bloqueoPorFirmaAcuerdos`). La app abre la pantalla de firma al verlo.
+  | 'falta-firma'
   | 'error';
 
 /**
@@ -86,7 +89,7 @@ const CODIGOS_DE_NEGOCIO: ReadonlySet<string> = new Set<CodigoReserva>([
   'spot-ocupado', 'spot-no-disponible', 'sesion-no-encontrada', 'no-autorizado',
   'clase-cancelada', 'clase-ya-empezada', 'fuera-ventana-minima', 'fuera-ventana-maxima',
   'sin-plan', 'bono-no-cubre', 'max-simultaneas', 'max-por-dia', 'necesita-autorizacion',
-  'impago', 'estudio-cerrado', 'apertura-suave', 'faltan-preguntas', 'en-pausa',
+  'impago', 'estudio-cerrado', 'apertura-suave', 'faltan-preguntas', 'falta-firma', 'en-pausa',
 ]);
 
 /**
@@ -250,6 +253,8 @@ function desenlaceDeRechazo(codigo: string | undefined, mensaje: string | undefi
     case 'apertura-suave':
     // Le faltan las preguntas del estudio: la app las abre sola (`avisarFaltanPreguntas`).
     case 'faltan-preguntas':
+    // Falta la firma de acuerdos: la app abre la firma sola (`avisarFaltaFirma`).
+    case 'falta-firma':
       return { state: 'error', mensaje };
     case 'sesion-no-encontrada': return { state: 'error', mensaje };
     default: return { state: 'error', mensaje };

@@ -272,6 +272,11 @@ export interface Studio {
    * antes de poder usarla (migr 20260925102844). Apagado por defecto.
    */
   preguntasAltaActivas: boolean;
+  /** Firma de acuerdos al reservar (migr 20261215120000). Apagado por defecto. */
+  firmaAcuerdosActiva: boolean;
+  /** «cada_vez»: firma en cada reserva. «una_vez»: una vez, hasta que cambie el texto. */
+  firmaAcuerdosModo: 'cada_vez' | 'una_vez';
+  firmaAcuerdosTexto: string;
   // Fase 2b (migr 20260731130000): minutos para aceptar una plaza liberada
   // de lista de espera antes de que se ofrezca a la siguiente. 0 =
   // confirmación instantánea (comportamiento clásico). tipos_clase puede

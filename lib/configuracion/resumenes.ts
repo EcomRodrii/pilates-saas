@@ -63,7 +63,7 @@ export type EstudioResumible = Partial<Pick<Studio,
   | 'nombre' | 'nif' | 'ivaPorDefecto' | 'stripeAccountId' | 'horarioSemana'
   | 'cancelacionVentanaHoras' | 'permiteListaEspera' | 'listaEsperaPlazoAceptacionMinutos'
   | 'reservaExigirPlan' | 'logoUrl' | 'visibleEnApp' | 'instructorasCreanClases'
-  | 'compraPublicaModo' | 'valoracionInicialActiva' | 'preguntasAltaActivas' | 'gmailEmail'
+  | 'compraPublicaModo' | 'valoracionInicialActiva' | 'preguntasAltaActivas' | 'firmaAcuerdosActiva' | 'firmaAcuerdosModo' | 'gmailEmail'
   | 'googleCalendarEmail' | 'zoomEmail' | 'klaviyoAccountName' | 'modoFacturacion'
 >>;
 
@@ -330,6 +330,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
         resumenCompraPublica(s.compraPublicaModo),
         // Solo encendido: «sin preguntas en su app» sería ruido en la mayoría.
         s.preguntasAltaActivas === true ? 'preguntas en su app' : null,
+        s.firmaAcuerdosActiva === true ? 'firma al reservar' : null,
         s.valoracionInicialActiva === true ? 'valoración inicial activa'
           : s.valoracionInicialActiva === false ? 'sin valoración inicial' : null,
       ]);

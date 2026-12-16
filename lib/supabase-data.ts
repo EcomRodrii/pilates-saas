@@ -5156,6 +5156,9 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('appPideValoracion' in changes) db.app_pide_valoracion = changes.appPideValoracion;
   if ('guiaPasosSaltados' in changes) db.guia_pasos_saltados = changes.guiaPasosSaltados;
   if ('preguntasAltaActivas' in changes) db.preguntas_alta_activas = changes.preguntasAltaActivas;
+  if ('firmaAcuerdosActiva' in changes) db.firma_acuerdos_activa = changes.firmaAcuerdosActiva;
+  if ('firmaAcuerdosModo' in changes) db.firma_acuerdos_modo = changes.firmaAcuerdosModo;
+  if ('firmaAcuerdosTexto' in changes) db.firma_acuerdos_texto = changes.firmaAcuerdosTexto;
   if ('listaEsperaPlazoAceptacionMinutos' in changes) db.lista_espera_plazo_aceptacion_minutos = changes.listaEsperaPlazoAceptacionMinutos;
   if ('minimoAsistentesPorClase' in changes) db.minimo_asistentes_por_clase = changes.minimoAsistentesPorClase;
   if ('penalizacionImporteEur' in changes) db.penalizacion_importe_eur = changes.penalizacionImporteEur;
@@ -5603,6 +5606,9 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     appPideValoracion: r.app_pide_valoracion ?? true,
     guiaPasosSaltados: r.guia_pasos_saltados ?? [],
     preguntasAltaActivas: r.preguntas_alta_activas ?? false,
+    firmaAcuerdosActiva: r.firma_acuerdos_activa ?? false,
+    firmaAcuerdosModo: r.firma_acuerdos_modo === 'cada_vez' ? 'cada_vez' : 'una_vez',
+    firmaAcuerdosTexto: r.firma_acuerdos_texto ?? '',
     listaEsperaPlazoAceptacionMinutos: r.lista_espera_plazo_aceptacion_minutos ?? 0,
     minimoAsistentesPorClase: r.minimo_asistentes_por_clase ?? 0,
     penalizacionImporteEur: r.penalizacion_importe_eur ?? null,
