@@ -941,6 +941,8 @@ export interface RowStudios {
   // migr 0090.
   sepa_titular: string | null;
   // migr 0107.
+  aviso_legal: string | null;
+  politica_devoluciones: string | null;
   politica_privacidad: string | null;
   // migr 0107.
   terminos_servicio: string | null;
@@ -6311,6 +6313,8 @@ export type StudiosInsert = {
   sepa_acreedor_id?: string | null | null;
   sepa_iban?: string | null | null;
   sepa_titular?: string | null | null;
+  aviso_legal?: string | null;
+  politica_devoluciones?: string | null;
   politica_privacidad?: string | null | null;
   terminos_servicio?: string | null | null;
   compra_publica_modo?: string | null | null;
@@ -6501,6 +6505,8 @@ export type StudiosUpdate = {
   sepa_acreedor_id?: string | null | null;
   sepa_iban?: string | null | null;
   sepa_titular?: string | null | null;
+  aviso_legal?: string | null;
+  politica_devoluciones?: string | null;
   politica_privacidad?: string | null | null;
   terminos_servicio?: string | null | null;
   compra_publica_modo?: string | null | null;

@@ -98,6 +98,9 @@ export interface Studio {
    * el panel diciendo una cosa y el portal otra.
    */
   normasTexto: string | null;
+  /** Textos informativos del módulo Políticas. No entran en el texto legal que se sella. */
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   email: string;
   telefono: string;
   colorPrimario: string;

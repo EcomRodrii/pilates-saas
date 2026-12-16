@@ -124,6 +124,8 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     subtituloHeroe: s.subtituloHeroe,
     tituloAcceso: s.tituloAcceso,
     normasTexto: s.normasTexto,
+    avisoLegal: s.avisoLegal ?? null,
+    politicaDevoluciones: s.politicaDevoluciones ?? null,
     muestraProgreso: s.appMuestraProgreso,
     pideValoracion: s.appPideValoracion,
     tema: {},

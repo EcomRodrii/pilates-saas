@@ -603,4 +603,14 @@ for (const movil of [false, true])
     await ventana.getByRole("button", { name: "Guardar" }).click();
     await expect.poll(() => escrituras.length).toBe(1);
     expect(escrituras[0]).toContain("Condiciones de prueba de mi estudio.");
+    await expect(ventana).toBeHidden();
+    await page.getByRole("button", { name: /^Aviso legal/ }).click();
+    await ventana
+      .getByRole("textbox", { name: "Aviso legal" })
+      .fill("Titular: Studio Carmen.");
+    await ventana.getByRole("button", { name: "Guardar" }).click();
+    await expect.poll(() => escrituras.length).toBe(2);
+    expect(JSON.parse(escrituras[1])).toEqual({
+      aviso_legal: "Titular: Studio Carmen.",
+    });
   });

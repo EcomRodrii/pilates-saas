@@ -48,6 +48,8 @@ export interface StudioConfig {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea. `null`/ausente = la app no pinta la sección. */
   normasTexto?: string | null;
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   /** «Tu progreso esta semana» en Inicio. Ausente = sale (lo de siempre). */
   muestraProgreso?: boolean;
   /** La app pide valorar la última clase (Inicio y reserva). Ausente = se pide. */

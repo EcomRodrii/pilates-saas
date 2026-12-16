@@ -2,7 +2,7 @@
 
 import { useState, type ElementType } from 'react';
 import Link from 'next/link';
-import { CalendarX2, ChevronRight, Contact, Lock, Pencil, RotateCcw, ScrollText } from 'lucide-react';
+import { CalendarX2, ChevronRight, Contact, Landmark, Lock, Pencil, RotateCcw, ScrollText, Undo2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -25,6 +25,13 @@ const TEXTOS: { campo: Campo; titulo: string; Icono: ElementType; porDefecto: ty
   { campo: 'terminosServicio', titulo: 'Términos del servicio', Icono: ScrollText, porDefecto: terminosServicioPorDefecto },
 ];
 
+// Informativos: se leen en la app (Ayuda), no se aceptan ni entran en el texto que se sella.
+type Libre = 'politicaDevoluciones' | 'avisoLegal';
+const LIBRES: { campo: Libre; titulo: string; Icono: ElementType }[] = [
+  { campo: 'politicaDevoluciones', titulo: 'Política de devoluciones y reembolsos', Icono: Undo2 },
+  { campo: 'avisoLegal', titulo: 'Aviso legal', Icono: Landmark },
+];
+
 const TARJETA = 'rounded-2xl border border-border bg-card shadow-xs';
 const FILA = 'flex min-h-14 w-full flex-wrap items-center gap-3 px-5 py-2 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50';
 const PILDORA = 'inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-40';
@@ -32,7 +39,7 @@ const ETIQUETA = 'rounded-lg px-2 py-0.5 text-xs font-medium';
 
 export default function PoliticasPage() {
   const rol = useRol();
-  const { studio, dataLoaded, tiposClase, textosLegalesPropios, studioConfig, updateStudioConfig } = useStudio();
+  const { studio, dataLoaded, updateStudio, tiposClase, textosLegalesPropios, studioConfig, updateStudioConfig } = useStudio();
   const { message, variant, show, dismiss } = useToast();
   const [abierta, setAbierta] = useState<Campo | null>(null);
   const [auto, setAuto] = useState(true);
@@ -40,6 +47,7 @@ export default function PoliticasPage() {
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
+  const [libre, setLibre] = useState<Libre | null>(null);
 
   if (!studio || !dataLoaded || !textosLegalesPropios) return <><MenuConfiguracionFuera /><p role="status" className="p-6 text-sm text-muted-foreground">Cargando…</p></>;
   if (rol !== 'PROPIETARIO') return <p className="p-6 text-sm text-muted-foreground">Esta parte la gestiona la propietaria.</p>;
@@ -64,6 +72,18 @@ export default function PoliticasPage() {
     setGuardando(false);
     if (!r.ok) { setError(r.error); return; }
     setAbierta(null);
+    show('Política guardada');
+  }
+
+  const docLibre = LIBRES.find(t => t.campo === libre);
+  async function guardarLibre() {
+    if (!libre) return;
+    setGuardando(true);
+    setError(null);
+    const r = await updateStudio({ [libre]: texto.trim() || null });
+    setGuardando(false);
+    if (!r.ok) { setError(r.error); return; }
+    setLibre(null);
     show('Política guardada');
   }
 
@@ -119,6 +139,19 @@ export default function PoliticasPage() {
             <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
           </Link>
         </div>
+        <p className="mt-6 text-sm text-muted-foreground">Estas dos se muestran en tu app, en Ayuda, solo si las escribes</p>
+        <div className={`${TARJETA} mt-3 divide-y divide-border overflow-hidden`}>
+          {LIBRES.map(({ campo, titulo, Icono }) => (
+            <button key={campo} type="button" className={FILA} onClick={() => { setTexto(studio[campo] ?? ''); setError(null); setLibre(campo); }}>
+              <Icono size={18} className="text-muted-foreground" aria-hidden />
+              <span className="min-w-0 flex-1">{titulo}</span>
+              {studio[campo]?.trim()
+                ? <span className={`${ETIQUETA} bg-success/15 text-success`}>Publicado</span>
+                : <span className={`${ETIQUETA} bg-muted text-muted-foreground`}>Sin escribir</span>}
+              <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+            </button>
+          ))}
+        </div>
         <p className="mt-4 text-sm text-muted-foreground">Las políticas automatizadas no son asesoramiento legal. Eres responsable de que sean correctas y cumplan la ley.</p>
       </section>
 
@@ -154,6 +187,23 @@ export default function PoliticasPage() {
           <div className="flex justify-end gap-2">
             <button type="button" className={`${PILDORA} border border-border shadow-xs hover:bg-muted`} disabled={guardando} onClick={() => setAbierta(null)}>Cancelar</button>
             <button type="button" className={`${PILDORA} bg-foreground text-background hover:bg-foreground/85`} disabled={!cambiado || guardando} onClick={() => (hayPenalizacionConfigurada(studio, tiposClase) ? setConfirmar(true) : void guardar())}>Guardar</button>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!libre} onOpenChange={o => { if (!o && !guardando) setLibre(null); }}>
+        <DialogContent className="max-w-[calc(100%-2rem)] gap-4 rounded-3xl p-6 sm:max-w-[775px]">
+          <DialogHeader><DialogTitle className="text-lg font-semibold">{docLibre?.titulo}</DialogTitle></DialogHeader>
+          <textarea
+            aria-label={docLibre?.titulo}
+            rows={13}
+            value={texto}
+            onChange={e => setTexto(e.target.value)}
+            className="w-full resize-none rounded-xl border border-input p-4 text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:text-sm"
+          />
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="flex justify-end gap-2">
+            <button type="button" className={`${PILDORA} border border-border shadow-xs hover:bg-muted`} disabled={guardando} onClick={() => setLibre(null)}>Cancelar</button>
+            <button type="button" className={`${PILDORA} bg-foreground text-background hover:bg-foreground/85`} disabled={guardando || !libre || texto.trim() === (studio[libre] ?? '').trim()} onClick={() => void guardarLibre()}>Guardar</button>
           </div>
         </DialogContent>
       </Dialog>
