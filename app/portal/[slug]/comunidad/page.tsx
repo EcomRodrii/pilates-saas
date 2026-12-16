@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { Suspense, useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
@@ -19,6 +20,10 @@ import { useEnMarcoSoloMirar } from '@/lib/student/vista-previa-panel';
 // cada socia (audiencia del post) — aquí no se filtra nada.
 
 export default function ComunidadPage() {
+  return <Suspense fallback={null}><Comunidad /></Suspense>;
+}
+
+function Comunidad() {
   const { estudio } = useEstudio();
   // En el marco de «solo mirar» del alta (sin sesión de alumna) el tablón no se
   // puede leer: se dice qué es esta pantalla, sin un error que no lo es.
@@ -34,7 +39,8 @@ export default function ComunidadPage() {
   }, [estudio.id]);
   const { data, estado, reintentar } = useAsync(cargar);
 
-  const posts = [...(data ?? []), ...mas];
+  const soloEventos = useSearchParams().get('ver') === 'eventos';
+  const posts = [...(data ?? []), ...mas].filter((p) => !soloEventos || p.tipo === 'EVENTO');
   const puedeCargarMas = hayMas && (data?.length ?? 0) >= LIMITE_TABLON;
 
   const cargarMas = async () => {

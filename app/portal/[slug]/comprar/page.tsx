@@ -46,10 +46,15 @@ function Comprar() {
   // `?para=<clase>` (P01): se llega desde una clase que no tiene con qué pagar. La tienda enseña solo lo que la cubre
   // y, cuando el servidor confirma la compra, ofrece volver a reservarla. «Ver todo el catálogo» quita el filtro sin
   // tocar la URL (cambiar solo la query de la misma ruta con el router deja la vieja pegada en producción).
-  const para = useSearchParams().get('para');
+  const sp = useSearchParams();
+  const para = sp.get('para');
+  const ver = sp.get('ver');
   const [verTodo, setVerTodo] = useState(false);
   const nueva = useCapaNueva();
-  const [soloFamilia, setSoloFamilia] = useState<string | null>(null);
+  // La pestaña (`?ver=`) manda hasta que ella toque un chip; al cambiar de pestaña vuelve a mandar.
+  const [chip, setChip] = useState<{ de: string | null; f: string | null } | null>(null);
+  const soloFamilia = chip && chip.de === ver ? chip.f : ver;
+  const setSoloFamilia = (f: string | null) => setChip({ de: ver, f });
 
   const router = useRouter();
   const { socia } = useSesionStudent(estudio.slug);
