@@ -1,7 +1,7 @@
-import type { NombreIcono } from '@/components/student/ui/Icono';
+import type { NombreSeccion } from '@/components/student/ui/IconoSeccion';
 
 // Las secciones de la cabecera del estudio (diseño nuevo de la app). Puro: lo comparten la cabecera y el marco.
-export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreIcono }> = [
+export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreSeccion }> = [
   { ruta: '', label: 'Inicio', icono: 'seccion-inicio' },
   { ruta: '/reservar', label: 'Clases', icono: 'seccion-clases' },
   { ruta: '/bonos', label: 'Bonos', icono: 'seccion-bonos' },
@@ -13,16 +13,16 @@ export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: Nombr
 export interface LoQueOfrece { citas?: boolean; eventos?: boolean; productos?: boolean; regalo?: boolean }
 
 const PESTANA_ON_DEMAND = { ruta: '/ondemand', label: 'On Demand', icono: 'seccion-video' } as const;
-export function pestanasDelEstudio(ondemand: boolean, o: LoQueOfrece = {}): Array<{ ruta: string; label: string; icono: NombreIcono }> {
+export function pestanasDelEstudio(ondemand: boolean, o: LoQueOfrece = {}): Array<{ ruta: string; label: string; icono: NombreSeccion }> {
   const [inicio, clases, bonos, comunidad] = PESTANAS_ESTUDIO;
   return [
     inicio, clases,
-    ...(o.citas ? [{ ruta: '/comprar?ver=servicio', label: 'Citas', icono: 'seccion-citas' as NombreIcono }] : []),
-    ...(o.eventos ? [{ ruta: '/comunidad?ver=eventos', label: 'Eventos', icono: 'seccion-eventos' as NombreIcono }] : []),
+    ...(o.citas ? [{ ruta: '/comprar?ver=servicio', label: 'Citas', icono: 'seccion-citas' as NombreSeccion }] : []),
+    ...(o.eventos ? [{ ruta: '/comunidad?ver=eventos', label: 'Eventos', icono: 'seccion-eventos' as NombreSeccion }] : []),
     ...(ondemand ? [PESTANA_ON_DEMAND] : []),
     bonos,
-    ...(o.productos ? [{ ruta: '/comprar?ver=producto', label: 'Productos', icono: 'seccion-productos' as NombreIcono }] : []),
-    ...(o.regalo ? [{ ruta: '/regalo', label: 'Tarjeta regalo', icono: 'seccion-regalo' as NombreIcono }] : []),
+    ...(o.productos ? [{ ruta: '/comprar?ver=producto', label: 'Productos', icono: 'seccion-productos' as NombreSeccion }] : []),
+    ...(o.regalo ? [{ ruta: '/regalo', label: 'Tarjeta regalo', icono: 'seccion-regalo' as NombreSeccion }] : []),
     comunidad,
   ];
 }

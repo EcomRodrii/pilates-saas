@@ -16,6 +16,7 @@ import { TRANSICION_PESTANA } from '@/lib/student/transiciones';
 import { MarcaEstudio } from './StudioHeader';
 import { pestanasDelEstudio, repartirPestanas } from '@/lib/student/pestanas-estudio';
 import { Sheet } from '@/components/student/ui/Sheet';
+import { IconoSeccion } from '@/components/student/ui/IconoSeccion';
 
 // El estudio por dentro, como lo aprobó el fundador (8-dic-2026, la estructura de Momence): quién es el estudio,
 // «Mensaje» y su QR, y las secciones arriba (`lib/student/pestanas-estudio.ts`). Sin barra abajo: reservas y cuenta se abren desde Inicio.
@@ -42,7 +43,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         ) : null}
         <Buscador />
         <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" aria-label={'Más opciones' + (noLeidas ? `, ${noLeidas} avisos sin leer` : '')} className="tap tap--icono boton-redondo">
-          <Icono nombre="info" tamano={22} />
+          <IconoSeccion nombre="info" tamano={22} grosor={1.5} />
           {noLeidas > 0 && <span aria-hidden className="boton-redondo__punto" />}
         </button>
       </div>
@@ -65,7 +66,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         <p className="info-estudio__nombre">{estudio.nombre}</p>
         {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
-        {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><Icono nombre={p.icono} tamano={21} /><span>{p.label}</span></Link>)}
+        {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={21} grosor={1.5} /><span>{p.label}</span></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={21} /><span>Tu cuenta</span></Link>
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={21} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}</Link>
         {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={21} /><span>Tu QR de acceso</span></Link>}
@@ -103,7 +104,7 @@ function Pestanas() {
       {pestanas.map((p) => (
         <Link key={p.label} href={href(p.ruta)} scroll={false} transitionTypes={TRANSICION_PESTANA} // La tienda es la sección de bonos.
           aria-current={p.ruta === exacta || (!exacta && p.ruta === '/bonos' && path === href('/comprar')) ? 'page' : undefined}>
-          <Icono nombre={p.icono} tamano={23} grosor={1.7} />
+          <IconoSeccion nombre={p.icono} />
           <span>{p.label}</span>
         </Link>
       ))}
