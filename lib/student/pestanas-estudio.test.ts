@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hayEventosPorVenir, pestanasDelEstudio } from './pestanas-estudio.ts';
+import { hayEventosPorVenir, pestanasDelEstudio, repartirPestanas } from './pestanas-estudio.ts';
 
 test('sin On Demand, las cuatro de siempre', () => {
   assert.deepEqual(pestanasDelEstudio(false).map((p) => p.label), ['Inicio', 'Clases', 'Bonos', 'Comunidad']);
@@ -22,4 +22,12 @@ test('un evento pasado o una publicación normal no encienden Eventos', () => {
   const ahora = Date.parse('2026-12-16T10:00:00Z');
   assert.equal(hayEventosPorVenir([{ tipo: 'TEXTO', eventoFecha: null }, { tipo: 'EVENTO', eventoFecha: '2026-12-01T10:00:00Z' }], ahora), false);
   assert.equal(hayEventosPorVenir([{ tipo: 'EVENTO', eventoFecha: '2026-12-20T10:00:00Z' }], ahora), true);
+});
+
+test('arriba caben seis; el resto se reparte aparte sin cambiar el orden ni perder ninguna', () => {
+  const todas = pestanasDelEstudio(true, { citas: true, eventos: true, productos: true, regalo: true });
+  const { visibles, resto } = repartirPestanas(todas);
+  assert.deepEqual(visibles.map((p) => p.label), ['Inicio', 'Clases', 'Citas', 'On Demand', 'Bonos', 'Comunidad']);
+  assert.deepEqual(resto.map((p) => p.label), ['Eventos', 'Productos', 'Tarjeta regalo']);
+  assert.deepEqual(repartirPestanas(pestanasDelEstudio(false)).resto, []);
 });
