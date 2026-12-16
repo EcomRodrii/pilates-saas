@@ -629,6 +629,23 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                         <p className="mt-2 text-xs text-muted-foreground max-w-[420px]">
                           Cuenta el mes natural, del 1 al último día. Las clases de más no las puede pagar con una recuperación.
                         </p>
+                        <fieldset className="mt-4 max-w-[420px]">
+                          <legend className="text-sm font-medium text-foreground">Si tiene clase fija y el mes trae cinco semanas</legend>
+                          {([
+                            [false, 'Viene todas las semanas', 'Se le reserva también la quinta, aunque pase del máximo.'],
+                            [true, 'Se para en su máximo', 'Se le reservan las primeras del mes hasta llegar al máximo. Se aplica a lo que se le reserve desde que lo actives.'],
+                          ] as const).map(([valor, titulo, ayuda]) => (
+                            <label key={titulo} className="mt-2 flex items-start gap-2.5 cursor-pointer">
+                              <input type="radio" name={`${uid}-quinta`} className="mt-1"
+                                checked={form.plazaFijaRespetaLimiteMensual === valor}
+                                onChange={() => set('plazaFijaRespetaLimiteMensual', valor)} />
+                              <span>
+                                <span className="block text-sm text-foreground">{titulo}</span>
+                                <span className="block text-xs text-muted-foreground">{ayuda}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
                       </div>
                     )}
                   </div>

@@ -486,6 +486,8 @@ export interface RowPlanesTarifa {
   limite_mensual: number | null;
   // migr 20261216230000.
   cancelacion_tardia_gasta_clase: boolean | null;
+  // migr 20261216233000.
+  plaza_fija_respeta_limite_mensual: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -5690,6 +5692,7 @@ export type PlanesTarifaInsert = {
   archivado_en?: string | null | null;
   limite_mensual?: number | null | null;
   cancelacion_tardia_gasta_clase?: boolean | null | null;
+  plaza_fija_respeta_limite_mensual?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5713,6 +5716,7 @@ export type PlanesTarifaUpdate = {
   archivado_en?: string | null | null;
   limite_mensual?: number | null | null;
   cancelacion_tardia_gasta_clase?: boolean | null | null;
+  plaza_fija_respeta_limite_mensual?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {

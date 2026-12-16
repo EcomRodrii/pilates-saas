@@ -62,7 +62,7 @@ test('los espacios se limpian y una descripción vacía es null, no ""', () => {
 test('editar y volver a guardar sin tocar nada no cambia el plan', () => {
   const guardado = {
     id: 'plan-1', studioId: 's-1', nombre: 'Bono 10 clases', descripcion: 'Diez sesiones',
-    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null, limiteMensual: null, cancelacionTardiaGastaClase: false,
+    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null, limiteMensual: null, cancelacionTardiaGastaClase: false, plazaFijaRespetaLimiteMensual: false,
     tiposClaseIds: ['tc-1'], activo: true, ofertaHasta: null,
     periodicidadMeses: 1, matricula: 0,
     // Como `ofertaHasta`: se emiten siempre (es lo que permite APAGAR la
@@ -521,4 +521,11 @@ test('«si cancela fuera de plazo, pierde la clase» solo se guarda en una cuota
   assert.equal(formularioAPlan(form({ ...conAjuste, tipo: 'MENSUAL' })).cancelacionTardiaGastaClase, true);
   assert.equal(formularioAPlan(form({ ...conAjuste, tipo: 'BONO' })).cancelacionTardiaGastaClase, false);
   assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60' })).cancelacionTardiaGastaClase, false);
+});
+
+test('«su clase fija se para al llegar al máximo» solo se guarda en una cuota mensual con máximo al mes', () => {
+  const base = { nombre: 'X', precio: '60', plazaFijaRespetaLimiteMensual: true };
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'MENSUAL', limiteMensual: '4' })).plazaFijaRespetaLimiteMensual, true);
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'MENSUAL' })).plazaFijaRespetaLimiteMensual, false);
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'BONO', limiteMensual: '4' })).plazaFijaRespetaLimiteMensual, false);
 });

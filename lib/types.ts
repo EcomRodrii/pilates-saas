@@ -790,6 +790,8 @@ export interface PlanTarifa {
   limiteMensual?: number | null;
   // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
   cancelacionTardiaGastaClase?: boolean;
+  // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
+  plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.
