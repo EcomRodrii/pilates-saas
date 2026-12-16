@@ -20,6 +20,8 @@ import { idsEstudios } from './estudios.ts';
 import { repartirVencidas } from '@/lib/billing/baja-al-vencer';
 import { puedeArmarReintento, type ReciboParaCobrar } from '@/lib/billing/cobro-permitido';
 import { primerDiaDeCobro, renovacionAdoptable, tipoPlanEmbebido } from '@/lib/billing/renovacion-adoptable';
+import { soloDebeElAlta, type ReciboVivoDeCuota } from '@/lib/billing/renovacion-con-alta-pendiente';
+import { renovacionConAltaPendienteEncendida } from '@/lib/interruptor-por-estudio';
 import { debeAvisarSubidaPrecio } from '@/lib/billing/aviso-subida-precio';
 import { PREFIJO_RECIBO_PRORRATEO, PREFIJO_RECIBO_CAMBIO_PLAN, PREFIJO_RECIBO_ALINEACION, MARCA_CONCEPTO_PARCIAL } from '@/lib/billing/prorrateo';
 import { emitirRenovacionSinTarjeta } from '@/lib/notifications/emit';
@@ -181,6 +183,21 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
   if (bajaErr) throw new Error(bajaErr.message);
   const cuotaPorId = new Map((cuotas ?? []).map(s => [s.id as string, s]));
   const hoy = nowISO.slice(0, 10);
+  // Con `RENOVACION_CON_ALTA_PENDIENTE`, la renovación de una cuota que aún debe su
+  // recibo de alta la cobra el estudio: tampoco se le arma después (p. ej. si la
+  // alumna guarda una tarjeta). Sin el interruptor no se lee ni cambia nada.
+  const cuotasQueDebenElAlta = new Set<string>();
+  if (renovacionConAltaPendienteEncendida(studioId)) {
+    const { data: altas, error: altaErr } = await admin.from('recibos')
+      .select('suscripcion_id')
+      .eq('studio_id', studioId)
+      // Mientras el alta siga sin cobrarse del todo: pendiente, en el banco o fallida.
+      .in('estado', ['PENDIENTE', 'EN_CURSO', 'FALLIDO'])
+      .eq('es_renovacion', false)
+      .in('suscripcion_id', idsSuscripcion);
+    if (altaErr) throw new Error(altaErr.message);
+    for (const a of altas ?? []) cuotasQueDebenElAlta.add(a.suscripcion_id as string);
+  }
   // Cuándo se cobra cada uno: ya (`nowISO`), o el día siguiente al vencimiento de su
   // cuota. Revisión del 5-oct (#12): una cuota aún sin vencer, con método de cobro, se
   // quedaba SIN reintento hasta su día, y mientras tanto la app de la alumna y la
@@ -191,6 +208,7 @@ async function adoptarRecibosCliente(studioId: string, nowISO: string, conMetodo
   const cuandoPorRecibo = new Map<string, string>();
   for (const r of candidatos ?? []) {
     if (!conMetodoCobro.has(r.socio_id as string)) continue;
+    if (cuotasQueDebenElAlta.has(r.suscripcion_id as string)) continue;
     const cuota = cuotaPorId.get(r.suscripcion_id as string);
     if (!cuota || cuota.baja_al_vencer === true) continue;
     if (!puedeArmarReintento(
@@ -326,12 +344,17 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
   // o creado a mano.
   const { data: pendientes, error: penErr } = await admin
     .from('recibos')
-    .select('suscripcion_id')
+    .select('suscripcion_id, estado, es_renovacion, fecha_vencimiento')
     .eq('studio_id', studioId)
     .in('estado', ['PENDIENTE', 'EN_CURSO'])
     .in('suscripcion_id', vencidas.map(s => s.id as string));
   if (penErr) throw new Error(penErr.message);
-  const conRecibo = new Set((pendientes ?? []).map(r => r.suscripcion_id as string));
+  const vivosPorCuota = new Map<string, ReciboVivoDeCuota[]>();
+  for (const r of pendientes ?? []) {
+    const lista = vivosPorCuota.get(r.suscripcion_id as string) ?? [];
+    lista.push({ estado: r.estado as string, esRenovacion: r.es_renovacion as boolean | null, fechaVencimiento: r.fecha_vencimiento as string | null });
+    vivosPorCuota.set(r.suscripcion_id as string, lista);
+  }
 
   // Modo B (alinear al día 1 cobrando la parte proporcional). Con él apagado —lo
   // normal— `decidirRenovacion` devuelve siempre `normal` y esto no cambia nada.
@@ -351,7 +374,12 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
   let extendidas = 0;
   const hoyMadrid = hoyEnEstudio(new Date(nowISO));
   for (const sus of vencidas) {
-    if (conRecibo.has(sus.id as string)) continue;
+    // Con un recibo vivo no se crea otro, salvo (solo con el interruptor del estudio)
+    // que lo único que deba sea el recibo con el que se le asignó la cuota.
+    const vivos = vivosPorCuota.get(sus.id as string);
+    const debeElAlta = !!vivos && renovacionConAltaPendienteEncendida(studioId) && !ajustes.proporcional
+      && soloDebeElAlta(vivos, (sus.fecha_fin as string | null) ?? null);
+    if (vivos && !debeElAlta) continue;
     const plan = planById.get(sus.plan_id as string)!;
     const decision = decidirRenovacion({
       modoProporcional: ajustes.proporcional,
@@ -375,7 +403,8 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
     const id = parcial ? parcial.reciboId : `rec-renov-${sus.id}-${hoy.slice(0, 7)}`;
     // Sin tarjeta/SEPA guardados no hay a quién cobrarle off-session — se
     // crea el recibo igual (para /cobros), pero sin entrar al dunning.
-    const proximoReintento = conMetodoCobro.has(sus.socio_id as string) ? nowISO : null;
+    // Debiendo aún el alta, ni se cobra sola ni se le avisa: lo decide el estudio.
+    const proximoReintento = !debeElAlta && conMetodoCobro.has(sus.socio_id as string) ? nowISO : null;
     const { error: insErr } = await admin.from('recibos').insert({
       id, studio_id: studioId, socio_id: sus.socio_id, suscripcion_id: sus.id,
       concepto: parcial ? parcial.concepto : `Renovación ${plan.nombre}`,
@@ -394,7 +423,7 @@ async function generarRecibosRenovacion(studioId: string, nowISO: string, conMet
     // Sin tarjeta ni SEPA nadie la va a cobrar sola: se le dice a ella, una vez por
     // recibo (dedupKey en el aviso), con dónde pagarla. Antes el recibo se quedaba
     // pendiente sin que nadie se enterase. Al estudio se lo cuenta su bandeja.
-    if (proximoReintento === null) await emitirRenovacionSinTarjeta(admin, { studioId, reciboId: id });
+    if (proximoReintento === null && !debeElAlta) await emitirRenovacionSinTarjeta(admin, { studioId, reciboId: id });
   }
   return { creados, extendidas };
 }
