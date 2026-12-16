@@ -224,3 +224,8 @@
 @media (prefers-reduced-motion: reduce) {
   .gl li.gl-elegible, .gl .gl-marcar svg, .gl .gl-contados, .gl .gl-velo, .gl .gl-hoja { animation: none !important; transition: none !important; }
 }
+
+.gl .gl-acepto { margin: 16px 4px 0; font-size: 12px; line-height: 1.5; text-align: center; color: var(--muted-foreground); }
+.gl .gl-acepto button { padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; }
+.gl .gl-continuar .gl-boton { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gl .gl-continuar .gl-acepto + .gl-continuar, .gl .gl-acepto + .gl-continuar { margin-top: 8px; }
