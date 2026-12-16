@@ -494,6 +494,12 @@ async function elegirConGuardado(page: Page, suyos: typeof DATOS.estudios, respu
 test('elegir: sin pulsar Continuar no se da de alta; al pulsarlo, una ficha con su aceptación', async ({ page }) => {
   const altas = await elegirConGuardado(page, [], () => 200);
   await captura(page, 'elegir-guardado');
+  // Toda la tarjeta marca y desmarca.
+  await page.locator('[data-resultado="nucleo-reformer"]').click({ force: true });
+  await expect(page.getByRole('button', { name: 'Seguir Núcleo Reformer' })).toHaveAttribute('aria-pressed', 'true');
+  await captura(page, 'elegir-dos');
+  await page.getByRole('button', { name: 'Seguir Núcleo Reformer' }).click();
+  await expect(page.getByRole('button', { name: 'Seguir Núcleo Reformer' })).toHaveAttribute('aria-pressed', 'false');
   await page.getByRole('button', { name: 'sus condiciones y su política de privacidad' }).click();
   await page.getByRole('dialog').getByText('Alba Pilates').click();
   await expect(page.getByRole('dialog')).toContainText('Condiciones de Alba');
@@ -501,6 +507,9 @@ test('elegir: sin pulsar Continuar no se da de alta; al pulsarlo, una ficha con 
   await page.getByRole('button', { name: 'Cerrar' }).click();
   expect(altas).toEqual([]);
   await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('¡Ya está!')).toBeVisible();
+  await page.waitForTimeout(1050);
+  await captura(page, 'elegir-correcto');
   await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
   expect(altas).toHaveLength(1);
   expect(altas[0]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba', aceptacion: { firma: 'Lucía Prueba' } });
