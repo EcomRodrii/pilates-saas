@@ -559,3 +559,29 @@ test('cuenta nueva: nombre y apellidos, se guardan juntos y sale la bienvenida',
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
 });
+
+test('sesión caducada y sin red para renovarla: ofrece reintentar, no pide el correo otra vez', async ({ page }) => {
+  test.setTimeout(240_000);
+  await montar(page, () => ({ status: 200, body: DATOS }));
+  await page.addInitScript(([token, usuario]) => {
+    if (sessionStorage.getItem('e2e-caducada')) return;
+    sessionStorage.setItem('e2e-caducada', '1');
+    localStorage.setItem('sb-portal-auth', JSON.stringify({ access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 1000, expires_in: 3600, user: usuario }));
+  }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
+  let hayRed = false;
+  await page.route('**/auth/v1/token*', (r) => {
+    if (!hayRed) return r.abort('internetdisconnected');
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    return r.fulfill(json({ access_token: tokenDeSesion('auth-lucia'), refresh_token: 'e2e-refresh-2', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user: USUARIO }));
+  });
+  await page.goto('/app');
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('bienvenida')).toHaveCount(0);
+  hayRed = true;
+  // auth-js no vuelve a intentarlo en el acto tras un fallo: se pulsa como lo haría ella, hasta que entra.
+  await expect(async () => {
+    const boton = page.getByRole('button', { name: 'Reintentar' });
+    if (await boton.isVisible()) await boton.click();
+    await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 5_000 });
+  }).toPass({ timeout: 100_000 });
+});

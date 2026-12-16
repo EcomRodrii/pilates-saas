@@ -169,6 +169,8 @@ export default function EntradaApp() {
       if (app === 'no-disponible') { consulta.current = null; setFijo({ listo: true, app: null }); setFase('no-disponible'); return; }
       setFijo({ listo: true, app });
       const conCapa = !app && capaGlobalActiva();
+      // Sin red para renovar el token, la petición saldría sin sesión y su 401 la mandaría a entrar otra vez.
+      if ((await supabasePortal.auth.getSession()).error?.name === 'AuthRetryableFetchError') { setFase('error'); return; }
       const res = await fetch(`/api/app/mis-estudios${conCapa ? '?capa=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
       if (res.status === 401) { setFase('puerta'); return; }
       const datos = (await res.json().catch(() => null)) as { estudios?: Estudio[]; nombre?: string | null; error?: string; propias?: unknown[] } | null;
@@ -253,8 +255,10 @@ export default function EntradaApp() {
       setFijo({ listo: true, app });
       const conCapa = !app && capaGlobalActiva();
       setCapa(conCapa);
-      const { data } = await supabasePortal.auth.getSession();
+      const { data, error: sinSesion } = await supabasePortal.auth.getSession();
       if (!vivo) return;
+      // La sesión sigue guardada, solo que no se ha podido renovar: es la conexión, no hay que pedirle el correo.
+      if (!data.session && sinSesion?.name === 'AuthRetryableFetchError') { setFase('error'); return; }
       // Quien entró a gestionar su estudio vuelve ahí, no a la entrada de clientas.
       if (!data.session && !app && esAppNativa() && !param().estudio && !navegoDesdeFueraHaceNada()) {
         let gestiona = false;

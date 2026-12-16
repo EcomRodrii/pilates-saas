@@ -242,3 +242,40 @@
 .student-app .tarjeta-clase__nombre,
 .student-app .ficha__fila > span,
 .student-app .fila-instructora { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+/* Cabecera del estudio como la referencia (16-dic-2026): buscador rectangular con el nombre y una «i». */
+.student-app[data-capa='nueva'] .buscador-estudio { border-radius: 10px; }
+.student-app[data-capa='nueva'] .buscador-estudio input { text-overflow: ellipsis; }
+.student-app[data-capa='nueva'] .info-estudio { display: flex; flex-direction: column; gap: 6px; padding: 4px 18px calc(18px + var(--safe-bottom, 0px)); }
+.student-app[data-capa='nueva'] .info-estudio__nombre { margin: 0 0 6px; font-weight: 600; font-size: var(--t-h3); text-align: center; }
+.student-app[data-capa='nueva'] .info-estudio .cabecera-estudio__seguidores { text-align: center; }
+.student-app[data-capa='nueva'] .info-estudio .fila-toque { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--foreground); }
+.student-app[data-capa='nueva'] .info-estudio .fila-toque span { flex: 1; }
+.student-app[data-capa='nueva'] .info-estudio .boton-gris { justify-content: center; gap: 8px; min-height: 44px; }
+
+/* Secciones y tarjeta vacía, medidas sobre la captura de referencia (16-dic-2026). */
+.student-app[data-capa='nueva'] .pestanas-estudio { justify-content: space-between; gap: 2px; padding: 6px 10px 0; }
+.student-app[data-capa='nueva'] .pestanas-estudio a { flex: 1 0 auto; min-width: 0; gap: 5px; padding: 4px 3px 10px; border-bottom-width: 2.5px; color: #55535f; font-size: calc(11.5px * var(--escala-texto, 1)); font-weight: 400; letter-spacing: -.01em; }
+.student-app[data-capa='nueva'] .pestanas-estudio a[aria-current='page'] { color: var(--accent); }
+.student-app[data-capa='nueva'] .tarjeta-vacia { align-items: stretch; gap: 0; padding: 36px 15px 34px; border-radius: 12px; box-shadow: none; border: 0; }
+.student-app[data-capa='nueva'] .tarjeta-vacia .tarjeta-vacia__icono { display: none; }
+.student-app[data-capa='nueva'] .tarjeta-vacia p { font-size: calc(19px * var(--escala-texto, 1)); line-height: 1.3; font-weight: 500; color: #2d2c33; }
+.student-app[data-capa='nueva'] .tarjeta-vacia > span:not(.tarjeta-vacia__icono) { margin: 17px 14px 20px; font-size: calc(15px * var(--escala-texto, 1)); line-height: 1.42; color: #5b5868; }
+.student-app[data-capa='nueva'] .tarjeta-vacia .btn { min-height: 44px; border-radius: 8px; box-shadow: none; font-weight: 500; }
+/* El aire de la cabecera, como en la captura: entre buscador y logo, y entre secciones y contenido. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba { padding-bottom: 12px; }
+.student-app[data-capa='nueva'] .buscador-estudio { border-color: #f0f0f3; box-shadow: 0 1px 6px rgba(0, 0, 0, .05); }
+.student-app[data-capa='nueva'] h1.sr-only + section { margin-top: 18px !important; }
+/* Medidas tomadas de la captura de referencia, llevada a 390 px de ancho. */
+.student-app[data-capa='nueva'] .cabecera-estudio { grid-template-columns: 101px minmax(0, 1fr); }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { width: 62px !important; height: 62px !important; max-width: 62px !important; margin-left: 23px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__texto { padding: 0 16px 8px 0; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones { padding: 0 16px 14px 0; }
+.student-app[data-capa='nueva'] .pestanas-estudio a { gap: 3px; padding: 7px 3px 9px; font-size: calc(10.5px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .pestanas-estudio a svg { width: 20px; height: 20px; }
+.student-app[data-capa='nueva'] .tarjeta-vacia { padding: 32px 15px 34px; }
+.student-app[data-capa='nueva'] .tarjeta-vacia > span:not(.tarjeta-vacia__icono) { margin: 16px 14px 22px; font-size: calc(14px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .tarjeta-vacia p { font-size: calc(18px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-top: 16px; padding-bottom: 6px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones { padding-bottom: 5px; }
+.student-app[data-capa='nueva'] .pestanas-estudio a { gap: 1px; padding: 7px 3px 5px; min-height: 44px; line-height: 1.2; justify-content: flex-start; }

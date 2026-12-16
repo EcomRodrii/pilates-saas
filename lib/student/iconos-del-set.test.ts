@@ -19,6 +19,7 @@ const CARPETAS = ['components/student', 'app/portal'];
 // porqué. Añadir uno aquí es una decisión, no un atajo.
 const PERMITIDOS: Record<string, string> = {
   'components/student/ui/Icono.tsx': 'es el set',
+  'components/student/ui/IconoSeccion.tsx': 'las secciones del estudio, dibujadas como la referencia que pidió el fundador (16-dic-2026)',
   'components/student/ui/Ilustracion.tsx': 'ilustraciones propias, no iconos',
   'components/student/domain/FiltrosRapidos.tsx': 'los deslizadores de la guía de marca: línea que cruza el mando hueco, que HugeIcons no tiene',
 };
