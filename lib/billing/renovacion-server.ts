@@ -1,3 +1,4 @@
+import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { proximoFinAlineadoDia1, proximoFinDesdeVencimiento, proximoFinNatural } from '../bono-logic.ts';
 import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
@@ -245,7 +246,7 @@ async function entregarRenovacion(
       // La RPC SUMA en vez de reemplazar: desde 0 el resultado es idéntico al de
       // antes, y con saldo > 0 la socia ya no pierde lo que le quedaba.
       const { data: saldoNuevo, error: errRenov } = await admin.rpc('renovar_bono_idempotente', {
-        p_recibo_id: reciboId, p_studio_id: studioId, p_sesiones: plan.sesiones,
+        p_recibo_id: reciboId, p_studio_id: studioId, p_sesiones: sesionesDeTarifa(plan.tipo as string, plan.sesiones as number | null),
       });
       if (errRenov) {
         capturar(new Error(`[renovarBonoIdempotente] ${errRenov.message}`), {

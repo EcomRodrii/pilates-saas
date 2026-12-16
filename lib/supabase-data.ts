@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
 import type { FilaCobrada } from '@/lib/billing/export-cobrado';
 import { paginarTodo } from '@/lib/paginar-todo';
@@ -888,7 +889,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     descripcion: r.descripcion ?? null,
     precio: r.precio,
     tipo: r.tipo,
-    sesiones: r.sesiones ?? null,
+    sesiones: sesionesDeTarifa(r.tipo, r.sesiones),
     validezDias: r.validez_dias ?? null,
     limiteSemanal: r.limite_semanal ?? null,
     limiteMensual: r.limite_mensual ?? null,
