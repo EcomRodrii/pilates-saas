@@ -93,7 +93,7 @@ test('con sesión, el cliente del estudio entra directa en él, sin lista', asyn
   await expect(page).toHaveURL(/\/portal\/luz-pilates(\/|$|\?)/, { timeout: 60_000 });
   // Preguntó de verdad por sus estudios, y la lista nunca se enseñó.
   expect(misEstudios).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toHaveCount(0);
 });
 
 test('con sesión pero sin ser cliente de ese estudio: a darse de alta en él', async ({ page }) => {
@@ -120,7 +120,7 @@ test('un bundle de estudio SIN fila activa dice «no disponible» y NUNCA cae a 
   expect(n.pedidas).toBeGreaterThan(0);
   // Ni el buscador de estudios ni el logo de Tentare: la app lleva el nombre de un estudio.
   await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
   await expect(page.locator('svg.t-logo')).toHaveCount(0);
   // Volver a comprobarlo pregunta otra vez de verdad.
   const antes = n.pedidas;
@@ -135,7 +135,7 @@ test('si no se puede comprobar la app del estudio, lo dice y NO cae al selector 
   await page.goto('/app');
   await expect(page.getByRole('alert').filter({ hasText: 'No hemos podido abrir la app' })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   // Sin saber de qué app es, no se ofrece cambiar de cuenta: llevaría a la entrada genérica.
   await expect(page.getByRole('button', { name: 'Entrar con otra cuenta' })).toHaveCount(0);
@@ -147,10 +147,21 @@ test('la app «Tentare» y la web no preguntan por ningún estudio', async ({ pa
 
   await page.goto('/app');
   await page.getByRole('button', { name: 'Iniciar sesión' }).click({ timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Buscar mi estudio' })).toBeVisible();
   await expect(page.locator('svg.t-logo')).toBeVisible();
   expect(n.pedidas).toBe(0);
+});
+
+test('⚠️ la app de un estudio nunca enseña otros: el discovery la devuelve a su entrada', async ({ page }) => {
+  await comoApp(page, 'app.tentare.luz');
+  await appDeEstudio(page, () => ({ status: 200, body: APP_LUZ }));
+  let pidioEstudios = 0;
+  await page.route('**/api/public/app/descubrir*', (r) => { pidioEstudios++; return r.fulfill(json({ estudios: [] })); });
+
+  await page.goto('/app/descubrir?v=lista');
+  await expect(page.getByRole('heading', { name: 'Reserva en Luz Pilates' })).toBeVisible({ timeout: 60_000 });
+  expect(pidioEstudios).toBe(0);
 });
 
 // ── App de una CADENA: una sola app con todas sus sedes (decisión del fundador, 15-oct-2026) ──

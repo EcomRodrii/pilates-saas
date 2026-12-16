@@ -22,7 +22,7 @@ test('clasifica un export de clientes y valida todas las filas', async () => {
 });
 
 test('filas malas van a cuarentena con motivo, nunca se descartan en silencio', async () => {
-  const csv = 'Nombre;Email\nMaría;maria@test.com\nSinEmail;\nOtra;maria@test.com\n';
+  const csv = 'Nombre;Email\nMaría;maria@test.com\nEmailMal;sin-arroba\nOtra;maria@test.com\n';
   const plan = await analizarArchivos([{ nombre: 'clientas.csv', contenido: csv }], CTX);
   const a = plan.archivos[0];
   assert.equal(a.entidad, 'socias');

@@ -266,7 +266,7 @@ export default function MisReservasPage() {
   return (
     <StudentShell>
       <TirarParaActualizar onRefrescar={actualizar} />
-      <PageHeader titulo="Actividad" />
+      <PageHeader titulo="My Journey" />
 
       {/* Segmentado con píldora deslizante (§I). `tablist` alrededor: unas
           pestañas sueltas (`role="tab"`) sin su lista no se anuncian como tales. */}
@@ -340,8 +340,8 @@ export default function MisReservasPage() {
             prox.length === 0 ? (
               <EmptyState
                 ilustracion="postura"
-                titulo="No tienes clases próximas"
-                cuerpo="Reserva tu siguiente sesión — puede que hoy queden plazas."
+                titulo="Tu próximo Me Time te espera"
+                cuerpo="Elige una clase en el horario y reserva ese tiempo para ti."
                 accion="Ver horario"
                 href={href('/reservar')}
               />
@@ -403,7 +403,7 @@ export default function MisReservasPage() {
             )
           ) : (
             hist.length === 0 ? (
-              <EmptyState ilustracion="recibo" titulo="Aún no hay historial" cuerpo="Aquí verás las clases a las que has ido." />
+              <EmptyState ilustracion="recibo" titulo="Tu historia empieza contigo" cuerpo="Aquí encontrarás el historial de tus reservas y clases." />
             ) : (
               hist.map(({ r, c }) => (
                 <Link
@@ -557,7 +557,7 @@ function HeroProxima({ r, c, instructora, hrefDetalle, enCurso, esFija, puedeCan
     <section
       aria-label={enCurso ? 'Tu clase de ahora' : 'Tu próxima clase'}
       data-testid="proxima-clase"
-      className="a-pop"
+      className="a-pop hero-actividad"
       style={{ position: 'relative', borderRadius: 'var(--radius-hero)', overflow: 'hidden', boxShadow: 'var(--shadow-hero)', color: 'var(--accent-deep-foreground)' }}
     >
       {c.fotoUrl && <div aria-hidden style={{ position: 'absolute', inset: 0, background: `url(${c.fotoUrl}) center/cover` }} />}

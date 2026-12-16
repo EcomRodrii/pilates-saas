@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, MessageCircle, Mail, Star } from 'lucide-react';
+import { Bot, MessageCircle, Mail, Star, Users } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { resumenHerramienta } from '@/lib/configuracion/resumenes';
 import { FILAS_A_OTRA_PANTALLA, seccionPorId, tarjetaPorId } from '@/lib/configuracion/secciones';
@@ -11,6 +11,7 @@ import { FilaHerramienta } from '@/components/configuracion/shell/fila-herramien
 import { dbListTextosAviso } from '@/lib/notifications/textos-estudio-db';
 import { FormRemitente, useRemitente } from '@/components/configuracion/canales-comunicacion';
 import { FormResenasConPremio, useResenas } from '@/components/configuracion/resenas-con-premio';
+import { useAmigasDelEstudio } from '@/components/configuracion/use-amigas-estudio';
 
 // Cómo me comunico: los correos que salen solos y con qué nombre salen, en filas
 // con su valor de hoy (15-sep, v2). WhatsApp se conecta en Integraciones
@@ -53,6 +54,7 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
     showToast(texto);
   }
 
+  const { amigas, cambiarAmigas } = useAmigasDelEstudio();
   const filaCorreos = {
     id: 'correos-automaticos' as const,
     valor: resumenHerramienta('correos-automaticos', { correos: plantillasEmailCargadas ? plantillasEmail : null }),
@@ -80,6 +82,10 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
       <GrupoFilas titulo="Reseñas">
         <FilaInterruptor id="pedir-valoraciones-email" icono={Mail} on={emailsValoracion} onCambiar={cambiarEmailsValoracion} />
         <FilaAjuste id="resenas-y-premio" icono={Star} valor={resenas.valor} onAbrir={abrir} />
+      </GrupoFilas>
+
+      <GrupoFilas titulo="Entre ellas">
+        <FilaInterruptor id="amigas-en-la-app" icono={Users} on={amigas} onCambiar={cambiarAmigas} />
       </GrupoFilas>
 
       <GrupoFilas titulo="Sus avisos">

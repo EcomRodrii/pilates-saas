@@ -1,21 +1,21 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { MINUTOS_CADUCIDAD_CODIGO } from '@/lib/student/entrada-codigo';
-import { leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { useAuthStudent } from '@/lib/student/auth';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useSesionStudent } from '@/lib/student/sesion';
-import { debeElegirComoEntrar, eligioEntrarComoAlumna, useSesionInstructora } from '@/lib/student/sesion-instructora';
+import { debeElegirComoEntrar, useSesionInstructora } from '@/lib/student/sesion-instructora';
 import { leerFirma, olvidarFirma } from '@/lib/student/consentimiento';
 import { errorDeRetornoOAuth } from '@/lib/student/oauth-retorno';
-import { supabasePortal } from '@/lib/db/supabase-portal';
-import { invalidarCatalogo } from '@/lib/student/catalogo';
+import { enviarAlta } from '@/lib/student/enviar-alta';
+import { abiertaSinFicha } from '@/lib/student/sin-ficha';
+import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { Sello } from '@/components/student/ui/Sello';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
@@ -85,12 +85,17 @@ function Verificar() {
    * `?next=`: sin esa comprobación, cualquiera que pueda escribir en el
    * `sessionStorage` de la pestaña convierte esta pantalla en un redirector
    * abierto.
+   *
+   * ⚠️ Se pide DOS veces al dar de alta (el `refrescar()` de `firmarAlta` vuelve a
+   * disparar el efecto): lo leído se recuerda, o la segunda la mandaba al inicio.
    */
+  const destino = useRef<string | null>(null);
   const destinoTrasEntrar = () => {
+    if (destino.current) return destino.current;
     try {
       const n = sessionStorage.getItem(`st_next_${slug}`);
       sessionStorage.removeItem(`st_next_${slug}`);
-      return n && n.startsWith(href() + '/') ? n : href();
+      return (destino.current = n && n.startsWith(href() + '/') ? n : href());
     } catch {
       return href();
     }
@@ -121,51 +126,11 @@ function Verificar() {
     const firma = leerFirma(slug);
     if (!firma) return { ok: false as const, motivo: 'sin-firma' as const };
 
-    const { data: { session } } = await supabasePortal.auth.getSession();
-    if (!session?.access_token) return { ok: false as const, motivo: 'sin-sesion' as const };
-
-    const res = await fetch('/api/public/socio', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({
-        accion: 'registrar',
-        studioId: estudio.id,
-        id: crypto.randomUUID(),
-        nombre: firma.firma,
-        telefono: firma.telefono ?? '',
-        aceptacion: { fecha: firma.fecha, firma: firma.firma, versionTexto: firma.versionTexto },
-        // Solo si marcó la casilla: no marcarla no retira nada.
-        ...(firma.marketing === true ? { marketing: true } : {}),
-        // ⚠️ Quien la invitó, si llegó por un enlace de invitación. El endpoint
-        // aceptaba `referidoPor` desde siempre y esta pantalla no lo mandaba
-        // NUNCA, así que la cadena entera de referidos —el crédito a quien
-        // invita, el logro de amigas invitadas— no se disparaba jamás.
-        //
-        // El servidor lo comprueba contra la base (misma socia, mismo estudio)
-        // y lo descarta en silencio si no cuadra: el alta nunca depende de que
-        // el enlace estuviera bien.
-        referidoPor: leerReferidor(slug),
-        // Si el estudio la tiene como instructora, solo llega aquí habiendo
-        // elegido «alumna» en `/acceso/elegir`; sin esto el servidor la para.
-        eligioAlumna: eligioEntrarComoAlumna(slug, session.user.id),
-      }),
-    });
-    if (!res.ok) {
-      // Las dos negativas que tienen salida propia: es instructora (va a su
-      // parte) o el estudio la tiene como instructora y aún no ha elegido.
-      const cuerpo = await res.json().catch(() => null) as { code?: unknown } | null;
-      if (cuerpo?.code === 'INVITACION_INSTRUCTORA') return { ok: false as const, motivo: 'invitacion-instructora' as const };
-      if (cuerpo?.code === 'ES_INSTRUCTORA') return { ok: false as const, motivo: 'es-instructora' as const };
-      return { ok: false as const, motivo: 'servidor' as const };
-    }
-
+    const res = await enviarAlta(estudio.id, slug, firma);
+    if (!res.ok) return res;
     olvidarFirma(slug);
-    // Igual que la firma: el trámite terminó. Dejarlo permitiría que un
-    // segundo alta en la misma pestaña heredara una atribución que no es suya.
-    olvidarReferidor(slug);
-    invalidarCatalogo(slug);
     await refrescar();
-    return { ok: true as const };
+    return res;
   };
 
   // Si el enlace ya dejó sesión Y la alumna ya es socia y no viene a cambiar
@@ -215,6 +180,12 @@ function Verificar() {
       // termina mandándola dentro sin ficha. Se le pide lo único que falta:
       // «Tus datos». `via=codigo` (viene del código del correo) solo añade allí
       // la tira «Correo · Código · Tus datos».
+      // App nueva: se entra a mirar sin rellenar nada y la ficha se crea al reservar. Solo si a donde va
+      // se puede ver sin ficha; si no, la guardia la devolvería aquí en bucle.
+      if (res.motivo === 'sin-firma' && capaGlobalActiva()) {
+        const va = destinoTrasEntrar();
+        if (abiertaSinFicha(va, href())) { r.replace(va); return; }
+      }
       if (res.motivo === 'sin-firma') { r.replace(`${href('/acceso/registro')}?firma=1${viaCodigo ? '&via=codigo' : ''}`); return; }
       // ⚠️ Y si el servidor RECHAZA el alta, aquí no pasaba absolutamente
       // nada: ni redirección ni mensaje. La pantalla se quedaba en «Elige tu
@@ -366,7 +337,7 @@ function Verificar() {
       <div className="a-pop" style={{ textAlign: 'center' }}>
         <Sello />
         <h2 className="t-h1" style={{ marginTop: 16 }}>Todo listo</h2>
-        <p className="t-meta" style={{ marginTop: 6 }}>Te llevamos a tu estudio…</p>
+        <p className="t-meta" style={{ marginTop: 6 }}>Tu espacio está listo. Te llevamos a tu estudio…</p>
       </div>
     );
   }

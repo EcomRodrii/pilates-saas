@@ -88,10 +88,25 @@ test.describe('Student PWA · cambiar la contraseña', () => {
     await expect(page.getByText('La contraseña actual no es correcta.')).toBeVisible({ timeout: 30_000 });
   });
 
-  test('la salida a «he olvidado la contraseña» está a la vista', async ({ page }) => {
-    // Quien llega aquí sin acordarse de la actual se quedaría atascada.
-    await montar(page);
-    await abrir(page);
-    await expect(page.getByText(/He olvidado mi contraseña/i)).toBeVisible();
-  });
+  // Quien llega aquí sin acordarse de la actual pide el enlace ahí mismo (antes se le mandaba a salir y buscar un
+  // botón en la entrada, que en la app no estaba).
+  for (const status of [200, 500]) {
+    test(`«He olvidado mi contraseña» manda el enlace desde aquí (servidor ${status})`, async ({ page }) => {
+      await montar(page);
+      let intentos = 0;
+      await page.route('**/auth/v1/recover**', (r) => {
+        intentos++;
+        return r.fulfill({ status, contentType: 'application/json', body: status === 200 ? '{}' : JSON.stringify({ message: 'boom' }) });
+      });
+      await abrir(page);
+      await page.getByRole('button', { name: 'He olvidado mi contraseña' }).click();
+      await expect.poll(() => intentos, { timeout: 30_000 }).toBeGreaterThan(0);
+      const enviado = page.getByRole('status').filter({ hasText: 'Te hemos enviado un enlace' });
+      if (status === 200) await expect(enviado).toBeVisible();
+      else {
+        await expect(page.getByRole('alert').filter({ hasText: /enlace|inténtalo/i })).toBeVisible();
+        await expect(enviado).toHaveCount(0);
+      }
+    });
+  }
 });

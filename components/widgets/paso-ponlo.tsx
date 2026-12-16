@@ -29,7 +29,7 @@ import type { MostrarToast } from '@/components/ui/toast';
 // decir que sí sin copiar nada). Y solo entonces se guarda la huella de lo
 // copiado, que es lo que luego avisa de un código antiguo.
 //
-// Copiarlo A MANO (seleccionarlo en «Ver el código» y Ctrl+C) también cuenta
+// Copiarlo A MANO (seleccionar el código y Ctrl+C) también cuenta
 // (Fase D): el `copy` del navegador sube hasta el pliegue, y se guarda solo si
 // lo seleccionado es el código ENTERO (`esCopiaCompleta`: un trozo no funciona
 // pegado). Nunca se dice «Copiado» por esa vía: es la copia del navegador, no
@@ -117,7 +117,7 @@ export function PasoPonlo({
   const forma = METODOS[metodo].nombre;
   const guia = `${origen}${guiaDe(plataforma, metodo)}`;
 
-  const detalles = useRef<HTMLDetailsElement>(null);
+  const bloqueCodigo = useRef<HTMLDivElement>(null);
   const [recienCopiado, setRecienCopiado] = useState<'codigo' | 'react' | 'mensaje' | null>(null);
   const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (temporizador.current) clearTimeout(temporizador.current); }, []);
@@ -131,8 +131,8 @@ export function PasoPonlo({
     if (!(await copiarAlPortapapeles(copiable))) {
       // Decir «copiado» y que no lo esté es peor que decir que no: se iría a
       // su web a pegar nada y daría por roto el widget.
-      if (detalles.current) detalles.current.open = true;
-      showToast(`No se ha podido copiar. Abre «Ver ${esEnlace ? 'el enlace' : 'el código'}», selecciónalo y cópialo a mano.`, { variant: 'error' });
+      bloqueCodigo.current?.scrollIntoView({ block: 'nearest' });
+      showToast(`No se ha podido copiar. Selecciona ${esEnlace ? 'el enlace' : 'el código'} de arriba y cópialo a mano.`, { variant: 'error' });
       return;
     }
     onCopiado(firma);
@@ -260,6 +260,16 @@ export function PasoPonlo({
                 </span>
               </p>
             )}
+            {/* A la vista y encima del botón: se copiaba sin saber qué. */}
+            <div ref={bloqueCodigo} onCopy={alCopiarAMano} className="overflow-hidden rounded-xl border border-border">
+              <p className="flex items-center gap-2 border-b border-border px-3.5 py-2.5 text-[13px] font-medium text-foreground">
+                <Code2 size={15} aria-hidden className="text-muted-foreground" />
+                {esEnlace ? 'El enlace que vas a copiar' : 'El código que vas a copiar'}
+              </p>
+              <div className="bg-[#1B1D19] text-[#E9E6DD]">
+                <CodigoResaltado codigo={copiable} lenguaje={esEnlace ? 'url' : generado.lenguaje} />
+              </div>
+            </div>
             <button
               type="button"
               onClick={() => void copiar()}
@@ -305,18 +315,6 @@ export function PasoPonlo({
             <h4 className="mb-1 text-[13.5px] font-semibold text-foreground">¿Te lleva la web otra persona?</h4>
             {envio}
           </div>
-        )}
-
-        {!falta && (
-          <details ref={detalles} onCopy={alCopiarAMano} className="group rounded-xl border border-border">
-            <summary className={cn('flex min-h-11 cursor-pointer list-none items-center gap-2 px-3.5 text-[13px] font-medium text-foreground [&::-webkit-details-marker]:hidden', FOCO)}>
-              <Code2 size={15} aria-hidden className="text-muted-foreground" />
-              Ver {esEnlace ? 'el enlace' : 'el código'}
-            </summary>
-            <div className="overflow-hidden rounded-b-xl border-t border-border bg-[#1B1D19] text-[#E9E6DD]">
-              <CodigoResaltado codigo={copiable} lenguaje={esEnlace ? 'url' : generado.lenguaje} />
-            </div>
-          </details>
         )}
 
         {!falta && (
@@ -525,7 +523,7 @@ function CodigoResaltado({ codigo, lenguaje }: { codigo: string; lenguaje: 'html
     <pre
       tabIndex={0}
       aria-label={lenguaje === 'url' ? 'Enlace para copiar' : 'Código para copiar'}
-      className="max-h-72 overflow-auto whitespace-pre-wrap break-all px-4 py-3.5 font-mono text-[12px] leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/50"
+      className="max-h-56 overflow-auto whitespace-pre-wrap break-all px-4 py-3.5 font-mono text-[12px] leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/50"
     >
       {tokens.map((t, i) => <span key={i} className={t.clase}>{t.texto}</span>)}
     </pre>

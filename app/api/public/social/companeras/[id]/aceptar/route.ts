@@ -5,6 +5,7 @@ import { socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
 import type { RowSocioCompaneras } from '@/lib/db-types';
+import { AMIGAS_APAGADAS, amigasActivas } from '@/lib/social/amigas-servidor';
 
 // Acepta una solicitud pendiente. Solo la destinataria de ESA fila concreta
 // (resuelta desde la sesión, nunca del body) puede aceptar — igual que
@@ -25,6 +26,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const socioId = await socioAutenticado(user.userId, body.studioId);
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
+  if (!(await amigasActivas(admin, body.studioId, socioId))) return errorPeticion(AMIGAS_APAGADAS, 403);
+
   const { id } = await params;
   const { data: fila } = await admin
     .from('socio_companeras')
@@ -43,11 +46,15 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return errorPeticion('Esta solicitud ya no está pendiente.', 409, { estado: relacion.estado });
   }
 
-  const { error } = await admin
+  const { data: aceptadas, error } = await admin
     .from('socio_companeras')
     .update({ estado: 'aceptada', resuelto_en: new Date().toISOString() })
-    .eq('id', id);
+    // Condicionado: un bloqueo que llegue a la vez no se pisa.
+    .eq('id', id).eq('estado', 'pendiente')
+    .select('id');
   if (error) return errorInterno('public/social/companeras/aceptar:POST', error, 'No se ha podido aceptar la solicitud.');
+
+  if (!aceptadas?.length) return errorPeticion('Esta solicitud ya no está pendiente.', 409);
 
   return NextResponse.json({ id, estado: 'aceptada' });
 }

@@ -20,6 +20,7 @@
 // sus botones, así que recargar aquí no pierde nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { origenPublico } from '@/lib/legal-info';
 import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { ArrowRight, CheckCircle2, Copy, FileSpreadsheet, Link2, Loader2, UserPlus } from 'lucide-react';
@@ -61,7 +62,7 @@ export function EstudioListo({
     capturarEvento('bienvenida_resumen');
   }, []);
 
-  const origen = typeof window === 'undefined' ? '' : window.location.origin;
+  const origen = typeof window === 'undefined' ? '' : origenPublico(window.location.origin);
   const urlApp = studio.slug ? `${origen}${rutaApp(studio.slug)}` : null;
 
   async function ir(destino: string, evento: string) {

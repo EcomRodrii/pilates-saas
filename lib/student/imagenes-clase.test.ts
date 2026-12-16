@@ -72,8 +72,9 @@ test('sin banner propio, sigue mandando la sala sobre el estudio', () => {
   assert.equal(c.fotoUrl, '/sala.webp');
 });
 
-test('sin banner ni sala, cae al estudio', () => {
-  assert.equal(proyectar({}).fotoUrl, '/estudio.webp');
+test('⚠️ sin banner ni sala, la por defecto de su familia: NUNCA la portada del estudio', () => {
+  // Reportado el 10-dic-2026: se sube un banner a la ficha del estudio y la clase nueva sale con él.
+  assert.match(proyectar({}).fotoUrl, /^\/por-defecto\/.*reformer/);
 });
 
 test('sin nada, ni `undefined` NI cadena vacía: la por defecto de su familia', () => {
@@ -116,7 +117,7 @@ test('logo y banner son independientes: se pueden poner por separado', () => {
     tiposClase: [{ id: 'tc-1', nombre: 'Reformer', nivel: 'TODOS', logoUrl: '/logo.webp' }],
   });
   assert.equal(soloLogo.logoUrl, '/logo.webp');
-  assert.equal(soloLogo.fotoUrl, '/estudio.webp', 'poner logo no debe tocar el banner');
+  assert.match(soloLogo.fotoUrl, /^\/por-defecto\//, 'poner logo no debe tocar el banner');
 
   const ambos = proyectar({
     tiposClase: [{ id: 'tc-1', nombre: 'Reformer', nivel: 'TODOS', logoUrl: '/logo.webp', fotoUrl: '/banner.webp' }],

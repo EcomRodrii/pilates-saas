@@ -109,3 +109,22 @@ export function canonicalizarOrigen(origen: string): string {
   } catch { /* origen raro: se devuelve tal cual */ }
   return origen;
 }
+
+/**
+ * El origen de los enlaces que SALEN del panel (los que se copian, se comparten
+ * o se pegan en la web del estudio). El panel vive en `admin.`, que también
+ * sirve las páginas públicas, así que `window.location.origin` daba al estudio
+ * un enlace de «admin» para sus clientas. Lo ya pegado con `admin.` sigue
+ * funcionando. Fuera de Tentare (local, previews) se queda como está.
+ *
+ * Solo para enlaces: las vistas previas dentro del panel siguen en su propio
+ * origen (iframe y `postMessage` del mismo sitio).
+ */
+export function origenPublico(origen: string): string {
+  const apex = new URL(URL_CANONICA).hostname.replace(/^www\./, '');
+  try {
+    const u = new URL(origen);
+    if (u.protocol === 'https:' && u.hostname === `admin.${apex}`) return URL_CANONICA;
+  } catch { /* origen raro o vacío: se devuelve tal cual */ }
+  return canonicalizarOrigen(origen);
+}

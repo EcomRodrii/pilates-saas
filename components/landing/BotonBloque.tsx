@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { CTA_ALTA } from '@/lib/landing/founding-gratis';
 import { ALTA } from './enlaces';
 
@@ -17,6 +16,6 @@ import { ALTA } from './enlaces';
 
 export function BotonBloque({ tono = 'claro', className = '' }: { tono?: 'claro' | 'oscuro'; className?: string }) {
   return (
-    <Link href={ALTA} className={`lp-boton-bloque lp-boton-bloque-${tono} ${className}`.trim()}>{CTA_ALTA}</Link>
+    <a href={ALTA} className={`lp-boton-bloque lp-boton-bloque-${tono} ${className}`.trim()}>{CTA_ALTA}</a>
   );
 }

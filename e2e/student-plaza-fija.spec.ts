@@ -62,7 +62,7 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
     await expect(page.getByTestId('mi-plan-recuperaciones')).toHaveCount(0);
     await expect(page.getByTestId('cuota-fija')).toHaveCount(0);
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lo-tuyo-fija')).toHaveCount(0);
     await expect(page.getByTestId('lo-tuyo-recuperaciones')).toHaveCount(0);
   });
@@ -72,7 +72,7 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
   test('la clase fija no se repite en Inicio: vive en Actividad → Fija, y las recuperaciones en Mi plan', async ({ page }) => {
     await montar(page, { recuperaciones: 1 });
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('lo-tuyo-fija')).toHaveCount(0);
     await page.goto(`${base}/mis-reservas?tab=fijas`);
     await expect(page.getByTestId('mi-clase-fija')).toBeVisible({ timeout: 30_000 });
@@ -973,7 +973,7 @@ test.describe('Student PWA · tu clase fija · calendario del mes', () => {
   test('en Inicio no sale el calendario de la clase fija', async ({ page }) => {
     await montarConClaseFija(page);
     await page.goto(base);
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('calendario-clase-fija')).toHaveCount(0);
   });
 });

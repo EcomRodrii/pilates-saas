@@ -1,6 +1,6 @@
 import { PLANS } from '@/components/landing/data';
 import { BASE_URL } from '@/lib/seo/paginas';
-import { TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
+import { CONDICIONES_FOUNDING_PUBLICAS, TODO_MENOS_SEDES, precioMesWeb } from '@/lib/landing/founding-gratis';
 import { ID_ORGANIZACION } from '@/components/OrganizationStructuredData';
 
 // UN solo nodo SoftwareApplication (`/#software`) para todo el sitio: lo pintan
@@ -24,7 +24,7 @@ export function ofertasPlanesLd() {
       name: plan.name,
       price,
       priceCurrency: 'EUR',
-      description: plan.id === 'BASE' ? `${plan.desc} ${TODO_MENOS_SEDES}.` : plan.desc,
+      description: plan.id === 'BASE' ? `${CONDICIONES_FOUNDING_PUBLICAS} En el nivel gratuito: ${TODO_MENOS_SEDES.toLowerCase()}.` : plan.desc,
       url: `${BASE_URL}/precios`,
       availability: 'https://schema.org/InStock',
       eligibleRegion: { '@type': 'Country', name: 'ES' },
@@ -46,9 +46,8 @@ export function softwareApplicationLd() {
     '@id': `${BASE_URL}/#software`,
     name: 'Tentare',
     applicationCategory: 'BusinessApplication',
-    // «Web» y no «iOS, Android»: no hay app nativa en las tiendas. La app de la
-    // alumna se instala desde el navegador (PWA) y el panel es web.
-    operatingSystem: 'Web',
+    // Web (panel y app de la alumna desde el navegador) e iOS (la app Tentare en App Store). Android no: no hay app en Google Play.
+    operatingSystem: 'Web, iOS',
     url: BASE_URL,
     publisher: { '@id': ID_ORGANIZACION },
     description:

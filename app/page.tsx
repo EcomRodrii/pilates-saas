@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { LandingCliente } from '@/components/landing/LandingCliente';
 import { Cabecera } from '@/components/home-nueva/cabecera';
 import { Revelar } from '@/components/home-nueva/revelar';
-import { Beneficios, Confianza, Contacto, Funciones, Heroe, LlamadaFinal, Preguntas, Precios } from '@/components/home-nueva/secciones';
+import { AppTentare, Beneficios, Confianza, Contacto, Funciones, Heroe, LlamadaFinal, Preguntas, Precios } from '@/components/home-nueva/secciones';
 import { PieWeb } from '@/components/web/PieWeb';
 import { estadoDemo } from '@/lib/demo/interruptor';
 import '@/components/home-nueva/figma.css';
@@ -88,6 +88,7 @@ export default async function HomePage() {
           <Confianza logos={logos} />
           <Funciones />
           <Beneficios />
+          <AppTentare />
           <LlamadaFinal />
           <Precios />
           <Preguntas />

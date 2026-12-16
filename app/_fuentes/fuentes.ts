@@ -63,6 +63,8 @@ const Plus_Jakarta_Sans_Ext = localFont({
 // Fuente mono del rediseño de /reservar (lib/reservar-publico-tokens.ts) —
 // las etiquetas en versalitas (fecha, hora, "plazas libres") y los precios.
 const IBM_Plex_Mono = localFont({
+  // Fuente del portal de reservas; no competir con el contenido inicial de la web comercial.
+  preload: false,
   src: [
     { path: './ibmplexmono/ibmplexmono-latin-400.woff2', weight: '400' },
     { path: './ibmplexmono/ibmplexmono-latin-500.woff2', weight: '500' },

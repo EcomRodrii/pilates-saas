@@ -78,3 +78,17 @@ test('una página oculta lo dice en el título, con o sin clave', () => {
   assert.match(progresoMiWeb(pasosMiWeb(d), d).titulo, /oculta/);
   assert.equal(paso(d, 'quien-la-ve').estado, 'Oculta: solo entra quien tenga la clave');
 });
+
+test('el buscador dice si de verdad sale, no solo si el interruptor está encendido', () => {
+  const encendido: DatosMiWeb = { ...BASE, network: true };
+  assert.equal(paso(encendido, 'network').estado, 'Sales en el buscador');
+  assert.equal(paso(encendido, 'network').hecho, true);
+
+  const falta = paso({ ...encendido, faltaParaSalir: ['la dirección', 'clases programadas'] }, 'network');
+  assert.equal(falta.estado, 'Aún no sales: te falta la dirección y clases programadas');
+  assert.equal(falta.hecho, false);
+
+  const oculta = paso({ ...encendido, pagina: { oculta: true, tieneClave: false } }, 'network');
+  assert.match(oculta.estado, /oculta/);
+  assert.equal(oculta.hecho, false);
+});

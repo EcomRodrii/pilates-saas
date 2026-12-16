@@ -9,8 +9,11 @@ import { barrerAlertasApertura } from '@/lib/opening/alertas-cron';
 import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
+import { recuperarEstudios } from '@/lib/activacion/recuperacion-servidor';
+import { enviarCorreoRecuperacion } from '@/lib/emails/recuperacion-server';
 import { medirGratisEnSeco } from '@/lib/retencion/gratis-en-seco-servidor';
 import { avisarMargenGratis } from '@/lib/billing/aviso-margen-gratis';
+import { avisarAntesDeLaPausa } from '@/lib/retencion/aviso-pausa';
 import { barrerImpagos } from '@/lib/billing/impagos/servidor';
 import Stripe from 'stripe';
 
@@ -98,6 +101,15 @@ export async function POST(req: NextRequest) {
     avisoMargenGratis = { error: 'Error avisando del margen del plan gratis.' };
   }
 
+  // Antes de dejar de aceptar reservas por abandono (lib/retencion/aviso-pausa.ts), a los 21 días.
+  let avisoPausa: unknown;
+  try {
+    avisoPausa = await avisarAntesDeLaPausa(requireSupabaseAdmin());
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'retencion' } });
+    avisoPausa = { error: 'Error avisando antes de la pausa.' };
+  }
+
   // «Llevas 30 días sin usar Tentare» (solo con AVISO_INACTIVIDAD=on): un aviso por estudio, como mucho 5 por
   // pasada. Solo avisa; no borra ni cambia el estado de ningún estudio.
   let avisoInactividad: unknown;
@@ -106,6 +118,18 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'retencion' } });
     avisoInactividad = { error: 'Error avisando a los estudios inactivos.' };
+  }
+
+  // Recuperación de estudios nuevos atascados (lib/activacion/recuperacion-servidor.ts): solo envía con el
+  // interruptor de /interno ENCENDIDO y en producción; en cualquier otro entorno corre en modo seguro (no manda).
+  let recuperacion: unknown;
+  try {
+    recuperacion = await recuperarEstudios(requireSupabaseAdmin(), {
+      enviar: process.env.VERCEL_ENV === 'production' ? enviarCorreoRecuperacion : null,
+    });
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'activacion' } });
+    recuperacion = { error: 'Error en la recuperación de estudios.' };
   }
 
   // El informe diario de bajas (solo con BAJAS_AUTOMATICAS=informe), el último.
@@ -130,5 +154,5 @@ export async function POST(req: NextRequest) {
   if (errorAvisos || !resumen) {
     return errorInterno('cron/notif-trial:POST', errorAvisos, 'Error avisando de prueba gratuita a punto de acabar.');
   }
-  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoMargenGratis, avisoInactividad, situacionDiaria, gratisEnSeco });
+  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
 }

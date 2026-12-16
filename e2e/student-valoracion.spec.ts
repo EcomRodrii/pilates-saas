@@ -241,7 +241,7 @@ test.describe('Student PWA · valoración inicial', () => {
     }));
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     // El saludo («Hola, …», maqueta de oct-2026) dice que Inicio ya ha cargado.
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByTestId('card-valoracion')).toHaveCount(0);
   });
 

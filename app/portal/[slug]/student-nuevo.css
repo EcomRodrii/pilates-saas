@@ -1,0 +1,152 @@
+@import './student-tokens.css';
+/* El diseño nuevo de la app del estudio (aprobado por el fundador el 8-dic-2026): la estructura de Momence con la
+   marca de cada estudio. Va con la capa global (`data-capa="nueva"`, apagado de serie). */
+
+/* El estilo de serie (crema) pasa a gris neutro y blanco. Los otros siete se respetan. */
+.student-app[data-capa='nueva'][data-estilo='crema'] {
+  --background: #f4f4f6; --card: #ffffff; --muted: #ededf0; --muted-foreground: #52525b; --subtle-foreground: #66666e;
+  --border: #ececef; --border-strong: #dcdce0; --velo: rgba(255, 255, 255, .97);
+}
+.student-app[data-capa='nueva'][data-tipografia='moderna'] { --heading-weight: 600; }
+.student-app[data-capa='nueva'] {
+  --shadow-card: none; --shadow-hero: none; --shadow-cta: none; --shadow-lift: none;
+  --h-control-lg: 46px; --radius-card: 16px; --radius-hero: 16px;
+}
+.student-app[data-capa='nueva'] .card { border-color: transparent; }
+.student-app[data-capa='nueva'] .btn { font-weight: 600; border-radius: 8px; }
+.student-app[data-capa='nueva'] :is(.badge, .pill, .day) { font-weight: 600; }
+.student-app[data-capa='nueva'] .t-label { letter-spacing: 0; text-transform: none; font-size: var(--t-small); font-weight: 600; }
+
+/* Sin barra abajo: lo que se posaba sobre ella baja al borde. */
+.student-app[data-capa='nueva'] .shell[data-sin-barra] { --nav-height: 0px; --nav-pad-bottom: var(--safe-bottom); --nav-total: var(--safe-bottom); }
+
+/* Cabecera del estudio */
+.student-app .cabecera-estudio { background: var(--card); padding-top: var(--safe-top); }
+.student-app .cabecera-estudio__arriba { display: flex; justify-content: space-between; padding: 8px 16px 0; }
+.student-app .boton-redondo { position: relative; width: 42px; height: 42px; border-radius: 999px; background: var(--card); box-shadow: 0 2px 12px rgba(0, 0, 0, .08); color: var(--foreground); display: grid; place-items: center; }
+.student-app .boton-redondo__punto { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 99px; background: var(--accent); }
+.student-app .cabecera-estudio__quien { display: flex; align-items: center; gap: 16px; padding: 12px 20px 8px; }
+.student-app .cabecera-estudio__quien > :is(img, span):first-child { width: 60px !important; height: 60px !important; max-width: 60px !important; border-radius: 999px !important; font-size: 22px !important; object-fit: contain; }
+.student-app .cabecera-estudio__nombre { margin: 0; font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .cabecera-estudio__acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 20px 8px; }
+.student-app .cabecera-estudio__acciones > .boton-gris:not(.boton-gris--cuadrado) { flex: 1; }
+.student-app .cabecera-estudio__seguidores { margin: 0; font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app button.boton-gris { border: 0; font-family: inherit; }
+.student-app .boton-gris { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 18px; border-radius: 8px; background: var(--muted); color: var(--foreground); font-size: var(--t-small); font-weight: 500; }
+.student-app .boton-gris--cuadrado { width: 40px; padding: 0; }
+.student-app .pestanas-estudio { display: flex; justify-content: space-around; padding: 4px 8px 0; }
+.student-app .pestanas-estudio a { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; min-height: 46px; padding: 4px 4px 8px; border-bottom: 2px solid transparent; color: var(--foreground); font-size: var(--t-micro); font-weight: 500; }
+.student-app .pestanas-estudio a[aria-current='page'] { color: var(--accent); border-bottom-color: var(--accent); }
+/* En las cuatro secciones manda la cabecera del estudio: la pantalla no repite título. */
+.student-app .shell[data-pestana] .cabecera-titulo:not(.barra-interior) { display: none !important; }
+/* El título no se ve, pero sigue ahí para VoiceOver: es el encabezado por el que se salta a la pantalla. */
+.student-app .shell[data-pestana] .barra-interior { display: block; position: absolute !important; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.student-app .shell[data-pestana] .barra-interior > :not(h1) { display: none; }
+.student-app .shell[data-pestana] .page > .px:first-of-type, .student-app .shell[data-pestana] .page > .cabecera-titulo + * { margin-top: 16px; }
+
+/* Horario */
+.student-app[data-capa='nueva'] .reservar-fijo { background: var(--card); }
+.student-app[data-capa='nueva'] .day { border: 0; border-radius: 10px; background: transparent; color: var(--foreground); }
+.student-app[data-capa='nueva'] .day[aria-pressed='true'], .student-app[data-capa='nueva'] .day[aria-selected='true'] { background: var(--accent-soft); color: var(--accent-soft-foreground); }
+.student-app .pie-horario { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; align-items: center; justify-content: center; min-height: 52px; padding-bottom: var(--safe-bottom); background: var(--card); font-size: var(--t-meta); color: var(--foreground); }
+.student-app .pie-horario__filtrar { position: absolute; right: 16px; top: 8px; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-weight: 600; }
+
+/* Tarjeta de clase */
+.student-app .tarjeta-clase { background: var(--card); border-radius: var(--radius-card); padding: 16px; color: var(--foreground); }
+.student-app .tarjeta-clase__arriba { display: flex; align-items: center; gap: 14px; color: inherit; }
+.student-app .tarjeta-clase__foto { width: 72px; height: 72px; flex-shrink: 0; overflow: hidden; border-radius: 14px; background: var(--muted); }
+.student-app .tarjeta-clase__titulo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.student-app .tarjeta-clase__quien { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app .tarjeta-clase__quien > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .tarjeta-clase__nombre { font-size: calc(18px * var(--escala-texto, 1)); font-weight: 600; line-height: 1.25; }
+.student-app .tarjeta-clase__datos { display: flex; flex-wrap: wrap; row-gap: 8px; column-gap: 18px; margin: 14px 0; padding: 12px 0; border-block: 1px solid var(--border); font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app .tarjeta-clase__datos span { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.student-app .tarjeta-clase__datos .tarjeta-clase__cuando { color: var(--foreground); font-weight: 600; }
+.student-app .boton-suave { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; min-height: 46px; border: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: var(--t-small); font-weight: 600; }
+/* Reservar es lo que se viene a hacer: sólido. Ver, esperar y lo demás, suaves. */
+.student-app .boton-suave--fuerte { background: var(--primary); color: var(--primary-foreground); }
+.student-app .boton-suave small { font-size: calc(10px * var(--escala-texto, 1)); font-weight: 600; text-transform: uppercase; }
+
+/* Inicio */
+.student-app .titulo-seccion { margin: 0 0 12px; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 600; color: var(--foreground); }
+.student-app .tarjeta-vacia { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 24px 16px 16px; border-radius: var(--radius-card); background: var(--card); text-align: center; }
+.student-app .tarjeta-vacia p { margin: 0; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 600; }
+.student-app .tarjeta-vacia span { margin-bottom: 10px; font-size: var(--t-small); color: var(--muted-foreground); }
+.student-app .lista-inicio { list-style: none; margin: 0; padding: 0 16px; border-radius: var(--radius-card); background: var(--card); }
+.student-app .lista-inicio li + li { border-top: 1px solid var(--border); }
+.student-app .lista-inicio a { display: flex; align-items: center; gap: 12px; min-height: 50px; color: var(--foreground); font-size: var(--t-body); }
+.student-app .lista-inicio a > svg:first-child { color: var(--accent); flex-shrink: 0; }
+.student-app .lista-inicio a > svg:last-child { color: var(--subtle-foreground); flex-shrink: 0; }
+.student-app .lista-inicio a > span { flex: 1; }
+.student-app .lista-inicio em { font-style: normal; font-size: var(--t-small); color: var(--muted-foreground); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Los vacíos y la frase del estudio, sin recuadros ni dibujos. */
+.student-app[data-capa='nueva'] .shell [data-testid='cita-manuscrita'] > div { min-height: 0 !important; padding: 8px 12px !important; background: none !important; color: var(--muted-foreground) !important; }
+.student-app[data-capa='nueva'] [data-testid='cita-manuscrita'] p { font-size: calc(20px * var(--escala-texto, 1)) !important; }
+
+/* Actividad y QR: tarjetas blancas como las demás, no bloques oscuros. */
+.student-app[data-capa='nueva'] :is(.hero-actividad, [data-testid='perfil-qr-acceso']) {
+  --on-dark: var(--foreground); --accent-deep-foreground: var(--foreground); --accent-deep-muted: var(--muted-foreground);
+}
+.student-app[data-capa='nueva'] .hero-actividad { --accent-deep: var(--card); background: var(--card); }
+.student-app[data-capa='nueva'] .hero-actividad > :not(:last-child) { display: none; }
+.student-app[data-capa='nueva'] [data-testid='perfil-qr-acceso'] { background: var(--card) !important; color: var(--foreground) !important; }
+.student-app[data-capa='nueva'] .estado-vacio { border: 0 !important; background: var(--card); }
+.student-app[data-capa='nueva'] .estado-vacio > svg:first-child { display: none !important; }
+.student-app[data-capa='nueva'] [data-baldosa] { background: none !important; width: 22px !important; }
+
+/* Pantallas interiores: una sola barra arriba; sin la cabecera del estudio su hueco no cuenta. */
+.student-app[data-capa='nueva'] .shell[data-interior] { --header-height: 0px; }
+.student-app .barra-interior { position: sticky; top: 0; z-index: 30; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 8px; min-height: 52px; margin: calc(-1 * var(--safe-top)) 0 14px; padding: var(--safe-top) 8px 0; background: var(--card); border-bottom: 1px solid var(--border); }
+.student-app .barra-interior__volver { justify-self: start; width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; color: var(--foreground); }
+.student-app .barra-interior h1 { grid-column: 2; margin: 0; max-width: 60vw; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 600; color: var(--foreground); }
+.student-app .barra-interior__accion { grid-column: 3; justify-self: end; min-width: 0; }
+.student-app .barra-interior__accion :is(.btn, button, a) { min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--accent); font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+
+/* El botón de la ficha de clase va en un pie sólido, no flotando sobre el texto. */
+.student-app[data-capa='nueva'] .cta-flotante { bottom: 0 !important; padding-bottom: calc(12px + var(--safe-bottom)) !important; background: var(--card) !important; border-top: 1px solid var(--border); }
+.student-app[data-capa='nueva'] .tarjeta-qr { --on-dark: var(--foreground); --accent-deep-foreground: var(--foreground); --accent-deep-muted: var(--muted-foreground); background: var(--card) !important; color: var(--foreground) !important; }
+/* Mensajes: una lista continua, como una bandeja, no tarjetas sueltas. */
+.student-app[data-capa='nueva'] .lista-chats { gap: 0 !important; margin-top: -14px !important; }
+.student-app[data-capa='nueva'] .lista-chats > a.card { margin: 0 calc(-1 * var(--px)); padding-left: var(--px) !important; padding-right: var(--px) !important; border-radius: 0; border-bottom: 1px solid var(--border); }
+
+/* Fidelidad: el saldo con una marca por premio, pestañas y listas (la pantalla de Starbucks Rewards). */
+.student-app .saldo-fid { display: flex; flex-direction: column; gap: 4px; padding: 18px 16px 16px; border-radius: var(--radius-card); background: var(--card); color: var(--foreground); }
+.student-app .saldo-fid__rotulo { font-size: var(--t-micro); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-foreground); }
+.student-app .saldo-fid__cifra { font-size: calc(42px * var(--escala-texto, 1)); font-weight: 700; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.student-app .saldo-fid__barra { display: block; margin: 10px 8px 0; }
+.student-app .saldo-fid__via { position: relative; display: block; height: 6px; border-radius: 99px; background: var(--muted); }
+.student-app .saldo-fid__via i { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--accent); }
+.student-app .saldo-fid__via b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border: 2px solid var(--border-strong); border-radius: 99px; background: var(--card); }
+.student-app .saldo-fid__via b[data-hecho] { border-color: var(--accent); background: var(--accent); }
+.student-app .saldo-fid__escala { position: relative; display: block; height: 18px; margin-top: 6px; font-size: var(--t-micro); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+.student-app .saldo-fid__escala span { position: absolute; transform: translateX(-50%); }
+.student-app .saldo-fid__frase { margin-top: 6px; font-size: var(--t-small); }
+.student-app .saldo-fid__aviso { font-size: var(--t-small); font-weight: 600; color: var(--accent); }
+.student-app .saldo-fid__nivel { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.student-app .saldo-fid__nivel > span { display: flex; flex-direction: column; font-size: var(--t-small); }
+.student-app .saldo-fid__nivel small { color: var(--muted-foreground); }
+.student-app a.saldo-fid .boton-suave { margin-top: 10px; }
+
+.student-app .pestanas-fid { display: flex; gap: 20px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.student-app .pestanas-fid button { flex-shrink: 0; min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--muted-foreground); }
+.student-app .pestanas-fid button[aria-selected='true'] { color: var(--foreground); border-bottom-color: var(--accent); }
+
+.student-app .grupo-fid { display: flex; flex-direction: column; }
+.student-app .grupo-fid + .grupo-fid { margin-top: 20px; }
+.student-app .grupo-fid > .card { margin-top: 12px; }
+.student-app .lista-fid { list-style: none; margin: 0; padding: 0 16px; border-radius: var(--radius-card); background: var(--card); }
+.student-app .lista-fid li { display: flex; align-items: center; gap: 12px; padding: 14px 0; }
+.student-app .lista-fid li + li { border-top: 1px solid var(--border); }
+.student-app .lista-fid__icono { display: grid; place-items: center; width: 48px; height: 48px; flex-shrink: 0; border-radius: 999px; background: var(--muted); }
+.student-app .lista-fid li[data-apagada] .lista-fid__icono { filter: grayscale(1); opacity: .6; }
+.student-app .lista-fid__texto { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.student-app .lista-fid__texto b { font-size: var(--t-body); font-weight: 600; }
+.student-app .lista-fid__texto small { font-size: var(--t-meta); color: var(--muted-foreground); line-height: 1.4; }
+.student-app .lista-fid__boton { flex-shrink: 0; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: var(--t-small); font-weight: 600; }
+.student-app .lista-fid__boton:disabled { opacity: .5; }
+.student-app .lista-fid__nota { flex-shrink: 0; font-size: var(--t-meta); color: var(--muted-foreground); }
+.student-app .lista-fid__nota[data-estado='PENDIENTE'] { color: var(--accent); font-weight: 600; }
+.student-app .lista-fid__suma { flex-shrink: 0; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.student-app .codigo-fid { display: flex; flex-direction: column; align-self: flex-start; margin-top: 8px; padding: 8px 14px; border-radius: 8px; background: var(--muted); font-size: calc(20px * var(--escala-texto, 1)); font-weight: 700; letter-spacing: .08em; }
+.student-app .codigo-fid small { font-weight: 400; letter-spacing: 0; }

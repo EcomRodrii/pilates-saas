@@ -82,3 +82,26 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
 
   return new NextResponse(null, { status: 204 });
 }
+
+// «Dejar de enseñar fuera»: quita la publicación de la app Tentare sin borrarla. Solo APAGA: sacar
+// algo fuera se decide al publicarlo (app/api/comunidad/posts), donde se avisa de qué supone.
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
+  const sesion = await verificarSesionStaff(req);
+  if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  const body = (await req.json().catch(() => null)) as { visibleFuera?: unknown } | null;
+  if (body?.visibleFuera !== false) return NextResponse.json({ error: 'No se puede hacer ese cambio.' }, { status: 400 });
+
+  const { id } = await params;
+  const FALLO = 'No se ha podido quitar de fuera. Inténtalo otra vez.';
+  const { data: post, error } = await admin.from('posts_comunidad').select('autor_id').eq('id', id).eq('studio_id', sesion.studioId).maybeSingle();
+  if (error) return errorInterno('comunidad/posts:PATCH', error, FALLO);
+  if (!post) return NextResponse.json({ error: 'Publicación no encontrada.' }, { status: 404 });
+  if (post.autor_id !== sesion.userId && !puedeModerarComunidad(sesion.rol)) {
+    return NextResponse.json({ error: 'No tienes permiso para cambiar esta publicación.' }, { status: 403 });
+  }
+  const { error: errCambio } = await admin.from('posts_comunidad').update({ visible_fuera: false }).eq('id', id).eq('studio_id', sesion.studioId);
+  if (errCambio) return errorInterno('comunidad/posts:PATCH:fila', errCambio, FALLO);
+  return new NextResponse(null, { status: 204 });
+}

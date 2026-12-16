@@ -1,5 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { SLUG, STUDIO_ID, SOCIO_ID, sembrarSociaLista } from './socia-lista';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // El hilo de mensajes con el estudio.
 //
@@ -270,6 +273,14 @@ async function montarLectura(
   return cuenta;
 }
 
+/** La campana está en las secciones, no dentro de un hilo: se vuelve a Inicio con «Volver», sin recargar. */
+async function volverAInicio(page: Page) {
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/mensajes$`), { timeout: 30_000 });
+  await page.getByRole('button', { name: 'Volver' }).click();
+  await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}$`), { timeout: 30_000 });
+}
+
 test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Madrid' });
@@ -309,6 +320,7 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     // relectura, el caché de 60 s la dejaba encendida.
     await expect.poll(() => cuenta.conteosTrasLeido, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(cuenta.conteos).toBeGreaterThanOrEqual(2);
+    await volverAInicio(page);
     await expect(page.getByRole('link', { name: 'Notificaciones', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
@@ -324,9 +336,10 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     // Un margen para que una relectura indebida, si la hubiera, llegue a pasar:
     // el mock ya contestaría 0 y el badge se apagaría.
     await page.waitForTimeout(1500);
-    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
     // Sin confirmación no se da por leído: ni se relee la campana.
     expect(cuenta.conteosTrasLeido).toBe(0);
+    await volverAInicio(page);
+    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible({ timeout: 15_000 });
   });
 
   test('si se cae la red al marcar leído, la campana sigue encendida', async ({ page }) => {
@@ -338,8 +351,9 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     await caida;
     expect(cuenta.leido).toBeGreaterThan(0);
     await page.waitForTimeout(1500);
-    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible();
     expect(cuenta.conteosTrasLeido).toBe(0);
+    await volverAInicio(page);
+    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible({ timeout: 15_000 });
   });
 
   test('en Avisos, tocar «Nuevo mensaje» abre el hilo, y el aviso no lleva el texto', async ({ page }) => {

@@ -9,7 +9,7 @@ import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
-import { getBonos, getClasesFrescas, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getBonos, getClasesFrescas, getRecuperacionesVivas, getInstructoras, getReservas } from '@/lib/student/datos';
 import { getFavoritos } from '@/lib/student/favoritos';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
 import { addDias, hoyISO } from '@/lib/student/formato';
@@ -32,6 +32,7 @@ import { Icono } from '@/components/student/ui/Icono';
 import { tiposDeLasClases } from '@/lib/student/mapeo';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // El día que estaba mirando, por estudio, para volver a él al cambiar de
 // pestaña (con su scroll, que pone el marco). En memoria: se va al recargar. Un
@@ -48,6 +49,17 @@ function suscribirFiltros(aviso: () => void) {
   window.addEventListener(EVENTO_FILTROS, aviso);
   return () => { window.removeEventListener('storage', aviso); window.removeEventListener(EVENTO_FILTROS, aviso); };
 }
+/** En el diseño nuevo cada filtro es una fila con lo elegido; se abre al tocarla. */
+function GrupoFiltro({ nueva, titulo, valor, children }: { nueva: boolean; titulo: string; valor: string; children: React.ReactNode }) {
+  if (!nueva) return <><p className="t-label" style={{ margin: '16px 0 8px' }}>{titulo}</p>{children}</>;
+  return (
+    <details className="fila-filtro">
+      <summary><span><b>{titulo}</b><small>{valor}</small></span></summary>
+      {children}
+    </details>
+  );
+}
+
 function guardarFiltros(slug: string, f: { franja: Franja; sala: string | null }) {
   try { localStorage.setItem(claveFiltros(slug), JSON.stringify(f)); } catch { /* sin almacenamiento: no se recuerda */ }
   window.dispatchEvent(new Event(EVENTO_FILTROS));
@@ -75,6 +87,7 @@ export default function HorarioPage() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
   const sp = useSearchParams();
+  const nueva = useCapaNueva();
   const ahoraMs = useAhoraMs();
   // El instante en que se abrió la pantalla, para el día automático (el patrón de `useAsync`): nada de `setState` en
   // render ni en un efecto.
@@ -109,7 +122,7 @@ export default function HorarioPage() {
     let pendiente = 0;
     const mirar = () => {
       pendiente = 0;
-      fijo.current?.toggleAttribute('data-pegado', window.scrollY > 4);
+      fijo.current?.toggleAttribute('data-pegado', window.scrollY > 4 && fijo.current.getBoundingClientRect().top <= 0);
     };
     const alScroll = () => { if (!pendiente) pendiente = requestAnimationFrame(mirar); };
     window.addEventListener('scroll', alScroll, { passive: true });
@@ -118,10 +131,11 @@ export default function HorarioPage() {
   }, []);
 
   const cargar = useCallback(async () => {
-    const [clases, reservas, bonos, instructoras, favoritos] = await Promise.all([
+    const [clases, reservas, bonos, instructoras, favoritos, recuperaciones] = await Promise.all([
       getClasesFrescas(estudio.slug), getReservas(estudio.slug), getBonos(estudio.slug), getInstructoras(estudio.slug), getFavoritos(estudio.slug),
+      getRecuperacionesVivas(estudio.slug),
     ]);
-    return { clases, reservas, bonos, instructoras, favoritos };
+    return { clases, reservas, bonos, instructoras, favoritos, recuperaciones };
   }, [estudio.slug]);
 
   const { data, estado, reintentar, refrescar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:horario`);
@@ -155,6 +169,8 @@ export default function HorarioPage() {
     if (elegida) setRecien((r) => new Set(r).add(elegida.id));
     await refrescar();
   }, [elegida, refrescar]);
+  // La hoja abierta desde una clase con la semana llena: la paga una recuperación, y la hoja lo dice.
+  const [conRecuperacion, setConRecuperacion] = useState(false);
   const hoja = useHojaReserva({ slug: estudio.slug, studioId: estudio.id, online, onCambio: trasReservar });
   const hoy = hoyISO();
   // La tira llega hasta la última clase publicada (mínimo dos semanas): con 14 fijos no se veía el mes siguiente.
@@ -224,6 +240,9 @@ export default function HorarioPage() {
       {/* Fijo arriba al hacer scroll: la cabecera, las píldoras y la tira de días se quedan a mano mientras la lista pasa
           por debajo, como en una app (fondo opaco, sin desenfoque: el blur sobre una lista con fotos cuesta en iPhone). */}
       <div className="reservar-fijo" ref={fijo}>
+        {/* Al pegarse arriba, de qué estudio es el horario (la cabecera ya se ha ido). */}
+        {nueva && <p className="reservar-fijo__estudio">{estudio.nombre}</p>}
+      {!nueva && (
       <header className="px cabecera-pantalla">
         <button type="button" onClick={volver} aria-label="Volver" className="tap tap--icono cabecera-pantalla__boton">
           <Icono nombre="chevron-izquierda" tamano={22} />
@@ -234,7 +253,9 @@ export default function HorarioPage() {
           {filtrosActivos > 0 && <span aria-hidden className="cabecera-pantalla__punto" />}
         </button>
       </header>
+      )}
 
+      {!nueva && (
       <div className="px no-scrollbar" style={{ display: 'flex', gap: 7, overflowX: 'auto', marginTop: 8 }}>
         {pildoras.map((t) => (
           <button key={t} type="button" className="pill pill--maqueta" aria-pressed={filtroReal === t} onClick={() => setFiltro(t)} style={{ flexShrink: 0 }}>
@@ -242,8 +263,9 @@ export default function HorarioPage() {
           </button>
         ))}
       </div>
+      )}
 
-      <div style={{ marginTop: 12, paddingBottom: 10 }}>
+      <div style={{ marginTop: nueva ? 0 : 12, paddingBottom: 10 }}>
         <DateSelector
           value={dia}
           onChange={setDia}
@@ -288,13 +310,15 @@ export default function HorarioPage() {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
               const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
               const bono = bonoParaClase(data.bonos, c.tipoClaseId);
+              const cerrada = cerradaPorAntelacion(c, ahoraMs);
               const accion = accionDeFila({
-                disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada: cerradaPorAntelacion(c, ahoraMs),
+                disp, temporal, sinPagar: seReservaSinPagar(c, bono), cerrada,
                 salaConSitios: c.salaConSitios === true, requiereAprobacion: c.requiereAprobacion === true,
                 requiereAutorizacion: c.requiereAutorizacion === true,
                 aperturaSuave: etiquetaAperturaSuave(c.inicio, estudio.aperturaSuaveHasta) !== null,
                 online, relojListo: ahoraMs !== null, recienReservada: recien.has(c.id) && disp !== 'reservada',
                 topeLleno: topeSemanalLleno(c, bono, data.reservas, data.clases, hoy),
+                recuperaciones: data.recuperaciones,
               });
               return (
                 <FilaHorario
@@ -303,7 +327,11 @@ export default function HorarioPage() {
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}
                   temporal={temporal}
-                  onReservar={accion === 'reservar' ? () => { setElegida(c); hoja.abrir(); } : undefined}
+                  onReservar={accion === 'reservar' || accion === 'recuperacion' ? () => { setElegida(c); setConRecuperacion(accion === 'recuperacion'); hoja.abrir(); } : undefined}
+                  usaRecuperacion={accion === 'recuperacion'}
+                  semanaLlena={accion === 'semana-llena'}
+                  atajoFicha={accion !== 'ninguna' || temporal !== 'plazas' || cerrada || recien.has(c.id) ? undefined
+                    : disp === 'disponible' || disp === 'pocas' ? 'reservar' : disp === 'completa' ? 'espera' : undefined}
                   // Solo las seis primeras entran animadas, y seguidas (30 ms): lo que hay debajo de la pantalla no tiene que
                   // esperar su turno ni gastar fotogramas al hacer scroll.
                   entrada={i < 6}
@@ -315,9 +343,26 @@ export default function HorarioPage() {
         )}
       </div>
 
+      {nueva && (
+        <div className="pie-horario">
+          <span>{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
+          <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
+            <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}
+          </button>
+        </div>
+      )}
+
       {/* La hoja de filtros: lo que la maqueta no enseña en la pantalla, a un toque. */}
       <Sheet open={verFiltros} onClose={() => setVerFiltros(false)} label="Filtros">
-        <h3 className="t-h2">Filtros</h3>
+        {nueva ? (
+          <>
+            <div className="cabecera-hoja cabecera-hoja--filtros">
+              <button type="button" className="cabecera-hoja__cerrar" onClick={() => setVerFiltros(false)} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
+              <h3 className="t-h2">Filtrar clases</h3>
+            </div>
+            <p className="t-small" style={{ color: 'var(--muted-foreground)', margin: '0 0 4px' }}>Selecciona filtros para acotar las clases.</p>
+          </>
+        ) : <h3 className="t-h2">Filtros</h3>}
         <div style={{ position: 'relative', marginTop: 12 }}>
           <span aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--subtle-foreground)', display: 'flex' }}>
             <Icono nombre="buscar" tamano={18} />
@@ -335,7 +380,22 @@ export default function HorarioPage() {
               style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', width: 28, height: 28, borderRadius: 999, border: 'none', background: 'var(--muted)', color: 'var(--muted-foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Icono nombre="cerrar" tamano={16} /></button>
           )}
         </div>
-        <p className="t-label" style={{ margin: '16px 0 8px' }}>Mostrar</p>
+        {/* Con el diseño nuevo las píldoras de tipos viven aquí, no sobre el horario. */}
+        {nueva && pildoras.length > 2 && (
+          <GrupoFiltro nueva={nueva} titulo="Tipo de clase" valor={filtroReal === 'Todo' || filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? 'Todos' : filtroReal}>
+
+            
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {pildoras.map((t) => (
+                <button key={t} type="button" className="pill" aria-pressed={filtroReal === t} onClick={() => setFiltro(t)}>
+                  {t === 'Todo' ? 'Todos' : t}
+                </button>
+              ))}
+            </div>
+          </GrupoFiltro>
+        )}
+        <GrupoFiltro nueva={nueva} titulo="Mostrar" valor={filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? filtroReal : 'Todas las clases'}>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {(['Todo', ...(data?.favoritos.size ? ['Favoritas'] : []), 'Con hueco'] as const).map((t) => (
             <button key={t} type="button" className="pill" aria-pressed={t === 'Todo' ? filtroReal !== 'Favoritas' && filtroReal !== 'Con hueco' : filtroReal === t} onClick={() => setFiltro(t)}>
@@ -343,7 +403,9 @@ export default function HorarioPage() {
             </button>
           ))}
         </div>
-        <p className="t-label" style={{ margin: '16px 0 8px' }}>Hora</p>
+        </GrupoFiltro>
+        <GrupoFiltro nueva={nueva} titulo="Hora" valor={FRANJAS.find(([f]) => f === franja)?.[1] ?? ''}>
+
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="filtros-franja">
           {FRANJAS.map(([f, rotulo]) => (
             <button key={f} type="button" className="pill" aria-pressed={franja === f} onClick={() => guardarFiltros(estudio.slug, { franja: f, sala: salaVisible })}>
@@ -351,9 +413,11 @@ export default function HorarioPage() {
             </button>
           ))}
         </div>
+        </GrupoFiltro>
         {salas.length >= 2 && (
-          <>
-            <p className="t-label" style={{ margin: '16px 0 8px' }}>Sala</p>
+          <GrupoFiltro nueva={nueva} titulo="Sala" valor={salas.find((x) => x.id === salaVisible)?.nombre ?? 'Todas'}>
+
+            
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="filtro-sala">
               <button type="button" className="pill" aria-pressed={salaVisible === null} onClick={() => guardarFiltros(estudio.slug, { franja, sala: null })}>Todas</button>
               {salas.map((s) => (
@@ -362,10 +426,13 @@ export default function HorarioPage() {
                 </button>
               ))}
             </div>
-          </>
+          </GrupoFiltro>
         )}
+        {nueva && <Link href={href('/calendario')} className="fila-filtro fila-filtro--enlace">Ver calendario</Link>}
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          <Link href={href('/calendario')} className="btn btn--secondary" style={{ flex: 1 }}>Ver calendario</Link>
+          {nueva
+            ? <button type="button" className="btn btn--ghost" style={{ flex: 1 }} onClick={quitarFiltros}>Borrar todo</button>
+            : <Link href={href('/calendario')} className="btn btn--secondary" style={{ flex: 1 }}>Ver calendario</Link>}
           <button type="button" className="btn btn--primary" style={{ flex: 1 }} onClick={() => setVerFiltros(false)}>
             {lista.length === 1 ? 'Ver 1 clase' : `Ver ${lista.length} clases`}
           </button>
@@ -379,7 +446,8 @@ export default function HorarioPage() {
           desaparecida={!claseViva}
           instructora={data?.instructoras.find((x) => x.id === elegida.instructoraId)}
           disp={dispElegida}
-          bono={claseViva && data ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          bono={claseViva && data && !conRecuperacion ? bonoParaClase(data.bonos, claseViva.tipoClaseId) : null}
+          pagaRecuperacion={conRecuperacion}
           bonoNoCubre={claseViva && data ? tieneBonoQueNoCubre(data.bonos, claseViva.tipoClaseId) : false}
           politicaHoras={avisoCancelacion(claseViva ?? elegida, estudio.politicaCancelacionHoras).horasVentana}
           yaEmpezo={temporalElegida === 'en-curso' || temporalElegida === 'terminada'}

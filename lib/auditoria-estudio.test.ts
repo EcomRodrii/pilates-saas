@@ -156,7 +156,7 @@ test('se ofrece filtrar por todo lo que el libro recoge: ya no hay tabla que el 
   // `ingresos_manuales` se escribía por una ruta de servidor sin actor y por eso no tenía filtro;
   // ahora esa ruta escribe su propia entrada. Si una tabla vuelve a escaparse, se marca `false`.
   const conFiltro = Object.entries(TABLAS_AUDITADAS).filter(([, t]) => t.desdeElPanel).map(([id]) => id).sort();
-  assert.deepEqual(conFiltro, ['facturas', 'ingresos_manuales', 'penalizaciones', 'planes_tarifa', 'recibos', 'suscripciones', 'ventas_pos']);
+  assert.deepEqual(conFiltro, ['facturas', 'ingresos_manuales', 'pausas_membresia', 'penalizaciones', 'planes_tarifa', 'recibos', 'suscripciones', 'ventas_pos']);
 });
 
 test('el motivo se enseña en claro, y sin motivo no se inventa uno', () => {

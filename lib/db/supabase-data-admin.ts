@@ -125,6 +125,7 @@ import type {
   RowRewardCatalog,
   RowSocios,
   RowStudios,
+  RowVideosOnDemand,
 } from '@/lib/db-types';
 import type {
   AutomationLog,
@@ -600,7 +601,7 @@ export const AFORO_VENTANA_DIAS = 60;
  * vacío y aviso: la base de datos sigue decidiendo al reservar, así que lo peor
  * es enseñar una plaza que acaba en «completa».
  */
-async function aforoApartadasDe(admin: SupabaseClient, studioId: string, sesionIds: string[]): Promise<AforoApartado[]> {
+export async function aforoApartadasDe(admin: SupabaseClient, studioId: string, sesionIds: string[]): Promise<AforoApartado[]> {
   if (sesionIds.length === 0) return [];
   const { data, error } = await admin.rpc('plazas_apartadas_de', { p_studio_id: studioId, p_sesion_ids: sesionIds });
   if (error) {
@@ -801,7 +802,9 @@ export async function fetchPublicStudioData(
     ] = liviano
       ? [undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined]
       : await Promise.all([
-        admin.from('videos_on_demand').select('*').eq('studio_id', studioId),
+        // Los vídeos ya NO viajan en este payload público (9-dic-2026): llevan el enlace de YouTube de lo que el estudio
+        // reserva a quien tiene plan. Cada alumna los recibe de `/api/public/ondemand`, ya filtrados por sus permisos.
+        Promise.resolve({ data: [] as RowVideosOnDemand[], error: null }),
         admin.from('reward_rules').select('*').eq('studio_id', studioId),
         admin.from('reward_catalog').select('*').eq('studio_id', studioId),
         admin.from('level_definitions').select('*').eq('studio_id', studioId),
@@ -1192,7 +1195,7 @@ export async function fetchPublicStudioData(
   }
 
   const sid = member.socioId;
-  const [susRes, resRes, recRes, credRes, histRes, redRes, achProgRes, chalProgRes, txRes, citasRes, plazasRes, favRes, retoRes, recupRes, peticionesRes] =
+  const [susRes, resRes, recRes, credRes, histRes, redRes, achProgRes, chalProgRes, txRes, citasRes, plazasRes, favRes, retoRes, recupRes, peticionesRes, pausaRes] =
     await Promise.all([
       admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', sid),
       admin.from('reservas').select('*').eq('studio_id', studioId).eq('socio_id', sid),
@@ -1223,6 +1226,9 @@ export async function fetchPublicStudioData(
         // La petición de una clase fija entera (`CREAR_CLASE_FIJA`) viaja por su propio
         // endpoint (`/api/public/clases-fijas`): aquí solo lo que esta app ya sabe pintar.
         .in('tipo', ['CREAR', 'PAUSAR']),
+      // Su pausa de membresía abierta o programada (una como mucho, lo asegura la base de datos).
+      admin.from('pausas_membresia').select('desde, vuelve_el, cuota_mensual, estado')
+        .eq('studio_id', studioId).eq('socio_id', sid).neq('estado', 'FINALIZADA').limit(1),
     ]);
 
   // ⚠️ Si falla alguna de las lecturas de las que sale «no tiene nada» (suscripciones, reservas, clases fijas,
@@ -1306,6 +1312,10 @@ export async function fetchPublicStudioData(
         diaSemana: p.dia_semana ?? null, horaInicio: p.hora_inicio ?? null, salaId: p.sala_id ?? null,
         desde: p.desde_propuesta ?? null, hasta: p.hasta_propuesta ?? null, creadaEn: p.creada_en,
       })),
+      pausa: (pausaRes.data ?? []).map(p => ({
+        desde: p.desde as string, vuelveEl: (p.vuelve_el as string | null) ?? null,
+        cuotaMensual: p.cuota_mensual == null ? null : Number(p.cuota_mensual), estado: p.estado as 'PROGRAMADA' | 'ACTIVA',
+      }))[0] ?? null,
       // Ver `lecturaIncompleta` arriba: con esto la app no afirma «no tiene nada» por un fallo de lectura.
       incompleta: lecturaIncompleta,
     },
@@ -1779,6 +1789,11 @@ async function trasReservaCreada(admin: SupabaseClient, p: {
   // S-1: la reserva mueve RESERVAS_TOTALES (y la racha, si la sesión ya pasó),
   // tanto para logros como para retos vigentes.
   await evaluarGamificacionServidor(admin, p.studioId, p.socioId);
+
+  if (p.estado === 'CONFIRMADA') {
+    const { avisarInvitantes } = await import('@/lib/social/invitaciones-clase-servidor');
+    await avisarInvitantes(admin, p.studioId, p.sesionId, p.socioId);
+  }
 
   // Notification Engine (server-only): la socia recibe confirmación / lista de
   // espera y la propietaria "nueva reserva". Import dinámico para no arrastrar el
@@ -2696,8 +2711,17 @@ type MotivoIntentoFallido =
   // amplía 20260930215029, que de paso vuelve a meter SIN_ENTITLEMENT: la
   // restricción viva lo había perdido y esas filas no se guardaban.
   | 'MAX_POR_DIA'
-  // Máximo de clases al mes de la cuota mensual: el CHECK lo amplía 20261203100100.
+  // Máximo de clases al mes de la cuota mensual: el CHECK lo amplía 20261208230550.
   | 'LIMITE_MENSUAL';
+
+const ERROR_EN_PAUSA = 'Tienes la membresía en pausa. Habla con tu estudio si quieres volver antes.';
+
+/** ¿Una pausa de membresía le impide reservar esa clase? (hoy, o el día de la clase). Un fallo de lectura no decide. */
+async function sociaEnPausa(admin: SupabaseClient, studioId: string, socioId: string, inicioISO: string): Promise<boolean> {
+  const dias = [...new Set([hoyEnEstudio(), hoyEnEstudio(new Date(inicioISO))])];
+  const rs = await Promise.all(dias.map(p_fecha => admin.rpc('socio_en_pausa', { p_studio_id: studioId, p_socio_id: socioId, p_fecha })));
+  return rs.some(r => r.data === true);
+}
 
 function registrarIntentoFallido(admin: SupabaseClient, params: {
   studioId: string; socioId: string; sesionId?: string | null; tipoClaseId?: string | null; motivo: MotivoIntentoFallido;
@@ -3024,6 +3048,12 @@ export async function crearReservaPublica(params: {
   // gate de plan). Se define aquí para que esté disponible en ambos casos.
   const tipoDeLaClase = tipoClaseId;
 
+  // Pausa de membresía. La autoridad es `evaluar_reserva` (dentro de `reservar_plaza`); esto va ANTES del precheck de
+  // plan porque con la cuota congelada diría «necesitas un plan» a quien lo que tiene es una pausa.
+  if (await sociaEnPausa(admin, params.studioId, params.socioId, inicioISO)) {
+    return { error: ERROR_EN_PAUSA, codigo: 'en-pausa' as const };
+  }
+
   // Lo que se le pide a la RPC. `false` salvo que se exija plan Y haya algo que
   // comprar (`exigePlanAlReservar`). Si no se exige plan, ni se leen las tarifas.
   let exigirPlanEnRpc = false;
@@ -3175,6 +3205,9 @@ export async function crearReservaPublica(params: {
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'LIMITE_SEMANAL' });
       return { error: 'Has alcanzado el máximo de clases por semana de tu plan' as const, codigo: 'limite-semanal' as const };
+    }
+    if (error.message.includes('MEMBRESIA_EN_PAUSA')) {
+      return { error: ERROR_EN_PAUSA, codigo: 'en-pausa' as const };
     }
     if (error.message.includes('RESERVA_BLOQUEADA_IMPAGO')) {
       registrarIntentoFallido(admin, { studioId: params.studioId, socioId: params.socioId, sesionId: params.sesionId, tipoClaseId, motivo: 'RESERVA_BLOQUEADA_IMPAGO' });
@@ -3645,6 +3678,7 @@ export async function reservarPlazaTrasPagoPublico(params: {
       ['ESTUDIO_CERRADO', 'el estudio está cerrado ese día'],
       ['CONFLICTO_HORARIO', 'ya tiene otra clase a esa hora'],
       ['NECESITA_AUTORIZACION', 'esa clase necesita autorización del estudio'],
+      ['MEMBRESIA_EN_PAUSA', 'tiene la membresía en pausa'],
     ];
     for (const [codigo, legible] of RECHAZOS_DE_NEGOCIO) {
       if (error.message.includes(codigo)) {
@@ -4739,6 +4773,8 @@ export async function ejecutarCancelacionReserva(
     // una cuenta que se está borrando no va a volver a canjear nada, y crear
     // la fila ahí es puro ruido sobre un socio_id a punto de desaparecer.
     otorgarRecuperacionPlazaFija?: boolean;
+    // Pausa de membresía: la cancela el estudio, así que la sesión del bono vuelve aunque sea dentro del plazo.
+    devolverSiempre?: boolean;
     // Solo `retirarReservasFuturasPlazaFija`: la cancela el servidor al pausar o
     // quitar la plaza fija, no la socia clase a clase. Se guarda en
     // `reservas.cancelada_motivo` para que el barrido semanal no la compense y
@@ -4844,7 +4880,7 @@ export async function ejecutarCancelacionReserva(
     // regalaría saldo. La decisión de política de la BD (`devolver_bono`) no lo
     // sabe: responde a «¿toca devolver?», no a «¿se cobró?».
     const nuncaCobrada = (await reservasSinCobroRegistrado(admin, params.studioId, [params.reservaId])).has(params.reservaId);
-    if (inicio && (row?.devolver_bono ?? true) && !nuncaCobrada) {
+    if (inicio && (params.devolverSiempre || (row?.devolver_bono ?? true)) && !nuncaCobrada) {
       // Se devuelve al bono que cubre esa clase: es del que se descontó.
       // I-5: `bonoDevuelto` sale de lo que REALMENTE pasó, no de haber llamado.
       // Antes se ponía a true a pelo, así que el email de cancelación le decía a
@@ -6908,7 +6944,9 @@ function estadoDeReserva(
   r: { estado?: string }[] | { estado?: string } | null,
 ): ClaseAsistida['estado'] {
   const bruto = Array.isArray(r) ? r[0]?.estado : r?.estado;
-  return bruto === 'CANCELADA' || bruto === 'NO_SHOW' ? bruto : 'ASISTIDA';
+  // La base dice `NO_ASISTIO`; el contrato con la app, `NO_SHOW`.
+  if (bruto === 'NO_ASISTIO') return 'NO_SHOW';
+  return bruto === 'CANCELADA' ? bruto : 'ASISTIDA';
 }
 
 export interface ClaseAsistida {
@@ -6979,7 +7017,7 @@ export async function historialAsistidasPublico(params: {
     // ⚠️ Las tres, no solo las asistidas. «Completadas» de la agenda SÍ filtra
     // a `ASISTIDA` al pintarlas: si no, una clase cancelada aparecería como
     // completada, que es exactamente lo contrario de lo que pasó.
-    .in('reservas.estado', ['ASISTIDA', 'CANCELADA', 'NO_SHOW'])
+    .in('reservas.estado', ['ASISTIDA', 'CANCELADA', 'NO_ASISTIO'])
     .lt('inicio', new Date().toISOString())
     .order('inicio', { ascending: false })
     .limit(limite);
@@ -7803,7 +7841,8 @@ async function evaluarRetosServidor(
       id: `chah-${uid()}`, studio_id: studioId, socio_id: socioId, challenge_id: reto.id,
       nombre: reto.nombre, icono: reto.icono, creado_en: now.toISOString(),
     });
-    if (histError) reportDbError('[evaluarRetosServidor] historial', histError);
+    // 23505: otra evaluación a la vez ya lo apuntó.
+    if (histError && histError.code !== '23505') reportDbError('[evaluarRetosServidor] historial', histError);
   }));
 }
 
@@ -7827,7 +7866,7 @@ export async function pagarSemanaCompletaUnica(
 // la disparó siguen adelante — perder un logro es mucho menos malo que perder
 // la plaza por culpa del logro.
 
-async function evaluarGamificacionServidor(
+export async function evaluarGamificacionServidor(
   admin: SupabaseClient, studioId: string, socioId: string,
 ): Promise<void> {
   try {
@@ -8063,7 +8102,8 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
   const [{ data: sociaRow }, { data: rulesRows }, { data: actionRows }] = await Promise.all([
     admin.from('socios').select('*').eq('id', reserva.socioId).maybeSingle(),
     admin.from('reward_rules').select('*').eq('studio_id', params.studioId),
-    admin.from('reward_actions').select('*').eq('studio_id', params.studioId),
+    // Solo lo que cuenta para el tope (el mes en curso): sin filtrar, PostgREST corta la lectura.
+    admin.from('reward_actions').select('*').eq('studio_id', params.studioId).eq('trigger', 'REFERIDO_AMIGO').gte('creado_en', new Date(Date.now() - 35 * 86_400_000).toISOString()),
   ]);
   const regla = (rulesRows ?? []).map(mapRewardRule).find(r => r.trigger === 'REFERIDO_AMIGO' && r.activa) ?? null;
   const { premiar, referidorId } = decidirPremioReferido({

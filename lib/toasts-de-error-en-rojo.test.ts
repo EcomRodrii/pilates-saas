@@ -35,7 +35,6 @@ const raiz = join(import.meta.dirname, '..');
 const TOPES: Record<string, number> = {
   'app/(dashboard)/equipo/verificaciones-network/page.frozen.tsx': 1,
   'app/(dashboard)/marketing/page.tsx': 14,
-  'app/(dashboard)/ondemand/page.frozen.tsx': 1,
   'app/network/solicitudes/page.tsx': 1,
   'components/network/boton-favorito-alumna.tsx': 1,
 };

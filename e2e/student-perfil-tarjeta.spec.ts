@@ -6,6 +6,9 @@ import { sembrarSociaCompleta, SLUG, SOCIO_ID, type OpcionesSocia } from './soci
 // invitar solo si el estudio lo da. Con contador de studio-data en cada test, y `sinMockear()` vacío.
 
 test.describe.configure({ timeout: 150_000 });
+// El service worker solo se registra en el build (CI): en WebKit, una segunda carga ya controlada por él se salta
+// `page.route` y la pantalla se queda sin datos.
+test.use({ serviceWorkers: 'block' });
 
 const PERFIL = `/portal/${SLUG}/perfil`;
 
@@ -83,7 +86,7 @@ test('recién llegada: «Aún no has venido a ninguna clase»; la misma con alta
 });
 
 test('las filas: una baldosa por fila, «Seguridad», sin «Mi plan», y el método de pago a la vista', async ({ page }) => {
-  const { a, pedidas } = await montar(page, { conTarjeta: true });
+  const { a, pedidas } = await montar(page, { conTarjeta: true, valoracionActiva: true });
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'Seguridad' })).toHaveAttribute('href', `/portal/${SLUG}/perfil/seguridad`, { timeout: 45_000 });
   await expect(main.getByText('Contraseña y verificación')).toHaveCount(0);
@@ -91,8 +94,8 @@ test('las filas: una baldosa por fila, «Seguridad», sin «Mi plan», y el mét
   await expect(main.getByRole('link', { name: /Escribir al estudio/ })).toBeVisible();
   await expect(main.getByRole('link', { name: /Privacidad y datos/ })).toBeVisible();
   await expect(main.getByRole('link', { name: /Método de pago/ })).toContainText('Visa ··4242');
-  // Una baldosa por fila: 4 de cuenta, 4 de comprar y pagar (con «Tarjeta regalo»), 6 del estudio y cerrar sesión.
-  await expect(main.locator('[data-baldosa]')).toHaveCount(15);
+  // Una baldosa por fila: 6 de cuenta (con «Amigas» y «Mi trayectoria»), 4 de comprar y pagar (con «Tarjeta regalo»), 6 del estudio y cerrar sesión.
+  await expect(main.locator('[data-baldosa]')).toHaveCount(17);
   expect(pedidas()).toBeGreaterThan(0);
   expect(a.sinMockear()).toEqual([]);
 });

@@ -118,9 +118,9 @@ test('objetivoMensualAlcanzado: no alcanza si faltan clases', () => {
   assert.equal(objetivoMensualAlcanzado(dosAsistidas, SES_MES, 3, AHORA), false);
 });
 
-test('objetivoMensualAlcanzado: CONFIRMADA con la sesion ya pasada SI cuenta', () => {
+test('objetivoMensualAlcanzado: CONFIRMADA con la sesion ya pasada NO cuenta (paga creditos, 14-dic-2026)', () => {
   const confirmadaPasada = [reservaConfirmada('m0')];
-  assert.equal(objetivoMensualAlcanzado(confirmadaPasada, SES_MES, 1, AHORA), true);
+  assert.equal(objetivoMensualAlcanzado(confirmadaPasada, SES_MES, 1, AHORA), false);
 });
 
 test('objetivoMensualAlcanzado: CONFIRMADA con la sesion TODAVIA no pasada NO cuenta', () => {

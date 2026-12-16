@@ -104,11 +104,64 @@ export function cuandoCorto(inicioISO: string): string {
 
 export interface ClaseResumen { sesionId: string; nombre: string; inicioISO: string }
 
+// ── Quien escribe y NO tiene ficha ──────────────────────────────────────────
+// Tres puertas: probar, «ya voy a clase» (su número no está en su ficha) y otra consulta. Lo que pida queda en las consultas
+// del estudio; el estado de la conversación es el `origen` de esa fila, no una tabla aparte.
+
+export const idsNueva = { probar: 'p', yaVoy: 'y', otra: 'o' } as const;
+
+export const botonesBienvenida = [
+  { id: idsNueva.probar, titulo: 'Quiero probar' },
+  { id: idsNueva.yaVoy, titulo: 'Ya voy a clase' },
+  { id: idsNueva.otra, titulo: 'Otra consulta' },
+];
+
+export type PeticionNueva = { tipo: 'probar' } | { tipo: 'ya-voy' } | { tipo: 'otra' } | { tipo: 'texto'; texto: string } | { tipo: 'menu' };
+
+export function interpretarNueva(m: MensajeEntrante): PeticionNueva {
+  if (m.type === 'interactive') {
+    const id = m.interactive?.button_reply?.id;
+    if (id === idsNueva.probar) return { tipo: 'probar' };
+    if (id === idsNueva.yaVoy) return { tipo: 'ya-voy' };
+    if (id === idsNueva.otra) return { tipo: 'otra' };
+    return { tipo: 'menu' };
+  }
+  const texto = (m.text?.body ?? '').trim();
+  return texto ? { tipo: 'texto', texto } : { tipo: 'menu' };
+}
+
+export const ORIGEN_CHAT = { probar: 'chat-probar', yaVoy: 'chat-ya-voy', dudaPendiente: 'chat-duda-pendiente', duda: 'chat-duda' } as const;
+
+export const MENSAJE_CONSULTA = {
+  probar: 'Quiere probar una clase (por el chat de WhatsApp).',
+  yaVoy: 'Dice que ya va a clase, pero su número de WhatsApp no está en ninguna ficha.',
+  dudaPendiente: 'Tiene una consulta (por el chat de WhatsApp). Todavía no la ha escrito.',
+} as const;
+
+/** La columna `mensaje` admite 2000: se conserva el principio, que es lo que dio pie a la consulta. */
+export const anadirAConsulta = (mensaje: string, nuevo: string): string => `${mensaje}\n${nuevo}`.slice(0, 2000);
+
+export const MAX_SALUDO_NUEVAS = 300;
+
+export const textosNueva = {
+  bienvenida: (estudio: string, saludo: string | null) =>
+    saludo?.trim().slice(0, MAX_SALUDO_NUEVAS) || `¡Hola! Soy el asistente de ${estudio}. ¿En qué te ayudo?`,
+  probar: (p: { estudio: string; clases: ClaseResumen[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }) =>
+    [
+      `¡Genial! Le he pasado tu interés a ${p.estudio} para que te escriba.`,
+      p.clases.length ? `*Próximas clases*\n${p.clases.map((c) => `· ${c.nombre} — ${cuandoCorto(c.inicioISO)}`).join('\n')}` : '',
+      p.tarifas.length ? `*Precios*\n${p.tarifas.map((t) => `· ${t.nombre}${t.detalle ? ` (${t.detalle})` : ''}: ${t.precio}`).join('\n')}` : '',
+      p.enlace ? `Puedes verlo todo y reservar aquí: ${p.enlace}` : '',
+    ].filter(Boolean).join('\n\n'),
+  yaVoy: (estudio: string, urlApp: string | null) =>
+    `Este número no está en tu ficha de ${estudio}. Ya les he avisado para que lo actualicen.${urlApp ? ` Mientras, puedes reservar y cancelar en tu app: ${urlApp}` : ''}`,
+  pideConsulta: 'Claro. Escribe aquí tu consulta en un mensaje y se la paso al estudio.',
+  consultaRecibida: (estudio: string) => `Recibido. Se lo he pasado a ${estudio} y te contestarán.`,
+} as const;
+
 export const textos = {
   saludo: (nombre: string | null, estudio: string) =>
     `¡Hola${nombre ? `, ${nombre}` : ''}! Soy el asistente de ${estudio}. ¿Qué quieres hacer?`,
-  noTeConozco: (estudio: string) =>
-    `No encuentro tu número en ${estudio}. Escríbenos desde el móvil con el que te diste de alta, o entra en tu app para reservar.`,
   numeroRepetido: (estudio: string) =>
     `Tu número aparece en más de una ficha de ${estudio}, así que por aquí no puedo tocar tus reservas sin equivocarme. Entra en tu app o avisa al estudio.`,
   sinReservas: 'No tienes ninguna clase próxima reservada.',

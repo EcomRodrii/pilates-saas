@@ -286,7 +286,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/app-para-alumnas',
     titulo: 'App para estudios de Pilates y yoga, con tu marca | Tentare',
     descripcion:
-      'Tus alumnas reservan, compran y ven su progreso desde una app con tu nombre, tu logo y tus colores, que se instala en su móvil sin pasar por ninguna tienda.',
+      'Tus alumnas reservan, compran y ven su progreso con tu nombre, tu logo y tus colores: desde la app de Tentare en App Store o instalada desde el navegador.',
     grupo: 'funcionalidades',
     etiqueta: 'App de marca',
     resumen: 'Tu estudio en su móvil, con tu nombre y no con el nuestro.',
@@ -334,6 +334,14 @@ const REVISADAS_7_OCT = new Set<string>(['tentare-vs-bsport', 'tentare-vs-eversp
 // ─── Registro completo ───────────────────────────────────────────────────────
 
 export const PAGINAS: PaginaSeo[] = [
+  {
+    path: '/desarrolladores',
+    titulo: 'API de Tentare: documentación para desarrolladores',
+    descripcion: 'Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones.',
+    grupo: 'software', etiqueta: 'API y desarrolladores',
+    prioridad: 0.6, changeFrequency: 'monthly', actualizado: '2026-12-12',
+    relacionadas: ['/funcionalidades', '/seguridad', '/ayuda'],
+  },
   {
     // Título y descripción de la home (6-oct-2026): `app/page.tsx` los lee de
     // aquí (`paginaDe('/')`), igual que el sitemap y los tests. Título ≤ 60 y
@@ -663,6 +671,18 @@ export const PAGINAS: PaginaSeo[] = [
   // Índice de /soluciones: hasta el 23-sep era un 404 aunque colgaran de él
   // tres páginas.
   {
+    path: '/estudios',
+    titulo: 'Estudios de Pilates y yoga con reserva online | Tentare',
+    descripcion:
+      'Encuentra un estudio de Pilates o yoga: dirección, horario, precios y reserva online. Estudios que gestionan sus clases con Tentare.',
+    grupo: 'software',
+    etiqueta: 'Estudios',
+    resumen: 'Los estudios en los que puedes reservar online.',
+    prioridad: 0.7,
+    changeFrequency: 'daily',
+    relacionadas: ['/soluciones'],
+  },
+  {
     path: '/soluciones',
     titulo: 'Soluciones: Pilates, reformer y yoga | Tentare',
     descripcion:
@@ -771,15 +791,15 @@ export const PAGINAS: PaginaSeo[] = [
   // las guías y el JSON-LD de la organización (`founder`).
   {
     path: '/sobre-tentare',
-    titulo: 'Sobre Tentare: quién hay detrás del software',
+    titulo: 'Qué es Tentare: producto, funciones y empresa',
     descripcion:
-      'Tentare es un software de gestión para estudios de Pilates y yoga hecho en España. Quién lo hace, cómo trabajamos y cómo contactar con nosotros.',
+      'Tentare es un software para estudios de Pilates y yoga en España. Conoce sus funciones, precios, integraciones disponibles y quién está detrás.',
     grupo: 'software',
     etiqueta: 'Sobre Tentare',
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-12',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {

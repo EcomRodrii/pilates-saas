@@ -80,6 +80,9 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   valoraciones: { seccion: 'valoraciones' },
   preferencias_socio: { seccion: 'preferencias' },
   favoritos_clase: { seccion: 'preferencias' },
+  // Clases online: lo que vio y guardó, y a qué colecciones se la autorizó.
+  ondemand_progreso: { seccion: 'otros' },
+  ondemand_autorizadas: { seccion: 'otros' },
   documentos_socio: { seccion: 'documentos' },
   condiciones_salud: { seccion: 'salud' },
   respuestas_cuestionario_salud: { seccion: 'salud' },
@@ -96,6 +99,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   accesos_escaneos: { seccion: 'otros' },
   // Por qué se dio de baja y cuándo volvió (migr 20261001105825).
   bajas_clienta: { seccion: 'otros' },
+  pausas_membresia: { seccion: 'otros' },
   // Lo que preguntó antes de ser clienta, enlazado a su ficha (migr 20261001105825).
   consultas_contacto: { seccion: 'otros' },
   plaza_fija_sin_cuota_avisos: { excluida: 'Un apunte interno de cuándo se le avisó de que sus clases fijas se liberaban sin cuota y desde qué día; el aviso en sí ya lo recibió ella.' },
@@ -215,7 +219,7 @@ const COLUMNAS_SOCIA = [
   'aceptacion_fecha', 'aceptacion_origen', 'aceptacion_firma', 'aceptacion_version',
   'consentimiento_salud_fecha', 'consentimiento_salud_revocado_en', 'consentimiento_salud_texto',
   'consentimiento_marketing_en', 'consentimiento_marketing_texto',
-  'visible_en_clase', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
+  'visible_en_clase', 'amigas_ven_mis_clases', 'ranking_desde', 'objetivo_clases_mes', 'excluir_de_perfilado', 'borrado_en',
 ].join(', ');
 
 export interface OpcionesExportacion {
@@ -272,8 +276,10 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     saldo, movimientos, canjes, recompensas, logros, progresoLogros, retos, progresoRetos, participacionesRetos,
     participaciones, valoraciones, preferenciasClase, favoritos, documentos,
     comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, consentimientosMarketing, memoria, recomendaciones,
-    accesos, bajas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
+    accesos, bajas, pausas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
     meGusta, bloqueosTablon, normasAceptadas,
+    videosVistos, coleccionesAbiertas,
+    invitacionesEnviadas, invitacionesRecibidas, objetivosPersonales, perfilGlobal,
     valoracionesIniciales, valoracionesInicialesSalud, condiciones, respuestasCuestionario, respuestasSesion, notasProgreso,
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
@@ -329,6 +335,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     tabla('accesos_escaneos', 'id, ocurrido_en, sesion_id, resultado, motivo, decision', 'ocurrido_en'),
     // Sin quién la dio de baja ni quién la apuntó: son cuentas del personal.
     tabla('bajas_clienta', 'id, motivo, baja_en, alta_en', 'baja_en'),
+    tabla('pausas_membresia', 'id, desde, vuelve_el, cuota_mensual, estado, finalizada_el, creada_en', 'creada_en'),
     tabla('consultas_contacto', 'id, canal, mensaje, estado, creada_en', 'creada_en'),
     authUserId
       ? leer(db, 'notification_preference', 'category, inapp, push, email, push_eventos', [['eq', 'studio_id', studioId], ['eq', 'user_id', authUserId]], 'category')
@@ -350,6 +357,18 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     esLaAlumna && authUserId
       ? leer(db, 'normas_comunidad_aceptaciones', 'version, aceptada_en', [['eq', 'auth_user_id', authUserId]], 'aceptada_en')
       : sinFilas,
+    tabla('ondemand_progreso', 'video_id, segundos, visto, favorito, actualizado_en', 'video_id'),
+    tabla('ondemand_autorizadas', 'coleccion_id, creado_en', 'coleccion_id'),
+    // Sus objetivos son de la cuenta: solo en su propia descarga.
+    esLaAlumna && authUserId
+      ? leer(db, 'objetivos_personales', 'hueco, periodo, meta, pausado_en, creado_en, quitado_en', [['eq', 'auth_user_id', authUserId]], 'hueco')
+      : sinFilas,
+    esLaAlumna && authUserId
+      ? leer(db, 'perfil_global', 'color, marco, titulo, visible_estudios, actualizado_en', [['eq', 'auth_user_id', authUserId]], 'actualizado_en')
+      : sinFilas,
+    // Invitaciones a clase, sin la identidad de la otra persona.
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'de_socio_id', socioId]], 'id'),
+    leer(db, 'invitaciones_clase', 'id, sesion_id, declinada_en, creado_en', [['eq', 'studio_id', studioId], ['eq', 'para_socio_id', socioId]], 'id'),
     conSalud ? tabla('valoraciones_iniciales', 'id, estado, objetivos, objetivo_principal, experiencia, nivel, actividad_habitual, frecuencia, expectativas, creado_en, actualizado_en, completada_en') : sinFilas,
     conSalud ? tabla('valoraciones_iniciales_salud', 'valoracion_id, tiene_molestias, zonas, detalle, estado_cuerpo, creado_en', 'valoracion_id') : sinFilas,
     conSalud ? tabla('condiciones_salud', 'id, categoria, etiqueta, zona, restricciones, severidad, estado, inicio, fin, revisar_en, notas, creado_en, actualizado_en') : sinFilas,
@@ -387,6 +406,11 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       [...sesiones, ...citas, ...valoraciones, ...notasProgreso, ...preferenciasClase].map(f => f.instructor_id ?? f.instructor_favorito_id)),
   ]);
 
+  const [videos, colecciones] = await Promise.all([
+    leerPorIds(db, 'videos_on_demand', 'id, titulo', studioId, 'id', videosVistos.map(f => f.video_id)),
+    leerPorIds(db, 'ondemand_colecciones', 'id, titulo', studioId, 'id', coleccionesAbiertas.map(f => f.coleccion_id)),
+  ]);
+  const mVideo = porId(videos), mColeccion = porId(colecciones);
   const mSesion = porId(sesiones), mTipo = porId(tipos), mSala = porId(salas), mInstr = porId(instructoras);
   const mPlan = porId(planes), mPregunta = porId(preguntas), mCampo = porId(camposPersonalizados);
   const nombre = (m: Map<string, Fila>, id: unknown) => (id == null ? null : str(m.get(String(id))?.nombre));
@@ -521,6 +545,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
       preferencias: {
         noUsarParaRecomendacionesAutomaticas: s.excluir_de_perfilado === true,
         visibleParaOtrasAlumnasEnClase: s.visible_en_clase === true,
+        amigasVenMisClases: s.amigas_ven_mis_clases === true,
+        enElRankingDesde: str(s.ranking_desde),
         objetivoClasesMes: num(s.objetivo_clases_mes),
         clases: preferenciasClase[0]
           ? {
@@ -582,6 +608,14 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         })),
         // Sus bajas: por qué y, si volvió, cuándo.
         bajas: bajas.map(b => ({ motivo: str(b.motivo), fecha: str(b.baja_en), volvio: str(b.alta_en) })),
+        pausas: pausas.map(p => ({ desde: str(p.desde), vuelve: str(p.vuelve_el), cuotaMensual: p.cuota_mensual == null ? null : Number(p.cuota_mensual), estado: str(p.estado), terminada: str(p.finalizada_el) })),
+        clasesOnline: {
+          videos: videosVistos.map(v => ({
+            video: str(mVideo.get(String(v.video_id))?.titulo), minuto: Math.floor(Number(v.segundos ?? 0) / 60),
+            visto: bool(v.visto), guardado: bool(v.favorito), ultimaVez: str(v.actualizado_en),
+          })),
+          coleccionesAutorizadas: coleccionesAbiertas.map(c => ({ coleccion: str(mColeccion.get(String(c.coleccion_id))?.titulo), desde: str(c.creado_en) })),
+        },
         // Lo que preguntó al estudio antes de ser clienta.
         consultas: consultasSuyas.map(c => ({ canal: str(c.canal), mensaje: str(c.mensaje), estado: str(c.estado), fecha: str(c.creada_en) })),
         // Su historial de accesos: cada lectura de su QR y lo que decidió el estudio.
@@ -609,6 +643,14 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
           ],
           normasDeLaComunidadAceptadas: normasAceptadas.map(n => ({ version: str(n.version), fecha: str(n.aceptada_en) })),
         } : {}),
+        ...(esLaAlumna ? {
+          perfilGlobal: perfilGlobal.map(p => ({ color: str(p.color), marco: str(p.marco), titulo: str(p.titulo), visibleParaMisEstudios: bool(p.visible_estudios), actualizadoEn: str(p.actualizado_en) })),
+          objetivosPersonales: objetivosPersonales.map(o => ({ periodo: str(o.periodo), meta: num(o.meta), enPausaDesde: str(o.pausado_en), creadoEn: str(o.creado_en), quitadoEn: str(o.quitado_en) })),
+        } : {}),
+        invitacionesAClase: [
+          ...invitacionesEnviadas.map(i => ({ sentido: 'enviada', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+          ...invitacionesRecibidas.map(i => ({ sentido: 'recibida', fecha: str(i.creado_en), declinada: str(i.declinada_en) })),
+        ],
         perfilado: {
           hechos: memoria.map(m => ({ clave: str(m.clave), origen: str(m.origen), evidencia: str(m.evidencia), activo: bool(m.activa), fecha: str(m.creado_en), caduca: str(m.expira_en) })),
           recomendaciones: recomendaciones.map(r => ({ tipo: str(r.tipo), titulo: str(r.titulo), motivo: str(r.motivo), estado: str(r.estado), fecha: str(r.creado_en) })),

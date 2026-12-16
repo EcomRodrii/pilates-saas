@@ -17,6 +17,13 @@ class SinFicha extends Error {}
 // componente montado. Ver sesion-cache.ts.
 const cacheSocia = new CacheSesion<SociaSesion | null>(30_000);
 
+// Acaba de crearse su ficha (al reservar): todas las instancias montadas vuelven a preguntar.
+// Comparten el vuelo forzado, así que es una sola petición.
+const alCrearFicha = new Set<() => unknown>();
+export function avisarFichaCreada(): Promise<unknown> {
+  return Promise.all([...alCrearFicha].map((f) => f()));
+}
+
 // La última sesión RESUELTA por estudio, para que un componente que se monta de
 // nuevo (cambiar de pestaña en la app de la alumna) arranque ya resuelto en vez
 // de pasar por `isLoading` —que en la guardia es un esqueleto a pantalla
@@ -138,6 +145,12 @@ export function useSesionWidget(slug: string, baseUrl = '') {
       else if (event === 'MFA_CHALLENGE_VERIFIED') { cacheSocia.vaciar(); resolver(true); }
     });
     return () => sub.subscription.unsubscribe();
+  }, [resolver]);
+
+  useEffect(() => {
+    const otra = () => resolver(true);
+    alCrearFicha.add(otra);
+    return () => { alCrearFicha.delete(otra); };
   }, [resolver]);
 
   // `refrescar` (tras login/alta/firma): siempre al servidor.

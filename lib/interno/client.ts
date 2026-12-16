@@ -217,6 +217,26 @@ export const fetchEstudiosAtascados = () => pedir<EstudiosAtascados>('/crecimien
 export const anotarSeguimientoAtascado = (cuerpo: import('../alta/atascados.ts').PeticionSeguimiento) =>
   pedir<{ ok: true }>('/crecimiento/atascados', { method: 'POST', body: JSON.stringify(cuerpo) });
 
+/** Recuperación automática de estudios nuevos atascados (`growth.read`; escribir exige `studios.update`). */
+export interface CasoRecuperacion {
+  id: string; studioId: string; estudio: string; tipo: string; canal: string;
+  estado: 'pendiente' | 'enviado' | 'entregado' | 'fallido' | 'cancelado';
+  tarea: string; motivo: string; horasSinActividad: number; ultimaPantalla: string | null; error: string | null;
+  creadoEn: string; enviadoEn: string | null; entregadoEn: string | null; resueltoEn: string | null; resolucion: string | null;
+  gestion: 'contactada' | 'aplazada' | 'cerrada' | null; aplazadaHasta: string | null;
+}
+export interface Recuperacion {
+  activo: boolean; pausados: string[]; casos: CasoRecuperacion[]; whatsapp: { disponible: boolean };
+  metricas: { enviados: number; recuperados: number; reengagementPct: number | null; horasMediasHastaRecuperar: number | null; porTipo: Record<string, { enviados: number; recuperados: number }> };
+}
+export const fetchRecuperacion = () => pedir<Recuperacion>('/crecimiento/recuperacion');
+export const accionRecuperacion = (cuerpo: import('../activacion/recuperacion.ts').AccionRecuperacion) =>
+  pedir<{ ok: true }>('/crecimiento/recuperacion', { method: 'POST', body: JSON.stringify(cuerpo) });
+
+/** Adopción de producto de los estudios nuevos (`growth.read`). Ver lib/activacion/adopcion.ts. */
+export type ResumenAdopcionInterno = import('../activacion/adopcion.ts').ResumenAdopcion & { sinMedir: string[]; eventosMedidos: boolean };
+export const fetchAdopcion = () => pedir<ResumenAdopcionInterno>('/crecimiento/adopcion');
+
 /** Activación de estudios nuevos: embudo del alta y cohortes (`growth.read`). Ver lib/alta/embudo.ts. */
 export const fetchActivacion = () => pedir<import('../alta/embudo.ts').ResumenActivacion>('/crecimiento/activacion');
 
@@ -545,7 +565,7 @@ export const accionVerifactuEstudios = (cuerpo: Record<string, unknown>) =>
 // ── Moderación de la app (App Store 1.2) ─────────────────────────────────────
 export interface DenunciaInterna {
   id: string;
-  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON';
+  ambito: 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON' | 'AMIGAS';
   motivo: 'DENUNCIA' | 'BLOQUEO';
   creadaEn: string;
   detalle: string | null;

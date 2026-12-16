@@ -112,6 +112,7 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     pideDatosExtra: s.preguntasAltaActivas,
     // Solo decide si se enseña la sección; el QR lo da `/api/public/qr-acceso`.
     qrAcceso: s.controlAccesoQr,
+    ondemandActivo: s.ondemandActivo === true,
     aperturaSuaveHasta: s.aperturaSuaveHasta,
     // Se pasa CRUDO (puede ser null): el respaldo lo pone `nombreCreditos`
     // en el momento de pintar, para que panel y portal usen la misma palabra.

@@ -425,7 +425,7 @@ export function nuevaCopia(anterior: Copiado | null | undefined, x: {
 
 /**
  * ¿Lo seleccionado es el código ENTERO? Para contar una copia hecha a mano
- * (seleccionar y Ctrl+C sobre «Ver el código»): un trozo no funciona pegado, y
+ * (seleccionar y Ctrl+C sobre el código a la vista): un trozo no funciona pegado, y
  * «seleccionar todo» en la página lleva el código dentro pero no es él. Los
  * espacios se normalizan: el navegador puede devolver la selección con `\r\n`
  * o con un salto de más al principio o al final.

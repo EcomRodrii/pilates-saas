@@ -1,8 +1,10 @@
 # Tentare
 
-> Información pública de Tentare revisada el 6 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
+> Información pública de Tentare revisada el 12 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
 
 ## Fuentes de verdad
+
+- [Qué es Tentare: producto, condiciones y disponibilidad](https://www.tentare.app/sobre-tentare#producto)
 
 Si una cifra, disponibilidad o condición cambia, prevalece la página enlazada aquí. No infieras disponibilidad de una función solo porque aparezca en una lista histórica o en un PR.
 
@@ -50,6 +52,7 @@ Tentare ofrece aislamiento de datos por estudio, controles por rol y opciones de
 ## Recursos
 
 - [Soluciones para estudios](https://www.tentare.app/soluciones)
+- [Estudios donde reservar online](https://www.tentare.app/estudios): dirección, horario y precios de cada estudio
 - [Centro de Recursos](https://www.tentare.app/recursos)
 - [Glosario](https://www.tentare.app/glosario)
 - [Mapa del sitio](https://www.tentare.app/sitemap.xml)
@@ -75,3 +78,9 @@ Soporte: soporte@tentare.app
 ## Términos relacionados
 
 software para estudios de Pilates · software de gestión para Pilates · reservas para estudios de Pilates · software Pilates reformer · gestión de estudios de yoga · calendario de clases · bonos y cuotas de Pilates · cobros recurrentes para estudios · facturación para estudios · sustitución de instructoras
+
+## API e interoperabilidad
+
+- [Guía pública de API v1](https://www.tentare.app/desarrolladores): permisos, sedes, identificadores y paginación.
+- [Contrato OpenAPI 3.1](https://www.tentare.app/api/v1/openapi.json): operaciones implementadas; los datos requieren autorización.
+- Tentare B2Agents es un proyecto futuro, no un servicio anunciado como disponible.

@@ -12,7 +12,7 @@
 
 import { HORAS_REVISION_ESTUDIO } from './reglas.ts';
 
-export type AmbitoDenuncia = 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON';
+export type AmbitoDenuncia = 'CHAT_INSTRUCTORA' | 'CHAT_ESTUDIO' | 'TABLON' | 'AMIGAS';
 export type MotivoDenuncia = 'DENUNCIA' | 'BLOQUEO';
 export type DestinoDenuncia = 'ESTUDIO' | 'TENTARE';
 export type AccionDenuncia = 'MANTENER' | 'OCULTAR' | 'CERRAR_CONVERSACION';
@@ -43,26 +43,27 @@ export function destinoDeDenuncia(p: { ambito: AmbitoDenuncia; autorEsPropietari
  */
 export function puedeRevisarDenuncia(rol: RolEquipo, ambito: AmbitoDenuncia): boolean {
   if (ambito === 'CHAT_INSTRUCTORA') return rol === 'PROPIETARIO';
-  if (ambito === 'TABLON') return rol === 'PROPIETARIO' || rol === 'MANAGER' || rol === 'RECEPCION';
+  if (ambito === 'TABLON' || ambito === 'AMIGAS') return rol === 'PROPIETARIO' || rol === 'MANAGER' || rol === 'RECEPCION';
   return false;
 }
 
 /** Los ámbitos que ve en su bandeja cada rol (vacío = ninguno). */
 export function ambitosQueRevisa(rol: RolEquipo): AmbitoDenuncia[] {
-  return (['CHAT_INSTRUCTORA', 'TABLON'] as const).filter((a) => puedeRevisarDenuncia(rol, a));
+  return (['CHAT_INSTRUCTORA', 'TABLON', 'AMIGAS'] as const).filter((a) => puedeRevisarDenuncia(rol, a));
 }
 
 /**
  * Qué puede decidir quien revisa. Cerrar solo vale para un hilo
  * instructora–alumna y solo lo hace la propietaria; retirar, si hay un mensaje
  * o un comentario concreto (un bloqueo sin contenido no tiene nada que retirar).
+ * En «Amigas» no hay texto: «OCULTAR» es quitarle Amigas a la persona reportada.
  */
 export function accionesPosibles(
   rol: RolEquipo | 'TENTARE',
   d: { ambito: AmbitoDenuncia; tieneContenido: boolean },
 ): AccionDenuncia[] {
   const out: AccionDenuncia[] = ['MANTENER'];
-  if (d.tieneContenido) out.push('OCULTAR');
+  if (d.tieneContenido || d.ambito === 'AMIGAS') out.push('OCULTAR');
   if (d.ambito === 'CHAT_INSTRUCTORA' && (rol === 'PROPIETARIO' || rol === 'TENTARE')) out.push('CERRAR_CONVERSACION');
   return out;
 }
@@ -97,6 +98,11 @@ export function porQueLaRevisaTentare(d: { destino: DestinoDenuncia }): 'CONTRA_
 
 /** La decisión, contada a quien denunció («Hemos revisado tu denuncia: …»). */
 export function textoParaDenunciante(resultado: ResultadoDenuncia, ambito: AmbitoDenuncia): string {
+  if (ambito === 'AMIGAS') {
+    return resultado === 'CONTENIDO_OCULTO'
+      ? 'esa persona ya no puede usar Amigas.'
+      : 'no vemos que incumpla las normas de la comunidad.';
+  }
   const que = ambito === 'TABLON' ? 'el comentario' : 'el mensaje';
   if (resultado === 'CONTENIDO_OCULTO') return `hemos retirado ${que}.`;
   if (resultado === 'CONVERSACION_CERRADA') return 'hemos cerrado la conversación.';
@@ -113,9 +119,17 @@ export function errorDeResolver(err: unknown): { status: number; error: string }
   return null;
 }
 
+/** El botón de cada decisión. */
+export function etiquetaAccion(accion: AccionDenuncia, ambito: AmbitoDenuncia): string {
+  if (accion === 'MANTENER') return 'Mantener';
+  if (accion === 'CERRAR_CONVERSACION') return 'Cerrar conversación';
+  return ambito === 'AMIGAS' ? 'Quitarle Amigas' : 'Retirar';
+}
+
 /** Cómo se nombra el ámbito en el panel y en /interno. */
 export function etiquetaAmbito(ambito: AmbitoDenuncia): string {
   if (ambito === 'CHAT_INSTRUCTORA') return 'Chat con su instructora';
   if (ambito === 'CHAT_ESTUDIO') return 'Chat con el estudio';
+  if (ambito === 'AMIGAS') return 'Amigas';
   return 'Tablón';
 }

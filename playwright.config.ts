@@ -57,10 +57,14 @@ const USA_BUILD = process.env.E2E_USA_BUILD === '1';
 // del estudio. El panel no entra — se usa desde el iPad de recepción, sí, pero
 // ahí hay alguien que puede avisar; una socia con el widget roto se va.
 const SPECS_WEBKIT = [
+  // El permiso y el registro de APNs: el JS de la app se ejecuta en WKWebView.
+  '**/student-push-nativo.spec.ts',
   // La entrada de la app de iOS (/app): la app es la web en un WKWebView, así que
   // ESTE es su motor de verdad. Pública, la sufre la alumna antes de tener nada.
   // Siete tests de unos segundos cada uno con todo mockeado.
   '**/app-entrada.spec.ts',
+  // «Descubrir» de la app Tentare: lo mismo, el primer contacto de quien la instala sin estudio.
+  '**/app-descubrir.spec.ts', '**/app-gestion.spec.ts', '**/app-capa-global.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.
@@ -166,6 +170,8 @@ const SPECS_WEBKIT = [
   // El mensaje destacado arriba del inicio (decisión 11A de «Mi app y mi web» v2): lo lee la
   // alumna en su móvil, y lo que prueba —`pre-line` y una palabra larguísima que no puede
   // desbordar— es justo lo que un motor resuelve distinto. Dos tests cortos, todo mockeado.
+  // Amigas, On Demand y Perfil: pantallas nuevas que la alumna usa desde el móvil (10-dic-2026).
+  '**/student-amigas.spec.ts', '**/app-alumna-on-demand.spec.ts', '**/student-perfil-tarjeta.spec.ts',
   '**/student-mensaje-destacado.spec.ts',
   '**/student-anadir-al-calendario.spec.ts',
   '**/student-cabos.spec.ts',

@@ -61,6 +61,12 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
               <ExternalLink size={16} aria-hidden />Abrir mi app
             </a>
           )}
+          {/* Pedir la app de tienda estaba solo al final del editor: nadie la encontraba. */}
+          {datos.appEnTienda && (
+            <Link href="/configuracion/apariencia?paso=instalar" className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm font-semibold text-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <Smartphone size={16} aria-hidden />Publicar en la App Store
+            </Link>
+          )}
           {compartir?.tipo === 'enlace' && (
             <Link href={compartir.href} className="inline-flex h-11 items-center rounded-xl bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
               Compartir con mis clientes
@@ -114,7 +120,7 @@ export function MiAppGuiada({ datos, acciones, slug, hrefPresentacion }: {
           <aside className="rounded-2xl border border-dashed border-border px-5 py-4 text-sm leading-relaxed text-muted-foreground">
             <p className="font-semibold text-foreground">Normas del centro y descripción</p>
             <p className="mt-1 text-pretty">
-              Tus normas las ven tus clientes en su app, en Ayuda. La descripción sale en tu página de reservas y en Tentare Network.{' '}
+              Tus normas las ven tus clientes en su app, en Ayuda. La descripción sale en tu página de reservas y en el buscador de la app Tentare.{' '}
               <Link href={hrefPresentacion} className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Editar normas y descripción</Link>
             </p>
           </aside>

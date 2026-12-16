@@ -40,7 +40,7 @@ export function EmptyState({ ilustracion, titulo, cuerpo, accion, href, onAccion
 }) {
   return (
     <div
-      className="a-up stack"
+      className="a-up stack estado-vacio"
       style={{
         ['--gap' as string]: 'var(--s-2)', alignItems: 'center', textAlign: 'center',
         border: '1.5px dashed var(--border-strong)',

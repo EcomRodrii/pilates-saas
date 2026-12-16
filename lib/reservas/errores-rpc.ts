@@ -34,6 +34,7 @@ export const MENSAJE_RESERVA_RPC: Record<string, string> = {
   // RES-4: Verificación de entitlement ahora atómica dentro del lock.
   // Si la socia no tiene plan/bono activo, la RPC rechaza dentro de la
   // transacción en lugar de en TypeScript.
+  MEMBRESIA_EN_PAUSA: 'Tiene la membresía en pausa. Termina la pausa desde su ficha y vuelve a apuntarla.',
   SIN_ENTITLEMENT: 'No tiene un plan o bono activo que incluya esta clase. Vende un plan y vuelve a apuntarla.',
   ESTUDIO_CERRADO: 'El estudio está cerrado ese día. Quita el cierre desde Configuración → Horario si de verdad abrís.',
   SPOT_OCUPADO: 'Ese sitio lo acaba de coger otra persona.',

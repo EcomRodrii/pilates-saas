@@ -169,7 +169,7 @@ export default function EstudioDeYogaPage() {
         ]}
         enlace={{ href: '/funcionalidades/app-para-alumnas', texto: 'Cómo es la app de tus alumnas' }}
       >
-        <p>Tus alumnas instalan la app de tu estudio desde el navegador, sin pasar por ninguna tienda: tu nombre, tu icono y tus colores. Desde ahí reservan, compran su bono y ven sus próximas clases.</p>
+        <p>Tus alumnas instalan la app de tu estudio desde el navegador, con tu nombre, tu icono y tus colores; y en iPhone tienen además la app de Tentare en el App Store. Desde ahí reservan, compran su bono y ven sus próximas clases.</p>
       </FilaProducto>
 
       <FilaProducto

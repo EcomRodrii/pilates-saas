@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { useStudio } from '@/lib/studio-context';
 import { hrefDeHerramienta, hrefDeTarjeta } from '@/lib/configuracion/destino';
 import {
-  ETIQUETA_PESO_WEB, pasosMiWeb, progresoMiWeb, type DatosMiWeb, type IdPasoMiWeb, type PasoMiWeb, type PesoPasoWeb,
+  ETIQUETA_PESO_WEB, estadoBuscador, pasosMiWeb, progresoMiWeb, type DatosMiWeb, type IdPasoMiWeb, type PasoMiWeb, type PesoPasoWeb,
 } from '@/lib/configuracion/mi-web-pasos';
 import { filaDePortada } from '@/lib/widgets/fila-portada';
 import { conVistaPrevia } from '@/lib/widgets/integracion';
@@ -74,6 +74,7 @@ function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, 
 }) {
   const datos: DatosMiWeb = { ...base, widgets };
   const pasos = pasosMiWeb(datos);
+  const buscador = estadoBuscador(datos);
   const progreso = progresoMiWeb(pasos, datos);
   const origen = useOrigen();
   const urlPagina = slug ? `/reservar/${encodeURIComponent(slug)}` : null;
@@ -119,8 +120,8 @@ function VistaMiWeb({ datos: base, acciones, network, showToast, slug, widgets, 
                     </>
                   ) : widgets && widgets.nombres.length > 0 ? 'Al día: no hay nada sin publicar' : 'Aún no has puesto nada'}
                 </Publicado>
-                <Publicado titulo="Tentare Network" tono={network.on ? 'ok' : 'neutro'}>
-                  {network.on === null ? 'Mirando…' : network.on ? 'Apareces' : 'No apareces'}
+                <Publicado titulo="Buscador de la app" tono={buscador.tono === 'hecho' ? 'ok' : buscador.tono === 'falta' ? 'aviso' : 'neutro'}>
+                  {buscador.estado}
                 </Publicado>
               </div>
               <p className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground">
@@ -247,7 +248,7 @@ function BotonPaso({ accion }: { accion: AccionPasoWeb }) {
   );
 }
 
-/** El interruptor de Network: se guarda al tocarlo, como en la fila de antes, y solo con la fila confirmada. */
+/** El interruptor del buscador: se guarda al tocarlo, como en la fila de antes, y solo con la fila confirmada. */
 function InterruptorNetwork({ on, onCambiar }: Comun['network']) {
   const [pedido, setPedido] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -269,7 +270,7 @@ function InterruptorNetwork({ on, onCambiar }: Comun['network']) {
       <Interruptor
         on={pedido ?? on ?? false}
         onChange={v => { void cambiar(v); }}
-        ariaLabel="Aparecer en Tentare Network"
+        ariaLabel="Salir en el buscador de la app"
         disabled={on === null}
         ocupado={pedido !== null}
       />

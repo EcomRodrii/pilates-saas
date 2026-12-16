@@ -77,29 +77,22 @@ export function Iniciales({ t, tono = 'a' }: { t: string; tono?: 'a' | 'b' | 'c'
 // los e2e) y optimizadas con scripts/capturas-landing.mjs.
 export const CAPTURAS_APP = {
   inicio: {
-    // 20-oct-2026: la app de la alumna NUEVA (captura del fundador en un iPhone 17 Pro, 1206×2622). Sin su
-    // barra de estado (la dibuja el marco del iPhone), y con la cabecera de un estudio FICTICIO («Estudio
-    // Alma», monograma) y un nombre y un avatar genéricos en vez de los reales: el repo es público y la web
-    // no enseña la marca de otro estudio. Altura real: 1696 a 780 px de ancho.
-    n: 'app-alumna-inicio-v2-estudio-pilates',
-    alt: 'Inicio de la app de la alumna con la marca de su estudio: su próxima clase con foto, accesos a reservar, su plan, la comunidad y sus favoritos, y su progreso de la semana',
-    tinta: 'clara',
+    n: 'app-alumna-inicio-v3',
+    alt: 'Inicio de la app de la alumna: la marca de su estudio, el botón de mensaje, su próxima clase y accesos a su actividad, su bono y su perfil',
+    tinta: 'oscura',
   },
-  // 21-oct-2026: tres pantallas más de la app nueva, para no repetir Inicio en todas las
-  // páginas. Salen de e2e/landing-capturas.spec.ts (Estudio Alma, datos inventados) con
-  // scripts/capturas-landing.mjs, que les añade el hueco de la barra de estado.
   reservar: {
-    n: 'app-alumna-reservar-manana',
-    alt: 'Reservar en la app de la alumna: las clases de mañana con su foto, su hora, su sala, su instructora y las plazas que quedan',
+    n: 'app-alumna-reservar-v3',
+    alt: 'Clases en la app de la alumna: las clases de mañana con su hora, su sala, su instructora y las plazas que quedan',
     tinta: 'oscura',
   },
   miPlan: {
-    n: 'app-alumna-mi-plan',
-    alt: 'Mi plan en la app de la alumna: su bono con las sesiones que le quedan y hasta cuándo, su próxima clase, la tienda y sus recibos',
+    n: 'app-alumna-mi-plan-v3',
+    alt: 'Bonos en la app de la alumna: las sesiones que le quedan y hasta cuándo, su próxima clase, la tienda y sus recibos',
     tinta: 'oscura',
   },
   elegirReformer: {
-    n: 'app-alumna-elegir-reformer',
+    n: 'app-alumna-elegir-reformer-v3',
     alt: 'La alumna confirma su plaza en la app: la clase, la sesión que gasta de su bono, la cancelación gratuita y el mapa de la sala para elegir su reformer',
     tinta: 'clara',
   },

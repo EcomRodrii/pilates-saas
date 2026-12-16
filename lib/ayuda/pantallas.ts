@@ -167,6 +167,15 @@ export const AYUDA_POR_PANTALLA = {
     destino: { categoria: 'configuracion', slug: 'cierres-del-centro' },
   },
 
+  '/ondemand': {
+    titulo: 'Clases online',
+    valor: 'Tus vídeos de YouTube en colecciones dentro de la app, para quien tú decidas: cuota, bonos o personas concretas.',
+    resumen:
+      'Pegas el enlace de tus vídeos de YouTube, los agrupas en colecciones o programas y eliges quién puede verlos. Con un bono activo y compatible se ven sin gastar sesiones. Sin servicio de vídeo de pago.',
+    ahorra: 'Pagar una plataforma de vídeo aparte y mandar enlaces sueltos por WhatsApp.',
+    destino: { categoria: 'app', slug: 'clases-online' },
+  },
+
   // «Apps e integraciones» (12-nov-2026): la puerta de la tienda, las conexiones y la API.
   '/apps': {
     titulo: 'Apps e integraciones',

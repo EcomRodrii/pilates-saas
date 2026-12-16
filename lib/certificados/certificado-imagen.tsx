@@ -1,19 +1,11 @@
 import { qrPathData } from '@/lib/qr-svg.ts';
 import { tamanoNombreCertificado } from '@/lib/certificados/tamano-nombre.ts';
-import { TRAZADOS } from '@/components/marca/trazados.ts';
+import { encuadre, svgMarca } from '@/components/marca/dibujo.ts';
 
 // El certificado «Tentare Verified Studio», como JSX para `ImageResponse`
 // (next/og, motor Satori) — no como cadena HTML/SVG: Satori renderiza React
-// real, no `dangerouslySetInnerHTML`, así que el QR (lib/qr-svg.ts) y el
-// logotipo (components/marca/trazados.ts) se reconstruyen aquí como
-// elementos <svg>/<path>, no importando LogoTentare (que es 'use client').
-//
-// El isotipo lleva los MISMOS tres colores que `logo-tentare.tsx` en tinta
-// `color` (`components/marca/logo-tentare.tsx`, objeto `TINTA.color`):
-// hojas y palabra en `--marca-solido` (#222A33), disco en `--marca-disco`
-// (#B4537E) y el TALLO en el degradado real `--marca-a` → `--marca-b`
-// (#4C9CB0 → #B4537E, 135°) — no un color sólido: el tallo es la pieza más
-// grande del isotipo y sin el degradado no se reconoce como el logo real.
+// real, no `dangerouslySetInnerHTML`, así que el QR (lib/qr-svg.ts) se
+// reconstruye aquí y el logotipo entra como imagen (components/marca/dibujo.ts).
 //
 // ⚠️ Un `style` con `top`/`left`/`right`/`bottom` en `undefined` (para que un
 // blob solo fije dos de los cuatro lados) tumba a Satori con
@@ -27,8 +19,6 @@ export const CERTIFICADO_IMAGE_SIZE = { width: 2000, height: 1414 };
 const SOLIDO = '#222A33';
 const GRIS = '#6B6B6B';
 const DISCO = '#B4537E';
-const MARCA_A = '#4C9CB0';
-const MARCA_B = '#B4537E';
 
 function fechaLarga(iso: string): string {
   return new Date(iso).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -57,22 +47,12 @@ function Blob({ top, left, right, bottom, size, from, to }: {
 }
 
 function LogotipoTentare({ alto }: { alto: number }) {
-  // viewBox del kit para el horizontal, encuadre ceñido al dibujo (components/marca/logo-tentare.tsx).
-  return (
-    <svg width={alto * (369.08 / 111.22)} height={alto} viewBox="7 17 369.08 111.22" style={{ display: 'flex' }}>
-      <defs>
-        <linearGradient id="certTalloGrad" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor={MARCA_A} />
-          <stop offset="1" stopColor={MARCA_B} />
-        </linearGradient>
-      </defs>
-      <path d={TRAZADOS.hojaIzquierda} fill={SOLIDO} />
-      <path d={TRAZADOS.hojaDerecha} fill={SOLIDO} />
-      <path d={TRAZADOS.disco} fill={DISCO} />
-      <path d={TRAZADOS.tallo} fill="url(#certTalloGrad)" />
-      <path d={TRAZADOS.entare80} fill={SOLIDO} />
-    </svg>
-  );
+  // Satori no sabe pintar los degradados del símbolo elemento a elemento: va el
+  // SVG entero como imagen.
+  const [, , w, h] = encuadre('horizontal');
+  const src = `data:image/svg+xml;base64,${Buffer.from(svgMarca('horizontal', 'color')).toString('base64')}`;
+  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text
+  return <img src={src} width={Math.round((alto * w) / h)} height={alto} />;
 }
 
 function QrVerificacion({ url, tamano }: { url: string; tamano: number }) {

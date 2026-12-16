@@ -1,5 +1,9 @@
 'use client';
 
+import Link from 'next/link';
+import { usePortalHref } from '@/components/student/contexto';
+import { getPreferencias } from '@/lib/student/perfil-y-avisos';
+import { hayPushElegido } from '@/lib/student/avisos-seleccion';
 import { useCallback, useEffect, useState } from 'react';
 import { activarPushStudent, contextoPushStudent, desactivarPushStudent } from '@/lib/student/push';
 import { estadoPush, textoPush, type EstadoPush } from '@/lib/student/push-estado';
@@ -17,6 +21,8 @@ import { Interruptor } from '@/components/student/ui/Interruptor';
 // dispositivo no admite avisos, no se pinta nada.
 
 export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug: string }) {
+  const href = usePortalHref();
+  const [hayElegidos, setHayElegidos] = useState<boolean | null>(null);
   const { online } = useOnline();
   const { toast } = useToast();
   const [estado, setEstado] = useState<EstadoPush | null>(null);
@@ -24,13 +30,22 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
 
   const leer = useCallback(async () => {
     setEstado(estadoPush(await contextoPushStudent(slug, estudioId)));
+    try { setHayElegidos(hayPushElegido(await getPreferencias())); } catch { setHayElegidos(null); }
   }, [slug, estudioId]);
 
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { void leer().catch(() => setEstado(null)); }, [leer]);
+  useEffect(() => {
+    const actualizar = () => { if (document.visibilityState === 'visible') void leer().catch(() => setEstado(null)); };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void leer().catch(() => setEstado(null));
+    window.addEventListener('focus', actualizar);
+    document.addEventListener('visibilitychange', actualizar);
+    return () => { window.removeEventListener('focus', actualizar); document.removeEventListener('visibilitychange', actualizar); };
+  }, [leer]);
 
-  if (!estado || estado === 'unsupported' || estado === 'sin-clave') return null;
-  const t = textoPush(estado, esAppNativa());
+  if (!estado) return null;
+  const silenciados = estado === 'granted-on' && hayElegidos === false;
+  const base = textoPush(estado, esAppNativa());
+  const t = silenciados ? { ...base, titulo: 'Dispositivo registrado; avisos silenciados', cuerpo: 'Has apagado todos los tipos de aviso al móvil. Elige cuáles quieres recibir.' } : base;
 
   async function alternar() {
     if (!t.accion || ocupado) return;
@@ -43,6 +58,8 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
         toast('No hemos podido desactivar los avisos en este dispositivo.', { variant: 'error' });
       }
       await leer();
+    } catch {
+      toast('No hemos podido comprobar los avisos. Revisa tu conexión e inténtalo de nuevo.', { variant: 'error' });
     } finally {
       setOcupado(false);
     }
@@ -60,6 +77,7 @@ export function InterruptorAvisos({ estudioId, slug }: { estudioId: string; slug
           </div>
         )}
       </div>
+      {silenciados && <p className="t-meta" style={{ marginTop: 8 }}><Link href={href('/perfil/preferencias') + '#avisos-movil'} className="tap">Elegir qué avisos recibir</Link></p>}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import { FeatureShell } from '@/components/funcionalidades/FeatureShell';
 import { CapturaMovil, CierreCta, Entradilla, FeatureFaq, Limite, Rejilla, Seccion } from '@/components/funcionalidades/bloques';
 import { InstalableVsNativa, MockMovil, PantallasDelPortal } from '@/components/funcionalidades/visuales/app-alumnas';
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
+import { BadgeAppStore } from '@/components/web/BadgeAppStore';
+import { APP_STORE_ID } from '@/lib/landing/app-store';
 import { AppAlumna } from '@/components/web/home/piezas';
 
 const PATH = '/funcionalidades/app-para-alumnas';
@@ -13,13 +15,15 @@ export const metadata: Metadata = {
   title: pagina.titulo,
   description: pagina.descripcion,
   alternates: { canonical: urlDe(PATH) },
+  // En un iPhone, Safari ofrece la app arriba de la página.
+  itunes: { appId: APP_STORE_ID },
   openGraph: { siteName: 'Tentare', type: 'website', locale: 'es_ES', title: pagina.titulo, description: pagina.descripcion, url: urlDe(PATH) },
 };
 
 const FAQ = [
   {
     q: '¿Está en App Store y en Google Play?',
-    a: 'No, y es lo primero que decimos porque el sector suele venderlo sin matizar. Tus alumnas la instalan desde el navegador con «Añadir a pantalla de inicio»: queda su icono con tu nombre, se abre a pantalla completa y recibe avisos. Lo único que no puedes hacer es decirle a alguien «búscanos en la tienda».',
+    a: 'En App Store, sí: la app se llama Tentare y, al entrar con su correo, tu alumna ve tu estudio con tu logo y tus colores. En Google Play no. Y no hay una app con el nombre de tu estudio en las tiendas: si quieres su icono con tu nombre, se instala desde el navegador con «Añadir a pantalla de inicio».',
   },
   {
     q: '¿Tienen que crearse una cuenta y recordar otra contraseña?',
@@ -31,7 +35,7 @@ const FAQ = [
   },
   {
     q: '¿Los avisos llegan al móvil de verdad?',
-    a: 'Sí, como notificación del sistema. En iPhone hay una condición de Apple: la app tiene que estar instalada en la pantalla de inicio y el móvil ser iOS 16.4 o superior. En Android funciona sin instalar.',
+    a: 'Sí, como notificación del sistema. En iPhone llegan con la app de Tentare de App Store, o con la tuya añadida a la pantalla de inicio (iOS 16.4 o superior). En Android funciona sin instalar.',
   },
   {
     q: '¿Aparece Tentare por algún lado?',
@@ -49,8 +53,8 @@ export default function AppAlumnasPage() {
       path={PATH}
       busqueda="App para estudios de Pilates y yoga, con tu marca"
       h1={<>Tu estudio, en su pantalla de inicio.</>}
-      intro={<>Reservar, comprar su bono, ver cuántas sesiones le quedan y su progreso — en una app con tu nombre y tu logo, instalada en su móvil sin pasar por ninguna tienda.</>}
-      chips={['Icono y nombre de tu estudio', 'Avisos al móvil', 'Sin App Store']}
+      intro={<>Reservar, comprar su bono, ver cuántas sesiones le quedan y su progreso — con tu nombre y tu logo, en la app de Tentare de App Store o instalada desde el navegador.</>}
+      chips={['En App Store', 'Tu logo y tus colores', 'Avisos al móvil']}
       foto={{ src: '/disciplinas/pilates.jpg', alt: 'Estudio de Pilates con reformers preparados', encuadre: 'center 55%' }}
       visual={<MockMovil />}
     >
@@ -68,7 +72,7 @@ export default function AppAlumnasPage() {
 
       <Seccion id="pantallas" titulo="Qué tiene dentro">
         <PantallasDelPortal />
-        <CapturaMovil pie="La app de un estudio en el móvil de su alumna: su próxima clase, sus accesos a reservar, a su plan y a la comunidad, y su progreso de la semana. El nombre, el logo y el color son del estudio, no de Tentare.">
+        <CapturaMovil pie="La app de un estudio en el móvil de su alumna: su próxima clase, el botón para escribir al estudio y accesos a las clases, sus bonos y la comunidad. El nombre, el logo y el color son del estudio, no de Tentare.">
           <AppAlumna />
         </CapturaMovil>
         <p>
@@ -108,21 +112,25 @@ export default function AppAlumnasPage() {
         </p>
       </Seccion>
 
-      <Seccion id="instalable" titulo="Dicho claro: no es una app de tienda">
+      <Seccion id="app-store" titulo="En el iPhone, desde App Store">
         <p>
-          Esto es donde la mayoría de comparativas se ponen vagas, así que aquí va la tabla completa.
+          Tus alumnas descargan <strong>Tentare</strong>, entran con su correo y se encuentran tu estudio. Además de
+          reservar, en el iPhone tienen avisos, su próxima clase en un widget o preguntándosela a Siri, sus próximas
+          clases aunque se queden sin conexión y bloqueo con Face ID si lo quieren.
+        </p>
+        <p><BadgeAppStore /></p>
+      </Seccion>
+
+      <Seccion id="instalable" titulo="Y con tu nombre, desde el navegador">
+        <p>
+          La app de App Store se llama Tentare. Si quieres el icono con el nombre de tu estudio, o tu alumna usa Android,
+          se instala desde el navegador. Estas son las diferencias:
         </p>
         <InstalableVsNativa />
-        <Limite titulo="La diferencia que sí vas a notar">
-          No puedes decirle a nadie «búscanos en App Store». La instalación pasa por compartir tu enlace y que ella lo
-          añada a su pantalla de inicio — un paso más que hay que explicar la primera vez. A cambio, no hay revisiones de
-          tienda, ni versiones antiguas de tus alumnas conviviendo con la nueva, ni actualización que nadie se descarga.
+        <Limite titulo="Lo que todavía no hay">
+          No hay una app publicada con el nombre de tu estudio en las tiendas, ni app de Tentare en Google Play. Si eso es
+          un requisito para ti, es mejor que lo sepas antes de empezar.
         </Limite>
-        <p>
-          Es la misma limitación que reconocemos en la{' '}
-          <Link href="/comparativa/tentare-vs-bsport">comparativa con bsport</Link>. Si tener presencia en las tiendas es
-          un requisito para ti, es honesto que lo sepas antes de contratar y no después.
-        </p>
       </Seccion>
 
       <Seccion id="avisos" titulo="Los avisos que recibe">
@@ -134,10 +142,9 @@ export default function AppAlumnasPage() {
           Cada alumna ajusta qué quiere recibir desde su propio perfil, por categorías. El detalle de qué se envía y por
           qué vía está en <Link href="/funcionalidades/automatizaciones-y-avisos">automatizaciones y avisos</Link>.
         </p>
-        <Limite titulo="En iPhone, los avisos exigen tenerla instalada">
-          Es una condición de Apple, no nuestra: Safari solo entrega notificaciones web a apps añadidas a la pantalla de
-          inicio, y a partir de iOS 16.4. En Android llegan sin instalar nada. Conviene tenerlo en cuenta al pedirle a tu
-          clientela que la instale.
+        <Limite titulo="En iPhone, hace falta tener una de las dos instalada">
+          Con la app de Tentare de App Store llegan sin más. Si usan la del navegador, Apple solo entrega los avisos cuando
+          está añadida a la pantalla de inicio, a partir de iOS 16.4. En Android llegan sin instalar nada.
         </Limite>
       </Seccion>
 

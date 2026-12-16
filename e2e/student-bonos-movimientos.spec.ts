@@ -1,5 +1,8 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG, type OpcionesSocia } from './socia-completa';
+import { encenderDisenoNuevo } from './diseno-nuevo';
+
+test.beforeEach(({ page }) => encenderDisenoNuevo(page));
 
 // Mi plan (antes «Bonos»; P4-D y E, 5-oct-2026): los movimientos del bono, del ledger (`POST /api/public/mis-bonos`), y «Esta semana» de
 // una cuota con tope. Con CONTADOR de peticiones en cada camino de fallo: «no dijo 0 de 2» puede ser verdad por no haber

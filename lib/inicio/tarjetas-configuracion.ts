@@ -7,7 +7,7 @@
 // pasos en tarjetas: las dos reglas (reserva y cancelación) son UNA tarjeta con «N de 2 tareas», como
 // «Prepara tu tienda para el derecho de desistimiento» en Shopify; el resto, un paso por tarjeta.
 // ─────────────────────────────────────────────────────────────────────────────
-import { hrefPaso, type BotonPaso, type IdPaso, type PasoConEstado, type RutaPuestaEnMarcha } from '../guia/ruta-puesta-en-marcha.ts';
+import { hrefPaso, IDS_HITOS, type BotonPaso, type IdPaso, type PasoConEstado, type RutaPuestaEnMarcha } from '../guia/ruta-puesta-en-marcha.ts';
 
 export type IdTarjetaInicio =
   | 'estudio' | 'salas' | 'instructoras' | 'tipos' | 'reglas' | 'tarifas' | 'cobros' | 'horario' | 'alumnas' | 'marca' | 'lanzamiento';
@@ -62,6 +62,9 @@ export function tarjetasDeConfiguracion(ruta: RutaPuestaEnMarcha): TarjetaInicio
       continue;
     }
     if (p.id === 'reglas-cancelacion') continue;
+    // Los hitos de arranque (cuenta, estudio, datos básicos) ya están hechos al entrar: cuentan en el progreso y salen en la
+    // lista de la guía, pero no ocupan una tarjeta de «Pon en marcha» en el Inicio.
+    if (IDS_HITOS.includes(p.id)) continue;
     const boton: BotonPaso = p.estado === 'hecho' && p.boton && 'href' in p.boton
       ? { label: BOTON_HECHO, href: p.boton.href }
       : p.estado === 'bloqueado' ? { label: 'Ver qué falta', href: hrefPaso(p.id) } : p.boton ?? { label: 'Empezar', href: hrefPaso(p.id) };

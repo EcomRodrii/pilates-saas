@@ -108,7 +108,7 @@ test.describe('Mi plan · los tres perfiles', () => {
   test('recién llegada sin nada: no se le promete lo que su estudio no vende', async ({ page }) => {
     const a = await montar(page, { bono: null, conTienda: false });
     await abrir(page, '/bonos');
-    await expect(page.getByText('Aún no tienes cuota ni bono')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Un plan para tu ritmo')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/clases sueltas desde el horario/i)).toHaveCount(0);
     await expect(page.getByTestId('mi-plan-tienda')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ver la tienda' })).toHaveCount(0);
@@ -163,7 +163,7 @@ test.describe('Inicio · lo que tiene vive en Mi plan', () => {
       payload: (f) => { socia(f).plazasFijas = [PLAZA]; },
     });
     await abrir(page, '');
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('link', { name: 'Mi plan' })).toHaveAttribute('href', `${base}/bonos`);
     await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tu ritmo' })).toHaveCount(0);
@@ -302,7 +302,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
   test('lo que cobrará su banco no se le pide: ni en Inicio ni en Perfil', async ({ page }) => {
     await conRecibo(page, { como: 'BANCO', via: 'sepa', desde: '2026-08-20' });
     await abrir(page, '');
-    await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 45_000 });
     // Nada que pague ella: Inicio no saca «Lo tuyo» (su bono vive en Mi plan).
     await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByTestId('lo-tuyo-pago')).toHaveCount(0);

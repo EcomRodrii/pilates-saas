@@ -43,8 +43,9 @@ const ALUMNA = 'Cliente Prueba';
 
 /** El saludo de Inicio sin nombre: el de la propietaria, que no es alumna. */
 // El saludo de Inicio desde la maqueta de oct-2026: «Hola» sin sesión, «Hola, <nombre de pila>» con ella.
-const SALUDO_SIN_NOMBRE = /^Hola$/;
-const SALUDO_ALUMNA = new RegExp(`^Hola, ${ALUMNA.split(' ')[0]}$`);
+const SALUDO = '(Hola|Buenos días|Buenas tardes|Buenas noches)';
+const SALUDO_SIN_NOMBRE = new RegExp(`^${SALUDO}$`);
+const SALUDO_ALUMNA = new RegExp(`^${SALUDO}, ${ALUMNA.split(' ')[0]}$`);
 const VISTA_PREVIA = 'iframe[title="Vista previa de la app de tus clientes"]';
 
 /**
@@ -132,6 +133,26 @@ test.describe('Apariencia de tu app', () => {
     await expect(page.getByTestId('copiado-app')).toHaveText('Copiado.');
     // «Copiado» solo vale si el portapapeles lo tiene de verdad.
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(enlace);
+  });
+
+  test('botones y detalles en otro color: se avisa si hay que ajustarlo y se publica tal como se eligió', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
+    const botones = page.getByRole('radiogroup', { name: 'Color del botón principal' }).or(page.getByRole('group', { name: 'Color del botón principal' }));
+    await botones.getByText('Otro').click();
+    await page.getByRole('textbox', { name: 'Color de los botones en hexadecimal' }).fill('#FDE68A');
+    await expect(page.getByText('Lo ajustamos un poco para que se lea.')).toBeVisible();
+    const detalles = page.getByRole('radiogroup', { name: 'Color de los detalles' }).or(page.getByRole('group', { name: 'Color de los detalles' }));
+    await detalles.getByText('Otro').click();
+    await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).fill('#7C3AED');
+    if (process.env.CAPTURAS) {
+      await page.getByRole('textbox', { name: 'Color de los detalles de tu app en hexadecimal' }).scrollIntoViewIfNeeded();
+      await page.screenshot({ path: `${process.env.CAPTURAS}/editor.png` });
+    }
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].campos.appAlumna).toMatchObject({ boton: 'propio', botonColor: '#FDE68A', acento: '#7C3AED' });
   });
 
   test('si el servidor lo rechaza, lo dice y los cambios siguen sin publicar', async ({ page }) => {

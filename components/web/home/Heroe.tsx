@@ -65,7 +65,7 @@ export function Heroe({ logos }: { logos?: ReactNode }) {
             Las reservas y las cuotas van solas y tus alumnas lo tienen todo en una app con tu nombre.
           </p>
           <div className="wh-heroe-acciones v5-hero-acciones">
-            <Link href={ALTA} className="wh-boton wh-boton-arena v5-hero-cta">{CTA_ALTA}</Link>
+            <a href={ALTA} className="wh-boton wh-boton-arena v5-hero-cta">{CTA_ALTA}</a>
             <Link href={HEROE_CAMBIARSE.href} className="wh-boton wh-boton-contorno-claro v5-hero-secundario">{HEROE_CAMBIARSE.label}</Link>
           </div>
           <p className="wh-heroe-nota">Sin tarjeta · Sin permanencia · {GRATIS_CON_LIMITES}</p>

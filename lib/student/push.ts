@@ -60,7 +60,7 @@ async function registroActivo(slug: string): Promise<ServiceWorkerRegistration |
  */
 export async function contextoPushStudent(slug: string, studioId?: string): Promise<ContextoPush> {
   // Dentro de la app de iOS no hay service worker: el aparato va por APNs.
-  if (esAppNativa()) return contextoPushNativo();
+  if (esAppNativa()) return contextoPushNativo(studioId);
   const permiso = estadoPermiso();
   let suscrita = false;
   if (permiso === 'granted') {
@@ -121,10 +121,10 @@ async function activarSinMarca(studioId: string, slug: string): Promise<Resultad
   const clave = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!clave) return { ok: false, motivo: 'sin-clave' };
 
-  const permiso = await Notification.requestPermission();
-  if (permiso !== 'granted') return { ok: false, motivo: 'denied' };
-
   try {
+    // La llamada al permiso ocurre antes de cualquier espera de red o del SW.
+    const permiso = await Notification.requestPermission();
+    if (permiso !== 'granted') return { ok: false, motivo: 'denied' };
     const reg = await registroActivo(slug);
     if (!reg) return { ok: false, motivo: 'error', detalle: 'no se ha podido registrar el service worker' };
     // Una suscripción previa con OTRA clave VAPID hace que subscribe() lance

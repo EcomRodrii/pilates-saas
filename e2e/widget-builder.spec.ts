@@ -1564,7 +1564,6 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
     const { patches } = await montar(page, { plataforma: 'otra' });
     await paso(page, 'Ponlo en tu web');
     await expect(page.getByText('Aún no lo has copiado desde aquí.')).toBeVisible();
-    await abrir(page, 'Ver el código');
     const codigo = (await snippet(page).textContent())!;
     const copias = await contarCopias(page);
 
@@ -1608,7 +1607,6 @@ test.describe('Fase D: el botón del popup sigue el estilo, la copia a mano cuen
     await expect(page.getByRole('button', { name: 'Copiado' })).toBeVisible();
     await expect.poll(() => guardadosConCopia(patches), { timeout: 10_000 }).toBe(1);
 
-    await abrir(page, 'Ver el código');
     const codigo = (await snippet(page).textContent())!;
     const copias = await contarCopias(page);
     await snippet(page).selectText();

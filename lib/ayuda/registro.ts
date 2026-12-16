@@ -387,6 +387,14 @@ export const ARTICULOS: ArticuloAyuda[] = [
     estado: 'publicado',
   },
   {
+    slug: 'pausar-la-membresia', categoria: 'bonos', tipo: 'guia',
+    titulo: 'Pausar la membresía de un cliente',
+    descripcion: 'Cómo dejar en pausa un plan unos meses, con o sin cuota de mantenimiento, y qué pasa con sus reservas y sus bonos.',
+    actualizado: '2026-12-09',
+    relacionados: ['bonos/caducidad-de-un-bono', 'bonos/ampliar-caducidades-en-lote'],
+    estado: 'publicado',
+  },
+  {
     slug: 'limite-mensual-de-clases', categoria: 'bonos', tipo: 'guia',
     titulo: 'Poner un máximo de clases al mes en una cuota',
     descripcion: 'Limita cuántas clases puede reservar cada cliente con una cuota mensual y combina el máximo con el límite semanal.',
@@ -440,6 +448,14 @@ export const ARTICULOS: ArticuloAyuda[] = [
   },
 
   // ─── Portal de reservas ─────────────────────────────────────────────────
+  {
+    slug: 'descargar-la-app', categoria: 'portal', tipo: 'guia',
+    titulo: 'La app Tentare en el App Store',
+    descripcion: 'Cómo la descargan y entran tus clientes con iPhone, qué tiene de más y qué usan en Android.',
+    actualizado: '2026-12-09',
+    relacionados: ['portal/que-es-el-portal', 'portal/acceso-de-una-clienta'],
+    estado: 'publicado',
+  },
   {
     slug: 'que-es-el-portal', categoria: 'portal', tipo: 'guia',
     titulo: 'La app de tus clientes y tu página de reservas',
@@ -548,6 +564,15 @@ export const ARTICULOS: ArticuloAyuda[] = [
     terminos: ['comunidad', 'tablón', 'feed', 'publicar', 'post', 'evento', 'anuncio'],
     actualizado: '2026-09-14',
     relacionados: ['app/que-ve-una-alumna', 'automatizaciones/mensajeria'],
+    estado: 'publicado',
+  },
+  {
+    slug: 'clases-online', categoria: 'app', tipo: 'guia',
+    titulo: 'Clases online: tus vídeos en la app',
+    descripcion: 'Sube tus vídeos a YouTube, pega el enlace, agrúpalos en colecciones y decide quién los ve.',
+    terminos: ['on demand', 'vídeos', 'videos', 'youtube', 'clases grabadas', 'directos', 'programas'],
+    actualizado: '2026-12-09',
+    relacionados: ['app/que-ve-una-alumna'],
     estado: 'publicado',
   },
   {

@@ -52,7 +52,7 @@ export function InstructoraSheet({ instructora, clases, reservas, soportaEspera,
                     </span>
                     {/* El mismo badge que el horario para la misma clase: «Última plaza»,
                         «Reservada ✓», lista de espera… — no una segunda versión. */}
-                    <AvailabilityBadge estado={disponibilidad(c, reservas, soportaEspera)} plazas={c.plazasLibres} />
+                    <AvailabilityBadge estado={disponibilidad(c, reservas, soportaEspera)} plazas={c.plazasLibres} total={c.capacidad} />
                   </Link>
                 ))}
               </div>

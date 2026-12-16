@@ -34,7 +34,7 @@ export function PortadaTusWidgets({ s, onEmpezar, onCambiar, onCopiar, onAccion,
   onVerResultados?: (etiqueta: string | null) => void;
 }) {
   if (!s.conCopias) {
-    return <VacioQueEnsena slug={s.slug} origen={s.origen} colorEstudio={s.colorEstudio} onEmpezar={onEmpezar} />;
+    return <VacioQueEnsena slug={s.slug} origen={s.origenPanel} colorEstudio={s.colorEstudio} onEmpezar={onEmpezar} />;
   }
   const ordenadas = [...s.filasTienes].sort((a, b) => Date.parse(b.en) - Date.parse(a.en));
   return (

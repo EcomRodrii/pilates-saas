@@ -153,6 +153,8 @@ export interface Studio {
   // en /network/estudios, donde puede encontrarlo alguien que no lo conocía
   // todavía. Sin RLS propia: hereda las políticas ya existentes de studios.
   visibleEnNetwork: boolean;
+  /** Sale en «Descubrir» de la app Tentare. De serie sí. */
+  visibleEnApp: boolean;
   creadoEn: string;
   stripeAccountId: string | null;
   googleCalendarEmail: string | null;
@@ -305,6 +307,8 @@ export interface Studio {
   // alarga su fecha de fin (null = sin tope, como siempre).
   congelacionPermitida: boolean;
   congelacionMaxDias: number | null;
+  /** Cuota de mantenimiento que se propone al pausar una membresía. `null` = sin cobro. */
+  pausaCuotaMensual?: number | null;
   // Factura SIEMPRE, Veri*Factu aparte (2-oct-2026). 'facturas' (por defecto):
   // Tentare emite la factura, sin huella, sin QR y sin envío a la AEAT.
   // 'verifactu': además la encadena y la envía (solo con el envío activado).
@@ -368,6 +372,8 @@ export interface Studio {
    *  y el equipo puede escanearlo. Encendido de serie. Si un 🟢 marca asistencia lo
    *  sigue decidiendo `requiereCheckinQr`. */
   controlAccesoQr?: boolean;
+  /** El estudio muestra «On Demand» (clases online) en la app de sus clientes. Apagado de serie. */
+  ondemandActivo?: boolean;
   /** Impedir reservar con un recibo FALLIDO o DEVUELTO. Solo autoservicio. */
   bloquearReservaImpago: boolean;
   /** Otorgar recuperaciones solas al cerrar la semana. Solo planes con límite semanal. */
@@ -1950,6 +1956,8 @@ export interface VideoOnDemand {
 }
 
 export interface PostComunidad {
+  /** El estudio lo ha sacado a la app Tentare (solo lo escribe el servidor, al publicar). */
+  visibleFuera?: boolean;
   id: string;
   studioId: string;
   autorId: string | null;
@@ -2064,7 +2072,7 @@ export interface RewardHistory {
   creadoEn: string;
 }
 
-// REVERSION: créditos de una renovación cuyo cobro se devolvió. COMPENSACION: lo
+// REVERSION: créditos de una renovación cuyo cobro se devolvió o de una asistencia corregida. COMPENSACION: lo
 // ya gastado de esa renovación, descontado de una ganancia posterior (migr
 // 20260917010429). Los dos van en negativo.
 export type TipoTransaccion = 'GANANCIA' | 'CANJE' | 'REVERSION' | 'COMPENSACION';

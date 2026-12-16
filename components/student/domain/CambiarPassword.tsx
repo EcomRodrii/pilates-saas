@@ -7,6 +7,8 @@ import { useAuthStudent } from '@/lib/student/auth';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { MINIMO_PASSWORD, motivoPasswordInvalida } from '@/lib/student/password-regla';
+import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
+import { supabasePortal } from '@/lib/db/supabase-portal';
 
 // Cambiar la contraseña desde dentro de la app. Lo usan la alumna
 // (`/perfil/seguridad`) y la instructora (`/equipo/perfil/seguridad`): es la
@@ -23,7 +25,10 @@ import { MINIMO_PASSWORD, motivoPasswordInvalida } from '@/lib/student/password-
 export function CambiarPassword({ slug }: { slug: string }) {
   const { online } = useOnline();
   const { toast } = useToast();
-  const { cambiarPassword } = useAuthStudent(slug);
+  const { cambiarPassword, recuperar } = useAuthStudent(slug);
+  const { widget: captcha, pedirToken } = useCaptcha();
+  const [enviando, setEnviando] = useState(false);
+  const [enlace, setEnlace] = useState<{ enviadoA: string } | { fallo: string } | null>(null);
 
   const [actual, setActual] = useState('');
   const [nueva, setNueva] = useState('');
@@ -49,6 +54,23 @@ export function CambiarPassword({ slug }: { slug: string }) {
     }
     setActual(''); setNueva(''); setRepetida('');
     toast('Contraseña cambiada ✓');
+  };
+
+  // Quien no se acuerda de la actual no tiene que salir a buscar nada: el enlace va a su propio correo.
+  const olvidada = async () => {
+    setEnlace(null);
+    setEnviando(true);
+    try {
+      const { data } = await supabasePortal.auth.getSession();
+      const email = data.session?.user.email;
+      if (!email) { setEnlace({ fallo: 'No hemos podido saber tu correo. Cierra sesión y vuelve a entrar.' }); return; }
+      const token = await pedirToken();
+      if (token === null) { setEnlace({ fallo: ERROR_CAPTCHA }); return; }
+      const r = await recuperar(email, token || undefined);
+      setEnlace('error' in r ? { fallo: r.error } : { enviadoA: email });
+    } finally {
+      setEnviando(false);
+    }
   };
 
   return (
@@ -82,9 +104,15 @@ export function CambiarPassword({ slug }: { slug: string }) {
         {online ? 'Cambiar la contraseña' : 'Sin conexión'}
       </Button>
 
-      <p className="t-meta" style={{ textAlign: 'center' }}>
-        ¿No te acuerdas de la actual? Sal y usa <b>«He olvidado mi contraseña»</b> en la pantalla de entrada.
-      </p>
+      {enlace && 'enviadoA' in enlace ? (
+        <p role="status" className="note">Te hemos enviado un enlace a <b>{enlace.enviadoA}</b> para crear una contraseña nueva.</p>
+      ) : (
+        <>
+          <Button variant="ghost" full loading={enviando} disabled={!online} onClick={() => void olvidada()}>He olvidado mi contraseña</Button>
+          {enlace && <p role="alert" className="note note--warn">{enlace.fallo}</p>}
+        </>
+      )}
+      {captcha}
     </div>
   );
 }

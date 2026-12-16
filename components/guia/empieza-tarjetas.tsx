@@ -15,6 +15,7 @@ import { usePonEnMarcha } from './use-pon-en-marcha';
 import { useGuiaActiva } from './use-guia-paso-a-paso';
 import { PonEnMarchaTarjeta } from './pon-en-marcha';
 import { TarjetaGuiaResumen } from './tarjeta-guia-resumen';
+import { TarjetaRecomendacion } from './tarjeta-recomendacion';
 
 const CompartirEnlace = dynamic(() => import('./compartir-enlace').then(m => m.CompartirEnlace), { ssr: false });
 
@@ -23,7 +24,7 @@ export function EmpiezaTarjetas() {
   const tarjetas = useOnboardingNuevo();
   // La guía paso a paso (12 pasos) va siempre visible en el Inicio nuevo, aunque se hubiera cerrado; la lista de siempre (sin
   // `ONBOARDING_NUEVO`) sigue siendo lo que era.
-  if (guia.activo === true) return <TarjetaGuiaResumen siempre />;
+  if (guia.activo === true) return <><TarjetaGuiaResumen /><TarjetaRecomendacion /></>;
   if (!tarjetas) return <PonEnMarchaTarjeta />;
   return <EmpiezaTarjetasVista />;
 }

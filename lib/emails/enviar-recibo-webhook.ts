@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { Resend } from 'resend';
 import { correoRecibo } from '@/lib/emails/estudio/cobros';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
-import { resolverMarcaEstudio, appUrl } from '@/lib/emails/plantillas-server';
+import { resolverMarcaEstudio, envioDesactivado, appUrl } from '@/lib/emails/plantillas-server';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { remitentePorMarca } from './remitente.ts';
 import { registrarComunicacion } from '@/lib/db/supabase-data-admin';
@@ -38,6 +38,7 @@ export async function enviarEmailReciboWebhook(
     // Igual guarda que /api/emails/send: nunca intentar enviar a un email de
     // ejemplo (RFC 2606), y sin email no hay a quién escribir.
     if (!email || esDominioReservado(email)) return;
+    if (await envioDesactivado(p.studioId, 'recibo')) return;
 
     // `resolverMarcaEstudio` ya trae el nombre del estudio (`marca.nombre`),
     // así que la segunda consulta a `studios` por el MISMO id era redundante.

@@ -63,6 +63,7 @@ export const ACCIONES_POR_CODIGO: Record<CodigoReserva, readonly TipoAccion[]> =
   // El estudio.
   'necesita-autorizacion': ['contactar_estudio'],
   'impago': ['contactar_estudio'],
+  'en-pausa': ['contactar_estudio'],
   'apertura-suave': ['contactar_estudio'],
   'faltan-preguntas': ['completar_preguntas'],
   // La sesión.

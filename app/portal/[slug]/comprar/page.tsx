@@ -1,5 +1,6 @@
 'use client';
 
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Suspense, useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
@@ -47,6 +48,8 @@ function Comprar() {
   // tocar la URL (cambiar solo la query de la misma ruta con el router deja la vieja pegada en producción).
   const para = useSearchParams().get('para');
   const [verTodo, setVerTodo] = useState(false);
+  const nueva = useCapaNueva();
+  const [soloFamilia, setSoloFamilia] = useState<string | null>(null);
 
   const router = useRouter();
   const { socia } = useSesionStudent(estudio.slug);
@@ -119,7 +122,7 @@ function Comprar() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Tienda" back />
+      {!nueva && <PageHeader titulo="Tienda" back />}
 
       {claseDestino && (
         <div className="px" style={{ marginTop: 10 }}>
@@ -176,9 +179,17 @@ function Comprar() {
           </div>
         )}
 
-        {data && productos.length > 0 && familias.map(({ familia, items }) => (
+        {nueva && data && familias.length > 1 && (
+          <div className="chips-tienda" role="group" aria-label="Qué ver">
+            {[null, ...familias.map((f) => f.familia)].map((f) => (
+              <button key={f ?? 'todo'} type="button" aria-pressed={soloFamilia === f} onClick={() => setSoloFamilia(f)}>{f ? TITULO_FAMILIA[f] : 'Todo'}</button>
+            ))}
+          </div>
+        )}
+
+        {data && productos.length > 0 && familias.filter((f) => !nueva || !soloFamilia || f.familia === soloFamilia).map(({ familia, items }) => (
           <section key={familia}>
-            <h2 className="t-label" style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+            <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
             {/* El aviso va DENTRO de la sección y antes de las tarjetas, no en
                 un pie: tiene que leerse antes de que a nadie le apetezca buscar
                 el botón de pagar, porque no hay ninguno. Estos artículos no
@@ -291,6 +302,23 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar
   const renovacion = renovacionDeCuota(p);
   const para = paraQueClases(p, nombresTipo);
   const boton = textoBotonCompra(p);
+  const nueva = useCapaNueva();
+  if (nueva) {
+    return (
+      <article className="card tarjeta-bono">
+        <h3>{p.nombre}</h3>
+        <div className="tarjeta-bono__datos">
+          <span>{resumen}{porClase !== null && <small data-testid="precio-por-clase">{precioEnEuros(porClase)}/clase{ahorro !== null && <span data-testid="ahorro">{` · ahorras un ${ahorro} %`}</span>}</small>}</span>
+          <span className="tarjeta-bono__cuando">
+            {vigencia && <span data-testid="vigencia">{vigencia}</span>}
+            {renovacion && <span data-testid="renovacion">{renovacion}</span>}
+            {para && <span data-testid="cobertura">{para}</span>}
+          </span>
+        </div>
+        {boton ? <Button full className="boton-comprar" onClick={onComprar}>{boton.replace(' · ', ' por ')}</Button> : <p data-testid="precio" className="t-num">{precioDeTienda(p)}</p>}
+      </article>
+    );
+  }
   return (
     <article className="card a-up" style={{ padding: '15px 16px', animationDelay: `${delay}ms` }}>
       {/* La foto solo si la hay, y sin reservarle hueco cuando no: hoy NINGÚN
@@ -341,7 +369,7 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar
           medio y sin la sombra de la llamada a la acción de la pantalla: con varias tarjetas seguidas, cinco sombras
           grandes se leerían como cinco pantallas distintas. */}
       {boton && (
-        <Button variant="primary" full onClick={onComprar} style={{ marginTop: 'var(--s-3)', height: 'var(--h-control-md)', boxShadow: 'none' }}>
+        <Button variant="primary" className="boton-comprar" full onClick={onComprar} style={{ marginTop: 'var(--s-3)', height: 'var(--h-control-md)', boxShadow: 'none' }}>
           {boton}
         </Button>
       )}

@@ -28,6 +28,7 @@ interface CambioWhatsapp {
     metadata?: { phone_number_id?: string };
     statuses?: { id?: string; status?: string; timestamp?: string }[];
     messages?: MensajeEntrante[];
+    contacts?: { wa_id?: string; profile?: { name?: string } }[];
   };
 }
 
@@ -156,7 +157,10 @@ export async function POST(req: NextRequest) {
             const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);
             if (!(await reclamarWebhookEvent(admin, clave, 'whatsapp_mensaje'))) continue;
             after(async () => {
-              await atenderMensajeWhatsApp(admin, { studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl });
+              await atenderMensajeWhatsApp(admin, {
+                studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl, saludoNuevas: wa.saludoNuevas,
+                nombrePerfil: value.contacts?.find((x) => x.wa_id === mensaje.from)?.profile?.name ?? null,
+              });
               await marcarWebhookProcesado(admin, clave);
             });
           }

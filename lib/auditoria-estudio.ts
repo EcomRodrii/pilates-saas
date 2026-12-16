@@ -107,6 +107,8 @@ export const TABLAS_AUDITADAS: Readonly<Record<string, InfoTabla>> = {
   penalizaciones: { uno: 'una penalización', etiqueta: 'Penalizaciones', desdeElPanel: true, soloServidor: true, principales: ['estado', 'importe', 'tipo'] },
   // Sin trigger: solo la escribe la ruta de servidor de las devoluciones de la caja. El importe, no el motivo (texto libre).
   ventas_pos: { uno: 'una venta de la caja', etiqueta: 'Ventas de la caja', desdeElPanel: true, soloServidor: true, principales: ['importe_devuelto'] },
+  // Sin trigger: solo la escriben las funciones de la pausa, desde su ruta de servidor.
+  pausas_membresia: { uno: 'una pausa de membresía', etiqueta: 'Pausas de membresía', desdeElPanel: true, soloServidor: true, principales: ['desde', 'vuelve_el', 'cuota_mensual', 'cobro_automatico'] },
   // Sin trigger: solo la escribe la ruta de servidor que emite la rectificativa. Solo importes: el receptor no entra.
   facturas: { uno: 'una factura', etiqueta: 'Rectificativas', desdeElPanel: true, soloServidor: true, principales: ['base_imponible', 'cuota_iva', 'total', 'importe_rectificacion'] },
 };
@@ -117,6 +119,10 @@ type TipoValor = 'euros' | 'fecha' | 'fechahora' | 'estado' | 'si-no' | 'texto';
 // en el que se enseñan las líneas de un cambio.
 const CAMPOS: Readonly<Record<string, { etiqueta: string; tipo: TipoValor }>> = {
   concepto: { etiqueta: 'Concepto', tipo: 'texto' },
+  desde: { etiqueta: 'Empieza', tipo: 'fecha' },
+  vuelve_el: { etiqueta: 'Vuelve', tipo: 'fecha' },
+  cuota_mensual: { etiqueta: 'Cuota de mantenimiento', tipo: 'euros' },
+  cobro_automatico: { etiqueta: 'Se cobra sola', tipo: 'si-no' },
   nombre: { etiqueta: 'Nombre', tipo: 'texto' },
   plan_id: { etiqueta: 'Plan', tipo: 'texto' },
   importe: { etiqueta: 'Importe', tipo: 'euros' },
@@ -278,6 +284,9 @@ export function fraseDeAccion(accion: unknown): string | null {
 
 export const ACCIONES: Readonly<Record<string, string>> = {
   REEMBOLSO_PEDIDO: 'Pidió un reembolso',
+  PAUSA_INICIADA: 'Pausó una membresía',
+  PAUSA_MODIFICADA: 'Cambió una pausa de membresía',
+  PAUSA_FINALIZADA: 'Terminó una pausa de membresía',
   RECIBO_MARCADO_DEVUELTO: 'Marcó un recibo como devuelto',
   ENTREGA_REVERTIDA: 'Revirtió la entrega de una devolución',
   COBRO_LANZADO: 'Lanzó el cobro de un recibo con el método de pago guardado',

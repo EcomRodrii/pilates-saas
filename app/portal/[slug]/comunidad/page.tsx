@@ -10,6 +10,7 @@ import type { Post } from '@/lib/student/tipos';
 import { PostCard } from '@/components/student/domain/PostCard';
 import { Button } from '@/components/student/ui/Button';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
+import { RetoDelClub } from '@/components/student/domain/RetoDelClub';
 import { useEnMarcoSoloMirar } from '@/lib/student/vista-previa-panel';
 
 // El tablón del estudio: lo que publica desde Comunidad en el panel (texto,
@@ -49,15 +50,16 @@ export default function ComunidadPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Comunidad" back />
+      <PageHeader titulo="Tu Wellness Club" back />
       <div className="px" style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 560 }}>
+        {!soloMirar && <RetoDelClub studioId={estudio.id} />}
         {estado === 'loading' && <ListSkeleton n={3} h={120} />}
         {estado === 'error' && (soloMirar
           ? <EmptyState ilustracion="charla" titulo="Tu tablón" cuerpo="Aquí verán tus clientes lo que publiques en Comunidad, al entrar con su cuenta." />
           : <ErrorState onRetry={reintentar} />)}
         {estado === 'offline' && <OfflineState cuerpo="Necesitas conexión para ver el tablón." />}
         {estado === 'empty' && (
-          <EmptyState ilustracion="charla" titulo="Aún no hay publicaciones" cuerpo="Cuando el estudio publique algo, lo verás aquí." />
+          <EmptyState ilustracion="charla" titulo="Welcome to the Club" cuerpo="Novedades, experiencias y buena compañía. Tu estudio, también aquí." />
         )}
         {estado === 'ready' && posts.map((p, i) => <PostCard key={p.id} post={p} studioId={estudio.id} delay={Math.min(i, 8) * 50} />)}
         {estado === 'ready' && puedeCargarMas && (

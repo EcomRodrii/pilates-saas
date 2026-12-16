@@ -44,6 +44,9 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
     <div className={e.raiz} data-testid="mi-app-escaparate" data-escaparate>
       <Barra titulo="Mi app" Icono={Smartphone} ruta={hrefDeLugar({ tab: 'marca' })}>
         {datos.sinPublicar && <Etiqueta tono="falta">Cambios sin publicar</Etiqueta>}
+        {datos.appEnTienda && (
+          <Link href="/configuracion/apariencia?paso=instalar" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
+        )}
         {url && (
           <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Abrir mi app</a>
         )}
@@ -57,7 +60,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
             <Telefono src={url} titulo="El inicio de tu app" ancho={244} clase={e.movilInicio} />
             <div className={`${e.telefono} ${e.movilReservar}`} style={{ '--w': '188px' } as React.CSSProperties}>
               <div className={e.pantalla}>
-                <img src="/landing/capturas/app-alumna-reservar-manana-390.webp" alt="Vista de ejemplo del horario para reservar" />
+                <img src="/landing/capturas/app-alumna-reservar-v3-390.webp" alt="Vista de ejemplo del horario para reservar" />
               </div>
               <span className={e.isla} aria-hidden />
             </div>

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, acentoFiel, resolverApariencia, temaAppCssText,
+  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, acentoFiel, colorCorregido, resolverApariencia, temaAppCssText,
 } from './apariencia.ts';
 import { acentoCssText } from './tema.ts';
 import { ratioContraste } from '../wcag-contrast.ts';
@@ -203,4 +203,25 @@ test('vista previa: el borrador de serie trae el juego entero con los valores de
   assert.equal(v.get('root|color-scheme'), 'light');
   // Lo publicado de la app (sin `completo`) no cambia.
   assert.equal(temaAppCssText('#2F6F8F', undefined), acentoCssText('#2F6F8F'));
+});
+
+test('acento y botones a mano: se leen, no tocan nada más y sin ellos todo sigue igual', () => {
+  const base = resolverApariencia({});
+  assert.equal('acento' in base || 'botonColor' in base, false);
+  assert.equal(resolverApariencia({ acento: 'red', botonColor: '#12' }).acento, undefined);
+  assert.equal(temaAppCssText('#5a6b4f', { acento: 'javascript:1' }), temaAppCssText('#5a6b4f', {}));
+
+  for (const estilo of ESTILOS) {
+    for (const color of ['#FDE68A', '#FFFFFF', '#000000', '#7C3AED']) {
+      const a = resolverApariencia({ estilo: estilo.id, acento: color, boton: 'propio', botonColor: color });
+      const c = colorCorregido(color, a);
+      assert.ok((ratioContraste(c.accent, estilo.background) ?? 0) >= 4.5, `${estilo.id} ${color} sobre el fondo`);
+      assert.ok((ratioContraste(c.accentForeground, c.accent) ?? 0) >= 4.5, `${estilo.id} ${color} su texto`);
+    }
+  }
+  const css = temaAppCssText('#5a6b4f', { boton: 'propio', botonColor: '#1D4ED8' });
+  assert.match(css, /--primary:#1[dD]4[eE][dD]8/);
+  // «En tu color» sigue usando la marca aunque los detalles vayan en otro.
+  const marca = temaAppCssText('#5a6b4f', { boton: 'marca' }).match(/--primary:(#\w+)/)?.[1];
+  assert.equal(temaAppCssText('#5a6b4f', { boton: 'marca', acento: '#1D4ED8' }).match(/--primary:(#\w+)/)?.[1], marca);
 });

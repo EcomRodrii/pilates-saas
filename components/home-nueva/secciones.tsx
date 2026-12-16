@@ -10,7 +10,8 @@ import { euros } from '@/lib/billing/intervalo-ui';
 import { anualDisponible } from '@/lib/billing/billing';
 import { SelectorPreciosHome } from './selector-precios-home';
 import type { LogoCliente } from '@/lib/landing/logos-clientes';
-import { ALT, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
+import { BadgeAppStore } from '@/components/web/BadgeAppStore';
+import { ALT, APP, BENEFICIOS, CONFIANZA, CONTACTO, CTA, FAQ, FUNCIONES, HERO, PRECIOS } from './contenido';
 import { Foto } from './foto';
 import { FormularioContacto } from './formulario-contacto';
 
@@ -24,12 +25,13 @@ function Etiqueta({ icono, children, oscuro }: { icono: React.ReactNode; childre
 
 /** Botón pastilla del diseño: texto + círculo con flecha. */
 function Boton({ href, children, tipo = 'claro' }: { href: string; children: React.ReactNode; tipo?: 'claro' | 'verde' | 'vidrio' }) {
-  if (tipo === 'vidrio') return <Link href={href} className="lf-boton lf-boton--vidrio">{children}</Link>;
+  const Enlace = /^\/(crear-estudio|login)(?:[/?#]|$)/.test(href) ? 'a' : Link;
+  if (tipo === 'vidrio') return <Enlace href={href} className="lf-boton lf-boton--vidrio">{children}</Enlace>;
   return (
-    <Link href={href} className={`lf-boton lf-boton--${tipo}`}>
+    <Enlace href={href} className={`lf-boton lf-boton--${tipo}`}>
       <span>{children}</span>
       <span className="lf-boton-flecha" aria-hidden="true"><ArrowUpRight size={18} strokeWidth={1.8} /></span>
-    </Link>
+    </Enlace>
   );
 }
 
@@ -234,6 +236,27 @@ export function Beneficios() {
   );
 }
 
+export function AppTentare() {
+  return (
+    <section id="app" className="lf-app" aria-labelledby="lf-app-t">
+      <div className="lf-cabeza">
+        <h2 id="lf-app-t">{APP.titulo}</h2>
+        <p>{APP.texto}</p>
+        <BadgeAppStore alto={52} />
+      </div>
+      {/* En móvil se desliza en horizontal: por eso es enfocable y tiene nombre. */}
+      <ul className="lf-app-fila" tabIndex={0} aria-label="Pantallas de la app">
+        {APP.pantallas.map(p => (
+          <li key={p.n}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- ya optimizada, dos anchos */}
+            <img src={`/landing/app-store/${p.n}-480.webp`} srcSet={`/landing/app-store/${p.n}-480.webp 480w, /landing/app-store/${p.n}-720.webp 720w`} sizes="232px" width={480} height={1043} alt={p.alt} loading="lazy" decoding="async" />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 export function LlamadaFinal() {
   return (
     <section className="lf-cta" aria-labelledby="lf-cta-t">
@@ -292,7 +315,7 @@ export function Precios() {
                 // Los límites y lo que pasa al superarlos, enteros (la regla de precios de la web: el gratis no se vende sin sus topes), y la frase del fundador.
                 <p className="lf-plan-limites">{TOPE_GRATIS}; {SI_PASAS}. <span>{FRASE_FOUNDING}</span></p>
               )}
-              <Link href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></Link>
+              <a href={p.nombre === 'Cadena' ? 'mailto:soporte@tentare.app?subject=Plan%20Cadena' : '/crear-estudio'} className={p.destacado ? 'lf-plan-boton lf-plan-boton--verde' : 'lf-plan-boton'}>{p.boton} <ArrowUpRight size={16} strokeWidth={1.8} aria-hidden="true" /></a>
             </div>
             <ul className="lf-plan-lista">
               {p.lista.map(l => (

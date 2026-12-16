@@ -1,0 +1,66 @@
+'use client';
+
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { usePortalHref } from '@/components/student/contexto';
+import { Foto } from '@/components/student/ui/Foto';
+import { CaraInstructora } from '@/components/student/domain/InstructorCard';
+import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
+import type { Clase, Instructora } from '@/lib/student/tipos';
+
+/** La clase en el diseño nuevo: foto y nombre, quién la da con su cara, sus datos en dos columnas y un solo botón. */
+export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, destinoBoton, onReservar, detalle }: {
+  clase: Clase; instructora?: Instructora; cuando: string; chip?: ReactNode;
+  /** El botón cuando no se puede reservar aquí mismo: lleva a la ficha (o a `destino`). */
+  texto: string; destino?: string;
+  /** Solo el botón: la ficha con la hoja de reserva ya abierta (la foto y el nombre siguen yendo a la ficha). */
+  destinoBoton?: string;
+  onReservar?: () => void;
+  /** Bajo «Reservar clase»; sin él, las plazas que quedan. */
+  detalle?: string;
+}) {
+  const href = usePortalHref();
+  const ficha = destino ?? href('/reservar/' + clase.id);
+  return (
+    <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id}>
+      <Link href={ficha} transitionTypes={TRANSICION_ADELANTE} className="tarjeta-clase__arriba">
+        <span aria-hidden className="tarjeta-clase__foto" data-testid="foto-clase">
+          <Foto src={clase.fotoUrl} ancho={72} alto={72} sizes="72px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+        </span>
+        <span className="tarjeta-clase__titulo">
+          <span className="tarjeta-clase__nombre">{clase.nombre}</span>
+        </span>
+        {chip}
+      </Link>
+      <div className="tarjeta-clase__datos">
+        <span className="tarjeta-clase__columna">
+          <span className="t-num tarjeta-clase__cuando">{cuando}</span>
+          <span className="t-num">{clase.duracionMin} min</span>
+        </span>
+        <span className="tarjeta-clase__columna">
+          {instructora && (
+            <span className="tarjeta-clase__quien">
+              <CaraInstructora i={instructora} lado={22} />
+              <span>{instructora.nombre}</span>
+            </span>
+          )}
+          {clase.sala && <span>{clase.sala}</span>}
+        </span>
+      </div>
+      {onReservar ? (
+        <button type="button" className="tap boton-suave boton-suave--fuerte" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
+          Reservar clase
+          <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>
+        </button>
+      ) : (
+        <Link
+          href={destinoBoton ?? ficha} transitionTypes={TRANSICION_ADELANTE}
+          className={'tap boton-suave' + (texto === 'Reservar clase' ? ' boton-suave--fuerte' : '')}
+          aria-label={destinoBoton ? `${texto}: ${clase.nombre} a las ${clase.hora}` : undefined}
+        >
+          {texto}
+        </Link>
+      )}
+    </div>
+  );
+}

@@ -10,6 +10,12 @@ import { PreguntasAlta } from '@/components/student/PreguntasAlta';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
 import { GuardiaInstructora } from '@/components/student/GuardiaInstructora';
 import { StudioHeader } from './StudioHeader';
+import { CabeceraEstudio } from './CabeceraEstudio';
+import { pestanasDelEstudio } from '@/lib/student/pestanas-estudio';
+import { usePathname } from 'next/navigation';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
+import { useLatido } from '@/lib/student/use-latido';
+import { usePortalHref } from '@/components/student/contexto';
 import { BottomNavigation } from './BottomNavigation';
 import { OfflineBanner } from './OfflineBanner';
 import { useMemoriaDePestana } from '@/lib/student/use-memoria-pestana';
@@ -122,6 +128,15 @@ interface PropsMarco {
 // manda a entrar igual que siempre.
 const MARCAR_SIN_SESION = `(function(){try{var m=document.currentScript&&document.currentScript.parentElement;if(!m||window.self!==window.top)return;var k='sb-portal-auth';if(window.localStorage.getItem(k)||window.sessionStorage.getItem(k))return;m.setAttribute('data-sin-sesion','');}catch(e){}})();`;
 
+/** Con el diseño nuevo no hay barra abajo, y en las cuatro secciones la cabecera es la del estudio. */
+function useMarcoNuevo(modo: 'alumna' | 'instructora') {
+  const nueva = useCapaNueva() && modo === 'alumna';
+  const path = usePathname();
+  const href = usePortalHref();
+  const { estudio } = useEstudio();
+  return { nueva, pestana: nueva && (href('/comprar') === path || pestanasDelEstudio(estudio.ondemandActivo === true).some((p) => href(p.ruta) === path)) };
+}
+
 /**
  * Inicio: cabecera y portada en el HTML, sin esperar a la sesión.
  *
@@ -144,6 +159,8 @@ function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTranspa
   // Scroll de la pestaña y animaciones de entrada solo la primera vez (ver el hook).
   const revisita = useMemoriaDePestana(estudio.slug);
   const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  const { nueva } = useMarcoNuevo('alumna');
+  useLatido(estudio.id, !vistaPrevia && !esperando);
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
@@ -162,7 +179,7 @@ function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTranspa
           {esperando ? <div className="px esqueleto-inicio"><EsqueletoTarjetas /></div> : children}
         </main>
       </PantallaConTransicion>
-      {!sinNav && !esperando && <BottomNavigation badgeReservas={badgeReservas} modo="alumna" />}
+      {!sinNav && !esperando && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo="alumna" />}
       <div id="student-portal-host" />
     </div>
   );
@@ -175,21 +192,26 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   const { estudio } = useEstudio();
   const sinLeer = useNoLeidas(estudio.id);
   const revisita = useMemoriaDePestana(estudio.slug);
+  useLatido(estudio.id, modo === 'alumna' && !vistaPrevia);
   const estiloPage: CSSProperties = {};
   // Sin la barra del estudio, su hueco sobra: la pantalla pone su propia cabecera con la zona segura (Reservar, Mi plan).
   // Con él quedaba una franja en blanco de ~100 px arriba (fundador, 20-oct-2026, captura de Reservar en el iPhone).
-  if (headerTransparente || sinCabecera) estiloPage.paddingTop = 0;
+  const { nueva, pestana } = useMarcoNuevo(modo);
+  // Diseño nuevo: una pantalla interior no repite la cabecera del estudio; su barra es la de `PageHeader`.
+  const interior = nueva && !pestana && !sinCabecera;
+  if (headerTransparente || sinCabecera || pestana) estiloPage.paddingTop = 0;
   if (sinNav) estiloPage.paddingBottom = 'var(--safe-bottom)';
   const contenido = (
-    <div className="shell" data-revisita={revisita ? '' : undefined}>
-      {!sinCabecera && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
+    <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined} data-interior={interior ? '' : undefined}>
+      {pestana ? <CabeceraEstudio noLeidas={noLeidas || sinLeer} />
+        : !sinCabecera && !interior && <StudioHeader noLeidas={noLeidas || sinLeer} transparente={headerTransparente} conLema={conLema} />}
       <PantallaConTransicion>
         <main className="page" style={Object.keys(estiloPage).length ? estiloPage : undefined}>
-          <OfflineBanner sinCabecera={sinCabecera} />
+          <OfflineBanner sinCabecera={sinCabecera || pestana || interior} />
           {children}
         </main>
       </PantallaConTransicion>
-      {!sinNav && <BottomNavigation badgeReservas={badgeReservas} modo={modo} />}
+      {!sinNav && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo={modo} />}
       {/* Anfitrión de las hojas (`Sheet`). Existe por dos motivos a la vez, y
           hacen falta LOS DOS:
             · fuera de `main`, para que ningún `.a-up` —cuyo `transform`

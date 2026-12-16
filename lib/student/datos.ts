@@ -1,5 +1,6 @@
 'use client';
 
+import type { PausaDeAlumna } from '@/lib/pausas/reglas';
 import { catalogo, refrescarAforo } from '@/lib/student/catalogo';
 import {
   huellaDeLaSocia, proyectarAlumna, proyectarBonos, proyectarCalendarioClaseFija, proyectarClases, proyectarInstructoras, proyectarPagos, proyectarPlazasFijas, proyectarRecuperaciones, proyectarReservas,
@@ -97,6 +98,13 @@ export async function getPagos(slug: string): Promise<Pago[]> {
 }
 
 /** Sus plazas fijas (todas) y recuperaciones (F2). Del mismo payload. */
+/** Sus recuperaciones sin gastar y sin caducar (la misma regla que `evaluar_reserva`). Del mismo payload: 0 peticiones. */
+export async function getRecuperacionesVivas(slug: string): Promise<number> {
+  const d = await catalogo(slug);
+  const hoy = hoyISO();
+  return (d?.socia?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
+}
+
 export async function getPlazaFija(slug: string): Promise<{
   plazas: PlazaFijaVista[]; recuperaciones: RecuperacionesVista; calendario: CalendarioClaseFija;
   /** Tiene una cuota vigente (la clase fija va con cuota, no con bono): decide qué se le cuenta sin clase fija. */
@@ -118,6 +126,11 @@ export async function getPlazaFija(slug: string): Promise<{
 }
 
 /** Su renovación por pagar a mano (sin tarjeta guardada no se cobra sola). `null` si no hay. */
+export async function getPausa(slug: string): Promise<PausaDeAlumna | null> {
+  const d = await catalogo(slug);
+  return d?.socia?.pausa ?? null;
+}
+
 export async function getRenovacionPorPagar(slug: string): Promise<RenovacionPorPagar | null> {
   const d = await catalogo(slug);
   return d?.socia?.renovacionPorPagar ?? null;

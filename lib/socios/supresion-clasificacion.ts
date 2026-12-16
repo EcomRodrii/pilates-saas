@@ -89,12 +89,19 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   },
   tareas: { accion: 'BORRAR', detalle: 'Tareas del staff sobre ella (título con su nombre), seguimientos incluidos.' },
   consultas_contacto: { accion: 'BORRAR', detalle: 'Lo que preguntó antes de ser cliente: las enlazadas a su ficha y las de su mismo email.' },
+  pausas_membresia: {
+    accion: 'CONSERVAR',
+    detalle: 'Fechas, importes de la cuota de mantenimiento y quién del equipo la puso: respalda sus recibos. Sin texto libre.',
+    documentadaEn: '20261207180516_pausas_membresia.sql',
+  },
   bajas_clienta: { accion: 'BORRAR', detalle: 'Motivo de cada baja y su vuelta.' },
   intentos_reserva_fallidos: { accion: 'BORRAR', detalle: 'Log de intentos.' },
   socios_qr_acceso: { accion: 'BORRAR', detalle: 'Su QR de acceso (solo el hash) y los revocados.' },
   accesos_escaneos: { accion: 'BORRAR', detalle: 'Cada lectura de su QR en la puerta (historial de accesos).' },
   recordatorio_envios: { accion: 'BORRAR', detalle: 'Deduplicación de recordatorios.' },
   favoritos_clase: { accion: 'BORRAR', detalle: 'Favoritos.' },
+  ondemand_progreso: { accion: 'BORRAR', detalle: 'Lo que vio y guardó en las clases online.' },
+  ondemand_autorizadas: { accion: 'BORRAR', detalle: 'Colecciones para las que se la autorizó.' },
   avisos_hueco: { accion: 'BORRAR', detalle: 'Avisos de hueco enviados.' },
   widget_eventos: { accion: 'ANONIMIZAR', detalle: '`socio_id` a NULL: el evento cuenta para la analítica del widget sin apuntar a nadie.' },
   instructor_dependency_snapshots: {
@@ -137,6 +144,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   challenge_history: { accion: 'BORRAR', detalle: 'Retos conseguidos.' },
   reto_participaciones: { accion: 'BORRAR', detalle: 'Participación en retos.' },
   socio_companeras: { accion: 'BORRAR', detalle: 'Relaciones con otras socias (solicitante, destinataria o bloqueo).' },
+  invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 
   // ── Operativa ──────────────────────────────────────────────────────────────
   plazas_fijas: { accion: 'BORRAR', detalle: 'Clase fija: si no, el cron la seguiría materializando.' },

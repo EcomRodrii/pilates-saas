@@ -34,7 +34,7 @@ test('las cuatro baldosas de la maqueta, en su orden, y cada una lleva a su siti
   // Comunidad: el tablón del estudio.
   await baldosas(page).nth(2).click();
   await expect(page).toHaveURL(`${INICIO}/comunidad`, { timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Comunidad' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Publicación 1 del estudio.')).toBeVisible();
   expect(a.llamadas()['/api/public/comunidad/posts']).toBeGreaterThan(0);
 
@@ -54,7 +54,7 @@ test('Inicio no pide ni las conversaciones ni el tablón al cargar', async ({ pa
   await page.goto(INICIO);
   await expect(baldosas(page)).toHaveCount(4, { timeout: 60_000 });
   // Con el saludo ya pintado y los datos de Inicio cargados (las baldosas salen con ellos).
-  await expect(page.getByRole('heading', { name: /^Hola/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
   expect(a.llamadas()[CONVERSACIONES] ?? 0).toBe(0);
   expect(a.llamadas()['/api/public/comunidad/posts'] ?? 0).toBe(0);
   expect(a.sinMockear()).toEqual([]);

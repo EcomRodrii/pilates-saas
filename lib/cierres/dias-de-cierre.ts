@@ -56,10 +56,12 @@ export function consecuenciasDelCierre(p: {
   notaSolapes?: boolean;
 }): string {
   const clases = p.clases === undefined ? 'sus clases' : p.clases === 1 ? 'su clase' : `sus ${p.clases} clases`;
-  const sesion = p.devuelveSesion ? ', que recupera la sesión del bono' : ', sin devolverle la sesión';
+  const sesion = p.devuelveSesion
+    ? ' (quien pagó con un bono de sesiones recupera la sesión; con cuota mensual, esa clase deja de contar para su tope del mes)'
+    : ' (sin devolver la sesión)';
   const dias = p.dias === 1 ? '1 día' : `${p.dias} días`;
-  return `${p.cuando} nadie podrá reservar. Se cancelan ${clases} avisando a quien tenía reserva${sesion}, y los bonos y `
-    + `recuperaciones de todas tus clientes duran ${dias} más.`
+  return `${p.cuando} nadie podrá reservar. Se cancelan ${clases} avisando a quien tenía reserva${sesion}. `
+    + `No se crean clases de recuperación nuevas: los bonos y las recuperaciones que ya tengan tus clientes les duran ${dias} más.`
     + (p.notaSolapes ? ' Si alguno de esos días ya lo habías cerrado antes, no se suma dos veces.' : '');
 }
 

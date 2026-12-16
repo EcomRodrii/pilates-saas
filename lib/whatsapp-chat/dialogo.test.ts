@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ids, interpretarMensaje, cuandoCorto, textos } from './dialogo.ts';
+import { ids, interpretarMensaje, cuandoCorto, textos, interpretarNueva, textosNueva, botonesBienvenida, anadirAConsulta } from './dialogo.ts';
 
 const texto = (body: string) => ({ id: 'wamid.1', from: '34612345678', type: 'text', text: { body } });
 const boton = (id: string) => ({ id: 'wamid.2', from: '34612345678', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id, title: 'x' } } });
@@ -64,4 +64,34 @@ test('los textos no prometen lo que no pasa: tardía sin devolución lo dice, co
   assert.match(textos.cancelada(c, { tardia: true, bonoDevuelto: false }), /no se devuelve/);
   assert.match(textos.cancelada(c, { tardia: false, bonoDevuelto: true }), /devuelto la sesión/);
   assert.doesNotMatch(textos.cancelada(c, { tardia: false, bonoDevuelto: false }), /devuelt|devuelve/);
+});
+
+test('quien no tiene ficha: los tres botones, el texto libre y cualquier otro botón', () => {
+  const boton = (id: string) => ({ type: 'interactive', interactive: { button_reply: { id } } });
+  assert.deepEqual(botonesBienvenida.map((b) => interpretarNueva(boton(b.id)).tipo), ['probar', 'ya-voy', 'otra']);
+  // Un botón del menú de alumnas (o uno viejo) nunca actúa para quien no tiene ficha.
+  assert.deepEqual(interpretarNueva(boton('c2:res-1')), { tipo: 'menu' });
+  assert.deepEqual(interpretarNueva({ type: 'text', text: { body: '  hola  ' } }), { tipo: 'texto', texto: 'hola' });
+  assert.deepEqual(interpretarNueva({ type: 'text', text: { body: ' ' } }), { tipo: 'menu' });
+  // Meta corta los títulos de botón a 20 caracteres.
+  assert.ok(botonesBienvenida.every((b) => b.titulo.length <= 20));
+});
+
+test('saludo propio o el de serie, y la consulta no pasa de lo que admite la tabla', () => {
+  assert.match(textosNueva.bienvenida('Estudio', null), /Estudio/);
+  assert.equal(textosNueva.bienvenida('Estudio', ' Bienvenida '), 'Bienvenida');
+  assert.equal(anadirAConsulta('a'.repeat(1999), 'bbbb').length, 2000);
+});
+
+test('quiero probar: sin clases, precios ni enlace no deja huecos', () => {
+  const solo = textosNueva.probar({ estudio: 'Estudio', clases: [], tarifas: [], enlace: null });
+  assert.doesNotMatch(solo, /Próximas|Precios|reservar|\n\n$/);
+  const todo = textosNueva.probar({
+    estudio: 'Estudio', enlace: 'https://example.com/r',
+    clases: [{ sesionId: 's', nombre: 'Reformer', inicioISO: '2026-12-10T17:00:00Z' }],
+    tarifas: [{ nombre: 'Bono', precio: '90 €', detalle: '8 clases' }],
+  });
+  assert.match(todo, /Reformer/);
+  assert.match(todo, /Bono \(8 clases\): 90 €/);
+  assert.match(todo, /https:\/\/example\.com\/r/);
 });

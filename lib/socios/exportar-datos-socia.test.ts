@@ -211,7 +211,7 @@ test('alcance: cada lectura de una tabla con socio_id va filtrada por la socia, 
   const { db, llamadas } = bdFalsa(fixture());
   await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   // `normas_comunidad_aceptaciones` va por su cuenta: las normas valen para todos sus estudios.
-  const sinEstudio = new Set(['codigos_descuento_consumos', 'conversacion_participantes', 'post_evento_asistentes', 'normas_comunidad_aceptaciones']);
+  const sinEstudio = new Set(['codigos_descuento_consumos', 'conversacion_participantes', 'post_evento_asistentes', 'normas_comunidad_aceptaciones', 'objetivos_personales', 'perfil_global']);
   for (const l of llamadas) {
     const tiene = (op: string, c: string, v?: unknown) => l.filtros.some(f => f[0] === op && f[1] === c && (v === undefined || f[2] === v));
     if (l.tabla in COBERTURA_TABLAS) {

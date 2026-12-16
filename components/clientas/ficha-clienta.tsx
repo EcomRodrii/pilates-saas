@@ -35,6 +35,7 @@ import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autoriz
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
 import { FichaMandatoSepa } from '@/components/socios/ficha-mandato-sepa';
 import { FichaDocumentos } from '@/components/socios/ficha-documentos';
+import { NivelGlobal } from '@/components/clientas/nivel-global';
 import { DerechosRgpdFicha } from '@/components/socios/derechos-rgpd-ficha';
 import { BotonBajaRecuperacion } from '@/components/socios/boton-baja-recuperacion';
 import { BotonDevolverRecibo } from '@/components/socios/boton-devolver-recibo';
@@ -82,6 +83,7 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { contactoTrasElAviso, ETIQUETA_CANAL, ETIQUETA_RESULTADO, type CanalContacto, type ContactoApuntado, type ResultadoContacto } from '@/lib/clientas/contactos';
 import { DialogoApuntarContacto, PreguntaTrasContacto } from '@/components/clientas/ficha/apuntar-contacto';
 import { DialogoDobleFactor } from '@/components/clientas/ficha/dialogo-doble-factor';
+import { DialogoPausa, EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
 import { NotasDelEquipo } from '@/components/clientas/ficha/notas-equipo';
 import { DialogoRecordar, TarjetaSeguimiento } from '@/components/clientas/ficha/seguimiento';
 import { useSeguimientosDe } from '@/lib/clientas/use-seguimientos';
@@ -241,7 +243,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
     cargarFichaClienta,
     updateSocio, deleteSocio, volverADarDeAlta, assignPlan, marcarCobrado, cobrarTodosPendientes,
-    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, pausarSuscripcion, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
+    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
     programarBajaSuscripcion,
     cambiarFechaRenovacion,
     notasProgreso, addNotaProgreso,
@@ -249,6 +251,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     facturas,
     emailsRebotados,
     refrescarTrasVentaPOS,
+    refrescarTrasPausa,
     memberCredits,
   } = useStudio();
   // P2.8: con los filtros nuevos de Clientas encendidos, la media de la ficha es
@@ -303,6 +306,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [activeTab, setActiveTab] = useState<Tab>('resumen');
   const [showEdit, setShowEdit] = useState(false);
   const [showChangePlan, setShowChangePlan] = useState(false);
+  const [editandoPausa, setEditandoPausa] = useState(false);
   const [showAddRecibo, setShowAddRecibo] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [verDobleFactor, setVerDobleFactor] = useState(false);
@@ -576,6 +580,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       })
       .filter((x): x is { nombre: string; restantes: number | null } => x !== null);
   }, [suscripciones, planesTarifa, tiposClase, id, resumen.suscripcion]);
+
+  const pausas = usePausas(id, puedeGestionarClientas(rol));
 
   // ── Estado, aviso, pestaña con URL, historia ─────────────────────────────────
   const router = useRouter();
@@ -1330,6 +1336,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           nombre={nombreCompleto}
           pastillas={
             <>
+              <NivelGlobal socioId={socio.id} />
               {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} grande />}
               {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
               {plazaFijaViva && (
@@ -1514,7 +1521,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       {/* Congelar, reanudar y cancelar escriben en `suscripciones`, y
                           estaban fuera de `verFinanzas`: una instructora las veía y
                           podía cancelarle el plan a una clienta. */}
-                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && (
+                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
                         <BotonTarjeta
                           icono={Pause}
                           // La política de congelación del estudio (Configuración → Cobros y facturas): la hace cumplir la base de
@@ -1523,12 +1530,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           title={studio?.congelacionPermitida === false
                             ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
                             : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
-                          onClick={async () => { const res = await pausarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}
+                          onClick={() => setEditandoPausa(true)}
                         >
                           Pausar
                         </BotonTarjeta>
                       )}
-                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && (
+                      {/* Solo un plan congelado suelto: el de una pausa de membresía se reanuda terminando la pausa. */}
+                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
                         <BotonTarjeta icono={Play} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</BotonTarjeta>
                       )}
                       {/* Hallazgo B (auditoría dunning 2026-08-10): reactiva ESTA misma
@@ -1656,6 +1664,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       )}
                     </div>
                   )}
+                  <EstadoPausa
+                    socioId={id}
+                    pausas={pausas}
+                    puedeEditar={puedeCobrar}
+                    onEditar={() => setEditandoPausa(true)}
+                    onCambio={() => refrescarTrasPausa(id)}
+                    onAviso={setToast}
+                  />
                 </TarjetaFicha>
 
                 {/* Sus próximas clases, por orden. */}
@@ -1906,7 +1922,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {studio && <FichaClasesAutorizadas socioId={id} studioId={studio.id} onToast={setToast} />}
                   <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5">
                   {/* Filter row */}
-                  <div className="flex items-center gap-2 mb-4">
+                  <div className="flex flex-wrap items-center gap-2 mb-4">
                     <Filter size={14} className="text-muted-foreground" />
                     {(['todas', 'confirmadas', 'asistidas', 'canceladas'] as const).map(f => (
                       <button
@@ -1932,7 +1948,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
@@ -1940,7 +1956,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Clase</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructora</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Sala</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
@@ -1958,10 +1974,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                       <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: info.color }} />
                                       <span className="font-semibold text-foreground">{info.label}</span>
                                     </div>
+                                    <span className="sm:hidden mt-1.5 inline-block text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
+                                      {badge.label}
+                                    </span>
                                   </td>
                                   <td className="px-4 py-3 text-muted-foreground hidden md:table-cell">{info.instructor}</td>
                                   <td className="px-4 py-3 text-muted-foreground hidden lg:table-cell">{info.sala}</td>
-                                  <td className="px-4 py-3 text-right">
+                                  <td className="hidden sm:table-cell px-4 py-3 text-right">
                                     <span className="text-xs font-bold px-2.5 py-1 rounded-full" style={{ backgroundColor: badge.bg, color: badge.text }}>
                                       {badge.label}
                                     </span>
@@ -2163,31 +2182,20 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     </div>
                   ) : (
                     <>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
+                              <th className="hidden sm:table-cell text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Concepto</th>
                               <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Importe</th>
-                              <th className="text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
+                              <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                               <th className="px-4 py-3" />
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-muted">
-                            {misRecibos.map(r => (
-                              <tr key={r.id} className="hover:bg-muted transition-colors">
-                                <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                                  {fecha(r.fechaVencimiento)}
-                                </td>
-                                <td className="px-4 py-3 font-semibold text-foreground max-w-[200px] truncate">
-                                  {r.concepto}
-                                </td>
-                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums">
-                                  {formatEuro(r.importe)}
-                                </td>
-                                <td className="px-4 py-3 text-right">
-                                  {(() => {
+                            {misRecibos.map(r => {
+                              const etiquetaEstado = (() => {
                                     // Una devolución en vuelo manda sobre el estado del recibo:
                                     // mientras Stripe no confirma, el recibo sigue diciendo
                                     // "Cobrado" y eso es justo lo que confundía.
@@ -2221,7 +2229,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                         {LABEL_RECIBO[r.estado]}
                                       </span>
                                     );
-                                  })()}
+                                  })();
+                              return (
+                              <tr key={r.id} className="hover:bg-muted transition-colors">
+                                <td className="hidden sm:table-cell px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
+                                  {fecha(r.fechaVencimiento)}
+                                </td>
+                                <td className="px-4 py-3 font-semibold text-foreground sm:max-w-[200px] sm:truncate">
+                                  {r.concepto}
+                                  <span className="sm:hidden mt-1 flex flex-wrap items-center gap-2">
+                                    <span className="text-xs font-medium text-muted-foreground">{fecha(r.fechaVencimiento)}</span>
+                                    {etiquetaEstado}
+                                  </span>
+                                </td>
+                                <td className="px-4 py-3 text-right font-extrabold text-foreground tabular-nums whitespace-nowrap">
+                                  {formatEuro(r.importe)}
+                                </td>
+                                <td className="hidden sm:table-cell px-4 py-3 text-right">
+                                  {etiquetaEstado}
                                 </td>
                                 <td className="px-4 py-3 text-right">
                                   {r.estado === 'PENDIENTE' && (
@@ -2284,7 +2309,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                                   })()}
                                 </td>
                               </tr>
-                            ))}
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -2333,7 +2359,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-2">
                         Pagos históricos (importados)
                       </p>
-                      <div className="border border-border rounded-xl overflow-hidden">
+                      <div className="border border-border rounded-xl overflow-x-auto">
                         <table className="w-full text-sm">
                           <thead>
                             <tr className="bg-muted border-b border-border">
@@ -2500,7 +2526,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </ReanimarAlCambiar>
       </div>
 
-      <ReservarClase socio={socio} lo={t.lo} abierto={showReservar} onCerrar={() => setShowReservar(false)} onHecho={texto => { setShowReservar(false); setToast(texto); }} />
+      <ReservarClase socio={socio} lo={t.lo} pausa={pausas.abierta} abierto={showReservar} onCerrar={() => setShowReservar(false)} onHecho={texto => { setShowReservar(false); setToast(texto); }} />
 
       <DialogoRecordar
         socioId={socio.id}
@@ -2515,6 +2541,18 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         onHecho={texto => { setRecordando(null); void recargarSeguimientos(); setToast(texto); }}
       />
 
+      {editandoPausa && (
+        <DialogoPausa
+          socioId={socio.id}
+          nombre={socio.nombre}
+          pausas={pausas}
+          reservasFuturas={proximasReservas.flatMap(r => { const ses = sesionById.get(r.sesionId); return ses ? [hoyEnEstudio(new Date(ses.inicio))] : []; })}
+          maxDias={studio?.congelacionMaxDias ?? null}
+          onCerrar={() => setEditandoPausa(false)}
+          onCambio={() => refrescarTrasPausa(socio.id)}
+          onAviso={setToast}
+        />
+      )}
       <DialogoDobleFactor
         socioId={socio.id}
         nombre={socio.nombre}

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { nombreCookieAcceso, puertaPublica, respuestaPuertaPublica } from '@/lib/publico/acceso-pagina';
+import { estudiosEnPausa, MENSAJE_ESTUDIO_EN_PAUSA } from '@/lib/publico/estudio-en-pausa';
 
 /**
  * Cierra una puerta pública que escribe (reservar, comprar, alta…) si el
@@ -15,10 +16,15 @@ import { nombreCookieAcceso, puertaPublica, respuestaPuertaPublica } from '@/lib
  * incrustado en la web del estudio no la manda: con la página oculta, desde
  * ahí no se reserva. Es lo decidido.
  *
+ * También cierra la puerta a un estudio en pausa por abandono (nadie del equipo
+ * entra desde hace 30 días), salvo `aunEnPausa`: escribirle sigue abierto.
+ *
  * La decisión vive en `puertaPublica` (pura, probada); esto solo lee la fila y
  * la cookie.
  */
-export async function paginaCerradaParaPeticion(req: NextRequest, studioId: string): Promise<NextResponse | null> {
+export async function paginaCerradaParaPeticion(
+  req: NextRequest, studioId: string, opciones: { aunEnPausa?: boolean } = {},
+): Promise<NextResponse | null> {
   const admin = getSupabaseAdmin();
   // Sin cliente de administración no se puede leer: lo mismo que un fallo de
   // lectura, y ninguna de estas rutas escribe sin él.
@@ -35,5 +41,9 @@ export async function paginaCerradaParaPeticion(req: NextRequest, studioId: stri
     pase: req.cookies.get(nombreCookieAcceso(studioId))?.value,
     studioId,
   }));
-  return respuesta ? NextResponse.json(respuesta.body, { status: respuesta.status }) : null;
+  if (respuesta) return NextResponse.json(respuesta.body, { status: respuesta.status });
+  if (admin && !opciones.aunEnPausa && (await estudiosEnPausa(admin, studioId)).has(studioId)) {
+    return NextResponse.json({ error: MENSAJE_ESTUDIO_EN_PAUSA, codigo: 'ESTUDIO_EN_PAUSA' }, { status: 403 });
+  }
+  return null;
 }

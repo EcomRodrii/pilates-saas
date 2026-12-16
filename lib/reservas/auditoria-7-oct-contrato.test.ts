@@ -149,7 +149,9 @@ test('crear_recuperacion calcula la caducidad desde el «hoy» de Madrid, no des
 });
 
 test('descongelar_suscripcion solo reanuda una PAUSADA y reanudar dos veces seguidas no falla', () => {
-  const c = cuerpoVigente('descongelar_suscripcion').replace(/\s+/g, ' ');
+  // Desde las pausas de membresía, reanudar vive en una sola función que usan las dos vías.
+  assert.match(cuerpoVigente('descongelar_suscripcion'), /reanudar_congelacion_interno\(p_suscripcion_id, p_studio_id, public\.hoy_estudio\(\)\)/);
+  const c = cuerpoVigente('reanudar_congelacion_interno').replace(/\s+/g, ' ');
   assert.match(c, /where id = p_suscripcion_id and studio_id = p_studio_id and estado = 'PAUSADA'/);
-  assert.match(c, /if not found then select fecha_fin into v_fin from suscripciones/, 'idempotente: devuelve su fecha de fin sin tocarla');
+  assert.match(c, /if not found then select fecha_fin into v_fin from public\.suscripciones/, 'idempotente: devuelve su fecha de fin sin tocarla');
 });

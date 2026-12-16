@@ -147,7 +147,7 @@ export default function AbrirUnEstudioPage() {
         invertida
         eyebrow="Tu app"
         titulo="Tu estudio, en el móvil de tus primeras alumnas"
-        pieza={{ descripcion: 'La app de una alumna con la marca de su estudio, en un iPhone: su próxima clase, accesos a reservar y a su plan y su progreso de la semana.', contenido: <AppAlumna />, movil: true }}
+        pieza={{ descripcion: 'La app de una alumna con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio y accesos a su actividad, su bono y su perfil.', contenido: <AppAlumna />, movil: true }}
         puntos={[
           'Con tu nombre, tu icono y tus colores',
           'En todos los planes, también en el gratuito',

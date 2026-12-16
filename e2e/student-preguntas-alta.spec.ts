@@ -63,7 +63,7 @@ async function montar(page: Page, opts: {
   return { lecturas, envios };
 }
 
-const home = (page: Page) => page.getByRole('heading', { name: /^Hola/ });
+const home = (page: Page) => page.getByRole('heading', { name: /^(Hola|Buen)/ });
 
 /**
  * Ya ha decidido y la deja pasar: lo dice la barra de abajo, que solo sale cuando

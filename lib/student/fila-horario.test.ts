@@ -46,7 +46,7 @@ test('cada condición apaga el botón por separado', () => {
   const apagan: Partial<CondicionesFila>[] = [
     { sinPagar: false }, { temporal: 'en-curso' }, { temporal: 'terminada' }, { temporal: 'se-abre' }, { cerrada: true },
     { salaConSitios: true }, { requiereAprobacion: true }, { requiereAutorizacion: true }, { aperturaSuave: true },
-    { online: false }, { relojListo: false }, { recienReservada: true }, { topeLleno: true },
+    { online: false }, { relojListo: false }, { recienReservada: true },
   ];
   for (const a of apagan) assert.equal(accionDeFila({ ...verde, ...a }), 'ninguna', JSON.stringify(a));
 });
@@ -76,4 +76,11 @@ test('la cuota con el tope semanal lleno no ofrece el atajo (cuenta como el serv
   // Un bono no tiene tope semanal, ni una cuota sin tope.
   assert.equal(topeSemanalLleno(jue, { ...cuota, tipoPlan: 'BONO' }, [{ claseId: 'lun', estado: 'asistida' }, { claseId: 'mar', estado: 'confirmada' }], clases, hoy), false);
   assert.equal(topeSemanalLleno(jue, { ...cuota, limiteSemanal: null, limitePorTipo: {} }, [{ claseId: 'mar', estado: 'confirmada' }], clases, hoy), false);
+});
+
+test('con la semana llena: con recuperación se reserva desde la fila; sin ella, se dice por qué', () => {
+  assert.equal(accionDeFila({ ...verde, topeLleno: true, recuperaciones: 1 }), 'recuperacion');
+  assert.equal(accionDeFila({ ...verde, topeLleno: true, recuperaciones: 0 }), 'semana-llena');
+  // Con otra razón para no ofrecerlo (sala con sitios), la recuperación no la salta.
+  assert.equal(accionDeFila({ ...verde, topeLleno: true, recuperaciones: 1, salaConSitios: true }), 'ninguna');
 });

@@ -39,7 +39,7 @@ export function PrecioHome() {
               {plan.contacto ? (
                 <a href={whatsappCadena} target="_blank" rel="noopener noreferrer" className="wh-boton wh-boton-secundario wh-plan-cta">{plan.cta}</a>
               ) : (
-                <Link href={ALTA} className={plan.dark ? 'wh-boton wh-boton-arena wh-plan-cta' : 'wh-boton wh-boton-primario wh-plan-cta'}>{plan.cta}</Link>
+                <a href={ALTA} className={plan.dark ? 'wh-boton wh-boton-arena wh-plan-cta' : 'wh-boton wh-boton-primario wh-plan-cta'}>{plan.cta}</a>
               )}
             </div>
           ))}

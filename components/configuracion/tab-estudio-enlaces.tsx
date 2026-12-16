@@ -1,5 +1,6 @@
 'use client';
 
+import { origenPublico } from '@/lib/legal-info';
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import { Calendar as CalendarLinkIcon, Check, ChevronRight, Copy, ExternalLink, Globe, Link2, Smartphone } from 'lucide-react';
 import { cn, copiarAlPortapapeles } from '@/lib/utils';
@@ -36,15 +37,15 @@ import { useMiWebNueva } from '@/lib/estudio/panel-nuevo-cliente';
 // fundador, 22-oct-2026; lib/enlaces-estudio.ts). La página de reservas
 // (`/reservar/<slug>`) es la de la web del estudio y va después, dicho así.
 //
-// Aparecer en Tentare Network es un sí/no de su sección (FilaInterruptor).
+// Salir en el buscador de la app es un sí/no de su sección (FilaInterruptor).
 // Los widgets tienen su pantalla (components/widgets/, «Tentare Widgets»).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const sinSuscripcion = () => () => {};
 
-/** El origen de la app: `''` al pintar en el servidor y el de verdad en el navegador. */
+/** El origen de los enlaces públicos: `''` al pintar en el servidor. En el panel (`admin.`), el de la web. */
 export function useOrigen(): string {
-  return useSyncExternalStore(sinSuscripcion, () => window.location.origin, () => '');
+  return useSyncExternalStore(sinSuscripcion, () => origenPublico(window.location.origin), () => '');
 }
 
 /**

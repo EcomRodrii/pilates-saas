@@ -244,7 +244,7 @@ export default function NotificacionesPage() {
           <EmptyState
             ilustracion="campana"
             titulo="Todo al día"
-            cuerpo="Te avisaremos de plazas liberadas, recordatorios y novedades del estudio."
+            cuerpo="Aquí encontrarás tus avisos de reservas, plazas y novedades del estudio."
           />
         )}
         {estado === 'ready' && ahoraMs !== null && grupos.length === 0 && (

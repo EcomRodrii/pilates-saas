@@ -384,7 +384,7 @@ export interface CoberturaPanel {
   sinSembrar: () => string[];
 }
 
-export async function montar(page: Page): Promise<CoberturaPanel> {
+export async function montar(page: Page, opciones: { avisoAppStore?: boolean } = {}): Promise<CoberturaPanel> {
   const sinSembrar: string[] = [];
 
   // ⚠️ Comodines PRIMERO: Playwright prioriza la ruta registrada más tarde.
@@ -500,6 +500,10 @@ export async function montar(page: Page): Promise<CoberturaPanel> {
       user: { id, email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
     }));
   }, [STORAGE_KEY, UID] as const);
+
+  // El aviso flotante «Descarga Tentare en la App Store» (lib/aviso-app-store.ts) tapa una esquina de la pantalla:
+  // se da por cerrado salvo en el spec que lo prueba.
+  if (!opciones.avisoAppStore) await page.addInitScript(() => localStorage.setItem('tentare.aviso-app-store.v1', '1'));
 
   return { sinSembrar: () => [...new Set(sinSembrar)] };
 }

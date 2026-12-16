@@ -131,6 +131,7 @@ export async function DELETE(req: NextRequest) {
 
   const b = (await req.json().catch(() => null)) as { endpoint?: string } | null;
   if (!b?.endpoint) return NextResponse.json({ error: 'falta endpoint' }, { status: 400 });
-  await admin.from('push_subscription').delete().eq('endpoint', b.endpoint).eq('user_id', user.userId);
+  const { error } = await admin.from('push_subscription').delete().eq('endpoint', b.endpoint).eq('user_id', user.userId);
+  if (error) return errorInterno('notifications/subscribe:delete', error, 'No se ha podido desactivar este dispositivo.');
   return NextResponse.json({ ok: true });
 }

@@ -6,13 +6,13 @@ import { LogoTentare } from '@/components/marca/logo-tentare';
 // La primera pantalla de la app «Tentare» sin sesión: la marca a pantalla completa y dos botones (elegida por el fundador,
 // 5-dic-2026). Detrás, el mismo paso de siempre (email y código, Apple o Google): registrarse e iniciar sesión comparten puerta.
 
-// Manchas de color en la paleta de Tentare (azul y magenta de la marca sobre tinta).
+// La portada elegida por el fundador: la misma que `.acc-bienvenida`.
 const FONDO = [
-  'radial-gradient(90% 60% at 18% 34%, #F2B8A2 0%, rgba(242,184,162,0) 62%)',
-  'radial-gradient(80% 55% at 62% 20%, #D4769E 0%, rgba(212,118,158,0) 64%)',
-  'radial-gradient(95% 65% at 92% 62%, #3E6A82 0%, rgba(62,106,130,0) 70%)',
-  'radial-gradient(90% 55% at 40% 92%, #4C9CB0 0%, rgba(76,156,176,0) 70%)',
-  'linear-gradient(160deg, #12161B 0%, #963A62 48%, #222A33 100%)',
+  'radial-gradient(105% 46% at 2% 50%, #ffc591 0%, #fca98f 28%, rgba(252,169,143,0) 72%)',
+  'radial-gradient(80% 40% at 52% 28%, #ee6fb0 0%, rgba(238,111,176,0) 68%)',
+  'radial-gradient(90% 45% at 100% 58%, #006af0 0%, rgba(0,106,240,0) 72%)',
+  'radial-gradient(100% 40% at 55% 100%, #0050cc 0%, rgba(0,80,204,0) 70%)',
+  'linear-gradient(170deg, #17142a 0%, #5a2c78 26%, #a763d0 52%, #2f6fe6 78%, #0a63e8 100%)',
 ].join(', ');
 
 const boton = {
@@ -27,11 +27,11 @@ export function Bienvenida({ onRegistro, onEntrar }: { onRegistro: () => void; o
     }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, paddingBottom: 60 }}>
         <LogoTentare alto={48} tinta="blanco" />
-        <p style={{ margin: 0, fontSize: 17, opacity: 0.92, textAlign: 'center' }}>Tus clases, en tu bolsillo</p>
+        <p style={{ margin: 0, fontSize: 17, opacity: 0.92, textAlign: 'center' }}>Tu nueva era empieza aquí.</p>
       </div>
       <div style={{ width: '100%', maxWidth: 440, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <button type="button" className="tap" onClick={onRegistro} style={{ ...boton, background: '#F7F4EE', color: '#222A33' }}>Registrarse</button>
-        <button type="button" className="tap" onClick={onEntrar} style={{ ...boton, background: '#12161B', color: '#F7F4EE' }}>Iniciar sesión</button>
+        <button type="button" className="tap" onClick={onRegistro} style={{ ...boton, background: '#ffffff', color: '#0c0b1d' }}>Registrarse</button>
+        <button type="button" className="tap" onClick={onEntrar} style={{ ...boton, background: '#5b4de0', color: '#ffffff' }}>Iniciar sesión</button>
         <p style={{ margin: 0, textAlign: 'center', fontSize: 12, opacity: 0.85 }}>
           <Link href="/privacidad" target="_blank" style={{ color: 'inherit' }}>Política de privacidad</Link>
           {' · '}

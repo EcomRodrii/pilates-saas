@@ -41,7 +41,7 @@ export function esTipoEditable(tipo: string): tipo is TipoPlantillaEditable {
 // por el camino, mandando el correo de fábrica que justo no quiere.
 //
 // Solo puede apagarse lo que la propietaria ya puede editar
-// (TIPOS_PLANTILLA_EDITABLES). Eso deja fuera a propósito `recibo` y `factura`
+// (TIPOS_PLANTILLA_EDITABLES), más `recibo` sin botón. Deja fuera a propósito `factura`
 // (contenido fiscal), `automatizacion`/`cambio` (los dispara ella a mano) y
 // `espera-sin-plaza` (cierra la promesa de «te avisamos si se libera un
 // sitio» diciéndole que su dinero sigue ahí — el mismo motivo por el que
@@ -52,7 +52,9 @@ export function esTipoEditable(tipo: string): tipo is TipoPlantillaEditable {
 // cancelaciones porque una query falló es mucho peor que mandar uno que
 // alguien había apagado.
 export async function envioDesactivado(studioId: string | null | undefined, tipo: string): Promise<boolean> {
-  if (!studioId || !esTipoEditable(tipo)) return false;
+  // `recibo` no tiene interruptor en el panel; solo se apaga a mano, con su fila, para
+  // un estudio que pide que no salga NADA mientras prepara su alta.
+  if (!studioId || !(esTipoEditable(tipo) || tipo === 'recibo')) return false;
   const admin = getSupabaseAdmin();
   if (!admin) return false;
   const { data } = await admin

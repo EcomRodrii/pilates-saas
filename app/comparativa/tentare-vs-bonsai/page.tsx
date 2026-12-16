@@ -32,7 +32,7 @@ const ROWS: ComparativaRow[] = [
   { feature: 'Sustitución de instructoras', tentare: ['yes', 'Propone candidatas y contacta con tu visto bueno; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['partial', 'No consta en su web pública'] },
   // Nuevos ejes (mybonsai.app/precios y mybonsai.app/faqs, revisados el 29-sep-2026):
   { feature: 'Reglas de reserva/cancelación por tipo de clase', tentare: ['yes', 'Antelación, cancelación, bono exigido y lista de espera se fijan por tipo de clase; lo que no se toca hereda del estudio'], them: ['partial', 'Permite fijar cuántos cambios o recuperaciones puede hacer cada alumna y activar lista de espera automática; no consta que la antelación de reserva se configure por tipo de clase'] },
-  { feature: 'App instalable con la marca del estudio', tentare: ['yes', 'Instalable desde el navegador con el nombre, el icono y los colores del estudio; no pasa por App Store ni Google Play'], them: ['partial', 'App nativa con tu marca solo en Premium (precio a medida); los demás planes traen una app «personalizable»'] },
+  { feature: 'App instalable con la marca del estudio', tentare: ['yes', 'Instalable desde el navegador con el nombre, el icono y los colores del estudio. En App Store está la app de Tentare, con la marca del estudio dentro'], them: ['partial', 'App nativa con tu marca solo en Premium (precio a medida); los demás planes traen una app «personalizable»'] },
   { feature: 'Empezar gratis, sin tarjeta', tentare: ['yes', 'Sí: Founding Studio es gratis hasta 150 reservas al mes, sin pedir tarjeta'], them: ['yes', '«No necesitas tarjeta de crédito para empezar tu prueba gratuita», según su web'] },
   { feature: 'Varias sedes en un panel único', tentare: ['yes', 'Una sola suscripción y un solo acceso, con datos aislados por sede (plan Cadena)'], them: ['partial', 'Según su FAQ, con el plan Premium «puedes gestionar múltiples ubicaciones desde una única cuenta»; no confirma si es una sola suscripción o si hay coste adicional por sede'] },
 ];
@@ -77,7 +77,7 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: 'La app con tu marca, desde el primer plan',
     cuerpo: (
       <>
-        <p>Según su web, la app nativa con la marca del estudio va solo en el plan Premium, con precio a medida; los demás planes traen una app «personalizable». En Tentare, todas las alumnas instalan desde el navegador una app con tu nombre, tu icono y tus colores, en todos los planes y sin pasar por ninguna tienda. <Link href="/funcionalidades/app-para-alumnas">Cómo es la app</Link>.</p>
+        <p>Según su web, la app nativa con la marca del estudio va solo en el plan Premium, con precio a medida; los demás planes traen una app «personalizable». En Tentare, todas las alumnas instalan desde el navegador una app con tu nombre, tu icono y tus colores, en todos los planes; y en iPhone tienen además la app de Tentare en App Store. <Link href="/funcionalidades/app-para-alumnas">Cómo es la app</Link>.</p>
         <p>Y cuando falla una instructora, Tentare busca quién la cubre y avisa a las alumnas: algo que la web de Bonsai no menciona. <Link href="/funcionalidades/sustituciones">Sustituciones</Link>.</p>
       </>
     ),

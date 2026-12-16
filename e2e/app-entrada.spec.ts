@@ -62,7 +62,7 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
   // Primero, la bienvenida: registrarse o iniciar sesión.
   await expect(page.getByTestId('bienvenida')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Iniciar sesión' }).click();
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toBeVisible();
   // La privacidad, a la vista antes de dar el email.
   await expect(page.getByRole('link', { name: 'Política de privacidad' })).toHaveAttribute('href', '/privacidad');
   await expect(page.getByRole('link', { name: 'Condiciones' })).toHaveAttribute('href', '/terminos');
@@ -81,7 +81,7 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
 
   // Con las seis cifras buenas entra sola, sin pulsar.
   await page.getByLabel('Código de 6 cifras').fill('482913');
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 30_000 });
   expect(intentos).toEqual(['111111', '482913']);
   expect(n.pedidas).toBeGreaterThan(0);
   await expect(page.locator('[data-estudio]')).toHaveCount(2);
@@ -99,14 +99,14 @@ test('con la verificación en dos pasos sin pasar: pide el código, no la manda 
   await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
   await expect.poll(() => usar).toBeGreaterThan(0);
-  await expect(page.getByRole('heading', { name: 'Reserva en tu estudio' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Tu bienestar empieza aquí' })).toHaveCount(0);
 });
 
 test('«Cambiar de estudio» (?elegir=1) enseña la lista aunque solo tenga uno', async ({ page }) => {
   await montar(page, { conSesion: true });
   const n = await misEstudios(page, () => ({ status: 200, body: { estudios: ESTUDIOS.slice(0, 1), nombre: 'Lucía' } }));
   await page.goto('/app?elegir=1');
-  await expect(page.getByRole('heading', { name: 'Hola, Lucía' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 60_000 });
   expect(n.pedidas).toBeGreaterThan(0);
   await expect(page).toHaveURL(/\/app\?elegir=1$/);
 });
@@ -123,7 +123,7 @@ test('sin estudios: lo dice, ofrece buscar y entrar con el email que tiene su es
   await montar(page, { conSesion: true });
   await misEstudios(page, () => ({ status: 200, body: { estudios: [], nombre: null } }));
   await page.goto('/app');
-  await expect(page.getByRole('heading', { name: 'Aún no tienes estudio' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Encuentra tu lugar' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Entrar con otro email' })).toBeVisible();
   await expect(page.getByLabel('Nombre del estudio')).toBeVisible();
 });

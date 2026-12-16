@@ -328,6 +328,10 @@ export const REGLAS: Record<string, ReglaEvento> = {
   [EVENTOS.DENUNCIA_NUEVA]: { category: 'mensajeria', priority: 'ALTA', canales: ['PUSH'], audiencia: 'mostrador' },
   [EVENTOS.DENUNCIA_RESUELTA]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
   [EVENTOS.CONTENIDO_RETIRADO]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'participantes-conversacion' },
+  // Amigas: solo PUSH y avisos de la app, nunca correo.
+  [EVENTOS.AMIGA_SOLICITUD]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
+  [EVENTOS.AMIGA_AVISA_CLASE]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
+  [EVENTOS.AMIGA_RESPONDE]: { category: 'mensajeria', priority: 'MEDIA', canales: ['PUSH'], audiencia: 'socia-del-evento' },
   // Digest de baja frecuencia (cron cada 3h, dedup por día): el ÚNICO canal
   // EMAIL de toda la mensajería, para no saturar Resend con un correo por
   // mensaje. BAJA prioridad — es un recordatorio, no algo urgente.
@@ -491,6 +495,7 @@ function plantillasModeracion(): Record<string, Plantilla> {
   const enApp = (d: Datos, rol: 'SOCIA' | 'INSTRUCTOR'): string | null => {
     if (!d.slug) return null;
     if (d.ambito === 'TABLON') return `/portal/${s(d.slug)}/comunidad`;
+    if (d.ambito === 'AMIGAS') return `/portal/${s(d.slug)}/amigas`;
     if (!d.conversacionId) return rol === 'SOCIA' ? `/portal/${s(d.slug)}/mensajes` : `/portal/${s(d.slug)}/equipo/mensajes`;
     return rol === 'SOCIA'
       ? `/portal/${s(d.slug)}/mensajes/${s(d.conversacionId)}`
@@ -565,7 +570,7 @@ function plantillasMensajeDigest(): Record<string, Plantilla> {
 function plantillaPostComunidadNuevo(): Record<string, Plantilla> {
   return {
     [`${EVENTOS.POST_COMUNIDAD_NUEVO}#SOCIA`]: {
-      title: 'Nuevo en el tablón',
+      title: 'Novedades de tu comunidad',
       body: '{autor} ha publicado algo nuevo{previsualizacion}.',
       deepLink: (d: Datos) => `/portal/${s(d.slug)}/comunidad`,
     },
@@ -617,7 +622,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   [`${EVENTOS.RESERVA_CONFIRMADA}#SOCIA`]: {
     title: 'Reserva confirmada',
-    body: 'Tu plaza en {clase} del {cuando} está confirmada. ¡Te esperamos!',
+    body: 'Tu plaza en {clase} del {cuando} está confirmada. Un momento para ti.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.RESERVA_LISTA_ESPERA}#SOCIA`]: {
@@ -695,6 +700,21 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     title: 'Tu clase fija termina pronto',
     body: '«{nombre}» termina el {hasta}. {cierre}',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas?tab=fijas`,
+  },
+  [`${EVENTOS.AMIGA_SOLICITUD}#SOCIA`]: {
+    title: '{quien} quiere conectar contigo',
+    body: 'Si aceptas, podréis compartir vuestras clases según vuestros ajustes de privacidad.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/amigas`,
+  },
+  [`${EVENTOS.AMIGA_RESPONDE}#SOCIA`]: {
+    title: '{quien} {respuesta}',
+    body: '{clase}, {cuando}.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
+  },
+  [`${EVENTOS.AMIGA_AVISA_CLASE}#SOCIA`]: {
+    title: '{quien} te propone una clase',
+    body: '{clase}, {cuando}. ¿Te apuntas?',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   // Reserva pendiente de aprobar → mostrador (propietaria/manager/recepción)
   [`${EVENTOS.RESERVA_PENDIENTE_APROBACION}#PROPIETARIO`]: {
@@ -939,17 +959,17 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     // escrita en `{antelacion}`. Sin día relativo («mañana»): en los bordes de
     // medianoche la clase es HOY, y así la frase es verdad siempre.
     title: 'Tu clase es en {antelacion}',
-    body: 'Recuerda: {clase} a las {hora}. ¡Te esperamos!',
+    body: 'Tu momento de movimiento: {clase} a las {hora}. Te esperamos.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.RECORDATORIO_1H}#SOCIA`]: {
     title: 'Tu clase es en {antelacion}',
-    body: '{clase} a las {hora}. ¡Nos vemos en un rato!',
+    body: 'Un rato para ti: {clase} a las {hora}. Nos vemos en clase.',
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/reservar/${s(d.sesionId)}`,
   },
   [`${EVENTOS.VALORAR_CLASE}#SOCIA`]: {
     title: '¿Qué tal la clase?',
-    body: 'Cuéntanos cómo fue {clase} con {instructora}. Un minuto, y ayudas al estudio.',
+    body: '¿Cómo te has sentido en {clase} con {instructora}? Comparte tu experiencia con el estudio.',
     // Al detalle de SU reserva: ahí vive la tarjeta de valorar (solo tras asistir).
     deepLink: (d: Datos) => `/portal/${s(d.slug)}/mis-reservas/${s(d.reservaId)}`,
   },

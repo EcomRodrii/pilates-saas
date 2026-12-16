@@ -11,7 +11,7 @@ import { CATEGORIAS_POR_ROL } from '../lib/notifications/catalog';
 //   · en Marca hay UNA sola forma de guardar lo que se escribe: el «Guardar» de
 //     su cajón. «Guardar colores» ya no existe;
 //   · lo que NO se puede cambiar desde aquí se dice: la foto de la portada;
-//   · «Aparecer en Tentare Network» avisa de que el directorio no mira si la
+//   · «Salir en el buscador de la app» avisa de que no se sale si la
 //     página está oculta — las dos filas viven juntas y antes no se decía;
 //   · «Mis avisos» tiene fila con su valor, y la tabla vive en su pantalla.
 //
@@ -31,7 +31,7 @@ const STUDIO_ROW = {
   logo_url: 'https://example.com/logo.png',
   lema: 'Cuerpo y mente', descripcion: 'Estudio boutique', anio_fundacion: 2016,
   normas_texto: null, subtitulo_heroe: null, frase_heroe: null,
-  frase_manuscrita: 'Un cuerpo feliz', visible_en_network: false,
+  frase_manuscrita: 'Un cuerpo feliz', visible_en_network: false, visible_en_app: false,
 };
 
 const TEMA = { primary: '#343825', secondary: '#D9C29E', logoUrl: null, radius: 12, faviconUrl: null };
@@ -113,17 +113,17 @@ test.describe('Tu panel y Mis avisos, en filas', () => {
   });
 });
 
-test.describe('Ocultar tu página y Tentare Network, que conviven', () => {
+test.describe('Ocultar tu página y salir en el buscador, que conviven', () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  // El directorio NO mira si la página está oculta (lib/configuracion/pagina-publica.ts):
-  // las dos filas están una al lado de la otra y eso no se decía en ninguna.
-  test('la fila de Network avisa de que el directorio no mira si la página está oculta', async ({ page }) => {
+  // El buscador de la app no enseña un estudio con la página oculta: las dos filas están una al lado
+  // de la otra y se dice en la del buscador.
+  test('la fila del buscador avisa de que con la página oculta no se sale', async ({ page }) => {
     await panel(page);
     await ir(page, 'configuracion?tab=web');
 
     const network = page.locator('#network');
-    await expect(network).toContainText('Aunque ocultes tu página, seguirá saliendo ahí', { timeout: 30_000 });
-    await expect(network.getByRole('switch', { name: 'Aparecer en Tentare Network' })).toHaveAttribute('aria-checked', 'false');
+    await expect(network).toContainText('Con la página oculta, no sales', { timeout: 30_000 });
+    await expect(network.getByRole('switch', { name: 'Salir en el buscador de la app' })).toHaveAttribute('aria-checked', 'false');
   });
 });
