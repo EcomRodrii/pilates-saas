@@ -1,6 +1,5 @@
 'use client';
 
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { abiertaSinFicha } from '@/lib/student/sin-ficha';
 import { useEffect, useState, type ReactNode } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
@@ -116,7 +115,7 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
   // deja entrar como si fuera alumna. `/acceso/verificar` le pide la firma y la
   // da de alta. En la vista previa del panel no: es la dueña mirando su app.
   // App nueva: mirar no pide el alta (`abiertaSinFicha`); se crea la ficha al reservar.
-  const miraSinFicha = useCapaNueva() && abiertaSinFicha(path, href());
+  const miraSinFicha = abiertaSinFicha(path, href());
   const faltaAlta = fichaNoExiste && !socia && preguntarEleccion && elegir === false && !miraSinFicha;
   useEffect(() => {
     if (!faltaAlta || enVistaPreviaDelPanel() || enMarcoSoloMirar()) return;

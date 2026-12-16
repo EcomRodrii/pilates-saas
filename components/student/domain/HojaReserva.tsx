@@ -15,7 +15,6 @@ import { BookingStatus } from '@/components/student/domain/BookingStatus';
 import { OfertaAvisosTrasReserva } from '@/components/student/domain/OfertaAvisosTrasReserva';
 import { ElegirHueco, type SpotMin } from '@/components/student/domain/ElegirHueco';
 import { InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { Icono } from '@/components/student/ui/Icono';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
@@ -67,7 +66,6 @@ export function HojaReserva({
   const router = useRouter();
   const href = usePortalHref();
   const { estudio } = useEstudio();
-  const nueva = useCapaNueva();
   const { socia: sesion } = useSesionStudent(estudio.slug);
   // El sitio elegido. `null` = que lo asigne el estudio.
   const [hueco, setHueco] = useState<string | null>(null);
@@ -103,13 +101,13 @@ export function HojaReserva({
       {(bk === 'reviewing' || bk === 'submitting') && (
         // Primera reserva en este estudio: antes de reservar o pagar se crea su ficha.
         <ConAlta onFicha={onFicha}>{(alta) => (<>
-          {nueva && (
+          {(
             <div className="cabecera-hoja">
               <button type="button" className="cabecera-hoja__cerrar" onClick={hoja.cerrar} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
               <span aria-hidden>Reserva</span>
             </div>
           )}
-          <h3 className={nueva ? 'sr-only' : 't-h2'}>{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
+          <h3 className="sr-only">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
           <div style={{ marginTop: 12 }}>
             <BookingSummary
               clase={clase}
@@ -117,7 +115,6 @@ export function HojaReserva({
               bono={enEspera ? null : bono}
               bonoNoCubre={bonoNoCubre}
               enEspera={enEspera}
-              politicaHoras={politicaHoras}
               nota={nota}
             />
           </div>
@@ -138,14 +135,14 @@ export function HojaReserva({
               Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.
             </p>
           )}
-          {nueva && (
+          {(
             <details className="bloque-reserva bloque-reserva--desplegable">
               <summary><h4>Condiciones <em>*</em></h4><span className="bloque-reserva__fila">Revisar las condiciones de la clase ›</span></summary>
               <p className="t-meta">Cancelación gratuita hasta {politicaHoras} h antes del comienzo.</p>
               <Link href={href('/ayuda')}>Dudas y contacto del estudio</Link>
             </details>
           )}
-          {nueva && planes.some((x) => x.precio > 0) && (
+          {planes.some((x) => x.precio > 0) && (
             <section className="bloque-reserva">
               <h4>Entrena más con {estudio.nombre}.</h4>
               <ul className="ficha__chips ficha__chips--fila">
@@ -153,7 +150,7 @@ export function HojaReserva({
               </ul>
             </section>
           )}
-          {nueva && !enEspera && (
+          {!enEspera && (
             <section className="bloque-reserva">
               <h4>Método de pago <em>*</em></h4>
               <p className="metodo-elegido">{bono ? bono.nombre : caso?.caso === 'PAGA_EN_ESTUDIO' ? 'En el estudio' : 'Según tu plan'}</p>
@@ -161,7 +158,7 @@ export function HojaReserva({
               <InvitarAClaseFila clase={clase} socioId={sesion?.socioId ?? null} premio="Envíale el enlace de esta clase." />
             </section>
           )}
-          {nueva && !enEspera && (
+          {!enEspera && (
             <section className="bloque-reserva">
               <h4>Desglose del precio</h4>
               <p className="desglose"><span>{clase.nombre} x1</span><span className="t-num">{bono ? '1 sesión' : precioClaseTexto(clase)}</span></p>
@@ -169,8 +166,8 @@ export function HojaReserva({
             </section>
           )}
           {!desaparecida && !yaEmpezo && !exigeSinPago && alta.campos}
-          <div className={nueva ? 'barra-total' : 'contents'}>
-          {nueva && <span className="barra-total__importe t-num">{enEspera || bono ? euros(0) : precioClaseTexto(clase)}</span>}
+          <div className="barra-total">
+          {<span className="barra-total__importe t-num">{enEspera || bono ? euros(0) : precioClaseTexto(clase)}</span>}
           {desaparecida ? (
             <p role="status" className="note note--warn" style={{ marginTop: 14 }}>
               Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.
@@ -235,7 +232,7 @@ export function HojaReserva({
             <>
               <OfertaAvisosTrasReserva estudioId={estudio.id} slug={estudio.slug} />
               {/* Con la plaza hecha, el momento de traer a alguien. */}
-              {nueva && <div style={{ marginTop: 12 }}><InvitarAClaseFila clase={clase} socioId={sesion?.socioId ?? null} premio="Envíale el enlace de esta clase." /></div>}
+              {<div style={{ marginTop: 12 }}><InvitarAClaseFila clase={clase} socioId={sesion?.socioId ?? null} premio="Envíale el enlace de esta clase." /></div>}
             </>
           ) : undefined}
           onRetry={hoja.volverARevisar}

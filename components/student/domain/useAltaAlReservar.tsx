@@ -6,7 +6,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { Input } from '@/components/student/ui/Input';
 import { useEstudio } from '@/components/student/contexto';
 import { useSesionStudent } from '@/lib/student/sesion';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { avisarFichaCreada } from '@/lib/widget/usar-sesion-widget';
 import { catalogo } from '@/lib/student/catalogo';
 import { enviarAlta } from '@/lib/student/enviar-alta';
@@ -33,9 +32,8 @@ export function ConAlta({ onFicha, children }: { onFicha?: () => unknown; childr
 
 function useAltaAlReservar(onFicha?: () => unknown): Alta {
   const { estudio, slug } = useEstudio();
-  const capa = useCapaNueva();
   const { sinFicha, isLoading } = useSesionStudent(slug);
-  const falta = capa && sinFicha;
+  const falta = sinFicha;
 
   const [cuenta, setCuenta] = useState<{ nombre: string; telefono: string } | null>(null);
   const [legal, setLegal] = useState<{ privacidad: string; terminos: string } | null>(null);
@@ -108,5 +106,5 @@ function useAltaAlReservar(onFicha?: () => unknown): Alta {
     await seguir();
   };
 
-  return { campos, ocupado: creando || (capa && isLoading), conFicha };
+  return { campos, ocupado: creando || isLoading, conFicha };
 }
