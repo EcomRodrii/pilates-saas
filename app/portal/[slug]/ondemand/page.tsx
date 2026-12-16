@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { getOnDemand, type CatalogoApp, type ColeccionApp, type DirectoApp } from '@/lib/student/ondemand';
+import { guardadosDe, siguienteDePrograma } from '@/lib/ondemand/atajos';
 import { TarjetaVideo } from '@/components/student/ondemand/Tarjetas';
 import { Icono } from '@/components/student/ui/Icono';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
@@ -70,6 +71,7 @@ export default function OnDemandPage() {
   const cat: CatalogoApp | null = data && data.activo ? data : null;
   const colecciones = (cat?.colecciones ?? []).filter((c) => c.tipo === 'COLECCION');
   const programas = (cat?.colecciones ?? []).filter((c) => c.tipo === 'PROGRAMA');
+  const guardados = guardadosDe(cat?.colecciones ?? []);
 
   return (
     <StudentShell>
@@ -97,8 +99,16 @@ export default function OnDemandPage() {
                     </div>
                   </section>
                 )}
+                {guardados.length > 0 && (
+                  <section className="od-fila" data-testid="od-guardados">
+                    <div className="od-fila__cab"><h2>Guardados</h2></div>
+                    <div className="od-fila__scroll">
+                      {guardados.map(({ coleccionId, video }) => <TarjetaVideo key={video.id} v={video} coleccionId={coleccionId} ancho={176} />)}
+                    </div>
+                  </section>
+                )}
                 {colecciones.map((c) => <FilaColeccion key={c.id} c={c} />)}
-                {colecciones.length === 0 && cat.seguirViendo.length === 0 && <p className="od-vacio">Tu estudio aún no ha publicado vídeos para ti.</p>}
+                {colecciones.length === 0 && cat.seguirViendo.length === 0 && guardados.length === 0 && <p className="od-vacio">Tu estudio aún no ha publicado vídeos para ti.</p>}
               </>
             )}
 
@@ -109,15 +119,21 @@ export default function OnDemandPage() {
                   <ul className="od-programas">
                     {programas.map((p) => {
                       const vistos = p.videos.filter((v) => v.visto).length;
+                      const siguiente = siguienteDePrograma(p);
                       return (
                         <li key={p.id}>
                           <Link href={href(`/ondemand/coleccion/${p.id}`)} className="od-programa tap">
                             <span>
                               <span className="od-programa__titulo">{p.titulo}</span>
-                              <span className="od-programa__meta">{vistos} de {p.videos.length} clases</span>
+                              <span className="od-programa__meta">{siguiente ? `${vistos} de ${p.videos.length} clases` : 'Programa completado'}</span>
                             </span>
                             <Icono nombre="chevron-derecha" tamano={20} />
                           </Link>
+                          {siguiente && (
+                            <Link href={href(`/ondemand/video/${siguiente.id}?c=${p.id}`)} className="btn btn--secondary btn--sm" style={{ marginTop: 8 }}>
+                              {vistos > 0 ? 'Seguir' : 'Empezar'}: {siguiente.titulo}
+                            </Link>
+                          )}
                         </li>
                       );
                     })}

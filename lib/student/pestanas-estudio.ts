@@ -8,9 +8,26 @@ export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: Nombr
   { ruta: '/comunidad', label: 'Comunidad', icono: 'instructoras' },
 ];
 
-// «On Demand» solo si el estudio lo ha encendido (Clases online en el panel): va antes de Bonos, como en la maqueta aprobada.
-const PESTANA_ON_DEMAND = { ruta: '/ondemand', label: 'On Demand', icono: 'reproducir' } as const;
-export const pestanasDelEstudio = (ondemand: boolean) => (ondemand
-  ? [PESTANAS_ESTUDIO[0], PESTANAS_ESTUDIO[1], PESTANA_ON_DEMAND, ...PESTANAS_ESTUDIO.slice(2)]
-  : PESTANAS_ESTUDIO);
+// Las demás salen solo si ESE estudio lo tiene (como en Momence): On Demand si lo ha encendido; Citas y Productos si
+// tiene algo publicado; Eventos si hay alguno por venir; Tarjeta regalo si la vende.
+export interface LoQueOfrece { citas?: boolean; eventos?: boolean; productos?: boolean; regalo?: boolean }
 
+const PESTANA_ON_DEMAND = { ruta: '/ondemand', label: 'On Demand', icono: 'reproducir' } as const;
+export function pestanasDelEstudio(ondemand: boolean, o: LoQueOfrece = {}): Array<{ ruta: string; label: string; icono: NombreIcono }> {
+  const [inicio, clases, bonos, comunidad] = PESTANAS_ESTUDIO;
+  return [
+    inicio, clases,
+    ...(o.citas ? [{ ruta: '/comprar?ver=servicio', label: 'Citas', icono: 'reloj' as NombreIcono }] : []),
+    ...(o.eventos ? [{ ruta: '/comunidad?ver=eventos', label: 'Eventos', icono: 'megafono' as NombreIcono }] : []),
+    ...(ondemand ? [PESTANA_ON_DEMAND] : []),
+    bonos,
+    ...(o.productos ? [{ ruta: '/comprar?ver=producto', label: 'Productos', icono: 'bolsa' as NombreIcono }] : []),
+    ...(o.regalo ? [{ ruta: '/regalo', label: 'Tarjeta regalo', icono: 'tarjeta' as NombreIcono }] : []),
+    comunidad,
+  ];
+}
+
+/** ¿Hay algún evento del tablón que aún no haya pasado? */
+export function hayEventosPorVenir(posts: readonly { tipo: string; eventoFecha: string | null }[], ahoraMs: number): boolean {
+  return posts.some((p) => p.tipo === 'EVENTO' && !!p.eventoFecha && Date.parse(p.eventoFecha) >= ahoraMs);
+}

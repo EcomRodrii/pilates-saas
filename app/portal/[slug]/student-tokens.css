@@ -225,7 +225,7 @@
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { border-radius: 0 !important; }
 .student-app[data-capa='nueva'] .cabecera-estudio { grid-template-columns: 96px minmax(0, 1fr); }
 .student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { justify-self: start; }
-.student-app[data-capa='nueva'] .cabecera-estudio__acciones { flex-wrap: nowrap; justify-content: flex-start; }
+.student-app[data-capa='nueva'] .cabecera-estudio__acciones { flex-wrap: wrap; justify-content: flex-start; min-width: 0; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones > .boton-gris { flex: 0 0 auto !important; }
 
 .student-app .ficha__datos li > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }

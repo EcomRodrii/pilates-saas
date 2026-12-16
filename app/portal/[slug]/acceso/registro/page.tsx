@@ -114,6 +114,8 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   const [global, setGlobal] = useState('');
   const [cargando, setCargando] = useState(false);
   const [verLegal, setVerLegal] = useState(false);
+  /** Su cuenta ya trae el nombre: no se le vuelve a pedir nada, solo aceptar. */
+  const [deLaCuenta, setDeLaCuenta] = useState(false);
 
   // Si la cuenta ya tiene nombre (Apple lo guarda al entrar, ver BotonApple), no
   // se vuelve a pedir: la revisión de Apple lo rechaza. Solo rellena un campo vacío.
@@ -123,6 +125,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     void supabasePortal.auth.getUser().then(({ data }) => {
       const guardado = nombreGuardado(data.user?.user_metadata?.nombre);
       const movil = nombreGuardado(data.user?.user_metadata?.telefono);
+      if (vigente && guardado) setDeLaCuenta(true);
       if (vigente && (guardado || movil)) setF((prev) => ({ ...prev, nombre: prev.nombre || (guardado ?? ''), telefono: prev.telefono || (movil ?? '') }));
     });
     return () => { vigente = false; };
@@ -216,7 +219,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
           {/* Con sesión ya resuelta NO se dice «si aún no lo estás»: aquí solo se
               llega después de comprobar que no hay ficha en este estudio. */}
           {autenticado
-            ? `Es tu primera vez en ${estudio.nombre}: solo nos falta tu nombre.`
+            ? deLaCuenta ? `Es tu primera vez en ${estudio.nombre}: solo falta que aceptes sus condiciones.` : `Es tu primera vez en ${estudio.nombre}: solo nos falta tu nombre.`
             : `Tu nombre y tu consentimiento, para darte de alta en ${estudio.nombre} si aún no lo estás.`}
         </p>
       </div>
@@ -227,10 +230,12 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
         </p>
       )}
 
+      {!deLaCuenta && <>
       <Input label="Nombre" autoComplete="name" value={f.nombre} onChange={(e) => setF({ ...f, nombre: e.target.value })} error={err.nombre} />
       {/* Opcional: ningún estudio puede hoy exigir el teléfono en el alta. Si lo
           necesita, lo pide en sus preguntas, que se contestan al entrar. */}
       <Input label="Teléfono" type="tel" autoComplete="tel" inputMode="tel" value={f.telefono} onChange={(e) => setF({ ...f, telefono: e.target.value })} hint="Para avisarte si se libera una plaza. Opcional." />
+      </>}
 
       <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
         <button

@@ -217,7 +217,10 @@ export default function EntradaApp() {
         try { dijoQueNo = localStorage.getItem(CLAVE_SIN_ESTUDIO) === '1'; } catch { /* modo privado */ }
         // Una cuenta nueva sin estudio dice antes cómo se llama.
         const sinDatos = sinNinguno && (await supabasePortal.auth.getSession()).data.session?.user.user_metadata?.datos_app !== true;
-        const destino = !sinNinguno ? '/app/inicio' : sinDatos ? '/app/datos' : dijoQueNo ? '/app/buscar' : '/app/codigo';
+        // Quien ya ha guardado algún estudio vuelve a su Inicio, no a buscarlo otra vez.
+        const conGuardados = sinNinguno && await fetch('/api/app/seguir', { headers: await portalAuthHeader() })
+          .then(async (s) => s.ok && (((await s.json()) as { slugs?: string[] }).slugs ?? []).length > 0).catch(() => false);
+        const destino = !sinNinguno || conGuardados ? '/app/inicio' : sinDatos ? '/app/datos' : dijoQueNo ? '/app/buscar' : '/app/codigo';
         if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(destino);
         return;
       }

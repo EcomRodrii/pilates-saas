@@ -4,11 +4,13 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
 import { PinEstrella } from '@/components/app-global/PinEstrella';
+import { ContinuarYUnirse } from '@/components/app-global/AceptarYGuardar';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
 import { fondo } from '@/components/app-global/foto';
 import { MapaEstudios, TOKEN_MAPA } from '@/components/app-global/MapaEstudios';
 import { porCercania, textoDistancia, type Punto } from '@/lib/app-nativa/cerca';
@@ -114,6 +116,7 @@ export default function Buscar() {
   useEffect(() => { setEligiendo(new URLSearchParams(window.location.search).has('elegir')); }, []);
   const [preguntado, setPreguntado] = useState(false);
   const { seguidos, alternar } = useSeguidos(eligiendo);
+  usePedirAvisos();
 
   const [sitios, setSitios] = useState<Record<string, Punto>>({});
   const [yo, setYo] = useState<Punto | null>(null);
@@ -178,7 +181,7 @@ export default function Buscar() {
       {salen.length === 0 && <p className="gl-nota">No sale ningún estudio. Puede que el tuyo aún no use Tentare.</p>}
       <ul>
         {ordenados.map(({ item, km }) => (
-          <li key={item.estudio.slug} className={eligiendo ? 'gl-elegible' : undefined}>
+          <li key={item.estudio.slug} className={eligiendo ? 'gl-elegible' : undefined} data-guardado={eligiendo && seguidos.has(item.estudio.slug) ? '' : undefined}>
             <Estudio r={item} km={km} eligiendo={eligiendo} />
             {eligiendo && (
               <button type="button" className="gl-marcar" aria-pressed={seguidos.has(item.estudio.slug)} aria-label={`Seguir ${item.estudio.nombre}`} onClick={() => void alternar(item.estudio.slug)}>
@@ -188,12 +191,7 @@ export default function Buscar() {
           </li>
         ))}
       </ul>
-      {eligiendo && (
-        <div className="gl-continuar">
-          {seguidos.size > 0 && <span className="gl-contados" aria-label={`${seguidos.size} elegidos`}>+{seguidos.size}</span>}
-          <Link href="/app/inicio" className="gl-boton">Continuar <ArrowRight size={18} aria-hidden /></Link>
-        </div>
-      )}
+      {eligiendo && <ContinuarYUnirse estudios={(Array.isArray(estudios) ? estudios : []).filter((e) => seguidos.has(e.slug))} />}
     </Marco>
   );
 }
