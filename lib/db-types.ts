@@ -1210,13 +1210,13 @@ export interface RowStudios {
   ondemand_activo: boolean | null;
   // migr 20261209101156.
   directo_minutos_antes: number | null;
-  // migr 20261215120000.
+  // migr 20261216020130.
   firma_acuerdos_activa: boolean | null;
-  // migr 20261215120000.
+  // migr 20261216020130.
   firma_acuerdos_modo: string | null;
-  // migr 20261215120000.
+  // migr 20261216020130.
   firma_acuerdos_texto: string | null;
-  // migr 20261215120000.
+  // migr 20261216020130.
   firma_acuerdos_hash: string | null;
 }
 
