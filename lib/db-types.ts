@@ -941,8 +941,6 @@ export interface RowStudios {
   // migr 0090.
   sepa_titular: string | null;
   // migr 0107.
-  aviso_legal: string | null;
-  politica_devoluciones: string | null;
   politica_privacidad: string | null;
   // migr 0107.
   terminos_servicio: string | null;
@@ -1220,6 +1218,10 @@ export interface RowStudios {
   firma_acuerdos_texto: string | null;
   // migr 20261216020130.
   firma_acuerdos_hash: string | null;
+  // migr 20261216222722.
+  aviso_legal: string | null;
+  // migr 20261216222722.
+  politica_devoluciones: string | null;
 }
 
 export interface RowSuscripciones {
@@ -6313,8 +6315,6 @@ export type StudiosInsert = {
   sepa_acreedor_id?: string | null | null;
   sepa_iban?: string | null | null;
   sepa_titular?: string | null | null;
-  aviso_legal?: string | null;
-  politica_devoluciones?: string | null;
   politica_privacidad?: string | null | null;
   terminos_servicio?: string | null | null;
   compra_publica_modo?: string | null | null;
@@ -6451,6 +6451,8 @@ export type StudiosInsert = {
   firma_acuerdos_modo?: string | null | null;
   firma_acuerdos_texto?: string | null | null;
   firma_acuerdos_hash?: string | null | null;
+  aviso_legal?: string | null | null;
+  politica_devoluciones?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6505,8 +6507,6 @@ export type StudiosUpdate = {
   sepa_acreedor_id?: string | null | null;
   sepa_iban?: string | null | null;
   sepa_titular?: string | null | null;
-  aviso_legal?: string | null;
-  politica_devoluciones?: string | null;
   politica_privacidad?: string | null | null;
   terminos_servicio?: string | null | null;
   compra_publica_modo?: string | null | null;
@@ -6643,6 +6643,8 @@ export type StudiosUpdate = {
   firma_acuerdos_modo?: string | null | null;
   firma_acuerdos_texto?: string | null | null;
   firma_acuerdos_hash?: string | null | null;
+  aviso_legal?: string | null | null;
+  politica_devoluciones?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
