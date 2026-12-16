@@ -472,3 +472,53 @@ test('Bandeja: último mensaje, hora y sin leer por estudio, lo más reciente ar
   await expect(filas.nth(1).locator('time, .gl-punto')).toHaveCount(0);
   await captura(page, 'bandeja-con-mensajes');
 });
+
+// «Continuar» crea fichas y firma condiciones: qué se manda, a quién, y que un fallo no pase por éxito.
+async function elegirConGuardado(page: Page, suyos: typeof DATOS.estudios, respuestaAlta: () => number) {
+  await montar(page, () => ({ status: 200, body: { nombre: 'Lucía', estudios: suyos, propias: [], proximas: [] } }), { datos_app: true, nombre: 'Lucía Prueba' });
+  const altas: Record<string, unknown>[] = [];
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
+  await page.route('**/api/app/seguir', (r) => r.fulfill(json({ slugs: ['alba-pilates'] })));
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ studio: { id: 'studio-alba', slug: 'alba-pilates', nombre: 'Alba Pilates', politicaPrivacidad: 'Privacidad de Alba', terminosServicio: 'Condiciones de Alba' } })));
+  await page.route('**/api/public/socio', (r) => {
+    altas.push(r.request().postDataJSON() as Record<string, unknown>);
+    const status = respuestaAlta();
+    return r.fulfill(json(status === 200 ? { ok: true } : { error: 'no' }, status));
+  });
+  await page.goto('/app/buscar?elegir=1');
+  await page.getByRole('button', { name: 'Más tarde' }).click({ timeout: 60_000 });
+  await expect(page.getByText('Al continuar te unes a Alba Pilates y aceptas')).toBeVisible({ timeout: 60_000 });
+  return altas;
+}
+
+test('elegir: sin pulsar Continuar no se da de alta; al pulsarlo, una ficha con su aceptación', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [], () => 200);
+  await captura(page, 'elegir-guardado');
+  await page.getByRole('button', { name: 'sus condiciones y su política de privacidad' }).click();
+  await page.getByRole('dialog').getByText('Alba Pilates').click();
+  await expect(page.getByRole('dialog')).toContainText('Condiciones de Alba');
+  await captura(page, 'elegir-condiciones');
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  expect(altas).toEqual([]);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(altas).toHaveLength(1);
+  expect(altas[0]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba', aceptacion: { firma: 'Lucía Prueba' } });
+  expect(altas[0]).not.toHaveProperty('marketing');
+});
+
+test('elegir: si el alta falla, se dice y no se entra', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [], () => 500);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('No hemos podido unirte a Alba Pilates.', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/app\/buscar\?elegir=1$/);
+  expect(altas).toHaveLength(1);
+  await captura(page, 'elegir-fallo');
+});
+
+test('elegir: en un estudio donde ya es alumna no se vuelve a firmar', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [DATOS.estudios[0]], () => 200);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(altas).toEqual([]);
+});
