@@ -7,20 +7,21 @@ import { portalAuthHeader } from '@/lib/student/api-publica';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
 import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import type { Novedad } from '@/lib/descubrir/modelo';
+import type { MensajeDeEstudio } from '@/lib/mensajeria/bandeja-global';
 
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
 export type EstudioPropio = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
 export type Proxima = { slug: string; inicio: string; clase: string; instructora: string | null };
-export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number };
+export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number; mensajes: MensajeDeEstudio[] };
 
 // Lo último que se pintó, para que cambiar de pestaña no vuelva al esqueleto: se enseña al momento y se
 // refresca por detrás. Solo en memoria (salir recarga la página) y atado al id de la cuenta.
-let ultima: { userId: string; cuenta: CuentaGlobal } | null = null;
+let ultima: { userId: string; conMensajes: boolean; cuenta: CuentaGlobal } | null = null;
 
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
-export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
+export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
   const r = useRouter();
-  const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => ultima?.cuenta ?? null);
+  const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
   const [intento, setIntento] = useState(0);
 
   useEffect(() => {
@@ -31,7 +32,7 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
         const { data } = await supabasePortal.auth.getSession();
         if (!data.session) { ultima = null; if (vivo) r.replace('/app'); return; }
         if (ultima && ultima.userId !== data.session.user.id) { ultima = null; if (vivo) setCuenta(null); }
-        const res = await fetch('/api/app/mis-estudios?capa=1', { headers: await portalAuthHeader(), cache: 'no-store' });
+        const res = await fetch(`/api/app/mis-estudios?capa=1${conMensajes ? '&mensajes=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
         const d = (await res.json().catch(() => null)) as Partial<CuentaGlobal> | null;
         if (!vivo) return;
         if (res.status === 401 || res.status === 403) { ultima = null; r.replace('/app'); return; }
@@ -48,13 +49,14 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
           proximas: d.proximas ?? [],
           novedades: d.novedades ?? [],
           completadas: d.completadas ?? 0,
+          mensajes: d.mensajes ?? [],
         };
-        ultima = { userId: data.session.user.id, cuenta: nueva };
+        ultima = { userId: data.session.user.id, conMensajes, cuenta: nueva };
         setCuenta(nueva);
       } catch { if (vivo && !ultima) setCuenta('error'); }
     })();
     return () => { vivo = false; };
-  }, [intento, r]);
+  }, [intento, r, conMensajes]);
 
   const reintentar = useCallback(() => { setCuenta(null); setIntento((n) => n + 1); }, []);
   return { cuenta, reintentar };

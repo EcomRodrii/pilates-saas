@@ -161,6 +161,8 @@
 .student-app .ficha__datos li { display: flex; align-items: center; gap: 8px; }
 .student-app .ficha__datos svg { color: var(--accent); flex-shrink: 0; }
 .student-app .ficha__mapa { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 184px; border: 0; border-radius: 16px; background: var(--background); color: var(--accent); font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+.student-app .ficha__mapa--vivo { position: relative; overflow: hidden; }
+.student-app .ficha__mapa-lienzo { position: absolute; inset: 0; pointer-events: none; }
 .student-app .ficha__pin { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; background: var(--accent); color: #fff; }
 .student-app .ficha section { margin-top: 24px; }
 .student-app .ficha h2 { font-size: 18px; font-weight: 600; margin-bottom: 14px; }

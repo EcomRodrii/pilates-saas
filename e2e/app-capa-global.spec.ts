@@ -278,6 +278,52 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
+test('Información personal: ve y edita apellidos y foto de su ficha, por las rutas de la alumna', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  await page.route('**/api/app/mis-fichas', (r) => r.fulfill(json({ fichas: [
+    { studioId: 'st-alba', slug: 'alba-pilates', estudio: 'Alba', apellidos: 'Pérez', foto: null },
+  ] })));
+  const escrito: Record<string, unknown>[] = [];
+  let falla = true;
+  await page.route('**/api/public/socio', (r) => {
+    escrito.push(r.request().postDataJSON() as Record<string, unknown>);
+    return r.fulfill(falla ? json({ error: 'Revisa tus apellidos.' }, 400) : json({ ok: true }));
+  });
+  const fotos: string[] = [];
+  await page.route('**/api/public/foto-perfil*', (r) => {
+    fotos.push(`${r.request().method()} ${new URL(r.request().url()).search}`);
+    return r.fulfill(json(r.request().method() === 'DELETE' ? { ok: true } : { url: 'https://cdn.example/nueva.png' }));
+  });
+  await page.route('**/cdn.example/**', (r) => r.fulfill({ status: 404, body: '' }));
+
+  await page.goto('/app/cuenta/datos');
+  const apellidos = page.getByLabel('Apellidos');
+  await expect(apellidos).toHaveValue('Pérez', { timeout: 60_000 });
+  const guardar = page.getByRole('button', { name: 'Guardar apellidos' });
+  await expect(guardar).toBeDisabled();
+
+  // Si el servidor dice que no, se ve su motivo y se puede reintentar.
+  await apellidos.fill('Pérez Gil');
+  await guardar.click();
+  await expect(page.getByText('Revisa tus apellidos.')).toBeVisible();
+  await expect(guardar).toBeEnabled();
+  falla = false;
+  await guardar.click();
+  await expect(page.getByText('Apellidos guardados')).toBeVisible();
+  // Sin id de socia: de quién es la ficha lo decide el token.
+  expect(escrito[1]).toEqual({ accion: 'actualizar', studioId: 'st-alba', cambios: { apellidos: 'Pérez Gil' } });
+
+  await expect(page.getByRole('button', { name: 'Quitar la foto' })).toHaveCount(0);
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('Foto guardada')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cambiar tu foto' })).toHaveAttribute('style', /cdn\.example\/nueva\.png/);
+  await captura(page, 'info-personal-foto');
+  await page.getByRole('button', { name: 'Quitar la foto' }).click();
+  await expect(page.getByText('Foto quitada')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Añadir una foto' })).toBeVisible();
+  expect(fotos).toEqual(['POST ?studioId=st-alba', 'DELETE ?studioId=st-alba']);
+});
+
 test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
   const guardado: Record<string, unknown>[] = [];
@@ -407,4 +453,22 @@ test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ pa
   await barra.getByRole('link', { name: 'Bandeja' }).click();
   await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
   await captura(page, 'bandeja');
+});
+
+test('Bandeja: último mensaje, hora y sin leer por estudio, lo más reciente arriba', async ({ page }) => {
+  const mensajes = [{ slug: 'nucleo-reformer', texto: 'Te guardo el sitio del jueves.', en: enDias(-1), sinLeer: true }];
+  await montar(page, () => ({ status: 200, body: { ...DATOS, mensajes } }));
+  const pedida = page.waitForRequest((r) => r.url().includes('/api/app/mis-estudios') && r.url().includes('mensajes=1'), { timeout: 60_000 });
+  await page.goto('/app/bandeja');
+  await pedida;
+  const filas = page.locator('[data-conversacion]');
+  await expect(filas).toHaveCount(2, { timeout: 60_000 });
+  await expect(filas.first()).toHaveAttribute('data-conversacion', 'nucleo-reformer');
+  await expect(filas.first()).toContainText('Te guardo el sitio del jueves.');
+  await expect(filas.first().locator('time')).not.toBeEmpty();
+  await expect(filas.first().getByRole('img', { name: 'Sin leer' })).toBeVisible();
+  // El otro, sin mensajes: la invitación de siempre, sin hora ni punto.
+  await expect(filas.nth(1)).toContainText('Escribe a tu estudio');
+  await expect(filas.nth(1).locator('time, .gl-punto')).toHaveCount(0);
+  await captura(page, 'bandeja-con-mensajes');
 });
