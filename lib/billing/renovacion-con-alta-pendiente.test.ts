@@ -76,8 +76,8 @@ const g = globalThis as unknown as { __bd: unknown; __avisos: string[] };
 g.__bd = { from: consulta };
 
 const { procesarRenovacionesEstudio } = await import('../inngest/renovaciones.ts');
-const cron = () => (procesarRenovacionesEstudio as unknown as { fn: (a: unknown) => Promise<unknown> }).fn({
-  event: { data: { studioId: 'estudio-ficticio', nowISO: '2031-01-02T08:00:00.000Z' } },
+const cron = (nowISO = '2031-01-02T08:00:00.000Z') => (procesarRenovacionesEstudio as unknown as { fn: (a: unknown) => Promise<unknown> }).fn({
+  event: { data: { studioId: 'estudio-ficticio', nowISO } },
   step: { run: (_n: string, f: () => unknown) => f() },
 });
 
@@ -166,6 +166,26 @@ test('caso 2 — cuota parada meses: cobradas el alta y la renovación, no nace 
   await cron();
   await cron();
   assert.deepEqual(ids(), [ALTA, RENOVACION].sort());
+});
+
+test('caso 2 — cuota parada meses, cobros marcados ya en el mes siguiente: tampoco nace otra', async () => {
+  tablas.suscripciones[0].fecha_fin = '2030-10-31';
+  tablas.recibos.push(recibo(ALTA, { fecha_vencimiento: '2030-10-01' }));
+  await cron('2031-01-31T08:00:00.000Z');
+  tablas.recibos.forEach(r => { r.estado = 'COBRADO'; });
+  tablas.suscripciones[0].fecha_fin = '2030-11-30';
+  await cron('2031-02-02T08:00:00.000Z');
+  await cron('2031-02-03T08:00:00.000Z');
+  assert.deepEqual(ids(), [ALTA, RENOVACION].sort());
+});
+
+test('caso 2 — cobrada y con la cuota ya al día, el mes siguiente renueva como siempre', async () => {
+  tablas.recibos.push(recibo(ALTA));
+  await cron();
+  tablas.recibos.forEach(r => { r.estado = 'COBRADO'; });
+  tablas.suscripciones[0].fecha_fin = '2031-01-31';
+  await cron('2031-02-02T08:00:00.000Z');
+  assert.deepEqual(ids(), [ALTA, RENOVACION, 'rec-renov-sus-1-2031-02'].sort());
 });
 
 test('caso 2 — una renovación de ese periodo creada por otro camino tampoco se programa para cobro', async () => {

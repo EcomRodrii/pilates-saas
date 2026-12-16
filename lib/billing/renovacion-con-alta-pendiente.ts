@@ -32,6 +32,8 @@ export const esRenovacionConAltaPendiente = (reciboId: string) => /^rec-renov-.+
  * ¿Esta cuota ya tuvo su renovación «debiendo el alta» para este periodo o en este mes?
  * Entonces no se le crea ni se le programa otra: ni si el estudio anuló aquella (decidió
  * no cobrar ese mes), ni si la cobró y la cuota sigue vencida porque venía de meses atrás.
+ * Lo segundo dura hasta que la cuota se ponga al día (su fin llegue al mes en que nació
+ * aquella renovación), no solo hasta que cambie el mes natural.
  *
  * `recibos`: los de ESA cuota, en cualquier estado. `mes`: `yyyy-mm`.
  */
@@ -40,8 +42,13 @@ export function yaRenovadaDebiendoElAlta(
   fechaFin: string | null,
   mes: string,
 ): boolean {
-  return recibos.some(r => esRenovacionConAltaPendiente(r.id)
-    && (r.id.endsWith(`-${mes}${SUFIJO_SIN_COBRO_AUTOMATICO}`) || (!!fechaFin && r.fechaVencimiento?.slice(0, 10) === fechaFin.slice(0, 10))));
+  return recibos.some(r => {
+    if (!esRenovacionConAltaPendiente(r.id)) return false;
+    const nacioEn = r.id.slice(-SUFIJO_SIN_COBRO_AUTOMATICO.length - 7, -SUFIJO_SIN_COBRO_AUTOMATICO.length);
+    if (nacioEn === mes) return true;
+    if (!fechaFin) return false;
+    return fechaFin.slice(0, 7) < nacioEn || r.fechaVencimiento?.slice(0, 10) === fechaFin.slice(0, 10);
+  });
 }
 
 export interface ReciboDeLaSocia {
