@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import Link from 'next/link';
 import {
   Bell, Building2, Calendar, CalendarCheck, CircleUser, CreditCard, Download, Globe, Mail, Palette, PanelLeft, Plug,
-  Receipt, Settings, Trophy, UserCog, UserPlus, type LucideIcon,
+  Receipt, ScrollText, Settings, Trophy, UserCog, UserPlus, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hrefDeSeccion } from '@/lib/configuracion/destino';
@@ -13,7 +13,31 @@ import {
 } from '@/lib/configuracion/secciones';
 import { useMiWebNueva, usePanelNuevo, useShellNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { gruposConMiWeb, nombreCortoDe, grupoEsLaSeccion } from '@/lib/configuracion/mi-web-nueva';
+import { usePathname } from 'next/navigation';
+import { useStudio } from '@/lib/studio-context';
+import { paymentsActivo } from '@/lib/payments/estudios';
 import { esClicNormal } from './contexto';
+
+// El menú del marco a sangre, calcado al de Configuración de Shopify: una sola lista, en su orden y con sus nombres
+// donde hay equivalente (16-dic-2026, fundador). Lo que aquí no se nombre sale detrás, antes de «Políticas».
+const MENU_SHOPIFY: readonly { id: SeccionId | 'pagos'; nombre: string }[] = [
+  { id: 'estudio', nombre: 'General' },
+  { id: 'plan', nombre: 'Plan' },
+  { id: 'cobros', nombre: 'Facturación' },
+  { id: 'equipo', nombre: 'Usuarios' },
+  { id: 'pagos', nombre: 'Pagos' },
+  { id: 'reservas', nombre: 'Reservas' },
+  { id: 'altas', nombre: 'Cuentas de cliente' },
+  { id: 'clases', nombre: 'Clases y citas' },
+  { id: 'conexiones', nombre: 'Apps' },
+  { id: 'web', nombre: 'App y web' },
+  { id: 'marca', nombre: 'Marca' },
+  { id: 'avisos', nombre: 'Notificaciones' },
+  { id: 'comunicacion', nombre: 'Comunicación' },
+  { id: 'motivacion', nombre: 'Motivación' },
+  { id: 'datos', nombre: 'Privacidad y datos' },
+  { id: 'panel', nombre: 'Panel' },
+];
 
 // La columna de secciones, a partir de 768 px: el inicio de Configuración y
 // cada sección a un clic, estés donde estés. En el móvil no se pinta: allí el
@@ -44,6 +68,7 @@ export const ICONOS_SECCION: Record<SeccionId, LucideIcon> = {
 };
 
 export const ICONOS_EXTERNAS: Record<FilaExternaId, LucideIcon> = {
+  politicas: ScrollText,
   'mi-cuenta': CircleUser,
 };
 
@@ -96,6 +121,32 @@ export function ListaSecciones({
   const sangre = useShellNuevo();
   // Las medidas de la fila (30 px, píldora de vidrio, 13 px/450) las pone `#host-menu-configuracion` en globals.css, medidas sobre el real.
   const filaNueva = sangre ? (actual: boolean) => cn(filaNuevaPorDefecto(actual), 'border-0 text-[13px] leading-5') : filaNuevaPorDefecto;
+  const ruta = usePathname();
+  const { studio } = useStudio();
+
+  if (panelNuevo && sangre) {
+    const enlace = (href: string, nombre: string, Icono: LucideIcon, actual: boolean, onClick?: (e: MouseEvent) => void, id?: string) => (
+      <li key={href}>
+        <Link id={id} href={href} aria-current={actual ? 'page' : undefined} onClick={onClick} className={filaNueva(actual)}>
+          <Icono size={16} className={icono(actual)} aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{nombre}</span>
+        </Link>
+      </li>
+    );
+    return (
+      <nav aria-label="Secciones de Configuración">
+        <ul>
+          {MENU_SHOPIFY.map(({ id, nombre }) => {
+            if (id === 'pagos') return externas.includes('politicas') && paymentsActivo(studio?.id)
+              ? enlace('/configuracion/payments', nombre, Wallet, ruta === '/configuracion/payments') : null;
+            const s = secciones.find(x => x.id === id);
+            return s ? enlace(hrefDeSeccion(id), miWebNueva && (id === 'web' || id === 'marca') ? nombreCortoDe(id, NOMBRE_CORTO[id], miWebNueva) : nombre, ICONOS_SECCION[id], activa === id, elegir(id), `rail-seccion-${id}`) : null;
+          })}
+          {[...externas].sort((a, b) => Number(a === 'politicas') - Number(b === 'politicas')).map(id => enlace(FILAS_EXTERNAS[id].href, FILAS_EXTERNAS[id].titulo, ICONOS_EXTERNAS[id], ruta === FILAS_EXTERNAS[id].href))}
+        </ul>
+      </nav>
+    );
+  }
 
   // Panel nuevo: las secciones por grupos, cada uno con su título (como las
   // pestañas de Preferencias de Bonsai), en vez de quince filas seguidas.

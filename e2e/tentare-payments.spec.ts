@@ -99,7 +99,7 @@ const ingreso = {
   fallo: null,
   automatico: true,
 };
-async function montar(page: Page, rol = "PROPIETARIO") {
+async function montar(page: Page, rol = "PROPIETARIO", vista = "") {
   let devoluciones = 0;
   await page.addInitScript(
     ([key, uid]) => {
@@ -145,6 +145,10 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       logoUrl: null,
       radius: 12,
     }),
+  );
+  // El panel nuevo es el que usa el fundador: las capturas, siempre con él.
+  await page.route((u) => u.pathname === "/api/estudio/interruptores", (route) =>
+    json(route, { panelNuevo: true, shellNuevo: true }),
   );
   await page.route("**/rest/v1/**", (route) => json(route, []));
   await page.route("**/rest/v1/studios**", (route) =>
@@ -333,7 +337,7 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       aviso: null,
     });
   });
-  await page.goto("/configuracion/payments", { waitUntil: "domcontentloaded" });
+  await page.goto("/configuracion/payments" + vista, { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("tentare-payments")).toBeVisible({
     timeout: 30000,
   });
@@ -346,7 +350,7 @@ for (const movil of [false, true])
     await page.setViewportSize(
       movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
     );
-    const contador = await montar(page);
+    const contador = await montar(page, "PROPIETARIO", "?payments=transacciones");
     await expect(
       page.getByRole("button", { name: "Ana de prueba", exact: !movil }),
     ).toBeVisible();
@@ -422,10 +426,8 @@ for (const movil of [false, true])
         exact: !movil,
       }),
     ).toBeFocused();
-    await page
-      .getByRole("navigation", { name: "Secciones de Tentare Payments" })
-      .getByRole("button", { name: "Ingresos al banco" })
-      .click();
+    await page.getByRole("button", { name: "Pagos", exact: true }).click();
+    await page.getByRole("button", { name: "Ingresos al banco" }).click();
     await expect(page.getByText("86,50").first()).toBeVisible();
     await captura(page, { path: prefijo + "-ingresos.png", fullPage: false });
     await page.getByRole("button", { name: /86,50/ }).click();
@@ -433,15 +435,10 @@ for (const movil of [false, true])
     await captura(page, { path: prefijo + "-desglose.png", fullPage: false });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page
-      .getByRole("navigation", { name: "Secciones de Tentare Payments" })
-      .getByRole("button", { name: "Configuración" })
-      .click();
-    await expect(page.getByText("Métodos de tu cuenta")).toBeVisible();
+    await page.getByRole("button", { name: "Pagos", exact: true }).click();
+    await expect(page.getByText("Más formas de pago")).toBeVisible();
     await captura(page, { path: prefijo + "-config.png", fullPage: false });
-    await page
-      .getByRole("heading", { name: "Probar un pago", exact: true })
-      .scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Probar un pago" }).click();
     await captura(page, {
       path: prefijo + "-config-banco-prueba.png",
       fullPage: false,
@@ -475,18 +472,15 @@ test("Recepción consulta finanzas pero no modifica la cuenta ni ejecuta pruebas
   page,
 }) => {
   await montar(page, "RECEPCION");
-  await page
-    .getByRole("navigation", { name: "Secciones de Tentare Payments" })
-    .getByRole("button", { name: "Configuración" })
-    .click();
   await expect(
     page.getByText("La propietaria puede activar o actualizar esta cuenta."),
   ).toBeVisible();
+  await page.getByRole("button", { name: "Probar un pago" }).click();
   await expect(
     page.getByRole("button", { name: "Probar aprobado" }),
   ).toBeDisabled();
   await expect(
-    page.getByRole("button", { name: "Gestionar cuenta bancaria con Stripe" }),
+    page.getByRole("button", { name: "Cuenta bancaria" }),
   ).toHaveCount(0);
 });
 
@@ -508,11 +502,7 @@ test("Los formularios integrados abren y cierran sin intercambiar sus sesiones",
     }),
   );
   await page
-    .getByRole("navigation", { name: "Secciones de Tentare Payments" })
-    .getByRole("button", { name: "Configuración" })
-    .click();
-  await page
-    .getByRole("button", { name: "Gestionar cuenta bancaria con Stripe" })
+    .getByRole("button", { name: "Cuenta bancaria" })
     .click();
   await expect(
     page.getByRole("region", { name: "Formulario Stripe simulado" }),
@@ -560,3 +550,57 @@ test("Las APIs de Payments no aceptan un estudio enviado sin sesión", async ({
     expect(r.status()).toBe(401);
   }
 });
+
+for (const movil of [false, true])
+  test(`Políticas: lista, ventana y guardar un texto propio ${movil ? "móvil" : "escritorio"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(
+      movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+    );
+    await montar(page);
+    const escrituras: string[] = [];
+    await page.route("**/rest/v1/studios**", (route) => {
+      if (route.request().method() === "PATCH") {
+        escrituras.push(route.request().postData() ?? "");
+        return json(route, [{ id: STUDIO_ID }]);
+      }
+      return json(route, {
+        id: STUDIO_ID,
+        nombre: "Studio Carmen",
+        slug: "studio-carmen",
+        owner_auth_user_id: AUTH_UID,
+        nif: "B00000000",
+      });
+    });
+    await page.goto("/configuracion/politicas", {
+      waitUntil: "domcontentloaded",
+    });
+    await expect(
+      page.getByRole("heading", { name: "Políticas", exact: true }),
+    ).toBeVisible({ timeout: 30000 });
+    if (!movil) {
+      const menu = page.getByRole("navigation", {
+        name: "Secciones de Configuración",
+      });
+      await expect(menu.getByRole("link", { name: "Pagos" })).toBeVisible();
+      await expect(
+        menu.getByRole("link", { name: "Políticas" }),
+      ).toHaveAttribute("aria-current", "page");
+    }
+    await mkdir("docs/evidence/tentare-payments", { recursive: true });
+    const prefijo = `docs/evidence/tentare-payments/${movil ? "movil" : "escritorio"}`;
+    await captura(page, { path: prefijo + "-politicas.png" });
+    await page.getByRole("button", { name: /Términos del servicio/ }).click();
+    const ventana = page.getByRole("dialog");
+    await expect(ventana.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    await ventana.getByRole("switch").click();
+    await ventana
+      .getByRole("textbox", { name: "Términos del servicio" })
+      .fill("Condiciones de prueba de mi estudio.");
+    await captura(page, { path: prefijo + "-politicas-ventana.png" });
+    expect(escrituras).toHaveLength(0);
+    await ventana.getByRole("button", { name: "Guardar" }).click();
+    await expect.poll(() => escrituras.length).toBe(1);
+    expect(escrituras[0]).toContain("Condiciones de prueba de mi estudio.");
+  });
