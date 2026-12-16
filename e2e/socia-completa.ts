@@ -352,6 +352,8 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   })));
   await ruta((p) => p === '/api/public/mis-bonos', (r) => r.fulfill(json({ movimientos: { movimientos: [], hayMas: false, cuadra: true, historialCompleto: true, desde: null }, semanas: [] })));
   await ruta((p) => p === '/api/public/socio', (r) => r.fulfill(json({ ok: true })));
+  // La cabecera del estudio pregunta si vende tarjetas regalo, para la pestaña.
+  await ruta((p) => p === '/api/public/regalo/info', (r) => r.fulfill(json({ aLaVenta: false })));
   await ruta((p) => p === '/api/public/favoritos', (r) => r.fulfill(json({ favoritos: [] })));
   await ruta((p) => p === '/api/public/retos', (r) => r.fulfill(json({ ok: true })));
   await ruta((p) => p === '/api/public/foto-perfil', (r) => r.fulfill(json({ ok: true, url: null })));
