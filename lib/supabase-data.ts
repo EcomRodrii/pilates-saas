@@ -893,6 +893,8 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     validezDias: r.validez_dias ?? null,
     limiteSemanal: r.limite_semanal ?? null,
     limiteMensual: r.limite_mensual ?? null,
+    cancelacionTardiaGastaClase: r.cancelacion_tardia_gasta_clase ?? false,
+    plazaFijaRespetaLimiteMensual: r.plaza_fija_respeta_limite_mensual ?? false,
     activo: r.activo,
     archivadoEn: r.archivado_en ?? null,
     ofertaHasta: r.oferta_hasta ?? null,
@@ -1145,6 +1147,7 @@ export function mapReserva(r: RowReservas): Reserva {
     origen: origenDe(r.origen),
     nombreExterno: r.nombre_externo ?? null,
     bonoSuscripcionId: r.bono_suscripcion_id ?? null,
+    ...(r.gasta_clase_cuota ? { gastaClaseCuota: true } : {}),
   } as Reserva;
 }
 
@@ -1645,6 +1648,8 @@ const COLUMNAS_PLAN = {
   validezDias: 'validez_dias',
   limiteSemanal: 'limite_semanal',
   limiteMensual: 'limite_mensual',
+  cancelacionTardiaGastaClase: 'cancelacion_tardia_gasta_clase',
+  plazaFijaRespetaLimiteMensual: 'plaza_fija_respeta_limite_mensual',
   activo: 'activo',
   archivadoEn: 'archivado_en',
   ofertaHasta: 'oferta_hasta',
@@ -5899,7 +5904,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     db.from('tipos_clase').select('*').eq('studio_id', sid),
     db.from('instructores').select('*').eq('studio_id', sid),
     fetchAllRows(sid, 'sesiones', (from, to) => db.from('sesiones').select('id, studio_id, tipo_clase_id, sala_id, instructor_id, inicio, fin, aforo_maximo, cancelada, notas, precio_puntual, google_event_id, serie_id, incidencia_texto, zoom_meeting_id, zoom_join_url').eq('studio_id', sid).order('id').range(from, to)),
-    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, origen, nombre_externo, bono_suscripcion_id').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id').eq('studio_id', sid).order('id').range(from, to)),
     // La misma lista que la relectura tras un cobro (`COLUMNAS_RECIBO_PANEL`): eran dos
     // copias del mismo texto, y dos listas escritas a mano acaban leyendo cosas distintas.
     fetchAllRows(sid, 'recibos', (from, to) => db.from('recibos').select(COLUMNAS_RECIBO_PANEL).eq('studio_id', sid).order('id').range(from, to)),
@@ -6136,7 +6141,7 @@ const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fe
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
   const { data, error } = await supabase.from('reservas')
-    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, origen, nombre_externo, bono_suscripcion_id')
+    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id')
     .eq('studio_id', getCurrentStudioId()).eq('socio_id', socioId);
   return error ? null : (data ?? []).map(r => mapReserva(r as RowReservas));
 }

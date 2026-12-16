@@ -227,6 +227,8 @@ export type EstadoReserva = 'confirmada' | 'cancelada' | 'asistida' | 'no-asisti
 export interface Reserva {
   id: string; claseId: string; alumnaId: string; estado: EstadoReserva;
   creadaEn: string;
+  /** Cancelada fuera de plazo que sigue contando para el tope de su cuota. */
+  gastaClase?: boolean;
   /** El bono que la pagó (`reservas.bono_suscripcion_id`); `null`/ausente = no se sabe (ver la nota de abajo). */
   bonoId?: string | null;
   /**
