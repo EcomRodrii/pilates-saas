@@ -59,9 +59,9 @@ export default function CuentaGlobalPagina() {
 
           <h2>Cuenta</h2>
           <div className="gl-grupo">
-            <Link href="/app/datos" className="gl-fila"><CircleUser size={20} aria-hidden /><span>Información personal</span>{flecha}</Link>
+            <Link href="/app/cuenta/datos" className="gl-fila"><CircleUser size={20} aria-hidden /><span>Información personal</span>{flecha}</Link>
             {base && <Link href={`${base}/bonos`} className="gl-fila"><Ticket size={20} aria-hidden /><span>Mis bonos y cuotas</span>{flecha}</Link>}
-            {base && <Link href={`${base}/pagos`} className="gl-fila"><CreditCard size={20} aria-hidden /><span>Métodos de pago</span>{flecha}</Link>}
+            {base && <Link href={`${base}/perfil/pago`} className="gl-fila"><CreditCard size={20} aria-hidden /><span>Métodos de pago</span>{flecha}</Link>}
           </div>
 
           <h2>Configuración</h2>

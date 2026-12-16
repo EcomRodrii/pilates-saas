@@ -28,6 +28,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { reclamarWebhookEvent, marcarWebhookProcesado, claveWebhook } from '@/lib/webhook-idempotencia';
 import { interpretarEventoResend } from '@/lib/emails/rebotes';
 import * as Sentry from '@sentry/nextjs';
+import { estadoDeEventoResend } from '@/lib/activacion/recuperacion';
+import { apuntarEntrega } from '@/lib/activacion/recuperacion-servidor';
 
 export async function POST(req: NextRequest) {
   // Fail-CLOSED: sin secreto no hay forma de saber si esto viene de Resend, y
@@ -62,7 +64,8 @@ export async function POST(req: NextRequest) {
   }
 
   const efecto = interpretarEventoResend(evento);
-  if (efecto.accion === 'ignorar') return NextResponse.json({ ok: true });
+  const entrega = estadoDeEventoResend(evento);
+  if (efecto.accion === 'ignorar' && !entrega) return NextResponse.json({ ok: true });
 
   const admin = getSupabaseAdmin();
   if (!admin) {
@@ -76,6 +79,13 @@ export async function POST(req: NextRequest) {
   const clave = claveWebhook('resend', id);
   const tipo = (evento as { type?: string })?.type ?? 'resend';
   if (!(await reclamarWebhookEvent(admin, clave, tipo))) return NextResponse.json({ ok: true });
+
+  // Estado de entrega de los correos de recuperación (best-effort: nunca lanza). Idempotente por mensaje.
+  if (entrega) await apuntarEntrega(admin, entrega.mensajeId, entrega.estado);
+  if (efecto.accion === 'ignorar') {
+    await marcarWebhookProcesado(admin, clave);
+    return NextResponse.json({ ok: true });
+  }
 
   try {
     if (efecto.accion === 'anotar') {

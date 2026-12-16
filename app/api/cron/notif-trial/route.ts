@@ -9,6 +9,8 @@ import { barrerAlertasApertura } from '@/lib/opening/alertas-cron';
 import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
+import { recuperarEstudios } from '@/lib/activacion/recuperacion-servidor';
+import { enviarCorreoRecuperacion } from '@/lib/emails/recuperacion-server';
 import { medirGratisEnSeco } from '@/lib/retencion/gratis-en-seco-servidor';
 import { avisarMargenGratis } from '@/lib/billing/aviso-margen-gratis';
 import { avisarAntesDeLaPausa } from '@/lib/retencion/aviso-pausa';
@@ -118,6 +120,18 @@ export async function POST(req: NextRequest) {
     avisoInactividad = { error: 'Error avisando a los estudios inactivos.' };
   }
 
+  // Recuperación de estudios nuevos atascados (lib/activacion/recuperacion-servidor.ts): solo envía con el
+  // interruptor de /interno ENCENDIDO y en producción; en cualquier otro entorno corre en modo seguro (no manda).
+  let recuperacion: unknown;
+  try {
+    recuperacion = await recuperarEstudios(requireSupabaseAdmin(), {
+      enviar: process.env.VERCEL_ENV === 'production' ? enviarCorreoRecuperacion : null,
+    });
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'activacion' } });
+    recuperacion = { error: 'Error en la recuperación de estudios.' };
+  }
+
   // El informe diario de bajas (solo con BAJAS_AUTOMATICAS=informe), el último.
   let situacionDiaria: unknown;
   try {
@@ -140,5 +154,5 @@ export async function POST(req: NextRequest) {
   if (errorAvisos || !resumen) {
     return errorInterno('cron/notif-trial:POST', errorAvisos, 'Error avisando de prueba gratuita a punto de acabar.');
   }
-  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoMargenGratis, avisoPausa, avisoInactividad, situacionDiaria, gratisEnSeco });
+  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, appsSinPlan, impagosSaas, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
 }

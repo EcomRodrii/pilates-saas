@@ -278,6 +278,31 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
+test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
+  const guardado: Record<string, unknown>[] = [];
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() === 'PUT') guardado.push((r.request().postDataJSON() as { data: Record<string, unknown> }).data);
+    return r.fulfill(json({ ...USUARIO, user_metadata: { datos_app: true, ...(guardado[0] ?? { nombre: 'Lucía', telefono: '600111222' }) } }));
+  });
+  await page.goto('/app/cuenta');
+  await page.getByRole('link', { name: 'Información personal' }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/, { timeout: 60_000 });
+  const guardar = page.getByRole('button', { name: 'Guardar cambios' });
+  await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
+  await expect(page.getByLabel('Email')).toBeDisabled();
+  await expect(guardar).toBeDisabled();
+  await page.getByLabel('Nombre').fill('Lucía Pérez');
+  await captura(page, 'info-personal');
+  await expect(guardar).toBeEnabled();
+  await guardar.click();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
+  expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', full_name: 'Lucía Pérez', telefono: '600111222' });
+  expect(guardado[0]).not.toHaveProperty('datos_app');
+  await expect(guardar).toBeDisabled();
+});
+
 test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async ({ page }) => {
   const n = await montar(page, () => ({ status: 200, body: NINGUNO }));
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
@@ -286,6 +311,7 @@ test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async 
   await page.getByRole('button', { name: /Buscar cerca de mí/ }).click();
   await expect(page.locator('[data-resultado]')).toHaveCount(2, { timeout: 60_000 });
   // Se puede seguir sin dar la ubicación, y continuar sin elegir ninguno.
+  await captura(page, 'ubicacion');
   await page.getByRole('button', { name: 'Más tarde' }).click();
   await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/app/inicio');
   await captura(page, 'elegir');

@@ -122,7 +122,9 @@
 .gl .gl-elegible { position: relative; }
 .gl .gl-elegible .gl-fila { padding-right: 56px; }
 .gl .gl-marcar { position: absolute; right: 0; top: 8px; z-index: 1; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 99px; background: rgba(255,255,255,.85); color: var(--g-marca); }
-.gl a.gl-boton.gl-continuar { position: sticky; bottom: calc(var(--h-tabbar, 83px) + 12px); margin-top: 16px; }
+.gl .gl-continuar { position: sticky; bottom: calc(var(--h-tabbar, 83px) + 12px); display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.gl .gl-continuar a.gl-boton { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.gl .gl-contados { display: flex; align-items: center; justify-content: center; min-width: 44px; height: 44px; padding: 0 10px; border-radius: 99px; background: var(--card); box-shadow: 0 1px 6px rgba(20,16,50,.12); font-size: 13px; font-weight: 600; }
 
 /* Calcado del vídeo: Inicio, Feed y Cuenta. */
 .gl h1.gl-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
@@ -160,3 +162,26 @@
 .gl .gl-buscar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--foreground, inherit); font: inherit; }
 .gl [data-conversacion] b { font-weight: 400; }
 .gl [data-conversacion] small { color: var(--foreground, inherit); font-size: 13px; }
+.gl .gl-datos { display: flex; flex-direction: column; gap: 4px; }
+.gl .gl-avatar-grande { align-self: center; display: flex; align-items: center; justify-content: center; width: 72px; height: 72px; margin: 8px 0 12px; border-radius: 50%; background: var(--g-linea); color: var(--g-gris); font-size: 28px; font-weight: 600; }
+.gl .gl-datos .gl-dato { font-size: 13px; font-weight: 500; }
+.gl .gl-datos .gl-dato input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 10px; background: var(--card); font: inherit; font-size: 16px; font-weight: 400; color: inherit; }
+.gl .gl-datos .gl-dato input:disabled { color: var(--g-gris); background: transparent; }
+.gl .gl-datos .gl-boton { margin-top: 12px; }
+.gl .gl-datos .gl-boton:disabled { opacity: .45; }
+
+/* Elegir estudios, como la referencia: título centrado, tarjetas con borde, marcador a la derecha. */
+.gl:has(.gl-elegible) h1 { text-align: center; font-size: 20px; font-weight: 500; }
+.gl:has(.gl-elegible) .gl-campo { border-radius: 12px; background: var(--muted); }
+.gl:has(.gl-elegible) .gl-campo svg { color: var(--accent); }
+.gl li.gl-elegible { margin-bottom: 10px; padding: 0 12px; border: 1px solid var(--g-linea); border-radius: 14px; background: var(--card); list-style: none; }
+.gl .gl-elegible .gl-fila { border-bottom: 0; padding-right: 48px; }
+.gl .gl-elegible .gl-fila small { font-size: 12px; }
+.gl .gl-elegible .gl-marcar { top: 50%; right: 4px; transform: translateY(-50%); background: none; }
+
+/* Permiso de ubicación como la referencia: ilustración, título, explicación y dos botones. */
+.gl .gl-ubicacion { display: flex; flex-direction: column; align-items: stretch; gap: 12px; margin: 8px 0 20px; padding: 20px 16px; border-radius: var(--radius-card, 16px); background: var(--card); text-align: center; }
+.gl .gl-ubicacion h2 { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.gl .gl-ubicacion p { margin: 0; font-size: 14px; line-height: 1.5; }
+.gl .gl-ubicacion__mapa { align-self: center; display: flex; align-items: center; justify-content: center; width: 120px; height: 120px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.gl button.gl-boton.gl-claro { background: color-mix(in srgb, var(--accent) 14%, var(--card)); color: var(--accent); }

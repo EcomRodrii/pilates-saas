@@ -88,6 +88,11 @@ export function HojaReserva({
   const soloConPlan = !bono && !caso && !pagaRecuperacion && clase.sinPrecioSuelto === true && !enEspera;
   // El muro de «necesitas un bono» sin forma de pagarlo aquí: ahí solo se cierra, no hay nada que aceptar.
   const exigeSinPago = exigePlanSinBono && !(caso?.caso === 'PAGA_AQUI' && !enEspera && onVerOpciones);
+  // En esta hoja no se cobra el precio de otro plan: primero se elige una opción de pago.
+  const sinCargo = enEspera || !!bono || pagaRecuperacion || caso?.caso === 'RESERVA_SIN_PAGAR';
+  const mostrarImporte = !desaparecida && !yaEmpezo && !exigePlanSinBono && !soloConPlan;
+  const importe = sinCargo ? euros(0) : precioClaseTexto(clase);
+  const rotuloImporte = sinCargo ? 'A pagar hoy' : caso?.caso === 'PAGA_EN_ESTUDIO' ? 'A pagar en el estudio' : 'Precio de la clase';
 
   const finalizar = () => {
     if (bk === 'session-expired') { router.push(href('/acceso/login')); return; }
@@ -158,16 +163,16 @@ export function HojaReserva({
               <InvitarAClaseFila clase={clase} socioId={sesion?.socioId ?? null} premio="Envíale el enlace de esta clase." />
             </section>
           )}
-          {!enEspera && (
+          {!enEspera && mostrarImporte && (
             <section className="bloque-reserva">
               <h4>Desglose del precio</h4>
-              <p className="desglose"><span>{clase.nombre} x1</span><span className="t-num">{bono ? '1 sesión' : precioClaseTexto(clase)}</span></p>
-              <p className="desglose desglose--total"><span>Total a pagar hoy</span><span className="t-num">{bono ? euros(0) : precioClaseTexto(clase)}</span></p>
+              <p className="desglose"><span>{clase.nombre} x1</span><span className="t-num">{bono ? (esCuota(bono) ? 'Incluida en tu cuota' : '1 sesión') : pagaRecuperacion ? '1 recuperación' : importe}</span></p>
+              <p className="desglose desglose--total"><span>{rotuloImporte}</span><span className="t-num">{importe}</span></p>
             </section>
           )}
           {!desaparecida && !yaEmpezo && !exigeSinPago && alta.campos}
           <div className="barra-total">
-          {<span className="barra-total__importe t-num">{enEspera || bono ? euros(0) : precioClaseTexto(clase)}</span>}
+          {mostrarImporte && <span className="barra-total__importe t-num" aria-label={`${rotuloImporte}: ${importe}`}>{importe}</span>}
           {desaparecida ? (
             <p role="status" className="note note--warn" style={{ marginTop: 14 }}>
               Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.
