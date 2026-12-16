@@ -9,6 +9,9 @@ import { catalogo } from '@/lib/student/catalogo';
 import { enviarAlta } from '@/lib/student/enviar-alta';
 import { textoLegalCompleto } from '@/lib/legal-textos';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
+import { portalAuthHeader } from '@/lib/student/api-publica';
+import { esAppNativa, permisoPushNativo } from '@/lib/nativo/puente';
+import { activarPushStudent, avisosApagadosAposta } from '@/lib/student/push';
 
 type Estudio = { slug: string; nombre: string };
 type Legal = { id: string; privacidad: string; terminos: string };
@@ -19,6 +22,23 @@ async function legalDe(slug: string): Promise<Legal | null> {
   return s?.id ? { id: s.id, privacidad: s.politicaPrivacidad ?? '', terminos: s.terminosServicio ?? '' } : null;
 }
 
+/** En los que ya tiene ficha no hay nada que firmar otra vez. Si no se puede saber, vacío: el alta es idempotente. */
+async function yaSuyos(): Promise<ReadonlySet<string>> {
+  try {
+    const r = await fetch('/api/app/mis-estudios', { headers: await portalAuthHeader(), cache: 'no-store' });
+    const d = r.ok ? (await r.json()) as { estudios?: { slug: string }[] } : null;
+    return new Set(d?.estudios?.map((e) => e.slug));
+  } catch {
+    return new Set();
+  }
+}
+
+/** Si ya dijo que sí al aviso de iOS, este iPhone queda apuntado a los avisos del estudio. Nunca pregunta ni retiene. */
+async function apuntarAvisos(id: string, slug: string): Promise<void> {
+  if (!esAppNativa() || avisosApagadosAposta(slug) || (await permisoPushNativo()) !== 'granted') return;
+  await Promise.race([activarPushStudent(id, slug).catch(() => null), new Promise((ok) => setTimeout(ok, 4000))]);
+}
+
 async function unirse(e: Estudio, firma: string): Promise<boolean> {
   const l = await legalDe(e.slug);
   if (!l) return false;
@@ -26,6 +46,7 @@ async function unirse(e: Estudio, firma: string): Promise<boolean> {
   if (!versionTexto) return false;
   const r = await enviarAlta(l.id, e.slug, { fecha: new Date().toISOString(), firma, versionTexto }).catch(() => null);
   // Si allí es instructora no hay alta de alumna que hacer: no es un fallo.
+  if (r?.ok) await apuntarAvisos(l.id, e.slug);
   return !!r && (r.ok || r.motivo === 'es-instructora' || r.motivo === 'invitacion-instructora');
 }
 
@@ -44,7 +65,8 @@ export function ContinuarYUnirse({ estudios }: { estudios: readonly Estudio[] })
       if (!firma) { window.location.assign('/app/datos'); return; }
       const fallan: string[] = [];
       // De uno en uno: son pocos, y el alta tiene límite de peticiones.
-      for (const e of estudios) if (!(await unirse(e, firma))) fallan.push(e.nombre);
+      const suyos = await yaSuyos();
+      for (const e of estudios) if (!suyos.has(e.slug) && !(await unirse(e, firma))) fallan.push(e.nombre);
       if (fallan.length) {
         setEnviando(false);
         setFallo(`No hemos podido unirte a ${fallan.join(', ')}. Inténtalo otra vez o quítalo de guardados.`);
