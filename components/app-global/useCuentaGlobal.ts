@@ -7,14 +7,15 @@ import { portalAuthHeader } from '@/lib/student/api-publica';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
 import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import type { Novedad } from '@/lib/descubrir/modelo';
+import type { MensajeDeEstudio } from '@/lib/mensajeria/bandeja-global';
 
 export type MiEstudio = EstudioDeLaCuenta & { icono: string; color?: string | null; foto?: string | null };
 export type EstudioPropio = { slug: string; nombre: string; ciudad: string | null; icono: string; color?: string | null };
 export type Proxima = { slug: string; inicio: string; clase: string; instructora: string | null };
-export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number };
+export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiEstudio[]; propias: EstudioPropio[]; proximas: Proxima[]; novedades: Novedad[]; completadas: number; mensajes: MensajeDeEstudio[] };
 
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
-export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
+export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
   const r = useRouter();
   const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(null);
   const [intento, setIntento] = useState(0);
@@ -26,7 +27,7 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
         if (!capaGlobalActiva()) { r.replace('/app?elegir=1'); return; }
         const { data } = await supabasePortal.auth.getSession();
         if (!data.session) { if (vivo) r.replace('/app'); return; }
-        const res = await fetch('/api/app/mis-estudios?capa=1', { headers: await portalAuthHeader(), cache: 'no-store' });
+        const res = await fetch(`/api/app/mis-estudios?capa=1${conMensajes ? '&mensajes=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
         const d = (await res.json().catch(() => null)) as Partial<CuentaGlobal> | null;
         if (!vivo) return;
         if (res.status === 401 || res.status === 403) { r.replace('/app'); return; }
@@ -42,11 +43,12 @@ export function useCuentaGlobal(): { cuenta: CuentaGlobal | 'error' | null; rein
           proximas: d.proximas ?? [],
           novedades: d.novedades ?? [],
           completadas: d.completadas ?? 0,
+          mensajes: d.mensajes ?? [],
         });
       } catch { if (vivo) setCuenta('error'); }
     })();
     return () => { vivo = false; };
-  }, [intento, r]);
+  }, [intento, r, conMensajes]);
 
   const reintentar = useCallback(() => { setCuenta(null); setIntento((n) => n + 1); }, []);
   return { cuenta, reintentar };

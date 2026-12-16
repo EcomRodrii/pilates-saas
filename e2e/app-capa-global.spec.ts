@@ -408,3 +408,21 @@ test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ pa
   await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
   await captura(page, 'bandeja');
 });
+
+test('Bandeja: último mensaje, hora y sin leer por estudio, lo más reciente arriba', async ({ page }) => {
+  const mensajes = [{ slug: 'nucleo-reformer', texto: 'Te guardo el sitio del jueves.', en: enDias(-1), sinLeer: true }];
+  await montar(page, () => ({ status: 200, body: { ...DATOS, mensajes } }));
+  const pedida = page.waitForRequest((r) => r.url().includes('/api/app/mis-estudios') && r.url().includes('mensajes=1'), { timeout: 60_000 });
+  await page.goto('/app/bandeja');
+  await pedida;
+  const filas = page.locator('[data-conversacion]');
+  await expect(filas).toHaveCount(2, { timeout: 60_000 });
+  await expect(filas.first()).toHaveAttribute('data-conversacion', 'nucleo-reformer');
+  await expect(filas.first()).toContainText('Te guardo el sitio del jueves.');
+  await expect(filas.first().locator('time')).not.toBeEmpty();
+  await expect(filas.first().getByRole('img', { name: 'Sin leer' })).toBeVisible();
+  // El otro, sin mensajes: la invitación de siempre, sin hora ni punto.
+  await expect(filas.nth(1)).toContainText('Escribe a tu estudio');
+  await expect(filas.nth(1).locator('time, .gl-punto')).toHaveCount(0);
+  await captura(page, 'bandeja-con-mensajes');
+});
