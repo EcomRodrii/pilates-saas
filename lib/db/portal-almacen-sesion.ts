@@ -32,9 +32,28 @@ function hayNavegador(): boolean {
   return typeof window !== 'undefined';
 }
 
-/** `true` salvo que la alumna haya desmarcado explícitamente. */
+/**
+ * La app de iOS o la web añadida a la pantalla de inicio. Ahí se recuerda SIEMPRE: `sessionStorage` muere cada vez
+ * que iOS cierra la app, así que un «Recordar sesión» desmarcado la obligaba a entrar con el correo en cada apertura.
+ */
+export function esAppInstalada(): boolean {
+  if (!hayNavegador()) return false;
+  try {
+    const w = window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean };
+      navigator?: { standalone?: boolean };
+      matchMedia?: (q: string) => { matches: boolean };
+    };
+    return w.Capacitor?.isNativePlatform?.() === true || w.navigator?.standalone === true
+      || w.matchMedia?.('(display-mode: standalone)').matches === true;
+  } catch {
+    return false;
+  }
+}
+
+/** `true` salvo que la alumna haya desmarcado explícitamente en un navegador. */
 export function recuerdaSesion(): boolean {
-  if (!hayNavegador()) return true;
+  if (!hayNavegador() || esAppInstalada()) return true;
   try {
     return window.localStorage.getItem(CLAVE_PREFERENCIA) !== '0';
   } catch {
