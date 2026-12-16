@@ -333,7 +333,7 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       aviso: null,
     });
   });
-  await page.goto("/cobros?tab=payments", { waitUntil: "domcontentloaded" });
+  await page.goto("/configuracion/payments", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("tentare-payments")).toBeVisible({
     timeout: 30000,
   });

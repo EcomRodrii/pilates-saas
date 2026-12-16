@@ -2,6 +2,7 @@
 
 import { Ban, CalendarClock, Snowflake, CreditCard, FileText, Landmark, Package, Receipt, RotateCcw, Wallet } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { paymentsActivo } from '@/lib/payments/estudios';
 import {
   resumenAlCancelarCuota, resumenCobroDia1, resumenCongelacion, resumenDatosFiscales, resumenDevoluciones, resumenDomiciliaciones, resumenFacturacion, resumenHerramienta,
   resumenPlanesActivos,
@@ -58,6 +59,16 @@ export function SeccionCobros({ showToast }: { showToast: (m: string) => void })
       </GrupoFilas>
 
       <GrupoFilas titulo="Cobrar a tus clientes">
+        {paymentsActivo(studio?.id) && (
+          <FilaExterna
+            id="fila-tentare-payments"
+            icono={CreditCard}
+            titulo="Tentare Payments"
+            valor={null}
+            descripcion="Conecta Stripe, sigue tus cobros e ingresos al banco y haz devoluciones"
+            href="/configuracion/payments"
+          />
+        )}
         <FilaOtraSeccion
           id="fila-a-integraciones"
           icono={CreditCard}
