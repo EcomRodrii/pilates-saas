@@ -201,17 +201,12 @@ export function PanelPayments() {
     abortDetalle = useRef<AbortController | null>(null);
   const focoTransaccion = useRef<HTMLElement | null>(null),
     focoIngreso = useRef<HTMLElement | null>(null);
-  function restaurarFoco(
-    evento: { preventDefault(): void },
-    destino: HTMLElement | null,
-  ) {
-    evento.preventDefault();
-    (destino?.isConnected
+  function destinoFoco(destino: HTMLElement | null) {
+    return destino?.isConnected
       ? destino
       : document.querySelector<HTMLElement>(
           '[data-testid="tentare-payments"] nav [aria-current="page"]',
-        )
-    )?.focus();
+        );
   }
   const cobro = useCobroConTarjeta(setAviso);
   const permitido = puedeVerFinanzas(rol),
@@ -928,7 +923,7 @@ export function PanelPayments() {
         <DialogContent
           className="max-w-xl"
           aria-busy={devolviendo}
-          onCloseAutoFocus={(e) => restaurarFoco(e, focoTransaccion.current)}
+          finalFocus={() => destinoFoco(focoTransaccion.current)}
         >
           <DialogHeader>
             <DialogTitle>
@@ -1233,7 +1228,7 @@ export function PanelPayments() {
       <Dialog open={ingresoAbierto} onOpenChange={setIngresoAbierto}>
         <DialogContent
           className="max-w-2xl"
-          onCloseAutoFocus={(e) => restaurarFoco(e, focoIngreso.current)}
+          finalFocus={() => destinoFoco(focoIngreso.current)}
         >
           <DialogHeader>
             <DialogTitle>Ingreso al banco</DialogTitle>
