@@ -146,6 +146,8 @@ export async function POST(req: NextRequest) {
   // 3) La foto, del almacenamiento y no solo de la columna (bucket público).
   const { error: errFoto } = await admin.storage.from('avatars').remove([socioId]);
   if (errFoto) console.error('[socios:eliminar] no se pudo borrar el avatar', errFoto);
+  const { error: errFotoPrivada } = await admin.storage.from('avatars-privadas').remove([socioId]);
+  if (errFotoPrivada) console.error('[socios:eliminar] no se pudo borrar la foto privada', errFotoPrivada);
 
   // 4) La supresión en sí, en una transacción.
   const { data: resumen, error: errRpc } = await admin.rpc('anonimizar_socio', {

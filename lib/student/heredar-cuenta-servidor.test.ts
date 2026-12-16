@@ -30,14 +30,11 @@ function montar(filas: Fila[], meta: Record<string, unknown> = {}, falloCopia = 
 }
 const f = (id: string, resto: Partial<Fila> = {}): Fila => ({ id, auth_user_id: 'ana', nombre: 'Ana', usuario: null, foto_url: null, ...resto });
 
-test('ficha recién unida: recibe usuario y foto de su cuenta', async () => {
+test('no copia foto ni usuario desde su ficha en otro estudio', async () => {
   const m = montar([f('nueva'), f('vieja', { usuario: 'anita', foto_url: 'vieja' })]);
-  assert.deepEqual(await heredarDeLaCuenta(m.admin, 'ana', 'nueva'), { fotoUrl: 'nueva' });
-  assert.deepEqual(m.copias, ['vieja>nueva']);
-  assert.deepEqual(m.escrito, [
-    { usuario: 'anita', _id: 'nueva', _cuenta: 'ana' },
-    { foto_url: 'nueva', _id: 'nueva', _cuenta: 'ana' },
-  ]);
+  assert.deepEqual(await heredarDeLaCuenta(m.admin, 'ana', 'nueva'), { fotoUrl: null });
+  assert.deepEqual(m.copias, []);
+  assert.deepEqual(m.escrito, []);
 });
 
 test('sin nombre en la ficha, el de la cuenta', async () => {
