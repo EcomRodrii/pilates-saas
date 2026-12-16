@@ -72,7 +72,7 @@ export interface RetoVista extends RetoDef {
   conInscripcion: boolean;
 }
 
-const FORMATO_DIA_MADRID = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' });
+const FORMATO_DIA_MADRID = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 /**
  * El día de calendario de Madrid de una fecha de reto. El panel guarda el inicio
@@ -83,7 +83,10 @@ const FORMATO_DIA_MADRID = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/
 export function diaDeReto(fecha: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(fecha)) return fecha;
   const d = new Date(fecha);
-  return Number.isNaN(d.getTime()) ? fecha.slice(0, 10) : FORMATO_DIA_MADRID.format(d);
+  if (Number.isNaN(d.getTime())) return fecha.slice(0, 10);
+  // Por partes: ver `diaISO` en formato.ts.
+  const p = Object.fromEntries(FORMATO_DIA_MADRID.formatToParts(d).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 /**

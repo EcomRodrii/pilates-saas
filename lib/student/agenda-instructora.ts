@@ -8,18 +8,18 @@
 // pide la baja). Aquí solo se traduce lo que ya ha pasado a lo que ve ella.
 
 import { revisionReciente, type RevisionVista } from './baja-instructora.ts';
+import { diaISO } from './formato.ts';
 
 /** La zona del negocio. Mismo criterio que `lib/student/formato.ts` (`ZONA`). */
 export const ZONA_ESTUDIO = 'Europe/Madrid';
 
-const fmtFecha = new Intl.DateTimeFormat('en-CA', { timeZone: ZONA_ESTUDIO });
 const fmtHora = new Intl.DateTimeFormat('es-ES', {
   timeZone: ZONA_ESTUDIO, hour: '2-digit', minute: '2-digit', hour12: false,
 });
 
 /** El día de un instante en la zona del estudio (YYYY-MM-DD), no en UTC. */
 export function fechaEnZona(iso: string): string {
-  return fmtFecha.format(new Date(iso));
+  return diaISO(new Date(iso));
 }
 
 /** La hora de un instante en la zona del estudio («HH:mm»). */

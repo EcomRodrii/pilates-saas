@@ -324,12 +324,6 @@ export function franjaLocalDe(inicioISO: string, tz: string = TZ_ESTUDIO): Franj
   return { dow, hora, minuto };
 }
 
-const FORMATO_DIA_ESTUDIO = new Intl.DateTimeFormat('en-CA', { timeZone: TZ_ESTUDIO });
-
-function formatoDiaEstudio(tz: string): Intl.DateTimeFormat {
-  return tz === TZ_ESTUDIO ? FORMATO_DIA_ESTUDIO : new Intl.DateTimeFormat('en-CA', { timeZone: tz });
-}
-
 /**
  * Clave ('YYYY-MM-DD', LUNES) de la semana natural del ESTUDIO que contiene
  * `instante` — determinista con independencia del huso del runtime que la
@@ -346,7 +340,7 @@ function formatoDiaEstudio(tz: string): Intl.DateTimeFormat {
  */
 export function claveSemanaEstudio(instante: Date, tz: string = TZ_ESTUDIO): string {
   const { dow } = franjaLocalDe(instante.toISOString(), tz); // 0=domingo..6=sábado, hora del estudio
-  const diaEstudio = formatoDiaEstudio(tz).format(instante); // 'YYYY-MM-DD' en hora del estudio
+  const diaEstudio = hoyEnEstudio(instante, tz);
   return masDias(diaEstudio, -((dow + 6) % 7));
 }
 
