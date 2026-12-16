@@ -18,6 +18,8 @@ async function escenario(plan: { respeta: boolean; limite: number | null }, prue
   materializar: () => Promise<void>;
   confirmadas: () => Promise<string[]>;
   reservaSuelta: (d: number) => Promise<void>;
+  llenar: (d: number) => Promise<void>;
+  avisos: () => Promise<string[]>;
 }) => Promise<void>) {
   const studio: StudioFixture = await crearStudioConPropietaria(admin);
   const studioId = studio.studioId;
@@ -63,6 +65,20 @@ async function escenario(plan: { respeta: boolean; limite: number | null }, prue
         assert.ok(!error, `leer reservas: ${error?.message}`);
         return ((data ?? []) as unknown as { sesiones: { inicio: string } }[])
           .map(r => new Date(r.sesiones.inicio).toISOString().slice(0, 10)).sort();
+      },
+      llenar: async (d: number) => {
+        const { data, error } = await admin.from('sesiones').update({ aforo_maximo: 1 })
+          .eq('studio_id', studioId).eq('inicio', dia(1, d).toISOString()).select('id').single();
+        assert.ok(!error, `llenar: ${error?.message}`);
+        await meter('reservas', {
+          id: idUnico('res'), studio_id: studioId, sesion_id: (data as { id: string }).id,
+          socio_id: await crearSocia(admin, studioId), estado: 'CONFIRMADA',
+        });
+      },
+      avisos: async () => {
+        const { data, error } = await admin.rpc('plazas_fijas_sin_materializar', { p_horizonte_dias: 800 });
+        assert.ok(!error, `avisos: ${error?.message}`);
+        return ((data ?? []) as { socio_id: string; motivo: string }[]).filter(f => f.socio_id === socio).map(f => f.motivo);
       },
       reservaSuelta: async (d: number) => {
         const inicio = dia(1, d);
@@ -123,5 +139,29 @@ test('con el ajuste pero sin máximo al mes, no cambia nada', async () => {
   await escenario({ respeta: true, limite: null }, async e => {
     await e.materializar();
     assert.equal((await e.confirmadas()).length, 9);
+  });
+});
+
+test('si la primera semana está llena, esa no le gasta el máximo: viene las otras cuatro', async () => {
+  await escenario({ respeta: true, limite: 4 }, async e => {
+    await e.llenar(3);
+    await e.materializar();
+    assert.deepEqual((await e.confirmadas()).filter(d => d.startsWith('2028-01')), ene([10, 17, 24, 31]));
+  });
+});
+
+test('llegada a su máximo, no se le avisa de que la quinta «está completa»', async () => {
+  await escenario({ respeta: true, limite: 4 }, async e => {
+    await e.materializar();
+    await e.llenar(31);
+    assert.deepEqual(await e.avisos(), []);
+  });
+});
+
+test('control: sin el ajuste, si le falta sitio una semana sí se le avisa', async () => {
+  await escenario({ respeta: false, limite: 4 }, async e => {
+    await e.llenar(31);
+    await e.materializar();
+    assert.deepEqual(await e.avisos(), ['sin_aforo']);
   });
 });

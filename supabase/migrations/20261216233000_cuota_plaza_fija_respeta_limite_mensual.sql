@@ -52,7 +52,11 @@ declare
              and date_trunc('month', sm.inicio at time zone 'Europe/Madrid') = date_trunc('month', m0.inicio at time zone 'Europe/Madrid')
              and public.plan_cubre_tipo_clase(t.plan_id, sm.tipo_clase_id)
         ) end as ya_tiene
-      from matches m0
+      -- `rn_sesion`: su turno para esa clase. Una semana en la que no le toca sitio no puede gastarle el máximo del mes.
+      from (
+        select mm.*, row_number() over (partition by mm.sesion_id order by mm.creada_en, mm.plaza_id) as rn_sesion
+          from matches mm where mm.rn_dup = 1
+      ) m0
       left join lateral (
         select p.id as plan_id, p.limite_mensual as limite
           from suscripciones su
@@ -64,7 +68,10 @@ declare
          order by p.limite_mensual asc, p.id collate "C"
          limit 1
       ) t on true
-      where m0.rn_dup = 1
+      where t.plan_id is null
+         or m0.rn_sesion <= greatest(0, aforo_efectivo(m0.sesion_id) - (
+              select count(*) from reservas rh
+               where rh.sesion_id = m0.sesion_id and rh.estado in ('CONFIRMADA', 'ASISTIDA')))
     ) x
     where x.limite is null or x.ya_tiene + x.orden_mes <= x.limite
   ),
@@ -91,4 +98,35 @@ begin
      or not has_function_privilege('service_role', v_firma, 'EXECUTE') then
     raise exception 'materializar_plazas_fijas_interno: permisos inesperados tras CREATE OR REPLACE';
   end if;
+end $$;
+
+-- El aviso de «tu clase fija no se ha podido reservar» no puede decirle «está completa» a quien no se le reserva porque
+-- ya ha llegado a su máximo del mes: esa semana no hay nada de lo que avisar.
+do $$
+declare
+  v_firma constant text := 'public.plazas_fijas_sin_materializar(integer)';
+  v_def text := pg_get_functiondef(v_firma::regprocedure);
+  v_ancla constant text := $a$    where pf.estado = 'ACTIVA'$a$;
+  v_nuevo constant text := $n$    where pf.estado = 'ACTIVA'
+      and not (
+        exists (
+          select 1 from suscripciones sut
+          join planes_tarifa ptt on ptt.id = sut.plan_id and ptt.studio_id = sut.studio_id
+          where sut.studio_id = pf.studio_id and sut.socio_id = pf.socio_id and sut.estado = 'ACTIVA'
+            and ptt.tipo = 'MENSUAL' and ptt.limite_mensual is not null and ptt.plaza_fija_respeta_limite_mensual
+            and (sut.fecha_fin is null or sut.fecha_fin >= public.hoy_estudio())
+            and public.plan_cubre_tipo_clase(ptt.id, s.tipo_clase_id)
+        )
+        and public.calcular_excede_limite_mensual(pf.studio_id, pf.socio_id, s.tipo_clase_id, s.inicio)
+      )$n$;
+  v_veces int;
+begin
+  if position('plaza_fija_respeta_limite_mensual' in v_def) > 0 then
+    return; -- ya aplicada
+  end if;
+  v_veces := (length(v_def) - length(replace(v_def, v_ancla, ''))) / length(v_ancla);
+  if v_veces <> 1 then
+    raise exception 'plazas_fijas_sin_materializar: el ancla encaja % veces', v_veces;
+  end if;
+  execute replace(v_def, v_ancla, v_nuevo);
 end $$;
