@@ -11,7 +11,12 @@
 --     demás cortes del sistema pasan `true`, y la cancelación de una clase o un cierre hacen UPDATE directo.
 --   · No marca si no tenía plaza (lista de espera, pendiente), si la clase ya empezó, ni si la reserva la pagó un bono
 --     o una recuperación (cada uno tiene ya su propia regla de devolución).
+--   · Una clase se gasta UNA vez: si vuelve a apuntarse a esa misma sesión cuenta la reserva nueva, y dos cancelaciones
+--     tardías de la misma sesión cuentan como una. Con el tope lleno no puede volver a la clase que soltó tarde.
 --   · Si después el estudio cancela la clase, deja de contar sola: las tres cuentas ya excluyen `sesiones.cancelada`.
+
+-- Si hay una transacción larga sobre `reservas`, mejor fallar y reintentar que dejar encoladas las reservas de todos.
+set lock_timeout = '5s';
 
 alter table public.planes_tarifa
   add column if not exists cancelacion_tardia_gasta_clase boolean not null default false;
@@ -61,7 +66,11 @@ declare
   v_def text;
   v_nueva text;
   v_cuenta_antes constant text := $s$r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO')$s$;
-  v_cuenta_ahora constant text := $s$(r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') or (r.estado = 'CANCELADA' and r.gasta_clase_cuota))$s$;
+  v_cuenta_ahora constant text := $s$(r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO') or (r.estado = 'CANCELADA' and r.gasta_clase_cuota and not exists (
+              select 1 from public.reservas as otra
+               where otra.studio_id = r.studio_id and otra.socio_id = r.socio_id and otra.sesion_id = r.sesion_id
+                 and (otra.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO')
+                      or (otra.estado = 'CANCELADA' and otra.gasta_clase_cuota and otra.id < r.id)))))$s$;
   v_cancela_antes constant text := $s$update reservas set estado = 'CANCELADA', posicion_espera = null, oferta_expira_en = null,$s$;
   v_cancela_ahora constant text := $s$update reservas set estado = 'CANCELADA', posicion_espera = null, oferta_expira_en = null,
          gasta_clase_cuota = case

@@ -40,6 +40,26 @@ export function usaLaClase(estado: unknown, gastaClaseCuota: unknown): boolean {
     || (estado === 'CANCELADA' && gastaClaseCuota === true);
 }
 
+/**
+ * Las filas que gastan clase, con UNA por sesión cuando hay cancelaciones tardías de por medio: si volvió a apuntarse
+ * manda la reserva viva, y dos tardías de la misma clase son una. `sesionId` ausente = no se deduplica.
+ */
+export function lasQueUsanClase<T>(
+  filas: readonly T[],
+  de: (f: T) => { estado: unknown; gasta: unknown; sesionId: unknown },
+): T[] {
+  const vivas = new Set(filas.filter((f) => (ESTADOS_QUE_USAN_LA_SEMANA as readonly unknown[]).includes(de(f).estado)).map((f) => de(f).sesionId));
+  const tardias = new Set<unknown>();
+  return filas.filter((f) => {
+    const { estado, gasta, sesionId } = de(f);
+    if (!usaLaClase(estado, gasta)) return false;
+    if (estado !== 'CANCELADA' || sesionId == null) return true;
+    if (vivas.has(sesionId) || tardias.has(sesionId)) return false;
+    tardias.add(sesionId);
+    return true;
+  });
+}
+
 /** El mismo criterio como filtro `or` de PostgREST, para leer esas reservas. */
 export const FILTRO_USA_LA_CLASE =
   `estado.in.(${ESTADOS_QUE_USAN_LA_SEMANA.join(',')}),and(estado.eq.CANCELADA,gasta_clase_cuota.is.true)`;

@@ -1243,6 +1243,8 @@ export interface Sesion {
 export interface Reserva {
   id: string;
   studioId: string;
+  /** Cancelada fuera de plazo y sigue contando para el tope de su cuota (`reservas.gasta_clase_cuota`). */
+  gastaClaseCuota?: boolean;
   sesionId: string;
   socioId: string;
   estado: EstadoReserva;

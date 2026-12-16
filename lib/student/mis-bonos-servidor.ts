@@ -152,13 +152,13 @@ export async function leerSemanaCuota(admin: Admin, p: {
 
   const ventana = ventanaSemana(inicioDelDiaEstudio(lunesDeLaSemana(hoyEnEstudio(p.ahora ?? new Date()))));
   const { data: rs, error: er } = await admin.from('reservas')
-    .select('id, estado, gasta_clase_cuota, sesiones!inner(inicio, tipo_clase_id, cancelada)')
+    .select('id, estado, gasta_clase_cuota, sesion_id, sesiones!inner(inicio, tipo_clase_id, cancelada)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId)
     .or(FILTRO_USA_LA_CLASE)
     .gte('sesiones.inicio', ventana.desde).lt('sesiones.inicio', ventana.hasta);
   if (er) throw er;
-  const reservas = ((rs ?? []) as unknown as Array<{ id: string; estado: string; gasta_clase_cuota: boolean; sesiones: { inicio: string; tipo_clase_id: string | null; cancelada: boolean | null } }>)
-    .map((r) => ({ id: r.id, estado: r.estado, gastaClase: r.gasta_clase_cuota, inicio: r.sesiones.inicio, tipoClaseId: r.sesiones.tipo_clase_id, claseCancelada: r.sesiones.cancelada }));
+  const reservas = ((rs ?? []) as unknown as Array<{ id: string; estado: string; gasta_clase_cuota: boolean; sesion_id: string; sesiones: { inicio: string; tipo_clase_id: string | null; cancelada: boolean | null } }>)
+    .map((r) => ({ id: r.id, estado: r.estado, gastaClase: r.gasta_clase_cuota, sesionId: r.sesion_id, inicio: r.sesiones.inicio, tipoClaseId: r.sesiones.tipo_clase_id, claseCancelada: r.sesiones.cancelada }));
 
   const conRecuperacion = new Set<string>();
   if (reservas.length > 0) {
@@ -174,13 +174,13 @@ export async function leerSemanaCuota(admin: Admin, p: {
     const { primero, siguiente } = limitesDelMes(hoyEnEstudio(p.ahora ?? new Date()));
     const ventanaMes = { desde: inicioDelDiaEstudio(primero), hasta: inicioDelDiaEstudio(siguiente) };
     const { data: rm, error: erm } = await admin.from('reservas')
-      .select('estado, gasta_clase_cuota, sesiones!inner(inicio, tipo_clase_id, cancelada)')
+      .select('estado, gasta_clase_cuota, sesion_id, sesiones!inner(inicio, tipo_clase_id, cancelada)')
       .eq('studio_id', p.studioId).eq('socio_id', p.socioId)
       .or(FILTRO_USA_LA_CLASE)
       .gte('sesiones.inicio', ventanaMes.desde).lt('sesiones.inicio', ventanaMes.hasta);
     if (erm) throw erm;
-    const delMes = ((rm ?? []) as unknown as Array<{ estado: string; gasta_clase_cuota: boolean; sesiones: { inicio: string; tipo_clase_id: string | null; cancelada: boolean | null } }>)
-      .map((r) => ({ estado: r.estado, gastaClase: r.gasta_clase_cuota, inicio: r.sesiones.inicio, tipoClaseId: r.sesiones.tipo_clase_id, claseCancelada: r.sesiones.cancelada }));
+    const delMes = ((rm ?? []) as unknown as Array<{ estado: string; gasta_clase_cuota: boolean; sesion_id: string; sesiones: { inicio: string; tipo_clase_id: string | null; cancelada: boolean | null } }>)
+      .map((r) => ({ estado: r.estado, gastaClase: r.gasta_clase_cuota, sesionId: r.sesion_id, inicio: r.sesiones.inicio, tipoClaseId: r.sesiones.tipo_clase_id, claseCancelada: r.sesiones.cancelada }));
     mes = contarMes(delMes, { limiteMensual: p.suscripcion.limiteMensual, tiposClaseIds: plan.tiposClaseIds }, ventanaMes);
   }
 

@@ -12,7 +12,7 @@
 //     de ellas («1 con recuperación»). Restarlas daba «1 de 2» con el tope ya lleno: la siguiente la rechazaba
 //     el servidor o le gastaba otra recuperación sin avisar.
 
-import { ESTADOS_QUE_USAN_LA_SEMANA, usaLaClase } from '../recuperaciones/derecho-semanal.ts';
+import { ESTADOS_QUE_USAN_LA_SEMANA, lasQueUsanClase } from '../recuperaciones/derecho-semanal.ts';
 
 export { ESTADOS_QUE_USAN_LA_SEMANA };
 
@@ -29,7 +29,7 @@ export function ventanaSemana(inicioDelLunes: string): { desde: string; hasta: s
   return { desde: inicioDelLunes, hasta: new Date(Date.parse(inicioDelLunes) + 7 * 86_400_000).toISOString() };
 }
 
-export interface ReservaSemana { id: string; estado: string; gastaClase?: boolean | null; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
+export interface ReservaSemana { id: string; estado: string; gastaClase?: boolean | null; sesionId?: string | null; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
 
 export interface PlanSemana {
   limiteSemanal: number | null;
@@ -56,8 +56,7 @@ export function contarSemana(
 ): SemanaCuota {
   const desde = Date.parse(ventana.desde);
   const hasta = Date.parse(ventana.hasta);
-  const usan = reservas.filter((r) => {
-    if (!usaLaClase(r.estado, r.gastaClase)) return false;
+  const usan = lasQueUsanClase(reservas, (r) => ({ estado: r.estado, gasta: r.gastaClase, sesionId: r.sesionId })).filter((r) => {
     if (r.claseCancelada === true) return false;
     const t = Date.parse(r.inicio);
     return t >= desde && t < hasta;

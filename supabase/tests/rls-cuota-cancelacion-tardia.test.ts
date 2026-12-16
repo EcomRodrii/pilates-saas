@@ -265,3 +265,18 @@ test('encender el ajuste no es retroactivo: lo cancelado tarde antes sigue devue
     assert.equal(await c.freno(await c.sesion(17, tipo), socio), null);
   });
 });
+
+test('una clase se gasta una vez: cancelar tarde, volver a apuntarse y cancelar tarde otra vez es una sola', async () => {
+  await conEstudio(SIEMPRE_TARDE, async c => {
+    const tipo = await c.tipo();
+    const socio = await c.socia();
+    await c.cuota(socio, { mes: 2, gasta: true });
+    const s1 = await c.sesion(3, tipo);
+    await c.cancelar(await c.reserva(s1, socio));
+    const vuelta = await c.reserva(s1, socio);
+    assert.equal(await c.freno(await c.sesion(17, tipo), socio), null, 'con la reserva nueva lleva 1 de 2, no 2');
+    await c.cancelar(vuelta);
+    assert.equal(await c.gastada(vuelta), true);
+    assert.equal(await c.freno(await c.sesion(24, tipo), socio), null, 'dos tardías de la misma clase siguen siendo 1 de 2');
+  });
+});

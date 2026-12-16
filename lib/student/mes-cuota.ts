@@ -9,7 +9,7 @@
 //   · solo de los tipos que cubre el plan (vacío = todos).
 // A diferencia de la semana, NO hay «pagadas con recuperación»: una recuperación no paga lo que pasa del máximo mensual.
 
-import { usaLaClase } from '../recuperaciones/derecho-semanal.ts';
+import { lasQueUsanClase } from '../recuperaciones/derecho-semanal.ts';
 
 /** Los días 1 del mes de `hoy` y del siguiente (YYYY-MM-DD, día del estudio): [primero, siguiente). */
 export function limitesDelMes(hoy: string): { primero: string; siguiente: string } {
@@ -18,7 +18,7 @@ export function limitesDelMes(hoy: string): { primero: string; siguiente: string
   return { primero: dia1(a, m - 1), siguiente: dia1(a, m) };
 }
 
-export interface ReservaMes { estado: string; gastaClase?: boolean | null; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
+export interface ReservaMes { estado: string; gastaClase?: boolean | null; sesionId?: string | null; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
 
 export interface MesCuota { limite: number; cuentan: number; desde: string; hasta: string }
 
@@ -31,8 +31,7 @@ export function contarMes(
   if (!(plan.limiteMensual && plan.limiteMensual > 0)) return null;
   const desde = Date.parse(ventana.desde);
   const hasta = Date.parse(ventana.hasta);
-  const cuentan = reservas.filter((r) => {
-    if (!usaLaClase(r.estado, r.gastaClase)) return false;
+  const cuentan = lasQueUsanClase(reservas, (r) => ({ estado: r.estado, gasta: r.gastaClase, sesionId: r.sesionId })).filter((r) => {
     if (r.claseCancelada === true) return false;
     const t = Date.parse(r.inicio);
     if (!(t >= desde && t < hasta)) return false;
