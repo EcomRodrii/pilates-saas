@@ -7,6 +7,8 @@ import {
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";
+import { dineroPayments } from "@/lib/payments/importes";
+export { dineroPayments };
 import { authHeader } from "@/lib/api-client";
 import { useStudio } from "@/lib/studio-context";
 import { useRol } from "@/lib/permisos";
@@ -89,13 +91,6 @@ const ETIQUETAS: Record<string, string> = {
   inactive: "No habilitado",
 };
 const CARD = "rounded-t-card border border-border bg-card shadow-t-card";
-export const dineroPayments = (n: number | null, currency = "eur") =>
-  n === null
-    ? "Por confirmar"
-    : new Intl.NumberFormat("es-ES", {
-        style: "currency",
-        currency: currency.toUpperCase(),
-      }).format(n / 100);
 const fecha = (t: number | null) =>
   t
     ? new Intl.DateTimeFormat("es-ES", {
@@ -196,6 +191,15 @@ export function PanelPayments() {
       "account-onboarding" | "account-management" | null
     >(null),
     [prueba, setPrueba] = useState<"aprobado" | "rechazado" | null>(null);
+  const [resultadoPrueba, setResultadoPrueba] = useState<{
+    texto: string;
+    error?: boolean;
+  } | null>(null);
+  const resultadoRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (resultadoPrueba)
+      resultadoRef.current?.scrollIntoView({ block: "nearest" });
+  }, [resultadoPrueba]);
   const [operacion, setOperacion] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null),
     abortDetalle = useRef<AbortController | null>(null);
@@ -395,6 +399,7 @@ export function PanelPayments() {
   }
   async function probar(caso: "aprobado" | "rechazado") {
     setPrueba(caso);
+    setResultadoPrueba(null);
     setError(null);
     try {
       const r = await consultar<{
@@ -405,13 +410,15 @@ export function PanelPayments() {
         method: "POST",
         body: JSON.stringify({ caso }),
       });
-      setAviso(
-        `Prueba ${r.estado}: ${dineroPayments(r.importe, r.moneda)}. No se ha creado ningún recibo, reserva o aviso real.`,
-      );
+      setResultadoPrueba({
+        texto: `Pago de prueba ${r.estado}: ${dineroPayments(r.importe, r.moneda)}. No se ha creado ningún recibo, reserva o aviso real.`,
+      });
     } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "No se pudo ejecutar la prueba.",
-      );
+      setResultadoPrueba({
+        texto:
+          e instanceof Error ? e.message : "No se pudo ejecutar la prueba.",
+        error: true,
+      });
     } finally {
       setPrueba(null);
     }
@@ -871,7 +878,10 @@ export function PanelPayments() {
             <StripeIntegrado
               key={tipoStripe}
               tipo={tipoStripe}
-              onCerrar={() => setTipoStripe(null)}
+              onCerrar={() => {
+                setTipoStripe(null);
+                void cargar();
+              }}
             />
           )}
           <section>
@@ -901,6 +911,15 @@ export function PanelPayments() {
                   {prueba === "rechazado" ? "Probando…" : "Probar rechazado"}
                 </Button>
               </div>
+              {resultadoPrueba && (
+                <p
+                  ref={resultadoRef}
+                  role={resultadoPrueba.error ? "alert" : "status"}
+                  className={`scroll-mb-24 rounded-lg p-3 text-sm ${resultadoPrueba.error ? "bg-destructive/10 text-destructive" : "bg-info/10 text-info"}`}
+                >
+                  {resultadoPrueba.texto}
+                </p>
+              )}
               {!cuenta.sandboxDisponible && (
                 <p className="text-sm text-muted-foreground">
                   El entorno de pruebas aún no está configurado. Tus cobros
@@ -1143,6 +1162,7 @@ export function PanelPayments() {
                 puedeMoverDinero(rol) &&
                 t.reciboId &&
                 t.origen === "stripe" &&
+                t.moneda === "eur" &&
                 !detalle.avisoSolicitudes &&
                 t.importe > t.devuelto &&
                 ["succeeded", "refund_recorded"].includes(t.estado) && (
@@ -1218,7 +1238,9 @@ export function PanelPayments() {
                 >
                   {devolviendo
                     ? "Solicitando…"
-                    : `Confirmar devolución de ${dineroPayments(centimos)}`}
+                    : !Number.isFinite(centimos)
+                      ? "Introduce un importe válido"
+                      : `Confirmar devolución de ${dineroPayments(centimos)}`}
                 </Button>
               </div>
             </form>

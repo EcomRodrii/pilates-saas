@@ -1,7 +1,64 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { mkdir } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 // Flujo de cinco vistas con capturas y una mutación confirmada por servidor.
 test.setTimeout(90_000);
+async function captura(
+  page: Page,
+  opciones: { path: string; fullPage?: boolean },
+) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => {})),
+    );
+  });
+  await page.screenshot({ ...opciones, animations: "disabled" });
+  if (/-(transacciones|detalle)\.png$/.test(opciones.path)) {
+    const datos = await page.evaluate(() => {
+      const describir = (el: Element | null) => {
+        if (!el) return null;
+        const c = getComputedStyle(el),
+          b = el.getBoundingClientRect();
+        return {
+          x: b.x,
+          y: b.y,
+          ancho: b.width,
+          alto: b.height,
+          fuente: c.fontFamily,
+          tamano: c.fontSize,
+          peso: c.fontWeight,
+          interlineado: c.lineHeight,
+          padding: c.padding,
+          margin: c.margin,
+          fondo: c.backgroundColor,
+          color: c.color,
+          radio: c.borderRadius,
+          opacidad: c.opacity,
+          filtro: c.filter,
+          animacion: c.animationDuration,
+        };
+      };
+      const panel = document.querySelector('[data-testid="tentare-payments"]');
+      return {
+        viewport: { ancho: innerWidth, alto: innerHeight },
+        panel: describir(panel),
+        titulo: describir(panel?.querySelector("h2") ?? null),
+        secciones: [...(panel?.querySelectorAll("nav button") ?? [])].map(
+          describir,
+        ),
+        dialogo: describir(document.querySelector('[role="dialog"]')),
+        desborda: document.documentElement.scrollWidth > innerWidth,
+      };
+    });
+    await writeFile(
+      opciones.path.replace(/\.png$/, ".json"),
+      JSON.stringify(datos, null, 2),
+    );
+  }
+}
 const AUTH_UID = "auth-e2e-duena",
   STUDIO_ID = "studio-test",
   STORAGE_KEY = "sb-example-auth-token";
@@ -156,8 +213,8 @@ async function montar(page: Page, rol = "PROPIETARIO") {
             id: "txn_1",
             tipo: "charge",
             importe: 5900,
-            comision: 150,
-            neto: 5750,
+            comision: 114,
+            neto: 5786,
             moneda: "eur",
             pagoId: "pi_ficticio",
           },
@@ -165,8 +222,8 @@ async function montar(page: Page, rol = "PROPIETARIO") {
             id: "txn_2",
             tipo: "charge",
             importe: 4000,
-            comision: 100,
-            neto: 3900,
+            comision: 136,
+            neto: 3864,
             moneda: "eur",
             pagoId: null,
           },
@@ -202,6 +259,10 @@ async function montar(page: Page, rol = "PROPIETARIO") {
             ? {
                 ...pago,
                 id: "pi_fallido",
+                reciboId: "rec_fallido",
+                socioId: "s2",
+                movimientoId: null,
+                disponibleEn: null,
                 cliente: "Luis de prueba",
                 estado: "failed",
                 comision: null,
@@ -209,16 +270,23 @@ async function montar(page: Page, rol = "PROPIETARIO") {
                 siguientePaso:
                   "Pide al cliente otro método. No se ha confirmado el cobro.",
               }
-            : { ...pago, devuelto: devoluciones ? 1000 : 0 },
-        ingreso,
-        motivo: null,
+            : {
+                ...pago,
+                devuelto: devoluciones ? 1000 : 0,
+                estado: devoluciones ? "refund_recorded" : "succeeded",
+              },
+        ingreso: u.searchParams.get("pago") === "pi_fallido" ? null : ingreso,
+        motivo:
+          u.searchParams.get("pago") === "pi_fallido"
+            ? "Este cobro no está confirmado."
+            : null,
         solicitudes: devoluciones
           ? [
               {
                 id: "op_ficticia",
                 importe_centimos: 1000,
                 estado: "confirmada",
-                actor_nombre: "Recepción ficticia",
+                actor_nombre: "Propietaria ficticia",
                 creado_en: "2026-12-01",
               },
             ]
@@ -227,10 +295,18 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       });
     return json(route, {
       transacciones: [
-        pago,
+        {
+          ...pago,
+          devuelto: devoluciones ? 1000 : 0,
+          estado: devoluciones ? "refund_recorded" : "succeeded",
+        },
         {
           ...pago,
           id: "pi_fallido",
+          reciboId: "rec_fallido",
+          socioId: "s2",
+          movimientoId: null,
+          disponibleEn: null,
           cliente: "Luis de prueba",
           estado: "failed",
           comision: null,
@@ -240,6 +316,11 @@ async function montar(page: Page, rol = "PROPIETARIO") {
         {
           ...pago,
           id: "rec_manual",
+          reciboId: "rec_manual",
+          socioId: "s3",
+          movimientoId: null,
+          disponibleEn: null,
+          estado: "COBRADO",
           cliente: "Eva de prueba",
           origen: "manual",
           metodo: "EFECTIVO",
@@ -271,10 +352,38 @@ for (const movil of [false, true])
     ).toBeVisible();
     await mkdir("docs/evidence/tentare-payments", { recursive: true });
     const prefijo = `docs/evidence/tentare-payments/${movil ? "movil" : "escritorio"}`;
-    await page.screenshot({
+    await captura(page, {
       path: prefijo + "-transacciones.png",
-      fullPage: true,
+      fullPage: false,
     });
+    await page
+      .getByRole("button", {
+        name: movil ? /Luis de prueba/ : "Luis de prueba",
+        exact: !movil,
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText(
+      "No se ha confirmado el cobro.",
+    );
+    await expect(
+      page.getByRole("button", { name: "Devolver total o parcialmente" }),
+    ).toHaveCount(0);
+    await captura(page, { path: prefijo + "-fallido.png", fullPage: false });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page
+      .getByRole("button", {
+        name: movil ? /Eva de prueba/ : "Eva de prueba",
+        exact: !movil,
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("No incluido");
+    await expect(
+      page.getByRole("button", { name: "Devolver total o parcialmente" }),
+    ).toHaveCount(0);
+    await captura(page, { path: prefijo + "-manual.png", fullPage: false });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page
       .getByRole("button", {
         name: movil ? /Ana de prueba/ : "Ana de prueba",
@@ -282,12 +391,23 @@ for (const movil of [false, true])
       })
       .click();
     await expect(page.getByRole("dialog")).toContainText("57,86");
-    await page.screenshot({ path: prefijo + "-detalle.png", fullPage: false });
+    await captura(page, { path: prefijo + "-detalle.png", fullPage: false });
     await page
       .getByRole("button", { name: "Devolver total o parcialmente" })
       .click();
+    await page.getByLabel("Importe a devolver (€)").fill("10,001");
+    await expect(
+      page.getByRole("button", { name: "Introduce un importe válido" }),
+    ).toBeDisabled();
     await page.getByLabel("Importe a devolver (€)").fill("10,00");
+    await expect(
+      page.getByRole("button", { name: /Confirmar devolución de/ }),
+    ).toBeDisabled();
     await page.getByRole("checkbox").check();
+    await captura(page, {
+      path: prefijo + "-devolucion.png",
+      fullPage: false,
+    });
     await page.getByRole("button", { name: /Confirmar devolución/ }).click();
     await expect.poll(contador).toBe(1);
     await expect(page.getByRole("dialog")).toHaveAttribute(
@@ -307,10 +427,10 @@ for (const movil of [false, true])
       .getByRole("button", { name: "Ingresos al banco" })
       .click();
     await expect(page.getByText("86,50").first()).toBeVisible();
-    await page.screenshot({ path: prefijo + "-ingresos.png", fullPage: true });
+    await captura(page, { path: prefijo + "-ingresos.png", fullPage: false });
     await page.getByRole("button", { name: /86,50/ }).click();
     await expect(page.getByRole("dialog")).toContainText("99,00");
-    await page.screenshot({ path: prefijo + "-desglose.png", fullPage: false });
+    await captura(page, { path: prefijo + "-desglose.png", fullPage: false });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page
@@ -318,11 +438,32 @@ for (const movil of [false, true])
       .getByRole("button", { name: "Configuración" })
       .click();
     await expect(page.getByText("Métodos de tu cuenta")).toBeVisible();
-    await page.screenshot({ path: prefijo + "-config.png", fullPage: true });
+    await captura(page, { path: prefijo + "-config.png", fullPage: false });
+    await page
+      .getByRole("heading", { name: "Probar un pago", exact: true })
+      .scrollIntoViewIfNeeded();
+    await captura(page, {
+      path: prefijo + "-config-banco-prueba.png",
+      fullPage: false,
+    });
     await page.getByRole("button", { name: "Probar aprobado" }).click();
-    await expect(page.getByRole("status")).toContainText("Prueba aprobado");
+    await expect(page.getByRole("status")).toContainText(
+      "Pago de prueba aprobado",
+    );
+    await expect(page.getByRole("status")).toBeInViewport();
+    await captura(page, {
+      path: prefijo + "-prueba-aprobada.png",
+      fullPage: false,
+    });
     await page.getByRole("button", { name: "Probar rechazado" }).click();
-    await expect(page.getByRole("status")).toContainText("Prueba rechazado");
+    await expect(page.getByRole("status")).toContainText(
+      "Pago de prueba rechazado",
+    );
+    await expect(page.getByRole("status")).toBeInViewport();
+    await captura(page, {
+      path: prefijo + "-prueba-rechazada.png",
+      fullPage: false,
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
