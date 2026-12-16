@@ -138,3 +138,11 @@ create policy firmas_acuerdos_lectura on public.firmas_acuerdos
 -- Para las FKs (cascade de la socia y versión del texto).
 create index if not exists idx_firmas_acuerdos_socio_id on public.firmas_acuerdos (socio_id);
 create index if not exists idx_firmas_acuerdos_version on public.firmas_acuerdos (studio_id, texto_hash);
+
+-- Como toda tabla con RLS: sin el segundo paso de la verificación, nada.
+drop policy if exists exige_doble_factor on public.acuerdos_firma_versiones;
+create policy exige_doble_factor on public.acuerdos_firma_versiones as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
+drop policy if exists exige_doble_factor on public.firmas_acuerdos;
+create policy exige_doble_factor on public.firmas_acuerdos as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
