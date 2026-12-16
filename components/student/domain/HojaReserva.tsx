@@ -1,5 +1,6 @@
 'use client';
 
+import { tarifaALaVista } from '@/lib/student/tienda';
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -150,11 +151,11 @@ export function HojaReserva({
               <Link href={href('/ayuda')}>Dudas y contacto del estudio</Link>
             </details>
           )}
-          {nueva && planes.some((x) => x.precio > 0) && (
+          {nueva && planes.some(tarifaALaVista) && (
             <section className="bloque-reserva">
               <h4>Entrena más con {estudio.nombre}.</h4>
               <ul className="ficha__chips ficha__chips--fila">
-                {planes.filter((x) => x.precio > 0).slice(0, 5).map((x) => <li key={x.id}><Link href={`${href('/comprar')}?para=${encodeURIComponent(clase.id)}`}>{x.nombre} <small>{euros(x.precio)}</small></Link></li>)}
+                {planes.filter(tarifaALaVista).slice(0, 5).map((x) => <li key={x.id}><Link href={`${href('/comprar')}?para=${encodeURIComponent(clase.id)}`}>{x.nombre} <small>{euros(x.precio)}</small></Link></li>)}
               </ul>
             </section>
           )}

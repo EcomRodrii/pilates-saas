@@ -47,3 +47,40 @@ for (const [nombre, ruta] of PANTALLAS) {
     if (andamiaje.sinMockear().length) console.log(nombre, 'sin mockear:', andamiaje.sinMockear().join(', '));
   });
 }
+
+test('diseño nuevo · inicio como la referencia: solo «Mensaje» en la cabecera y el resto tras la «i»', async ({ page }) => {
+  await sembrarSociaCompleta(page, { relojMadrid: true });
+  await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+  await page.goto(`/portal/${SLUG}`);
+  const cabecera = page.locator('.cabecera-estudio');
+  await expect(cabecera.getByRole('link', { name: 'Mensaje' })).toBeVisible({ timeout: 90_000 });
+  await expect(cabecera.getByRole('link', { name: 'Tu cuenta' })).toHaveCount(0);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.clock.runFor(1500);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio.png` });
+  await page.getByRole('button', { name: /^Más opciones/ }).click();
+  const hoja = page.getByRole('dialog');
+  await expect(hoja.getByRole('link', { name: 'Tu cuenta' })).toBeVisible();
+  await expect(hoja.getByRole('link', { name: /^Notificaciones/ })).toBeVisible();
+  await page.clock.runFor(1500);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-info.png` });
+});
+
+// Hay iPhones cuyo ICU formatea `en-CA` como «12/16/2026»: el horario salía entero «HOY NaN».
+test('diseño nuevo · los días del horario con un aparato que formatea en-CA a la americana', async ({ page }) => {
+  await sembrarSociaCompleta(page, { relojMadrid: true });
+  await page.addInitScript(() => {
+    localStorage.setItem('tentare:capa-global', '1');
+    Intl.DateTimeFormat = new Proxy(Intl.DateTimeFormat, {
+      construct: (T, [l, o]) => new T(l === 'en-CA' || l === 'sv-SE' ? 'en-US' : l, o),
+      apply: (T, _t, [l, o]) => new T(l === 'en-CA' || l === 'sv-SE' ? 'en-US' : l, o),
+    });
+  });
+  await page.goto(`/portal/${SLUG}/reservar`);
+  const dias = page.getByRole('tablist', { name: 'Día' }).getByRole('tab');
+  await expect(dias.first()).toHaveAccessibleName(/^Hoy \d{1,2}/, { timeout: 90_000 });
+  await expect(dias.nth(1)).not.toHaveAccessibleName(/Hoy|NaN/);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.clock.runFor(1500);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/dias-en-ca.png` });
+});
