@@ -157,7 +157,7 @@ test('«Marca» junta logo, color y textos; «Tu cuenta», avisos, panel, plan y
   assert.equal(seccionDeTarjeta('textos-de-tu-app'), 'marca');
   const cuenta = GRUPOS.find(g => g.id === 'tu-cuenta')!;
   assert.deepEqual(cuenta.secciones, ['plan', 'avisos', 'panel']);
-  assert.deepEqual(cuenta.externas, ['mi-cuenta']);
+  assert.deepEqual(cuenta.externas, ['politicas', 'mi-cuenta']);
   assert.deepEqual(GRUPOS.find(g => g.id === 'tu-imagen')!.secciones, ['marca', 'web']);
   // Claro u oscuro es de este navegador: se guarda al pulsar, nunca con la barra del menú.
   assert.equal(tarjetaPorId('claro-u-oscuro').guardado, 'al-pulsar');

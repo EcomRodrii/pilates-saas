@@ -5103,6 +5103,8 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('codigoPostal' in changes) db.codigo_postal = changes.codigoPostal;
   if ('sitioWeb' in changes) db.sitio_web = changes.sitioWeb;
   if ('normasTexto' in changes) db.normas_texto = changes.normasTexto;
+  if ('avisoLegal' in changes) db.aviso_legal = changes.avisoLegal;
+  if ('politicaDevoluciones' in changes) db.politica_devoluciones = changes.politicaDevoluciones;
   if ('email' in changes) db.email = changes.email;
   if ('telefono' in changes) db.telefono = changes.telefono;
   if ('colorPrimario' in changes) db.color_primario = changes.colorPrimario;
@@ -5538,6 +5540,8 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     codigoPostal: r.codigo_postal,
     sitioWeb: r.sitio_web ?? null,
     normasTexto: r.normas_texto ?? null,
+    avisoLegal: r.aviso_legal ?? null,
+    politicaDevoluciones: r.politica_devoluciones ?? null,
     email: r.email,
     telefono: r.telefono,
     colorPrimario: r.color_primario,

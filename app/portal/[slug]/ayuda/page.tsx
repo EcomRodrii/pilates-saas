@@ -82,6 +82,16 @@ export default function AyudaPage() {
           </div>
         </section>
 
+        {/* Lo que el estudio escribe en Configuración › Políticas. Sin texto, no se pinta. */}
+        {([['Devoluciones', estudio.politicaDevoluciones], ['Aviso legal del estudio', estudio.avisoLegal]] as const).map(([titulo, texto]) => texto?.trim() ? (
+          <section key={titulo}>
+            <details className="card" style={{ padding: '13px 15px' }}>
+              <summary style={{ cursor: 'pointer', fontSize: 'var(--t-small)', fontWeight: 700 }}>{titulo}</summary>
+              <p style={{ margin: '10px 0 0', whiteSpace: 'pre-wrap', fontSize: 'var(--t-small)', lineHeight: 1.55, color: 'var(--muted-foreground)' }}>{texto}</p>
+            </details>
+          </section>
+        ) : null)}
+
         {/* App Store 1.2: las normas de la comunidad a mano y el contacto de
             Tentare como desarrollador de la app. */}
         <NormasYContacto />
