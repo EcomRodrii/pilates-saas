@@ -4,7 +4,7 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, ChevronRight, LocateFixed, Search } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
@@ -37,10 +37,10 @@ function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resu
   if (eligiendo) {
     // El paso de elegir (como la referencia): nombre, dirección y distancia en tres líneas.
     return (
-      <Link href={ficha(e.slug)} className="gl-fila" data-resultado={e.slug}>
+      <span className="gl-fila" data-resultado={e.slug}>
         {avatar}
-        <span><b>{e.nombre}</b><small>{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</small>{distancia && <small>{distancia}</small>}</span>
-      </Link>
+        <span><b>{e.nombre}</b><small>{[e.direccion, e.ciudad].filter(Boolean).join(', ')}</small>{distancia && <small>A {distancia} de distancia</small>}</span>
+      </span>
     );
   }
   if (!e.foto) {
@@ -156,11 +156,14 @@ export default function Buscar() {
           <button type="button" className="gl-boton gl-claro" onClick={() => setPreguntado(true)}>Más tarde</button>
         </div>
       )}
+      {eligiendo && (
+        <button type="button" className="gl-atras-redondo" aria-label="Volver" onClick={() => window.history.back()}><ChevronLeft size={24} aria-hidden /></button>
+      )}
       <label className="gl-campo">
         <Search size={18} strokeWidth={1.8} aria-hidden />
         <input type="search" value={texto} onChange={(e) => escribir(e.target.value)} placeholder={eligiendo ? 'Buscar estudios por nombre…' : 'Estudio o ciudad'} aria-label="Estudio o ciudad" />
       </label>
-      {TOKEN_MAPA && mapa.length > 0 && (
+      {TOKEN_MAPA && !eligiendo && mapa.length > 0 && (
         <>
           <div className="gl-mapa-caja">
             <MapaEstudios estudios={mapa} visibles={salen.map((r) => r.estudio.slug)} yo={yo} alElegir={setElegido} alSituar={setSitios} />
@@ -185,7 +188,7 @@ export default function Buscar() {
             <Estudio r={item} km={km} eligiendo={eligiendo} />
             {eligiendo && (
               <button type="button" className="gl-marcar" aria-pressed={seguidos.has(item.estudio.slug)} aria-label={`Seguir ${item.estudio.nombre}`} onClick={() => void alternar(item.estudio.slug)}>
-                <Bookmark size={20} aria-hidden fill={seguidos.has(item.estudio.slug) ? 'currentColor' : 'none'} />
+                <Bookmark size={22} strokeWidth={1.8} aria-hidden fill={seguidos.has(item.estudio.slug) ? 'currentColor' : 'none'} />
               </button>
             )}
           </li>

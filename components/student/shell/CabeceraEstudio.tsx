@@ -34,7 +34,8 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         {/* Volver a tus estudios: solo en la app, que es donde hay más de uno. */}
         {nativa ? (
           <Link href="/app?elegir=1" aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
-        ) : <span />}
+        ) : null}
+        <Buscador />
         <span style={{ display: 'flex', gap: 10 }}>
           <Link href={href('/notificaciones')} aria-label={'Notificaciones' + (noLeidas ? `, ${noLeidas} sin leer` : '')} className="tap tap--icono boton-redondo">
             <Icono nombre="campana" tamano={20} />
@@ -43,7 +44,6 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
           <Link href={cuenta} aria-label="Tu cuenta" className="tap tap--icono boton-redondo"><Icono nombre="perfil" tamano={20} /></Link>
         </span>
       </div>
-      <Buscador />
       <div className="cabecera-estudio__quien">
         <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
         <div className="cabecera-estudio__texto" style={{ minWidth: 0 }}>
@@ -74,7 +74,7 @@ function Buscador() {
   return (
     <form role="search" className="buscador-estudio" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); router.push(t ? `${href('/reservar')}?q=${encodeURIComponent(t)}` : href('/reservar')); }}>
       <Icono nombre="buscar" tamano={19} />
-      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar en ${estudio.nombre}`} aria-label={`Buscar en ${estudio.nombre}`} />
+      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar" aria-label={`Buscar en ${estudio.nombre}`} />
     </form>
   );
 }
