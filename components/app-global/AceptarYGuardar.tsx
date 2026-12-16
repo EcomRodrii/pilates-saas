@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
+import { Aro } from '@/components/app-global/Aro';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { catalogo } from '@/lib/student/catalogo';
 import { enviarAlta } from '@/lib/student/enviar-alta';
@@ -94,11 +95,7 @@ export function ContinuarYUnirse({ estudios }: { estudios: readonly Estudio[] })
       {enviando && estudios.length > 0 && (
         <div className="gl-conectando" role="status">
           {/* El aro gira mientras espera; al acabar se cierra en verde y se dibuja el tic (vídeo del fundador). */}
-          <svg className="gl-aro" data-hecho={hecho ? '' : undefined} viewBox="0 0 52 52" width="52" height="52" fill="none" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <circle className="gl-aro__fondo" cx="26" cy="26" r="23" />
-            <circle className="gl-aro__arco" cx="26" cy="26" r="23" pathLength="100" />
-            <path className="gl-aro__tic" d="M16.5 27l6.5 6.5L36 20" pathLength="100" />
-          </svg>
+          <Aro hecho={hecho} />
           <h2>{hecho ? '¡Ya está!' : 'Un momento…'}</h2>
           <p>{hecho ? `Ya puedes reservar en ${estudios.length === 1 ? estudios[0].nombre : 'tus estudios'}` : `Conectando con ${estudios.length === 1 ? 'tu estudio' : 'tus estudios'}`}</p>
         </div>

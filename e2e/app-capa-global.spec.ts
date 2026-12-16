@@ -268,11 +268,12 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   });
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/datos$/, { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.locator('.gl-fallo')).toContainText('Escribe tu nombre');
   expect(guardado).toHaveLength(0);
   await page.getByLabel('Nombre').fill('Lucía Pérez');
   await captura(page, 'datos');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
@@ -530,4 +531,31 @@ test('elegir: en un estudio donde ya es alumna no se vuelve a firmar', async ({ 
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
   expect(altas).toEqual([]);
+});
+
+test('cuenta nueva: nombre y apellidos, se guardan juntos y sale la bienvenida', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: { nombre: null, estudios: [], propias: [], proximas: [] } }), {});
+  const guardado: Record<string, unknown>[] = [];
+  let falla = true;
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() !== 'PUT') return r.fulfill(json(USUARIO));
+    guardado.push((r.request().postDataJSON() as { data: Record<string, unknown> }).data);
+    return r.fulfill(falla ? json({ message: 'no' }, 422) : json(USUARIO));
+  });
+  await page.goto('/app/datos');
+  await page.getByLabel('Nombre').fill('Lucía', { timeout: 60_000 });
+  await page.getByLabel('Apellidos').fill('Prueba Ruiz');
+  await captura(page, 'alta-nombre');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('No se ha podido guardar. Inténtalo de nuevo.')).toBeVisible();
+  await expect(page.getByText('Tu cuenta se ha creado')).toHaveCount(0);
+  falla = false;
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('heading', { name: '¡Te damos la bienvenida, Lucía!' })).toBeVisible();
+  expect(guardado.at(-1)).toMatchObject({ nombre: 'Lucía Prueba Ruiz', datos_app: true });
+  await page.waitForTimeout(1100);
+  await captura(page, 'alta-bienvenida');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
 });
