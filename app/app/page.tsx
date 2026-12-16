@@ -364,11 +364,9 @@ export default function EntradaApp() {
         {fase === 'puerta' && (
           <form onSubmit={(e) => { e.preventDefault(); void continuar(); }} style={{ display: 'flex', flexDirection: 'column', gap: 12 }} noValidate>
             <div>
-              <h1 className="t-h1">{!fijo.app && quiere === 'registro' ? 'Crea tu cuenta' : fijo.app ? `Reserva en ${sedesDeLaApp(fijo.app) ? fijo.app.nombreApp : fijo.app.nombre}` : 'Tu bienestar empieza aquí'}</h1>
+              <h1 className="t-h1">{fijo.app ? `Reserva en ${sedesDeLaApp(fijo.app) ? fijo.app.nombreApp : fijo.app.nombre}` : 'Tu bienestar empieza aquí'}</h1>
               <p className="t-meta" style={{ marginTop: 4 }}>
-                {!fijo.app && quiere === 'registro'
-                  ? 'Escribe tu email y te mandamos un código. Sin contraseñas.'
-                  : fijo.app
+                {fijo.app
                   ? 'Escribe tu email. Si ya eres cliente, te reconocemos; si no, te das de alta.'
                   : 'Escribe tu email. Si ya vas a un estudio con Tentare, te reconocemos.'}
               </p>
