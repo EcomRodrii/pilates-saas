@@ -262,3 +262,7 @@
 .student-app[data-capa='nueva'] .tarjeta-vacia p { font-size: calc(19px * var(--escala-texto, 1)); line-height: 1.3; font-weight: 500; color: #2d2c33; }
 .student-app[data-capa='nueva'] .tarjeta-vacia > span:not(.tarjeta-vacia__icono) { margin: 17px 14px 20px; font-size: calc(15px * var(--escala-texto, 1)); line-height: 1.42; color: #5b5868; }
 .student-app[data-capa='nueva'] .tarjeta-vacia .btn { min-height: 44px; border-radius: 8px; box-shadow: none; font-weight: 500; }
+/* El aire de la cabecera, como en la captura: entre buscador y logo, y entre secciones y contenido. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba { padding-bottom: 12px; }
+.student-app[data-capa='nueva'] .buscador-estudio { border-color: #f0f0f3; box-shadow: 0 1px 6px rgba(0, 0, 0, .05); }
+.student-app[data-capa='nueva'] h1.sr-only + section { margin-top: 18px !important; }
