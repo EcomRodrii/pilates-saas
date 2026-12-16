@@ -242,3 +242,13 @@
 .student-app .tarjeta-clase__nombre,
 .student-app .ficha__fila > span,
 .student-app .fila-instructora { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+
+/* Cabecera del estudio como la referencia (16-dic-2026): buscador rectangular con el nombre y una «i». */
+.student-app[data-capa='nueva'] .buscador-estudio { border-radius: 10px; }
+.student-app[data-capa='nueva'] .buscador-estudio input { text-overflow: ellipsis; }
+.student-app[data-capa='nueva'] .info-estudio { display: flex; flex-direction: column; gap: 6px; padding: 4px 18px calc(18px + var(--safe-bottom, 0px)); }
+.student-app[data-capa='nueva'] .info-estudio__nombre { margin: 0 0 6px; font-weight: 600; font-size: var(--t-h3); text-align: center; }
+.student-app[data-capa='nueva'] .info-estudio .cabecera-estudio__seguidores { text-align: center; }
+.student-app[data-capa='nueva'] .info-estudio .fila-toque { display: flex; align-items: center; gap: 12px; min-height: 48px; color: var(--foreground); }
+.student-app[data-capa='nueva'] .info-estudio .fila-toque span { flex: 1; }
+.student-app[data-capa='nueva'] .info-estudio .boton-gris { justify-content: center; gap: 8px; min-height: 44px; }
