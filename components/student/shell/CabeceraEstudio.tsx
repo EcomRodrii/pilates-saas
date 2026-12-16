@@ -71,6 +71,8 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={21} grosor={1.5} /><span>{p.label}</span></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={21} /><span>Tu cuenta</span></Link>
+        {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
+        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={21} /><span>Mi plan</span></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={21} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}</Link>
         {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={21} /><span>Tu QR de acceso</span></Link>}
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
@@ -105,8 +107,8 @@ function Pestanas() {
   return (
     <nav aria-label="Principal" className="pestanas-estudio">
       {pestanas.map((p) => (
-        <Link key={p.label} href={href(p.ruta)} scroll={false} transitionTypes={TRANSICION_PESTANA} // La tienda es la sección de bonos.
-          aria-current={p.ruta === exacta || (!exacta && p.ruta === '/bonos' && path === href('/comprar')) ? 'page' : undefined}>
+        <Link key={p.label} href={href(p.ruta)} scroll={false} transitionTypes={TRANSICION_PESTANA} // Bonos es la tienda, también con un `?ver=` sin pestaña propia.
+          aria-current={p.ruta === exacta || (!exacta && p.ruta === '/comprar' && path === href('/comprar')) ? 'page' : undefined}>
           <IconoSeccion nombre={p.icono} />
           <span>{p.label}</span>
         </Link>
