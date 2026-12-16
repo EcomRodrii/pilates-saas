@@ -634,6 +634,29 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                   </div>
                 )}
 
+                {/* Solo tiene efecto con algún tope (semanal, mensual o por actividad): sin tope no hay clase que gastar. */}
+                {form.tipo === 'MENSUAL' && (form.limiteSemanal.trim() !== '' || form.limiteMensual.trim() !== ''
+                  || form.tiposClaseIds.some(id => (form.limitePorTipo[id] ?? '').trim() !== '')) && (
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <Interruptor
+                        activo={form.cancelacionTardiaGastaClase}
+                        onChange={v => set('cancelacionTardiaGastaClase', v)}
+                        labelledBy={`${uid}-tardia-tx`}
+                        describedBy={`${uid}-tardia-ayuda`} />
+                      <span
+                        id={`${uid}-tardia-tx`}
+                        onClick={() => set('cancelacionTardiaGastaClase', !form.cancelacionTardiaGastaClase)}
+                        className="text-sm font-medium text-foreground cursor-pointer select-none">
+                        Si cancela fuera de plazo, pierde la clase
+                      </span>
+                    </div>
+                    <p id={`${uid}-tardia-ayuda`} className="mt-1.5 pl-[52px] text-xs leading-relaxed text-muted-foreground max-w-[472px]">
+                      La clase sigue contando para su máximo de la semana o del mes. Si cancela a tiempo, o la clase la cancelas tú, la recupera. Se aplica a lo que cancele desde que lo actives.
+                    </p>
+                  </div>
+                )}
+
                 {/* «Clase de prueba» (Tentare Widgets): la oferta de primera
                     visita. Solo clase suelta o bono; con ella encendida no hay
                     matrícula, y la caducidad es obligatoria (la base lo exige

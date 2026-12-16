@@ -31,6 +31,19 @@ export function derechoDeRecuperaciones(
  */
 export const ESTADOS_QUE_USAN_LA_SEMANA = ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO'] as const;
 
+/**
+ * ¿Esta reserva le gasta una clase de su cuota? Las de los estados de arriba, y la que canceló fuera de plazo con una
+ * tarifa que lo cuenta (`reservas.gasta_clase_cuota`). El gemelo en SQL está en la migración 20261216230000.
+ */
+export function usaLaClase(estado: unknown, gastaClaseCuota: unknown): boolean {
+  return (ESTADOS_QUE_USAN_LA_SEMANA as readonly unknown[]).includes(estado)
+    || (estado === 'CANCELADA' && gastaClaseCuota === true);
+}
+
+/** El mismo criterio como filtro `or` de PostgREST, para leer esas reservas. */
+export const FILTRO_USA_LA_CLASE =
+  `estado.in.(${ESTADOS_QUE_USAN_LA_SEMANA.join(',')}),and(estado.eq.CANCELADA,gasta_clase_cuota.is.true)`;
+
 /** Lo que el barrido necesita de cada reserva suya de la semana (las columnas de `reservas`). */
 export interface ReservaDeLaSemana {
   id: unknown;

@@ -788,6 +788,8 @@ export interface PlanTarifa {
   // Máx. clases por MES NATURAL (hora de Madrid) de una cuota MENSUAL (null = sin tope). Lo decide la base de datos
   // (`calcular_excede_limite_mensual`) y NINGUNA recuperación lo paga. Convive con `limiteSemanal`.
   limiteMensual?: number | null;
+  // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
+  cancelacionTardiaGastaClase?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.

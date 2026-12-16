@@ -147,6 +147,8 @@ export type FormularioPlan = {
   limiteSemanal: string;
   /** Solo cuotas MENSUALES: máximo de clases por mes natural. Vacío = sin máximo. */
   limiteMensual: string;
+  /** Solo cuotas MENSUALES con algún tope: cancelar fuera de plazo gasta la clase. */
+  cancelacionTardiaGastaClase: boolean;
   /** Vacío = el plan vale para todas las clases (lo de siempre). */
   tiposClaseIds: string[];
   /**
@@ -204,6 +206,7 @@ export function planVacio(): FormularioPlan {
     validezDias: '',
     limiteSemanal: '',
     limiteMensual: '',
+    cancelacionTardiaGastaClase: false,
     tiposClaseIds: [],
     limitePorTipo: {},
     activo: true,
@@ -238,6 +241,7 @@ export function planAFormulario(p: PlanTarifa): FormularioPlan {
     validezDias: texto(p.validezDias),
     limiteSemanal: texto(p.limiteSemanal),
     limiteMensual: texto(p.limiteMensual),
+    cancelacionTardiaGastaClase: p.cancelacionTardiaGastaClase ?? false,
     tiposClaseIds: p.tiposClaseIds ?? [],
     limitePorTipo: Object.fromEntries(
       Object.entries(p.limitePorTipo ?? {}).map(([k, v]) => [k, texto(v)]),
@@ -300,6 +304,7 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // Solo una cuota MENSUAL tiene máximo al mes (la base lo exige con un CHECK): al pasar a bono o clase suelta se
     // guarda null aunque el campo siga escrito en el formulario.
     limiteMensual: f.tipo === 'MENSUAL' ? enteroPositivo(f.limiteMensual) : null,
+    cancelacionTardiaGastaClase: f.tipo === 'MENSUAL' && f.cancelacionTardiaGastaClase,
     tiposClaseIds: f.tiposClaseIds,
     // Solo de los tipos MARCADOS: un número dejado atrás al desmarcar no puede
     // acabar en la BD, donde significaría un tope sobre una actividad que este
