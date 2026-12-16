@@ -36,7 +36,7 @@ export interface MovimientoPayments {
 }
 export interface IngresoPayments {
   id: string;
-  estado: Stripe.Payout.Status;
+  estado: Stripe.Payout["status"];
   importe: number;
   moneda: string;
   llegada: number | null;
@@ -136,7 +136,7 @@ export function transaccionStripe(
   const tipo = detalles?.type;
   const metodo =
     tipo === "card"
-      ? `Tarjeta ${detalles.card?.brand ?? ""} · ${detalles.card?.last4 ?? ""}`
+      ? `Tarjeta ${detalles?.card?.brand ?? ""} · ${detalles?.card?.last4 ?? ""}`
       : tipo === "sepa_debit"
         ? "Adeudo SEPA"
         : tipo === "bizum"

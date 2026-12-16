@@ -157,7 +157,7 @@ export async function leerIngresos(
       { limit: 20, ...(after ? { starting_after: after } : {}) },
       { stripeAccount: cuenta },
     ),
-    stripe.balance.retrieve({ stripeAccount: cuenta }),
+    stripe.balance.retrieve({}, { stripeAccount: cuenta }),
   ]);
   return {
     ingresos: pagina.data.map(ingresoStripe),

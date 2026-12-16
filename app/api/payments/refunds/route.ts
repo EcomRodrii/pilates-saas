@@ -1,4 +1,5 @@
 import { type NextRequest } from "next/server";
+import { puedeMoverDinero } from "@/lib/permisos-reglas";
 import {
   contextoPayments,
   clientePayments,
@@ -21,6 +22,11 @@ export async function POST(req: NextRequest) {
   const ctx = await contextoPayments(req);
   if ("error" in ctx) return ctx.error;
   const { sesion, admin } = ctx;
+  if (!puedeMoverDinero(sesion.rol))
+    return respuestaPayments(
+      { error: "Tu rol no puede devolver dinero." },
+      403,
+    );
   const body = leerPeticionDevolucion(await req.json().catch(() => null));
   if (!body)
     return respuestaPayments(

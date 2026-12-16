@@ -1,5 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
+// Flujo de cinco vistas con capturas y una mutación confirmada por servidor.
+test.setTimeout(90_000);
 const AUTH_UID = "auth-e2e-duena",
   STUDIO_ID = "studio-test",
   STORAGE_KEY = "sb-example-auth-token";
@@ -195,7 +197,19 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       });
     if (u.searchParams.has("pago"))
       return json(route, {
-        transaccion: { ...pago, devuelto: devoluciones ? 1000 : 0 },
+        transaccion:
+          u.searchParams.get("pago") === "pi_fallido"
+            ? {
+                ...pago,
+                id: "pi_fallido",
+                cliente: "Luis de prueba",
+                estado: "failed",
+                comision: null,
+                neto: null,
+                siguientePaso:
+                  "Pide al cliente otro método. No se ha confirmado el cobro.",
+              }
+            : { ...pago, devuelto: devoluciones ? 1000 : 0 },
         ingreso,
         motivo: null,
         solicitudes: devoluciones
@@ -238,7 +252,7 @@ async function montar(page: Page, rol = "PROPIETARIO") {
       aviso: null,
     });
   });
-  await page.goto("/cobros?tab=payments");
+  await page.goto("/cobros?tab=payments", { waitUntil: "domcontentloaded" });
   await expect(page.getByTestId("tentare-payments")).toBeVisible({
     timeout: 30000,
   });
@@ -282,6 +296,12 @@ for (const movil of [false, true])
     );
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", {
+        name: movil ? /Ana de prueba/ : "Ana de prueba",
+        exact: !movil,
+      }),
+    ).toBeFocused();
     await page
       .getByRole("navigation", { name: "Secciones de Tentare Payments" })
       .getByRole("button", { name: "Ingresos al banco" })
@@ -327,4 +347,75 @@ test("Recepción consulta finanzas pero no modifica la cuenta ni ejecuta pruebas
   await expect(
     page.getByRole("button", { name: "Gestionar cuenta bancaria con Stripe" }),
   ).toHaveCount(0);
+});
+
+test("Los formularios integrados abren y cierran sin intercambiar sus sesiones", async ({
+  page,
+}) => {
+  const errores: string[] = [];
+  page.on("pageerror", (e) => errores.push(e.message));
+  await montar(page);
+  const tipos: string[] = [];
+  await page.route("**/api/payments/account-session", (route) => {
+    tipos.push(JSON.parse(route.request().postData()!).tipo);
+    return json(route, { clientSecret: "acs_secreto_ficticio" });
+  });
+  await page.route("https://connect-js.stripe.com/v1.0/connect.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.StripeConnect={init:function(opciones){return {create:function(tipo){var el=document.createElement('div');el.setAttribute('role','region');el.setAttribute('aria-label','Formulario Stripe simulado');el.textContent=tipo;opciones.fetchClientSecret().catch(function(){});return el;},logout:async function(){}};}};`,
+    }),
+  );
+  await page
+    .getByRole("navigation", { name: "Secciones de Tentare Payments" })
+    .getByRole("button", { name: "Configuración" })
+    .click();
+  await page
+    .getByRole("button", { name: "Gestionar cuenta bancaria con Stripe" })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Formulario Stripe simulado" }),
+  ).toContainText("account-management");
+  await expect.poll(() => tipos).toEqual(["account-management"]);
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Formulario Stripe simulado" }),
+  ).toHaveCount(0);
+  await page
+    .getByRole("button", {
+      name: /Revisar verificación|Continuar verificación/,
+    })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Formulario Stripe simulado" }),
+  ).toContainText("account-onboarding");
+  await expect
+    .poll(() => tipos)
+    .toEqual(["account-management", "account-onboarding"]);
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Formulario Stripe simulado" }),
+  ).toHaveCount(0);
+});
+
+test("Las APIs de Payments no aceptan un estudio enviado sin sesión", async ({
+  request,
+}) => {
+  for (const endpoint of [
+    "/api/payments?section=config&studio_id=otro",
+    "/api/payments/refunds",
+    "/api/payments/account-session",
+    "/api/payments/sandbox",
+  ]) {
+    const r = endpoint.includes("?")
+      ? await request.get(endpoint)
+      : await request.post(endpoint, {
+          data: {
+            studioId: "otro",
+            caso: "aprobado",
+            tipo: "account-management",
+          },
+        });
+    expect(r.status()).toBe(401);
+  }
 });

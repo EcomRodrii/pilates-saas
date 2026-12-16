@@ -1,7 +1,7 @@
 'use client';
 
 import { VistaDeLaUrl, useUrlSigueALaVista } from '@/components/layout/vista-de-la-url';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { PanelPayments } from '@/components/cobros/payments/panel-payments';
 import { puedeVerFinanzas } from '@/lib/permisos-reglas';
 import { CreditCard, Landmark, Plus } from 'lucide-react';
@@ -66,6 +66,11 @@ export default function Cobros() {
   // Lo que pide una cifra al pulsarla: abrir «Quién me debe» ya filtrada o
   // «Próximas cuotas» a 7 días. `n` vuelve a montar las dos con lo pedido.
   const [pedido, setPedido] = useState<{ n: number; filtro: FiltroDeudas | null; dias: PlazoProximas }>({ n: 0, filtro: null, dias: 30 });
+
+  const secciones = useRef<HTMLElement>(null);
+  useEffect(() => {
+    secciones.current?.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }, [tab]);
 
   // Se lee de window.location y no con useSearchParams para no suspender el
   // árbol (mismo motivo que en el resto de pantallas del panel).
@@ -186,7 +191,7 @@ export default function Cobros() {
       {panelNuevo && tab !== 'payments' && <CifrasCobros datos={datos} onIr={irDesdeCifra} />}
 
       {/* `max-w-full` + scroll: en un móvil de 375 px las cuatro no caben. */}
-      <nav data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
+      <nav ref={secciones} data-tour="cobros-secciones" data-vistas-en-menu aria-label="Secciones de Cobros" className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-xl bg-muted p-1">
         {tabs.map(t => (
           <button
             key={t} type="button" aria-current={tab === t ? 'page' : undefined}

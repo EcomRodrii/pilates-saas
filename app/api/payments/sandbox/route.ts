@@ -32,8 +32,8 @@ export async function POST(req: NextRequest) {
     // Si el cobro principal también es test, debe ser OTRA cuenta de Stripe.
     if (modoDeClave(process.env.STRIPE_SECRET_KEY) === "test") {
       const [sandbox, principal] = await Promise.all([
-        stripe.accounts.retrieve(),
-        clientePayments().accounts.retrieve(),
+        stripe.accounts.retrieve(null),
+        clientePayments().accounts.retrieve(null),
       ]);
       if (sandbox.id === principal.id)
         return respuestaPayments(

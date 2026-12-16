@@ -199,6 +199,20 @@ export function PanelPayments() {
   const [operacion, setOperacion] = useState<string | null>(null);
   const abort = useRef<AbortController | null>(null),
     abortDetalle = useRef<AbortController | null>(null);
+  const focoTransaccion = useRef<HTMLElement | null>(null),
+    focoIngreso = useRef<HTMLElement | null>(null);
+  function restaurarFoco(
+    evento: { preventDefault(): void },
+    destino: HTMLElement | null,
+  ) {
+    evento.preventDefault();
+    (destino?.isConnected
+      ? destino
+      : document.querySelector<HTMLElement>(
+          '[data-testid="tentare-payments"] nav [aria-current="page"]',
+        )
+    )?.focus();
+  }
   const cobro = useCobroConTarjeta(setAviso);
   const permitido = puedeVerFinanzas(rol),
     propietario = rol === "PROPIETARIO";
@@ -243,6 +257,11 @@ export function PanelPayments() {
     };
   }, [cargar, permitido, studio?.id]);
   async function abrir(t: TransaccionPayments) {
+    if (!seleccion)
+      focoTransaccion.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
     abortDetalle.current?.abort();
     const a = new AbortController();
     abortDetalle.current = a;
@@ -267,6 +286,10 @@ export function PanelPayments() {
     }
   }
   async function abrirIngreso(id: string) {
+    focoIngreso.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
     abortDetalle.current?.abort();
     const a = new AbortController();
     abortDetalle.current = a;
@@ -449,7 +472,7 @@ export function PanelPayments() {
       </div>
       <nav
         aria-label="Secciones de Tentare Payments"
-        className="flex max-w-full gap-1 overflow-x-auto border-b border-border pb-2"
+        className="grid max-w-full grid-cols-3 gap-1 border-b border-border pb-2 sm:flex"
       >
         {(
           [
@@ -464,10 +487,11 @@ export function PanelPayments() {
             aria-current={vista === id ? "page" : undefined}
             onClick={() => {
               setVista(id);
+              setAviso(null);
               setError(null);
               setTipoStripe(null);
             }}
-            className="shrink-0"
+            className="min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-4 sm:text-sm"
           >
             {label}
           </Button>
@@ -728,7 +752,11 @@ export function PanelPayments() {
       {vista === "config" && cuenta && (
         <div className="mx-auto max-w-3xl space-y-6">
           <section>
-            <h3 className="mb-2 font-medium">Activar Tentare Payments</h3>
+            <h3 className="mb-2 font-medium">
+              {cuenta.cobrosActivos
+                ? "Tu cuenta de pagos"
+                : "Activar Tentare Payments"}
+            </h3>
             <div className={`${CARD} space-y-4 p-4`}>
               <div className="flex items-center gap-2">
                 <ShieldCheck size={18} aria-hidden />
@@ -756,7 +784,9 @@ export function PanelPayments() {
               {propietario ? (
                 cuenta.conectada ? (
                   <Button onClick={() => setTipoStripe("account-onboarding")}>
-                    Continuar verificación
+                    {cuenta.cobrosActivos
+                      ? "Revisar verificación"
+                      : "Continuar verificación"}
                   </Button>
                 ) : (
                   <Button
@@ -895,7 +925,11 @@ export function PanelPayments() {
           }
         }}
       >
-        <DialogContent className="max-w-xl" aria-busy={devolviendo}>
+        <DialogContent
+          className="max-w-xl"
+          aria-busy={devolviendo}
+          onCloseAutoFocus={(e) => restaurarFoco(e, focoTransaccion.current)}
+        >
           <DialogHeader>
             <DialogTitle>
               {refund ? "Confirmar devolución" : "Detalle de la transacción"}
@@ -1197,7 +1231,10 @@ export function PanelPayments() {
         </DialogContent>
       </Dialog>
       <Dialog open={ingresoAbierto} onOpenChange={setIngresoAbierto}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent
+          className="max-w-2xl"
+          onCloseAutoFocus={(e) => restaurarFoco(e, focoIngreso.current)}
+        >
           <DialogHeader>
             <DialogTitle>Ingreso al banco</DialogTitle>
             <DialogDescription>
