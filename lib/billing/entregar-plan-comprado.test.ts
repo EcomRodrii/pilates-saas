@@ -542,3 +542,11 @@ test('sin saber lo cobrado, un pago tarde solo entrega hoy y se avisa', async ()
   assert.equal(r.ok, true);
   assert.equal(insertado.suscripciones[0].fecha_fin, hoy);
 });
+
+// Regresión (16-dic-2026): la «Clase suelta» de 1 € con las sesiones vacías se
+// cobraba y la suscripción nacía sin saldo.
+test('una clase suelta con las sesiones vacías se entrega con UNA clase', async () => {
+  const { admin, insertado } = fakeAdmin({ plan: { ...PLAN, nombre: 'Clase suelta', precio: 1, tipo: 'PUNTUAL', sesiones: null } });
+  await entregarPlanComprado(admin, { ...COMPRA, importeCobradoCentimos: 100 });
+  assert.equal(insertado.suscripciones[0].sesiones_restantes, 1);
+});

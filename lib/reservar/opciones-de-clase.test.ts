@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { desdeImporte, IMPORTE_MINIMO_EUR, importeACobrar, opcionesDeClase, tienePrecioEspecial } from './opciones-de-clase.ts';
 import type { PlanTarifa } from '../types.ts';
+import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 
 const plan = (o: Partial<PlanTarifa> & { id: string }): PlanTarifa => ({
   studioId: 'st', nombre: o.id, tipo: 'BONO', sesiones: 8, precio: 96, activo: true, ...o,
@@ -76,4 +77,16 @@ test('importeACobrar: el mismo criterio que la pantalla, para que el cobro no ha
     const p = planes.find((x) => x.id === o.planId)!;
     assert.deepEqual(importeACobrar({ plan: p, planes, tipoClaseId: 'tc-r' }), { ok: true, importe: o.importe });
   }
+});
+
+test('regresión: una PUNTUAL de 1 € con las sesiones vacías se ofrece como clase suelta, antes que el bono', () => {
+  const suelta1 = plan({ id: 'suelta-1', tipo: 'PUNTUAL', precio: 1, sesiones: sesionesDeTarifa('PUNTUAL', null) });
+  const r = opcionesDeClase({ planes: [BONO8, suelta1], tipoClaseId: 'tc-r' });
+  assert.deepEqual(r.opciones.map((o) => [o.tipo, o.planId, o.importe]), [['suelta', 'suelta-1', 1], ['bono', 'bono8', 96]]);
+});
+
+test('solo la PUNTUAL gana una sesión por defecto: una cuota vacía sigue siendo ilimitada', () => {
+  assert.equal(sesionesDeTarifa('MENSUAL', null), null);
+  assert.equal(sesionesDeTarifa('BONO', null), null);
+  assert.equal(sesionesDeTarifa('PUNTUAL', 3), 3);
 });
