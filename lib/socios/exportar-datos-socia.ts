@@ -107,6 +107,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   socios_qr_acceso: { excluida: 'Solo la huella del código de su QR de acceso, que no se puede leer ni contiene nada suyo; su QR lo ve siempre en su app.' },
   consentimientos_salud_eventos: { seccion: 'consentimientos' },
   aceptaciones_contrato_eventos: { seccion: 'consentimientos' },
+  firmas_acuerdos: { seccion: 'consentimientos' },
   consentimientos_marketing_eventos: { seccion: 'consentimientos' },
   memoria_socio: { seccion: 'otros' },
   recomendaciones: { seccion: 'otros' },
@@ -275,7 +276,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     citas, plazasFijas, peticionesPlazaFija, recuperaciones,
     saldo, movimientos, canjes, recompensas, logros, progresoLogros, retos, progresoRetos, participacionesRetos,
     participaciones, valoraciones, preferenciasClase, favoritos, documentos,
-    comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, consentimientosMarketing, memoria, recomendaciones,
+    comunicaciones, excepciones, autorizadas, eventos, solicitudes, consentimientosSalud, aceptacionesContrato, firmasAcuerdos, consentimientosMarketing, memoria, recomendaciones,
     accesos, bajas, pausas, consultasSuyas, avisos, camposPersonalizados, comentariosTablon, denuncias,
     meGusta, bloqueosTablon, normasAceptadas,
     videosVistos, coleccionesAbiertas,
@@ -326,6 +327,8 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     // Historial de su aceptación del contrato (migr 20260914015133). Sin `ip_hmac`,
     // `user_agent`, `introducida_por` ni `actor_uid`: son prueba técnica o datos del personal.
     tabla('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
+    // Sus firmas de acuerdos al reservar (migr 20261215120000). Sin `ip_hmac` ni `user_agent`: prueba técnica.
+    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, trazo', 'firmado_en'),
     // Historial de su consentimiento de marketing (migr 20260922004313). Sin
     // `ip_hmac` ni `user_agent`: prueba técnica, no algo que necesite ver de sí misma.
     tabla('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),
@@ -538,6 +541,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         marketing: s.consentimiento_marketing_en
           ? { fecha: str(s.consentimiento_marketing_en), textoAceptado: str(s.consentimiento_marketing_texto) }
           : null,
+        firmasAcuerdos: porFecha(firmasAcuerdos, 'firmado_en'),
         historialMarketing: porFecha(consentimientosMarketing, 'en').map(e => ({
           accion: str(e.accion), fecha: str(e.en), via: str(e.origen), textoAceptado: str(e.texto),
         })),

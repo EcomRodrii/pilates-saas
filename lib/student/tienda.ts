@@ -262,6 +262,14 @@ export function hayALaVentaQueCubra(planes: readonly PlanTienda[] | null | undef
     && cubreTipo(p, tipoClaseId));
 }
 
+/**
+ * ¿Esta tarifa se le puede enseñar a una alumna como algo que se contrata? El payload trae TODAS (también las
+ * archivadas, que hacen falta para sus bonos ya comprados): quien pinte precios filtra con esto.
+ */
+export function tarifaALaVista(p: { activo?: boolean | null; esPrueba?: boolean | null; precio: number }): boolean {
+  return p.activo !== false && p.esPrueba !== true && p.precio > 0;
+}
+
 /** Títulos de sección, en el mismo orden que `catalogoTienda`. */
 export const TITULO_FAMILIA: Record<FamiliaProducto, string> = {
   suscripcion: 'Cuotas',

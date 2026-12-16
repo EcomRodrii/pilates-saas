@@ -10,6 +10,7 @@ import { capturar } from '@/lib/analytics';
 import { supabase } from '@/lib/db/supabase';
 import { configLegalDeFila, tieneTextoPropio } from '@/lib/legal-textos';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { heredarDeLaCuenta } from '@/lib/student/heredar-cuenta-servidor';
 import { logroMensualCerradoEncendido, rachaUnicaEncendida } from '@/lib/interruptor-por-estudio';
 import { tokenCoincideConHash } from '@/lib/token-hash';
 import { claveCanjeValida, idCanjeDeClave, esViolacionUnica, leerResultadoClaseGratis } from '@/lib/canje-idempotencia';
@@ -6771,7 +6772,8 @@ export async function resolverSociaAutenticada(slug: string, authUserId: string,
     .update({ auth_user_id: authUserId })
     .eq('socio_id', claimable.id).eq('rol_en_conversacion', 'SOCIO').is('auth_user_id', null);
   if (errorHilos) console.error('[resolverSociaAutenticada] no se pudieron revincular sus conversaciones:', errorHilos.message);
-  return { socioId: claimable.id, nombre: `${claimable.nombre} ${claimable.apellidos}`.trim(), email: claimable.email, fotoUrl: claimable.foto_url ?? null };
+  const heredado = await heredarDeLaCuenta(admin, authUserId, claimable.id);
+  return { socioId: claimable.id, nombre: `${claimable.nombre} ${claimable.apellidos}`.trim(), email: claimable.email, fotoUrl: claimable.foto_url ?? heredado.fotoUrl };
 }
 
 // Devuelve el id de la socia vinculada a un usuario de Supabase Auth dentro de
@@ -7195,7 +7197,7 @@ export async function registrarSociaPublica(params: {
   // adopta uno de forma determinista en vez de no adoptar ninguno.
   const { data: fantasmas } = await admin
     .from('socios')
-    .select('id, origen_lead')
+    .select('id, origen_lead, nombre, apellidos, telefono')
     .eq('studio_id', params.studioId)
     // `escaparLike`: el texto del email ES el patrón de `.ilike`. Sin escapar,
     // un `email: "%"` (llega sin validar desde /api/oauth/v1/clientas, donde lo
@@ -7209,14 +7211,12 @@ export async function registrarSociaPublica(params: {
   if (fantasma) {
     const { error } = await admin.from('socios').update({
       auth_user_id: params.authUserId ?? null,
-      // La ficha fantasma nace de entregarPlanComprado con lo que Stripe haya
-      // recogido (a veces nada más que "Clienta") — se sincroniza con el
-      // nombre real que acaba de escribir en el alta, igual que el alta normal.
-      nombre: params.nombre,
-      apellidos: '',
-      // Stripe no recoge teléfono; si la fantasma ya tuviera uno de otra vía no
-      // lo pisamos con vacío — solo se escribe si esta alta trae uno.
-      ...(params.telefono ? { telefono: params.telefono } : {}),
+      // Puede ser una ficha que escribió el estudio: su nombre, sus apellidos y su
+      // teléfono no se pisan. El nombre del alta solo entra si no hay ninguno o si
+      // es el relleno de `entregarPlanComprado` («Cliente», sin apellidos).
+      ...(!fantasma.nombre?.trim() || (fantasma.nombre === 'Cliente' && !fantasma.apellidos?.trim())
+        ? { nombre: params.nombre } : {}),
+      ...(params.telefono && !fantasma.telefono ? { telefono: params.telefono } : {}),
       aceptacion_fecha: params.aceptacion?.fecha ?? null,
       aceptacion_firma: params.aceptacion?.firma ?? null,
       aceptacion_version: params.aceptacion?.versionTexto ?? null,
@@ -7230,6 +7230,7 @@ export async function registrarSociaPublica(params: {
       ...(params.origenLead && !fantasma.origen_lead ? { origen_lead: params.origenLead } : {}),
     }).eq('id', fantasma.id);
     if (error) return { error: error.message };
+    if (params.authUserId) await heredarDeLaCuenta(admin, params.authUserId, fantasma.id as string);
     return { ok: true as const, socioId: fantasma.id as string };
   }
 
@@ -7261,6 +7262,7 @@ export async function registrarSociaPublica(params: {
     if (yaSocia) return { ok: true as const, socioId: yaSocia };
   }
   if (error) return { error: error.message };
+  if (params.authUserId) await heredarDeLaCuenta(admin, params.authUserId, params.id);
   return { ok: true as const };
 }
 
@@ -7318,6 +7320,11 @@ export async function actualizarSociaPublica(params: {
   // Postgres crudo en vez del mensaje de abajo.
   if (typeof db.usuario === 'string') db.usuario = db.usuario.trim().toLowerCase();
   if (db.usuario === '') db.usuario = null;
+  if ('apellidos' in db) {
+    const v = db.apellidos;
+    if (typeof v !== 'string' || v.trim().length > 120) return { error: 'Revisa tus apellidos: como mucho 120 caracteres.' as const };
+    db.apellidos = v.trim();
+  }
   // objetivo_clases_mes: 0 o cadena vacia significa 'sin objetivo' igual
   // que null -- el CHECK de la migracion (20260910224240) solo admite
   // null o 1-60, y 0 lo rechazaria con un error crudo de Postgres.

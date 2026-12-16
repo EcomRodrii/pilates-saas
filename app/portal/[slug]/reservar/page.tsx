@@ -113,6 +113,10 @@ export default function HorarioPage() {
   // Búsqueda por texto, que el paquete no tenía. Llega desde el buscador de la
   // Home como `?q=`, y se puede editar aquí.
   const [q, setQ] = useState(sp.get('q') ?? '');
+  // Buscar desde la cabecera estando ya aquí cambia `?q=` sin volver a montar la pantalla.
+  const qUrl = sp.get('q');
+  const [qVista, setQVista] = useState(qUrl);
+  if (qUrl !== qVista) { setQVista(qUrl); setQ(qUrl ?? ''); }
   const [verFiltros, setVerFiltros] = useState(false);
   const volver = useVolver();
   // La sombra del bloque fijo solo con la lista ya por debajo. Un atributo puesto a mano, sin estado de React: el scroll

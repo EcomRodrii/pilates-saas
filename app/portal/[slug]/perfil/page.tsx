@@ -102,6 +102,15 @@ export default function PerfilPage() {
   const { data: amigas } = useAsync(cargarAmigas, () => false);
   const solicitudes = amigas?.activo ? amigas.solicitudes.length : 0;
 
+  // La puerta a su clase fija, a quien tiene la pestaña en Actividad (con cuota o con una ya): misma condición que allí.
+  const filaClaseFija = data?.plazaFija && (data.plazaFija.tieneCuota || data.plazaFija.plazas.length > 0)
+    ? [{
+      label: data.plazaFija.plazas.length > 1 ? 'Mis clases fijas' : 'Clase fija',
+      href: `${href('/mis-reservas')}?tab=fija`, icono: 'calendario' as const,
+      valor: data.plazaFija.plazas.length === 0 ? 'Qué es y cómo se pide' : undefined,
+    }]
+    : [];
+
   const nombreCompleto = [socia?.nombre, socia?.apellidos].filter(Boolean).join(' ') || 'Tu perfil';
 
   const cerrarSesion = async () => {
@@ -163,10 +172,22 @@ export default function PerfilPage() {
             }]} />
           )}
 
+          {/* Retos, ranking, niveles y marcos, a un toque: dentro de «Mi trayectoria» no los encontraba nadie. */}
+          <ProfileSection
+            titulo="Tu club"
+            items={[
+              { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad', valor: 'Niveles y logros' },
+              { label: 'Reto del mes', href: href('/perfil/ranking'), icono: 'calendario' },
+              // La clasificación va con el interruptor social del estudio, como Amigas.
+              ...(amigas?.activo !== false ? [{ label: 'Ranking', href: href('/perfil/ranking/clasificacion'), icono: 'trofeo' as const }] : []),
+              { label: 'Mis marcos', href: href('/perfil/identidad'), icono: 'estrella' },
+            ]}
+          />
+
           <ProfileSection
             titulo="Cuenta"
             items={[
-              { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad' },
+              ...filaClaseFija,
               { label: 'Mis datos', href: href('/perfil/datos'), icono: 'perfil' },
               { label: 'Avisos', href: href('/perfil/preferencias'), icono: 'campana' },
               { label: 'Pagos', href: href('/pagos'), icono: 'tarjeta', valor: valorRecibos ?? valorMetodo, valorDestacado: !!valorRecibos },
@@ -267,6 +288,7 @@ export default function PerfilPage() {
         <ProfileSection
           titulo="Cuenta"
           items={[
+            ...filaClaseFija,
             { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad' },
             { label: 'Datos personales', href: href('/perfil/datos'), valor: socia?.email ?? undefined, icono: 'perfil' },
             { label: 'Preferencias', href: href('/perfil/preferencias'), icono: 'ajustes' },

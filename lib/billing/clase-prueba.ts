@@ -22,6 +22,7 @@
 //
 // Sin `@/` y con imports `.ts`: lo prueba `node --test`.
 
+import { sesionesDeTarifa } from '../reservas/clase-suelta.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { escaparLike } from '../escapar-like.ts';
 import { cicloInicialDe } from '../bono-logic.ts';
@@ -262,7 +263,7 @@ export async function concederClasePruebaGratis(admin: SupabaseClient, p: {
   };
 
   const { fechaFin } = cicloInicialDe(
-    { tipo: f.tipo as PlanTarifa['tipo'], sesiones: f.sesiones, validezDias: f.validez_dias },
+    { tipo: f.tipo as PlanTarifa['tipo'], sesiones: sesionesDeTarifa(f.tipo as string, f.sesiones), validezDias: f.validez_dias },
     ahora.toISOString(),
   );
   const { error: errIns } = await admin.from('suscripciones').insert({
@@ -273,7 +274,7 @@ export async function concederClasePruebaGratis(admin: SupabaseClient, p: {
     estado: 'ACTIVA',
     fecha_inicio: hoyEnEstudio(ahora),
     fecha_fin: fechaFin,
-    sesiones_restantes: f.sesiones ?? null,
+    sesiones_restantes: sesionesDeTarifa(f.tipo as string, f.sesiones),
     stripe_subscription_id: null,
   });
   if (errIns) {

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
-import { usePortalHref } from '@/components/student/contexto';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { Icono, type NombreIcono } from '@/components/student/ui/Icono';
 import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva';
 import { SaldoFidelidad } from '@/components/student/domain/SaldoFidelidad';
@@ -26,11 +26,12 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad, dest
   fidelidad?: { href: string; saldo: number; moneda: string; frase: string | null; hitos: number[]; pct: number } | null;
 }) {
   const href = usePortalHref();
+  const { estudio } = useEstudio();
   return (
     <>
       {!primeraClase && (
         <section aria-label={proxima?.enCurso ? 'Tu clase de ahora' : 'Tu próxima clase'} style={{ marginTop: 10 }}>
-          <h2 className="titulo-seccion">{proxima?.enCurso ? 'Tu clase, en curso' : 'Tu próximo Me Time'}</h2>
+          <h2 className="titulo-seccion">{proxima?.enCurso ? 'Tu clase, en curso' : 'Próximamente para ti'}</h2>
           {proxima ? (
             <TarjetaClaseNueva
               clase={proxima.clase} instructora={proxima.instructora}
@@ -41,9 +42,8 @@ export function InicioNuevo({ proxima, hoy, primeraClase, filas, fidelidad, dest
             />
           ) : (
             <div className="tarjeta-vacia">
-              <span aria-hidden className="tarjeta-vacia__icono"><Icono nombre="calendario" tamano={24} /></span>
-              <p>Un momento para ti</p>
-              <span>Elige tu clase. Este rato es para ti.</span>
+              <p>Aún no hay reservas</p>
+              <span>Tus reservas con {estudio.nombre} aparecerán aquí.</span>
               <Link href={href('/reservar')} className="btn btn--primary">Ver el horario</Link>
             </div>
           )}

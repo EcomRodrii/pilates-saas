@@ -1,16 +1,41 @@
-import type { NombreIcono } from '@/components/student/ui/Icono';
+import type { NombreSeccion } from '@/components/student/ui/IconoSeccion';
 
 // Las secciones de la cabecera del estudio (diseño nuevo de la app). Puro: lo comparten la cabecera y el marco.
-export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreIcono }> = [
-  { ruta: '', label: 'Inicio', icono: 'inicio' },
-  { ruta: '/reservar', label: 'Clases', icono: 'calendario' },
-  { ruta: '/bonos', label: 'Bonos', icono: 'bono' },
-  { ruta: '/comunidad', label: 'Comunidad', icono: 'instructoras' },
+export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreSeccion }> = [
+  { ruta: '', label: 'Inicio', icono: 'seccion-inicio' },
+  { ruta: '/reservar', label: 'Clases', icono: 'seccion-clases' },
+  { ruta: '/bonos', label: 'Bonos', icono: 'seccion-bonos' },
+  { ruta: '/comunidad', label: 'Comunidad', icono: 'seccion-comunidad' },
 ];
 
-// «On Demand» solo si el estudio lo ha encendido (Clases online en el panel): va antes de Bonos, como en la maqueta aprobada.
-const PESTANA_ON_DEMAND = { ruta: '/ondemand', label: 'On Demand', icono: 'reproducir' } as const;
-export const pestanasDelEstudio = (ondemand: boolean) => (ondemand
-  ? [PESTANAS_ESTUDIO[0], PESTANAS_ESTUDIO[1], PESTANA_ON_DEMAND, ...PESTANAS_ESTUDIO.slice(2)]
-  : PESTANAS_ESTUDIO);
+// Las demás salen solo si ESE estudio lo tiene (como en Momence): On Demand si lo ha encendido; Citas y Productos si
+// tiene algo publicado; Eventos si hay alguno por venir; Tarjeta regalo si la vende.
+export interface LoQueOfrece { citas?: boolean; eventos?: boolean; productos?: boolean; regalo?: boolean }
 
+const PESTANA_ON_DEMAND = { ruta: '/ondemand', label: 'On Demand', icono: 'seccion-video' } as const;
+export function pestanasDelEstudio(ondemand: boolean, o: LoQueOfrece = {}): Array<{ ruta: string; label: string; icono: NombreSeccion }> {
+  const [inicio, clases, bonos, comunidad] = PESTANAS_ESTUDIO;
+  return [
+    inicio, clases,
+    ...(o.citas ? [{ ruta: '/comprar?ver=servicio', label: 'Citas', icono: 'seccion-citas' as NombreSeccion }] : []),
+    ...(o.eventos ? [{ ruta: '/comunidad?ver=eventos', label: 'Eventos', icono: 'seccion-eventos' as NombreSeccion }] : []),
+    ...(ondemand ? [PESTANA_ON_DEMAND] : []),
+    bonos,
+    ...(o.productos ? [{ ruta: '/comprar?ver=producto', label: 'Productos', icono: 'seccion-productos' as NombreSeccion }] : []),
+    ...(o.regalo ? [{ ruta: '/regalo', label: 'Tarjeta regalo', icono: 'seccion-regalo' as NombreSeccion }] : []),
+    comunidad,
+  ];
+}
+
+/** ¿Hay algún evento del tablón que aún no haya pasado? */
+export function hayEventosPorVenir(posts: readonly { tipo: string; eventoFecha: string | null }[], ahoraMs: number): boolean {
+  return posts.some((p) => p.tipo === 'EVENTO' && !!p.eventoFecha && Date.parse(p.eventoFecha) >= ahoraMs);
+}
+
+export const MAX_PESTANAS = 6;
+/** Qué se ve arriba cuando hay más secciones de las que caben: el resto va tras la «i». El orden no cambia. */
+const PRIORIDAD = ['Inicio', 'Clases', 'Bonos', 'Comunidad', 'Citas', 'On Demand', 'Eventos', 'Productos', 'Tarjeta regalo'];
+export function repartirPestanas<T extends { label: string }>(todas: T[]): { visibles: T[]; resto: T[] } {
+  const caben = new Set([...todas].sort((a, b) => PRIORIDAD.indexOf(a.label) - PRIORIDAD.indexOf(b.label)).slice(0, MAX_PESTANAS));
+  return { visibles: todas.filter((p) => caben.has(p)), resto: todas.filter((p) => !caben.has(p)) };
+}

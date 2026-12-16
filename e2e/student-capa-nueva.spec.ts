@@ -47,3 +47,21 @@ for (const [nombre, ruta] of PANTALLAS) {
     if (andamiaje.sinMockear().length) console.log(nombre, 'sin mockear:', andamiaje.sinMockear().join(', '));
   });
 }
+
+test('diseño nuevo · inicio como la referencia: solo «Mensaje» en la cabecera y el resto tras la «i»', async ({ page }) => {
+  await sembrarSociaCompleta(page, { relojMadrid: true });
+  await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
+  await page.goto(`/portal/${SLUG}`);
+  const cabecera = page.locator('.cabecera-estudio');
+  await expect(cabecera.getByRole('link', { name: 'Mensaje' })).toBeVisible({ timeout: 90_000 });
+  await expect(cabecera.getByRole('link', { name: 'Tu cuenta' })).toHaveCount(0);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.clock.runFor(1500);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio.png` });
+  await page.getByRole('button', { name: /^Más opciones/ }).click();
+  const hoja = page.getByRole('dialog');
+  await expect(hoja.getByRole('link', { name: 'Tu cuenta' })).toBeVisible();
+  await expect(hoja.getByRole('link', { name: /^Notificaciones/ })).toBeVisible();
+  await page.clock.runFor(1500);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/inicio-info.png` });
+});
