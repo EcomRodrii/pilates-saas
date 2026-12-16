@@ -57,6 +57,8 @@ const BLOQUEADO_MANAGER = [
   // El alta del envío a la AEAT (poder IZ860): la otorga la obligada tributaria
   // y su API es solo de propietaria (app/api/verifactu/estudio).
   '/configuracion/verifactu',
+  // Tentare Payments: dinero, como /cobros (y `puedeVerFinanzas` en su API).
+  '/configuracion/payments',
   // El Notification Center enseña el TÍTULO Y EL CUERPO de todo lo enviado por
   // el estudio, y ahí van los avisos de `pagos` con importe (pago fallido,
   // disputa, penalización). Dejarlo abierto al manager sería una puerta lateral
@@ -558,5 +560,7 @@ export function puedeVer(rol: Rol, path: string): boolean {
   // Ni una: su sitio es la app del estudio (ver arriba).
   if (rol === 'INSTRUCTOR') return false;
   if (rol === 'MANAGER') return !BLOQUEADO_MANAGER.some(p => coincide(path, p));
+  // La única de Configuración que ve: ya consultaba Tentare Payments cuando vivía en Cobros.
+  if (path === '/configuracion/payments') return true;
   return !BLOQUEADO_RECEPCION.some(p => coincide(path, p));
 }

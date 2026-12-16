@@ -4,7 +4,7 @@ import type { NombreSeccion } from '@/components/student/ui/IconoSeccion';
 export const PESTANAS_ESTUDIO: Array<{ ruta: string; label: string; icono: NombreSeccion }> = [
   { ruta: '', label: 'Inicio', icono: 'seccion-inicio' },
   { ruta: '/reservar', label: 'Clases', icono: 'seccion-clases' },
-  { ruta: '/bonos', label: 'Bonos', icono: 'seccion-bonos' },
+  { ruta: '/comprar', label: 'Bonos', icono: 'seccion-bonos' },
   { ruta: '/comunidad', label: 'Comunidad', icono: 'seccion-comunidad' },
 ];
 
