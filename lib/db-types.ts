@@ -4848,6 +4848,21 @@ export interface RowRecuperacionPausas {
   por: string | null;
 }
 
+export interface RowPaymentsDevoluciones {
+  id: string;
+  studio_id: string;
+  recibo_id: string;
+  stripe_account_id: string;
+  payment_intent_id: string;
+  importe_centimos: number;
+  moneda: string;
+  actor_id: string;
+  estado: string;
+  stripe_refund_id: string | null;
+  creado_en: string;
+  actualizado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13415,6 +13430,36 @@ export type RecuperacionPausasUpdate = {
   por?: string | null | null;
 }
 
+export type PaymentsDevolucionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  recibo_id?: string | null;
+  stripe_account_id?: string | null;
+  payment_intent_id?: string | null;
+  importe_centimos?: number | null;
+  moneda?: string | null;
+  actor_id?: string | null;
+  estado?: string | null;
+  stripe_refund_id?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type PaymentsDevolucionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  recibo_id?: string | null;
+  stripe_account_id?: string | null;
+  payment_intent_id?: string | null;
+  importe_centimos?: number | null;
+  moneda?: string | null;
+  actor_id?: string | null;
+  estado?: string | null;
+  stripe_refund_id?: string | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -14942,6 +14987,11 @@ export type Database = {
         Row: RowRecuperacionPausas;
         Insert: RecuperacionPausasInsert;
         Update: RecuperacionPausasUpdate;
+      };
+      payments_devoluciones: {
+        Row: RowPaymentsDevoluciones;
+        Insert: PaymentsDevolucionesInsert;
+        Update: PaymentsDevolucionesUpdate;
       };
     };
   };

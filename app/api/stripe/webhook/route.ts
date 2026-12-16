@@ -1,3 +1,4 @@
+import { eventoSandbox } from '@/lib/payments/sandbox';
 import { NextRequest, NextResponse, after } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -341,6 +342,8 @@ export async function POST(req: NextRequest) {
       : NextResponse.json({ error: 'Webhook signature inválida' }, { status: 400 });
   }
   const event: Stripe.Event = firma.evento;
+  // Solo eventos de prueba firmados. Nunca entran en recibos, reservas o avisos.
+  if (eventoSandbox(event)) return NextResponse.json({ received: true });
 
   // ⚠️ Auditoría 2026-09-24 (PAY-7): este endpoint acepta DOS secretos (índice 0 =
   // plataforma, 1 = Connect) y hasta ahora no miraba cuál había verificado. Un

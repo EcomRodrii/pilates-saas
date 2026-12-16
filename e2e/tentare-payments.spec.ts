@@ -1,0 +1,330 @@
+import { test, expect, type Page, type Route } from "@playwright/test";
+import { mkdir } from "node:fs/promises";
+const AUTH_UID = "auth-e2e-duena",
+  STUDIO_ID = "studio-test",
+  STORAGE_KEY = "sb-example-auth-token";
+const json = (r: Route, b: unknown, status = 200) =>
+  r.fulfill({
+    status,
+    contentType: "application/json",
+    body: JSON.stringify(b),
+  });
+const pago = {
+  id: "pi_ficticio",
+  origen: "stripe",
+  cliente: "Ana de prueba",
+  concepto: "Cuota mensual",
+  fecha: 1796112000,
+  importe: 5900,
+  moneda: "eur",
+  metodo: "Tarjeta visa · 4242",
+  estado: "succeeded",
+  reciboId: "rec_ficticio",
+  socioId: "s1",
+  reservaId: null,
+  comision: 114,
+  neto: 5786,
+  disponibleEn: 1796371200,
+  devuelto: 0,
+  reciboUrl: null,
+  fallo: null,
+  siguientePaso: null,
+  movimientoId: "txn_ficticio",
+};
+const ingreso = {
+  id: "po_ficticio",
+  estado: "paid",
+  importe: 8650,
+  moneda: "eur",
+  llegada: 1796774400,
+  fallo: null,
+  automatico: true,
+};
+async function montar(page: Page, rol = "PROPIETARIO") {
+  let devoluciones = 0;
+  await page.addInitScript(
+    ([key, uid]) => {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          access_token: "e2e-fake-token",
+          refresh_token: "e2e-fake-refresh",
+          expires_at: 4102444800,
+          expires_in: 999999999,
+          token_type: "bearer",
+          user: {
+            id: uid,
+            email: "carmen@example.com",
+            aud: "authenticated",
+            role: "authenticated",
+            app_metadata: {},
+            user_metadata: {},
+            created_at: "2026-01-01T00:00:00Z",
+          },
+        }),
+      );
+    },
+    [STORAGE_KEY, AUTH_UID] as const,
+  );
+  // Comodines primero: Playwright resuelve las rutas en orden inverso.
+  await page.route("**/api/**", (route) => json(route, {}));
+  await page.route("**/api/layout**", (route) =>
+    json(route, {
+      orden: [],
+      ocultos: [],
+      menuPosition: "lateral",
+      home: { orden: [], ocultos: [] },
+    }),
+  );
+  await page.route("**/api/billing/estado**", (route) =>
+    json(route, { bloqueado: false }),
+  );
+  await page.route("**/api/theme**", (route) =>
+    json(route, {
+      primary: "#6D28D9",
+      secondary: "#7C3AED",
+      logoUrl: null,
+      radius: 12,
+    }),
+  );
+  await page.route("**/rest/v1/**", (route) => json(route, []));
+  await page.route("**/rest/v1/studios**", (route) =>
+    json(route, {
+      id: STUDIO_ID,
+      nombre: "Studio Carmen",
+      slug: "studio-carmen",
+      owner_auth_user_id: rol === "PROPIETARIO" ? AUTH_UID : "otra_propietaria",
+      nif: "B00000000",
+    }),
+  );
+  await page.route("**/rest/v1/rpc/current_studio_id", (route) =>
+    json(route, STUDIO_ID),
+  );
+  await page.route("**/rest/v1/socios**", (route) => json(route, []));
+  await page.route("**/rest/v1/instructores**", (r) =>
+    json(
+      r,
+      rol === "PROPIETARIO"
+        ? []
+        : [
+            {
+              id: "staff_ficticio",
+              studio_id: STUDIO_ID,
+              nombre: "Recepción ficticia",
+              auth_user_id: AUTH_UID,
+              rol,
+              activo: true,
+            },
+          ],
+    ),
+  );
+  await page.route("**/rest/v1/recibos**", (route) => json(route, []));
+  await page.route("**/api/payments**", async (route) => {
+    const u = new URL(route.request().url());
+    if (u.pathname.endsWith("/refunds")) {
+      devoluciones++;
+      return json(route, { estado: "confirmada" });
+    }
+    if (u.pathname.endsWith("/sandbox"))
+      return json(route, {
+        estado: JSON.parse(route.request().postData()!).caso,
+        importe: 5900,
+        moneda: "eur",
+      });
+    if (u.searchParams.get("section") === "config")
+      return json(route, {
+        conectada: true,
+        cobrosActivos: true,
+        ingresosActivos: true,
+        faltan: [],
+        pendienteVerificacion: [],
+        motivo: null,
+        metodos: [
+          { nombre: "Tarjeta", estado: "active" },
+          { nombre: "Bizum", estado: "inactive" },
+        ],
+        puedeConfigurar: true,
+        sandboxDisponible: true,
+      });
+    if (u.searchParams.has("payout"))
+      return json(route, {
+        ingreso,
+        movimientos: [
+          {
+            id: "txn_1",
+            tipo: "charge",
+            importe: 5900,
+            comision: 150,
+            neto: 5750,
+            moneda: "eur",
+            pagoId: "pi_ficticio",
+          },
+          {
+            id: "txn_2",
+            tipo: "charge",
+            importe: 4000,
+            comision: 100,
+            neto: 3900,
+            moneda: "eur",
+            pagoId: null,
+          },
+          {
+            id: "txn_3",
+            tipo: "refund",
+            importe: -1000,
+            comision: 0,
+            neto: -1000,
+            moneda: "eur",
+            pagoId: null,
+          },
+        ],
+        completo: true,
+        conciliado: true,
+        motivo: null,
+        cobros: 9900,
+        devoluciones: 1000,
+        comisiones: 250,
+        ajustes: 0,
+      });
+    if (u.searchParams.get("section") === "ingresos")
+      return json(route, {
+        ingresos: [ingreso],
+        disponible: [{ importe: 8650, moneda: "eur" }],
+        pendiente: [{ importe: 5786, moneda: "eur" }],
+        after: null,
+      });
+    if (u.searchParams.has("pago"))
+      return json(route, {
+        transaccion: { ...pago, devuelto: devoluciones ? 1000 : 0 },
+        ingreso,
+        motivo: null,
+        solicitudes: devoluciones
+          ? [
+              {
+                id: "op_ficticia",
+                importe_centimos: 1000,
+                estado: "confirmada",
+                actor_nombre: "Recepción ficticia",
+                creado_en: "2026-12-01",
+              },
+            ]
+          : [],
+        avisoSolicitudes: null,
+      });
+    return json(route, {
+      transacciones: [
+        pago,
+        {
+          ...pago,
+          id: "pi_fallido",
+          cliente: "Luis de prueba",
+          estado: "failed",
+          comision: null,
+          neto: null,
+          fallo: "El proveedor no ha aceptado el cobro.",
+        },
+        {
+          ...pago,
+          id: "rec_manual",
+          cliente: "Eva de prueba",
+          origen: "manual",
+          metodo: "EFECTIVO",
+          comision: null,
+          neto: null,
+        },
+      ],
+      stripeAfter: null,
+      manualOffset: null,
+      aviso: null,
+    });
+  });
+  await page.goto("/cobros?tab=payments");
+  await expect(page.getByTestId("tentare-payments")).toBeVisible({
+    timeout: 30000,
+  });
+  return () => devoluciones;
+}
+for (const movil of [false, true])
+  test(`Payments: transacciones, devolución, ingresos y configuración ${movil ? "móvil" : "escritorio"}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(
+      movil ? { width: 390, height: 844 } : { width: 1440, height: 1000 },
+    );
+    const contador = await montar(page);
+    await expect(
+      page.getByRole("button", { name: "Ana de prueba", exact: !movil }),
+    ).toBeVisible();
+    await mkdir("docs/evidence/tentare-payments", { recursive: true });
+    const prefijo = `docs/evidence/tentare-payments/${movil ? "movil" : "escritorio"}`;
+    await page.screenshot({
+      path: prefijo + "-transacciones.png",
+      fullPage: true,
+    });
+    await page
+      .getByRole("button", {
+        name: movil ? /Ana de prueba/ : "Ana de prueba",
+        exact: !movil,
+      })
+      .click();
+    await expect(page.getByRole("dialog")).toContainText("57,86");
+    await page.screenshot({ path: prefijo + "-detalle.png", fullPage: false });
+    await page
+      .getByRole("button", { name: "Devolver total o parcialmente" })
+      .click();
+    await page.getByLabel("Importe a devolver (€)").fill("10,00");
+    await page.getByRole("checkbox").check();
+    await page.getByRole("button", { name: /Confirmar devolución/ }).click();
+    await expect.poll(contador).toBe(1);
+    await expect(page.getByRole("dialog")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "Secciones de Tentare Payments" })
+      .getByRole("button", { name: "Ingresos al banco" })
+      .click();
+    await expect(page.getByText("86,50").first()).toBeVisible();
+    await page.screenshot({ path: prefijo + "-ingresos.png", fullPage: true });
+    await page.getByRole("button", { name: /86,50/ }).click();
+    await expect(page.getByRole("dialog")).toContainText("99,00");
+    await page.screenshot({ path: prefijo + "-desglose.png", fullPage: false });
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page
+      .getByRole("navigation", { name: "Secciones de Tentare Payments" })
+      .getByRole("button", { name: "Configuración" })
+      .click();
+    await expect(page.getByText("Métodos de tu cuenta")).toBeVisible();
+    await page.screenshot({ path: prefijo + "-config.png", fullPage: true });
+    await page.getByRole("button", { name: "Probar aprobado" }).click();
+    await expect(page.getByRole("status")).toContainText("Prueba aprobado");
+    await page.getByRole("button", { name: "Probar rechazado" }).click();
+    await expect(page.getByRole("status")).toContainText("Prueba rechazado");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+
+test("Recepción consulta finanzas pero no modifica la cuenta ni ejecuta pruebas", async ({
+  page,
+}) => {
+  await montar(page, "RECEPCION");
+  await page
+    .getByRole("navigation", { name: "Secciones de Tentare Payments" })
+    .getByRole("button", { name: "Configuración" })
+    .click();
+  await expect(
+    page.getByText("La propietaria puede activar o actualizar esta cuenta."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Probar aprobado" }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Gestionar cuenta bancaria con Stripe" }),
+  ).toHaveCount(0);
+});
