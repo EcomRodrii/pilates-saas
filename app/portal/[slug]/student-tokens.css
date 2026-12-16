@@ -232,3 +232,11 @@
 .student-app .ficha__mapa { margin-top: 12px; }
 .student-app .ficha [data-testid='como-vienes'] { background: var(--background); border: 0; box-shadow: none; }
 @media (min-width: 1024px) { .student-app .ficha { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; align-items: start; } .student-app .ficha__extras { margin-top: 0; } }
+
+/* Nombres largos (instructora, sala, clase): parten de línea dentro de su columna en vez de salirse de la pantalla. */
+.student-app[data-capa='nueva'] .tarjeta-clase__datos { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.student-app .tarjeta-clase__columna,
+.student-app .tarjeta-clase__columna span,
+.student-app .tarjeta-clase__nombre,
+.student-app .ficha__fila > span,
+.student-app .fila-instructora { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

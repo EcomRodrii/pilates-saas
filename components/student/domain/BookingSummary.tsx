@@ -76,7 +76,7 @@ export function BookingSummary({ clase, instructora, bono, bonoNoCubre = false, 
       <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 13px' }}>
           {/* Sin foto, sus iniciales: el disco vacío parecía una imagen que no cargó. */}
           <AvatarSocia nombre={instructora?.nombre} fotoUrl={instructora?.fotoUrl} size={36} className="no-shrink" />
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
             <p style={{ margin: 0, fontWeight: 800 }}>{clase.nombre}</p>
             <p className="t-meta" style={{ marginTop: 1 }}>{etiquetaDia(clase.fecha)} · {clase.hora} · {clase.duracionMin} min · {instructora?.nombre}</p>
           </div>

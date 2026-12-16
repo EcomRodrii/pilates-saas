@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { House, CircleUser, MessageCircle, Rows2 } from 'lucide-react';
+import { House, CircleUser, MessageCircle, Newspaper } from 'lucide-react';
 
 /** Cada pantalla de la capa global: título, contenido y la barra. Los estados de carga y error, aquí. */
 export function Marco({ titulo, activa, ocultarTitulo, estado, reintentar, conFoto, children }: {
@@ -10,7 +10,7 @@ export function Marco({ titulo, activa, ocultarTitulo, estado, reintentar, conFo
 }) {
   const barra = [
     { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
-    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Rows2 },
+    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Newspaper },
     { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
     { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
   ];
