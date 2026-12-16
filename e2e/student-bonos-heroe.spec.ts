@@ -27,7 +27,7 @@ async function montar(page: Page, o: OpcionesSocia & { payload?: (f: Record<stri
   // Lo de mis-bonos, DESPUÉS del andamiaje y ANTES de abrir (si no, la primera petición se la lleva el de por defecto).
   if (o.misBonos) await page.route('**/api/public/mis-bonos', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o.misBonos) }));
   await page.goto(BONOS, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 60_000 });
   return { a, pedidas: () => pedidas };
 }
 
