@@ -21,7 +21,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { mapPlanTarifa, mapSuscripcion, hidratarTiposDePlanes } from '@/lib/supabase-data';
 import { planCubreTipoClase, planLimitaSemanaDeClase } from '@/lib/bono-logic.ts';
 import { inicioDelDiaEstudio, finDelDiaEstudio, fechaCortaEstudio, uid } from '@/lib/utils';
-import { ESTADOS_QUE_USAN_LA_SEMANA, canceladasCompensables, derechoDeRecuperaciones } from './derecho-semanal.ts';
+import { lasQueUsanClase, canceladasCompensables, derechoDeRecuperaciones } from './derecho-semanal.ts';
 import { semanaCerrada } from './otorgar-semanales-fechas.ts';
 import { publish } from '@/lib/notifications/engine';
 import { EVENTOS } from '@/lib/notifications/catalog';
@@ -79,7 +79,7 @@ export async function otorgarRecuperacionesSemanales(
     const tipoDeSesion = new Map(sesiones.map(s => [s.id as string, (s.tipo_clase_id as string | null) ?? null]));
 
     const { data: reservas } = await admin
-      .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, bono_consumo_rastreado, bono_decidido_en')
+      .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, gasta_clase_cuota, bono_consumo_rastreado, bono_decidido_en')
       .eq('studio_id', studioId)
       .in('sesion_id', sesiones.map(s => s.id as string));
     if (!reservas?.length) continue;
@@ -109,9 +109,8 @@ export async function otorgarRecuperacionesSemanales(
         // (`calcular_excede_limite_semanal`): quien reserva y no viene ha usado esa clase
         // de su semana. Sin esto, faltar sin avisar le devolvía una recuperación por un hueco
         // que dejó vacío ella.
-        const usadas = suyas.filter(r =>
-          (ESTADOS_QUE_USAN_LA_SEMANA as readonly unknown[]).includes(r.estado)
-          && cubre(r.sesion_id as string)).length;
+        const usadas = lasQueUsanClase(suyas, r => ({ estado: r.estado, gasta: r.gasta_clase_cuota, sesionId: r.sesion_id }))
+          .filter(r => cubre(r.sesion_id as string)).length;
         // `cancelada_tardia === false` a propósito, no `!== true`: NULL es «no
         // se sabe» (cancelada antes de existir la columna) y eso no se compensa.
         // `cancelada_motivo` NULL: una clase soltada al pausar o quitar la plaza

@@ -83,10 +83,10 @@ export async function POST(req: NextRequest) {
       .gte('inicio', new Date(lunes - 86_400_000).toISOString()).lt('inicio', new Date(lunes + 8 * 86_400_000).toISOString())
     : { data: [], error: null };
   const idsSemana = (sesionesSemana ?? []).map(x => x.id as string);
-  const suyasSemana: { sesion_id: unknown; estado: unknown }[] = [];
+  const suyasSemana: { sesion_id: unknown; estado: unknown; gasta_clase_cuota: unknown }[] = [];
   let errSuyas = false;
   for (let i = 0; i < idsSemana.length && !errSuyas; i += 100) {
-    const { data, error } = await admin.from('reservas').select('sesion_id, estado')
+    const { data, error } = await admin.from('reservas').select('sesion_id, estado, gasta_clase_cuota')
       .eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', idsSemana.slice(i, i + 100));
     if (error) errSuyas = true;
     else suyasSemana.push(...(data ?? []));
@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
   const sesionDe = new Map((sesionesSemana ?? []).map(x => [x.id as string, x]));
   const paraTope = suyasSemana.flatMap(r => {
     const x = sesionDe.get(r.sesion_id as string);
-    return x ? [{ estado: r.estado as string, inicio: x.inicio as string, tipoClaseId: (x.tipo_clase_id as string | null) ?? null, cancelada: Boolean(x.cancelada) }] : [];
+    return x ? [{ estado: r.estado as string, gastaClase: r.gasta_clase_cuota === true, sesionId: r.sesion_id as string, inicio: x.inicio as string, tipoClaseId: (x.tipo_clase_id as string | null) ?? null, cancelada: Boolean(x.cancelada) }] : [];
   });
   const cuota = ses
     ? cuotaQueCubreLaClase(socioId, (susRows ?? []).map(mapSuscripcion), planes, ses.inicio as string, (ses.tipo_clase_id as string | null) ?? null, paraTope)

@@ -51,6 +51,8 @@ export interface RowReservas {
   estado_externo_en: string | null;
   // migr 20261112233833.
   asistencia_origen: string | null;
+  // migr 20261216230000.
+  gasta_clase_cuota: boolean | null;
 }
 
 export interface RowAchievementDefinitions {
@@ -482,6 +484,10 @@ export interface RowPlanesTarifa {
   archivado_en: string | null;
   // migr 20261204231502.
   limite_mensual: number | null;
+  // migr 20261216230000.
+  cancelacion_tardia_gasta_clase: boolean | null;
+  // migr 20261216233000.
+  plaza_fija_respeta_limite_mensual: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -4920,6 +4926,7 @@ export type ReservasInsert = {
   estado_externo?: string | null | null;
   estado_externo_en?: string | null | null;
   asistencia_origen?: string | null | null;
+  gasta_clase_cuota?: boolean | null | null;
 }
 
 export type ReservasUpdate = {
@@ -4951,6 +4958,7 @@ export type ReservasUpdate = {
   estado_externo?: string | null | null;
   estado_externo_en?: string | null | null;
   asistencia_origen?: string | null | null;
+  gasta_clase_cuota?: boolean | null | null;
 }
 
 export type AchievementDefinitionsInsert = {
@@ -5683,6 +5691,8 @@ export type PlanesTarifaInsert = {
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
   limite_mensual?: number | null | null;
+  cancelacion_tardia_gasta_clase?: boolean | null | null;
+  plaza_fija_respeta_limite_mensual?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5705,6 +5715,8 @@ export type PlanesTarifaUpdate = {
   es_prueba?: boolean | null | null;
   archivado_en?: string | null | null;
   limite_mensual?: number | null | null;
+  cancelacion_tardia_gasta_clase?: boolean | null | null;
+  plaza_fija_respeta_limite_mensual?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {

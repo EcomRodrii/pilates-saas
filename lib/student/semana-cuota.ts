@@ -5,13 +5,14 @@
 // pantalla no diga «te queda una» cuando el servidor ya no la deja reservar:
 //   · la semana va de lunes a lunes en la hora del estudio, y dura 7×24 h desde ese lunes (como
 //     `v_semana_ini + interval '7 days'`), no «hasta el lunes siguiente»: la semana del cambio de hora no pierde una hora;
-//   · cuentan CONFIRMADA, ASISTIDA y NO_ASISTIO (quien falta sin avisar ha usado esa clase), de clases no canceladas;
+//   · cuentan CONFIRMADA, ASISTIDA, NO_ASISTIO (quien falta sin avisar ha usado esa clase) y la cancelada fuera de plazo
+//     si su tarifa lo dice (`usaLaClase`), de clases no canceladas;
 //   · el total, solo de los tipos que cubre el plan; el de cada actividad, solo de esa actividad.
 //   · El SQL cuenta TAMBIÉN las pagadas con una recuperación: la cifra las incluye («2 de 2») y se dice cuántas
 //     de ellas («1 con recuperación»). Restarlas daba «1 de 2» con el tope ya lleno: la siguiente la rechazaba
 //     el servidor o le gastaba otra recuperación sin avisar.
 
-import { ESTADOS_QUE_USAN_LA_SEMANA } from '../recuperaciones/derecho-semanal.ts';
+import { ESTADOS_QUE_USAN_LA_SEMANA, lasQueUsanClase } from '../recuperaciones/derecho-semanal.ts';
 
 export { ESTADOS_QUE_USAN_LA_SEMANA };
 
@@ -28,7 +29,7 @@ export function ventanaSemana(inicioDelLunes: string): { desde: string; hasta: s
   return { desde: inicioDelLunes, hasta: new Date(Date.parse(inicioDelLunes) + 7 * 86_400_000).toISOString() };
 }
 
-export interface ReservaSemana { id: string; estado: string; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
+export interface ReservaSemana { id: string; estado: string; gastaClase?: boolean | null; sesionId?: string | null; inicio: string; tipoClaseId: string | null; claseCancelada: boolean | null }
 
 export interface PlanSemana {
   limiteSemanal: number | null;
@@ -55,8 +56,7 @@ export function contarSemana(
 ): SemanaCuota {
   const desde = Date.parse(ventana.desde);
   const hasta = Date.parse(ventana.hasta);
-  const usan = reservas.filter((r) => {
-    if (!(ESTADOS_QUE_USAN_LA_SEMANA as readonly string[]).includes(r.estado)) return false;
+  const usan = lasQueUsanClase(reservas, (r) => ({ estado: r.estado, gasta: r.gastaClase, sesionId: r.sesionId })).filter((r) => {
     if (r.claseCancelada === true) return false;
     const t = Date.parse(r.inicio);
     return t >= desde && t < hasta;

@@ -788,6 +788,10 @@ export interface PlanTarifa {
   // Máx. clases por MES NATURAL (hora de Madrid) de una cuota MENSUAL (null = sin tope). Lo decide la base de datos
   // (`calcular_excede_limite_mensual`) y NINGUNA recuperación lo paga. Convive con `limiteSemanal`.
   limiteMensual?: number | null;
+  // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
+  cancelacionTardiaGastaClase?: boolean;
+  // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
+  plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.
@@ -1241,6 +1245,8 @@ export interface Sesion {
 export interface Reserva {
   id: string;
   studioId: string;
+  /** Cancelada fuera de plazo y sigue contando para el tope de su cuota (`reservas.gasta_clase_cuota`). */
+  gastaClaseCuota?: boolean;
   sesionId: string;
   socioId: string;
   estado: EstadoReserva;

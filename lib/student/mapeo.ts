@@ -351,7 +351,9 @@ export interface PayloadMin {
     suscripciones?: SuscripcionMin[];
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
-      bonoSuscripcionId?: string | null }[];
+      bonoSuscripcionId?: string | null;
+      /** `reservas.gasta_clase_cuota` (`mapReserva`). */
+      gastaClaseCuota?: boolean }[];
     recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
       /** Es la renovación de su plan (`recibos.es_renovacion`, `mapRecibo`): decide si «de M» sigue siendo verdad. */
       esRenovacion?: boolean | null }[];
@@ -804,6 +806,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     posicionEspera: r.posicionEspera ?? undefined,
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
+    ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
   }));
 }
 
