@@ -8,6 +8,7 @@ import { BarraGuardar } from '@/components/configuracion/shell/barra-guardar';
 import type { PropsFormularioCajon } from '@/components/configuracion/shell/cajon-ajuste';
 import { useFormularioEstudio } from '@/components/configuracion/formulario-estudio';
 import { TEXTO_FIRMA_MAX } from '@/lib/firma-acuerdos';
+import { FirmasRecibidas } from '@/components/configuracion/firmas-recibidas';
 
 // «Firma de acuerdos al reservar», el cajón de su fila en Alta de clientes: el estudio escribe SU texto y
 // decide si la alumna firma en cada reserva o una sola vez. Apagado por defecto. El texto lo redacta el
@@ -109,6 +110,7 @@ export function FormFirmaAcuerdos({ showToast, onGuardado }: PropsFormularioCajo
           {sinTexto && <p className="mt-1 text-xs text-destructive">Escribe el texto para poder activarlo.</p>}
         </div>
       </div>
+      <FirmasRecibidas />
       <BarraGuardar
         seccion="altas"
         cambios={hayCambios ? ['Firma de acuerdos'] : []}
