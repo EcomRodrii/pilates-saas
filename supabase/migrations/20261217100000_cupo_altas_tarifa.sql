@@ -57,6 +57,10 @@ create index if not exists idx_tarifa_altas_plazas_reservadas on public.tarifa_a
 
 alter table public.tarifa_altas_plazas enable row level security;
 revoke all on public.tarifa_altas_plazas from anon, authenticated;
+-- Mismo patrón que el resto de tablas internas: sin doble factor suficiente, ni con permisos se ve nada con el JWT.
+drop policy if exists exige_doble_factor on public.tarifa_altas_plazas;
+create policy exige_doble_factor on public.tarifa_altas_plazas as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 
 -- Cuántas plazas están ocupadas ahora. Sin candado: quien decide lo toma antes.
 create or replace function public.tarifa_altas_ocupacion(p_plan_id text, p_studio_id text)

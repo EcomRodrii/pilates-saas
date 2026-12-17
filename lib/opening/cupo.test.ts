@@ -100,9 +100,7 @@ function fakeAdmin(
   };
   const admin = {
     from,
-    rpc: async (fn: string, args: Record<string, unknown>) => {
-      return { data: true, error: null };
-    },
+    rpc: async () => ({ data: true, error: null }),
   } as unknown as SupabaseClient;
   return { admin, liberadas };
 }
