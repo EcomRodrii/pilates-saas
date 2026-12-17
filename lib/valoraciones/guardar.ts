@@ -1,6 +1,7 @@
 import type { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { uid } from '@/lib/utils';
 import { puedeActualizarValoracion } from '@/lib/valoraciones/agregado';
+import { marcarValorada, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 
 // La escritura de una valoración, compartida por las DOS puertas: el deep link
 // del email (`/api/public/valorar`, token firmado) y la app de la alumna
@@ -19,13 +20,24 @@ export async function guardarValoracion(admin: Admin, p: {
   // La clase debe existir y ser de este estudio. La instructora valorada es quien
   // REALMENTE la dio (sesiones.instructor_id — puede ser una sustituta).
   const { data: ses } = await admin
-    .from('sesiones').select('instructor_id, studio_id')
+    .from('sesiones').select('instructor_id, studio_id, tipo_clase_id')
     .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
   if (!ses) return { ok: false, status: 404, error: 'Clase no encontrada' };
   if (!ses.instructor_id) return { ok: false, status: 409, error: 'Esta clase no tiene instructora asignada' };
 
+  // Una valoración por combinación (tipo de clase + profesional): si ya valoró OTRA clase de la misma
+  // combinación, ésta no se guarda (en ningún canal). Reenviar la MISMA clase sigue siendo idempotente.
+  const combinacion = { studioId: p.studioId, socioId: p.socioId, tipoClaseId: ses.tipo_clase_id ?? null, instructorId: ses.instructor_id };
+  const previaCombinacion = await solicitudDeCombinacion(admin, combinacion);
+  if (previaCombinacion?.estado === 'VALORADA' && previaCombinacion.sesionId !== p.sesionId) {
+    // Cambiar la nota de una clase que YA había valorado (histórico con varias de la misma combinación) no es valorar otra.
+    const { data: suya } = await admin.from('valoraciones').select('id').eq('socio_id', p.socioId).eq('sesion_id', p.sesionId).maybeSingle();
+    if (!suya) return { ok: false, status: 409, error: 'Ya valoraste esta clase con este profesional. Solo se valora una vez cada combinación.' };
+  }
+
+  const valoracionId = `val-${uid()}`;
   const { error } = await admin.from('valoraciones').insert({
-    id: `val-${uid()}`,
+    id: valoracionId,
     studio_id: p.studioId,
     instructor_id: ses.instructor_id,
     sesion_id: p.sesionId,
@@ -33,7 +45,17 @@ export async function guardarValoracion(admin: Admin, p: {
     puntuacion: p.puntuacion,
     comentario: p.comentario,
   });
-  if (!error) return { ok: true, actualizada: false };
+  if (!error) {
+    // La combinación pasa a VALORADA con esta valoración: el otro canal (app o correo) deja de pedirla. Si otra
+    // clase de la misma combinación llegó a la vez, el UNIQUE decide y esta se retira.
+    let esMia = true;
+    try { esMia = await marcarValorada(admin, { ...combinacion, sesionId: p.sesionId, valoracionId }); } catch { /* la valoración ya está guardada: no se pierde */ }
+    if (!esMia) {
+      await admin.from('valoraciones').delete().eq('id', valoracionId);
+      return { ok: false, status: 409, error: 'Ya valoraste esta clase con este profesional. Solo se valora una vez cada combinación.' };
+    }
+    return { ok: true, actualizada: false };
+  }
 
   // Ya había valorado esta clase (índice único socio+sesión) → actualiza su
   // nota: reenviar el link o cambiar de opinión no duplica.

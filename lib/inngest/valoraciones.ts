@@ -8,6 +8,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
+import { ajustesDeValoracion, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
+import { reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -136,8 +138,15 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         const { data: sociosRaw } = idsSocias.length
           ? await admin.from('socios').select('id, nombre, apellidos, email, borrado_en, auth_user_id').in('id', idsSocias)
           : { data: [] as { id: string; nombre: string; apellidos: string | null; email: string | null; borrado_en: string | null; auth_user_id: string | null }[] };
-        const lista = destinatariasValoracion(reservasRaw ?? [], sociosRaw ?? []);
-        if (lista.length === 0) return { pedida: false, lista: [], datos: null };
+        const asistentes = destinatariasValoracion(reservasRaw ?? [], sociosRaw ?? []);
+        if (asistentes.length === 0) return { pedida: false, lista: [], datos: null };
+
+        // Los dos canales del estudio, leídos igual que los lee la app. Sin ninguno encendido no se pide NADA ni se
+        // reclama ninguna combinación (si no, se gastaría sin haberla pedido): la clase queda sin marcar.
+        const { data: ajustesFila, error: errAjustes } = await admin.from('studios')
+          .select('pedir_valoracion_por_email, app_pide_valoracion').eq('id', studioId).maybeSingle();
+        const ajustes = ajustesDeValoracion(errAjustes ? null : ajustesFila);
+        if (sinValoraciones(ajustes)) return { pedida: false, lista: [], datos: null };
 
         // Compare-and-set: marca pedida ANTES de enviar. Si otra ejecución llegó
         // antes (0 filas), no reenvía.
@@ -147,6 +156,20 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           .eq('id', c.id).eq('studio_id', studioId).is('valoracion_pedida_en', null)
           .select('id');
         if (!marcada || marcada.length === 0) return { pedida: false, lista: [], datos: null };
+
+        // Una sola vez cada combinación (tipo de clase + profesional) por cliente: la reclama la primera petición, la
+        // haga el correo o la app, y quien ya la tiene pedida, valorada o descartada no recibe nada. Si la app ya la
+        // reclamó DESDE ESTA CLASE (la tarjeta sale al terminar), sigue pendiente y este canal la distribuye.
+        const lista: typeof asistentes = [];
+        for (const a of asistentes) {
+          const combinacion = { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id };
+          const r = await reclamarPeticion(admin, { ...combinacion, sesionId: c.id, estadoReserva: 'ASISTIDA' });
+          if (r.ganada) { lista.push(a); continue; }
+          if (r.motivo !== 'ya-pedida') continue;
+          const previa = await solicitudDeCombinacion(admin, combinacion);
+          if (previa?.estado === 'PENDIENTE' && previa.sesionId === c.id) lista.push(a);
+        }
+        if (lista.length === 0) return { pedida: true, lista: [], datos: null, ajustes };
 
         const [{ data: tipo }, { data: instructora }, estudio] = await Promise.all([
           admin.from('tipos_clase').select('nombre').eq('id', c.tipo_clase_id ?? '').maybeSingle(),
@@ -159,7 +182,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         ]);
 
         return {
-          pedida: true, lista,
+          pedida: true, lista, ajustes,
           datos: {
             claseNombre: tipo?.nombre ?? 'tu clase',
             instructorNombre: instructora?.nombre ?? '',
@@ -172,6 +195,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
       let enviados = 0;
       if (pedida.pedida && pedida.datos) {
         const datos = pedida.datos;
+        const ajustesFila = (pedida as { ajustes?: { pedirPorEmail: boolean; pedirEnApp: boolean } }).ajustes;
         // Aviso in-app/push (motor de notificaciones) para TODA la clase en UN
         // step, antes de los emails: `emitirValorarClase` es best-effort (nunca
         // lanza) y `publish` deduplica por `valorar:<sesión>:<socia>`, así que
@@ -181,6 +205,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         const inapp = await step.run(`valorar-inapp-${c.id}`, async () => {
           const admin = getSupabaseAdmin();
           if (!admin) return { creadas: 0, conAviso: [] as string[] };
+          // El estudio no pide valoraciones dentro de la app: ni bandeja ni push (y entonces el correo sale a todas).
+          if (ajustesFila && !ajustesFila.pedirEnApp) return { creadas: 0, conAviso: [] as string[] };
           let creadas = 0;
           for (const a of pedida.lista) {
             if (!a.conCuenta) continue;
@@ -217,7 +243,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           const { data, error } = await admin.from('studios')
             .select('pedir_valoracion_por_email').eq('id', studioId).maybeSingle();
           // Sin la columna durante un despliegue mixto se mantiene el envío actual.
-          return error ? true : data?.pedir_valoracion_por_email !== false;
+          return error ? true : ajustesDeValoracion(data).pedirPorEmail;
         });
         for (const a of pedida.lista) {
           if (!pedirEmail || !a.email || conAviso.has(a.socio_id)) continue;
