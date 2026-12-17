@@ -113,9 +113,11 @@ test('cada tarjeta es de UNA sección, y ya ninguna se pinta en la de otra', () 
   assert.equal(seccionDeTarjeta('ajuste-instructoras-crean-clases'), 'equipo');
 });
 
-test('«Cómo reservan mis clientes»: las seis reglas con su cajón y el aviso, en ese orden', () => {
+test('«Cómo reservan mis clientes»: solo sus reglas; el aviso vive con los mensajes y amigas con la comunidad', () => {
   const ids = seccionPorId('reservas').tarjetas.map(t => t.id);
-  assert.deepEqual(ids, [...TARJETAS_REGLAS, 'ajuste-avisar-alumnas']);
+  assert.deepEqual(ids, [...TARJETAS_REGLAS]);
+  assert.equal(seccionDeTarjeta('ajuste-avisar-alumnas'), 'comunicacion');
+  assert.equal(seccionDeTarjeta('amigas-en-la-app'), 'motivacion');
   // Las reglas esperan al «Guardar» de su cajón; el aviso se guarda al pulsar.
   for (const id of TARJETAS_REGLAS) assert.equal(tarjetaPorId(id).guardado, 'barra', id);
   assert.equal(tarjetaPorId('ajuste-avisar-alumnas').guardado, 'al-pulsar');
@@ -283,7 +285,7 @@ test('panel nuevo: cada sección está en un grupo y solo en uno, y las otras pa
   assert.deepEqual([...enGrupos].sort(), SECCIONES.map(s => s.id).sort());
   assert.equal(new Set(enGrupos).size, enGrupos.length);
   assert.deepEqual(GRUPOS_PANEL_NUEVO.flatMap(g => g.externas ?? []).sort(), GRUPOS.flatMap(g => g.externas ?? []).sort());
-  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['tu-cuenta']);
+  assert.deepEqual(GRUPOS_PANEL_NUEVO.filter(g => g.externas?.length).map(g => g.id), ['reservas-y-cobros', 'tu-cuenta']);
   for (const g of GRUPOS_PANEL_NUEVO) {
     assert.ok(g.frase.length > 0 && g.frase.length <= 80, `${g.id}: una frase corta de qué hay dentro`);
     assert.ok(g.frase.endsWith('.'), g.id);

@@ -160,7 +160,7 @@ test('tabla: cada enlace llega a su sección y a su tarjeta', () => {
     ['/configuracion?tab=salud', { tab: 'altas', ancla: 'cuestionario-de-salud' }],
     ['/configuracion?tab=cuestionario', { tab: 'altas', ancla: 'cuestionario-de-salud' }],
     // Las anclas de hoy mandan, venga el `tab=` que venga.
-    ['/configuracion?tab=estudio&sub=reservas#ajuste-avisar-alumnas', { tab: 'reservas', ancla: 'ajuste-avisar-alumnas' }],
+    ['/configuracion?tab=estudio&sub=reservas#ajuste-avisar-alumnas', { tab: 'comunicacion', ancla: 'ajuste-avisar-alumnas' }],
     ['/configuracion?tab=cobros#datos-fiscales', { tab: 'cobros', ancla: 'datos-fiscales' }],
     ['/configuracion?tab=estudio#datos-fiscales', { tab: 'cobros', ancla: 'datos-fiscales' }],
     // Las dos que vivían dentro de las reglas de reserva, ya en su sección: sus
