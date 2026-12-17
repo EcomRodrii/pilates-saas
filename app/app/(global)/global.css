@@ -312,3 +312,16 @@
 .gl main[data-sub] .gl-datos .gl-boton { position: sticky; bottom: calc(max(env(safe-area-inset-bottom), 10px) + 62px); }
 .gl .gl-logos--feed { margin: 14px -20px 0; padding: 0 20px; }
 .gl main[data-pantalla='feed'] h2 { margin: 24px 0 10px; font-size: 18px; font-weight: 500; }
+
+/* Hoja «Selecciona un estudio» (selector de negocio de la referencia). */
+.gl .gl-cabeza button { font: inherit; font-size: 15px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
+.gl-hoja-fondo { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.4); display: flex; align-items: flex-end; }
+.gl-hoja { width: 100%; max-height: 88dvh; overflow: auto; background: #fff; border-radius: 20px 20px 0 0; padding: 8px 16px calc(env(safe-area-inset-bottom) + 16px); animation: gl-hoja-sube .25s ease-out; }
+@keyframes gl-hoja-sube { from { transform: translateY(100%); } to { transform: none; } }
+.gl-hoja__asa { display: block; width: 40px; height: 4px; border-radius: 2px; background: #d4d4d8; margin: 0 auto 8px; }
+.gl-hoja__cab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; }
+.gl-hoja__cab h2 { margin: 0; font-size: 16px; font-weight: 500; }
+.gl-hoja__x { position: absolute; left: 0; top: 0; width: 44px; height: 44px; border-radius: 22px; border: 0; background: #f4f4f5; display: grid; place-items: center; cursor: pointer; }
+.gl-hoja__lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.gl-hoja__lista a { display: flex; align-items: center; gap: 12px; min-height: 44px; color: inherit; text-decoration: none; font-size: 16px; border-bottom: 1px solid #f0f0f2; }
+.gl-hoja__mas { display: block; text-align: center; padding: 14px 0 4px; color: var(--accent); text-decoration: none; font-size: 15px; }

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SESION_ID, SLUG, sembrarSociaCompleta } from './socia-completa';
-import { tokenDeSesion } from './enlace-de-correo';
+import { SESION_ID, SLUG } from './socia-completa';
+import { montarReferencia, json } from './referencia-datos';
 
 // Capturas de la app de la clienta al tamaño EXACTO de la referencia (iPhone 16 Pro: 402×874 pt a 3× = 1206×2622),
 // para ponerlas al lado de los fotogramas del vídeo. Solo corren con CAPTURAS=<carpeta>; sin ella no hacen nada
@@ -16,51 +16,15 @@ test.use({
 });
 test.describe.configure({ timeout: 180_000 });
 
-const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS' };
-const json = (body: unknown, status = 200) => ({ status, contentType: 'application/json', headers: CORS, body: JSON.stringify(body) });
-const USUARIO = { id: 'auth-lucia', email: 'lucia@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: { datos_app: true }, created_at: '2026-01-01T00:00:00Z' };
-const icono = (n: string, c: string) => `/icono-estudio?inicial=${n}&color=${encodeURIComponent(c)}&size=192`;
-const estudio = (slug: string, nombre: string, color: string) => ({ slug, nombre, como: 'alumna', ciudad: 'Madrid', color, icono: icono(nombre[0], color) });
-const enDias = (d: number) => { const t = new Date(Date.now() + d * 86_400_000); t.setUTCHours(17, 0, 0, 0); return t.toISOString(); };
-
-const MIS_ESTUDIOS = {
-  nombre: 'Lucía',
-  estudios: [estudio(SLUG, 'Tentare', '#3d4a36'), estudio('nucleo-reformer', 'Núcleo', '#7a4b3a'), estudio('alba-pilates', 'Alba', '#2f3f55')],
-  propias: [],
-  proximas: [],
-};
-
 /** Las zonas seguras del iPhone 16 Pro (barra de estado 59 pt, indicador de inicio 34 pt), que un navegador no tiene. */
 async function comoIphone(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, bottom: 34, left: 0, right: 0 } });
 }
 
-async function montar(page: Page, opciones: Parameters<typeof sembrarSociaCompleta>[1] = {}) {
+async function montar(page: Page, opciones: Parameters<typeof montarReferencia>[1] = {}) {
   await comoIphone(page);
-  const andamiaje = await sembrarSociaCompleta(page, {
-    recibos: 3, conTarjeta: true, conversaciones: 2, posts: 3, conTienda: true, relojMadrid: true,
-    avisos: [
-      { id: 'a1', title: 'Plaza confirmada', body: 'Reformer, miércoles a las 10:00.', category: 'reservas', eventType: 'reserva.confirmada' },
-      { id: 'a2', title: 'Recibo pendiente', body: 'Mensual ilimitado, 89 €.', category: 'pagos', eventType: 'pago.pendiente', leido: true },
-    ],
-    ...opciones,
-  });
-  await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
-  await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(USUARIO)));
-  await page.addInitScript(([token, usuario]) => {
-    localStorage.setItem('sb-portal-auth', JSON.stringify({
-      access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999, user: usuario,
-    }));
-  }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
-  await page.route('**/api/app/mis-estudios*', (r) => r.fulfill(json(MIS_ESTUDIOS)));
-  await page.route('**/api/app/mis-fichas*', (r) => r.fulfill(json({ fichas: [] })));
-  await page.route('**/api/public/regalo/mis-tarjetas*', (r) => r.fulfill(json({ tarjetas: [] })));
-  await page.route('**/api/public/regalo/info*', (r) => r.fulfill(json({
-    nombreEstudio: 'Tentare', aLaVenta: true, importesEur: [25, 50, 75, 100], permiteImporteLibre: true,
-    importeMinEur: 20, importeMaxEur: 500, caducidadMeses: 12, terminos: null,
-  })));
-  return andamiaje;
+  return montarReferencia(page, opciones);
 }
 
 // [nombre de la captura, ruta]. El nombre es el de la pantalla en la tabla de comparación del PR.
@@ -82,6 +46,12 @@ const PANTALLAS: Array<[string, string]> = [
   ['e09-hilo', `/portal/${SLUG}/mensajes/conv-0`],
   ['e10-pagos', `/portal/${SLUG}/pagos`],
   ['e11-perfil', `/portal/${SLUG}/perfil`],
+  ['g08-amigas', `/portal/${SLUG}/amigas`],
+  ['g09-mis-bonos', `/portal/${SLUG}/bonos`],
+  ['g10-metodos-pago', `/portal/${SLUG}/perfil/pago`],
+  ['g11-asistencia', '/soporte'],
+  ['e15-mis-reservas', `/portal/${SLUG}/mis-reservas`],
+  ['e16-ayuda', `/portal/${SLUG}/ayuda`],
 ];
 
 for (const [nombre, ruta] of PANTALLAS) {
@@ -122,4 +92,35 @@ test('referencia · e13-hoja-reserva (la reserva de una clase, sin cobro)', asyn
   // La hoja entra con una animación CSS: corre en tiempo real, no con el reloj falso.
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${process.env.CAPTURAS}/e13-hoja-reserva.png` });
+});
+
+/** Un estado que se alcanza tocando algo: abre la ruta, pulsa, espera la animación REAL y captura. */
+async function conToque(page: Page, nombre: string, ruta: string, tocar: (p: Page) => Promise<void>) {
+  await montar(page);
+  await page.route(/js\.stripe\.com/, (r) => r.abort());
+  await page.goto(ruta);
+  await page.waitForLoadState('networkidle').catch(() => {});
+  await page.clock.runFor(1500);
+  await tocar(page);
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png` });
+}
+
+test('referencia · g07-hoja-estudios (selector de estudio)', async ({ page }) => {
+  await conToque(page, 'g07-hoja-estudios', '/app/inicio', (p) => p.getByRole('button', { name: 'Ver todo' }).click());
+});
+test('referencia · e17-hoja-filtros (Clases)', async ({ page }) => {
+  await conToque(page, 'e17-hoja-filtros', `/portal/${SLUG}/reservar`, (p) => p.getByTestId('abrir-filtros').click());
+});
+test('referencia · g12-busqueda-estudio', async ({ page }) => {
+  await conToque(page, 'g12-busqueda-estudio', `/portal/${SLUG}`, async (p) => {
+    await p.getByText(/Buscar en/).first().click();
+    await p.keyboard.type('Ref');
+  });
+});
+test('referencia · g13-feed-detalle', async ({ page }) => {
+  await conToque(page, 'g13-feed-detalle', `/portal/${SLUG}/comunidad`, async (p) => { await p.locator('article').first().click().catch(() => {}); });
+});
+test('referencia · e18-regalo-importes', async ({ page }) => {
+  await conToque(page, 'e18-regalo-importes', `/portal/${SLUG}/regalo`, async () => {});
 });

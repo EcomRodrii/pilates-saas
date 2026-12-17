@@ -34,6 +34,18 @@ export default function RegaloPage() {
   const [tarjetas, setTarjetas] = useState<Tarjeta[] | null>(null);
   const [fallo, setFallo] = useState(false);
   const [nuevaId, setNuevaId] = useState<string | null>(null);
+  // Lo que el estudio vende (los mismos importes que la compra pública). Si no vende tarjetas, no se enseña nada.
+  const [venta, setVenta] = useState<{ importesEur: number[]; permiteImporteLibre: boolean } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/public/regalo/info?slug=${encodeURIComponent(estudio.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { aLaVenta?: boolean; importesEur?: number[]; permiteImporteLibre?: boolean } | null) => {
+        if (vivo && j?.aLaVenta) setVenta({ importesEur: j.importesEur ?? [], permiteImporteLibre: !!j.permiteImporteLibre });
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [estudio.slug]);
 
   const cargar = useCallback(async (): Promise<Tarjeta[] | null> => {
     try {
@@ -152,6 +164,31 @@ export default function RegaloPage() {
                 </article>
               );
             })}
+          </section>
+        )}
+
+        {venta && (venta.importesEur.length > 0 || venta.permiteImporteLibre) && (
+          <section aria-labelledby="rg-comprar" className="card" style={{ padding: 'var(--s-4)' }} data-testid="regalo-comprar">
+            <p id="rg-comprar" className="t-card-title">Comprar una tarjeta regalo</p>
+            <p className="t-small t-dim" style={{ margin: '2px 0 var(--s-2)' }}>Se paga en la página segura de {estudio.nombre}; la tarjeta llega por correo.</p>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {venta.importesEur.map((v) => (
+                <li key={v}>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              ))}
+              {venta.permiteImporteLibre && (
+                <li>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              )}
+            </ul>
           </section>
         )}
 

@@ -308,3 +308,6 @@
 .student-app .pie-horario__fecha { font-weight: 500; font-size: 14px; }
 .student-app .pie-horario__n { font-size: 12px; color: var(--muted-foreground); }
 .student-app .pie-horario__filtrar { top: 50%; transform: translateY(-50%); margin-top: -6px; }
+
+/* Tienda: las pestañas de familia van pegadas a la barra de pestañas, como en la referencia (14 pt menos). */
+.student-app[data-capa='nueva'] .chips-tienda { margin-top: -14px; }
