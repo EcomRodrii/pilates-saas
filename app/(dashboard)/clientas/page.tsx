@@ -1289,7 +1289,8 @@ export default function Socios() {
   const planesFiltrables = planesTarifa.filter(
     (p) => p.activo || [...planesVivosPorSocio.values()].some((set) => set.has(p.id)),
   );
-  const panelAbierto = ancho && vista === 'clientas' && abierta !== null && socios.some((s) => s.id === abierta);
+  // En el panel nuevo la ficha es página completa: sin lista al lado.
+  const panelAbierto = !panelNuevo && ancho && vista === 'clientas' && abierta !== null && socios.some((s) => s.id === abierta);
   const nInteresadas = (conteos?.DE_PRUEBA ?? 0) + (conteos?.INTERESADA ?? 0) + consultasNuevas.length;
   const hoyTxt = hoyISO ?? '';
 
@@ -1358,7 +1359,7 @@ export default function Socios() {
     // ⌘/Ctrl/Mayús-clic: lo hace el propio enlace (pestaña o ventana nueva).
     if (e && (e.metaKey || e.ctrlKey || e.shiftKey)) return;
     e?.preventDefault();
-    if (ancho) { setAbierta(id); return; }
+    if (ancho && !panelNuevo) { setAbierta(id); return; }
     router.push(`/clientas/${id}`);
   }
 
