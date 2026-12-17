@@ -166,7 +166,7 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
         const res = resultado?.plazaClave === clave(plaza) ? resultado : null;
         const siguiente = plaza.proximas[0];
         const cobertura = hoy ? fraseCobertura(coberturaPlazaFija(
-          fechasDeLaPlaza(plaza, calendario.sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora))),
+          fechasDeLaPlaza({ ...plaza, tipoClaseId: calendario.plazas.find((p) => p.diaSemana === plaza.diaSemana && p.hora.slice(0, 5) === plaza.hora && p.salaId === plaza.salaId)?.tipoClaseId ?? null }, calendario.sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora))),
           plaza.vigenciaHasta,
         ), plaza.vigenciaHasta, fechaCorta) : null;
         return (
