@@ -18,25 +18,28 @@ import { useStudio } from '@/lib/studio-context';
 import { paymentsActivo } from '@/lib/payments/estudios';
 import { esClicNormal } from './contexto';
 
-// El menú del marco a sangre, calcado al de Configuración de Shopify: una sola lista, en su orden y con sus nombres
-// donde hay equivalente (16-dic-2026, fundador). Lo que aquí no se nombre sale detrás, antes de «Políticas».
-const MENU_SHOPIFY: readonly { id: SeccionId | 'pagos'; nombre: string }[] = [
-  { id: 'estudio', nombre: 'General' },
-  { id: 'plan', nombre: 'Plan' },
-  { id: 'cobros', nombre: 'Facturación' },
-  { id: 'equipo', nombre: 'Usuarios' },
-  { id: 'pagos', nombre: 'Pagos' },
-  { id: 'reservas', nombre: 'Reservas' },
-  { id: 'altas', nombre: 'Cuentas de cliente' },
-  { id: 'clases', nombre: 'Clases y citas' },
-  { id: 'conexiones', nombre: 'Apps' },
-  { id: 'web', nombre: 'App y web' },
-  { id: 'marca', nombre: 'Marca' },
-  { id: 'avisos', nombre: 'Notificaciones' },
-  { id: 'comunicacion', nombre: 'Comunicación' },
-  { id: 'motivacion', nombre: 'Motivación' },
-  { id: 'datos', nombre: 'Privacidad y datos' },
-  { id: 'panel', nombre: 'Panel' },
+// El menú del marco a sangre: con el aspecto del de Shopify, pero por grupos y con nombres que dicen qué hay
+// dentro (17-dic-2026, fundador: «hay cosas mezcladas y es un poco lío»).
+type EntradaMenu = { id: SeccionId | FilaExternaId | 'pagos'; nombre: string };
+const MENU: readonly { titulo: string; filas: readonly EntradaMenu[] }[] = [
+  { titulo: 'Tu estudio', filas: [
+    { id: 'estudio', nombre: 'Mi estudio' }, { id: 'clases', nombre: 'Clases y citas' }, { id: 'equipo', nombre: 'Equipo' },
+  ] },
+  { titulo: 'Reservas y cobros', filas: [
+    { id: 'reservas', nombre: 'Reservas' }, { id: 'cobros', nombre: 'Cobros y facturas' }, { id: 'pagos', nombre: 'Tentare Payments' }, { id: 'politicas', nombre: 'Políticas' },
+  ] },
+  { titulo: 'Tus clientes', filas: [
+    { id: 'altas', nombre: 'Altas y fichas' }, { id: 'comunicacion', nombre: 'Mensajes y avisos' }, { id: 'motivacion', nombre: 'Comunidad y retos' },
+  ] },
+  { titulo: 'Tu app y tu web', filas: [
+    { id: 'marca', nombre: 'Marca' }, { id: 'web', nombre: 'App y web' },
+  ] },
+  { titulo: 'Conectar y proteger', filas: [
+    { id: 'conexiones', nombre: 'Integraciones' }, { id: 'datos', nombre: 'Datos y seguridad' },
+  ] },
+  { titulo: 'Tu cuenta', filas: [
+    { id: 'plan', nombre: 'Plan de Tentare' }, { id: 'avisos', nombre: 'Mis avisos' }, { id: 'panel', nombre: 'Mi panel' }, { id: 'mi-cuenta', nombre: 'Mi cuenta' },
+  ] },
 ];
 
 // La columna de secciones, a partir de 768 px: el inicio de Configuración y
@@ -135,15 +138,23 @@ export function ListaSecciones({
     );
     return (
       <nav aria-label="Secciones de Configuración">
-        <ul>
-          {MENU_SHOPIFY.map(({ id, nombre }) => {
+        {MENU.map(grupo => {
+          const filas = grupo.filas.map(({ id, nombre }) => {
             if (id === 'pagos') return externas.includes('politicas') && paymentsActivo(studio?.id)
               ? enlace('/configuracion/payments', nombre, Wallet, ruta === '/configuracion/payments') : null;
-            const s = secciones.find(x => x.id === id);
-            return s ? enlace(hrefDeSeccion(id), miWebNueva && (id === 'web' || id === 'marca') ? nombreCortoDe(id, NOMBRE_CORTO[id], miWebNueva) : nombre, ICONOS_SECCION[id], activa === id, elegir(id), `rail-seccion-${id}`) : null;
-          })}
-          {[...externas].sort((a, b) => Number(a === 'politicas') - Number(b === 'politicas')).map(id => enlace(FILAS_EXTERNAS[id].href, FILAS_EXTERNAS[id].titulo, ICONOS_EXTERNAS[id], ruta === FILAS_EXTERNAS[id].href))}
-        </ul>
+            if (id === 'politicas' || id === 'mi-cuenta') return externas.includes(id)
+              ? enlace(FILAS_EXTERNAS[id].href, nombre, ICONOS_EXTERNAS[id], ruta === FILAS_EXTERNAS[id].href) : null;
+            const sec = secciones.find(x => x.id === id);
+            return sec ? enlace(hrefDeSeccion(id), miWebNueva && (id === 'web' || id === 'marca') ? nombreCortoDe(id, NOMBRE_CORTO[id], miWebNueva) : nombre, ICONOS_SECCION[id], activa === id, elegir(id), `rail-seccion-${id}`) : null;
+          }).filter(Boolean);
+          if (filas.length === 0) return null;
+          return (
+            <div key={grupo.titulo}>
+              <p className="px-3 pb-1 pt-4 text-[12px] font-medium text-white/50">{grupo.titulo}</p>
+              <ul aria-label={grupo.titulo}>{filas}</ul>
+            </div>
+          );
+        })}
       </nav>
     );
   }

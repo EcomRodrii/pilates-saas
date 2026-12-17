@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Bot, MessageCircle, Mail, Star, Users } from 'lucide-react';
+import { BellRing, Bot, MessageCircle, Mail, Star } from 'lucide-react';
+import { setAvisarAlumnas } from '@/lib/api-client';
 import { useStudio } from '@/lib/studio-context';
 import { resumenHerramienta } from '@/lib/configuracion/resumenes';
 import { FILAS_A_OTRA_PANTALLA, seccionPorId, tarjetaPorId } from '@/lib/configuracion/secciones';
@@ -11,7 +12,6 @@ import { FilaHerramienta } from '@/components/configuracion/shell/fila-herramien
 import { dbListTextosAviso } from '@/lib/notifications/textos-estudio-db';
 import { FormRemitente, useRemitente } from '@/components/configuracion/canales-comunicacion';
 import { FormResenasConPremio, useResenas } from '@/components/configuracion/resenas-con-premio';
-import { useAmigasDelEstudio } from '@/components/configuracion/use-amigas-estudio';
 
 // Cómo me comunico: los correos que salen solos y con qué nombre salen, en filas
 // con su valor de hoy (15-sep, v2). WhatsApp se conecta en Integraciones
@@ -25,7 +25,7 @@ import { useAmigasDelEstudio } from '@/components/configuracion/use-amigas-estud
 const CAJONES = ['integracion-resend', 'resenas-y-premio'] as const;
 
 export function SeccionComunicacion({ showToast }: { showToast: (m: string) => void }) {
-  const { studio, updateStudio, plantillasEmail, plantillasEmailCargadas, dataLoaded } = useStudio();
+  const { studio, updateStudio, reflejarStudioGuardado, plantillasEmail, plantillasEmailCargadas, dataLoaded } = useStudio();
   // Sin leerlos, la fila no dice cuántos textos son suyos: `null`, no «0».
   const [textosPropios, setTextosPropios] = useState<number | null>(null);
   const studioId = studio?.id;
@@ -54,7 +54,14 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
     showToast(texto);
   }
 
-  const { amigas, cambiarAmigas } = useAmigasDelEstudio();
+  // Por su único escritor (`/api/sustituciones`, el mismo que usa Sustituciones).
+  async function cambiarAvisar(v: boolean): Promise<string | null> {
+    const r = await setAvisarAlumnas(v);
+    if ('error' in r) return r.error;
+    reflejarStudioGuardado({ avisarAlumnas: v });
+    showToast(v ? 'Tus clientes recibirán el aviso' : 'Aviso a los clientes desactivado');
+    return null;
+  }
   const filaCorreos = {
     id: 'correos-automaticos' as const,
     valor: resumenHerramienta('correos-automaticos', { correos: plantillasEmailCargadas ? plantillasEmail : null }),
@@ -84,11 +91,13 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
         <FilaAjuste id="resenas-y-premio" icono={Star} valor={resenas.valor} onAbrir={abrir} />
       </GrupoFilas>
 
-      <GrupoFilas titulo="Entre ellas">
-        <FilaInterruptor id="amigas-en-la-app" icono={Users} on={amigas} onCambiar={cambiarAmigas} />
-      </GrupoFilas>
-
       <GrupoFilas titulo="Sus avisos">
+        <FilaInterruptor
+          id="ajuste-avisar-alumnas"
+          icono={BellRing}
+          on={dataLoaded ? (studio?.avisarAlumnas ?? null) : null}
+          onCambiar={cambiarAvisar}
+        />
         <FilaHerramienta
           id="avisos-del-movil"
           valor={resumenHerramienta('avisos-del-movil', {

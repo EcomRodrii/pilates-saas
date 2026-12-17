@@ -99,7 +99,7 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
           titulo={tarjetaPorId('ajuste-avisar-alumnas').titulo}
           valor={resumenAvisarAlumnas(cargado?.avisarAlumnas)}
           descripcion="Si avisa a sus clientes cuando su clase cambia por una baja"
-          seccion="reservas"
+          seccion="comunicacion"
           ancla="ajuste-avisar-alumnas"
         />
       </GrupoFilas>

@@ -150,7 +150,6 @@ export const SECCIONES = [
       { id: 'si-se-queda-sin-cuota', titulo: 'Si se queda sin cuota', frase: 'Qué pasa con su clase fija cuando su cuota se cancela, se pausa o no se renueva.', guardado: 'barra', palabras: ['clase fija', 'clases fijas', 'plaza fija', 'cuota', 'baja', 'impago', 'pausa'] },
       { id: 'plaza-fija-desde-la-app', titulo: 'Peticiones desde su app', frase: 'Si tus clientes pueden pedir una clase fija o una pausa desde su app, y si las apruebas tú o se dan solas.', guardado: 'barra', palabras: ['clase fija', 'plaza fija', 'pausa', 'app', 'autoservicio', 'pedir', 'aprobación automática', 'aprobar'] },
       { id: 'si-pausa-su-plaza-fija', titulo: 'Si pausa su clase fija', frase: 'Si durante una pausa su sitio queda libre para otro cliente, y qué pasa al terminar.', guardado: 'barra', palabras: ['clase fija', 'plaza fija', 'pausa', 'vacaciones', 'sitio', 'volver'] },
-      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de instructora, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructora'] },
     ],
   },
   {
@@ -200,8 +199,8 @@ export const SECCIONES = [
       { id: 'avisos-del-movil', titulo: 'Avisos en el móvil', frase: 'Cuándo le llega a cada cliente el recordatorio de su clase y qué dicen los avisos de su móvil, con tus palabras.', guardado: 'catalogo', herramienta: 'avisos-del-movil', palabras: ['push', 'notificaciones', 'antelación', 'recordatorio de clase', 'textos'] },
       { id: 'pedir-valoraciones-email', titulo: 'Pedir valoración por email', frase: 'Envía un correo después de cada clase asistida. Los avisos dentro de la app siguen activos.', guardado: 'al-pulsar', palabras: ['emails de valoración', 'desactivar valoración', 'encuesta de clase'] },
       { id: 'resenas-y-premio', titulo: 'Reseñas y premio', frase: 'El enlace de tu página de reseñas y, si quieres, un descuento para quien valora una clase.', guardado: 'barra', palabras: ['reseñas', 'reseña', 'opiniones', 'google', 'valoración', 'valorar', 'premio', 'descuento', 'enlace de reseñas'] },
-      { id: 'amigas-en-la-app', titulo: 'Amigas en la app', frase: 'Pueden hacerse amigas, ver quién va y avisarse de una clase. Apágalo si tienes menores o no lo quieres.', guardado: 'al-pulsar', palabras: ['amigas', 'compañeras', 'quién va', 'en línea', 'privacidad', 'menores'] },
       { id: 'integracion-resend', titulo: 'Nombre y respuesta de tus correos', frase: 'El nombre que ven tus clientes como remitente y la dirección donde llegan sus respuestas.', guardado: 'catalogo', palabras: ['remitente', 'emails'] },
+      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de instructora, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructora'] },
     ],
   },
   {
@@ -224,6 +223,7 @@ export const SECCIONES = [
       { id: 'niveles', titulo: 'Niveles', frase: 'El nivel sube con los créditos ganados en total; canjear nunca lo hace bajar.', guardado: 'catalogo' },
       { id: 'retos', titulo: 'Retos', frase: 'Objetivos con fecha de inicio y fin: solo cuenta lo que pasa dentro de ese periodo.', guardado: 'catalogo', palabras: ['desafíos'] },
       { id: 'canjes', titulo: 'Canjes', frase: 'Las recompensas que han pedido tus clientes: las que faltan por entregar y su historial.', guardado: 'accion', herramienta: 'canjes', palabras: ['entregar', 'pedidos'] },
+      { id: 'amigas-en-la-app', titulo: 'Amigas en la app', frase: 'Pueden hacerse amigas, ver quién va y avisarse de una clase. Apágalo si tienes menores o no lo quieres.', guardado: 'al-pulsar', palabras: ['amigas', 'compañeras', 'quién va', 'en línea', 'privacidad', 'menores'] },
     ],
   },
   // «Marca» salió de «Mi app y mi web» el 15-sep (v2): el logo estaba en una
@@ -489,11 +489,11 @@ export interface GrupoPanelNuevo extends GrupoConfiguracion {
 
 export const GRUPOS_PANEL_NUEVO: readonly GrupoPanelNuevo[] = [
   { id: 'tu-estudio', titulo: 'Tu estudio', frase: 'Datos, horario, salas, tipos de clase y tu equipo.', secciones: ['estudio', 'clases', 'equipo'] },
-  { id: 'reservas-y-cobros', titulo: 'Reservas y cobros', frase: 'Las reglas para reservar y cancelar, y cómo cobras y facturas.', secciones: ['reservas', 'cobros'] },
+  { id: 'reservas-y-cobros', titulo: 'Reservas y cobros', frase: 'Las reglas para reservar y cancelar, y cómo cobras y facturas.', secciones: ['reservas', 'cobros'], externas: ['politicas'] },
   { id: 'tus-alumnas', titulo: 'Tus clientes', frase: 'Cómo se dan de alta, qué les llega y lo que las anima a volver.', secciones: ['altas', 'comunicacion', 'motivacion'] },
   { id: 'tu-app-y-tu-web', titulo: 'Tu app y tu web', frase: 'Tu logo, cómo se ve tu app y dónde te encuentran.', secciones: ['marca', 'web'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', frase: 'Todo lo que conectas con otras herramientas, tus datos y la seguridad.', secciones: ['conexiones', 'datos'] },
-  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['politicas', 'mi-cuenta'] },
+  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['mi-cuenta'] },
 ];
 
 /**

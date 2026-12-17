@@ -258,7 +258,7 @@ test('Sustituciones, propietaria: el mismo ajuste y el enlace a Configuración',
   const toggle = interruptorAvisar(page);
   await expect(toggle).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
   const enlace = page.getByRole('link', { name: 'Qué más pasa cuando una clase cambia' });
-  await expect(enlace).toHaveAttribute('href', '/configuracion?tab=reservas#ajuste-avisar-alumnas');
+  await expect(enlace).toHaveAttribute('href', '/configuracion?tab=comunicacion#ajuste-avisar-alumnas');
 
   await enlace.click();
   await expect(avisosEnConfiguracion(page)).toBeFocused({ timeout: 30_000 });

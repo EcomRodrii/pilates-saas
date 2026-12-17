@@ -84,7 +84,7 @@ for (const vista of VISTAS) {
       await expect(valor(page, 'fila-sustituciones')).toHaveText('Asistido: tú apruebas con un toque');
       await expect(page.locator('#fila-sustituciones')).toHaveAttribute('href', '/sustituciones');
       await expect(valor(page, 'fila-a-avisar-alumnas')).toHaveText('Les avisa por email y en su app');
-      await expect(page.locator('#fila-a-avisar-alumnas')).toHaveAttribute('href', '/configuracion?tab=reservas#ajuste-avisar-alumnas');
+      await expect(page.locator('#fila-a-avisar-alumnas')).toHaveAttribute('href', '/configuracion?tab=comunicacion#ajuste-avisar-alumnas');
 
       expect(lecturasTarifas.length, 'se piden las tarifas').toBeGreaterThan(0);
       await expect(valor(page, 'fila-liquidaciones')).toHaveText('1 de 1 instructora con tarifa por hora');
