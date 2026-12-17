@@ -290,3 +290,25 @@
 /* Un solo botón principal en toda la app: el mismo que `.btn` de la app del estudio (44 px, radio 8, 600). */
 .gl .gl-boton, .gl .gl-alta__pie .gl-boton, .gl .gl-pie-elegir .gl-continuar .gl-boton, .gl .gl-ubicacion .gl-boton { height: 44px; min-height: 44px; border-radius: 8px; font-size: 16px; font-weight: 600; box-shadow: none; }
 .gl .gl-ubicacion .gl-boton:not(.gl-claro) { bottom: calc(70px + env(safe-area-inset-bottom)); }
+
+/* Medidas del vídeo de referencia (17-dic-2026), a 402×874 pt con las zonas seguras del iPhone 16 Pro. */
+.gl main[data-pantalla='bandeja'] h1, .gl main[data-pantalla='feed'] h1 { margin: 2px 0 5px; font-size: 18px; font-weight: 500; letter-spacing: 0; }
+.gl main[data-pantalla='bandeja'] .gl-buscar { margin: 0 0 6px; border-radius: 8px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar svg { color: var(--accent); }
+.gl main[data-pantalla='bandeja'] .gl-fila { min-height: 64px; padding: 10px 0; }
+.gl .gl-grupo .gl-fila { min-height: 45px; padding: 0; }
+.gl .gl-ficha { gap: 8px; }
+.gl .gl-logos { gap: 15px; }
+.gl .gl-logos a { width: 66px; font-size: 12px; }
+.gl .gl-barra { padding-top: 6px; }
+
+/* Pantallas de segundo nivel y Feed, como la referencia. */
+.gl main[data-sub] { padding-top: calc(max(env(safe-area-inset-top), 14px) + 14.5px); }
+.gl .gl-cab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 18px; }
+.gl .gl-cab h1 { margin: 0; font-size: 16px; font-weight: 500; letter-spacing: 0; }
+.gl .gl-cab a { position: absolute; left: -4px; top: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--card); box-shadow: 0 2px 10px rgba(0, 0, 0, .08); color: var(--g-ink); }
+.gl main[data-sub] .gl-datos .gl-dato { font-size: 14px; }
+.gl main[data-sub] .gl-datos .gl-dato input { height: 44px; border-radius: 8px; }
+.gl main[data-sub] .gl-datos .gl-boton { position: sticky; bottom: calc(max(env(safe-area-inset-bottom), 10px) + 62px); }
+.gl .gl-logos--feed { margin: 14px -20px 0; padding: 0 20px; }
+.gl main[data-pantalla='feed'] h2 { margin: 24px 0 10px; font-size: 18px; font-weight: 500; }

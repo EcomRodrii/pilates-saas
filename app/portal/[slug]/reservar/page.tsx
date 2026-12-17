@@ -349,7 +349,8 @@ export default function HorarioPage() {
 
       {nueva && (
         <div className="pie-horario">
-          <span>{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
+          <span className="pie-horario__fecha">{new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+          <span className="pie-horario__n">{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
           <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
             <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}
           </button>

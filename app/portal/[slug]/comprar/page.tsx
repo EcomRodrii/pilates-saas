@@ -194,7 +194,11 @@ function Comprar() {
 
         {data && productos.length > 0 && familias.filter((f) => !nueva || !soloFamilia || f.familia === soloFamilia).map(({ familia, items }) => (
           <section key={familia}>
-            <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+            {/* En «Todo», cada familia con varias tarjetas va en fila deslizable y con «Ver todo», como en la referencia. */}
+            <div className={nueva ? 'cabeza-familia' : undefined}>
+              <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+              {nueva && !soloFamilia && items.length > 1 && <button type="button" onClick={() => setSoloFamilia(familia)}>Ver todo</button>}
+            </div>
             {/* El aviso va DENTRO de la sección y antes de las tarjetas, no en
                 un pie: tiene que leerse antes de que a nadie le apetezca buscar
                 el botón de pagar, porque no hay ninguno. Estos artículos no
@@ -206,7 +210,7 @@ function Comprar() {
                 {AVISO_PRODUCTOS}
               </p>
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div className={nueva && !soloFamilia && items.length > 1 ? 'carrusel-tienda' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {items.map((p, i) => (
                 <TarjetaProducto
                   key={p.id}

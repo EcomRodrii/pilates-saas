@@ -49,13 +49,13 @@ function Contenido({ cuenta }: { cuenta: CuentaGlobal }) {
           <div className="gl-logos">
             {estudios.map((e) => (
               <Link key={e.slug} href={rutaDeEntrada(e)} data-estudio={e.slug} onClick={() => recordar(e.slug)}>
-                <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={56} radio={12} />
+                <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={64} radio={32} />
                 <span>{e.nombre}</span>
               </Link>
             ))}
             {guardados.map((g) => (
               <Link key={g.slug} href={`/portal/${encodeURIComponent(g.slug)}`} data-guardado={g.slug} onClick={() => recordar(g.slug)}>
-                <AvatarEstudio icono={g.icono ?? ''} nombre={g.nombre} color={g.color} lado={56} radio={12} />
+                <AvatarEstudio icono={g.icono ?? ''} nombre={g.nombre} color={g.color} lado={64} radio={32} />
                 <span>{g.nombre}</span>
               </Link>
             ))}

@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { House, CircleUser, MessageCircle, Newspaper } from 'lucide-react';
+import { ChevronLeft, House, CircleUser, MessageCircle, Newspaper } from 'lucide-react';
 
 /** Cada pantalla de la capa global: título, contenido y la barra. Los estados de carga y error, aquí. */
-export function Marco({ titulo, activa, ocultarTitulo, estado, reintentar, conFoto, children }: {
+export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintentar, conFoto, children }: {
+  /** Pantalla de segundo nivel: botón redondo para volver y título centrado, como en la referencia. */
+  volver?: string;
   /** La pantalla empieza con una foto a sangre. */
   conFoto?: boolean;
   /** Sin título, la pantalla pone su propia cabecera. */
@@ -15,8 +17,13 @@ export function Marco({ titulo, activa, ocultarTitulo, estado, reintentar, conFo
     { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
   ];
   return (
-    <main className={conFoto ? 'gl-confoto' : undefined}>
-      {titulo && <h1 className={ocultarTitulo ? 'gl-oculto' : undefined}>{titulo}</h1>}
+    <main className={conFoto ? 'gl-confoto' : undefined} data-pantalla={activa} data-sub={volver ? '' : undefined}>
+      {volver && titulo ? (
+        <header className="gl-cab">
+          <Link href={volver} aria-label="Volver"><ChevronLeft size={22} aria-hidden /></Link>
+          <h1>{titulo}</h1>
+        </header>
+      ) : titulo && <h1 className={ocultarTitulo ? 'gl-oculto' : undefined}>{titulo}</h1>}
       {estado === 'cargando' && <p className="gl-nota" role="status">Un momento…</p>}
       {estado === 'error' && (
         <div role="alert" className="gl-nota">

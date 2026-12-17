@@ -279,3 +279,32 @@
 .student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-top: 16px; padding-bottom: 6px; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones { padding-bottom: 5px; }
 .student-app[data-capa='nueva'] .pestanas-estudio a { gap: 1px; padding: 7px 3px 5px; min-height: 44px; line-height: 1.2; justify-content: flex-start; }
+
+/* Medidas del vídeo de referencia (17-dic-2026), tomadas a 402×874 pt con las zonas seguras del iPhone 16 Pro (59 / 34 pt):
+   buscador 6,5 pt más abajo, secciones 4,5 pt más altas, logo de 59 pt y nombre en 16,5 / 500. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba { padding-top: 14.5px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { width: 59px !important; height: 59px !important; max-width: 59px !important; }
+.student-app[data-capa='nueva'] .cabecera-estudio__nombre { font-size: calc(16.5px * var(--escala-texto, 1)); font-weight: 500; }
+.student-app[data-capa='nueva'] .pestanas-estudio a { gap: 2.5px; padding: 8.5px 3px 6.5px; min-height: 48.5px; color: #2b2a31; font-size: calc(11px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .pestanas-estudio a[aria-current='page'] { color: var(--accent); }
+.student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-bottom: 8px; }
+/* Hoja de reserva a pantalla completa: el relleno inferior de la zona segura se sumaba a los 100dvh y la hoja subía 34 pt
+   (con la cabecera bajo la barra de estado del iPhone). El relleno pasa al contenido, y la cabecera baja como la del estudio. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { padding-bottom: 0 !important; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { box-sizing: border-box; padding-top: calc(var(--safe-top) + 14.5px) !important; padding-bottom: var(--safe-bottom, 0px) !important; }
+/* Tienda como la referencia: cada familia en «Todo» es una fila deslizable con la siguiente tarjeta asomando, y «Ver todo». */
+.student-app[data-capa='nueva'] .cabeza-familia { display: flex; align-items: baseline; justify-content: space-between; }
+.student-app[data-capa='nueva'] .cabeza-familia button { border: 0; background: none; padding: 0; font: inherit; font-size: 15px; color: var(--accent); cursor: pointer; }
+.student-app[data-capa='nueva'] .carrusel-tienda { flex-direction: row !important; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+.student-app[data-capa='nueva'] .carrusel-tienda > * { flex: 0 0 calc(100% - 28px); scroll-snap-align: start; }
+.student-app[data-capa='nueva'] .tarjeta-bono h3 { font-size: 16.5px; font-weight: 500; }
+.student-app[data-capa='nueva'] .tarjeta-bono__datos { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+
+/* Horario (referencia Momence): la tira de días son 7 columnas iguales de ancho/7 (57 pt en 402) y la barra inferior
+   lleva la fecha elegida encima del número de clases, con «Filtrar» a la derecha. */
+.student-app[data-capa='nueva'] .day.day--semana { width: calc(100vw / 7); min-width: calc(100vw / 7); }
+.student-app[data-capa='nueva'] [role='tablist'][aria-label='Día'] { gap: 0 !important; }
+.student-app .pie-horario { flex-direction: column; gap: 1px; padding-top: 6px; }
+.student-app .pie-horario__fecha { font-weight: 500; font-size: 14px; }
+.student-app .pie-horario__n { font-size: 12px; color: var(--muted-foreground); }
+.student-app .pie-horario__filtrar { top: 50%; transform: translateY(-50%); margin-top: -6px; }

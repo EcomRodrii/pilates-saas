@@ -46,7 +46,7 @@ export default function InformacionPersonal() {
   };
 
   return (
-    <Marco titulo="Información personal" activa="cuenta" estado={listo ? 'listo' : 'cargando'} reintentar={() => r.refresh()}>
+    <Marco titulo="Información personal" volver="/app/cuenta" activa="cuenta" estado={listo ? 'listo' : 'cargando'} reintentar={() => r.refresh()}>
       {listo && (
         <>
         <form noValidate className="gl-datos" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
