@@ -1,6 +1,7 @@
 'use client';
 
 import { AyudaDelPaso } from '@/components/guia/ayuda-del-paso';
+import { authHeader } from '@/lib/api-client';
 import { Suspense, useState, useId, useEffect, useRef, useMemo } from 'react';
 import { Toast, type ToastVariante } from '@/components/ui/toast';
 import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
@@ -251,6 +252,92 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
   );
 }
 
+interface OcupacionCuota { maximo: number | null; ocupadas?: number; reservadas?: number; quedan?: number }
+
+/**
+ * «Máximo de altas activas» de una cuota. Vacío = sin límite. Cuenta las altas que hay AHORA (activas o en pausa, y las
+ * bajas programadas hasta que se hacen efectivas) más las que están en camino; no es «Disponible para vender»: cerrar la
+ * venta a mano sigue siendo cosa de ese interruptor y una baja no lo reabre.
+ */
+function MaximoAltas({ form, set, planId, uid, visible, tocar }: {
+  form: FormularioPlan;
+  set: (k: 'maxAltasActivas', v: string) => void;
+  planId?: string;
+  uid: string;
+  visible: string | undefined;
+  tocar: () => void;
+}) {
+  const [oc, setOc] = useState<OcupacionCuota | null>(null);
+  useEffect(() => {
+    if (!planId) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/planes/cupo-altas?planId=${encodeURIComponent(planId)}`, { headers: await authHeader() });
+        if (res.ok && vivo) setOc(await res.json());
+      } catch { /* sin cifras: el campo se puede editar igual */ }
+    })();
+    return () => { vivo = false; };
+  }, [planId]);
+  const activo = form.maxAltasActivas.trim() !== '';
+  const maximoGuardado = oc?.maximo ?? null;
+  const pasado = oc && oc.maximo != null && (oc.ocupadas ?? 0) + (oc.reservadas ?? 0) > oc.maximo;
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <div className="flex items-start gap-2.5">
+        <InterruptorUI on={activo} onChange={v => set('maxAltasActivas', v ? (maximoGuardado ? String(maximoGuardado) : '10') : '')}
+          labelledBy={`${uid}-max-altas-tx`} />
+        <div>
+          <span id={`${uid}-max-altas-tx`}
+            onClick={() => set('maxAltasActivas', activo ? '' : '10')}
+            className="text-sm font-medium text-foreground cursor-pointer select-none">
+            Limitar las altas activas
+          </span>
+          <p className="text-[12px] text-muted-foreground mt-0.5">
+            {activo
+              ? 'Cuando se llene, nadie nuevo puede apuntarse a esta cuota (web, widget, mostrador o ficha). Quien ya la tiene no se toca.'
+              : 'Sin límite: se puede vender todo lo que se quiera.'}
+          </p>
+        </div>
+      </div>
+      {activo && (
+        <div className="mt-3 pl-[52px] space-y-3">
+          <div>
+            <label htmlFor={`${uid}-max-altas`} className="text-sm font-medium text-foreground">Máximo de altas activas</label>
+            <div className="mt-1 flex items-center gap-2 max-w-[240px]">
+              <input id={`${uid}-max-altas`} value={form.maxAltasActivas} onChange={e => set('maxAltasActivas', e.target.value)}
+                onBlur={tocar} type="number" min="1" max="10000" inputMode="numeric" aria-invalid={!!visible}
+                className={cn('w-full rounded-lg border bg-background px-3 py-2 text-sm tabular-nums', visible ? 'border-destructive' : 'border-border')} />
+              <span className="text-sm text-muted-foreground shrink-0">plazas</span>
+            </div>
+            {visible && <p className="mt-1 text-xs text-destructive">{visible}</p>}
+          </div>
+          {oc && oc.maximo != null && (
+            <dl className="grid grid-cols-3 gap-2 max-w-[420px] text-center" aria-label="Plazas de esta cuota">
+              {([['Ocupadas', oc.ocupadas], ['Reservadas', oc.reservadas], ['Quedan', oc.quedan]] as const).map(([t, v]) => (
+                <div key={t} className="rounded-lg border border-border px-2 py-2">
+                  <dd className="text-lg font-semibold tabular-nums text-foreground">{v ?? 0}</dd>
+                  <dt className="text-[11px] text-muted-foreground">{t}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="text-xs text-muted-foreground max-w-[420px]">
+            Ocupan plaza las cuotas activas y en pausa (una baja programada la conserva hasta que se hace efectiva) y las
+            reservadas son altas en camino: un pago a medias o una venta del mostrador sin terminar. Renovar no ocupa otra.
+            Cerrar la venta a mano con «Disponible para vender» sigue cerrada aunque se libere una plaza.
+          </p>
+          {pasado && (
+            <p className="text-xs text-warning max-w-[420px]">
+              Ahora mismo hay más altas que el máximo. No se cancela a nadie: solo se frenan las nuevas hasta que bajen.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onClose, yaVendida = false, ejemplo, nuevo = false }: {
   initial?: PlanTarifa;
   /** Panel nuevo: el tipo se elige en tarjetas con ejemplos y el botón de guardar lleva el degradado. Lo que se guarda, igual. */
@@ -317,7 +404,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
   const enPantalla: Record<CampoPlan, boolean> = {
     nombre: true, precio: true, limiteSemanal: !conReparto && form.limiteSemanal.trim() !== '',
     limiteMensual: form.tipo === 'MENSUAL' && !conReparto && form.limiteMensual.trim() !== '',
-    reparto: conReparto,
+    reparto: conReparto, maxAltas: form.tipo === 'MENSUAL' && form.maxAltasActivas.trim() !== '',
     sesiones: form.tipo === 'BONO', validezDias: form.tipo !== 'MENSUAL',
     matricula: form.matricula.trim() !== '',
     esPrueba: form.tipo !== 'MENSUAL',
@@ -942,6 +1029,11 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                     </p>
                   </div>
                 </div>
+
+                {form.tipo === 'MENSUAL' && (
+                  <MaximoAltas form={form} set={set} planId={initial?.id} uid={uid}
+                    visible={visible('maxAltas')} tocar={() => tocar('maxAltas')} />
+                )}
               </Seccion>
             </div>
 

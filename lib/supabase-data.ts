@@ -906,6 +906,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     matricula: r.matricula ?? 0,
     matriculaGratisHasta: r.matricula_gratis_hasta ?? null,
     matriculaGratisCupos: r.matricula_gratis_cupos ?? null,
+    maxAltasActivas: r.max_altas_activas ?? null,
     matriculaGratisUsados: r.matricula_gratis_usados ?? 0,
     esPrueba: r.es_prueba === true,
   } as PlanTarifa;
@@ -1664,6 +1665,7 @@ const COLUMNAS_PLAN = {
   // una, la propietaria sube los cupos.
   matriculaGratisHasta: 'matricula_gratis_hasta',
   matriculaGratisCupos: 'matricula_gratis_cupos',
+  maxAltasActivas: 'max_altas_activas',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
 

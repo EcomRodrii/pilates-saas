@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { idsDe } from '../billing/ids-compra.ts';
 import {
-  claveDeRefPOS, claveStripe, esEtapaAgotada, EtapaAgotadaError, liberarPlazaSiEsDe, liberarPlazaSinCobro, recuperarPlazasCaducadas, refPlazaPOS,
+  claveDeRefPOS, claveStripe, CupoAltasLlenoError, esCupoAltasLleno, esEtapaAgotada, EtapaAgotadaError, mensajeDeAgotado, liberarPlazaSiEsDe, liberarPlazaSinCobro, recuperarPlazasCaducadas, refPlazaPOS,
 } from './cupo.ts';
 
 // Revisión del 5-oct (#4/#8): la plaza de un intento puede ser la del cobro de OTRA
@@ -25,6 +25,8 @@ test('soltar la plaza solo si es de este cobro, o de ninguno', async () => {
       };
       return b;
     },
+    // La misma plaza puede ser también del máximo de altas de la cuota: otra RPC, aquí sin nada que soltar.
+    rpc: async () => ({ data: false, error: null }),
   } as unknown as SupabaseClient;
   assert.equal(await liberarPlazaSiEsDe(admin, 'p1', 'pi_123'), true);
   assert.deepEqual(llamadas[0].filtros, ['id=p1', 'estado=RESERVADA']);
@@ -67,8 +69,9 @@ function fakeAdmin(
     const q = {
       select: () => q,
       eq: (c: string, v: unknown) => { f[c] = v; return q; },
-      in: () => q, lt: () => q,
-      limit: async () => ({ data: plazas, error: null }),
+      in: () => q, lt: () => q, is: () => q,
+      // Las plazas del máximo de altas de la cuota tienen su propia prueba (supabase/tests/rls-cupo-altas-tarifa).
+      limit: async () => ({ data: tabla === 'launch_stage_plazas' ? plazas : [], error: null }),
       maybeSingle: async () => {
         if (tabla === 'ventas_pos') return { data: ventas[f.idempotencia_clave as string] ?? null, error: null };
         if (tabla === 'launch_stage_plazas') return { data: vendidasPorSus.has(f.suscripcion_id as string) ? { id: 'otra' } : null, error: null };
@@ -158,4 +161,12 @@ test('sin cuenta de Stripe solo recupera lo que no depende de Stripe', async () 
   const { stripe } = fakeStripe({ cs_1: 'expired' });
   await recuperarPlazasCaducadas(admin, stripe, 'plan-x', 'studio-1', null);
   assert.deepEqual(liberadas.sort(), ['pos-anulada', 'sin-ref']);
+});
+
+test('reconoce la cuota completa y dice otra cosa que la etapa agotada', () => {
+  assert.ok(esCupoAltasLleno({ code: 'P0001', message: 'CUPO_ALTAS_LLENO' }));
+  assert.ok(esEtapaAgotada(new CupoAltasLlenoError()), 'las vías de compra la tratan como un agotado: 409 antes del cobro');
+  assert.equal(mensajeDeAgotado(new CupoAltasLlenoError()), 'Esta cuota está completa de momento.');
+  assert.equal(mensajeDeAgotado(new EtapaAgotadaError()), 'Las plazas de esta oferta se han agotado.');
+  assert.ok(!esCupoAltasLleno(new EtapaAgotadaError()));
 });
