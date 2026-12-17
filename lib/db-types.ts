@@ -53,6 +53,10 @@ export interface RowReservas {
   asistencia_origen: string | null;
   // migr 20261216230000.
   gasta_clase_cuota: boolean | null;
+  // migr 20261217010000.
+  cuota_suscripcion_id: string | null;
+  // migr 20261217010000.
+  cuota_grupo_id: string | null;
 }
 
 export interface RowAchievementDefinitions {
@@ -488,6 +492,8 @@ export interface RowPlanesTarifa {
   cancelacion_tardia_gasta_clase: boolean | null;
   // migr 20261216233000.
   plaza_fija_respeta_limite_mensual: boolean | null;
+  // migr 20261217010000.
+  reparto_sesiones: any | null;
 }
 
 export interface RowPostsComunidad {
@@ -1238,6 +1244,10 @@ export interface RowSuscripciones {
   stripe_subscription_id: string | null;
   // migr 20260913215533.
   baja_al_vencer: boolean | null;
+  // migr 20261217010000.
+  cuota_ventana_desde: string | null;
+  // migr 20261217010000.
+  cuota_ventana_hasta: string | null;
 }
 
 export interface RowTiposClase {
@@ -4927,6 +4937,8 @@ export type ReservasInsert = {
   estado_externo_en?: string | null | null;
   asistencia_origen?: string | null | null;
   gasta_clase_cuota?: boolean | null | null;
+  cuota_suscripcion_id?: string | null | null;
+  cuota_grupo_id?: string | null | null;
 }
 
 export type ReservasUpdate = {
@@ -4959,6 +4971,8 @@ export type ReservasUpdate = {
   estado_externo_en?: string | null | null;
   asistencia_origen?: string | null | null;
   gasta_clase_cuota?: boolean | null | null;
+  cuota_suscripcion_id?: string | null | null;
+  cuota_grupo_id?: string | null | null;
 }
 
 export type AchievementDefinitionsInsert = {
@@ -5693,6 +5707,7 @@ export type PlanesTarifaInsert = {
   limite_mensual?: number | null | null;
   cancelacion_tardia_gasta_clase?: boolean | null | null;
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
+  reparto_sesiones?: any | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5717,6 +5732,7 @@ export type PlanesTarifaUpdate = {
   limite_mensual?: number | null | null;
   cancelacion_tardia_gasta_clase?: boolean | null | null;
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
+  reparto_sesiones?: any | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -6662,6 +6678,8 @@ export type SuscripcionesInsert = {
   sesiones_restantes?: number | null | null;
   stripe_subscription_id?: string | null | null;
   baja_al_vencer?: boolean | null | null;
+  cuota_ventana_desde?: string | null | null;
+  cuota_ventana_hasta?: string | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -6675,6 +6693,8 @@ export type SuscripcionesUpdate = {
   sesiones_restantes?: number | null | null;
   stripe_subscription_id?: string | null | null;
   baja_al_vencer?: boolean | null | null;
+  cuota_ventana_desde?: string | null | null;
+  cuota_ventana_hasta?: string | null | null;
 }
 
 export type TiposClaseInsert = {

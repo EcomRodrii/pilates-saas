@@ -894,6 +894,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     limiteSemanal: r.limite_semanal ?? null,
     limiteMensual: r.limite_mensual ?? null,
     cancelacionTardiaGastaClase: r.cancelacion_tardia_gasta_clase ?? false,
+    ...(r.reparto_sesiones ? { repartoSesiones: r.reparto_sesiones as PlanTarifa['repartoSesiones'] } : {}),
     plazaFijaRespetaLimiteMensual: r.plaza_fija_respeta_limite_mensual ?? false,
     activo: r.activo,
     archivadoEn: r.archivado_en ?? null,
@@ -910,7 +911,8 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
   } as PlanTarifa;
 }
 
-export function mapSuscripcion(r: RowSuscripciones): Suscripcion {
+// Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -1649,6 +1651,7 @@ const COLUMNAS_PLAN = {
   limiteSemanal: 'limite_semanal',
   limiteMensual: 'limite_mensual',
   cancelacionTardiaGastaClase: 'cancelacion_tardia_gasta_clase',
+  repartoSesiones: 'reparto_sesiones',
   plazaFijaRespetaLimiteMensual: 'plaza_fija_respeta_limite_mensual',
   activo: 'activo',
   archivadoEn: 'archivado_en',
@@ -2589,6 +2592,9 @@ export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa
   // otra puerta.
   const { data: tocadas, error } = await supabase
     .from('planes_tarifa').update(db).eq('id', id).select('id');
+  if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
+    return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
+  }
   if (error) return falloEscritura('[dbUpdatePlanTarifa]', error);
   if (!tocadas?.length) return { ok: false, error: await motivoSinEfecto(id, 'cambiar') };
   if ('tiposClaseIds' in changes) {

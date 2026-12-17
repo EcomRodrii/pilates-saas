@@ -772,6 +772,9 @@ export interface RespuestaSesionRow {
   creadoEn: string;
 }
 
+/** Una fila de «Repartir por actividad»: tantas sesiones por periodo para cualquiera de esos tipos de clase. */
+export type GrupoSesiones = { id: string; sesiones: number; tipos: string[] };
+
 export interface PlanTarifa {
   id: string;
   studioId: string;
@@ -790,6 +793,8 @@ export interface PlanTarifa {
   limiteMensual?: number | null;
   // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
   cancelacionTardiaGastaClase?: boolean;
+  // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
+  repartoSesiones?: GrupoSesiones[] | null;
   // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
   plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
