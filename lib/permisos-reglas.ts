@@ -59,6 +59,8 @@ const BLOQUEADO_MANAGER = [
   '/configuracion/verifactu',
   // Tentare Payments: dinero, como /cobros (y `puedeVerFinanzas` en su API).
   '/configuracion/payments',
+  // Los textos que aceptan los clientes: de la propietaria.
+  '/configuracion/politicas',
   // El Notification Center enseña el TÍTULO Y EL CUERPO de todo lo enviado por
   // el estudio, y ahí van los avisos de `pagos` con importe (pago fallido,
   // disputa, penalización). Dejarlo abierto al manager sería una puerta lateral

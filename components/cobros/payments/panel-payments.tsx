@@ -1,11 +1,22 @@
 "use client";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
-  CreditCard,
+  ArrowLeftRight,
+  CalendarClock,
+  Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
+  FlaskConical,
+  Gift,
+  Info,
   Landmark,
+  Plus,
+  Receipt,
   RefreshCw,
-  ShieldCheck,
+  RotateCcw,
+  Wallet,
 } from "lucide-react";
 import { dineroPayments } from "@/lib/payments/importes";
 export { dineroPayments };
@@ -91,6 +102,14 @@ const ETIQUETAS: Record<string, string> = {
   inactive: "No habilitado",
 };
 const CARD = "rounded-t-card border border-border bg-card shadow-t-card";
+// La pantalla principal sigue a «Configuración › Pagos» de Shopify (16-dic-2026, fundador).
+const TARJETA = "rounded-2xl border border-border bg-card shadow-xs";
+const PILDORA =
+  "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
+const PILDORA_GRIS = `${PILDORA} bg-muted text-foreground hover:bg-muted/70`;
+const PILDORA_NEGRA = `${PILDORA} bg-foreground text-background hover:bg-foreground/85`;
+const FILA_PAGOS =
+  "flex min-h-14 w-full items-center gap-3 px-5 text-left text-sm transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50";
 const fecha = (t: number | null) =>
   t
     ? new Intl.DateTimeFormat("es-ES", {
@@ -169,8 +188,9 @@ function requisito(s: string) {
 export function PanelPayments() {
   const { studio } = useStudio(),
     rol = useRol(),
-    [vista, setVista] = useState<Vista>("transacciones");
-  useUrlSigueALaVista("payments", vista, "transacciones");
+    [vista, setVista] = useState<Vista>("config");
+  useUrlSigueALaVista("payments", vista, "config");
+  const [verPrueba, setVerPrueba] = useState(false);
   const [pagina, setPagina] = useState<Pagina | null>(null),
     [bancos, setBancos] = useState<Bancos | null>(null),
     [cuenta, setCuenta] = useState<EstadoCuentaPayments | null>(null);
@@ -209,7 +229,7 @@ export function PanelPayments() {
     return destino?.isConnected
       ? destino
       : document.querySelector<HTMLElement>(
-          '[data-testid="tentare-payments"] nav [aria-current="page"]',
+          '[data-testid="tentare-payments"] button',
         );
   }
   const cobro = useCobroConTarjeta(setAviso);
@@ -441,7 +461,7 @@ export function PanelPayments() {
         .includes(busqueda.toLocaleLowerCase()),
     ) ?? [];
   return (
-    <section data-testid="tentare-payments" className="space-y-5">
+    <section data-testid="tentare-payments" className="mx-auto w-full max-w-[980px] space-y-5">
       <Suspense fallback={null}>
         <VistaDeLaUrl
           nombre="payments"
@@ -451,54 +471,50 @@ export function PanelPayments() {
           }}
         />
       </Suspense>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="flex items-center gap-2 text-xl font-medium">
-            <CreditCard size={22} aria-hidden />
-            Tentare Payments
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sigue cada cobro hasta su ingreso en el banco. Stripe Connect sigue
-            procesando tus pagos.
-          </p>
+      {vista === "config" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <h1 className="text-3xl font-semibold tracking-tight">Pagos</h1>
+          {studio?.slug && (
+            <a
+              href={`/portal/${studio.slug}/comprar`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${PILDORA} border border-border bg-card shadow-xs hover:bg-muted`}
+            >
+              Ver página de pago
+            </a>
+          )}
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => void cargar()}
-          disabled={cargando}
-        >
-          <RefreshCw size={14} aria-hidden />
-          Actualizar
-        </Button>
-      </div>
-      <nav
-        aria-label="Secciones de Tentare Payments"
-        className="grid max-w-full grid-cols-3 gap-1 border-b border-border pb-2 sm:flex"
-      >
-        {(
-          [
-            ["transacciones", "Transacciones"],
-            ["ingresos", "Ingresos al banco"],
-            ["config", "Configuración"],
-          ] as const
-        ).map(([id, label]) => (
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className={`${PILDORA} px-2 hover:bg-muted`}
+              onClick={() => {
+                setVista("config");
+                setAviso(null);
+                setError(null);
+              }}
+            >
+              <ChevronLeft size={18} aria-hidden />
+              Pagos
+            </button>
+            <h1 className="text-xl font-semibold">
+              {vista === "transacciones" ? "Transacciones" : "Ingresos al banco"}
+            </h1>
+          </div>
           <Button
-            key={id}
-            variant={vista === id ? "secondary" : "ghost"}
-            aria-current={vista === id ? "page" : undefined}
-            onClick={() => {
-              setVista(id);
-              setAviso(null);
-              setError(null);
-              setTipoStripe(null);
-            }}
-            className="min-h-11 min-w-0 whitespace-normal px-1 text-xs sm:px-4 sm:text-sm"
+            variant="outline"
+            size="sm"
+            onClick={() => void cargar()}
+            disabled={cargando}
           >
-            {label}
+            <RefreshCw size={14} aria-hidden />
+            Actualizar
           </Button>
-        ))}
-      </nav>
+        </div>
+      )}
       {aviso && (
         <div
           role="status"
@@ -752,55 +768,80 @@ export function PanelPayments() {
         </>
       )}
       {vista === "config" && cuenta && (
-        <div className="mx-auto max-w-3xl space-y-6">
+        <div className="space-y-10 pt-4">
           <section>
-            <h3 className="mb-2 font-medium">
-              {cuenta.cobrosActivos
-                ? "Tu cuenta de pagos"
-                : "Activar Tentare Payments"}
-            </h3>
-            <div className={`${CARD} space-y-4 p-4`}>
-              <div className="flex items-center gap-2">
-                <ShieldCheck size={18} aria-hidden />
-                <span>
-                  {!cuenta.conectada
-                    ? "Conecta la cuenta de tu estudio"
-                    : cuenta.cobrosActivos
-                      ? "Puedes aceptar pagos"
-                      : "Completa la verificación para aceptar pagos"}
-                </span>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">Tentare Payments</h2>
+              <div className="flex flex-wrap gap-2.5">
+                <a
+                  href="https://stripe.com/es/pricing"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={PILDORA_GRIS}
+                >
+                  Más información
+                </a>
+                {propietario &&
+                  (cuenta.conectada ? (
+                    <button
+                      type="button"
+                      className={PILDORA_NEGRA}
+                      onClick={() => setTipoStripe("account-onboarding")}
+                    >
+                      {cuenta.cobrosActivos
+                        ? "Revisar verificación"
+                        : "Completar configuración"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={PILDORA_NEGRA}
+                      disabled={!cobro.disponible || cobro.conectando}
+                      onClick={cobro.conectar}
+                    >
+                      {cobro.conectando ? "Abriendo Stripe…" : "Conectar Stripe"}
+                    </button>
+                  ))}
               </div>
+            </div>
+            <div className={`${TARJETA} space-y-5 p-5`}>
               <p className="text-sm text-muted-foreground">
-                Los pagos se procesan en tu cuenta de Stripe Connect. No
-                necesitas una pasarela nueva.
+                {!cuenta.conectada
+                  ? "Sin conectar"
+                  : cuenta.cobrosActivos
+                    ? "Puedes aceptar pagos"
+                    : "Completa la verificación para aceptar pagos"}
+                {" · "}Ingresos al banco{" "}
+                {cuenta.ingresosActivos ? "habilitados" : "pendientes de habilitar"}
               </p>
-              <div className="flex flex-wrap gap-2">
-                <Estado valor={cuenta.cobrosActivos ? "active" : "pending"} />
-                <span className="text-sm text-muted-foreground">
-                  Ingresos al banco:{" "}
-                  {cuenta.ingresosActivos
-                    ? "habilitados"
-                    : "pendientes de habilitar"}
-                </span>
+              <div className="rounded-xl bg-muted/50 p-4 text-sm">
+                <p className="font-semibold">
+                  Cobra a tus clientes desde Tentare, en tu propia cuenta de Stripe
+                </p>
+                <ul className="mt-3 space-y-2">
+                  {[
+                    "Bonos, cuotas y clases sueltas, desde la app y desde tu web",
+                    "Sigue cada cobro hasta su ingreso en el banco y devuelve desde aquí",
+                  ].map((x) => (
+                    <li key={x} className="flex items-start gap-2.5">
+                      <Check size={16} className="mt-0.5 shrink-0" aria-hidden />
+                      {x}
+                    </li>
+                  ))}
+                </ul>
               </div>
-              {propietario ? (
-                cuenta.conectada ? (
-                  <Button onClick={() => setTipoStripe("account-onboarding")}>
-                    {cuenta.cobrosActivos
-                      ? "Revisar verificación"
-                      : "Continuar verificación"}
-                  </Button>
-                ) : (
-                  <Button
-                    disabled={!cobro.disponible || cobro.conectando}
-                    onClick={cobro.conectar}
-                  >
-                    {cobro.conectando
-                      ? "Abriendo Stripe…"
-                      : "Activar pagos con Stripe"}
-                  </Button>
-                )
-              ) : (
+              {(cuenta.faltan.length > 0 ||
+                cuenta.pendienteVerificacion.length > 0) && (
+                <div className="flex items-start gap-3 rounded-xl bg-info/10 p-4 text-sm text-info">
+                  <Info size={17} className="mt-0.5 shrink-0" aria-hidden />
+                  <p>
+                    {cuenta.faltan.length > 0
+                      ? `Stripe necesita: ${[...new Set(cuenta.faltan.map(requisito))].join(", ")}.`
+                      : "Stripe está revisando la documentación enviada. No necesitas volver a enviarla hasta que te lo pida."}
+                  </p>
+                </div>
+              )}
+              {!propietario && (
                 <p className="text-sm text-muted-foreground">
                   La propietaria puede activar o actualizar esta cuenta.
                 </p>
@@ -811,69 +852,15 @@ export function PanelPayments() {
                 </p>
               )}
             </div>
+            {propietario && (
+              <Link
+                href="/configuracion?tab=conexiones"
+                className="mt-5 inline-block text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Ver todos los demás proveedores
+              </Link>
+            )}
           </section>
-          {(cuenta.faltan.length > 0 ||
-            cuenta.pendienteVerificacion.length > 0) && (
-            <section>
-              <h3 className="mb-2 font-medium">Qué falta</h3>
-              <div className={`${CARD} p-4`}>
-                {cuenta.faltan.length > 0 && (
-                  <ul className="list-inside list-disc space-y-2 text-sm">
-                    {[...new Set(cuenta.faltan.map(requisito))].map((x) => (
-                      <li key={x}>{x}</li>
-                    ))}
-                  </ul>
-                )}
-                {cuenta.pendienteVerificacion.length > 0 && (
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    Stripe está revisando la documentación enviada. No necesitas
-                    volver a enviarla hasta que te lo pida.
-                  </p>
-                )}
-              </div>
-            </section>
-          )}
-          <section>
-            <h3 className="mb-2 font-medium">Métodos de tu cuenta</h3>
-            <div className={CARD}>
-              {cuenta.metodos.map((m) => (
-                <div
-                  key={m.nombre}
-                  className="flex justify-between gap-3 border-b border-border p-4 last:border-0"
-                >
-                  <span className="text-sm">{m.nombre}</span>
-                  <Estado valor={m.estado} />
-                </div>
-              ))}
-              {!cuenta.metodos.length && (
-                <p className="p-4 text-sm text-muted-foreground">
-                  Stripe indicará los métodos disponibles cuando conectes la
-                  cuenta.
-                </p>
-              )}
-            </div>
-            <p className="mt-2 text-xs text-muted-foreground">
-              La disponibilidad en cada compra depende del producto y de los
-              métodos que ya tiene configurados tu estudio.
-            </p>
-          </section>
-          {cuenta.conectada && propietario && (
-            <section>
-              <h3 className="mb-2 font-medium">Cuenta bancaria</h3>
-              <div className={`${CARD} space-y-3 p-4`}>
-                <p className="text-sm text-muted-foreground">
-                  Consulta o cambia la cuenta bancaria dentro del formulario
-                  seguro de Stripe.
-                </p>
-                <Button
-                  variant="outline"
-                  onClick={() => setTipoStripe("account-management")}
-                >
-                  Gestionar cuenta bancaria con Stripe
-                </Button>
-              </div>
-            </section>
-          )}
           {tipoStripe && (
             <StripeIntegrado
               key={tipoStripe}
@@ -885,46 +872,135 @@ export function PanelPayments() {
             />
           )}
           <section>
-            <h3 className="mb-2 font-medium">Probar un pago</h3>
-            <div className={`${CARD} space-y-3 p-4`}>
-              <p className="text-sm text-muted-foreground">
-                Dos pruebas de 59 € en un sandbox separado. No paran los cobros
-                reales ni crean recibos, reservas o avisos reales.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="outline"
-                  disabled={
-                    !propietario || !cuenta.sandboxDisponible || !!prueba
-                  }
-                  onClick={() => void probar("aprobado")}
-                >
-                  {prueba === "aprobado" ? "Probando…" : "Probar aprobado"}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={
-                    !propietario || !cuenta.sandboxDisponible || !!prueba
-                  }
-                  onClick={() => void probar("rechazado")}
-                >
-                  {prueba === "rechazado" ? "Probando…" : "Probar rechazado"}
-                </Button>
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold">Más formas de pago</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Métodos que se procesan en tu cuenta de Stripe
+                </p>
               </div>
-              {resultadoPrueba && (
-                <p
-                  ref={resultadoRef}
-                  role={resultadoPrueba.error ? "alert" : "status"}
-                  className={`scroll-mb-24 rounded-lg p-3 text-sm ${resultadoPrueba.error ? "bg-destructive/10 text-destructive" : "bg-info/10 text-info"}`}
+              {propietario && (
+                <Link href="/configuracion?tab=conexiones#integracion-stripe" className={PILDORA_GRIS}>
+                  <Plus size={16} aria-hidden />
+                  Método
+                </Link>
+              )}
+            </div>
+            <div className={`${TARJETA} divide-y divide-border`}>
+              {cuenta.metodos.map((m) => (
+                <div
+                  key={m.nombre}
+                  className="flex min-h-14 flex-wrap items-center gap-3 px-5 text-sm"
                 >
-                  {resultadoPrueba.texto}
+                  <span>{m.nombre}</span>
+                  <span
+                    className={`rounded-lg px-2 py-0.5 text-xs font-medium ${m.estado === "active" ? "bg-success/10 text-success" : "bg-info/15 text-info"}`}
+                  >
+                    {m.estado === "active" ? "Activo" : "Configuración incompleta"}
+                  </span>
+                </div>
+              ))}
+              {!cuenta.metodos.length && (
+                <p className="p-5 text-sm text-muted-foreground">
+                  Stripe indicará los métodos disponibles cuando conectes la cuenta.
                 </p>
               )}
-              {!cuenta.sandboxDisponible && (
-                <p className="text-sm text-muted-foreground">
-                  El entorno de pruebas aún no está configurado. Tus cobros
-                  reales no cambian.
-                </p>
+            </div>
+          </section>
+          <section>
+            <h2 className="text-lg font-semibold">Formas de pago manuales</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Acepta pagos fuera de Stripe, como efectivo, Bizum o transferencia
+            </p>
+            <div className="mt-4 flex justify-center rounded-2xl border border-dashed border-border p-5">
+              <Link href="/cobros?nuevo=cobro" className={PILDORA_GRIS}>
+                <Plus size={16} aria-hidden />
+                Cobro manual
+              </Link>
+            </div>
+          </section>
+          <section>
+            <h2 className="mb-4 text-lg font-semibold">Configuración de pagos</h2>
+            <div className={`${TARJETA} divide-y divide-border overflow-hidden`}>
+              {(
+                [
+                  ["Transacciones", ArrowLeftRight, () => setVista("transacciones")],
+                  ["Ingresos al banco", Landmark, () => setVista("ingresos")],
+                ] as const
+              ).map(([label, Icono, onClick]) => (
+                <button key={label} type="button" className={FILA_PAGOS} onClick={onClick}>
+                  <Icono size={18} className="text-muted-foreground" aria-hidden />
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+                </button>
+              ))}
+              {cuenta.conectada && propietario && (
+                <button type="button" className={FILA_PAGOS} onClick={() => setTipoStripe("account-management")}>
+                  <Wallet size={18} className="text-muted-foreground" aria-hidden />
+                  <span className="flex-1">Cuenta bancaria</span>
+                  <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+                </button>
+              )}
+              {propietario &&
+                (
+                  [
+                    ["Cuándo se cobra la cuota", CalendarClock, "/configuracion?tab=cobros#cuando-se-cobra-la-cuota"],
+                    ["Domiciliaciones", Receipt, "/configuracion?tab=cobros#domiciliaciones"],
+                    ["Devoluciones", RotateCcw, "/configuracion?tab=cobros#devoluciones"],
+                    ["Tarjeta regalo", Gift, "/productos"],
+                  ] as const
+                ).map(([label, Icono, href]) => (
+                  <Link key={label} href={href} className={FILA_PAGOS}>
+                    <Icono size={18} className="text-muted-foreground" aria-hidden />
+                    <span className="flex-1">{label}</span>
+                    <ChevronRight size={18} className="text-muted-foreground" aria-hidden />
+                  </Link>
+                ))}
+              <button
+                type="button"
+                className={FILA_PAGOS}
+                aria-expanded={verPrueba}
+                onClick={() => setVerPrueba(!verPrueba)}
+              >
+                <FlaskConical size={18} className="text-muted-foreground" aria-hidden />
+                <span className="flex-1">Probar un pago</span>
+                <ChevronRight size={18} className={`text-muted-foreground transition-transform ${verPrueba ? "rotate-90" : ""}`} aria-hidden />
+              </button>
+              {verPrueba && (
+                <div className="space-y-3 p-5">
+                  <p className="text-sm text-muted-foreground">
+                    Dos pruebas de 59 € en un sandbox separado. No paran los cobros
+                    reales ni crean recibos, reservas o avisos reales.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {(["aprobado", "rechazado"] as const).map((caso) => (
+                      <button
+                        key={caso}
+                        type="button"
+                        className={PILDORA_GRIS}
+                        disabled={!propietario || !cuenta.sandboxDisponible || !!prueba}
+                        onClick={() => void probar(caso)}
+                      >
+                        {prueba === caso ? "Probando…" : `Probar ${caso}`}
+                      </button>
+                    ))}
+                  </div>
+                  {resultadoPrueba && (
+                    <p
+                      ref={resultadoRef}
+                      role={resultadoPrueba.error ? "alert" : "status"}
+                      className={`scroll-mb-24 rounded-lg p-3 text-sm ${resultadoPrueba.error ? "bg-destructive/10 text-destructive" : "bg-info/10 text-info"}`}
+                    >
+                      {resultadoPrueba.texto}
+                    </p>
+                  )}
+                  {!cuenta.sandboxDisponible && (
+                    <p className="text-sm text-muted-foreground">
+                      El entorno de pruebas aún no está configurado. Tus cobros
+                      reales no cambian.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </section>

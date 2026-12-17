@@ -400,6 +400,8 @@ function studioPublico(r: RowStudios) {
     // centro» e «Información del centro», que los pintan.
     codigoPostal: r.codigo_postal,
     normasTexto: (r as { normas_texto?: string | null }).normas_texto ?? null,
+    avisoLegal: r.aviso_legal ?? null,
+    politicaDevoluciones: r.politica_devoluciones ?? null,
     // Canal «web» del estudio (migr 20260821101500). Va explícito porque esta
     // lista es blanca: sin esta línea el pie del portal no pintaría nunca el
     // enlace a su web, sin fallar y sin avisar — exactamente lo que ya pasó
