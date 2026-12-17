@@ -1038,6 +1038,7 @@ export function mapTipoClase(r: RowTiposClase): TipoClase {
     especialidadNetwork: (r.especialidad_network as TipoClase['especialidadNetwork']) ?? null,
     esOnline: r.es_online ?? false,
     aforoPorDefecto: r.aforo_por_defecto ?? null,
+    maxPlazasFijas: r.max_plazas_fijas ?? null,
     archivadoEn: r.archivado_en ?? null,
     orden: r.orden ?? null,
   } as TipoClase;
@@ -4700,6 +4701,7 @@ export async function dbInsertTipoClase(t: TipoClase): Promise<ResultadoEscritur
     especialidad_network: t.especialidadNetwork ?? null,
     es_online: t.esOnline ?? false,
     aforo_por_defecto: t.aforoPorDefecto ?? null,
+    max_plazas_fijas: t.maxPlazasFijas ?? null,
   };
   const { error } = await supabase.from('tipos_clase').insert(row);
   return error ? falloEscritura('[dbInsertTipoClase]', error) : ESCRITURA_OK;
@@ -4729,6 +4731,7 @@ export async function dbUpdateTipoClase(id: string, changes: Partial<TipoClase>)
   if ('especialidadNetwork' in changes) db.especialidad_network = changes.especialidadNetwork;
   if ('esOnline' in changes) db.es_online = changes.esOnline;
   if ('aforoPorDefecto' in changes) db.aforo_por_defecto = changes.aforoPorDefecto;
+  if ('maxPlazasFijas' in changes) db.max_plazas_fijas = changes.maxPlazasFijas ?? null;
   if ('archivadoEn' in changes) db.archivado_en = changes.archivadoEn ?? null;
   if ('orden' in changes) db.orden = changes.orden ?? null;
   // Alta y edición: `puede_gestionar_sede()`. Las reglas de dinero (penalización,

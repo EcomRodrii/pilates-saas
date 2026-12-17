@@ -10,6 +10,7 @@
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { Pausa } from '@/lib/plazas-fijas-pausa';
+import type { PlanClaseFija } from '@/lib/plazas-fijas-previsualizacion';
 
 export type ResultadoPeticionPlazaFija =
   /** `resuelta`: el estudio aprueba solo lo que pasa sus reglas y esta ya está DADA (con `mensaje`, lo que se le enseña). */
@@ -81,5 +82,30 @@ export async function dejarPlazaFija(slug: string, studioId: string, plazaId: st
   } catch {
     // Falló la red: no se sabe si llegó, así que no se dice que sí.
     return { ok: false, error: 'Sin conexión: no sabemos si se ha dejado. Comprueba tu conexión y vuelve a mirar.' };
+  }
+}
+
+export type ResultadoPrevisualizacion =
+  | { ok: true; plan: PlanClaseFija; aprobacion: 'INMEDIATA' | 'ESTUDIO'; grupo: { ocupadas: number; tope: number | null } }
+  | { ok: false; error: string; sesionCaducada?: boolean };
+
+/**
+ * Qué fechas se reservarían si pide la clase fija, cuáles no y por qué. Solo LEE (no reserva ni cobra, y no invalida el catálogo).
+ * Mismo contrato que el resto: nunca lanza y no manda `socioId`.
+ */
+export async function previsualizarClaseFijaAlumna(slug: string, studioId: string, sesionId: string): Promise<ResultadoPrevisualizacion> {
+  void slug;
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/plaza-fija', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ accion: 'previsualizar', studioId, sesionId }),
+    });
+    if (res.status === 401) return { ok: false, error: 'Tu sesión ha caducado: vuelve a entrar.', sesionCaducada: true };
+    const d = (await res.json().catch(() => null)) as { plan?: PlanClaseFija; aprobacion?: 'INMEDIATA' | 'ESTUDIO'; grupo?: { ocupadas: number; tope: number | null }; error?: unknown } | null;
+    if (!res.ok || !d?.plan) return { ok: false, error: typeof d?.error === 'string' && d.error ? d.error : 'No se han podido calcular las fechas. Inténtalo de nuevo.' };
+    return { ok: true, plan: d.plan, aprobacion: d.aprobacion ?? 'ESTUDIO', grupo: d.grupo ?? { ocupadas: 0, tope: null } };
+  } catch {
+    return { ok: false, error: 'Sin conexión: no se han podido calcular las fechas.' };
   }
 }

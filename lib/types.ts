@@ -1100,6 +1100,11 @@ export interface TipoClase {
   // no es un ajuste del estudio sino la sala donde se programe.
   aforoPorDefecto: number | null;
   /**
+   * Tope explícito de clientes con clase fija por franja de este tipo (migr 20261217030000). null = sin tope propio. Lo hace cumplir
+   * la base de datos en todas las vías (app, aprobación, mostrador); no es el aforo de cada fecha ni el % de la aprobación automática.
+   */
+  maxPlazasFijas?: number | null;
+  /**
    * Archivado (migr 20260930215125): `null`/ausente = activo. Con fecha, ya no
    * se programan clases nuevas suyas — lo impide un trigger en `sesiones` — y
    * deja de salir en los selectores para programar. Su historial y las clases

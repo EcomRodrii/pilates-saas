@@ -358,6 +358,24 @@ export function PanelTipoClase({
                   </p>
                 </Campo>
 
+                <Campo
+                  label="Clientes con clase fija"
+                  ayuda="Cuántos clientes pueden tener este horario como clase fija (se reservan solos cada semana). Ni recepción ni la app lo superan. Si lo dejas vacío, no hay tope propio."
+                >
+                  <Paso
+                    value={form.maxPlazasFijas}
+                    onChange={v => setForm(f => ({ ...f, maxPlazasFijas: v }))}
+                    etiqueta="Máximo con clase fija"
+                    inicio={2}
+                    vacio="Sin tope propio"
+                  />
+                  <p className={cn(ayudaCls, 'mt-1.5')}>
+                    {plazasSiPropias(form.maxPlazasFijas)
+                      ? `Como mucho ${plazasSiPropias(form.maxPlazasFijas)} con clase fija; el resto de plazas queda para reservas sueltas.`
+                      : 'Sin tope propio: manda el aforo de cada clase.'}
+                  </p>
+                </Campo>
+
                 <Campo label="Color" ayuda="Para distinguirla de un vistazo en la agenda.">
                   <div className="flex flex-wrap items-center gap-2">
                     {PALETA_CLASES.map(c => {

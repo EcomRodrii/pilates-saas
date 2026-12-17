@@ -39,7 +39,7 @@ export type ResultadoGuardarPlazaFija =
       /** Al mover: reservas del horario anterior que se han cancelado. */
       canceladas: string[];
     }
-  | { ok: false; error: string; codigo?: 'SUPERA_LIMITE' | 'SIN_CUPO'; limite?: number };
+  | { ok: false; error: string; codigo?: 'SUPERA_LIMITE' | 'SIN_CUPO' | 'SIN_CUPO_FIJO'; limite?: number };
 
 /**
  * La cuota que le da derecho a una plaza fija en esta clase, o `null`.

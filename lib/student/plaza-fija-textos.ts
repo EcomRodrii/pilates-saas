@@ -52,6 +52,19 @@ export const TEXTOS_PLAZA_FIJA = {
   autoPedida: 'Ya la has pedido: tu estudio te contestará',
   autoTiene: 'Ya es tu clase fija ✓',
   autoActivar: 'Hacerla mi clase fija',
+  /** La elección de la hoja: una sola clase o toda la serie. */
+  modoSoloEsta: 'Solo esta clase',
+  modoCadaSemana: 'Cada semana',
+  /** «Solo esta clase»: no se reserva ninguna otra. */
+  soloEstaCuerpo: 'Reservas solo esta clase, con el botón de la ficha. No se reserva ninguna más y no se cobra nada extra.',
+  soloEstaCerrar: 'Entendido',
+  /** Vista previa de las fechas antes de confirmar. */
+  planTitulo: 'Qué pasa con tus próximas fechas',
+  planCargando: 'Calculando tus fechas…',
+  planNota: 'Es una vista previa: al confirmar se reserva lo que haya sitio. Cancelar una fecha no te quita la clase fija; dejarla, sí.',
+  planConfirmada: 'Confirmada',
+  planPendiente: 'Pendiente',
+  planSinPlaza: 'Sin plaza',
   /** Sin cuota que la cubra: no hay interruptor, solo esta frase. */
   autoSoloConCuota: 'Con una cuota que incluya esta clase, puedes hacerla tu clase fija y no tener que reservarla cada semana.',
 
@@ -89,6 +102,10 @@ export const TEXTOS_PLAZA_FIJA = {
   noPuedoATiempo: 'Si cancelas a tiempo y tu cuota limita las clases por semana, se te guarda una clase para recuperar.',
   noPuedoTarde: (horas: number) => `Quedan menos de ${horas} h: es una cancelación tardía y no se te guardará una clase para recuperar.`,
   noPuedoConfirmar: 'Sí, no puedo asistir',
+  /** «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: lo segundo se dice aparte, en el mismo diálogo. */
+  dejarElGrupo: 'Dejar el grupo',
+  dejarElGrupoAyuda: 'Cancelar esta clase no te quita tu clase fija. Si ya no quieres venir ningún día, deja el grupo.',
+  dejarElGrupoEscribe: 'Para dejar el grupo, escribe a tu estudio.',
   noPuedoMantener: 'Mantener mi clase',
   // ── Dejarla (ella, con confirmación) ──
   dejarBoton: 'Dejar mi clase fija',

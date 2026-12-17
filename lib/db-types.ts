@@ -1293,6 +1293,8 @@ export interface RowTiposClase {
   // programe la sesión, que es de donde salía el aforo antes de existir
   // esta columna — ver `aforoPorDefectoDeSesion()` en lib/aforo-logic.ts.
   aforo_por_defecto: number | null;
+  // migr 20261217030000. Tope explícito de clientes con clase fija por franja. NULL = sin tope propio.
+  max_plazas_fijas: number | null;
   // migr 20260905011213.
   requiere_autorizacion: boolean | null;
   // migr 20260905130124.
@@ -6727,6 +6729,7 @@ export type TiposClaseInsert = {
   especialidad_network?: string | null | null;
   es_online?: boolean | null | null;
   aforo_por_defecto?: number | null | null;
+  max_plazas_fijas?: number | null | null;
   requiere_autorizacion?: boolean | null | null;
   logo_url?: string | null | null;
   requiere_checkin_qr?: boolean | null | null;
@@ -6756,6 +6759,7 @@ export type TiposClaseUpdate = {
   especialidad_network?: string | null | null;
   es_online?: boolean | null | null;
   aforo_por_defecto?: number | null | null;
+  max_plazas_fijas?: number | null | null;
   requiere_autorizacion?: boolean | null | null;
   logo_url?: string | null | null;
   requiere_checkin_qr?: boolean | null | null;

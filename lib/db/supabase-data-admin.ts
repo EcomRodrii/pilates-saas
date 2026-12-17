@@ -72,7 +72,7 @@ import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlRese
 import { reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
-  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
+  avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
   type AprobacionPlazaFija, type DatosPlazaFija, type ResultadoGuardarPlazaFija,
 } from '@/lib/plazas-fijas-reglas';
 import { agruparTerminanPronto, duracionPedida, etiquetaDuracion, plazasVencidasQueEstorban } from '@/lib/clases-fijas-reglas';
@@ -5073,7 +5073,7 @@ function plazaFijaDeFila(r: Record<string, unknown>): PlazaFijaServidor {
 
 export interface TextosPlazaFija { sinAutorizacion: string; sinCuota: string; duplicada: string; sitioOcupado: string }
 
-const TEXTOS_PLAZA_FIJA_PANEL: TextosPlazaFija = {
+export const TEXTOS_PLAZA_FIJA_PANEL: TextosPlazaFija = {
   sinAutorizacion: 'Esta clase necesita autorización y este cliente no la tiene. Dásela en su ficha y vuelve a intentarlo.',
   sinCuota: 'Para tener clase fija necesita una cuota activa que incluya esta clase. Con bono se reserva clase a clase.',
   duplicada: 'Ya tiene una clase fija en esa clase',
@@ -5102,6 +5102,10 @@ export const TEXTOS_PLAZA_FIJA_ALUMNA: TextosPlazaFija = {
 // semanal (avisa con `SUPERA_LIMITE` y deja confirmar, decisión del fundador).
 // Al MOVER, suelta las reservas futuras del horario viejo con el mismo camino
 // que quitar (`retirarReservasFuturasPlazaFija`).
+/** El tope explícito de clientes con clase fija de un tipo de clase (`tipos_clase.max_plazas_fijas`) lo hace cumplir un trigger. */
+const TEXTO_SIN_CUPO_FIJO = 'Esa clase ya tiene todas las plazas fijas que el estudio permite. Pasa a reservar clase a clase o elige otro horario.';
+const esErrorTopeFijo = (mensaje: string) => mensaje.includes('PLAZAS_FIJAS_SIN_CUPO_FIJO');
+
 /**
  * Las comprobaciones de «guardar plaza fija», sin escribir nada: las comparten el
  * panel al guardar y la petición de plaza fija desde la app de la alumna (que
@@ -5254,6 +5258,7 @@ async function guardarPlazaFijaDesdeSesion(
     }
     const r = dada as { ok?: boolean; codigo?: string } | null;
     if (!r?.ok) {
+      if (r?.codigo === 'SIN_CUPO_FIJO') return { ok: false, error: TEXTO_SIN_CUPO_FIJO, codigo: 'SIN_CUPO_FIJO' };
       return r?.codigo === 'SIN_CUPO'
         ? { ok: false, error: 'Esa clase ya ha llegado al tope de clientes con clase fija que se dan sin pasar por el estudio.', codigo: 'SIN_CUPO' }
         : { ok: false, error: 'No se pudo guardar la clase fija' };
@@ -5270,6 +5275,8 @@ async function guardarPlazaFijaDesdeSesion(
           .select(COLUMNAS_PLAZA_FIJA).maybeSingle();
   if (escritura.error) {
     if (escritura.error.message.includes('plazas_fijas_spot_sin_solape')) return { ok: false, error: textos.sitioOcupado };
+    // El tope explícito del tipo de clase lo aplica un trigger de la base: sea cual sea la vía, no se supera.
+    if (esErrorTopeFijo(escritura.error.message)) return { ok: false, error: TEXTO_SIN_CUPO_FIJO, codigo: 'SIN_CUPO_FIJO' };
     capturarExcepcion(new Error(escritura.error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId } });
     return { ok: false, error: 'No se pudo guardar la clase fija' };
   }
@@ -5565,6 +5572,7 @@ async function aplicarEstadoPlazaFija(
     // Reanudar una plaza con spot propio puede chocar si ese sitio se le dio
     // a otra socia mientras estaba en pausa (plazas_fijas_spot_sin_solape).
     if (error.message.includes('plazas_fijas_spot_sin_solape')) return { error: mensajeSitioOcupado };
+    if (esErrorTopeFijo(error.message)) return { error: TEXTO_SIN_CUPO_FIJO };
     return { error: 'No se pudo actualizar la clase fija' as const };
   }
   if (!data) return { error: 'Clase fija no encontrada' as const };
@@ -5867,7 +5875,7 @@ export type ResultadoPeticionAlumna =
  * migración la columna no existe y el SELECT falla, y eso no puede romper el pedir una clase fija (que hoy funciona): se cae a
  * MANUAL —que es exactamente lo de antes— y se avisa.
  */
-async function aprobacionPlazaFija(admin: SupabaseClient, studioId: string): Promise<{ modo: AprobacionPlazaFija; topePct: number }> {
+export async function aprobacionPlazaFija(admin: SupabaseClient, studioId: string): Promise<{ modo: AprobacionPlazaFija; topePct: number }> {
   const { data, error } = await admin.from('studios')
     .select('plaza_fija_aprobacion, plaza_fija_auto_tope_pct').eq('id', studioId).maybeSingle();
   if (error) {
@@ -5882,6 +5890,31 @@ async function aprobacionPlazaFija(admin: SupabaseClient, studioId: string): Pro
 }
 
 /**
+ * Por qué una petición de esta clienta NO se aprobaría sola en un estudio de aprobación automática (`null` = pasa). Una sola copia
+ * de las reglas: la aprobación real y la vista previa de la app («se reserva al momento» o «lo decide tu estudio») la comparten.
+ */
+export async function motivoNoAprobacionAutomatica(
+  admin: SupabaseClient,
+  p: { studioId: string; socioId: string; tipoClaseId: string | null; superaLimite: boolean },
+): Promise<MotivoNoAutomatica | null> {
+  const [pol, reglasTipo, { data: est }] = await Promise.all([
+    cargarPoliticaEstudio(admin, p.studioId),
+    cargarReglasReservaTipoClase(admin, p.studioId, p.tipoClaseId),
+    admin.from('studios').select('bloquear_reserva_impago').eq('id', p.studioId).maybeSingle(),
+  ]);
+  let impagoBloqueante = false;
+  if (est?.bloquear_reserva_impago) {
+    // Sin poder comprobarlo no se aprueba solo: es el lado seguro.
+    const { data: impago, error: errImpago } = await admin.rpc('socio_tiene_impago', { p_studio_id: p.studioId, p_socio_id: p.socioId });
+    impagoBloqueante = errImpago ? true : impago === true;
+  }
+  return motivoNoAutomatica({
+    modo: 'AUTOMATICA', superaLimite: p.superaLimite, impagoBloqueante,
+    reservaConAprobacion: heredaOverride(reglasTipo.requiereAprobacion, pol.requiereAprobacion),
+  });
+}
+
+/**
  * Aprobación automática de una petición recién creada. Devuelve lo que se le dice a la alumna si se aprobó, o `null` si se queda
  * para el estudio —por una regla que no pasa, o porque algo falló: la petición NO se pierde, sigue pendiente y el estudio la ve
  * como siempre—. No decide nada por su cuenta: mira las reglas que el estudio ya tiene y APRUEBA POR LA MISMA PUERTA que el estudio
@@ -5892,23 +5925,8 @@ async function aprobarPeticionAutomaticamente(
   p: { studioId: string; socioId: string; solicitudId: string; sesionId: string; tipoClaseId: string | null; superaLimite: boolean; topePct: number },
 ): Promise<{ mensaje: string } | null> {
   try {
-    const [pol, reglasTipo, { data: ses }, { data: est }] = await Promise.all([
-      cargarPoliticaEstudio(admin, p.studioId),
-      cargarReglasReservaTipoClase(admin, p.studioId, p.tipoClaseId),
-      admin.from('sesiones').select('aforo_maximo').eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle(),
-      admin.from('studios').select('bloquear_reserva_impago').eq('id', p.studioId).maybeSingle(),
-    ]);
-    let impagoBloqueante = false;
-    if (est?.bloquear_reserva_impago) {
-      // Sin poder comprobarlo no se aprueba solo: es el lado seguro.
-      const { data: impago, error: errImpago } = await admin.rpc('socio_tiene_impago', { p_studio_id: p.studioId, p_socio_id: p.socioId });
-      impagoBloqueante = errImpago ? true : impago === true;
-    }
-    const motivo = motivoNoAutomatica({
-      modo: 'AUTOMATICA', superaLimite: p.superaLimite, impagoBloqueante,
-      reservaConAprobacion: heredaOverride(reglasTipo.requiereAprobacion, pol.requiereAprobacion),
-    });
-    if (motivo) return null;
+    const { data: ses } = await admin.from('sesiones').select('aforo_maximo').eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
+    if (await motivoNoAprobacionAutomatica(admin, p)) return null;
 
     const r = await resolverPeticionPlazaFija(admin, {
       studioId: p.studioId, userId: null, solicitudId: p.solicitudId, aprobar: true, motivo: null, confirmarLimite: false,

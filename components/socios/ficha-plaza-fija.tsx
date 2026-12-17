@@ -30,6 +30,7 @@ import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
 import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { DialogoPausaPlazaFija } from '@/components/plazas-fijas/dialogo-pausa-plaza-fija';
 import { CalendarioPlazaFija } from '@/components/plazas-fijas/calendario-plaza-fija';
+import { FechasDeLaPlaza } from '@/components/plazas-fijas/fechas-de-la-plaza';
 import type { PlazaFija } from '@/lib/types';
 
 // Lunes primero (UX); los valores son los de extract(dow) de Postgres (0=domingo).
@@ -173,6 +174,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                       Sin cuota que incluya esta clase: no se le reserva nada hasta que tenga una
                     </p>
                   )}
+                  {p.estado === 'ACTIVA' && <FechasDeLaPlaza socioId={socioId} plazaId={p.id} />}
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   {(p.estado === 'ACTIVA' || conSitioLibre) && (
