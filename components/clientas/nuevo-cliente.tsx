@@ -155,10 +155,10 @@ export function NuevoCliente({
       <div className="sticky top-0 z-20 hidden h-[52px] items-center bg-[var(--background)] md:flex">
         <button type="button" onClick={onCancelar} aria-label="Volver a clientes" className={botonRedondoCl}><ArrowLeft size={15} aria-hidden /></button>
         <p className="ml-3 flex items-center gap-1.5 text-[12.5px] font-medium"><UserRound size={14} aria-hidden /> Clientes</p>
-        <div className="ml-auto flex items-center gap-1.5 rounded-[12px] bg-[#0f0f0f] p-1 pl-3 text-white shadow-[0_8px_20px_-8px_rgba(0,0,0,0.35)] xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2">
+        <div className="ml-auto flex items-center gap-1.5 rounded-[12px] bg-foreground p-1 pl-3 text-background shadow-[0_8px_20px_-8px_rgba(0,0,0,0.35)] xl:absolute xl:left-1/2 xl:ml-0 xl:-translate-x-1/2">
           <span className="mr-2 text-[12px] font-medium">Cambios no guardados</span>
-          <button type="button" onClick={onCancelar} className="min-h-6 rounded-[8px] bg-[#2b2b2b] px-2.5 text-[12px] font-semibold hover:bg-[#383838]">Cancelar</button>
-          <button type="button" onClick={onCrear} disabled={!puedeCrear} className="inline-flex min-h-6 items-center gap-1.5 rounded-[8px] bg-white px-2.5 text-[12px] font-semibold text-[#1a1a1a] disabled:opacity-40">
+          <button type="button" onClick={onCancelar} className="min-h-6 rounded-[8px] bg-background/15 px-2.5 text-[12px] font-semibold hover:bg-background/25">Cancelar</button>
+          <button type="button" onClick={onCrear} disabled={!puedeCrear} className="inline-flex min-h-6 items-center gap-1.5 rounded-[8px] bg-background px-2.5 text-[12px] font-semibold text-foreground disabled:opacity-40">
             {guardando && <Loader2 size={12} className="animate-spin" aria-hidden />}
             Crear cliente
           </button>
