@@ -211,7 +211,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
   return (
     <div className="space-y-4 max-w-4xl">
       <p className="text-[13px] text-muted-foreground">
-        Define las franjas en las que cada instructora acepta citas. Los huecos reservables se calculan sobre estas franjas (restando clases y citas ya ocupadas).
+        Define las franjas en las que cada profesional acepta citas. Los huecos reservables se calculan sobre estas franjas (restando clases y citas ya ocupadas).
       </p>
 
       {/* Selector de instructora */}

@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- foto del estudio (Storage) o la de muestra */
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Link from 'next/link';
-import { BarChart3, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
+import { BarChart3, Copy, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { hrefDeHerramienta, hrefDeLugar, hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { pasosMiWeb, type DatosMiWeb, type IdPasoMiWeb } from '@/lib/configuracion/mi-web-pasos';
@@ -35,7 +35,7 @@ const MUESTRARIO = [
   { id: 'planes', nombre: 'Planes y precios', detalle: 'Que compren desde tu web', q: 'tab=planes' },
   { id: 'contacto', nombre: 'Formulario de contacto', detalle: 'Las consultas llegan a Clientes', q: 'tab=contacto' },
   { id: 'estudio', nombre: 'El estudio', detalle: 'Dónde estás y qué ofreces', q: 'tab=estudio' },
-  { id: 'equipo', nombre: 'Instructoras', detalle: 'Tu equipo, en tu web', q: 'tab=equipo' },
+  { id: 'equipo', nombre: 'Tu equipo', detalle: 'Los profesionales, en tu web', q: 'tab=equipo' },
 ] as const;
 
 export function MiWebEscaparate(props: Comun) {
@@ -95,6 +95,8 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
           </button>
         )}
         {url && <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Abrir mi página</a>}
+        {/* La acción principal de «Mi web»: instalar un widget. El código se elige, se ve y se copia en el constructor. */}
+        <Link href={widgetsHref} className={e.boton}><Copy size={14} aria-hidden />Copiar código</Link>
       </Barra>
 
       <div className={e.escaparate}>
@@ -111,7 +113,8 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
           </div>
           {pildora ? <BotonAccion accion={pildora.accion} clase={e.pastilla} texto={pildora.texto}><PenLine size={16} aria-hidden /></BotonAccion> : <span />}
           <div className={e.pieDerecha}>
-            <Link href="/configuracion/apariencia?paso=estilo" className={e.boton}>Cambiar estilo</Link>
+            {/* El estilo de tus widgets vive en el constructor: el de la app (Apariencia) es de otra pantalla. */}
+            <Link href={widgetsHref} className={e.boton}>Estilo de tus widgets</Link>
           </div>
         </div>
       </div>
@@ -154,12 +157,13 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
         </div>
       </div>
       <p className={e.suave} data-testid="mi-web-estado-widgets">{pendiente ?? paso('widgets').estado}</p>
+      <p className={e.suave} data-testid="mi-web-donde-pegarlo">Elige un widget, míralo tal como se verá y copia su código. Después pégalo en el editor de tu web (WordPress, Wix, Squarespace o HTML): te decimos dónde según tu plataforma.</p>
       {url && (
         <ul className={e.rejilla} style={{ margin: 0, padding: 0, listStyle: 'none' } as CSSProperties}>
           {MUESTRARIO.map(m => {
             const puesto = puestos.find(p => p.id === m.id);
             return (
-              <Tema key={m.id} nombre={m.nombre} detalle={m.detalle} accion={aWidgets(puesto ? 'Cambiar' : 'Agregar')}
+              <Tema key={m.id} nombre={m.nombre} detalle={m.detalle} accion={aWidgets(puesto ? 'Cambiar' : 'Elegir')}
                 estado={puesto ? (puesto.chip ?? 'En tu web') : null} tono={puesto?.aviso ? 'falta' : 'ok'}>
                 <Marco src={conVistaPrevia(`${url}?embed=1&${m.q}`)} titulo={`Así se ve: ${m.nombre}`} ancho={420} alto={410} />
               </Tema>
