@@ -64,6 +64,8 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   // «Solo esta clase» o «Cada semana», y la vista previa de las fechas (solo lee: no reserva ni cobra). Se calcula al abrir la hoja.
   const [modo, setModo] = useState<'SOLO' | 'SEMANAL'>('SEMANAL');
   const [vista, setVista] = useState<ResultadoPrevisualizacion | null>(null);
+  const idCuerpo = useId();
+  const e = local ?? data;
   const sesionPrevia = e?.accion?.tipo === 'PEDIR' ? e.accion.sesionId : null;
   useEffect(() => {
     if (!hoja || !sesionPrevia || modo !== 'SEMANAL') return;
@@ -73,8 +75,6 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     void previsualizarClaseFijaAlumna(estudio.slug, estudio.id, sesionPrevia).then((r) => { if (vivo) setVista(r); });
     return () => { vivo = false; };
   }, [hoja, sesionPrevia, modo, estudio.slug, estudio.id]);
-  const idCuerpo = useId();
-  const e = local ?? data;
   if (!e) return null;
 
   // Sin cuota: no hay clase fija. Con bono, reservar las próximas clases (otra cosa, con su propio nombre); sin bono, una frase.
