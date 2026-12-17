@@ -356,3 +356,68 @@ test('el máximo y las plazas son solo del servidor: ni el JWT del personal las 
     assert.ok(e2, 'ni se escribe');
   });
 });
+
+// Revisión del PR: la limpieza comprueba el pago en Stripe (lento) y DESPUÉS suelta. Entre medias, otra limpieza puede soltar
+// esa misma fila y otro comprador reutilizarla (mismo id, `intento` + 1). Soltar por id liberaría una reserva nueva y viva.
+test('la limpieza anterior NO suelta la reserva nueva: la liberación solo vale para el intento comprobado', async () => {
+  await conCuota(1, async m => {
+    const clave = id('cs');
+    const { data: plaza } = await reservar(m, clave, { expira: new Date(Date.now() - 60_000).toISOString() });
+    const ref1 = `cs_test_${Date.now()}`;
+    await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: ref1 });
+    // La limpieza A leyó (id, ref1, intento 0) y está esperando a Stripe…
+    const foto = { p_id: plaza, p_ref: ref1, p_intento: 0 };
+    // …mientras la limpieza B suelta esa fila y otro comprador la reutiliza (mismo intento de compra, nueva reserva).
+    assert.equal((await admin.rpc('tarifa_altas_liberar_por_ref', { p_ref: ref1 })).data, true);
+    const nueva = await reservar(m, clave);
+    assert.equal(nueva.data, plaza, 'misma fila');
+    const { data: antes } = await admin.from('tarifa_altas_plazas').select('estado, intento, stripe_ref').eq('id', plaza as string).single();
+    assert.deepEqual([antes?.estado, antes?.intento, antes?.stripe_ref], ['RESERVADA', 1, null]);
+    // La limpieza A termina de comprobar y suelta: no debe tocar la reserva nueva.
+    assert.equal((await admin.rpc('tarifa_altas_liberar_intento', foto)).data, false);
+    const { data: despues } = await admin.from('tarifa_altas_plazas').select('estado, intento').eq('id', plaza as string).single();
+    assert.deepEqual([despues?.estado, despues?.intento], ['RESERVADA', 1]);
+    assert.equal((await reservar(m, id('cs-otra'))).error?.message.includes('CUPO_ALTAS_LLENO'), true, 'el cupo sigue ocupado por la reserva nueva');
+  });
+});
+
+test('concurrencia: limpieza vieja y nueva reserva a la vez, la reserva nueva nunca queda liberada', async () => {
+  for (let i = 0; i < 8; i++) {
+    await conCuota(1, async m => {
+      const clave = id('cs');
+      const { data: plaza } = await reservar(m, clave);
+      const ref1 = `cs_test_${Date.now()}_${i}`;
+      await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: ref1 });
+      await admin.rpc('tarifa_altas_liberar_por_ref', { p_ref: ref1 });
+      const [vieja, nueva] = await Promise.all([
+        admin.rpc('tarifa_altas_liberar_intento', { p_id: plaza, p_ref: ref1, p_intento: 0 }),
+        reservar(m, clave),
+      ]);
+      assert.ok(!nueva.error, nueva.error?.message);
+      assert.equal(vieja.data, false, 'la fila ya estaba liberada o ya es otro intento');
+      const { data } = await admin.from('tarifa_altas_plazas').select('estado, intento').eq('id', plaza as string).single();
+      assert.deepEqual([data?.estado, data?.intento], ['RESERVADA', 1]);
+    });
+  }
+});
+
+test('un pago realmente caducado (mismo intento, misma referencia) sí vuelve a abrir el cupo', async () => {
+  await conCuota(1, async m => {
+    const { data: plaza } = await reservar(m, id('cs'), { expira: new Date(Date.now() - 60_000).toISOString() });
+    const ref = `cs_test_${Date.now()}`;
+    await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: ref });
+    assert.equal((await admin.rpc('tarifa_altas_liberar_intento', { p_id: plaza, p_ref: ref, p_intento: 0 })).data, true);
+    assert.equal((await resumen(m)).quedan, 1);
+    assert.ok(!(await reservar(m, id('cs-nueva'))).error);
+  });
+});
+
+test('sin referencia: solo suelta el intento que seguía sin referencia, no uno que ya cobra', async () => {
+  await conCuota(1, async m => {
+    const { data: plaza } = await reservar(m, id('cs'));
+    // Lo comprobado fue «sin referencia, intento 0»; antes de soltar, el cobro llega y la liga.
+    await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: `cs_test_${Date.now()}` });
+    assert.equal((await admin.rpc('tarifa_altas_liberar_intento', { p_id: plaza, p_ref: null, p_intento: 0 })).data, false);
+    assert.equal((await resumen(m)).quedan, 0);
+  });
+});

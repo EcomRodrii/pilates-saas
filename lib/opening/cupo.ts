@@ -183,6 +183,29 @@ export async function confirmarPlazaPorRef(admin: SupabaseClient, ref: string, s
 const PI_CANCELABLE = new Set(['requires_payment_method', 'requires_confirmation', 'requires_action']);
 
 /**
+ * Suelta la reserva SOLO si la fila sigue siendo el intento que se comprobó (misma referencia, mismo `intento`, todavía
+ * RESERVADA y sin entregar), en un único UPDATE. Entre comprobar el pago en Stripe y soltar, otra limpieza puede haber
+ * soltado esa misma fila y otro comprador reutilizarla (mismo id, `intento` + 1): soltar por id dejaría libre una
+ * reserva nueva y viva, y se vendería una plaza de más.
+ */
+async function liberarSiSigueSiendoElIntento(
+  admin: SupabaseClient, p: { id: string; stripe_ref: string | null; intento: number; deCuota: boolean },
+): Promise<boolean> {
+  if (p.deCuota) {
+    const { data, error } = await admin.rpc('tarifa_altas_liberar_intento', { p_id: p.id, p_ref: p.stripe_ref, p_intento: p.intento });
+    if (error) { console.error('[opening:cupo] liberar intento (cuota)', p.id, error); return false; }
+    return data === true;
+  }
+  let q = admin.from('launch_stage_plazas')
+    .update({ estado: 'LIBERADA', updated_at: new Date().toISOString() })
+    .eq('id', p.id).eq('estado', 'RESERVADA').eq('intento', p.intento);
+  q = p.stripe_ref ? q.eq('stripe_ref', p.stripe_ref) : q.is('stripe_ref', null);
+  const { data, error } = await q.select('id');
+  if (error) { console.error('[opening:cupo] liberar intento', p.id, error); return false; }
+  return (data?.length ?? 0) > 0;
+}
+
+/**
  * Plazas RESERVADAS cuyo plazo pasó: se pregunta a Stripe y solo se sueltan si
  * el cobro ya no puede ocurrir (sesión caducada o expirada ahora, PaymentIntent
  * cancelado), o si ya se entregó por otra vía y el trigger le dio otra plaza.
@@ -195,22 +218,23 @@ export async function recuperarPlazasCaducadas(
   const { data: etapas, error: e1 } = await admin.from('launch_stages')
     .select('id').eq('studio_id', studioId).eq('plan_id', planId).eq('al_completar', 'CERRAR');
   if (e1) return 0;
-  type Candidata = { id: string; stripe_ref: string | null; deCuota: boolean };
+  // `intento` y `stripe_ref` son la foto del intento que se va a comprobar: la liberación final solo vale si la fila sigue siendo ESE intento.
+  type Candidata = { id: string; stripe_ref: string | null; intento: number; deCuota: boolean };
   const plazas: Candidata[] = [];
   if (etapas?.length) {
     const { data, error: e2 } = await admin.from('launch_stage_plazas')
-      .select('id, stripe_ref').in('stage_id', etapas.map(e => e.id as string))
+      .select('id, stripe_ref, intento').in('stage_id', etapas.map(e => e.id as string))
       .eq('estado', 'RESERVADA').lt('expira_en', ahora.toISOString()).limit(20);
     if (e2) return 0;
-    for (const p of data ?? []) plazas.push({ id: p.id as string, stripe_ref: (p.stripe_ref as string | null) ?? null, deCuota: false });
+    for (const p of data ?? []) plazas.push({ id: p.id as string, stripe_ref: (p.stripe_ref as string | null) ?? null, intento: Number(p.intento ?? 0), deCuota: false });
   }
   // Las del «máximo de altas» de la cuota: mismas reglas. Las ya entregadas (con suscripción asignada) no se tocan.
   {
     const { data, error: e3 } = await admin.from('tarifa_altas_plazas')
-      .select('id, stripe_ref').eq('studio_id', studioId).eq('plan_id', planId)
+      .select('id, stripe_ref, intento').eq('studio_id', studioId).eq('plan_id', planId)
       .eq('estado', 'RESERVADA').is('suscripcion_id', null).lt('expira_en', ahora.toISOString()).limit(20);
     if (e3) return 0;
-    for (const p of data ?? []) plazas.push({ id: p.id as string, stripe_ref: (p.stripe_ref as string | null) ?? null, deCuota: true });
+    for (const p of data ?? []) plazas.push({ id: p.id as string, stripe_ref: (p.stripe_ref as string | null) ?? null, intento: Number(p.intento ?? 0), deCuota: true });
   }
   if (!plazas.length) return 0;
 
@@ -270,11 +294,7 @@ export async function recuperarPlazasCaducadas(
           }
         }
       }
-      if (suelta) {
-        if (p.deCuota) await admin.rpc('tarifa_altas_liberar', { p_id: p.id });
-        else await admin.rpc('liberar_plaza_etapa', { p_plaza_id: p.id });
-        liberadas++;
-      }
+      if (suelta && await liberarSiSigueSiendoElIntento(admin, p)) liberadas++;
     } catch (e) {
       // Si Stripe no contesta, la plaza se queda reservada: mejor no vender
       // que vender una de más.

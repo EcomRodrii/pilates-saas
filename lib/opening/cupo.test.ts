@@ -62,11 +62,28 @@ function fakeAdmin(
   plazas: { id: string; stripe_ref: string | null }[],
   ventas: Record<string, Venta | null> = {},
   vendidasPorSus: Set<string> = new Set(),
+  // Plazas que, tras comprobar el pago, otra limpieza soltó y otro comprador reutilizó (la fila ya es otro intento).
+  cambiadas: Set<string> = new Set(),
 ) {
   const liberadas: string[] = [];
   const from = (tabla: string) => {
     const f: Record<string, unknown> = {};
+    // La liberación es un UPDATE condicional (compare-and-set): si la fila ya no es el intento comprobado, no suelta nada.
+    const u = {
+      eq: (c: string, v: unknown) => { f[c] = v; return u; },
+      is: (c: string, v: unknown) => { f[`${c}:is`] = v; return u; },
+      select: async () => {
+        if (cambiadas.has(f.id as string)) return { data: [], error: null };
+        const fila = plazas.find(x => x.id === f.id);
+        const intento = (fila as { intento?: number } | undefined)?.intento ?? 0;
+        if (f.intento !== intento) return { data: [], error: null };
+        if (fila?.stripe_ref ? f.stripe_ref !== fila.stripe_ref : f['stripe_ref:is'] !== null) return { data: [], error: null };
+        liberadas.push(f.id as string);
+        return { data: [{ id: f.id }], error: null };
+      },
+    };
     const q = {
+      update: () => u,
       select: () => q,
       eq: (c: string, v: unknown) => { f[c] = v; return q; },
       in: () => q, lt: () => q, is: () => q,
@@ -84,7 +101,6 @@ function fakeAdmin(
   const admin = {
     from,
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      if (fn === 'liberar_plaza_etapa') liberadas.push(args.p_plaza_id as string);
       return { data: true, error: null };
     },
   } as unknown as SupabaseClient;
@@ -169,4 +185,16 @@ test('reconoce la cuota completa y dice otra cosa que la etapa agotada', () => {
   assert.equal(mensajeDeAgotado(new CupoAltasLlenoError()), 'Esta cuota está completa de momento.');
   assert.equal(mensajeDeAgotado(new EtapaAgotadaError()), 'Las plazas de esta oferta se han agotado.');
   assert.ok(!esCupoAltasLleno(new EtapaAgotadaError()));
+});
+
+test('la limpieza que ya comprobó el pago NO suelta la reserva que otro comprador acaba de reutilizar', async () => {
+  const { admin, liberadas } = fakeAdmin([
+    { id: 'reutilizada', stripe_ref: 'cs_1' },
+    { id: 'caducada-de-verdad', stripe_ref: 'cs_2' },
+  ], {}, new Set(), new Set(['reutilizada']));
+  const { stripe } = fakeStripe({ cs_1: 'expired', cs_2: 'expired' });
+  const n = await recuperarPlazasCaducadas(admin, stripe, 'plan-x', 'studio-1', 'acct_1');
+  // Stripe dice que las dos caducaron, pero la primera ya es otro intento: solo la segunda vuelve a abrir el cupo.
+  assert.deepEqual(liberadas, ['caducada-de-verdad']);
+  assert.equal(n, 1);
 });

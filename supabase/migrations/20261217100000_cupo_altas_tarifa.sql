@@ -183,6 +183,23 @@ as $function$
   ) select exists (select 1 from u);
 $function$;
 
+-- Compare-and-set de la limpieza de cobros abandonados: la limpieza comprobó en Stripe un intento concreto (referencia +
+-- número de intento) y solo suelta ESA reserva. Si entretanto otra limpieza la soltó y otro comprador la reutilizó (misma
+-- fila, `intento` + 1, otra referencia), no se toca. Todo en un solo UPDATE, sin lectura previa.
+create or replace function public.tarifa_altas_liberar_intento(p_id uuid, p_ref text, p_intento integer)
+returns boolean
+language sql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+  with u as (
+    update public.tarifa_altas_plazas set estado = 'LIBERADA', updated_at = now()
+     where id = p_id and estado = 'RESERVADA' and suscripcion_id is null
+       and intento = p_intento and stripe_ref is not distinct from p_ref
+    returning 1
+  ) select exists (select 1 from u);
+$function$;
+
 create or replace function public.tarifa_altas_liberar_por_ref(p_ref text)
 returns boolean
 language sql
@@ -347,6 +364,7 @@ revoke all on function public.tarifa_altas_asignar_ref(uuid, text) from public, 
 revoke all on function public.tarifa_altas_confirmar_por_ref(text, text) from public, anon, authenticated;
 revoke all on function public.tarifa_altas_liberar(uuid) from public, anon, authenticated;
 revoke all on function public.tarifa_altas_liberar_por_ref(text) from public, anon, authenticated;
+revoke all on function public.tarifa_altas_liberar_intento(uuid, text, integer) from public, anon, authenticated;
 revoke all on function public.tarifa_altas_liberar_si_es_de(uuid, text) from public, anon, authenticated;
 revoke all on function public.tarifa_altas_exigir(text, text) from public, anon, authenticated;
 revoke all on function public.tarifa_altas_trg_alta() from public, anon, authenticated;
@@ -358,5 +376,6 @@ grant execute on function public.tarifa_altas_asignar_ref(uuid, text) to service
 grant execute on function public.tarifa_altas_confirmar_por_ref(text, text) to service_role;
 grant execute on function public.tarifa_altas_liberar(uuid) to service_role;
 grant execute on function public.tarifa_altas_liberar_por_ref(text) to service_role;
+grant execute on function public.tarifa_altas_liberar_intento(uuid, text, integer) to service_role;
 grant execute on function public.tarifa_altas_liberar_si_es_de(uuid, text) to service_role;
 grant execute on function public.tarifa_altas_exigir(text, text) to service_role;
