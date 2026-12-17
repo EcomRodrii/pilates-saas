@@ -146,6 +146,14 @@ jobs:
     needs: calidad-tipos
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      stripe-mock:
+        image: stripe/stripe-mock:v0.206.0
+        ports:
+          - 12191:12111
+    env:
+      STRIPE_MOCK_PORT: '12191'
+      STRIPE_MOCK_OBLIGATORIO: '1'
     steps:
       - uses: actions/checkout@v4
 
