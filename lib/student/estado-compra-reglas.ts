@@ -49,6 +49,7 @@ export function leerEstadoCompra(
           entregada: true,
           plan: compra.plan,
           sesionesRestantes: typeof compra.sesionesRestantes === 'number' ? compra.sesionesRestantes : null,
+          ...(typeof compra.sesionesAlMes === 'number' && compra.sesionesAlMes > 0 ? { sesionesAlMes: compra.sesionesAlMes } : {}),
           fechaFin: typeof compra.fechaFin === 'string' ? compra.fechaFin : null,
         },
       };
@@ -72,7 +73,9 @@ export function esperaAntesDe(intento: number, esperaMinMs?: number): number | n
 
 /** «Te quedan 8 clases» / «Clases ilimitadas», con la caducidad si la hay. */
 export function resumenDeCompra(c: CompraEntregada, fechaLegible?: (iso: string) => string): string {
-  const sesiones = c.sesionesRestantes == null
+  const sesiones = c.sesionesAlMes
+    ? `${c.sesionesAlMes} ${c.sesionesAlMes === 1 ? 'sesión' : 'sesiones'} al mes`
+    : c.sesionesRestantes == null
     ? 'clases ilimitadas'
     : c.sesionesRestantes === 1 ? 'te queda 1 clase' : `te quedan ${c.sesionesRestantes} clases`;
   const hasta = c.fechaFin && fechaLegible ? ` hasta el ${fechaLegible(c.fechaFin)}` : '';
