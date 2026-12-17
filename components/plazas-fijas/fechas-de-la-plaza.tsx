@@ -31,7 +31,7 @@ export function FechasDeLaPlaza({ socioId, plazaId }: { socioId: string; plazaId
       {abierto && (
         <div className="mt-1.5 rounded-lg border border-border px-3 py-2 space-y-1">
           {vista === null && <p className="text-[11px] text-muted-foreground">Calculando…</p>}
-          {vista && 'error' in vista && <p role="alert" className="text-[11px] font-medium text-destructive">{vista.error}</p>}
+          {vista && 'error' in vista && <p role="status" className="text-[11px] font-medium text-destructive">{vista.error}</p>}
           {vista && 'plan' in vista && (
             <>
               <p className="text-[11.5px] font-semibold">

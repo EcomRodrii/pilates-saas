@@ -406,7 +406,7 @@ export function DialogoPlazaFija({
           {sesionVista && (
             <div data-testid="vista-previa-clase-fija" className="rounded-lg border border-border px-3 py-2.5 space-y-1.5">
               {vista === null && <p className="text-[11px] text-muted-foreground">Calculando las fechas…</p>}
-              {vista && 'error' in vista && <p role="alert" className="text-xs font-medium text-destructive">{vista.error}</p>}
+              {vista && 'error' in vista && <p role="status" className="text-xs font-medium text-destructive">{vista.error}</p>}
               {vista && 'plan' in vista && (
                 <>
                   <p className="text-xs font-semibold text-foreground">
