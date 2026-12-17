@@ -1,6 +1,7 @@
 'use client';
 
 import { tarifaALaVista } from '@/lib/student/tienda';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 
 import { useCallback, useState } from 'react';
@@ -77,6 +78,8 @@ import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 //     confirmación que nadie ha confirmado (§K.8 del handoff pide quitarlo).
 //   · ⚠️ Antes de la barra fija no puede haber ningún BOTÓN con «reservar» en su nombre: es el que buscan las guardas.
 export default function FichaClasePage() {
+  // En la app, el permiso de avisos de iOS antes de su primera reserva (también si llega por un enlace). Solo pregunta una vez.
+  usePedirAvisos();
   const { claseId } = useParams<{ claseId: string }>();
   const router = useRouter();
   const nueva = useCapaNueva();

@@ -14,6 +14,8 @@ class TentareBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AvisosLocalesPlugin())
         // Bloqueo opcional con Face ID / código del iPhone (Preferencias).
         bridge?.registerPluginInstance(BloqueoPlugin())
+        // El diálogo oficial de Apple para valorar la app en el App Store.
+        bridge?.registerPluginInstance(ValoracionPlugin())
         // Deslizar desde el borde izquierdo para volver, como en cualquier app
         // del iPhone. La web navega con `history.pushState`, así que cada
         // pantalla deja su entrada y el gesto vuelve a la anterior (Next lo

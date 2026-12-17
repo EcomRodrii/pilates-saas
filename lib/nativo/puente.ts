@@ -657,3 +657,24 @@ export async function apagarBloqueoAlSalir(): Promise<void> {
     ]);
   } catch { /* sin plugin: no hay bloqueo que apagar */ }
 }
+
+// ─── Valorar la app en el App Store ───────────────────────────────────────
+//
+// El diálogo es el de iOS (`ValoracionPlugin` → StoreKit). La web solo dice qué momentos
+// se cumplen; cuándo toca de verdad (una vez por momento, 120 días entre peticiones) lo
+// decide el iPhone, y Apple decide si lo enseña.
+
+export type MomentoValoracion = 'primera-clase' | 'primer-objetivo' | 'semanas';
+
+interface PluginValoracion {
+  pedir(o: { momentos: MomentoValoracion[] }): Promise<{ pedida: boolean }>;
+}
+const conValoracion = pluginPropio<PluginValoracion>('Valoracion');
+
+/** No hace nada en la web ni en un build anterior al plugin. */
+export async function pedirValoracionAppStore(momentos: MomentoValoracion[]): Promise<void> {
+  if (!esAppNativa() || momentos.length === 0) return;
+  try {
+    await conValoracion((p) => p.pedir({ momentos }));
+  } catch { /* sin plugin no hay diálogo que sacar */ }
+}
