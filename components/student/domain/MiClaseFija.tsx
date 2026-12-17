@@ -13,7 +13,7 @@ import {
   avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
   type EstadoSemana, type SemanaFija,
 } from '@/lib/student/clase-fija-vista';
-import { coberturaPlazaFija, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
+import { coberturaPlazaFija, fechasDeLaPlaza, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
 import { anularPeticionPlazaFija, pedirPausaPlazaFija } from '@/lib/student/plaza-fija-peticion';
 import { cancelarReserva } from '@/lib/student/reservas-acciones';
 import { avisoCancelacion } from '@/lib/student/maquina-reserva';
@@ -166,9 +166,7 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
         const res = resultado?.plazaClave === clave(plaza) ? resultado : null;
         const siguiente = plaza.proximas[0];
         const cobertura = hoy ? fraseCobertura(coberturaPlazaFija(
-          calendario.sesiones
-            .filter((s) => !s.cancelada && s.salaId === plaza.salaId && s.hora === plaza.hora && (s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora)))
-            .map((s) => s.fecha),
+          fechasDeLaPlaza(plaza, calendario.sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora))),
           plaza.vigenciaHasta,
         ), plaza.vigenciaHasta, fechaCorta) : null;
         return (

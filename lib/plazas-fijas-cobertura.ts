@@ -15,13 +15,37 @@ export function coberturaPlazaFija(fechas: string[], vigenciaHasta: string | nul
 
 const clases = (n: number) => (n === 1 ? '1 clase' : `${n} clases`);
 
+/** Día de la semana (0 = domingo) de un YYYY-MM-DD, sin zonas horarias de por medio. */
+export function diaSemanaDe(fecha: string): number {
+  return new Date(`${fecha}T12:00:00Z`).getUTCDay();
+}
+
 /**
- * `null` si no hay nada que contar. Solo habla de lo que sobra cuando de verdad
- * sobra: sin clases fuera de fechas, una sola cifra.
+ * Las clases futuras que SON de esta clase fija: misma sala, misma hora, mismo día
+ * de la semana y, si la fija es de un tipo, ese tipo. Mismo criterio que el panel
+ * (`sesionEncajaEnPlaza`); sin el día ni el tipo, una fija de Reformer del viernes
+ * sumaba el Yoga del lunes si coincidían sala y hora.
  */
-export function fraseCobertura(c: Cobertura, vigenciaHasta: string | null, fechaCorta: (iso: string) => string): string | null {
+export function fechasDeLaPlaza(
+  plaza: { diaSemana: number; hora: string; salaId: string; tipoClaseId: string | null },
+  sesiones: { fecha: string; hora: string; salaId: string; tipoClaseId: string; cancelada: boolean }[],
+): string[] {
+  return sesiones
+    .filter((s) => !s.cancelada && s.salaId === plaza.salaId && s.hora === plaza.hora
+      && diaSemanaDe(s.fecha) === plaza.diaSemana && (!plaza.tipoClaseId || s.tipoClaseId === plaza.tipoClaseId))
+    .map((s) => s.fecha);
+}
+
+/**
+ * Habla de las FECHAS de la clase fija, no de la cuota: la cuota (límite semanal,
+ * suscripción) la decide otra lógica y aquí no se promete nada de ella.
+ * `null` si no hay nada que contar.
+ */
+export function fraseCobertura(c: Cobertura, vigenciaHasta: string | null, fechaCorta: (iso: string) => string, para: 'alumna' | 'estudio' = 'alumna'): string | null {
   if (c.enCalendario === 0) return null;
-  if (c.fuera === 0 || !vigenciaHasta) return `${clases(c.enCalendario)} en el calendario, todas dentro de sus fechas.`;
-  return `${clases(c.cubiertas)} cubiertas hasta el ${fechaCorta(vigenciaHasta)}. `
-    + `${c.fuera === 1 ? 'La 1 siguiente del calendario queda fuera' : `Las ${c.fuera} siguientes del calendario quedan fuera`}: renueva la cuota para seguir.`;
+  const suya = para === 'alumna' ? 'tu clase fija' : 'su clase fija';
+  if (c.fuera === 0 || !vigenciaHasta) return `${clases(c.enCalendario)} en el calendario dentro de las fechas de ${suya}.`;
+  const que = para === 'alumna' ? 'pregunta a tu estudio para ampliarla' : 'amplía sus fechas si debe seguir';
+  return `${para === 'alumna' ? 'Tu' : 'Su'} clase fija llega hasta el ${fechaCorta(vigenciaHasta)}: ${clases(c.cubiertas)} del calendario. `
+    + `${c.fuera === 1 ? 'La 1 siguiente no entra' : `Las ${c.fuera} siguientes no entran`} en ella: ${que}.`;
 }
