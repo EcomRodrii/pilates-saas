@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { COLUMNAS_LEDGER, TIPOS_DE_BONO, serializarMovimiento, type FilaLedger, type MovimientoBonoVista, type ReservaSuya, type SesionMin } from './movimientos-bono.ts';
 import { FILTRO_USA_LA_CLASE } from '../recuperaciones/derecho-semanal.ts';
 import { contarSemana, lunesDeLaSemana, ventanaSemana, type PlanSemana, type SemanaCuota } from './semana-cuota.ts';
+import { actividadesDe } from '../planes/reparto-texto.ts';
 import { contarMes, limitesDelMes, type MesCuota } from './mes-cuota.ts';
 import { hoyEnEstudio, inicioDelDiaEstudio } from '../utils.ts';
 
@@ -23,21 +24,23 @@ export interface SuscripcionSuya {
   tipoPlan: string | null;
   limiteSemanal: number | null;
   limiteMensual: number | null;
+  conReparto: boolean;
 }
 
 /** Sus suscripciones con esos ids (las que no son suyas, simplemente no vuelven). */
 export async function suscripcionesSuyas(admin: Admin, p: { studioId: string; socioId: string; ids: string[] }): Promise<Map<string, SuscripcionSuya>> {
   if (p.ids.length === 0) return new Map();
   const { data, error } = await admin.from('suscripciones')
-    .select('id, plan_id, sesiones_restantes, planes_tarifa(tipo, limite_semanal, limite_mensual)')
+    .select('id, plan_id, sesiones_restantes, planes_tarifa(*)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId).in('id', p.ids);
   if (error) throw error;
   const out = new Map<string, SuscripcionSuya>();
-  for (const f of (data ?? []) as unknown as Array<{ id: string; plan_id: string | null; sesiones_restantes: number | null; planes_tarifa: { tipo: string | null; limite_semanal: number | null; limite_mensual: number | null } | null }>) {
+  for (const f of (data ?? []) as unknown as Array<{ id: string; plan_id: string | null; sesiones_restantes: number | null; planes_tarifa: { tipo: string | null; limite_semanal: number | null; limite_mensual: number | null; reparto_sesiones?: unknown } | null }>) {
     out.set(f.id, {
       id: f.id, planId: f.plan_id, saldo: f.sesiones_restantes,
       tipoPlan: f.planes_tarifa?.tipo ?? null, limiteSemanal: f.planes_tarifa?.limite_semanal ?? null,
       limiteMensual: f.planes_tarifa?.limite_mensual ?? null,
+      conReparto: !!f.planes_tarifa?.reparto_sesiones,
     });
   }
   return out;
@@ -128,7 +131,11 @@ export interface SemanaDeCuota extends SemanaCuota {
   suscripcionId: string; desde: string; hasta: string;
   /** «Este mes» de una cuota con máximo mensual; `null` = sin máximo al mes. */
   mes: MesCuota | null;
+  /** Cuota con sesiones por actividad: cada fila con lo gastado en su periodo de cobro. Ausente = no lo es. */
+  reparto?: FilaSaldoReparto[];
 }
+
+export interface FilaSaldoReparto { sesiones: number; usadas: number; actividades: string; hasta: string }
 
 /**
  * «Esta semana» de una cuota suya con tope: cuántas le cuentan, de las que cuántas pagó una recuperación, y lo mismo por
@@ -138,6 +145,7 @@ export async function leerSemanaCuota(admin: Admin, p: {
   studioId: string; socioId: string; suscripcion: SuscripcionSuya; ahora?: Date;
 }): Promise<SemanaDeCuota | null> {
   if (!p.suscripcion.planId) return null;
+  if (p.suscripcion.conReparto) return leerSaldoReparto(admin, p);
   const { data: tipos, error: et } = await admin.from('plan_tipos_clase').select('tipo_clase_id, limite_semanal')
     .eq('studio_id', p.studioId).eq('plan_id', p.suscripcion.planId);
   if (et) throw et;
@@ -185,4 +193,23 @@ export async function leerSemanaCuota(admin: Admin, p: {
   }
 
   return { suscripcionId: p.suscripcion.id, ...ventana, ...contarSemana(reservas, plan, ventana, conRecuperacion), mes };
+}
+
+async function leerSaldoReparto(admin: Admin, p: {
+  studioId: string; suscripcion: SuscripcionSuya; ahora?: Date;
+}): Promise<SemanaDeCuota | null> {
+  const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: p.studioId, p_suscripcion_id: p.suscripcion.id });
+  if (error) throw error;
+  const filas = (data ?? []) as Array<{ sesiones: number; tipos: string[]; usadas: number; hasta: string }>;
+  if (filas.length === 0) return null;
+  const { data: tipos, error: et } = await admin.from('tipos_clase').select('id, nombre')
+    .eq('studio_id', p.studioId).in('id', filas.flatMap((f) => f.tipos));
+  if (et) throw et;
+  const nombres = new Map(((tipos ?? []) as Array<{ id: string; nombre: string }>).map((t) => [t.id, t.nombre]));
+  const ventana = ventanaSemana(inicioDelDiaEstudio(lunesDeLaSemana(hoyEnEstudio(p.ahora ?? new Date()))));
+  return {
+    suscripcionId: p.suscripcion.id, ...ventana,
+    limite: null, cuentan: 0, conRecuperacion: 0, porTipo: [], mes: null,
+    reparto: filas.map((f) => ({ sesiones: f.sesiones, usadas: f.usadas, hasta: f.hasta, actividades: actividadesDe(f.tipos, nombres) || 'Tus clases' })),
+  };
 }

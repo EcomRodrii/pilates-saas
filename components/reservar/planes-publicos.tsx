@@ -19,6 +19,8 @@ import { maquetaPlanes, precioEnEuros, resumenPlan, type TipoTarjetaPlan } from 
 import { ahorroPorcentaje } from '@/lib/reservar/ahorro-plan';
 
 interface Props {
+  /** Nombre de cada tipo de clase, por id: para decir qué incluye una cuota repartida por actividad. */
+  nombresTipo?: Record<string, string>;
   planes: PlanTarifa[];
   destacadoId: string | null;
   precioClaseSuelta: number | null;
@@ -66,7 +68,7 @@ const pastilla: CSSProperties = {
   letterSpacing: '.08em', padding: '4px 10px', borderRadius: 999, whiteSpace: 'nowrap',
 };
 
-export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, fotoCabecera }: Props) {
+export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargandoId, onContratar, fotoCabecera, nombresTipo }: Props) {
   const estrecho = useSyncExternalStore(suscribirEstrecho, esEstrecho, () => false);
   const maqueta = estrecho ? 'lista' : maquetaPlanes([...new Set(planes.map(p => p.tipo))]);
 
@@ -79,10 +81,10 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
         )}
         <ul style={{ listStyle: 'none', margin: 0, padding: 6 }}>
           {planes.map(p => {
-            const r = resumenPlan(p);
+            const r = resumenPlan(p, nombresTipo);
             const destacado = p.id === destacadoId;
             const ahorro = ahorroPorcentaje(p, precioClaseSuelta);
-            const detalle = [r.porClase, r.vigencia].filter(Boolean).join(' · ');
+            const detalle = [r.incluye, r.porClase, r.vigencia].filter(Boolean).join(' · ');
             return (
               <li key={p.id} style={{
                 display: 'flex', alignItems: 'center', gap: 14, padding: '14px 12px', borderRadius: 16,
@@ -123,7 +125,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
     // recordar el precio anterior al bajar.
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))', gap: 14, marginTop: 22, alignItems: 'stretch' }}>
       {planes.map(p => {
-        const r = resumenPlan(p);
+        const r = resumenPlan(p, nombresTipo);
         const destacado = p.id === destacadoId;
         const ahorro = ahorroPorcentaje(p, precioClaseSuelta);
         return (
@@ -141,6 +143,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
               <div style={{ fontSize: 30, fontWeight: 700, color: 'var(--portal-ink)', letterSpacing: '-0.02em', marginTop: 8, whiteSpace: 'nowrap' }}>
                 {precioEnEuros(p.precio)}<span style={{ fontSize: 13, fontWeight: 500, color: 'var(--portal-muted)' }}>{r.sufijoPrecio}</span>
               </div>
+              {r.incluye && <div style={{ fontSize: 13, color: 'var(--portal-ink)', marginTop: 6, lineHeight: 1.35 }}>{r.incluye}</div>}
               {r.porClase && <div style={{ fontSize: 13, color: 'var(--portal-muted)', marginTop: 4 }}>{r.porClase}</div>}
               <div style={{ fontSize: 13, color: 'var(--portal-muted)', marginTop: 2 }}>{r.vigencia}</div>
               {ahorro !== null && (

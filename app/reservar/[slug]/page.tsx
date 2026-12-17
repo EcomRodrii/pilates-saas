@@ -2898,6 +2898,7 @@ export default function ReservarPage() {
           components/reservar/planes-publicos.tsx. El pago, el de siempre. */}
       <PlanesPublicos
         planes={planesEnVenta}
+        nombresTipo={Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre]))}
         destacadoId={planDestacadoId}
         precioClaseSuelta={precioClaseSuelta}
         cargandoId={stripeLoading}

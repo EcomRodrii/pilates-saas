@@ -4,6 +4,7 @@
 // le quedan, «de cuántas» y cuándo caducan— y cada pantalla las escribía a su manera. Aquí están las piezas; cada
 // pantalla compone su frase con ellas. Imports relativos con `.ts` y sin `@/`: así lo prueba `node --test`.
 
+import { textoReparto } from '../planes/reparto-texto.ts';
 import { addDias, fechaCorta } from './formato.ts';
 import { esCuota } from './bono-cubre.ts';
 
@@ -72,10 +73,12 @@ export function textoSaldoBono(b: BonoSaldo & { expiraEn: string | null; estado:
  * `hasta`: «hasta 2 clases a la semana», que es como lo dice la ficha antes de reservar.
  */
 export function textoTopes(
-  b: { limiteSemanal?: number | null; limiteMensual?: number | null; limitePorTipo?: Record<string, number> },
+  b: { limiteSemanal?: number | null; limiteMensual?: number | null; limitePorTipo?: Record<string, number>; reparto?: readonly { sesiones: number; tipos: readonly string[] }[] | null },
   nombresTipo: Record<string, string>,
   opciones: { soloTipo?: string | null; hasta?: boolean } = {},
 ): string | null {
+  // Una cuota repartida no tiene otros topes: sus filas lo dicen todo.
+  if (b.reparto?.length) return textoReparto(b.reparto, nombresTipo, { soloTipo: opciones.soloTipo });
   const h = opciones.hasta ? 'hasta ' : '';
   const partes: string[] = [];
   const total = b.limiteSemanal ?? 0;

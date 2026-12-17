@@ -23,6 +23,7 @@
 // `node --test` — la advertencia de arriba es sobre `@/`, no sobre compartir
 // código. Y compartir aquí importa: el nombre del periodo lo decide un solo
 // sitio para el panel y para el escaparate.
+import { textoReparto } from '../planes/reparto-texto.ts';
 import { cicloInicialDe, nombrePeriodo } from '../bono-logic.ts';
 import { ahorroPorcentaje } from '../reservar/ahorro-plan.ts';
 import { precioSueltaParaTipos, type PlanPrecio } from './precio-suelta.ts';
@@ -89,9 +90,12 @@ export interface ProductoTienda {
    * después de comprar.
    */
   limitePorTipo: Record<string, number>;
+  /** Cuota con sesiones por actividad. Ausente = no lo es. */
+  reparto?: { sesiones: number; tipos: string[] }[];
 }
 
 export interface PlanTienda {
+  repartoSesiones?: { sesiones: number; tipos: string[] }[] | null;
   id: string;
   nombre: string;
   descripcion?: string | null;
@@ -188,6 +192,7 @@ export function catalogoTienda(
         // su caducidad, y un «/mes» ahí sería sencillamente falso.
         periodicidadMeses: familia === 'suscripcion' ? (p.periodicidadMeses ?? 1) : null,
         tiposClaseIds: p.tiposClaseIds ?? [],
+        ...(familia === 'suscripcion' && p.repartoSesiones?.length ? { reparto: p.repartoSesiones } : {}),
         // Un plan no tiene foto: lo que se vende es lo que incluye, no una imagen.
         imagenUrl: null,
       }];
@@ -312,7 +317,7 @@ export function resumenProducto(
   const partes: string[] = [];
   if (p.familia === 'suscripcion') {
     const periodo = nombrePeriodo({ periodicidadMeses: p.periodicidadMeses });
-    partes.push(p.sesiones === null ? 'Clases ilimitadas' : `${p.sesiones} clases al ${periodo}`);
+    partes.push(textoReparto(p.reparto, nombresTipo ?? {}) ?? (p.sesiones === null ? 'Clases ilimitadas' : `${p.sesiones} clases al ${periodo}`));
   }
   else if (p.sesiones !== null) partes.push(`${p.sesiones} ${p.sesiones === 1 ? 'clase' : 'clases'}`);
   if (p.duracionMin) partes.push(`${p.duracionMin} min`);

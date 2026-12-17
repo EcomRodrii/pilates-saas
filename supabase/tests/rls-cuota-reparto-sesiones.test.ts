@@ -414,3 +414,45 @@ test('una tarifa repartida que se queda sin actividades no pasa a ser ilimitada'
     await c.si('reformer', '2028-01-20');
   });
 });
+
+test('el saldo que ve la alumna es la misma cuenta que decide si reserva', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const hoy = new Date();
+    const dia = (n: number) => new Date(hoy.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+    const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(26) }).eq('id', sus);
+    assert.ok(!e0, e0?.message);
+    await c.si('reformer', dia(3));
+    const cancelada = await c.si('yoga', dia(4));
+    await c.si('fuerza', dia(5));
+    const saldo = async () => {
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: c.studioId, p_suscripcion_id: sus });
+      assert.ok(!error, error?.message);
+      return (data as { grupo_id: string; sesiones: number; usadas: number }[]).map(f => `${f.grupo_id}:${f.usadas}/${f.sesiones}`);
+    };
+    assert.deepEqual(await saldo(), ['g1:1/2', 'g2:2/2']);
+    await c.cancelar(cancelada);
+    assert.deepEqual(await saldo(), ['g1:1/2', 'g2:1/2']);
+  });
+});
+
+test('con dos cuotas repartidas, solo se enseña el saldo de la que paga', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(20) }).eq('id', sus);
+    assert.ok(!e0, e0?.message);
+    const { data: fila, error: e1 } = await admin.from('suscripciones').select('*').eq('id', sus).single();
+    assert.ok(!e1, e1?.message);
+    const otra = `${sus}-b`;
+    const { error: e2 } = await admin.from('suscripciones').insert({ ...fila, id: otra, fecha_fin: dia(27) });
+    assert.ok(!e2, e2?.message);
+    const filas = async (id: string) => {
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: c.studioId, p_suscripcion_id: id });
+      assert.ok(!error, error?.message);
+      return (data as unknown[]).length;
+    };
+    assert.equal(await filas(sus), 2);
+    assert.equal(await filas(otra), 0);
+  });
+});

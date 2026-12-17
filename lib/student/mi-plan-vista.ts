@@ -63,7 +63,7 @@ export function cuotaConTopeMensual(c: Pick<Bono, 'limiteMensual'>): boolean {
   return (c.limiteMensual ?? 0) > 0;
 }
 
-export function topeDeCuota(c: Pick<Bono, 'limiteSemanal' | 'limiteMensual' | 'limitePorTipo'>): string {
+export function topeDeCuota(c: Pick<Bono, 'limiteSemanal' | 'limiteMensual' | 'limitePorTipo' | 'reparto'>): string {
   return textoTopes(c, {}) ?? (cuotaConTope(c) ? 'con máximo por actividad' : 'sin máximo semanal');
 }
 

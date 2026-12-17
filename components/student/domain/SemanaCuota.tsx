@@ -6,6 +6,7 @@ import { getDetalleBonos } from '@/lib/student/mis-bonos';
 import { textoSemana } from '@/lib/student/semana-cuota';
 import { textoQuedaSemana } from '@/lib/student/mi-plan-vista';
 import { textoMes, textoQuedaMes } from '@/lib/student/mes-cuota';
+import { textoQuedan } from '@/lib/planes/reparto-texto';
 import { Skeleton } from '@/components/student/ui/States';
 
 // «Esta semana» de una cuota con tope (P4-E, 5-oct-2026; maqueta de Mi plan, 6-oct-2026): cuántas le cuentan de las que
@@ -107,6 +108,36 @@ export function MesCuota({ slug, suscripcionId }: { slug: string; suscripcionId:
       {estado === 'offline' && !mes && <p className="t-small">Sin conexión.</p>}
       {mes && <BarraSemana cuentan={mes.cuentan} limite={mes.limite} />}
       {mes && <p className="t-meta" data-testid="mes-queda" style={{ margin: 0 }}>{textoQuedaMes(mes)}</p>}
+    </div>
+  );
+}
+
+/**
+ * Lo que le queda de cada fila de una cuota con sesiones por actividad, contado por el servidor
+ * (`saldo_cuota_reparto`). Misma petición y misma memoria que «Esta semana». Sin cifra suya no se pinta ninguna.
+ */
+export function RepartoCuota({ slug, suscripcionId }: { slug: string; suscripcionId: string }) {
+  const { semana, estado, reintentar } = useSemanaCuota(slug, suscripcionId);
+  const filas = semana?.reparto ?? null;
+  return (
+    <div data-testid="reparto-cuota" className="stack" style={{ ['--gap' as string]: '12px' }}>
+      {estado === 'loading' && !filas && <Skeleton h={44} />}
+      {estado === 'error' && (
+        <div className="row row--between">
+          <p className="t-small">No hemos podido contar tus sesiones.</p>
+          <button type="button" className="btn btn--secondary btn--sm" onClick={reintentar}>Reintentar</button>
+        </div>
+      )}
+      {estado === 'offline' && !filas && <p className="t-small">Sin conexión.</p>}
+      {filas?.map((f) => (
+        <div key={f.actividades} data-testid="reparto-fila" className="stack" style={{ ['--gap' as string]: '6px' }}>
+          <div className="row row--between" style={{ alignItems: 'baseline', gap: 10 }}>
+            <p style={{ margin: 0, fontSize: 'var(--t-body)', fontWeight: 800, minWidth: 0 }}>{f.actividades}</p>
+            <p className="t-meta t-num" style={{ margin: 0, flexShrink: 0 }}>{textoQuedan(f.sesiones, f.usadas)}</p>
+          </div>
+          <BarraSemana cuentan={f.usadas} limite={f.sesiones} />
+        </div>
+      ))}
     </div>
   );
 }

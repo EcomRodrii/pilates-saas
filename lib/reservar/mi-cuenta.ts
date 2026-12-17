@@ -23,6 +23,8 @@ export interface BonoDeLaSocia {
   caducaEn: string | null;
   textoCaducidad: string | null;
   agotado: boolean;
+  /** Cuota con sesiones por actividad: qué incluye, en palabras. */
+  incluye?: string | null;
 }
 
 export interface SaldoBono {

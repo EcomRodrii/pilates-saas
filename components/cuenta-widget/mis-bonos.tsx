@@ -176,7 +176,7 @@ function TarjetaBono({ t, nombre, bono, hoy, urgente, orden }: {
           </p>
         ) : (
           <p style={{ margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: 16, color: t.ink }}>
-            Clases sin límite
+            {bono.incluye ?? 'Clases sin límite'}
           </p>
         )}
         <p style={{

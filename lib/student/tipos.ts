@@ -269,6 +269,8 @@ export interface Bono {
   tiposClaseIds?: string[];
   /** Clases por semana que permite su plan (una cuota «2 clases/semana»). `null`/ausente = sin tope. */
   limiteSemanal?: number | null;
+  /** Cuota con sesiones por actividad (`planes_tarifa.reparto_sesiones`). `null`/ausente = cuota normal. */
+  reparto?: { id: string; sesiones: number; tipos: string[] }[] | null;
   /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
   limiteMensual?: number | null;
   /**
