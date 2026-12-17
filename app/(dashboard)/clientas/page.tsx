@@ -76,6 +76,9 @@ import { AvisoSinCorreo } from '@/components/clientas/aviso-sin-correo';
 import { BotonMarcarPagado } from '@/components/clientas/boton-marcar-pagado';
 import { FichasPorUnir } from '@/components/clientas/fichas-por-unir';
 import { resumenSinCorreo } from '@/lib/clientas/sin-correo';
+import { opcionesParaPoner } from '@/lib/etiquetas/etiquetas';
+import { NuevoCliente } from '@/components/clientas/nuevo-cliente';
+import { puedeVerNotasInternas } from '@/lib/permisos';
 
 // La ficha de la clienta solo se pinta al abrir una (panel al lado de la lista, pantallas
 // anchas): ~65 KB gz que no hacen falta para ver la lista. `ssr: false` porque el panel solo
@@ -249,6 +252,7 @@ export default function Socios() {
     // exactamente lo que se va a guardar, no una versión parecida.
     studio, registrarConsentimientoMarketing,
     plazasFijas, dataLoaded, datosIncompletos,
+    addNota, updateSocio: actualizarSocia, etiquetas: catalogoEtiquetas, crearEtiqueta,
   } = useStudio();
   const rol = useRol();
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
@@ -376,6 +380,9 @@ export default function Socios() {
   // Multi-step "nueva clienta" contract flow
   const [firma, setFirma] = useState('');
   const [aceptado, setAceptado] = useState(false);
+  // Panel nuevo: la nota y las etiquetas se escriben antes de guardar y se le ponen al id que devuelve el alta.
+  const [notaAlta, setNotaAlta] = useState('');
+  const [etiquetasAlta, setEtiquetasAlta] = useState<string[]>([]);
   // El alta escribe en la BD y puede fallar: hasta ahora se cerraba el diálogo
   // igualmente y la clienta salía en la lista sin existir de verdad.
   const [guardando, setGuardando] = useState(false);
@@ -874,6 +881,8 @@ export default function Socios() {
     setConsultaEnAlta(null);
     setFirma('');
     setAceptado(false);
+    setNotaAlta('');
+    setEtiquetasAlta([]);
     setErrorGuardar(null);
   }
 
@@ -885,7 +894,26 @@ export default function Socios() {
     if (plan?.tipo === 'MENSUAL' && !yaTiene) {
       setUltimaOferta({ nombre, plan: plan.nombre });
       setOfrecerPlazaFija({ socioId, nombre, plan: plan.nombre });
+      return true;
     }
+    return false;
+  }
+
+  /** Su nota y sus etiquetas, ya con la ficha creada. Lo que falle se devuelve como aviso: el alta no se repite. */
+  async function vincularNotaYEtiquetas(socioId: string): Promise<string[]> {
+    const fallos: string[] = [];
+    if (notaAlta.trim()) {
+      const r = await addNota(socioId, notaAlta);
+      if (!r.ok) fallos.push(`Su nota no se ha guardado (${r.error}). La ficha ya existe: añádesela desde ella, sin volver a darle de alta.`);
+    }
+    if (etiquetasAlta.length > 0) {
+      const conocidas = new Set(opcionesParaPoner(catalogoEtiquetas, socios, []).map(e => e.nombre));
+      // Si no entra en el catálogo, se le pone igual (sin color propio).
+      for (const e of etiquetasAlta) if (!conocidas.has(e)) await crearEtiqueta(e, 'azul');
+      const r = await actualizarSocia(socioId, { tags: etiquetasAlta });
+      if (!r.ok) fallos.push(`Sus etiquetas no se han guardado (${r.error}). La ficha ya existe: pónselas desde ella, sin volver a darle de alta.`);
+    }
+    return fallos;
   }
 
   async function handleCrear() {
@@ -946,6 +974,7 @@ export default function Socios() {
     // factura, la firma, la consulta) se junta y se dice UNA vez, en la lista: antes cada aviso
     // pisaba al anterior y los del contexto eran un toast de 6 s fácil de perder.
     const avisos: string[] = [...(res.avisos ?? [])];
+    if (panelNuevo && res.id) avisos.push(...await vincularNotaYEtiquetas(res.id));
     if (firma.trim() && res.id) {
       const sello = await sellarAceptacionMostrador(res.id, firma.trim(), versionTexto);
       if (!sello.ok) avisos.push(`La firma no ha quedado registrada: ${sello.error}`);
@@ -967,8 +996,10 @@ export default function Socios() {
     // La bienvenida la manda addSocio (lib/studio-context.tsx) — así cubre
     // también las altas que no pasan por esta pantalla (import CSV, alta
     // pública). Mandarla aquí también duplicaba el email.
-    if (res.id && form.planId) ofrecerPlazaFijaSiCuota(res.id, form.planId, form.nombre.trim());
+    const seOfreceGrupo = !!res.id && !!form.planId && ofrecerPlazaFijaSiCuota(res.id, form.planId, form.nombre.trim());
     resetModal();
+    // Panel nuevo: se acaba en su ficha, salvo que haya algo que leer o que preguntar en la lista.
+    if (panelNuevo && res.id && avisos.length === 0 && !seOfreceGrupo) router.push(`/clientas/${res.id}`);
   }
 
   async function handleEditar() {
@@ -1374,6 +1405,35 @@ export default function Socios() {
     const ps = planYSaldo(s.id);
     return { s, i, estado, aviso, atendido: atendido(s.id), ps, seguimiento: seguimientosHoy?.get(s.id)?.[0] ?? null };
   };
+
+  if (panelNuevo && showForm === 'nueva') {
+    return (
+      <NuevoCliente
+        datos={form}
+        onCambiar={(cambios) => setForm((f) => ({ ...f, ...cambios }))}
+        firma={firma}
+        onFirma={setFirma}
+        aceptado={aceptado}
+        onAceptado={setAceptado}
+        nota={notaAlta}
+        onNota={setNotaAlta}
+        etiquetas={etiquetasAlta}
+        onEtiquetas={setEtiquetasAlta}
+        etiquetasDelEstudio={opcionesParaPoner(catalogoEtiquetas, socios, []).map(e => e.nombre)}
+        planes={planesTarifa}
+        studio={studio}
+        textoLegal={textoLegalCompleto(studioConfig)}
+        campos={camposPersonalizados}
+        veDatosPrivados={veDatosPrivados}
+        mueveDinero={mueveDinero}
+        verNotas={puedeVerNotasInternas(rol)}
+        guardando={guardando}
+        error={errorGuardar}
+        onCancelar={resetModal}
+        onCrear={() => void handleCrear()}
+      />
+    );
+  }
 
   return (
     <div data-tour="clientas-lista" className="space-y-4 min-h-screen pb-24" style={{ backgroundColor: 'var(--background)' }}>
@@ -2490,7 +2550,7 @@ export default function Socios() {
       <Dialog open={ofrecerPlazaFija !== null} onOpenChange={(open) => { if (!open) setOfrecerPlazaFija(null); }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Le das una clase fija?</DialogTitle>
+            <DialogTitle className="text-lg font-semibold text-foreground">{panelNuevo ? '¿Asignar a un grupo?' : '¿Le das una clase fija?'}</DialogTitle>
           </DialogHeader>
           {ultimaOferta && (
             <p className="text-sm text-muted-foreground mt-1">
@@ -2503,7 +2563,7 @@ export default function Socios() {
               onClick={() => { setPlazaFijaPara(ofrecerPlazaFija?.socioId ?? null); setOfrecerPlazaFija(null); }}
               className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground"
             >
-              Elegir sus clases
+              {panelNuevo ? 'Asignar a un grupo' : 'Elegir sus clases'}
             </button>
             <button
               onClick={() => setOfrecerPlazaFija(null)}
