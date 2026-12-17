@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { X } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 
-export interface EstudioHoja { slug: string; nombre: string; icono: string; color: string; ruta: string }
+export interface EstudioHoja { slug: string; nombre: string; icono: string; color: string | null; ruta: string }
 
 export function HojaEstudios({ abierta, onCerrar, estudios }: { abierta: boolean; onCerrar: () => void; estudios: EstudioHoja[] }) {
   useEffect(() => {

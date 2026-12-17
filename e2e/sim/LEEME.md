@@ -16,7 +16,7 @@ PORT=3111 E2E_TEST=1 E2E_PLAZA_FIJA_APP=1 ALTA_NUEVA_REGISTRO=parametro NEXT_PUB
 3. Empaqueta y arranca el proxy (otra terminal):
 
 ```bash
-node_modules/.bin/esbuild e2e/sim/servidor-ficticio.ts --bundle --platform=node --format=esm --target=node20 --external:@playwright/test --outfile=/tmp/servidor-ficticio.mjs && node /tmp/servidor-ficticio.mjs
+node_modules/.bin/esbuild e2e/sim/servidor-ficticio.ts --bundle --platform=node --format=esm --target=node20 --external:@playwright/test --outfile=node_modules/.cache/servidor-ficticio.mjs && node node_modules/.cache/servidor-ficticio.mjs
 ```
 
 4. En Safari del iPhone abre `http://IP:3200/app/inicio` (la capa nueva y la sesión de Lucía se inyectan solos en cada página). Estudio: `http://IP:3200/portal/tentare`.
@@ -24,7 +24,7 @@ node_modules/.bin/esbuild e2e/sim/servidor-ficticio.ts --bundle --platform=node 
 
 ## Qué NO está verificado (a 18-dic-2026)
 
-- El proxy aún no se ha abierto desde un iPhone ni un simulador. Falta comprobarlo con un dispositivo.
+- El proxy se ha probado con Chrome de escritorio (iPhone emulado) sin los mocks de Playwright: /app/inicio y /portal/tentare/reservar cargan con datos, sin respuestas 5xx. NO se ha abierto desde un iPhone ni un simulador.
 - `next dev` puede bloquear peticiones desde otro origen en desarrollo (`allowedDevOrigins` en `next.config.ts`); si el iPhone carga la página sin estilos o sin datos, es lo primero que mirar.
 - Es Safari de iOS, **no** el shell nativo de Capacitor (que carga `https://www.tentare.app/app` y exige compilar la app con Xcode). Cubre WebKit real, zonas seguras y teclado; no cubre el puente nativo (avisos push, cámara, Apple Pay).
 - La hora de la app se desplaza al 12-ago-2026 08:00 (la de los datos), con un desfase constante, no congelada.

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { Badge } from '@/components/student/ui/Badge';
@@ -26,6 +27,7 @@ const TONO: Record<EstadoRegalo, 'ok' | 'neutral' | 'few' | 'full'> = { ACTIVA: 
 // El saldo se gasta con el estudio (mostrador) en esta versión: el texto lo dice tal cual.
 export default function RegaloPage() {
   const { estudio } = useEstudio();
+  const nueva = useCapaNueva();
   const { toast } = useToast();
   const { widget, pedirToken } = useCaptcha();
   const [codigo, setCodigo] = useState('');
@@ -105,12 +107,38 @@ export default function RegaloPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />
+      {/* En el diseño nuevo es una pestaña del estudio: la cabecera del estudio hace de barra, como en las demás. */}
+      {!nueva && <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />}
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, paddingBottom: 24 }}>
         {!tarjetas && !fallo && <ListSkeleton n={2} h={150} />}
         {fallo && !tarjetas && <ErrorState titulo="No hemos podido cargar tus tarjetas" cuerpo="Revisa tu conexión e inténtalo de nuevo." onRetry={() => void cargar()} />}
         {fallo && tarjetas && (
           <p className="t-meta" role="alert">No hemos podido actualizar tus tarjetas. <button type="button" className="tap" onClick={() => void cargar()} style={{ fontWeight: 800 }}>Reintentar</button></p>
+        )}
+
+        {venta && (venta.importesEur.length > 0 || venta.permiteImporteLibre) && (
+          <section aria-labelledby="rg-comprar" className="card" style={{ padding: 'var(--s-4)' }} data-testid="regalo-comprar">
+            <p id="rg-comprar" className="t-card-title">Comprar una tarjeta regalo</p>
+            <p className="t-small t-dim" style={{ margin: '2px 0 var(--s-2)' }}>Se paga en la página segura de {estudio.nombre}; la tarjeta llega por correo.</p>
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+              {venta.importesEur.map((v) => (
+                <li key={v}>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              ))}
+              {venta.permiteImporteLibre && (
+                <li>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              )}
+            </ul>
+          </section>
         )}
 
         {sinTarjetas && !fallo && (
@@ -164,31 +192,6 @@ export default function RegaloPage() {
                 </article>
               );
             })}
-          </section>
-        )}
-
-        {venta && (venta.importesEur.length > 0 || venta.permiteImporteLibre) && (
-          <section aria-labelledby="rg-comprar" className="card" style={{ padding: 'var(--s-4)' }} data-testid="regalo-comprar">
-            <p id="rg-comprar" className="t-card-title">Comprar una tarjeta regalo</p>
-            <p className="t-small t-dim" style={{ margin: '2px 0 var(--s-2)' }}>Se paga en la página segura de {estudio.nombre}; la tarjeta llega por correo.</p>
-            <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {venta.importesEur.map((v) => (
-                <li key={v}>
-                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}`}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
-                    <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
-                  </a>
-                </li>
-              ))}
-              {venta.permiteImporteLibre && (
-                <li>
-                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo`}
-                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
-                    <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
-                  </a>
-                </li>
-              )}
-            </ul>
           </section>
         )}
 
