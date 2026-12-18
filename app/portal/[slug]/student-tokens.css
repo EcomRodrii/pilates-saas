@@ -318,7 +318,7 @@
 .student-app .tarjeta-clase { position: relative; }
 
 /* Hoja de reserva como en la referencia: fondo gris y cada apartado en su tarjeta blanca con sombra suave. */
-.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja) { background: var(--background) !important; margin: 0 !important; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros):not(.buscador-pantalla__cab)) { background: var(--background) !important; margin: 0 !important; }
 .student-app[data-capa='nueva'] [role='dialog'] .bloque-reserva { box-shadow: 0 1px 8px rgba(20,16,50,.08); }
 /* La barra de total ya lleva su zona segura: el relleno del carril la dejaba 34 pt arriba, con contenido asomando. */
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child:has(.barra-total) { padding-bottom: 0 !important; }
@@ -361,3 +361,16 @@
 .student-app .qr-tarjeta__quien small { color: var(--muted-foreground); }
 .student-app .info-estudio__cifras { display: flex; justify-content: center; gap: 16px; margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
 .student-app .info-estudio > :first-child { align-self: center; }
+
+/* Cristal de las hojas flotantes (filtros, «i», QR, listas), como la referencia: separadas del borde, muy redondeadas y
+   dejando ver lo de detrás. La reserva y la ficha de bono son pantallas enteras y no lo llevan. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja--filtros), .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio), .student-app[data-capa='nueva'] [role='dialog']:has(.qr-tarjeta) {
+  left: 8px !important; right: 8px !important; margin: 0 auto 8px !important; border-radius: 36px !important;
+  background: rgba(246,246,248,.72) !important; border: 1px solid rgba(255,255,255,.85) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 10px 40px rgba(20,16,50,.18) !important;
+}
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio .fila-toque { background: #fff; padding: 0 14px; border-radius: 12px; }
+@media (prefers-reduced-transparency: reduce) {
+  .student-app[data-capa='nueva'] [role='dialog']:is(:has(.cabecera-hoja--filtros), :has(.info-estudio), :has(.qr-tarjeta)) { background: #f6f6f8 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

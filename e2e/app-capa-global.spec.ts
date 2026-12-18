@@ -300,7 +300,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await page.goto('/app/cuenta/datos');
   const apellidos = page.getByLabel('Apellidos');
   await expect(apellidos).toHaveValue('Pérez', { timeout: 60_000 });
-  const guardar = page.getByRole('button', { name: 'Guardar apellidos' });
+  const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(guardar).toBeDisabled();
 
   // Si el servidor dice que no, se ve su motivo y se puede reintentar.
@@ -310,7 +310,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await expect(guardar).toBeEnabled();
   falla = false;
   await guardar.click();
-  await expect(page.getByText('Apellidos guardados')).toBeVisible();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
   // Sin id de socia: de quién es la ficha lo decide el token.
   expect(escrito[1]).toEqual({ accion: 'actualizar', studioId: 'st-alba', cambios: { apellidos: 'Pérez Gil' } });
 
