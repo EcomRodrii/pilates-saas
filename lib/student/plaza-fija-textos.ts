@@ -116,7 +116,7 @@ export const TEXTOS_PLAZA_FIJA = {
   dejarConfirmar: 'Sí, dejarla',
   dejarMantener: 'Mantenerla',
   dejarCancela: (horas: number) =>
-    `Se cancelan las clases que tienes reservadas con ella, sin penalización y sin clase para recuperar, salvo las que quedan a menos de ${horas} h: esas las mantienes.`,
+    `Se cancelan las clases que tienes reservadas con ella, sin penalización y sin clase para recuperar, salvo las que quedan a menos de ${horas} h: esas las mantienes. Si de alguna no se puede saber si es de tu clase fija, no se cancela y te lo decimos.`,
   dejarVarios: 'Es una clase fija de varios días: los dejas todos.',
   /** Solo si de verdad se puede: el estudio deja pedirla desde la app y ella tiene cuota (si no, en la ficha no hay interruptor). */
   dejarVuelve: 'Si cambias de idea, podrás volver a pedirla desde la ficha de la clase (según el sitio que haya).',

@@ -243,7 +243,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
         open={aBorrar !== null}
         onOpenChange={a => { if (!a) setABorrar(null); }}
         titulo={aBorrar ? `¿Quitar la clase fija del ${diaLabel(aBorrar.diaSemana)} ${aBorrar.horaInicio.slice(0, 5)}?` : ''}
-        descripcion="Deja de reservarle esa clase cada semana y cancela las que ya tenía apuntadas en ese horario, sin penalización; si hay alguien en lista de espera, entra en su lugar. Las que empiezan dentro del plazo de cancelación se mantienen."
+        descripcion={`Deja de reservarle esa clase cada semana y cancela las que ya tenía apuntadas en ese horario, sin penalización; si hay alguien en lista de espera, entra en su lugar. Las que empiezan dentro del plazo de cancelación se mantienen.${aBorrar && !aBorrar.tipoClaseId ? ' Si no se puede saber si una reserva es de este grupo, no se cancela y te lo decimos.' : ''}`}
         textoConfirmar="Quitar"
         destructivo
         onConfirm={async () => {
