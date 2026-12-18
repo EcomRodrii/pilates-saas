@@ -19,3 +19,12 @@ Requieren `supabase start` + `supabase db reset --no-seed` (con los ajustes del 
 - `node --experimental-strip-types 06-recorrido-dos-estudios.ts` (sobre BD recién reseteada: comprueba también «sin versión publicada»): alta mínima, controles menores/salud/IA, mandato → remesa 19.14 → devolución simulada, aceptar y descargar el acuerdo de ensayo, baja lógica.
 - `node --experimental-strip-types 07-panel-navegador.ts <carpeta>` (Chromium vía `CHROMIUM=`): la pantalla `/configuracion/proteccion-datos` en un navegador real; deja capturas.
 Simulado: el paso «remesa enviada al banco» (el recibo se pasa a EN_CURSO por servicio) y la devolución. No existe importación de ficheros de devoluciones ni conciliación.
+
+## 08 y 09 — remesas/banco y doble factor (servidor y Supabase locales reales, datos ficticios)
+- `08-remesas-y-banco.ts` (migración 20261218140000; probada junto a la serie de #3137, 20261218130000): remesa generada → descargada → envío REGISTRADO por el estudio → fichero del banco (pain.002 / camt.054 ficticios). Comprueba que «enviada» solo sale de un registro manual, que aceptada/rechazada solo salen de un fichero del banco, que una devolución ambigua (EndToEndId compartido, o recibo en dos remesas) o con importe distinto no modifica nada, el reintento tras un corte (línea PENDIENTE_APLICAR), la concurrencia (4 importaciones a la vez) y la inmutabilidad. La ruta limita a 10/min: el script espera y reintenta ante un 429.
+- `09-doble-factor-acuerdo.ts`: con la política vigente (estudio que exige doble factor, o persona con factor TOTP) el token aal1 NO lee ni acepta (401) ni ve la fila por RLS; con aal2 sí, y se registra `nivel_autenticacion = aal2`. El nivel registrado es evidencia; la política obligatoria sigue siendo la de `verificarSesionStaff` y la RLS.
+- Formatos ISO 20022 escritos según el estándar y NO contrastados con ficheros reales de ningún banco.
+
+## Aceptar el acuerdo exige doble factor (aal2)
+
+POST `/api/estudio/dpa` devuelve 403 `SEGUNDO_FACTOR_REQUERIDO` si la sesión no es aal2, sin tocar `verificarSesionStaff` ni el guard de la lista cerrada. 06/07/09 inscriben un TOTP ficticio real; 09 comprueba aal1 → 403 (lectura sigue 200) y aal2 → 201. Orden recomendado sobre BD limpia: 06, 07, 09, 08 (el límite de 10/min obliga a esperar entre 07 y 09).

@@ -3,7 +3,7 @@
 // Uso: SUPABASE_LOCAL_* y NEXT_PUBLIC_SUPABASE_URL/… como en el CI, `next dev` en APP_URL (por defecto http://localhost:3000):
 //   node --experimental-strip-types supabase/verificacion/room58/06-recorrido-dos-estudios.ts
 import { createClient } from '@supabase/supabase-js';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { construirRemesa } from '../../../lib/sepa-19-14.ts';
 import { textoDescarga } from '../../../lib/dpa/reglas.ts';
 
@@ -14,6 +14,16 @@ const sufijo = Date.now().toString(36);
 let fallos = 0;
 const ok = (c: boolean, t: string, extra = '') => { console.log(`${c ? 'OK   ' : 'FALLA'} ${t}${extra ? ` — ${extra}` : ''}`); if (!c) fallos++; };
 
+function base32(x: string): Buffer {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = ''; for (const ch of x.replace(/=+$/, '').toUpperCase()) bits += A.indexOf(ch).toString(2).padStart(5, '0');
+  const out: number[] = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out);
+}
+function totp(secreto: string): string {
+  const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000)));
+  const h = createHmac('sha1', base32(secreto)).update(c).digest(); const o = h[h.length - 1]! & 0xf;
+  return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0');
+}
+// Aceptar el acuerdo exige doble factor (aal2): la cuenta de ensayo activa un TOTP real y verifica; `token` es aal2.
 async function usuario(email: string) {
   const password = `ensayo-${sufijo}-1234`;
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
@@ -21,7 +31,12 @@ async function usuario(email: string) {
   const c = createClient(URL_SB, ANON, { auth: { persistSession: false } });
   const { data: s, error: e2 } = await c.auth.signInWithPassword({ email, password });
   if (e2 || !s.session) throw new Error(e2?.message);
-  return { uid: data.user.id, token: s.session.access_token };
+  const enr = await c.auth.mfa.enroll({ factorType: 'totp', friendlyName: `ensayo-${sufijo}` });
+  if (enr.error || !enr.data) throw new Error(`enroll: ${enr.error?.message}`);
+  const ch = await c.auth.mfa.challenge({ factorId: enr.data.id }); if (ch.error) throw new Error(`challenge: ${ch.error.message}`);
+  const ver = await c.auth.mfa.verify({ factorId: enr.data.id, challengeId: ch.data.id, code: totp(enr.data.totp.secret) });
+  if (ver.error) throw new Error(`verify: ${ver.error.message}`);
+  return { uid: data.user.id, token: ver.data.access_token };
 }
 /** Lo que de verdad se lee de las respuestas de la app en este recorrido (el resto llega como `unknown`). */
 interface Cuerpo {
@@ -155,7 +170,7 @@ const { data: fila } = await admin.from('dpa_aceptaciones').select('*').eq('stud
 const { data: vfila } = await admin.from('dpa_versiones').select('*').eq('hash', hash).maybeSingle();
 ok(desc.status === 200 && !!fila && !!vfila && desc.texto === textoDescarga(fila as never, vfila as never), 'la descarga es byte a byte la constancia + texto + subencargados guardados', `HTTP ${desc.status}, ${desc.texto.length} bytes`);
 ok(desc.texto.includes(TEXTO) && desc.texto.includes(hash) && desc.texto.includes(fila?.id ?? '¿'), 'conserva el texto, la huella y el identificador exactos');
-ok(fila?.nivel_autenticacion === 'aal1' && fila?.email_verificado === true && !!fila?.declaracion_representacion?.startsWith('Declaro que dispongo de facultades'), 'la aceptación guarda la declaración marcada, el correo verificado y el nivel de autenticación (aal1: esta cuenta de ensayo no usa segundo factor)', `${fila?.nivel_autenticacion} · ${fila?.email_firmante}`);
+ok(fila?.nivel_autenticacion === 'aal2' && fila?.email_verificado === true && !!fila?.declaracion_representacion?.startsWith('Declaro que dispongo de facultades'), 'la aceptación guarda la declaración marcada, el correo verificado y el nivel de autenticación (aal2: la aceptación exige doble factor)', `${fila?.nivel_autenticacion} · ${fila?.email_firmante}`);
 const descB = await api(ub.token, 'GET', '/api/estudio/dpa/descarga');
 ok(descB.status === 404, 'B no puede descargar la aceptación de A (404)', `HTTP ${descB.status}`);
 const anon = await api(null, 'GET', '/api/estudio/dpa/descarga');

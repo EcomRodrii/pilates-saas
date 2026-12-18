@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { transicionPermitida, ORIGEN_DE, type EstadoRemesa, type OrigenEvento } from './remesa-ciclo.ts';
-import { leerFicheroBanco, claveLineaBanco, type LineaBanco, type FicheroBanco } from './banco-ficheros.ts';
+import { leerFicheroBanco, claveLineaBanco, resolverDestino, type LineaBanco, type FicheroBanco, type Candidato } from './banco-ficheros.ts';
 import { marcarReciboDevuelto } from './marcar-devuelto.ts';
 
 // ROOM 58 · Persistencia del ciclo de la remesa y de la conciliación con el banco. Sin `@/` (se prueba con node --test).
@@ -86,36 +86,68 @@ export async function importarFicheroBanco(admin: SupabaseClient, p: { studioId:
   if (previa.data) return { ok: true, yaImportado: true, resumen: null };
 
   const e2es = [...new Set(fichero.lineas.map(l => l.endToEndId).filter((x): x is string => !!x))];
-  const mapa = new Map<string, { remesa_id: string; recibo_id: string }>();
+  const porE2E = new Map<string, Candidato[]>();
   if (e2es.length > 0) {
-    const { data, error } = await admin.from('remesas_sepa_recibos').select('remesa_id, recibo_id, end_to_end_id').eq('studio_id', p.studioId).in('end_to_end_id', e2es);
+    const { data, error } = await admin.from('remesas_sepa_recibos').select('remesa_id, recibo_id, end_to_end_id, importe_centimos').eq('studio_id', p.studioId).in('end_to_end_id', e2es);
     if (error) return { ok: false, http: 500, error: 'No se han podido leer las remesas.' };
-    for (const f of (data ?? []) as { remesa_id: string; recibo_id: string; end_to_end_id: string }[]) mapa.set(f.end_to_end_id, f);
+    const filas = (data ?? []) as { remesa_id: string; recibo_id: string; end_to_end_id: string; importe_centimos: number }[];
+    const mensajes = new Map<string, string>();
+    const remIds = [...new Set(filas.map(f => f.remesa_id))];
+    if (remIds.length > 0) {
+      const { data: rems, error: eR } = await admin.from('remesas_sepa').select('id, mensaje_id').eq('studio_id', p.studioId).in('id', remIds);
+      if (eR) return { ok: false, http: 500, error: 'No se han podido leer las remesas.' };
+      for (const r of (rems ?? []) as { id: string; mensaje_id: string }[]) mensajes.set(r.id, r.mensaje_id);
+    }
+    for (const f of filas) porE2E.set(f.end_to_end_id, [...(porE2E.get(f.end_to_end_id) ?? []), { remesa_id: f.remesa_id, recibo_id: f.recibo_id, importe_centimos: f.importe_centimos, mensaje_id: mensajes.get(f.remesa_id) ?? null }]);
   }
   const importacionId = `imp-${randomUUID()}`;
   const resumen: ResumenImportacion = { tipo: fichero.tipo, lineas: fichero.lineas.length, aplicadas: 0, yaAplicadas: 0, sinRecibo: 0, noAplicables: 0, noReconocidas: fichero.noReconocidas, remesaEstado: null, detalle: [] };
+  const REGISTRO = (l: LineaBanco, clave: string, destino: { remesaId?: string; reciboId?: string }, resultado: string) => ({
+    studio_id: p.studioId, clave, importacion_id: importacionId, tipo: l.tipo, end_to_end_id: l.endToEndId, recibo_id: destino.reciboId ?? null,
+    remesa_id: destino.remesaId ?? null, resultado, motivo: l.motivo, importe_centimos: l.importeCentimos, fecha_banco: l.fecha,
+  });
+  const TEXTO_NO: Record<string, string> = {
+    SIN_RECIBO: 'sin recibo de ninguna remesa de este estudio', AMBIGUA: 'AMBIGUA: el identificador corresponde a más de un recibo o remesa; no se ha tocado nada, revísalo a mano',
+    IMPORTE_INCOMPATIBLE: 'el importe del banco no coincide con el de la remesa; no se ha tocado nada', SIN_IMPORTE: 'la devolución no trae importe; no se ha tocado nada',
+  };
 
   for (const l of fichero.lineas as LineaBanco[]) {
     const clave = claveLineaBanco(l, sha256);
-    const ya = await admin.from('banco_lineas').select('clave').eq('studio_id', p.studioId).eq('clave', clave).maybeSingle();
+    const ya = await admin.from('banco_lineas').select('resultado').eq('studio_id', p.studioId).eq('clave', clave).maybeSingle();
     if (ya.error) return { ok: false, http: 500, error: 'No se ha podido comprobar el fichero.' };
-    if (ya.data) { resumen.yaAplicadas++; resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: 'ya aplicado antes' }); continue; }
-    const dest = l.endToEndId ? mapa.get(l.endToEndId) : undefined;
-    let efecto: string;
-    let resultadoLinea: string;
-    if (!dest) { resumen.sinRecibo++; efecto = 'sin recibo de ninguna remesa de este estudio'; resultadoLinea = 'SIN_RECIBO'; }
-    else if (l.resultado === 'RECHAZADA' || l.resultado === 'DEVUELTA') {
-      const r = await marcarReciboDevuelto(admin, { studioId: p.studioId, reciboId: dest.recibo_id, ahoraISO: p.ahoraISO, actor: p.actor });
-      if (r.ok) { resumen.aplicadas++; efecto = r.yaEstaba ? 'el recibo ya estaba devuelto' : 'recibo marcado como devuelto (vuelve a deber)'; resultadoLinea = r.yaEstaba ? 'YA_DEVUELTO' : 'DEVUELTO'; }
-      else if (r.http === 500) return { ok: false, http: 500, error: r.error };
-      else { resumen.noAplicables++; efecto = `no aplicado: ${r.error}`; resultadoLinea = 'NO_APLICABLE'; }
-    } else { resumen.aplicadas++; efecto = 'registrado (sin cambiar el recibo: el banco no lo da por cobrado)'; resultadoLinea = l.resultado; }
-    const ins = await admin.from('banco_lineas').upsert({
-      studio_id: p.studioId, clave, importacion_id: importacionId, tipo: l.tipo, end_to_end_id: l.endToEndId, recibo_id: dest?.recibo_id ?? null,
-      remesa_id: dest?.remesa_id ?? null, resultado: resultadoLinea, motivo: l.motivo, importe_centimos: l.importeCentimos, fecha_banco: l.fecha,
-    }, { onConflict: 'studio_id,clave', ignoreDuplicates: true });
-    if (ins.error) return { ok: false, http: 500, error: 'No se ha podido registrar una línea del banco.' };
-    resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto });
+    const pendiente = ya.data?.resultado === 'PENDIENTE_APLICAR';
+    if (ya.data && !pendiente) { resumen.yaAplicadas++; resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: 'ya aplicado antes' }); continue; }
+    const dest = resolverDestino(l.endToEndId ? porE2E.get(l.endToEndId) ?? [] : [], l, fichero.mensajeOriginal);
+    if (dest.tipo !== 'OK') {
+      // Nada que modificar: se deja constancia de por qué (evidencia), sin tocar recibos.
+      const ins = await admin.from('banco_lineas').upsert(REGISTRO(l, clave, {}, dest.tipo), { onConflict: 'studio_id,clave', ignoreDuplicates: true });
+      if (ins.error) return { ok: false, http: 500, error: 'No se ha podido registrar una línea del banco.' };
+      if (dest.tipo === 'SIN_RECIBO') resumen.sinRecibo++; else resumen.noAplicables++;
+      resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: TEXTO_NO[dest.tipo] ?? dest.tipo });
+      continue;
+    }
+    const muta = l.resultado === 'RECHAZADA' || l.resultado === 'DEVUELTA';
+    const destino = { remesaId: dest.remesaId, reciboId: dest.reciboId };
+    if (!muta) {
+      const ins = await admin.from('banco_lineas').upsert(REGISTRO(l, clave, destino, l.resultado), { onConflict: 'studio_id,clave', ignoreDuplicates: true });
+      if (ins.error) return { ok: false, http: 500, error: 'No se ha podido registrar una línea del banco.' };
+      resumen.aplicadas++; resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: 'registrado (sin cambiar el recibo: el banco no lo da por cobrado)' });
+      continue;
+    }
+    // Primero la INTENCIÓN (evidencia), después el recibo, después el cierre de la línea. Si se corta, queda la línea
+    // pendiente y el reintento la completa; dos importaciones a la vez no duplican (compare-and-set del recibo y del cierre).
+    if (!pendiente) {
+      const ins = await admin.from('banco_lineas').upsert(REGISTRO(l, clave, destino, 'PENDIENTE_APLICAR'), { onConflict: 'studio_id,clave', ignoreDuplicates: true });
+      if (ins.error) return { ok: false, http: 500, error: 'No se ha podido registrar una línea del banco.' };
+    }
+    const r = await marcarReciboDevuelto(admin, { studioId: p.studioId, reciboId: dest.reciboId, ahoraISO: p.ahoraISO, actor: p.actor });
+    if (!r.ok && r.http === 500) return { ok: false, http: 500, error: r.error };
+    const final = r.ok ? (r.yaEstaba ? 'YA_DEVUELTO' : 'DEVUELTO') : 'NO_APLICABLE';
+    const cierre = await admin.from('banco_lineas').update({ resultado: final, motivo: r.ok ? l.motivo : `${l.motivo ?? ''} | ${r.error}`.slice(0, 300) })
+      .eq('studio_id', p.studioId).eq('clave', clave).eq('resultado', 'PENDIENTE_APLICAR');
+    if (cierre.error) return { ok: false, http: 500, error: 'No se ha podido cerrar una línea del banco.' };
+    if (r.ok) { resumen.aplicadas++; resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: r.yaEstaba ? 'el recibo ya estaba devuelto' : 'recibo marcado como devuelto (vuelve a deber)' }); }
+    else { resumen.noAplicables++; resumen.detalle.push({ endToEndId: l.endToEndId, resultado: l.resultado, efecto: `no aplicado: ${r.error}` }); }
   }
 
   // Estado de la remesa a la que contesta el fichero (pain.002 con el MsgId original del estudio).

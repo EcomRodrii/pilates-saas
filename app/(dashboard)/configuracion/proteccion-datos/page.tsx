@@ -155,6 +155,7 @@ export default function ProteccionDatosPage() {
               <div><Label htmlFor="dpa-cargo">Tu cargo en el estudio</Label><Input id="dpa-cargo" value={cargo} onChange={e => setCargo(e.target.value)} /></div>
               <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" checked={leido} onChange={e => setLeido(e.target.checked)} className="mt-0.5" />He leído el acuerdo y lo acepto en nombre del estudio. Tentare no verifica el poder de representación: nombre y cargo son los que declaras.</label>
               <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" checked={declara} onChange={e => setDeclara(e.target.checked)} className="mt-0.5" />{DECLARACION_REPRESENTACION}</label>
+              <p className="text-[13px] text-muted-foreground">Para aceptar hace falta haber verificado tu identidad con doble factor en esta sesión. Si aún no lo tienes activado, actívalo en tu perfil y vuelve a entrar.</p>
               <Button type="button" disabled={!puedeAceptar} onClick={() => void aceptar()}>{aceptando ? 'Registrando…' : 'Aceptar el acuerdo'}</Button>
             </div>
           )}

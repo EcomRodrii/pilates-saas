@@ -5,6 +5,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { chromium } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
+import { createHmac } from 'node:crypto';
 
 const APP = process.env.APP_URL ?? 'http://localhost:3000';
 const URL_SB = process.env.SUPABASE_LOCAL_URL!, ANON = process.env.SUPABASE_LOCAL_ANON_KEY!, SRV = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY!;
@@ -19,7 +20,16 @@ const { data: u } = await admin.auth.admin.createUser({ email, password, email_c
 await admin.from('studios').insert({ id: `ensayoC-${sufijo}`, nombre: 'Estudio Ficticio C', plan: 'ESTUDIO', owner_auth_user_id: u!.user!.id, email,
   onboarding_descartado_en: new Date().toISOString(), slug: `ensayo-c-${sufijo}`, razon_social: 'Estudio Ficticio C SL', nif: 'B22222222', direccion: 'Calle Inventada 3, Ciudad Ficticia' });
 const cli = createClient(URL_SB, ANON, { auth: { persistSession: false } });
-const { data: s } = await cli.auth.signInWithPassword({ email, password });
+const { data: s0 } = await cli.auth.signInWithPassword({ email, password });
+// Aceptar el acuerdo exige doble factor: la cuenta de ensayo activa un TOTP real y la sesión del navegador es aal2.
+function base32(x: string): Buffer { const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = ''; for (const ch of x.replace(/=+$/, '').toUpperCase()) bits += A.indexOf(ch).toString(2).padStart(5, '0'); const out: number[] = []; for (let i = 0; i + 8 <= bits.length; i += 8) out.push(parseInt(bits.slice(i, i + 8), 2)); return Buffer.from(out); }
+function totp(secreto: string): string { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000))); const h = createHmac('sha1', base32(secreto)).update(c).digest(); const o = h[h.length - 1]! & 0xf; return String(((h.readUInt32BE(o) & 0x7fffffff) % 1_000_000)).padStart(6, '0'); }
+const enr = await cli.auth.mfa.enroll({ factorType: 'totp', friendlyName: `ensayo-${sufijo}` });
+if (enr.error || !enr.data) throw new Error(`enroll: ${enr.error?.message}`);
+const ch = await cli.auth.mfa.challenge({ factorId: enr.data.id }); if (ch.error) throw new Error(`challenge: ${ch.error.message}`);
+const ver = await cli.auth.mfa.verify({ factorId: enr.data.id, challengeId: ch.data.id, code: totp(enr.data.totp.secret) });
+if (ver.error) throw new Error(`verify: ${ver.error.message}`);
+const s = { session: (await cli.auth.getSession()).data.session ?? s0!.session };
 const clave = `sb-${new URL(URL_SB).hostname.split('.')[0]}-auth-token`;
 
 const b = await chromium.launch({ executablePath: process.env.CHROMIUM ?? undefined });
@@ -38,7 +48,7 @@ ok((await cuerpo()).length > 200, 'la pantalla carga con la propietaria');
 const t0 = await cuerpo();
 ok(/menores/i.test(t0) && /salud/i.test(t0) && /IA|inteligencia/i.test(t0), 'muestra los tres controles (menores, salud, IA)');
 const activar = page.getByRole('button', { name: 'Activar', exact: true });
-ok(await activar.count() === 4, 'cuatro controles, cada uno con su botón «Activar»', `${await activar.count()}`);
+ok(await activar.count() === 5, 'cinco controles (menores, salud, IA, evidencia SEPA, alta mínima), cada uno con su botón «Activar»', `${await activar.count()}`);
 ok(await activar.nth(0).isDisabled(), 'menores: «Activar» deshabilitado hasta marcar la casilla de comprobación declarada');
 await page.screenshot({ path: `${carpeta}/2-todo-apagado.png`, fullPage: true });
 await activar.nth(1).click(); await page.waitForTimeout(1200);   // salud

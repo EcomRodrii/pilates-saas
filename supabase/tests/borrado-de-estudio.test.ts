@@ -94,3 +94,35 @@ test('«una respuesta por estudio» sigue vigente aunque studio_id admita NULL, 
     await limpiarFixtures(admin, [s]);
   }
 });
+
+test('ROOM 58 · remesas y banco: son datos operativos, se van con el estudio, pero mientras exista nadie los borra ni los edita', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  const remesaId = `rem-${crypto.randomUUID()}`;
+  try {
+    const r = await admin.from('remesas_sepa').insert({ id: remesaId, studio_id: s.studioId, mensaje_id: 'M-BORRADO', estado: 'GENERADA', n_recibos: 1, total_centimos: 5500 });
+    assert.ok(!r.error, r.error?.message);
+    const rr = await admin.from('remesas_sepa_recibos').insert({ remesa_id: remesaId, recibo_id: 'rec-x', studio_id: s.studioId, end_to_end_id: 'rec-x', importe_centimos: 5500 });
+    assert.ok(!rr.error, rr.error?.message);
+    const ev = await admin.from('remesas_sepa_eventos').insert({ remesa_id: remesaId, studio_id: s.studioId, estado: 'GENERADA', origen: 'sistema' });
+    assert.ok(!ev.error, ev.error?.message);
+    const ln = await admin.from('banco_lineas').insert({ studio_id: s.studioId, clave: 'k'.repeat(64), importacion_id: 'imp-x', tipo: 'camt.054', resultado: 'DEVUELTO' });
+    assert.ok(!ln.error, ln.error?.message);
+    const im = await admin.from('banco_importaciones').insert({ id: `imp-${crypto.randomUUID()}`, studio_id: s.studioId, tipo: 'camt.054', fichero_sha256: 'a'.repeat(64) });
+    assert.ok(!im.error, im.error?.message);
+
+    // Con el estudio vivo: inmutables (ni borrar ni editar por la puerta de servicio).
+    assert.ok((await admin.from('remesas_sepa_eventos').delete().eq('remesa_id', remesaId)).error, 'no se borran eventos de un estudio vivo');
+    assert.ok((await admin.from('banco_lineas').delete().eq('studio_id', s.studioId)).error, 'no se borran líneas del banco de un estudio vivo');
+    assert.ok((await admin.from('remesas_sepa_recibos').update({ importe_centimos: 1 }).eq('remesa_id', remesaId)).error, 'no se editan los recibos de una remesa');
+
+    // Eliminar el estudio: la cascada se lleva todo lo operativo (no hay FK que bloquee).
+    const borrado = await admin.from('studios').delete().eq('id', s.studioId);
+    assert.ok(!borrado.error, `borrar el estudio falló: ${borrado.error?.message}`);
+    for (const t of ['remesas_sepa', 'remesas_sepa_recibos', 'remesas_sepa_eventos', 'banco_lineas', 'banco_importaciones']) {
+      const { count } = await admin.from(t).select('*', { count: 'exact', head: true }).eq('studio_id', s.studioId);
+      assert.equal(count, 0, `${t}: se fue con el estudio`);
+    }
+  } finally {
+    await limpiarFixtures(admin, [s]);
+  }
+});

@@ -55,7 +55,8 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   // de terceros. Se excluye hasta decidir con la asesoría qué debe salir en una solicitud de derechos.
   tarjetas_regalo: { excluida: 'datos de la compra y del regalo (terceros); pendiente de decidir con la asesoría legal cómo entra en un acceso a datos' },
   mandatos_sepa: { seccion: 'pagos' },
-  mandatos_sepa_historial: { excluida: 'registro de cambios del mandato (sin IBAN completo); el mandato ya sale en «pagos». Pendiente de decidir con la asesoría legal si entra en un acceso a datos' },
+  // ROOM 58 (decisión de Marcos, 18-dic-2026): el historial de mandatos entra en el derecho de acceso (art. 15 RGPD). Sin `registrado_por` (cuenta de quien lo anotó: dato de otra persona).
+  mandatos_sepa_historial: { seccion: 'pagos' },
   codigos_descuento_consumos: { seccion: 'pagos' },
   citas: { seccion: 'citas' },
   plazas_fijas: { seccion: 'plazasFijas' },
@@ -273,7 +274,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
   const mensajesSoloDelMostrador = o.puerta !== 'alumna' && o.puerta.estudio !== 'PROPIETARIO';
 
   const [
-    reservas, reservasEventos, suscripciones, recibos, pagosHistoricos, ventas, devoluciones, penalizaciones, mandatos, codigos,
+    reservas, reservasEventos, suscripciones, recibos, pagosHistoricos, ventas, devoluciones, penalizaciones, mandatos, historialMandatos, codigos,
     citas, plazasFijas, peticionesPlazaFija, recuperaciones,
     saldo, movimientos, canjes, recompensas, logros, progresoLogros, retos, progresoRetos, participacionesRetos,
     participaciones, valoraciones, preferenciasClase, favoritos, documentos,
@@ -293,7 +294,9 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     tabla('devoluciones', 'id, recibo_id, importe_cobrado, importe_devuelto, estado, detectada_en, resuelta_en'),
     tabla('penalizaciones', 'id, reserva_id, tipo, importe, estado, detectada_en, procesada_en'),
     // El IBAN va cifrado (2-oct-2026): sale enmascarado desde sus 4 últimos dígitos.
-    tabla('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en'),
+    tabla('mandatos_sepa', 'id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en, evidencia_tipo, evidencia_referencia, registrado_en'),
+    // Autorizaciones, modificaciones, revocaciones y evidencia, con su referencia y los 4 últimos dígitos del IBAN.
+    tabla('mandatos_sepa_historial', 'id, mandato_id, evento, ref_mandato, fecha_firma, iban_ultimos4, estado, evidencia_tipo, evidencia_referencia, registrado_en, en', 'id'),
     // Sin `studio_id` en la tabla: se acota por la socia (ids globales únicos).
     // Un consumo es de un recibo (online) o de una venta de la Caja (16-oct-2026).
     leer(db, 'codigos_descuento_consumos', 'recibo_id, venta_pos_id, consumido_en', [['eq', 'socio_id', socioId]], 'consumido_en'),
@@ -383,13 +386,15 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
 
   // ── Segunda ola: lo que da nombre a los ids ──
   const idsSesion = [...reservas, ...valoraciones, ...respuestasSesion, ...notasProgreso].map(f => f.sesion_id);
-  const [sesiones, planes, facturas, mensajes, preguntas, textosContrato] = await Promise.all([
+  const [sesiones, planes, facturas, lineasBanco, mensajes, preguntas, textosContrato] = await Promise.all([
     leerPorIds(db, 'sesiones', 'id, tipo_clase_id, sala_id, instructor_id, inicio, fin, cancelada', studioId, 'id', idsSesion),
     leerPorIds(db, 'planes_tarifa', 'id, nombre', studioId, 'id', suscripciones.map(f => f.plan_id)),
     Promise.all([
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'recibo_id', recibos.map(f => f.id)),
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'venta_pos_id', ventas.map(f => f.id)),
     ]).then(([a, b]) => [...porId([...a, ...b]).values()]),
+    // Devoluciones y rechazos que el banco comunicó sobre sus recibos (conciliación bancaria).
+    leerPorIds(db, 'banco_lineas', 'clave, recibo_id, tipo, resultado, motivo, importe_centimos, fecha_banco, creada_en', studioId, 'recibo_id', recibos.map(f => f.id)),
     // Solo lo que ELLA escribió: los mensajes del personal son de otras personas.
     // Desde el panel, sin la propietaria, solo los del hilo con el estudio.
     authUserId
@@ -491,7 +496,9 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
         })),
         devoluciones: devoluciones.map(d => ({ importeCobrado: num(d.importe_cobrado), importeDevuelto: num(d.importe_devuelto), estado: str(d.estado), detectadaEn: str(d.detectada_en), resueltaEn: str(d.resuelta_en) })),
         penalizaciones: penalizaciones.map(p => ({ tipo: str(p.tipo), importe: num(p.importe), estado: str(p.estado), detectadaEn: str(p.detectada_en), procesadaEn: str(p.procesada_en) })),
-        mandatosSepa: mandatos.map(m => ({ iban: m.iban_ultimos4 ? `···· ${String(m.iban_ultimos4)}` : null, referencia: str(m.ref_mandato), firmadoEl: str(m.fecha_firma), estado: str(m.estado) })),
+        mandatosSepa: mandatos.map(m => ({ iban: m.iban_ultimos4 ? `···· ${String(m.iban_ultimos4)}` : null, referencia: str(m.ref_mandato), firmadoEl: str(m.fecha_firma), estado: str(m.estado), evidencia: str(m.evidencia_tipo), evidenciaReferencia: str(m.evidencia_referencia), evidenciaRegistradaEn: str(m.registrado_en) })),
+        historialMandatosSepa: historialMandatos.map(h => ({ mandato: str(h.mandato_id), evento: str(h.evento), referencia: str(h.ref_mandato), firmadoEl: str(h.fecha_firma), iban: h.iban_ultimos4 ? `···· ${String(h.iban_ultimos4)}` : null, estado: str(h.estado), evidencia: str(h.evidencia_tipo), evidenciaReferencia: str(h.evidencia_referencia), fecha: str(h.en) })),
+        operacionesBancarias: lineasBanco.map(l => ({ recibo: str(l.recibo_id), tipo: str(l.tipo), resultado: str(l.resultado), motivo: str(l.motivo), importe: typeof l.importe_centimos === 'number' ? l.importe_centimos / 100 : null, fecha: str(l.fecha_banco) })),
         codigosDescuentoUsados: codigos.map(c => ({ usadoEn: str(c.consumido_en) })),
       },
       citas: porFecha(citas, 'inicio').map(c => ({

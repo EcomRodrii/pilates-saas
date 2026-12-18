@@ -113,3 +113,29 @@ export function leerFicheroBanco(xml: string): FicheroBanco | null {
 export function claveLineaBanco(l: LineaBanco, sha256: (s: string) => string): string {
   return sha256([l.tipo, l.endToEndId ?? '', l.resultado, l.fecha ?? '', l.importeCentimos ?? ''].join('|'));
 }
+
+export interface Candidato { remesa_id: string; recibo_id: string; importe_centimos: number; mensaje_id: string | null }
+export type Destino =
+  | { tipo: 'OK'; remesaId: string; reciboId: string }
+  | { tipo: 'SIN_RECIBO' | 'AMBIGUA' | 'IMPORTE_INCOMPATIBLE' | 'SIN_IMPORTE' };
+
+/**
+ * A qué recibo se atribuye un hecho del banco. Ante la duda NO se toca nada:
+ *  · el EndToEndId es el id del recibo recortado a 35: dos recibos distintos pueden compartirlo → AMBIGUA;
+ *  · un mismo recibo en varias remesas (reintento) solo se resuelve si el informe nombra la remesa (pain.002);
+ *  · el importe del banco debe coincidir con el de la remesa; una devolución sin importe no se aplica.
+ */
+export function resolverDestino(cands: readonly Candidato[], l: Pick<LineaBanco, 'tipo' | 'importeCentimos' | 'resultado'>, mensajeOriginal: string | null): Destino {
+  if (cands.length === 0) return { tipo: 'SIN_RECIBO' };
+  if (new Set(cands.map(c => c.recibo_id)).size > 1) return { tipo: 'AMBIGUA' };
+  let c: Candidato | undefined = cands[0];
+  if (cands.length > 1) {
+    const por = mensajeOriginal ? cands.filter(x => x.mensaje_id === mensajeOriginal) : [];
+    if (l.tipo !== 'pain.002' || por.length !== 1) return { tipo: 'AMBIGUA' };
+    c = por[0];
+  }
+  if (!c) return { tipo: 'AMBIGUA' };
+  if (l.importeCentimos === null) return l.resultado === 'DEVUELTA' ? { tipo: 'SIN_IMPORTE' } : { tipo: 'OK', remesaId: c.remesa_id, reciboId: c.recibo_id };
+  if (l.importeCentimos !== Number(c.importe_centimos)) return { tipo: 'IMPORTE_INCOMPATIBLE' };
+  return { tipo: 'OK', remesaId: c.remesa_id, reciboId: c.recibo_id };
+}

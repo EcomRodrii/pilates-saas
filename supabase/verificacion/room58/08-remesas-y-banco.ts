@@ -1,8 +1,9 @@
 // ROOM 58 — ciclo REAL de la remesa SEPA y conciliación con ficheros del banco, contra el servidor real (next dev) y un
 // Supabase local real. Estudios, personas, IBAN y ficheros del banco FICTICIOS (escritos según ISO 20022; no son de ningún
 // banco). Nada de producción, bancos ni correos. Uso: como 06 (SUPABASE_LOCAL_* y next dev en APP_URL), sobre BD con la
-// migración 20261218130000:   node --experimental-strip-types supabase/verificacion/room58/08-remesas-y-banco.ts
+// migración 20261218140000:   node --experimental-strip-types supabase/verificacion/room58/08-remesas-y-banco.ts
 import { createClient } from '@supabase/supabase-js';
+import { createHash } from 'node:crypto';
 
 const APP = process.env.APP_URL ?? 'http://localhost:3000';
 const URL_SB = process.env.SUPABASE_LOCAL_URL!, ANON = process.env.SUPABASE_LOCAL_ANON_KEY!, SRV = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY!;
@@ -21,7 +22,13 @@ async function usuario(email: string) {
   return { uid: data.user.id, token: s.session.access_token, cliente: c };
 }
 interface Cuerpo { error?: string; codigo?: string; ok?: boolean; remesaId?: string; yaImportado?: boolean; remesas?: { id: string; estado: string }[]; eventos?: { remesa_id: string; estado: string; origen: string }[]; resumen?: { aplicadas: number; yaAplicadas: number; sinRecibo: number; noAplicables: number; remesaEstado: string | null }; [k: string]: unknown }
-async function api(token: string | null, metodo: string, ruta: string, cuerpo?: unknown) {
+async function api(token: string | null, metodo: string, ruta: string, cuerpo?: unknown, intento = 0): Promise<{ status: number; json: Cuerpo | null; texto: string }> {
+  // La ruta limita a 10 peticiones por minuto: ante un 429 se espera y se reintenta (lo prueba, no lo esquiva: es el límite real).
+  const resp = await peticion(token, metodo, ruta, cuerpo);
+  if (resp.status === 429 && intento < 8) { await new Promise(r => setTimeout(r, 10_000)); return api(token, metodo, ruta, cuerpo, intento + 1); }
+  return resp;
+}
+async function peticion(token: string | null, metodo: string, ruta: string, cuerpo?: unknown) {
   const r = await fetch(APP + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
   const texto = await r.text(); let json: Cuerpo | null = null; try { json = JSON.parse(texto) as Cuerpo; } catch { /* texto plano */ }
   return { status: r.status, json, texto };
@@ -98,7 +105,67 @@ ok(i4.status === 200 && i4.json?.yaImportado === false && i4.json.resumen?.yaApl
 const { count } = await admin.from('banco_lineas').select('*', { count: 'exact', head: true }).eq('studio_id', C.id).eq('end_to_end_id', ids.devuelto);
 ok(count === 1, 'una sola línea del banco registrada para ese hecho', `count=${count}`);
 
-console.log('\n## 5. Auditoría e inmutabilidad');
+console.log('\n## 5. Ambigüedad, importe y atomicidad (nada se modifica ante la duda)');
+async function nuevoRecibo(rid: string, importe = 55) {
+  const socioId = `soc-${rid}`.slice(0, 60);
+  const s = await admin.from('socios').insert({ id: socioId, studio_id: C.id, nombre: 'Clienta extra', apellidos: '', email: `${rid}@ensayo.invalid`.slice(-60) } as never);
+  if (s.error) throw new Error(`socio ${rid}: ${s.error.message}`);
+  const m = await api(uc.token, 'POST', '/api/cobros/mandatos-sepa', { socioId, iban: 'ES91 2100 0418 4502 0005 1332', refMandato: `MND-${rid}`.slice(0, 35), fechaFirma: '2026-12-01' });
+  if (m.status >= 300) throw new Error(`mandato ${rid}: ${m.texto.slice(0, 160)}`);
+  const r = await admin.from('recibos').insert({ id: rid, studio_id: C.id, socio_id: socioId, concepto: 'Cuota de ensayo', importe, fecha_vencimiento: '2026-12-20', estado: 'EN_CURSO', metodo_cobro: 'SEPA' } as never);
+  if (r.error) throw new Error(`recibo ${rid}: ${r.error.message}`);
+}
+const camtDe = (e2e: string, importe: string, fecha = '2026-12-24') => `<Document><BkToCstmrDbtCdtNtfctn><Ntfctn><Ntry><Amt Ccy="EUR">${importe}</Amt><CdtDbtInd>DBIT</CdtDbtInd><RvslInd>true</RvslInd><BookgDt><Dt>${fecha}</Dt></BookgDt><NtryDtls><TxDtls><Refs><EndToEndId>${e2e}</EndToEndId></Refs><RtrInf><Rsn><Cd>MS03</Cd></Rsn></RtrInf></TxDtls></NtryDtls></Ntry></Ntfctn></BkToCstmrDbtCdtNtfctn></Document>`;
+const estadoRecibo = async (id: string) => (await admin.from('recibos').select('estado').eq('id', id).maybeSingle()).data?.estado;
+
+// a) importe incompatible
+const rImp = `rec-imp-${sufijo}`; await nuevoRecibo(rImp);
+const regImp = await api(uc.token, 'POST', '/api/cobros/remesas', { reciboIds: [rImp], mensajeId: `IMP-${sufijo}`.slice(0, 35), xmlSha256: null, fechaCargo: null });
+ok(regImp.status === 200, 'remesa con un recibo de 55,00');
+const iImp = await api(uc.token, 'POST', '/api/cobros/remesas/importar-banco', { contenido: camtDe(rImp, '54.00') });
+ok(iImp.status === 200 && iImp.json?.resumen?.aplicadas === 0 && iImp.json.resumen.noAplicables === 1, 'devolución de 54,00 sobre un recibo de 55,00: no se aplica', JSON.stringify(iImp.json?.resumen));
+ok(await estadoRecibo(rImp) === 'EN_CURSO', 'el recibo NO se modifica por un importe incompatible');
+const lImp = await admin.from('banco_lineas').select('resultado').eq('studio_id', C.id).eq('end_to_end_id', rImp);
+ok((lImp.data ?? []).length === 1 && lImp.data?.[0]?.resultado === 'IMPORTE_INCOMPATIBLE', 'queda la evidencia: línea IMPORTE_INCOMPATIBLE');
+
+// b) dos recibos distintos con el mismo EndToEndId (ids largos que coinciden en los primeros 35 caracteres)
+const prefijo = `amb-${sufijo}-`.padEnd(35, 'x');
+const rA = `${prefijo}-A`, rB = `${prefijo}-B`;
+await nuevoRecibo(rA); await nuevoRecibo(rB);
+const regAmb = await api(uc.token, 'POST', '/api/cobros/remesas', { reciboIds: [rA, rB], mensajeId: `AMB-${sufijo}`.slice(0, 35), xmlSha256: null, fechaCargo: null });
+ok(regAmb.status === 200, 'remesa con dos recibos cuyo EndToEndId (recortado a 35) coincide');
+const iAmb = await api(uc.token, 'POST', '/api/cobros/remesas/importar-banco', { contenido: camtDe(prefijo, '55.00') });
+ok(iAmb.status === 200 && iAmb.json?.resumen?.aplicadas === 0, 'devolución ambigua: no se aplica', JSON.stringify(iAmb.json?.resumen));
+ok(await estadoRecibo(rA) === 'EN_CURSO' && await estadoRecibo(rB) === 'EN_CURSO', 'ninguno de los dos recibos se modifica');
+
+// c) el mismo recibo en dos remesas (reintento): una devolución camt no dice de cuál es
+const regDos = await api(uc.token, 'POST', '/api/cobros/remesas', { reciboIds: [ids.aceptado], mensajeId: `DOS-${sufijo}`.slice(0, 35), xmlSha256: null, fechaCargo: null });
+ok(regDos.status === 200, 'el recibo aceptado entra también en una segunda remesa');
+const iDos = await api(uc.token, 'POST', '/api/cobros/remesas/importar-banco', { contenido: camtDe(ids.aceptado, '55.00') });
+ok(iDos.status === 200 && iDos.json?.resumen?.aplicadas === 0 && await estadoRecibo(ids.aceptado) === 'EN_CURSO', 'devolución de un recibo que está en dos remesas: ambigua, no se modifica');
+
+// d) reintento tras un corte: la línea quedó PENDIENTE_APLICAR (intención escrita) pero el recibo no se tocó
+const rCorte = `rec-corte-${sufijo}`; await nuevoRecibo(rCorte);
+await api(uc.token, 'POST', '/api/cobros/remesas', { reciboIds: [rCorte], mensajeId: `COR-${sufijo}`.slice(0, 35), xmlSha256: null, fechaCargo: null });
+const clave = createHash('sha256').update(['camt.054', rCorte, 'DEVUELTA', '2026-12-24', 5500].join('|')).digest('hex');
+const pend = await admin.from('banco_lineas').insert({ studio_id: C.id, clave, importacion_id: 'imp-cortada', tipo: 'camt.054', end_to_end_id: rCorte, recibo_id: rCorte, resultado: 'PENDIENTE_APLICAR' });
+ok(!pend.error, 'simulado: se escribió la intención y el proceso se cortó antes de tocar el recibo');
+const iCorte = await api(uc.token, 'POST', '/api/cobros/remesas/importar-banco', { contenido: camtDe(rCorte, '55.00') });
+const lCorte = await admin.from('banco_lineas').select('resultado').eq('studio_id', C.id).eq('clave', clave);
+ok(iCorte.status === 200 && await estadoRecibo(rCorte) === 'DEVUELTO' && (lCorte.data ?? []).length === 1 && lCorte.data?.[0]?.resultado === 'DEVUELTO', 'el reintento completa: recibo DEVUELTO y la misma línea pasa a DEVUELTO', JSON.stringify(lCorte.data));
+
+// e) concurrencia: el mismo hecho en ficheros distintos, a la vez (se espera a que se libere el límite de peticiones de la ruta: 10/min)
+await new Promise(r => setTimeout(r, 61_000)); // vacía la ventana del límite antes de lanzarlas todas a la vez
+const rConc = `rec-conc-${sufijo}`; await nuevoRecibo(rConc);
+await api(uc.token, 'POST', '/api/cobros/remesas', { reciboIds: [rConc], mensajeId: `CON-${sufijo}`.slice(0, 35), xmlSha256: null, fechaCargo: null });
+const tandas = await Promise.all([1, 2, 3, 4].map(n => api(uc.token, 'POST', '/api/cobros/remesas/importar-banco', { contenido: camtDe(rConc, '55.00') + `<!-- fichero ${n} -->` })));
+ok(tandas.every(t => t.status === 200), 'cuatro importaciones simultáneas del mismo hecho responden 200', tandas.map(t => t.status).join(','));
+const lConc = await admin.from('banco_lineas').select('resultado').eq('studio_id', C.id).eq('end_to_end_id', rConc);
+ok(await estadoRecibo(rConc) === 'DEVUELTO' && (lConc.data ?? []).length === 1 && lConc.data?.[0]?.resultado !== 'PENDIENTE_APLICAR', 'un solo recibo devuelto y una sola línea cerrada', JSON.stringify(lConc.data));
+const cierreMal = await admin.from('banco_lineas').update({ resultado: 'DEVUELTO' }).eq('studio_id', C.id).eq('clave', clave);
+ok(!!cierreMal.error, 'una línea ya cerrada no se puede volver a modificar', cierreMal.error?.message ?? 'se permitió');
+
+console.log('\n## 6. Auditoría e inmutabilidad');
 const ev = await admin.from('remesas_sepa_eventos').update({ estado: 'GENERADA' }).eq('remesa_id', remesaId);
 ok(!!ev.error, 'los eventos de la remesa no se pueden modificar', ev.error?.message ?? 'se permitió');
 const bl = await admin.from('banco_lineas').delete().eq('studio_id', C.id);

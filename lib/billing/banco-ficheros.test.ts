@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { leerFicheroBanco, claveLineaBanco, detectarTipo } from './banco-ficheros.ts';
+import { leerFicheroBanco, claveLineaBanco, detectarTipo, resolverDestino, type Candidato } from './banco-ficheros.ts';
 import { transicionPermitida, ORIGEN_DE, textoEstadoRemesa } from './remesa-ciclo.ts';
 
 // Ficheros FICTICIOS escritos según el estándar ISO 20022. No son de ningún banco real.
@@ -62,4 +62,27 @@ test('ciclo: solo se avanza; el banco solo lo afirma un fichero del banco', () =
   assert.equal(ORIGEN_DE.ENVIADA, 'registro_manual');
   for (const e of ['ACEPTADA', 'PROCESADA', 'RECHAZADA'] as const) assert.equal(ORIGEN_DE[e], 'fichero_banco');
   assert.match(textoEstadoRemesa('ENVIADA'), /aún no/);
+});
+
+const C1: Candidato = { remesa_id: 'rem-1', recibo_id: 'rec-1', importe_centimos: 5500, mensaje_id: 'M1' };
+const DEV = { tipo: 'camt.054', resultado: 'DEVUELTA', importeCentimos: 5500 } as const;
+
+test('destino: un recibo y un importe que cuadra', () => {
+  assert.deepEqual(resolverDestino([C1], DEV, null), { tipo: 'OK', remesaId: 'rem-1', reciboId: 'rec-1' });
+  assert.deepEqual(resolverDestino([], DEV, null), { tipo: 'SIN_RECIBO' });
+});
+test('destino: dos recibos con el mismo EndToEndId (id recortado a 35) → ambigua, no se toca nada', () => {
+  assert.equal(resolverDestino([C1, { ...C1, remesa_id: 'rem-2', recibo_id: 'rec-2' }], DEV, null).tipo, 'AMBIGUA');
+});
+test('destino: el mismo recibo en dos remesas solo se resuelve si el pain.002 nombra la remesa', () => {
+  const dos = [C1, { ...C1, remesa_id: 'rem-2', mensaje_id: 'M2' }];
+  assert.equal(resolverDestino(dos, DEV, null).tipo, 'AMBIGUA', 'una devolución camt no dice de qué remesa es');
+  const rj = { tipo: 'pain.002', resultado: 'RECHAZADA', importeCentimos: null } as const;
+  assert.deepEqual(resolverDestino(dos, rj, 'M2'), { tipo: 'OK', remesaId: 'rem-2', reciboId: 'rec-1' });
+  assert.equal(resolverDestino(dos, rj, 'OTRO').tipo, 'AMBIGUA');
+});
+test('destino: importe distinto o ausente en una devolución → no se aplica', () => {
+  assert.equal(resolverDestino([C1], { ...DEV, importeCentimos: 5400 }, null).tipo, 'IMPORTE_INCOMPATIBLE');
+  assert.equal(resolverDestino([C1], { ...DEV, importeCentimos: null }, null).tipo, 'SIN_IMPORTE');
+  assert.equal(resolverDestino([C1], { tipo: 'pain.002', resultado: 'RECHAZADA', importeCentimos: null }, null).tipo, 'OK');
 });

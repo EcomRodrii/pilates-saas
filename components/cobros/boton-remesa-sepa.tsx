@@ -109,7 +109,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
     generando.current = true;
     generado.current = true;
     setFase({ tipo: 'generando' });
-    const setAviso = (texto: string, ok = false) => setFase({ tipo: 'hecho', texto, ok });
+    const setAviso = (texto: string, o: boolean | { variant: 'error' } = false) => setFase({ tipo: 'hecho', texto, ok: o === true });
     const nombreSocio = (id: string) => {
       const s = socios.find(x => x.id === id);
       return s ? `${s.nombre} ${s.apellidos}` : 'Socia';
@@ -197,7 +197,9 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       const huella = await sha256Hex(r.xml);
       const msgId = r.xml.match(/<MsgId>([^<]+)<\/MsgId>/)?.[1] ?? '';
       const remesaId = await dbRegistrarRemesa({ reciboIds: r.ids, mensajeId: msgId, xmlSha256: huella, fechaCargo: r.fechaCargo });
-      setAviso(`Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».${remesaId ? '' : ' No se ha podido guardar la constancia de esta remesa: no se podrá conciliar con el fichero del banco.'}`, true);
+      const resumenRemesa = `Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
+      if (remesaId) setAviso(resumenRemesa, true);
+      else setAviso(`${resumenRemesa} No se ha podido guardar la constancia de esta remesa: no se podrá conciliar con el fichero del banco.`, { variant: 'error' });
     } catch {
       // Antes de marcar (lecturas o la previa del fichero): no se ha tocado nada.
       setAviso('No se pudo preparar la remesa. Inténtalo de nuevo.');

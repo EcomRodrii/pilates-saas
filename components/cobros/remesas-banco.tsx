@@ -11,6 +11,7 @@ import { Landmark, Loader2 } from 'lucide-react';
 import { dbImportarFicheroBanco, dbLeerRemesas, dbRegistrarEnvioRemesa, type EventoRemesaPanel, type RemesaPanel, type ResumenBancoPanel } from '@/lib/supabase-data';
 import { textoEstadoRemesa, type EstadoRemesa } from '@/lib/billing/remesa-ciclo';
 import { formatEuro, hoyEnEstudio } from '@/lib/utils';
+import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const ETIQUETA_ORIGEN: Record<string, string> = { sistema: 'Tentare', registro_manual: 'Declarado por el estudio', fichero_banco: 'Fichero del banco' };
@@ -18,7 +19,8 @@ const ETIQUETA_ORIGEN: Record<string, string> = { sistema: 'Tentare', registro_m
 export function DialogoRemesasBanco({ abierto, onCerrar }: { abierto: boolean; onCerrar: () => void }) {
   const [datos, setDatos] = useState<{ remesas: RemesaPanel[]; eventos: EventoRemesaPanel[] } | null>(null);
   const [error, setError] = useState('');
-  const [aviso, setAviso] = useState('');
+  const [toast, setToast] = useState<{ mensaje: string; variant: ToastVariante } | null>(null);
+  const showToast: MostrarToast = (mensaje, o) => setToast({ mensaje, variant: o?.variant ?? 'exito' });
   const [resumen, setResumen] = useState<ResumenBancoPanel | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
@@ -29,20 +31,21 @@ export function DialogoRemesasBanco({ abierto, onCerrar }: { abierto: boolean; o
   useEffect(() => { if (abierto) void cargar(); }, [abierto, cargar]);
 
   async function registrarEnvio(id: string) {
-    setOcupado(true); setAviso('');
+    setOcupado(true); setToast(null);
     const r = await dbRegistrarEnvioRemesa(id, hoyEnEstudio());
-    setAviso(r.ok ? 'Anotado: lo has subido tú al banco. El banco todavía no lo ha confirmado.' : (r.error ?? 'No se ha podido registrar.'));
+    if (r.ok) showToast('Anotado: lo has subido tú al banco. El banco todavía no lo ha confirmado.');
+    else showToast(r.error ?? 'No se ha podido registrar.', { variant: 'error' });
     setOcupado(false);
     await cargar();
   }
 
   async function importar(file: File | undefined) {
     if (!file) return;
-    setOcupado(true); setAviso(''); setResumen(null);
+    setOcupado(true); setToast(null); setResumen(null);
     const r = await dbImportarFicheroBanco(await file.text());
-    if (!r.ok) setAviso(r.error ?? 'No se ha podido importar.');
-    else if (r.yaImportado) setAviso('Este fichero ya estaba importado: no se ha cambiado nada.');
-    else { setResumen(r.resumen ?? null); setAviso('Fichero importado.'); }
+    if (!r.ok) showToast(r.error ?? 'No se ha podido importar.', { variant: 'error' });
+    else if (r.yaImportado) showToast('Este fichero ya estaba importado: no se ha cambiado nada.');
+    else { setResumen(r.resumen ?? null); showToast('Fichero importado.'); }
     setOcupado(false);
     await cargar();
   }
@@ -59,7 +62,7 @@ export function DialogoRemesasBanco({ abierto, onCerrar }: { abierto: boolean; o
           <input type="file" accept=".xml,text/xml,application/xml" className="sr-only" disabled={ocupado} onChange={e => { void importar(e.target.files?.[0]); e.target.value = ''; }} />
         </label>
         {ocupado && <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground"><Loader2 size={14} className="animate-spin" aria-hidden /> Trabajando…</p>}
-        {aviso && <p role="status" className="text-[13px] text-foreground">{aviso}</p>}
+        {toast && <Toast message={toast.mensaje} variant={toast.variant} onDismiss={() => setToast(null)} />}
         {resumen && (
           <div className="rounded-xl border border-border p-3 text-[12.5px]" aria-label="Resultado de la importación">
             <p className="font-semibold text-foreground">{resumen.tipo}: {resumen.lineas} línea(s) · {resumen.aplicadas} aplicada(s) · {resumen.yaAplicadas} ya aplicada(s) · {resumen.sinRecibo} sin recibo · {resumen.noAplicables} no aplicable(s){resumen.noReconocidas > 0 ? ` · ${resumen.noReconocidas} no reconocida(s)` : ''}</p>

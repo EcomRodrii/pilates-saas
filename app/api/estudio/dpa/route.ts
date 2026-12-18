@@ -77,6 +77,11 @@ export async function POST(req: NextRequest) {
   if (ya.data) return NextResponse.json({ error: 'Esta versión ya está aceptada.', codigo: 'YA_ACEPTADA', id: ya.data.id }, { status: 409 });
 
   const aut = await evidenciaAutenticacionDeLaSesion(req, g.sesion.userId);
+  // Política de Tentare para aceptar el acuerdo: doble factor OBLIGATORIO (aal2), aunque la puerta global
+  // no lo exija a esta cuenta. No se toca verificarSesionStaff; solo se comprueba aquí la evidencia ya leída.
+  if (aut?.nivel !== 'aal2') {
+    return NextResponse.json({ error: 'Para aceptar el acuerdo hace falta verificar tu identidad con doble factor.', codigo: 'SEGUNDO_FACTOR_REQUERIDO' }, { status: 403 });
+  }
   const ev = evidenciaDePeticion(req);
   const id = `dpa-${globalThis.crypto.randomUUID()}`;
   const ins = await g.admin.from('dpa_aceptaciones').insert({
