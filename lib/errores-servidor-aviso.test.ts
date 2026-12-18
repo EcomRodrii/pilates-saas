@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisaASentry, capturaParaSentry, detalle } from './errores-servidor-aviso.ts';
+import { avisaASentry, capturaParaSentry, detalle, detalleSaneado } from './errores-servidor-aviso.ts';
 
 // Estos tests ejecutan EL MISMO código que corre en producción (por eso vive
 // separado de errores-servidor.ts, que importa next/server). Lo que protegen:
@@ -60,4 +60,20 @@ test('detalle conserva code, details y hint de un error de Supabase', () => {
     'duplicate key · code=23505 · details=Key exists · hint=usa otro',
   );
   assert.equal(detalle('texto suelto'), 'texto suelto');
+});
+
+test('detalleSaneado enmascara IBAN, NIF y correo del error pero conserva code y hint', () => {
+  const causa = {
+    message: 'duplicate key value violates unique constraint',
+    code: '23505',
+    details: 'Key (iban)=(ES9121000418450200051332) ya existe; titular 12345678Z, ana@ejemplo.com',
+    hint: 'revisa el mandato',
+  };
+  const t = detalleSaneado(causa);
+  assert.ok(!t.includes('ES9121000418450200051332'));
+  assert.ok(!t.includes('12345678Z'));
+  assert.ok(!t.includes('ana@ejemplo.com'));
+  assert.ok(t.includes('code=23505') && t.includes('hint=revisa el mandato'));
+  assert.ok(detalleSaneado(new Error('IBAN ES91 2100 0418 4502 0005 1332 inválido')).includes('[iban]'));
+  assert.equal(detalleSaneado(null), '(sin detalle)');
 });

@@ -206,3 +206,50 @@ test('retención y suspensión de purga, probadas SIN ningún plazo aprobado: si
   // Las evidencias originales no las toca la purga del archivo.
   assert.equal((await admin.from('dpa_aceptaciones').select('id').eq('studio_id', a.f.studioId)).data?.length, 1);
 });
+
+// Va en ESTE fichero (y el último) porque la política actúa sobre TODO el archivo: en otro fichero, en paralelo,
+// rellenaría plazos a las filas de los demás ensayos. Plazos de ENSAYO, no una política aprobada.
+test('política de conservación configurable: nace apagada y solo rellena filas sin plazo, sin acortar las que ya lo tienen', async () => {
+  const pol = await sql<{ tipo: string; plazo_meses: number | null; activa: boolean }[]>`select tipo, plazo_meses, activa from public.archivo_politica_conservacion order by tipo`;
+  assert.deepEqual(pol.map((p) => [p.tipo, p.plazo_meses, p.activa]), [['DPA_ACEPTACION', null, false], ['MANDATO_SEPA', null, false]]);
+  assert.ok((await admin.rpc('archivo_configurar_politica', { p_tipo: 'DPA_ACEPTACION', p_plazo_meses: null, p_activa: true })).error, 'activa sin plazo: no');
+  assert.ok((await admin.rpc('archivo_configurar_politica', { p_tipo: 'OTRO', p_plazo_meses: 12, p_activa: false })).error);
+
+  const f = await crearStudioConPropietaria(admin);
+  const contenido = { ensayo: true };
+  const huella = createHash('sha256').update(JSON.stringify(contenido)).digest('hex');
+  const inserta = async (o: string) => {
+    const r = await admin.from('archivo_evidencia_contractual').insert({ id: `DPA_ACEPTACION:${o}`, studio_id: f.studioId, tipo: 'DPA_ACEPTACION', origen_id: o, contenido, huella_sha256: huella });
+    assert.equal(r.error, null, r.error?.message);
+  };
+  const conPlazo = `ENS-${randomUUID()}`, sinPlazo = `ENS-${randomUUID()}`;
+  await inserta(conPlazo);
+  const lejano = new Date(Date.now() + 86_400_000 * 9000).toISOString();
+  assert.equal(await rpc<number>('archivo_fijar_retencion', { p_studio_id: f.studioId, p_retener_hasta: lejano }), 1);
+  await inserta(sinPlazo);
+
+  assert.equal((await rpc<{ a_fijar: number }>('archivo_aplicar_politica', { p_ejecutar: true })).a_fijar, 0, 'apagada: no hace nada');
+  const nulos = await sql`select 1 from public.archivo_evidencia_contractual where origen_id = ${sinPlazo} and retener_hasta is null`;
+  assert.equal(nulos.length, 1);
+
+  // La política es GLOBAL: se anotan las filas sin plazo para devolverlas a su estado al terminar (el test debe poder repetirse).
+  const sinPlazoAntes = (await sql<{ id: string }[]>`select id from public.archivo_evidencia_contractual where retener_hasta is null`).map((x) => x.id);
+  await rpc('archivo_configurar_politica', { p_tipo: 'DPA_ACEPTACION', p_plazo_meses: 60, p_activa: true });
+  const informe = await rpc<{ modo: string; a_fijar: number }>('archivo_aplicar_politica');
+  assert.equal(informe.modo, 'informe');
+  assert.ok(informe.a_fijar >= 1);
+  assert.equal((await sql`select 1 from public.archivo_evidencia_contractual where origen_id = ${sinPlazo} and retener_hasta is null`).length, 1, 'el informe no escribe');
+  await rpc('archivo_aplicar_politica', { p_ejecutar: true });
+  const filas = await sql<{ origen_id: string; retener_hasta: Date; archivado_en: Date }[]>`
+    select origen_id, retener_hasta, archivado_en from public.archivo_evidencia_contractual where studio_id = ${f.studioId} order by origen_id`;
+  const nueva = filas.find((x) => x.origen_id === sinPlazo)!, vieja = filas.find((x) => x.origen_id === conPlazo)!;
+  const meses = (nueva.retener_hasta.getUTCFullYear() - nueva.archivado_en.getUTCFullYear()) * 12 + nueva.retener_hasta.getUTCMonth() - nueva.archivado_en.getUTCMonth();
+  assert.equal(meses, 60);
+  assert.equal(vieja.retener_hasta.toISOString(), lejano, 'no toca un plazo ya fijado');
+  await rpc('archivo_configurar_politica', { p_tipo: 'DPA_ACEPTACION', p_plazo_meses: null, p_activa: false });
+  await sql.begin(async (tx) => {
+    await tx`select set_config('tentare.archivo_gestion', 'on', true)`;
+    await tx`update public.archivo_evidencia_contractual set retener_hasta = null where id = any(${sinPlazoAntes})`;
+    await tx`update public.archivo_evidencia_contractual set retener_hasta = null where studio_id = ${f.studioId}`;
+  });
+});

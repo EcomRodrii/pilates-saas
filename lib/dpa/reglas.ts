@@ -42,13 +42,16 @@ export const DECLARACION_REPRESENTACION =
   'Declaro que dispongo de facultades suficientes para actuar en nombre y representación de la entidad identificada como responsable del tratamiento y para formalizar el presente acuerdo.';
 
 /** Constancia de lo que quedó registrado: solo hechos, ninguna afirmación jurídica. */
-export function constanciaAceptacion(a: AceptacionDpa, v: Pick<VersionDpa, 'version' | 'hash' | 'publicada_en'>): string {
+export function constanciaAceptacion(a: AceptacionDpa, v: Pick<VersionDpa, 'version' | 'hash' | 'publicada_en'>, huellaRecalculada?: string): string {
   const id = (a.estudio_identidad ?? {}) as Partial<IdentidadEstudio>;
   return [
     'CONSTANCIA DE ACEPTACIÓN DEL ACUERDO DE ENCARGO',
     `Referencia del registro: ${a.id}`,
     `Versión aceptada: ${v.version} (publicada el ${v.publicada_en})`,
     `Huella SHA-256 del texto: ${v.hash}`,
+    ...(huellaRecalculada === undefined ? [] : [
+      `Comprobación al descargar: la huella recalculada del texto de abajo ${huellaRecalculada === v.hash ? 'COINCIDE con la registrada' : `NO COINCIDE con la registrada (${huellaRecalculada})`}`,
+    ]),
     `Aceptado el: ${a.aceptada_en} (hora del servidor)`,
     `Aceptado por: ${a.firmante_nombre}, cargo declarado: ${a.firmante_cargo}`,
     `Estudio: ${id.razonSocial ?? '—'} · NIF ${id.nif ?? '—'} · ${id.direccion ?? '—'}`,
@@ -60,9 +63,9 @@ export function constanciaAceptacion(a: AceptacionDpa, v: Pick<VersionDpa, 'vers
 }
 
 /** Contenido del fichero descargable: constancia + texto exacto de la versión aceptada + sus subencargados congelados. */
-export function textoDescarga(a: AceptacionDpa, v: VersionDpa): string {
+export function textoDescarga(a: AceptacionDpa, v: VersionDpa, huellaRecalculada?: string): string {
   return [
-    constanciaAceptacion(a, v), '',
+    constanciaAceptacion(a, v, huellaRecalculada), '',
     '──────── TEXTO DE LA VERSIÓN ACEPTADA ────────', v.texto, '',
     '──────── SUBENCARGADOS DE ESTA VERSIÓN ────────', JSON.stringify(v.subencargados, null, 2), '',
   ].join('\n');

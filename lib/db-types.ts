@@ -5101,6 +5101,22 @@ export interface RowDpaConfirmaciones {
   enviada_en: string | null;
 }
 
+export interface RowArchivoPoliticaConservacion {
+  tipo: string;
+  plazo_meses: number | null;
+  activa: boolean;
+  actualizada_en: string;
+  actualizada_por: string | null;
+}
+
+export interface RowArchivoEvidenciaAuditoria {
+  id: number;
+  accion: string;
+  actor: string;
+  detalle: any;
+  registrada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14110,6 +14126,38 @@ export type DpaConfirmacionesUpdate = {
   enviada_en?: string | null | null;
 }
 
+export type ArchivoPoliticaConservacionInsert = {
+  tipo?: string | null;
+  plazo_meses?: number | null | null;
+  activa?: boolean | null;
+  actualizada_en?: string | null;
+  actualizada_por?: string | null | null;
+}
+
+export type ArchivoPoliticaConservacionUpdate = {
+  tipo?: string | null;
+  plazo_meses?: number | null | null;
+  activa?: boolean | null;
+  actualizada_en?: string | null;
+  actualizada_por?: string | null | null;
+}
+
+export type ArchivoEvidenciaAuditoriaInsert = {
+  id?: number | null;
+  accion?: string | null;
+  actor?: string | null;
+  detalle?: any | null;
+  registrada_en?: string | null;
+}
+
+export type ArchivoEvidenciaAuditoriaUpdate = {
+  id?: number | null;
+  accion?: string | null;
+  actor?: string | null;
+  detalle?: any | null;
+  registrada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15712,6 +15760,16 @@ export type Database = {
         Row: RowDpaConfirmaciones;
         Insert: DpaConfirmacionesInsert;
         Update: DpaConfirmacionesUpdate;
+      };
+      archivo_politica_conservacion: {
+        Row: RowArchivoPoliticaConservacion;
+        Insert: ArchivoPoliticaConservacionInsert;
+        Update: ArchivoPoliticaConservacionUpdate;
+      };
+      archivo_evidencia_auditoria: {
+        Row: RowArchivoEvidenciaAuditoria;
+        Insert: ArchivoEvidenciaAuditoriaInsert;
+        Update: ArchivoEvidenciaAuditoriaUpdate;
       };
     };
   };

@@ -49,3 +49,11 @@ Detalle por proveedor en `room58-validacion-acuerdo.md`. Resumen:
 ## D. Qué NO se puede afirmar hoy
 
 Que el acuerdo esté listo o vigente; que algún proveedor esté verificado; que un plazo sea el correcto; que una edad declarada verifique identidad; que un banco real acepte el fichero SEPA; que el correo real funcione; que el panel de producción lo muestre.
+
+## Huella, archivo con política configurable y datos bancarios (migración 20261218190000)
+| Requisito | Implementado | Prueba | Pendiente de validación externa |
+|---|---|---|---|
+| Hash SHA-256 del documento aceptado + copia descargable | CHECK `dpa_hash_es_sha256_del_texto`; descarga recalcula y compara | `supabase/tests/archivo-politica-y-huella.test.ts`, `lib/dpa/reglas.test.ts` | Forma de aceptación sin contrafirma |
+| Archivo jurídico con política de conservación configurable y trazable | `archivo_politica_conservacion` (apagada), `archivo_aplicar_politica`, `archivo_evidencia_auditoria` | `supabase/tests/archivo-evidencia-contractual.test.ts`, `lib/retencion/archivo-evidencia-sin-plazos-activos.test.ts` | Plazos (6 años propuesta) |
+| IBAN fuera de logs/Sentry; rotación de clave | `detalleSaneado`, `recifrarIban` | `lib/errores-servidor-aviso.test.ts`, `lib/billing/iban-cifrado.test.ts` | Rotación real, custodia de claves, PCI/SEPA |
+| DPD / EIPD | Evaluación interna redactada | — | Decisión jurídica |

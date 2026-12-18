@@ -17,7 +17,7 @@
 // Sin `server-only` ni `@/`, para probarlo con node --test.
 // ─────────────────────────────────────────────────────────────────────────────
 import {
-  cifrarCredencial, descifrarCredencial, estaCifrado, type ClavesCredenciales,
+  cifrarCredencial, descifrarCredencial, estaCifrado, pideCifrarse, type ClavesCredenciales,
 } from '../integraciones/cifrado-credenciales.ts';
 
 function leerClave(valor: string | undefined): { clave: Buffer | null; malformada: boolean } {
@@ -58,4 +58,19 @@ export function descifrarIban(guardado: string, studioId: string, mandatoId: str
   if (!estaCifrado(guardado)) return null;
   const r = descifrarCredencial(guardado, contextoIban(studioId, mandatoId), claves);
   return r.ok ? r.valor : null;
+}
+
+/**
+ * ROTACIÓN de la clave: el IBAN guardado, vuelto a cifrar con la clave ACTUAL, o `null` si no hace falta (ya está con
+ * la actual), si no se puede descifrar (ni con la actual ni con la anterior) o si falta la clave actual. Quien lo use
+ * escribe el resultado solo si no es `null` y SOLO tras comprobar que `descifrarIban` del nuevo devuelve el mismo
+ * IBAN. Hoy ningún proceso lo ejecuta contra datos reales: rotar exige decidirlo y lanzarlo expresamente
+ * (docs/producto/room58-auditoria-datos-bancarios.md).
+ */
+export function recifrarIban(guardado: string, studioId: string, mandatoId: string, claves: ClavesCredenciales): string | null {
+  if (!claves.actual || claves.malformada || !pideCifrarse(guardado, claves)) return null;
+  const claro = descifrarIban(guardado, studioId, mandatoId, claves);
+  if (!claro) return null;
+  const nuevo = cifrarIban(claro, studioId, mandatoId, claves);
+  return nuevo && descifrarIban(nuevo, studioId, mandatoId, claves) === claro ? nuevo : null;
 }

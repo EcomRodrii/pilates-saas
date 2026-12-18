@@ -55,3 +55,10 @@ test('rutas: propietaria, sin versión no hay aceptación, aceptación confirmad
   const d = leer('app/api/estudio/dpa/descarga/route.ts');
   assert.match(d, /SIN_ACEPTACION/); assert.match(d, /eq\('studio_id', sesion\.studioId\)/); assert.match(d, /PROPIETARIO/);
 });
+
+test('la constancia compara la huella recalculada con la registrada y dice si NO coincide', () => {
+  assert.match(constanciaAceptacion(a, v, v.hash), /Comprobación al descargar: .* COINCIDE con la registrada/);
+  assert.match(constanciaAceptacion(a, v, 'f'.repeat(64)), /NO COINCIDE con la registrada/);
+  assert.doesNotMatch(constanciaAceptacion(a, v), /Comprobación al descargar/);
+  assert.match(textoDescarga(a, v, v.hash), /COINCIDE/);
+});
