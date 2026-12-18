@@ -406,3 +406,12 @@
 .gl main[data-pantalla='feed'] .gl-logos--feed { margin-top: 19px; }
 .gl main[data-pantalla='feed'] .gl-novedad-quien { margin-bottom: 20px; }
 .gl button.gl-ajuste { width: 100%; border: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* Bandeja como la captura del fundador (18-dic-2026): título grande, buscador gris y la línea desde el nombre. */
+.gl main[data-pantalla='bandeja'] { min-height: 100dvh; background: #fff; }
+.gl main[data-pantalla='bandeja'] h1 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar { border: 0; background: #f0f0f3; border-radius: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar svg { color: var(--g-gris); }
+.gl main[data-pantalla='bandeja'] .gl-fila { border-bottom: 0; padding: 0; gap: 14px; }
+.gl main[data-pantalla='bandeja'] .gl-fila [data-avatar-estudio] { box-shadow: 0 0 0 1px var(--g-linea); }
+.gl main[data-pantalla='bandeja'] .gl-conv { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; border-bottom: 1px solid var(--g-linea); }

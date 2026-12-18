@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import type { Disponibilidad } from '@/lib/student/tipos';
 const MAP: Record<Disponibilidad, { cls: string; txt: (libres: number, total: number) => string; pulse?: boolean }> = {
   // «3/10 ocupadas» (fundador, 10-dic-2026): así sabe cuánta gente va y cuántos sitios quedan. El tono avisa de que
@@ -7,13 +8,13 @@ const MAP: Record<Disponibilidad, { cls: string; txt: (libres: number, total: nu
   completa: { cls: 'badge--full', txt: () => 'Completa · lista' },
   'no-disponible': { cls: 'badge--neutral', txt: () => 'Completa' },
   'lista-espera': { cls: 'badge--wait', txt: () => 'En lista de espera' },
-  reservada: { cls: 'badge--booked', txt: () => 'Reservada ✓' },
+  reservada: { cls: 'badge--booked', txt: () => 'Reservada' },
 };
 export function AvailabilityBadge({ estado, plazas, total }: { estado: Disponibilidad; plazas: number; total: number }) {
   const m = MAP[estado];
   // La última plaza, en el tono de «completa» (en rojo): es la que se va primero.
   const cls = estado === 'pocas' && plazas === 1 ? 'badge--ultima' : m.cls;
-  return <span className={'badge ' + cls}>{m.pulse && <span aria-hidden style={{ width: 6, height: 6, borderRadius: 99, background: 'currentColor', animation: 'apPulse 2.2s infinite' }} />}{m.txt(plazas, total)}</span>;
+  return <span className={'badge ' + cls}>{m.pulse && <span aria-hidden style={{ width: 6, height: 6, borderRadius: 99, background: 'currentColor', animation: 'apPulse 2.2s infinite' }} />}{estado === 'reservada' && <Check size={14} strokeWidth={2.4} aria-hidden />}{m.txt(plazas, total)}</span>;
 }
 export function Badge({ tone = 'neutral', children }: { tone?: 'ok' | 'few' | 'full' | 'neutral' | 'wait' | 'booked'; children: React.ReactNode }) {
   return <span className={'badge badge--' + tone}>{children}</span>;

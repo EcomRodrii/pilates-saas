@@ -80,16 +80,19 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
             {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
           </div>
         </div>
+        {/* Lo que más se usa, en tres círculos; debajo, el resto en filas (captura del fundador, 18-dic-2026). */}
+        <div className="info-estudio__atajos">
+          <Link href={href('/mensajes')} onClick={cerrar}><i><MessageCircle size={24} strokeWidth={1.6} aria-hidden /></i>Mensaje</Link>
+          {socia && <Link href={href('/amigas')} onClick={cerrar}><i><UserPlus size={24} strokeWidth={1.6} aria-hidden /></i>Tus amigas</Link>}
+          {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="info-estudio__qr"><i><Icono nombre="qr" tamano={24} /></i>Tu QR de acceso</Link>}
+        </div>
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
         <div className="info-estudio__lista">
-        <Link href={href('/mensajes')} onClick={cerrar} className="fila-toque"><MessageCircle size={18} strokeWidth={1.6} aria-hidden /><span>Mensaje</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
-        {socia && <Link href={href('/amigas')} onClick={cerrar} className="fila-toque"><UserPlus size={18} strokeWidth={1.6} aria-hidden /><span>Tus amigas</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={18} grosor={1.5} /><span>{p.label}</span><Icono nombre="chevron-derecha" tamano={18} /></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={18} /><span>Tu cuenta</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
         {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mi plan</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={18} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}<Icono nombre="chevron-derecha" tamano={18} /></Link>
-        {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={18} /><span>Tu QR de acceso</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
       </div>
