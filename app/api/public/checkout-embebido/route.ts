@@ -51,6 +51,7 @@ import type { RowCodigosDescuento } from '@/lib/db-types';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
+import { avisosDeEsperaActivos } from '@/lib/cuotas/espera';
 
 // Fase 3 del "Booking Experience Engine" — checkout embebido dentro del widget
 // (Modo B): sustituye `stripe.checkout.sessions.create()` (redirect de página
@@ -788,7 +789,7 @@ export async function POST(req: NextRequest) {
     if (esEtapaAgotada(err)) {
       // `codigo` deja a la pantalla ofrecer «Avisarme cuando haya plaza» (solo si es la cuota completa).
       return conCorsWidget(req, NextResponse.json(
-        { error: mensajeDeAgotado(err), ...(esCupoAltasLleno(err) ? { codigo: 'CUPO_ALTAS_LLENO' } : {}) }, { status: 409 },
+        { error: mensajeDeAgotado(err), ...(esCupoAltasLleno(err) ? { codigo: 'CUPO_ALTAS_LLENO', espera: avisosDeEsperaActivos() } : {}) }, { status: 409 },
       ));
     }
     return conCorsWidget(req, errorInterno('public/checkout-embebido:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));

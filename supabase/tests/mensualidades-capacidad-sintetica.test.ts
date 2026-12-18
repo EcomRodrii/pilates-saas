@@ -183,3 +183,78 @@ test('capacidad sintética: Fuerza 4/8, Fusión 4 y Mix 4 con plazas fijas y mar
     await limpiarFixtures(admin, [s]);
   }
 });
+
+// Fuerza 4/8 ORDINARIAS (sin `reparto_sesiones`) NO se contabilizan: no dicen de qué actividad ocupan plazas, así que la base
+// las declara «no verificables» y no restan oferta a las demás. Este test fija esa limitación para que nadie la dé por cubierta,
+// y documenta el caso de Mix: cuando Fuerza está llena, Mix 4 (2 Reformer + 2 de Yoga|Fuerza) solo cabe por Yoga.
+test('capacidad: Fuerza 4/8 ordinarias sin reparto NO cuentan (capacidad no controlada); Mix cabe solo por Yoga si Fuerza está llena', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  const q = s.studioId;
+  try {
+    await admin.from('studios').update({ cobro_dia_1_activo: true }).eq('id', q);
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+    const [y, m] = hoy.split('-').map(Number);
+    const dia1 = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    const T = { ref: id('t-ref'), yoga: id('t-yoga'), fuerza: id('t-fuerza') };
+    for (const [k, nom] of [['ref', 'Reformer'], ['yoga', 'Yoga'], ['fuerza', 'Pilates Fuerza']] as const) {
+      assert.ok(!(await admin.from('tipos_clase').insert({ id: T[k], studio_id: q, nombre: nom })).error);
+    }
+    const sesion = async (tipo: string, dia: string, hh: number, aforo: number) => {
+      const sl = id('sala');
+      assert.ok(!(await admin.from('salas').insert({ id: sl, studio_id: q, nombre: sl, capacidad: 20 })).error);
+      const inicio = madrid(dia, hh);
+      const r = await admin.from('sesiones').insert({ id: id('ses'), studio_id: q, tipo_clase_id: tipo, sala_id: sl, inicio, fin: new Date(Date.parse(inicio) + 45 * 60_000).toISOString(), aforo_maximo: aforo });
+      assert.ok(!r.error, r.error?.message);
+    };
+    for (const t of Object.values(T)) { await sesion(t, hoy, 8, 20); await sesion(t, hoy, 10, 20); } // ventana del alta: de sobra
+    // Renovación (sin margen): Fuerza 4 plazas (2 clases × 2), Yoga 4 (2 × 2), Reformer 6 (3 × 2).
+    for (let i = 0; i < 2; i++) { await sesion(T.fuerza, sumaDias(dia1, i), 10, 2); await sesion(T.yoga, sumaDias(dia1, i), 14, 2); }
+    for (let i = 0; i < 3; i++) await sesion(T.ref, sumaDias(dia1, i), 12, 2);
+
+    const plan = async (nom: string, reparto: unknown, extra: Record<string, unknown> = {}) => {
+      const pid = id('plan');
+      const r = await admin.from('planes_tarifa').insert({ id: pid, studio_id: q, nombre: nom, precio: 69, tipo: 'MENSUAL', activo: true, controla_capacidad: true, reparto_sesiones: reparto, ...extra });
+      assert.ok(!r.error, r.error?.message);
+      return pid;
+    };
+    const exp = () => new Date(Date.now() + 31 * 60_000).toISOString();
+    const reservar = (p: string) => admin.rpc('tarifa_altas_reservar', { p_plan_id: p, p_studio_id: q, p_clave: id('clave'), p_expira_en: exp() });
+    const comprobar = async (p: string) => ((await admin.rpc('capacidad_comprobar', { p_plan_id: p, p_studio_id: q })).data as { cabe: boolean; verificable: boolean }[])[0];
+    const finMes2 = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+    const oferta = async () => Object.fromEntries(((await admin.rpc('capacidad_ventana', { p_studio_id: q, p_desde: dia1, p_hasta: finMes2, p_plan_extra: null })).data as { tipo_clase_id: string; oferta: number; demanda_solo_aqui: number }[]).map(f => [f.tipo_clase_id, f]));
+
+    // 1) Ordinarias sin reparto: ni se comprueban ni cuentan, por muchas que se vendan.
+    const fue4 = await plan('Pilates Fuerza 4', null, { controla_capacidad: false });
+    const fue8 = await plan('Pilates Fuerza 8', null, { controla_capacidad: false });
+    const mix4 = await plan('Mix 4', [{ id: 'g1', sesiones: 2, tipos: [T.ref] }, { id: 'g2', sesiones: 2, tipos: [T.yoga, T.fuerza] }]);
+    const fuerzaEntera = await plan('Fuerza (con reparto)', [{ id: 'g1', sesiones: 4, tipos: [T.fuerza] }]);
+    const yogaEntera = await plan('Yoga (con reparto)', [{ id: 'g1', sesiones: 4, tipos: [T.yoga] }]);
+    // «cabe» aquí es «no se controla», no «comprobado»: la disponibilidad lo dice como capacidad NO controlada.
+    for (const p of [fue4, fue8]) assert.equal((await comprobar(p)).cabe, true);
+    const d = ((await admin.rpc('tarifa_disponibilidad', { p_studio_id: q, p_plan_id: fue8 })).data as { capacidad_controlada: boolean; completa: boolean }[])[0];
+    assert.deepEqual([d.capacidad_controlada, d.completa], [false, false], 'sin reparto la capacidad no se controla: el panel no puede decir que «cabe» por comprobación');
+    const antes = (await oferta())[T.fuerza];
+    for (let i = 0; i < 3; i++) assert.ok(!(await reservar(fue8)).error, 'sin reparto no hay tope de capacidad que las frene');
+    const despues = (await oferta())[T.fuerza];
+    assert.deepEqual([despues.oferta, despues.demanda_solo_aqui], [antes.oferta, antes.demanda_solo_aqui], 'tres Fuerza 8 vendidas NO restan plazas a Fuerza');
+    assert.equal(despues.demanda_solo_aqui, 0, 'su demanda no entra en el cálculo');
+
+    // 2) Con reparto SÍ cuenta. Fuerza (4 plazas) se llena con una alta; Mix 4 sigue cabiendo SOLO por Yoga.
+    assert.ok(!(await reservar(fuerzaEntera)).error);
+    assert.equal((await oferta())[T.fuerza].demanda_solo_aqui, 4, 'con reparto, Fuerza 4 de 4');
+    assert.deepEqual(await comprobar(mix4), { cabe: true, verificable: true }, 'Fuerza llena: las 2 sesiones de Yoga|Fuerza de Mix van a Yoga (4 plazas)');
+    assert.ok(!(await reservar(mix4)).error);
+    // Yoga queda con 2 de 4 libres: otra Mix aún cabe por Yoga; una alta de Yoga sola se las quita y entonces Mix ya NO cabe.
+    assert.ok(!(await reservar(mix4)).error, 'la segunda Mix usa las otras 2 plazas de Yoga');
+    const tercera = await reservar(mix4);
+    assert.match(tercera.error?.message ?? '', /CAPACIDAD_LLENA/, 'Fuerza y Yoga llenas: Mix no cabe aunque Reformer tenga hueco');
+    assert.equal((await comprobar(yogaEntera)).cabe, false);
+  } finally {
+    await admin.from('tarifa_altas_plazas').delete().eq('studio_id', q);
+    await admin.from('sesiones').delete().eq('studio_id', q);
+    await admin.from('salas').delete().eq('studio_id', q);
+    await admin.from('tipos_clase').delete().eq('studio_id', q);
+    await admin.from('planes_tarifa').delete().eq('studio_id', q);
+    await limpiarFixtures(admin, [s]);
+  }
+});

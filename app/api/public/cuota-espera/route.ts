@@ -6,7 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { apuntarseEnEspera, MENSAJE_APUNTAR_ALUMNA, motivoDeApuntar } from '@/lib/cuotas/espera';
+import { apuntarseEnEspera, avisosDeEsperaActivos, MENSAJE_APUNTAR_ALUMNA, motivoDeApuntar } from '@/lib/cuotas/espera';
 
 // Lista de espera de una MENSUALIDAD completa (ROOM 58). La alumna se apunta cuando la compra le devuelve «cuota
 // completa». La socia sale SIEMPRE del JWT, nunca del body. Apuntarse no reserva plaza ni cobra nada: la base decide
@@ -16,6 +16,11 @@ export async function OPTIONS(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  // Con los avisos reales apagados no se apunta a nadie: la lista prometería un aviso que no va a salir. Va ANTES de la
+  // autenticación a propósito: no depende de quién pregunta y no revela nada del estudio.
+  if (!avisosDeEsperaActivos()) {
+    return conCorsWidget(req, NextResponse.json({ error: 'La lista de espera de cuotas todavía no está activa.', codigo: 'ESPERA_DESACTIVADA' }, { status: 409 }));
+  }
   const limited = await enforceRateLimit(req, 'public-cuota-espera', { max: 20, windowSeconds: 60 });
   if (limited) return limited;
 

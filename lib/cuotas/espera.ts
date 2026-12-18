@@ -80,6 +80,10 @@ export async function barrerEsperaDeCuotas(
   for (const f of vivas ?? []) planes.set(`${f.studio_id}:${f.plan_id}`, { studioId: f.studio_id as string, planId: f.plan_id as string });
   let ofertas = 0; let avisos = 0; let omitidos = 0; let pausados = 0; let fallos = 0;
   for (const { studioId, planId } of planes.values()) {
+    // Interruptor de avisos reales APAGADO: el barrido no ofrece ni caduca nada (una oferta que nadie va a avisar solo
+    // gastaría el turno). Las ofertas ya hechas por la baja se quedan como están; la base devuelve a la cola las que
+    // caducan sin haberse avisado, así que al encenderlo nadie ha perdido su turno.
+    if (!avisosReales) { pausados++; continue; }
     try {
       const { data: nuevas, error: e1 } = await admin.rpc('tarifa_espera_ofrecer', { p_studio_id: studioId, p_plan_id: planId });
       if (e1) throw e1;
@@ -88,9 +92,6 @@ export async function barrerEsperaDeCuotas(
         .select('id, socio_id, oferta_n, oferta_expira_en').eq('studio_id', studioId).eq('plan_id', planId).eq('estado', 'OFRECIDA').is('avisada_en', null).gt('oferta_expira_en', ahora.toISOString());
       if (e2) throw e2;
       if (!porAvisar?.length) continue;
-      // Interruptor de avisos reales: apagado, las ofertas existen pero NADIE recibe nada (ni campana ni push ni correo),
-      // no se reclama ni se marca: al encenderlo, el siguiente barrido las avisa si siguen vigentes.
-      if (!avisosReales) { pausados += porAvisar.length; continue; }
       const [{ data: plan }, { data: studio }] = await Promise.all([
         admin.from('planes_tarifa').select('nombre').eq('id', planId).maybeSingle(),
         admin.from('studios').select('slug').eq('id', studioId).maybeSingle(),

@@ -132,8 +132,16 @@ test('interruptor APAGADO: hay oferta pero no sale ni campana, ni correo, ni pus
       const f = (await admin.from('tarifa_espera').select('avisada_en, aviso_reclamado_en').eq('plan_id', planId).single()).data!;
       assert.deepEqual([f.avisada_en, f.aviso_reclamado_en], [null, null], 'ni reclamada ni marcada: nada que reintentar a ciegas');
 
+      // La oferta caduca mientras los avisos siguen apagados: NO se gasta el turno (nadie la avisó). Con los avisos apagados el
+      // barrido ni siquiera la toca; al encenderlos la base la devuelve a la cola y se vuelve a ofrecer (oferta nº 2) con aviso.
+      await admin.from('tarifa_espera').update({ oferta_expira_en: new Date(Date.now() - 3_600_000).toISOString() }).eq('plan_id', planId);
+      const aunApagado = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: false, studioId: estudioActual });
+      assert.deepEqual([aunApagado.ofertas, aunApagado.avisos], [0, 0]);
+      assert.equal((await admin.from('tarifa_espera').select('estado').eq('plan_id', planId).single()).data?.estado, 'OFRECIDA', 'apagado no caduca nada');
       const encendido = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
-      assert.deepEqual([encendido.avisos, encendido.pausados, encendido.fallos], [1, 0, 0]);
+      assert.deepEqual([encendido.ofertas, encendido.avisos, encendido.pausados, encendido.fallos], [1, 1, 0, 0]);
+      const f2 = (await admin.from('tarifa_espera').select('estado, oferta_n').eq('plan_id', planId).single()).data!;
+      assert.deepEqual([f2.estado, f2.oferta_n], ['OFRECIDA', 2], 'conservó su turno: se la volvió a ofrecer, no se perdió');
       assert.equal((await admin.from('notification').select('id').eq('studio_id', q)).data?.length, 1);
     } finally { d.restaurar(); }
   });

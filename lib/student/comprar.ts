@@ -117,7 +117,7 @@ export async function iniciarCompra(
     });
 
     const cuerpo = (await res.json().catch(() => null)) as {
-      clientSecret?: string; error?: string; codigo?: string;
+      clientSecret?: string; error?: string; codigo?: string; espera?: boolean;
       importe?: number; descuento?: number; codigoAplicado?: boolean; matricula?: number; total?: number;
       customerSessionClientSecret?: string; motivoCodigo?: string; cuotaFrase?: string;
     } | null;
@@ -137,8 +137,9 @@ export async function iniciarCompra(
       // «el estudio no tiene Stripe conectado», y ese matiz importa.
       return {
         ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.',
-        // Cuota completa (tope de altas o capacidad compartida): la pantalla ofrece apuntarse a la lista de espera.
-        ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' ? { cuotaCompleta: true as const } : {}),
+        // Cuota completa Y lista de espera con avisos activos (lo dice el servidor): solo entonces se ofrece apuntarse. Con los
+        // avisos apagados no se promete un aviso que no va a salir.
+        ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' && cuerpo.espera === true ? { cuotaCompleta: true as const } : {}),
       };
     }
     if (!cuerpo?.clientSecret) {

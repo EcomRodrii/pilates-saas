@@ -644,7 +644,12 @@ declare
 begin
   select * into p from public.planes_tarifa where id = p_plan_id and studio_id = p_studio_id for no key update;
   if p.id is null then return; end if;
-  update public.tarifa_espera e set estado = 'EXPIRADA', updated_at = now()
+  -- Una oferta que caduca SIN haber llegado a avisarse (avisos apagados, canal caído…) no gasta el turno: vuelve a la cola con
+  -- su posición (`creada_en`) y se ofrecerá de nuevo, ya con aviso. Solo caduca de verdad la que sí se avisó.
+  update public.tarifa_espera e
+     set estado = case when e.avisada_en is null then 'ESPERANDO' else 'EXPIRADA' end,
+         oferta_expira_en = case when e.avisada_en is null then null else e.oferta_expira_en end,
+         aviso_reclamado_en = null, updated_at = now()
    where e.plan_id = p_plan_id and e.estado = 'OFRECIDA' and e.oferta_expira_en <= now();
   -- Una tarifa cerrada a mano no ofrece nada: la lista no la reabre.
   if not p.activo then return; end if;
