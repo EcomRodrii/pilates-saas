@@ -64,14 +64,14 @@ test('activar menores exige confirmar que es una edad DECLARADA; salud, IA y alt
 });
 
 test('alta mínima: la entrada pública que leen las pantallas de alta publica SOLO dos booleanos', async () => {
-  const id = randomUUID();
+  const id = `studio-${randomUUID().slice(0, 13)}`; // la forma real de `studios.id`, no un UUID
   const { error } = await admin.from('studios').insert({ id, nombre: 'Estudio mínimo', plan: 'ESTUDIO', owner_auth_user_id: f.authUserId, politica_alta_minima: true, politica_bloquear_menores: true, politica_ia_desactivada: true });
   assert.equal(error, null, error?.message);
   try {
     const r = await alta.GET(req(`/api/public/politica-alta?studioId=${id}`, { token: null }));
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { exigeMayorDeEdad: true, altaMinima: true }, 'sin ningún otro ajuste (salud, IA, SEPA)');
-    assert.equal((await alta.GET(req('/api/public/politica-alta?studioId=no-uuid', { token: null }))).status, 400);
+    assert.equal((await alta.GET(req('/api/public/politica-alta?studioId=no%20valido', { token: null }))).status, 400);
   } finally { await admin.from('studios').delete().eq('id', id); }
 });
 

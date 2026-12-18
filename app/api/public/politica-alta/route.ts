@@ -5,7 +5,8 @@ import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 
 // Lo MÍNIMO que una pantalla pública necesita saber para pedir la declaración de edad y qué datos pedir: dos sí/no.
 // No devuelve ningún otro ajuste del estudio (salud, IA, evidencia SEPA) ni datos de nadie.
-const RE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// `studios.id` es texto (`studio-…`, ver `lib/id-estudio.ts`), no un UUID: solo se acota forma y longitud.
+const RE_ID_ESTUDIO = /^[A-Za-z0-9_-]{1,100}$/;
 
 export async function OPTIONS(req: NextRequest) {
   return respuestaPreflightWidget(req);
@@ -15,7 +16,7 @@ export async function GET(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-politica-alta', { max: 60, windowSeconds: 60 });
   if (limited) return limited;
   const studioId = req.nextUrl.searchParams.get('studioId') ?? '';
-  if (!RE_UUID.test(studioId)) {
+  if (!RE_ID_ESTUDIO.test(studioId)) {
     return conCorsWidget(req, NextResponse.json({ error: 'Estudio no válido' }, { status: 400 }));
   }
   const p = await leerPoliticaEstudio(studioId);
