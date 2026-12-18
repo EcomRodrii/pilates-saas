@@ -4,7 +4,7 @@
 // previas ni filtros (fundador, 8-dic-2026). La posición solo se pide al tocar «Cerca de mí».
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Bookmark, ChevronLeft, ChevronRight, LocateFixed, Search, Sparkles } from 'lucide-react';
+import { Bookmark, ChevronLeft, ChevronRight, LocateFixed, Search } from 'lucide-react';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
@@ -31,7 +31,7 @@ const ficha = (slug: string) => `/app/buscar/${encodeURIComponent(slug)}`;
 
 /** Distintivo de los estudios que pagan Tentare. */
 function Recomendado() {
-  return <span className="gl-recomendado" data-recomendado><Sparkles size={14} strokeWidth={2} aria-hidden />Recomendado</span>;
+  return <span className="gl-recomendado" data-recomendado>Recomendado</span>;
 }
 
 /** Con foto suya, tarjeta con sus próximas horas a un toque; sin ella, una fila. */

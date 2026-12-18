@@ -345,6 +345,7 @@ test('Información personal con dos estudios: una foto y unos apellidos, guardad
   await expect(page.getByLabel('Apellidos')).toHaveValue('Pérez', { timeout: 60_000 });
   await expect(page.getByText(/Apellidos en/)).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Añadir una foto' })).toHaveCount(1);
+  await captura(page, 'info-personal-dos-estudios');
 
   await page.getByLabel('Apellidos').fill('Pérez Gil');
   await page.getByRole('button', { name: 'Guardar cambios' }).click();
