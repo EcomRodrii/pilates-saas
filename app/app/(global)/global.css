@@ -344,3 +344,8 @@
 .gl [data-testid='hoja-estudios'] .gl-hoja__lista li:last-child a { border-bottom: 0; }
 .gl [data-testid='hoja-estudios'] .gl-hoja__mas { margin-top: auto; }
 @media (prefers-reduced-transparency: reduce) { .gl [data-testid='hoja-estudios'] .gl-hoja { background: #f6f6f8; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Referencia: Bandeja y Feed son pantallas blancas enteras (sin franja gris arriba) y la barra inactiva se lee oscura. */
+.gl:has(main[data-pantalla='bandeja']), .gl:has(main[data-pantalla='feed']) { background: #fff; }
+.gl .gl-barra a { color: #52525b; }
+.gl .gl-barra a[aria-current='page'] { color: var(--g-marca); }

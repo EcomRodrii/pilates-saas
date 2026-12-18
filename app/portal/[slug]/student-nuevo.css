@@ -96,7 +96,7 @@
 .student-app[data-capa='nueva'] .hero-actividad > :not(:last-child) { display: none; }
 .student-app[data-capa='nueva'] [data-testid='perfil-qr-acceso'] { background: var(--card) !important; color: var(--foreground) !important; }
 .student-app[data-capa='nueva'] .estado-vacio { border: 0 !important; background: var(--card); }
-.student-app[data-capa='nueva'] .estado-vacio > svg:first-child { display: none !important; }
+.student-app[data-capa='nueva'] .estado-vacio > svg:first-child { box-sizing: border-box; width: 48px !important; height: 48px !important; padding: 9px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 10px rgba(20,16,50,.12); }
 .student-app[data-capa='nueva'] [data-baldosa] { background: none !important; width: 22px !important; }
 
 /* Pantallas interiores: una sola barra arriba; sin la cabecera del estudio su hueco no cuenta. */
