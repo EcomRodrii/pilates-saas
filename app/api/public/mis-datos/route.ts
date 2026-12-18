@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { resolverStudioPorSlug, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
+import { registrarAccesoBancarioSinBloquear } from '@/lib/billing/acceso-bancario';
 import { exportarDatosSocia, nombreArchivoExportacion, type LectorBd } from '@/lib/socios/exportar-datos-socia';
 
 // «Descargar mis datos» — derecho de acceso y portabilidad (arts. 15 y 20 RGPD)
@@ -47,6 +48,10 @@ export async function GET(req: NextRequest) {
       studioId, socioId, incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora,
     });
     if (!datos) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+    await registrarAccesoBancarioSinBloquear(admin, {
+      studioId, userId: user.userId, rol: 'ALUMNA', operacion: 'EXPORTACION', objeto: 'MANDATO_SEPA', objetoId: socioId,
+      finalidad: 'la propia clienta descarga sus datos (IBAN enmascarado)', origen: 'api/public/mis-datos',
+    });
     return new NextResponse(JSON.stringify(datos, null, 2), {
       status: 200,
       headers: {

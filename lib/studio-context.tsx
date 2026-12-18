@@ -435,7 +435,7 @@ interface StudioContextValue {
    * clientas parecerían sin domiciliar. 'error' si no se pudieron leer.
    */
   estadoMandatosSepa: 'cargando' | 'listo' | 'error';
-  ponerMandato: (socioId: string, iban: string, refMandato: string, fechaFirma: string) => Promise<ResultadoEscritura>;
+  ponerMandato: (socioId: string, iban: string, refMandato: string, fechaFirma: string, evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string }) => Promise<ResultadoEscritura>;
   quitarMandato: (id: string) => Promise<ResultadoEscritura>;
   ponerExcepcion: (socioId: string, tipo: string, motivo: string | null) => Promise<ResultadoEscritura>;
   quitarExcepcion: (socioId: string, tipo: string) => Promise<ResultadoEscritura>;
@@ -467,8 +467,8 @@ interface StudioContextValue {
   // Socios
   /** `avisos`: lo que NO salió del todo bien con el alta ya hecha (la matrícula sin anotar, un cobro sin confirmar,
    *  una factura sin sellar). No es un fallo del alta —la socia existe—, y quien llama tiene que enseñarlos. */
-  addSocio: (fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta }) => Promise<ResultadoEscritura & { id?: string; avisos?: string[] }>;
-  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean }) => Promise<ResultadoEscritura>;
+  addSocio: (fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta; edadDeclaradaEquipo?: boolean }) => Promise<ResultadoEscritura & { id?: string; avisos?: string[] }>;
+  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }) => Promise<ResultadoEscritura>;
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
@@ -2131,8 +2131,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // F2 (B2.10): mandato SEPA de una socia (uno vigente por socia). El servidor
   // reutiliza el id del vigente, cifra el IBAN y devuelve el mandato sin él: el
   // estado del panel solo guarda lo que devuelve (2-oct-2026).
-  async function ponerMandato(socioId: string, iban: string, refMandato: string, fechaFirma: string): Promise<ResultadoEscritura> {
-    const res = await dbUpsertMandatoSepa(socioId, iban, refMandato, fechaFirma);
+  async function ponerMandato(socioId: string, iban: string, refMandato: string, fechaFirma: string, evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string }): Promise<ResultadoEscritura> {
+    const res = await dbUpsertMandatoSepa(socioId, iban, refMandato, fechaFirma, evidencia);
     if (!res.ok) return res;
     const m = res.mandato;
     if (m) setMandatosSepa(prev => [...prev.filter(x => x.id !== m.id), m]);
@@ -2597,12 +2597,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
   // ── Socios ────────────────────────────────────────────────────────────────────
 
-  async function addSocio(fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta }): Promise<ResultadoEscritura & { id?: string; avisos?: string[] }> {
+  async function addSocio(fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta; edadDeclaradaEquipo?: boolean }): Promise<ResultadoEscritura & { id?: string; avisos?: string[] }> {
     // Sin comprobar el tope del plan: hoy se enseña en Suscripción y no bloquea
     // (decisión del 1-oct-2026, ver `.claude/tentare-os.md`). Lo que comprobaba
     // aquí contaba las fichas no dadas de baja, que no son las «alumnas activas»
     // que promete el plan.
-    const { planId, aceptacionContrato, cobroAlta, ...socioFields } = fields;
+    const { planId, aceptacionContrato, cobroAlta, edadDeclaradaEquipo, ...socioFields } = fields;
     const ahora = new Date().toISOString();
     // P-9 (auditoría 21ª pasada): `recibos.fecha_vencimiento`/`fecha_cobro` son
     // `date`, no `timestamptz` como `socios.fecha_alta` — con `ahora` (ISO en
@@ -2630,7 +2630,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // de forma optimista y, si el insert fallaba, quedaba en pantalla una socia
     // que no existía —con su suscripción, su recibo cobrado y una factura ya
     // SELLADA— sin que nadie avisara.
-    const resSocia = await dbInsertSocio(nuevaSocia);
+    const resSocia = await dbInsertSocio(nuevaSocia, edadDeclaradaEquipo);
     if (!resSocia.ok) return resSocia;
     setSocios(prev => [...prev, nuevaSocia]);
     addActividadReciente('NUEVA_SOCIA', `${actorNombre ?? 'Alguien'} dio de alta a ${nuevaSocia.nombre} ${nuevaSocia.apellidos}`, nuevaSocia.id, `/socios/${nuevaSocia.id}`);
@@ -2852,7 +2852,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean }): Promise<ResultadoEscritura> {
+  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }): Promise<ResultadoEscritura> {
     const cpub = ctxPublico();
     if (cpub) {
       // Alta pública vía endpoint (service-role). Se AWAITea para que la reserva
@@ -2867,6 +2867,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         origenLead: fields.origenLead ?? null,
         // Solo el «sí»: el servidor pone texto, fecha y origen, y no marcarla no retira nada.
         ...(fields.marketing === true ? { marketing: true } : {}),
+        // Estudio sin menores: solo el «sí» a «tengo 18 años o más» (no se guarda).
+        ...(fields.mayorDeEdad === true ? { mayorDeEdad: true } : {}),
       });
     }
     const nuevaSocia: Socio = {
@@ -2888,7 +2890,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // pasara lo que pasara: con el email repetido —el choque más común— la
     // pantalla decía que se había creado y en la base de datos no había nadie.
     // Es el mismo patrón que costó el bug #500, en otra pantalla.
-    const resSocia = await dbInsertSocio(nuevaSocia);
+    const resSocia = await dbInsertSocio(nuevaSocia, fields.mayorDeEdad === true ? true : undefined);
     if (!resSocia.ok) return resSocia;
     setSocios(prev => [...prev, nuevaSocia]);
     // El referido queda registrado en la socia (referidoPor), pero el premio

@@ -6,6 +6,7 @@ import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import { useRouter } from 'next/navigation';
 import { useStudio } from '@/lib/studio-context';
+import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import { useRol, puedeVer, puedeVerFinanzas, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeVerDatosPrivadosSocia } from '@/lib/permisos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
@@ -254,6 +255,8 @@ export default function Socios() {
     plazasFijas, dataLoaded, datosIncompletos,
     addNota, updateSocio: actualizarSocia, etiquetas: catalogoEtiquetas, crearEtiqueta,
   } = useStudio();
+  // Estudio sin menores: el alta manual pide confirmar «18 años o más» (sí/no público; decide también la BD).
+  const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const rol = useRol();
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
   // pestañas y estados en píldora, la gráfica de altas y un vacío que enseña.
@@ -380,6 +383,8 @@ export default function Socios() {
   // Multi-step "nueva clienta" contract flow
   const [firma, setFirma] = useState('');
   const [aceptado, setAceptado] = useState(false);
+  // Estudio sin menores: el equipo confirma que la persona tiene 18 años o más (declaración, no verificación; no se guarda).
+  const [edadConfirmada, setEdadConfirmada] = useState(false);
   // Panel nuevo: la nota y las etiquetas se escriben antes de guardar y se le ponen al id que devuelve el alta.
   const [notaAlta, setNotaAlta] = useState('');
   const [etiquetasAlta, setEtiquetasAlta] = useState<string[]>([]);
@@ -881,6 +886,7 @@ export default function Socios() {
     setConsultaEnAlta(null);
     setFirma('');
     setAceptado(false);
+    setEdadConfirmada(false);
     setNotaAlta('');
     setEtiquetasAlta([]);
     setErrorGuardar(null);
@@ -929,6 +935,7 @@ export default function Socios() {
   async function crearAlta() {
     setGuardando(true);
     setErrorGuardar(null);
+    if (exigeMayorDeEdad && !edadConfirmada) { setGuardando(false); setErrorGuardar('Este estudio no admite menores: confirma que la persona tiene 18 años o más.'); return; }
     const versionTexto = textoLegalCompleto(studioConfig);
     const permitidos = cambiosSociaPermitidos({
       nombre: form.nombre.trim(),
@@ -960,7 +967,7 @@ export default function Socios() {
     // quita a quien no puede verlo. En un alta, ausente y `null` terminan igual
     // —la columna queda NULL, que el trigger de cierre admite en un INSERT—, así
     // que se repone a `null` para cumplir el contrato del tipo.
-    const res = await addSocio({ ...permitidos, nif: permitidos.nif ?? null });
+    const res = await addSocio({ ...permitidos, nif: permitidos.nif ?? null, ...(exigeMayorDeEdad ? { edadDeclaradaEquipo: edadConfirmada } : {}) });
     // Si la BD la rechaza, el diálogo se queda abierto con los datos puestos:
     // antes se cerraba igual y la clienta aparecía en la lista sin existir.
     if (!res.ok) { setGuardando(false); setErrorGuardar(res.error); return; }
@@ -1060,6 +1067,7 @@ export default function Socios() {
     });
     setFirma('');
     setAceptado(false);
+    setEdadConfirmada(false);
     setEditandoId(s.id);
     setShowForm('editar');
   }
@@ -1416,6 +1424,10 @@ export default function Socios() {
         onFirma={setFirma}
         aceptado={aceptado}
         onAceptado={setAceptado}
+        exigeMayorDeEdad={exigeMayorDeEdad}
+        altaMinima={altaMinima}
+        edadConfirmada={edadConfirmada}
+        onEdadConfirmada={setEdadConfirmada}
         nota={notaAlta}
         onNota={setNotaAlta}
         etiquetas={etiquetasAlta}
@@ -2223,7 +2235,7 @@ export default function Socios() {
         errorGuardar={errorGuardar}
         atajo={showForm === 'nueva' ? 'crear' : 'guardar'}
         onAtajo={() => {
-          if (guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && !aceptado)) return;
+          if (guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))) return;
           void (showForm === 'nueva' ? handleCrear() : handleEditar());
         }}
         aside={
@@ -2254,7 +2266,7 @@ export default function Socios() {
             <button
               type="button"
               onClick={showForm === 'nueva' ? handleCrear : handleEditar}
-              disabled={guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && !aceptado)}
+              disabled={guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))}
               className={cn(botonPrincipal, 'sm:flex-none')}
             >
               {guardando && <Loader2 size={14} className="animate-spin" />}
@@ -2289,7 +2301,7 @@ export default function Socios() {
                     onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
                   />
                 </FF>
-                <FF label="Apellidos" required>
+                <FF label="Apellidos" required={!altaMinima}>
                   <input
                     className={campoCls}
                     placeholder="Martínez García"
@@ -2483,6 +2495,15 @@ export default function Socios() {
                 </span>
               </label>
 
+              {exigeMayorDeEdad && (
+                <label className="flex items-start gap-2.5 p-3 rounded-lg border border-border bg-card cursor-pointer">
+                  <input type="checkbox" checked={edadConfirmada} onChange={(e) => setEdadConfirmada(e.target.checked)} className="mt-0.5 accent-success" />
+                  <span className="text-[12px] text-foreground leading-snug">
+                    Confirmo que esta persona tiene 18 años o más. El estudio no admite menores; es una confirmación del equipo, no se verifica ningún documento.
+                  </span>
+                </label>
+              )}
+
               {/* Firma. Es OPCIONAL a propósito: si la clienta no está delante,
                   obligar a firmar aquí significaba que el estudio tecleara su
                   nombre por ella — y quedaba registrado como si hubiera firmado
@@ -2540,9 +2561,9 @@ export default function Socios() {
           {/* "Siguiente" se queda deshabilitado en silencio si falta algún
               obligatorio (#865) — este aviso dice cuál, en vez de dejar que
               el botón "no haga nada" sin explicación. */}
-          {showForm === 'nueva' && (!form.nombre || !form.apellidos || !aceptado) && (
+          {showForm === 'nueva' && (!form.nombre || (!altaMinima && !form.apellidos) || !aceptado || (exigeMayorDeEdad && !edadConfirmada)) && (
             <p className="px-1 text-[12px] leading-4 text-muted-foreground">
-              Falta {[!form.nombre && 'Nombre', !form.apellidos && 'Apellidos', !aceptado && 'aceptar la política y las condiciones'].filter(Boolean).join(', ')} para crearla.
+              Falta {[!form.nombre && 'Nombre', (!altaMinima && !form.apellidos) && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean).join(', ')} para crearla.
             </p>
           )}
       </MarcoFormulario>

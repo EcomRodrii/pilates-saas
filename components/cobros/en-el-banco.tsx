@@ -5,7 +5,7 @@
 // cierra Stripe; lo que salió en una remesa lo cierra quien mira el banco.
 //
 // La fecha de preparación y el día de cargo solo existen desde la migración
-// `recibos_marcas_de_tiempo`: lo antiguo dice «Enviado al banco, sin respuesta».
+// `recibos_marcas_de_tiempo`: lo antiguo dice «Remesa preparada; sin respuesta del banco».
 // Y «cargo PEDIDO para», nunca «se carga»: el banco puede moverlo a un día hábil.
 
 import { Landmark } from 'lucide-react';
@@ -22,8 +22,8 @@ import type { DatosCobros } from './use-datos-cobros';
 
 export function textoEnElBanco(r: Recibo, hoy: string): string {
   if (r.stripePaymentIntentId) return 'Adeudo de Stripe en curso: se cerrará solo';
-  if (!r.enviadoAlBancoEn) return 'Enviado al banco, sin respuesta';
-  const preparado = `Fichero preparado el ${fechaCorta(hoyEnEstudio(new Date(r.enviadoAlBancoEn)), hoy)}`;
+  if (!r.enviadoAlBancoEn) return 'Remesa preparada; sin respuesta del banco';
+  const preparado = `Fichero preparado (sin confirmar que se subiera al banco) el ${fechaCorta(hoyEnEstudio(new Date(r.enviadoAlBancoEn)), hoy)}`;
   return r.cargoPedidoPara ? `${preparado} · cargo pedido para el ${fechaCorta(r.cargoPedidoPara, hoy)}` : preparado;
 }
 
@@ -38,7 +38,7 @@ export function EnElBanco({ recibos, datos, acciones, nueva = false }: { recibos
           tono="indigo"
           Icono={Landmark}
           titulo={`En el banco · ${recibos.length} ${recibos.length === 1 ? 'recibo' : 'recibos'}`}
-          sub="Todavía no es deuda: el banco no ha contestado."
+          sub="Todavía no es deuda: el banco no ha confirmado nada."
           derecha={<CifraPrivada inline className="shrink-0 pt-0.5 text-[15px] font-semibold tabular-nums text-foreground">{formatEuro(total)}</CifraPrivada>}
         />
       ) : (
@@ -47,7 +47,7 @@ export function EnElBanco({ recibos, datos, acciones, nueva = false }: { recibos
         <h2 className="text-[13.5px] font-semibold text-foreground">
           En el banco · {recibos.length} {recibos.length === 1 ? 'recibo' : 'recibos'} · <CifraPrivada inline>{formatEuro(total)}</CifraPrivada>
         </h2>
-        <span className="text-[12.5px] text-muted-foreground">Todavía no es deuda: el banco no ha contestado.</span>
+        <span className="text-[12.5px] text-muted-foreground">Todavía no es deuda: el banco no ha confirmado nada.</span>
       </div>
       )}
       <ul className="mt-3 divide-y divide-border">

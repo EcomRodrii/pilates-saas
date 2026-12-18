@@ -61,6 +61,9 @@ export default function ImportarSociasPage() {
   const [dragActivo, setDragActivo] = useState(false);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [importando, setImportando] = useState(false);
+  // Solo aparece si el estudio activó «no admitir menores» y hay filas sin fecha de nacimiento (el servidor lo pide).
+  const [pideMayoresDeEdad, setPideMayoresDeEdad] = useState(false);
+  const [confirmaMayores, setConfirmaMayores] = useState(false);
   const [resultado, setResultado] = useState<ResultadoImport | null>(null);
   // Se fija SOLO al terminar de cargar el archivo (con el mapeo recién
   // autodetectado, antes de que el usuario toque nada) — es la señal de "no
@@ -192,9 +195,10 @@ export default function ImportarSociasPage() {
   async function ejecutarImport() {
     setImportando(true);
     const filas: FilaSocia[] = validadas.filter((f) => f.estado === 'ok').map((f) => f.datos);
-    const r = await importarSocias(filas);
-    setResultado(r);
+    const r = await importarSocias(filas, undefined, confirmaMayores);
     setImportando(false);
+    if (r.codigo === 'CONFIRMA_MAYORES_DE_EDAD') { setPideMayoresDeEdad(true); return; }
+    setResultado(r);
     setPaso(3);
   }
 
@@ -205,6 +209,8 @@ export default function ImportarSociasPage() {
     setTextoPegado('');
     setNombreArchivo('');
     setResultado(null);
+    setPideMayoresDeEdad(false);
+    setConfirmaMayores(false);
     setErrorCarga(null);
     setAvisoMapeoAutomatico(false);
     setMapeo({
@@ -506,13 +512,27 @@ export default function ImportarSociasPage() {
           </div>
 
           {/* Acciones */}
+          {pideMayoresDeEdad && (
+            <label className="flex items-start gap-2.5 rounded-xl border border-brand/25 bg-brand/5 px-4 py-3 text-[13px] text-foreground">
+              <input
+                type="checkbox"
+                checked={confirmaMayores}
+                onChange={(e) => setConfirmaMayores(e.target.checked)}
+                className="mt-0.5 h-4 w-4 accent-[var(--primary)]"
+              />
+              <span>
+                Este estudio no admite menores y hay clientes sin fecha de nacimiento. Confirmo que todos los que importo
+                tienen 18 años o más. <span className="text-muted-foreground">(Es una confirmación tuya; no se verifica ninguna identidad.)</span>
+              </span>
+            </label>
+          )}
           <div className="flex items-center justify-between gap-3">
             <button onClick={reiniciar} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground hover:text-foreground transition-colors">
               <ArrowLeft size={14} /> {pegado ? 'Pegar otra cosa' : 'Elegir otro archivo'}
             </button>
             <button
               onClick={ejecutarImport}
-              disabled={!puedeImportar}
+              disabled={!puedeImportar || (pideMayoresDeEdad && !confirmaMayores)}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-[13px] font-semibold text-primary-foreground bg-primary hover:brightness-95 transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {importando ? 'Importando…' : <>Importar {conteo.ok} clientes <ArrowRight size={14} /></>}

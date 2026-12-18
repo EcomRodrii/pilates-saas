@@ -1955,8 +1955,16 @@ function videoOnDemandToDb(v: VideoOnDemand) {
 
 // ─── Write functions (fire-and-forget, errors logged to console) ──────────────
 
-export async function dbInsertSocio(socio: Socio): Promise<ResultadoEscritura> {
-  const { error } = await supabase.from('socios').insert(socioToDb(socio));
+/**
+ * `edadDeclaradaEquipo`: lo que el equipo declara al dar de alta a mano («es mayor de 18»). Viaja solo en este insert, como
+ * la clave reservada `__edad_declarada_equipo` de `campos_extra`, y un trigger de BD la quita siempre: no se guarda.
+ * Solo cuenta si el estudio activó «no admitir menores».
+ */
+export async function dbInsertSocio(socio: Socio, edadDeclaradaEquipo?: boolean): Promise<ResultadoEscritura> {
+  const fila = socioToDb(socio);
+  const { error } = await supabase.from('socios').insert(edadDeclaradaEquipo === undefined
+    ? fila
+    : { ...fila, campos_extra: { ...(fila.campos_extra ?? {}), __edad_declarada_equipo: edadDeclaradaEquipo } });
   if (!error) return ESCRITURA_OK;
   // Email duplicado al dar de alta: el choque más común con diferencia, y ya
   // tiene su propio mensaje accionable en mensajeDeFalloAlGuardar ("reactiva
@@ -3182,12 +3190,13 @@ export function mapMandatoSepa(r: Pick<RowMandatosSepa, 'id' | 'studio_id' | 'so
 /** Pone (o cambia) el mandato vigente de una socia. Devuelve el mandato guardado, sin el IBAN. */
 export async function dbUpsertMandatoSepa(
   socioId: string, iban: string, refMandato: string, fechaFirma: string,
+  evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string },
 ): Promise<ResultadoEscritura & { mandato?: MandatoSEPA }> {
   try {
     const res = await fetch('/api/cobros/mandatos-sepa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) },
-      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma }),
+      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma, evidenciaTipo: evidencia?.tipo, evidenciaReferencia: evidencia?.referencia }),
     });
     const cuerpo = await res.json().catch(() => ({})) as { mandato?: RowMandatosSepa; error?: string };
     if (!res.ok || !cuerpo.mandato) return falloEscritura('[dbUpsertMandatoSepa]', { ...cuerpo, status: res.status });
@@ -3216,11 +3225,42 @@ export async function dbCancelarMandatoSepa(id: string): Promise<ResultadoEscrit
  * la remesa. No se guardan en ningún estado del panel: quien llama los usa y
  * los suelta. Lanza si no se pueden leer todos.
  */
-export async function dbIbanesParaRemesa(): Promise<{ socioId: string; iban: string; refMandato: string; fechaFirma: string }[]> {
+export async function dbIbanesParaRemesa(): Promise<{ mandatos: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban: string | null }> {
   const res = await fetch('/api/cobros/mandatos-sepa/remesa', { headers: await staffAuthHeader(), cache: 'no-store' });
-  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; error?: string };
+  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban?: string | null; error?: string };
   if (!res.ok || !Array.isArray(cuerpo.mandatos)) throw new Error(cuerpo.error ?? 'No se han podido leer las domiciliaciones');
-  return cuerpo.mandatos;
+  return { mandatos: cuerpo.mandatos, acreedorIban: cuerpo.acreedorIban ?? null };
+}
+
+/** Deja constancia de una remesa preparada y descargada (no afirma que llegara al banco). Devuelve su id, o null si no se pudo. */
+export async function dbRegistrarRemesa(p: { reciboIds: string[]; mensajeId: string; xmlSha256: string | null; fechaCargo: string | null }): Promise<string | null> {
+  try {
+    const res = await fetch('/api/cobros/remesas', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify(p) });
+    const c = await res.json().catch(() => ({})) as { remesaId?: string };
+    return res.ok && c.remesaId ? c.remesaId : null;
+  } catch { return null; }
+}
+
+export type RemesaPanel = { id: string; mensaje_id: string; estado: string; n_recibos: number; total_centimos: number; fecha_cargo: string | null; creada_en: string };
+export type EventoRemesaPanel = { remesa_id: string; estado: string; origen: string; detalle: Record<string, unknown>; creado_en: string };
+export async function dbLeerRemesas(): Promise<{ remesas: RemesaPanel[]; eventos: EventoRemesaPanel[] }> {
+  const res = await fetch('/api/cobros/remesas', { headers: await staffAuthHeader(), cache: 'no-store' });
+  const c = await res.json().catch(() => ({})) as { remesas?: RemesaPanel[]; eventos?: EventoRemesaPanel[]; error?: string };
+  if (!res.ok || !c.remesas) throw new Error(c.error ?? 'No se han podido leer las remesas');
+  return { remesas: c.remesas, eventos: c.eventos ?? [] };
+}
+
+export async function dbRegistrarEnvioRemesa(remesaId: string, fechaEnvio: string, nota?: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/envio', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ remesaId, fechaEnvio, nota }) });
+  const c = await res.json().catch(() => ({})) as { error?: string };
+  return res.ok ? { ok: true } : { ok: false, error: c.error ?? 'No se ha podido registrar.' };
+}
+
+export type ResumenBancoPanel = { tipo: string; lineas: number; aplicadas: number; yaAplicadas: number; sinRecibo: number; noAplicables: number; noReconocidas: number; remesaEstado: string | null; detalle: { endToEndId: string | null; resultado: string; efecto: string }[] };
+export async function dbImportarFicheroBanco(contenido: string): Promise<{ ok: boolean; yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/importar-banco', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ contenido }) });
+  const c = await res.json().catch(() => ({})) as { yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string };
+  return res.ok ? { ok: true, yaImportado: c.yaImportado, resumen: c.resumen } : { ok: false, error: c.error ?? 'No se ha podido importar.' };
 }
 
 export async function dbInsertSesion(ses: Sesion): Promise<ResultadoEscritura> {
@@ -5672,7 +5712,9 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     stripeTerminalLocationId: r.stripe_terminal_location_id ?? null,
     onboardingDescartadoEn: r.onboarding_descartado_en ?? null,
     sepaAcreedorId: r.sepa_acreedor_id ?? null,
-    sepaIban: r.sepa_iban ?? null,
+    // Nunca el IBAN: el panel solo conoce los 4 últimos dígitos (el real lo pide la remesa al servidor al generarse,
+    // /api/cobros/mandatos-sepa/remesa). Una fila antigua aún en claro también se enmascara aquí.
+    sepaIban: r.sepa_iban ? `•••• ${r.sepa_iban_ultimos4 ?? (r.sepa_iban.startsWith('enc:v1:') ? '' : r.sepa_iban.replace(/\s+/g, '').slice(-4))}`.trimEnd() : null,
     sepaTitular: r.sepa_titular ?? null,
     // A diferencia del resto de campos de este mapper, aquí NO se puede usar
     // `?? null`: un valor NULL real (estudio recién creado) y una fila que ni

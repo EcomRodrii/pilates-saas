@@ -236,6 +236,11 @@ function Verificar() {
         r.replace(`${href('/acceso/registro')}?firma=1`);
         return;
       }
+      if (alta.motivo === 'edad') {
+        // Falta la declaración de edad que este estudio pide: se recoge en el registro, no se salta.
+        r.replace(`${href('/acceso/registro')}?firma=1`);
+        return;
+      }
       setGlobal(alta.motivo === 'sin-sesion'
         ? 'Tu contraseña se ha guardado, pero tu sesión ha caducado. Vuelve a entrar.'
         : 'Tu contraseña se ha guardado, pero no hemos podido completar el alta. Inténtalo de nuevo.');

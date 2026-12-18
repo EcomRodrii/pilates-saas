@@ -32,6 +32,11 @@ export interface FirmaContrato {
    * contrato). Solo el «sí»: el texto y la fecha los pone el servidor.
    */
   marketing?: boolean;
+  /**
+   * «Tengo 18 años o más»: declaración de la alumna cuando el estudio no admite menores. Un sí/no que viaja con el
+   * alta y NO se guarda; no verifica identidad ni edad.
+   */
+  mayorDeEdad?: boolean;
 }
 
 const clave = (slug: string) => `st_firma_${slug}`;
