@@ -14,6 +14,7 @@
 //    perdido en la bandeja se convertía en una cancelación real de alguien que
 //    sí pensaba venir — antes de rendirse, se vuelve a avisar (mismo principio
 //    que el motor de escalado de sustituciones).
+import { limpiarTexto } from '@/lib/sentry-scrub';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
@@ -393,17 +394,21 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
         // Igual que arriba: el estudio viene de la FILA. Aquí importa todavía
         // más, porque `ejecutarCancelacionReserva` acota por tenant — un
         // studioId de ámbito equivocado cancelaría contra el estudio que no es.
-        const datos = await datosParaEmail(admin, p.studio_id, p.socio_id, p.sesion_id);
         // Fase 3: este corte es automático — nadie pulsó "cancelar", así que
         // no debe generar penalización aunque caiga dentro de la ventana.
         const res = await ejecutarCancelacionReserva(admin, { studioId: p.studio_id, reservaId: p.id, socioId: null, omitirPenalizacion: true });
-        if ('error' in res) return { liberada: false, datos: null };
-        return { liberada: true, datos };
+        // Solo `liberada` sale hacia Inngest (EE. UU.): el nombre y el email de la socia se
+        // leen en el step del aviso, que es el único que los necesita y no los devuelve.
+        // (Una ejecución en curso con el resultado antiguo, que traía `datos`, se
+        // reproduce igual: aquí solo se lee `liberada`.)
+        if ('error' in res) return { liberada: false };
+        return { liberada: true };
       });
       if (r.liberada) liberadas++;
-      if (r.liberada && r.datos) {
-        const datos = r.datos;
+      if (r.liberada) {
         await step.run(`avisar-liberada-${p.id}`, async () => {
+          const datos = await datosParaEmail(requireSupabaseAdmin(), p.studio_id, p.socio_id, p.sesion_id);
+          if (!datos) return;
           const res = await enviarEmailPlazaLiberada({
             to: datos.socioEmail, toName: datos.socioNombre,
             marca: datos.marca, replyTo: datos.replyTo,
@@ -412,7 +417,7 @@ export const confirmacionRiesgoCorteDispatcher = inngest.createFunction(
           // `skipped` (Resend sin configurar) no es un fallo transitorio -- no
           // tiene sentido reintentarlo. Un `error` real sí: se lanza para que
           // Inngest reintente este step (no la cancelación, ya memoizada).
-          if (!res.ok && !('skipped' in res)) throw new Error(`enviarEmailPlazaLiberada: ${res.error}`);
+          if (!res.ok && !('skipped' in res)) throw new Error(`enviarEmailPlazaLiberada: ${limpiarTexto(String(res.error))}`);
         });
       }
     }
