@@ -5,7 +5,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { clavesIbanDelEntorno, descifrarIban } from '@/lib/billing/iban-cifrado';
-import { evidenciaVigente, type FilaEvidencia } from '@/lib/billing/evidencia-mandato';
+import { mandatosSinEvidencia, type FilaEvidencia } from '@/lib/billing/evidencia-mandato';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 
 // Los IBAN de los mandatos VIGENTES, en claro, para montar el fichero de la
@@ -34,14 +34,12 @@ export async function GET(req: NextRequest) {
 
   // Estudio que ha optado por exigir evidencia: sin evidencia VIGENTE (ligada a los datos actuales del mandato)
   // no se genera el fichero. Todo o nada, igual que el descifrado: callar un mandato diría «sin domiciliar».
-  if ((await leerPoliticaEstudio(sesion.studioId)).exigirEvidenciaMandato) {
-    const sin = (data ?? []).filter(m => !evidenciaVigente(m as unknown as FilaEvidencia));
-    if (sin.length > 0) {
-      return NextResponse.json({
-        error: `${sin.length} domiciliación(es) sin evidencia vigente del mandato firmado. Registra la evidencia en la ficha de cada cliente (o cancela el mandato) antes de generar la remesa.`,
-        codigo: 'MANDATOS_SIN_EVIDENCIA', socioIds: sin.map(m => m.socio_id as string),
-      }, { status: 409 });
-    }
+  const sin = mandatosSinEvidencia((data ?? []) as unknown as (FilaEvidencia & { socio_id: string })[], (await leerPoliticaEstudio(sesion.studioId)).exigirEvidenciaMandato);
+  if (sin.length > 0) {
+    return NextResponse.json({
+      error: `${sin.length} domiciliación(es) sin evidencia vigente del mandato firmado. Registra la evidencia en la ficha de cada cliente (o cancela el mandato) antes de generar la remesa.`,
+      codigo: 'MANDATOS_SIN_EVIDENCIA', socioIds: sin.map(m => m.socio_id),
+    }, { status: 409 });
   }
 
   const claves = clavesIbanDelEntorno();

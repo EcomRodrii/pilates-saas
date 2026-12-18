@@ -9,3 +9,11 @@ export interface FilaEvidencia {
 export function evidenciaVigente(m: FilaEvidencia): boolean {
   return m.evidencia_tipo != null && m.evidencia_datos_version != null && m.evidencia_datos_version === m.datos_version;
 }
+
+/**
+ * Mandatos vigentes que NO tienen evidencia vigente cuando el estudio ha optado por exigirla. Si no la exige, nunca
+ * hay ninguno. Todo o nada: con uno solo en esta lista, la remesa no se genera (callar un mandato diría «sin domiciliar»).
+ */
+export function mandatosSinEvidencia<T extends FilaEvidencia>(filas: readonly T[], exigeEvidencia: boolean): T[] {
+  return exigeEvidencia ? filas.filter(m => !evidenciaVigente(m)) : [];
+}

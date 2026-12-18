@@ -61,6 +61,8 @@ const BLOQUEADO_MANAGER = [
   '/configuracion/payments',
   // Los textos que aceptan los clientes: de la propietaria.
   '/configuracion/politicas',
+  // Controles de protección de datos y acuerdo de encargo: de la propietaria (sus APIs lo exigen).
+  '/configuracion/proteccion-datos',
   // El Notification Center enseña el TÍTULO Y EL CUERPO de todo lo enviado por
   // el estudio, y ahí van los avisos de `pagos` con importe (pago fallido,
   // disputa, penalización). Dejarlo abierto al manager sería una puerta lateral
