@@ -46,6 +46,17 @@ registerHooks({
     if (/^next\/[a-z-]+$/.test(specifier)) {
       try { return nextResolve(specifier, context); } catch { return nextResolve(`${specifier}.js`, context); }
     }
+    // Relativos sin extensión (`./tipos-clase-tope`): Next/TS los resuelven, Node ESM no. Solo para `node --test`
+    // y solo si lo normal falla, para no cambiar nada de lo que ya resolvía.
+    if (/^\.\.?\//.test(specifier) && context.parentURL?.startsWith('file:') && !/\.[cm]?[jt]sx?$|\.json$/.test(specifier)) {
+      try { return nextResolve(specifier, context); } catch (e) {
+        const base = fileURLToPath(new URL(specifier, context.parentURL));
+        for (const c of [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`, `${base}/index.tsx`]) {
+          if (existsSync(c) && statSync(c).isFile()) return nextResolve(pathToFileURL(c).href, context);
+        }
+        throw e;
+      }
+    }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
