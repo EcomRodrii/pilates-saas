@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Award, Calendar, CalendarDays, ChevronRight } from 'lucide-react';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Marco } from '@/components/app-global/Marco';
+import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
 import { HojaEstudios } from '@/components/app-global/HojaEstudios';
 import { useCuentaGlobal, type CuentaGlobal } from '@/components/app-global/useCuentaGlobal';
 import { CLAVE_ULTIMO_ESTUDIO, rutaDeEntrada } from '@/lib/app-nativa/mis-estudios';
@@ -25,13 +26,14 @@ const cuandoEs = (iso: string) => {
 const recordar = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, slug); } catch { /* modo privado */ } };
 
 export default function InicioGlobal() {
-  const { cuenta, reintentar } = useCuentaGlobal();
+  const { cuenta, reintentar, refrescar } = useCuentaGlobal();
   const ahoraMs = useAhoraMs();
   usePedirAvisos();
   const estado = cuenta === null ? 'cargando' : cuenta === 'error' ? 'error' : 'listo';
   const nombre = cuenta && cuenta !== 'error' ? cuenta.nombre : null;
   return (
     <Marco titulo={nombre ? saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombre) : 'Inicio'} activa="inicio" ocultarTitulo estado={estado} reintentar={reintentar}>
+      {estado === 'listo' && <TirarParaActualizar onRefrescar={refrescar} />}
       {estado === 'listo' && <Contenido cuenta={cuenta as CuentaGlobal} />}
     </Marco>
   );

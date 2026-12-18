@@ -18,6 +18,7 @@ export const MIS_ESTUDIOS = {
   estudios: [estudio(SLUG, 'Tentare', '#3d4a36'), estudio('nucleo-reformer', 'Núcleo', '#7a4b3a'), estudio('alba-pilates', 'Alba', '#2f3f55')],
   propias: [],
   proximas: [],
+  novedades: [{ id: 'nov-1', slug: SLUG, estudio: 'Tentare', color: '#3d4a36', icono: icono('T', '#3d4a36'), fecha: '2026-08-10T10:00:00Z', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp', evento: null, texto: 'Horarios de agosto. Del 15 al 17 cerramos por festivo y el lunes 18 volvemos con las clases de siempre. Si tienes una reserva esos días, te devolvemos la clase a tu bono. Nos vemos pronto en la sala.' }],
 };
 
 export async function montarReferencia(page: Page, opciones: Parameters<typeof sembrarSociaCompleta>[1] = {}) {

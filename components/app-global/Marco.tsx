@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ChevronLeft, House, CircleUser, MessageCircle, Newspaper } from 'lucide-react';
+import { ChevronLeft, House, CircleUser, MessageCircle, StretchHorizontal } from 'lucide-react';
 
 /** Cada pantalla de la capa global: título, contenido y la barra. Los estados de carga y error, aquí. */
 export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintentar, conFoto, children }: {
@@ -35,7 +35,7 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
 export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' }) {
   const barra = [
     { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
-    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Newspaper },
+    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: StretchHorizontal },
     { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
     { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
   ];

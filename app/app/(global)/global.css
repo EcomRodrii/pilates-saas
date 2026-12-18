@@ -366,3 +366,53 @@
 .gl .gl-preguntas details[open] summary svg { transform: rotate(180deg); }
 .gl .gl-preguntas p { margin: 0 0 14px; font-size: 14px; color: var(--g-gris); }
 .gl a.gl-boton { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+
+/* Medidas sobre las capturas de la referencia (18-dic-2026): títulos en peso medio, ajustes en filas sueltas. */
+.gl main[data-pantalla='inicio'] h2 { font-weight: 500; }
+.gl main[data-pantalla='inicio'] { padding-top: calc(max(env(safe-area-inset-top), 14px) + 9px); }
+.gl main[data-pantalla='inicio'] .gl-anfitriones { --arriba: calc(max(env(safe-area-inset-top), 14px) + 9px); padding-bottom: 8px; }
+.gl main[data-pantalla='inicio'] .gl-cabeza h2 { margin: 0 0 10px; }
+.gl main[data-pantalla='inicio'] .gl-logos a { font-size: 11px; }
+.gl div.gl-sinreservas { gap: 12px; padding: 36px 16px; }
+.gl .gl-completadas + div.gl-sinreservas { margin-top: 16px; padding: 24px 16px; gap: 10px; }
+.gl .gl-completadas { min-height: 71px; margin-bottom: 0; }
+.gl .gl-barra { padding-top: 8px; }
+.gl .gl-barra a[aria-current='page'] svg { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
+
+.gl .gl-ajustes h2 { margin: 28px 0 0; font-size: 20px; }
+.gl .gl-ajustes:first-of-type h2 { margin-top: 12px; }
+.gl .gl-ajustes > p { margin: 18px 0 0; font-size: 14px; line-height: 20px; color: var(--g-gris); }
+.gl .gl-ajustes h2 + a { margin-top: 16px; }
+.gl .gl-ajustes p + a { margin-top: 22px; }
+.gl a.gl-ajuste { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 16px; margin-top: 8px; border-radius: 8px; background: var(--card); font-size: 16px; }
+.gl a.gl-ajuste span { flex: 1; min-width: 0; }
+.gl a.gl-ajuste em { font-style: normal; color: var(--g-gris); font-size: 14px; }
+.gl a.gl-ajuste svg { flex: none; color: var(--g-gris); }
+
+.gl .gl-intro { margin-top: 14px; font-size: 16px; line-height: 22px; }
+.gl main[data-sub] .gl-intro ~ h2 { margin: 22px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--g-linea); font-size: 20px; }
+.gl .gl-preguntas { margin-bottom: 20px; }
+.gl .gl-preguntas details { border-bottom: 0; }
+.gl .gl-preguntas details:last-child { border-bottom: 1px solid var(--g-linea); padding-bottom: 8px; }
+.gl .gl-preguntas summary { min-height: 0; padding: 16px 0 12px; font-size: 16px; font-weight: 400; }
+.gl .gl-preguntas summary svg { color: var(--g-gris); }
+.gl .gl-preguntas p { font-size: 14px; line-height: 20px; }
+.gl .gl-preguntas .gl-enlace { padding: 0; color: var(--accent); font-weight: 500; }
+
+/* Feed: blanco hasta abajo. */
+.gl main[data-pantalla='feed'] { min-height: 100dvh; background: #fff; }
+.gl main[data-pantalla='feed'] h2 { margin: 32px 0 14px; }
+.gl .gl-logos--feed span { font-size: 11px; }
+.gl main[data-pantalla='feed'] .gl-novedad { gap: 0; padding: 0 0 28px; border-bottom: 0; }
+.gl main[data-pantalla='feed'] .gl-novedad-quien { gap: 10px; margin-bottom: 14px; font-size: 13px; }
+.gl main[data-pantalla='feed'] .gl-novedad-quien b { font-weight: 400; }
+.gl main[data-pantalla='feed'] .gl-novedad .gl-portada { aspect-ratio: 4 / 3; border-radius: 16px; }
+.gl main[data-pantalla='feed'] .gl-novedad-fecha { margin: 14px 0 0; }
+.gl main[data-pantalla='feed'] .gl-novedad p { margin-top: 14px; font-size: 14px; line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.gl main[data-sub] .gl-ajustes h2, .gl main[data-sub] .gl-intro ~ h2 { font-weight: 500; }
+.gl .gl-ajustes:first-of-type h2 { margin-top: 22px; }
+.gl .gl-intro { font-size: 15.5px; }
+.gl .gl-preguntas details[open] summary svg { transform: none; }
+.gl .gl-preguntas p { font-size: 13.5px; }
+.gl main[data-pantalla='feed'] .gl-logos--feed { margin-top: 19px; }
+.gl main[data-pantalla='feed'] .gl-novedad-quien { margin-bottom: 20px; }

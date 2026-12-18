@@ -21,21 +21,21 @@ export default function Asistencia() {
   const flecha = <ChevronDown size={18} aria-hidden />;
   return (
     <Marco titulo="Asistencia" volver="/app/cuenta" activa="cuenta" estado="listo" reintentar={() => {}}>
-      <p>Queremos acompañarte en cada paso.</p>
+      <p className="gl-intro">Queremos acompañarte durante todo el proceso y ayudarte en cada paso.</p>
       <h2>Preguntas frecuentes</h2>
       <div className="gl-preguntas">
         {PREGUNTAS.map(([pregunta, respuesta]) => (
-          <details key={pregunta}>
+          <details key={pregunta} open>
             <summary>{pregunta}{flecha}</summary>
             <p>{respuesta}</p>
           </details>
         ))}
-        <details>
+        <details open>
           <summary>¿Cómo borro mi cuenta de Tentare?{flecha}</summary>
           <p>En Cuenta, en «Configuración». No es lo mismo que pedir a un estudio que borre tus datos.</p>
           <p><Link href="/app/cuenta/borrar" className="gl-enlace">Ir a «Borrar mi cuenta»</Link></p>
         </details>
-        <details>
+        <details open>
           <summary>¿Cómo pido a mi estudio que borre mis datos?{flecha}</summary>
           <p>En «Privacidad y datos» de ese estudio, con «Solicitar la eliminación de mis datos». La solicitud le llega al estudio y no borra tu cuenta de Tentare.</p>
           {estudios.map((e) => (

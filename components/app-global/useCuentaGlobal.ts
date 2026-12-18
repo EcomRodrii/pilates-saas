@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
@@ -23,6 +23,8 @@ export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | '
   const r = useRouter();
   const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
   const [intento, setIntento] = useState(0);
+
+  const alTerminar = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -54,10 +56,13 @@ export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | '
         ultima = { userId: data.session.user.id, conMensajes, cuenta: nueva };
         setCuenta(nueva);
       } catch { if (vivo && !ultima) setCuenta('error'); }
+      finally { if (vivo) { alTerminar.current?.(); alTerminar.current = null; } }
     })();
     return () => { vivo = false; };
   }, [intento, r, conMensajes]);
 
   const reintentar = useCallback(() => { setCuenta(null); setIntento((n) => n + 1); }, []);
-  return { cuenta, reintentar };
+  // Tirar para actualizar: vuelve a pedir SIN borrar lo pintado y avisa al acabar.
+  const refrescar = useCallback(() => new Promise<void>((hecho) => { alTerminar.current = hecho; setIntento((n) => n + 1); }), []);
+  return { cuenta, reintentar, refrescar };
 }
