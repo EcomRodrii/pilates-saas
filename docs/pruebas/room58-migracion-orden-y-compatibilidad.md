@@ -75,7 +75,7 @@ Ambos scripts se ejecutan en CI sobre la base desechable (workflow `prueba-migra
 
 Estado: la migración de #3137 figura en producción como `20261218222503` (aplicada el 18-dic-2026 con el contenido de
 `20261218130000_mensualidades_espera_capacidad_preaviso.sql`). El nombre del fichero en el repo sigue siendo `130000`;
-alinearlo es un cambio aparte y no está hecho aquí.
+no se renombra: la convención del repo es cruzar las migraciones aplicadas **por nombre** (`mensualidades_espera_capacidad_preaviso`), no por número; otras ya aplicadas (p. ej. `iban_estudio_cifrado_y_auditoria_bancaria`, `20261218142552` en producción y `20261218200000` en el repo) también difieren de su fichero.
 
 Qué se compara, sin datos de clientes (solo texto de definiciones y su md5):
 
