@@ -124,7 +124,7 @@ export async function previsualizarClaseFija(
           .in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO', 'CANCELADA'])
           .gte('sesiones.inicio', new Date(`${meses[0]}-01T00:00:00Z`).toISOString())
       : Promise.resolve({ data: [] as Array<Record<string, unknown>> }),
-  ]).then((rs) => rs.map(leido))) as [
+  ]).then((rs) => rs.map((r) => leido(r as { data: unknown; error: { message: string } | null })))) as [
     Array<Record<string, unknown>> | null, Array<Record<string, unknown>> | null,
     { cancelacion_ventana_horas: number | null } | null, Array<Record<string, unknown>> | null,
   ];
