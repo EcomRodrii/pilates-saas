@@ -67,6 +67,7 @@ const DESTINO_PERSONA: Record<string, { destino: Destino; motivo: string }> = {
   instructor_dependency_snapshots: { destino: 'borrar', motivo: 'analítica sobre la persona' },
   sustitucion_contactos: { destino: 'borrar', motivo: 'a quién se avisó y por qué canal' },
   valoraciones: { destino: 'borrar', motivo: 'opiniones sobre la persona' },
+  valoraciones_solicitudes: { destino: 'conservar', motivo: 'solo ids, estado y fechas de la petición; la ficha se anonimiza, no se borra' },
   mensajes_equipo: { destino: 'borrar', motivo: 'sus mensajes: se borran por autor (a diferencia de un estudio entero, no son de otra persona)' },
   sesiones: { destino: 'vaciar', motivo: 'la clase se conserva; notas e incidencia son texto libre' },
   citas: { destino: 'vaciar', motivo: 'la cita se conserva; la nota es texto libre' },

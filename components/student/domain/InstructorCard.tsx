@@ -22,7 +22,7 @@ export function CaraInstructora({ i, lado }: { i: Instructora; lado: number }) {
         background: foto ? `url("${foto}") center/cover` : 'var(--accent-soft)',
         color: 'var(--accent-soft-foreground)',
         fontSize: lado >= 44 ? 'var(--t-small)' : 'var(--t-meta)', fontWeight: 800,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
+        display: 'flex', alignItems: 'center', justifyContent: 'center', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1,
       }}
     >
       {!foto && i.iniciales}

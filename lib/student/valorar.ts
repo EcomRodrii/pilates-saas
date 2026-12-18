@@ -53,7 +53,7 @@ export async function enviarValoracion(
 }
 
 /** La clase que puede valorar AHORA en Inicio («¿Qué tal la clase?»). */
-export interface ValoracionPendiente { sesionId: string; fin: string; clase: string; instructora: string | null }
+export interface ValoracionPendiente { /** `false` si aún no se puede guardar un «Ahora no». */ descartable?: boolean; sesionId: string; fin: string; clase: string; instructora: string | null }
 
 /**
  * La pide al servidor (`?pendiente=1`) porque el catálogo de la app no trae las
@@ -70,5 +70,20 @@ export async function getValoracionPendiente(studioId: string): Promise<Valoraci
     return p && typeof p.sesionId === 'string' && typeof p.fin === 'string' && typeof p.clase === 'string' ? p : null;
   } catch {
     return null;
+  }
+}
+
+/** «Ahora no»: esa clase con esa profesional no se vuelve a pedir (ni en la app ni por correo). */
+export async function descartarValoracion(studioId: string, sesionId: string): Promise<boolean> {
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/valorar-clase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ studioId, sesionId, accion: 'descartar' }),
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }

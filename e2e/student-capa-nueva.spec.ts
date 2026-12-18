@@ -36,8 +36,8 @@ for (const [nombre, ruta] of PANTALLAS) {
     await page.goto(`/portal/${SLUG}${ruta}`);
     await expect(page.locator('.student-app[data-capa="nueva"]')).toBeAttached({ timeout: 60_000 });
     await expect(page.locator('main')).toBeVisible({ timeout: 60_000 });
-    // La tienda es la pestaña «Bonos» del estudio (con su cabecera y pestañas); el resto no lleva barra.
-    if (nombre === 'tienda') await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
+    // La tienda es la pestaña «Bonos» del estudio; el método de pago es «de la cuenta» y lleva sus cuatro pestañas.
+    if (nombre === 'tienda' || nombre === 'perfil-pago') await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1);
     else await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
     // Las interiores no repiten la cabecera del estudio; la ficha de clase abre con su foto.
     if (nombre !== 'ficha-clase' && nombre !== 'tienda') await expect(page.locator('.shell[data-interior]')).toBeAttached();
@@ -78,8 +78,10 @@ test('diseño nuevo · los días del horario con un aparato que formatea en-CA a
   });
   await page.goto(`/portal/${SLUG}/reservar`);
   const dias = page.getByRole('tablist', { name: 'Día' }).getByRole('tab');
-  await expect(dias.first()).toHaveAccessibleName(/^Hoy \d{1,2}/, { timeout: 90_000 });
-  await expect(dias.nth(1)).not.toHaveAccessibleName(/Hoy|NaN/);
+  // Semana natural (lunes primero): «hoy» es la elegida, no necesariamente la primera.
+  await expect(page.getByRole('tablist', { name: 'Día' }).getByRole('tab', { selected: true })).toHaveAccessibleName(/^Hoy \d{1,2}/, { timeout: 90_000 });
+  await expect(dias.first()).toHaveAccessibleName(/^(Hoy|lunes) \d{1,2}/);
+  await expect(dias.last()).not.toHaveAccessibleName(/NaN/);
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.clock.runFor(1500);
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/dias-en-ca.png` });
@@ -96,7 +98,8 @@ test('diseño nuevo · la pestaña Bonos es la tienda, y Mi plan está tras la �
   await page.getByRole('dialog').getByRole('link', { name: 'Mi plan' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/bonos$`), { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(0);
+  // Mi plan lleva las cuatro pestañas de la cuenta, como la referencia; ya no las del estudio.
+  await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cuenta' })).toHaveAttribute('aria-current', 'page');
   await page.clock.runFor(1500);
   if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/mi-plan-aparte.png` });
 });

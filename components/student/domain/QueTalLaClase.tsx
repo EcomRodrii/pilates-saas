@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useAsync } from '@/lib/student/useAsync';
-import { enviarValoracion, getValoracionPendiente, type ExtrasValoracion, type ValoracionPendiente } from '@/lib/student/valorar';
+import { descartarValoracion, enviarValoracion, getValoracionPendiente, type ExtrasValoracion, type ValoracionPendiente } from '@/lib/student/valorar';
 import { PremioValoracion } from '@/components/student/domain/PremioValoracion';
 import { haceCuanto } from '@/lib/student/momento-inicio';
 import { useAhoraMs } from '@/lib/student/use-ahora';
@@ -55,6 +55,7 @@ function Tarjeta({ studioId, p }: { studioId: string; p: ValoracionPendiente }) 
   const { toast } = useToast();
   const ahoraMs = useAhoraMs();
   const [enviada, setEnviada] = useState<number | null>(null);
+  const [descartada, setDescartada] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [comentario, setComentario] = useState('');
   const [comentada, setComentada] = useState(false);
@@ -99,6 +100,17 @@ function Tarjeta({ studioId, p }: { studioId: string; p: ValoracionPendiente }) 
     setAnuncio('Comentario enviado. ¡Gracias!');
   };
 
+  // «Ahora no»: no se vuelve a pedir. Si el servidor no lo guarda, la tarjeta se queda (no se miente).
+  const ahoraNo = async () => {
+    if (enviando) return;
+    setEnviando(true);
+    const ok = await descartarValoracion(studioId, p.sesionId);
+    setEnviando(false);
+    if (!ok) { toast('No se ha podido guardar. Inténtalo de nuevo.', { variant: 'error' }); return; }
+    setDescartada(true);
+  };
+
+  if (descartada) return null;
   const titulo = `¿Qué tal ${p.clase}${p.instructora ? ` con ${p.instructora}` : ''}?`;
   return (
     <section
@@ -128,6 +140,12 @@ function Tarjeta({ studioId, p }: { studioId: string; p: ValoracionPendiente }) 
               </button>
             ))}
           </div>
+          {p.descartable !== false && (
+            <button type="button" className="t-meta" onClick={() => void ahoraNo()} disabled={enviando}
+              style={{ alignSelf: 'center', padding: 0, border: 'none', background: 'none', fontWeight: 700, color: 'var(--muted-foreground)', cursor: 'pointer' }}>
+              Ahora no
+            </button>
+          )}
         </>
       )}
 
