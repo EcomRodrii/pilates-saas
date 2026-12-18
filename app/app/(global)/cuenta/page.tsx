@@ -42,6 +42,14 @@ export default function CuentaGlobalPagina() {
   useEffect(() => {
     try { setUltimo(localStorage.getItem(CLAVE_ULTIMO_ESTUDIO)); } catch { /* modo privado */ } // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
+  // Desde Asistencia se llega con `#borrar-cuenta`: el botón se pinta al cargar la cuenta, después que el ancla.
+  useEffect(() => {
+    if (estado === 'listo' && window.location.hash === '#borrar-cuenta') document.getElementById('borrar-cuenta')?.scrollIntoView({ block: 'center' });
+  }, [estado]);
+  // La confirmación se abre al final de la pantalla: sin esto queda tapada por la barra de abajo.
+  useEffect(() => {
+    if (borrando) document.getElementById('borrar-cuenta')?.scrollIntoView({ block: 'center' });
+  }, [borrando]);
   const slug = (lista.find((e) => e.slug === ultimo) ?? lista[0])?.slug;
   const base = slug ? `/portal/${encodeURIComponent(slug)}` : null;
   return (
@@ -83,7 +91,7 @@ export default function CuentaGlobalPagina() {
           <p className="gl-legales"><Link href="/privacidad" target="_blank">Política de privacidad</Link> · <Link href="/terminos" target="_blank">Condiciones</Link></p>
 
           {borrando ? (
-            <div className="gl-borrar">
+            <div className="gl-borrar" id="borrar-cuenta">
               <p><b>Borrar mi cuenta de Tentare</b></p>
               <p className="gl-suave">Se borra al momento y no se puede deshacer. Los estudios conservan tu ficha y lo que la ley les obliga a guardar.</p>
               <label className="gl-suave">Escribe {PALABRA_BORRAR_CUENTA} para confirmar
@@ -96,7 +104,7 @@ export default function CuentaGlobalPagina() {
               <button type="button" className="gl-enlace" onClick={() => { setBorrando(false); setPalabra(''); setError(''); }}>Cancelar</button>
             </div>
           ) : (
-            <button type="button" className="gl-enlace gl-suave" onClick={() => setBorrando(true)}>Borrar mi cuenta</button>
+            <button type="button" id="borrar-cuenta" className="gl-enlace gl-suave" onClick={() => setBorrando(true)}>Borrar mi cuenta</button>
           )}
         </>
       )}
