@@ -8,7 +8,7 @@ import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { barrerAlertasApertura } from '@/lib/opening/alertas-cron';
 import { recuperarPlazasDeCuotas } from '@/lib/opening/cupo';
 import { barrerEsperaDeCuotas } from '@/lib/cuotas/espera';
-import { publish, publishDetallado } from '@/lib/notifications/engine';
+import { publishDetallado } from '@/lib/notifications/engine';
 import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
