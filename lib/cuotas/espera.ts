@@ -95,5 +95,9 @@ export async function barrerEsperaDeCuotas(
       console.error('[cuotas:espera]', planId, e instanceof Error ? e.message : e);
     }
   }
+  // Filas ya cerradas (compradas, caducadas, canceladas): fuera a los 90 días.
+  const corte = new Date(ahora.getTime() - 90 * 86_400_000).toISOString();
+  const { error: eBorrar } = await admin.from('tarifa_espera').delete().in('estado', ['COMPRADA', 'EXPIRADA', 'CANCELADA']).lt('updated_at', corte);
+  if (eBorrar) { fallos++; console.error('[cuotas:espera] limpiar', eBorrar.message); }
   return { ofertas, avisos, fallos };
 }

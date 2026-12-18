@@ -378,8 +378,7 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     // Solo una cuota lleva máximo (lo exige la base). Siempre se emite: en la edición, `null` quita el límite.
     ...(f.tipo === 'MENSUAL' ? { maxAltasActivas: enteroPositivo(f.maxAltasActivas) } : {}),
     // Preaviso y capacidad: solo cuotas (la base lo exige); la capacidad además pide reparto por actividad. Siempre se emiten.
-    bajaPreavisoDias: f.tipo === 'MENSUAL' ? enteroPositivo(f.bajaPreavisoDias) : null,
-    controlaCapacidad: f.tipo === 'MENSUAL' && reparto !== null && f.controlaCapacidad,
+    ...(f.tipo === 'MENSUAL' ? { bajaPreavisoDias: enteroPositivo(f.bajaPreavisoDias), controlaCapacidad: reparto !== null && f.controlaCapacidad } : {}),
     // Una cuota nunca es prueba (se renovaría a precio de prueba). Siempre se
     // emite, como `ofertaHasta`: en la edición lo `undefined` no se escribe.
     esPrueba: f.tipo !== 'MENSUAL' && f.esPrueba,

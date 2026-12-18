@@ -136,6 +136,11 @@ test('lista de espera: sin duplicados, no abre tarifas cerradas, ofrece al prime
     const v2 = await admin.rpc('tarifa_espera_validar_compra', { p_studio_id: s.studioId, p_plan_id: p, p_socio_id: u3 });
     assert.deepEqual([(v2.data as { ok: boolean }[])[0].ok, (v2.data as { motivo: string }[])[0].motivo], [false, 'YA_NO_HAY_PLAZA']);
     assert.equal((await estados())[u3], 'ESPERANDO');
+
+    // Si acaba comprando por cualquier vía, sale de la cola.
+    const compra = await sus(s, p, u3, '2027-01-01', '2027-01-31');
+    assert.equal((await estados())[u3], 'COMPRADA');
+    assert.equal((await admin.from('tarifa_espera').select('suscripcion_id').eq('plan_id', p).eq('socio_id', u3).single()).data?.suscripcion_id, compra);
   });
 });
 
@@ -178,6 +183,12 @@ test('capacidad compartida: Mix 4 (2 Reformer + 2 Yoga/Fuerza) y Fusión 4 compi
     const fila = (d.data as { completa: boolean; motivo: string }[])[0];
     assert.equal(fila.completa, true);
     assert.match(fila.motivo, /hacen falta \d+ sesiones y hay \d+ plazas/);
+
+    // Cambio de capacidad: más aforo en los Reformer (3 plazas libres por clase en cada periodo) y la segunda Mix cabe.
+    await admin.from('sesiones').update({ aforo_maximo: 4 }).eq('studio_id', s.studioId).eq('tipo_clase_id', tipos.ref);
+    const segunda = await reservar(mix, id('e'));
+    assert.ok(!segunda.error, `más aforo reabre la venta: ${segunda.error?.message}`);
+    await admin.rpc('tarifa_altas_liberar', { p_id: segunda.data });
 
     // Soltar la reserva del Mix reabre la Fusión.
     const viva = (await admin.from('tarifa_altas_plazas').select('id').eq('studio_id', s.studioId).eq('estado', 'RESERVADA').single()).data!.id as string;

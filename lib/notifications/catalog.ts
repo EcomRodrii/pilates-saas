@@ -644,7 +644,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   [`${EVENTOS.CUOTA_ESPERA_PLAZA}#SOCIA`]: {
     title: 'Se ha liberado una plaza en {cuota}',
     body: 'Puedes hacerla tuya hasta las {hora} del {dia}. Si no la coges, pasa a la siguiente persona.',
-    deepLink: (d: Datos) => `/portal/${s(d.slug)}/planes`,
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/comprar`,
   },
   [`${EVENTOS.RESERVA_OFERTA_LISTA_ESPERA}#SOCIA`]: {
     title: 'Se ha liberado una plaza',

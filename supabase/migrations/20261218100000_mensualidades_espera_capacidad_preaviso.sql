@@ -5,6 +5,11 @@
 -- anclas exactas (parches del final, que fallan enteros si no encuentran su ancla): que una tarifa con capacidad
 -- compartida también reserve y que su red de seguridad (trigger) la compruebe.
 --
+-- Supresión (RGPD): CONSERVAR `tarifa_espera`. Cada fila solo lleva el id de la ficha, la tarifa, el estado y fechas: ni
+-- nombre, ni correo, ni teléfono. `anonimizar_socio` no la toca (y no se recrea esa función aquí). Una ficha de baja o
+-- anonimizada (`socios.activo = false`) NUNCA recibe una oferta ni ocupa un hueco de la cola (`tarifa_espera_ofrecer`), y el
+-- barrido borra las filas ya cerradas (COMPRADA, EXPIRADA, CANCELADA) pasados 90 días.
+--
 -- Todo es opt-in y apagado de serie: `baja_preaviso_dias` NULL, `controla_capacidad` false, `margen_plazas_por_clase` sin
 -- fila. Ninguna tarifa existente cambia de comportamiento.
 --
@@ -655,6 +660,7 @@ begin
   with elegidas as (
     select e.id from public.tarifa_espera e
      where e.plan_id = p_plan_id and e.estado = 'ESPERANDO'
+       and exists (select 1 from public.socios so where so.id = e.socio_id and so.activo is not false)
      order by e.creada_en, e.id limit v_huecos for update skip locked
   )
   update public.tarifa_espera e
@@ -734,6 +740,25 @@ as $function$
     returning 1
   ) select exists (select 1 from u);
 $function$;
+
+-- Quien está en la lista y acaba comprando la cuota (por la vía que sea) sale de ella.
+create or replace function public.tarifa_espera_trg_comprada()
+returns trigger
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+begin
+  if new.estado in ('ACTIVA', 'PAUSADA') and new.socio_id is not null then
+    update public.tarifa_espera set estado = 'COMPRADA', suscripcion_id = new.id, updated_at = now()
+     where plan_id = new.plan_id and socio_id = new.socio_id and estado in ('OFRECIDA', 'ESPERANDO');
+  end if;
+  return new;
+end;
+$function$;
+drop trigger if exists trg_suscripciones_tarifa_espera_comprada on public.suscripciones;
+create trigger trg_suscripciones_tarifa_espera_comprada after insert on public.suscripciones
+  for each row execute function public.tarifa_espera_trg_comprada();
 
 -- Una baja efectiva (la suscripción deja de ocupar plaza) o más capacidad reabren la cola.
 create or replace function public.tarifa_espera_trg_liberacion()
@@ -851,24 +876,54 @@ drop trigger if exists trg_suscripciones_cap_1_bloqueo on public.suscripciones;
 create trigger trg_suscripciones_cap_1_bloqueo after insert or update of estado on public.suscripciones
   for each row execute function public.capacidad_trg_bloqueo();
 
--- ═══ Permisos: solo servidor ═══════════════════════════════════════════════════════════════════════════════════════
-do $$
-declare f text;
-begin
-  foreach f in array array[
-    'public.baja_preaviso_evaluar(text,text,date)', 'public.baja_preaviso_programar(text,text,date)',
-    'public.baja_preaviso_revocar(text,text)', 'public.capacidad_ventana(text,date,date,text,uuid)', 'public.capacidad_sesiones(text,date,date)',
-    'public.capacidad_ventanas_de_alta(text,date)', 'public.capacidad_comprobar(text,text,boolean,uuid)',
-    'public.capacidad_exigir(text,text,uuid,boolean)', 'public.tarifa_disponibilidad(text,text)',
-    'public.tarifa_espera_apuntar(text,text,text,boolean)', 'public.tarifa_espera_ofrecer(text,text,integer)',
-    'public.tarifa_espera_reclamar_aviso(uuid)', 'public.tarifa_espera_marcar_avisada(uuid)',
-    'public.tarifa_espera_validar_compra(text,text,text)', 'public.tarifa_espera_marcar_comprada(text,text,text,text)',
-    'public.tarifa_altas_reservar(text,text,text,timestamptz,uuid)', 'public.tarifa_altas_reservar_base(text,text,text,timestamptz,uuid)',
-    'public.capacidad_demanda_de_cuota(date,date,date,date,date,jsonb,date,date)', 'public.inicio_periodo_de_cuota(date)',
-    'public.tarifa_espera_trg_liberacion()', 'public.capacidad_trg_bloqueo()', 'public.capacidad_trg_candado()',
-    'public.suscripciones_baja_preaviso_trg()', 'public.tarifa_altas_plazas_periodo_trg()']
-  loop
-    execute format('revoke all on function %s from public, anon, authenticated', f);
-    execute format('grant execute on function %s to service_role', f);
-  end loop;
-end $$;
+-- ═══ Permisos: solo servidor (anon y authenticated no ejecutan nada de esto) ═══════════════════════════════════════
+revoke all on function public.baja_preaviso_evaluar(text,text,date) from public, anon, authenticated;
+revoke all on function public.baja_preaviso_programar(text,text,date) from public, anon, authenticated;
+revoke all on function public.baja_preaviso_revocar(text,text) from public, anon, authenticated;
+revoke all on function public.capacidad_ventana(text,date,date,text,uuid) from public, anon, authenticated;
+revoke all on function public.capacidad_sesiones(text,date,date) from public, anon, authenticated;
+revoke all on function public.capacidad_ventanas_de_alta(text,date) from public, anon, authenticated;
+revoke all on function public.capacidad_comprobar(text,text,boolean,uuid) from public, anon, authenticated;
+revoke all on function public.capacidad_exigir(text,text,uuid,boolean) from public, anon, authenticated;
+revoke all on function public.tarifa_disponibilidad(text,text) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_apuntar(text,text,text,boolean) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_ofrecer(text,text,integer) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_reclamar_aviso(uuid) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_marcar_avisada(uuid) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_validar_compra(text,text,text) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_marcar_comprada(text,text,text,text) from public, anon, authenticated;
+revoke all on function public.tarifa_altas_reservar(text,text,text,timestamptz,uuid) from public, anon, authenticated;
+revoke all on function public.tarifa_altas_reservar_base(text,text,text,timestamptz,uuid) from public, anon, authenticated;
+revoke all on function public.capacidad_demanda_de_cuota(date,date,date,date,date,jsonb,date,date) from public, anon, authenticated;
+revoke all on function public.inicio_periodo_de_cuota(date) from public, anon, authenticated;
+revoke all on function public.tarifa_espera_trg_liberacion() from public, anon, authenticated;
+revoke all on function public.tarifa_espera_trg_comprada() from public, anon, authenticated;
+revoke all on function public.capacidad_trg_bloqueo() from public, anon, authenticated;
+revoke all on function public.capacidad_trg_candado() from public, anon, authenticated;
+revoke all on function public.suscripciones_baja_preaviso_trg() from public, anon, authenticated;
+revoke all on function public.tarifa_altas_plazas_periodo_trg() from public, anon, authenticated;
+grant execute on function public.baja_preaviso_evaluar(text,text,date) to service_role;
+grant execute on function public.baja_preaviso_programar(text,text,date) to service_role;
+grant execute on function public.baja_preaviso_revocar(text,text) to service_role;
+grant execute on function public.capacidad_ventana(text,date,date,text,uuid) to service_role;
+grant execute on function public.capacidad_sesiones(text,date,date) to service_role;
+grant execute on function public.capacidad_ventanas_de_alta(text,date) to service_role;
+grant execute on function public.capacidad_comprobar(text,text,boolean,uuid) to service_role;
+grant execute on function public.capacidad_exigir(text,text,uuid,boolean) to service_role;
+grant execute on function public.tarifa_disponibilidad(text,text) to service_role;
+grant execute on function public.tarifa_espera_apuntar(text,text,text,boolean) to service_role;
+grant execute on function public.tarifa_espera_ofrecer(text,text,integer) to service_role;
+grant execute on function public.tarifa_espera_reclamar_aviso(uuid) to service_role;
+grant execute on function public.tarifa_espera_marcar_avisada(uuid) to service_role;
+grant execute on function public.tarifa_espera_validar_compra(text,text,text) to service_role;
+grant execute on function public.tarifa_espera_marcar_comprada(text,text,text,text) to service_role;
+grant execute on function public.tarifa_altas_reservar(text,text,text,timestamptz,uuid) to service_role;
+grant execute on function public.tarifa_altas_reservar_base(text,text,text,timestamptz,uuid) to service_role;
+grant execute on function public.capacidad_demanda_de_cuota(date,date,date,date,date,jsonb,date,date) to service_role;
+grant execute on function public.inicio_periodo_de_cuota(date) to service_role;
+grant execute on function public.tarifa_espera_trg_liberacion() to service_role;
+grant execute on function public.tarifa_espera_trg_comprada() to service_role;
+grant execute on function public.capacidad_trg_bloqueo() to service_role;
+grant execute on function public.capacidad_trg_candado() to service_role;
+grant execute on function public.suscripciones_baja_preaviso_trg() to service_role;
+grant execute on function public.tarifa_altas_plazas_periodo_trg() to service_role;
