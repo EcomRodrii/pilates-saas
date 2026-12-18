@@ -258,3 +258,90 @@ test('capacidad: Fuerza 4/8 ordinarias sin reparto NO cuentan (capacidad no cont
     await limpiarFixtures(admin, [s]);
   }
 });
+
+// Cómo pasar «Pilates Fuerza 4/8» (cuota ordinaria: máximo mensual 4 u 8) a UN solo bloque de Pilates Fuerza para que cuente
+// junto a Fusión/Mix, sin tocar precio, vigencia ni periodicidad. La base exige que, con reparto, no haya máximo mensual ni
+// semanal (el bloque ocupa su lugar), así que la conversión es exactamente este UPDATE (lo mismo que emite el formulario del panel).
+test('capacidad: Fuerza 4/8 como UN bloque de Pilates Fuerza → mismo precio y vigencia, y ya cuenta junto a Fusión/Mix', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  const q = s.studioId;
+  try {
+    await admin.from('studios').update({ cobro_dia_1_activo: true }).eq('id', q);
+    const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+    const [y, m] = hoy.split('-').map(Number);
+    const dia1 = new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+    const finMes2 = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+    const T = { ref: id('t-ref'), yoga: id('t-yoga'), fuerza: id('t-fuerza') };
+    for (const [k, nom] of [['ref', 'Reformer'], ['yoga', 'Yoga'], ['fuerza', 'Pilates Fuerza']] as const) {
+      assert.ok(!(await admin.from('tipos_clase').insert({ id: T[k], studio_id: q, nombre: nom })).error);
+    }
+    const sesion = async (tipo: string, dia: string, hh: number, aforo: number) => {
+      const sl = id('sala');
+      assert.ok(!(await admin.from('salas').insert({ id: sl, studio_id: q, nombre: sl, capacidad: 20 })).error);
+      const inicio = madrid(dia, hh);
+      assert.ok(!(await admin.from('sesiones').insert({ id: id('ses'), studio_id: q, tipo_clase_id: tipo, sala_id: sl, inicio, fin: new Date(Date.parse(inicio) + 45 * 60_000).toISOString(), aforo_maximo: aforo })).error);
+    };
+    for (const t of Object.values(T)) { await sesion(t, hoy, 8, 20); await sesion(t, hoy, 10, 20); }
+    for (let i = 0; i < 2; i++) { await sesion(T.fuerza, sumaDias(dia1, i), 10, 2); await sesion(T.yoga, sumaDias(dia1, i), 14, 2); }
+    for (let i = 0; i < 3; i++) await sesion(T.ref, sumaDias(dia1, i), 12, 2);
+
+    const exp = () => new Date(Date.now() + 31 * 60_000).toISOString();
+    const reservar = (p: string) => admin.rpc('tarifa_altas_reservar', { p_plan_id: p, p_studio_id: q, p_clave: id('clave'), p_expira_en: exp() });
+    const nuevo = async (nom: string, extra: Record<string, unknown>) => {
+      const pid = id('plan');
+      const r = await admin.from('planes_tarifa').insert({ id: pid, studio_id: q, nombre: nom, tipo: 'MENSUAL', activo: true, ...extra });
+      assert.ok(!r.error, r.error?.message);
+      return pid;
+    };
+    const oferta = async () => Object.fromEntries(((await admin.rpc('capacidad_ventana', { p_studio_id: q, p_desde: dia1, p_hasta: finMes2, p_plan_extra: null })).data as { tipo_clase_id: string; demanda_solo_aqui: number }[]).map(f => [f.tipo_clase_id, f]));
+    const fila = async (p: string) => (await admin.from('planes_tarifa').select('*').eq('id', p).single()).data as Record<string, unknown>;
+
+    // Las cuotas de verdad del estudio: Fuerza 4 y Fuerza 8 ordinarias (precio, máximo mensual, plaza fija que respeta el máximo).
+    const fue4 = await nuevo('Pilates Fuerza 4', { precio: 59, limite_mensual: 4, plaza_fija_respeta_limite_mensual: true });
+    const fue8 = await nuevo('Pilates Fuerza 8', { precio: 89, limite_mensual: 8, plaza_fija_respeta_limite_mensual: true });
+    const fus4 = await nuevo('Fusión 4', { precio: 69, controla_capacidad: true, reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [T.yoga] }, { id: 'g2', sesiones: 2, tipos: [T.fuerza] }] });
+    const mix4 = await nuevo('Mix 4', { precio: 69, controla_capacidad: true, reparto_sesiones: [{ id: 'g1', sesiones: 2, tipos: [T.ref] }, { id: 'g2', sesiones: 2, tipos: [T.yoga, T.fuerza] }] });
+
+    // ANTES: tres altas de Fuerza 8 y una de Fuerza 4 no restan nada a Fuerza (no cuentan).
+    for (const p of [fue8, fue8, fue8, fue4]) assert.ok(!(await reservar(p)).error);
+    assert.equal((await oferta())[T.fuerza].demanda_solo_aqui, 0, 'antes de convertir, Fuerza 4/8 no cuentan');
+    await admin.from('tarifa_altas_plazas').delete().eq('studio_id', q);
+
+    // La base no deja un reparto con máximo mensual: hay que quitarlo (el bloque lo sustituye).
+    const rechazo = await admin.from('planes_tarifa').update({ reparto_sesiones: [{ id: 'g1', sesiones: 4, tipos: [T.fuerza] }], controla_capacidad: true }).eq('id', fue4);
+    assert.ok(rechazo.error, 'con limite_mensual puesto, la base rechaza el reparto');
+
+    // La conversión: UN bloque de Pilates Fuerza con las MISMAS sesiones que el máximo mensual.
+    const antes = { f4: await fila(fue4), f8: await fila(fue8) };
+    const convertir = async (p: string, sesiones: number) => {
+      const r = await admin.from('planes_tarifa').update({
+        reparto_sesiones: [{ id: 'g1', sesiones, tipos: [T.fuerza] }], controla_capacidad: true,
+        limite_mensual: null, limite_semanal: null, plaza_fija_respeta_limite_mensual: false,
+      }).eq('id', p);
+      assert.ok(!r.error, r.error?.message);
+    };
+    await convertir(fue4, 4); await convertir(fue8, 8);
+    // Precio, vigencia, periodicidad, sesiones, nombre y estado quedan EXACTAMENTE igual; solo cambian las columnas de la regla.
+    for (const [p, a] of [[fue4, antes.f4], [fue8, antes.f8]] as const) {
+      const d = await fila(p);
+      const cambiadas = Object.keys(d).filter(k => k !== 'updated_at' && JSON.stringify(d[k]) !== JSON.stringify(a[k])).sort();
+      assert.deepEqual(cambiadas, ['controla_capacidad', 'limite_mensual', 'plaza_fija_respeta_limite_mensual', 'reparto_sesiones'], 'solo la regla de sesiones');
+      for (const k of ['precio', 'validez_dias', 'periodicidad_meses', 'sesiones', 'nombre', 'activo', 'tipo']) assert.deepEqual(d[k], a[k], k);
+    }
+
+    // DESPUÉS: cuentan, y compiten con Fusión/Mix por las mismas plazas de Pilates Fuerza (4 en la renovación).
+    assert.ok(!(await reservar(fue4)).error, 'Fuerza 4 pasa: Fuerza 4 de 4');
+    assert.equal((await oferta())[T.fuerza].demanda_solo_aqui, 4, 'ahora Fuerza 4 cuenta');
+    const fus = await reservar(fus4);
+    assert.match(fus.error?.message ?? '', /CAPACIDAD_LLENA/, 'Fusión (2 de Fuerza) ya no cabe: comparten plazas');
+    assert.ok(!(await reservar(mix4)).error, 'Mix sí cabe: sus 2 sesiones de Yoga|Fuerza van a Yoga');
+    assert.match((await reservar(fue8)).error?.message ?? '', /CAPACIDAD_LLENA/, 'Fuerza 8 (8 sesiones) no cabe en 4 plazas');
+  } finally {
+    await admin.from('tarifa_altas_plazas').delete().eq('studio_id', q);
+    await admin.from('sesiones').delete().eq('studio_id', q);
+    await admin.from('salas').delete().eq('studio_id', q);
+    await admin.from('tipos_clase').delete().eq('studio_id', q);
+    await admin.from('planes_tarifa').delete().eq('studio_id', q);
+    await limpiarFixtures(admin, [s]);
+  }
+});
