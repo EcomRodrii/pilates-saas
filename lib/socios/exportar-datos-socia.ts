@@ -55,6 +55,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   // de terceros. Se excluye hasta decidir con la asesoría qué debe salir en una solicitud de derechos.
   tarjetas_regalo: { excluida: 'datos de la compra y del regalo (terceros); pendiente de decidir con la asesoría legal cómo entra en un acceso a datos' },
   mandatos_sepa: { seccion: 'pagos' },
+  mandatos_sepa_historial: { excluida: 'registro de cambios del mandato (sin IBAN completo); el mandato ya sale en «pagos». Pendiente de decidir con la asesoría legal si entra en un acceso a datos' },
   codigos_descuento_consumos: { seccion: 'pagos' },
   citas: { seccion: 'citas' },
   plazas_fijas: { seccion: 'plazasFijas' },

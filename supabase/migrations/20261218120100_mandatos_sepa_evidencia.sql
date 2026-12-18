@@ -69,6 +69,9 @@ drop trigger if exists mandatos_sepa_ligar_evidencia on public.mandatos_sepa;
 create trigger mandatos_sepa_ligar_evidencia before insert or update on public.mandatos_sepa
   for each row execute function public.mandatos_sepa_ligar_evidencia();
 
+-- Supresión (RGPD): CONSERVAR. Es la prueba del mandato (versión de datos, evidencia, quién y cuándo) por si un cargo se
+-- devuelve o se reclama; solo lleva el id de la ficha y los 4 últimos dígitos del IBAN, nunca el IBAN completo, y
+-- `anonimizar_socio` no la toca. El plazo de retención y su purga son una decisión pendiente de la asesoría legal.
 -- Historial append-only (sin IBAN). Sin FK a studios/socios a propósito: no debe bloquear su borrado; la purga de
 -- un estudio tiene que vaciarlo (pendiente de añadir a la purga, ver PR).
 create table if not exists public.mandatos_sepa_historial (
