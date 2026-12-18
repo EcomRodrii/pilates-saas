@@ -26,6 +26,11 @@ test('clase reservada: cancelar con su confirmación, ver la reserva y llegar al
   await expect(suya).toBeVisible({ timeout: 45_000 });
   await expect(suya.getByRole('link', { name: /Ver reserva/ })).toHaveAttribute('href', `${base}/mis-reservas/res-1`);
 
+  // La que se puede reservar dice las plazas en el botón y no las repite arriba.
+  const libre = page.locator('[data-testid="fila-horario"][data-clase="otra-0"]');
+  await expect(libre).toContainText('10 plazas');
+  await expect(libre.locator('.badge')).toHaveCSS('clip', 'rect(0px, 0px, 0px, 0px)');
+
   // Aire entre las secciones del estudio y la tira de días.
   expect(await page.locator('.reservar-fijo').evaluate((e) => parseFloat(getComputedStyle(e).paddingTop))).toBeGreaterThanOrEqual(8);
 

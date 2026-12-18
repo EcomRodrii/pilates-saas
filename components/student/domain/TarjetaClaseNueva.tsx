@@ -25,8 +25,11 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
 }) {
   const href = usePortalHref();
   const ficha = destino ?? href('/reservar/' + clase.id);
+  const plazas = clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`;
+  // Si el botón ya dice cuántas quedan, la etiqueta de arriba repite (sigue en el DOM para lectores y pruebas).
+  const enBoton = !finalizada && !reserva && !detalle && (!!onReservar || texto === 'Reservar clase');
   return (
-    <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id} data-finalizada={finalizada ? '' : undefined}>
+    <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id} data-finalizada={finalizada ? '' : undefined} data-plazas-en-boton={enBoton ? '' : undefined}>
       <Link href={reserva?.href ?? ficha} transitionTypes={TRANSICION_ADELANTE} className="tarjeta-clase__arriba">
         <span aria-hidden className="tarjeta-clase__foto" data-testid="foto-clase">
           <Foto src={clase.fotoUrl} ancho={72} alto={72} sizes="72px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -60,7 +63,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
       ) : onReservar ? (
         <button type="button" className="tap boton-suave boton-suave--fuerte" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
           Reservar clase
-          <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>
+          <small>{detalle ?? plazas}</small>
         </button>
       ) : (
         <Link
@@ -69,6 +72,7 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
           aria-label={destinoBoton ? `${texto}: ${clase.nombre} a las ${clase.hora}` : undefined}
         >
           {texto}
+          {enBoton && <small>{plazas}</small>}
         </Link>
       )}
     </div>
