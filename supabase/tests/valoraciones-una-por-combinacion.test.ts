@@ -35,10 +35,13 @@ async function montar() {
   const tipo = id('tipo');
   await sql`insert into public.instructores (id, studio_id, nombre, rol, activo) values (${instructor}, ${f.studioId}, 'Ficticia', 'INSTRUCTOR', true)`;
   await sql`insert into public.tipos_clase (id, studio_id, nombre) values (${tipo}, ${f.studioId}, 'Mat ficticio')`;
+  let k = 0;
   const sesion = async () => {
     const s = id('ses');
+    // Cada clase en su hora: la misma profesional no puede tener dos clases solapadas (`sesiones_instructor_sin_solape`).
+    const horas = 2 * (++k) + 2;
     await sql`insert into public.sesiones (id, studio_id, instructor_id, tipo_clase_id, inicio, fin)
-      values (${s}, ${f.studioId}, ${instructor}, ${tipo}, now() - interval '2 hours', now() - interval '1 hour')`;
+      values (${s}, ${f.studioId}, ${instructor}, ${tipo}, now() - make_interval(hours => ${horas}), now() - make_interval(hours => ${horas - 1}))`;
     return s;
   };
   const comb = { studioId: f.studioId, socioId: socio, tipoClaseId: tipo, instructorId: instructor };
