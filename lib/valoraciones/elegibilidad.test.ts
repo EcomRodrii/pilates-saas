@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ajustesDeValoracion, claveCombinacion, decidirEnvioCorreo, decidirPeticion, interpretarRegistro, peticionAbierta, sinValoraciones, type SolicitudExistente } from './elegibilidad.ts';
+import { ajustesConfirmados, ajustesDeValoracion, claveCombinacion, decidirEnvioCorreo, decidirPeticion, interpretarRegistro, peticionAbierta, sinValoraciones, type SolicitudExistente } from './elegibilidad.ts';
 
 const c = (tipo: string | null, prof: string | null, socio = 'ana') => ({ studioId: 'e1', socioId: socio, tipoClaseId: tipo, instructorId: prof });
 
@@ -143,4 +143,13 @@ test('fallo de persistencia: nada queda a medias ni se da por guardado', () => {
   assert.equal(interpretarRegistro({ resultado: 'creada' }, null), 'creada');
   assert.equal(interpretarRegistro({ resultado: 'combinacion_ya_valorada' }, null), 'combinacion-ya-valorada');
   assert.equal(interpretarRegistro({ resultado: 'misma_sesion_ya_valorada' }, null), 'misma-sesion-ya-valorada');
+});
+
+test('una lectura fallida de ajustes no equivale a correo activado', () => {
+  assert.equal(ajustesConfirmados(null, { message: 'timeout' }), null);
+  assert.equal(ajustesConfirmados({ pedir_valoracion_por_email: true }, { message: 'x' }), null);
+  assert.equal(ajustesConfirmados(null, null), null);
+  assert.deepEqual(ajustesConfirmados({ pedir_valoracion_por_email: true }, null), { pedirPorEmail: true, pedirEnApp: true });
+  const ok = { estado: 'PENDIENTE' as const, canal: 'CORREO' as const, correoEnviado: false };
+  assert.deepEqual(decidirEnvioCorreo({ solicitud: ok, ajustes: null }), { enviar: false, motivo: 'ajustes-no-confirmados' });
 });

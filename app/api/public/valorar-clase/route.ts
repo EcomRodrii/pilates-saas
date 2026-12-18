@@ -174,7 +174,9 @@ async function pendiente(req: NextRequest, studioId: string) {
       const combinacion = { studioId, socioId, tipoClaseId: (f.tipo_clase_id as string | null) ?? null, instructorId: (f.instructor_id as string | null) ?? null };
       const previa = await solicitudDeCombinacion(admin, combinacion);
       if (previa) {
-        if (previa.estado === 'PENDIENTE' && previa.sesionId === cand.id) { elegida = cand; break; }
+        // La tarjeta proactiva es solo del canal ganador: si la distribuye el correo, la app no insiste
+        // (sigue pudiendo valorar a voluntad desde la ficha de la reserva).
+        if (previa.estado === 'PENDIENTE' && previa.sesionId === cand.id && previa.canal === 'APP') { elegida = cand; break; }
         continue;
       }
       const r = await reclamarPeticion(admin, { ...combinacion, sesionId: cand.id, estadoReserva: estadoDe.get(cand.id), canal: 'APP' });

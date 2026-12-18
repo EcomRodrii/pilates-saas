@@ -8,7 +8,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
-import { ajustesDeValoracion, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
+import { ajustesConfirmados, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
 import { liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
@@ -145,8 +145,9 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         // reclama ninguna combinación (si no, se gastaría sin haberla pedido): la clase queda sin marcar.
         const { data: ajustesFila, error: errAjustes } = await admin.from('studios')
           .select('pedir_valoracion_por_email, app_pide_valoracion').eq('id', studioId).maybeSingle();
-        const ajustes = ajustesDeValoracion(errAjustes ? null : ajustesFila);
-        if (sinValoraciones(ajustes)) return { pedida: false, lista: [], datos: null };
+        // Lectura fallida ≠ encendido: sin ajustes confirmados no se pide, ni se marca la clase (el siguiente barrido reintenta).
+        const ajustes = ajustesConfirmados(ajustesFila, errAjustes);
+        if (!ajustes || sinValoraciones(ajustes)) return { pedida: false, lista: [], datos: null };
 
         // Compare-and-set: marca pedida ANTES de enviar. Si otra ejecución llegó
         // antes (0 filas), no reenvía.
@@ -243,8 +244,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           if (!admin) return true;
           const { data, error } = await admin.from('studios')
             .select('pedir_valoracion_por_email').eq('id', studioId).maybeSingle();
-          // Sin la columna durante un despliegue mixto se mantiene el envío actual.
-          return error ? true : ajustesDeValoracion(data).pedirPorEmail;
+          // Lectura fallida: no se envía hasta confirmar el ajuste.
+          return ajustesConfirmados(data, error)?.pedirPorEmail === true;
         });
         for (const a of pedida.lista) {
           if (!pedirEmail || !a.email || conAviso.has(a.socio_id)) continue;
@@ -259,7 +260,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
             ]);
             const decision = decidirEnvioCorreo({
               solicitud: vigente ? { estado: vigente.estado, canal: vigente.canal, correoEnviado: false } : null,
-              ajustes: ajustesDeValoracion(ajustesAhora.error ? null : ajustesAhora.data),
+              ajustes: ajustesConfirmados(ajustesAhora.data, ajustesAhora.error),
             });
             if (!decision.enviar) return false;
             if (!(await reclamarEnvioCorreo(admin, a.solicitudId))) return false;

@@ -33,3 +33,15 @@ test('el worker reclama como CORREO y revalida estado y ajustes justo antes de e
   const envio = w.indexOf('reclamarEnvioCorreo(admin');
   assert.ok(w.indexOf('decidirEnvioCorreo({') > 0 && w.indexOf('decidirEnvioCorreo({') < envio && envio < w.indexOf('enviarEmailPedirValoracion({'));
 });
+
+test('la tarjeta proactiva de la app solo sale si el canal ganador es APP; los envíos exigen ajustes confirmados', () => {
+  assert.match(leer('app/api/public/valorar-clase/route.ts'), /previa\.sesionId === cand\.id && previa\.canal === 'APP'/);
+  const w = leer('lib/inngest/valoraciones.ts');
+  assert.doesNotMatch(w, /error \? true/);
+  assert.equal((w.match(/ajustesConfirmados\(/g) ?? []).length, 3);
+});
+
+// ⚠️ La atomicidad real de `registrar_valoracion` (candado FOR UPDATE, transacción, UNIQUE) NO la prueba nada de este
+// fichero ni el doble en memoria de elegibilidad.test.ts: son comprobaciones de contrato y de lógica. Hay que probarla
+// en una BD DESECHABLE (Postgres local/CI con las migraciones aplicadas), con dos transacciones concurrentes de la
+// misma combinación y un fallo forzado entre el insert y el update. No se ha ejecutado contra ninguna BD.

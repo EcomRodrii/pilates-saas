@@ -43,6 +43,15 @@ export function ajustesDeValoracion(f: { pedir_valoracion_por_email?: boolean | 
   return { pedirPorEmail: f?.pedir_valoracion_por_email !== false, pedirEnApp: f?.app_pide_valoracion !== false };
 }
 
+/**
+ * Los ajustes para ENVIAR: solo si la lectura se confirmó. Una lectura fallida NO equivale a «encendido»: en los
+ * envíos se devuelve `null` y no se contacta a nadie hasta poder leerlos.
+ */
+export function ajustesConfirmados(f: Parameters<typeof ajustesDeValoracion>[0], error: unknown): AjustesValoracion | null {
+  if (error || !f) return null;
+  return ajustesDeValoracion(f);
+}
+
 /** Ningún canal: el estudio no pide valoraciones de ninguna forma. */
 export const sinValoraciones = (a: AjustesValoracion): boolean => !a.pedirPorEmail && !a.pedirEnApp;
 
@@ -73,9 +82,10 @@ export function interpretarRegistro(data: unknown, error: unknown): 'creada' | '
  * petición ya valorada o descartada, apagada por el estudio, que la distribuye la app o que ya salió, no contacta.
  */
 export function decidirEnvioCorreo(p: {
-  solicitud: { estado: EstadoSolicitud; canal: 'APP' | 'CORREO'; correoEnviado: boolean } | null; ajustes: AjustesValoracion;
-}): { enviar: true } | { enviar: false; motivo: 'sin-peticion' | 'correo-apagado' | 'no-pendiente' | 'distribuye-la-app' | 'ya-enviado' } {
+  solicitud: { estado: EstadoSolicitud; canal: 'APP' | 'CORREO'; correoEnviado: boolean } | null; ajustes: AjustesValoracion | null;
+}): { enviar: true } | { enviar: false; motivo: 'sin-peticion' | 'ajustes-no-confirmados' | 'correo-apagado' | 'no-pendiente' | 'distribuye-la-app' | 'ya-enviado' } {
   if (!p.solicitud) return { enviar: false, motivo: 'sin-peticion' };
+  if (!p.ajustes) return { enviar: false, motivo: 'ajustes-no-confirmados' };
   if (!p.ajustes.pedirPorEmail) return { enviar: false, motivo: 'correo-apagado' };
   if (p.solicitud.estado !== 'PENDIENTE') return { enviar: false, motivo: 'no-pendiente' };
   if (p.solicitud.canal !== 'CORREO') return { enviar: false, motivo: 'distribuye-la-app' };
