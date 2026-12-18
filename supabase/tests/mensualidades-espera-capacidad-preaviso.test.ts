@@ -244,3 +244,19 @@ test('aviso de espera de extremo a extremo (publicador SIMULADO): 1 aviso a la p
     assert.equal((await admin.from('tarifa_espera').select('estado').eq('id', f2.id).single()).data?.estado, 'EXPIRADA');
   });
 });
+
+test('preaviso: la renovación real puede caer en otra fecha que la de SQL (día 31, periodicidad larga) y la baja sigue cumpliéndose', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const b = await sus(s, p, await crearSocia(admin, s.studioId), '2027-01-01', '2027-01-31');
+    assert.ok(!(await admin.rpc('baja_preaviso_programar', { p_studio_id: s.studioId, p_suscripcion_id: b, p_hoy: '2027-01-26' })).error);
+    // La renovación de TypeScript deja una fecha distinta (03/03) de la que calculó SQL (28/02): aun así es la renovación inevitable.
+    await admin.from('suscripciones').update({ fecha_fin: '2027-03-03', baja_al_vencer: false }).eq('id', b);
+    let f = (await admin.from('suscripciones').select('baja_al_vencer, baja_efectiva_en').eq('id', b).single()).data;
+    assert.deepEqual(f, { baja_al_vencer: true, baja_efectiva_en: '2027-03-03' }, 'la baja no se borra y no hay otra renovación');
+    // Una renovación voluntaria POSTERIOR a la fecha de baja (la fila ya estaba en ella) sí deja sin efecto la baja.
+    await admin.from('suscripciones').update({ fecha_fin: '2027-04-03', baja_al_vencer: false }).eq('id', b);
+    f = (await admin.from('suscripciones').select('baja_al_vencer, baja_efectiva_en').eq('id', b).single()).data;
+    assert.deepEqual(f, { baja_al_vencer: false, baja_efectiva_en: null });
+  });
+});

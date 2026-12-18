@@ -21,12 +21,13 @@ export async function disponibilidadDeTarifa(admin: SupabaseClient, studioId: st
   };
 }
 
-export type MotivoApuntar = 'TARIFA_NO_ENCONTRADA' | 'TARIFA_CERRADA' | 'YA_TIENE_LA_TARIFA' | 'TARIFA_CON_PLAZAS';
+export type MotivoApuntar = 'TARIFA_NO_ENCONTRADA' | 'TARIFA_CERRADA' | 'YA_TIENE_LA_TARIFA' | 'TARIFA_CON_PLAZAS' | 'SOCIA_NO_ENCONTRADA';
 export const MENSAJE_APUNTAR: Record<MotivoApuntar, string> = {
   TARIFA_NO_ENCONTRADA: 'Esa tarifa no existe.',
   TARIFA_CERRADA: 'Esta tarifa está cerrada: no admite lista de espera.',
   YA_TIENE_LA_TARIFA: 'Ya tiene esta tarifa.',
   TARIFA_CON_PLAZAS: 'Todavía hay plazas: puede comprarla ahora.',
+  SOCIA_NO_ENCONTRADA: 'Esa clienta no existe en este estudio.',
 };
 
 export function motivoDeApuntar(e: unknown): MotivoApuntar | null {
@@ -66,7 +67,7 @@ export async function barrerEsperaDeCuotas(
       if (e1) throw e1;
       ofertas += (nuevas as unknown[] | null)?.length ?? 0;
       const { data: porAvisar, error: e2 } = await admin.from('tarifa_espera')
-        .select('id, socio_id, oferta_n, oferta_expira_en').eq('plan_id', planId).eq('estado', 'OFRECIDA').is('avisada_en', null).gt('oferta_expira_en', ahora.toISOString());
+        .select('id, socio_id, oferta_n, oferta_expira_en').eq('studio_id', studioId).eq('plan_id', planId).eq('estado', 'OFRECIDA').is('avisada_en', null).gt('oferta_expira_en', ahora.toISOString());
       if (e2) throw e2;
       if (!porAvisar?.length) continue;
       const [{ data: plan }, { data: studio }] = await Promise.all([

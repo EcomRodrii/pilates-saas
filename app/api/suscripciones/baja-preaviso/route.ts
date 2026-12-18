@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { puedeGestionarClientas } from '@/lib/permisos-reglas';
+import { puedeGestionarClientas, puedeMoverDinero } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 
@@ -25,6 +25,9 @@ export async function POST(req: NextRequest) {
   if (!suscripcionId || (accion !== 'previsualizar' && accion !== 'confirmar' && accion !== 'revocar')) {
     return NextResponse.json({ error: 'Datos no válidos' }, { status: 400 });
   }
+  // Fijar o quitar una baja cambia cobros futuros: mismo permiso que la RLS de `suscripciones` (propietaria y recepción).
+  // Previsualizar solo lee y queda para quien gestiona clientas.
+  if (accion !== 'previsualizar' && !puedeMoverDinero(sesion.rol)) return NextResponse.json({ error: 'Sin permiso' }, { status: 403 });
   const admin = requireSupabaseAdmin();
   try {
     if (accion === 'revocar') {

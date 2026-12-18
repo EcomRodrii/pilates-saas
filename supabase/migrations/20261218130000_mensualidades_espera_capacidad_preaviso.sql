@@ -170,12 +170,16 @@ begin
                   and p.baja_preaviso_dias is not null) then
     raise exception 'BAJA_PREAVISO_USAR_RUTA';
   end if;
-  -- Renovación o prórroga (misma fila, otro `fecha_fin`): la baja fuera de plazo se cumple en el periodo que ya se cobró.
+  -- Renovación o prórroga (misma fila, otro `fecha_fin`). Se decide por POSICIÓN y no por fecha exacta: la renovación real
+  -- calcula su `fecha_fin` en TypeScript (día 29-31, cobro día 1, periodicidad, congelaciones) y puede no coincidir con la
+  -- fecha que calculó SQL. Si la baja aún estaba por delante y la renovación la alcanza, esa renovación era la inevitable:
+  -- la baja pasa a cumplirse al final de lo ya cobrado. Si la fila ya estaba en/más allá de la fecha de baja, se renovó
+  -- voluntariamente y la baja ya no vale.
   if new.baja_efectiva_en is not null and new.fecha_fin::date is distinct from old.fecha_fin::date then
-    if new.fecha_fin::date = new.baja_efectiva_en then
+    if old.fecha_fin::date < new.baja_efectiva_en and new.fecha_fin::date >= new.baja_efectiva_en then
       new.baja_al_vencer := true;
-    elsif new.fecha_fin::date > new.baja_efectiva_en then
-      -- Se pagó más allá de la fecha de baja: esa baja ya no vale.
+      new.baja_efectiva_en := new.fecha_fin::date;
+    elsif old.fecha_fin::date >= new.baja_efectiva_en then
       new.baja_efectiva_en := null;
       new.baja_solicitada_en := null;
     end if;
@@ -293,7 +297,7 @@ set search_path to 'public', 'pg_temp'
 as $function$
   select se.tipo_clase_id, se.id, se.aforo_maximo,
          (select count(*)::int from public.plazas_fijas pf
-           where pf.studio_id = se.studio_id and pf.estado = 'ACTIVA' and pf.tipo_clase_id = se.tipo_clase_id
+           where pf.studio_id = se.studio_id and pf.estado = 'ACTIVA' and (pf.tipo_clase_id is null or pf.tipo_clase_id = se.tipo_clase_id)
              and pf.sala_id is not distinct from se.sala_id
              and pf.dia_semana = extract(dow from (se.inicio at time zone 'Europe/Madrid'))
              and pf.hora_inicio = (se.inicio at time zone 'Europe/Madrid')::time
@@ -600,6 +604,7 @@ begin
   select * into p from public.planes_tarifa where id = p_plan_id and studio_id = p_studio_id for no key update;
   if p.id is null or p.tipo <> 'MENSUAL' then raise exception 'TARIFA_NO_ENCONTRADA'; end if;
   if not p.activo then raise exception 'TARIFA_CERRADA'; end if;
+  if not exists (select 1 from public.socios so where so.id = p_socio_id and so.studio_id = p_studio_id) then raise exception 'SOCIA_NO_ENCONTRADA'; end if;
   if exists (select 1 from public.suscripciones s where s.plan_id = p_plan_id and s.socio_id = p_socio_id and s.estado in ('ACTIVA', 'PAUSADA')) then
     raise exception 'YA_TIENE_LA_TARIFA';
   end if;
@@ -710,7 +715,8 @@ declare
   d record;
 begin
   perform 1 from public.planes_tarifa where id = p_plan_id and studio_id = p_studio_id for no key update;
-  select * into e from public.tarifa_espera x where x.plan_id = p_plan_id and x.socio_id = p_socio_id and x.estado = 'OFRECIDA';
+  if not found then return query select false, 'TARIFA_NO_ENCONTRADA', null::uuid; return; end if;
+  select * into e from public.tarifa_espera x where x.plan_id = p_plan_id and x.studio_id = p_studio_id and x.socio_id = p_socio_id and x.estado = 'OFRECIDA';
   if e.id is null then return query select false, 'SIN_OFERTA', null::uuid; return; end if;
   if e.oferta_expira_en <= now() then
     update public.tarifa_espera set estado = 'EXPIRADA', updated_at = now() where id = e.id;
