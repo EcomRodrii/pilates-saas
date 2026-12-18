@@ -29,7 +29,9 @@ const BLOQUEAN_A_PROPOSITO = [
   'verifactu_registros', 'verifactu_representacion_eventos', 'verifactu_representaciones',
 ];
 const BLOQUEAN_SIN_DECIDIR = [
-  'avisos_hueco', 'bloqueos_maquina', 'congelaciones', 'mandatos_sepa', 'pagos_historicos',
+  // dpa_aceptaciones (20261218120200): prueba de la aceptación del acuerdo de encargo, inmutable (ni UPDATE ni DELETE, ni en cascada).
+  // Un estudio con una aceptación NO se puede borrar hasta que la asesoría legal decida cuánto se conserva y cómo se purga.
+  'avisos_hueco', 'bloqueos_maquina', 'congelaciones', 'dpa_aceptaciones', 'mandatos_sepa', 'pagos_historicos',
   'penalizaciones', 'plazas_fijas', 'recuperaciones', 'socio_excepciones',
 ];
 
