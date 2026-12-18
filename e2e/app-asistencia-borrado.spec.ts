@@ -44,3 +44,57 @@ test('Asistencia → solicitud al estudio, hasta la confirmación', async ({ pag
   await captura(page, 'confirmar-solicitud-estudio');
   expect(envios).toEqual([]);
 });
+
+// El recorrido entero en la pantalla de la cuenta, con el borrado SIMULADO: nada llega a Supabase ni al servidor.
+test('Borrar mi cuenta: sin la palabra no sale nada; con ella se borra una vez y se sale, sin pedir nada al estudio', async ({ page }) => {
+  // Se registra antes que el andamiaje (que vuelve a sembrar la sesión en cada carga): anota lo que quedaba al cargar.
+  await page.addInitScript(() => {
+    const cargas = JSON.parse(sessionStorage.getItem('cargas') ?? '[]') as unknown[];
+    cargas.push({ ruta: location.pathname, sesion: localStorage.getItem('sb-portal-auth') !== null, ultimo: localStorage.getItem('tentare-app-ultimo-estudio') });
+    sessionStorage.setItem('cargas', JSON.stringify(cargas));
+  });
+  await preparar(page);
+  const borrados: unknown[] = [];
+  const solicitudes: string[] = [];
+  const cierres: string[] = [];
+  let falla = true;
+  await page.route('**/api/public/cuenta/borrar', (r) => {
+    borrados.push(r.request().postDataJSON());
+    return r.fulfill(falla
+      ? { status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'No hemos podido borrar tu cuenta.' }) }
+      : { status: 200, contentType: 'application/json', body: JSON.stringify({ borrada: true }) });
+  });
+  await page.route('**/auth/v1/logout*', (r) => {
+    cierres.push(r.request().method());
+    return r.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' } });
+  });
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('solicitud-derechos')) solicitudes.push(r.url()); });
+
+  await page.goto('/app/cuenta/borrar', { waitUntil: 'domcontentloaded' });
+  await page.evaluate(() => localStorage.setItem('tentare-app-ultimo-estudio', 'otro-estudio'));
+  const campo = page.getByLabel(/para confirmar/);
+  const boton = page.getByRole('button', { name: 'Borrar mi cuenta' });
+  await expect(boton).toBeDisabled({ timeout: 60_000 });
+  await boton.click({ force: true });
+  await campo.fill('BORRA');
+  await expect(boton).toBeDisabled();
+  await campo.press('Enter');
+  expect(borrados).toEqual([]);
+
+  // Si el servidor dice que no, se ve, no se sale y se puede reintentar.
+  await campo.fill('BORRAR');
+  await boton.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'No hemos podido borrar tu cuenta.' })).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/cuenta\/borrar$/);
+  expect(cierres).toEqual([]);
+
+  falla = false;
+  await boton.click();
+  await expect.poll(() => page.evaluate(() => {
+    const cargas = JSON.parse(sessionStorage.getItem('cargas') ?? '[]') as { ruta: string; sesion: boolean; ultimo: string | null }[];
+    return cargas.find((c) => c.ruta === '/app' && !c.sesion) ?? null;
+  }).catch(() => null), { timeout: 60_000 }).toEqual({ ruta: '/app', sesion: false, ultimo: null });
+  expect(borrados).toEqual([{ confirmacion: 'BORRAR' }, { confirmacion: 'BORRAR' }]);
+  expect(cierres.length).toBeGreaterThan(0);
+  expect(solicitudes).toEqual([]);
+});
