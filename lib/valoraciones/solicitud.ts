@@ -1,6 +1,8 @@
-import type { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { uid } from '@/lib/utils';
-import { claveCombinacion, decidirPeticion, type Combinacion, type EstadoSolicitud, type MotivoNoPedir } from '@/lib/valoraciones/elegibilidad';
+// Relativos (`.ts`) a propósito: así los carga también `supabase/tests/` con `node --test` contra Postgres real.
+import type { getSupabaseAdmin } from '../db/supabase-admin.ts';
+import { claveCombinacion, decidirPeticion, type Combinacion, type EstadoSolicitud, type MotivoNoPedir } from './elegibilidad.ts';
+
+const uid = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
 // La FUENTE ÚNICA de las peticiones de valoración (`valoraciones_solicitudes`, migración 20261218100000).
 // La app (tarjeta de Inicio y aviso del móvil) y el correo de Resend piden por aquí: la combinación
