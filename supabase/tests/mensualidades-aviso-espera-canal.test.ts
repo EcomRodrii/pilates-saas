@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { barrerEsperaDeCuotas } from '../../lib/cuotas/espera.ts';
-import { procesarEvento } from '../../lib/notifications/process.ts';
+import { procesarEvento, retry } from '../../lib/notifications/process.ts';
 import { CANALES } from '../../lib/notifications/channels.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
@@ -131,6 +131,39 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
       assert.equal(resend.enviados.length, 1, 'ningún barrido repetido duplica el correo');
       assert.equal((await admin.from('tarifa_espera').select('estado').eq('plan_id', planId).eq('socio_id', u3).single()).data?.estado, 'ESPERANDO');
     } finally { resend.restaurar(); }
+  });
+});
+
+test('si el proveedor rechaza el correo: el aviso in-app existe y la oferta queda avisada, la entrega EMAIL queda FAILED (no «enviada») y solo se reintenta a mano', async () => {
+  await conEstudio(async s => {
+    const { planId, u2, susId } = await escenario(s);
+    await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId);
+    const original = CANALES.EMAIL;
+    let intentos = 0;
+    CANALES.EMAIL = {
+      nombre: 'EMAIL',
+      async enviar() { intentos++; return intentos === 1 ? { status: 'FAILED', error: 'The `to` field must be a valid email address.' } : { status: 'SENT', providerId: 'sim-reintento' }; },
+    };
+    try {
+      const r = await barrerEsperaDeCuotas(admin, publicadorReal);
+      assert.deepEqual([r.avisos, r.fallos], [1, 0], 'el aviso (fila in-app) está hecho aunque el correo falle');
+      const f = (await admin.from('tarifa_espera').select('id, avisada_en').eq('plan_id', planId).eq('socio_id', u2).single()).data!;
+      assert.ok(f.avisada_en);
+      const notiId = (await admin.from('notification').select('id').eq('resource_id', f.id).single()).data!.id as string;
+      const entrega = async () => (await admin.from('notification_delivery').select('status, error').eq('notification_id', notiId).eq('channel', 'EMAIL').single()).data!;
+      const fallida = await entrega();
+      assert.equal(fallida.status, 'FAILED');
+      assert.match(String(fallida.error), /valid email/);
+
+      // Los barridos siguientes NO reenvían solos un FAILED (decisión del motor: se reintenta a mano desde el centro de avisos).
+      await barrerEsperaDeCuotas(admin, publicadorReal);
+      assert.equal(intentos, 1);
+      assert.equal((await entrega()).status, 'FAILED');
+
+      // Reintento manual del motor: ahora el proveedor acepta → SENT. (Aceptado por el proveedor, no «entregado».)
+      assert.deepEqual(await retry(admin, notiId), { reintentados: 1, enviados: 1 });
+      assert.equal((await entrega()).status, 'SENT');
+    } finally { CANALES.EMAIL = original; }
   });
 });
 
