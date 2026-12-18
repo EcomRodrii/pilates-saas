@@ -66,7 +66,7 @@ export default function CuentaGlobalPagina() {
 
           <h2>Configuración</h2>
           <div className="gl-grupo">
-            <Link href="/soporte" target="_blank" className="gl-fila"><CircleHelp size={20} aria-hidden /><span>Asistencia</span>{flecha}</Link>
+            <Link href="/app/cuenta/asistencia" className="gl-fila"><CircleHelp size={20} aria-hidden /><span>Asistencia</span>{flecha}</Link>
             {base && <Link href={`${base}/perfil`} className="gl-fila"><Settings size={20} aria-hidden /><span>Configuración de la aplicación</span>{flecha}</Link>}
             {cuenta.propias.length > 0 && <Link href="/app/gestion" className="gl-fila"><Building2 size={20} aria-hidden /><span>Administrar mi estudio</span>{flecha}</Link>}
           </div>

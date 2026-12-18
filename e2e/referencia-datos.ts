@@ -76,5 +76,9 @@ function estudioConHorario() {
     plan('plan-m4', '4 clases al mes', 'MENSUAL', 4, 49), plan('plan-m8', '8 clases al mes', 'MENSUAL', 8, 85),
     plan('plan-b5', 'Bono 5 sesiones', 'BONO', 5, 65), plan('plan-b10', 'Bono 10 sesiones', 'BONO', 10, 120),
   ];
-  return { ...f, studio: { ...f.studio, reservaExigirPlan: false }, tiposClase: tipos, instructores: instr, salas, sesiones, planesTarifa };
+  return { ...f, studio: { ...f.studio, reservaExigirPlan: false }, tiposClase: tipos, instructores: instr, salas, sesiones, planesTarifa,
+    productosFisicos: [
+      { id: 'prod-1', nombre: 'Calcetines antideslizantes', precio: 12, descripcion: 'Talla única.', imagenUrl: null },
+      { id: 'prod-2', nombre: 'Botella del estudio', precio: 18, descripcion: null, imagenUrl: null },
+    ] };
 }

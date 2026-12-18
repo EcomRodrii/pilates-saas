@@ -374,3 +374,18 @@
 @media (prefers-reduced-transparency: reduce) {
   .student-app[data-capa='nueva'] [role='dialog']:is(:has(.cabecera-hoja--filtros), :has(.info-estudio), :has(.qr-tarjeta)) { background: #f6f6f8 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* Hoja de la «i» como la referencia. */
+.student-app[data-capa='nueva'] .info-estudio { gap: 12px; padding: 4px 0 8px; }
+.student-app .info-estudio > .info-estudio__quien { align-self: stretch; display: flex; align-items: center; gap: 16px; padding: 4px 6px; }
+.student-app[data-capa='nueva'] .info-estudio__quien .info-estudio__nombre { margin: 0 0 4px; text-align: left; }
+.student-app .info-estudio__quien .cabecera-estudio__seguidores { text-align: left; margin: 0; }
+.student-app .info-estudio__quien .info-estudio__cifras { flex-direction: column; justify-content: flex-start; gap: 3px; margin: 0; }
+.student-app .info-estudio__cifras span { display: flex; align-items: center; gap: 8px; }
+.student-app .info-estudio__lista { display: flex; flex-direction: column; border-radius: 14px; background: #fff; overflow: hidden; }
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio__lista .fila-toque { border-radius: 0; background: none; min-height: 52px; }
+.student-app .info-estudio__lista .fila-toque + .fila-toque { border-top: 1px solid var(--border); }
+/* Pie de Clases como la referencia: hoja blanca de esquinas redondeadas, con «Hoy» y «Filtrar» a su altura. */
+.student-app[data-capa='nueva'] .pie-horario { border: 0; border-radius: 22px 22px 0 0; min-height: 60px; box-shadow: 0 -4px 20px rgba(20,16,50,.08); }
+.student-app[data-capa='nueva'] .pie-horario__filtrar { top: 12px; transform: none; margin-top: 0; }
+.student-app[data-capa='nueva'] .pie-horario__hoy { top: 12px; }

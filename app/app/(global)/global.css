@@ -358,3 +358,11 @@
 .gl .gl-foto-ficha .gl-foto { width: 64px; height: 64px; margin: 0 0 6px; }
 .gl .gl-foto-ficha .gl-foto svg[data-con-foto] { display: none; }
 .gl .gl-foto-ficha__estudio { font-size: 12px; color: var(--g-gris); }
+.gl .gl-preguntas { margin-bottom: 24px; }
+.gl .gl-preguntas details { border-bottom: 1px solid var(--g-linea); }
+.gl .gl-preguntas summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; list-style: none; cursor: pointer; font-weight: 500; }
+.gl .gl-preguntas summary::-webkit-details-marker { display: none; }
+.gl .gl-preguntas summary svg { flex-shrink: 0; }
+.gl .gl-preguntas details[open] summary svg { transform: rotate(180deg); }
+.gl .gl-preguntas p { margin: 0 0 14px; font-size: 14px; color: var(--g-gris); }
+.gl a.gl-boton { display: flex; align-items: center; justify-content: center; text-decoration: none; }

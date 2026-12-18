@@ -49,7 +49,7 @@ const PANTALLAS: Array<[string, string]> = [
   ['g08-amigas', `/portal/${SLUG}/amigas`],
   ['g09-mis-bonos', `/portal/${SLUG}/bonos`],
   ['g10-metodos-pago', `/portal/${SLUG}/perfil/pago`],
-  ['g11-asistencia', '/soporte'],
+  ['g11-asistencia', '/app/cuenta/asistencia'],
   ['e15-mis-reservas', `/portal/${SLUG}/mis-reservas`],
   ['e16-ayuda', `/portal/${SLUG}/ayuda`],
 ];
@@ -136,4 +136,13 @@ test('referencia · g16-hoja-qr', async ({ page }) => {
     await p.route('**/api/public/qr-acceso', (r) => r.fulfill(json({ activo: true, qr: 'QR-FICTICIO-DE-PRUEBA' })));
     await p.locator('.cabecera-estudio__qr').click();
   });
+});
+test('referencia · g17-productos', async ({ page }) => {
+  await conToque(page, 'g17-productos', `/portal/${SLUG}/comprar?ver=producto`, async () => {});
+});
+test('referencia · g18-mensajes-hilo', async ({ page }) => {
+  await conToque(page, 'g18-mensajes-hilo', `/portal/${SLUG}/mensajes`, (p) => p.getByText('Hola, ¿en qué podemos ayudarte?').first().click().catch(() => {}));
+});
+test('referencia · g19-clases-otro-dia', async ({ page }) => {
+  await conToque(page, 'g19-clases-otro-dia', `/portal/${SLUG}/reservar`, (p) => p.getByRole('tab', { name: /13/ }).click());
 });

@@ -70,17 +70,24 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     {/* Lo que no es del estudio en sí vive tras la «i»: la cabecera se queda como la referencia, solo con «Mensaje». */}
     <Sheet open={info} onClose={cerrar} label={estudio.nombre}>
       <div className="info-estudio">
-        <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
-        <p className="info-estudio__nombre">{estudio.nombre}</p>
-        {info && socia && <Cifras />}
-        {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
+        {/* Como la referencia: logo a un lado, nombre y sus cifras al otro, y las opciones juntas en una tarjeta. */}
+        <div className="info-estudio__quien">
+          <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
+          <div>
+            <p className="info-estudio__nombre">{estudio.nombre}</p>
+            {info && socia && <Cifras />}
+            {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
+          </div>
+        </div>
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
+        <div className="info-estudio__lista">
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={21} grosor={1.5} /><span>{p.label}</span></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={21} /><span>Tu cuenta</span></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
         {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={21} /><span>Mi plan</span></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={21} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}</Link>
         {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={21} /><span>Tu QR de acceso</span></Link>}
+        </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
       </div>
     </Sheet>
@@ -106,8 +113,8 @@ function Cifras() {
   if (!c) return null;
   return (
     <p className="info-estudio__cifras">
-      <span>{c.visitas === 1 ? '1 visita' : `${c.visitas} visitas`}</span>
-      {c.creditos !== null && <span>{c.creditos === 1 ? '1 clase disponible' : `${c.creditos} clases disponibles`}</span>}
+      <span><Icono nombre="calendario" tamano={15} />{c.visitas === 1 ? '1 visita' : `${c.visitas} visitas`}</span>
+      {c.creditos !== null && <span><Icono nombre="bono" tamano={15} />{c.creditos === 1 ? '1 clase disponible' : `${c.creditos} clases disponibles`}</span>}
     </p>
   );
 }
