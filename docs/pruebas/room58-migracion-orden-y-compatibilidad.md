@@ -109,3 +109,17 @@ Y, para ver si el historial de aplicación coincide con el fichero (solo nombres
 ```sql
 select version, name from supabase_migrations.schema_migrations where name = 'mensualidades_espera_capacidad_preaviso';
 ```
+
+### Resultado de la primera comparación (PR #3149, SHA `9fb8af2f8`)
+
+- Objetos de ROOM 58 (73 huellas): **0 diferencias** entre la base desechable y producción.
+- Triggers de reservas, sesiones, suscripciones, planes y plazas, y `reservar_plaza`, `cuota_cubre_plaza_fija`,
+  `plan_cubre_tipo_clase`: idénticos.
+- **Deriva encontrada, no de ROOM 58**: `fin_periodo_de_cuota`, `materializar_plazas_fijas` y
+  `reservas_plaza_fija_sin_cuota` tienen en producción una definición distinta de la que construyen las migraciones del repo.
+  `130000` no las toca (la prueba A/B de antes/después las da idénticas), así que no se puede atribuir a esta migración.
+  Causa NO determinada: puede ser un cambio hecho fuera de migraciones, una migración aplicada con otro contenido o un
+  efecto de orden. Por eso el workflow las compara aparte (`deriva-conocida.txt`) sin bloquear, y guarda la definición de B
+  (`def-B-*.sql`).
+- Para cerrarla hace falta que Marcos autorice leer `pg_get_functiondef` de esas tres funciones en producción (catálogo,
+  sin datos de clientes) y compararlas con `def-B-*.sql`.
