@@ -1,0 +1,35 @@
+/* La compra de tarjeta regalo cuando se entra desde la app de la alumna: fondo gris, tarjetas blancas de radio 16,
+   cabecera con cerrar y total abajo. El color sigue siendo el del estudio (`--portal-brand`). */
+.rg.rg-app { max-width: 480px; min-height: 100dvh; padding: max(env(safe-area-inset-top), 12px) 16px 0; background: #f3f3f5; color: #2b2b35; }
+.rg-app .rg-cab { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; margin-bottom: 16px; }
+.rg-app .rg-cab a { position: absolute; left: 0; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 999px; background: #fff; color: #2b2b35; box-shadow: 0 2px 10px rgba(20, 16, 50, .08); }
+.rg-app .rg-cab h1 { margin: 0; font-size: 17px; font-weight: 600; }
+.rg-app .rg-aside { display: none; }
+.rg-app .rg-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; margin: 0; }
+.rg-app .rg-resumen, .rg-app .rg-paso, .rg-app .rg-desglose { background: #fff; border-radius: 16px; padding: 16px; }
+.rg-app .rg-resumen { display: flex; align-items: center; gap: 12px; }
+.rg-app .rg-resumen > span { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: color-mix(in srgb, var(--portal-brand) 12%, #fff); color: var(--portal-brand); }
+.rg-app .rg-resumen b { display: block; font-size: 16px; font-weight: 500; }
+.rg-app .rg-resumen small { display: block; font-size: 13px; color: #58576b; }
+.rg-app .rg-paso + .rg-paso { margin-top: 16px; }
+.rg-app .rg-h2 { float: left; width: 100%; gap: 0; font-size: 16px; font-weight: 500; margin: 0 0 12px; }
+.rg-app .rg-h2 + * { clear: left; }
+.rg-app .rg-n { display: none; }
+.rg-app .rg-chips { grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.rg-app .rg-chip { min-height: 44px; border-radius: 8px; border-width: 1px; border-color: #e8e8ec; font-size: 16px; font-weight: 500; }
+.rg-app .rg-chip[aria-pressed="true"] { background: color-mix(in srgb, var(--portal-brand) 12%, #fff); box-shadow: none; }
+.rg-app .rg-chip[aria-pressed="true"]::after { content: none; }
+.rg-app .rg-eti-f { font-size: 13px; font-weight: 500; color: #58576b; }
+.rg-app .rg-in { min-height: 44px; border-radius: 8px; border-width: 1px; border-color: #e8e8ec; background: #fff; }
+.rg-app textarea.rg-in { min-height: 88px; }
+.rg-app .rg-desglose { margin: 16px 0 0; font-size: 14px; }
+.rg-app .rg-desglose div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.rg-app .rg-desglose div + div { border-top: 1px solid #e8e8ec; font-weight: 600; }
+.rg-app .rg-desglose dd { margin: 0; }
+.rg-app .rg-barra { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 16px; margin-top: 16px; background: #fff; border-top: 0; box-shadow: none; }
+.rg-app .rg-total { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rg-app .rg-pagar { min-height: 44px; border-radius: 8px; font-size: 16px; font-weight: 500; }
+.rg-app .rg-seguro { grid-column: 1 / -1; }
+.rg-app .rg-legal { margin-bottom: 24px; }
+.rg-app .rg-centro { padding-top: 96px; }
+.rg-app .rg-chip-otro { font-size: 14px; }

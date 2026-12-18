@@ -32,6 +32,8 @@ import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
 import { avisoLimiteSemanal, enumerar, textoYaGuardadas, type ClaseFijaGuardada } from '@/lib/plazas-fijas-guardadas';
 import { DURACIONES_POR_DEFECTO, etiquetaDuracion, vigenciaHastaDeDuracion } from '@/lib/clases-fijas-reglas';
 import type { PlazaFija } from '@/lib/types';
+import { previsualizarClaseFijaStaff } from '@/lib/api-client';
+import { fechaCorta, resumenEnUnaLinea, type PlanClaseFija } from '@/lib/plazas-fijas-previsualizacion';
 
 const inputCls = 'w-full text-sm rounded-lg border border-border bg-background px-3 py-2 focus:outline-none focus:ring-2 focus:ring-ring';
 const labelCls = 'text-xs font-semibold text-muted-foreground mb-1.5 block';
@@ -105,6 +107,8 @@ export function DialogoPlazaFija({
   const [limite, setLimite] = useState<number | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [guardadas, setGuardadas] = useState<ClaseFijaGuardada[]>([]);
+  // Vista previa de las fechas (solo lee) cuando se asigna UNA clase fija a la vez: qué fechas quedan reservadas, cuáles no y por qué.
+  const [vista, setVista] = useState<{ plan: PlanClaseFija; grupo: { ocupadas: number; tope: number | null } } | { error: string } | null>(null);
 
   const nombreSala = (id: string) => salas.find(s => s.id === id)?.nombre ?? 'Sala';
   const nombreTipo = (id: string) => tiposClase.find(t => t.id === id)?.nombre ?? 'Clase';
@@ -146,6 +150,16 @@ export function DialogoPlazaFija({
     if (varias) setMarcadas(prev => prev.includes(f.clave) ? prev.filter(c => c !== f.clave) : [...prev, f.clave]);
     else setClaveElegida(f.clave);
   }
+
+  const sesionVista = !plaza && elegidas.length === 1 ? elegidas[0].proximaSesionId : null;
+  useEffect(() => {
+    if (!sesionVista) return;
+    let vivo = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- Pide al servidor lo que se va a reservar: un sistema externo.
+    setVista(null);
+    void previsualizarClaseFijaStaff(socioId, sesionVista).then(r => { if (vivo) setVista(r.ok ? { plan: r.plan, grupo: r.grupo } : { error: r.error }); });
+    return () => { vivo = false; };
+  }, [sesionVista, socioId]);
 
   async function guardar(confirmarLimite: boolean) {
     if (!puedeGuardar) return;
@@ -386,6 +400,30 @@ export function DialogoPlazaFija({
               >
                 Sin fecha de fin
               </button>
+            </div>
+          )}
+
+          {sesionVista && (
+            <div data-testid="vista-previa-clase-fija" className="rounded-lg border border-border px-3 py-2.5 space-y-1.5">
+              {vista === null && <p className="text-[11px] text-muted-foreground">Calculando las fechas…</p>}
+              {vista && 'error' in vista && <p role="status" className="text-xs font-medium text-destructive">{vista.error}</p>}
+              {vista && 'plan' in vista && (
+                <>
+                  <p className="text-xs font-semibold text-foreground">
+                    Qué pasa con sus próximas fechas · <span>{resumenEnUnaLinea(vista.plan.resumen) || 'sin clases programadas'}</span>
+                    {vista.grupo.tope != null && <span className="font-normal text-muted-foreground"> · grupo: {vista.grupo.ocupadas} de {vista.grupo.tope} plazas fijas</span>}
+                  </p>
+                  <ul className="space-y-0.5">
+                    {vista.plan.fechas.map(f => (
+                      <li key={f.sesionId} data-estado={f.estado} data-motivo={f.motivo} className="text-[11.5px] flex gap-2">
+                        <span className="font-semibold w-[74px] shrink-0">{fechaCorta(f.fecha)}</span>
+                        <span className={f.estado === 'SIN_PLAZA' ? 'text-muted-foreground' : 'text-foreground'}>{f.texto}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  {vista.plan.avisoCuota && <p className="text-[11px] text-muted-foreground">{vista.plan.avisoCuota}</p>}
+                </>
+              )}
             </div>
           )}
 

@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
@@ -122,18 +123,18 @@ export default function RegaloPage() {
             <ul className="card" style={{ listStyle: 'none', margin: 0, padding: '0 var(--s-4)' }}>
               {venta.importesEur.map((v, i) => (
                 <li key={v}>
-                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}`}
+                  <Link className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}&app=1`}
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: i ? '1px solid var(--border)' : 0, color: 'var(--foreground)' }}>
                     <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
-                  </a>
+                  </Link>
                 </li>
               ))}
               {venta.permiteImporteLibre && (
                 <li>
-                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo`}
+                  <Link className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?app=1`}
                     style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
                     <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
-                  </a>
+                  </Link>
                 </li>
               )}
             </ul>

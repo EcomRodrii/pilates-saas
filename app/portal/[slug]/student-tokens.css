@@ -324,10 +324,6 @@
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child:has(.barra-total) { padding-bottom: 0 !important; }
 
 /* Barra de la cuenta en las pantallas del portal que se abren desde «Cuenta». */
-.student-app .gl-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: flex-start; min-height: var(--h-tabbar, 83px); box-sizing: border-box; background: #fff; border-top: 1px solid var(--border); padding: 6px 0 max(env(safe-area-inset-bottom), 10px); }
-.student-app .gl-barra a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; font-size: 10px; font-weight: 500; color: #52525b; text-decoration: none; }
-.student-app .gl-barra a[aria-current='page'] { color: var(--accent); }
-.student-app .gl-barra a span { white-space: nowrap; }
 .student-app .shell:has(> .gl-barra) main.page { padding-bottom: calc(var(--h-tabbar, 83px) + 16px); }
 
 /* «Hoy» a la izquierda del pie, como la referencia, cuando se está mirando otro día. */
@@ -389,3 +385,27 @@
 .student-app[data-capa='nueva'] .pie-horario { border: 0; border-radius: 22px 22px 0 0; min-height: 60px; box-shadow: 0 -4px 20px rgba(20,16,50,.08); }
 .student-app[data-capa='nueva'] .pie-horario__filtrar { top: 12px; transform: none; margin-top: 0; }
 .student-app[data-capa='nueva'] .pie-horario__hoy { top: 12px; }
+
+/* Membresías, sobre la captura de referencia (18-dic-2026): filtros dentro de la cabecera blanca, tarjetas alineadas a
+   16 pt (el enganche del carril las pegaba al borde) y títulos en peso medio. */
+.student-app[data-capa='nueva'] .chips-tienda { margin: -14px -16px 0; padding: 0 12px 10px; gap: 6px; background: var(--card); }
+.student-app[data-capa='nueva'] .chips-tienda button { min-height: 32px; padding: 0 17px; font-size: 13px; font-weight: 500; }
+.student-app[data-capa='nueva'] .chips-tienda button[aria-pressed='true'] { min-width: 84px; font-weight: 500; }
+.student-app[data-capa='nueva'] .carrusel-tienda { scroll-padding-inline: 16px; }
+.student-app[data-capa='nueva'] .titulo-familia { font-size: 18px; font-weight: 500; }
+.student-app[data-capa='nueva'] .tarjeta-bono { border-radius: 16px; }
+.student-app[data-capa='nueva'] .tarjeta-bono h3 { font-size: 18px; }
+.student-app[data-capa='nueva'] .tarjeta-bono .boton-comprar { min-height: 40px; height: 40px; font-weight: 500; }
+
+/* Hoja «i», sobre la captura: logo de 61 pt, nombre y cifras a un lado, y filas con su icono en un cuadrado lila. */
+.student-app[data-capa='nueva'] .info-estudio__quien > :first-child { width: 61px !important; height: 61px !important; max-width: 61px !important; }
+.student-app[data-capa='nueva'] .info-estudio__quien .info-estudio__nombre { font-size: 19px; font-weight: 500; }
+.student-app .info-estudio__cifras span { font-size: 14px; color: var(--foreground); }
+.student-app .info-estudio__cifras svg { color: var(--accent); }
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio__lista .fila-toque { min-height: 47px; gap: 14px; padding: 0 16px 0 14px; font-size: 16px; }
+.student-app .info-estudio__lista .fila-toque > svg:first-child { box-sizing: content-box; width: 17px; height: 17px; padding: 5px; border-radius: 8px; background: var(--accent-soft); color: var(--accent); flex: none; }
+.student-app .info-estudio__lista .fila-toque > svg:last-child { color: var(--muted-foreground); flex: none; }
+
+.student-app[data-capa='nueva'] .chips-tienda { padding-top: 5px; }
+.student-app[data-capa='nueva'] .info-estudio { padding-top: 0; }
+.student-app .info-estudio > .info-estudio__quien { margin-top: -10px; padding-top: 0; }

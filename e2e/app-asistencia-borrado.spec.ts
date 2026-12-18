@@ -23,7 +23,8 @@ test.use({ viewport: { width: 402, height: 874 } });
 
 test('Asistencia → «Borrar mi cuenta» de Cuenta, hasta la confirmación', async ({ page }) => {
   const envios = await preparar(page);
-  await page.getByText('¿Cómo borro mi cuenta de Tentare?').click({ timeout: 60_000 });
+  // Las respuestas vienen abiertas, como en la referencia.
+  await expect(page.getByText('¿Cómo borro mi cuenta de Tentare?')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('link', { name: 'Ir a «Borrar mi cuenta»' }).click();
   await expect(page).toHaveURL(/\/app\/cuenta\/borrar$/, { timeout: 60_000 });
   await expect(page.getByLabel(/para confirmar/)).toBeInViewport({ timeout: 60_000 });
@@ -34,7 +35,8 @@ test('Asistencia → «Borrar mi cuenta» de Cuenta, hasta la confirmación', as
 
 test('Asistencia → solicitud al estudio, hasta la confirmación', async ({ page }) => {
   const envios = await preparar(page);
-  await page.getByText('¿Cómo pido a mi estudio que borre mis datos?').click({ timeout: 60_000 });
+  // Las respuestas vienen abiertas, como en la referencia.
+  await expect(page.getByText('¿Cómo pido a mi estudio que borre mis datos?')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('link', { name: 'Privacidad y datos en Tentare' }).click({ timeout: 60_000 });
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/perfil/privacidad$`), { timeout: 60_000 });
   await page.getByRole('button', { name: 'Solicitar la eliminación de mis datos', exact: true }).click({ timeout: 60_000 });

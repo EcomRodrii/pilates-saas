@@ -1,5 +1,6 @@
 'use client';
 
+import { MessageCircle, UserPlus } from 'lucide-react';
 import { BuscadorEstudio } from './BuscadorEstudio';
 import { QrEnCabecera } from './QrEnCabecera';
 import { getBonos, getReservas } from '@/lib/student/datos';
@@ -60,7 +61,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         </div>
       </div>
       <div className="cabecera-estudio__acciones">
-        <Link href={href('/mensajes')} className="tap boton-gris"><Icono nombre="comentario" tamano={18} />Mensaje</Link>
+        <Link href={href('/mensajes')} className="tap boton-gris"><MessageCircle size={18} strokeWidth={1.7} aria-hidden />Mensaje</Link>
         {estudio.qrAcceso && socia && <QrEnCabecera nombre={socia.nombre} email={socia.email} />}
       </div>
       <Suspense fallback={null}>
@@ -81,12 +82,14 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         </div>
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
         <div className="info-estudio__lista">
-        {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={21} grosor={1.5} /><span>{p.label}</span></Link>)}
-        <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={21} /><span>Tu cuenta</span></Link>
+        <Link href={href('/mensajes')} onClick={cerrar} className="fila-toque"><MessageCircle size={18} strokeWidth={1.6} aria-hidden /><span>Mensaje</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
+        {socia && <Link href={href('/amigas')} onClick={cerrar} className="fila-toque"><UserPlus size={18} strokeWidth={1.6} aria-hidden /><span>Tus amigas</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
+        {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={18} grosor={1.5} /><span>{p.label}</span><Icono nombre="chevron-derecha" tamano={18} /></Link>)}
+        <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={18} /><span>Tu cuenta</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
-        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={21} /><span>Mi plan</span></Link>}
-        <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={21} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}</Link>
-        {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={21} /><span>Tu QR de acceso</span></Link>}
+        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mi plan</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
+        <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={18} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}<Icono nombre="chevron-derecha" tamano={18} /></Link>
+        {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={18} /><span>Tu QR de acceso</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
       </div>

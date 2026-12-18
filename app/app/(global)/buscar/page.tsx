@@ -144,7 +144,7 @@ export default function Buscar() {
   // La misma lista mientras no cambien los datos: el mapa se monta una vez.
   const mapa = useMemo(() => (Array.isArray(estudios) ? estudios : []), [estudios]);
   return (
-    <Marco titulo={eligiendo ? 'Estudios cerca de ti' : 'Buscar'} activa="inicio" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
+    <Marco titulo={eligiendo ? 'Estudios cerca de ti' : 'Buscar'} activa="buscar" estado={estado} reintentar={() => { setEstudios(null); void cargar(); }}>
       {eligiendo && !preguntado && (
         <div className="gl-ubicacion" role="group" aria-label="Estudios cerca de ti">
           <div className="gl-ubicacion__mapa" aria-hidden>

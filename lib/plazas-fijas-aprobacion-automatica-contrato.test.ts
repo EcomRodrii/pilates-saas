@@ -20,6 +20,8 @@ const entre = (desde: string, hasta: string) => {
 const RESOLVER = entre('export async function resolverPeticionPlazaFija', '// ─── Citas 1:1 auto-reservables');
 const AUTO = entre('async function aprobarPeticionAutomaticamente', 'export async function solicitarPlazaFijaAlumna');
 const SOLICITAR = entre('export async function solicitarPlazaFijaAlumna', 'export async function solicitarPausaPlazaFijaAlumna');
+// Las reglas viven en UNA función que comparten la aprobación real y la vista previa de la app.
+const REGLAS = entre('export async function motivoNoAprobacionAutomatica', 'async function aprobarPeticionAutomaticamente');
 const LEER_AJUSTE = entre('async function aprobacionPlazaFija', 'async function aprobarPeticionAutomaticamente');
 
 test('⚠️ lo automático aprueba POR LA MISMA PUERTA que el estudio: llama a `resolverPeticionPlazaFija`, no la copia', () => {
@@ -70,11 +72,12 @@ test('lo automático se queda sin aprobar (pendiente para el estudio) si una reg
 });
 
 test('las reglas que se miran antes de escribir son las del estudio: reservas con aprobación, impago y límite semanal', () => {
-  assert.match(AUTO, /heredaOverride\(reglasTipo\.requiereAprobacion, pol\.requiereAprobacion\)/);
-  assert.match(AUTO, /'socio_tiene_impago'/);
+  assert.match(AUTO, /if \(await motivoNoAprobacionAutomatica\(admin, p\)\) return null;/);
+  assert.match(REGLAS, /heredaOverride\(reglasTipo\.requiereAprobacion, pol\.requiereAprobacion\)/);
+  assert.match(REGLAS, /'socio_tiene_impago'/);
   // Sin poder comprobar el impago, no se aprueba solo.
-  assert.match(AUTO, /impagoBloqueante = errImpago \? true : impago === true/);
-  assert.match(AUTO, /superaLimite: p\.superaLimite/);
+  assert.match(REGLAS, /impagoBloqueante = errImpago \? true : impago === true/);
+  assert.match(REGLAS, /superaLimite: p\.superaLimite/);
   assert.match(SOLICITAR, /superaLimite: !!v\.exceso/);
 });
 

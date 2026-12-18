@@ -89,7 +89,7 @@ export function AlineacionAlumnasActuales() {
   if (!soloPropietaria) {
     return (
       <p className="mt-4 text-sm text-muted-foreground text-pretty">
-        Cómo se alinean al día 1 los clientes que ya tienes lo cambia la propietaria. Ahora: {modoActivo === 'PROPORCIONAL' ? 'parte proporcional en la renovación' : 'cuota entera en la renovación'}.
+        Cómo se alinean al día 1 los clientes que ya tienes lo cambia la cuenta titular. Ahora: {modoActivo === 'PROPORCIONAL' ? 'parte proporcional en la renovación' : 'cuota entera en la renovación'}.
       </p>
     );
   }

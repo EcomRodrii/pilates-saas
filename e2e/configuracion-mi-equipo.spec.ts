@@ -60,7 +60,7 @@ async function abrir(page: Page, ruta: string, opts: {
 
 // El id va en el enlace de la fila, o en la fila si lleva su acción (la app).
 const valor = (page: Page, id: string) => page.locator(`[id="${id}"] [data-resumen]`);
-const crearClases = (page: Page) => page.getByRole('switch', { name: 'Las instructoras crean sus clases' });
+const crearClases = (page: Page) => page.getByRole('switch', { name: 'Los profesionales crean sus clases' });
 const copiar = (page: Page) => page.getByRole('button', { name: 'Copiar el enlace de la app de tus instructoras' });
 const barra = (page: Page) => page.getByRole('region', { name: 'Cambios sin guardar' });
 const desborde = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -149,7 +149,7 @@ test.describe('Lo que se lee de otras pantallas', () => {
     // La respuesta ya ha llegado y no ha cambiado nada.
     await page.waitForTimeout(500);
     await expect(valor(page, 'fila-liquidaciones')).toHaveAttribute('data-resumen', 'descripcion');
-    await expect(valor(page, 'fila-liquidaciones')).toHaveText('Lo que cobra cada instructora y lo que le debes cada mes');
+    await expect(valor(page, 'fila-liquidaciones')).toHaveText('Lo que cobra cada profesional y lo que le debes cada mes');
   });
 
   // Founding Studio incluye el modo autónomo desde el 15-oct-2026 (todo menos varias
