@@ -281,7 +281,10 @@ function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
     (async () => {
       try {
         const res = await fetch(`/api/planes/disponibilidad?planId=${encodeURIComponent(planId)}`, { headers: await authHeader() });
-        if (res.ok && vivo) setD(await res.json());
+        if (!res.ok || !vivo) return;
+        const j = await res.json();
+        // Solo se pinta una respuesta con la forma esperada (un `{}` o un error no debe romper el diálogo).
+        if (j && Array.isArray(j.espera) && Array.isArray(j.periodos) && j.capacidad) setD(j as DisponibilidadPanel);
       } catch { /* sin cifras: los campos se pueden editar igual */ }
     })();
     return () => { vivo = false; };
