@@ -496,9 +496,9 @@ export interface RowPlanesTarifa {
   reparto_sesiones: any | null;
   // migr 20261217100000.
   max_altas_activas: number | null;
-  // migr 20261218100000.
+  // migr 20261218130000.
   baja_preaviso_dias: number | null;
-  // migr 20261218100000.
+  // migr 20261218130000.
   controla_capacidad: boolean | null;
 }
 
@@ -1258,9 +1258,9 @@ export interface RowSuscripciones {
   cuota_ventana_desde: string | null;
   // migr 20261217010000.
   cuota_ventana_hasta: string | null;
-  // migr 20261218100000.
+  // migr 20261218130000.
   baja_efectiva_en: string | null;
-  // migr 20261218100000.
+  // migr 20261218130000.
   baja_solicitada_en: string | null;
 }
 
@@ -4932,9 +4932,9 @@ export interface RowTarifaAltasPlazas {
   intento: number;
   created_at: string;
   updated_at: string;
-  // migr 20261218100000.
+  // migr 20261218130000.
   periodo_desde: string | null;
-  // migr 20261218100000.
+  // migr 20261218130000.
   periodo_hasta: string | null;
 }
 

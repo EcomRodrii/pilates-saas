@@ -7,7 +7,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 
 export const dynamic = 'force-dynamic';
 
-// Baja de una cuota con PREAVISO (migr 20261218100000). Tres acciones sobre la misma cuenta, que hace la base:
+// Baja de una cuota con PREAVISO (migr 20261218130000). Tres acciones sobre la misma cuenta, que hace la base:
 //   · previsualizar: dice si entra en plazo, la fecha efectiva y el último cobro previsto. No escribe nada.
 //   · confirmar: fija la baja con el mismo cálculo. Idempotente: repetirla no mueve la fecha.
 //   · revocar: quita la baja (vuelve a renovar).

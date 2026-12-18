@@ -147,7 +147,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   tarifa_espera: {
     accion: 'CONSERVAR',
     detalle: 'Solo el id de la ficha, la tarifa, el estado y fechas (sin nombre ni contacto). Una ficha de baja o anonimizada no recibe ofertas, y el barrido borra las filas cerradas a los 90 días.',
-    documentadaEn: '20261218100000_mensualidades_espera_capacidad_preaviso.sql',
+    documentadaEn: '20261218130000_mensualidades_espera_capacidad_preaviso.sql',
   },
   invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 

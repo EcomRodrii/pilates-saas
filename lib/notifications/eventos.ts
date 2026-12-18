@@ -25,7 +25,7 @@ export const EVENTOS = {
   // RESERVA_CONFIRMADA (emitirReserva) y la caducidad de la oferta reutiliza
   // RESERVA_CANCELADA (emitirReservaCancelada, motivo 'oferta_caducada').
   RESERVA_OFERTA_LISTA_ESPERA: 'reserva.oferta_lista_espera',
-  // Lista de espera de una MENSUALIDAD (migr 20261218100000): se ha liberado una plaza de la cuota y hay un plazo para comprarla.
+  // Lista de espera de una MENSUALIDAD (migr 20261218130000): se ha liberado una plaza de la cuota y hay un plazo para comprarla.
   CUOTA_ESPERA_PLAZA: 'cuota.espera_plaza',
   // Fase 8 "Booking Experience Engine" (CRO): la visitante ya identificada
   // dejó algo a medias en el widget (cerró el modal de reserva ya iniciado, o

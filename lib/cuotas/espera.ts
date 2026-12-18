@@ -1,4 +1,4 @@
-// Lista de espera de una MENSUALIDAD (migr 20261218100000). La base decide quién, cuándo y si cabe; esto solo envuelve
+// Lista de espera de una MENSUALIDAD (migr 20261218130000). La base decide quién, cuándo y si cabe; esto solo envuelve
 // las RPC y manda el aviso por el motor de notificaciones de siempre (envío simulado de serie: ver `CUOTA_ESPERA_PLAZA`).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { EVENTOS } from '../notifications/eventos.ts';

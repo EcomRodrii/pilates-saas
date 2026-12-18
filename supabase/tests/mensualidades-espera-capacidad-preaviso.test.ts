@@ -1,4 +1,4 @@
-// ROOM 58 · baja con preaviso, lista de espera de la cuota y capacidad compartida (migr 20261218100000).
+// ROOM 58 · baja con preaviso, lista de espera de la cuota y capacidad compartida (migr 20261218130000).
 // Todo con datos ficticios y contra el Postgres LOCAL de CI. Las fechas del preaviso se pasan explícitas (`p_hoy`): el
 // cómputo no depende del reloj; la zona del estudio es la de `hoy_estudio()` (Europe/Madrid), que es quien la pone por defecto.
 import { test } from 'node:test';
