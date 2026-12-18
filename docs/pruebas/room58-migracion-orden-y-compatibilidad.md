@@ -123,3 +123,15 @@ select version, name from supabase_migrations.schema_migrations where name = 'me
   (`def-B-*.sql`).
 - Para cerrarla hace falta que Marcos autorice leer `pg_get_functiondef` de esas tres funciones en producción (catálogo,
   sin datos de clientes) y compararlas con `def-B-*.sql`.
+
+### Deriva de las 3 funciones: causa acotada (lectura autorizada por Marcos, solo catálogo)
+
+Se leyó `pg_get_functiondef` de `fin_periodo_de_cuota`, `materializar_plazas_fijas` y `reservas_plaza_fija_sin_cuota` en
+producción y se comparó con la base desechable (definiciones impresas en el log de la prueba B de `593bb0a8b`).
+Resultado: **idénticas una vez quitados los comentarios `--` y los espacios**; producción no conserva los comentarios que sí
+trae el fichero del repo (y `reservas_plaza_fija_sin_cuota` tiene un salto de línea distinto). Es decir, la deriva es de
+texto, no de comportamiento.
+
+No determinado: por qué producción perdió los comentarios (por ejemplo, aplicada con el SQL sin ellos). No afecta a ROOM 58.
+El paso del workflow sigue comparando esas tres aparte, sin bloquear, porque la comparación exacta seguirá mostrando la
+diferencia de texto.
