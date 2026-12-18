@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
-import { confirmacionActiva, proveedorResend } from '@/lib/dpa/confirmacion';
+import { confirmacionActiva, proveedorDeConfirmacion } from '@/lib/dpa/confirmacion';
 import { reintentarConfirmacion } from '@/lib/dpa/confirmacion-servidor';
 
 // Reintento de la confirmación por correo de la aceptación del acuerdo, cuando el envío falló tras guardar la aceptación
@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   let r;
   try {
     r = await reintentarConfirmacion(admin, {
-      studioId: sesion.studioId, activa: confirmacionActiva(process.env), proveedor: proveedorResend(process.env),
+      studioId: sesion.studioId, activa: confirmacionActiva(process.env), proveedor: proveedorDeConfirmacion(process.env),
       urlPanel: `${base.replace(/\/$/, '')}/configuracion/proteccion-datos`,
     });
   } catch (e) { return errorInterno('estudio/dpa:reintento', e, 'No se ha podido reintentar la confirmación.'); }

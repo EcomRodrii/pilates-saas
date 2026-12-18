@@ -81,6 +81,23 @@ export function proveedorSimulado(opts: { fallarLasPrimeras?: number } = {}) {
   } satisfies ProveedorCorreo & { enviados: MensajeCorreo[]; llamadas: number };
 }
 
+/**
+ * Proveedor de la confirmación. SOLO en un proceso que NO es de producción (NODE_ENV distinto de «production» y sin
+ * VERCEL_ENV) y con DPA_CONFIRMACION_PROVEEDOR=simulado se usa el simulado (en memoria, no envía nada); en producción
+ * y en previews de Vercel esa variable se IGNORA y siempre es Resend. DPA_CONFIRMACION_SIMULADO_FALLOS=n hace fallar
+ * las n primeras llamadas (para ensayar el reintento). No hay ruta, cabecera ni parámetro que lo active.
+ */
+let simuladoDeProceso: ReturnType<typeof proveedorSimulado> | null = null;
+export function proveedorDeConfirmacion(env: Record<string, string | undefined>): ProveedorCorreo {
+  const entornoDeEnsayo = env.NODE_ENV !== 'production' && !env.VERCEL_ENV;
+  if (entornoDeEnsayo && env.DPA_CONFIRMACION_PROVEEDOR === 'simulado') {
+    const n = Number.parseInt(env.DPA_CONFIRMACION_SIMULADO_FALLOS ?? '0', 10);
+    simuladoDeProceso ??= proveedorSimulado({ fallarLasPrimeras: Number.isFinite(n) && n > 0 ? Math.min(n, 5) : 0 });
+    return simuladoDeProceso;
+  }
+  return proveedorResend(env);
+}
+
 /** Resend de verdad. Solo se construye si el envío está activado; sin clave o a un dominio reservado, no envía. */
 export function proveedorResend(env: Record<string, string | undefined>): ProveedorCorreo {
   return {

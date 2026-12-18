@@ -4,7 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { evidenciaDePeticion } from '@/lib/db/aceptacion-contrato-admin';
-import { confirmacionActiva, proveedorResend } from '@/lib/dpa/confirmacion';
+import { confirmacionActiva, proveedorDeConfirmacion } from '@/lib/dpa/confirmacion';
 import { confirmarAceptacion } from '@/lib/dpa/confirmacion-servidor';
 import { DECLARACION_REPRESENTACION, esVersionVigente, firmanteValido, identidadEstudio } from '@/lib/dpa/reglas';
 
@@ -43,6 +43,8 @@ export async function GET(req: NextRequest) {
   const c = a.data ? await g.admin.from('dpa_confirmaciones').select('estado, enviada_en').eq('aceptacion_id', (a.data as { id: string }).id).maybeSingle() : null;
   return NextResponse.json({
     confirmacion: c?.data ?? null,
+    // Para que la pantalla ofrezca «Reintentar confirmación» solo si el envío está habilitado.
+    envioConfirmacionHabilitado: confirmacionActiva(process.env),
     // Sin versión publicada: `vigente` es null y la pantalla dice que está pendiente. No se enseña ningún texto.
     vigente: v.data ?? null,
     aceptacion: a.data ?? null,
@@ -103,7 +105,7 @@ export async function POST(req: NextRequest) {
   // (DPA_CONFIRMACION_CORREO=activa). Si falla, no deshace nada; queda PENDIENTE/FALLIDA y consta en `confirmacion`.
   const base = process.env.NEXT_PUBLIC_APP_URL ?? new URL(req.url).origin;
   const conf = await confirmarAceptacion(g.admin, {
-    aceptacionId: id, activa: confirmacionActiva(process.env), proveedor: proveedorResend(process.env),
+    aceptacionId: id, activa: confirmacionActiva(process.env), proveedor: proveedorDeConfirmacion(process.env),
     urlPanel: `${base.replace(/\/$/, '')}/configuracion/proteccion-datos`,
   }).catch(() => null);
   return NextResponse.json({ aceptacion: lee.data, confirmacion: conf?.estado ?? 'PENDIENTE' }, { status: 201 });

@@ -67,3 +67,34 @@ test('contrato: solo lee tablas dpa_*, no toca mandatos ni socias, y la ruta lo 
   assert.match(ruta, /confirmarAceptacion\([\s\S]*?\}\)\.catch\(\(\) => null\)/, 'un fallo del correo no deshace la aceptación');
   assert.match(ruta, /activa: confirmacionActiva\(process\.env\)/);
 });
+
+import { proveedorDeConfirmacion } from './confirmacion.ts';
+test('el proveedor simulado SOLO existe fuera de producción; en producción y previews la variable se ignora', async () => {
+  const pedido = { DPA_CONFIRMACION_PROVEEDOR: 'simulado', DPA_CONFIRMACION_SIMULADO_FALLOS: '1' };
+  assert.equal(proveedorDeConfirmacion({ ...pedido, NODE_ENV: 'production' }).nombre, 'resend');
+  assert.equal(proveedorDeConfirmacion({ ...pedido, NODE_ENV: 'development', VERCEL_ENV: 'preview' }).nombre, 'resend');
+  assert.equal(proveedorDeConfirmacion({ ...pedido, NODE_ENV: 'development', VERCEL_ENV: 'production' }).nombre, 'resend');
+  assert.equal(proveedorDeConfirmacion({ NODE_ENV: 'development' }).nombre, 'resend', 'sin la variable, Resend');
+  assert.equal(proveedorDeConfirmacion({ ...pedido, NODE_ENV: 'development' }).nombre, 'simulado');
+  // y aun así, sin clave Resend no sale nada
+  const r = await proveedorDeConfirmacion({ NODE_ENV: 'production' }).enviar({ to: 'a@b.es', subject: 's', html: 'h', text: 't', idempotencyKey: 'k' });
+  assert.equal(r.ok, false);
+});
+
+test('ningún código fuera de las dos rutas del acuerdo lee la variable del proveedor simulado, y nada la toma de la petición', async () => {
+  const { readdirSync, readFileSync: leer, statSync } = await import('node:fs');
+  const raiz = new URL('../../', import.meta.url).pathname;
+  const hallados: string[] = [];
+  const recorre = (d: string) => {
+    for (const n of readdirSync(d)) {
+      if (['node_modules', '.next', '.git', 'supabase', 'e2e', 'scripts', 'docs'].includes(n)) continue;
+      const f = `${d}/${n}`; const st = statSync(f);
+      if (st.isDirectory()) recorre(f);
+      else if (/\.(ts|tsx)$/.test(n) && !n.endsWith('.test.ts') && /DPA_CONFIRMACION_PROVEEDOR/.test(leer(f, 'utf8'))) hallados.push(f.slice(raiz.length));
+    }
+  };
+  recorre(raiz.replace(/\/$/, ''));
+  assert.deepEqual(hallados, ['lib/dpa/confirmacion.ts']);
+  const f = leer(new URL('./confirmacion.ts', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.doesNotMatch(f, /headers|searchParams|req\./, 'el selector solo mira el entorno del proceso');
+});

@@ -20,6 +20,7 @@ type Dpa = {
   aceptacion: { id: string; firmante_nombre: string; firmante_cargo: string; aceptada_en: string; version_hash: string } | null;
   aceptadaLaVigente: boolean;
   confirmacion?: { estado: string; enviada_en: string | null } | null;
+  envioConfirmacionHabilitado?: boolean;
   datosDelEstudioFaltan: string[];
 };
 
@@ -42,6 +43,7 @@ export default function ProteccionDatosPage() {
   const [leido, setLeido] = useState(false);
   const [declara, setDeclara] = useState(false);
   const [aceptando, setAceptando] = useState(false);
+  const [reintentando, setReintentando] = useState(false);
 
   const cargar = useCallback(async () => {
     try {
@@ -85,6 +87,18 @@ export default function ProteccionDatosPage() {
       else await cargar();
     } catch { setError('No se ha podido registrar la aceptación.'); }
     setAceptando(false);
+  }
+
+  // Reintenta SOLO la confirmación por correo (no vuelve a firmar). Exige el mismo segundo factor que la aceptación.
+  async function reintentar() {
+    setReintentando(true); setError(null);
+    try {
+      const res = await fetch('/api/estudio/dpa/confirmacion', { method: 'POST', headers: await authHeader() });
+      const cuerpo = await res.json().catch(() => null) as { error?: string } | null;
+      if (!res.ok) setError(cuerpo?.error ?? 'No se ha podido reintentar la confirmación.');
+      await cargar();
+    } catch { setError('No se ha podido reintentar la confirmación.'); }
+    setReintentando(false);
   }
 
   async function descargar() {
@@ -155,6 +169,11 @@ export default function ProteccionDatosPage() {
                 : dpa.confirmacion?.estado === 'FALLIDA' ? 'La confirmación por correo no se ha podido enviar todavía; el justificante se puede descargar igualmente.'
                 : dpa.confirmacion?.estado === 'OMITIDA' ? 'No se envió confirmación por correo (la cuenta no tiene un correo verificado). El justificante se puede descargar.'
                 : 'La confirmación por correo está pendiente de envío. El justificante se puede descargar ahora.'}
+              {dpa.confirmacion?.estado === 'FALLIDA' && dpa.envioConfirmacionHabilitado === true && (
+                <Button type="button" variant="outline" className="ml-2" disabled={reintentando} onClick={() => void reintentar()} data-testid="reintentar-confirmacion-dpa">
+                  {reintentando ? 'Reintentando…' : 'Reintentar confirmación'}
+                </Button>
+              )}
             </p>
           )}
           {dpa.vigente && !dpa.aceptadaLaVigente && (
