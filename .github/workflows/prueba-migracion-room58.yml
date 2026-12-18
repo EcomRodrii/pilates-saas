@@ -144,6 +144,9 @@ jobs:
             eval "$(supabase status -o env)"
             psql "$DB_URL" -Atc "select pg_get_functiondef(p.oid) from pg_proc p where p.pronamespace='public'::regnamespace and p.proname='$f'" > "def-B-$f.sql"
           done
+          for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
+            echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
+          done
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
