@@ -1,9 +1,9 @@
 // Lee lo que Tentare ya tiene para comparar con un export de grupos de Momence (`simularMigracionGrupos`). SOLO LEE.
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { hoyEnEstudio } from '@/lib/utils';
-import { horaInicioLocalDe, HORIZONTE_MATERIALIZAR_DIAS } from '@/lib/plazas-fijas-slot';
-import type { EstadoTentare } from '@/lib/migracion/plazas-fijas-simulacion';
+import { hoyEnEstudio } from '../utils.ts';
+import { horaInicioLocalDe, HORIZONTE_MATERIALIZAR_DIAS } from '../plazas-fijas-slot.ts';
+import type { EstadoTentare } from '../migracion/plazas-fijas-simulacion.ts';
 
 const norm = (t: string | null | undefined) => (t ?? '').trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ');
 
@@ -25,12 +25,19 @@ export async function leerEstadoTentareParaMigracion(admin: SupabaseClient, stud
   const ids = (sesiones.data ?? []).map((s) => s.id as string);
   const reservas = ids.length
     ? await admin.from('reservas').select('socio_id, sesion_id, estado').eq('studio_id', studioId).in('sesion_id', ids.slice(0, 5000)).in('estado', ['CONFIRMADA', 'ASISTIDA'])
-    : { data: [] as Array<Record<string, unknown>> };
+    : { data: [] as Array<Record<string, unknown>>, error: null };
+  // Un fallo aquí no es «no hay reservas»: el aforo de esas clases queda sin verificar.
+  const ocupacionNoVerificable = !!reservas.error;
   const ocupadas = new Map<string, number>();
   for (const r of reservas.data ?? []) ocupadas.set(r.sesion_id as string, (ocupadas.get(r.sesion_id as string) ?? 0) + 1);
   const cierres = new Map<string, boolean>();
   const fechas = [...new Set((sesiones.data ?? []).map((s) => hoyEnEstudio(new Date(s.inicio as string))))];
-  await Promise.all(fechas.map(async (f) => { const { data } = await admin.rpc('fecha_en_cierre', { p_studio_id: studioId, p_fecha: f }); cierres.set(f, data === true); }));
+  // Ni un fallo es «día abierto»: la fecha queda sin verificar.
+  const sinCierre = new Set<string>();
+  await Promise.all(fechas.map(async (f) => {
+    const { data, error } = await admin.rpc('fecha_en_cierre', { p_studio_id: studioId, p_fecha: f });
+    if (error) sinCierre.add(f); else cierres.set(f, data === true);
+  }));
 
   const planPorId = new Map((planes.data ?? []).map((p) => [p.id as string, p]));
   const tarifas: EstadoTentare['tarifas'] = {};
@@ -57,6 +64,7 @@ export async function leerEstadoTentareParaMigracion(admin: SupabaseClient, stud
         cancelada: !!s.cancelada, diaCerrado: cierres.get(fecha) === true,
         plazasLibres: Math.max(0, ((s.aforo_maximo as number | null) ?? 0) - (ocupadas.get(s.id as string) ?? 0)),
         tipoClaseId: (s.tipo_clase_id as string | null) ?? null,
+        ocupacionNoVerificable, cierreNoVerificable: sinCierre.has(fecha),
       };
     }),
     plazasExistentes: (plazas.data ?? []).map((p) => ({ socioId: p.socio_id as string, salaId: p.sala_id as string, diaSemana: p.dia_semana as number, hora: p.hora_inicio as string })),

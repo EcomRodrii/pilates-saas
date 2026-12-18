@@ -46,7 +46,9 @@ export interface EstadoTentare {
   /** Cuota vigente de cada cliente (id de tarifa, saldo y fin), para comparar saldos y renovaciones. */
   cuotas: Record<string, { tarifaId: string; sesionesRestantes: number | null; fechaFin: string | null }>;
   /** Clases futuras de Tentare, con lo que hace falta para planificar cada fecha. */
-  sesiones: Array<{ id: string; salaId: string; fecha: string; hora: string; cancelada: boolean; diaCerrado: boolean; plazasLibres: number; tipoClaseId: string | null }>;
+  sesiones: Array<{ id: string; salaId: string; fecha: string; hora: string; cancelada: boolean; diaCerrado: boolean; plazasLibres: number; tipoClaseId: string | null;
+    /** La lectura falló: no se sabe si queda sitio / si el día está cerrado. Esa fecha no se da por reservable. */
+    ocupacionNoVerificable?: boolean; cierreNoVerificable?: boolean }>;
   plazasExistentes: Array<{ socioId: string; salaId: string; diaSemana: number; hora: string }>;
   reservasExistentes: Array<{ socioId: string; sesionId: string }>;
   /** Tope explícito de clientes con clase fija por tipo de clase (`tipos_clase.max_plazas_fijas`). */
@@ -56,7 +58,8 @@ export interface EstadoTentare {
 export type MotivoRevision =
   | 'SIN_EMAIL' | 'CLIENTE_NO_EXISTE' | 'SIN_SALA' | 'SALA_NO_EXISTE' | 'SIN_CLASE_EN_TENTARE' | 'TARIFA_SIN_EQUIVALENTE'
   | 'TARIFA_NO_COMPATIBLE' | 'TARIFA_REPARTIDA' | 'SIN_CUPO_FIJO' | 'SALDO_NO_VERIFICABLE' | 'SALDO_DISTINTO'
-  | 'RENOVACION_NO_VERIFICABLE' | 'RENOVACION_DISTINTA' | 'SIN_CUOTA_EN_TENTARE' | 'FECHA_DISTINTA';
+  | 'RENOVACION_NO_VERIFICABLE' | 'RENOVACION_DISTINTA' | 'SIN_CUOTA_EN_TENTARE' | 'FECHA_DISTINTA'
+  | 'OCUPACION_NO_VERIFICABLE' | 'CIERRE_NO_VERIFICABLE';
 
 export interface FilaSimulada {
   /** Clave estable: la misma persona en el mismo grupo da siempre la misma. */
@@ -135,7 +138,8 @@ export function simularMigracionGrupos(grupos: GrupoMomence[], t: EstadoTentare)
       const reservadas = new Set(t.reservasExistentes.filter((r) => r.socioId === socioId).map((r) => r.sesionId));
       const hechos: FechaCandidata[] = sesiones.map((s) => ({
         sesionId: s.id, fecha: s.fecha, cancelada: s.cancelada, diaCerrado: s.diaCerrado, dentroDePlazo: false, enPausa: false,
-        reserva: reservadas.has(s.id) ? 'CONFIRMADA' : null, canceladaPorElla: false, conflictoHorario: false, plazasLibres: s.plazasLibres,
+        // Lo que no se pudo leer se planifica como si contara contra la cuota (así no «sobra» sitio para otra fecha) y abajo se retira.
+        reserva: reservadas.has(s.id) ? 'CONFIRMADA' : null, canceladaPorElla: false, conflictoHorario: false, plazasLibres: s.ocupacionNoVerificable || s.cierreNoVerificable ? Math.max(1, s.plazasLibres) : s.plazasLibres,
       }));
       // Lo que ya tiene reservado ese mes (en cualquier clase) cuenta contra el máximo de su cuota, como en el motor.
       const usadasPorMes: Record<string, number> = {};
@@ -144,11 +148,17 @@ export function simularMigracionGrupos(grupos: GrupoMomence[], t: EstadoTentare)
         if (ses && !ses.cancelada) usadasPorMes[ses.fecha.slice(0, 7)] = (usadasPorMes[ses.fecha.slice(0, 7)] ?? 0) + 1;
       }
       const plan = planificarClaseFija({ fechas: hechos, cuota: plaza === 'NO_SE_CREA' ? null : cuota, usadasPorMes, aprobacion: 'INMEDIATA' });
-      const fechas = plan.fechas.map((f) => ({
-        fecha: f.fecha,
-        tentare: (f.motivo === 'YA_RESERVADA' ? 'YA_RESERVADA' : f.estado === 'CONFIRMADA' ? 'RESERVARIA' : 'SIN_PLAZA') as 'RESERVARIA' | 'YA_RESERVADA' | 'SIN_PLAZA',
-        motivo: f.texto,
-      }));
+      const fechas = plan.fechas.map((f) => {
+        const s = sesiones.find((x) => x.id === f.sesionId);
+        if (s?.ocupacionNoVerificable) revision.push('OCUPACION_NO_VERIFICABLE');
+        if (s?.cierreNoVerificable) revision.push('CIERRE_NO_VERIFICABLE');
+        const pendiente = f.motivo !== 'YA_RESERVADA' && !!(s?.ocupacionNoVerificable || s?.cierreNoVerificable);
+        return {
+          fecha: f.fecha,
+          tentare: (pendiente ? 'SIN_PLAZA' : f.motivo === 'YA_RESERVADA' ? 'YA_RESERVADA' : f.estado === 'CONFIRMADA' ? 'RESERVARIA' : 'SIN_PLAZA') as 'RESERVARIA' | 'YA_RESERVADA' | 'SIN_PLAZA',
+          motivo: pendiente ? 'Pendiente de revisión: no se ha podido comprobar el aforo o los cierres.' : f.texto,
+        };
+      });
       // Lo que Momence tiene reservado y Tentare no reservaría (o al revés) se enseña: es lo que hay que mirar a mano.
       const tentareReserva = new Set(fechas.filter((f) => f.tentare !== 'SIN_PLAZA').map((f) => f.fecha));
       const momence = new Set(m.fechasReservadas);
