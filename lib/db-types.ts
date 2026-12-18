@@ -1240,6 +1240,8 @@ export interface RowStudios {
   politica_salud_desactivada: boolean | null;
   // migr 20261218120000.
   politica_ia_desactivada: boolean | null;
+  // migr 20261218120000.
+  politica_exigir_evidencia_mandato: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -1935,6 +1937,10 @@ export interface RowMandatosSepa {
   registrado_por: string | null;
   // migr 20261218120100.
   registrado_en: string | null;
+  // migr 20261218120100.
+  datos_version: number | null;
+  // migr 20261218120100.
+  evidencia_datos_version: number | null;
 }
 
 export interface RowNotification {
@@ -4924,6 +4930,25 @@ export interface RowPaymentsDevoluciones {
   actualizado_en: string;
 }
 
+export interface RowMandatosSepaHistorial {
+  id: number;
+  mandato_id: string;
+  studio_id: string;
+  socio_id: string;
+  evento: string;
+  datos_version: number;
+  ref_mandato: string | null;
+  fecha_firma: string | null;
+  iban_ultimos4: string | null;
+  estado: string | null;
+  evidencia_tipo: string | null;
+  evidencia_referencia: string | null;
+  evidencia_datos_version: number | null;
+  registrado_por: string | null;
+  registrado_en: string | null;
+  en: string;
+}
+
 export interface RowDpaVersiones {
   hash: string;
   version: string;
@@ -6519,6 +6544,7 @@ export type StudiosInsert = {
   politica_bloquear_menores?: boolean | null | null;
   politica_salud_desactivada?: boolean | null | null;
   politica_ia_desactivada?: boolean | null | null;
+  politica_exigir_evidencia_mandato?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6714,6 +6740,7 @@ export type StudiosUpdate = {
   politica_bloquear_menores?: boolean | null | null;
   politica_salud_desactivada?: boolean | null | null;
   politica_ia_desactivada?: boolean | null | null;
+  politica_exigir_evidencia_mandato?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -7892,6 +7919,8 @@ export type MandatosSepaInsert = {
   evidencia_referencia?: string | null | null;
   registrado_por?: string | null | null;
   registrado_en?: string | null | null;
+  datos_version?: number | null | null;
+  evidencia_datos_version?: number | null | null;
 }
 
 export type MandatosSepaUpdate = {
@@ -7908,6 +7937,8 @@ export type MandatosSepaUpdate = {
   evidencia_referencia?: string | null | null;
   registrado_por?: string | null | null;
   registrado_en?: string | null | null;
+  datos_version?: number | null | null;
+  evidencia_datos_version?: number | null | null;
 }
 
 export type NotificationInsert = {
@@ -13622,6 +13653,44 @@ export type PaymentsDevolucionesUpdate = {
   actualizado_en?: string | null;
 }
 
+export type MandatosSepaHistorialInsert = {
+  id?: number | null;
+  mandato_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  evento?: string | null;
+  datos_version?: number | null;
+  ref_mandato?: string | null | null;
+  fecha_firma?: string | null | null;
+  iban_ultimos4?: string | null | null;
+  estado?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  evidencia_datos_version?: number | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  en?: string | null;
+}
+
+export type MandatosSepaHistorialUpdate = {
+  id?: number | null;
+  mandato_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  evento?: string | null;
+  datos_version?: number | null;
+  ref_mandato?: string | null | null;
+  fecha_firma?: string | null | null;
+  iban_ultimos4?: string | null | null;
+  estado?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  evidencia_datos_version?: number | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  en?: string | null;
+}
+
 export type DpaVersionesInsert = {
   hash?: string | null;
   version?: string | null;
@@ -15206,6 +15275,11 @@ export type Database = {
         Row: RowPaymentsDevoluciones;
         Insert: PaymentsDevolucionesInsert;
         Update: PaymentsDevolucionesUpdate;
+      };
+      mandatos_sepa_historial: {
+        Row: RowMandatosSepaHistorial;
+        Insert: MandatosSepaHistorialInsert;
+        Update: MandatosSepaHistorialUpdate;
       };
       dpa_versiones: {
         Row: RowDpaVersiones;

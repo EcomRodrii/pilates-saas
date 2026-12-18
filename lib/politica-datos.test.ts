@@ -23,7 +23,7 @@ test('opt-in: solo el estudio que lo activa bloquea, y solo con fecha de menor',
 
 test('cada ajuste es independiente y solo `true` activa', () => {
   assert.deepEqual(politicaDeFila({ politica_salud_desactivada: true, politica_ia_desactivada: 'true' }),
-    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false });
+    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false, exigirEvidenciaMandato: false });
 });
 
 test('si falla la lectura: IA y salud cerradas, las altas no se cortan', () => {
@@ -100,4 +100,26 @@ test('migraciones: versión única, sin chocar con #3135, y DPA con doble factor
   assert.match(dpa, /on public\.dpa_aceptaciones as restrictive/);
   assert.match(dpa, /current_rol\(\)\) = 'PROPIETARIO'/);
   assert.doesNotMatch(dpa, /using \(true\)/);
+});
+
+import { evidenciaVigente } from './billing/evidencia-mandato.ts';
+
+test('evidencia del mandato: vigente solo si está ligada a la versión actual de los datos', () => {
+  assert.equal(evidenciaVigente({ evidencia_tipo: 'PAPEL_FIRMADO_ARCHIVADO', datos_version: 1, evidencia_datos_version: 1 }), true);
+  assert.equal(evidenciaVigente({ evidencia_tipo: 'PAPEL_FIRMADO_ARCHIVADO', datos_version: 2, evidencia_datos_version: 1 }), false); // obsoleta
+  assert.equal(evidenciaVigente({ evidencia_tipo: null, datos_version: 1, evidencia_datos_version: null }), false);
+});
+
+test('SEPA: IBAN igual no se reescribe; la remesa se corta si el estudio exige evidencia', () => {
+  const r = leer('app/api/cobros/mandatos-sepa/route.ts');
+  assert.match(r, /const mismoIban = /);
+  assert.match(r, /if \(conservaIban \|\| mismoIban\)/);
+  assert.doesNotMatch(r, /onConflict/);            // sin upsert: el UPDATE pasa por el trigger de ligadura
+  const m = leer('app/api/cobros/mandatos-sepa/remesa/route.ts');
+  assert.match(m, /exigirEvidenciaMandato/);
+  assert.match(m, /MANDATOS_SIN_EVIDENCIA/);
+  assert.match(m, /status: 409/);
+  const mig = leer('supabase/migrations/20261218120100_mandatos_sepa_evidencia.sql');
+  assert.match(mig, /mandatos_sepa_ligar_evidencia/);
+  assert.match(mig, /mandatos_sepa_historial_inmutable/);
 });

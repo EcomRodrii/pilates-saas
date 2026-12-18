@@ -8,14 +8,16 @@ export interface PoliticaDatos {
   bloquearMenores: boolean;
   saludDesactivada: boolean;
   iaDesactivada: boolean;
+  /** Remesa SEPA: solo con evidencia VIGENTE del mandato firmado. */
+  exigirEvidenciaMandato: boolean;
 }
 
-export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false };
+export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false, exigirEvidenciaMandato: false };
 /** Si no se puede leer el ajuste: IA y salud se cierran (lo peor es un texto de serie); menores no corta altas. */
-export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true };
+export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: true };
 
 export const EDAD_MINIMA_ALTA = 18;
-export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada';
+export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato';
 
 export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientas.';
 export const MENSAJE_SALUD_DESACTIVADA = 'Este estudio ha desactivado los datos de salud.';
@@ -27,6 +29,7 @@ export function politicaDeFila(r: Record<string, unknown> | null | undefined): P
     bloquearMenores: r.politica_bloquear_menores === true,
     saludDesactivada: r.politica_salud_desactivada === true,
     iaDesactivada: r.politica_ia_desactivada === true,
+    exigirEvidenciaMandato: r.politica_exigir_evidencia_mandato === true,
   };
 }
 

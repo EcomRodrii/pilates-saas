@@ -5,7 +5,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { validarIBAN } from '@/lib/sepa-19-14';
-import { cifrarIban, clavesIbanDelEntorno, ultimos4 } from '@/lib/billing/iban-cifrado';
+import { cifrarIban, clavesIbanDelEntorno, descifrarIban, ibanLimpio, ultimos4 } from '@/lib/billing/iban-cifrado';
 import { uid } from '@/lib/utils';
 
 // Mandatos SEPA (cuaderno 19.14): el IBAN entra por aquí y se guarda CIFRADO
@@ -15,7 +15,7 @@ import { uid } from '@/lib/utils';
 //
 // Mismo permiso que la RLS que había: `puedeMoverDinero` (propietaria y recepción).
 
-const COLUMNAS = 'id, studio_id, socio_id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en';
+const COLUMNAS = 'id, studio_id, socio_id, iban_ultimos4, ref_mandato, fecha_firma, estado, creada_en, evidencia_tipo, evidencia_referencia, registrado_en, datos_version, evidencia_datos_version';
 
 async function guardia(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'mandatos-sepa', { max: 30, windowSeconds: 60 });
@@ -63,12 +63,20 @@ export async function POST(req: NextRequest) {
   try {
     const [{ data: socia, error: eSocia }, { data: vigente, error: eVigente }] = await Promise.all([
       admin.from('socios').select('id').eq('id', socioId).eq('studio_id', sesion.studioId).is('borrado_en', null).maybeSingle(),
-      admin.from('mandatos_sepa').select('id').eq('studio_id', sesion.studioId).eq('socio_id', socioId).eq('estado', 'VIGENTE').maybeSingle(),
+      admin.from('mandatos_sepa').select('id, iban').eq('studio_id', sesion.studioId).eq('socio_id', socioId).eq('estado', 'VIGENTE').maybeSingle(),
     ]);
     if (eSocia || eVigente) throw eSocia ?? eVigente;
     if (!socia) return NextResponse.json({ error: 'No encontramos a este cliente en tu estudio.' }, { status: 404 });
 
-    if (conservaIban) {
+    // ¿El IBAN que llega es el mismo que ya hay? Entonces NO se reescribe (el cifrado cambia en cada escritura y
+    // contaría como cambio de datos): editar sin cambiar los datos, o solo añadir evidencia, no invalida nada.
+    const claves = clavesIbanDelEntorno();
+    const mismoIban = !conservaIban && !!vigente
+      && descifrarIban(vigente.iban as string, sesion.studioId, vigente.id as string, claves) === ibanLimpio(iban);
+
+    // Qué datos cambian lo decide la BD (trigger mandatos_sepa_ligar_evidencia): si cambia IBAN, referencia o
+    // fecha, la evidencia anterior queda obsoleta salvo que venga evidencia nueva en esta misma petición.
+    if (conservaIban || mismoIban) {
       if (!vigente) return NextResponse.json({ error: 'IBAN no válido.' }, { status: 400 });
       const { data, error } = await admin.from('mandatos_sepa').update({ ref_mandato: refMandato, fecha_firma: fechaFirma, ...evidenciaAGuardar })
         .eq('id', vigente.id as string).eq('studio_id', sesion.studioId).select(COLUMNAS).single();
@@ -76,17 +84,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ mandato: data });
     }
 
-    // Se reutiliza el id del vigente: así el índice de «uno vigente por clienta» no salta al cambiar el IBAN.
+    // IBAN nuevo: se reutiliza el id del vigente (el índice de «uno vigente por clienta» no salta). Es una
+    // MODIFICACIÓN del mandato: la evidencia anterior no se hereda; se acredita ahora o queda pendiente.
     const id = (vigente?.id as string | undefined) ?? `mnd-${uid()}`;
-    const cifrado = cifrarIban(iban, sesion.studioId, id, clavesIbanDelEntorno());
+    const cifrado = cifrarIban(iban, sesion.studioId, id, claves);
     if (!cifrado) {
       return NextResponse.json({ error: 'Las domiciliaciones aún no están disponibles: falta configurar el cifrado de los IBAN.' }, { status: 503 });
     }
-    const { data, error } = await admin.from('mandatos_sepa').upsert({
-      id, studio_id: sesion.studioId, socio_id: socioId, iban: cifrado, iban_ultimos4: ultimos4(iban),
-      ref_mandato: refMandato, fecha_firma: fechaFirma, estado: 'VIGENTE',
-      ...evidenciaAGuardar,
-    }, { onConflict: 'id' }).select(COLUMNAS).single();
+    const datos = { iban: cifrado, iban_ultimos4: ultimos4(iban), ref_mandato: refMandato, fecha_firma: fechaFirma, estado: 'VIGENTE', ...evidenciaAGuardar };
+    const { data, error } = vigente
+      ? await admin.from('mandatos_sepa').update(datos).eq('id', id).eq('studio_id', sesion.studioId).select(COLUMNAS).single()
+      : await admin.from('mandatos_sepa').insert({ id, studio_id: sesion.studioId, socio_id: socioId, ...datos }).select(COLUMNAS).single();
     if (error || !data) throw error ?? new Error('sin fila');
     return NextResponse.json({ mandato: data });
   } catch (e) {

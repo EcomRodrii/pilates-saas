@@ -8,7 +8,9 @@
 alter table public.studios
   add column if not exists politica_bloquear_menores boolean not null default false,
   add column if not exists politica_salud_desactivada boolean not null default false,
-  add column if not exists politica_ia_desactivada boolean not null default false;
+  add column if not exists politica_ia_desactivada boolean not null default false,
+  -- Remesa SEPA: sin evidencia VIGENTE del mandato firmado no se genera el fichero (ver migr 20261218120100).
+  add column if not exists politica_exigir_evidencia_mandato boolean not null default false;
 
 -- Defensa en profundidad del bloqueo de menores: cubre alta del panel, importación y cualquier otra vía.
 -- Solo actúa en INSERT o al CAMBIAR fecha_nacimiento y solo si el estudio lo ha activado.

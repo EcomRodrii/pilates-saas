@@ -28,4 +28,4 @@ do $$ declare t text; begin
   execute format('create policy propio on public.%I for all to authenticated using (studio_id = (select public.current_studio_id())) with check (studio_id = (select public.current_studio_id()))', t);
  end loop; end $$;
 grant select on public.studios to authenticated, service_role;
-create table public.mandatos_sepa (id text primary key, studio_id text, socio_id text, estado text, ref_mandato text);
+create table public.mandatos_sepa (id text primary key, studio_id text, socio_id text, estado text default 'VIGENTE', ref_mandato text, fecha_firma date, iban text, iban_ultimos4 text);
