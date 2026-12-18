@@ -279,6 +279,7 @@ const COLUMNAS_NOMBRE_DECIDIDAS: Record<string, string> = {
   'movimientos_caja.creado_por_nombre': 'tratada por la cuenta', 'movimientos_stock.creado_por_nombre': 'tratada por la cuenta',
   'ventas_pos.vendido_por_nombre': 'tratada por la cuenta',
   'instructor_bajas_seguimiento.instructor_nombre': 'la fila se borra (c_borrar)', 'mensajes_equipo.autor_nombre': 'la fila se borra (sus mensajes)',
+  'dpa_aceptaciones.firmante_nombre': 'fuera: la firma del acuerdo de encargo (art. 28), prueba que se conserva; retención y supresión pendientes de la asesoría legal',
   'automation_logs.socio_nombre': 'fuera: el nombre de una SOCIA, no de una persona del equipo',
   'facturas.receptor_nombre': 'fuera: el receptor de una factura (cliente), fiscal',
   'reward_redemptions.recompensa_nombre': 'fuera: el nombre de la RECOMPENSA eliminada del catálogo, no el de una persona',

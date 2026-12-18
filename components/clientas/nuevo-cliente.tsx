@@ -63,7 +63,7 @@ function FilaAbrir({ icono, titulo, detalle, onClick }: { icono: ReactNode; titu
 const dialogoCl = cn(LIENZO_CLIENTE, 'max-w-[calc(100vw-24px)] gap-0 rounded-[18px] bg-[var(--cl-tarjeta)] p-4 sm:max-w-[420px]');
 
 export function NuevoCliente({
-  datos, onCambiar, firma, onFirma, aceptado, onAceptado, nota, onNota, etiquetas, onEtiquetas, etiquetasDelEstudio,
+  datos, onCambiar, firma, onFirma, aceptado, onAceptado, exigeMayorDeEdad = false, altaMinima = false, edadConfirmada = false, onEdadConfirmada, nota, onNota, etiquetas, onEtiquetas, etiquetasDelEstudio,
   planes, studio, textoLegal, campos, veDatosPrivados, mueveDinero, verNotas, guardando, error, onCancelar, onCrear,
 }: {
   datos: DatosNuevoCliente;
@@ -72,6 +72,12 @@ export function NuevoCliente({
   onFirma: (v: string) => void;
   aceptado: boolean;
   onAceptado: (v: boolean) => void;
+  /** Estudio sin menores: el equipo confirma «tiene 18 años o más» (declaración; no se verifica ni se guarda). */
+  exigeMayorDeEdad?: boolean;
+  /** Alta mínima del estudio: apellidos opcionales (solo nombre y correo). */
+  altaMinima?: boolean;
+  edadConfirmada?: boolean;
+  onEdadConfirmada?: (v: boolean) => void;
   nota: string;
   onNota: (v: string) => void;
   etiquetas: readonly string[];
@@ -95,7 +101,7 @@ export function NuevoCliente({
   const [verEtiquetas, setVerEtiquetas] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
-  const faltan = [!datos.nombre.trim() && 'Nombre', !datos.apellidos.trim() && 'Apellidos', !aceptado && 'aceptar la política y las condiciones'].filter(Boolean);
+  const faltan = [!datos.nombre.trim() && 'Nombre', (!altaMinima && !datos.apellidos.trim()) && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean);
   const puedeCrear = !guardando && faltan.length === 0;
   const elegido = planes.find(p => p.id === datos.planId) ?? null;
   const planEnVentana = plan ? planes.find(p => p.id === plan.planId) ?? null : null;
@@ -180,8 +186,8 @@ export function NuevoCliente({
                       <span className={rotuloFlotanteCl}>Nombre</span>
                     </label>
                     <label className={cajaCampoCl}>
-                      <input className={campoFlotanteCl} placeholder=" " value={datos.apellidos} required autoComplete="off" onChange={e => onCambiar({ apellidos: e.target.value })} />
-                      <span className={rotuloFlotanteCl}>Apellidos</span>
+                      <input className={campoFlotanteCl} placeholder=" " value={datos.apellidos} required={!altaMinima} autoComplete="off" onChange={e => onCambiar({ apellidos: e.target.value })} />
+                      <span className={rotuloFlotanteCl}>{altaMinima ? 'Apellidos (opcional)' : 'Apellidos'}</span>
                     </label>
                   </div>
                   <div>
@@ -255,6 +261,12 @@ export function NuevoCliente({
                   <input type="checkbox" checked={aceptado} onChange={e => onAceptado(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
                   He leído y acepto la política de privacidad y las condiciones del servicio del estudio
                 </label>
+                {exigeMayorDeEdad && (
+                  <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[14px] leading-snug md:min-h-0 md:text-[12px]">
+                    <input type="checkbox" checked={edadConfirmada} onChange={e => onEdadConfirmada?.(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
+                    Confirmo que tiene 18 años o más (el estudio no admite menores; es una confirmación del equipo, no se verifica ningún documento)
+                  </label>
+                )}
                 {veDatosPrivados && (
                   <div>
                     <label className={cajaCampoCl}>

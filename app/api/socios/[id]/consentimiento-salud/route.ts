@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MENSAJE_SALUD_DESACTIVADA } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeVerFichaClinica } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -33,6 +35,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!puedeVerFichaClinica(sesion.rol)) {
     return NextResponse.json({ error: 'Solo la dirección o una instructora pueden registrar este consentimiento.' }, { status: 403 });
   }
+  // Opt-in del estudio: sin consentimientos nuevos de salud (revocar vive en /revocar y sigue abierto).
+  if ((await leerPoliticaEstudio(sesion.studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
   const limited = await enforceRateLimit(req, 'socios-consentimiento-salud', { max: 20, windowSeconds: 60 }, sesion.studioId);
   if (limited) return limited;
 

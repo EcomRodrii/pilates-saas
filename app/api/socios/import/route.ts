@@ -1,4 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { altaBloqueadaPorMenor, comprobarEdadAlta } from '@/lib/politica-datos';
+import { CLAVE_AUTORIZACION_TUTOR, decidirAltaDeMenor } from '@/lib/menores/autorizacion-tutor';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -31,7 +34,12 @@ interface FilaEntrada {
   fechaAlta?: string | null;
   direccion?: string | null;
   fechaNacimiento?: string | null;
+  // Menores con autorización declarada (solo si el estudio lo activó): quién autoriza y su vínculo.
+  tutorNombre?: string | null;
+  tutorVinculo?: string | null;
 }
+
+const MENSAJE_IMPORT_EDAD = 'Hay clientes sin fecha de nacimiento y este estudio no admite menores: confirma que todos tienen 18 años o más para importarlos.';
 
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'socios-import', { max: 10, windowSeconds: 60 });
@@ -46,7 +54,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No tienes permiso para importar miembros' }, { status: 403 });
   }
 
-  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string; confirmaMayoresDeEdad?: boolean } | null;
   const filas = body?.rows;
   // Migración Mágica: si viene batchId válido, los ids creados se registran en
   // migracion_batches para poder deshacer esta ejecución exacta con un clic.
@@ -82,7 +90,15 @@ export async function POST(req: NextRequest) {
   const nombresSinEmailEnLote = new Set<string>();
   const paraInsertar: Record<string, unknown>[] = [];
   const ahora = new Date().toISOString();
+  const politica = await leerPoliticaEstudio(sesion.studioId);
   let duplicadas = 0;
+  // Opt-in del estudio: con el control de menores activo, toda fila sin fecha válida exige que quien importa
+  // confirme que son personas de 18 años o más (declaración del estudio, no verificación). Sin ella no se
+  // importa NADA (422 antes de insertar) para que la pantalla pida la confirmación y reenvíe.
+  if (politica.bloquearMenores && body?.confirmaMayoresDeEdad !== true
+    && filas.some((f) => comprobarEdadAlta(politica, { fechaNacimiento: parsearFecha(f.fechaNacimiento)?.slice(0, 10) }, new Date(ahora), true) === 'EDAD_NO_DECLARADA')) {
+    return NextResponse.json({ error: MENSAJE_IMPORT_EDAD, codigo: 'CONFIRMA_MAYORES_DE_EDAD' }, { status: 422 });
+  }
 
   filas.forEach((f, i) => {
     const numFila = i + 1;
@@ -98,6 +114,17 @@ export async function POST(req: NextRequest) {
     // Vacío se admite (se completa después en la ficha); mal escrito, no.
     if (emailRaw && !emailValido(emailRaw)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Email no válido' });
+      return;
+    }
+    // Opt-in del estudio: los menores no se importan (la BD lo repite con un trigger).
+    if (altaBloqueadaPorMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), new Date(ahora))) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: no se puede dar de alta' });
+      return;
+    }
+    // Opt-in: menor de 18 solo con la autorización DECLARADA de su madre, padre o tutor en la propia fila.
+    const menor = decidirAltaDeMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), { nombre: f.tutorNombre, vinculo: f.tutorVinculo }, new Date(ahora));
+    if (!menor.ok) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: falta la autorización de su madre, padre o tutor (nombre y vínculo)' });
       return;
     }
     const clave = claveNombre(nombre, apellidos);
@@ -136,6 +163,7 @@ export async function POST(req: NextRequest) {
       // leads. Una migración desde otra plataforma trae socias ya
       // establecidas, no leads nuevos.
       lead_stage: 'ACTIVA',
+      ...(menor.guardar ? { campos_extra: { [CLAVE_AUTORIZACION_TUTOR]: { tutor: menor.guardar.nombre, vinculo: menor.guardar.vinculo, tramo: menor.guardar.tramo, declaradaEn: menor.guardar.declaradaEn, origen: 'IMPORTACION' } } } : {}),
     });
   });
 

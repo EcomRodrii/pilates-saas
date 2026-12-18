@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import Link from 'next/link';
 import {
   Bell, Building2, Calendar, CalendarCheck, CircleUser, CreditCard, Download, Globe, Mail, Palette, PanelLeft, Plug,
-  Receipt, ScrollText, Settings, Trophy, UserCog, UserPlus, Wallet, type LucideIcon,
+  Receipt, ScrollText, Settings, ShieldCheck, Trophy, UserCog, UserPlus, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { hrefDeSeccion } from '@/lib/configuracion/destino';
@@ -35,7 +35,7 @@ const MENU: readonly { titulo: string; filas: readonly EntradaMenu[] }[] = [
     { id: 'marca', nombre: 'Marca' }, { id: 'web', nombre: 'App y web' },
   ] },
   { titulo: 'Conectar y proteger', filas: [
-    { id: 'conexiones', nombre: 'Integraciones' }, { id: 'datos', nombre: 'Datos y seguridad' },
+    { id: 'conexiones', nombre: 'Integraciones' }, { id: 'datos', nombre: 'Datos y seguridad' }, { id: 'proteccion-datos', nombre: 'Protección de datos y acuerdo' },
   ] },
   { titulo: 'Tu cuenta', filas: [
     { id: 'plan', nombre: 'Plan de Tentare' }, { id: 'avisos', nombre: 'Mis avisos' }, { id: 'panel', nombre: 'Mi panel' }, { id: 'mi-cuenta', nombre: 'Mi cuenta' },
@@ -72,6 +72,7 @@ export const ICONOS_SECCION: Record<SeccionId, LucideIcon> = {
 
 export const ICONOS_EXTERNAS: Record<FilaExternaId, LucideIcon> = {
   politicas: ScrollText,
+  'proteccion-datos': ShieldCheck,
   'mi-cuenta': CircleUser,
 };
 
@@ -142,7 +143,7 @@ export function ListaSecciones({
           const filas = grupo.filas.map(({ id, nombre }) => {
             if (id === 'pagos') return externas.includes('politicas') && paymentsActivo(studio?.id)
               ? enlace('/configuracion/payments', nombre, Wallet, ruta === '/configuracion/payments') : null;
-            if (id === 'politicas' || id === 'mi-cuenta') return externas.includes(id)
+            if (id === 'politicas' || id === 'proteccion-datos' || id === 'mi-cuenta') return externas.includes(id)
               ? enlace(FILAS_EXTERNAS[id].href, nombre, ICONOS_EXTERNAS[id], ruta === FILAS_EXTERNAS[id].href) : null;
             const sec = secciones.find(x => x.id === id);
             return sec ? enlace(hrefDeSeccion(id), miWebNueva && (id === 'web' || id === 'marca') ? nombreCortoDe(id, NOMBRE_CORTO[id], miWebNueva) : nombre, ICONOS_SECCION[id], activa === id, elegir(id), `rail-seccion-${id}`) : null;

@@ -401,7 +401,7 @@ export type TarjetaId = (typeof SECCIONES)[number]['tarjetas'][number]['id'];
 /** «Mi cuenta» no es una sección: es la última fila, que lleva a /mi-perfil. */
 export const MI_CUENTA = { titulo: 'Mi cuenta', resumen: 'Tu nombre, tu foto y cómo entras.', href: '/mi-perfil' } as const;
 
-export type FilaExternaId = 'politicas' | 'mi-cuenta';
+export type FilaExternaId = 'politicas' | 'proteccion-datos' | 'mi-cuenta';
 
 /** Una fila del inicio que lleva a OTRA pantalla del panel, no a una sección. */
 export interface FilaExterna {
@@ -421,6 +421,8 @@ export interface FilaExterna {
  */
 export const FILAS_EXTERNAS: Readonly<Record<FilaExternaId, FilaExterna>> = {
   politicas: { id: 'politicas', titulo: 'Políticas', resumen: 'Devoluciones, cancelaciones, privacidad y términos', href: '/configuracion/politicas', palabras: ['privacidad', 'términos', 'condiciones', 'legal'] },
+  // Solo la propietaria (sin `roles`): ajustes de menores, salud e IA, mandatos SEPA y el acuerdo de encargo (art. 28 RGPD).
+  'proteccion-datos': { id: 'proteccion-datos', titulo: 'Protección de datos y acuerdo de encargo', resumen: 'Menores, salud, IA, mandatos SEPA y el acuerdo con Tentare', href: '/configuracion/proteccion-datos', palabras: ['rgpd', 'privacidad', 'dpa', 'encargo', 'menores', 'salud', 'ia', 'datos'] },
   // Su propio perfil: a /mi-perfil llega todo el personal del panel.
   'mi-cuenta': { id: 'mi-cuenta', ...MI_CUENTA, resumen: 'Tu nombre, tu foto y cómo entras', palabras: ['perfil', 'foto'], roles: ['PROPIETARIO', 'MANAGER', 'RECEPCION'] },
 };
@@ -470,7 +472,7 @@ export const GRUPOS: readonly GrupoConfiguracion[] = [
   { id: 'tu-imagen', titulo: 'Tu imagen', secciones: ['marca', 'web'] },
   { id: 'equipo', titulo: 'Equipo', secciones: ['equipo'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', secciones: ['conexiones', 'datos'] },
-  { id: 'tu-cuenta', titulo: 'Tu cuenta', secciones: ['plan', 'avisos', 'panel'], externas: ['politicas', 'mi-cuenta'] },
+  { id: 'tu-cuenta', titulo: 'Tu cuenta', secciones: ['plan', 'avisos', 'panel'], externas: ['politicas', 'proteccion-datos', 'mi-cuenta'] },
 ];
 
 /**
@@ -494,7 +496,7 @@ export const GRUPOS_PANEL_NUEVO: readonly GrupoPanelNuevo[] = [
   { id: 'tus-alumnas', titulo: 'Tus clientes', frase: 'Cómo se dan de alta, qué les llega y lo que les anima a volver.', secciones: ['altas', 'comunicacion', 'motivacion'] },
   { id: 'tu-app-y-tu-web', titulo: 'Tu app y tu web', frase: 'Tu logo, cómo se ve tu app y dónde te encuentran.', secciones: ['marca', 'web'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', frase: 'Todo lo que conectas con otras herramientas, tus datos y la seguridad.', secciones: ['conexiones', 'datos'] },
-  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['mi-cuenta'] },
+  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['proteccion-datos', 'mi-cuenta'] },
 ];
 
 /**

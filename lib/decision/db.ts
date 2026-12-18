@@ -713,6 +713,10 @@ export async function dbRedaccionIaActiva(studioId: string): Promise<boolean> {
   const { data, error } = await db().from('decision_feature_flags').select('flag, activo')
     .eq('studio_id', studioId).eq('flag', FLAG_REDACCION_IA);
   if (error) { reportError('[dbRedaccionIaActiva]', error); return false; }
+  // Opt-in del estudio (lib/politica-datos.ts): sin IA con datos de sus clientas. Falla cerrado.
+  const { data: pol, error: errPol } = await db().from('studios').select('politica_ia_desactivada').eq('id', studioId).maybeSingle();
+  if (errPol) { reportError('[dbRedaccionIaActiva:politica]', errPol); return false; }
+  if (pol?.politica_ia_desactivada === true) return false;
   return redaccionIaActiva((data ?? []) as { flag: string; activo: boolean }[]);
 }
 

@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { useVolver } from '@/components/student/shell/volver';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
@@ -86,6 +87,7 @@ const FRANJAS: Array<[Franja, string]> = [['todo', 'Todo el día'], ['manana', '
 export default function HorarioPage() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
+  const router = useRouter();
   const sp = useSearchParams();
   const nueva = useCapaNueva();
   const ahoraMs = useAhoraMs();
@@ -325,10 +327,17 @@ export default function HorarioPage() {
                 topeLleno: topeSemanalLleno(c, bono, data.reservas, data.clases, hoy),
                 recuperaciones: data.recuperaciones,
               });
+              const suya = temporal === 'en-curso' || temporal === 'terminada' ? undefined
+                : data.reservas.find((r) => r.claseId === c.id && r.estado === 'confirmada');
               return (
                 <FilaHorario
                   key={c.id}
                   clase={c}
+                  reserva={suya ? {
+                    href: href(`/mis-reservas/${suya.id}`),
+                    // La misma confirmación de siempre (plazo, penalización, plaza fija), que vive en Mis clases.
+                    onCancelar: () => { dejarAccionPendiente({ tipo: 'no-puedo-ir', sesionId: c.id, slug: estudio.slug }); router.push(href('/mis-reservas')); },
+                  } : undefined}
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}
                   temporal={temporal}

@@ -306,6 +306,7 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   COBRO_CONFIRMADO_POR_BANCO: 'Confirmó que el banco cobró un recibo de la remesa',
   CUOTA_CAMBIADA_CON_DIFERENCIA: 'Cambió a una cuota más cara cobrando la diferencia proporcional',
   RECIBO_IMPORTE_CAMBIADO: 'Cambió el importe de un recibo pendiente',
+  DPA_CONFIRMACION_REINTENTADA: 'Reintentó la confirmación por correo de la aceptación del acuerdo de encargo',
   ALINEACION_DIA_1_MODO_CAMBIADO: 'Cambió cómo se alinean al día 1 los clientes que ya tiene el estudio',
 };
 

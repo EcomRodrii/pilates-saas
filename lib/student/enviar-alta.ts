@@ -6,7 +6,7 @@ import { eligioEntrarComoAlumna } from '@/lib/student/sesion-instructora';
 import { leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
 import type { FirmaContrato } from '@/lib/student/consentimiento';
 
-export type ResultadoAlta = { ok: true } | { ok: false; motivo: 'sin-sesion' | 'invitacion-instructora' | 'es-instructora' | 'servidor' };
+export type ResultadoAlta = { ok: true } | { ok: false; motivo: 'sin-sesion' | 'invitacion-instructora' | 'es-instructora' | 'edad' | 'servidor' };
 
 export async function enviarAlta(studioId: string, slug: string, firma: FirmaContrato): Promise<ResultadoAlta> {
   const { data: { session } } = await supabasePortal.auth.getSession();
@@ -28,12 +28,15 @@ export async function enviarAlta(studioId: string, slug: string, firma: FirmaCon
       referidoPor: leerReferidor(slug),
       // Si el estudio la tiene como instructora, solo pasa habiendo elegido «alumna».
       eligioAlumna: eligioEntrarComoAlumna(slug, session.user.id),
+      // Solo viaja la declaración si la dio (el estudio que no pide edad la ignora).
+      ...(firma.mayorDeEdad === true ? { mayorDeEdad: true } : {}),
     }),
   });
   if (!res.ok) {
-    const cuerpo = await res.json().catch(() => null) as { code?: unknown } | null;
+    const cuerpo = await res.json().catch(() => null) as { code?: unknown; codigo?: unknown } | null;
     if (cuerpo?.code === 'INVITACION_INSTRUCTORA') return { ok: false, motivo: 'invitacion-instructora' };
     if (cuerpo?.code === 'ES_INSTRUCTORA') return { ok: false, motivo: 'es-instructora' };
+    if (cuerpo?.codigo === 'EDAD_NO_DECLARADA' || cuerpo?.codigo === 'MENOR_DE_EDAD') return { ok: false, motivo: 'edad' };
     return { ok: false, motivo: 'servidor' };
   }
   // El trámite terminó: otro alta en la misma pestaña no hereda quién invitó.

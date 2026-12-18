@@ -10,7 +10,7 @@
 // 110200 de Turnstile). Este formulario recoge los datos, abre esa ventana en
 // el propio clic y espera su respuesta (lib/widget/usar-auth-widget.ts).
 // Si la ventana no se puede abrir, ofrece la página de reservas entera.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { verificarCodigoApp } from '@/lib/auth/codigo-app';
 import type { ModoTokens } from '@/lib/portal-modo';
@@ -73,6 +73,18 @@ export function FormularioAccesoWidget({
   const [aceptaContrato, setAceptaContrato] = useState(false);
   // Consentimiento de marketing: aparte, desmarcado y opcional (RGPD art. 7).
   const [aceptaMarketing, setAceptaMarketing] = useState(false);
+  // Estudio sin menores: declaración «18 años o más». Si la consulta falla no se muestra y decide el servidor (422).
+  const [exigeMayorDeEdad, setExigeMayorDeEdad] = useState(false);
+  const [mayorDeEdad, setMayorDeEdad] = useState(false);
+  useEffect(() => {
+    if (!studioId || !baseUrl) return;
+    let vivo = true;
+    fetch(`${baseUrl}/api/public/politica-alta?studioId=${encodeURIComponent(studioId)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { exigeMayorDeEdad?: unknown } | null) => { if (vivo) setExigeMayorDeEdad(d?.exigeMayorDeEdad === true); })
+      .catch(() => { /* sin dato: decide el servidor */ });
+    return () => { vivo = false; };
+  }, [studioId, baseUrl]);
   const [enviando, setEnviando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // La ventana de Tentare no se pudo usar: se ofrece la página de reservas.
@@ -126,10 +138,11 @@ export function FormularioAccesoWidget({
     if (!nombre.trim()) { setError('Escribe tu nombre.'); return; }
     if (!telefonoValido(telefono)) { setError('Escribe un teléfono válido.'); return; }
     if (!aceptaContrato || !contratoTexto) { setError('Acepta las condiciones para continuar.'); return; }
+    if (exigeMayorDeEdad && !mayorDeEdad) { setError('Este estudio es solo para mayores de 18 años: confirma tu edad para continuar.'); return; }
     setEnviando(true);
     const r = await auth.registrar(studioId, nombre, telefono, {
       fecha: new Date().toISOString(), firma: nombre.trim(), versionTexto: contratoTexto,
-    } satisfies AceptacionWidget, aceptaMarketing);
+    } satisfies AceptacionWidget, aceptaMarketing, exigeMayorDeEdad && mayorDeEdad);
     setEnviando(false);
     if (!r.ok) { setError(r.error ?? 'No se ha podido completar el registro.'); return; }
     onListo();
@@ -154,6 +167,12 @@ export function FormularioAccesoWidget({
           <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: t.muted }}>
             <input type="checkbox" checked={aceptaContrato} onChange={(e) => setAceptaContrato(e.target.checked)} style={{ marginTop: 2 }} />
             <span>He leído y acepto la política de privacidad y las condiciones del estudio.</span>
+          </label>
+        )}
+        {exigeMayorDeEdad && (
+          <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: t.muted }}>
+            <input type="checkbox" checked={mayorDeEdad} onChange={(e) => setMayorDeEdad(e.target.checked)} style={{ marginTop: 2 }} />
+            <span>Tengo 18 años o más. {nombreEstudio || 'El estudio'} no admite menores; es una declaración tuya, no se pide ningún documento.</span>
           </label>
         )}
         <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: t.muted }}>

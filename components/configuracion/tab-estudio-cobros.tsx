@@ -67,10 +67,12 @@ export function FormDomiciliaciones({ onGuardado }: PropsFormularioCajon) {
   // nunca lo que se tecleó.
   async function alGuardar(): Promise<string | null> {
     const enviado = form;
+    // El IBAN guardado no vuelve al navegador (solo «•••• 1332»): si no se ha tocado, se pide conservar el que hay.
+    const ibanSinTocar = form.sepaIban === base.sepaIban && form.sepaIban.startsWith('•');
     const res = await fetch('/api/estudio/sepa', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify(enviado),
+      body: JSON.stringify(ibanSinTocar ? { ...enviado, sepaIban: '', conservarIban: true } : enviado),
     });
     const data = await res.json().catch(() => null) as { datos?: DatosSepa; error?: string } | null;
     if (!res.ok || !data?.datos) return data?.error ?? 'No se han podido guardar los datos de tu banco';

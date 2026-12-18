@@ -9,6 +9,8 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { respuestaPreflightWidget, conCorsWidget } from '@/lib/cors-widget';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { firmaCompleta, type FirmaMinima } from '@/lib/student/consentimiento-regla';
+import { comprobarEdadAlta, MENSAJE_MENOR, MENSAJE_EDAD_NO_DECLARADA } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { normalizarFirma } from '@/lib/datos-salud/consentimiento';
 import {
   registrarAceptacionContrato, textoContratoVigente, evidenciaDePeticion,
@@ -52,6 +54,8 @@ export async function POST(req: NextRequest) {
     cambios?: Record<string, unknown>;
     /** Invitada como instructora que ha pulsado «Entrar como alumna». */
     eligioAlumna?: boolean;
+    /** «Tengo 18 años o más» (sí/no, no se guarda). Solo cuenta si el estudio activó el control de menores. */
+    mayorDeEdad?: boolean;
     /**
      * Consentimiento de marketing de la PROPIA socia (casilla desmarcada del
      * alta, o su interruptor en la app). Solo «sí» o «no»: texto, fecha y
@@ -131,7 +135,17 @@ export async function POST(req: NextRequest) {
       if (!adminGuardia) {
         return conCorsWidget(req, NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 }));
       }
-      if (!(await socioAutenticado(user.userId, body.studioId))) {
+      const yaTieneFicha = !!(await socioAutenticado(user.userId, body.studioId));
+      // Opt-in del estudio (lib/politica-datos.ts): un alta NUEVA sin declarar «18 años o más» no entra.
+      // Edad declarada, no verificada. Una ficha ya existente (reintento) no vuelve a declarar.
+      if (!yaTieneFicha) {
+        const edad = comprobarEdadAlta(await leerPoliticaEstudio(studioId), { mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+        if (edad !== 'OK') {
+          return conCorsWidget(req, NextResponse.json(edad === 'MENOR'
+            ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
+        }
+      }
+      if (!yaTieneFicha) {
         const esInstructora = await instructoraActivaEnEstudio(adminGuardia, user.userId, body.studioId);
         // ⚠️ Y la que el estudio tiene dada de alta como instructora y aún no ha
         // entrado (15-sep-2026): su ficha existe pero no está unida a la cuenta,
