@@ -59,18 +59,18 @@ export async function retirarReservasDePlaza(
     sesionId => ventanaDe(tipoDeSesion.get(sesionId) ?? ''),
     rango,
   );
-  // Grupo sin tipo: coincidir en horario no basta. Con varias actividades en su hueco no se cancela nada; con una sola, solo lo
-  // que creó la clase fija. Lo demás se conserva y se cuenta.
-  let sinAtribuir: number | undefined;
+  // Coincidir en horario no basta, tenga o no tipo el grupo: solo se suelta lo que creó la clase fija (`res-pf-`). Y sin tipo,
+  // con varias actividades en su hueco, ni eso. Lo demás se conserva y se cuenta.
+  let franja: 'UNA' | 'VARIAS' | 'FALLO' = 'UNA';
   if (!plaza.tipoClaseId && retirar.length + mantener.length > 0) {
-    const franja = await actividadesDeLaFranja(admin, studioId, plaza, puertas);
+    franja = await actividadesDeLaFranja(admin, studioId, plaza, puertas);
     if (franja === 'FALLO') return { canceladas: [], mantenidas: [], fallidas: 0, sinComprobar: true };
-    const propia = (id: string) => franja === 'UNA' && esReservaPlazaFija(id);
-    const total = retirar.length + mantener.length;
-    retirar = retirar.filter(propia);
-    mantener = mantener.filter(propia);
-    sinAtribuir = total - retirar.length - mantener.length;
   }
+  const propia = (id: string) => franja === 'UNA' && esReservaPlazaFija(id);
+  const total = retirar.length + mantener.length;
+  retirar = retirar.filter(propia);
+  mantener = mantener.filter(propia);
+  const sinAtribuir = total - retirar.length - mantener.length || undefined;
 
   const canceladas: string[] = [];
   let fallidas = 0;

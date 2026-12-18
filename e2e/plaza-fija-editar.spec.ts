@@ -411,7 +411,7 @@ test.describe('Clase fija: quitarla cuando no se cancela todo', () => {
         estadoBody: { ok: true, canceladas: [], mantenidas: [], fallidas: 0, ...c.cifras },
       });
       await page.getByRole('button', { name: 'Quitar la clase fija del Martes 10:00' }).click();
-      // PLAZA_ROW no tiene tipo: antes de confirmar tampoco se promete cancelarlo todo.
+      // Antes de confirmar tampoco se promete cancelarlo todo.
       await expect(page.getByText('Si no se puede saber si una reserva es de este grupo')).toBeVisible();
       await page.getByRole('button', { name: 'Quitar', exact: true }).click();
 

@@ -1,4 +1,4 @@
-// Salir de un grupo antiguo SIN tipo de clase no puede cancelar reservas de otra actividad (BD efímera, datos ficticios).
+// Salir de un grupo, pausarlo o cambiarlo no cancela reservas que no creó la clase fija, tenga o no tipo (BD efímera, datos ficticios).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia } from '../../lib/db/rls-test-helpers.ts';
@@ -8,12 +8,14 @@ import { PREFIJO_RESERVA_PLAZA_FIJA } from '../../lib/reservas/plaza-fija-id.ts'
 const admin = clienteAdminLocal();
 
 // `deLaFija`: cuáles de las dos reservas creó el motor (`res-pf-`); el resto son sueltas. `falla`: tabla cuya lectura falla.
-for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] of [
-  ['con dos actividades en el hueco no se cancela ninguna reserva y se cuenta cuántas quedan', 'yoga', [true, true], 0, 2, null],
-  ['con una sola actividad se cancelan las que creó la clase fija', 'reformer', [true, true], 2, 0, null],
-  ['una reserva suelta de la misma actividad en ese horario queda intacta', 'reformer', [true, false], 1, 1, null],
-  ['si no se pueden leer sus reservas, no se cancela nada y la retirada se dice incompleta', 'reformer', [true, true], 0, 0, 'reservas'],
-  ['si no se pueden leer las clases, lo mismo', 'reformer', [true, true], 0, 0, 'sesiones'],
+for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla, conTipo, pausa] of [
+  ['con dos actividades en el hueco no se cancela ninguna reserva y se cuenta cuántas quedan', 'yoga', [true, true], 0, 2, null, false, false],
+  ['con una sola actividad se cancelan las que creó la clase fija', 'reformer', [true, true], 2, 0, null, false, false],
+  ['una reserva suelta de la misma actividad en ese horario queda intacta', 'reformer', [true, false], 1, 1, null, false, false],
+  ['si no se pueden leer sus reservas, no se cancela nada y la retirada se dice incompleta', 'reformer', [true, true], 0, 0, 'reservas', false, false],
+  ['si no se pueden leer las clases, lo mismo', 'reformer', [true, true], 0, 0, 'sesiones', false, false],
+  ['en un grupo CON tipo, la suelta de la misma actividad y horario queda intacta al salir o cambiar', 'reformer', [true, false], 1, 1, null, true, false],
+  ['en un grupo CON tipo, pausar unas fechas tampoco cancela la suelta', 'reformer', [true, false], 1, 1, null, true, true],
 ] as const) {
   test(nombre, async () => {
     const st = await crearStudioConPropietaria(admin);
@@ -37,7 +39,7 @@ for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] 
     const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(primera);
     await meter('plazas_fijas', {
       id: `pf-${t}`, studio_id: studioId, socio_id: socio, dia_semana: new Date(primera).getUTCDay(), hora_inicio: `${local}:00`,
-      sala_id: `sala-${t}`, tipo_clase_id: null, vigencia_desde: new Date().toISOString().slice(0, 10), estado: 'ACTIVA',
+      sala_id: `sala-${t}`, tipo_clase_id: conTipo ? `reformer-${t}` : null, vigencia_desde: new Date().toISOString().slice(0, 10), estado: 'ACTIVA',
     });
 
     // El mismo cliente, con la lectura de una tabla rota (las escrituras siguen).
@@ -50,7 +52,7 @@ for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] 
 
     const plaza = {
       id: `pf-${t}`, studioId, socioId: socio, diaSemana: primera.getUTCDay(), horaInicio: `${local}:00`, salaId: `sala-${t}`,
-      tipoClaseId: null, spotId: null, vigenciaDesde: new Date().toISOString().slice(0, 10), vigenciaHasta: null,
+      tipoClaseId: conTipo ? `reformer-${t}` : null, spotId: null, vigenciaDesde: new Date().toISOString().slice(0, 10), vigenciaHasta: null,
       estado: 'BAJA' as const, creadaEn: new Date().toISOString(),
     };
     const r = await retirarReservasDePlaza(cliente, studioId, plaza, {
@@ -58,7 +60,7 @@ for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] 
       // La cancelación real promociona y avisa; aquí basta con que escriba el estado en la base.
       cancelar: async (id) => (await admin.from('reservas').update({ estado: 'CANCELADA', cancelada_motivo: 'plaza_fija_retirada' }).eq('id', id)).error?.message ?? null,
       error: () => {},
-    });
+    }, pausa ? { desde: new Date().toISOString().slice(0, 10), hasta: new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10) } : undefined);
     assert.equal(r.canceladas.length, canceladas);
     assert.equal(r.sinAtribuir ?? 0, sinAtribuir);
     assert.equal(!!r.sinComprobar, !!falla);

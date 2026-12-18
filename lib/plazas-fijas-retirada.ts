@@ -5,9 +5,9 @@
 // seguía apareciendo apuntada y la máquina seguía ocupada para nadie.
 //
 // Se sueltan sus reservas activas en clases FUTURAS que encajan en el slot de la
-// plaza — también las que se apuntaron a mano en ese mismo horario: con plaza
-// fija en ese hueco, esa reserva ES la de su plaza (la materialización se la
-// salta precisamente por eso).
+// plaza. Esta función solo mira el horario: la retirada del servidor
+// (`lib/db/plazas-fijas-retirada-servidor.ts`) conserva además las que no creó
+// la clase fija.
 //
 // ⚠️ Las CONFIRMADAS que ya están dentro del plazo de cancelación se MANTIENEN.
 // Pausar no puede ser un atajo para cancelar tarde sin consecuencias; la de hoy
