@@ -65,7 +65,7 @@ export function descifrarIban(guardado: string, studioId: string, mandatoId: str
  * la actual), si no se puede descifrar (ni con la actual ni con la anterior) o si falta la clave actual. Quien lo use
  * escribe el resultado solo si no es `null` y SOLO tras comprobar que `descifrarIban` del nuevo devuelve el mismo
  * IBAN. Hoy ningún proceso lo ejecuta contra datos reales: rotar exige decidirlo y lanzarlo expresamente
- * (docs/producto/room58-auditoria-datos-bancarios.md).
+ * (informe interno de datos bancarios, fuera del repositorio).
  */
 export function recifrarIban(guardado: string, studioId: string, mandatoId: string, claves: ClavesCredenciales): string | null {
   if (!claves.actual || claves.malformada || !pideCifrarse(guardado, claves)) return null;

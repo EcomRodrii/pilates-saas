@@ -55,5 +55,5 @@ Que el acuerdo esté listo o vigente; que algún proveedor esté verificado; que
 |---|---|---|---|
 | Hash SHA-256 del documento aceptado + copia descargable | CHECK `dpa_hash_es_sha256_del_texto`; descarga recalcula y compara | `supabase/tests/archivo-politica-y-huella.test.ts`, `lib/dpa/reglas.test.ts` | Forma de aceptación sin contrafirma |
 | Archivo jurídico con política de conservación configurable y trazable | `archivo_politica_conservacion` (apagada), `archivo_aplicar_politica`, `archivo_evidencia_auditoria` | `supabase/tests/archivo-evidencia-contractual.test.ts`, `lib/retencion/archivo-evidencia-sin-plazos-activos.test.ts` | Plazos (6 años propuesta) |
-| IBAN fuera de logs/Sentry; rotación de clave | `detalleSaneado`, `recifrarIban` | `lib/errores-servidor-aviso.test.ts`, `lib/billing/iban-cifrado.test.ts` | Rotación real, custodia de claves, PCI/SEPA |
+| IBAN fuera de logs/Sentry; rotación de clave (informe interno fuera del repo) | `detalleSaneado`, `recifrarIban` | `lib/errores-servidor-aviso.test.ts`, `lib/billing/iban-cifrado.test.ts` | Rotación real, custodia de claves, PCI/SEPA |
 | DPD / EIPD | Evaluación interna redactada | — | Decisión jurídica |
