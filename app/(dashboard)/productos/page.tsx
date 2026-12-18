@@ -254,6 +254,136 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
 
 interface OcupacionCuota { maximo: number | null; ocupadas?: number; reservadas?: number; quedan?: number }
 
+interface ActividadPeriodo { tipo_clase_id: string; tipo_nombre: string; sesiones: number; plazas_aforo: number; plazas_fijas: number; margen: number; oferta: number; demanda_solo_aqui: number; cabe: boolean; hay_calendario: boolean }
+interface DisponibilidadPanel {
+  completa: boolean; cerradaAMano: boolean; motivo: string;
+  capacidad: { controlada: boolean; cabe: boolean; verificable: boolean; bloqueo: string | null };
+  periodos: { n: number; desde: string; hasta: string; actividades: ActividadPeriodo[] }[];
+  espera: { id: string; estado: string; creada_en: string; oferta_expira_en: string | null; avisada_en: string | null; socios?: { nombre?: string; apellidos?: string } | null }[];
+}
+
+/**
+ * Preaviso de baja, capacidad compartida y estado de la tarifa («por qué está completa»). Todo lo decide la base: esto
+ * solo lo cuenta, con las cifras que se pueden comprobar (oferta del calendario por actividad y periodo).
+ */
+function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
+  form: FormularioPlan;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad', v: string | boolean) => void;
+  planId?: string;
+  uid: string;
+  visible: string | undefined;
+  tocar: () => void;
+}) {
+  const [d, setD] = useState<DisponibilidadPanel | null>(null);
+  useEffect(() => {
+    if (!planId) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/planes/disponibilidad?planId=${encodeURIComponent(planId)}`, { headers: await authHeader() });
+        if (res.ok && vivo) setD(await res.json());
+      } catch { /* sin cifras: los campos se pueden editar igual */ }
+    })();
+    return () => { vivo = false; };
+  }, [planId]);
+  const preaviso = form.bajaPreavisoDias.trim() !== '';
+  const conReparto = form.reparto !== null;
+  return (
+    <div className="mt-5 border-t border-border pt-4 space-y-5">
+      <div>
+        <div className="flex items-start gap-2.5">
+          <InterruptorUI on={preaviso} onChange={v => set('bajaPreavisoDias', v ? '7' : '')} labelledBy={`${uid}-preaviso-tx`} />
+          <div>
+            <span id={`${uid}-preaviso-tx`} onClick={() => set('bajaPreavisoDias', preaviso ? '' : '7')}
+              className="text-sm font-medium text-foreground cursor-pointer select-none">Pedir preaviso para darse de baja</span>
+            <p className="text-[12px] text-muted-foreground mt-0.5">
+              {preaviso
+                ? 'Antes de confirmar la baja se enseña si entra en plazo, cuándo es efectiva y el último cobro. Fuera de plazo se aplica el siguiente ciclo: un cobro más, nunca dos renovaciones.'
+                : 'Apagado: la baja programada sigue hasta el final del periodo, como siempre.'}
+            </p>
+          </div>
+        </div>
+        {preaviso && (
+          <div className="mt-3 pl-[52px]">
+            <label htmlFor={`${uid}-preaviso`} className="text-sm font-medium text-foreground">Días antes del siguiente cobro</label>
+            <div className="mt-1 flex items-center gap-2 max-w-[240px]">
+              <input id={`${uid}-preaviso`} value={form.bajaPreavisoDias} onChange={e => set('bajaPreavisoDias', e.target.value)} onBlur={tocar}
+                type="number" min="1" max="60" inputMode="numeric" aria-invalid={!!visible}
+                className={cn('w-full rounded-lg border bg-background px-3 py-2 text-sm tabular-nums', visible ? 'border-destructive' : 'border-border')} />
+              <span className="text-sm text-muted-foreground shrink-0">días</span>
+            </div>
+            {visible && <p className="mt-1 text-xs text-destructive">{visible}</p>}
+            <p className="mt-1 text-xs text-muted-foreground max-w-[460px]">
+              Se cuenta en días de calendario y en la hora del estudio: con 7 días y el cobro el día 1, el último día para avisar es el 25
+              (el propio día 25 entra). La plaza no se libera hasta que la baja es efectiva.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {conReparto && (
+        <div>
+          <div className="flex items-start gap-2.5">
+            <InterruptorUI on={form.controlaCapacidad} onChange={v => set('controlaCapacidad', v)} labelledBy={`${uid}-capacidad-tx`} />
+            <div>
+              <span id={`${uid}-capacidad-tx`} onClick={() => set('controlaCapacidad', !form.controlaCapacidad)}
+                className="text-sm font-medium text-foreground cursor-pointer select-none">Vender solo si caben en el calendario</span>
+              <p className="text-[12px] text-muted-foreground mt-0.5">
+                Cada sesión de la cuota se cuenta una sola vez contra las plazas reales de las clases publicadas, junto a las demás cuotas con reparto,
+                descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget, mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {d && (d.completa || d.espera.length > 0 || d.capacidad.controlada) && (
+        <div className="rounded-xl border border-border p-3 space-y-3" aria-label="Estado de la tarifa">
+          <p className="text-sm font-medium text-foreground">
+            {d.cerradaAMano ? 'Cerrada a mano' : d.completa ? 'Completa' : 'Con plazas'}
+          </p>
+          {d.completa && d.motivo && <p className="text-xs text-muted-foreground whitespace-pre-line">Por qué: {d.motivo}</p>}
+          {d.capacidad.controlada && !d.capacidad.verificable && (
+            <p className="text-xs text-warning">Algún periodo no tiene calendario publicado: no se puede comprobar y no se inventa una estimación.</p>
+          )}
+          {d.periodos.map(p => (
+            <div key={p.n}>
+              <p className="text-xs font-medium text-foreground">{p.n === 1 ? 'Este periodo' : 'Renovación'} · {p.desde} a {p.hasta}</p>
+              {p.actividades.length === 0 || !p.actividades.some(a => a.hay_calendario)
+                ? <p className="text-xs text-muted-foreground">Sin calendario publicado en este periodo.</p>
+                : (
+                  <table className="mt-1 w-full text-xs tabular-nums">
+                    <thead><tr className="text-left text-muted-foreground"><th className="font-normal">Actividad</th><th className="font-normal text-right">Sesiones</th><th className="font-normal text-right">Plazas</th><th className="font-normal text-right">Fijas</th><th className="font-normal text-right">Margen</th><th className="font-normal text-right">Oferta</th></tr></thead>
+                    <tbody>{p.actividades.map(a => (
+                      <tr key={a.tipo_clase_id}><td>{a.tipo_nombre}</td><td className="text-right">{a.sesiones}</td><td className="text-right">{a.plazas_aforo}</td><td className="text-right">{a.plazas_fijas}</td><td className="text-right">{a.margen}/clase</td><td className="text-right font-medium">{a.oferta}</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+            </div>
+          ))}
+          <div>
+            <p className="text-xs font-medium text-foreground">Lista de espera ({d.espera.length})</p>
+            {d.espera.length === 0
+              ? <p className="text-xs text-muted-foreground">Nadie espera esta cuota.</p>
+              : (
+                <ol className="mt-1 space-y-0.5 text-xs">
+                  {d.espera.map((e, i) => (
+                    <li key={e.id} className="flex justify-between gap-2">
+                      <span>{i + 1}. {[e.socios?.nombre, e.socios?.apellidos].filter(Boolean).join(' ') || 'Cliente'}</span>
+                      <span className="text-muted-foreground">
+                        {e.estado === 'OFRECIDA' ? `Plaza ofrecida${e.oferta_expira_en ? ` hasta ${new Date(e.oferta_expira_en).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${e.avisada_en ? ' · avisada' : ' · aviso pendiente'}` : 'Esperando'}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * «Máximo de altas activas» de una cuota. Vacío = sin límite. Cuenta las altas que hay AHORA (activas o en pausa, y las
  * bajas programadas hasta que se hacen efectivas) más las que están en camino; no es «Disponible para vender»: cerrar la
@@ -405,6 +535,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
     nombre: true, precio: true, limiteSemanal: !conReparto && form.limiteSemanal.trim() !== '',
     limiteMensual: form.tipo === 'MENSUAL' && !conReparto && form.limiteMensual.trim() !== '',
     reparto: conReparto, maxAltas: form.tipo === 'MENSUAL' && form.maxAltasActivas.trim() !== '',
+    preaviso: form.tipo === 'MENSUAL' && form.bajaPreavisoDias.trim() !== '',
     sesiones: form.tipo === 'BONO', validezDias: form.tipo !== 'MENSUAL',
     matricula: form.matricula.trim() !== '',
     esPrueba: form.tipo !== 'MENSUAL',
@@ -1033,6 +1164,10 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                 {form.tipo === 'MENSUAL' && (
                   <MaximoAltas form={form} set={set} planId={initial?.id} uid={uid}
                     visible={visible('maxAltas')} tocar={() => tocar('maxAltas')} />
+                )}
+                {form.tipo === 'MENSUAL' && (
+                  <PreavisoYCapacidad form={form} set={set} planId={initial?.id} uid={uid}
+                    visible={visible('preaviso')} tocar={() => tocar('preaviso')} />
                 )}
               </Seccion>
             </div>
