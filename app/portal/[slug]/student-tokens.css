@@ -329,3 +329,6 @@
 .student-app .gl-barra a[aria-current='page'] { color: var(--accent); }
 .student-app .gl-barra a span { white-space: nowrap; }
 .student-app .shell:has(> .gl-barra) main.page { padding-bottom: calc(var(--h-tabbar, 83px) + 16px); }
+
+/* «Hoy» a la izquierda del pie, como la referencia, cuando se está mirando otro día. */
+.student-app .pie-horario__hoy { position: absolute; left: 16px; top: 10px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
