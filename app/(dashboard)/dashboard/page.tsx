@@ -19,6 +19,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { buttonVariants } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { AvisoIntegracionesCaidas } from '@/components/dashboard/aviso-integraciones-caidas';
+import { AvisoAcuerdoPendiente } from '@/components/dashboard/aviso-acuerdo-pendiente';
 import { HoyEnElEstudio } from '@/components/dashboard/hoy-en-el-estudio';
 import { ProximasClases } from '@/components/dashboard/proximas-clases';
 import { EstadoDelEstudio } from '@/components/dashboard/estado-del-estudio';
@@ -840,7 +841,7 @@ function Dashboard() {
             const cfg = actividadConfig[act.tipo];
             return { id: act.id, etiqueta: cfg.label, color: cfg.color, bg: cfg.bg, texto: limpiarActividad(act.texto), enlace: act.enlace, hace: timeAgo(act.creadoEn, now) };
           })}
-          avisos={<AvisoIntegracionesCaidas />}
+          avisos={<><AvisoIntegracionesCaidas /><AvisoAcuerdoPendiente /></>}
           bandeja={bandeja}
           centroDeControl={puedeVer(rolActual, '/centro-de-control') ? <ActionCenter nueva /> : null}
           pagosPendientes={pagosPendientes}
@@ -885,6 +886,7 @@ function Dashboard() {
             devuelve filas a la propietaria, así que para el resto llega vacío.
             Se pinta solo si hay algo roto de verdad. */}
         <AvisoIntegracionesCaidas />
+        <AvisoAcuerdoPendiente />
 
         {/* ── Hoy en el estudio ───────────────────────────────────────────────
             La agenda real del día: qué clases hay, quién las da, cuánta gente

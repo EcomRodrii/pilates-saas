@@ -75,3 +75,8 @@ export function textoDescarga(a: AceptacionDpa, v: VersionDpa, huellaRecalculada
 export function esVersionVigente(hash: string, vigente: { hash: string } | null): boolean {
   return vigente !== null && vigente.hash === hash;
 }
+
+/** ¿Hay un acuerdo vigente que este estudio aún no ha aceptado? Sin versión publicada, nunca (no hay nada que aceptar). */
+export function acuerdoPendiente(vigente: { hash: string } | null, aceptadas: { version_hash: string }[]): boolean {
+  return vigente !== null && !aceptadas.some(a => a.version_hash === vigente.hash);
+}
