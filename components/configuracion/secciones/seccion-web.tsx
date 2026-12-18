@@ -49,7 +49,7 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
   // El buscador de la app se movió a «Mi app»: un enlace antiguo a `?tab=web#network` sigue llegando.
   const router = useRouter();
   useEffect(() => {
-    if (miWebNueva && window.location.hash === '#network') router.replace('/configuracion?tab=marca#buscador-en-la-app');
+    if (miWebNueva && window.location.hash === '#network') router.replace('/configuracion?tab=marca&ver=buscador');
   }, [miWebNueva, router]);
 
   // Qué tarjetas siguen publicadas depende de la hora: se lee una vez al montar,

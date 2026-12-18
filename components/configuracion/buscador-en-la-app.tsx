@@ -9,8 +9,8 @@ import { Interruptor } from '@/components/ui/interruptor';
 import { cn } from '@/lib/utils';
 
 // «Salir en el buscador de la app» es de la APP de los clientes, así que vive en «Mi app» y no en «Mi web»
-// (MI_WEB_NUEVA). Se guarda como siempre (un solo sí/no para la app y el directorio web). Su ancla NO puede
-// ser `#network`: esa es la tarjeta de «Mi web» y el shell abriría aquella sección. El estado dice si de verdad sale, no solo si está encendido.
+// (MI_WEB_NUEVA). Se guarda como siempre (un solo sí/no para la app y el directorio web). Quien viene de fuera llega con
+// `?ver=buscador` y no con `#network`: ese ancla es de una tarjeta de «Mi web» y el shell abriría aquella sección. El estado dice si de verdad sale, no solo si está encendido.
 export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void }) {
   const { studio, dataLoaded, updateStudio, instructores, sesiones } = useStudio();
   const [ahora] = useState(() => new Date().toISOString());
@@ -26,7 +26,7 @@ export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void 
   const listo = dataLoaded && !!studio;
   // Quien llega desde un enlace antiguo (`#network`) aterriza en su bloque, que se pinta después de cargar.
   useEffect(() => {
-    if (listo && window.location.hash === '#buscador-en-la-app') document.getElementById('buscador-en-la-app')?.scrollIntoView({ block: 'center' });
+    if (listo && new URLSearchParams(window.location.search).get('ver') === 'buscador') document.getElementById('buscador-en-la-app')?.scrollIntoView({ block: 'center' });
   }, [listo]);
 
   const paso = pasosMiWeb({

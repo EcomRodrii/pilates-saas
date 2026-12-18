@@ -109,6 +109,6 @@ test('encendido: «Contenido de tu app» abierto desde «Mi app» vuelve a «Mi 
 
 test('un enlace antiguo al buscador en «Mi web» llega a «Mi app»', async ({ page }) => {
   await abrir(page, 'configuracion?tab=web#network', true);
-  await expect(page).toHaveURL(/tab=marca#buscador-en-la-app$/, { timeout: 60_000 });
-  await expect(page.getByTestId('buscador-en-la-app')).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/tab=marca&ver=buscador$/, { timeout: 60_000 });
+  await expect(page.getByTestId('buscador-en-la-app')).toBeInViewport({ timeout: 60_000 });
 });
