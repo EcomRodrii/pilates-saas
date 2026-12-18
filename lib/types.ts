@@ -858,6 +858,11 @@ export interface PlanTarifa {
    */
   matriculaGratisHasta?: string | null;
   matriculaGratisCupos?: number | null;
+  /**
+   * Cuota: máximo de altas activas (ACTIVA o PAUSADA) más las reservadas en camino. `null`/ausente = sin límite.
+   * Solo frena altas NUEVAS; no cancela a nadie. El cierre manual (`activo`) es otro interruptor.
+   */
+  maxAltasActivas?: number | null;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**

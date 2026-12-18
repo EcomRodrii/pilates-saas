@@ -32,7 +32,7 @@ import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
-  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, MENSAJE_ETAPA_AGOTADA, recuperarPlazasCaducadas, reservarPlazaEtapa,
+  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, reservarPlazaEtapa,
   type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
@@ -925,7 +925,7 @@ export async function POST(req: NextRequest) {
         await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
       }
       if (esEtapaAgotada(err)) {
-        return conCorsWidget(req, NextResponse.json({ error: MENSAJE_ETAPA_AGOTADA }, { status: 409 }));
+        return conCorsWidget(req, NextResponse.json({ error: mensajeDeAgotado(err) }, { status: 409 }));
       }
       return conCorsWidget(req, errorInterno('stripe/checkout:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));
     }

@@ -494,6 +494,8 @@ export interface RowPlanesTarifa {
   plaza_fija_respeta_limite_mensual: boolean | null;
   // migr 20261217010000.
   reparto_sesiones: any | null;
+  // migr 20261217100000.
+  max_altas_activas: number | null;
 }
 
 export interface RowPostsComunidad {
@@ -4912,6 +4914,20 @@ export interface RowPaymentsDevoluciones {
   actualizado_en: string;
 }
 
+export interface RowTarifaAltasPlazas {
+  id: string;
+  studio_id: string;
+  plan_id: string;
+  clave: string;
+  stripe_ref: string | null;
+  suscripcion_id: string | null;
+  estado: string;
+  expira_en: string | null;
+  intento: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface RowValoracionesSolicitudes {
   id: string;
   studio_id: string;
@@ -5729,6 +5745,7 @@ export type PlanesTarifaInsert = {
   cancelacion_tardia_gasta_clase?: boolean | null | null;
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
+  max_altas_activas?: number | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5754,6 +5771,7 @@ export type PlanesTarifaUpdate = {
   cancelacion_tardia_gasta_clase?: boolean | null | null;
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
+  max_altas_activas?: number | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -13592,6 +13610,34 @@ export type PaymentsDevolucionesUpdate = {
   actualizado_en?: string | null;
 }
 
+export type TarifaAltasPlazasInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  clave?: string | null;
+  stripe_ref?: string | null | null;
+  suscripcion_id?: string | null | null;
+  estado?: string | null;
+  expira_en?: string | null | null;
+  intento?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export type TarifaAltasPlazasUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  clave?: string | null;
+  stripe_ref?: string | null | null;
+  suscripcion_id?: string | null | null;
+  estado?: string | null;
+  expira_en?: string | null | null;
+  intento?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
 export type ValoracionesSolicitudesInsert = {
   id?: string | null;
   studio_id?: string | null;
@@ -15164,6 +15210,11 @@ export type Database = {
         Row: RowPaymentsDevoluciones;
         Insert: PaymentsDevolucionesInsert;
         Update: PaymentsDevolucionesUpdate;
+      };
+      tarifa_altas_plazas: {
+        Row: RowTarifaAltasPlazas;
+        Insert: TarifaAltasPlazasInsert;
+        Update: TarifaAltasPlazasUpdate;
       };
       valoraciones_solicitudes: {
         Row: RowValoracionesSolicitudes;

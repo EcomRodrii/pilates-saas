@@ -17,7 +17,7 @@ import { leerTotalNoCoincide, mensajeTotalNoCoincide, MENSAJE_TOTAL_CAMBIADO, ME
 import { cuotaSinClienta, MENSAJE_CUOTA_SIN_CLIENTA } from '@/lib/pos/cuota-exige-clienta';
 import { bizumPermitidoPara, MENSAJE_BIZUM_EN_CUOTA } from '@/lib/billing/bizum-permitido';
 import type { MetodoPago } from '@/lib/types';
-import { esEtapaAgotada, liberarPlaza, MENSAJE_ETAPA_AGOTADA, recuperarPlazasDelEstudio, reservarPlazasPOS } from '@/lib/opening/cupo';
+import { esCupoAltasLleno, esEtapaAgotada, liberarPlaza, mensajeDeAgotado, recuperarPlazasDelEstudio, reservarPlazasPOS } from '@/lib/opening/cupo';
 
 export const dynamic = 'force-dynamic';
 
@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
       plazasPOS = await reservarPlazasPOS(admin, sesion.studioId, idempotenciaClave, planesConLinea);
     } catch (err) {
       if (esEtapaAgotada(err)) {
-        return NextResponse.json({ error: MENSAJE_ETAPA_AGOTADA, codigo: 'ETAPA_AGOTADA' }, { status: 409 });
+        return NextResponse.json({ error: mensajeDeAgotado(err), codigo: esCupoAltasLleno(err) ? 'CUPO_ALTAS_LLENO' : 'ETAPA_AGOTADA' }, { status: 409 });
       }
       return errorInterno('pos:venta:plaza', err, 'No se ha podido registrar la venta. Inténtalo de nuevo.');
     }

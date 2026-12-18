@@ -210,3 +210,9 @@ test('una etapa de lanzamiento llena se explica en cristiano, con qué hacer', (
   assert.match(m, /plazas de esa oferta se han agotado/);
   assert.match(m, /amplía el cupo/);
 });
+
+test('una cuota completa (máximo de altas) se explica, con dónde subir el máximo', () => {
+  const m = mensajeDeFalloAlGuardar({ code: 'P0001', message: 'CUPO_ALTAS_LLENO' });
+  assert.match(m, /cuota está completa/);
+  assert.match(m, /Paquetes → Editar tarifa → Disponibilidad/);
+});
