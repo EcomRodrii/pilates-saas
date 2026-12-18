@@ -32,7 +32,8 @@ export function nifParaStripe(nif: string | null | undefined): string | null {
 interface StripeClienteMinimo {
   customers: {
     update(id: string, params: { name?: string }): Promise<unknown>;
-    listTaxIds(id: string, params?: { limit?: number }): Promise<{ data: Array<{ type: string; value: string }> }>;
+    listTaxIds(id: string, params?: { limit?: number }): Promise<{ data: Array<{ id: string; type: string; value: string }> }>;
+    deleteTaxId(id: string, taxId: string): Promise<unknown>;
     createTaxId(id: string, params: { type: 'es_cif'; value: string }): Promise<unknown>;
   };
 }
@@ -56,9 +57,14 @@ export async function sincronizarClienteFacturacion(
   const nif = nifParaStripe(estudio.nif);
   if (nif) {
     try {
-      const existentes = await stripe.customers.listTaxIds(customerId, { limit: 10 });
-      if (!existentes.data.some(t => t.type === 'es_cif' && t.value.toUpperCase() === nif)) {
-        await stripe.customers.createTaxId(customerId, { type: 'es_cif', value: nif });
+      const existentes = await stripe.customers.listTaxIds(customerId, { limit: 100 });
+      const propios = existentes.data.filter(t => t.type === 'es_cif');
+      const yaEsta = propios.some(t => t.value.toUpperCase() === nif);
+      // Un NIF sustituido no se acumula: la factura lleva el vigente, no dos.
+      // Se crea el nuevo ANTES de quitar los viejos para no dejar al cliente sin NIF si falla.
+      if (!yaEsta) await stripe.customers.createTaxId(customerId, { type: 'es_cif', value: nif });
+      for (const t of propios) {
+        if (t.value.toUpperCase() !== nif) await stripe.customers.deleteTaxId(customerId, t.id);
       }
     } catch (e) { errores.push(`nif: ${e instanceof Error ? e.message : String(e)}`); }
   }
