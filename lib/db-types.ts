@@ -4968,6 +4968,14 @@ export interface RowDpaAceptaciones {
   aceptada_en: string;
   ip_huella: string | null;
   user_agent: string | null;
+  // migr 20261218120400.
+  declaracion_representacion: string | null;
+  // migr 20261218120400.
+  nivel_autenticacion: string | null;
+  // migr 20261218120400.
+  email_firmante: string | null;
+  // migr 20261218120400.
+  email_verificado: boolean | null;
 }
 
 
@@ -13718,6 +13726,10 @@ export type DpaAceptacionesInsert = {
   aceptada_en?: string | null;
   ip_huella?: string | null | null;
   user_agent?: string | null | null;
+  declaracion_representacion?: string | null | null;
+  nivel_autenticacion?: string | null | null;
+  email_firmante?: string | null | null;
+  email_verificado?: boolean | null | null;
 }
 
 export type DpaAceptacionesUpdate = {
@@ -13731,6 +13743,10 @@ export type DpaAceptacionesUpdate = {
   aceptada_en?: string | null;
   ip_huella?: string | null | null;
   user_agent?: string | null | null;
+  declaracion_representacion?: string | null | null;
+  nivel_autenticacion?: string | null | null;
+  email_firmante?: string | null | null;
+  email_verificado?: boolean | null | null;
 }
 
 export type Database = {

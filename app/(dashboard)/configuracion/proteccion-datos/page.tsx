@@ -6,6 +6,7 @@
 //  · «Menores»: comprobación de edad DECLARADA (fecha o «tengo 18 años o más»). No verifica identidad ni pide documento.
 //  · Acuerdo de encargo: solo se puede aceptar si Tentare ha publicado una versión. Hoy no hay ninguna.
 
+import { DECLARACION_REPRESENTACION } from '@/lib/dpa/reglas';
 import { useCallback, useEffect, useState } from 'react';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ export default function ProteccionDatosPage() {
   const [nombre, setNombre] = useState('');
   const [cargo, setCargo] = useState('');
   const [leido, setLeido] = useState(false);
+  const [declara, setDeclara] = useState(false);
   const [aceptando, setAceptando] = useState(false);
 
   const cargar = useCallback(async () => {
@@ -74,7 +76,7 @@ export default function ProteccionDatosPage() {
     try {
       const res = await fetch('/api/estudio/dpa', {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ versionHash: dpa.vigente.hash, firmanteNombre: nombre, firmanteCargo: cargo, confirmaLectura: leido }),
+        body: JSON.stringify({ versionHash: dpa.vigente.hash, firmanteNombre: nombre, firmanteCargo: cargo, confirmaLectura: leido, declaraRepresentacion: declara }),
       });
       const cuerpo = await res.json().catch(() => null) as { error?: string } | null;
       if (!res.ok) setError(cuerpo?.error ?? 'No se ha podido registrar la aceptación.');
@@ -92,7 +94,7 @@ export default function ProteccionDatosPage() {
     URL.revokeObjectURL(url);
   }
 
-  const puedeAceptar = !!dpa?.vigente && leido && nombre.trim().length >= 3 && cargo.trim().length >= 2 && dpa.datosDelEstudioFaltan.length === 0 && !aceptando;
+  const puedeAceptar = !!dpa?.vigente && leido && declara && nombre.trim().length >= 3 && cargo.trim().length >= 2 && dpa.datosDelEstudioFaltan.length === 0 && !aceptando;
 
   return (
     <div className="space-y-6">
@@ -151,6 +153,7 @@ export default function ProteccionDatosPage() {
               <div><Label htmlFor="dpa-nombre">Tu nombre completo</Label><Input id="dpa-nombre" value={nombre} onChange={e => setNombre(e.target.value)} autoComplete="name" /></div>
               <div><Label htmlFor="dpa-cargo">Tu cargo en el estudio</Label><Input id="dpa-cargo" value={cargo} onChange={e => setCargo(e.target.value)} /></div>
               <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" checked={leido} onChange={e => setLeido(e.target.checked)} className="mt-0.5" />He leído el acuerdo y lo acepto en nombre del estudio. Tentare no verifica el poder de representación: nombre y cargo son los que declaras.</label>
+              <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" checked={declara} onChange={e => setDeclara(e.target.checked)} className="mt-0.5" />{DECLARACION_REPRESENTACION}</label>
               <Button type="button" disabled={!puedeAceptar} onClick={() => void aceptar()}>{aceptando ? 'Registrando…' : 'Aceptar el acuerdo'}</Button>
             </div>
           )}

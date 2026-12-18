@@ -30,7 +30,16 @@ export interface VersionDpa { version: string; hash: string; texto: string; sube
 export interface AceptacionDpa {
   id: string; firmante_nombre: string; firmante_cargo: string; aceptada_en: string;
   estudio_identidad: unknown; ip_huella?: string | null;
+  declaracion_representacion?: string | null; nivel_autenticacion?: string | null;
+  email_firmante?: string | null; email_verificado?: boolean | null;
 }
+
+/**
+ * Declaración de representación que la firmante marca al aceptar. Redacción PROPUESTA (aportada por Marcos), pendiente de
+ * validación jurídica: cambiarla no reescribe las aceptaciones ya guardadas, que conservan el texto que se mostró.
+ */
+export const DECLARACION_REPRESENTACION =
+  'Declaro que dispongo de facultades suficientes para actuar en nombre y representación de la entidad identificada como responsable del tratamiento y para formalizar el presente acuerdo.';
 
 /** Constancia de lo que quedó registrado: solo hechos, ninguna afirmación jurídica. */
 export function constanciaAceptacion(a: AceptacionDpa, v: Pick<VersionDpa, 'version' | 'hash' | 'publicada_en'>): string {
@@ -43,6 +52,9 @@ export function constanciaAceptacion(a: AceptacionDpa, v: Pick<VersionDpa, 'vers
     `Aceptado el: ${a.aceptada_en} (hora del servidor)`,
     `Aceptado por: ${a.firmante_nombre}, cargo declarado: ${a.firmante_cargo}`,
     `Estudio: ${id.razonSocial ?? '—'} · NIF ${id.nif ?? '—'} · ${id.direccion ?? '—'}`,
+    `Correo de la cuenta: ${a.email_firmante ?? '—'} (${a.email_verificado === true ? 'verificado' : a.email_verificado === false ? 'sin verificar' : 'sin dato'})`,
+    `Autenticación de la sesión: ${a.nivel_autenticacion === 'aal2' ? 'con segundo factor (aal2)' : a.nivel_autenticacion === 'aal1' ? 'sin segundo factor (aal1)' : 'sin dato'}`,
+    `Declaración de representación marcada: «${a.declaracion_representacion ?? 'no consta'}»`,
     'Nota: nombre y cargo son los declarados al aceptar; Tentare no verifica el poder de representación.',
   ].join('\n');
 }

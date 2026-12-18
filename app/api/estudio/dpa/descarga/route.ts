@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const a = await admin.from('dpa_aceptaciones')
-    .select('id, version_hash, firmante_nombre, firmante_cargo, aceptada_en, estudio_identidad')
+    .select('id, version_hash, firmante_nombre, firmante_cargo, aceptada_en, estudio_identidad, declaracion_representacion, nivel_autenticacion, email_firmante, email_verificado')
     .eq('studio_id', sesion.studioId).order('aceptada_en', { ascending: false }).limit(1).maybeSingle();
   if (a.error) return errorInterno('estudio/dpa/descarga:aceptacion', a.error, 'No se ha podido leer la aceptación.');
   if (!a.data) return NextResponse.json({ error: 'Este estudio no ha aceptado ningún acuerdo.', codigo: 'SIN_ACEPTACION' }, { status: 404 });

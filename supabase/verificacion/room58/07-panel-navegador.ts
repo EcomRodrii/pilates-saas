@@ -59,6 +59,7 @@ ok(/ENSAYO|versi/i.test(t1), 'muestra la versión de ensayo publicada');
 const campos = page.locator('input:not([type=checkbox])');
 await campos.nth(await campos.count() - 2).fill('Carla Ficticia');
 await campos.nth(await campos.count() - 1).fill('Administradora');
+await page.getByRole('checkbox').nth(await page.getByRole('checkbox').count() - 2).check();
 await page.getByRole('checkbox').last().check();
 await page.screenshot({ path: `${carpeta}/4-acuerdo-relleno.png`, fullPage: true });
 const botonAceptar = page.getByRole('button', { name: 'Aceptar el acuerdo' });

@@ -124,7 +124,7 @@ ok(aislado.status === 200 && (aislado.json?.mandatos?.length ?? 0) === 0, 'B no 
 console.log('   NO simulado aquí: importación de ficheros de devoluciones del banco y conciliación (no existen en el producto).');
 
 console.log('\n## 4. ACUERDO: sin versión → aceptar → descargar (texto INEQUÍVOCAMENTE FICTICIO)');
-const sinVer = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: 'x'.repeat(64), firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true });
+const sinVer = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: 'x'.repeat(64), firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true, declaraRepresentacion: true });
 ok(sinVer.status === 409 && sinVer.json?.codigo === 'SIN_VERSION_PUBLICADA', 'sin versión publicada no se puede aceptar (409)', `HTTP ${sinVer.status} ${sinVer.json?.codigo ?? ''}`);
 const sinAcept = await api(ua.token, 'GET', '/api/estudio/dpa/descarga');
 ok(sinAcept.status === 404, 'sin aceptación no hay descarga (404)', `HTTP ${sinAcept.status}`);
@@ -134,19 +134,22 @@ const ver = { hash, version: `ENSAYO-${sufijo}-no-juridico`, texto: TEXTO, suben
 const { error: eV } = await admin.from('dpa_versiones').insert(ver); if (eV) throw new Error(eV.message);
 const vigente = await api(ua.token, 'GET', '/api/estudio/dpa');
 ok(vigente.status === 200 && vigente.json?.vigente?.hash === hash && vigente.json?.aceptadaLaVigente === false, 'la propietaria ve la versión vigente (sin aceptar)', `HTTP ${vigente.status}`);
-const lecturaB = await api(ub.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Beatriz Ficticia', firmanteCargo: 'Gerente', confirmaLectura: true });
+const lecturaB = await api(ub.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Beatriz Ficticia', firmanteCargo: 'Gerente', confirmaLectura: true, declaraRepresentacion: true });
 ok(lecturaB.status === 422 && lecturaB.json?.codigo === 'FALTAN_DATOS_DEL_ESTUDIO', 'B (sin razón social/NIF/domicilio) no puede aceptar (422)', `HTTP ${lecturaB.status}`);
-const sinLeer = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora' });
+const sinLeer = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', declaraRepresentacion: true });
+const sinDecl = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true });
+ok(sinDecl.status === 400 && sinDecl.json?.codigo === 'FALTA_DECLARACION_REPRESENTACION', 'sin marcar la declaración de representación no se acepta (400)', `HTTP ${sinDecl.status}`);
 ok(sinLeer.status >= 400 && sinLeer.status < 500, 'sin confirmar la lectura no se acepta', `HTTP ${sinLeer.status}`);
-const acepta = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true });
+const acepta = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true, declaraRepresentacion: true });
 ok(acepta.status === 201, 'A acepta la versión de ensayo (201)', `HTTP ${acepta.status} ${acepta.status !== 201 ? acepta.texto.slice(0, 200) : ''}`);
-const otra = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true });
+const otra = await api(ua.token, 'POST', '/api/estudio/dpa', { versionHash: hash, firmanteNombre: 'Ana Ficticia', firmanteCargo: 'Administradora', confirmaLectura: true, declaraRepresentacion: true });
 ok(otra.status === 409, 'segunda aceptación de la misma versión → 409', `HTTP ${otra.status}`);
 const desc = await api(ua.token, 'GET', '/api/estudio/dpa/descarga');
 const { data: fila } = await admin.from('dpa_aceptaciones').select('*').eq('studio_id', A.id).maybeSingle();
 const { data: vfila } = await admin.from('dpa_versiones').select('*').eq('hash', hash).maybeSingle();
 ok(desc.status === 200 && !!fila && !!vfila && desc.texto === textoDescarga(fila as never, vfila as never), 'la descarga es byte a byte la constancia + texto + subencargados guardados', `HTTP ${desc.status}, ${desc.texto.length} bytes`);
 ok(desc.texto.includes(TEXTO) && desc.texto.includes(hash) && desc.texto.includes(fila?.id ?? '¿'), 'conserva el texto, la huella y el identificador exactos');
+ok(fila?.nivel_autenticacion === 'aal1' && fila?.email_verificado === true && !!fila?.declaracion_representacion?.startsWith('Declaro que dispongo de facultades'), 'la aceptación guarda la declaración marcada, el correo verificado y el nivel de autenticación (aal1: esta cuenta de ensayo no usa segundo factor)', `${fila?.nivel_autenticacion} · ${fila?.email_firmante}`);
 const descB = await api(ub.token, 'GET', '/api/estudio/dpa/descarga');
 ok(descB.status === 404, 'B no puede descargar la aceptación de A (404)', `HTTP ${descB.status}`);
 const anon = await api(null, 'GET', '/api/estudio/dpa/descarga');

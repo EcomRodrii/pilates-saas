@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { verificarSesionStaff } from '@/lib/auth-server';
+import { usuarioConToken, verificarSesionStaff } from '@/lib/auth-server';
+import { nivelAutenticacion } from '@/lib/interno/mfa';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { evidenciaDePeticion } from '@/lib/db/aceptacion-contrato-admin';
-import { esVersionVigente, firmanteValido, identidadEstudio } from '@/lib/dpa/reglas';
+import { DECLARACION_REPRESENTACION, esVersionVigente, firmanteValido, identidadEstudio } from '@/lib/dpa/reglas';
 
 // Acuerdo de encargo estudio–Tentare. SOLO PROPIETARIO (con el segundo paso si lo tiene exigido: lo resuelve
 // `verificarSesionStaff`). Sin versión publicada no hay nada que aceptar. Nada de esto se activa solo: no hay texto
@@ -21,7 +22,7 @@ async function propietaria(req: NextRequest) {
 }
 
 const COLS_VERSION = 'hash, version, texto, subencargados, publicada_en';
-const COLS_ACEPTACION = 'id, version_hash, firmante_nombre, firmante_cargo, aceptada_en';
+const COLS_ACEPTACION = 'id, version_hash, firmante_nombre, firmante_cargo, aceptada_en, declaracion_representacion, nivel_autenticacion, email_firmante, email_verificado';
 
 async function versionVigente(admin: NonNullable<ReturnType<typeof getSupabaseAdmin>>) {
   return admin.from('dpa_versiones').select(COLS_VERSION).order('publicada_en', { ascending: false }).limit(1).maybeSingle();
@@ -52,8 +53,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const g = await propietaria(req);
   if ('error' in g) return g.error;
-  const b = await req.json().catch(() => null) as { versionHash?: unknown; firmanteNombre?: unknown; firmanteCargo?: unknown; confirmaLectura?: unknown } | null;
+  const b = await req.json().catch(() => null) as { versionHash?: unknown; firmanteNombre?: unknown; firmanteCargo?: unknown; confirmaLectura?: unknown; declaraRepresentacion?: unknown } | null;
   if (b?.confirmaLectura !== true) return NextResponse.json({ error: 'Confirma que has leído el acuerdo.', codigo: 'FALTA_CONFIRMAR_LECTURA' }, { status: 400 });
+  if (b.declaraRepresentacion !== true) return NextResponse.json({ error: 'Marca la declaración de representación.', codigo: 'FALTA_DECLARACION_REPRESENTACION' }, { status: 400 });
   const f = firmanteValido(b.firmanteNombre, b.firmanteCargo);
   if (!f.ok) return NextResponse.json({ error: f.error }, { status: 400 });
   if (typeof b.versionHash !== 'string') return NextResponse.json({ error: 'Falta la versión.' }, { status: 400 });
@@ -75,12 +77,15 @@ export async function POST(req: NextRequest) {
   if (ya.error) return errorInterno('estudio/dpa:ya', ya.error, 'No se ha podido comprobar la aceptación.');
   if (ya.data) return NextResponse.json({ error: 'Esta versión ya está aceptada.', codigo: 'YA_ACEPTADA', id: ya.data.id }, { status: 409 });
 
+  const uc = await usuarioConToken(req);
   const ev = evidenciaDePeticion(req);
   const id = `dpa-${globalThis.crypto.randomUUID()}`;
   const ins = await g.admin.from('dpa_aceptaciones').insert({
     id, studio_id: g.sesion.studioId, version_hash: b.versionHash, firmante_user_id: g.sesion.userId,
     firmante_nombre: f.nombre, firmante_cargo: f.cargo, estudio_identidad: ident.identidad,
     ip_huella: ev.ipHmac ?? null, user_agent: ev.userAgent ?? null,
+    declaracion_representacion: DECLARACION_REPRESENTACION, nivel_autenticacion: uc ? nivelAutenticacion(uc.token) : null,
+    email_firmante: uc?.user.email ?? null, email_verificado: uc ? !!uc.user.email_confirmed_at : null,
   });
   if (ins.error) return errorInterno('estudio/dpa:insert', ins.error, 'No se ha podido registrar la aceptación.');
   // Se CONFIRMA leyendo lo escrito: no se da por registrada una aceptación que no se ve en la base.
