@@ -18,7 +18,7 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
           <h1>{titulo}</h1>
         </header>
       ) : titulo && <h1 className={ocultarTitulo ? 'gl-oculto' : undefined}>{titulo}</h1>}
-      {estado === 'cargando' && <p className="gl-nota" role="status">Un momento…</p>}
+      {estado === 'cargando' && <div className="gl-esqueleto" role="status" aria-label="Cargando"><i /><i /><i /><i /></div>}
       {estado === 'error' && (
         <div role="alert" className="gl-nota">
           No hemos podido cargarlo. Revisa la conexión.
