@@ -21,7 +21,8 @@ import { useStudio } from '@/lib/studio-context';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Plus, Trash2, Pencil, CalendarClock, Pause } from 'lucide-react';
 import { IconoAviso } from '@/lib/iconos';
-import { plazasFijasSinSesion } from '@/lib/plazas-fijas-slot';
+import { plazasFijasSinSesion, sesionEncajaEnPlaza } from '@/lib/plazas-fijas-slot';
+import { coberturaPlazaFija, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
 import { estadoPausa } from '@/lib/plazas-fijas-pausa';
 import { fechaLimiteDecidirVuelta } from '@/lib/plazas-fijas-solicitudes';
 import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
@@ -135,6 +136,13 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
             // clienta de bono agotado y plaza fija, sin ningún aviso.
             const sinCuota = hoy !== null && p.estado === 'ACTIVA'
               && !cuotaParaPlazaFija(socioId, suscripciones, planesTarifa, hoy, p.tipoClaseId);
+            const cobertura = ahoraMs && p.estado === 'ACTIVA' ? fraseCobertura(coberturaPlazaFija(
+              sesiones
+                .filter(s => !s.cancelada && Date.parse(s.inicio) >= ahoraMs
+                  && sesionEncajaEnPlaza({ ...p, vigenciaHasta: null }, s))
+                .map(s => hoyEnEstudio(new Date(s.inicio))),
+              p.vigenciaHasta,
+            ), p.vigenciaHasta, fechaCorta, 'estudio') : null;
             return (
               <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
                 <div className="min-w-0">
@@ -147,6 +155,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                     {sala?.nombre ?? 'Sala'}{spot ? ` · ${spot.nombre}` : ''}{tipo ? ` · ${tipo.nombre}` : ''}
                     {' · desde '}{fechaCorta(p.vigenciaDesde)}{p.vigenciaHasta ? ` hasta ${fechaCorta(p.vigenciaHasta)}` : ''}
                   </p>
+                  {cobertura && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
                   {pausa !== 'sin_pausa' && (
                     <p className="text-[11px] font-semibold text-foreground mt-1 flex items-center gap-1">
                       <Pause size={11} className="shrink-0 text-muted-foreground" aria-hidden />

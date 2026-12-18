@@ -13,6 +13,7 @@ import {
   avisoPenalizacionTardia, comoConseguirla, estadoTarjetaFija, proximasSemanas, resumenDelMes, trasNoIr,
   type EstadoSemana, type SemanaFija,
 } from '@/lib/student/clase-fija-vista';
+import { coberturaPlazaFija, fechasDeLaPlaza, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
 import { anularPeticionPlazaFija, pedirPausaPlazaFija } from '@/lib/student/plaza-fija-peticion';
 import { cancelarReserva } from '@/lib/student/reservas-acciones';
 import { avisoCancelacion } from '@/lib/student/maquina-reserva';
@@ -164,6 +165,10 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
           .map((s) => ({ ...s, estado: confirmadas[s.sesionId] ?? s.estado }));
         const res = resultado?.plazaClave === clave(plaza) ? resultado : null;
         const siguiente = plaza.proximas[0];
+        const cobertura = hoy ? fraseCobertura(coberturaPlazaFija(
+          fechasDeLaPlaza({ ...plaza, tipoClaseId: calendario.plazas.find((p) => p.diaSemana === plaza.diaSemana && p.hora.slice(0, 5) === plaza.hora && p.salaId === plaza.salaId)?.tipoClaseId ?? null }, calendario.sesiones.filter((s) => s.fecha > hoy || (s.fecha === hoy && s.hora >= ahora))),
+          plaza.vigenciaHasta,
+        ), plaza.vigenciaHasta, fechaCorta) : null;
         return (
           <section key={clave(plaza)} aria-label={`Tu clase fija de ${losDias(plaza.diaSemana)} a las ${plaza.hora}`} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             <article
@@ -200,6 +205,11 @@ export function MiClaseFija({ plazas, calendario, onCambio, tieneCuota }: {
               <p data-testid="plaza-fija-reservada-sola" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
                 {e.frase}
               </p>
+              {cobertura && e.tono !== 'sin-clase' && (
+                <p data-testid="clase-fija-cobertura" style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.45, fontWeight: 700, color: 'var(--on-dark)' }}>
+                  {cobertura}
+                </p>
+              )}
               {plaza.pausa && !plaza.pausa.enCurso && (
                 <p style={{ margin: '6px 0 0', fontSize: 'var(--t-small)', color: 'color-mix(in srgb, var(--accent-deep-foreground) 88%, transparent)' }}>
                   Pausa del {fechaCorta(plaza.pausa.desde)} al {fechaCorta(plaza.pausa.hasta)}.

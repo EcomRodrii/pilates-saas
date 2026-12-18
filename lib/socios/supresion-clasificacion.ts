@@ -55,6 +55,11 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     detalle: 'Solo el id de la ficha y dos fechas (cuándo se la avisó y desde cuándo se liberan sus clases fijas); la siguiente pasada lo borra al no tener ya reservas.',
     documentadaEn: '20261020135357_plaza_fija_sin_cuota_avisar_y_liberar.sql',
   },
+  valoraciones_solicitudes: {
+    accion: 'CONSERVAR',
+    detalle: 'Solo ids, estado y fechas de la petición de valorar (sin nota ni comentario: eso vive en `valoraciones`, que sí se anonimiza). Evita volver a pedir la misma combinación.',
+    documentadaEn: '20261218100000_valoraciones_una_por_combinacion.sql',
+  },
   rastro_gratis: { accion: 'BORRAR', detalle: 'HMAC de su correo y su móvil que guarda la detección de cuentas múltiples del plan gratis (lib/billing/vinculos-gratis.ts).' },
   valoraciones_iniciales_salud: { accion: 'BORRAR', detalle: 'Mitad de salud de la valoración inicial (antes que la madre).' },
   valoraciones_iniciales: { accion: 'BORRAR', detalle: 'Valoración inicial.' },

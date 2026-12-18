@@ -4926,6 +4926,21 @@ export interface RowTarifaAltasPlazas {
   updated_at: string;
 }
 
+export interface RowValoracionesSolicitudes {
+  id: string;
+  studio_id: string;
+  socio_id: string;
+  tipo_clase_id: string;
+  instructor_id: string;
+  sesion_id: string | null;
+  estado: string;
+  valoracion_id: string | null;
+  creada_en: string;
+  resuelta_en: string | null;
+  canal: string;
+  correo_enviado_en: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13619,6 +13634,36 @@ export type TarifaAltasPlazasUpdate = {
   updated_at?: string | null;
 }
 
+export type ValoracionesSolicitudesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  tipo_clase_id?: string | null;
+  instructor_id?: string | null;
+  sesion_id?: string | null | null;
+  estado?: string | null;
+  valoracion_id?: string | null | null;
+  creada_en?: string | null;
+  resuelta_en?: string | null | null;
+  canal?: string | null;
+  correo_enviado_en?: string | null | null;
+}
+
+export type ValoracionesSolicitudesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  tipo_clase_id?: string | null;
+  instructor_id?: string | null;
+  sesion_id?: string | null | null;
+  estado?: string | null;
+  valoracion_id?: string | null | null;
+  creada_en?: string | null;
+  resuelta_en?: string | null | null;
+  canal?: string | null;
+  correo_enviado_en?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15166,6 +15211,11 @@ export type Database = {
         Row: RowTarifaAltasPlazas;
         Insert: TarifaAltasPlazasInsert;
         Update: TarifaAltasPlazasUpdate;
+      };
+      valoraciones_solicitudes: {
+        Row: RowValoracionesSolicitudes;
+        Insert: ValoracionesSolicitudesInsert;
+        Update: ValoracionesSolicitudesUpdate;
       };
     };
   };

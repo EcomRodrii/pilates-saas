@@ -54,6 +54,7 @@ const DESTINO: Record<string, { destino: Destino; motivo: string }> = {
   notas_progreso: { destino: 'borrar', motivo: 'notas de salud de la socia' },
   preferencias_socio: { destino: 'borrar', motivo: 'preferencias personales' },
   valoraciones: { destino: 'borrar', motivo: 'opiniones sobre la instructora' },
+  valoraciones_solicitudes: { destino: 'fuera', motivo: 'solo ids, estado y fechas de la petición de valorar: sin texto libre y cae en cascada con el estudio' },
   sesiones: { destino: 'vaciar', motivo: 'la clase se conserva; notas e incidencia son texto libre' },
   citas: { destino: 'vaciar', motivo: 'la cita se conserva; la nota es texto libre' },
   sustituciones: { destino: 'vaciar', motivo: 'se conserva quién cubrió; motivo, ranking (copia nombres) y network, no' },
