@@ -2,14 +2,20 @@
    Medidas sobre la referencia (18-dic-2026): círculos y píldora de 56 pt, a 24 pt de los bordes y 10 pt entre ellos. */
 nav.gl-barra { position: fixed; z-index: 40; left: 0; right: 0; bottom: max(calc(env(safe-area-inset-bottom) - 8px), 14px); display: flex; gap: 10px; max-width: 480px; margin: 0 auto; padding: 0 24px; pointer-events: none; }
 nav.gl-barra > * { pointer-events: auto; height: 56px; box-sizing: border-box; border: 1px solid rgba(255, 255, 255, .85); border-radius: 999px; background: rgba(255, 255, 255, .72); -webkit-backdrop-filter: blur(22px) saturate(1.8); backdrop-filter: blur(22px) saturate(1.8); box-shadow: 0 8px 28px rgba(20, 16, 50, .12), 0 1px 3px rgba(20, 16, 50, .06); }
-nav.gl-barra > div { flex: 1; display: flex; padding: 3px; }
+nav.gl-barra > div { position: relative; flex: 1; display: flex; padding: 3px; }
+/* La pastilla de la pestaña activa: una sola, para poder deslizarla. */
+nav.gl-barra > div i { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px) / 3); border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 nav.gl-barra a { display: flex; align-items: center; justify-content: center; color: #52525b; text-decoration: none; -webkit-tap-highlight-color: transparent; }
 nav.gl-barra > a { width: 56px; flex: none; }
-nav.gl-barra > div a { flex: 1; border-radius: 999px; transition: background-color .2s ease; }
+nav.gl-barra > div a { position: relative; flex: 1; border-radius: 999px; }
 nav.gl-barra a[aria-current='page'] { color: var(--accent); }
-nav.gl-barra > div a[aria-current='page'], nav.gl-barra > a[aria-current='page'] { background-color: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .7)); }
+nav.gl-barra > a[aria-current='page'] { background-color: color-mix(in srgb, var(--accent) 10%, rgba(255, 255, 255, .7)); }
 nav.gl-barra a[aria-current='page'] svg { fill: color-mix(in srgb, var(--accent) 18%, transparent); }
-nav.gl-barra a:active svg { transform: scale(.9); }
+/* Al tocar se encoge y al soltar vuelve con un pequeño rebote. */
+nav.gl-barra > a { transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+nav.gl-barra a svg { transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), color .2s ease; }
+nav.gl-barra > a:active { transform: scale(.9); transition-duration: .1s; }
+nav.gl-barra > div a:active svg { transform: scale(.82); transition-duration: .1s; }
 nav.gl-barra a span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-transparency: reduce) { nav.gl-barra > * { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@media (prefers-reduced-motion: reduce) { nav.gl-barra a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { nav.gl-barra > a, nav.gl-barra a svg { transition: none; } }

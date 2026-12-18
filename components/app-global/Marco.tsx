@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useLayoutEffect, useRef } from 'react';
 import './barra.css';
 import { ChevronLeft, House, CircleUser, MessageCircle, Search, StretchHorizontal } from 'lucide-react';
 
@@ -32,8 +35,28 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
   );
 }
 
+// Dónde estaba la pastilla: cada pantalla monta su barra, y sin recordarlo no habría desde dónde deslizarla.
+let pastillaEn = -1;
+const PILDORA = ['inicio', 'feed', 'bandeja'];
+
 /** La cuenta de Tentare, abajo: buscar, las tres pestañas y la cuenta. Solo iconos; el nombre queda para lectores. */
 export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' | 'buscar' }) {
+  const indice = PILDORA.indexOf(activa);
+  const pastilla = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const desde = pastillaEn;
+    pastillaEn = indice;
+    const el = pastilla.current;
+    if (!el || desde === indice || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const en = (i: number, escala = '1') => ({ transform: `translateX(${i * 100}%) scale(${escala})` });
+    // Entre pestañas se desliza estirándose un poco y asienta con un rebote corto; si viene de fuera, brota.
+    el.animate(
+      desde < 0
+        ? [{ ...en(indice, '.6'), opacity: 0 }, { ...en(indice), opacity: 1 }]
+        : [en(desde), { ...en((desde + indice) / 2, '1.18, .92'), offset: 0.4 }, en(indice)],
+      { duration: 420, easing: 'cubic-bezier(.3, 1.25, .5, 1)' },
+    );
+  }, [indice]);
   const enlace = (id: string, href: string, nombre: string, Icono: typeof House) => (
     <Link key={id} href={href} aria-current={id === activa ? 'page' : undefined}>
       <Icono size={24} strokeWidth={1.7} aria-hidden />
@@ -44,6 +67,7 @@ export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' 
     <nav className="gl-barra" aria-label="Principal">
       {enlace('buscar', '/app/buscar', 'Buscar', Search)}
       <div>
+        {indice >= 0 && <i ref={pastilla} aria-hidden style={{ transform: `translateX(${indice * 100}%)` }} />}
         {enlace('inicio', '/app/inicio', 'Inicio', House)}
         {enlace('feed', '/app/feed', 'Feed', StretchHorizontal)}
         {enlace('bandeja', '/app/bandeja', 'Bandeja de entrada', MessageCircle)}

@@ -451,6 +451,12 @@ test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ pa
   await page.goto('/app/inicio');
   const barra = page.getByRole('navigation', { name: 'Principal' });
   await expect(barra.getByRole('link')).toHaveText(['Buscar', 'Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
+  // La pastilla se desliza desde la pestaña de la que se viene, aunque cada pantalla monte su barra.
+  await barra.getByRole('link', { name: 'Feed' }).click();
+  const pastilla = barra.locator('i');
+  await expect(barra.getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
+  await expect(pastilla).toHaveAttribute('style', /translateX\(100%\)/);
+  expect(await pastilla.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
   await barra.getByRole('link', { name: 'Bandeja' }).click();
   await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
   await captura(page, 'bandeja');
