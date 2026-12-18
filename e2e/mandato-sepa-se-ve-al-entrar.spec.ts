@@ -27,7 +27,7 @@ const STUDIO_ROW = {
   id: STUDIO_ID, nombre: 'Pilates Centro', slug: 'pilates-centro',
   owner_auth_user_id: AUTH_UID, email: 'cloe@example.com', moneda: 'EUR', nif: 'B00000000',
   // Datos de acreedor: sin ellos el botón de remesa manda a Configuración.
-  sepa_acreedor_id: 'ES12ZZZ12345678', sepa_iban: 'ES7921000813610123456789', sepa_titular: 'Pilates Centro SL',
+  sepa_acreedor_id: 'ES12ZZZ12345678', sepa_iban: 'enc:v1:ensayo', sepa_iban_ultimos4: '6789', sepa_titular: 'Pilates Centro SL',
 };
 const SOCIO = {
   id: 'soc-1', studio_id: STUDIO_ID, nombre: 'Ana', apellidos: 'Gil',
@@ -85,7 +85,7 @@ async function montar(page: Page, ruta: string) {
   // El IBAN entero solo lo da el servidor, descifrado, al generar la remesa.
   await page.route('**/api/cobros/mandatos-sepa/remesa', route => {
     pedidosIban.push(route.request().url());
-    return json(route, { mandatos: [{ socioId: 'soc-1', iban: IBAN_SOCIA, refMandato: 'MND-001', fechaFirma: '2026-02-01' }] });
+    return json(route, { mandatos: [{ socioId: 'soc-1', iban: IBAN_SOCIA, refMandato: 'MND-001', fechaFirma: '2026-02-01' }], acreedorIban: 'ES7921000813610123456789' });
   });
   await page.route('**/rest/v1/recibos**', route => {
     const req = route.request();
