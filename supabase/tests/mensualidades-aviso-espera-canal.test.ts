@@ -2,20 +2,19 @@
 // fallo al avisar o al ofrecer NUNCA deshace la baja ni pierde el reintento. Datos 100 % ficticios, Postgres LOCAL de CI.
 //
 // Qué es real y qué es simulado aquí:
-//   REAL      → el motor completo (`procesarEvento`: fila in-app, canal EMAIL, `notification_delivery`) contra la base de CI,
-//               y el código del canal EMAIL (renderiza el correo y llama al SDK de Resend).
-//   SIMULADO  → la red: `fetch` hacia api.resend.com se sustituye por un doble que anota la petición y contesta 200. No sale
-//               ningún correo. El destinatario es ficticio (`…@rls-test.invalid`). El resto del tráfico (Supabase) pasa tal cual.
+//   REAL      → el motor (`procesarEvento`: resolución de la socia, regla del catálogo, fila in-app, canales declarados,
+//               `notification_delivery` con su estado) contra la base de CI, y el barrido de la espera.
+//   SIMULADO  → el ÚLTIMO tramo del canal EMAIL: `CANALES.EMAIL` se sustituye por un doble que anota destinatario y asunto y
+//               contesta SENT. NO se ejercita aquí la plantilla del correo ni la llamada a Resend (el código del canal importa
+//               módulos con alias `@/` que `node --test` no resuelve). Ningún correo sale; el destinatario es ficticio
+//               (`…@rls-test.invalid`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { barrerEsperaDeCuotas } from '../../lib/cuotas/espera.ts';
 import { procesarEvento } from '../../lib/notifications/process.ts';
+import { CANALES } from '../../lib/notifications/channels.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
-// El canal EMAIL resuelve la marca del estudio con `getSupabaseAdmin()` (singleton por proceso, y `node --test` da un proceso a
-// cada fichero): se apunta a la base LOCAL de CI antes de la primera llamada. Nunca a producción.
-process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_LOCAL_URL;
-process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_KEY;
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
 let n = 0;
@@ -55,21 +54,19 @@ async function escenario(s: StudioFixture) {
 /** Publicador REAL (el motor) adaptado a la firma del barrido: devuelve una lista con lo que creó. */
 const publicadorReal = async (e: Evento) => new Array((await procesarEvento(admin, e)).creadas).fill(0);
 
-/** `fetch` con api.resend.com sustituido: anota la petición y contesta como Resend. Lo demás pasa tal cual. */
-function conResendSimulado() {
-  const original = globalThis.fetch;
-  const enviados: { to: string[]; subject: string; idem: string | null }[] = [];
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-    if (!url.includes('api.resend.com')) return original(input, init);
-    const body = JSON.parse(String(init?.body ?? '{}')) as { to: string[]; subject: string };
-    const h = new Headers(init?.headers);
-    enviados.push({ to: body.to, subject: body.subject, idem: h.get('idempotency-key') });
-    return new Response(JSON.stringify({ id: `sim-${enviados.length}` }), { status: 200, headers: { 'content-type': 'application/json' } });
-  }) as typeof fetch;
-  const clave = process.env.RESEND_API_KEY;
-  process.env.RESEND_API_KEY = 're_ci_ficticia_sin_red';
-  return { enviados, restaurar() { globalThis.fetch = original; if (clave === undefined) delete process.env.RESEND_API_KEY; else process.env.RESEND_API_KEY = clave; } };
+/** `CANALES.EMAIL` sustituido: anota a quién y con qué asunto saldría el correo, y contesta SENT. */
+function conCanalEmailSimulado() {
+  const original = CANALES.EMAIL;
+  const enviados: { to: string; subject: string }[] = [];
+  CANALES.EMAIL = {
+    nombre: 'EMAIL',
+    async enviar({ notificacion, destinatario }) {
+      if (!destinatario.email) return { status: 'SKIPPED', error: 'destinatario sin email' };
+      enviados.push({ to: destinatario.email, subject: notificacion.title });
+      return { status: 'SENT', providerId: `sim-${enviados.length}` };
+    },
+  };
+  return { enviados, restaurar() { CANALES.EMAIL = original; } };
 }
 
 test('un fallo al OFRECER no revierte la baja: la suscripción queda cancelada y la espera se reintenta en el barrido', async () => {
@@ -100,7 +97,7 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
     const correoU2 = (await admin.from('socios').select('email').eq('id', u2).single()).data!.email as string;
     assert.match(correoU2, /@rls-test\.invalid$/, 'destinatario ficticio');
     await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId);
-    const resend = conResendSimulado();
+    const resend = conCanalEmailSimulado();
     try {
       // 1) El notificador cae: la baja sigue hecha, la oferta existe y NO queda marcada como avisada.
       const caido = await barrerEsperaDeCuotas(admin, async () => { throw new Error('motor caído'); });
@@ -118,9 +115,9 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
       const retry = await barrerEsperaDeCuotas(admin, publicadorReal);
       assert.deepEqual([retry.avisos, retry.fallos], [1, 0]);
 
-      // 3) Salió UN correo, a la socia ficticia, por el canal EMAIL del motor; y quedó constancia de la entrega.
+      // 3) El motor entregó UN correo, a la socia ficticia, por el canal EMAIL declarado en el catálogo; y quedó constancia de la entrega.
       assert.equal(resend.enviados.length, 1);
-      assert.deepEqual(resend.enviados[0].to, [correoU2]);
+      assert.equal(resend.enviados[0].to, correoU2);
       assert.match(resend.enviados[0].subject, /plaza/i);
       const noti = (await admin.from('notification').select('id, event_type, recipient_socio_id').eq('resource_id', f.id)).data!;
       assert.deepEqual(noti.map(x => [x.event_type, x.recipient_socio_id]), [['cuota.espera_plaza', u2]]);
