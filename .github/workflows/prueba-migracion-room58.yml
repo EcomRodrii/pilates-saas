@@ -28,7 +28,6 @@ jobs:
     timeout-minutes: 45
     env:
       MIG: supabase/migrations
-      APARTE: ${{ runner.temp }}/aparte
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +60,7 @@ jobs:
       - name: Apartar 130000, 180000 y 190000 (no aplicadas en producción)
         run: |
           set -e
+          APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
           for v in 20261218130000 20261218180000 20261218190000; do
             f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
