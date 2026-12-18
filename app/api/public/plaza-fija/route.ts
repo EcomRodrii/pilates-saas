@@ -8,6 +8,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { bloqueoPorFirmaEnTanda } from '@/lib/db/firma-acuerdos-admin';
+import { previsualizarClaseFija } from '@/lib/db/plazas-fijas-previsualizacion';
 
 // La aprobación automática de una clase fija puede reservar el motor de varias
 // franjas dentro de esta misma petición (hasta MAX_FRANJAS): el límite por
@@ -63,6 +64,13 @@ export async function POST(req: NextRequest) {
   const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
   try {
+    if (body.accion === 'previsualizar') {
+      // Solo LEE: qué fechas se reservarían, cuáles no y por qué, antes de pedir la clase fija. No reserva ni cobra nada.
+      const sesionId = texto(body.sesionId);
+      if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+      const r = await previsualizarClaseFija(admin, { studioId: body.studioId, socioId, sesionId, quien: 'ALUMNA' });
+      return r.ok ? NextResponse.json(r) : NextResponse.json({ error: r.error }, { status: r.status });
+    }
     if (body.accion === 'solicitar_plaza') {
       // Una plaza fija son reservas cada semana: con la página oculta, desde fuera no.
       const cerrada = await paginaCerradaParaPeticion(req, body.studioId);

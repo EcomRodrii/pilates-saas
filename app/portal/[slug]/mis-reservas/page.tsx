@@ -13,11 +13,13 @@ import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
 import { getClases, getInstructoras, getPlazaFija, getReservas } from '@/lib/student/datos';
 import { ClaseFijaVacia, MiClaseFija } from '@/components/student/domain/MiClaseFija';
+import { Button } from '@/components/student/ui/Button';
+import { DialogoDejarClaseFija, type PlazaADejar } from '@/components/student/domain/DialogoDejarClaseFija';
 import { cancelarReserva, aceptarOfertaEspera } from '@/lib/student/reservas-acciones';
 import { avisoCancelacion } from '@/lib/student/maquina-reserva';
 import { etiquetaDia, euros, fechaCorta, hoyISO, horaFin } from '@/lib/student/formato';
 import { avisoPenalizacionTardia } from '@/lib/student/clase-fija-vista';
-import { acotarFijasProximas, diaSemanaDe } from '@/lib/student/plaza-fija';
+import { acotarFijasProximas, diaSemanaDe, plazaDeLaReserva } from '@/lib/student/plaza-fija';
 import { TEXTOS_PLAZA_FIJA } from '@/lib/student/plaza-fija-textos';
 import { mensajeTrasCancelar } from '@/lib/student/cancelar-mensajes';
 import { alCalendario } from '@/lib/student/calendario-dispositivo';
@@ -70,6 +72,7 @@ export default function MisReservasPage() {
   const sp = useSearchParams();
   const [tab, setTab] = useState<Tab>(sp.get('tab') === 'fijas' || sp.get('tab') === 'fija' ? 'fijas' : sp.get('tab') === 'hist' ? 'hist' : 'prox');
   const [cancelId, setCancelId] = useState<string | null>(null);
+  const [dejandoGrupo, setDejandoGrupo] = useState<PlazaADejar | null>(null);
   const [cancelando, setCancelando] = useState(false);
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const cargar = useCallback(async () => {
@@ -141,6 +144,10 @@ export default function MisReservasPage() {
   const sel = items.find((x) => x.r.id === cancelId);
   const aviso = sel ? avisoCancelacion(sel.c, estudio.politicaCancelacionHoras) : null;
   const selEsFija = !!sel && sel.r.estado !== 'en-espera' && esClaseFija(sel.r.id);
+  // «Cancelar esta clase» y «Dejar el grupo» son cosas distintas: la plaza fija a la que pertenece esta reserva, por su día y su hora.
+  const plazaDeSel = selEsFija && data
+    ? plazaDeLaReserva(data.plazaFija.plazas, sel!.c)
+    : null;
   // Tarde y con penalización que de verdad se cobraría por ESA clase: se dice antes de confirmar
   // (la misma regla y el mismo texto que «no voy» en Fija: `avisoPenalizacionTardia`).
   // Solo junto al «tarde» del propio diálogo (ver MiClaseFija): no pueden contradecirse.
@@ -462,6 +469,23 @@ export default function MisReservasPage() {
             )}
           </div>
         )}
+        {/* Dos cosas distintas: cancelar ESTA clase (arriba, el botón del diálogo) o dejar el grupo entero. */}
+        {/* Solo si la reserva identifica UN grupo (`plazaDeLaReserva`): si hay duda no se ofrece dejar ninguno. */}
+        {sel && selEsFija && plazaDeSel && (
+          <div data-testid="dejar-el-grupo" style={{ marginTop: 13, display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <p className="t-meta" style={{ margin: 0 }}>{TEXTOS_PLAZA_FIJA.dejarElGrupoAyuda}</p>
+            {estudio.puedePedirPlazaFija === true ? (
+              <Button variant="ghost" full onClick={() => {
+                setDejandoGrupo({ id: plazaDeSel.id, diaSemana: plazaDeSel.diaSemana, hora: plazaDeSel.hora.slice(0, 5), deClaseFija: plazaDeSel.deClaseFija, tipo: plazaDeSel.tipo, sala: plazaDeSel.sala });
+                setCancelId(null);
+              }}>
+                {TEXTOS_PLAZA_FIJA.dejarElGrupo}
+              </Button>
+            ) : (
+              <p className="t-meta" style={{ margin: 0, fontWeight: 700 }}>{TEXTOS_PLAZA_FIJA.dejarElGrupoEscribe}</p>
+            )}
+          </div>
+        )}
         {sel && sel.r.estado !== 'en-espera' && !selEsFija && (
           <div
             style={{
@@ -491,6 +515,8 @@ export default function MisReservasPage() {
           </div>
         )}
       </ConfirmationDialog>
+
+      <DialogoDejarClaseFija plaza={dejandoGrupo} onClose={() => setDejandoGrupo(null)} onDejada={() => void refrescar()} />
     </StudentShell>
   );
 }

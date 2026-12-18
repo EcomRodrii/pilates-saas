@@ -1303,6 +1303,8 @@ export interface RowTiposClase {
   orden: number | null;
   // migr 20260930215125.
   archivado_en: string | null;
+  // migr 20261217030000.
+  max_plazas_fijas: number | null;
 }
 
 export interface RowVentasPos {
@@ -6747,6 +6749,7 @@ export type TiposClaseInsert = {
   requiere_checkin_qr?: boolean | null | null;
   orden?: number | null | null;
   archivado_en?: string | null | null;
+  max_plazas_fijas?: number | null | null;
 }
 
 export type TiposClaseUpdate = {
@@ -6776,6 +6779,7 @@ export type TiposClaseUpdate = {
   requiere_checkin_qr?: boolean | null | null;
   orden?: number | null | null;
   archivado_en?: string | null | null;
+  max_plazas_fijas?: number | null | null;
 }
 
 export type VentasPosInsert = {

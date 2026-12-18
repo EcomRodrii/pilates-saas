@@ -4195,3 +4195,23 @@ export function retirarComentarioComunidad(id: string, retirar: boolean): Promis
 export function cerrarConversacionPanel(id: string, cerrar: boolean): Promise<ResultadoModeracion> {
   return postModeracion(`/api/mensajeria/conversaciones/${encodeURIComponent(id)}/cerrar`, { cerrar });
 }
+
+/**
+ * Recepción: qué fechas se reservarían al dar una clase fija a este cliente, cuáles no y por qué (solo lee; el servidor aplica las
+ * mismas reglas que al guardar). Nunca lanza.
+ */
+export async function previsualizarClaseFijaStaff(
+  socioId: string, sesionId: string, plazaId?: string,
+): Promise<{ ok: true; plan: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo: { ocupadas: number; tope: number | null } } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/plazas-fijas/previsualizar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ socioId, sesionId, ...(plazaId ? { plazaId } : {}) }),
+    });
+    const d = await res.json().catch(() => null) as { plan?: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo?: { ocupadas: number; tope: number | null }; error?: string } | null;
+    if (!res.ok || !d?.plan) return { ok: false, error: d?.error ?? 'No se han podido calcular las fechas.' };
+    return { ok: true, plan: d.plan, grupo: d.grupo ?? { ocupadas: 0, tope: null } };
+  } catch {
+    return { ok: false, error: 'Sin conexión: no se han podido calcular las fechas.' };
+  }
+}
