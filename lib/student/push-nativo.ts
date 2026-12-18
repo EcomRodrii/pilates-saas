@@ -45,11 +45,14 @@ async function registrar(studioId: string): Promise<Resultado> {
   }
 }
 
+/** Si los apagó en este iPhone, nada los enciende solo: solo ella, a mano. */
+export const avisosNativosApagados = () => leer(CLAVE_APAGADOS) === '1';
+
 export async function contextoPushNativo(studioId?: string): Promise<ContextoPush> {
   const permiso = await permisoPushNativo();
   let suscrita = false;
   const endpoint = leer(CLAVE_ENDPOINT);
-  if (permiso === 'granted' && endpoint) {
+  if (permiso === 'granted' && endpoint && !avisosNativosApagados()) {
     try {
       const res = await fetch(`/api/notifications/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: await portalAuthHeader() });
       const d = (await res.json().catch(() => null)) as { registrada?: boolean } | null;
@@ -110,7 +113,7 @@ export async function soltarPushNativo(): Promise<void> {
  * una vez al día. Nunca pregunta, y respeta si ella los apagó.
  */
 export async function renovarPushNativo(studioId: string): Promise<void> {
-  if (leer(CLAVE_APAGADOS) || (await permisoPushNativo()) !== 'granted') return;
+  if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
   if (leer(CLAVE_ENDPOINT)) {
     const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
     if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
