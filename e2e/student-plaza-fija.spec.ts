@@ -273,12 +273,20 @@ async function montarClaseQueSeRepite(page: Page, plan: 'cuota' | 'bono' | 'ning
   }));
 }
 
+const VISTA_PREVIA = {
+  status: 200, contentType: 'application/json',
+  body: JSON.stringify({ plan: { fechas: [], resumen: { confirmadas: 0, pendientes: 0, sinPlaza: 0 }, avisoCuota: null }, aprobacion: 'ESTUDIO', grupo: { ocupadas: 0, tope: null } }),
+};
+
 /** La petición de plaza fija que llega al servidor, contada, para no dar por bueno un camino que no pide nada. */
 async function contarPeticiones(page: Page, respuesta: { status: number; body: unknown } = { status: 200, body: { ok: true, solicitudId: 'spf-9' } }) {
   const visto = { intentos: 0, cuerpo: null as Record<string, unknown> | null };
   await page.route('**/api/public/plaza-fija', (r) => {
+    const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    // La vista previa de fechas solo lee: se contesta aparte y no cuenta como petición.
+    if (cuerpo.accion === 'previsualizar') return r.fulfill(VISTA_PREVIA);
     visto.intentos++;
-    visto.cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    visto.cuerpo = cuerpo;
     return r.fulfill({ status: respuesta.status, contentType: 'application/json', body: JSON.stringify(respuesta.body) });
   });
   return visto;

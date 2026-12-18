@@ -187,12 +187,12 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
               <SelectorDuracion meses={meses} onChange={setMeses} />
               {vista === null && <p className="t-meta" data-testid="plan-clase-fija-cargando" style={{ margin: 0 }}>{T.planCargando}</p>}
               {vista?.ok && <PlanClaseFijaVista plan={vista.plan} />}
-              {vista && !vista.ok && <p role="alert" data-testid="plan-clase-fija-error" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{vista.error}</p>}
+              {vista && !vista.ok && <p role="status" data-testid="plan-clase-fija-error" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{vista.error}</p>}
               <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--muted-foreground)' }}>
                 {estudio.plazaFijaAutomatica ? T.quePasaAutomatica : T.quePasa}
               </p>
               {error && <p role="alert" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{error}</p>}
-              <Button full loading={enviando} disabled={!online || (vista !== null && !vista.ok)} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
+              <Button full loading={enviando} disabled={!online} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
                 {T.autoActivar}
               </Button>
             </>
