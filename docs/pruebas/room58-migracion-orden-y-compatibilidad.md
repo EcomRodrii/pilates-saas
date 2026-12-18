@@ -1,8 +1,9 @@
 # ROOM 58 · Migración `20261218130000` — orden seguro y prueba de compatibilidad
 
-Estado: **no aplicada en ningún entorno real**. Este documento no autoriza aplicarla. Lo verificado en CI es solo el
-`supabase db reset` en **orden de nombre** (job RLS). El orden de producción (B, abajo) **no se ha ejecutado**: esta sesión
-no tiene daemon Docker ni CLI de Supabase.
+Estado: **no aplicada en ningún entorno real**. Este documento no autoriza aplicarla. Verificado en CI con Supabase
+desechable: orden de nombre (A, job RLS) y orden de producción (B, workflow `prueba-migracion-room58.yml`, ejecutada en
+GitHub Actions el 18-dic-2026: 18/18 tests de `mensualidades-*` y esquema A = B sin diferencias). Limitación: B parte de
+la hipótesis de que 140000–170000 ya están en producción (su estado real es desconocido) y no usa datos de producción.
 
 ## 1. Qué exige y qué toca
 
@@ -45,7 +46,7 @@ Con datos ya escritos en `tarifa_espera` se pierde la cola. **No probado.**
 ## 3. Cómo probar la compatibilidad en base desechable
 
 - **A (orden de nombre, ya en CI):** `supabase db reset` + `supabase/tests/**`. Verde en `bc9982271`.
-- **B (orden de producción, pendiente):** Postgres/Supabase local vacío. 1) Aplicar todas las migraciones **excepto** 130000, 180000 y 190000. 2) Cargar datos ficticios con tarifas MENSUAL, suscripciones activas y plazas fijas (para validar los `validate constraint`). 3) Aplicar 130000. 4) Aplicar 180000 y 190000. 5) Comparar `pg_dump --schema-only` de A y B: el diff debe ser vacío salvo el orden. 6) Correr `supabase/tests/**` sobre B, en especial `mensualidades-*`.
+- **B (orden de producción, ejecutada en CI; ver el workflow):** Postgres/Supabase local vacío. 1) Aplicar todas las migraciones **excepto** 130000, 180000 y 190000. 2) Cargar datos ficticios con tarifas MENSUAL, suscripciones activas y plazas fijas (para validar los `validate constraint`). 3) Aplicar 130000. 4) Aplicar 180000 y 190000. 5) Comparar `pg_dump --schema-only` de A y B: el diff debe ser vacío salvo el orden. 6) Correr `supabase/tests/**` sobre B, en especial `mensualidades-*`.
 - Repetir B con y sin 140000–170000 aplicadas si el ledger real lo deja ambiguo.
 
 ## 4. Reserva libre ≠ plaza fija (no se dan por compatibles)
