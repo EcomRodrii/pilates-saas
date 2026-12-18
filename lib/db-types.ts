@@ -1234,6 +1234,12 @@ export interface RowStudios {
   aviso_legal: string | null;
   // migr 20261216222722.
   politica_devoluciones: string | null;
+  // migr 20261218120000.
+  politica_bloquear_menores: boolean | null;
+  // migr 20261218120000.
+  politica_salud_desactivada: boolean | null;
+  // migr 20261218120000.
+  politica_ia_desactivada: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -1921,6 +1927,14 @@ export interface RowMandatosSepa {
   creada_en: string;
   // migr 20261003102724.
   iban_ultimos4: string | null;
+  // migr 20261218120100.
+  evidencia_tipo: string | null;
+  // migr 20261218120100.
+  evidencia_referencia: string | null;
+  // migr 20261218120100.
+  registrado_por: string | null;
+  // migr 20261218120100.
+  registrado_en: string | null;
 }
 
 export interface RowNotification {
@@ -4910,6 +4924,27 @@ export interface RowPaymentsDevoluciones {
   actualizado_en: string;
 }
 
+export interface RowDpaVersiones {
+  hash: string;
+  version: string;
+  texto: string;
+  subencargados: any;
+  publicada_en: string;
+}
+
+export interface RowDpaAceptaciones {
+  id: string;
+  studio_id: string;
+  version_hash: string;
+  firmante_user_id: string;
+  firmante_nombre: string;
+  firmante_cargo: string;
+  estudio_identidad: any;
+  aceptada_en: string;
+  ip_huella: string | null;
+  user_agent: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6481,6 +6516,9 @@ export type StudiosInsert = {
   firma_acuerdos_hash?: string | null | null;
   aviso_legal?: string | null | null;
   politica_devoluciones?: string | null | null;
+  politica_bloquear_menores?: boolean | null | null;
+  politica_salud_desactivada?: boolean | null | null;
+  politica_ia_desactivada?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6673,6 +6711,9 @@ export type StudiosUpdate = {
   firma_acuerdos_hash?: string | null | null;
   aviso_legal?: string | null | null;
   politica_devoluciones?: string | null | null;
+  politica_bloquear_menores?: boolean | null | null;
+  politica_salud_desactivada?: boolean | null | null;
+  politica_ia_desactivada?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -7847,6 +7888,10 @@ export type MandatosSepaInsert = {
   estado?: string | null;
   creada_en?: string | null;
   iban_ultimos4?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
 }
 
 export type MandatosSepaUpdate = {
@@ -7859,6 +7904,10 @@ export type MandatosSepaUpdate = {
   estado?: string | null;
   creada_en?: string | null;
   iban_ultimos4?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
 }
 
 export type NotificationInsert = {
@@ -13573,6 +13622,48 @@ export type PaymentsDevolucionesUpdate = {
   actualizado_en?: string | null;
 }
 
+export type DpaVersionesInsert = {
+  hash?: string | null;
+  version?: string | null;
+  texto?: string | null;
+  subencargados?: any | null;
+  publicada_en?: string | null;
+}
+
+export type DpaVersionesUpdate = {
+  hash?: string | null;
+  version?: string | null;
+  texto?: string | null;
+  subencargados?: any | null;
+  publicada_en?: string | null;
+}
+
+export type DpaAceptacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  version_hash?: string | null;
+  firmante_user_id?: string | null;
+  firmante_nombre?: string | null;
+  firmante_cargo?: string | null;
+  estudio_identidad?: any | null;
+  aceptada_en?: string | null;
+  ip_huella?: string | null | null;
+  user_agent?: string | null | null;
+}
+
+export type DpaAceptacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  version_hash?: string | null;
+  firmante_user_id?: string | null;
+  firmante_nombre?: string | null;
+  firmante_cargo?: string | null;
+  estudio_identidad?: any | null;
+  aceptada_en?: string | null;
+  ip_huella?: string | null | null;
+  user_agent?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15115,6 +15206,16 @@ export type Database = {
         Row: RowPaymentsDevoluciones;
         Insert: PaymentsDevolucionesInsert;
         Update: PaymentsDevolucionesUpdate;
+      };
+      dpa_versiones: {
+        Row: RowDpaVersiones;
+        Insert: DpaVersionesInsert;
+        Update: DpaVersionesUpdate;
+      };
+      dpa_aceptaciones: {
+        Row: RowDpaAceptaciones;
+        Insert: DpaAceptacionesInsert;
+        Update: DpaAceptacionesUpdate;
       };
     };
   };
