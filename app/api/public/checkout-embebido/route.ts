@@ -42,7 +42,7 @@ import { rechazoCompraPrueba } from '@/lib/billing/clase-prueba';
 import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
 import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupoMatriculaUnaVez, esRespuestaRepetida } from '@/lib/billing/matricula-online';
 import {
-  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado,
+  asignarRefPlaza, claveStripe, esCupoAltasLleno, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado,
   recuperarPlazasCaducadas, reservarPlazaEtapa, type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
@@ -786,7 +786,10 @@ export async function POST(req: NextRequest) {
     if (cupoMatriculaReservado && !pagoClaseRecreado) await soltarMatriculaPropia(cupoMatriculaReservado);
     await cerrarPagoClaseSinCobro();
     if (esEtapaAgotada(err)) {
-      return conCorsWidget(req, NextResponse.json({ error: mensajeDeAgotado(err) }, { status: 409 }));
+      // `codigo` deja a la pantalla ofrecer «Avisarme cuando haya plaza» (solo si es la cuota completa).
+      return conCorsWidget(req, NextResponse.json(
+        { error: mensajeDeAgotado(err), ...(esCupoAltasLleno(err) ? { codigo: 'CUPO_ALTAS_LLENO' } : {}) }, { status: 409 },
+      ));
     }
     return conCorsWidget(req, errorInterno('public/checkout-embebido:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));
   }

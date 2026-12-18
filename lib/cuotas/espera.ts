@@ -30,6 +30,15 @@ export const MENSAJE_APUNTAR: Record<MotivoApuntar, string> = {
   SOCIA_NO_ENCONTRADA: 'Esa clienta no existe en este estudio.',
 };
 
+/** Los mismos motivos, dichos a la propia alumna. */
+export const MENSAJE_APUNTAR_ALUMNA: Record<MotivoApuntar, string> = {
+  TARIFA_NO_ENCONTRADA: 'Esa cuota ya no está disponible.',
+  TARIFA_CERRADA: 'Esta cuota está cerrada y no admite lista de espera.',
+  YA_TIENE_LA_TARIFA: 'Ya tienes esta cuota.',
+  TARIFA_CON_PLAZAS: 'Ahora mismo hay plaza: puedes contratarla ya.',
+  SOCIA_NO_ENCONTRADA: 'No te encontramos en este estudio.',
+};
+
 export function motivoDeApuntar(e: unknown): MotivoApuntar | null {
   const msg = (e as { message?: unknown } | null)?.message;
   if (typeof msg !== 'string') return null;
@@ -45,6 +54,11 @@ export async function apuntarseEnEspera(admin: SupabaseClient, p: { studioId: st
   return { id: f.id, estado: f.estado, posicion: f.posicion, nueva: f.nueva };
 }
 
+/** Interruptor de avisos reales de la lista de espera de mensualidades: apagado salvo `CUOTA_ESPERA_AVISOS_REALES=1`. */
+export function avisosDeEsperaActivos(env: Record<string, string | undefined> = process.env): boolean {
+  return env.CUOTA_ESPERA_AVISOS_REALES === '1';
+}
+
 /**
  * Un barrido: caduca ofertas, ofrece lo que hay libre y manda el aviso de cada oferta que aún no lo tiene. El aviso se
  * RECLAMA con compare-and-set antes de enviarlo y se marca después: dos procesos a la vez o un reintento no duplican.
@@ -55,12 +69,14 @@ export async function barrerEsperaDeCuotas(
   admin: SupabaseClient,
   publicar: (e: { type: string; studioId: string; data: Record<string, unknown>; resource: { type: string; id: string }; dedupKey: string }) => Promise<unknown>,
   ahora = new Date(),
-): Promise<{ ofertas: number; avisos: number; fallos: number }> {
+  opciones: { avisosReales?: boolean } = {},
+): Promise<{ ofertas: number; avisos: number; omitidos: number; pausados: number; fallos: number }> {
+  const avisosReales = opciones.avisosReales ?? avisosDeEsperaActivos();
   const { data: vivas, error } = await admin.from('tarifa_espera').select('studio_id, plan_id').in('estado', ['ESPERANDO', 'OFRECIDA']).limit(500);
   if (error) throw error;
   const planes = new Map<string, { studioId: string; planId: string }>();
   for (const f of vivas ?? []) planes.set(`${f.studio_id}:${f.plan_id}`, { studioId: f.studio_id as string, planId: f.plan_id as string });
-  let ofertas = 0; let avisos = 0; let fallos = 0;
+  let ofertas = 0; let avisos = 0; let omitidos = 0; let pausados = 0; let fallos = 0;
   for (const { studioId, planId } of planes.values()) {
     try {
       const { data: nuevas, error: e1 } = await admin.rpc('tarifa_espera_ofrecer', { p_studio_id: studioId, p_plan_id: planId });
@@ -70,6 +86,9 @@ export async function barrerEsperaDeCuotas(
         .select('id, socio_id, oferta_n, oferta_expira_en').eq('studio_id', studioId).eq('plan_id', planId).eq('estado', 'OFRECIDA').is('avisada_en', null).gt('oferta_expira_en', ahora.toISOString());
       if (e2) throw e2;
       if (!porAvisar?.length) continue;
+      // Interruptor de avisos reales: apagado, las ofertas existen pero NADIE recibe nada (ni campana ni push ni correo),
+      // no se reclama ni se marca: al encenderlo, el siguiente barrido las avisa si siguen vigentes.
+      if (!avisosReales) { pausados += porAvisar.length; continue; }
       const [{ data: plan }, { data: studio }] = await Promise.all([
         admin.from('planes_tarifa').select('nombre').eq('id', planId).maybeSingle(),
         admin.from('studios').select('slug').eq('id', studioId).maybeSingle(),
@@ -93,12 +112,19 @@ export async function barrerEsperaDeCuotas(
             resource: { type: 'tarifa_espera', id: o.id as string },
             dedupKey,
           });
-          // `publish` no lanza: devuelve lo creado y [] si no creó nada. [] vale por dos cosas distintas: ya existía
-          // (un intento anterior sí llegó a crearla → damos por avisada) o no se pudo crear (→ error, se reintenta).
-          if (Array.isArray(creadas) && creadas.length === 0) {
+          // `publish` no lanza. [] vale por tres cosas: (1) ya existía (un intento anterior sí la creó → avisada),
+          // (2) no tocaba: la socia tiene apagados todos los canales de este aviso → NO es un fallo, no se reintenta,
+          // (3) error real al crear → se reintenta tras caducar el reclamo. `publishDetallado` las distingue.
+          const r = (Array.isArray(creadas) ? { creadas, omitidas: 0, fallos: 0 } : (creadas && typeof creadas === 'object' && 'creadas' in creadas ? creadas : { creadas: [null], omitidas: 0, fallos: 0 })) as { creadas: unknown[]; omitidas?: number; fallos?: number };
+          if (r.creadas.length === 0) {
             const { data: previa } = await admin.from('notification').select('id')
               .eq('resource_type', 'tarifa_espera').eq('resource_id', o.id as string).like('dedup_key', `${dedupKey}:%`).limit(1);
-            if (!previa?.length) throw new Error('AVISO_NO_CREADO');
+            if (!previa?.length) {
+              if ((r.fallos ?? 0) > 0 || (Array.isArray(creadas) && (r.omitidas ?? 0) === 0)) throw new Error('AVISO_NO_CREADO');
+              omitidos++;
+              await admin.rpc('tarifa_espera_marcar_avisada', { p_id: o.id as string });
+              continue;
+            }
           }
           await admin.rpc('tarifa_espera_marcar_avisada', { p_id: o.id as string });
           avisos++;
@@ -116,5 +142,5 @@ export async function barrerEsperaDeCuotas(
   const corte = new Date(ahora.getTime() - 90 * 86_400_000).toISOString();
   const { error: eBorrar } = await admin.from('tarifa_espera').delete().in('estado', ['COMPRADA', 'EXPIRADA', 'CANCELADA']).lt('updated_at', corte);
   if (eBorrar) { fallos++; console.error('[cuotas:espera] limpiar', eBorrar.message); }
-  return { ofertas, avisos, fallos };
+  return { ofertas, avisos, omitidos, pausados, fallos };
 }

@@ -8,7 +8,7 @@ import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { barrerAlertasApertura } from '@/lib/opening/alertas-cron';
 import { recuperarPlazasDeCuotas } from '@/lib/opening/cupo';
 import { barrerEsperaDeCuotas } from '@/lib/cuotas/espera';
-import { publish } from '@/lib/notifications/engine';
+import { publish, publishDetallado } from '@/lib/notifications/engine';
 import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
   // Lista de espera de las mensualidades: caduca ofertas, ofrece las plazas libres y avisa (envío simulado de serie).
   let esperaDeCuotas: unknown;
   try {
-    esperaDeCuotas = await barrerEsperaDeCuotas(requireSupabaseAdmin(), publish);
+    esperaDeCuotas = await barrerEsperaDeCuotas(requireSupabaseAdmin(), publishDetallado);
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'cuota-espera' } });
     esperaDeCuotas = { error: 'Error en la lista de espera de cuotas.' };

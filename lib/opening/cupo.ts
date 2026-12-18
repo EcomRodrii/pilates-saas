@@ -25,7 +25,8 @@ export const MENSAJE_CUPO_ALTAS_LLENO = 'Esta cuota está completa de momento.';
 export function esCupoAltasLleno(e: unknown): boolean {
   if (e instanceof CupoAltasLlenoError) return true;
   const msg = (e as { message?: unknown } | null)?.message;
-  return typeof msg === 'string' && msg.includes('CUPO_ALTAS_LLENO');
+  // CAPACIDAD_LLENA: la capacidad compartida del estudio (mensualidades, migr. 20261218130000) se agota igual que el tope.
+  return typeof msg === 'string' && (msg.includes('CUPO_ALTAS_LLENO') || msg.includes('CAPACIDAD_LLENA'));
 }
 
 /** «Se agotó algo»: una plaza de etapa o el máximo de altas de la cuota. */

@@ -50,7 +50,7 @@ export type InicioCobro =
       /** P16: la sesión para enseñar sus tarjetas guardadas (y la casilla para guardar). Solo en la app. */
       customerSessionClientSecret: string | null;
     }
-  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean };
+  | { ok: false; error: string; sesionCaducada?: boolean; segundoPaso?: boolean; cuotaCompleta?: true };
 
 /** Lo que dice el servidor de un código ANTES de pagar. */
 export type ComprobacionCodigo =
@@ -135,7 +135,11 @@ export async function iniciarCompra(
       if (cuerpo?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
       // El texto del servidor es el bueno: distingue «plan no disponible» de
       // «el estudio no tiene Stripe conectado», y ese matiz importa.
-      return { ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.' };
+      return {
+        ok: false, error: cuerpo?.error ?? 'No hemos podido iniciar el pago. Inténtalo de nuevo.',
+        // Cuota completa (tope de altas o capacidad compartida): la pantalla ofrece apuntarse a la lista de espera.
+        ...(res.status === 409 && cuerpo?.codigo === 'CUPO_ALTAS_LLENO' ? { cuotaCompleta: true as const } : {}),
+      };
     }
     if (!cuerpo?.clientSecret) {
       return { ok: false, error: 'No hemos podido iniciar el pago. No se te ha cobrado nada.' };
@@ -228,4 +232,27 @@ export async function comprarConBizum(
 export function clavePublicableStripe(): string | null {
   const k = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   return typeof k === 'string' && k.startsWith('pk_') ? k : null;
+}
+
+
+/** Resultado de apuntarse a la lista de espera de una cuota completa. Nunca lanza. */
+export type ResultadoEspera =
+  | { ok: true; posicion: number; nueva: boolean }
+  | { ok: false; error: string; sesionCaducada?: boolean };
+
+export async function apuntarseEnListaDeEspera(studioId: string, planId: string): Promise<ResultadoEspera> {
+  try {
+    const res = await fetch('/api/public/cuota-espera', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      // Solo el estudio y la cuota: la socia sale del token en el servidor.
+      body: JSON.stringify({ studioId, planId }),
+    });
+    const cuerpo = (await res.json().catch(() => null)) as { ok?: boolean; posicion?: number; nueva?: boolean; error?: string } | null;
+    if (res.status === 401) return { ok: false, sesionCaducada: true, error: 'Tu sesión ha caducado. Vuelve a entrar.' };
+    if (res.ok && cuerpo?.ok && typeof cuerpo.posicion === 'number') return { ok: true, posicion: cuerpo.posicion, nueva: cuerpo.nueva !== false };
+    return { ok: false, error: cuerpo?.error ?? 'No hemos podido apuntarte a la lista. Inténtalo de nuevo.' };
+  } catch {
+    return { ok: false, error: 'No hemos podido apuntarte a la lista. Comprueba tu conexión.' };
+  }
 }
