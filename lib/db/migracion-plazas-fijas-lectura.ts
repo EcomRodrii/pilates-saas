@@ -18,8 +18,10 @@ export async function leerEstadoTentareParaMigracion(admin: SupabaseClient, stud
     admin.from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada, aforo_maximo').eq('studio_id', studioId)
       .gt('inicio', new Date().toISOString()).lt('inicio', hasta).order('inicio', { ascending: true }).limit(5000),
     admin.from('plazas_fijas').select('socio_id, sala_id, dia_semana, hora_inicio, estado').eq('studio_id', studioId).in('estado', ['ACTIVA', 'PAUSADA']),
-    admin.from('tipos_clase').select('id, max_plazas_fijas').eq('studio_id', studioId),
+    admin.from('tipos_clase').select('*').eq('studio_id', studioId),
   ]);
+  const fallo = [socios, salas, planes, suscripciones, sesiones, plazas, tipos].find((r) => r.error)?.error;
+  if (fallo) throw new Error(`leer estado para la simulación: ${fallo.message}`);
   const ids = (sesiones.data ?? []).map((s) => s.id as string);
   const reservas = ids.length
     ? await admin.from('reservas').select('socio_id, sesion_id, estado').eq('studio_id', studioId).in('sesion_id', ids.slice(0, 5000)).in('estado', ['CONFIRMADA', 'ASISTIDA'])
