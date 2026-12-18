@@ -38,3 +38,11 @@
 
 .student-app[data-capa='nueva'] .cabecera-estudio { view-transition-name: app-cabecera; }
 ::view-transition-group(app-cabecera) { z-index: 3; }
+
+/* Respuesta al tocar: inmediata y discreta (120 ms). `:where` para no pisar lo que ya tenga cada pieza. */
+:where(.gl, .student-app[data-capa='nueva']) :where(a, button) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+:where(.gl, .student-app[data-capa='nueva']) :where(a, button):active:not(:disabled) { opacity: .65; transition: opacity .12s ease; }
+/* Lo que llega tras la carga aparece, no salta. `backwards`: al acabar no deja capa propia que tape hojas. */
+.gl main > :where(:not(.gl-barra, .gl-esqueleto, .gl-cab, h1)) { animation: app-aparece .22s ease-out backwards; }
+@keyframes app-aparece { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gl main > * { animation: none !important; } }

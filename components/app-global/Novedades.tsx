@@ -4,6 +4,7 @@ import { fondo } from '@/components/app-global/foto';
 import type { Novedad } from '@/lib/descubrir/modelo';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
 
+const fechaLarga = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TZ_ESTUDIO });
 const fecha = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', timeZone: TZ_ESTUDIO });
 
 /** Lo que los estudios han sacado fuera. `enSuFicha`: sin repetir el nombre ni enlazar a donde ya está. */
@@ -26,7 +27,7 @@ export function Novedades({ novedades, enSuFicha = false, sinTitulo = false }: {
               {[`${fecha.format(new Date(n.evento.fecha))}, ${horaEstudio(n.evento.fecha)}`, n.evento.lugar].filter(Boolean).join(' · ')}
             </b>
           )}
-          {sinTitulo && !enSuFicha && <small className="gl-novedad-fecha">{fecha.format(new Date(n.fecha))}</small>}
+          {sinTitulo && !enSuFicha && <small className="gl-novedad-fecha">{fechaLarga.format(new Date(n.fecha))}</small>}
           <p>{n.texto}</p>
           {enSuFicha && <small>{fecha.format(new Date(n.fecha))}</small>}
         </article>
