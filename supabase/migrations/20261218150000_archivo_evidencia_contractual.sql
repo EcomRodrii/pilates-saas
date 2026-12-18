@@ -255,14 +255,14 @@ begin
 end;
 $$;
 
-do $$
-declare f text;
-begin
-  foreach f in array array[
-    'archivar_evidencia_estudio(text, boolean)', 'archivo_fijar_retencion(text, timestamptz)',
-    'archivo_suspender_purga(text, boolean, text)', 'archivo_purgar_vencidas(timestamptz, boolean)',
-    'cerrar_acceso_estudio(text, boolean)'] loop
-    execute format('revoke execute on function public.%s from public, anon, authenticated', f);
-    execute format('grant execute on function public.%s to service_role', f);
-  end loop;
-end $$;
+-- Solo service_role (escrito función a función: lo exige el guardián de contrato de EXECUTE por defecto).
+revoke all on function public.archivar_evidencia_estudio(text, boolean) from public, anon, authenticated;
+grant execute on function public.archivar_evidencia_estudio(text, boolean) to service_role;
+revoke all on function public.archivo_fijar_retencion(text, timestamptz) from public, anon, authenticated;
+grant execute on function public.archivo_fijar_retencion(text, timestamptz) to service_role;
+revoke all on function public.archivo_suspender_purga(text, boolean, text) from public, anon, authenticated;
+grant execute on function public.archivo_suspender_purga(text, boolean, text) to service_role;
+revoke all on function public.archivo_purgar_vencidas(timestamptz, boolean) from public, anon, authenticated;
+grant execute on function public.archivo_purgar_vencidas(timestamptz, boolean) to service_role;
+revoke all on function public.cerrar_acceso_estudio(text, boolean) from public, anon, authenticated;
+grant execute on function public.cerrar_acceso_estudio(text, boolean) to service_role;
