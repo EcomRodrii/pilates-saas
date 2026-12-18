@@ -115,6 +115,25 @@ jobs:
           grep '^APAGADO|' despues-inst.txt | tee apagado.txt
           ! grep -v '|0$' apagado.txt
 
+      - name: Huella de definiciones B frente a las verificadas en producción (solo catálogo)
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/huella-objetos.sql > huella-B.txt
+          wc -l huella-B.txt scripts/room58/huella-produccion-esperada.txt
+          # Producción se leyó el 18-dic-2026 (versión 20261218222503). Cualquier diferencia rompe el paso.
+          diff -u scripts/room58/huella-produccion-esperada.txt huella-B.txt | tee huella-diff.txt
+          test ! -s huella-diff.txt
+
+      - name: Reservas y renovaciones — B frente a las líneas INV/TRG leídas en producción (solo catálogo)
+        run: |
+          set -e
+          grep -E '^(INV|TRG)\|' despues-inst.txt | LC_ALL=C sort > inv-trg-B.txt
+          LC_ALL=C sort scripts/room58/inv-trg-produccion-esperado.txt > inv-trg-prod.txt
+          wc -l inv-trg-B.txt inv-trg-prod.txt
+          diff -u inv-trg-prod.txt inv-trg-B.txt | tee inv-trg-diff.txt
+          test ! -s inv-trg-diff.txt
+
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
 
@@ -168,4 +187,10 @@ jobs:
             ${{ runner.temp }}/esquema-A.sql
             ${{ runner.temp }}/esquema-B.sql
             ${{ runner.temp }}/diff-AB.txt
+            huella-B.txt
+            huella-diff.txt
+            inv-trg-B.txt
+            inv-trg-diff.txt
+            antes-inst.txt
+            despues-inst.txt
           if-no-files-found: ignore
