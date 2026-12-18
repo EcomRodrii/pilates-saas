@@ -382,6 +382,59 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   await expect(guardar).toBeDisabled();
 });
 
+test('Información personal: cambiar el email manda un enlace y la contraseña pide un código del email', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  const cambios: Record<string, unknown>[] = [];
+  let reautenticar = 0;
+  let codigoMalo = true;
+  await page.route('**/auth/v1/reauthenticate*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    reautenticar++;
+    return r.fulfill(json({}));
+  });
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() === 'PUT') {
+      const body = r.request().postDataJSON() as Record<string, unknown>;
+      cambios.push(body);
+      if (body.password && codigoMalo) return r.fulfill(json({ code: 'reauthentication_not_valid', msg: 'Token has expired or is invalid' }, 400));
+    }
+    // El email sigue siendo el de antes: el cambio queda pendiente de confirmar.
+    return r.fulfill(json({ ...USUARIO, user_metadata: { datos_app: true, nombre: 'Lucía' } }));
+  });
+  await page.goto('/app/cuenta/datos');
+  await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
+
+  // Email: el nuevo, y un enlace para confirmarlo.
+  await page.getByRole('button', { name: 'Cambiar email' }).click();
+  await page.getByLabel('Email nuevo').fill('no-es-un-email');
+  await page.getByRole('button', { name: 'Enviar enlace' }).click();
+  await expect(page.getByText('Escribe un email válido.')).toBeVisible();
+  await page.getByLabel('Email nuevo').fill('nueva@example.com');
+  await captura(page, 'cambiar-email');
+  await page.getByRole('button', { name: 'Enviar enlace' }).click();
+  await expect(page.getByText(/Te hemos enviado un enlace a nueva@example\.com/)).toBeVisible();
+  expect(cambios[0]).toMatchObject({ email: 'nueva@example.com' });
+
+  // Contraseña: primero el código al email; sin el código bueno no se cambia.
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByLabel('Código del email')).toBeVisible();
+  expect(reautenticar).toBe(1);
+  await page.getByLabel('Código del email').fill('123456');
+  await page.getByLabel('Nueva contraseña').fill('Contrasena-nueva-1');
+  await page.getByLabel('Repite la contraseña').fill('Contrasena-nueva-2');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Las dos contraseñas no coinciden.')).toBeVisible();
+  await page.getByLabel('Repite la contraseña').fill('Contrasena-nueva-1');
+  await captura(page, 'cambiar-contrasena');
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('El código no es correcto o ha caducado. Pide otro.')).toBeVisible();
+  codigoMalo = false;
+  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
+  await expect(page.getByText('Contraseña cambiada.')).toBeVisible();
+  expect(cambios.at(-1)).toMatchObject({ password: 'Contrasena-nueva-1', nonce: '123456' });
+});
+
 test('Buscar: el estudio que paga Tentare sale primero y con «Recomendado»', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: NINGUNO }));
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: [

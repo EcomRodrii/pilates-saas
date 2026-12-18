@@ -8,6 +8,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { nombreGuardado } from '@/lib/nativo/nombre-apple';
 import { Marco } from '@/components/app-global/Marco';
 import { FotoFicha, useMisFichas } from '@/components/app-global/MisFichas';
+import { CambiarContrasena, CambiarEmail } from '@/components/app-global/CambiarAcceso';
 import { guardarDatos } from '@/lib/student/perfil-y-avisos';
 
 export default function InformacionPersonal() {
@@ -82,10 +83,6 @@ export default function InformacionPersonal() {
             </label>
           )}
           <label className="gl-dato">
-            <span>Email</span>
-            <input value={email} disabled readOnly />
-          </label>
-          <label className="gl-dato">
             <span>Número de teléfono</span>
             <input type="tel" inputMode="tel" autoComplete="tel" value={telefono} onChange={(e) => { setTelefono(e.target.value); setMensaje(null); }} />
           </label>
@@ -100,6 +97,11 @@ export default function InformacionPersonal() {
           </div>
         )}
         {fichas !== null && fichas !== 'error' && fichas.length === 0 && <p className="gl-nota">Podrás poner tu foto y tus apellidos cuando estés en un estudio.</p>}
+        {/* Fuera del formulario de arriba: cada cambio de acceso tiene su propia verificación por email. */}
+        <section className="gl-datos gl-accesos" aria-label="Acceso a tu cuenta">
+          <CambiarEmail email={email} />
+          <CambiarContrasena email={email} />
+        </section>
         </>
       )}
     </Marco>

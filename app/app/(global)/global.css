@@ -422,3 +422,18 @@
 .gl .gl-portada > .gl-recomendado { position: absolute; top: 12px; left: 12px; }
 .gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
 @media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+/* Cambiar email y contraseña (19-dic): debajo de los datos, cada uno con su paso de verificación. */
+.gl .gl-accesos { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--g-linea); gap: 18px; }
+.gl .gl-acceso { display: flex; flex-direction: column; }
+.gl .gl-acceso__titulo { font-size: 13px; font-weight: 500; }
+.gl .gl-acceso .gl-dato { margin-bottom: 0; }
+.gl .gl-acceso__abrir { align-self: flex-start; padding: 8px 0 0; color: var(--g-marca); font-size: 15px; }
+.gl .gl-acceso__abrir:disabled { opacity: .5; }
+.gl .gl-acceso__paso { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; animation: gl-acceso-entra .22s cubic-bezier(.2, .8, .2, 1); }
+.gl .gl-acceso__paso .gl-nota { margin: 0; }
+.gl .gl-acceso__botones { display: flex; gap: 10px; }
+.gl .gl-acceso__botones .gl-boton { flex: 1; margin-top: 0; }
+.gl .gl-acceso > .gl-nota, .gl .gl-acceso > .gl-fallo { margin: 8px 0 0; }
+@keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-acceso__paso { animation: none; } }
