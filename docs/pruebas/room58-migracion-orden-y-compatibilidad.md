@@ -59,3 +59,14 @@ Con datos ya escritos en `tarifa_espera` se pierde la cola. **No probado.**
 - La prueba «Fuerza 4/8 como un solo bloque» demuestra únicamente **cupo compartido**. No conserva las reglas de reserva de una mensualidad ordinaria (tope por periodo de cobro en vez de mensual/semanal, y sin plaza fija). **No convertir tarifas reales.**
 - Una socia con plaza fija no debe pasar a una cuota repartida sin decisión de producto (opciones: soportar plaza fija en cuota repartida, o bloquear el cambio en el panel).
 - La cola de espera sigue **apagada** (`CUOTA_ESPERA_AVISOS_REALES`); no activarla.
+
+## 5 · Publicar: autorización separada y comprobaciones previas
+
+**Fusionar #3137 no aplica `130000`.** Para publicar hace falta una **autorización separada y explícita para aplicar `20261218130000` en producción, antes de desplegar el código** (el código nuevo llama a funciones y columnas que esa migración crea). Orden: (1) precomprobaciones, (2) autorización, (3) aplicar solo ese fichero, (4) instantánea posterior, (5) desplegar. Nada de esto se ha ejecutado en producción.
+
+Preparado (solo lectura, `begin transaction read only` + `rollback`):
+
+- `scripts/room58/precomprobaciones-solo-lectura.sql`: prerrequisitos por nombre; ROOM 58 no aplicada; si las columnas/tablas ya existen (con tipo y default); filas que incumplen cada uno de los **dos CHECK** (`planes_tarifa_baja_preaviso_dias_check`, `planes_tarifa_controla_capacidad_check`); ancla del parche de `tarifa_altas_reservar` (exactamente 1 coincidencia); transacciones largas que harían saltar `lock_timeout 5s`. Cualquier `REVISAR` = no aplicar.
+- `scripts/room58/comprobacion-reservas-renovaciones.sql`: instantánea ANTES/DESPUÉS. Las líneas `INV|` (funciones de reserva y plazas fijas, triggers de `reservas`/`sesiones`) deben ser idénticas; los triggers previos de `suscripciones` siguen iguales (solo se añaden los nuevos); y las líneas `APAGADO|` (tarifas con preaviso/capacidad, bajas con fecha efectiva, cola) a 0.
+
+Ambos scripts se ejecutan en CI sobre la base desechable (workflow `prueba-migracion-room58.yml`, antes y después de aplicar `130000`). Contra producción **solo** con permiso expreso y una conexión de solo lectura.

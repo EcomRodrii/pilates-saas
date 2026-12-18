@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/prueba-migracion-room58.yml'
+      - 'scripts/room58/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
   workflow_dispatch:
 
@@ -80,6 +81,15 @@ jobs:
           echo "tarifa_espera antes: $n"; test "$n" = 0
           psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee antes.txt
 
+      - name: Precomprobaciones de solo lectura (prerrequisitos, columnas, los dos CHECK, ancla) + instantánea ANTES
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F ' | ' -f scripts/room58/precomprobaciones-solo-lectura.sql | tee pre.txt
+          ! grep -q REVISAR pre.txt
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/comprobacion-reservas-renovaciones.sql > antes-inst.txt
+          wc -l antes-inst.txt
+
       - name: Aplicar 20261218130000 LA ÚLTIMA (después de 180000, 190000 y 200000)
         run: |
           set -e
@@ -88,6 +98,20 @@ jobs:
           eval "$(supabase status -o env)"
           psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee despues.txt
           grep -q 20261218130000 despues.txt
+
+      - name: Reservas y renovaciones con las funciones apagadas — instantánea DESPUÉS idéntica
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/comprobacion-reservas-renovaciones.sql > despues-inst.txt
+          # Reserva y plazas fijas: ninguna función ni trigger cambia.
+          diff <(grep '^INV|' antes-inst.txt) <(grep '^INV|' despues-inst.txt)
+          # Renovación: todo trigger previo de suscripciones/planes_tarifa/plazas sigue idéntico (solo se añaden).
+          test -z "$(comm -23 <(grep '^TRG|' antes-inst.txt | sort) <(grep '^TRG|' despues-inst.txt | sort))"
+          echo "triggers añadidos:"; comm -13 <(grep '^TRG|' antes-inst.txt | sort) <(grep '^TRG|' despues-inst.txt | sort)
+          # Apagado de serie: todo a 0.
+          grep '^APAGADO|' despues-inst.txt | tee apagado.txt
+          ! grep -v '|0$' apagado.txt
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
