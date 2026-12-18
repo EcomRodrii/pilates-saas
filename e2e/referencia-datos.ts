@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { SLUG, sembrarSociaCompleta } from './socia-completa';
+import { SLUG, SESION_ID, sembrarSociaCompleta } from './socia-completa';
+import { fixtureSociaLista } from './socia-lista';
 import { tokenDeSesion } from './enlace-de-correo';
 
 // Los datos ficticios de la referencia (una alumna con tres estudios, bono, recibos, mensajes, tienda...). Los usan
@@ -34,6 +35,9 @@ export async function montarReferencia(page: Page, opciones: Parameters<typeof s
       access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 4102444800, expires_in: 999999999, user: usuario,
     }));
   }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
+  // Un estudio con horario de verdad (varias clases, tipos e instructoras, una ya pasada), como el del vídeo: con una sola
+  // clase las capturas no se pueden comparar con la referencia.
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json(estudioConHorario())));
   await page.route('**/api/app/mis-estudios*', (r) => r.fulfill(json(MIS_ESTUDIOS)));
   await page.route('**/api/app/mis-fichas*', (r) => r.fulfill(json({ fichas: [] })));
   await page.route('**/api/public/regalo/mis-tarjetas*', (r) => r.fulfill(json({ tarjetas: [] })));
@@ -44,3 +48,27 @@ export async function montarReferencia(page: Page, opciones: Parameters<typeof s
   return andamiaje;
 }
 
+
+/** El estudio ficticio con 7 clases en dos días (una ya empezada), 3 tipos, 3 instructoras y 2 salas. Todo inventado. */
+function estudioConHorario() {
+  const f = fixtureSociaLista();
+  const tipos = [
+    { id: 'tc-r', nombre: 'Reformer', color: '#7C6A52' }, { id: 'tc-m', nombre: 'Mat Pilates', color: '#5B7A6B' }, { id: 'tc-b', nombre: 'Barre Flow', color: '#8A5A6B' },
+  ].map((t) => ({ ...t, studioId: f.studio.id, nivel: 'TODOS', ventanaCancelacionHoras: null }));
+  const instr = [{ id: 'ins-1', nombre: 'Ana' }, { id: 'ins-2', nombre: 'Marta Gil' }, { id: 'ins-3', nombre: 'Lucía Prieto' }].map((i) => ({ ...i, studioId: f.studio.id, rol: 'INSTRUCTOR' }));
+  const salas = [{ id: 'sala-1', nombre: 'Sala 1', capacidad: 10 }, { id: 'sala-2', nombre: 'Sala 2', capacidad: 8 }].map((s) => ({ ...s, studioId: f.studio.id }));
+  const hh = (dia: string, h: string, min: number, tipo: string, sala: string, ins: string, id: string) => {
+    const fin = new Date(`${dia}T${h}:00Z`); fin.setUTCMinutes(fin.getUTCMinutes() + min);
+    return { id, studioId: f.studio.id, tipoClaseId: tipo, salaId: sala, instructorId: ins, inicio: `${dia}T${h}:00`, fin: fin.toISOString().slice(0, 19), aforoMaximo: sala === 'sala-1' ? 10 : 8, cancelada: false };
+  };
+  const sesiones = [
+    hh('2026-08-12', '07:00', 50, 'tc-m', 'sala-2', 'ins-2', 'ses-p0'),
+    hh('2026-08-12', '10:00', 50, 'tc-r', 'sala-1', 'ins-1', SESION_ID),
+    hh('2026-08-12', '12:00', 50, 'tc-b', 'sala-2', 'ins-3', 'ses-p2'),
+    hh('2026-08-12', '18:00', 60, 'tc-r', 'sala-1', 'ins-2', 'ses-p3'),
+    hh('2026-08-12', '19:30', 45, 'tc-m', 'sala-2', 'ins-3', 'ses-p4'),
+    hh('2026-08-13', '09:00', 50, 'tc-r', 'sala-1', 'ins-1', 'ses-p5'),
+    hh('2026-08-13', '18:00', 50, 'tc-b', 'sala-2', 'ins-2', 'ses-p6'),
+  ];
+  return { ...f, tiposClase: tipos, instructores: instr, salas, sesiones };
+}

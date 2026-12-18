@@ -311,3 +311,8 @@
 
 /* Tienda: las pestañas de familia van pegadas a la barra de pestañas, como en la referencia (14 pt menos). */
 .student-app[data-capa='nueva'] .chips-tienda { margin-top: -14px; }
+
+/* Clase ya pasada (referencia): botón gris «Finalizada» a todo el ancho; el chip «Terminada» queda solo para lectores. */
+.student-app .tarjeta-clase a.boton-suave.boton-suave--finalizada { background: #ececef; color: #a1a1aa; font-weight: 500; }
+.student-app .tarjeta-clase[data-finalizada] .badge { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.student-app .tarjeta-clase { position: relative; }
