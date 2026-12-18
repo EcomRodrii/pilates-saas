@@ -75,21 +75,37 @@ export async function barrerEsperaDeCuotas(
         admin.from('studios').select('slug').eq('id', studioId).maybeSingle(),
       ]);
       for (const o of porAvisar) {
-        const { data: reclamada } = await admin.rpc('tarifa_espera_reclamar_aviso', { p_id: o.id as string });
-        if (reclamada !== true) continue;
-        const expira = new Date(o.oferta_expira_en as string);
-        await publicar({
-          type: EVENTOS.CUOTA_ESPERA_PLAZA, studioId,
-          data: {
-            cuota: (plan?.nombre as string | undefined) ?? 'tu cuota', slug: (studio?.slug as string | undefined) ?? '', socioId: o.socio_id,
-            hora: expira.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }),
-            dia: expira.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' }),
-          },
-          resource: { type: 'tarifa_espera', id: o.id as string },
-          dedupKey: `cuota-espera:${o.id}:${o.oferta_n}`,
-        });
-        await admin.rpc('tarifa_espera_marcar_avisada', { p_id: o.id as string });
-        avisos++;
+        // Cada oferta por su cuenta: un fallo al notificar a una no deja sin avisar a las demás ni deshace nada ya hecho
+        // (la baja y la oferta están confirmadas en la base). Si algo falla, `avisada_en` queda vacío y el reclamo caduca
+        // a los 5 min: el siguiente barrido la reintenta, sin duplicar (dedupKey de la oferta).
+        try {
+          const { data: reclamada } = await admin.rpc('tarifa_espera_reclamar_aviso', { p_id: o.id as string });
+          if (reclamada !== true) continue;
+          const expira = new Date(o.oferta_expira_en as string);
+          const dedupKey = `cuota-espera:${o.id}:${o.oferta_n}`;
+          const creadas = await publicar({
+            type: EVENTOS.CUOTA_ESPERA_PLAZA, studioId,
+            data: {
+              cuota: (plan?.nombre as string | undefined) ?? 'tu cuota', slug: (studio?.slug as string | undefined) ?? '', socioId: o.socio_id,
+              hora: expira.toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }),
+              dia: expira.toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long' }),
+            },
+            resource: { type: 'tarifa_espera', id: o.id as string },
+            dedupKey,
+          });
+          // `publish` no lanza: devuelve lo creado y [] si no creó nada. [] vale por dos cosas distintas: ya existía
+          // (un intento anterior sí llegó a crearla → damos por avisada) o no se pudo crear (→ error, se reintenta).
+          if (Array.isArray(creadas) && creadas.length === 0) {
+            const { data: previa } = await admin.from('notification').select('id')
+              .eq('resource_type', 'tarifa_espera').eq('resource_id', o.id as string).like('dedup_key', `${dedupKey}:%`).limit(1);
+            if (!previa?.length) throw new Error('AVISO_NO_CREADO');
+          }
+          await admin.rpc('tarifa_espera_marcar_avisada', { p_id: o.id as string });
+          avisos++;
+        } catch (e) {
+          fallos++;
+          console.error('[cuotas:espera] aviso', o.id, e instanceof Error ? e.message : e);
+        }
       }
     } catch (e) {
       fallos++;

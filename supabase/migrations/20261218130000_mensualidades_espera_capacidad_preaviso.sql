@@ -777,7 +777,13 @@ begin
   if tg_table_name = 'suscripciones' then
     if tg_op = 'UPDATE' and old.estado in ('ACTIVA', 'PAUSADA') and new.estado not in ('ACTIVA', 'PAUSADA')
        and exists (select 1 from public.tarifa_espera e where e.plan_id = old.plan_id and e.estado = 'ESPERANDO') then
-      perform public.tarifa_espera_ofrecer(old.studio_id, old.plan_id);
+      -- La espera NUNCA puede impedir la baja (la cancelación del cron): si ofrecer falla, se avisa y la baja sigue. Las filas
+      -- quedan ESPERANDO y el barrido de la espera (cron) vuelve a intentarlo.
+      begin
+        perform public.tarifa_espera_ofrecer(old.studio_id, old.plan_id);
+      exception when others then
+        raise warning 'tarifa_espera_ofrecer falló al liberarse una plaza (plan %): %', old.plan_id, sqlerrm;
+      end;
     end if;
     return new;
   end if;
@@ -785,7 +791,11 @@ begin
   if (new.max_altas_activas is null and old.max_altas_activas is not null) or new.max_altas_activas > old.max_altas_activas
      or new.activo and not old.activo
      or exists (select 1 from public.tarifa_espera e where e.plan_id = new.id and e.estado = 'ESPERANDO') then
-    perform public.tarifa_espera_ofrecer(new.studio_id, new.id);
+    begin
+      perform public.tarifa_espera_ofrecer(new.studio_id, new.id);
+    exception when others then
+      raise warning 'tarifa_espera_ofrecer falló al reabrir la tarifa %: %', new.id, sqlerrm;
+    end;
   end if;
   return new;
 end;

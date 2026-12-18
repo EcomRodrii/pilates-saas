@@ -125,9 +125,11 @@ export const REGLAS: Record<string, ReglaEvento> = {
   // envío — la prioridad se queda en ALTA, no CRITICA, porque no es un fallo
   // del sistema.
   [EVENTOS.RESERVA_OFERTA_LISTA_ESPERA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
-  // Envío SIMULADO de serie: solo la campana (in-app) y el registro de la oferta. Activar push/correo es poner
-  // ['PUSH', 'EMAIL'] aquí cuando el estudio quiera avisar de verdad: el resto del flujo no cambia.
-  [EVENTOS.CUOTA_ESPERA_PLAZA]: { category: 'reservas', priority: 'ALTA', canales: [], audiencia: 'socia-del-evento' },
+  // Plaza de una MENSUALIDAD ofrecida desde la lista de espera. Mismos canales que RESERVA_OFERTA_LISTA_ESPERA: la socia
+  // tiene un plazo para actuar. EMAIL es el canal transaccional de siempre (Resend, con la marca del estudio) y respeta la
+  // preferencia de la destinataria; sin RESEND configurado queda SKIPPED, no falla. Lo que sí es garantizado es la fila
+  // in-app: el envío externo es best-effort y deja su estado en `notification_delivery`.
+  [EVENTOS.CUOTA_ESPERA_PLAZA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
   // Solo EMAIL a propósito (§5.2 del diseño): un push sería más intrusivo de
   // lo que merece un recordatorio informativo, y el canal in-app no llega a
   // quien todavía no ha vuelto a abrir la app. BAJA prioridad — informativo,
