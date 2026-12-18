@@ -275,6 +275,7 @@ export default function HorarioPage() {
           onChange={setDia}
           dias={diasTira}
           formato="semana"
+          desdeLunes={nueva}
           marcados={data ? diasConReserva(data.reservas, data.clases) : undefined}
           habilitados={data ? diasConClases(data.clases) : undefined}
         />
@@ -349,7 +350,9 @@ export default function HorarioPage() {
 
       {nueva && (
         <div className="pie-horario">
-          <span>{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
+          {dia !== hoy && <button type="button" className="pie-horario__hoy" onClick={() => setDia(hoy)}>Hoy</button>}
+          <span className="pie-horario__fecha">{new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+          <span className="pie-horario__n">{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
           <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
             <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}
           </button>
@@ -441,7 +444,7 @@ export default function HorarioPage() {
             {lista.length === 1 ? 'Ver 1 clase' : `Ver ${lista.length} clases`}
           </button>
         </div>
-      </Sheet>
+            </Sheet>
 
       {elegida && (
         <HojaReserva

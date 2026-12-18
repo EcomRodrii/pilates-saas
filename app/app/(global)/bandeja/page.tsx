@@ -33,7 +33,7 @@ export default function BandejaGlobal() {
                 href={`/portal/${encodeURIComponent(e.slug)}/mensajes`} className="gl-fila" data-conversacion={e.slug}
                 onClick={() => { try { localStorage.setItem(CLAVE_ULTIMO_ESTUDIO, e.slug); } catch { /* modo privado */ } }}
               >
-                <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={48} radio={24} />
+                <AvatarEstudio icono={e.icono} nombre={e.nombre} color={e.color} lado={44} radio={22} />
                 <span className="gl-conv" data-sin-leer={m?.sinLeer || undefined}>
                   <span className="gl-conv-cab"><b>{e.nombre}</b>{m && <time dateTime={m.en}>{selloLista(m.en)}</time>}</span>
                   <span className="gl-conv-pie">

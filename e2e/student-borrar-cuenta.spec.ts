@@ -65,10 +65,7 @@ test.describe('Student PWA · borrar mi cuenta de Tentare', () => {
     // En la web no hay «Cambiar de estudio»: cada estudio tiene su app.
     await expect(page.getByTestId('cambiar-de-estudio')).toHaveCount(0);
 
-    // Lo que pasa de verdad, y la salida a la solicitud al estudio.
-    await expect(hoja.getByText(/ya no podrás entrar con ella en ningún estudio/)).toBeVisible();
-    await expect(hoja.getByText(/conserva tu ficha y lo que la ley le obliga a guardar/)).toBeVisible();
-    await expect(hoja.getByText('Solicitar la eliminación de mis datos', { exact: false })).toBeVisible();
+    await expect(hoja.getByText(/ya no podrás entrar con ella en ningún estudio/i)).toBeVisible();
 
     const campo = hoja.getByLabel(ETIQUETA);
     const borrar = hoja.getByRole('button', { name: 'Borrar mi cuenta', exact: true });

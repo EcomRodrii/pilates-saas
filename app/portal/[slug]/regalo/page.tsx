@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { Badge } from '@/components/student/ui/Badge';
@@ -26,6 +27,7 @@ const TONO: Record<EstadoRegalo, 'ok' | 'neutral' | 'few' | 'full'> = { ACTIVA: 
 // El saldo se gasta con el estudio (mostrador) en esta versión: el texto lo dice tal cual.
 export default function RegaloPage() {
   const { estudio } = useEstudio();
+  const nueva = useCapaNueva();
   const { toast } = useToast();
   const { widget, pedirToken } = useCaptcha();
   const [codigo, setCodigo] = useState('');
@@ -34,6 +36,18 @@ export default function RegaloPage() {
   const [tarjetas, setTarjetas] = useState<Tarjeta[] | null>(null);
   const [fallo, setFallo] = useState(false);
   const [nuevaId, setNuevaId] = useState<string | null>(null);
+  // Lo que el estudio vende (los mismos importes que la compra pública). Si no vende tarjetas, no se enseña nada.
+  const [venta, setVenta] = useState<{ importesEur: number[]; permiteImporteLibre: boolean } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetch(`/api/public/regalo/info?slug=${encodeURIComponent(estudio.slug)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { aLaVenta?: boolean; importesEur?: number[]; permiteImporteLibre?: boolean } | null) => {
+        if (vivo && j?.aLaVenta) setVenta({ importesEur: j.importesEur ?? [], permiteImporteLibre: !!j.permiteImporteLibre });
+      })
+      .catch(() => {});
+    return () => { vivo = false; };
+  }, [estudio.slug]);
 
   const cargar = useCallback(async (): Promise<Tarjeta[] | null> => {
     try {
@@ -93,12 +107,38 @@ export default function RegaloPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />
+      {/* En el diseño nuevo es una pestaña del estudio: la cabecera del estudio hace de barra, como en las demás. */}
+      {!nueva && <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />}
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, paddingBottom: 24 }}>
         {!tarjetas && !fallo && <ListSkeleton n={2} h={150} />}
         {fallo && !tarjetas && <ErrorState titulo="No hemos podido cargar tus tarjetas" cuerpo="Revisa tu conexión e inténtalo de nuevo." onRetry={() => void cargar()} />}
         {fallo && tarjetas && (
           <p className="t-meta" role="alert">No hemos podido actualizar tus tarjetas. <button type="button" className="tap" onClick={() => void cargar()} style={{ fontWeight: 800 }}>Reintentar</button></p>
+        )}
+
+        {venta && (venta.importesEur.length > 0 || venta.permiteImporteLibre) && (
+          <section aria-labelledby="rg-comprar" data-testid="regalo-comprar">
+            <h2 id="rg-comprar" className="t-card-title" style={{ margin: '4px 0 var(--s-3)' }}>Comprar una tarjeta regalo</h2>
+            <ul className="card" style={{ listStyle: 'none', margin: 0, padding: '0 var(--s-4)' }}>
+              {venta.importesEur.map((v, i) => (
+                <li key={v}>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo?importe=${v}`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: i ? '1px solid var(--border)' : 0, color: 'var(--foreground)' }}>
+                    <span>{euros(v)}</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              ))}
+              {venta.permiteImporteLibre && (
+                <li>
+                  <a className="tap" href={`/reservar/${encodeURIComponent(estudio.slug)}/regalo`}
+                    style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 48, borderTop: '1px solid var(--border)', color: 'var(--foreground)' }}>
+                    <span>Importe personalizado</span><Icono nombre="chevron-derecha" tamano={16} />
+                  </a>
+                </li>
+              )}
+            </ul>
+            <p className="t-meta t-dim" style={{ margin: 'var(--s-2) 0 0' }}>Se paga en la página segura de {estudio.nombre}; la tarjeta llega por correo.</p>
+          </section>
         )}
 
         {sinTarjetas && !fallo && (

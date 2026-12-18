@@ -1,5 +1,7 @@
 'use client';
 
+import { Icono } from '@/components/student/ui/Icono';
+import { Sheet } from '@/components/student/ui/Sheet';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Suspense, useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
@@ -61,6 +63,8 @@ function Comprar() {
   // El plan COMPLETO que se está comprando: `CheckoutEmbebido` lo necesita
   // entero, y el catálogo de la tienda es una proyección reducida.
   const [comprando, setComprando] = useState<PlanTarifa | null>(null);
+  // La ficha del bono o cuota (diseño nuevo): lo mismo que dice su tarjeta, a pantalla entera.
+  const [detalle, setDetalle] = useState<ProductoTienda | null>(null);
 
   const cargar = useCallback(async () => {
     const d = await catalogo(estudio.slug);
@@ -125,9 +129,56 @@ function Comprar() {
     .map((f) => ({ familia: f, items: productos.filter((p) => p.familia === f) }))
     .filter((g) => g.items.length > 0);
 
+  const comprar = (p: ProductoTienda) => {
+      if (p.familia === 'servicio') {
+        // A la pestaña que SÍ contiene servicios de cita. El ancla
+        // `#bonos-membresias` solo pinta planes de tarifa y no
+        // existe si el estudio no vende ninguno: la alumna salía
+        // de la app y no encontraba lo que acababa de tocar.
+        // Nueva pestaña: `/reservar` está fuera del scope del
+        // manifest, así que navegar ahí abandona la PWA.
+        window.open(`/reservar/${encodeURIComponent(estudio.slug)}?tab=citas`, '_blank', 'noopener');
+        return;
+      }
+      // Sin socia resuelta el servidor cobraría como invitada
+      // anónima y el bono no quedaría ligado a nadie: primero se
+      // resuelve la identidad.
+      if (!socia?.socioId) { router.push(href('/acceso/verificar')); return; }
+      const plan = (data?.planes ?? []).find((x) => x.id === p.id) ?? null;
+      setComprando(plan);
+    };
+
   return (
     <StudentShell>
       {!nueva && <PageHeader titulo="Tienda" back />}
+
+      {nueva && (
+        <Sheet open={!!detalle} onClose={() => setDetalle(null)} label={detalle?.nombre ?? 'Detalle'}>
+          {detalle && (
+            <>
+              <div className="cabecera-hoja">
+                <button type="button" className="cabecera-hoja__cerrar" onClick={() => setDetalle(null)} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
+              </div>
+              <div className="ficha-bono">
+                <p className="ficha-bono__familia">{TITULO_FAMILIA[detalle.familia]}</p>
+                <h2>{detalle.nombre}</h2>
+                {[vigenciaDeCompra(detalle, data?.ahora ?? new Date()), renovacionDeCuota(detalle), paraQueClases(detalle, nombresTipo)].filter(Boolean).map((x) => <p key={x}>{x}</p>)}
+                <p>{precioDeTienda(detalle)}</p>
+                <p className="ficha-bono__estudio">{estudio.nombre}</p>
+                {(detalle.descripcion || resumenProducto(detalle, nombresTipo)) && (
+                  <>
+                    <h3>Descripción</h3>
+                    <p>{detalle.descripcion || resumenProducto(detalle, nombresTipo)}</p>
+                  </>
+                )}
+              </div>
+              {textoBotonCompra(detalle) && (
+                <Button full className="ficha-bono__comprar" onClick={() => { const p = detalle; setDetalle(null); comprar(p); }}>Comprar ahora</Button>
+              )}
+            </>
+          )}
+        </Sheet>
+      )}
 
       {claseDestino && (
         <div className="px" style={{ marginTop: 10 }}>
@@ -194,7 +245,11 @@ function Comprar() {
 
         {data && productos.length > 0 && familias.filter((f) => !nueva || !soloFamilia || f.familia === soloFamilia).map(({ familia, items }) => (
           <section key={familia}>
-            <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+            {/* En «Todo», cada familia con varias tarjetas va en fila deslizable y con «Ver todo», como en la referencia. */}
+            <div className={nueva ? 'cabeza-familia' : undefined}>
+              <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+              {nueva && !soloFamilia && items.length > 1 && <button type="button" onClick={() => setSoloFamilia(familia)}>Ver todo</button>}
+            </div>
             {/* El aviso va DENTRO de la sección y antes de las tarjetas, no en
                 un pie: tiene que leerse antes de que a nadie le apetezca buscar
                 el botón de pagar, porque no hay ninguno. Estos artículos no
@@ -206,7 +261,7 @@ function Comprar() {
                 {AVISO_PRODUCTOS}
               </p>
             )}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div className={nueva && !soloFamilia && items.length > 1 ? 'carrusel-tienda' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
               {items.map((p, i) => (
                 <TarjetaProducto
                   key={p.id}
@@ -220,24 +275,8 @@ function Comprar() {
                   // cita no son planes —la ruta de checkout solo acepta
                   // `planId`— así que esos siguen saliendo al flujo existente
                   // en vez de fingir un cobro que este endpoint no sabe hacer.
-                  onComprar={() => {
-                    if (p.familia === 'servicio') {
-                      // A la pestaña que SÍ contiene servicios de cita. El ancla
-                      // `#bonos-membresias` solo pinta planes de tarifa y no
-                      // existe si el estudio no vende ninguno: la alumna salía
-                      // de la app y no encontraba lo que acababa de tocar.
-                      // Nueva pestaña: `/reservar` está fuera del scope del
-                      // manifest, así que navegar ahí abandona la PWA.
-                      window.open(`/reservar/${encodeURIComponent(estudio.slug)}?tab=citas`, '_blank', 'noopener');
-                      return;
-                    }
-                    // Sin socia resuelta el servidor cobraría como invitada
-                    // anónima y el bono no quedaría ligado a nadie: primero se
-                    // resuelve la identidad.
-                    if (!socia?.socioId) { router.push(href('/acceso/verificar')); return; }
-                    const plan = (data?.planes ?? []).find((x) => x.id === p.id) ?? null;
-                    setComprando(plan);
-                  }}
+                  onComprar={() => comprar(p)}
+                  onDetalle={() => setDetalle(p)}
                 />
               ))}
             </div>
@@ -291,14 +330,14 @@ function Comprar() {
  * Solo presentación: cada línea sale de `lib/student/tienda.ts`, con el mismo
  * cálculo que hace el servidor al cobrar, y la que no se sabe no se escribe.
  */
-function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar }: {
+function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar, onDetalle }: {
   p: ProductoTienda;
   // Hacen falta para poder nombrar los topes por actividad («2 de Máquina y 1
   // de Gyrotonic por semana») y para qué clases sirve: sin ellos no se escriben.
   nombresTipo: ReadonlyMap<string, string>;
   planesTarifa: readonly PlanTarifa[];
   ahora: Date;
-  delay: number; onComprar: () => void;
+  delay: number; onComprar: () => void; onDetalle: () => void;
 }) {
   const resumen = resumenProducto(p, nombresTipo);
   const porClase = precioPorSesion(p.precio, p.familia === 'suscripcion' ? null : p.sesiones);
@@ -311,7 +350,7 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar
   if (nueva) {
     return (
       <article className="card tarjeta-bono">
-        <h3>{p.nombre}</h3>
+        <h3><button type="button" className="tarjeta-bono__ficha" onClick={onDetalle} aria-haspopup="dialog">{p.nombre}</button></h3>
         <div className="tarjeta-bono__datos">
           <span>{resumen}{porClase !== null && <small data-testid="precio-por-clase">{precioEnEuros(porClase)}/clase{ahorro !== null && <span data-testid="ahorro">{` · ahorras un ${ahorro} %`}</span>}</small>}</span>
           <span className="tarjeta-bono__cuando">

@@ -20,7 +20,7 @@ const DIA_LARGO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'vierne
  * elegido, siempre). `final` va después de la tira, en el mismo carril que se desliza, pero FUERA del `tablist`: un
  * enlace no es una pestaña. Sin estas props, todo como siempre (la agenda de la instructora no cambia).
  */
-export function DateSelector({ value, onChange, dias = 7, formato, marcados, habilitados, final }: {
+export function DateSelector({ value, onChange, dias = 7, formato, marcados, habilitados, final, desdeLunes }: {
   value: string; onChange: (iso: string) => void; dias?: number;
   formato?: 'semana';
   /** Días con una reserva suya (un punto). */
@@ -28,9 +28,12 @@ export function DateSelector({ value, onChange, dias = 7, formato, marcados, hab
   /** Días que se pueden elegir (los que tienen clases). Ausente = todos. Hoy y el elegido lo están siempre. */
   habilitados?: Set<string>;
   final?: ReactNode;
+  /** Semana natural como la referencia (diseño nuevo): la tira empieza en el lunes de esta semana, «LUN.», sin «Hoy». */
+  desdeLunes?: boolean;
 }) {
   const h = hoyISO();
-  const tira = Array.from({ length: dias }).map((_, i) => addDias(h, i));
+  const atras = desdeLunes ? (new Date(`${h}T12:00:00Z`).getUTCDay() + 6) % 7 : 0;
+  const tira = Array.from({ length: dias + atras }).map((_, i) => addDias(h, i - atras));
   if (formato !== 'semana') {
     return (
       <div role="tablist" aria-label="Día" className="no-scrollbar" style={{ display: 'flex', gap: 7, overflowX: 'auto', padding: '0 var(--px)' }}>
@@ -63,12 +66,12 @@ export function DateSelector({ value, onChange, dias = 7, formato, marcados, hab
                 onChange(iso);
               }}
             >
-              <span className="day__semana">{esHoy ? 'Hoy' : SEMANA[d.getUTCDay()]}</span>
+              <span className="day__semana">{desdeLunes ? `${SEMANA[d.getUTCDay()]}.` : esHoy ? 'Hoy' : SEMANA[d.getUTCDay()]}</span>
               <span className="day__numero t-num">{numero}</span>
               {/* Maqueta de oct-2026: un punto bajo cada día con clases, relleno si tiene una reserva suya. El mes ya no se
                   pinta (sigue en el nombre accesible). */}
               <span className="day__pie" aria-hidden>
-                {conReserva ? <i className="day__punto" /> : habilitados?.has(iso) ? <i className="day__punto day__punto--clases" /> : null}
+                {conReserva ? <i className="day__punto" /> : !desdeLunes && habilitados?.has(iso) ? <i className="day__punto day__punto--clases" /> : null}
               </span>
             </button>
           );

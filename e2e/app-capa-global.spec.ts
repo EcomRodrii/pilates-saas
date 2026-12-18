@@ -60,7 +60,7 @@ test('con varios estudios, /app lleva a Inicio: sus estudios, sus clases y Cuent
   await expect(page.getByText('lucia@example.com')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Administrar mi estudio' })).toBeVisible();
   // Borrar la cuenta sigue a mano (lo exige Apple) y no se puede sin escribir la palabra.
-  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await page.getByRole('link', { name: 'Borrar mi cuenta' }).click();
   await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeDisabled();
   await captura(page, 'cuenta');
   expect(n.pedidas).toBeGreaterThan(0);
@@ -300,7 +300,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await page.goto('/app/cuenta/datos');
   const apellidos = page.getByLabel('Apellidos');
   await expect(apellidos).toHaveValue('Pérez', { timeout: 60_000 });
-  const guardar = page.getByRole('button', { name: 'Guardar apellidos' });
+  const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(guardar).toBeDisabled();
 
   // Si el servidor dice que no, se ve su motivo y se puede reintentar.
@@ -310,7 +310,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await expect(guardar).toBeEnabled();
   falla = false;
   await guardar.click();
-  await expect(page.getByText('Apellidos guardados')).toBeVisible();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
   // Sin id de socia: de quién es la ficha lo decide el token.
   expect(escrito[1]).toEqual({ accion: 'actualizar', studioId: 'st-alba', cambios: { apellidos: 'Pérez Gil' } });
 

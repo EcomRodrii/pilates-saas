@@ -9,7 +9,7 @@ import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
 import type { Clase, Instructora } from '@/lib/student/tipos';
 
 /** La clase en el diseño nuevo: foto y nombre, quién la da con su cara, sus datos en dos columnas y un solo botón. */
-export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, destinoBoton, onReservar, detalle }: {
+export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, destino, destinoBoton, onReservar, detalle, finalizada }: {
   clase: Clase; instructora?: Instructora; cuando: string; chip?: ReactNode;
   /** El botón cuando no se puede reservar aquí mismo: lleva a la ficha (o a `destino`). */
   texto: string; destino?: string;
@@ -18,11 +18,13 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
   onReservar?: () => void;
   /** Bajo «Reservar clase»; sin él, las plazas que quedan. */
   detalle?: string;
+  /** La clase ya pasó: la referencia pone un botón gris «Finalizada» a todo el ancho y ningún reservar. El chip «Terminada» sigue en el DOM (lectores y pruebas). */
+  finalizada?: boolean;
 }) {
   const href = usePortalHref();
   const ficha = destino ?? href('/reservar/' + clase.id);
   return (
-    <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id}>
+    <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id} data-finalizada={finalizada ? '' : undefined}>
       <Link href={ficha} transitionTypes={TRANSICION_ADELANTE} className="tarjeta-clase__arriba">
         <span aria-hidden className="tarjeta-clase__foto" data-testid="foto-clase">
           <Foto src={clase.fotoUrl} ancho={72} alto={72} sizes="72px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
@@ -47,7 +49,9 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
           {clase.sala && <span>{clase.sala}</span>}
         </span>
       </div>
-      {onReservar ? (
+      {finalizada ? (
+        <Link href={ficha} transitionTypes={TRANSICION_ADELANTE} className="tap boton-suave boton-suave--finalizada" aria-label={`Finalizada: ${clase.nombre} a las ${clase.hora}`}>Finalizada</Link>
+      ) : onReservar ? (
         <button type="button" className="tap boton-suave boton-suave--fuerte" aria-label={`Reservar ${clase.nombre} a las ${clase.hora}`} onClick={onReservar}>
           Reservar clase
           <small>{detalle ?? (clase.plazasLibres === 1 ? '1 plaza' : `${clase.plazasLibres} plazas`)}</small>

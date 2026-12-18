@@ -1,8 +1,11 @@
 'use client';
 
+import { BuscadorEstudio } from './BuscadorEstudio';
+import { QrEnCabecera } from './QrEnCabecera';
+import { getBonos, getReservas } from '@/lib/student/datos';
 import Link from 'next/link';
-import { Suspense, useState } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useLoQueOfrece } from '@/lib/student/use-lo-que-ofrece';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
@@ -40,11 +43,11 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     <>
     <header className="cabecera-estudio">
       <div className="cabecera-estudio__arriba">
-        {/* Volver a tus estudios: solo en la app, que es donde hay más de uno. */}
-        {nativa ? (
-          <Link href="/app?elegir=1" aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
+        {/* Volver a tus estudios: en la app y, con sesión, también en la web, que tiene su Inicio con todos. */}
+        {nativa || (autenticado && capaGlobalActiva()) ? (
+          <Link href={nativa ? '/app?elegir=1' : '/app/inicio'} aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
         ) : null}
-        <Buscador />
+        <BuscadorEstudio />
         <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" aria-label={'Más opciones' + (noLeidas ? `, ${noLeidas} avisos sin leer` : '')} className="tap tap--icono boton-redondo">
           <IconoSeccion nombre="info" tamano={22} grosor={1.5} />
           {noLeidas > 0 && <span aria-hidden className="boton-redondo__punto" />}
@@ -58,6 +61,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
       </div>
       <div className="cabecera-estudio__acciones">
         <Link href={href('/mensajes')} className="tap boton-gris"><Icono nombre="comentario" tamano={18} />Mensaje</Link>
+        {estudio.qrAcceso && socia && <QrEnCabecera nombre={socia.nombre} email={socia.email} />}
       </div>
       <Suspense fallback={null}>
         <Pestanas />
@@ -66,15 +70,24 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     {/* Lo que no es del estudio en sí vive tras la «i»: la cabecera se queda como la referencia, solo con «Mensaje». */}
     <Sheet open={info} onClose={cerrar} label={estudio.nombre}>
       <div className="info-estudio">
-        <p className="info-estudio__nombre">{estudio.nombre}</p>
-        {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
+        {/* Como la referencia: logo a un lado, nombre y sus cifras al otro, y las opciones juntas en una tarjeta. */}
+        <div className="info-estudio__quien">
+          <MarcaEstudio iconoUrl={estudio.iconoMarcaUrl} logoUrl={estudio.logoUrl} nombre={estudio.nombre} flotando={false} />
+          <div>
+            <p className="info-estudio__nombre">{estudio.nombre}</p>
+            {info && socia && <Cifras />}
+            {seguir.seguidores !== null && <p className="cabecera-estudio__seguidores">{textoSeguidores(seguir.seguidores)}</p>}
+          </div>
+        </div>
         {seSigue && <BotonSeguir s={seguir} className="tap boton-gris" />}
+        <div className="info-estudio__lista">
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={21} grosor={1.5} /><span>{p.label}</span></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={21} /><span>Tu cuenta</span></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
         {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={21} /><span>Mi plan</span></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={21} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}</Link>
         {estudio.qrAcceso && <Link href={href('/perfil/qr')} onClick={cerrar} className="fila-toque"><Icono nombre="qr" tamano={21} /><span>Tu QR de acceso</span></Link>}
+        </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
       </div>
     </Sheet>
@@ -82,16 +95,27 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   );
 }
 
-function Buscador() {
+/** Sus visitas y las clases que le quedan en este estudio; solo lo que de verdad hay en su ficha. */
+function Cifras() {
   const { estudio } = useEstudio();
-  const href = usePortalHref();
-  const router = useRouter();
-  const [q, setQ] = useState('');
+  const [c, setC] = useState<{ visitas: number; creditos: number | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void Promise.all([getReservas(estudio.slug), getBonos(estudio.slug)]).then(([reservas, bonos]) => {
+      const contados = bonos.filter((b) => b.estado === 'activo' && Number.isFinite(b.creditosTotales));
+      if (vivo) setC({
+        visitas: reservas.filter((r) => r.estado === 'asistida').length,
+        creditos: contados.length ? contados.reduce((n, b) => n + Math.max(0, b.creditosTotales - b.creditosUsados), 0) : null,
+      });
+    }).catch(() => {});
+    return () => { vivo = false; };
+  }, [estudio.slug]);
+  if (!c) return null;
   return (
-    <form role="search" className="buscador-estudio" onSubmit={(e) => { e.preventDefault(); const t = q.trim(); router.push(t ? `${href('/reservar')}?q=${encodeURIComponent(t)}` : href('/reservar')); }}>
-      <Icono nombre="buscar" tamano={19} />
-      <input type="search" enterKeyHint="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={`Buscar en ${estudio.nombre}`} aria-label={`Buscar en ${estudio.nombre}`} />
-    </form>
+    <p className="info-estudio__cifras">
+      <span><Icono nombre="calendario" tamano={15} />{c.visitas === 1 ? '1 visita' : `${c.visitas} visitas`}</span>
+      {c.creditos !== null && <span><Icono nombre="bono" tamano={15} />{c.creditos === 1 ? '1 clase disponible' : `${c.creditos} clases disponibles`}</span>}
+    </p>
   );
 }
 
