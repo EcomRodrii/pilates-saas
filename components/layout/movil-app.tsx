@@ -3,19 +3,18 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Bell, Menu, Search, Sparkles } from 'lucide-react';
+import { Bell, Menu, ScanLine, Sparkles } from 'lucide-react';
 import { estadoBilling, type EstadoBilling } from '@/lib/api-client';
 import { useCore } from '@/lib/core-context';
 import { useAuth } from '@/lib/auth-context';
 import { usePuertaAsistente } from '@/lib/asistente-context';
-import { EVENTO_ABRIR_BUSCADOR } from '@/lib/buscador-evento';
 import { TRANSICION_SECCION } from '@/lib/panel/transiciones';
 import { cn } from '@/lib/utils';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El panel en móvil (< 768 px) como una app, copiando la de Shopify en iPhone (capturas del fundador, 19-nov-2026).
 // Solo con `SHELL_NUEVO`: sin él, ni se monta. Medidas tomadas de las capturas (1206 px de ancho = 402 pt):
-//   · barra inferior: redondo de buscar (56) · píldora de 4 iconos (56 de alto, círculo gris en el activo) · redondo del asistente (56),
+//   · barra inferior: redondo de escanear QR (56; antes buscar, que pasó al menú) · píldora de 4 iconos (56 de alto, círculo gris en el activo) · redondo del asistente (56),
 //     a 24 pt de los bordes y 10 de hueco entre ellos;
 //   · píldora negra de la prueba (52 de alto) a 24 pt por encima de la barra.
 // Todo vive en el CSS de `app/globals.css` bajo `.panel-app[data-shell-nuevo]` (atributos `data-movil-*`).
@@ -46,7 +45,7 @@ function PildoraPruebaMovil() {
 
 type ItemBarra = { href: string; label: string; icon: React.ElementType };
 
-/** La barra flotante: buscar · píldora (inicio, clases, clientes, menú) · asistente. */
+/** La barra flotante: escanear QR · píldora (inicio, clases, clientes, menú) · asistente. */
 export function BarraInferiorMovil({ items, onMenu, menuAbierto, porDecidir }: {
   items: ItemBarra[]; onMenu: () => void; menuAbierto: boolean; porDecidir?: number;
 }) {
@@ -56,9 +55,9 @@ export function BarraInferiorMovil({ items, onMenu, menuAbierto, porDecidir }: {
     <div data-movil-barra className="md:hidden">
       <PildoraPruebaMovil />
       <nav data-tour="menu-principal" aria-label="Navegación principal" className="flex items-center">
-        <button type="button" data-movil-redondo aria-label="Buscar" onClick={() => window.dispatchEvent(new Event(EVENTO_ABRIR_BUSCADOR))}>
-          <Search size={22} strokeWidth={1.9} aria-hidden="true" />
-        </button>
+        <Link href="/calendario/pase" data-movil-redondo aria-label="Escanear QR">
+          <ScanLine size={22} strokeWidth={1.9} aria-hidden="true" />
+        </Link>
         <div data-movil-pildora>
           {items.map(({ href, label, icon: Icono }) => {
             const activo = !menuAbierto && (pathname === href || (href !== '/dashboard' && pathname.startsWith(href)));
