@@ -9,8 +9,8 @@ import { Interruptor } from '@/components/ui/interruptor';
 import { cn } from '@/lib/utils';
 
 // «Salir en el buscador de la app» es de la APP de los clientes, así que vive en «Mi app» y no en «Mi web»
-// (MI_WEB_NUEVA). Se guarda como siempre (un solo sí/no para la app y el directorio web) y conserva su
-// ancla `#network`. El estado dice si de verdad sale, no solo si está encendido.
+// (MI_WEB_NUEVA). Se guarda como siempre (un solo sí/no para la app y el directorio web). Su ancla NO puede
+// ser `#network`: esa es la tarjeta de «Mi web» y el shell abriría aquella sección. El estado dice si de verdad sale, no solo si está encendido.
 export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void }) {
   const { studio, dataLoaded, updateStudio, instructores, sesiones } = useStudio();
   const [ahora] = useState(() => new Date().toISOString());
@@ -26,7 +26,7 @@ export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void 
   const listo = dataLoaded && !!studio;
   // Quien llega desde un enlace antiguo (`#network`) aterriza en su bloque, que se pinta después de cargar.
   useEffect(() => {
-    if (listo && window.location.hash === '#network') document.getElementById('network')?.scrollIntoView({ block: 'center' });
+    if (listo && window.location.hash === '#buscador-en-la-app') document.getElementById('buscador-en-la-app')?.scrollIntoView({ block: 'center' });
   }, [listo]);
 
   const paso = pasosMiWeb({
@@ -51,7 +51,7 @@ export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void 
   }
 
   return (
-    <section id="network" data-testid="buscador-en-la-app" aria-labelledby="buscador-en-la-app-titulo" className="mt-6 flex scroll-mt-32 flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
+    <section id="buscador-en-la-app" data-testid="buscador-en-la-app" aria-labelledby="buscador-en-la-app-titulo" className="mt-6 flex scroll-mt-32 flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 max-w-xl">
         <h3 id="buscador-en-la-app-titulo" className="text-[15px] font-semibold text-foreground">{paso.titulo}</h3>
         <p className="mt-1 text-[13.5px] leading-relaxed text-muted-foreground text-pretty">{paso.porque} {paso.nota}</p>
