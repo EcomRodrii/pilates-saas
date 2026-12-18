@@ -122,7 +122,7 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
           {servicios.length} servicio{servicios.length !== 1 ? 's' : ''} de cita ·{' '}
           los que <span className="font-medium text-foreground">la reservan solas</span> salen en tu página de reservas y en la app de tus clientes
         </p>
-        <button className={btnPrimary} onClick={openNueva}>
+        <button className={`${btnPrimary} shrink-0 whitespace-nowrap`} onClick={openNueva}>
           <Plus size={14} />
           Nuevo servicio
         </button>
@@ -216,6 +216,7 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 mt-2">
+            <p className="text-xs text-muted-foreground">Aquí defines qué ofreces. Quién lo atiende y cuándo se pone en «Horario de citas», por profesional.</p>
             <Field
               label="Nombre del servicio"
               description="Como lo verá el cliente al pedir cita. Ej: «Valoración postural»."

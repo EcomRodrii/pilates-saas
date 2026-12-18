@@ -44,11 +44,14 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
     <div className={e.raiz} data-testid="mi-app-escaparate" data-escaparate>
       <Barra titulo="Mi app" Icono={Smartphone} ruta={hrefDeLugar({ tab: 'marca' })}>
         {datos.sinPublicar && <Etiqueta tono="falta">Cambios sin publicar</Etiqueta>}
+        {/* Lo primero: verla, editarla y compartirla. «Editar app» va al editor guiado de hoy, en el paso de la entrada. */}
+        {url && (
+          <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Vista previa</a>
+        )}
+        <Link href="/configuracion/apariencia?paso=entrada" className={e.boton}><PenLine size={14} aria-hidden />Editar app</Link>
+        {acciones.compartir && <BotonAccion accion={acciones.compartir} clase={e.boton} texto="Compartir enlace" />}
         {datos.appEnTienda && (
           <Link href="/configuracion/apariencia?paso=instalar" className={e.boton}><Smartphone size={14} aria-hidden />Publicar en la App Store</Link>
-        )}
-        {url && (
-          <a href={url} target="_blank" rel="noreferrer" className={e.boton}><ExternalLink size={14} aria-hidden />Abrir mi app</a>
         )}
       </Barra>
 
@@ -76,9 +79,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
           {pendiente?.accion ? (
             <BotonAccion accion={pendiente.accion} clase={e.pastilla} texto={pendiente.texto}><ImagePlus size={16} aria-hidden /></BotonAccion>
           ) : <span />}
-          <div className={e.pieDerecha}>
-            {acciones.estilo && <BotonAccion accion={acciones.estilo.tipo === 'enlace' ? { ...acciones.estilo, href: '/configuracion/apariencia?paso=entrada' } : acciones.estilo} clase={e.boton} texto="Editar app" />}
-          </div>
+          <div className={e.pieDerecha} />
         </div>
       </div>
 

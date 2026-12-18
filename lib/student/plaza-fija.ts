@@ -347,3 +347,20 @@ export function proyectarRecuperaciones(
     })),
   };
 }
+
+/**
+ * El grupo (plaza fija) al que pertenece una reserva de clase fija, o `null`.
+ * La reserva no guarda el id de su plaza, así que se identifica por día + hora + sala + tipo de la clase.
+ * Si no queda EXACTAMENTE una plaza que case, devuelve `null`: la app no ofrece «Dejar el grupo» y nunca
+ * elige «la primera» (dos grupos el mismo día y hora en salas o actividades distintas).
+ */
+export function plazaDeLaReserva<P extends { id: string | null; diaSemana: number; hora: string; sala: string; tipoClaseId?: string | null }>(
+  plazas: P[], clase: { fecha: string; hora: string; sala: string; tipoClaseId: string },
+): P | null {
+  const casan = plazas.filter((p) => !!p.id
+    && p.diaSemana === diaSemanaDe(clase.fecha)
+    && p.hora.slice(0, 5) === clase.hora.slice(0, 5)
+    && p.sala === clase.sala
+    && (!p.tipoClaseId || p.tipoClaseId === clase.tipoClaseId));
+  return casan.length === 1 ? casan[0] : null;
+}

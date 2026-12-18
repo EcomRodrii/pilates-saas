@@ -52,7 +52,7 @@ export function useOrigen(): string {
  * Copia y SOLO entonces dice «Copiado». `writeText` rechaza en Safari sin gesto
  * o sin permiso, y tres pantallas decían «Copiado» con el portapapeles vacío
  * (#994): `copiarAlPortapapeles` devuelve si de verdad se escribió. También lo
- * usa «La app de tus instructoras», en Mi equipo.
+ * usa «La app de tu equipo», en Mi equipo.
  */
 export function BotonCopiar({ texto, que, showToast, compacto, className }: {
   texto: string;

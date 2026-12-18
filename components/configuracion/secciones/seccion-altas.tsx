@@ -76,15 +76,20 @@ export function SeccionAltas({ showToast }: { showToast: (m: string) => void }) 
 
   return (
     <>
-      <GrupoFilas titulo="Lo que acepta">
+      {/* Qué se muestra y se acepta (contrato y privacidad) y qué exige firma (una vez o por reserva), juntos.
+          Cada fila sigue abriendo SU formulario: agrupar la pantalla no mezcla textos, registros ni firmas. */}
+      <GrupoFilas titulo="Documentos y consentimientos">
         <FilaAjuste id="contrato-y-privacidad" icono={FileSignature} valor={contrato.valor} estado={contrato.estado} onAbrir={abrir} />
-        <FilaAjuste id="compra-desde-tu-enlace" icono={ShoppingBag} valor={cargado ? resumenCompraPublica(cargado.compraPublicaModo) : null} onAbrir={abrir} />
         <FilaAjuste
           id="firma-de-acuerdos"
           icono={PenLine}
-          valor={cargado ? (cargado.firmaAcuerdosActiva ? (cargado.firmaAcuerdosModo === 'cada_vez' ? 'En cada reserva' : 'Una sola vez') : 'Desactivada') : null}
+          valor={cargado ? (cargado.firmaAcuerdosActiva ? (cargado.firmaAcuerdosModo === 'cada_vez' ? 'Firma en cada reserva' : 'Firma una sola vez') : 'Sin firma') : null}
           onAbrir={abrir}
         />
+      </GrupoFilas>
+
+      <GrupoFilas titulo="Alta desde tu enlace">
+        <FilaAjuste id="compra-desde-tu-enlace" icono={ShoppingBag} valor={cargado ? resumenCompraPublica(cargado.compraPublicaModo) : null} onAbrir={abrir} />
       </GrupoFilas>
 
       <GrupoFilas titulo="Lo que le preguntas">

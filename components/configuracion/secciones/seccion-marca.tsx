@@ -1,5 +1,6 @@
 'use client';
 
+import { BuscadorEnLaApp } from '@/components/configuracion/buscador-en-la-app';
 import { useEffect, useMemo, useState } from 'react';
 import { Image as ImageIcon, MessageSquareQuote, Palette, Smartphone, Type } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -170,6 +171,9 @@ export function SeccionMarca({ showToast }: { showToast: (m: string) => void }) 
         ) : (
           <div aria-busy className="h-64 animate-pulse rounded-2xl bg-muted" />
         )}
+
+        {/* El buscador de la app es de la app: antes estaba en «Mi web». */}
+        <BuscadorEnLaApp showToast={showToast} />
 
         <CajonAjuste
           id="logo-y-favicon" abierto={cajon === 'logo-y-favicon'} onCerrar={cerrar}

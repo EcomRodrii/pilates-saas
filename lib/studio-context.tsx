@@ -413,7 +413,7 @@ interface StudioContextValue {
   // reserva ya las próximas semanas. quitar = baja lógica (estado BAJA).
   asignarPlazaFija: (datos: DatosPlazaFija) => Promise<ResultadoGuardarPlazaFija>;
   moverPlazaFija: (id: string, datos: Omit<DatosPlazaFija, 'socioId'>) => Promise<ResultadoGuardarPlazaFija>;
-  quitarPlazaFija: (id: string) => Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number }>;
+  quitarPlazaFija: (id: string) => Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }>;
   // Pausa con fechas: sigue ACTIVA y con su sitio; `null` quita la pausa.
   pausarPlazaFija: (id: string, pausa: Pausa | null) => Promise<ResultadoPausaPlazaFija>;
   // Feature #2 (ficha Lorari-vs-Tentare): autoservicio desde el portal — solo
@@ -1947,14 +1947,14 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // clases que ya había reservado (promociona la lista de espera y avisa a quien
   // entra). Antes era un UPDATE directo y esas reservas seguían confirmadas.
   // NO optimista: lo que se pinta es lo que el servidor dice que ha cancelado.
-  async function quitarPlazaFija(id: string): Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number }> {
+  async function quitarPlazaFija(id: string): Promise<ResultadoEscritura & { canceladas?: number; mantenidas?: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }> {
     const respuesta = await fetch('/api/plazas-fijas/estado', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
       body: JSON.stringify({ plazaId: id, estado: 'BAJA' }),
     }).catch(() => null);
     const datos = await respuesta?.json().catch(() => null) as {
-      ok?: boolean; canceladas?: string[]; mantenidas?: string[]; fallidas?: number; error?: string;
+      ok?: boolean; canceladas?: string[]; mantenidas?: string[]; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean; error?: string;
     } | null;
     if (!respuesta?.ok || !datos?.ok) {
       return { ok: false, error: datos?.error ?? 'No se pudo quitar la clase fija' };
@@ -1964,7 +1964,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (canceladas.size > 0) {
       setReservas(prev => prev.map(r => canceladas.has(r.id) ? { ...r, estado: 'CANCELADA' as const, posicionEspera: null } : r));
     }
-    return { ok: true, canceladas: canceladas.size, mantenidas: datos.mantenidas?.length ?? 0, fallidas: datos.fallidas ?? 0 };
+    return { ok: true, canceladas: canceladas.size, mantenidas: datos.mantenidas?.length ?? 0, fallidas: datos.fallidas ?? 0, sinAtribuir: datos.sinAtribuir, sinComprobar: datos.sinComprobar };
   }
 
   // Sin cuota, la plaza fija no puede seguir ocupando clases. Tras cancelar,
@@ -2003,7 +2003,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       body: JSON.stringify({ plazaId: id, pausa }),
     }).catch(() => null);
     const datos = await respuesta?.json().catch(() => null) as {
-      ok?: boolean; plaza?: PlazaFija; canceladas?: string[]; mantenidas?: string[]; fallidas?: number; creadas?: number; error?: string;
+      ok?: boolean; plaza?: PlazaFija; canceladas?: string[]; mantenidas?: string[]; fallidas?: number; creadas?: number; sinAtribuir?: number; sinComprobar?: boolean; error?: string;
     } | null;
     if (!respuesta?.ok || !datos?.ok || !datos.plaza) {
       return { ok: false, error: datos?.error ?? 'No se pudo guardar la pausa' };
@@ -2016,7 +2016,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
     return {
       ok: true, canceladas: canceladas.size, mantenidas: datos.mantenidas?.length ?? 0,
-      fallidas: datos.fallidas ?? 0, creadas: datos.creadas ?? 0, sitioLibre: plaza.estado === 'PAUSADA',
+      fallidas: datos.fallidas ?? 0, creadas: datos.creadas ?? 0, sitioLibre: plaza.estado === 'PAUSADA', sinAtribuir: datos.sinAtribuir, sinComprobar: datos.sinComprobar,
     };
   }
 

@@ -120,7 +120,6 @@ export function SeccionConexiones({ showToast }: { showToast: (m: string) => voi
 
       <GrupoFilas titulo="Escribir a tus clientes">
         <FilaWhatsapp w={whatsapp} onAbrir={() => abrir('integracion-whatsapp')} />
-        <FilaGmail g={gmail} onAbrir={() => abrir('integracion-gmail')} />
         <FilaOtraSeccion
           id="fila-a-comunicacion"
           icono={Mail}
@@ -130,6 +129,14 @@ export function SeccionConexiones({ showToast }: { showToast: (m: string) => voi
           ancla="integracion-resend"
         />
       </GrupoFilas>
+
+      {/* Gmail ya no es una integración que se ofrezca (retirada el 1-oct-2026). Solo sale, aparte, a quien aún lo tiene
+          conectado, para poder desconectarlo: nunca en el catálogo normal. */}
+      {gmail.conectado && (
+        <GrupoFilas titulo="Conexión heredada">
+          <FilaGmail g={gmail} onAbrir={() => abrir('integracion-gmail')} />
+        </GrupoFilas>
+      )}
 
       <GrupoFilas titulo="Tu agenda y tus clases online">
         <FilaConexionOAuth c={google} logo={<GoogleCalendarIcon size={20} />} onAbrir={() => abrir('integracion-google_calendar')} />

@@ -366,7 +366,7 @@ test.describe('Clase fija: quitarla suelta las clases que ya tenía reservadas',
       estadoBody: { ok: true, canceladas: ['r-1', 'r-2'], mantenidas: ['r-3'], fallidas: 0 },
     });
     await page.getByRole('button', { name: 'Quitar la clase fija del Martes 10:00' }).click();
-    await expect(page.getByText(/cancela las que ya tenía apuntadas en ese horario/)).toBeVisible();
+    await expect(page.getByText(/cancela las que le había reservado esta clase fija/)).toBeVisible();
     await page.getByRole('button', { name: 'Quitar', exact: true }).click();
 
     await expect(page.getByText('Clase fija quitada · 2 clases canceladas · 1 se mantiene por estar dentro del plazo de cancelación')).toBeVisible();
@@ -388,6 +388,38 @@ test.describe('Clase fija: quitarla suelta las clases que ya tenía reservadas',
     expect(cambiosEstado.length).toBeGreaterThan(0);
     await expect(page.getByText('Martes · 10:00')).toBeVisible();
   });
+});
+
+// Una retirada que no ha sido completa no puede contarse como «todo cancelado».
+test.describe('Clase fija: quitarla cuando no se cancela todo', () => {
+  const casos = [
+    {
+      nombre: 'si se conservan reservas, la ficha dice cuántas siguen en pie',
+      cifras: { sinAtribuir: 2 },
+      aviso: 'Clase fija quitada · 2 reservas de ese horario siguen en pie: no se puede saber con certeza si son de este grupo. Revísalas en el calendario',
+    },
+    {
+      nombre: 'si no se pudieron comprobar, la ficha dice que no se ha cancelado ninguna',
+      cifras: { sinComprobar: true },
+      aviso: 'Clase fija quitada · Retirada incompleta: no se han podido comprobar sus reservas y no se ha cancelado ninguna. Revísalas en el calendario',
+    },
+  ];
+  for (const c of casos) {
+    test(c.nombre, async ({ page }) => {
+      const { cambiosEstado } = await montar(page, {
+        sesiones: MARTES_10,
+        estadoBody: { ok: true, canceladas: [], mantenidas: [], fallidas: 0, ...c.cifras },
+      });
+      await page.getByRole('button', { name: 'Quitar la clase fija del Martes 10:00' }).click();
+      // Antes de confirmar tampoco se promete cancelarlo todo.
+      await expect(page.getByText('Si no se puede saber si una reserva es de este grupo')).toBeVisible();
+      await page.getByRole('button', { name: 'Quitar', exact: true }).click();
+
+      await expect(page.getByText(c.aviso, { exact: true })).toBeVisible();
+      await expect(page.getByText(/clases? canceladas?/)).toHaveCount(0);
+      expect(cambiosEstado).toEqual([{ plazaId: 'pf-1', estado: 'BAJA' }]);
+    });
+  }
 });
 
 test.describe('Clase fija: pausarla unas fechas sin perderla', () => {
