@@ -16,7 +16,9 @@ import { CANALES } from '../../lib/notifications/channels.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
 // El interruptor de avisos reales va apagado por defecto: estas pruebas lo encienden explícitamente porque sus canales son dobles.
-const barrer = (a: Parameters<typeof barrerEsperaDeCuotas>[0], pub: Parameters<typeof barrerEsperaDeCuotas>[1]) => barrerEsperaDeCuotas(a, pub, new Date(), { avisosReales: true });
+const barrer = (a: Parameters<typeof barrerEsperaDeCuotas>[0], pub: Parameters<typeof barrerEsperaDeCuotas>[1]) => barrerEsperaDeCuotas(a, pub, new Date(), { avisosReales: true, studioId: estudioActual });
+// Los ficheros de test corren en paralelo sobre la misma base: cada barrido se limita al estudio de la prueba en curso (las pruebas de un fichero son secuenciales).
+let estudioActual = '';
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
 let n = 0;
@@ -25,6 +27,7 @@ type Evento = Parameters<typeof procesarEvento>[1];
 
 async function conEstudio<T>(fn: (s: StudioFixture) => Promise<T>): Promise<T> {
   const s = await crearStudioConPropietaria(admin);
+  estudioActual = s.studioId;
   const q = s.studioId;
   try {
     await admin.from('studios').update({ cobro_dia_1_activo: true }).eq('id', q);

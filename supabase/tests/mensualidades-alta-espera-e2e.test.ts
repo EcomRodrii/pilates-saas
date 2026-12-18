@@ -15,6 +15,8 @@ import { CANALES } from '../../lib/notifications/channels.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
+// Los ficheros de test corren en paralelo sobre la misma base: cada barrido se limita al estudio de la prueba en curso.
+let estudioActual = '';
 let n = 0;
 const id = (p: string) => `${p}-ae-${process.pid}-${Date.now()}-${++n}`;
 type Evento = Parameters<typeof procesarEvento>[1];
@@ -22,6 +24,7 @@ type Evento = Parameters<typeof procesarEvento>[1];
 async function conEstudio<T>(fn: (s: StudioFixture) => Promise<T>): Promise<T> {
   const s = await crearStudioConPropietaria(admin);
   const q = s.studioId;
+  estudioActual = q;
   const cuentas: string[] = [];
   (s as StudioFixture & { cuentas?: string[] }).cuentas = cuentas;
   try {
@@ -94,7 +97,7 @@ test('cuota agotada → compra rechazada como "completa" → alta en la lista (i
     const d = dobles();
     try {
       // Aún sin hueco: el barrido no ofrece ni avisa a nadie.
-      const vacio = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
+      const vacio = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
       assert.deepEqual([vacio.ofertas, vacio.avisos, vacio.fallos], [0, 0, 0]);
 
       // 3) u1 se da de baja: la plaza queda libre y se OFRECE a la primera (u2), sin reservarla.
@@ -104,8 +107,8 @@ test('cuota agotada → compra rechazada como "completa" → alta en la lista (i
       assert.equal((await admin.from('tarifa_altas_plazas').select('id').eq('plan_id', planId)).data?.length, 0, 'la oferta NO reserva plaza');
 
       // 4) Aviso único aunque se barra varias veces y a la vez.
-      await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
-      await Promise.all([1, 2, 3].map(() => barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true })));
+      await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
+      await Promise.all([1, 2, 3].map(() => barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual })));
       const noti = (await admin.from('notification').select('recipient_socio_id, event_type').eq('studio_id', q)).data!;
       assert.deepEqual(noti.map(x => [x.event_type, x.recipient_socio_id]), [['cuota.espera_plaza', u2]], 'una sola notificación, a la primera');
       assert.ok(d.enviados.length <= 2 && d.enviados.every(e => e.canal === 'EMAIL' || e.canal === 'PUSH'));
@@ -122,14 +125,14 @@ test('interruptor APAGADO: hay oferta pero no sale ni campana, ni correo, ni pus
     await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId);
     const d = dobles();
     try {
-      const apagado = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: false });
+      const apagado = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: false, studioId: estudioActual });
       assert.deepEqual([apagado.avisos, apagado.pausados, apagado.fallos], [0, 1, 0]);
       assert.equal((await admin.from('notification').select('id').eq('studio_id', q)).data?.length, 0, 'ni siquiera la campana');
       assert.equal(d.enviados.length, 0);
       const f = (await admin.from('tarifa_espera').select('avisada_en, aviso_reclamado_en').eq('plan_id', planId).single()).data!;
       assert.deepEqual([f.avisada_en, f.aviso_reclamado_en], [null, null], 'ni reclamada ni marcada: nada que reintentar a ciegas');
 
-      const encendido = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
+      const encendido = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
       assert.deepEqual([encendido.avisos, encendido.pausados, encendido.fallos], [1, 0, 0]);
       assert.equal((await admin.from('notification').select('id').eq('studio_id', q)).data?.length, 1);
     } finally { d.restaurar(); }
@@ -153,12 +156,12 @@ test('sin canal habilitado (todo apagado en sus preferencias) NO es un fallo: no
 
     const d = dobles();
     try {
-      const r = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
+      const r = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
       assert.deepEqual([r.avisos, r.omitidos, r.fallos], [0, 1, 0], 'omitido por sus preferencias, no fallo');
       assert.equal((await admin.from('notification').select('id').eq('studio_id', q)).data?.length, 0);
       assert.equal(d.enviados.length, 0, 'ni correo ni push: lo había apagado');
       assert.ok((await admin.from('tarifa_espera').select('avisada_en').eq('plan_id', planId).single()).data?.avisada_en, 'cerrado: no se reintenta cada hora');
-      const otra = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
+      const otra = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
       assert.deepEqual([otra.omitidos, otra.fallos], [0, 0]);
     } finally { d.restaurar(); }
   });
@@ -169,14 +172,14 @@ test('contraste: un error REAL al crear el aviso sigue siendo reintentable (no s
     const { q, planId, u2, susId } = await cuotaAgotada(s);
     await apuntarseEnEspera(admin, { studioId: q, planId, socioId: u2 });
     await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', susId);
-    const roto = await barrerEsperaDeCuotas(admin, async () => ({ creadas: [], omitidas: 0, fallos: 1 }), new Date(), { avisosReales: true });
+    const roto = await barrerEsperaDeCuotas(admin, async () => ({ creadas: [], omitidas: 0, fallos: 1 }), new Date(), { avisosReales: true, studioId: estudioActual });
     assert.deepEqual([roto.avisos, roto.omitidos, roto.fallos], [0, 0, 1]);
     assert.equal((await admin.from('tarifa_espera').select('avisada_en').eq('plan_id', planId).single()).data?.avisada_en, null);
     // Caducado el reclamo, el siguiente barrido (ya con el motor sano) la avisa.
     await admin.from('tarifa_espera').update({ aviso_reclamado_en: new Date(Date.now() - 6 * 60_000).toISOString() }).eq('plan_id', planId);
     const d = dobles();
     try {
-      const ok = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true });
+      const ok = await barrerEsperaDeCuotas(admin, publicador, new Date(), { avisosReales: true, studioId: estudioActual });
       assert.deepEqual([ok.avisos, ok.fallos], [1, 0]);
     } finally { d.restaurar(); }
   });

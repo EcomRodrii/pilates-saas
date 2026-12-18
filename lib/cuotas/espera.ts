@@ -69,10 +69,12 @@ export async function barrerEsperaDeCuotas(
   admin: SupabaseClient,
   publicar: (e: { type: string; studioId: string; data: Record<string, unknown>; resource: { type: string; id: string }; dedupKey: string }) => Promise<unknown>,
   ahora = new Date(),
-  opciones: { avisosReales?: boolean } = {},
+  opciones: { avisosReales?: boolean; /** Solo este estudio (pruebas en paralelo sobre una base compartida). Sin él, todos: es lo que hace el cron. */ studioId?: string } = {},
 ): Promise<{ ofertas: number; avisos: number; omitidos: number; pausados: number; fallos: number }> {
   const avisosReales = opciones.avisosReales ?? avisosDeEsperaActivos();
-  const { data: vivas, error } = await admin.from('tarifa_espera').select('studio_id, plan_id').in('estado', ['ESPERANDO', 'OFRECIDA']).limit(500);
+  let consulta = admin.from('tarifa_espera').select('studio_id, plan_id').in('estado', ['ESPERANDO', 'OFRECIDA']);
+  if (opciones.studioId) consulta = consulta.eq('studio_id', opciones.studioId);
+  const { data: vivas, error } = await consulta.limit(500);
   if (error) throw error;
   const planes = new Map<string, { studioId: string; planId: string }>();
   for (const f of vivas ?? []) planes.set(`${f.studio_id}:${f.plan_id}`, { studioId: f.studio_id as string, planId: f.plan_id as string });
