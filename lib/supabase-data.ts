@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
 import type { FilaCobrada } from '@/lib/billing/export-cobrado';
@@ -4703,7 +4704,7 @@ export async function dbInsertTipoClase(t: TipoClase): Promise<ResultadoEscritur
     aforo_por_defecto: t.aforoPorDefecto ?? null,
     max_plazas_fijas: t.maxPlazasFijas ?? null,
   };
-  const { error } = await supabase.from('tipos_clase').insert(row);
+  const { error } = await sinTopeSiFaltaLaColumna(row, (f) => supabase.from('tipos_clase').insert(f));
   return error ? falloEscritura('[dbInsertTipoClase]', error) : ESCRITURA_OK;
 }
 
@@ -4737,7 +4738,7 @@ export async function dbUpdateTipoClase(id: string, changes: Partial<TipoClase>)
   // Alta y edición: `puede_gestionar_sede()`. Las reglas de dinero (penalización,
   // ventana de cancelación, exigir plan) las rechaza un trigger con 42501 si no
   // es la propietaria, y eso sí llega como error.
-  const { data: tocadas, error } = await supabase.from('tipos_clase').update(db).eq('id', id).select('id');
+  const { data: tocadas, error } = await sinTopeSiFaltaLaColumna(db, (f) => supabase.from('tipos_clase').update(f).eq('id', id).select('id'));
   if (error) return falloEscritura('[dbUpdateTipoClase]', error);
   if (!tocadas?.length) {
     return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo a la propietaria o a la responsable de sede.');
