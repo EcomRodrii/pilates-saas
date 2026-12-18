@@ -53,7 +53,7 @@ import { ChevronLeft, Tag, Lock, ShieldCheck, RotateCcw, Check, X, Loader2 } fro
 import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
 import { serif, sans, cq, radius as R, shadow as SH, EASE, pesoTitular, textoSemantico } from '@/lib/reservar-publico-tokens';
-import { fmtTime, fmtLong, telefonoValido } from '@/lib/reservar/formato';
+import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -112,7 +112,7 @@ export function PantallaReserva({
   t, onVolver, estudioNombre, ocultarNombreEstudio, estudioDireccion, studioId, clase, precio, matricula = 0, fase,
   loginForm, onChangeLoginForm, datosError, datosCargando,
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
-  exigeMayorDeEdad = false, mayorDeEdad = false, onToggleMayorDeEdad,
+  exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
   onContinuar, pago,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
@@ -156,6 +156,8 @@ export function PantallaReserva({
   onAbrirPrivacidad: () => void;
   /** El estudio no admite menores: se pide declarar «tengo 18 años o más» (sí/no, no se guarda). */
   exigeMayorDeEdad?: boolean;
+  /** Alta mínima del estudio: el teléfono es opcional (solo nombre y correo). */
+  altaMinima?: boolean;
   mayorDeEdad?: boolean;
   onToggleMayorDeEdad?: (v: boolean) => void;
   mostrarCodigo: boolean;
@@ -229,7 +231,7 @@ export function PantallaReserva({
   const [infoAdicionalAbierta, setInfoAdicionalAbierta] = useState(
     () => !!(infoAdicional.genero || infoAdicional.comoConociste || infoAdicional.codigoPostal || infoAdicional.fechaNacimiento)
   );
-  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada, exigeMayorDeEdad && !mayorDeEdad);
+  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada, exigeMayorDeEdad && !mayorDeEdad, altaMinima);
   const formValido = camposIncompletos.length === 0;
   const ctaActivo = formValido && !datosCargando;
   const idPlanes = useId();
@@ -472,7 +474,7 @@ export function PantallaReserva({
                     <CampoTexto type="email" placeholder="Email" value={loginForm.email}
                       onChange={v => onChangeLoginForm({ email: v })}
                       autoComplete="email" inputMode="email" />
-                    <CampoTexto type="tel" placeholder="Móvil" value={loginForm.telefono}
+                    <CampoTexto type="tel" placeholder={altaMinima ? 'Móvil (opcional)' : 'Móvil'} value={loginForm.telefono}
                       onChange={v => onChangeLoginForm({ telefono: v })}
                       autoComplete="tel" inputMode="tel"
                       onEnter={onContinuar} />
@@ -877,13 +879,13 @@ function queIncluye(p: PlanTarifa): string {
  *  rellenan los campos — para explicar el botón deshabilitado en vez de
  *  dejarlo mudo (Fase 3 del rediseño: "validación que explique exactamente
  *  qué falta"). */
-function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean, faltaMayorDeEdad = false): string[] {
+function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean, faltaMayorDeEdad = false, altaMinima = false): string[] {
   const faltan: string[] = [];
   // Diseño "Tentare Portal Reservas": un solo campo "Nombre y apellido" — sin
   // requisito separado de apellidos.
   if (!loginForm.nombre.trim()) faltan.push('nombre y apellido');
   if (!loginForm.email.trim()) faltan.push('email');
-  if (!telefonoValido(loginForm.telefono)) faltan.push('teléfono');
+  if (!telefonoAceptable(loginForm.telefono, altaMinima)) faltan.push('teléfono');
   if (!privacidadAceptada) faltan.push('aceptar la política de privacidad');
   if (faltaMayorDeEdad) faltan.push('confirmar que tienes 18 años o más');
   return faltan;

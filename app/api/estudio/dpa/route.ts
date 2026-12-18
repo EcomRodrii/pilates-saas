@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { usuarioConToken, verificarSesionStaff } from '@/lib/auth-server';
-import { nivelAutenticacion } from '@/lib/interno/mfa';
+import { evidenciaAutenticacionDeLaSesion, verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -77,15 +76,15 @@ export async function POST(req: NextRequest) {
   if (ya.error) return errorInterno('estudio/dpa:ya', ya.error, 'No se ha podido comprobar la aceptación.');
   if (ya.data) return NextResponse.json({ error: 'Esta versión ya está aceptada.', codigo: 'YA_ACEPTADA', id: ya.data.id }, { status: 409 });
 
-  const uc = await usuarioConToken(req);
+  const aut = await evidenciaAutenticacionDeLaSesion(req, g.sesion.userId);
   const ev = evidenciaDePeticion(req);
   const id = `dpa-${globalThis.crypto.randomUUID()}`;
   const ins = await g.admin.from('dpa_aceptaciones').insert({
     id, studio_id: g.sesion.studioId, version_hash: b.versionHash, firmante_user_id: g.sesion.userId,
     firmante_nombre: f.nombre, firmante_cargo: f.cargo, estudio_identidad: ident.identidad,
     ip_huella: ev.ipHmac ?? null, user_agent: ev.userAgent ?? null,
-    declaracion_representacion: DECLARACION_REPRESENTACION, nivel_autenticacion: uc ? nivelAutenticacion(uc.token) : null,
-    email_firmante: uc?.user.email ?? null, email_verificado: uc ? !!uc.user.email_confirmed_at : null,
+    declaracion_representacion: DECLARACION_REPRESENTACION, nivel_autenticacion: aut?.nivel ?? null,
+    email_firmante: aut?.email ?? null, email_verificado: aut ? aut.emailVerificado : null,
   });
   if (ins.error) return errorInterno('estudio/dpa:insert', ins.error, 'No se ha podido registrar la aceptación.');
   // Se CONFIRMA leyendo lo escrito: no se da por registrada una aceptación que no se ve en la base.

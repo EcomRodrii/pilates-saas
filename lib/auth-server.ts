@@ -114,6 +114,20 @@ export async function verificarSesionStaff(req: NextRequest): Promise<SesionStaf
   return r && r.paso === 'ok' ? r.sesion : null;
 }
 
+/**
+ * Con qué nivel de autenticación entró la persona que ya ha pasado `verificarSesionStaff` (solo evidencia, p. ej.
+ * en la constancia de aceptación del acuerdo de encargo). NO decide ni abre nada: quien la llama ha de haber pasado
+ * antes por `verificarSesionStaff`, que es la puerta con el segundo paso. Se comprueba que el token es de ese mismo
+ * usuario; si no, `null` (se guarda «sin dato», nunca un nivel inventado).
+ */
+export async function evidenciaAutenticacionDeLaSesion(
+  req: NextRequest, userId: string,
+): Promise<{ nivel: 'aal1' | 'aal2'; email: string | null; emailVerificado: boolean } | null> {
+  const uc = await usuarioConToken(req);
+  if (!uc || uc.user.id !== userId) return null;
+  return { nivel: nivelAutenticacion(uc.token), email: uc.user.email ?? null, emailVerificado: !!uc.user.email_confirmed_at };
+}
+
 // ── Lecturas de equipo con caché corta (23-nov-2026) ────────────────────────
 // `resolverConUsuario` es la primera línea de CADA ruta de staff y hacía cinco
 // lecturas por petición; una carga del panel dispara varias rutas a la vez y la

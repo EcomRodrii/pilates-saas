@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { comprobarEdadAlta, altaBloqueadaPorMenor, esMenorParaAlta, politicaDeFila, POLITICA_POR_DEFECTO, POLITICA_SI_FALLA_LA_LECTURA } from './politica-datos.ts';
+import { comprobarEdadAlta, altaBloqueadaPorMenor, esMenorParaAlta, politicaDeFila, POLITICA_POR_DEFECTO, POLITICA_SI_FALLA_LA_LECTURA, camposObligatoriosAlta } from './politica-datos.ts';
 
 const HOY = '2026-12-18';
 
@@ -23,7 +23,7 @@ test('opt-in: solo el estudio que lo activa bloquea, y solo con fecha de menor',
 
 test('cada ajuste es independiente y solo `true` activa', () => {
   assert.deepEqual(politicaDeFila({ politica_salud_desactivada: true, politica_ia_desactivada: 'true' }),
-    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false, exigirEvidenciaMandato: false });
+    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false });
 });
 
 test('si falla la lectura: IA y salud cerradas, las altas no se cortan', () => {
@@ -161,6 +161,7 @@ test('importación: con el control activo y filas sin fecha se pide confirmació
 test('indicador público: solo expone un booleano y las pantallas de alta lo usan', () => {
   const p = leer('app/api/public/politica-alta/route.ts');
   assert.match(p, /exigeMayorDeEdad: p\.bloquearMenores === true/);
+  assert.match(p, /altaMinima: p\.altaMinima === true/);
   assert.doesNotMatch(p, /saludDesactivada|iaDesactivada|exigirEvidenciaMandato/);
   for (const u of ['app/portal/[slug]/acceso/registro/page.tsx', 'app/reservar/[slug]/page.tsx', 'components/widget/formulario-acceso.tsx']) {
     assert.match(leer(u), /exigeMayorDeEdad/, u);
@@ -179,4 +180,28 @@ test('alta manual (Clientes/caja): la BD exige la confirmación del equipo sin f
   for (const u of ['app/(dashboard)/clientas/page.tsx', 'components/clientas/nuevo-cliente.tsx']) assert.match(leer(u), /exigeMayorDeEdad/, u);
   const v1 = leer('app/api/v1/clientas/route.ts');
   assert.ok(v1.indexOf('comprobarEdadAlta(') > 0 && v1.indexOf('comprobarEdadAlta(') < v1.indexOf('registrarSociaPublica({'));
+});
+
+test('alta mínima: opt-in por estudio; por defecto se piden los mismos campos que siempre', () => {
+  const defecto = politicaDeFila({});
+  const minima = politicaDeFila({ politica_alta_minima: true });
+  assert.equal(defecto.altaMinima, false);
+  assert.equal(politicaDeFila({ politica_alta_minima: 'true' }).altaMinima, false, 'solo `true` activa');
+  assert.equal(POLITICA_SI_FALLA_LA_LECTURA.altaMinima, false, 'si falla la lectura no se relaja nada');
+  assert.deepEqual(camposObligatoriosAlta(defecto, 'panel'), ['nombre', 'apellidos']);
+  assert.deepEqual(camposObligatoriosAlta(defecto, 'checkoutInvitada'), ['nombre', 'email', 'telefono']);
+  assert.deepEqual(camposObligatoriosAlta(minima, 'panel'), ['nombre']);
+  assert.deepEqual(camposObligatoriosAlta(minima, 'checkoutInvitada'), ['nombre', 'email']);
+  // no toca los demás ajustes
+  assert.equal(minima.bloquearMenores, false);
+  assert.equal(minima.saludDesactivada, false);
+});
+
+test('alta mínima: las pantallas la usan y el valor por defecto sigue exigiendo apellidos y teléfono', () => {
+  assert.match(leer('app/api/estudio/politica-datos/route.ts'), /politica_alta_minima/);
+  assert.match(leer('app/(dashboard)/clientas/page.tsx'), /!altaMinima && !form\.apellidos/);
+  assert.match(leer('components/clientas/nuevo-cliente.tsx'), /!altaMinima && !datos\.apellidos\.trim\(\)/);
+  assert.match(leer('components/reserva/pantalla-reserva.tsx'), /telefonoAceptable\(loginForm\.telefono, altaMinima\)/);
+  assert.match(leer('app/reservar/[slug]/page.tsx'), /telefonoAceptable\(loginForm\.telefono, altaMinima\)/);
+  assert.match(leer('lib/student/usar-exige-mayor-edad.ts'), /altaMinima: false/);
 });

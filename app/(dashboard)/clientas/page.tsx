@@ -6,7 +6,7 @@ import { useSemaforoServidor } from '@/lib/hooks/use-semaforo-servidor';
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import { useRouter } from 'next/navigation';
 import { useStudio } from '@/lib/studio-context';
-import { useExigeMayorDeEdad } from '@/lib/student/usar-exige-mayor-edad';
+import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import { useRol, puedeVer, puedeVerFinanzas, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeVerDatosPrivadosSocia } from '@/lib/permisos';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
@@ -256,7 +256,7 @@ export default function Socios() {
     addNota, updateSocio: actualizarSocia, etiquetas: catalogoEtiquetas, crearEtiqueta,
   } = useStudio();
   // Estudio sin menores: el alta manual pide confirmar «18 años o más» (sí/no público; decide también la BD).
-  const exigeMayorDeEdad = useExigeMayorDeEdad(studio?.id);
+  const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const rol = useRol();
   // Panel nuevo (interruptor `panelNuevo`, 14-oct-2026): cifras de color arriba,
   // pestañas y estados en píldora, la gráfica de altas y un vacío que enseña.
@@ -1425,6 +1425,7 @@ export default function Socios() {
         aceptado={aceptado}
         onAceptado={setAceptado}
         exigeMayorDeEdad={exigeMayorDeEdad}
+        altaMinima={altaMinima}
         edadConfirmada={edadConfirmada}
         onEdadConfirmada={setEdadConfirmada}
         nota={notaAlta}
@@ -2234,7 +2235,7 @@ export default function Socios() {
         errorGuardar={errorGuardar}
         atajo={showForm === 'nueva' ? 'crear' : 'guardar'}
         onAtajo={() => {
-          if (guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))) return;
+          if (guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))) return;
           void (showForm === 'nueva' ? handleCrear() : handleEditar());
         }}
         aside={
@@ -2265,7 +2266,7 @@ export default function Socios() {
             <button
               type="button"
               onClick={showForm === 'nueva' ? handleCrear : handleEditar}
-              disabled={guardando || !form.nombre || !form.apellidos || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))}
+              disabled={guardando || !form.nombre || (!altaMinima && !form.apellidos) || (showForm === 'nueva' && (!aceptado || (exigeMayorDeEdad && !edadConfirmada)))}
               className={cn(botonPrincipal, 'sm:flex-none')}
             >
               {guardando && <Loader2 size={14} className="animate-spin" />}
@@ -2300,7 +2301,7 @@ export default function Socios() {
                     onChange={(e) => setForm((f) => ({ ...f, nombre: e.target.value }))}
                   />
                 </FF>
-                <FF label="Apellidos" required>
+                <FF label="Apellidos" required={!altaMinima}>
                   <input
                     className={campoCls}
                     placeholder="Martínez García"
@@ -2560,9 +2561,9 @@ export default function Socios() {
           {/* "Siguiente" se queda deshabilitado en silencio si falta algún
               obligatorio (#865) — este aviso dice cuál, en vez de dejar que
               el botón "no haga nada" sin explicación. */}
-          {showForm === 'nueva' && (!form.nombre || !form.apellidos || !aceptado || (exigeMayorDeEdad && !edadConfirmada)) && (
+          {showForm === 'nueva' && (!form.nombre || (!altaMinima && !form.apellidos) || !aceptado || (exigeMayorDeEdad && !edadConfirmada)) && (
             <p className="px-1 text-[12px] leading-4 text-muted-foreground">
-              Falta {[!form.nombre && 'Nombre', !form.apellidos && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean).join(', ')} para crearla.
+              Falta {[!form.nombre && 'Nombre', (!altaMinima && !form.apellidos) && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean).join(', ')} para crearla.
             </p>
           )}
       </MarcoFormulario>

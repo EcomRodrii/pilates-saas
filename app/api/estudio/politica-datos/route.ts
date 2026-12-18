@@ -43,6 +43,7 @@ export async function PUT(req: NextRequest) {
   if (typeof b?.saludDesactivada === 'boolean') cambios.politica_salud_desactivada = b.saludDesactivada;
   if (typeof b?.iaDesactivada === 'boolean') cambios.politica_ia_desactivada = b.iaDesactivada;
   if (typeof b?.exigirEvidenciaMandato === 'boolean') cambios.politica_exigir_evidencia_mandato = b.exigirEvidenciaMandato;
+  if (typeof b?.altaMinima === 'boolean') cambios.politica_alta_minima = b.altaMinima;
   if (Object.keys(cambios).length === 0) return NextResponse.json({ error: 'Nada que cambiar' }, { status: 400 });
   const { data, error } = await g.admin.from('studios').update(cambios).eq('id', g.sesion.studioId).select(COLUMNAS_POLITICA).single();
   if (error || !data) return errorInterno('estudio/politica-datos:PUT', error, 'No se ha podido guardar. Inténtalo de nuevo.');

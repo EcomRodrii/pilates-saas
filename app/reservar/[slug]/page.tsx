@@ -8,7 +8,7 @@ import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
 import { queImparten } from '@/lib/equipo';
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
-import { useExigeMayorDeEdad } from '@/lib/student/usar-exige-mayor-edad';
+import { usePoliticaAlta } from '@/lib/student/usar-exige-mayor-edad';
 import dynamic from 'next/dynamic';
 import { EnlaceRegalo } from '@/components/regalo/enlace-regalo';
 import { useSearchParams, useParams, useRouter } from 'next/navigation';
@@ -69,7 +69,7 @@ import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/po
 import { canalesDelEstudio } from '@/lib/canales-estudio';
 import { imagenDeEstudio, alFallarImagenServida } from '@/lib/imagenes-por-defecto';
 import { urlServida } from '@/lib/student/imagen-servida';
-import { fmtTime, fmtLong, telefonoValido } from '@/lib/reservar/formato';
+import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { PantallaReserva } from '@/components/reserva/pantalla-reserva';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
 import { estadoParaReservarPublico, piDeClientSecret, RETARDOS_POLL_MS, type ReservaPrevia, type RespuestaEstadoPago } from '@/lib/billing/estado-pago-publico';
@@ -909,7 +909,7 @@ export default function ReservarPage() {
   // nota CREAR_FICHA en app/api/public/checkout-embebido/route.ts).
   const [privacidadAceptada, setPrivacidadAceptada] = useState(false);
   // Estudio sin menores: declaración «18 años o más» de la invitada (sí/no; no se guarda).
-  const exigeMayorDeEdad = useExigeMayorDeEdad(studio?.id);
+  const { exigeMayorDeEdad, altaMinima } = usePoliticaAlta(studio?.id);
   const [mayorDeEdadDecl, setMayorDeEdadDecl] = useState(false);
 
   // Documento legal a mostrar en modal (texto renderizado por React → escapado;
@@ -2031,7 +2031,7 @@ export default function ReservarPage() {
   // quiera volver entra con su correo y un código desde /acceso (ver el enlace
   // «Entra con tu correo» en el paso 'done').
   async function handleRegistroNombre() {
-    if (!loginForm.nombre.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     setLoginError('');
     setLoginStep('contrato');
   }
@@ -2049,7 +2049,7 @@ export default function ReservarPage() {
     // Nombre/Apellidos por separado — `loginForm.apellidos` ya no se usa en
     // este flujo (se queda en el tipo/estado compartido, vacío, sin romper el
     // resto de pasos que sí lo declaran).
-    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     // La casilla de privacidad es obligatoria (rediseño del popup): sin ella
     // no se inicia ningún pago. El botón ya va deshabilitado, esto es el
     // cinturón por si se llega por Enter.
@@ -2125,7 +2125,7 @@ export default function ReservarPage() {
   // qué reservar tras el pago (ver checkout/route.ts y webhook/route.ts).
   async function handleBizumSinLogin() {
     if (!bookingSesionId || !datosPlan || !studio?.id || datosCargando) return;
-    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoValido(loginForm.telefono)) return;
+    if (!loginForm.nombre.trim() || !loginForm.email.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)) return;
     if (!privacidadAceptada) return;
     setDatosError('');
     // La vista previa del panel no cobra ni saca el panel a Stripe.
@@ -4324,7 +4324,7 @@ export default function ReservarPage() {
               {enviandoLoginPassword ? 'Entrando…' : enviandoEnlace ? 'Enviando…' : loginPassword.trim() ? 'Iniciar sesión →' : 'Continuar →'}
             </button>
           ) : loginStep === 'registro' ? (
-            <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoValido(loginForm.telefono)}
+            <button onClick={handleRegistroNombre} disabled={!loginForm.nombre.trim() || !telefonoAceptable(loginForm.telefono, altaMinima)}
               className={BOTON_PRIMARIO}
               style={{ backgroundColor: PRIMARY }}>
               Continuar →
@@ -4769,6 +4769,7 @@ export default function ReservarPage() {
                 privacidadAceptada={privacidadAceptada}
                 onTogglePrivacidad={setPrivacidadAceptada}
                 exigeMayorDeEdad={exigeMayorDeEdad}
+                altaMinima={altaMinima}
                 mayorDeEdad={mayorDeEdadDecl}
                 onToggleMayorDeEdad={setMayorDeEdadDecl}
                 onAbrirPrivacidad={() => setLegalDoc({ label: 'Política de privacidad', text: studioConfig.politicaPrivacidad })}
@@ -4872,8 +4873,8 @@ export default function ReservarPage() {
                   className="w-full rounded-xl px-4 py-3 text-base text-[var(--portal-ink)] placeholder:text-[var(--portal-muted)] outline-none border border-[var(--portal-line)] focus:border-[var(--portal-ink)] transition-colors mb-3"
                   style={{ backgroundColor: 'var(--portal-surface-2)' }} />
                 <input type="tel"
-                  aria-label="Tu teléfono"
-                  placeholder="Tu teléfono (+34 600 000 000)"
+                  aria-label={altaMinima ? 'Tu teléfono (opcional)' : 'Tu teléfono'}
+                  placeholder={altaMinima ? 'Teléfono (opcional)' : 'Tu teléfono (+34 600 000 000)'}
                   value={loginForm.telefono}
                   onChange={e => setLoginForm(f => ({ ...f, telefono: e.target.value }))}
                   onKeyDown={e => e.key === 'Enter' && handleRegistroNombre()}

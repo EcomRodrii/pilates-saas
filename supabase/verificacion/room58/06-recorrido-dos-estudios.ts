@@ -23,9 +23,15 @@ async function usuario(email: string) {
   if (e2 || !s.session) throw new Error(e2?.message);
   return { uid: data.user.id, token: s.session.access_token };
 }
+/** Lo que de verdad se lee de las respuestas de la app en este recorrido (el resto llega como `unknown`). */
+interface Cuerpo {
+  codigo?: string; error?: string; bloquearMenores?: boolean; saludDesactivada?: boolean; iaDesactivada?: boolean;
+  mandatos?: Parameters<typeof construirRemesa>[0]["mandatosVigentes"]; aceptadaLaVigente?: boolean; vigente?: { hash?: string };
+  [clave: string]: unknown;
+}
 async function api(token: string | null, metodo: string, ruta: string, cuerpo?: unknown) {
   const r = await fetch(APP + ruta, { method: metodo, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) });
-  const texto = await r.text(); let json: any = null; try { json = JSON.parse(texto); } catch { /* texto plano */ }
+  const texto = await r.text(); let json: Cuerpo | null = null; try { json = JSON.parse(texto) as Cuerpo; } catch { /* texto plano */ }
   return { status: r.status, json, texto };
 }
 

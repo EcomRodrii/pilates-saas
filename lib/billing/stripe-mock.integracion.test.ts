@@ -404,6 +404,28 @@ test('2g · Tienda sin cuenta (invitada) paga una clase: Customer de invitada y 
   assert.equal(pi.amount, 1500);
 });
 
+test('2h · Alta mínima: la invitada paga con solo nombre y correo (sin teléfono), sin cobro real', { skip: omitir }, async () => {
+  const inicio = new Date(Date.now() + 3 * 86_400_000).toISOString();
+  const db = baseEstudio({
+    planes_tarifa: PLANES,
+    sesiones: [{ id: 'ses-arnes-3', studio_id: STUDIO, inicio, cancelada: false, tipo_clase_id: 'tc-1', precio_puntual: null }],
+    plan_tipos_clase: [],
+  }, {}, { aforo_efectivo: () => ({ data: 10, error: null }), evaluar_reserva: evaluarSinPlanConSitio });
+  preparar(db);
+  comoAlumna(null);
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  for (const telefono of [undefined, '']) {
+    const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+      method: 'POST',
+      body: { studioId: STUDIO, planId: 'plan-suelta', sesionId: 'ses-arnes-3', socioEmail: 'invitada-minima@example.com', socioNombre: 'Invitada', ...(telefono === undefined ? {} : { socioTelefono: telefono }), aceptaCondiciones: true },
+    });
+    sinRechazos(r, db);
+    assert.equal(r.status, 200, contexto(r, db));
+    assert.equal(parametrosDe(unaPeticion('POST', '/v1/customers', r, db)).phone, undefined, 'sin teléfono no se manda `phone` a Stripe');
+    assert.equal(parametrosDe(unaPeticion('POST', '/v1/payment_intents', r, db)).amount, 1500);
+  }
+});
+
 // ─────────────────────────────────────────────────────────────────────────────
 // 3 y 4. Guardar, cambiar y quitar la tarjeta
 // ─────────────────────────────────────────────────────────────────────────────

@@ -10,14 +10,16 @@ export interface PoliticaDatos {
   iaDesactivada: boolean;
   /** Remesa SEPA: solo con evidencia VIGENTE del mandato firmado. */
   exigirEvidenciaMandato: boolean;
+  /** Alta mínima: solo nombre y correo (sin apellidos en el panel ni teléfono en el checkout de invitada). */
+  altaMinima: boolean;
 }
 
-export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false, exigirEvidenciaMandato: false };
+export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false };
 /** Si no se puede leer el ajuste: IA y salud se cierran (lo peor es un texto de serie); menores no corta altas. */
-export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: true };
+export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: true, altaMinima: false };
 
 export const EDAD_MINIMA_ALTA = 18;
-export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato';
+export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato, politica_alta_minima';
 
 export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientas.';
 export const MENSAJE_SALUD_DESACTIVADA = 'Este estudio ha desactivado los datos de salud.';
@@ -30,7 +32,20 @@ export function politicaDeFila(r: Record<string, unknown> | null | undefined): P
     saludDesactivada: r.politica_salud_desactivada === true,
     iaDesactivada: r.politica_ia_desactivada === true,
     exigirEvidenciaMandato: r.politica_exigir_evidencia_mandato === true,
+    altaMinima: r.politica_alta_minima === true,
   };
+}
+
+/**
+ * Datos de contacto que pide cada flujo de alta. Sin `altaMinima` es lo de siempre (panel: nombre + apellidos;
+ * checkout de invitada: nombre + correo + teléfono). Con ella, SOLO nombre y correo. Lo que pide la facturación no
+ * cambia: el NIF y el domicilio fiscal se piden donde se pide factura nominal, no en estos formularios.
+ */
+export function camposObligatoriosAlta(p: Pick<PoliticaDatos, 'altaMinima'>, flujo: 'panel' | 'checkoutInvitada'): string[] {
+  const base = ['nombre'];
+  if (flujo === 'checkoutInvitada') base.push('email');
+  if (p.altaMinima) return base;
+  return flujo === 'panel' ? [...base, 'apellidos'] : [...base, 'telefono'];
 }
 
 /** Menor para el alta: solo con fecha válida y edad < 18. Sin fecha no se afirma nada (no es verificación de identidad). */

@@ -66,7 +66,7 @@ const botonAceptar = page.getByRole('button', { name: 'Aceptar el acuerdo' });
 ok(await botonAceptar.isEnabled(), 'con nombre, cargo y lectura confirmada el botón de aceptar se habilita');
 await botonAceptar.click(); await page.waitForTimeout(1500);
 const { data: ac } = await admin.from('dpa_aceptaciones').select('id, firmante_nombre, firmante_cargo, estudio_identidad').eq('studio_id', `ensayoC-${sufijo}`).maybeSingle();
-ok(ac?.firmante_nombre === 'Carla Ficticia' && (ac?.estudio_identidad as any)?.nif === 'B22222222', 'la aceptación quedó registrada con el firmante y la identidad del estudio', JSON.stringify(ac));
+ok(ac?.firmante_nombre === 'Carla Ficticia' && (ac?.estudio_identidad as { nif?: string } | null)?.nif === 'B22222222', 'la aceptación quedó registrada con el firmante y la identidad del estudio', JSON.stringify(ac));
 await page.screenshot({ path: `${carpeta}/5-aceptado.png`, fullPage: true });
 const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }).catch(() => null), page.getByRole('button', { name: /descarg/i }).or(page.getByRole('link', { name: /descarg/i })).first().click().catch(() => {})]);
 if (descarga) {

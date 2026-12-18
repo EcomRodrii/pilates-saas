@@ -21,3 +21,10 @@ export function fmtLong(d: Date): string {
 export function telefonoValido(telefono: string): boolean {
   return telefono.replace(/[^0-9]/g, '').length >= 9;
 }
+
+// Teléfono del alta como la persona lo ve: si el estudio tiene el alta mínima (solo nombre y correo) se puede dejar
+// en blanco; si lo escribe, tiene que ser válido (el servidor descarta uno inválido, no lo guarda a medias).
+export function telefonoAceptable(telefono: string, altaMinima: boolean): boolean {
+  if (altaMinima && telefono.trim() === '') return true;
+  return telefonoValido(telefono);
+}
