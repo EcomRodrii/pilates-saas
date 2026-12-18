@@ -51,6 +51,7 @@ export default function ProteccionDatosPage() {
       setDpa(await b.json() as Dpa);
     } catch { setError('No se ha podido cargar.'); }
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos remotos
   useEffect(() => { void cargar(); }, [cargar]);
 
   async function cambiar(clave: keyof Politica, valor: boolean) {
