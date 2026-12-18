@@ -23,6 +23,7 @@ export function DialogoDejarClaseFija({ plaza, onClose, onDejada }: { plaza: Pla
   const { toast } = useToast();
   const [enCurso, setEnCurso] = useState(false);
   const [error, setError] = useState('');
+  const [resultado, setResultado] = useState<string | null>(null);
 
   async function confirmar() {
     if (!plaza?.id || enCurso) return;
@@ -36,13 +37,22 @@ export function DialogoDejarClaseFija({ plaza, onClose, onDejada }: { plaza: Pla
       return;
     }
     onClose();
+    // Si quedan reservas sin cancelar, hay que poder leerlo: un aviso que se va solo no vale.
+    if (r.sinAtribuir) { setResultado(TEXTOS_PLAZA_FIJA.dejada(r)); return; }
     toast(TEXTOS_PLAZA_FIJA.dejada(r));
     onDejada?.();
   }
 
+  const entendido = () => { setResultado(null); onDejada?.(); };
+
   const cerrar = () => { if (!enCurso) { setError(''); onClose(); } };
 
   return (
+    <>
+    <ConfirmationDialog
+      open={resultado !== null} onClose={entendido} titulo="Revisa tus reservas" cuerpo={resultado ?? ''}
+      confirmar="Entendido" cancelar={null} onConfirm={entendido}
+    />
     <ConfirmationDialog
       open={plaza !== null}
       onClose={cerrar}
@@ -71,5 +81,6 @@ export function DialogoDejarClaseFija({ plaza, onClose, onDejada }: { plaza: Pla
         </div>
       )}
     </ConfirmationDialog>
+    </>
   );
 }

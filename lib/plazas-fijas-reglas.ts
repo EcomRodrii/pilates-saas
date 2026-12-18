@@ -34,6 +34,8 @@ export type ResultadoGuardarPlazaFija =
       creadas: number;
       /** Fecha (YYYY-MM-DD) de la próxima clase de la plaza si ya la tiene reservada. */
       primeraFecha: string | null;
+      /** Reservas del horario anterior que no se cancelan por no saber de qué actividad son. */
+      sinAtribuir?: number;
       /** Hay al menos una clase programada en ese horario. */
       hayClaseProgramada: boolean;
       /** Al mover: reservas del horario anterior que se han cancelado. */

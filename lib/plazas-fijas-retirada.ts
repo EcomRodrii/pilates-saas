@@ -64,3 +64,26 @@ export function reservasARetirarDePlaza(
   }
   return { retirar, mantener };
 }
+
+/**
+ * Una clase fija SIN tipo asignado (de antes) solo se identifica por sala, día y hora, y las reservas no guardan de qué clase
+ * fija vienen. Si en ese hueco ha habido más de una actividad, no se puede saber cuáles son de este grupo: no se cancela
+ * ninguna por coincidencia de horario y se avisa.
+ */
+export function franjaConVariasActividades(
+  pf: PlazaFija,
+  sesiones: readonly (SesionSlot & { cancelada?: boolean | null })[],
+): boolean {
+  if (pf.tipoClaseId) return false;
+  const actividades = new Set(sesiones.filter(s => !s.cancelada && sesionEncajaEnPlaza(pf, s)).map(s => s.tipoClaseId));
+  return actividades.size > 1;
+}
+
+/** El aviso de las reservas que se dejan sin cancelar por no saber de qué actividad son. `null` si no hay ninguna. */
+export function avisoSinAtribuir(n: number | undefined, para: 'panel' | 'alumna'): string | null {
+  if (!n) return null;
+  const cuantas = n === 1 ? '1 reserva de ese horario sigue en pie' : `${n} reservas de ese horario siguen en pie`;
+  return para === 'panel'
+    ? `${cuantas}: no se puede saber con certeza si ${n === 1 ? 'es' : 'son'} de este grupo. Revísala${n === 1 ? '' : 's'} en el calendario`
+    : `${cuantas}: no podemos saber con certeza si ${n === 1 ? 'es' : 'son'} de esta clase fija. Cancela en tus reservas lo que no quieras o habla con tu estudio`;
+}

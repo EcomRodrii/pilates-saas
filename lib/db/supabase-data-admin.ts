@@ -69,7 +69,7 @@ import {
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE } from '@/lib/bono-logic';
-import { reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
+import { avisoSinAtribuir, franjaConVariasActividades, reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
   avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
@@ -5287,11 +5287,12 @@ async function guardarPlazaFijaDesdeSesion(
   // mismo criterio que quitar (sin penalización, mantiene lo que está dentro del
   // plazo de cancelación). Cambiar solo el sitio o las fechas no toca nada.
   let canceladas: string[] = [];
+  let sinAtribuir: number | undefined;
   const cambiaDeClase = anterior && (anterior.diaSemana !== plaza.diaSemana
     || normalizarHoraInicio(anterior.horaInicio) !== plaza.horaInicio
     || anterior.salaId !== plaza.salaId || anterior.tipoClaseId !== plaza.tipoClaseId);
   if (anterior && cambiaDeClase) {
-    canceladas = (await retirarReservasFuturasPlazaFija(admin, studioId, anterior)).canceladas;
+    ({ canceladas, sinAtribuir } = await retirarReservasFuturasPlazaFija(admin, studioId, anterior));
   }
 
   // Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
@@ -5321,7 +5322,7 @@ async function guardarPlazaFijaDesdeSesion(
     if (reservada) primeraFecha = hoyEnEstudio(new Date(proxima.inicio));
   }
 
-  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas };
+  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas, sinAtribuir };
 }
 
 // Panel: la ruta `app/api/plazas-fijas` ya ha comprobado el rol y saca el estudio
@@ -5346,7 +5347,7 @@ type EstadoPlazaFija = 'ACTIVA' | 'PAUSADA' | 'BAJA';
 type PlazaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[0];
 type ReservaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[2][number];
 type ResultadoEstadoPlazaFija =
-  | { ok: true; canceladas: string[]; mantenidas: string[]; fallidas: number }
+  | { ok: true; canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number }
   | { error: string };
 
 // Pausar o quitar una plaza fija SUELTA las clases que ya le había reservado
@@ -5362,7 +5363,7 @@ type ResultadoEstadoPlazaFija =
 // Con `rango` (pausa con fechas) solo se sueltan las clases de esas fechas.
 async function retirarReservasFuturasPlazaFija(
   admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar, rango?: Pausa,
-): Promise<{ canceladas: string[]; mantenidas: string[]; fallidas: number }> {
+): Promise<{ canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number }> {
   const ahoraMs = Date.now();
   // Se parte de SUS reservas activas (pocas), no de las sesiones futuras de la
   // sala (pueden ser cientos con una serie larga).
@@ -5398,6 +5399,10 @@ async function retirarReservasFuturasPlazaFija(
     sesionId => ventanaPorTipo.get(tipoDeSesion.get(sesionId) ?? '') ?? pol.ventanaHoras,
     rango,
   );
+  // Grupo sin tipo con varias actividades en su hueco (o sin poder leerlo): no se borra nada por coincidir el horario.
+  if (!plaza.tipoClaseId && retirar.length + mantener.length > 0 && await franjaAmbigua(admin, studioId, plaza)) {
+    return { canceladas: [], mantenidas: [], fallidas: 0, sinAtribuir: retirar.length + mantener.length };
+  }
 
   const canceladas: string[] = [];
   let fallidas = 0;
@@ -5416,6 +5421,25 @@ async function retirarReservasFuturasPlazaFija(
     }
   }
   return { canceladas, mantenidas: mantener, fallidas };
+}
+
+// ¿En el hueco de una clase fija sin tipo ha habido más de una actividad desde que la tiene? Ante un fallo de lectura, sí:
+// no saberlo no autoriza a cancelar. Paginado porque una sala con series largas pasa de las 1000 filas.
+async function franjaAmbigua(admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar): Promise<boolean> {
+  const filas: Parameters<typeof franjaConVariasActividades>[1][number][] = [];
+  for (let desde = 0; ; desde += 1000) {
+    const { data, error } = await admin.from('sesiones').select('sala_id, tipo_clase_id, inicio, cancelada')
+      .eq('studio_id', studioId).eq('sala_id', plaza.salaId).gte('inicio', `${plaza.vigenciaDesde}T00:00:00Z`)
+      .order('inicio').order('id').range(desde, desde + 999);
+    if (error) {
+      capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
+      return true;
+    }
+    for (const s of data ?? []) {
+      filas.push({ salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '', inicio: s.inicio as string, cancelada: s.cancelada as boolean | null });
+    }
+    if ((data ?? []).length < 1000) return franjaConVariasActividades(plaza, filas);
+  }
 }
 
 // Quien se queda sin cuota (cancelada, cambiada por un bono, pausada o vencida)
@@ -5623,7 +5647,7 @@ export async function cambiarEstadoPlazaFijaStaff(
 //     plaza pasa a PAUSADA (`tocaLiberarSitio`). Desde ahí solo se puede cambiar
 //     hasta cuándo dura, y volver es `volverDePausaPlazaFija`.
 type ResultadoPausaServidor =
-  | { ok: true; plaza: PlazaFijaServidor; canceladas: string[]; mantenidas: string[]; fallidas: number; creadas: number }
+  | { ok: true; plaza: PlazaFijaServidor; canceladas: string[]; mantenidas: string[]; fallidas: number; creadas: number; sinAtribuir?: number }
   | { error: string };
 
 export async function pausarPlazaFijaStaff(
@@ -6035,7 +6059,7 @@ export async function solicitarPausaPlazaFijaAlumna(
 }
 
 export type ResultadoDejarPlazaAlumna =
-  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number }
+  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number; sinAtribuir?: number }
   | { error: string; status: number };
 
 /**
@@ -6073,17 +6097,17 @@ export async function dejarPlazaFijaAlumna(
     for (const h of hermanas ?? []) if (!ids.includes(h.id as string)) ids.push(h.id as string);
   }
 
-  let canceladas = 0, mantenidas = 0, fallidas = 0, sinDejar = 0;
+  let canceladas = 0, mantenidas = 0, fallidas = 0, sinDejar = 0, sinAtribuir = 0;
   for (const plazaId of ids) {
     const r = await aplicarEstadoPlazaFija(
       admin, { studioId: p.studioId, plazaId, estado: 'BAJA', socioId: p.socioId }, 'Ese sitio ya está asignado a otro cliente.',
     );
     if ('error' in r) { sinDejar++; continue; }
-    canceladas += r.canceladas.length; mantenidas += r.mantenidas.length; fallidas += r.fallidas;
+    canceladas += r.canceladas.length; mantenidas += r.mantenidas.length; fallidas += r.fallidas; sinAtribuir += r.sinAtribuir ?? 0;
   }
   // Ninguna se pudo dejar: no se dice que sí.
   if (sinDejar === ids.length) return { error: 'No se ha podido dejar tu clase fija. Inténtalo de nuevo o habla con tu estudio.', status: 500 };
-  return { ok: true, plazas: ids.length - sinDejar, canceladas, mantenidas, fallidas, sinDejar };
+  return { ok: true, plazas: ids.length - sinDejar, canceladas, mantenidas, fallidas, sinDejar, sinAtribuir };
 }
 
 /** Solo las suyas, solo pendientes y solo las que pidió ella (la vuelta de una pausa la decide el estudio). */
@@ -6444,7 +6468,8 @@ export async function resolverPeticionPlazaFija(
     }
     await anotar({ desde_aprobada: pausa.desde, hasta_aprobada: pausa.hasta, resultado_plaza_id: r.plaza.id });
     await responder(`Tu estudio ha aprobado la pausa de tu clase fija del ${diaMes(pausa.desde)} al ${diaMes(pausa.hasta)}.`);
-    return { ok: true, mensaje: 'Pausa aprobada' };
+    const aviso = avisoSinAtribuir(r.sinAtribuir, 'panel');
+    return { ok: true, mensaje: aviso ? `Pausa aprobada · ${aviso}` : 'Pausa aprobada' };
   }
 
   // REANUDAR
@@ -6474,7 +6499,8 @@ export async function resolverPeticionPlazaFija(
     return { error: baja.error, status: 400 };
   }
   await responder(conMotivo(`Tu clase fija de ${franja} no continúa después de tu pausa`));
-  return { ok: true, mensaje: 'Clase fija quitada' };
+  const aviso = avisoSinAtribuir(baja.sinAtribuir, 'panel');
+  return { ok: true, mensaje: aviso ? `Clase fija quitada · ${aviso}` : 'Clase fija quitada' };
 }
 
 // ─── Citas 1:1 auto-reservables (0046) — escrituras/lecturas públicas ─────────
