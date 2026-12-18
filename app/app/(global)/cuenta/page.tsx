@@ -2,38 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Building2, CalendarCheck, ChevronRight, CircleHelp, CircleUser, CreditCard, LogOut, Settings, Ticket, UserPlus } from 'lucide-react';
+import { Building2, CalendarCheck, ChevronRight, CircleHelp, CircleUser, CreditCard, LogOut, Settings, Ticket, UserPlus, Trash2 } from 'lucide-react';
 import { Marco } from '@/components/app-global/Marco';
 import { useCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
-import { supabasePortal } from '@/lib/db/supabase-portal';
-import { borrarCuentaTentare } from '@/lib/student/cuenta';
-import { PALABRA_BORRAR_CUENTA, confirmaBorrarCuenta } from '@/lib/cuenta/borrar-cuenta';
+import { salirDeLaCuenta } from '@/lib/app-nativa/salir-cuenta';
 import { CLAVE_ULTIMO_ESTUDIO } from '@/lib/app-nativa/mis-estudios';
-
-
-async function salir() {
-  await supabasePortal.auth.signOut({ scope: 'local' });
-  try { localStorage.removeItem(CLAVE_ULTIMO_ESTUDIO); } catch { /* modo privado */ }
-  // Recarga completa: no queda en memoria nada de la cuenta.
-  window.location.replace('/app');
-}
 
 export default function CuentaGlobalPagina() {
   const { cuenta, reintentar } = useCuentaGlobal();
-  const [borrando, setBorrando] = useState(false);
-  const [palabra, setPalabra] = useState('');
-  const [error, setError] = useState('');
-  const [enCurso, setEnCurso] = useState(false);
-
-  const borrar = async () => {
-    if (!confirmaBorrarCuenta(palabra) || enCurso) return;
-    setEnCurso(true); setError('');
-    const r = await borrarCuentaTentare(palabra);
-    setEnCurso(false);
-    if (!r.ok) { setError(r.error); return; }
-    await salir();
-  };
-
   const estado = cuenta === null ? 'cargando' : cuenta === 'error' ? 'error' : 'listo';
   const flecha = <ChevronRight size={18} aria-hidden />;
   // Lo de cada estudio (bonos, pagos, amigas) abre en el último que usó.
@@ -42,14 +18,6 @@ export default function CuentaGlobalPagina() {
   useEffect(() => {
     try { setUltimo(localStorage.getItem(CLAVE_ULTIMO_ESTUDIO)); } catch { /* modo privado */ } // eslint-disable-line react-hooks/set-state-in-effect
   }, []);
-  // Desde Asistencia se llega con `#borrar-cuenta`: el botón se pinta al cargar la cuenta, después que el ancla.
-  useEffect(() => {
-    if (estado === 'listo' && window.location.hash === '#borrar-cuenta') document.getElementById('borrar-cuenta')?.scrollIntoView({ block: 'center' });
-  }, [estado]);
-  // La confirmación se abre al final de la pantalla: sin esto queda tapada por la barra de abajo.
-  useEffect(() => {
-    if (borrando) document.getElementById('borrar-cuenta')?.scrollIntoView({ block: 'center' });
-  }, [borrando]);
   const slug = (lista.find((e) => e.slug === ultimo) ?? lista[0])?.slug;
   const base = slug ? `/portal/${encodeURIComponent(slug)}` : null;
   return (
@@ -77,6 +45,7 @@ export default function CuentaGlobalPagina() {
             <Link href="/app/cuenta/asistencia" className="gl-fila"><CircleHelp size={20} aria-hidden /><span>Asistencia</span>{flecha}</Link>
             {base && <Link href={`${base}/perfil`} className="gl-fila"><Settings size={20} aria-hidden /><span>Configuración de la aplicación</span>{flecha}</Link>}
             {cuenta.propias.length > 0 && <Link href="/app/gestion" className="gl-fila"><Building2 size={20} aria-hidden /><span>Administrar mi estudio</span>{flecha}</Link>}
+            <Link href="/app/cuenta/borrar" className="gl-fila"><Trash2 size={20} aria-hidden /><span>Borrar mi cuenta</span>{flecha}</Link>
           </div>
 
           {base && (
@@ -87,25 +56,9 @@ export default function CuentaGlobalPagina() {
               </div>
             </>
           )}
-          <button type="button" className="gl-salir" onClick={() => void salir()}>Cerrar sesión <LogOut size={16} aria-hidden /></button>
+          <button type="button" className="gl-salir" onClick={() => void salirDeLaCuenta()}>Cerrar sesión <LogOut size={16} aria-hidden /></button>
           <p className="gl-legales"><Link href="/privacidad" target="_blank">Política de privacidad</Link> · <Link href="/terminos" target="_blank">Condiciones</Link></p>
 
-          {borrando ? (
-            <div className="gl-borrar" id="borrar-cuenta">
-              <p><b>Borrar mi cuenta de Tentare</b></p>
-              <p className="gl-suave">Se borra al momento y no se puede deshacer. Los estudios conservan tu ficha y lo que la ley les obliga a guardar.</p>
-              <label className="gl-suave">Escribe {PALABRA_BORRAR_CUENTA} para confirmar
-                <input value={palabra} onChange={(e) => setPalabra(e.target.value)} autoCapitalize="characters" />
-              </label>
-              {error && <p role="alert" className="gl-suave">{error}</p>}
-              <button type="button" className="gl-boton" disabled={!confirmaBorrarCuenta(palabra) || enCurso} onClick={() => void borrar()}>
-                {enCurso ? 'Borrando…' : 'Borrar mi cuenta'}
-              </button>
-              <button type="button" className="gl-enlace" onClick={() => { setBorrando(false); setPalabra(''); setError(''); }}>Cancelar</button>
-            </div>
-          ) : (
-            <button type="button" id="borrar-cuenta" className="gl-enlace gl-suave" onClick={() => setBorrando(true)}>Borrar mi cuenta</button>
-          )}
         </>
       )}
     </Marco>

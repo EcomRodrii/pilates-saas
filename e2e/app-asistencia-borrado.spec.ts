@@ -25,11 +25,8 @@ test('Asistencia → «Borrar mi cuenta» de Cuenta, hasta la confirmación', as
   const envios = await preparar(page);
   await page.getByText('¿Cómo borro mi cuenta de Tentare?').click({ timeout: 60_000 });
   await page.getByRole('link', { name: 'Ir a «Borrar mi cuenta»' }).click();
-  await expect(page).toHaveURL(/\/app\/cuenta#borrar-cuenta$/, { timeout: 60_000 });
-  const boton = page.getByRole('button', { name: 'Borrar mi cuenta' });
-  await expect(boton).toBeInViewport({ timeout: 60_000 });
-  await boton.click();
-  await expect(page.getByLabel(/para confirmar/)).toBeInViewport();
+  await expect(page).toHaveURL(/\/app\/cuenta\/borrar$/, { timeout: 60_000 });
+  await expect(page.getByLabel(/para confirmar/)).toBeInViewport({ timeout: 60_000 });
   await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeDisabled();
   await captura(page, 'confirmar-borrar-cuenta');
   expect(envios).toEqual([]);

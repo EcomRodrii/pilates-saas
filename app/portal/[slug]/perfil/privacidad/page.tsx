@@ -60,7 +60,7 @@ export default function PrivacidadPage() {
             <SolicitudesDerechos slug={estudio.slug} nombreEstudio={estudio.nombre} />
             {/* Lo último: borrar la CUENTA de Tentare (App Store 5.1.1(v)), que no es
                 pedir al estudio que borre sus datos (justo encima). */}
-            <BorrarCuenta slug={estudio.slug} nombreEstudio={estudio.nombre} hrefLogin={href('/acceso/login')} />
+            <BorrarCuenta slug={estudio.slug} hrefLogin={href('/acceso/login')} />
           </>
         )}
       </div>

@@ -50,6 +50,7 @@ const PANTALLAS: Array<[string, string]> = [
   ['g09-mis-bonos', `/portal/${SLUG}/bonos`],
   ['g10-metodos-pago', `/portal/${SLUG}/perfil/pago`],
   ['g11-asistencia', '/app/cuenta/asistencia'],
+  ['g20-borrar-cuenta', '/app/cuenta/borrar'],
   ['e15-mis-reservas', `/portal/${SLUG}/mis-reservas`],
   ['e16-ayuda', `/portal/${SLUG}/ayuda`],
 ];

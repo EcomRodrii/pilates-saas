@@ -60,7 +60,7 @@ test('con varios estudios, /app lleva a Inicio: sus estudios, sus clases y Cuent
   await expect(page.getByText('lucia@example.com')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Administrar mi estudio' })).toBeVisible();
   // Borrar la cuenta sigue a mano (lo exige Apple) y no se puede sin escribir la palabra.
-  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await page.getByRole('link', { name: 'Borrar mi cuenta' }).click();
   await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeDisabled();
   await captura(page, 'cuenta');
   expect(n.pedidas).toBeGreaterThan(0);

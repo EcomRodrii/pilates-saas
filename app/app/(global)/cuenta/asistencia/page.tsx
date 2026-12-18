@@ -32,8 +32,8 @@ export default function Asistencia() {
         ))}
         <details>
           <summary>¿Cómo borro mi cuenta de Tentare?{flecha}</summary>
-          <p>En Cuenta, al final, con «Borrar mi cuenta». Antes de borrar tienes que confirmarlo. No es lo mismo que pedir a un estudio que borre tus datos.</p>
-          <p><Link href="/app/cuenta#borrar-cuenta" className="gl-enlace">Ir a «Borrar mi cuenta»</Link></p>
+          <p>En Cuenta, en «Configuración». No es lo mismo que pedir a un estudio que borre tus datos.</p>
+          <p><Link href="/app/cuenta/borrar" className="gl-enlace">Ir a «Borrar mi cuenta»</Link></p>
         </details>
         <details>
           <summary>¿Cómo pido a mi estudio que borre mis datos?{flecha}</summary>
