@@ -3,6 +3,7 @@
 // cómputo no depende del reloj; la zona del estudio es la de `hoy_estudio()` (Europe/Madrid), que es quien la pone por defecto.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { barrerEsperaDeCuotas } from '../../lib/cuotas/espera.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
@@ -194,5 +195,52 @@ test('capacidad compartida: Mix 4 (2 Reformer + 2 Yoga/Fuerza) y Fusión 4 compi
     const viva = (await admin.from('tarifa_altas_plazas').select('id').eq('studio_id', s.studioId).eq('estado', 'RESERVADA').single()).data!.id as string;
     await admin.rpc('tarifa_altas_liberar', { p_id: viva });
     assert.ok(!(await reservar(fus, id('d'))).error);
+  });
+});
+
+test('aviso de espera de extremo a extremo (publicador SIMULADO): 1 aviso a la primera, ni repite ni salta; caduca y avisa a la siguiente', async () => {
+  await conEstudio(async s => {
+    const q = s.studioId;
+    const p = await plan(s, { max_altas_activas: 1 });
+    const [u1, u2, u3] = [await crearSocia(admin, q), await crearSocia(admin, q), await crearSocia(admin, q)];
+    const alta = await sus(s, p, u1, '2027-01-01', '2027-01-31');
+    for (const u of [u2, u3]) assert.ok(!(await admin.rpc('tarifa_espera_apuntar', { p_studio_id: q, p_plan_id: p, p_socio_id: u })).error);
+    // Publicador de mentira: solo anota; no hay correo, push ni destinatario real.
+    const salida: { type: string; studioId: string; dedupKey: string; socioId: unknown; resourceId: string }[] = [];
+    const publicar = async (e: { type: string; studioId: string; data: Record<string, unknown>; resource: { type: string; id: string }; dedupKey: string }) => {
+      salida.push({ type: e.type, studioId: e.studioId, dedupKey: e.dedupKey, socioId: e.data.socioId, resourceId: e.resource.id });
+    };
+    const mios = () => salida.filter(x => x.studioId === q);
+
+    // Sin plaza libre: el barrido no ofrece ni avisa.
+    await barrerEsperaDeCuotas(admin, publicar);
+    assert.equal(mios().length, 0, 'tarifa llena: nadie recibe aviso');
+
+    // Se libera la plaza: aviso a la PRIMERA (u2) y solo a ella.
+    await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', alta);
+    await barrerEsperaDeCuotas(admin, publicar);
+    assert.equal(mios().length, 1);
+    assert.equal(mios()[0].type, 'cuota.espera_plaza');
+    assert.equal(mios()[0].socioId, u2);
+    const f2 = (await admin.from('tarifa_espera').select('id, oferta_n, estado, avisada_en').eq('plan_id', p).eq('socio_id', u2).single()).data!;
+    assert.equal(f2.estado, 'OFRECIDA');
+    assert.ok(f2.avisada_en);
+    assert.equal(mios()[0].dedupKey, `cuota-espera:${f2.id}:${f2.oferta_n}`);
+    assert.equal((await admin.from('tarifa_espera').select('estado').eq('plan_id', p).eq('socio_id', u3).single()).data?.estado, 'ESPERANDO');
+
+    // Reintento/solape: otro barrido no repite el aviso.
+    await barrerEsperaDeCuotas(admin, publicar);
+    await Promise.all([barrerEsperaDeCuotas(admin, publicar), barrerEsperaDeCuotas(admin, publicar)]);
+    assert.equal(mios().length, 1, 'ningún barrido repetido duplica el aviso');
+    // La oferta no reserva plaza: la tarifa sigue sin plazas ocupadas.
+    assert.equal((await admin.from('tarifa_altas_plazas').select('id').eq('studio_id', q).eq('estado', 'RESERVADA')).data?.length, 0);
+
+    // u2 no compra y la oferta caduca: pasa a u3, con su propio aviso (clave distinta).
+    await admin.from('tarifa_espera').update({ oferta_expira_en: new Date(Date.now() - 60_000).toISOString() }).eq('id', f2.id);
+    await barrerEsperaDeCuotas(admin, publicar);
+    assert.equal(mios().length, 2);
+    assert.equal(mios()[1].socioId, u3);
+    assert.notEqual(mios()[1].dedupKey, mios()[0].dedupKey);
+    assert.equal((await admin.from('tarifa_espera').select('estado').eq('id', f2.id).single()).data?.estado, 'EXPIRADA');
   });
 });
