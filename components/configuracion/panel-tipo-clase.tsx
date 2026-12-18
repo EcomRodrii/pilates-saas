@@ -890,7 +890,7 @@ export function PanelTipoClase({
 
               {/* NIVEL 4 — instructoras / Network */}
               <SeccionPlegable
-                titulo="Instructoras y sustituciones"
+                titulo="Equipo y sustituciones"
                 ayuda="Solo entra en juego cuando te falta instructora para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
                 fichas={[{
                   texto: form.especialidadNetwork

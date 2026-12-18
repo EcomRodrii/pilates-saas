@@ -1,7 +1,7 @@
 'use client';
 
 /* eslint-disable @next/next/no-img-element -- foto del estudio (Storage) o la de muestra */
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { BarChart3, Copy, ExternalLink, Eye, EyeOff, Globe, PenLine, Plus } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -9,7 +9,6 @@ import { hrefDeHerramienta, hrefDeLugar, hrefDeTarjeta } from '@/lib/configuraci
 import { pasosMiWeb, type DatosMiWeb, type IdPasoMiWeb } from '@/lib/configuracion/mi-web-pasos';
 import { filaDePortada } from '@/lib/widgets/fila-portada';
 import { conVistaPrevia } from '@/lib/widgets/integracion';
-import { Interruptor } from '@/components/ui/interruptor';
 import { BotonCopiar, useOrigen } from '@/components/configuracion/tab-estudio-enlaces';
 import { useConstructorWidgets } from '@/components/widgets/usar-constructor';
 import { usePublicarEnMiWeb } from '@/components/widgets/v2/usar-publicar-en-mi-web';
@@ -24,7 +23,6 @@ interface Comun {
   showToast: (m: string) => void;
   datos: Omit<DatosMiWeb, 'widgets'>;
   acciones: Record<Exclude<IdPasoMiWeb, 'network'>, Accion>;
-  network: { on: boolean | null; onCambiar: (v: boolean) => Promise<string | null> };
 }
 
 interface Puesto { id: string; nombre: string; chip: string | null; aviso: boolean }
@@ -60,7 +58,7 @@ function ConWidgets(props: Comun & { slug: string }) {
   return <Vista {...props} {...w} pendiente={barra.texto} veResultados={s.veResultados} />;
 }
 
-function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombres, avisoWidgets, pendiente, veResultados }: Comun & {
+function Vista({ datos: base, acciones, showToast, slug, puestos, nombres, avisoWidgets, pendiente, veResultados }: Comun & {
   slug: string | null;
   puestos: Puesto[];
   nombres: string[];
@@ -177,7 +175,7 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
         </ul>
       )}
 
-      <div className={e.seccion}><h2>Quién te encuentra</h2></div>
+      <div className={e.seccion}><h2>Quién ve tu página</h2></div>
       <div className={`${e.tarjeta} ${e.ajustes}`}>
         <div className={e.caja}>
           <div className={e.opcion} id="paso-quien-la-ve">
@@ -187,15 +185,6 @@ function Vista({ datos: base, acciones, network, showToast, slug, puestos, nombr
               <div className={e.estado}><Etiqueta tono={oculta ? 'falta' : datos.pagina ? 'ok' : 'neutra'}>{paso('quien-la-ve').estado}</Etiqueta></div>
             </div>
             <BotonAccion accion={acciones['quien-la-ve']} />
-          </div>
-          <div className={e.opcion} id="network">
-            <div>
-              <b>{paso('network').titulo}</b>
-              <p className={e.suave}>{paso('network').porque}</p>
-              <p className={e.suave}>{paso('network').nota}</p>
-              <div className={e.estado}><Etiqueta tono={paso('network').tono === 'hecho' ? 'ok' : paso('network').tono === 'falta' ? 'falta' : 'neutra'}>{paso('network').estado}</Etiqueta></div>
-            </div>
-            <InterruptorNetwork {...network} />
           </div>
         </div>
       </div>
@@ -248,27 +237,3 @@ function PaginaEnGrande({ url }: { url: string }) {
   );
 }
 
-/** El interruptor del buscador: se guarda al tocarlo y solo se mueve con la fila confirmada. */
-function InterruptorNetwork({ on, onCambiar }: Comun['network']): ReactNode {
-  const [pedido, setPedido] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  async function cambiar(v: boolean) {
-    if (pedido !== null || on === null) return;
-    setPedido(v);
-    setError(null);
-    try {
-      const fallo = await onCambiar(v);
-      if (fallo) setError(fallo);
-    } catch {
-      setError('No hemos podido hablar con el servidor');
-    } finally {
-      setPedido(null);
-    }
-  }
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
-      <Interruptor on={pedido ?? on ?? false} onChange={v => { void cambiar(v); }} ariaLabel="Salir en el buscador de la app" disabled={on === null} ocupado={pedido !== null} />
-      {error && <span role="alert" className="max-w-[16rem] text-[12px] font-medium text-destructive">{error}</span>}
-    </div>
-  );
-}

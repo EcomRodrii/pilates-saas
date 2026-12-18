@@ -216,6 +216,7 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 mt-2">
+            <p className="text-xs text-muted-foreground">Aquí defines qué ofreces. Quién lo atiende y cuándo se pone en «Horario de citas», por profesional.</p>
             <Field
               label="Nombre del servicio"
               description="Como lo verá el cliente al pedir cita. Ej: «Valoración postural»."

@@ -42,14 +42,22 @@ for (const ancho of [1440, 375] as const) {
     await expect(guiada.locator('[data-paso="estilo"]').getByRole('link', { name: /Editar/ })).toHaveAttribute('href', '/configuracion/apariencia?paso=estilo');
     await expect(guiada.locator('[data-paso="compartir"]')).toContainText('App Store');
     await expect(guiada.locator('[data-paso="compartir"]').getByRole('link')).toHaveAttribute('href', '/configuracion/apariencia?paso=instalar');
+    // El buscador de la app es de la app; los widgets y su código, no.
+    await expect(app.getByRole('switch', { name: 'Salir en el buscador de la app' })).toBeVisible();
+    await expect(app.getByText('Widgets para tu web')).toHaveCount(0);
+    await expect(app.getByRole('button', { name: /Copiar código/ })).toHaveCount(0);
     await page.screenshot({ path: `test-results/configuracion-tu-app-${ancho}-despues.png`, fullPage: true });
 
     await abrir(page, 'configuracion?tab=web', true);
     await expect(titulo(page)).toHaveText('Mi web', { timeout: 60_000 });
-    // «Mi web» guiada (21-oct-2026): los cinco pasos, los widgets el tercero.
+    // «Mi web» guiada (21-oct-2026): cuatro pasos, los widgets el tercero.
     await expect(page.getByTestId('mi-web-guiada')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('main').getByText('Ponla en tu web: tus widgets').first()).toBeVisible();
     await expect(page.locator('main').getByText('Contenido de tu app')).toHaveCount(0);
+    // Nada de la app en «Mi web»: ni el buscador ni su interruptor.
+    await expect(page.getByTestId('mi-web-guiada').locator('[data-paso]')).toHaveCount(4);
+    await expect(page.locator('main').getByRole('switch', { name: 'Salir en el buscador de la app' })).toHaveCount(0);
+    await expect(page.getByTestId('buscador-en-la-app')).toHaveCount(0);
     await page.screenshot({ path: `test-results/configuracion-tu-web-${ancho}-despues.png`, fullPage: true });
     // Decisión 4: la descripción se escribe aquí, sola. Decisión 2: el enlace de la app lleva a «Mi app».
     await page.locator('#paso-presentacion').getByRole('button', { name: /Escribir|Cambiar/ }).click();
@@ -97,4 +105,10 @@ test('encendido: «Contenido de tu app» abierto desde «Mi app» vuelve a «Mi 
   await expect(titulo(page)).toHaveText('Mi app', { timeout: 60_000 });
   await page.locator('main [data-paso="inicio"]').getByRole('link', { name: /Editar/ }).click();
   await expect(page.getByRole('button', { name: /Volver a Mi app/ }).or(page.getByRole('link', { name: /Volver a Mi app/ })).first()).toBeVisible({ timeout: 60_000 });
+});
+
+test('un enlace antiguo al buscador en «Mi web» llega a «Mi app»', async ({ page }) => {
+  await abrir(page, 'configuracion?tab=web#network', true);
+  await expect(page).toHaveURL(/tab=marca#network$/, { timeout: 60_000 });
+  await expect(page.getByTestId('buscador-en-la-app')).toBeVisible({ timeout: 60_000 });
 });
