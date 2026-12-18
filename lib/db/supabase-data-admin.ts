@@ -69,7 +69,8 @@ import {
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE } from '@/lib/bono-logic';
-import { avisoRetirada, creadaPorClaseFija, franjaConVariasActividades, reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
+import { avisoRetirada, type reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
+import { retirarReservasDePlaza, type Retirada } from '@/lib/db/plazas-fijas-retirada-servidor';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
   avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
@@ -5346,9 +5347,6 @@ export async function guardarPlazaFijaStaff(
 
 type EstadoPlazaFija = 'ACTIVA' | 'PAUSADA' | 'BAJA';
 type PlazaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[0];
-type ReservaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[2][number];
-/** Lo que ha pasado con sus reservas. `sinAtribuir`/`sinComprobar`: la retirada no ha sido completa y hay que decirlo. */
-type Retirada = { canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number; sinComprobar?: boolean };
 type ResultadoEstadoPlazaFija =
   | ({ ok: true } & Retirada)
   | { error: string };
@@ -5367,96 +5365,23 @@ type ResultadoEstadoPlazaFija =
 async function retirarReservasFuturasPlazaFija(
   admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar, rango?: Pausa,
 ): Promise<Retirada> {
-  const noComprobado = (mensaje: string): Retirada => {
-    capturarExcepcion(new Error(mensaje), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
-    return { canceladas: [], mantenidas: [], fallidas: 0, sinComprobar: true };
-  };
-  const ahoraMs = Date.now();
-  // Se parte de SUS reservas activas (pocas), no de las sesiones futuras de la
-  // sala (pueden ser cientos con una serie larga).
-  const { data: resRows, error: errReservas } = await admin
-    .from('reservas').select('id, sesion_id, socio_id, estado')
-    .eq('studio_id', studioId).eq('socio_id', plaza.socioId).in('estado', ['CONFIRMADA', 'LISTA_ESPERA']);
-  if (errReservas) return noComprobado(errReservas.message);
-  const reservas = (resRows ?? []).map(r => ({
-    id: r.id as string, sesionId: r.sesion_id as string, socioId: r.socio_id as string, estado: r.estado,
-  })) as ReservaParaRetirar[];
-  if (reservas.length === 0) return { canceladas: [], mantenidas: [], fallidas: 0 };
-
-  const { data: sesRows, error: errSesiones } = await admin
-    .from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada')
-    .eq('studio_id', studioId).in('id', [...new Set(reservas.map(r => r.sesionId))])
-    .gt('inicio', new Date(ahoraMs).toISOString());
-  if (errSesiones) return noComprobado(errSesiones.message);
-  // `tipoClaseId` '' = clase sin tipo: `SesionSlot` lo tipa como string, y tanto
-  // el emparejamiento como `resolverVentanaCancelacion` lo tratan como «sin tipo».
-  const sesiones = (sesRows ?? []).map(s => ({
-    id: s.id as string, salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '',
-    inicio: s.inicio as string, cancelada: (s.cancelada as boolean | null) ?? false,
-  }));
-
-  // La ventana ya resuelta por tipo de clase (manda sobre la del estudio), igual
-  // que la que usa la cancelación para decidir si es tardía.
-  const pol = await cargarPoliticaEstudio(admin, studioId);
-  const ventanaPorTipo = new Map<string, number>();
-  for (const tipo of new Set(sesiones.map(s => s.tipoClaseId))) {
-    ventanaPorTipo.set(tipo, await resolverVentanaCancelacion(admin, studioId, tipo || null, pol.ventanaHoras));
-  }
-  const tipoDeSesion = new Map(sesiones.map(s => [s.id, s.tipoClaseId]));
-  let { retirar, mantener } = reservasARetirarDePlaza(
-    plaza, sesiones, reservas, ahoraMs,
-    sesionId => ventanaPorTipo.get(tipoDeSesion.get(sesionId) ?? '') ?? pol.ventanaHoras,
-    rango,
-  );
-  // Grupo sin tipo: coincidir en horario no basta. Con varias actividades en su hueco no se cancela nada; con una sola, solo lo
-  // que creó la clase fija. Lo demás se conserva y se cuenta.
-  let sinAtribuir: number | undefined;
-  if (!plaza.tipoClaseId && retirar.length + mantener.length > 0) {
-    const franja = await actividadesDeLaFranja(admin, studioId, plaza);
-    if (franja === 'FALLO') return { canceladas: [], mantenidas: [], fallidas: 0, sinComprobar: true };
-    const propia = (id: string) => franja === 'UNA' && creadaPorClaseFija(id);
-    const total = retirar.length + mantener.length;
-    retirar = retirar.filter(propia);
-    mantener = mantener.filter(propia);
-    sinAtribuir = total - retirar.length - mantener.length;
-  }
-
-  const canceladas: string[] = [];
-  let fallidas = 0;
-  // En serie a propósito: cada una puede promocionar la lista de espera de su
-  // clase y avisar a quien entra, y son pocas (su horario en ~6 semanas).
-  for (const reservaId of retirar) {
-    const r = await ejecutarCancelacionReserva(admin, {
-      studioId, reservaId, socioId: null, omitirPenalizacion: true,
-      otorgarRecuperacionPlazaFija: false, motivoCancelacion: 'plaza_fija_retirada',
-    });
-    if ('error' in r) {
-      fallidas++;
-      capturarExcepcion(new Error(r.error), { tags: { area: 'plazas-fijas' }, extra: { studioId, reservaId } });
-    } else {
-      canceladas.push(reservaId);
-    }
-  }
-  return { canceladas, mantenidas: mantener, fallidas, sinAtribuir };
-}
-
-// ¿En el hueco de una clase fija sin tipo ha habido más de una actividad desde que la tiene? Un fallo de lectura se dice
-// aparte: no saberlo no autoriza a cancelar. Paginado porque una sala con series largas pasa de las 1000 filas.
-async function actividadesDeLaFranja(admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar): Promise<'UNA' | 'VARIAS' | 'FALLO'> {
-  const filas: Parameters<typeof franjaConVariasActividades>[1][number][] = [];
-  for (let desde = 0; ; desde += 1000) {
-    const { data, error } = await admin.from('sesiones').select('sala_id, tipo_clase_id, inicio, cancelada')
-      .eq('studio_id', studioId).eq('sala_id', plaza.salaId).gte('inicio', `${plaza.vigenciaDesde}T00:00:00Z`)
-      .order('inicio').order('id').range(desde, desde + 999);
-    if (error) {
-      capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
-      return 'FALLO';
-    }
-    for (const s of data ?? []) {
-      filas.push({ salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '', inicio: s.inicio as string, cancelada: s.cancelada as boolean | null });
-    }
-    if ((data ?? []).length < 1000) return franjaConVariasActividades(plaza, filas) ? 'VARIAS' : 'UNA';
-  }
+  return retirarReservasDePlaza(admin, studioId, plaza, {
+    // La ventana ya resuelta por tipo de clase (manda sobre la del estudio), igual que la que usa la cancelación.
+    ventanas: async (tipos) => {
+      const pol = await cargarPoliticaEstudio(admin, studioId);
+      const porTipo = new Map<string, number>();
+      for (const tipo of tipos) porTipo.set(tipo, await resolverVentanaCancelacion(admin, studioId, tipo || null, pol.ventanaHoras));
+      return (tipo) => porTipo.get(tipo) ?? pol.ventanaHoras;
+    },
+    cancelar: async (reservaId) => {
+      const r = await ejecutarCancelacionReserva(admin, {
+        studioId, reservaId, socioId: null, omitirPenalizacion: true,
+        otorgarRecuperacionPlazaFija: false, motivoCancelacion: 'plaza_fija_retirada',
+      });
+      return 'error' in r ? r.error : null;
+    },
+    error: (mensaje, extra) => capturarExcepcion(new Error(mensaje), { tags: { area: 'plazas-fijas' }, extra: { studioId, ...extra } }),
+  }, rango);
 }
 
 // Quien se queda sin cuota (cancelada, cambiada por un bono, pausada o vencida)

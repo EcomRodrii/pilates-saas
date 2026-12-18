@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia } from '../../lib/db/rls-test-helpers.ts';
-import { cambiarEstadoPlazaFijaStaff } from '../../lib/db/supabase-data-admin.ts';
+import { retirarReservasDePlaza } from '../../lib/db/plazas-fijas-retirada-servidor.ts';
+import { PREFIJO_RESERVA_PLAZA_FIJA } from '../../lib/reservas/plaza-fija-id.ts';
 
 const admin = clienteAdminLocal();
 
@@ -24,7 +25,7 @@ for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] 
     await meter('salas', { id: `sala-${t}`, studio_id: studioId, nombre: 'Sala', capacidad: 8 });
     for (const tipo of ['reformer', 'yoga']) await meter('tipos_clase', { id: `${tipo}-${t}`, studio_id: studioId, nombre: tipo });
     const socio = await crearSocia(admin, studioId);
-    const idReserva = (i: number) => `${deLaFija[i] ? 'res-pf-' : 'res-'}${i}-${t}`;
+    const idReserva = (i: number) => `${deLaFija[i] ? PREFIJO_RESERVA_PLAZA_FIJA : 'res-'}${i}-${t}`;
     const primera = new Date(Date.now() + 8 * 86_400_000); primera.setUTCHours(10, 0, 0, 0);
     // Semanas alternas a la misma hora (las dos caen en la misma franja local salvo en la semana del cambio de hora).
     const inicios = [primera, new Date(primera.getTime() + 7 * 86_400_000)];
@@ -47,8 +48,17 @@ for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] 
       get: (o, k) => k === 'from' ? (tabla: string) => (tabla === falla ? roto() : o.from(tabla)) : Reflect.get(o, k).bind?.(o) ?? Reflect.get(o, k),
     });
 
-    const r = await cambiarEstadoPlazaFijaStaff(cliente, { studioId, plazaId: `pf-${t}`, estado: 'BAJA' });
-    assert.ok('ok' in r, JSON.stringify(r));
+    const plaza = {
+      id: `pf-${t}`, studioId, socioId: socio, diaSemana: primera.getUTCDay(), horaInicio: `${local}:00`, salaId: `sala-${t}`,
+      tipoClaseId: null, spotId: null, vigenciaDesde: new Date().toISOString().slice(0, 10), vigenciaHasta: null,
+      estado: 'BAJA' as const, creadaEn: new Date().toISOString(),
+    };
+    const r = await retirarReservasDePlaza(cliente, studioId, plaza, {
+      ventanas: async () => () => 0,
+      // La cancelación real promociona y avisa; aquí basta con que escriba el estado en la base.
+      cancelar: async (id) => (await admin.from('reservas').update({ estado: 'CANCELADA', cancelada_motivo: 'plaza_fija_retirada' }).eq('id', id)).error?.message ?? null,
+      error: () => {},
+    });
     assert.equal(r.canceladas.length, canceladas);
     assert.equal(r.sinAtribuir ?? 0, sinAtribuir);
     assert.equal(!!r.sinComprobar, !!falla);

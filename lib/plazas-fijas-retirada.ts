@@ -79,15 +79,6 @@ export function franjaConVariasActividades(
 }
 
 /**
- * La marca de procedencia que ya existe: solo el motor de clases fijas (`materializar_plazas_fijas`) crea reservas `res-pf-`.
- * En un grupo sin tipo, una reserva sin ella (la que se apuntó la alumna o el mostrador) no se puede atribuir al grupo y se
- * conserva, aunque coincida en actividad, día y hora. No se reconstruyen vínculos de reservas antiguas.
- */
-export function creadaPorClaseFija(reservaId: string): boolean {
-  return reservaId.startsWith('res-pf-');
-}
-
-/**
  * El aviso de una retirada que no ha sido completa: reservas que se conservan por no saber si son del grupo, o que no se han
  * podido comprobar. `null` si no hay nada que avisar.
  */
