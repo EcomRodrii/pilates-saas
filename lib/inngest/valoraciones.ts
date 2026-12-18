@@ -8,6 +8,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
 import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
+import { marcarYPreparar, retomable } from '@/lib/valoraciones/flujo';
 import { ajustesConfirmados, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
 import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
@@ -149,48 +150,64 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         const ajustes = ajustesConfirmados(ajustesFila, errAjustes);
         if (!ajustes || sinValoraciones(ajustes)) return { pedida: false, lista: [], datos: null };
 
-        // Compare-and-set: marca pedida ANTES de enviar. Si otra ejecución llegó
-        // antes (0 filas), no reenvía.
-        const { data: marcada } = await admin
-          .from('sesiones')
-          .update({ valoracion_pedida_en: nowISO })
-          .eq('id', c.id).eq('studio_id', studioId).is('valoracion_pedida_en', null)
-          .select('id');
-        if (!marcada || marcada.length === 0) return { pedida: false, lista: [], datos: null };
-
-        // Una sola vez cada combinación (tipo de clase + profesional) por cliente. GANADOR de la distribución: quien
-        // CREA la petición. Aquí solo reciben aviso y correo quienes la crea ESTE barrido (canal CORREO). Si la app ya
-        // la creó (canal APP, la clienta abrió la app tras la clase) la distribuye la app y no se le escribe; si ya
-        // está valorada o descartada, tampoco.
-        // Migración sin aplicar: como antes (a todas las asistentes, sin reclamar combinación).
-        const conEsquema = await hayEsquemaSolicitudes(admin);
-        const lista: (typeof asistentes[number] & { solicitudId: string })[] = conEsquema ? [] : asistentes.map((a) => ({ ...a, solicitudId: '' }));
-        for (const a of conEsquema ? asistentes : []) {
-          const combinacion = { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id };
-          const r = await reclamarPeticion(admin, { ...combinacion, sesionId: c.id, estadoReserva: 'ASISTIDA', canal: 'CORREO' });
-          if (r.ganada) lista.push({ ...a, solicitudId: r.solicitud.id });
-        }
-        if (lista.length === 0) return { pedida: true, lista: [], datos: null, ajustes };
-
-        const [{ data: tipo }, { data: instructora }, estudio] = await Promise.all([
-          admin.from('tipos_clase').select('nombre').eq('id', c.tipo_clase_id ?? '').maybeSingle(),
-          admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
-          // Antes esto era un `select('nombre, color_primario, logo_url')` a
-          // mano. La marca del correo la resuelve un solo sitio
-          // (`resolverMarcaEstudio`) para que el pie, el lema y los canales del
-          // estudio salgan igual aquí que en la confirmación de reserva.
-          resolverMarcaEstudio(studioId),
-        ]);
-
-        return {
-          pedida: true, lista, ajustes,
-          datos: {
-            claseNombre: tipo?.nombre ?? 'tu clase',
-            instructorNombre: instructora?.nombre ?? '',
-            marca: marcaCorreoDesde(estudio, 'Tu estudio'),
-            replyTo: estudio.replyTo,
+        // Compare-and-set: marca pedida ANTES de enviar. Si otra ejecución llegó antes (0 filas), no reenvía.
+        // Lo que hay que leer se lee ANTES de marcar, y si algo falla después se libera la marca (`marcarYPreparar`):
+        // así un fallo transitorio no deja la clase «pedida» sin que nadie haya recibido nada.
+        const resultado = await marcarYPreparar({
+          leer: () => hayEsquemaSolicitudes(admin),
+          marcar: async () => {
+            const { data: marcada, error } = await admin
+              .from('sesiones')
+              .update({ valoracion_pedida_en: nowISO })
+              .eq('id', c.id).eq('studio_id', studioId).is('valoracion_pedida_en', null)
+              .select('id');
+            if (error) throw new Error(error.message);
+            return !!marcada && marcada.length > 0;
           },
-        };
+          liberar: async () => {
+            await admin.from('sesiones').update({ valoracion_pedida_en: null })
+              .eq('id', c.id).eq('studio_id', studioId).eq('valoracion_pedida_en', nowISO);
+          },
+          preparar: async (conEsquema) => {
+            // Una sola vez cada combinación (tipo de clase + profesional) por cliente. GANADOR de la distribución: quien
+            // CREA la petición. Aquí solo reciben aviso y correo quienes la crea ESTE barrido (canal CORREO). Si la app ya
+            // la creó (canal APP, la clienta abrió la app tras la clase) la distribuye la app y no se le escribe; si ya
+            // está valorada o descartada, tampoco.
+            // Migración sin aplicar: como antes (a todas las asistentes, sin reclamar combinación).
+            const lista: (typeof asistentes[number] & { solicitudId: string })[] = conEsquema ? [] : asistentes.map((a) => ({ ...a, solicitudId: '' }));
+            for (const a of conEsquema ? asistentes : []) {
+              const combinacion = { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id };
+              const r = await reclamarPeticion(admin, { ...combinacion, sesionId: c.id, estadoReserva: 'ASISTIDA', canal: 'CORREO' });
+              if (r.ganada) { lista.push({ ...a, solicitudId: r.solicitud.id }); continue; }
+              // Reintento tras un fallo a medias: se retoma lo que este barrido creó para esta clase (se envía una sola vez).
+              if (r.motivo !== 'ya-pedida') continue;
+              const previa = await solicitudDeCombinacion(admin, combinacion);
+              if (previa && retomable(previa, c.id)) lista.push({ ...a, solicitudId: previa.id });
+            }
+            if (lista.length === 0) return { pedida: true, lista: [], datos: null, ajustes };
+
+            const [{ data: tipo }, { data: instructora }, estudio] = await Promise.all([
+              admin.from('tipos_clase').select('nombre').eq('id', c.tipo_clase_id ?? '').maybeSingle(),
+              admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
+              // Antes esto era un `select('nombre, color_primario, logo_url')` a
+              // mano. La marca del correo la resuelve un solo sitio
+              // (`resolverMarcaEstudio`) para que el pie, el lema y los canales del
+              // estudio salgan igual aquí que en la confirmación de reserva.
+              resolverMarcaEstudio(studioId),
+            ]);
+
+            return {
+              pedida: true, lista, ajustes,
+              datos: {
+                claseNombre: tipo?.nombre ?? 'tu clase',
+                instructorNombre: instructora?.nombre ?? '',
+                marca: marcaCorreoDesde(estudio, 'Tu estudio'),
+                replyTo: estudio.replyTo,
+              },
+            };
+          },
+        });
+        return resultado ?? { pedida: false, lista: [], datos: null };
       });
 
       let enviados = 0;

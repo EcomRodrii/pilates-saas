@@ -45,3 +45,10 @@ test('la tarjeta proactiva de la app solo sale si el canal ganador es APP; los e
 // fichero ni el doble en memoria de elegibilidad.test.ts: son comprobaciones de contrato y de lógica. Hay que probarla
 // en una BD DESECHABLE (Postgres local/CI con las migraciones aplicadas), con dos transacciones concurrentes de la
 // misma combinación y un fallo forzado entre el insert y el update. No se ha ejecutado contra ninguna BD.
+
+test('la ruta manda `descartable` y el worker lee antes de marcar la clase', () => {
+  assert.match(leer('app/api/public/valorar-clase/route.ts'), /pendiente: datosPendiente\(\{[\s\S]{0,120}conEsquema/);
+  const w = leer('lib/inngest/valoraciones.ts');
+  assert.match(w, /marcarYPreparar\(\{\s*leer: \(\) => hayEsquemaSolicitudes\(admin\)/);
+  assert.equal((w.match(/hayEsquemaSolicitudes\(admin\)/g) ?? []).length, 1);
+});

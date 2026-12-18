@@ -8,6 +8,7 @@ import { normalizarValoracion, puedeValorarReserva } from '@/lib/valoraciones/re
 import { guardarValoracion } from '@/lib/valoraciones/guardar';
 import { extrasDeValoracion } from '@/lib/valoraciones/premio-servidor';
 import { clasesParaValorar, VENTANA_VALORAR_MS } from '@/lib/valoraciones/pendiente';
+import { datosPendiente } from '@/lib/valoraciones/flujo';
 import { ajustesDeValoracion } from '@/lib/valoraciones/elegibilidad';
 import { descartarPeticion, hayEsquemaSolicitudes, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 
@@ -200,12 +201,11 @@ async function pendiente(req: NextRequest, studioId: string) {
       admin.from('instructores').select('nombre').eq('id', fila.instructor_id as string).eq('studio_id', studioId).maybeSingle(),
     ]);
     return NextResponse.json({
-      pendiente: {
-        sesionId: elegida.id,
-        fin: elegida.fin,
+      pendiente: datosPendiente({
+        sesionId: elegida.id, fin: elegida.fin, conEsquema,
         clase: (tipo?.nombre as string | undefined) ?? 'tu clase',
         instructora: (instructora?.nombre as string | undefined) ?? null,
-      },
+      }),
     });
   } catch (err) {
     return errorInterno('public/valorar-clase:pendiente', err, 'No se ha podido comprobar tu última clase.');
