@@ -444,7 +444,7 @@ export default function HorarioPage() {
             {lista.length === 1 ? 'Ver 1 clase' : `Ver ${lista.length} clases`}
           </button>
         </div>
-      </Sheet>
+            </Sheet>
 
       {elegida && (
         <HojaReserva

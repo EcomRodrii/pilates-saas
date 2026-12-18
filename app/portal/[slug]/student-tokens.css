@@ -332,3 +332,32 @@
 
 /* «Hoy» a la izquierda del pie, como la referencia, cuando se está mirando otro día. */
 .student-app .pie-horario__hoy { position: absolute; left: 16px; top: 10px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+
+/* Buscador de la cabecera (botón) y su pantalla. */
+.student-app button.buscador-estudio { cursor: pointer; font: inherit; text-align: left; color: var(--muted-foreground); }
+.student-app button.buscador-estudio span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .buscador-pantalla__cab { display: flex; gap: 10px; }
+.student-app .buscador-pantalla__nota { text-align: center; color: var(--muted-foreground); font-size: 14px; margin: 24px 12px; }
+.student-app .buscador-pantalla__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.student-app .buscador-pantalla__lista li { padding: 14px; flex-shrink: 0; }
+.student-app .buscador-pantalla__arriba { display: flex; gap: 12px; }
+.student-app .buscador-pantalla__arriba span { display: flex; flex-direction: column; gap: 2px; }
+.student-app .buscador-pantalla__horas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.student-app .buscador-pantalla__horas a { min-height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: var(--background); color: var(--foreground); font-size: 13px; text-decoration: none; }
+/* Ficha de bono o cuota. */
+.student-app .tarjeta-bono__ficha { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; min-height: 28px; }
+.student-app .ficha-bono { display: flex; flex-direction: column; gap: 8px; }
+.student-app .ficha-bono h2 { margin: 0; font-size: 20px; }
+.student-app .ficha-bono h3 { margin: 16px 0 0; font-size: 16px; }
+.student-app .ficha-bono p { margin: 0; font-size: 14px; }
+.student-app .ficha-bono__familia { text-transform: uppercase; letter-spacing: .04em; font-size: 11px !important; color: var(--muted-foreground); }
+.student-app .ficha-bono__estudio { padding: 14px; border-radius: 10px; background: var(--card); }
+.student-app[data-capa='nueva'] [role='dialog'] .ficha-bono__comprar { margin-top: auto !important; flex-shrink: 0; }
+/* QR junto a «Mensaje» y su tarjeta. */
+.student-app .cabecera-estudio__qr { min-width: 44px; justify-content: center; }
+.student-app .cabecera-estudio__acciones { display: flex; gap: 8px; }
+.student-app .qr-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0 16px; }
+.student-app .qr-tarjeta__quien { display: flex; flex-direction: column; align-items: center; margin: 0; }
+.student-app .qr-tarjeta__quien small { color: var(--muted-foreground); }
+.student-app .info-estudio__cifras { display: flex; justify-content: center; gap: 16px; margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
+.student-app .info-estudio > :first-child { align-self: center; }

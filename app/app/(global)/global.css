@@ -349,3 +349,5 @@
 .gl:has(main[data-pantalla='bandeja']), .gl:has(main[data-pantalla='feed']) { background: #fff; }
 .gl .gl-barra a { color: #52525b; }
 .gl .gl-barra a[aria-current='page'] { color: var(--g-marca); }
+
+.gl .gl-editar-foto { align-self: center; min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #e6e5ea; color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }

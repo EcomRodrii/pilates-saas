@@ -114,8 +114,9 @@ test('referencia · e17-hoja-filtros (Clases)', async ({ page }) => {
 });
 test('referencia · g12-busqueda-estudio', async ({ page }) => {
   await conToque(page, 'g12-busqueda-estudio', `/portal/${SLUG}`, async (p) => {
-    await p.getByText(/Buscar en/).first().click();
-    await p.keyboard.type('Ref');
+    await p.getByRole('button', { name: /Buscar en/ }).click();
+    await p.getByRole('dialog').getByRole('searchbox').fill('Ref');
+    await expect(p.locator('.buscador-pantalla__lista li').first()).toBeVisible({ timeout: 30_000 });
   });
 });
 test('referencia · g13-feed-detalle', async ({ page }) => {
@@ -123,4 +124,16 @@ test('referencia · g13-feed-detalle', async ({ page }) => {
 });
 test('referencia · e18-regalo-importes', async ({ page }) => {
   await conToque(page, 'e18-regalo-importes', `/portal/${SLUG}/regalo`, async () => {});
+});
+test('referencia · g14-ficha-bono', async ({ page }) => {
+  await conToque(page, 'g14-ficha-bono', `/portal/${SLUG}/comprar`, (p) => p.locator('.tarjeta-bono__ficha').first().click());
+});
+test('referencia · g15-hoja-info', async ({ page }) => {
+  await conToque(page, 'g15-hoja-info', `/portal/${SLUG}`, (p) => p.getByRole('button', { name: /^Más opciones/ }).click());
+});
+test('referencia · g16-hoja-qr', async ({ page }) => {
+  await conToque(page, 'g16-hoja-qr', `/portal/${SLUG}`, async (p) => {
+    await p.route('**/api/public/qr-acceso', (r) => r.fulfill(json({ activo: true, qr: 'QR-FICTICIO-DE-PRUEBA' })));
+    await p.locator('.cabecera-estudio__qr').click();
+  });
 });

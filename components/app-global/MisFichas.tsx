@@ -55,6 +55,7 @@ function UnaFicha({ ficha, conEstudio }: { ficha: Ficha; conEstudio: boolean }) 
         <Camera size={foto ? 16 : 26} aria-hidden data-con-foto={foto ? '' : undefined} />
       </button>
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { elegir(e.target.files?.[0]); e.target.value = ''; }} />
+      <button type="button" className="gl-editar-foto" disabled={ocupada} onClick={() => input.current?.click()} aria-hidden tabIndex={-1}>{foto ? 'Editar foto' : 'Añadir foto'}</button>
       {foto && <button type="button" className="gl-enlace gl-suave" disabled={ocupada} onClick={quitar}>Quitar la foto</button>}
       <label className="gl-dato">
         <span>Apellidos</span>

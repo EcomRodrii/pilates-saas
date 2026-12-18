@@ -39,7 +39,7 @@ export async function montarReferencia(page: Page, opciones: Parameters<typeof s
   // clase las capturas no se pueden comparar con la referencia.
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(estudioConHorario())));
   await page.route('**/api/app/mis-estudios*', (r) => r.fulfill(json(MIS_ESTUDIOS)));
-  await page.route('**/api/app/mis-fichas*', (r) => r.fulfill(json({ fichas: [] })));
+  await page.route('**/api/app/mis-fichas*', (r) => r.fulfill(json({ fichas: [{ studioId: 'studio-ficticio', slug: SLUG, estudio: 'Tentare', apellidos: 'Ficticia', foto: null }] })));
   await page.route('**/api/public/regalo/mis-tarjetas*', (r) => r.fulfill(json({ tarjetas: [] })));
   await page.route('**/api/public/regalo/info*', (r) => r.fulfill(json({
     nombreEstudio: 'Tentare', aLaVenta: true, importesEur: [25, 50, 75, 100], permiteImporteLibre: true,
