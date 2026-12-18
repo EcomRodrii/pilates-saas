@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { renovarSuscripcionPush } from '@/lib/student/push';
 import { enVistaPreviaDelPanel } from '@/lib/student/vista-previa-panel';
-import { esAppNativa } from '@/lib/nativo/puente';
+import { AVISOS_CONCEDIDOS, esAppNativa } from '@/lib/nativo/puente';
 import { capturarInstalacion } from '@/lib/student/instalar-prompt';
 
 /**
@@ -39,7 +39,10 @@ export function RegistroSW({ slug, studioId }: { slug: string; studioId: string 
       const { data: sus } = supabasePortal.auth.onAuthStateChange((evento) => {
         if (evento === 'SIGNED_IN') void renovarSuscripcionPush(studioId, slug);
       });
-      return () => sus.subscription.unsubscribe();
+      // Si acaba de aceptar el diálogo en esta misma pantalla, el iPhone se registra ya.
+      const alConceder = () => { void renovarSuscripcionPush(studioId, slug); };
+      window.addEventListener(AVISOS_CONCEDIDOS, alConceder);
+      return () => { window.removeEventListener(AVISOS_CONCEDIDOS, alConceder); sus.subscription.unsubscribe(); };
     }
     if (!('serviceWorker' in navigator)) return;
     // En desarrollo el SW cachea el HTML de Next y las recargas dejan de
