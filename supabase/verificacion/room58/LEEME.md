@@ -7,3 +7,9 @@ Aplicar tras 01 y las migraciones 120000-120300. Prueba con datos ficticios: pol
 
 ## Baja del estudio y evidencia (sin script de BD)
 Cubierto por `lib/retencion/purga-conserva-evidencia-room58.test.ts` (contrato sobre el SQL): la purga no menciona `dpa_aceptaciones`, `dpa_versiones` ni `mandatos_sepa_historial`, no borra `studios`, y ambas tablas son inmutables. Plazos de conservación: DECISIÓN LEGAL PENDIENTE, no definidos aquí. No hay test en BD real de la baja.
+
+## 05 — ensayo del acuerdo: aceptación, descarga y baja lógica (datos ficticios)
+Tras 01 y las migraciones 120000-120300: `psql -d <bd> -f 05-pruebas-acuerdo-baja.sql` (escribe `dpa-fila.json` en el directorio actual) y después `node --experimental-strip-types 05b-verificar-descarga.ts dpa-fila.json`.
+Prueba: sin versión publicada no hay aceptación posible; con una versión ficticia, A acepta con la identidad de su ficha, no puede repetir, B no la ve; la descarga conserva texto, huella (recalculada), identificador, firmante, fecha y titular; la baja lógica no pierde la evidencia y el estudio no se puede borrar (FK 23503); aceptación y versión son inmutables.
+**Es un ensayo técnico, no la aprobación del acuerdo real**: el texto es de prueba, sin valor jurídico. El esquema es mínimo (`studios` y sus grants simulados).
+Referencias oficiales aportadas por Marcos (no verificadas desde este entorno; no sustituyen la revisión jurídica ni verifican proveedores): RGPD art. 28 (EUR-Lex 32016R0679), cláusulas responsable–encargado (EUR-Lex 32021D0915), guía de contratos de la AEPD.
