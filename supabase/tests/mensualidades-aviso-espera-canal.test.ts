@@ -104,7 +104,8 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
     try {
       // 1) El notificador cae: la baja sigue hecha, la oferta existe y NO queda marcada como avisada.
       const caido = await barrerEsperaDeCuotas(admin, async () => { throw new Error('motor caído'); });
-      assert.deepEqual([caido.ofertas, caido.avisos, caido.fallos], [1, 0, 1]);
+      // La oferta ya la hizo el trigger al cancelarse la suscripción (el barrido no ofrece de nuevo): solo falla el aviso.
+      assert.deepEqual([caido.ofertas, caido.avisos, caido.fallos], [0, 0, 1]);
       const f = (await admin.from('tarifa_espera').select('id, estado, avisada_en, oferta_n').eq('plan_id', planId).eq('socio_id', u2).single()).data!;
       assert.deepEqual([f.estado, f.avisada_en], ['OFRECIDA', null]);
       assert.equal((await admin.from('suscripciones').select('estado').eq('id', susId).single()).data?.estado, 'CANCELADA');
