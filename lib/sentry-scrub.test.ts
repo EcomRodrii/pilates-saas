@@ -108,3 +108,27 @@ test('una clave de la API de Tentare no llega a Sentry, ni fuera de una cabecera
   assert.ok(!limpio.includes('tnt_sk_aB3'), limpio);
   assert.match(limpio, /\[clave\]/);
 });
+
+test('datos de salud: se filtran por nombre de clave en extra, contexts y anidados', () => {
+  const evento = sanearEventoSentry({
+    extra: {
+      socioId: 'socio-1',
+      condiciones: [{ etiqueta: 'Hernia L5', restricciones: ['sin flexión'], notas: 'operada' }],
+      fichaClinica: { lesiones: 'rodilla izquierda' },
+      respuestas: { dolor: 'DOLOR', molestias: 'cuello' },
+      embarazo: true,
+    },
+    contexts: { app: { medicacion: 'ibuprofeno', alergias: 'látex' } },
+  });
+  const texto = JSON.stringify(evento);
+  for (const dato of ['Hernia', 'sin flexión', 'rodilla', 'cuello', 'ibuprofeno', 'látex', 'operada']) {
+    assert.ok(!texto.includes(dato), `sigue apareciendo ${dato}: ${texto}`);
+  }
+  assert.ok(texto.includes('socio-1'), 'los ids opacos se conservan');
+});
+
+test('datos de salud: un texto libre de salud en un mensaje NO se reconoce (límite conocido)', () => {
+  // Documenta el límite: no hay regex fiable para salud en texto libre. La
+  // protección es no interpolar datos de salud en mensajes de error.
+  assert.equal(limpiarTexto('falló para paciente con hernia'), 'falló para paciente con hernia');
+});

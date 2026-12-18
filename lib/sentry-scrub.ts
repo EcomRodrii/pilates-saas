@@ -32,6 +32,16 @@ const CLAVES_SENSIBLES = new Set([
   'firma', 'password', 'contrasena', 'secret', 'secreto',
   'token', 'accesstoken', 'refreshtoken', 'idtoken', 'authorization', 'cookie', 'cookies', 'authcode',
   'metadata', 'notas', 'nota', 'mensaje', 'cuerpo', 'texto',
+  // Datos de salud (categoría especial, art. 9 RGPD): fichas clínicas, condiciones
+  // y respuestas de seguimiento. Por nombre de clave; un texto libre de salud dentro
+  // de un mensaje de error NO se reconoce (no hay regex fiable) — por eso el código
+  // no debe interpolar datos de salud en mensajes de error ni `captureException`.
+  'salud', 'datossalud', 'condicion', 'condiciones', 'condicionessalud', 'condicionsalud',
+  'fichaclinica', 'fichaclinicasocio', 'fichaclinicaclase', 'notaclinica', 'notasclinicas',
+  'observaciones', 'observacionesclinicas', 'historialclinico', 'anamnesis',
+  'lesion', 'lesiones', 'patologia', 'patologias', 'diagnostico', 'medicacion', 'medicamentos',
+  'alergia', 'alergias', 'embarazo', 'restricciones', 'molestias', 'dolor',
+  'cuestionariosalud', 'respuestassalud', 'notasprogreso', 'notaprogreso',
 ]);
 
 const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
