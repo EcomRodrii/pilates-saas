@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useStudio } from '@/lib/studio-context';
 import { pasosMiWeb } from '@/lib/configuracion/mi-web-pasos';
 import { leerPaginaPublica } from '@/lib/pagina-publica-cliente';
-import { faltaDelEstudio } from '@/components/configuracion/perfil-en-tentare';
+import { PerfilEnTentare, faltaDelEstudio } from '@/components/configuracion/perfil-en-tentare';
 import { Interruptor } from '@/components/ui/interruptor';
 import { cn } from '@/lib/utils';
 
@@ -50,7 +50,7 @@ export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void 
     }
   }
 
-  return (
+  return (<>
     <section id="buscador-en-la-app" data-testid="buscador-en-la-app" aria-labelledby="buscador-en-la-app-titulo" className="mt-6 flex scroll-mt-32 flex-col gap-3 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 max-w-xl">
         <h3 id="buscador-en-la-app-titulo" className="text-[15px] font-semibold text-foreground">{paso.titulo}</h3>
@@ -66,5 +66,7 @@ export function BuscadorEnLaApp({ showToast }: { showToast: (m: string) => void 
         ocupado={pedido !== null}
       />
     </section>
-  );
+    {/* La ficha va con su interruptor: es lo que ve quien encuentra el estudio en la app. */}
+    {listo && pagina && <PerfilEnTentare paginaOculta={pagina.oculta} showToast={showToast} />}
+  </>);
 }

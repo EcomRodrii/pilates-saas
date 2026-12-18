@@ -44,6 +44,7 @@ for (const ancho of [1440, 375] as const) {
     await expect(guiada.locator('[data-paso="compartir"]').getByRole('link')).toHaveAttribute('href', '/configuracion/apariencia?paso=instalar');
     // El buscador de la app es de la app; los widgets y su código, no.
     await expect(app.getByRole('switch', { name: 'Salir en el buscador de la app' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Tu ficha en el buscador de la app' })).toBeVisible();
     await expect(app.getByText('Widgets para tu web')).toHaveCount(0);
     await expect(app.getByRole('button', { name: /Copiar código/ })).toHaveCount(0);
     await page.screenshot({ path: `test-results/configuracion-tu-app-${ancho}-despues.png`, fullPage: true });
@@ -58,6 +59,7 @@ for (const ancho of [1440, 375] as const) {
     await expect(page.getByTestId('mi-web-guiada').locator('[data-paso]')).toHaveCount(4);
     await expect(page.locator('main').getByRole('switch', { name: 'Salir en el buscador de la app' })).toHaveCount(0);
     await expect(page.getByTestId('buscador-en-la-app')).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Tu ficha en el buscador de la app' })).toHaveCount(0);
     await page.screenshot({ path: `test-results/configuracion-tu-web-${ancho}-despues.png`, fullPage: true });
     // Decisión 4: la descripción se escribe aquí, sola. Decisión 2: el enlace de la app lleva a «Mi app».
     await page.locator('#paso-presentacion').getByRole('button', { name: /Escribir|Cambiar/ }).click();

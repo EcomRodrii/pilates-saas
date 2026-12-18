@@ -146,7 +146,8 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
       </GrupoFilas>
       </>)}
 
-      {dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}
+      {/* Con «Mi web» nueva, la ficha del buscador vive en «Mi app» (buscador-en-la-app.tsx). */}
+      {!miWebNueva && dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}
 
       <CajonAjuste id="direccion-y-enlaces" abierto={cajon === 'direccion-y-enlaces'} onCerrar={cerrar}>
         <DetalleDireccionYEnlaces showToast={showToast} />
