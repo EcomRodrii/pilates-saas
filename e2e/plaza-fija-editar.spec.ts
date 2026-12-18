@@ -366,7 +366,7 @@ test.describe('Clase fija: quitarla suelta las clases que ya tenía reservadas',
       estadoBody: { ok: true, canceladas: ['r-1', 'r-2'], mantenidas: ['r-3'], fallidas: 0 },
     });
     await page.getByRole('button', { name: 'Quitar la clase fija del Martes 10:00' }).click();
-    await expect(page.getByText(/cancela las que ya tenía apuntadas en ese horario/)).toBeVisible();
+    await expect(page.getByText(/cancela las que le había reservado esta clase fija/)).toBeVisible();
     await page.getByRole('button', { name: 'Quitar', exact: true }).click();
 
     await expect(page.getByText('Clase fija quitada · 2 clases canceladas · 1 se mantiene por estar dentro del plazo de cancelación')).toBeVisible();
