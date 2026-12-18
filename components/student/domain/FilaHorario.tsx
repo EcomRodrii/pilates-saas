@@ -23,7 +23,7 @@ import { useCapaNueva } from '@/lib/student/use-capa-nueva';
  * La foto es la de la clase (`fotoUrl`: la del tipo, la de su sala o la de por defecto de su disciplina), como en la
  * maqueta: antes solo se ponía la foto PROPIA y las demás filas salían con una inicial.
  */
-export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar, usaRecuperacion = false, semanaLlena = false, atajoFicha }: {
+export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, entrada = true, onReservar, usaRecuperacion = false, semanaLlena = false, atajoFicha, reserva }: {
   clase: Clase; instructora?: Instructora; estado: Disponibilidad; temporal: EstadoTemporal;
   delay?: number;
   /** Con su animación de entrada. Solo las primeras filas: una cascada de 40 tardaba más de 2 s en quedarse quieta. */
@@ -37,6 +37,8 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
   /** Se puede reservar (o apuntarse a la espera) pero antes hay que pagar o elegir sitio: el botón abre la ficha con la
    *  hoja ya puesta. Solo en el diseño nuevo. */
   atajoFicha?: 'reservar' | 'espera';
+  /** Su reserva de esta clase, mientras aún se puede cancelar. Solo en el diseño nuevo. */
+  reserva?: { href: string; onCancelar: () => void };
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
@@ -44,7 +46,7 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
   if (nueva) {
     return (
       <TarjetaClaseNueva
-        clase={clase} instructora={instructora} onReservar={onReservar}
+        clase={clase} instructora={instructora} onReservar={onReservar} reserva={reserva}
         cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
         chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
         texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana'
