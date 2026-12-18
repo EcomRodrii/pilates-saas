@@ -1,5 +1,6 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
-import { esMenorParaAlta, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { altaBloqueadaPorMenor, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -257,9 +258,9 @@ export async function POST(req: NextRequest) {
   if (body.socioEmail != null && !EMAIL_RE.test(body.socioEmail.trim())) {
     return conCorsWidget(req, NextResponse.json({ error: 'Email no válido' }, { status: 400 }));
   }
-  // Menores: sin alta ni cobro si la fecha de nacimiento indica < 18 (lib/politica-datos.ts;
-  // la BD lo repite con un trigger en `socios`). Antes de cualquier cobro.
-  if (esMenorParaAlta(body.fechaNacimiento, new Date())) {
+  // Opt-in del estudio (lib/politica-datos.ts): sin alta ni cobro si la fecha indica < 18. Antes de cobrar;
+  // la BD lo repite con un trigger en `socios`. No es verificación de identidad: solo la fecha declarada.
+  if (altaBloqueadaPorMenor(await leerPoliticaEstudio(body.studioId), body.fechaNacimiento, new Date())) {
     return conCorsWidget(req, NextResponse.json({ error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' }, { status: 422 }));
   }
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de

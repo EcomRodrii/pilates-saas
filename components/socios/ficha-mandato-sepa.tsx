@@ -46,10 +46,10 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
     const conservaIban = !!mandato && !iban.trim();
     if (!conservaIban && !validarIBAN(iban)) { setErr('IBAN no válido.'); return; }
     if (!ref.trim() || !firma) { setErr('Falta la referencia del mandato o la fecha de firma.'); return; }
-    if (!conservaIban && evRef.trim().length < 3) { setErr('Indica dónde conservas el mandato firmado (carpeta, expediente o id de la firma).'); return; }
+    if (!conservaIban && evRef.trim() && evRef.trim().length < 3) { setErr('Indica dónde conservas el mandato firmado (carpeta, expediente o id de la firma).'); return; }
     setGuardando(true);
     try {
-      const res = await ponerMandato(socioId, iban, ref.trim(), firma, conservaIban ? undefined : { tipo: evTipo, referencia: evRef.trim() });
+      const res = await ponerMandato(socioId, iban, ref.trim(), firma, conservaIban || !evRef.trim() ? undefined : { tipo: evTipo, referencia: evRef.trim() });
       if (!res.ok) { setErr(res.error); return; }
       setEditando(false);
       setErr(null);
@@ -110,7 +110,7 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
               </select>
             </div>
             <div>
-              <label className={labelCls}>Dónde lo conservas</label>
+              <label className={labelCls}>Dónde lo conservas (recomendado)</label>
               <input className={inputCls} value={evRef} onChange={e => setEvRef(e.target.value)} placeholder="Archivador 2026 / carpeta / id de firma" maxLength={300} />
             </div>
           </div>

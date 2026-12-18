@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { esMenorParaAlta } from '@/lib/politica-datos';
+import { altaBloqueadaPorMenor } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -83,6 +84,7 @@ export async function POST(req: NextRequest) {
   const nombresSinEmailEnLote = new Set<string>();
   const paraInsertar: Record<string, unknown>[] = [];
   const ahora = new Date().toISOString();
+  const politica = await leerPoliticaEstudio(sesion.studioId);
   let duplicadas = 0;
 
   filas.forEach((f, i) => {
@@ -101,8 +103,8 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Email no válido' });
       return;
     }
-    // Menores: no se importan (lib/politica-datos.ts; la BD lo repite con un trigger).
-    if (esMenorParaAlta(parsearFecha(f.fechaNacimiento)?.slice(0, 10), new Date(ahora))) {
+    // Opt-in del estudio: los menores no se importan (la BD lo repite con un trigger).
+    if (altaBloqueadaPorMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), new Date(ahora))) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: no se puede dar de alta' });
       return;
     }

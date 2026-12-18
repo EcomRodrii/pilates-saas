@@ -1,35 +1,42 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Política de plataforma sobre datos de clientas (ROOM 58, 18-dic-2026).
-//
-// Mientras no exista un acuerdo de encargo (art. 28 RGPD) firmado y acreditado
-// con cada estudio, y subencargados revisados, Tentare NO usa IA con datos de
-// clientas ni recoge datos de salud, y no da de alta a menores.
-//
-// Son constantes de código A PROPÓSITO (no variables de entorno ni ajustes del
-// estudio): reactivar es una decisión legal que debe pasar por revisión y
-// dejar rastro en git. Puro, para probarlo con node --test.
+// Política de datos de clientas, OPT-IN POR ESTUDIO (ROOM 58, 18-dic-2026).
+// Por defecto (todo false) el comportamiento es el de siempre. Puro: se prueba con node --test.
 // ─────────────────────────────────────────────────────────────────────────────
 import { edadEnFecha } from './datos-salud/edad.ts';
 
-/** IA (manual o automática) que reciba datos de clientas. */
-export const IA_DATOS_CLIENTAS_ACTIVA = false;
-/** Captura de datos de salud (consentimiento, valoración inicial, fichas). */
-export const SALUD_ACTIVA = false;
-/** Edad mínima para el alta de una clienta (mayoría de edad). */
+export interface PoliticaDatos {
+  bloquearMenores: boolean;
+  saludDesactivada: boolean;
+  iaDesactivada: boolean;
+}
+
+export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false };
+/** Si no se puede leer el ajuste: IA y salud se cierran (lo peor es un texto de serie); menores no corta altas. */
+export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true };
+
 export const EDAD_MINIMA_ALTA = 18;
+export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada';
 
-export const MENSAJE_IA_DESACTIVADA =
-  'La IA con datos de clientas está desactivada en Tentare hasta formalizar el acuerdo de encargo de datos.';
-export const MENSAJE_SALUD_DESACTIVADA =
-  'Los datos de salud están desactivados en Tentare hasta formalizar el acuerdo de encargo de datos.';
-export const MENSAJE_MENOR =
-  'No se puede dar de alta a menores de 18 años.';
+export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientas.';
+export const MENSAJE_SALUD_DESACTIVADA = 'Este estudio ha desactivado los datos de salud.';
+export const MENSAJE_MENOR = 'Este estudio no admite altas de menores de 18 años.';
 
-/**
- * ¿Es menor para el alta? Solo `true` si la fecha es válida y la edad < 18.
- * Sin fecha no se puede saber: lo decide quien llama (declaración de edad).
- */
+export function politicaDeFila(r: Record<string, unknown> | null | undefined): PoliticaDatos {
+  if (!r) return POLITICA_POR_DEFECTO;
+  return {
+    bloquearMenores: r.politica_bloquear_menores === true,
+    saludDesactivada: r.politica_salud_desactivada === true,
+    iaDesactivada: r.politica_ia_desactivada === true,
+  };
+}
+
+/** Menor para el alta: solo con fecha válida y edad < 18. Sin fecha no se afirma nada (no es verificación de identidad). */
 export function esMenorParaAlta(fechaNacimiento: unknown, hoy: Date | string): boolean {
   const edad = edadEnFecha(fechaNacimiento, hoy);
   return edad !== null && edad < EDAD_MINIMA_ALTA;
+}
+
+/** ¿Hay que rechazar esta alta? Solo si el estudio lo activó Y la fecha indica menor. */
+export function altaBloqueadaPorMenor(p: PoliticaDatos, fechaNacimiento: unknown, hoy: Date | string): boolean {
+  return p.bloquearMenores && esMenorParaAlta(fechaNacimiento, hoy);
 }

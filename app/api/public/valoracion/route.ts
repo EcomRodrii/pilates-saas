@@ -11,7 +11,8 @@ import {
 } from '@/lib/db/valoracion-inicial-admin';
 import { consentimientoSaludPorEdad, normalizarFechaNacimiento } from '@/lib/datos-salud/edad';
 import { bloqueoConsentimientoPortal } from '@/lib/datos-salud/consentimiento';
-import { SALUD_ACTIVA, MENSAJE_SALUD_DESACTIVADA } from '@/lib/politica-datos';
+import { MENSAJE_SALUD_DESACTIVADA } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { VALORACION_VACIA, type Valoracion } from '@/lib/valoracion-inicial';
 import { textoConsentimientoSalud } from '@/lib/student/valoracion-copy';
 
@@ -68,6 +69,8 @@ export async function GET(req: NextRequest) {
 
   const socioId = await socia(req, studioId);
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  // Opt-in del estudio (lib/politica-datos.ts): sin datos de salud nuevos.
+  if ((await leerPoliticaEstudio(studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
 
   try {
     const [activa, conSalud, nacimiento] = await Promise.all([
@@ -91,8 +94,6 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  // Datos de salud desactivados por política (lib/politica-datos.ts): ninguna escritura.
-  if (!SALUD_ACTIVA) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
   const limited = await enforceRateLimit(req, 'public-valoracion', { max: 40, windowSeconds: 60 });
   if (limited) return limited;
 
