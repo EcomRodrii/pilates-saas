@@ -54,3 +54,31 @@ export const sinValoraciones = (a: AjustesValoracion): boolean => !a.pedirPorEma
 export function peticionAbierta(s: { estado: EstadoSolicitud; finClaseMs: number }, ahoraMs: number, ventanaMs: number): boolean {
   return s.estado === 'PENDIENTE' && Number.isFinite(s.finClaseMs) && s.finClaseMs <= ahoraMs && ahoraMs - s.finClaseMs < ventanaMs;
 }
+
+/**
+ * Lo que contesta `registrar_valoracion` (la escritura atómica). Cualquier cosa que no sea una respuesta conocida,
+ * o un error de la base de datos, es `error`: NUNCA se da por guardada una valoración que no lo está.
+ */
+export function interpretarRegistro(data: unknown, error: unknown): 'creada' | 'misma-sesion-ya-valorada' | 'combinacion-ya-valorada' | 'error' {
+  if (error) return 'error';
+  const r = (data as { resultado?: unknown } | null)?.resultado;
+  if (r === 'creada') return 'creada';
+  if (r === 'misma_sesion_ya_valorada') return 'misma-sesion-ya-valorada';
+  if (r === 'combinacion_ya_valorada') return 'combinacion-ya-valorada';
+  return 'error';
+}
+
+/**
+ * ¿Se envía el correo AHORA? Se decide justo antes de enviar, con el estado y los ajustes de ese momento: una
+ * petición ya valorada o descartada, apagada por el estudio, que la distribuye la app o que ya salió, no contacta.
+ */
+export function decidirEnvioCorreo(p: {
+  solicitud: { estado: EstadoSolicitud; canal: 'APP' | 'CORREO'; correoEnviado: boolean } | null; ajustes: AjustesValoracion;
+}): { enviar: true } | { enviar: false; motivo: 'sin-peticion' | 'correo-apagado' | 'no-pendiente' | 'distribuye-la-app' | 'ya-enviado' } {
+  if (!p.solicitud) return { enviar: false, motivo: 'sin-peticion' };
+  if (!p.ajustes.pedirPorEmail) return { enviar: false, motivo: 'correo-apagado' };
+  if (p.solicitud.estado !== 'PENDIENTE') return { enviar: false, motivo: 'no-pendiente' };
+  if (p.solicitud.canal !== 'CORREO') return { enviar: false, motivo: 'distribuye-la-app' };
+  if (p.solicitud.correoEnviado) return { enviar: false, motivo: 'ya-enviado' };
+  return { enviar: true };
+}

@@ -4921,6 +4921,8 @@ export interface RowValoracionesSolicitudes {
   valoracion_id: string | null;
   creada_en: string;
   resuelta_en: string | null;
+  canal: string;
+  correo_enviado_en: string | null;
 }
 
 
@@ -13597,6 +13599,8 @@ export type ValoracionesSolicitudesInsert = {
   valoracion_id?: string | null | null;
   creada_en?: string | null;
   resuelta_en?: string | null | null;
+  canal?: string | null;
+  correo_enviado_en?: string | null | null;
 }
 
 export type ValoracionesSolicitudesUpdate = {
@@ -13610,6 +13614,8 @@ export type ValoracionesSolicitudesUpdate = {
   valoracion_id?: string | null | null;
   creada_en?: string | null;
   resuelta_en?: string | null | null;
+  canal?: string | null;
+  correo_enviado_en?: string | null | null;
 }
 
 export type Database = {

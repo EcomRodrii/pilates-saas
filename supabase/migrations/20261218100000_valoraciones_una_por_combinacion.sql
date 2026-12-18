@@ -34,6 +34,11 @@ create table if not exists public.valoraciones_solicitudes (
   valoracion_id text references public.valoraciones(id) on delete set null,
   creada_en     timestamptz not null default now(),
   resuelta_en   timestamptz,
+  -- Quién la distribuye (el GANADOR, decidido al crearla): APP = la tarjeta de la app (la creó la clienta al abrir
+  -- la app) o CORREO = la creó el barrido de Resend (el correo, y también la tarjeta/aviso de esa misma clase).
+  -- Solo `CORREO` puede enviar correo, y una sola vez (`correo_enviado_en`).
+  canal         text not null default 'APP' check (canal in ('APP', 'CORREO')),
+  correo_enviado_en timestamptz,
   constraint valoraciones_solicitudes_una_por_combinacion unique (studio_id, socio_id, tipo_clase_id, instructor_id)
 );
 
@@ -65,3 +70,47 @@ join public.sesiones s on s.id = v.sesion_id
 where s.tipo_clase_id is not null
 order by v.studio_id, v.socio_id, s.tipo_clase_id, v.instructor_id, v.creado_en asc nulls last
 on conflict do nothing;
+
+-- ── Escritura ATÓMICA: decisión + valoración + registro de la combinación en UNA transacción ──────────
+-- Antes la app insertaba la valoración y DESPUÉS marcaba la combinación (dos escrituras: si la segunda fallaba
+-- quedaba una valoración sin registrar y otra posterior podía duplicarla). Aquí todo va junto y bajo el candado
+-- de la fila de la combinación (FOR UPDATE): dos valoraciones a la vez de la misma combinación se serializan y la
+-- segunda recibe `combinacion_ya_valorada`. Nada se borra: el histórico no se toca.
+create or replace function public.registrar_valoracion(
+  p_id text, p_studio_id text, p_socio_id text, p_sesion_id text, p_tipo_clase_id text, p_instructor_id text,
+  p_puntuacion integer, p_comentario text
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_sol_id text := 'vsol-' || md5(p_studio_id || '|' || p_socio_id || '|' || p_tipo_clase_id || '|' || p_instructor_id);
+  v_sol public.valoraciones_solicitudes%rowtype;
+begin
+  -- 1) La combinación existe (si no la pidió nadie, se crea ya) y se bloquea hasta el final de la transacción.
+  insert into public.valoraciones_solicitudes (id, studio_id, socio_id, tipo_clase_id, instructor_id, sesion_id, estado, canal)
+  values (v_sol_id, p_studio_id, p_socio_id, p_tipo_clase_id, p_instructor_id, p_sesion_id, 'PENDIENTE', 'APP')
+  on conflict (studio_id, socio_id, tipo_clase_id, instructor_id) do nothing;
+  select * into v_sol from public.valoraciones_solicitudes
+   where studio_id = p_studio_id and socio_id = p_socio_id and tipo_clase_id = p_tipo_clase_id and instructor_id = p_instructor_id
+   for update;
+
+  -- 2) Ya valoró ESTA clase (histórico incluido): no es una valoración nueva; quien llama decide si la actualiza.
+  if exists (select 1 from public.valoraciones where socio_id = p_socio_id and sesion_id = p_sesion_id) then
+    return jsonb_build_object('resultado', 'misma_sesion_ya_valorada');
+  end if;
+
+  -- 3) Otra clase de la misma combinación ya valorada: no se guarda.
+  if v_sol.estado = 'VALORADA' then
+    return jsonb_build_object('resultado', 'combinacion_ya_valorada');
+  end if;
+
+  -- 4) Valoración y registro, juntos: si algo falla, la transacción entera vuelve atrás.
+  insert into public.valoraciones (id, studio_id, instructor_id, sesion_id, socio_id, puntuacion, comentario)
+  values (p_id, p_studio_id, p_instructor_id, p_sesion_id, p_socio_id, p_puntuacion, p_comentario);
+  update public.valoraciones_solicitudes
+     set estado = 'VALORADA', valoracion_id = p_id, sesion_id = p_sesion_id, resuelta_en = now()
+   where id = v_sol.id;
+  return jsonb_build_object('resultado', 'creada');
+end;
+$$;
+revoke all on function public.registrar_valoracion(text, text, text, text, text, text, integer, text) from public, anon, authenticated;
+grant execute on function public.registrar_valoracion(text, text, text, text, text, text, integer, text) to service_role;

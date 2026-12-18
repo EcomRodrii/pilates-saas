@@ -72,3 +72,18 @@ export async function getValoracionPendiente(studioId: string): Promise<Valoraci
     return null;
   }
 }
+
+/** «Ahora no»: esa clase con esa profesional no se vuelve a pedir (ni en la app ni por correo). */
+export async function descartarValoracion(studioId: string, sesionId: string): Promise<boolean> {
+  try {
+    const auth = await portalAuthHeader();
+    const res = await fetch('/api/public/valorar-clase', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: JSON.stringify({ studioId, sesionId, accion: 'descartar' }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}

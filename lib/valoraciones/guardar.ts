@@ -1,7 +1,7 @@
 import type { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { uid } from '@/lib/utils';
 import { puedeActualizarValoracion } from '@/lib/valoraciones/agregado';
-import { marcarValorada, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
+import { interpretarRegistro } from '@/lib/valoraciones/elegibilidad';
 
 // La escritura de una valoración, compartida por las DOS puertas: el deep link
 // del email (`/api/public/valorar`, token firmado) y la app de la alumna
@@ -25,41 +25,26 @@ export async function guardarValoracion(admin: Admin, p: {
   if (!ses) return { ok: false, status: 404, error: 'Clase no encontrada' };
   if (!ses.instructor_id) return { ok: false, status: 409, error: 'Esta clase no tiene instructora asignada' };
 
-  // Una valoración por combinación (tipo de clase + profesional): si ya valoró OTRA clase de la misma
-  // combinación, ésta no se guarda (en ningún canal). Reenviar la MISMA clase sigue siendo idempotente.
-  const combinacion = { studioId: p.studioId, socioId: p.socioId, tipoClaseId: ses.tipo_clase_id ?? null, instructorId: ses.instructor_id };
-  const previaCombinacion = await solicitudDeCombinacion(admin, combinacion);
-  if (previaCombinacion?.estado === 'VALORADA' && previaCombinacion.sesionId !== p.sesionId) {
-    // Cambiar la nota de una clase que YA había valorado (histórico con varias de la misma combinación) no es valorar otra.
-    const { data: suya } = await admin.from('valoraciones').select('id').eq('socio_id', p.socioId).eq('sesion_id', p.sesionId).maybeSingle();
-    if (!suya) return { ok: false, status: 409, error: 'Ya valoraste esta clase con este profesional. Solo se valora una vez cada combinación.' };
-  }
-
-  const valoracionId = `val-${uid()}`;
-  const { error } = await admin.from('valoraciones').insert({
-    id: valoracionId,
-    studio_id: p.studioId,
-    instructor_id: ses.instructor_id,
-    sesion_id: p.sesionId,
-    socio_id: p.socioId,
-    puntuacion: p.puntuacion,
-    comentario: p.comentario,
+  // Decisión + valoración + registro de la combinación, en UNA transacción de la base de datos
+  // (`registrar_valoracion`, migración 20261218100000): una valoración por combinación (tipo de clase +
+  // profesional), sin carreras entre canales y sin que un fallo deje una valoración sin registrar.
+  const { data, error } = await admin.rpc('registrar_valoracion', {
+    p_id: `val-${uid()}`, p_studio_id: p.studioId, p_socio_id: p.socioId, p_sesion_id: p.sesionId,
+    p_tipo_clase_id: ses.tipo_clase_id ?? '', p_instructor_id: ses.instructor_id,
+    p_puntuacion: p.puntuacion, p_comentario: p.comentario,
   });
-  if (!error) {
-    // La combinación pasa a VALORADA con esta valoración: el otro canal (app o correo) deja de pedirla. Si otra
-    // clase de la misma combinación llegó a la vez, el UNIQUE decide y esta se retira.
-    let esMia = true;
-    try { esMia = await marcarValorada(admin, { ...combinacion, sesionId: p.sesionId, valoracionId }); } catch { /* la valoración ya está guardada: no se pierde */ }
-    if (!esMia) {
-      await admin.from('valoraciones').delete().eq('id', valoracionId);
-      return { ok: false, status: 409, error: 'Ya valoraste esta clase con este profesional. Solo se valora una vez cada combinación.' };
-    }
-    return { ok: true, actualizada: false };
+  const registro = interpretarRegistro(data, error);
+  if (registro === 'creada') return { ok: true, actualizada: false };
+  if (registro === 'combinacion-ya-valorada') {
+    return { ok: false, status: 409, error: 'Ya valoraste esta clase con este profesional. Solo se valora una vez cada combinación.' };
+  }
+  if (registro === 'error') {
+    return { ok: false, status: 500, error: 'No se ha podido guardar tu valoración. Inténtalo de nuevo en unos segundos.', detalle: error ?? data };
   }
 
   // Ya había valorado esta clase (índice único socio+sesión) → actualiza su
   // nota: reenviar el link o cambiar de opinión no duplica.
-  if (error.code === '23505') {
+  {  // registro === 'misma-sesion-ya-valorada'
     // Quien solo quería CREAR (el primer toque de «¿Qué tal la clase?») no
     // reescribe nada: ni la nota ni un comentario que ya hubiera.
     if (opciones.soloSiNueva) return { ok: true, actualizada: false, yaValorada: true };
@@ -80,5 +65,4 @@ export async function guardarValoracion(admin: Admin, p: {
     if (errUpd) return { ok: false, status: 500, error: 'No se ha podido guardar tu valoración. Inténtalo de nuevo en unos segundos.', detalle: errUpd };
     return { ok: true, actualizada: true };
   }
-  return { ok: false, status: 500, error: 'No se ha podido guardar tu valoración. Inténtalo de nuevo en unos segundos.', detalle: error };
 }

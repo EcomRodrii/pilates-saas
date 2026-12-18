@@ -177,7 +177,7 @@ async function pendiente(req: NextRequest, studioId: string) {
         if (previa.estado === 'PENDIENTE' && previa.sesionId === cand.id) { elegida = cand; break; }
         continue;
       }
-      const r = await reclamarPeticion(admin, { ...combinacion, sesionId: cand.id, estadoReserva: estadoDe.get(cand.id) });
+      const r = await reclamarPeticion(admin, { ...combinacion, sesionId: cand.id, estadoReserva: estadoDe.get(cand.id), canal: 'APP' });
       if (r.ganada) { elegida = cand; break; }
     }
     if (!elegida) return NextResponse.json({ pendiente: null });
