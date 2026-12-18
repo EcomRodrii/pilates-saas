@@ -242,7 +242,7 @@ test('capacidad: Fuerza 4/8 ordinarias sin reparto NO cuentan (capacidad no cont
     // 2) Con reparto SÍ cuenta. Fuerza (4 plazas) se llena con una alta; Mix 4 sigue cabiendo SOLO por Yoga.
     assert.ok(!(await reservar(fuerzaEntera)).error);
     assert.equal((await oferta())[T.fuerza].demanda_solo_aqui, 4, 'con reparto, Fuerza 4 de 4');
-    assert.deepEqual(await comprobar(mix4), { cabe: true, verificable: true }, 'Fuerza llena: las 2 sesiones de Yoga|Fuerza de Mix van a Yoga (4 plazas)');
+    { const c = await comprobar(mix4); assert.deepEqual([c.cabe, c.verificable], [true, true], 'Fuerza llena: las 2 sesiones de Yoga|Fuerza de Mix van a Yoga (4 plazas)'); }
     assert.ok(!(await reservar(mix4)).error);
     // Yoga queda con 2 de 4 libres: otra Mix aún cabe por Yoga; una alta de Yoga sola se las quita y entonces Mix ya NO cabe.
     assert.ok(!(await reservar(mix4)).error, 'la segunda Mix usa las otras 2 plazas de Yoga');
