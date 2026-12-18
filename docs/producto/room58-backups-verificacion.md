@@ -23,3 +23,9 @@ Estado: procedimiento propuesto. Nada de esto se ha ejecutado contra producción
 - Retención real y PITR del proveedor (comprobar en el panel; no verificable desde el código).
 - Criterio jurídico sobre conservar datos en copias hasta su caducidad.
 - Plazo definitivo de conservación de la evidencia (propuesta de 6 años, sin validar).
+
+## Rotación de las copias propias (R2) — 18-dic-2026
+
+- Rotación en código (`lib/engines/backup-engine.ts`): 14 diarias, 8 semanales, **3 mensuales** (antes 12) y manuales ≤ 90 días. Decisión de Marcos para no pasar de ≈ 90 días; el asesor jurídico mantiene plazos por tipo hasta que esté implantada y comprobada.
+- Al desplegar, la siguiente poda borra las mensuales sobrantes en todos los estudios (irreversible): solo con orden expresa y tras probar una restauración.
+- Comprobación de ejecución: `scripts/conciliar-copias-r2.ts` compara los ficheros de R2 con la tabla `backups` (solo lectura). El 18-dic-2026 el bucket de la UE tenía ≈ 1.820 objetos frente a 903 filas: sin explicar hasta ejecutarlo.
