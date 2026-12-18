@@ -14,7 +14,7 @@
 // Mismo criterio que el SQL (migr 20260915094312): si aquel cambia, este también.
 // Lógica pura: «hoy» entra por parámetro.
 
-import { avisoSinAtribuir } from './plazas-fijas-retirada.ts';
+import { avisoRetirada } from './plazas-fijas-retirada.ts';
 import { hoyEnEstudio } from './utils.ts';
 
 export interface Pausa { desde: string; hasta: string }
@@ -66,7 +66,7 @@ export function validarPausa(desde: string, hasta: string, hoy: string): string 
 }
 
 export type ResultadoPausaPlazaFija =
-  | { ok: true; canceladas: number; mantenidas: number; fallidas: number; creadas: number; sinAtribuir?: number; sitioLibre?: boolean }
+  | { ok: true; canceladas: number; mantenidas: number; fallidas: number; creadas: number; sinAtribuir?: number; sinComprobar?: boolean; sitioLibre?: boolean }
   | { ok: false; error: string };
 
 function fechaDMY(ymd: string): string {
@@ -76,7 +76,7 @@ function fechaDMY(ymd: string): string {
 
 /** Lo que ha pasado de verdad al guardar o quitar la pausa, con las cifras del servidor. */
 export function textoTrasPausa(
-  r: { canceladas: number; mantenidas: number; fallidas: number; creadas: number; sitioLibre?: boolean; sinAtribuir?: number },
+  r: { canceladas: number; mantenidas: number; fallidas: number; creadas: number; sitioLibre?: boolean; sinAtribuir?: number; sinComprobar?: boolean },
   pausa: Pausa | null,
 ): string {
   const partes = [pausa ? `Clase fija en pausa del ${fechaDMY(pausa.desde)} al ${fechaDMY(pausa.hasta)}` : 'Pausa quitada'];
@@ -93,7 +93,7 @@ export function textoTrasPausa(
       : `${r.fallidas} no se pudieron cancelar: revísalas en el calendario`);
   }
   if (r.creadas > 0) partes.push(r.creadas === 1 ? '1 clase reservada de nuevo' : `${r.creadas} clases reservadas de nuevo`);
-  const aviso = avisoSinAtribuir(r.sinAtribuir, 'panel');
+  const aviso = avisoRetirada(r, 'panel');
   if (aviso) partes.push(aviso);
   return partes.join(' · ');
 }

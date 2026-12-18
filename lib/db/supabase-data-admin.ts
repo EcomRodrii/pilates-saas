@@ -69,7 +69,7 @@ import {
   type ResultadoOcurrencia, type SesionDeLaFranja,
 } from '@/lib/reservas/proximas-reglas';
 import { bonoConsumible, bonoDevolvible, tieneEntitlementActivo, exigePlanAlReservar, avisaBonoAgotado, planLimitaSemanaDeClase, ERROR_SIN_PLAN, ERROR_BONO_NO_CUBRE } from '@/lib/bono-logic';
-import { avisoSinAtribuir, franjaConVariasActividades, reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
+import { avisoRetirada, creadaPorClaseFija, franjaConVariasActividades, reservasARetirarDePlaza } from '@/lib/plazas-fijas-retirada';
 import { sesionEncajaEnPlaza, normalizarHoraInicio, HORIZONTE_MATERIALIZAR_DIAS, HORIZONTE_AVISOS_PLAZA_FIJA_DIAS } from '@/lib/plazas-fijas-slot';
 import {
   avisoTopeAutomatico, cuotaParaPlazaFija, cupoAutomatico, motivoNoAutomatica, type MotivoNoAutomatica, superaLimiteSemanal, TOPE_AUTOMATICO_POR_DEFECTO_PCT,
@@ -5288,11 +5288,12 @@ async function guardarPlazaFijaDesdeSesion(
   // plazo de cancelación). Cambiar solo el sitio o las fechas no toca nada.
   let canceladas: string[] = [];
   let sinAtribuir: number | undefined;
+  let sinComprobar: boolean | undefined;
   const cambiaDeClase = anterior && (anterior.diaSemana !== plaza.diaSemana
     || normalizarHoraInicio(anterior.horaInicio) !== plaza.horaInicio
     || anterior.salaId !== plaza.salaId || anterior.tipoClaseId !== plaza.tipoClaseId);
   if (anterior && cambiaDeClase) {
-    ({ canceladas, sinAtribuir } = await retirarReservasFuturasPlazaFija(admin, studioId, anterior));
+    ({ canceladas, sinAtribuir, sinComprobar } = await retirarReservasFuturasPlazaFija(admin, studioId, anterior));
   }
 
   // Mejor esfuerzo: si el motor fallara, la plaza ya está guardada y el cron de
@@ -5322,7 +5323,7 @@ async function guardarPlazaFijaDesdeSesion(
     if (reservada) primeraFecha = hoyEnEstudio(new Date(proxima.inicio));
   }
 
-  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas, sinAtribuir };
+  return { ok: true, plaza, creadas, primeraFecha, hayClaseProgramada: Boolean(proxima), canceladas, sinAtribuir, sinComprobar };
 }
 
 // Panel: la ruta `app/api/plazas-fijas` ya ha comprobado el rol y saca el estudio
@@ -5346,8 +5347,10 @@ export async function guardarPlazaFijaStaff(
 type EstadoPlazaFija = 'ACTIVA' | 'PAUSADA' | 'BAJA';
 type PlazaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[0];
 type ReservaParaRetirar = Parameters<typeof reservasARetirarDePlaza>[2][number];
+/** Lo que ha pasado con sus reservas. `sinAtribuir`/`sinComprobar`: la retirada no ha sido completa y hay que decirlo. */
+type Retirada = { canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number; sinComprobar?: boolean };
 type ResultadoEstadoPlazaFija =
-  | { ok: true; canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number }
+  | ({ ok: true } & Retirada)
   | { error: string };
 
 // Pausar o quitar una plaza fija SUELTA las clases que ya le había reservado
@@ -5363,22 +5366,28 @@ type ResultadoEstadoPlazaFija =
 // Con `rango` (pausa con fechas) solo se sueltan las clases de esas fechas.
 async function retirarReservasFuturasPlazaFija(
   admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar, rango?: Pausa,
-): Promise<{ canceladas: string[]; mantenidas: string[]; fallidas: number; sinAtribuir?: number }> {
+): Promise<Retirada> {
+  const noComprobado = (mensaje: string): Retirada => {
+    capturarExcepcion(new Error(mensaje), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
+    return { canceladas: [], mantenidas: [], fallidas: 0, sinComprobar: true };
+  };
   const ahoraMs = Date.now();
   // Se parte de SUS reservas activas (pocas), no de las sesiones futuras de la
   // sala (pueden ser cientos con una serie larga).
-  const { data: resRows } = await admin
+  const { data: resRows, error: errReservas } = await admin
     .from('reservas').select('id, sesion_id, socio_id, estado')
     .eq('studio_id', studioId).eq('socio_id', plaza.socioId).in('estado', ['CONFIRMADA', 'LISTA_ESPERA']);
+  if (errReservas) return noComprobado(errReservas.message);
   const reservas = (resRows ?? []).map(r => ({
     id: r.id as string, sesionId: r.sesion_id as string, socioId: r.socio_id as string, estado: r.estado,
   })) as ReservaParaRetirar[];
   if (reservas.length === 0) return { canceladas: [], mantenidas: [], fallidas: 0 };
 
-  const { data: sesRows } = await admin
+  const { data: sesRows, error: errSesiones } = await admin
     .from('sesiones').select('id, sala_id, tipo_clase_id, inicio, cancelada')
     .eq('studio_id', studioId).in('id', [...new Set(reservas.map(r => r.sesionId))])
     .gt('inicio', new Date(ahoraMs).toISOString());
+  if (errSesiones) return noComprobado(errSesiones.message);
   // `tipoClaseId` '' = clase sin tipo: `SesionSlot` lo tipa como string, y tanto
   // el emparejamiento como `resolverVentanaCancelacion` lo tratan como «sin tipo».
   const sesiones = (sesRows ?? []).map(s => ({
@@ -5394,14 +5403,22 @@ async function retirarReservasFuturasPlazaFija(
     ventanaPorTipo.set(tipo, await resolverVentanaCancelacion(admin, studioId, tipo || null, pol.ventanaHoras));
   }
   const tipoDeSesion = new Map(sesiones.map(s => [s.id, s.tipoClaseId]));
-  const { retirar, mantener } = reservasARetirarDePlaza(
+  let { retirar, mantener } = reservasARetirarDePlaza(
     plaza, sesiones, reservas, ahoraMs,
     sesionId => ventanaPorTipo.get(tipoDeSesion.get(sesionId) ?? '') ?? pol.ventanaHoras,
     rango,
   );
-  // Grupo sin tipo con varias actividades en su hueco (o sin poder leerlo): no se borra nada por coincidir el horario.
-  if (!plaza.tipoClaseId && retirar.length + mantener.length > 0 && await franjaAmbigua(admin, studioId, plaza)) {
-    return { canceladas: [], mantenidas: [], fallidas: 0, sinAtribuir: retirar.length + mantener.length };
+  // Grupo sin tipo: coincidir en horario no basta. Con varias actividades en su hueco no se cancela nada; con una sola, solo lo
+  // que creó la clase fija. Lo demás se conserva y se cuenta.
+  let sinAtribuir: number | undefined;
+  if (!plaza.tipoClaseId && retirar.length + mantener.length > 0) {
+    const franja = await actividadesDeLaFranja(admin, studioId, plaza);
+    if (franja === 'FALLO') return { canceladas: [], mantenidas: [], fallidas: 0, sinComprobar: true };
+    const propia = (id: string) => franja === 'UNA' && creadaPorClaseFija(id);
+    const total = retirar.length + mantener.length;
+    retirar = retirar.filter(propia);
+    mantener = mantener.filter(propia);
+    sinAtribuir = total - retirar.length - mantener.length;
   }
 
   const canceladas: string[] = [];
@@ -5420,12 +5437,12 @@ async function retirarReservasFuturasPlazaFija(
       canceladas.push(reservaId);
     }
   }
-  return { canceladas, mantenidas: mantener, fallidas };
+  return { canceladas, mantenidas: mantener, fallidas, sinAtribuir };
 }
 
-// ¿En el hueco de una clase fija sin tipo ha habido más de una actividad desde que la tiene? Ante un fallo de lectura, sí:
-// no saberlo no autoriza a cancelar. Paginado porque una sala con series largas pasa de las 1000 filas.
-async function franjaAmbigua(admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar): Promise<boolean> {
+// ¿En el hueco de una clase fija sin tipo ha habido más de una actividad desde que la tiene? Un fallo de lectura se dice
+// aparte: no saberlo no autoriza a cancelar. Paginado porque una sala con series largas pasa de las 1000 filas.
+async function actividadesDeLaFranja(admin: SupabaseClient, studioId: string, plaza: PlazaParaRetirar): Promise<'UNA' | 'VARIAS' | 'FALLO'> {
   const filas: Parameters<typeof franjaConVariasActividades>[1][number][] = [];
   for (let desde = 0; ; desde += 1000) {
     const { data, error } = await admin.from('sesiones').select('sala_id, tipo_clase_id, inicio, cancelada')
@@ -5433,12 +5450,12 @@ async function franjaAmbigua(admin: SupabaseClient, studioId: string, plaza: Pla
       .order('inicio').order('id').range(desde, desde + 999);
     if (error) {
       capturarExcepcion(new Error(error.message), { tags: { area: 'plazas-fijas' }, extra: { studioId, plazaId: plaza.id } });
-      return true;
+      return 'FALLO';
     }
     for (const s of data ?? []) {
       filas.push({ salaId: s.sala_id as string, tipoClaseId: (s.tipo_clase_id as string | null) ?? '', inicio: s.inicio as string, cancelada: s.cancelada as boolean | null });
     }
-    if ((data ?? []).length < 1000) return franjaConVariasActividades(plaza, filas);
+    if ((data ?? []).length < 1000) return franjaConVariasActividades(plaza, filas) ? 'VARIAS' : 'UNA';
   }
 }
 
@@ -5647,7 +5664,7 @@ export async function cambiarEstadoPlazaFijaStaff(
 //     plaza pasa a PAUSADA (`tocaLiberarSitio`). Desde ahí solo se puede cambiar
 //     hasta cuándo dura, y volver es `volverDePausaPlazaFija`.
 type ResultadoPausaServidor =
-  | { ok: true; plaza: PlazaFijaServidor; canceladas: string[]; mantenidas: string[]; fallidas: number; creadas: number; sinAtribuir?: number }
+  | { ok: true; plaza: PlazaFijaServidor; canceladas: string[]; mantenidas: string[]; fallidas: number; creadas: number; sinAtribuir?: number; sinComprobar?: boolean }
   | { error: string };
 
 export async function pausarPlazaFijaStaff(
@@ -6059,7 +6076,7 @@ export async function solicitarPausaPlazaFijaAlumna(
 }
 
 export type ResultadoDejarPlazaAlumna =
-  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number; sinAtribuir?: number }
+  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number; sinAtribuir?: number; sinComprobar?: boolean }
   | { error: string; status: number };
 
 /**
@@ -6097,17 +6114,17 @@ export async function dejarPlazaFijaAlumna(
     for (const h of hermanas ?? []) if (!ids.includes(h.id as string)) ids.push(h.id as string);
   }
 
-  let canceladas = 0, mantenidas = 0, fallidas = 0, sinDejar = 0, sinAtribuir = 0;
+  let canceladas = 0, mantenidas = 0, fallidas = 0, sinDejar = 0, sinAtribuir = 0, sinComprobar = false;
   for (const plazaId of ids) {
     const r = await aplicarEstadoPlazaFija(
       admin, { studioId: p.studioId, plazaId, estado: 'BAJA', socioId: p.socioId }, 'Ese sitio ya está asignado a otro cliente.',
     );
     if ('error' in r) { sinDejar++; continue; }
-    canceladas += r.canceladas.length; mantenidas += r.mantenidas.length; fallidas += r.fallidas; sinAtribuir += r.sinAtribuir ?? 0;
+    canceladas += r.canceladas.length; mantenidas += r.mantenidas.length; fallidas += r.fallidas; sinAtribuir += r.sinAtribuir ?? 0; sinComprobar ||= !!r.sinComprobar;
   }
   // Ninguna se pudo dejar: no se dice que sí.
   if (sinDejar === ids.length) return { error: 'No se ha podido dejar tu clase fija. Inténtalo de nuevo o habla con tu estudio.', status: 500 };
-  return { ok: true, plazas: ids.length - sinDejar, canceladas, mantenidas, fallidas, sinDejar, sinAtribuir };
+  return { ok: true, plazas: ids.length - sinDejar, canceladas, mantenidas, fallidas, sinDejar, sinAtribuir, sinComprobar };
 }
 
 /** Solo las suyas, solo pendientes y solo las que pidió ella (la vuelta de una pausa la decide el estudio). */
@@ -6468,7 +6485,7 @@ export async function resolverPeticionPlazaFija(
     }
     await anotar({ desde_aprobada: pausa.desde, hasta_aprobada: pausa.hasta, resultado_plaza_id: r.plaza.id });
     await responder(`Tu estudio ha aprobado la pausa de tu clase fija del ${diaMes(pausa.desde)} al ${diaMes(pausa.hasta)}.`);
-    const aviso = avisoSinAtribuir(r.sinAtribuir, 'panel');
+    const aviso = avisoRetirada(r, 'panel');
     return { ok: true, mensaje: aviso ? `Pausa aprobada · ${aviso}` : 'Pausa aprobada' };
   }
 
@@ -6499,7 +6516,7 @@ export async function resolverPeticionPlazaFija(
     return { error: baja.error, status: 400 };
   }
   await responder(conMotivo(`Tu clase fija de ${franja} no continúa después de tu pausa`));
-  const aviso = avisoSinAtribuir(baja.sinAtribuir, 'panel');
+  const aviso = avisoRetirada(baja, 'panel');
   return { ok: true, mensaje: aviso ? `Clase fija quitada · ${aviso}` : 'Clase fija quitada' };
 }
 

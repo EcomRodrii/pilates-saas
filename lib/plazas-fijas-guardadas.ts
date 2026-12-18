@@ -8,7 +8,7 @@
 
 import { fechaCortaEstudio } from './utils.ts';
 import type { ResultadoGuardarPlazaFija } from './plazas-fijas-reglas.ts';
-import { avisoSinAtribuir } from './plazas-fijas-retirada.ts';
+import { avisoRetirada } from './plazas-fijas-retirada.ts';
 
 export type PlazaFijaGuardada = Extract<ResultadoGuardarPlazaFija, { ok: true }>;
 
@@ -41,7 +41,7 @@ export function textoPlazaGuardada(r: PlazaFijaGuardada, movida: boolean): strin
       ? '1 clase del horario anterior cancelada'
       : `${r.canceladas.length} clases del horario anterior canceladas`);
   }
-  const aviso = avisoSinAtribuir(r.sinAtribuir, 'panel');
+  const aviso = avisoRetirada(r, 'panel');
   if (aviso) partes.push(aviso);
   return partes.join(' · ');
 }
@@ -74,7 +74,10 @@ export function textoClasesFijasGuardadas(guardadas: readonly ClaseFijaGuardada[
   if (canceladas > 0) {
     partes.push(canceladas === 1 ? '1 clase del horario anterior cancelada' : `${canceladas} clases del horario anterior canceladas`);
   }
-  const aviso = avisoSinAtribuir(guardadas.reduce((n, g) => n + (g.resultado.sinAtribuir ?? 0), 0), 'panel');
+  const aviso = avisoRetirada({
+    sinAtribuir: guardadas.reduce((n, g) => n + (g.resultado.sinAtribuir ?? 0), 0),
+    sinComprobar: guardadas.some(g => g.resultado.sinComprobar),
+  }, 'panel');
   if (aviso) partes.push(aviso);
   return partes.join(' · ');
 }

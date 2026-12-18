@@ -6,9 +6,13 @@ import { cambiarEstadoPlazaFijaStaff } from '../../lib/db/supabase-data-admin.ts
 
 const admin = clienteAdminLocal();
 
-for (const [nombre, segundaActividad, canceladas, sinAtribuir] of [
-  ['con dos actividades en el hueco no se cancela ninguna reserva y se cuenta cuántas quedan', 'yoga', 0, 2],
-  ['con una sola actividad en el hueco se cancelan como siempre', 'reformer', 2, 0],
+// `deLaFija`: cuáles de las dos reservas creó el motor (`res-pf-`); el resto son sueltas. `falla`: tabla cuya lectura falla.
+for (const [nombre, segundaActividad, deLaFija, canceladas, sinAtribuir, falla] of [
+  ['con dos actividades en el hueco no se cancela ninguna reserva y se cuenta cuántas quedan', 'yoga', [true, true], 0, 2, null],
+  ['con una sola actividad se cancelan las que creó la clase fija', 'reformer', [true, true], 2, 0, null],
+  ['una reserva suelta de la misma actividad en ese horario queda intacta', 'reformer', [true, false], 1, 1, null],
+  ['si no se pueden leer sus reservas, no se cancela nada y la retirada se dice incompleta', 'reformer', [true, true], 0, 0, 'reservas'],
+  ['si no se pueden leer las clases, lo mismo', 'reformer', [true, true], 0, 0, 'sesiones'],
 ] as const) {
   test(nombre, async () => {
     const st = await crearStudioConPropietaria(admin);
@@ -20,13 +24,14 @@ for (const [nombre, segundaActividad, canceladas, sinAtribuir] of [
     await meter('salas', { id: `sala-${t}`, studio_id: studioId, nombre: 'Sala', capacidad: 8 });
     for (const tipo of ['reformer', 'yoga']) await meter('tipos_clase', { id: `${tipo}-${t}`, studio_id: studioId, nombre: tipo });
     const socio = await crearSocia(admin, studioId);
+    const idReserva = (i: number) => `${deLaFija[i] ? 'res-pf-' : 'res-'}${i}-${t}`;
     const primera = new Date(Date.now() + 8 * 86_400_000); primera.setUTCHours(10, 0, 0, 0);
     // Semanas alternas a la misma hora (las dos caen en la misma franja local salvo en la semana del cambio de hora).
     const inicios = [primera, new Date(primera.getTime() + 7 * 86_400_000)];
     const tipos = ['reformer', segundaActividad];
     for (let i = 0; i < 2; i++) {
       await meter('sesiones', { id: `s${i}-${t}`, studio_id: studioId, sala_id: `sala-${t}`, tipo_clase_id: `${tipos[i]}-${t}`, inicio: inicios[i].toISOString(), fin: new Date(inicios[i].getTime() + 3_000_000).toISOString(), aforo_maximo: 8 });
-      await meter('reservas', { id: `r${i}-${t}`, studio_id: studioId, sesion_id: `s${i}-${t}`, socio_id: socio, estado: 'CONFIRMADA' });
+      await meter('reservas', { id: idReserva(i), studio_id: studioId, sesion_id: `s${i}-${t}`, socio_id: socio, estado: 'CONFIRMADA' });
     }
     const local = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(primera);
     await meter('plazas_fijas', {
@@ -34,11 +39,24 @@ for (const [nombre, segundaActividad, canceladas, sinAtribuir] of [
       sala_id: `sala-${t}`, tipo_clase_id: null, vigencia_desde: new Date().toISOString().slice(0, 10), estado: 'ACTIVA',
     });
 
-    const r = await cambiarEstadoPlazaFijaStaff(admin, { studioId, plazaId: `pf-${t}`, estado: 'BAJA' });
+    // El mismo cliente, con la lectura de una tabla rota (las escrituras siguen).
+    const roto = () => { const q: Record<string, unknown> = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: 'fallo' } }).then(ok) };
+      for (const m of ['select', 'eq', 'in', 'gt', 'gte', 'order', 'range']) q[m] = () => q;
+      return q; };
+    const cliente = !falla ? admin : new Proxy(admin, {
+      get: (o, k) => k === 'from' ? (tabla: string) => (tabla === falla ? roto() : o.from(tabla)) : Reflect.get(o, k).bind?.(o) ?? Reflect.get(o, k),
+    });
+
+    const r = await cambiarEstadoPlazaFijaStaff(cliente, { studioId, plazaId: `pf-${t}`, estado: 'BAJA' });
     assert.ok('ok' in r, JSON.stringify(r));
     assert.equal(r.canceladas.length, canceladas);
     assert.equal(r.sinAtribuir ?? 0, sinAtribuir);
+    assert.equal(!!r.sinComprobar, !!falla);
     const { data } = await admin.from('reservas').select('estado').eq('studio_id', studioId).eq('socio_id', socio);
     assert.equal(data?.filter((x) => x.estado === 'CONFIRMADA').length, 2 - canceladas);
+    if (!deLaFija[1]) {
+      const { data: suelta } = await admin.from('reservas').select('estado, cancelada_motivo').eq('id', idReserva(1)).single();
+      assert.deepEqual(suelta, { estado: 'CONFIRMADA', cancelada_motivo: null });
+    }
   });
 }

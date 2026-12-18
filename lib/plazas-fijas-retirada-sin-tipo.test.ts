@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { avisoSinAtribuir, franjaConVariasActividades } from './plazas-fijas-retirada.ts';
+import { avisoRetirada, creadaPorClaseFija, franjaConVariasActividades } from './plazas-fijas-retirada.ts';
 import type { PlazaFija } from './types.ts';
 
 // Datos ficticios. Lunes de marzo de 2027 a las 10:00 (hora del estudio).
@@ -29,7 +29,17 @@ test('un grupo CON tipo ya se identifica por él', () => {
 });
 
 test('el aviso dice cuántas quedan en pie y no aparece si no queda ninguna', () => {
-  assert.equal(avisoSinAtribuir(0, 'alumna'), null);
-  assert.match(avisoSinAtribuir(1, 'alumna') as string, /^1 reserva de ese horario sigue en pie/);
-  assert.match(avisoSinAtribuir(3, 'panel') as string, /^3 reservas de ese horario siguen en pie.*calendario/);
+  assert.equal(avisoRetirada({ sinAtribuir: 0 }, 'alumna'), null);
+  assert.match(avisoRetirada({ sinAtribuir: 1 }, 'alumna') as string, /^1 reserva de ese horario sigue en pie/);
+  assert.match(avisoRetirada({ sinAtribuir: 3 }, 'panel') as string, /^3 reservas de ese horario siguen en pie.*calendario/);
+});
+
+test('sin poder leer, la retirada se dice incompleta', () => {
+  assert.match(avisoRetirada({ sinComprobar: true }, 'panel') as string, /^Retirada incompleta.*no se ha cancelado ninguna/);
+  assert.match(avisoRetirada({ sinComprobar: true }, 'alumna') as string, /No hemos podido comprobar tus reservas/);
+});
+
+test('solo la marca del motor acredita que una reserva es de la clase fija', () => {
+  assert.equal(creadaPorClaseFija('res-pf-1234'), true);
+  assert.equal(creadaPorClaseFija('res-1234'), false);
 });

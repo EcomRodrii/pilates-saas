@@ -38,7 +38,7 @@ export function DialogoDejarClaseFija({ plaza, onClose, onDejada }: { plaza: Pla
     }
     onClose();
     // Si quedan reservas sin cancelar, hay que poder leerlo: un aviso que se va solo no vale.
-    if (r.sinAtribuir) { setResultado(TEXTOS_PLAZA_FIJA.dejada(r)); return; }
+    if (r.sinAtribuir || r.sinComprobar || r.fallidas) { setResultado(TEXTOS_PLAZA_FIJA.dejada(r)); return; }
     toast(TEXTOS_PLAZA_FIJA.dejada(r));
     onDejada?.();
   }

@@ -25,7 +25,7 @@ import { plazasFijasSinSesion } from '@/lib/plazas-fijas-slot';
 import { estadoPausa } from '@/lib/plazas-fijas-pausa';
 import { fechaLimiteDecidirVuelta } from '@/lib/plazas-fijas-solicitudes';
 import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
-import { avisoSinAtribuir } from '@/lib/plazas-fijas-retirada';
+import { avisoRetirada } from '@/lib/plazas-fijas-retirada';
 import { hoyEnEstudio } from '@/lib/utils';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
 import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
@@ -50,7 +50,7 @@ function fechaCorta(iso: string | null | undefined): string {
 const AVISO_SIN_CLASE = 'No hay ninguna clase programada ese día a esa hora en esa sala en las próximas semanas. Si la clase se movió, cámbiala a la clase nueva.';
 
 // Lo que ha pasado de verdad al quitar la plaza, con las cifras del servidor.
-function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: number, sinAtribuir?: number): string {
+function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: number, retirada: { sinAtribuir?: number; sinComprobar?: boolean } = {}): string {
   const partes = ['Clase fija quitada'];
   if (canceladas > 0) partes.push(canceladas === 1 ? '1 clase cancelada' : `${canceladas} clases canceladas`);
   if (mantenidas > 0) {
@@ -63,7 +63,7 @@ function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: num
       ? '1 no se pudo cancelar: revísala en el calendario'
       : `${fallidas} no se pudieron cancelar: revísalas en el calendario`);
   }
-  const aviso = avisoSinAtribuir(sinAtribuir, 'panel');
+  const aviso = avisoRetirada(retirada, 'panel');
   if (aviso) partes.push(aviso);
   return partes.join(' · ');
 }
@@ -250,7 +250,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
           if (aBorrar) {
             const res = await quitarPlazaFija(aBorrar.id);
             if (!res.ok) { onToast(res.error, { variant: 'error' }); return; }
-            onToast(textoPlazaQuitada(res.canceladas ?? 0, res.mantenidas ?? 0, res.fallidas ?? 0, res.sinAtribuir), (res.fallidas ?? 0) > 0 ? { variant: 'error' } : undefined);
+            onToast(textoPlazaQuitada(res.canceladas ?? 0, res.mantenidas ?? 0, res.fallidas ?? 0, res), (res.fallidas ?? 0) > 0 || res.sinComprobar ? { variant: 'error' } : undefined);
           }
           setABorrar(null);
         }}

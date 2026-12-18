@@ -59,7 +59,7 @@ export const anularPeticionPlazaFija = (slug: string, studioId: string, solicitu
   enviar(slug, { accion: 'cancelar_peticion', studioId, solicitudId });
 
 export type ResultadoDejarPlazaFija =
-  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number; sinAtribuir?: number }
+  | { ok: true; plazas: number; canceladas: number; mantenidas: number; fallidas: number; sinDejar: number; sinAtribuir?: number; sinComprobar?: boolean }
   | { ok: false; error: string; sesionCaducada?: boolean };
 
 /**
@@ -78,7 +78,7 @@ export async function dejarPlazaFija(slug: string, studioId: string, plazaId: st
     if (!res.ok) return { ok: false, error: typeof d?.error === 'string' && d.error ? d.error : 'No se ha podido dejar tu clase fija. Inténtalo de nuevo.' };
     invalidarCatalogo(slug);
     const n = (k: string) => (typeof d?.[k] === 'number' ? (d[k] as number) : 0);
-    return { ok: true, plazas: n('plazas'), canceladas: n('canceladas'), mantenidas: n('mantenidas'), fallidas: n('fallidas'), sinDejar: n('sinDejar'), sinAtribuir: n('sinAtribuir') };
+    return { ok: true, plazas: n('plazas'), canceladas: n('canceladas'), mantenidas: n('mantenidas'), fallidas: n('fallidas'), sinDejar: n('sinDejar'), sinAtribuir: n('sinAtribuir'), sinComprobar: d?.sinComprobar === true };
   } catch {
     // Falló la red: no se sabe si llegó, así que no se dice que sí.
     return { ok: false, error: 'Sin conexión: no sabemos si se ha dejado. Comprueba tu conexión y vuelve a mirar.' };

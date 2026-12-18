@@ -66,8 +66,7 @@ export function reservasARetirarDePlaza(
 }
 
 /**
- * Una clase fija SIN tipo asignado (de antes) solo se identifica por sala, día y hora, y las reservas no guardan de qué clase
- * fija vienen. Si en ese hueco ha habido más de una actividad, no se puede saber cuáles son de este grupo: no se cancela
+ * Una clase fija SIN tipo asignado (de antes) solo se identifica por sala, día y hora. Si en ese hueco ha habido más de una actividad, no se puede saber cuáles son de este grupo: no se cancela
  * ninguna por coincidencia de horario y se avisa.
  */
 export function franjaConVariasActividades(
@@ -79,8 +78,26 @@ export function franjaConVariasActividades(
   return actividades.size > 1;
 }
 
-/** El aviso de las reservas que se dejan sin cancelar por no saber de qué actividad son. `null` si no hay ninguna. */
-export function avisoSinAtribuir(n: number | undefined, para: 'panel' | 'alumna'): string | null {
+/**
+ * La marca de procedencia que ya existe: solo el motor de clases fijas (`materializar_plazas_fijas`) crea reservas `res-pf-`.
+ * En un grupo sin tipo, una reserva sin ella (la que se apuntó la alumna o el mostrador) no se puede atribuir al grupo y se
+ * conserva, aunque coincida en actividad, día y hora. No se reconstruyen vínculos de reservas antiguas.
+ */
+export function creadaPorClaseFija(reservaId: string): boolean {
+  return reservaId.startsWith('res-pf-');
+}
+
+/**
+ * El aviso de una retirada que no ha sido completa: reservas que se conservan por no saber si son del grupo, o que no se han
+ * podido comprobar. `null` si no hay nada que avisar.
+ */
+export function avisoRetirada(r: { sinAtribuir?: number; sinComprobar?: boolean }, para: 'panel' | 'alumna'): string | null {
+  if (r.sinComprobar) {
+    return para === 'panel'
+      ? 'Retirada incompleta: no se han podido comprobar sus reservas y no se ha cancelado ninguna. Revísalas en el calendario'
+      : 'No hemos podido comprobar tus reservas y no se ha cancelado ninguna. Revísalas en tus reservas o habla con tu estudio';
+  }
+  const n = r.sinAtribuir;
   if (!n) return null;
   const cuantas = n === 1 ? '1 reserva de ese horario sigue en pie' : `${n} reservas de ese horario siguen en pie`;
   return para === 'panel'

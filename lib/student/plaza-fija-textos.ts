@@ -18,7 +18,7 @@
 const DIAS_PLURAL = ['domingos', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábados'];
 
 /** «los martes», «los sábados». `diaSemana`: 0 = domingo. */
-import { avisoSinAtribuir } from '../plazas-fijas-retirada.ts';
+import { avisoRetirada } from '../plazas-fijas-retirada.ts';
 
 export function losDias(diaSemana: number): string {
   return `los ${DIAS_PLURAL[diaSemana] ?? ''}`.trim();
@@ -121,12 +121,13 @@ export const TEXTOS_PLAZA_FIJA = {
   /** Solo si de verdad se puede: el estudio deja pedirla desde la app y ella tiene cuota (si no, en la ficha no hay interruptor). */
   dejarVuelve: 'Si cambias de idea, podrás volver a pedirla desde la ficha de la clase (según el sitio que haya).',
   /** Lo que ha pasado de verdad, con las cifras del servidor. */
-  dejada: (r: { plazas: number; canceladas: number; mantenidas: number; sinDejar: number; sinAtribuir?: number }) => {
+  dejada: (r: { plazas: number; canceladas: number; mantenidas: number; sinDejar: number; fallidas?: number; sinAtribuir?: number; sinComprobar?: boolean }) => {
     const partes = [r.plazas > 1 ? 'Has dejado tus clases fijas' : 'Has dejado tu clase fija'];
     if (r.canceladas > 0) partes.push(r.canceladas === 1 ? 'se ha cancelado 1 clase reservada' : `se han cancelado ${r.canceladas} clases reservadas`);
     if (r.mantenidas > 0) partes.push(r.mantenidas === 1 ? 'mantienes 1 clase, que ya está dentro del plazo de cancelación' : `mantienes ${r.mantenidas} clases, que ya están dentro del plazo de cancelación`);
+    if (r.fallidas) partes.push(r.fallidas === 1 ? '1 clase no se ha podido cancelar: revísala en tus reservas' : `${r.fallidas} clases no se han podido cancelar: revísalas en tus reservas`);
     if (r.sinDejar > 0) partes.push('alguna no se ha podido dejar: habla con tu estudio');
-    const aviso = avisoSinAtribuir(r.sinAtribuir, 'alumna');
+    const aviso = avisoRetirada(r, 'alumna');
     if (aviso) partes.push(aviso);
     return `${partes.join(' · ')}.`;
   },

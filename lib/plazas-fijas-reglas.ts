@@ -36,6 +36,8 @@ export type ResultadoGuardarPlazaFija =
       primeraFecha: string | null;
       /** Reservas del horario anterior que no se cancelan por no saber de qué actividad son. */
       sinAtribuir?: number;
+      /** No se pudieron comprobar las reservas del horario anterior: no se canceló ninguna. */
+      sinComprobar?: boolean;
       /** Hay al menos una clase programada en ese horario. */
       hayClaseProgramada: boolean;
       /** Al mover: reservas del horario anterior que se han cancelado. */
