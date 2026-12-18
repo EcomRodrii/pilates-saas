@@ -19,7 +19,7 @@ export type CuentaGlobal = { nombre: string | null; email: string; estudios: MiE
 let ultima: { userId: string; conMensajes: boolean; cuenta: CuentaGlobal } | null = null;
 
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
-export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void } {
+export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void; refrescar: () => Promise<void> } {
   const r = useRouter();
   const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
   const [intento, setIntento] = useState(0);
