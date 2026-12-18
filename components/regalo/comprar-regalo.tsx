@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowLeft, Check, Clock, Gift, Loader2, Lock, MailCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Check, Clock, Gift, Loader2, Lock, MailCheck, X } from 'lucide-react';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { CAMPO_TRAMPA } from '@/lib/auth/trampa-bots';
 import { EMAIL_VALIDO, MAX_MENSAJE, formatearEuros } from '@/lib/regalo/reglas';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
+import './comprar-regalo-app.css';
 
 interface Info {
   nombreEstudio: string; aLaVenta: boolean; importesEur: number[]; permiteImporteLibre: boolean;
@@ -124,6 +125,19 @@ export function ComprarRegalo({ slug }: { slug: string }) {
   const [tocados, setTocados] = useState<Partial<Record<Campo, boolean>>>({});
   const [vuelta, setVuelta] = useState<{ estado: 'comprobando' | 'pagado' | 'pendiente' | 'revisar'; para?: string | null } | null>(null);
   const libreRef = useRef<HTMLInputElement>(null);
+  // Se ha entrado desde la app (`?app=1`): misma compra, vestida como la app y con vuelta a ella.
+  // Se recuerda en la pestaña porque la vuelta de Stripe ya no trae el parámetro.
+  const [enApp, setEnApp] = useState(false);
+  useEffect(() => {
+    const clave = `tentare:regalo-app:${slug}`;
+    let app = new URLSearchParams(window.location.search).get('app') === '1';
+    try {
+      if (app) sessionStorage.setItem(clave, '1');
+      else app = new URLSearchParams(window.location.search).has('gracias') && sessionStorage.getItem(clave) === '1';
+    } catch { /* sin almacenamiento: la vuelta se ve como la web */ }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- depende de la URL, que solo existe en el navegador
+    setEnApp(app);
+  }, [slug]);
 
   const cargarInfo = useCallback(() => {
     setFallo(false);
@@ -211,13 +225,14 @@ export function ComprarRegalo({ slug }: { slug: string }) {
     finally { setEnviando(false); }
   }
 
+  const destinoVolver = enApp ? `/portal/${slug}/regalo` : `/reservar/${slug}`;
   const volver = (
-    <Link href={`/reservar/${slug}`} className="rg-volver">
+    <Link href={destinoVolver} className="rg-volver">
       <ArrowLeft size={16} aria-hidden /> Volver a {info?.nombreEstudio ?? 'reservas'}
     </Link>
   );
   const envoltorio = (hijos: React.ReactNode, vivo = false) => (
-    <main className="rg" aria-live={vivo ? 'polite' : undefined}><style>{CSS}</style>{hijos}</main>
+    <main className={enApp ? 'rg rg-app' : 'rg'} aria-live={vivo ? 'polite' : undefined}><style>{CSS}</style>{hijos}</main>
   );
 
   if (vuelta) {
@@ -292,8 +307,19 @@ export function ComprarRegalo({ slug }: { slug: string }) {
   });
 
   return envoltorio(<>
-    <div>{volver}</div>
+    {enApp ? (
+      <header className="rg-cab">
+        <Link href={destinoVolver} aria-label="Cerrar"><X size={20} aria-hidden /></Link>
+        <h1>Pago</h1>
+      </header>
+    ) : <div>{volver}</div>}
     <div className="rg-grid">
+      {enApp && (
+        <div className="rg-resumen">
+          <span aria-hidden><Gift size={20} /></span>
+          <div><b>Tarjeta regalo · {info.nombreEstudio}</b><small>Válida {meses} desde la compra</small></div>
+        </div>
+      )}
       <aside className="rg-aside">
         <h1 className="rg-h1">Regala una tarjeta de {info.nombreEstudio}</h1>
         <p className="rg-lead" style={{ marginBottom: 20 }}>
@@ -384,10 +410,17 @@ export function ComprarRegalo({ slug }: { slug: string }) {
         <div aria-hidden style={{ position: 'absolute', left: -9999, width: 1, height: 1, overflow: 'hidden' }}>
           <label>Web<input tabIndex={-1} autoComplete="off" value={trampa} onChange={e => setTrampa(e.target.value)} name={CAMPO_TRAMPA} /></label>
         </div>
+        {enApp && montoValido && (
+          <dl className="rg-desglose">
+            <div><dt>Tarjeta regalo × 1</dt><dd>{formatearEuros(importeFinal!)}</dd></div>
+            <div><dt>Total</dt><dd>{formatearEuros(importeFinal!)}</dd></div>
+          </dl>
+        )}
         {widget}
         {error && <p role="alert" className="rg-aviso"><AlertCircle size={18} aria-hidden />{error}</p>}
 
         <div className="rg-barra">
+          {enApp && <strong className="rg-total" aria-hidden>{montoValido ? formatearEuros(importeFinal!) : '— €'}</strong>}
           <button type="submit" className="rg-pagar" disabled={enviando} aria-busy={enviando}>
             {enviando
               ? <><Loader2 size={18} className="rg-giro" aria-hidden />Un momento…</>
