@@ -40,3 +40,32 @@ export function esMenorParaAlta(fechaNacimiento: unknown, hoy: Date | string): b
 export function altaBloqueadaPorMenor(p: PoliticaDatos, fechaNacimiento: unknown, hoy: Date | string): boolean {
   return p.bloquearMenores && esMenorParaAlta(fechaNacimiento, hoy);
 }
+
+/**
+ * Comprobación de EDAD DECLARADA (no verifica identidad ni pide documento). Dato mínimo: o bien una fecha de
+ * nacimiento válida, o bien la declaración «tengo 18 años o más» (un sí/no que no se guarda).
+ *  · fecha válida y < 18, o declaración explícita en contra → MENOR
+ *  · fecha válida ≥ 18, o `mayorDeEdad === true`           → OK
+ *  · sin fecha válida ni declaración                         → EDAD_NO_DECLARADA (solo si se exige declaración)
+ * Con `exigirDeclaracion` false (hoy: las pantallas aún no la envían) una fecha ausente o inválida SIGUE entrando:
+ * es un filtro parcial, no un bloqueo completo.
+ */
+export const DECLARACION_EDAD_EN_PANTALLAS = false;
+
+export type ResultadoEdadAlta = 'OK' | 'MENOR' | 'EDAD_NO_DECLARADA';
+
+export function comprobarEdadAlta(
+  p: PoliticaDatos,
+  d: { fechaNacimiento?: unknown; mayorDeEdad?: unknown },
+  hoy: Date | string,
+  exigirDeclaracion: boolean = DECLARACION_EDAD_EN_PANTALLAS,
+): ResultadoEdadAlta {
+  if (!p.bloquearMenores) return 'OK';
+  const edad = edadEnFecha(d.fechaNacimiento, hoy);
+  if (edad !== null) return edad < EDAD_MINIMA_ALTA ? 'MENOR' : 'OK';
+  if (d.mayorDeEdad === false) return 'MENOR';
+  if (d.mayorDeEdad === true) return 'OK';
+  return exigirDeclaracion ? 'EDAD_NO_DECLARADA' : 'OK';
+}
+
+export const MENSAJE_EDAD_NO_DECLARADA = 'Para darte de alta confirma que tienes 18 años o más.';

@@ -55,6 +55,11 @@ export async function POST(req: NextRequest) {
   if (!refMandato || refMandato.length > 35) return NextResponse.json({ error: 'La referencia del mandato tiene que tener entre 1 y 35 caracteres.' }, { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(fechaFirma)) return NextResponse.json({ error: 'Falta la fecha de firma.' }, { status: 400 });
 
+  // Solo si se aporta: omitirla NUNCA borra la que ya consta (ni al editar con el IBAN sin cambiar ni al cambiarlo).
+  const evidenciaAGuardar = evidenciaTipo && evidenciaReferencia
+    ? { evidencia_tipo: evidenciaTipo, evidencia_referencia: evidenciaReferencia, registrado_por: sesion.userId, registrado_en: new Date().toISOString() }
+    : {};
+
   try {
     const [{ data: socia, error: eSocia }, { data: vigente, error: eVigente }] = await Promise.all([
       admin.from('socios').select('id').eq('id', socioId).eq('studio_id', sesion.studioId).is('borrado_en', null).maybeSingle(),
@@ -65,7 +70,7 @@ export async function POST(req: NextRequest) {
 
     if (conservaIban) {
       if (!vigente) return NextResponse.json({ error: 'IBAN no válido.' }, { status: 400 });
-      const { data, error } = await admin.from('mandatos_sepa').update({ ref_mandato: refMandato, fecha_firma: fechaFirma })
+      const { data, error } = await admin.from('mandatos_sepa').update({ ref_mandato: refMandato, fecha_firma: fechaFirma, ...evidenciaAGuardar })
         .eq('id', vigente.id as string).eq('studio_id', sesion.studioId).select(COLUMNAS).single();
       if (error || !data) throw error ?? new Error('sin fila');
       return NextResponse.json({ mandato: data });
@@ -80,8 +85,7 @@ export async function POST(req: NextRequest) {
     const { data, error } = await admin.from('mandatos_sepa').upsert({
       id, studio_id: sesion.studioId, socio_id: socioId, iban: cifrado, iban_ultimos4: ultimos4(iban),
       ref_mandato: refMandato, fecha_firma: fechaFirma, estado: 'VIGENTE',
-      evidencia_tipo: evidenciaTipo, evidencia_referencia: evidenciaReferencia || null,
-      registrado_por: sesion.userId, registrado_en: new Date().toISOString(),
+      ...evidenciaAGuardar,
     }, { onConflict: 'id' }).select(COLUMNAS).single();
     if (error || !data) throw error ?? new Error('sin fila');
     return NextResponse.json({ mandato: data });

@@ -69,8 +69,6 @@ export async function GET(req: NextRequest) {
 
   const socioId = await socia(req, studioId);
   if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  // Opt-in del estudio (lib/politica-datos.ts): sin datos de salud nuevos.
-  if ((await leerPoliticaEstudio(studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
 
   try {
     const [activa, conSalud, nacimiento] = await Promise.all([
@@ -113,6 +111,8 @@ export async function POST(req: NextRequest) {
   if (!(await estaActiva(studioId))) {
     return NextResponse.json({ error: 'Este estudio no tiene la valoración activada' }, { status: 403 });
   }
+  // Opt-in del estudio (lib/politica-datos.ts): sin guardar ni consentir datos de salud. La lectura del historial sigue abierta (GET).
+  if ((await leerPoliticaEstudio(studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
 
   try {
     if (body.accion === 'consentir-salud') {

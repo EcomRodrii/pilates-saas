@@ -1,5 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
-import { altaBloqueadaPorMenor, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
@@ -215,6 +215,8 @@ export async function POST(req: NextRequest) {
     codigoPostal?: string | null;
     /** ISO `yyyy-mm-dd`. */
     fechaNacimiento?: string | null;
+    /** Declaración «tengo 18 años o más» (sí/no; no se guarda). Ver comprobarEdadAlta. */
+    mayorDeEdad?: boolean;
     // El client_secret del cobro que ESTA pantalla creó antes (volver atrás y
     // continuar). Si sigue pagable y es de esta persona, estudio y clase, se
     // cancela antes de crear el nuevo: un cobro por pantalla. Ver lib/billing/pago-anterior.ts.
@@ -260,8 +262,10 @@ export async function POST(req: NextRequest) {
   }
   // Opt-in del estudio (lib/politica-datos.ts): sin alta ni cobro si la fecha indica < 18. Antes de cobrar;
   // la BD lo repite con un trigger en `socios`. No es verificación de identidad: solo la fecha declarada.
-  if (altaBloqueadaPorMenor(await leerPoliticaEstudio(body.studioId), body.fechaNacimiento, new Date())) {
-    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' }, { status: 422 }));
+  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date());
+  if (edadAlta !== 'OK') {
+    return conCorsWidget(req, NextResponse.json(edadAlta === 'MENOR'
+      ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
   }
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de
   // idempotencia y en los parámetros del cobro y del Customer (5-oct-2026). La clave

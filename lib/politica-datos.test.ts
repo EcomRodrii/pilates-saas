@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { altaBloqueadaPorMenor, esMenorParaAlta, politicaDeFila, POLITICA_POR_DEFECTO, POLITICA_SI_FALLA_LA_LECTURA } from './politica-datos.ts';
+import { comprobarEdadAlta, altaBloqueadaPorMenor, esMenorParaAlta, politicaDeFila, POLITICA_POR_DEFECTO, POLITICA_SI_FALLA_LA_LECTURA } from './politica-datos.ts';
 
 const HOY = '2026-12-18';
 
@@ -40,9 +40,64 @@ test('guardas cableadas', () => {
   assert.match(leer('app/api/migracion/analizar/route.ts'), /\.iaDesactivada/);
   assert.match(leer('app/api/public/valoracion/route.ts'), /\.saludDesactivada/);
   assert.match(leer('app/api/socios/[id]/consentimiento-salud/route.ts'), /\.saludDesactivada/);
-  assert.match(leer('app/api/public/checkout-embebido/route.ts'), /altaBloqueadaPorMenor/);
+  assert.match(leer('app/api/public/checkout-embebido/route.ts'), /comprobarEdadAlta/);
   assert.match(leer('app/api/socios/import/route.ts'), /altaBloqueadaPorMenor/);
-  const mig = leer('supabase/migrations/20261218100000_politica_datos_estudio.sql');
+  const mig = leer('supabase/migrations/20261218120000_politica_datos_estudio.sql');
   assert.match(mig, /politica_bloquear_menores boolean not null default false/);
   assert.match(mig, /s\.politica_bloquear_menores/);
+});
+
+test('edad declarada: con el ajuste apagado nunca bloquea', () => {
+  assert.equal(comprobarEdadAlta(POLITICA_POR_DEFECTO, { fechaNacimiento: '2015-01-01' }, HOY, true), 'OK');
+});
+
+test('edad declarada: fecha o declaración; sin ninguna, depende de exigir la declaración (hoy no)', () => {
+  const p = politicaDeFila({ politica_bloquear_menores: true });
+  assert.equal(comprobarEdadAlta(p, { fechaNacimiento: '2015-01-01' }, HOY), 'MENOR');
+  assert.equal(comprobarEdadAlta(p, { fechaNacimiento: '1990-01-01' }, HOY), 'OK');
+  assert.equal(comprobarEdadAlta(p, { mayorDeEdad: true }, HOY), 'OK');
+  assert.equal(comprobarEdadAlta(p, { mayorDeEdad: false }, HOY), 'MENOR');
+  // Fecha inválida + declaración: manda la declaración. Sin nada:
+  assert.equal(comprobarEdadAlta(p, { fechaNacimiento: 'basura', mayorDeEdad: true }, HOY), 'OK');
+  assert.equal(comprobarEdadAlta(p, {}, HOY, true), 'EDAD_NO_DECLARADA');
+  assert.equal(comprobarEdadAlta(p, { fechaNacimiento: 'basura' }, HOY, true), 'EDAD_NO_DECLARADA');
+  assert.equal(comprobarEdadAlta(p, {}, HOY, false), 'OK'); // LIMITACIÓN: filtro parcial mientras las pantallas no envíen la declaración
+});
+
+test('checkout: el rechazo por edad ocurre ANTES de cualquier llamada a Stripe, plan o cobro', () => {
+  const f = leer('app/api/public/checkout-embebido/route.ts');
+  const POST = f.slice(f.indexOf('export async function POST'));
+  const edad = POST.indexOf('comprobarEdadAlta(');
+  assert.ok(edad > 0);
+  for (const marca of ['prepararPagoDeClase(', 'stripe.customers.create', 'stripe.paymentIntents.create', "from('planes_tarifa')", 'prep.tipo']) {
+    const i = POST.indexOf(marca);
+    assert.ok(i === -1 || edad < i, `${marca} aparece antes del rechazo por edad`);
+  }
+  const g = leer('app/api/stripe/checkout/route.ts');
+  const POSTg = g.slice(g.indexOf('export async function POST'));
+  const e2 = POSTg.indexOf('comprobarEdadAlta(');
+  assert.ok(e2 > 0 && e2 < POSTg.indexOf('stripe.checkout.sessions.create'));
+});
+
+test('salud: el guardado (POST) y no la lectura (GET) llevan la guardia', () => {
+  const f = leer('app/api/public/valoracion/route.ts');
+  const get = f.slice(f.indexOf('export async function GET'), f.indexOf('export async function POST'));
+  const post = f.slice(f.indexOf('export async function POST'));
+  assert.doesNotMatch(get, /saludDesactivada/);
+  assert.match(post, /saludDesactivada/);
+});
+
+test('mandato SEPA: omitir la evidencia no la borra y se conserva al editar sin cambiar el IBAN', () => {
+  const f = leer('app/api/cobros/mandatos-sepa/route.ts');
+  assert.match(f, /const evidenciaAGuardar = evidenciaTipo && evidenciaReferencia/);
+  assert.match(f, /fecha_firma: fechaFirma, \.\.\.evidenciaAGuardar/);
+  assert.equal(f.split('evidencia_tipo: evidenciaTipo,').length - 1, 1, 'solo dentro del objeto condicional');
+});
+
+test('migraciones: versión única, sin chocar con #3135, y DPA con doble factor y lectura de propietaria', () => {
+  const dpa = leer('supabase/migrations/20261218120200_dpa_versiones_y_aceptaciones.sql');
+  assert.match(dpa, /on public\.dpa_versiones as restrictive/);
+  assert.match(dpa, /on public\.dpa_aceptaciones as restrictive/);
+  assert.match(dpa, /current_rol\(\)\) = 'PROPIETARIO'/);
+  assert.doesNotMatch(dpa, /using \(true\)/);
 });

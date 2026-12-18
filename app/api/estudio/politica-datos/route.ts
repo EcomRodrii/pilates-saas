@@ -31,7 +31,15 @@ export async function PUT(req: NextRequest) {
   if ('error' in g) return g.error;
   const b = await req.json().catch(() => null) as Record<string, unknown> | null;
   const cambios: Record<string, boolean> = {};
-  if (typeof b?.bloquearMenores === 'boolean') cambios.politica_bloquear_menores = b.bloquearMenores;
+  if (typeof b?.bloquearMenores === 'boolean') {
+    // Al activarlo la propietaria acepta expresamente en qué consiste: una comprobación de edad DECLARADA
+    // (fecha de nacimiento o «tengo 18 años o más»), sin verificar identidad ni pedir documento, y que una
+    // fecha ausente o inválida solo se rechaza cuando las pantallas envían la declaración.
+    if (b.bloquearMenores === true && b.confirmaComprobacionEdad !== true) {
+      return NextResponse.json({ error: 'Confirma que entiendes que es una comprobación de edad declarada, no una verificación de identidad.', codigo: 'CONFIRMACION_EDAD' }, { status: 400 });
+    }
+    cambios.politica_bloquear_menores = b.bloquearMenores;
+  }
   if (typeof b?.saludDesactivada === 'boolean') cambios.politica_salud_desactivada = b.saludDesactivada;
   if (typeof b?.iaDesactivada === 'boolean') cambios.politica_ia_desactivada = b.iaDesactivada;
   if (Object.keys(cambios).length === 0) return NextResponse.json({ error: 'Nada que cambiar' }, { status: 400 });

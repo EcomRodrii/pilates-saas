@@ -47,6 +47,8 @@ import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -177,6 +179,7 @@ export async function POST(req: NextRequest) {
     codigoPostal?: string | null;
     /** ISO `yyyy-mm-dd`. */
     fechaNacimiento?: string | null;
+    mayorDeEdad?: boolean;
     /**
      * RECIBOS (6-oct-2026): `'incrustado'` = la app de la alumna paga el recibo SIN
      * salir (Checkout de Stripe incrustado). Solo para un recibo, solo la titular con
@@ -213,6 +216,11 @@ export async function POST(req: NextRequest) {
   // pos-bizum, terminal/cobrar y reembolsos, pero no esta ni
   // /api/public/checkout-embebido: un estudio con la suscripción a Tentare
   // caducada seguía cobrando a sus socias por enlace público y widget.
+  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date());
+  if (edadAlta !== 'OK') {
+    return NextResponse.json(edadAlta === 'MENOR'
+      ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
+  }
   const bloqueo = await bloqueoPorSuscripcion(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
