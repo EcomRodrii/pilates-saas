@@ -118,3 +118,38 @@ test('«Volver» en una ficha a la que se llegó directa va a la pantalla padre,
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}$`), { timeout: 30_000 });
 });
+
+test('«¿Qué tal la clase?»: «Ahora no» avisa al servidor y quita la tarjeta', async ({ page }) => {
+  await sembrarSociaCompleta(page, { reservada: false });
+  const cuerpos: unknown[] = [];
+  await page.route('**/api/public/valorar-clase**', async (r) => {
+    if (r.request().method() === 'POST') {
+      cuerpos.push(r.request().postDataJSON());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, descartada: true }) });
+    }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pendiente: { descartable: true, sesionId: 'ses-ficticia', fin: new Date(Date.now() - 3600_000).toISOString(), clase: 'Reformer', instructora: 'Ana' } }) });
+  });
+  await page.goto(INICIO);
+  const tarjeta = page.getByTestId('que-tal-la-clase');
+  await expect(tarjeta).toBeVisible({ timeout: 60_000 });
+  if (process.env.CAPTURAS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-antes.png` }); }
+  await tarjeta.getByRole('button', { name: 'Ahora no' }).click();
+  await expect(tarjeta).toHaveCount(0);
+  expect(cuerpos).toEqual([expect.objectContaining({ sesionId: 'ses-ficticia', accion: 'descartar' })]);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-despues.png` });
+});
+
+test('«¿Qué tal la clase?»: si el servidor no puede guardar un «Ahora no», no se ofrece ni se envía', async ({ page }) => {
+  await sembrarSociaCompleta(page, { reservada: false });
+  let posts = 0;
+  await page.route('**/api/public/valorar-clase**', async (r) => {
+    if (r.request().method() === 'POST') { posts++; return r.fulfill({ status: 503, contentType: 'application/json', body: '{}' }); }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pendiente: { descartable: false, sesionId: 'ses-ficticia', fin: new Date(Date.now() - 3600_000).toISOString(), clase: 'Reformer', instructora: 'Ana' } }) });
+  });
+  await page.goto(INICIO);
+  const tarjeta = page.getByTestId('que-tal-la-clase');
+  await expect(tarjeta).toBeVisible({ timeout: 60_000 });
+  await expect(tarjeta.getByRole('button', { name: /¡Increíble!/ })).toBeVisible();
+  await expect(tarjeta.getByRole('button', { name: 'Ahora no' })).toHaveCount(0);
+  expect(posts).toBe(0);
+});

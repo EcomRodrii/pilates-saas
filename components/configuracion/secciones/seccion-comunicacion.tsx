@@ -40,12 +40,21 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
   const { cajon, abrir, cerrar } = useCajonAbierto(CAJONES);
   const emailsValoracion = dataLoaded ? (studio?.pedirValoracionPorEmail ?? true) : null;
 
+  const appValoracion = dataLoaded ? (studio?.appPideValoracion ?? true) : null;
+
+  async function cambiarAppValoracion(activos: boolean): Promise<string | null> {
+    const resultado = await updateStudio({ appPideValoracion: activos });
+    if (!resultado.ok) return resultado.error;
+    showToast(activos ? 'Valoraciones en la app activadas' : 'Valoraciones en la app desactivadas');
+    return null;
+  }
+
   async function cambiarEmailsValoracion(activos: boolean): Promise<string | null> {
     const resultado = await updateStudio({ pedirValoracionPorEmail: activos });
     if (!resultado.ok) return resultado.error;
     showToast(activos
       ? 'Emails de valoración activados'
-      : 'Emails de valoración desactivados; los avisos dentro de la app siguen activos');
+      : 'Emails de valoración desactivados');
     return null;
   }
 
@@ -88,6 +97,7 @@ export function SeccionComunicacion({ showToast }: { showToast: (m: string) => v
 
       <GrupoFilas titulo="Reseñas">
         <FilaInterruptor id="pedir-valoraciones-email" icono={Mail} on={emailsValoracion} onCambiar={cambiarEmailsValoracion} />
+        <FilaInterruptor id="pedir-valoraciones-app" icono={Star} on={appValoracion} onCambiar={cambiarAppValoracion} />
         <FilaAjuste id="resenas-y-premio" icono={Star} valor={resenas.valor} onAbrir={abrir} />
       </GrupoFilas>
 
