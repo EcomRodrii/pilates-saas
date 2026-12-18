@@ -29,5 +29,10 @@ Este documento no monta ningún Stripe propio ni usa otra máquina: reutiliza el
 | Una sola renovación | un único recibo de febrero; sin doble renovación | CALCULO |
 | Capacidad | febrero sigue contando la plaza una sola vez (`tarifa_disponibilidad`) | CALCULO |
 
+## Notas de la ejecución del 18-dic (Cupos, `555b2a9a3`)
+- Con la fecha de la app adelantada, Stripe rechaza el `expires_at` de la retención de plaza (queda fuera de su ventana): el alta se hizo sin `max_altas_activas` y se repuso después. La retención se probó aparte en #3132.
+- Los crons se invocaron directamente contra `/api/inngest` en desarrollo, no por el programador de Inngest.
+- El verificador ya no usa `saldo_cuota_reparto` (lee el `now()` real de la base) y busca el recibo de renovación por orden, no por el vencimiento `2027-02-01` (vence el 31/01).
+
 ## Qué NO cubre
-Entrega real de avisos, panel real, ni la parte del tope explícito de plazas fijas (#3131). La columna de evidencia del verificador es la que manda: un recibo marcado COBRADO sin PaymentIntent **no** es un cobro probado.
+Lista de espera de mensualidad, capacidad compartida, baja con preaviso, entrega real de avisos, panel real, ni la parte del tope explícito de plazas fijas (#3131). La columna de evidencia del verificador es la que manda: un recibo marcado COBRADO sin PaymentIntent **no** es un cobro probado.
