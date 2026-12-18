@@ -132,7 +132,7 @@ test('«¿Qué tal la clase?»: «Ahora no» avisa al servidor y quita la tarjet
   await page.goto(INICIO);
   const tarjeta = page.getByTestId('que-tal-la-clase');
   await expect(tarjeta).toBeVisible({ timeout: 60_000 });
-  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-antes.png` });
+  if (process.env.CAPTURAS) { await page.waitForTimeout(1500); await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-antes.png` }); }
   await tarjeta.getByRole('button', { name: 'Ahora no' }).click();
   await expect(tarjeta).toHaveCount(0);
   expect(cuerpos).toEqual([expect.objectContaining({ sesionId: 'ses-ficticia', accion: 'descartar' })]);
