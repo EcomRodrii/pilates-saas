@@ -92,3 +92,14 @@ export function decidirEnvioCorreo(p: {
   if (p.solicitud.correoEnviado) return { enviar: false, motivo: 'ya-enviado' };
   return { enviar: true };
 }
+
+/**
+ * ¿El error es «falta el esquema» (la migración 20261218100000 aún no está aplicada)? El código puede publicarse
+ * antes que la migración (Vercel construye `main` sin esperarla): entonces las valoraciones funcionan como antes,
+ * sin la regla por combinación ni «Ahora no», y se activa solo en cuanto exista el esquema. Solo estos códigos:
+ * cualquier otro error sigue siendo un error.
+ */
+export function esquemaPendiente(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null | undefined)?.code;
+  return code === '42P01' || code === '42883' || code === 'PGRST205' || code === 'PGRST202';
+}

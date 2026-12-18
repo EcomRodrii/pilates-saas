@@ -9,7 +9,7 @@ import { guardarValoracion } from '@/lib/valoraciones/guardar';
 import { extrasDeValoracion } from '@/lib/valoraciones/premio-servidor';
 import { clasesParaValorar, VENTANA_VALORAR_MS } from '@/lib/valoraciones/pendiente';
 import { ajustesDeValoracion } from '@/lib/valoraciones/elegibilidad';
-import { descartarPeticion, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
+import { descartarPeticion, hayEsquemaSolicitudes, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 
 // Valorar una clase DESDE LA APP de la alumna (la otra puerta es el deep link
 // del email, `/api/public/valorar`, con token firmado).
@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   let puede = puedeValorarReserva(res?.estado);
   let motivo: string | null = puede.ok ? null : puede.motivo;
   // Una valoración por combinación (tipo de clase + profesional): si ya valoró OTRA clase igual, aquí no se ofrece.
-  if (puede.ok && !val) {
+  if (puede.ok && !val && await hayEsquemaSolicitudes(admin)) {
     const { data: ses } = await admin.from('sesiones').select('tipo_clase_id, instructor_id').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
     const previa = ses ? await solicitudDeCombinacion(admin, { studioId, socioId, tipoClaseId: (ses.tipo_clase_id as string | null) ?? null, instructorId: (ses.instructor_id as string | null) ?? null }) : null;
     if (previa?.estado === 'VALORADA') { puede = { ok: false, motivo: 'no-asistida' }; motivo = 'ya-valorada'; }
@@ -169,7 +169,15 @@ async function pendiente(req: NextRequest, studioId: string) {
     // Una sola vez cada combinación (tipo de clase + profesional): la primera que la pide la reclama en la base de
     // datos (el correo o la app, a la vez); aquí solo se enseña la que está PENDIENTE de ESTA clase.
     let elegida: { id: string; fin: string } | null = null;
-    for (const cand of candidatas) {
+    // Migración sin aplicar: como antes (la última asistida sin valorar) y sin «Ahora no».
+    const conEsquema = await hayEsquemaSolicitudes(admin);
+    if (!conEsquema) {
+      const { data: hechas, error: e3 } = await admin.from('valoraciones').select('sesion_id').eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', ids);
+      if (e3) throw e3;
+      const valoradas = new Set((hechas ?? []).map((v) => v.sesion_id as string));
+      elegida = candidatas.find((x) => !valoradas.has(x.id)) ?? null;
+    }
+    for (const cand of conEsquema ? candidatas : []) {
       const f = sesiones.find((x) => x.id === cand.id)!;
       const combinacion = { studioId, socioId, tipoClaseId: (f.tipo_clase_id as string | null) ?? null, instructorId: (f.instructor_id as string | null) ?? null };
       const previa = await solicitudDeCombinacion(admin, combinacion);

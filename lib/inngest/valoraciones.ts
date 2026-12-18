@@ -9,7 +9,7 @@ import { fetchAllRows } from '@/lib/supabase-data';
 import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
 import { ajustesConfirmados, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
-import { liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
+import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -162,8 +162,10 @@ export const procesarValoracionesEstudio = inngest.createFunction(
         // CREA la petición. Aquí solo reciben aviso y correo quienes la crea ESTE barrido (canal CORREO). Si la app ya
         // la creó (canal APP, la clienta abrió la app tras la clase) la distribuye la app y no se le escribe; si ya
         // está valorada o descartada, tampoco.
-        const lista: (typeof asistentes[number] & { solicitudId: string })[] = [];
-        for (const a of asistentes) {
+        // Migración sin aplicar: como antes (a todas las asistentes, sin reclamar combinación).
+        const conEsquema = await hayEsquemaSolicitudes(admin);
+        const lista: (typeof asistentes[number] & { solicitudId: string })[] = conEsquema ? [] : asistentes.map((a) => ({ ...a, solicitudId: '' }));
+        for (const a of conEsquema ? asistentes : []) {
           const combinacion = { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id };
           const r = await reclamarPeticion(admin, { ...combinacion, sesionId: c.id, estadoReserva: 'ASISTIDA', canal: 'CORREO' });
           if (r.ganada) lista.push({ ...a, solicitudId: r.solicitud.id });
@@ -210,8 +212,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           for (const a of pedida.lista) {
             if (!a.conCuenta) continue;
             // Revalida: si ya la valoró o la descartó desde que se creó la petición, no se le avisa.
-            const vigente = await solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id });
-            if (vigente?.estado !== 'PENDIENTE') continue;
+            const vigente = !a.solicitudId ? null : await solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id });
+            if (a.solicitudId && vigente?.estado !== 'PENDIENTE') continue;
             creadas += await emitirValorarClase(admin, { studioId, sesionId: c.id, socioId: a.socio_id, reservaId: a.reserva_id, instructora: datos.instructorNombre });
           }
           // A quien le va a llegar al móvil no se le manda además el correo (cuota de correo).
@@ -252,18 +254,21 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           const enviado = await step.run(`valorar-${c.id}-${a.socio_id}`, async () => {
             const admin = getSupabaseAdmin();
             if (!admin) throw new Error('Service role no configurada');
-            // Revalida AHORA (estado y ajustes de este momento) y reclama el envío una sola vez: tras valorar, descartar,
-            // apagar el correo o un reintento ya enviado, no se contacta a nadie.
-            const [vigente, ajustesAhora] = await Promise.all([
-              solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id }),
-              admin.from('studios').select('pedir_valoracion_por_email, app_pide_valoracion').eq('id', studioId).maybeSingle(),
-            ]);
-            const decision = decidirEnvioCorreo({
-              solicitud: vigente ? { estado: vigente.estado, canal: vigente.canal, correoEnviado: false } : null,
-              ajustes: ajustesConfirmados(ajustesAhora.data, ajustesAhora.error),
-            });
-            if (!decision.enviar) return false;
-            if (!(await reclamarEnvioCorreo(admin, a.solicitudId))) return false;
+            // `solicitudId` vacío = migración sin aplicar: se envía como antes. Con ella, se revalida AHORA.
+            if (a.solicitudId) {
+              // Revalida AHORA (estado y ajustes de este momento) y reclama el envío una sola vez: tras valorar, descartar,
+              // apagar el correo o un reintento ya enviado, no se contacta a nadie.
+              const [vigente, ajustesAhora] = await Promise.all([
+                solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id }),
+                admin.from('studios').select('pedir_valoracion_por_email, app_pide_valoracion').eq('id', studioId).maybeSingle(),
+              ]);
+              const decision = decidirEnvioCorreo({
+                solicitud: vigente ? { estado: vigente.estado, canal: vigente.canal, correoEnviado: false } : null,
+                ajustes: ajustesConfirmados(ajustesAhora.data, ajustesAhora.error),
+              });
+              if (!decision.enviar) return false;
+              if (!(await reclamarEnvioCorreo(admin, a.solicitudId))) return false;
+            }
             const token = firmarTokenValoracion(studioId, a.socio_id, c.id);
             const r = await enviarEmailPedirValoracion({
               to: a.email as string,
@@ -276,7 +281,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
               url: `${appUrl()}/valorar/${token}`,
             });
             if ('ok' in r && r.ok) return true;
-            if (!('skipped' in r && r.skipped)) await liberarEnvioCorreo(admin, a.solicitudId);
+            if (a.solicitudId && !('skipped' in r && r.skipped)) await liberarEnvioCorreo(admin, a.solicitudId);
             // `skipped` (Resend sin configurar) no se reintenta; un `error`
             // real sí, lanzando para que Inngest reintente solo este step.
             if ('skipped' in r && r.skipped) return false;

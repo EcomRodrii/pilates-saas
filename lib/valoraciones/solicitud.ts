@@ -1,6 +1,6 @@
 // Relativos (`.ts`) a propósito: así los carga también `supabase/tests/` con `node --test` contra Postgres real.
 import type { getSupabaseAdmin } from '../db/supabase-admin.ts';
-import { claveCombinacion, decidirPeticion, type Combinacion, type EstadoSolicitud, type MotivoNoPedir } from './elegibilidad.ts';
+import { claveCombinacion, decidirPeticion, esquemaPendiente, type Combinacion, type EstadoSolicitud, type MotivoNoPedir } from './elegibilidad.ts';
 
 const uid = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
@@ -18,6 +18,14 @@ export interface Solicitud {
 const COLUMNAS = 'id, estado, sesion_id, valoracion_id, canal';
 const aSolicitud = (f: { id: string; estado: string; sesion_id: string | null; valoracion_id: string | null; canal: string }): Solicitud => (
   { id: f.id, canal: f.canal === 'CORREO' ? 'CORREO' : 'APP', estado: f.estado as EstadoSolicitud, sesionId: f.sesion_id, valoracionId: f.valoracion_id });
+
+/** ¿Está aplicado el esquema de las peticiones? Un error que no sea «no existe» se propaga (no se adivina). */
+export async function hayEsquemaSolicitudes(admin: Admin): Promise<boolean> {
+  const { error } = await admin.from('valoraciones_solicitudes').select('id').limit(1);
+  if (!error) return true;
+  if (esquemaPendiente(error)) return false;
+  throw new Error(error.message);
+}
 
 /** La fila de esa combinación (la haya pedido el correo o la app), o `null`. */
 export async function solicitudDeCombinacion(admin: Admin, c: Combinacion): Promise<Solicitud | null> {

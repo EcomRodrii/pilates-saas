@@ -53,7 +53,7 @@ export async function enviarValoracion(
 }
 
 /** La clase que puede valorar AHORA en Inicio («¿Qué tal la clase?»). */
-export interface ValoracionPendiente { sesionId: string; fin: string; clase: string; instructora: string | null }
+export interface ValoracionPendiente { /** `false` si aún no se puede guardar un «Ahora no». */ descartable?: boolean; sesionId: string; fin: string; clase: string; instructora: string | null }
 
 /**
  * La pide al servidor (`?pendiente=1`) porque el catálogo de la app no trae las

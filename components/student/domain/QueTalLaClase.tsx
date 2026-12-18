@@ -140,10 +140,12 @@ function Tarjeta({ studioId, p }: { studioId: string; p: ValoracionPendiente }) 
               </button>
             ))}
           </div>
-          <button type="button" className="t-meta" onClick={() => void ahoraNo()} disabled={enviando}
-            style={{ alignSelf: 'center', padding: 0, border: 'none', background: 'none', fontWeight: 700, color: 'var(--muted-foreground)', cursor: 'pointer' }}>
-            Ahora no
-          </button>
+          {p.descartable !== false && (
+            <button type="button" className="t-meta" onClick={() => void ahoraNo()} disabled={enviando}
+              style={{ alignSelf: 'center', padding: 0, border: 'none', background: 'none', fontWeight: 700, color: 'var(--muted-foreground)', cursor: 'pointer' }}>
+              Ahora no
+            </button>
+          )}
         </>
       )}
 

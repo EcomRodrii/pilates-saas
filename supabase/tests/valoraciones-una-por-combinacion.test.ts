@@ -12,6 +12,7 @@
 // Solo datos ficticios en la BD local desechable de CI (`supabase start`). No envía correos ni toca producción.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import postgres from 'postgres';
 import {
   clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures,
@@ -138,5 +139,31 @@ test('una petición sin asistencia efectiva no se reclama', async () => {
     const r = await reclamarPeticion(as, { ...m.comb, sesionId: await m.sesion(), estadoReserva: 'CONFIRMADA', canal: 'CORREO' });
     assert.deepEqual(r, { ganada: false, motivo: 'no-asistio' });
     assert.equal(await solicitudDeCombinacion(as, m.comb), null);
+  } finally { await limpiarFixtures(admin, [m.f]); }
+});
+
+test('relleno del histórico: una VALORADA por combinación, con la valoración más antigua, sin tocar las valoraciones', async () => {
+  const m = await montar();
+  try {
+    // El SQL de verdad, leído de la migración (no una copia): el `insert … select distinct on` del final.
+    const migracion = readFileSync(new URL('../migrations/20261218100000_valoraciones_una_por_combinacion.sql', import.meta.url), 'utf8');
+    const relleno = migracion.match(/insert into public\.valoraciones_solicitudes \([^)]*\)\s*select distinct on[\s\S]*?on conflict do nothing;/)?.[0];
+    assert.ok(relleno, 'no encuentro el relleno en la migración');
+    // Histórico ficticio anterior a la migración: dos valoraciones de la misma combinación, sin petición registrada.
+    const [vieja, nueva] = [id('val'), id('val')];
+    const [s1, s2] = [await m.sesion(), await m.sesion()];
+    for (const [val, ses, fecha] of [[nueva, s2, '2026-03-01'], [vieja, s1, '2026-01-01']]) {
+      await sql`insert into public.valoraciones (id, studio_id, instructor_id, sesion_id, socio_id, puntuacion, comentario, creado_en)
+        values (${val}, ${m.f.studioId}, ${m.instructor}, ${ses}, ${m.socio}, 4, 'ficticio', ${fecha})`;
+    }
+    for (let vuelta = 0; vuelta < 2; vuelta++) await sql.unsafe(relleno); // idempotente
+    const filas = await sql`select estado, valoracion_id, sesion_id from public.valoraciones_solicitudes where studio_id = ${m.f.studioId}`;
+    assert.equal(filas.length, 1);
+    assert.deepEqual({ ...filas[0] }, { estado: 'VALORADA', valoracion_id: vieja, sesion_id: s1 });
+    assert.equal(await m.valoraciones(), 2, 'el histórico no se toca');
+    const tras = await reclamarPeticion(as, { ...m.comb, sesionId: await m.sesion(), estadoReserva: 'ASISTIDA', canal: 'CORREO' });
+    assert.deepEqual(tras, { ganada: false, motivo: 'ya-valorada' });
+    const [{ r }] = await m.registrar(sql, await m.sesion());
+    assert.equal((r as { resultado: string }).resultado, 'combinacion_ya_valorada');
   } finally { await limpiarFixtures(admin, [m.f]); }
 });

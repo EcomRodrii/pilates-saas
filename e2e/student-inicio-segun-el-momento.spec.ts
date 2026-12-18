@@ -118,3 +118,23 @@ test('«Volver» en una ficha a la que se llegó directa va a la pantalla padre,
   await page.getByRole('button', { name: 'Volver' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}$`), { timeout: 30_000 });
 });
+
+test('«¿Qué tal la clase?»: «Ahora no» avisa al servidor y quita la tarjeta', async ({ page }) => {
+  await sembrarSociaCompleta(page, { reservada: false });
+  const cuerpos: unknown[] = [];
+  await page.route('**/api/public/valorar-clase**', async (r) => {
+    if (r.request().method() === 'POST') {
+      cuerpos.push(r.request().postDataJSON());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, descartada: true }) });
+    }
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ pendiente: { sesionId: 'ses-ficticia', fin: new Date(Date.now() - 3600_000).toISOString(), clase: 'Reformer', instructora: 'Ana' } }) });
+  });
+  await page.goto(INICIO);
+  const tarjeta = page.getByTestId('que-tal-la-clase');
+  await expect(tarjeta).toBeVisible({ timeout: 60_000 });
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-antes.png` });
+  await tarjeta.getByRole('button', { name: 'Ahora no' }).click();
+  await expect(tarjeta).toHaveCount(0);
+  expect(cuerpos).toEqual([expect.objectContaining({ sesionId: 'ses-ficticia', accion: 'descartar' })]);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/ahora-no-despues.png` });
+});
