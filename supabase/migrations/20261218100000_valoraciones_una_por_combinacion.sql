@@ -16,6 +16,9 @@
 -- Estados: PENDIENTE (pedida, sin contestar), VALORADA (hay valoración), DESCARTADA (la
 -- clienta dijo «ahora no»: no se vuelve a pedir esa combinación).
 --
+-- Supresión (RGPD): CONSERVAR. Solo guarda ids, estado y fechas (ni nota ni comentario: eso vive en `valoraciones`,
+-- que ya anonimiza `anonimizar_socio`), así que no cambia esa función. Al borrar el estudio o la persona, cae en cascada.
+--
 -- Las valoraciones históricas NO se tocan (`valoraciones` queda igual: 37 combinaciones
 -- ya tienen más de una, por eso el UNIQUE vive aquí y no sobre `valoraciones`). Se
 -- respetan sembrando una fila VALORADA por combinación ya valorada, con su valoración

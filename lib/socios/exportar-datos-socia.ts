@@ -78,6 +78,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   // estudio no se lleva en un archivo quién denunció qué.
   denuncias: { seccion: 'otros' },
   valoraciones: { seccion: 'valoraciones' },
+  valoraciones_solicitudes: { seccion: 'valoraciones' },
   preferencias_socio: { seccion: 'preferencias' },
   favoritos_clase: { seccion: 'preferencias' },
   // Clases online: lo que vio y guardó, y a qué colecciones se la autorizó.
