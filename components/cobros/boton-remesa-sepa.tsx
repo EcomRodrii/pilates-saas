@@ -13,7 +13,7 @@ import { AlertTriangle, CheckCheck, Landmark, Loader2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import type { Recibo } from '@/lib/types';
 import { construirRemesa } from '@/lib/sepa-19-14';
-import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa } from '@/lib/supabase-data';
+import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa, dbRegistrarRemesa } from '@/lib/supabase-data';
 import { avisoPenalizacionesFueraDeRemesa, recibosParaRemesa } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
   DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
@@ -138,7 +138,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
         }),
         mandatosVigentes: ibanes,
         nombreSocio,
-        msgId: `TENTARE-${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getHours())}${String(hoy.getMinutes())}`,
+        msgId: `TENTARE-${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getHours())}${String(hoy.getMinutes())}-${Math.random().toString(36).slice(2, 6)}`,
         creDtTm: hoy.toISOString().slice(0, 19),
         fechaCobro,
       });
@@ -193,7 +193,11 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setAviso(`Fichero listo: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Súbelo a la web de tu banco.`, true);
+      // Constancia de la remesa (descargada, NO enviada): sin ella no se podría conciliar lo que conteste el banco.
+      const huella = await sha256Hex(r.xml);
+      const msgId = r.xml.match(/<MsgId>([^<]+)<\/MsgId>/)?.[1] ?? '';
+      const remesaId = await dbRegistrarRemesa({ reciboIds: r.ids, mensajeId: msgId, xmlSha256: huella, fechaCargo: r.fechaCargo });
+      setAviso(`Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».${remesaId ? '' : ' No se ha podido guardar la constancia de esta remesa: no se podrá conciliar con el fichero del banco.'}`, true);
     } catch {
       // Antes de marcar (lecturas o la previa del fichero): no se ha tocado nada.
       setAviso('No se pudo preparar la remesa. Inténtalo de nuevo.');
@@ -270,7 +274,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
             ))}
           </ul>
           <p className="text-[12.5px] text-muted-foreground">
-            Al generarlo, estos recibos pasan a «En el banco» y se descarga el fichero para subirlo a la web de tu banco.
+            Al generarlo, estos recibos pasan a «Fichero preparado» (no a «enviado») y se descarga el fichero para que lo subas tú a la web de tu banco.
             Antes se vuelve a comprobar cada uno: si alguno se ha cobrado mientras tanto, no va.
           </p>
         </>
@@ -294,6 +298,13 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       )}
     </Cuerpo>
   );
+}
+
+async function sha256Hex(texto: string): Promise<string | null> {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
 }
 
 function Cuerpo({ children, onCerrar, principal }: { children: React.ReactNode; onCerrar: () => void; principal?: React.ReactNode }) {

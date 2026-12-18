@@ -3228,6 +3228,37 @@ export async function dbIbanesParaRemesa(): Promise<{ socioId: string; iban: str
   return cuerpo.mandatos;
 }
 
+/** Deja constancia de una remesa preparada y descargada (no afirma que llegara al banco). Devuelve su id, o null si no se pudo. */
+export async function dbRegistrarRemesa(p: { reciboIds: string[]; mensajeId: string; xmlSha256: string | null; fechaCargo: string | null }): Promise<string | null> {
+  try {
+    const res = await fetch('/api/cobros/remesas', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify(p) });
+    const c = await res.json().catch(() => ({})) as { remesaId?: string };
+    return res.ok && c.remesaId ? c.remesaId : null;
+  } catch { return null; }
+}
+
+export type RemesaPanel = { id: string; mensaje_id: string; estado: string; n_recibos: number; total_centimos: number; fecha_cargo: string | null; creada_en: string };
+export type EventoRemesaPanel = { remesa_id: string; estado: string; origen: string; detalle: Record<string, unknown>; creado_en: string };
+export async function dbLeerRemesas(): Promise<{ remesas: RemesaPanel[]; eventos: EventoRemesaPanel[] }> {
+  const res = await fetch('/api/cobros/remesas', { headers: await staffAuthHeader(), cache: 'no-store' });
+  const c = await res.json().catch(() => ({})) as { remesas?: RemesaPanel[]; eventos?: EventoRemesaPanel[]; error?: string };
+  if (!res.ok || !c.remesas) throw new Error(c.error ?? 'No se han podido leer las remesas');
+  return { remesas: c.remesas, eventos: c.eventos ?? [] };
+}
+
+export async function dbRegistrarEnvioRemesa(remesaId: string, fechaEnvio: string, nota?: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/envio', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ remesaId, fechaEnvio, nota }) });
+  const c = await res.json().catch(() => ({})) as { error?: string };
+  return res.ok ? { ok: true } : { ok: false, error: c.error ?? 'No se ha podido registrar.' };
+}
+
+export type ResumenBancoPanel = { tipo: string; lineas: number; aplicadas: number; yaAplicadas: number; sinRecibo: number; noAplicables: number; noReconocidas: number; remesaEstado: string | null; detalle: { endToEndId: string | null; resultado: string; efecto: string }[] };
+export async function dbImportarFicheroBanco(contenido: string): Promise<{ ok: boolean; yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/importar-banco', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ contenido }) });
+  const c = await res.json().catch(() => ({})) as { yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string };
+  return res.ok ? { ok: true, yaImportado: c.yaImportado, resumen: c.resumen } : { ok: false, error: c.error ?? 'No se ha podido importar.' };
+}
+
 export async function dbInsertSesion(ses: Sesion): Promise<ResultadoEscritura> {
   const { error } = await supabase.from('sesiones').insert(sesionToDb(ses));
   return error ? falloEscritura('[dbInsertSesion]', error) : ESCRITURA_OK;

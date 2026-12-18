@@ -4980,6 +4980,65 @@ export interface RowDpaAceptaciones {
   email_verificado: boolean | null;
 }
 
+export interface RowRemesasSepa {
+  id: string;
+  studio_id: string;
+  mensaje_id: string;
+  estado: string;
+  n_recibos: number;
+  total_centimos: number;
+  fecha_cargo: string | null;
+  xml_sha256: string | null;
+  creada_en: string;
+  creada_por: string | null;
+}
+
+export interface RowRemesasSepaRecibos {
+  remesa_id: string;
+  recibo_id: string;
+  studio_id: string;
+  end_to_end_id: string;
+  importe_centimos: number;
+}
+
+export interface RowRemesasSepaEventos {
+  id: number;
+  remesa_id: string;
+  studio_id: string;
+  estado: string;
+  origen: string;
+  registrado_por: string | null;
+  fichero_sha256: string | null;
+  detalle: any;
+  creado_en: string;
+}
+
+export interface RowBancoImportaciones {
+  id: string;
+  studio_id: string;
+  tipo: string;
+  fichero_sha256: string;
+  n_lineas: number;
+  n_aplicadas: number;
+  importada_en: string;
+  importada_por: string | null;
+}
+
+export interface RowBancoLineas {
+  studio_id: string;
+  clave: string;
+  importacion_id: string;
+  tipo: string;
+  end_to_end_id: string | null;
+  recibo_id: string | null;
+  remesa_id: string | null;
+  resultado: string;
+  motivo: string | null;
+  importe_centimos: number | null;
+  fecha_banco: string | null;
+  creada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13753,6 +13812,124 @@ export type DpaAceptacionesUpdate = {
   email_verificado?: boolean | null | null;
 }
 
+export type RemesasSepaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  mensaje_id?: string | null;
+  estado?: string | null;
+  n_recibos?: number | null;
+  total_centimos?: number | null;
+  fecha_cargo?: string | null | null;
+  xml_sha256?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+}
+
+export type RemesasSepaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  mensaje_id?: string | null;
+  estado?: string | null;
+  n_recibos?: number | null;
+  total_centimos?: number | null;
+  fecha_cargo?: string | null | null;
+  xml_sha256?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+}
+
+export type RemesasSepaRecibosInsert = {
+  remesa_id?: string | null;
+  recibo_id?: string | null;
+  studio_id?: string | null;
+  end_to_end_id?: string | null;
+  importe_centimos?: number | null;
+}
+
+export type RemesasSepaRecibosUpdate = {
+  remesa_id?: string | null;
+  recibo_id?: string | null;
+  studio_id?: string | null;
+  end_to_end_id?: string | null;
+  importe_centimos?: number | null;
+}
+
+export type RemesasSepaEventosInsert = {
+  id?: number | null;
+  remesa_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  origen?: string | null;
+  registrado_por?: string | null | null;
+  fichero_sha256?: string | null | null;
+  detalle?: any | null;
+  creado_en?: string | null;
+}
+
+export type RemesasSepaEventosUpdate = {
+  id?: number | null;
+  remesa_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  origen?: string | null;
+  registrado_por?: string | null | null;
+  fichero_sha256?: string | null | null;
+  detalle?: any | null;
+  creado_en?: string | null;
+}
+
+export type BancoImportacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  fichero_sha256?: string | null;
+  n_lineas?: number | null;
+  n_aplicadas?: number | null;
+  importada_en?: string | null;
+  importada_por?: string | null | null;
+}
+
+export type BancoImportacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  fichero_sha256?: string | null;
+  n_lineas?: number | null;
+  n_aplicadas?: number | null;
+  importada_en?: string | null;
+  importada_por?: string | null | null;
+}
+
+export type BancoLineasInsert = {
+  studio_id?: string | null;
+  clave?: string | null;
+  importacion_id?: string | null;
+  tipo?: string | null;
+  end_to_end_id?: string | null | null;
+  recibo_id?: string | null | null;
+  remesa_id?: string | null | null;
+  resultado?: string | null;
+  motivo?: string | null | null;
+  importe_centimos?: number | null | null;
+  fecha_banco?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type BancoLineasUpdate = {
+  studio_id?: string | null;
+  clave?: string | null;
+  importacion_id?: string | null;
+  tipo?: string | null;
+  end_to_end_id?: string | null | null;
+  recibo_id?: string | null | null;
+  remesa_id?: string | null | null;
+  resultado?: string | null;
+  motivo?: string | null | null;
+  importe_centimos?: number | null | null;
+  fecha_banco?: string | null | null;
+  creada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15310,6 +15487,31 @@ export type Database = {
         Row: RowDpaAceptaciones;
         Insert: DpaAceptacionesInsert;
         Update: DpaAceptacionesUpdate;
+      };
+      remesas_sepa: {
+        Row: RowRemesasSepa;
+        Insert: RemesasSepaInsert;
+        Update: RemesasSepaUpdate;
+      };
+      remesas_sepa_recibos: {
+        Row: RowRemesasSepaRecibos;
+        Insert: RemesasSepaRecibosInsert;
+        Update: RemesasSepaRecibosUpdate;
+      };
+      remesas_sepa_eventos: {
+        Row: RowRemesasSepaEventos;
+        Insert: RemesasSepaEventosInsert;
+        Update: RemesasSepaEventosUpdate;
+      };
+      banco_importaciones: {
+        Row: RowBancoImportaciones;
+        Insert: BancoImportacionesInsert;
+        Update: BancoImportacionesUpdate;
+      };
+      banco_lineas: {
+        Row: RowBancoLineas;
+        Insert: BancoLineasInsert;
+        Update: BancoLineasUpdate;
       };
     };
   };
