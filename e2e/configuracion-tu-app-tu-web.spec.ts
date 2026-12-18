@@ -23,6 +23,8 @@ async function abrir(page: Page, ruta: string, miWeb: boolean) {
     filtrosClientas: false, importarPegando: false, invitarWhatsApp: false, horarioDesdeImagen: false,
     nivelesConRitmo: false, tarjetaClase: false, panelNuevo: true, pedirApp: true, miWebNueva: miWeb,
   }));
+  // Sin esta respuesta la ficha del buscador no se pinta en ningún sitio, y su ausencia en «Mi web» no probaría nada.
+  await page.route((u) => u.pathname === '/api/pagina-publica', (r) => json(r, { oculta: false, tieneClave: false }));
   await ir(page, ruta);
 }
 
