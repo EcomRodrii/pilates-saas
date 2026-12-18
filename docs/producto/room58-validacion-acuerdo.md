@@ -14,7 +14,7 @@ Fuentes: **[repo]** = consta en el código/documentos de este repositorio · **[
 
 ## 2. Firmante de cada estudio
 Registrado hoy en la aceptación [repo]: nombre y cargo declarados, id de usuario, identidad fiscal del estudio leída de su ficha (se rechaza si falta razón social, NIF o domicilio), correo de la cuenta y si estaba verificado, nivel de autenticación de la sesión (`aal1`/`aal2`), declaración de representación (texto exacto mostrado), huella de IP y navegador, fecha del servidor, huella SHA-256 de la versión.
-Pendiente: **exigir** segundo factor o documentación de poderes (hoy solo se registra el nivel, no se exige) [asesoría]; validar la redacción de la declaración, propuesta en `lib/dpa/reglas.ts` a partir del texto aportado [asesoría]; confirmación por correo y sello de tiempo cualificado (no hechos; el correo no se ha tocado en esta sesión) [Marcos].
+Hecho en el producto (ensayo técnico): aceptar el acuerdo **exige segundo factor (AAL2)** en `app/api/estudio/dpa/route.ts`; hay confirmación por correo idempotente, apagada por defecto, con proveedor simulado en pruebas, y reintento por la propietaria (`app/api/estudio/dpa/confirmacion/route.ts`). Pendiente [asesoría]: documentación de poderes; redacción de la declaración (propuesta en `lib/dpa/reglas.ts` a partir del texto aportado); texto del correo y si adjunta justificante; sello de tiempo cualificado (no implementado; la hora es del servidor) [Marcos]; activar el envío real (dominio y remitente verificados).
 
 ## 3. Proveedor por proveedor
 Lista de `lib/legal-info.ts` (`PROVEEDORES`) [repo]. En ningún caso consta en el repo el contrato/DPA firmado, ni la región verificada, ni la retención tras baja: eso lo aporta **[Marcos]** desde las cuentas de cada proveedor y lo valida **[asesoría]**.
@@ -42,7 +42,7 @@ Comportamiento actual (verificado por tests de contrato y en BD real local) [rep
 Decisiones [asesoría] + [Marcos]; la nota propone (sin validar, no son plazos del RGPD): conservar el acuerdo toda la relación + 6 años, exportación 30 días, copias 90 días, y mandatos SEPA según normativa/proveedor de pagos. Pide además un **archivo jurídico independiente** para poder eliminar el estudio y sus datos operativos conservando solo la evidencia (con bloqueo, art. 32 LOPDGDD). Hoy eso **no existe**: exigiría una tabla de archivo sin FK a `studios`, copiar la evidencia al darse de baja y definir quién accede. No se ha implementado porque depende de los plazos y de quién lo custodia.
 
 ## 5. Otras decisiones que la nota plantea y el producto no cubre
-- **SEPA y derecho de acceso**: incluir `mandatos_sepa_historial` en la exportación (hoy está excluida, pendiente de asesoría); aclarar quién es acreedor y quién custodia el mandato en Stripe Connect.
+- **SEPA y derecho de acceso**: `mandatos_sepa_historial` ya entra en la exportación del art. 15 (`lib/socios/exportar-datos-socia.ts`, con test); pendiente [asesoría]: aclarar quién es acreedor y quién custodia el mandato en Stripe Connect.
 - **Menores**: el producto solo bloquea por edad *declarada* de 18; la nota habla del umbral de 14 (art. 7 LOPDGDD) y de verificar la autorización parental cuando haya consentimiento. Decisión de producto y legal: no se ha cambiado.
 - **Datos de salud**: base jurídica, evaluación de impacto, DPD: [asesoría]; el control `saludDesactivada` ya existe.
 - **Responsable vs encargado**: facturación SaaS, marketing propio y comunidad/descubrimiento serían tratamientos propios de Tentare con su propia información de privacidad [asesoría].
