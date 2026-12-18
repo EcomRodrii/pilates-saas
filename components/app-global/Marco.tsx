@@ -10,12 +10,6 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
   /** Sin título, la pantalla pone su propia cabecera. */
   titulo?: string; ocultarTitulo?: boolean; activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta'; estado: 'cargando' | 'error' | 'listo'; reintentar: () => void; children?: React.ReactNode;
 }) {
-  const barra = [
-    { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
-    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Newspaper },
-    { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
-    { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
-  ];
   return (
     <main className={conFoto ? 'gl-confoto' : undefined} data-pantalla={activa} data-sub={volver ? '' : undefined}>
       {volver && titulo ? (
@@ -32,14 +26,27 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
         </div>
       )}
       {estado === 'listo' && children}
-      <nav className="gl-barra" aria-label="Principal">
-        {barra.map(({ id, href, nombre, Icono }) => (
-          <Link key={id} href={href} aria-current={id === activa ? 'page' : undefined}>
-            <Icono size={22} strokeWidth={1.6} aria-hidden />
-            <span>{nombre}</span>
-          </Link>
-        ))}
-      </nav>
+      <BarraGlobal activa={activa} />
     </main>
+  );
+}
+
+/** Las cuatro pestañas de la cuenta de Tentare. También en las pantallas de cuenta que viven en el portal del estudio. */
+export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' }) {
+  const barra = [
+    { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
+    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: Newspaper },
+    { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
+    { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
+  ];
+  return (
+    <nav className="gl-barra" aria-label="Principal">
+      {barra.map(({ id, href, nombre, Icono }) => (
+        <Link key={id} href={href} aria-current={id === activa ? 'page' : undefined}>
+          <Icono size={22} strokeWidth={1.6} aria-hidden />
+          <span>{nombre}</span>
+        </Link>
+      ))}
+    </nav>
   );
 }

@@ -40,9 +40,9 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     <>
     <header className="cabecera-estudio">
       <div className="cabecera-estudio__arriba">
-        {/* Volver a tus estudios: solo en la app, que es donde hay más de uno. */}
-        {nativa ? (
-          <Link href="/app?elegir=1" aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
+        {/* Volver a tus estudios: en la app y, con sesión, también en la web, que tiene su Inicio con todos. */}
+        {nativa || (autenticado && capaGlobalActiva()) ? (
+          <Link href={nativa ? '/app?elegir=1' : '/app/inicio'} aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
         ) : null}
         <Buscador />
         <button type="button" onClick={() => setInfo(true)} aria-haspopup="dialog" aria-label={'Más opciones' + (noLeidas ? `, ${noLeidas} avisos sin leer` : '')} className="tap tap--icono boton-redondo">

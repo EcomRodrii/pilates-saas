@@ -1,5 +1,6 @@
 'use client';
 
+import { BarraGlobal } from '@/components/app-global/Marco';
 import { useNoLeidas } from '@/lib/student/no-leidas';
 import { useEstudio } from '@/components/student/contexto';
 
@@ -201,6 +202,10 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
   const interior = nueva && !pestana && !sinCabecera;
   if (headerTransparente || sinCabecera || pestana) estiloPage.paddingTop = 0;
   if (sinNav) estiloPage.paddingBottom = 'var(--safe-bottom)';
+  // Las pantallas «de la cuenta» llevan las cuatro pestañas de Tentare, como la referencia.
+  const path = usePathname();
+  const href = usePortalHref();
+  const deCuenta = nueva && !pestana && ['/bonos', '/perfil/pago', '/amigas'].some((r) => href(r) === path);
   const contenido = (
     <div className="shell" data-revisita={revisita ? '' : undefined} data-sin-barra={nueva ? '' : undefined} data-pestana={pestana ? '' : undefined} data-interior={interior ? '' : undefined}>
       {pestana ? <CabeceraEstudio noLeidas={noLeidas || sinLeer} />
@@ -211,6 +216,7 @@ function ShellConGuardia({ children, noLeidas, badgeReservas, headerTransparente
           {children}
         </main>
       </PantallaConTransicion>
+      {deCuenta && <BarraGlobal activa="cuenta" />}
       {!sinNav && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo={modo} />}
       {/* Anfitrión de las hojas (`Sheet`). Existe por dos motivos a la vez, y
           hacen falta LOS DOS:
