@@ -1,4 +1,5 @@
 import { Inngest } from 'inngest';
+import { encryptionMiddleware } from '@inngest/middleware-encryption';
 
 // Auditoría CTO: los dispatchers cron (fan-out por estudio) mandaban TODOS los
 // eventos en una sola llamada a step.sendEvent. Con pocos estudios no se nota,
@@ -28,7 +29,29 @@ export async function enviarFanOutEnLotes<T>(
 // en local/dev, sin ellas, arranca en modo dev contra el Dev Server de Inngest.
 //
 // Se importa ANTES que nada en el route de serve (ver la nota de OTel del SDK).
-export const inngest = new Inngest({ id: 'pilates-saas' });
+//
+// Cifrado de extremo a extremo (RGPD): los pasos (`step.run`) devuelven filas de
+// clientas y Inngest las guarda como estado de la ejecución. Con
+// INNGEST_ENCRYPTION_KEY definida, el resultado de cada paso y la salida de la
+// función se cifran en nuestro servidor antes de salir hacia Inngest (que solo
+// guarda texto cifrado) y se descifran al volver. Sin clave, el middleware no
+// se registra y todo sigue como antes: se activa poniendo la variable en Vercel.
+// Los datos en curso sin cifrar se leen igual (el middleware deja pasar lo que
+// no lleva marcador). Rotación: INNGEST_ENCRYPTION_KEY_ANTERIOR como respaldo
+// de descifrado hasta que terminen las ejecuciones antiguas.
+export function middlewareCifradoInngest(env: NodeJS.ProcessEnv = process.env) {
+  const key = env.INNGEST_ENCRYPTION_KEY?.trim();
+  if (!key) return [];
+  const anterior = env.INNGEST_ENCRYPTION_KEY_ANTERIOR?.trim();
+  return [
+    encryptionMiddleware({
+      key,
+      ...(anterior ? { fallbackDecryptionKeys: [anterior] } : {}),
+    }),
+  ];
+}
+
+export const inngest = new Inngest({ id: 'pilates-saas', middleware: middlewareCifradoInngest() });
 
 // Nombres de eventos, centralizados para no escribir strings sueltos.
 export const EVENTS = {
