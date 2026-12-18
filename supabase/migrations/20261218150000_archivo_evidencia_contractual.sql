@@ -56,7 +56,10 @@ create index if not exists idx_archivo_evidencia_studio on public.archivo_eviden
 alter table public.archivo_evidencia_contractual enable row level security;
 revoke all on table public.archivo_evidencia_contractual from public, anon, authenticated;
 grant all on table public.archivo_evidencia_contractual to service_role;
--- Sin ninguna política: ni la propietaria ni nadie con sesión de usuario lee ni escribe aquí.
+-- Sin ninguna política permisiva: ni la propietaria ni nadie con sesión de usuario lee ni escribe aquí.
+-- La restrictiva exige_doble_factor va igual que en el resto de tablas (invariante del repo): defensa en profundidad.
+create policy exige_doble_factor on public.archivo_evidencia_contractual as restrictive for all to authenticated
+  using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 
 comment on table public.archivo_evidencia_contractual is
   'Copia mínima de la evidencia contractual de estudios cerrados, sin FK a studios. Solo service_role. retener_hasta NULL = sin plazo aprobado (no se purga). Ver cabecera de 20261218150000.';
