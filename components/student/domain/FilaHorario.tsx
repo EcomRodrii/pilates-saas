@@ -51,6 +51,7 @@ export function FilaHorario({ clase, instructora, estado, temporal, delay = 0, e
           : atajoFicha === 'reservar' ? 'Reservar clase' : atajoFicha === 'espera' ? 'Apuntarme a la lista de espera' : 'Ver clase'}
         destinoBoton={atajoFicha ? href(`/reservar/${clase.id}?reservar=1`) : undefined}
         detalle={usaRecuperacion ? 'Usa tu recuperación' : undefined}
+        finalizada={temporal === 'terminada' && !suya}
       />
     );
   }

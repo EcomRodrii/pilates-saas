@@ -14,10 +14,9 @@ import { esAppNativa } from '@/lib/nativo/puente';
 // datos» (decisión del fundador, 4-oct: es ahí donde se busca), en la web y en la
 // app. Borra la CUENTA al momento; no es la solicitud al estudio de que borre sus
 // datos, que está en la misma pantalla, justo encima.
-// El texto dice lo que pasa de verdad: los estudios se quedan con su ficha y con
-// lo que la ley les obliga a guardar.
-export function BorrarCuenta({ slug, nombreEstudio, hrefLogin }: {
-  slug: string; nombreEstudio: string; hrefLogin: string;
+// El texto es corto a propósito (decisión del fundador, 18-dic).
+export function BorrarCuenta({ slug, hrefLogin }: {
+  slug: string; hrefLogin: string;
 }) {
   const { online } = useOnline();
   const { olvidarCuentaBorrada } = useAuthStudent(slug);
@@ -95,21 +94,7 @@ export function BorrarCuenta({ slug, nombreEstudio, hrefLogin }: {
         {/* Solo abierta: la hoja cerrada sigue en el DOM (fuera de pantalla). */}
         {abierta && !borrada && (
           <>
-            <div style={{ marginTop: 4 }}>
-              <p style={p}>Se borra al momento y ya no podrás entrar con ella en ningún estudio.</p>
-              <p style={p}>
-                {nombreEstudio}, y cualquier otro estudio en el que estés, conserva tu ficha y lo que la ley le obliga a
-                guardar, como facturas y pagos.
-              </p>
-              <p style={p}>
-                Tus mensajes y tus comentarios del tablón se quedan en el estudio con tu nombre, y quien hayas bloqueado
-                sigue bloqueada. Tus «me gusta» se borran.
-              </p>
-              <p style={p}>
-                Si quieres que un estudio borre también tus datos, pídeselo con «Solicitar la eliminación de mis datos»,
-                justo encima.
-              </p>
-            </div>
+            <p style={p}>Ya no podrás entrar con ella en ningún estudio. No se puede deshacer.</p>
             <div style={{ marginTop: 14 }}>
               <Input
                 label={`Escribe ${PALABRA_BORRAR_CUENTA} para confirmar`}

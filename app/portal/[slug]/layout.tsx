@@ -22,6 +22,7 @@ import { DEFAULT_THEME } from '@/lib/theme-schema';
 import { MarcaCapaNueva } from '@/components/student/shell/MarcaCapaNueva';
 import './student.css';
 import './student-nuevo.css';
+import { TransicionApp } from '@/components/app-global/TransicionApp';
 
 // Raíz de la Student PWA. Server Component a propósito.
 //
@@ -202,7 +203,7 @@ export default async function StudentLayout({
       {/* El toast vive aquí y no en cada pantalla: es un aviso global y así
           sobrevive a las navegaciones dentro del portal. */}
       <StudentProvider estudio={{ ...estudio, appTienda }}>
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider><TransicionApp>{children}</TransicionApp></ToastProvider>
       </StudentProvider>
     </div>
   );

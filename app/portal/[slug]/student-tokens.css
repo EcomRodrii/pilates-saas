@@ -279,3 +279,113 @@
 .student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-top: 16px; padding-bottom: 6px; }
 .student-app[data-capa='nueva'] .cabecera-estudio__acciones { padding-bottom: 5px; }
 .student-app[data-capa='nueva'] .pestanas-estudio a { gap: 1px; padding: 7px 3px 5px; min-height: 44px; line-height: 1.2; justify-content: flex-start; }
+
+/* Medidas del vídeo de referencia (17-dic-2026), tomadas a 402×874 pt con las zonas seguras del iPhone 16 Pro (59 / 34 pt):
+   buscador 6,5 pt más abajo, secciones 4,5 pt más altas, logo de 59 pt y nombre en 16,5 / 500. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba { padding-top: 14.5px; }
+.student-app[data-capa='nueva'] .cabecera-estudio__quien > :first-child { width: 59px !important; height: 59px !important; max-width: 59px !important; }
+.student-app[data-capa='nueva'] .cabecera-estudio__nombre { font-size: calc(16.5px * var(--escala-texto, 1)); font-weight: 500; }
+.student-app[data-capa='nueva'] .pestanas-estudio a { gap: 2.5px; padding: 8.5px 3px 6.5px; min-height: 48.5px; color: #2b2a31; font-size: calc(11px * var(--escala-texto, 1)); }
+.student-app[data-capa='nueva'] .pestanas-estudio a[aria-current='page'] { color: var(--accent); }
+.student-app[data-capa='nueva'] .cabecera-estudio__texto { padding-bottom: 8px; }
+/* Hoja de reserva a pantalla completa: el relleno inferior de la zona segura se sumaba a los 100dvh y la hoja subía 34 pt
+   (con la cabecera bajo la barra de estado del iPhone). El relleno pasa al contenido, y la cabecera baja como la del estudio. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) { padding-bottom: 0 !important; }
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child { box-sizing: border-box; padding-top: calc(var(--safe-top) + 14.5px) !important; padding-bottom: var(--safe-bottom, 0px) !important; }
+/* Tienda como la referencia: cada familia en «Todo» es una fila deslizable con la siguiente tarjeta asomando, y «Ver todo». */
+.student-app[data-capa='nueva'] .cabeza-familia { display: flex; align-items: baseline; justify-content: space-between; }
+.student-app[data-capa='nueva'] .cabeza-familia button { border: 0; background: none; padding: 0; font: inherit; font-size: 15px; color: var(--accent); cursor: pointer; }
+.student-app[data-capa='nueva'] .carrusel-tienda { flex-direction: row !important; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 0 16px; scrollbar-width: none; }
+.student-app[data-capa='nueva'] .carrusel-tienda > * { flex: 0 0 calc(100% - 28px); scroll-snap-align: start; }
+.student-app[data-capa='nueva'] .tarjeta-bono h3 { font-size: 16.5px; font-weight: 500; }
+.student-app[data-capa='nueva'] .tarjeta-bono__datos { margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+
+/* Horario (referencia Momence): la tira de días son 7 columnas iguales de ancho/7 (57 pt en 402) y la barra inferior
+   lleva la fecha elegida encima del número de clases, con «Filtrar» a la derecha. */
+.student-app[data-capa='nueva'] .day.day--semana { width: calc(100vw / 7); min-width: calc(100vw / 7); }
+.student-app[data-capa='nueva'] [role='tablist'][aria-label='Día'] { gap: 0 !important; }
+.student-app .pie-horario { flex-direction: column; gap: 1px; padding-top: 6px; }
+.student-app .pie-horario__fecha { font-weight: 500; font-size: 14px; }
+.student-app .pie-horario__n { font-size: 12px; color: var(--muted-foreground); }
+.student-app .pie-horario__filtrar { top: 50%; transform: translateY(-50%); margin-top: -6px; }
+
+/* Tienda: las pestañas de familia van pegadas a la barra de pestañas, como en la referencia (14 pt menos). */
+.student-app[data-capa='nueva'] .chips-tienda { margin-top: -14px; }
+
+/* Clase ya pasada (referencia): botón gris «Finalizada» a todo el ancho; el chip «Terminada» queda solo para lectores. */
+.student-app .tarjeta-clase a.boton-suave.boton-suave--finalizada { background: #ececef; color: #a1a1aa; font-weight: 500; }
+.student-app .tarjeta-clase[data-finalizada] .badge { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.student-app .tarjeta-clase { position: relative; }
+
+/* Hoja de reserva como en la referencia: fondo gris y cada apartado en su tarjeta blanca con sombra suave. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros):not(.buscador-pantalla__cab)) { background: var(--background) !important; margin: 0 !important; }
+.student-app[data-capa='nueva'] [role='dialog'] .bloque-reserva { box-shadow: 0 1px 8px rgba(20,16,50,.08); }
+/* La barra de total ya lleva su zona segura: el relleno del carril la dejaba 34 pt arriba, con contenido asomando. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child:has(.barra-total) { padding-bottom: 0 !important; }
+
+/* Barra de la cuenta en las pantallas del portal que se abren desde «Cuenta». */
+.student-app .gl-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: flex-start; min-height: var(--h-tabbar, 83px); box-sizing: border-box; background: #fff; border-top: 1px solid var(--border); padding: 6px 0 max(env(safe-area-inset-bottom), 10px); }
+.student-app .gl-barra a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; font-size: 10px; font-weight: 500; color: #52525b; text-decoration: none; }
+.student-app .gl-barra a[aria-current='page'] { color: var(--accent); }
+.student-app .gl-barra a span { white-space: nowrap; }
+.student-app .shell:has(> .gl-barra) main.page { padding-bottom: calc(var(--h-tabbar, 83px) + 16px); }
+
+/* «Hoy» a la izquierda del pie, como la referencia, cuando se está mirando otro día. */
+.student-app .pie-horario__hoy { position: absolute; left: 16px; top: 10px; min-height: 36px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent-soft-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+
+/* Buscador de la cabecera (botón) y su pantalla. */
+.student-app button.buscador-estudio { cursor: pointer; font: inherit; text-align: left; color: var(--muted-foreground); }
+.student-app button.buscador-estudio span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student-app .buscador-pantalla__cab { display: flex; gap: 10px; }
+.student-app .buscador-pantalla__nota { text-align: center; color: var(--muted-foreground); font-size: 14px; margin: 24px 12px; }
+.student-app .buscador-pantalla__lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.student-app .buscador-pantalla__lista li { padding: 14px; flex-shrink: 0; }
+.student-app .buscador-pantalla__arriba { display: flex; gap: 12px; }
+.student-app .buscador-pantalla__arriba span { display: flex; flex-direction: column; gap: 2px; }
+.student-app .buscador-pantalla__horas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.student-app .buscador-pantalla__horas a { min-height: 36px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; background: var(--background); color: var(--foreground); font-size: 13px; text-decoration: none; }
+/* Ficha de bono o cuota. */
+.student-app .tarjeta-bono__ficha { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; min-height: 28px; }
+.student-app .ficha-bono { display: flex; flex-direction: column; gap: 8px; }
+.student-app .ficha-bono h2 { margin: 0; font-size: 20px; }
+.student-app .ficha-bono h3 { margin: 16px 0 0; font-size: 16px; }
+.student-app .ficha-bono p { margin: 0; font-size: 14px; }
+.student-app .ficha-bono__familia { text-transform: uppercase; letter-spacing: .04em; font-size: 11px !important; color: var(--muted-foreground); }
+.student-app .ficha-bono__estudio { padding: 14px; border-radius: 10px; background: var(--card); }
+.student-app[data-capa='nueva'] [role='dialog'] .ficha-bono__comprar { margin-top: auto !important; flex-shrink: 0; }
+/* QR junto a «Mensaje» y su tarjeta. */
+.student-app .cabecera-estudio__qr { min-width: 44px; justify-content: center; }
+.student-app .cabecera-estudio__acciones { display: flex; gap: 8px; }
+.student-app .qr-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 8px 0 16px; }
+.student-app .qr-tarjeta__quien { display: flex; flex-direction: column; align-items: center; margin: 0; }
+.student-app .qr-tarjeta__quien small { color: var(--muted-foreground); }
+.student-app .info-estudio__cifras { display: flex; justify-content: center; gap: 16px; margin: 0 0 8px; color: var(--muted-foreground); font-size: 13px; }
+.student-app .info-estudio > :first-child { align-self: center; }
+
+/* Cristal de las hojas flotantes (filtros, «i», QR, listas), como la referencia: separadas del borde, muy redondeadas y
+   dejando ver lo de detrás. La reserva y la ficha de bono son pantallas enteras y no lo llevan. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja--filtros), .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio), .student-app[data-capa='nueva'] [role='dialog']:has(.qr-tarjeta) {
+  left: 8px !important; right: 8px !important; margin: 0 auto 8px !important; border-radius: 36px !important;
+  background: rgba(246,246,248,.72) !important; border: 1px solid rgba(255,255,255,.85) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 10px 40px rgba(20,16,50,.18) !important;
+}
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio .fila-toque { background: #fff; padding: 0 14px; border-radius: 12px; }
+@media (prefers-reduced-transparency: reduce) {
+  .student-app[data-capa='nueva'] [role='dialog']:is(:has(.cabecera-hoja--filtros), :has(.info-estudio), :has(.qr-tarjeta)) { background: #f6f6f8 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* Hoja de la «i» como la referencia. */
+.student-app[data-capa='nueva'] .info-estudio { gap: 12px; padding: 4px 0 8px; }
+.student-app .info-estudio > .info-estudio__quien { align-self: stretch; display: flex; align-items: center; gap: 16px; padding: 4px 6px; }
+.student-app[data-capa='nueva'] .info-estudio__quien .info-estudio__nombre { margin: 0 0 4px; text-align: left; }
+.student-app .info-estudio__quien .cabecera-estudio__seguidores { text-align: left; margin: 0; }
+.student-app .info-estudio__quien .info-estudio__cifras { flex-direction: column; justify-content: flex-start; gap: 3px; margin: 0; }
+.student-app .info-estudio__cifras span { display: flex; align-items: center; gap: 8px; }
+.student-app .info-estudio__lista { display: flex; flex-direction: column; border-radius: 14px; background: #fff; overflow: hidden; }
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio__lista .fila-toque { border-radius: 0; background: none; min-height: 52px; }
+.student-app .info-estudio__lista .fila-toque + .fila-toque { border-top: 1px solid var(--border); }
+/* Pie de Clases como la referencia: hoja blanca de esquinas redondeadas, con «Hoy» y «Filtrar» a su altura. */
+.student-app[data-capa='nueva'] .pie-horario { border: 0; border-radius: 22px 22px 0 0; min-height: 60px; box-shadow: 0 -4px 20px rgba(20,16,50,.08); }
+.student-app[data-capa='nueva'] .pie-horario__filtrar { top: 12px; transform: none; margin-top: 0; }
+.student-app[data-capa='nueva'] .pie-horario__hoy { top: 12px; }

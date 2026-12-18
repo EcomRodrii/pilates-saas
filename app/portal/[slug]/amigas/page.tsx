@@ -11,7 +11,7 @@ import { useToast } from '@/components/student/ui/Toast';
 import { Button } from '@/components/student/ui/Button';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { ConfirmationDialog } from '@/components/student/ui/ConfirmationDialog';
-import { ErrorState, ListSkeleton } from '@/components/student/ui/States';
+import { EmptyState, ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { Icono } from '@/components/student/ui/Icono';
 import { FilaPersona } from '@/components/student/domain/FilaPersona';
 import { useCompartir } from '@/lib/student/use-compartir';
@@ -90,7 +90,7 @@ function Amigas() {
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
         {estado === 'offline' && <ErrorState cuerpo="Necesitas conexión para ver a tus amigas." onRetry={reintentar} />}
 
-        {data && !data.activo && <p className="t-meta">{estudio.nombre} no tiene activadas las amigas.</p>}
+        {data && !data.activo && <EmptyState ilustracion="charla" titulo={`${estudio.nombre} no tiene activadas las amigas.`} />}
 
         {data?.activo && (
           <>

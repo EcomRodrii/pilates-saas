@@ -129,7 +129,12 @@ export function ComprarRegalo({ slug }: { slug: string }) {
     setFallo(false);
     fetch(`/api/public/regalo/info?slug=${encodeURIComponent(slug)}`)
       .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((j: Info) => { setInfo(j); setImporte(j.importesEur[1] ?? j.importesEur[0] ?? null); })
+      .then((j: Info) => {
+        setInfo(j);
+        // `?importe=` solo PRESELECCIONA (la lista de importes de la app); lo valida y fija el servidor al cobrar.
+        const pedido = Number(new URLSearchParams(window.location.search).get('importe'));
+        setImporte(j.importesEur.includes(pedido) ? pedido : (j.importesEur[1] ?? j.importesEur[0] ?? null));
+      })
       .catch(() => setFallo(true));
   }, [slug]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- carga inicial de datos del servidor; el estado se actualiza al llegar la respuesta
