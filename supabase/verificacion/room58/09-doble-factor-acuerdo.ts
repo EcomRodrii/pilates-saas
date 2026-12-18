@@ -87,5 +87,16 @@ ok(r3b.json?.confirmacion === 'PENDIENTE' && c3.length === 1 && c3[0]?.estado ==
 const g3c = await api(tokenAal2, 'GET', '/api/estudio/dpa');
 ok((g3c.json?.confirmacion as { estado?: string } | null)?.estado === 'PENDIENTE', 'la pantalla (GET) recibe el estado PENDIENTE', JSON.stringify(g3c.json?.confirmacion));
 
+console.log('\n## Reintento de la confirmación: solo propietaria con aal2 del mismo estudio; apagado no llama a nadie; queda auditado');
+const q1 = await api(s1.token, 'POST', '/api/estudio/dpa/confirmacion');
+const q2 = await api('', 'POST', '/api/estudio/dpa/confirmacion');
+const q3 = await api(s3b.token, 'POST', '/api/estudio/dpa/confirmacion');
+ok(q1.status === 403 && q1.json?.codigo === 'SEGUNDO_FACTOR_REQUERIDO' && q2.status === 401 && q3.status === 401, 'aal1 sin factor → 403, sin sesión → 401, con factor y token aal1 → 401', `${q1.status}/${q2.status}/${q3.status}`);
+const q4 = await api(tokenAal2, 'POST', '/api/estudio/dpa/confirmacion');
+const c4 = (await admin.from('dpa_confirmaciones').select('estado, intentos').eq('studio_id', p3.id)).data ?? [];
+ok(q4.status === 200 && q4.json?.confirmacion === 'PENDIENTE' && q4.json?.enviado === false && c4.length === 1 && c4[0]?.intentos === 0 && (await aceptaciones(p3.id)).length === 1, 'aal2 de la propietaria: 200, sigue PENDIENTE (envío apagado), sin intentos y sin segunda aceptación', `${q4.status} ${JSON.stringify(q4.json)} ${JSON.stringify(c4)}`);
+const au = (await admin.from('auditoria_estudio').select('id').eq('studio_id', p3.id).eq('tabla', 'dpa_confirmaciones')).data ?? [];
+ok(au.length === 0, 'sin cambio de estado no se anota nada (el envío está apagado); el cambio real lo prueba el ensayo de BD', `${au.length}`);
+
 console.log(fallos === 0 ? '\nTODO OK' : `\n${fallos} FALLO(S)`);
 process.exit(fallos === 0 ? 0 : 1);

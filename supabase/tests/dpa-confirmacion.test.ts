@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { clienteAdminLocal, crearStudioConPropietaria, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
-import { confirmarAceptacion, MS_RESERVA_ABANDONADA } from '../../lib/dpa/confirmacion-servidor.ts';
+import { confirmarAceptacion, reintentarConfirmacion, MS_RESERVA_ABANDONADA } from '../../lib/dpa/confirmacion-servidor.ts';
 import { proveedorSimulado } from '../../lib/dpa/confirmacion.ts';
 
 const admin = clienteAdminLocal();
@@ -115,4 +115,46 @@ test('la tabla es solo del servidor: la propietaria no la lee ni la escribe', as
   const esc = await f.comoPropietaria.from('dpa_confirmaciones').update({ estado: 'ENVIADA' }).eq('aceptacion_id', id).select();
   assert.ok(esc.error || (esc.data ?? []).length === 0);
   assert.equal((await fila(id))?.estado, 'PENDIENTE');
+});
+
+test('reintento por la persona autorizada: aceptación guardada → fallo simulado → reintento → UN envío, sin crear otra aceptación', async () => {
+  const { f, id } = await aceptacion();
+  const prov = proveedorSimulado({ fallarLasPrimeras: 1 });
+  const p = { studioId: f.studioId, activa: true, proveedor: prov, urlPanel: URL_PANEL };
+  await confirmarAceptacion(admin, { aceptacionId: id, activa: true, proveedor: prov, urlPanel: URL_PANEL }); // el envío del POST falla
+  assert.equal((await fila(id))?.estado, 'FALLIDA');
+  const r = await reintentarConfirmacion(admin, p);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  assert.deepEqual([r.aceptacionId, r.antes.estado, r.despues.estado, r.despues.enviado], [id, 'FALLIDA', 'ENVIADA', true]);
+  assert.deepEqual([r.antes.intentos, r.despues.intentos], [1, 2]);
+  for (let i = 0; i < 3; i++) { const o = await reintentarConfirmacion(admin, p); assert.ok(o.ok && !o.despues.enviado && o.despues.estado === 'ENVIADA'); }
+  assert.equal(prov.enviados.length, 1, 'un único envío');
+  assert.equal((await sql`select count(*)::int as n from public.dpa_aceptaciones where studio_id = ${f.studioId}`)[0]!.n, 1, 'no se vuelve a firmar');
+});
+
+test('reintento concurrente: cinco a la vez, un único envío', async () => {
+  const { f, id } = await aceptacion();
+  const prov = proveedorSimulado({ fallarLasPrimeras: 1 });
+  await confirmarAceptacion(admin, { aceptacionId: id, activa: true, proveedor: prov, urlPanel: URL_PANEL });
+  await Promise.all(Array.from({ length: 5 }, () => reintentarConfirmacion(admin, { studioId: f.studioId, activa: true, proveedor: prov, urlPanel: URL_PANEL })));
+  assert.equal(prov.enviados.length, 1);
+  assert.equal((await fila(id))?.estado, 'ENVIADA');
+});
+
+test('con el envío apagado el reintento no llama al proveedor ni cambia nada', async () => {
+  const { f, id } = await aceptacion();
+  const prov = proveedorSimulado();
+  const r = await reintentarConfirmacion(admin, { studioId: f.studioId, activa: false, proveedor: prov, urlPanel: URL_PANEL });
+  assert.ok(r.ok && r.despues.estado === 'PENDIENTE' && !r.despues.enviado);
+  assert.deepEqual([prov.llamadas, (await fila(id))?.intentos], [0, 0]);
+});
+
+test('otro estudio no alcanza la aceptación ajena: sin aceptación propia, no hay reintento ni envío', async () => {
+  const { id } = await aceptacion();
+  const otro = await crearStudioConPropietaria(admin);
+  const prov = proveedorSimulado();
+  const r = await reintentarConfirmacion(admin, { studioId: otro.studioId, activa: true, proveedor: prov, urlPanel: URL_PANEL });
+  assert.deepEqual(r, { ok: false, codigo: 'SIN_ACEPTACION' });
+  assert.deepEqual([prov.llamadas, (await sql`select count(*)::int as n from public.dpa_confirmaciones where aceptacion_id = ${id}`)[0]!.n], [0, 0]);
 });

@@ -80,3 +80,30 @@ export async function confirmarAceptacion(
   await cierra({ estado: 'ENVIADA', proveedor_mensaje_id: r.id ?? null, enviada_en: new Date().toISOString(), ultimo_error: null });
   return { estado: 'ENVIADA', enviado: true };
 }
+
+// REINTENTO de la confirmación por la persona autorizada. La aceptación NO se vuelve a firmar ni a crear: se localiza
+// la última aceptación DEL ESTUDIO DE LA SESIÓN (el estudio sale de la sesión, nunca del cuerpo, así que no se puede
+// apuntar a la de otro) y se pasa por `confirmarAceptacion`, que ya es idempotente (CAS + clave del proveedor).
+// Devuelve el estado antes/después para que la ruta lo anote en el libro de auditoría.
+export type ResultadoReintento =
+  | { ok: false; codigo: 'SIN_ACEPTACION' }
+  | { ok: true; aceptacionId: string; antes: { estado: EstadoConfirmacion | null; intentos: number }; despues: ResultadoConfirmacion & { intentos: number } };
+
+export async function reintentarConfirmacion(
+  admin: SupabaseClient,
+  p: { studioId: string; activa: boolean; proveedor: ProveedorCorreo; urlPanel: string; ahora?: Date },
+): Promise<ResultadoReintento> {
+  const a = await admin.from('dpa_aceptaciones').select('id').eq('studio_id', p.studioId)
+    .order('aceptada_en', { ascending: false }).limit(1).maybeSingle();
+  if (a.error) throw new Error(`confirmacion: ${a.error.message}`);
+  if (!a.data) return { ok: false, codigo: 'SIN_ACEPTACION' };
+  const id = (a.data as { id: string }).id;
+  const estado = async () => {
+    const r = await admin.from('dpa_confirmaciones').select('estado, intentos').eq('aceptacion_id', id).maybeSingle();
+    if (r.error) throw new Error(`confirmacion: ${r.error.message}`);
+    return (r.data as { estado: EstadoConfirmacion; intentos: number } | null) ?? { estado: null, intentos: 0 };
+  };
+  const antes = await estado();
+  const r = await confirmarAceptacion(admin, { aceptacionId: id, activa: p.activa, proveedor: p.proveedor, urlPanel: p.urlPanel, ahora: p.ahora });
+  return { ok: true, aceptacionId: id, antes, despues: { ...r, intentos: (await estado()).intentos } };
+}
