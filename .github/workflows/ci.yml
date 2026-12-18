@@ -643,10 +643,43 @@ jobs:
   # así el contrato con `main` no cambia, y sigue valiendo aunque mañana se
   # añadan, quiten o renumeren shards.
   # ---------------------------------------------------------------------------
+  # ---------------------------------------------------------------------------
+  # Modo de SALIDA de la capa nueva (18-dic-2026): lo que ve una alumna sin `?nueva` ni localStorage.
+  # La suite `e2e` de arriba corre con NEXT_PUBLIC_APP_CAPA_GLOBAL=off (regresión del diseño anterior, aparte);
+  # este job la deja VACÍA —el valor de serie— y corre SOLO e2e/capa-nueva-por-defecto.spec.ts.
+  # `next dev` en vez de build: la variable se lee en ejecución. Pendiente de validación hasta que corra en verde.
+  # ---------------------------------------------------------------------------
+  e2e-capa-defecto:
+    name: E2E capa nueva por defecto
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_PUBLIC_APP_CAPA_GLOBAL: ''
+      E2E_CAPA_DEFECTO: '1'
+    container:
+      image: mcr.microsoft.com/playwright:v1.61.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Restaurar node_modules
+        id: cache-nm
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-node24-${{ hashFiles('package-lock.json') }}
+      - name: Instalar dependencias
+        if: steps.cache-nm.outputs.cache-hit != 'true'
+        run: npm ci
+      - name: Capa nueva por defecto (sin ?nueva ni localStorage)
+        run: npx playwright test e2e/capa-nueva-por-defecto.spec.ts --project=chromium --workers=1
+
   test:
     name: test
     if: always()
-    needs: [calidad-tipos, calidad-lint, calidad-test, calidad-rls, build, e2e]
+    needs: [calidad-tipos, calidad-lint, calidad-test, calidad-rls, build, e2e, e2e-capa-defecto]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -658,8 +691,9 @@ jobs:
           echo "calidad-rls    = ${{ needs.calidad-rls.result }}"
           echo "build          = ${{ needs.build.result }}"
           echo "e2e            = ${{ needs.e2e.result }}"
+          echo "e2e-defecto    = ${{ needs.e2e-capa-defecto.result }}"
           fallo=0
-          for r in "${{ needs.calidad-tipos.result }}" "${{ needs.calidad-lint.result }}" "${{ needs.calidad-test.result }}" "${{ needs.calidad-rls.result }}" "${{ needs.build.result }}" "${{ needs.e2e.result }}"; do
+          for r in "${{ needs.calidad-tipos.result }}" "${{ needs.calidad-lint.result }}" "${{ needs.calidad-test.result }}" "${{ needs.calidad-rls.result }}" "${{ needs.build.result }}" "${{ needs.e2e.result }}" "${{ needs.e2e-capa-defecto.result }}"; do
             [ "$r" = "success" ] || fallo=1
           done
           if [ "$fallo" = "1" ]; then
