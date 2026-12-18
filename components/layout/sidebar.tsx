@@ -1,5 +1,6 @@
 'use client';
 
+import { planDePagoActivo } from '@/lib/billing/plan-de-pago-activo';
 import Link from 'next/link';
 import { TRANSICION_SECCION } from '@/lib/panel/transiciones';
 import { usePathname, useRouter } from 'next/navigation';
@@ -1128,7 +1129,9 @@ export function Sidebar() {
           Con el menú a la izquierda va FUERA de la píldora, encima. Con el
           menú arriba no hay «encima»: se oculta aquí y se pinta dentro de la
           propia barra, a la izquierda del todo. */}
-      {sangre && <BrilloDelMarco />}
+      {/* El resplandor es el de «prueba» (el trial-wave de Shopify): con el plan de pago confirmado y activo ya no tiene
+          qué decir. Se decide por el estado que escribe el webhook, no por pulsar «pagar» ni por volver del checkout. */}
+      {sangre && !planDePagoActivo(studio?.subscriptionStatus) && <BrilloDelMarco />}
       <div
         data-panel-menu
         className={cn(

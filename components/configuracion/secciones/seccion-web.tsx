@@ -1,5 +1,6 @@
 'use client';
 
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { EyeOff, Globe } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
@@ -45,6 +46,11 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
   // Con `miWebShopify`, los mismos pasos con la forma de «Tienda online» (27-nov-2026).
   const Guiada = useInterruptor('miWebShopify', studio?.id) ? MiWebEscaparate : MiWebGuiada;
   const origen = useOrigen();
+  // El buscador de la app se movió a «Mi app»: un enlace antiguo a `?tab=web#network` sigue llegando.
+  const router = useRouter();
+  useEffect(() => {
+    if (miWebNueva && window.location.hash === '#network') router.replace('/configuracion?tab=marca&ver=buscador');
+  }, [miWebNueva, router]);
 
   // Qué tarjetas siguen publicadas depende de la hora: se lee una vez al montar,
   // no en cada render (sería impuro).
@@ -119,24 +125,29 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
               widgets: { tipo: 'enlace', href: hrefDeHerramienta('widgets'), texto: 'Abrir tus widgets' },
               'quien-la-ve': { tipo: 'cajon', abrir: () => abrir('pagina-publica'), texto: 'Cambiar' },
             }}
-            network={{ on: studio.visibleEnApp, onCambiar: cambiarNetwork }}
           />
         ) : (
           <div aria-busy className="h-64 animate-pulse rounded-2xl bg-muted" />
         )
       ) : (<>
-      <GrupoFilas titulo="Tu página y tu app">
-        <FilaDireccionYEnlaces onAbrir={() => abrir('direccion-y-enlaces')} showToast={showToast} />
-        <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
+      {/* Por DESTINO real: lo que solo toca la app de tus clientes, lo que solo va a tu web y lo que afecta a las dos. */}
+      <GrupoFilas titulo="La app de tus clientes">
+        {herramientas.filter(f => f.id === 'contenido-de-tu-app').map(f => <FilaHerramienta key={f.id} {...f} />)}
         <FilaInterruptor id="network" icono={Globe} on={dataLoaded && studio ? studio.visibleEnApp : null} onCambiar={cambiarNetwork} />
       </GrupoFilas>
 
-      <GrupoFilas titulo="Lo que ven en tu app y en tu web">
-        {herramientas.map(f => <FilaHerramienta key={f.id} {...f} />)}
+      <GrupoFilas titulo="Tu web">
+        {herramientas.filter(f => f.id === 'widgets').map(f => <FilaHerramienta key={f.id} {...f} />)}
+      </GrupoFilas>
+
+      <GrupoFilas titulo="Las dos: enlaces y visibilidad">
+        <FilaDireccionYEnlaces onAbrir={() => abrir('direccion-y-enlaces')} showToast={showToast} />
+        <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
       </GrupoFilas>
       </>)}
 
-      {dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}
+      {/* Con «Mi web» nueva, la ficha del buscador vive en «Mi app» (buscador-en-la-app.tsx). */}
+      {!miWebNueva && dataLoaded && studio && paginaPublica && <PerfilEnTentare paginaOculta={paginaPublica.oculta} showToast={showToast} />}
 
       <CajonAjuste id="direccion-y-enlaces" abierto={cajon === 'direccion-y-enlaces'} onCerrar={cerrar}>
         <DetalleDireccionYEnlaces showToast={showToast} />

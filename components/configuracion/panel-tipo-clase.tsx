@@ -874,7 +874,7 @@ export function PanelTipoClase({
                         ? 'Cada sesión tendrá su propio enlace de Zoom, generado automáticamente.'
                         : reglasDeDinero
                           ? 'Necesitas conectar tu cuenta de Zoom en Configuración → Integraciones.'
-                          : 'La cuenta de Zoom la conecta la propietaria en Configuración → Integraciones.'}
+                          : 'La cuenta de Zoom la conecta la cuenta titular en Configuración → Integraciones.'}
                     </p>
                   </div>
                   <div className="shrink-0 pt-0.5">
@@ -890,7 +890,7 @@ export function PanelTipoClase({
 
               {/* NIVEL 4 — instructoras / Network */}
               <SeccionPlegable
-                titulo="Instructoras y sustituciones"
+                titulo="Equipo y sustituciones"
                 ayuda="Solo entra en juego cuando te falta instructora para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
                 fichas={[{
                   texto: form.especialidadNetwork
