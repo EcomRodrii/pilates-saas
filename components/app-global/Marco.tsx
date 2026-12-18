@@ -1,5 +1,6 @@
 import Link from 'next/link';
-import { ChevronLeft, House, CircleUser, MessageCircle, StretchHorizontal } from 'lucide-react';
+import './barra.css';
+import { ChevronLeft, House, CircleUser, MessageCircle, Search, StretchHorizontal } from 'lucide-react';
 
 /** Cada pantalla de la capa global: título, contenido y la barra. Los estados de carga y error, aquí. */
 export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintentar, conFoto, children }: {
@@ -8,7 +9,7 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
   /** La pantalla empieza con una foto a sangre. */
   conFoto?: boolean;
   /** Sin título, la pantalla pone su propia cabecera. */
-  titulo?: string; ocultarTitulo?: boolean; activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta'; estado: 'cargando' | 'error' | 'listo'; reintentar: () => void; children?: React.ReactNode;
+  titulo?: string; ocultarTitulo?: boolean; activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' | 'buscar'; estado: 'cargando' | 'error' | 'listo'; reintentar: () => void; children?: React.ReactNode;
 }) {
   return (
     <main className={conFoto ? 'gl-confoto' : undefined} data-pantalla={activa} data-sub={volver ? '' : undefined}>
@@ -31,22 +32,23 @@ export function Marco({ titulo, activa, ocultarTitulo, volver, estado, reintenta
   );
 }
 
-/** Las cuatro pestañas de la cuenta de Tentare. También en las pantallas de cuenta que viven en el portal del estudio. */
-export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' }) {
-  const barra = [
-    { id: 'inicio', href: '/app/inicio', nombre: 'Inicio', Icono: House },
-    { id: 'feed', href: '/app/feed', nombre: 'Feed', Icono: StretchHorizontal },
-    { id: 'bandeja', href: '/app/bandeja', nombre: 'Bandeja de entrada', Icono: MessageCircle },
-    { id: 'cuenta', href: '/app/cuenta', nombre: 'Cuenta', Icono: CircleUser },
-  ];
+/** La cuenta de Tentare, abajo: buscar, las tres pestañas y la cuenta. Solo iconos; el nombre queda para lectores. */
+export function BarraGlobal({ activa }: { activa: 'inicio' | 'feed' | 'bandeja' | 'cuenta' | 'buscar' }) {
+  const enlace = (id: string, href: string, nombre: string, Icono: typeof House) => (
+    <Link key={id} href={href} aria-current={id === activa ? 'page' : undefined}>
+      <Icono size={24} strokeWidth={1.7} aria-hidden />
+      <span>{nombre}</span>
+    </Link>
+  );
   return (
     <nav className="gl-barra" aria-label="Principal">
-      {barra.map(({ id, href, nombre, Icono }) => (
-        <Link key={id} href={href} aria-current={id === activa ? 'page' : undefined}>
-          <Icono size={22} strokeWidth={1.6} aria-hidden />
-          <span>{nombre}</span>
-        </Link>
-      ))}
+      {enlace('buscar', '/app/buscar', 'Buscar', Search)}
+      <div>
+        {enlace('inicio', '/app/inicio', 'Inicio', House)}
+        {enlace('feed', '/app/feed', 'Feed', StretchHorizontal)}
+        {enlace('bandeja', '/app/bandeja', 'Bandeja de entrada', MessageCircle)}
+      </div>
+      {enlace('cuenta', '/app/cuenta', 'Cuenta', CircleUser)}
     </nav>
   );
 }

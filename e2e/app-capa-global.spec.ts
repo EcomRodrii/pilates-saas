@@ -450,7 +450,7 @@ test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ pa
   await montar(page, () => ({ status: 200, body: DATOS }));
   await page.goto('/app/inicio');
   const barra = page.getByRole('navigation', { name: 'Principal' });
-  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
+  await expect(barra.getByRole('link')).toHaveText(['Buscar', 'Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
   await barra.getByRole('link', { name: 'Bandeja' }).click();
   await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
   await captura(page, 'bandeja');

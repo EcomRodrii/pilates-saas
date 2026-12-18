@@ -324,10 +324,6 @@
 .student-app[data-capa='nueva'] [role='dialog']:has(.cabecera-hoja:not(.cabecera-hoja--filtros)) > div:last-child:has(.barra-total) { padding-bottom: 0 !important; }
 
 /* Barra de la cuenta en las pantallas del portal que se abren desde «Cuenta». */
-.student-app .gl-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; display: flex; align-items: flex-start; min-height: var(--h-tabbar, 83px); box-sizing: border-box; background: #fff; border-top: 1px solid var(--border); padding: 6px 0 max(env(safe-area-inset-bottom), 10px); }
-.student-app .gl-barra a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; font-size: 10px; font-weight: 500; color: #52525b; text-decoration: none; }
-.student-app .gl-barra a[aria-current='page'] { color: var(--accent); }
-.student-app .gl-barra a span { white-space: nowrap; }
 .student-app .shell:has(> .gl-barra) main.page { padding-bottom: calc(var(--h-tabbar, 83px) + 16px); }
 
 /* «Hoy» a la izquierda del pie, como la referencia, cuando se está mirando otro día. */

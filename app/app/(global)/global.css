@@ -5,7 +5,7 @@
   min-height: 100dvh; background: var(--background); color: var(--g-ink);
   font-family: var(--font-sans); font-size: 15px; line-height: 1.4; font-synthesis-weight: none;
 }
-.gl main { max-width: 480px; margin: 0 auto; padding: calc(max(env(safe-area-inset-top), 14px) + 18px) 20px calc(max(env(safe-area-inset-bottom), 14px) + 80px); }
+.gl main { max-width: 480px; margin: 0 auto; padding: calc(max(env(safe-area-inset-top), 14px) + 18px) 20px calc(max(env(safe-area-inset-bottom), 14px) + 96px); }
 .gl h1, .gl h2, .gl p, .gl ul { margin: 0; padding: 0; }
 .gl ul { list-style: none; }
 .gl h1 { font-size: 28px; font-weight: 600; letter-spacing: -.02em; margin-bottom: 20px; color: var(--g-ink); }
@@ -76,9 +76,6 @@
 .gl .gl-boton { height: 48px; border: 0; border-radius: 10px; background: var(--g-marca); color: #fff; font: inherit; font-weight: 600; }
 .gl .gl-boton:disabled { opacity: .4; }
 
-.gl .gl-barra { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: #fff; border-top: 1px solid var(--g-linea); padding: 8px 0 max(env(safe-area-inset-bottom), 10px); }
-.gl .gl-barra a { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px; font-size: 11px; color: #8a9098; }
-.gl .gl-barra a[aria-current='page'] { color: var(--g-marca); }
 
 /* «¿Tienes un código de tu estudio?» */
 .gl main.gl-codigo { padding-bottom: max(env(safe-area-inset-bottom), 24px); }
@@ -114,8 +111,6 @@
 .gl .gl-codigo h1 + .gl-fila { margin-top: 12px; }
 
 /* Pestañas y vacíos como la referencia: mismos tokens que la app del estudio. */
-.gl .gl-barra { min-height: var(--h-tabbar, 83px); align-items: flex-start; }
-.gl .gl-barra a { font-weight: 500; }
 .gl .gl-vacio { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 24px 16px 16px; border-radius: var(--radius-card, 16px); background: var(--card); text-align: center; }
 .gl .gl-vacio a.gl-boton { margin-top: 10px; }
 .gl .gl-ficha { display: flex; flex-direction: column; gap: 6px; padding: 16px; border-radius: var(--radius-card, 16px); background: var(--card); }
@@ -163,7 +158,6 @@
 .gl .gl-sinreservas small { color: var(--muted-foreground); }
 .gl .gl-legales { margin: 8px 0; text-align: center; font-size: 12px; color: var(--muted-foreground); }
 .gl .gl-legales a { color: inherit; }
-.gl .gl-barra a span { white-space: nowrap; font-size: 10px; }
 .gl .gl-buscar { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 4px 0 8px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 12px; background: var(--card); color: var(--g-gris); }
 .gl .gl-buscar input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--foreground, inherit); font: inherit; }
 .gl [data-conversacion] b { font-weight: 400; }
@@ -300,7 +294,6 @@
 .gl .gl-ficha { gap: 8px; }
 .gl .gl-logos { gap: 15px; }
 .gl .gl-logos a { width: 66px; font-size: 12px; }
-.gl .gl-barra { padding-top: 6px; }
 
 /* Pantallas de segundo nivel y Feed, como la referencia. */
 .gl main[data-sub] { padding-top: calc(max(env(safe-area-inset-top), 14px) + 14.5px); }
@@ -347,8 +340,6 @@
 
 /* Referencia: Bandeja y Feed son pantallas blancas enteras (sin franja gris arriba) y la barra inactiva se lee oscura. */
 .gl:has(main[data-pantalla='bandeja']), .gl:has(main[data-pantalla='feed']) { background: #fff; }
-.gl .gl-barra a { color: #52525b; }
-.gl .gl-barra a[aria-current='page'] { color: var(--g-marca); }
 
 .gl .gl-editar-foto { align-self: center; min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #e6e5ea; color: inherit; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer; }
 
@@ -376,18 +367,16 @@
 .gl div.gl-sinreservas { gap: 12px; padding: 36px 16px; }
 .gl .gl-completadas + div.gl-sinreservas { margin-top: 16px; padding: 24px 16px; gap: 10px; }
 .gl .gl-completadas { min-height: 71px; margin-bottom: 0; }
-.gl .gl-barra { padding-top: 8px; }
-.gl .gl-barra a[aria-current='page'] svg { fill: color-mix(in srgb, var(--accent) 16%, transparent); }
 
 .gl .gl-ajustes h2 { margin: 28px 0 0; font-size: 20px; }
 .gl .gl-ajustes:first-of-type h2 { margin-top: 12px; }
 .gl .gl-ajustes > p { margin: 18px 0 0; font-size: 14px; line-height: 20px; color: var(--g-gris); }
-.gl .gl-ajustes h2 + a { margin-top: 16px; }
-.gl .gl-ajustes p + a { margin-top: 22px; }
-.gl a.gl-ajuste { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 16px; margin-top: 8px; border-radius: 8px; background: var(--card); font-size: 16px; }
-.gl a.gl-ajuste span { flex: 1; min-width: 0; }
-.gl a.gl-ajuste em { font-style: normal; color: var(--g-gris); font-size: 14px; }
-.gl a.gl-ajuste svg { flex: none; color: var(--g-gris); }
+.gl .gl-ajustes h2 + .gl-ajuste { margin-top: 16px; }
+.gl .gl-ajustes p + .gl-ajuste { margin-top: 22px; }
+.gl .gl-ajuste { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 16px; margin-top: 8px; border-radius: 8px; background: var(--card); font-size: 16px; }
+.gl .gl-ajuste span { flex: 1; min-width: 0; }
+.gl .gl-ajuste em { font-style: normal; color: var(--g-gris); font-size: 14px; }
+.gl .gl-ajuste svg { flex: none; color: var(--g-gris); }
 
 .gl .gl-intro { margin-top: 14px; font-size: 16px; line-height: 22px; }
 .gl main[data-sub] .gl-intro ~ h2 { margin: 22px 0 0; padding-bottom: 18px; border-bottom: 1px solid var(--g-linea); font-size: 20px; }
@@ -416,3 +405,4 @@
 .gl .gl-preguntas p { font-size: 13.5px; }
 .gl main[data-pantalla='feed'] .gl-logos--feed { margin-top: 19px; }
 .gl main[data-pantalla='feed'] .gl-novedad-quien { margin-bottom: 20px; }
+.gl button.gl-ajuste { width: 100%; border: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
