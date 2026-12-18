@@ -105,7 +105,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
   async function generar() {
     if (generando.current) return;
     if (!studio?.sepaAcreedorId || !studio?.sepaIban || !studio?.sepaTitular) return;
-    const acreedor = { nombre: studio.nombre, titular: studio.sepaTitular, iban: studio.sepaIban, idAcreedor: studio.sepaAcreedorId };
+    const { sepaTitular, sepaAcreedorId, nombre: nombreEstudio } = studio;
     generando.current = true;
     generado.current = true;
     setFase({ tipo: 'generando' });
@@ -123,7 +123,10 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       // Los IBAN enteros los da el servidor ahora, descifrados, y solo viven en
       // esta función: el panel no los guarda (lib/billing/iban-cifrado.ts). Si
       // no se pueden leer todos, lanza y no se marca nada (el catch de abajo).
-      const ibanes = await dbIbanesParaRemesa();
+      const { mandatos: ibanes, acreedorIban } = await dbIbanesParaRemesa();
+      // El IBAN de la cuenta del estudio, igual que los de las alumnas, solo viene del servidor al generar la remesa.
+      if (!acreedorIban) throw new Error('No se ha podido leer el IBAN de la cuenta del estudio');
+      const acreedor = { nombre: nombreEstudio, titular: sepaTitular, iban: acreedorIban, idAcreedor: sepaAcreedorId };
       const remesa = recibosParaRemesa(pendientes, await dbEstadosPenalizacionDeRecibos(pendientes.map(r => r.id)));
       const libres = recibosSinCobroEnMarcha(remesa.entran, await dbLeerRecibosParaRemesa(remesa.entran.map(r => r.id)));
       const porId = new Map(libres.entran.map(r => [r.id, r]));

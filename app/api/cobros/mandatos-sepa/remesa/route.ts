@@ -4,7 +4,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
-import { clavesIbanDelEntorno, descifrarIban } from '@/lib/billing/iban-cifrado';
+import { clavesIbanDelEntorno, descifrarIban, leerIbanEstudio } from '@/lib/billing/iban-cifrado';
+import { registrarAccesoBancario } from '@/lib/billing/acceso-bancario';
 import { mandatosSinEvidencia, type FilaEvidencia } from '@/lib/billing/evidencia-mandato';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 
@@ -52,5 +53,24 @@ export async function GET(req: NextRequest) {
     }
     mandatos.push({ socioId: m.socio_id as string, iban, refMandato: m.ref_mandato as string, fechaFirma: m.fecha_firma as string });
   }
-  return NextResponse.json({ mandatos }, { headers: { 'Cache-Control': 'no-store' } });
+
+  // La cuenta ACREEDORA del estudio también viaja solo ahora (cifrada en la base): el panel solo conoce sus 4 últimos dígitos.
+  const { data: est, error: errEst } = await admin.from('studios').select('sepa_iban').eq('id', sesion.studioId).maybeSingle();
+  if (errEst) return errorInterno('cobros/mandatos-sepa/remesa:acreedor', errEst, 'No se han podido leer los datos de la remesa.');
+  let acreedorIban: string | null = null;
+  if (est?.sepa_iban) {
+    const l = leerIbanEstudio(est.sepa_iban as string, sesion.studioId, claves);
+    if (!l) {
+      return errorInterno('cobros/mandatos-sepa/remesa:acreedor', new Error('IBAN del estudio ilegible'),
+        'No se ha podido leer el IBAN de tu cuenta. Avísanos y no generes la remesa todavía.');
+    }
+    acreedorIban = l.iban;
+  }
+
+  // Sin rastro no hay entrega: si no se puede anotar el acceso, no sale ningún IBAN de aquí.
+  const base = { studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, operacion: 'DESCIFRADO' as const, finalidad: 'generar el fichero de la remesa SEPA', origen: 'api/cobros/mandatos-sepa/remesa' };
+  const anotado = await registrarAccesoBancario(admin, { ...base, objeto: 'MANDATO_SEPA', cantidad: mandatos.length })
+    && (acreedorIban === null || await registrarAccesoBancario(admin, { ...base, objeto: 'CUENTA_ACREEDORA', objetoId: sesion.studioId, cantidad: 1 }));
+  if (!anotado) return NextResponse.json({ error: 'No se ha podido registrar el acceso a los datos bancarios. Inténtalo de nuevo en unos minutos.' }, { status: 503 });
+  return NextResponse.json({ mandatos, acreedorIban }, { headers: { 'Cache-Control': 'no-store' } });
 }

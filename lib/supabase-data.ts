@@ -3225,11 +3225,11 @@ export async function dbCancelarMandatoSepa(id: string): Promise<ResultadoEscrit
  * la remesa. No se guardan en ningún estado del panel: quien llama los usa y
  * los suelta. Lanza si no se pueden leer todos.
  */
-export async function dbIbanesParaRemesa(): Promise<{ socioId: string; iban: string; refMandato: string; fechaFirma: string }[]> {
+export async function dbIbanesParaRemesa(): Promise<{ mandatos: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban: string | null }> {
   const res = await fetch('/api/cobros/mandatos-sepa/remesa', { headers: await staffAuthHeader(), cache: 'no-store' });
-  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; error?: string };
+  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban?: string | null; error?: string };
   if (!res.ok || !Array.isArray(cuerpo.mandatos)) throw new Error(cuerpo.error ?? 'No se han podido leer las domiciliaciones');
-  return cuerpo.mandatos;
+  return { mandatos: cuerpo.mandatos, acreedorIban: cuerpo.acreedorIban ?? null };
 }
 
 /** Deja constancia de una remesa preparada y descargada (no afirma que llegara al banco). Devuelve su id, o null si no se pudo. */
@@ -5712,7 +5712,9 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     stripeTerminalLocationId: r.stripe_terminal_location_id ?? null,
     onboardingDescartadoEn: r.onboarding_descartado_en ?? null,
     sepaAcreedorId: r.sepa_acreedor_id ?? null,
-    sepaIban: r.sepa_iban ?? null,
+    // Nunca el IBAN: el panel solo conoce los 4 últimos dígitos (el real lo pide la remesa al servidor al generarse,
+    // /api/cobros/mandatos-sepa/remesa). Una fila antigua aún en claro también se enmascara aquí.
+    sepaIban: r.sepa_iban ? `•••• ${r.sepa_iban_ultimos4 ?? (r.sepa_iban.startsWith('enc:v1:') ? '' : r.sepa_iban.replace(/\s+/g, '').slice(-4))}`.trimEnd() : null,
     sepaTitular: r.sepa_titular ?? null,
     // A diferencia del resto de campos de este mapper, aquí NO se puede usar
     // `?? null`: un valor NULL real (estudio recién creado) y una fila que ni

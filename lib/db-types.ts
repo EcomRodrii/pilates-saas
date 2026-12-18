@@ -1248,6 +1248,8 @@ export interface RowStudios {
   politica_alta_minima: boolean | null;
   // migr 20261218170000.
   politica_autorizacion_tutor: boolean | null;
+  // migr 20261218200000.
+  sepa_iban_ultimos4: string | null;
 }
 
 export interface RowSuscripciones {
@@ -5117,6 +5119,34 @@ export interface RowArchivoEvidenciaAuditoria {
   registrada_en: string;
 }
 
+export interface RowBancoAccesosAuditoria {
+  id: number;
+  studio_id: string;
+  user_id: string | null;
+  rol: string | null;
+  operacion: string;
+  objeto: string;
+  objeto_id: string | null;
+  cantidad: number | null;
+  finalidad: string;
+  origen: string | null;
+  registrada_en: string;
+}
+
+export interface RowIbanRecifradoAuditoria {
+  id: number;
+  ejecucion_id: string;
+  modo: string;
+  tabla: string;
+  registro_id: string;
+  studio_id: string;
+  resultado: string;
+  clave_origen: string | null;
+  clave_destino: string | null;
+  detalle: string | null;
+  registrada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -6696,6 +6726,7 @@ export type StudiosInsert = {
   politica_exigir_evidencia_mandato?: boolean | null | null;
   politica_alta_minima?: boolean | null | null;
   politica_autorizacion_tutor?: boolean | null | null;
+  sepa_iban_ultimos4?: string | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6894,6 +6925,7 @@ export type StudiosUpdate = {
   politica_exigir_evidencia_mandato?: boolean | null | null;
   politica_alta_minima?: boolean | null | null;
   politica_autorizacion_tutor?: boolean | null | null;
+  sepa_iban_ultimos4?: string | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -14158,6 +14190,62 @@ export type ArchivoEvidenciaAuditoriaUpdate = {
   registrada_en?: string | null;
 }
 
+export type BancoAccesosAuditoriaInsert = {
+  id?: number | null;
+  studio_id?: string | null;
+  user_id?: string | null | null;
+  rol?: string | null | null;
+  operacion?: string | null;
+  objeto?: string | null;
+  objeto_id?: string | null | null;
+  cantidad?: number | null | null;
+  finalidad?: string | null;
+  origen?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type BancoAccesosAuditoriaUpdate = {
+  id?: number | null;
+  studio_id?: string | null;
+  user_id?: string | null | null;
+  rol?: string | null | null;
+  operacion?: string | null;
+  objeto?: string | null;
+  objeto_id?: string | null | null;
+  cantidad?: number | null | null;
+  finalidad?: string | null;
+  origen?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type IbanRecifradoAuditoriaInsert = {
+  id?: number | null;
+  ejecucion_id?: string | null;
+  modo?: string | null;
+  tabla?: string | null;
+  registro_id?: string | null;
+  studio_id?: string | null;
+  resultado?: string | null;
+  clave_origen?: string | null | null;
+  clave_destino?: string | null | null;
+  detalle?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type IbanRecifradoAuditoriaUpdate = {
+  id?: number | null;
+  ejecucion_id?: string | null;
+  modo?: string | null;
+  tabla?: string | null;
+  registro_id?: string | null;
+  studio_id?: string | null;
+  resultado?: string | null;
+  clave_origen?: string | null | null;
+  clave_destino?: string | null | null;
+  detalle?: string | null | null;
+  registrada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15770,6 +15858,16 @@ export type Database = {
         Row: RowArchivoEvidenciaAuditoria;
         Insert: ArchivoEvidenciaAuditoriaInsert;
         Update: ArchivoEvidenciaAuditoriaUpdate;
+      };
+      banco_accesos_auditoria: {
+        Row: RowBancoAccesosAuditoria;
+        Insert: BancoAccesosAuditoriaInsert;
+        Update: BancoAccesosAuditoriaUpdate;
+      };
+      iban_recifrado_auditoria: {
+        Row: RowIbanRecifradoAuditoria;
+        Insert: IbanRecifradoAuditoriaInsert;
+        Update: IbanRecifradoAuditoriaUpdate;
       };
     };
   };

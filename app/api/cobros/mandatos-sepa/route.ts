@@ -6,6 +6,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { validarIBAN } from '@/lib/sepa-19-14';
 import { cifrarIban, clavesIbanDelEntorno, descifrarIban, ibanLimpio, ultimos4 } from '@/lib/billing/iban-cifrado';
+import { registrarAccesoBancarioSinBloquear } from '@/lib/billing/acceso-bancario';
 import { uid } from '@/lib/utils';
 
 // Mandatos SEPA (cuaderno 19.14): el IBAN entra por aquí y se guarda CIFRADO
@@ -81,6 +82,7 @@ export async function POST(req: NextRequest) {
       const { data, error } = await admin.from('mandatos_sepa').update({ ref_mandato: refMandato, fecha_firma: fechaFirma, ...evidenciaAGuardar })
         .eq('id', vigente.id as string).eq('studio_id', sesion.studioId).select(COLUMNAS).single();
       if (error || !data) throw error ?? new Error('sin fila');
+      await registrarAccesoBancarioSinBloquear(admin, { studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, operacion: 'ESCRITURA', objeto: 'MANDATO_SEPA', objetoId: (data as { id: string }).id, cantidad: 1, finalidad: 'editar la referencia, la fecha o la evidencia de un mandato SEPA', origen: 'api/cobros/mandatos-sepa' });
       return NextResponse.json({ mandato: data });
     }
 
@@ -96,6 +98,7 @@ export async function POST(req: NextRequest) {
       ? await admin.from('mandatos_sepa').update(datos).eq('id', id).eq('studio_id', sesion.studioId).select(COLUMNAS).single()
       : await admin.from('mandatos_sepa').insert({ id, studio_id: sesion.studioId, socio_id: socioId, ...datos }).select(COLUMNAS).single();
     if (error || !data) throw error ?? new Error('sin fila');
+    await registrarAccesoBancarioSinBloquear(admin, { studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, operacion: 'ESCRITURA', objeto: 'MANDATO_SEPA', objetoId: (data as { id: string }).id, cantidad: 1, finalidad: 'guardar el IBAN y los datos de un mandato SEPA', origen: 'api/cobros/mandatos-sepa' });
     return NextResponse.json({ mandato: data });
   } catch (e) {
     return errorInterno('cobros/mandatos-sepa:POST', e, 'No se ha podido guardar el mandato.');
@@ -113,5 +116,6 @@ export async function PATCH(req: NextRequest) {
     .eq('id', id).eq('studio_id', g.sesion.studioId).select('id');
   if (error) return errorInterno('cobros/mandatos-sepa:PATCH', error, 'No se ha podido cancelar el mandato.');
   if (!data?.length) return NextResponse.json({ error: 'No encontramos ese mandato en tu estudio.' }, { status: 404 });
+  await registrarAccesoBancarioSinBloquear(g.admin, { studioId: g.sesion.studioId, userId: g.sesion.userId, rol: g.sesion.rol, operacion: 'ESCRITURA', objeto: 'MANDATO_SEPA', objetoId: id, cantidad: 1, finalidad: 'cancelar un mandato SEPA', origen: 'api/cobros/mandatos-sepa' });
   return NextResponse.json({ ok: true });
 }

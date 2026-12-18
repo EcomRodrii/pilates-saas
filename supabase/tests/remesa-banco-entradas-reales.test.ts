@@ -5,6 +5,7 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
+import { cifrarIbanEstudio } from '../../lib/billing/iban-cifrado.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
 process.env.NEXT_PUBLIC_SUPABASE_URL = process.env.SUPABASE_LOCAL_URL;
@@ -30,7 +31,7 @@ before(async () => {
   C = await crearStudioConPropietaria(admin); D = await crearStudioConPropietaria(admin); fixtures.push(C, D);
   tC = (await C.comoPropietaria.auth.getSession()).data.session!.access_token;
   tD = (await D.comoPropietaria.auth.getSession()).data.session!.access_token;
-  await admin.from('studios').update({ sepa_acreedor_id: 'ES00ZZZ00000000', sepa_iban: 'ES9121000418450200051332', sepa_titular: 'Ficticio' }).eq('id', C.studioId);
+  await admin.from('studios').update({ sepa_acreedor_id: 'ES00ZZZ00000000', sepa_iban: cifrarIbanEstudio('ES9121000418450200051332', C.studioId, { actual: Buffer.alloc(32, 7), anterior: null, malformada: false }), sepa_iban_ultimos4: '1332', sepa_titular: 'Ficticio' }).eq('id', C.studioId);
 });
 after(async () => { await limpiarFixtures(admin, fixtures); });
 

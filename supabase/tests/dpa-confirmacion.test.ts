@@ -6,6 +6,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { clienteAdminLocal, crearStudioConPropietaria, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 import { confirmarAceptacion, reintentarConfirmacion, MS_RESERVA_ABANDONADA } from '../../lib/dpa/confirmacion-servidor.ts';
 import { proveedorSimulado } from '../../lib/dpa/confirmacion.ts';
+import { barrerConfirmacionesPendientes } from '../../lib/dpa/confirmacion-reintentos.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -157,4 +158,37 @@ test('otro estudio no alcanza la aceptación ajena: sin aceptación propia, no h
   const r = await reintentarConfirmacion(admin, { studioId: otro.studioId, activa: true, proveedor: prov, urlPanel: URL_PANEL });
   assert.deepEqual(r, { ok: false, codigo: 'SIN_ACEPTACION' });
   assert.deepEqual([prov.llamadas, (await sql`select count(*)::int as n from public.dpa_confirmaciones where aceptacion_id = ${id}`)[0]!.n], [0, 0]);
+});
+
+test('barrido automático: apagado no hace nada; encendido reintenta con espera creciente, sin duplicar y con tope', async () => {
+  const a = await aceptacion(), b = await aceptacion();
+  const ids = [a.id, b.id];
+  for (const x of [a, b]) await confirmarAceptacion(admin, { aceptacionId: x.id, activa: false, proveedor: proveedorSimulado(), urlPanel: URL_PANEL });
+  const prov = proveedorSimulado({ fallarLasPrimeras: 1 });
+  const ahora = new Date();
+  // Apagado: ni una llamada.
+  const off = await barrerConfirmacionesPendientes(admin, { activa: false, proveedor: prov, urlPanel: URL_PANEL, ahora, ids });
+  assert.deepEqual([off.activa, off.intentadas, prov.llamadas], [false, 0, 0]);
+  // Encendido: la primera falla (FALLIDA), la segunda sale.
+  const on = await barrerConfirmacionesPendientes(admin, { activa: true, proveedor: prov, urlPanel: URL_PANEL, ahora, ids });
+  assert.deepEqual([on.intentadas, on.enviadas, on.fallidas], [2, 1, 1]);
+  const estados = [(await fila(a.id))!.estado, (await fila(b.id))!.estado].sort();
+  assert.deepEqual(estados, ['ENVIADA', 'FALLIDA']);
+  const fallida = (await fila(a.id))!.estado === 'FALLIDA' ? a.id : b.id;
+  // Justo después: la fallida aún está dentro de su espera (5 min) y la enviada no se vuelve a tocar.
+  const pronto = await barrerConfirmacionesPendientes(admin, { activa: true, proveedor: prov, urlPanel: URL_PANEL, ahora: new Date(ahora.getTime() + 60_000), ids });
+  assert.deepEqual([pronto.intentadas, prov.llamadas], [0, 2]);
+  // Pasada la espera: sale, y nunca se envían dos correos por aceptación.
+  const luego = await barrerConfirmacionesPendientes(admin, { activa: true, proveedor: prov, urlPanel: URL_PANEL, ahora: new Date(ahora.getTime() + 6 * 60_000), ids });
+  assert.deepEqual([luego.intentadas, luego.enviadas], [1, 1]);
+  assert.equal((await fila(fallida))!.estado, 'ENVIADA');
+  assert.equal(prov.enviados.length, 2);
+  assert.equal(new Set(prov.enviados.map(m => m.idempotencyKey)).size, 2);
+  // Tope: una FALLIDA con 5 intentos queda como agotada y no se reintenta sola.
+  const c = await aceptacion();
+  await confirmarAceptacion(admin, { aceptacionId: c.id, activa: false, proveedor: proveedorSimulado(), urlPanel: URL_PANEL });
+  await sql`update public.dpa_confirmaciones set estado = 'FALLIDA', intentos = 5, actualizada_en = now() - interval '2 days' where aceptacion_id = ${c.id}`;
+  const prov2 = proveedorSimulado();
+  const agotada = await barrerConfirmacionesPendientes(admin, { activa: true, proveedor: prov2, urlPanel: URL_PANEL, ahora: new Date(), ids: [c.id] });
+  assert.deepEqual([agotada.agotadas, agotada.intentadas, prov2.llamadas], [1, 0, 0]);
 });

@@ -74,3 +74,33 @@ export function recifrarIban(guardado: string, studioId: string, mandatoId: stri
   const nuevo = cifrarIban(claro, studioId, mandatoId, claves);
   return nuevo && descifrarIban(nuevo, studioId, mandatoId, claves) === claro ? nuevo : null;
 }
+
+// ── IBAN de la cuenta ACREEDORA del estudio (`studios.sepa_iban`) ────────────────────────────────────────
+// Mismo cifrado y misma clave que los mandatos; el dato autenticado es el estudio (otro contexto: un IBAN de
+// estudio no se descifra como el de un mandato). Hasta que se ejecute el recifrado (scripts/recifrar-ibans.ts) puede
+// haber filas antiguas con el IBAN en CLARO: se leen con `legado: true` para no cortar las remesas, pero nunca se
+// vuelven a escribir así (trigger `studios_sepa_iban_solo_cifrado`).
+
+export function contextoIbanEstudio(studioId: string): string {
+  return `iban-estudio:${studioId}`;
+}
+
+/** El IBAN de la cuenta acreedora cifrado, o `null` si no hay clave válida (y entonces NO se guarda). */
+export function cifrarIbanEstudio(iban: string, studioId: string, claves: ClavesCredenciales): string | null {
+  if (!claves.actual || claves.malformada) return null;
+  return cifrarCredencial(ibanLimpio(iban), contextoIbanEstudio(studioId), claves.actual);
+}
+
+/** El IBAN en claro y si venía sin cifrar (fila antigua), o `null` si no se puede leer. Nunca devuelve el cifrado. */
+export function leerIbanEstudio(guardado: string, studioId: string, claves: ClavesCredenciales): { iban: string; legado: boolean } | null {
+  if (!estaCifrado(guardado)) return { iban: ibanLimpio(guardado), legado: true };
+  const r = descifrarCredencial(guardado, contextoIbanEstudio(studioId), claves);
+  return r.ok ? { iban: r.valor, legado: false } : null;
+}
+
+/** Id (no secreto, 8 hex) de la clave con la que está cifrado un valor guardado; `null` si está en claro o no tiene formato. */
+export function idClaveDeCifrado(guardado: string): string | null {
+  if (!estaCifrado(guardado)) return null;
+  const kid = guardado.slice('enc:v1:'.length).split(':')[0];
+  return kid && /^[0-9a-f]{8}$/.test(kid) ? kid : null;
+}

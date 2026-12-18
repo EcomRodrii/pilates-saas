@@ -57,3 +57,17 @@ Que el acuerdo esté listo o vigente; que algún proveedor esté verificado; que
 | Archivo jurídico con política de conservación configurable y trazable | `archivo_politica_conservacion` (apagada), `archivo_aplicar_politica`, `archivo_evidencia_auditoria` | `supabase/tests/archivo-evidencia-contractual.test.ts`, `lib/retencion/archivo-evidencia-sin-plazos-activos.test.ts` | Plazos (6 años propuesta) |
 | IBAN fuera de logs/Sentry; rotación de clave (informe interno fuera del repo) | `detalleSaneado`, `recifrarIban` | `lib/errores-servidor-aviso.test.ts`, `lib/billing/iban-cifrado.test.ts` | Rotación real, custodia de claves, PCI/SEPA |
 | DPD / EIPD | Evaluación interna redactada | — | Decisión jurídica |
+
+
+## Cifrado y auditoría de datos bancarios (18-dic)
+
+| Requisito | Estado | Evidencia |
+|---|---|---|
+| IBAN de la cuenta acreedora cifrado (`studios.sepa_iban`) | Implementado en código; backfill real NO ejecutado (requiere autorización) | migración `20261218200000`, `lib/billing/iban-cifrado.ts` |
+| Recifrado masivo idempotente/reanudable/verificable | Implementado y probado en local; NO ejecutado contra datos reales | `lib/billing/recifrado-iban*.ts`, `scripts/recifrar-ibans.ts` |
+| Auditoría de accesos bancarios sin datos completos | Implementada en rutas de servidor; lecturas directas de `iban_ultimos4` por PostgREST no auditables | `lib/billing/acceso-bancario.ts` |
+| Custodia de claves | Procedimiento documentado, sin validar | `room58-custodia-claves-bancarias.md` |
+| Confirmación DPA con reintentos | Código listo, inerte hasta `DPA_CONFIRMACION_CORREO=activa` (no activada) | `lib/dpa/confirmacion-reintentos.ts` |
+| Backups ≤ 90 días | Procedimiento documentado; retención real NO verificada | `room58-backups-verificacion.md` |
+
+Pendientes externos (sin declarar cumplimiento): validación jurídica del acuerdo y de plazos de conservación; requisitos del banco/entidad para ficheros y custodia; revisión independiente de seguridad; retención real de copias.

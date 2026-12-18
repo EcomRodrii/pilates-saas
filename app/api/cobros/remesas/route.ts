@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { registrarRemesaGenerada } from '@/lib/billing/remesas-servidor';
+import { registrarAccesoBancarioSinBloquear } from '@/lib/billing/acceso-bancario';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,5 +41,10 @@ export async function POST(req: NextRequest) {
     xmlSha256: typeof b.xmlSha256 === 'string' ? b.xmlSha256 : null, fechaCargo: typeof b.fechaCargo === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.fechaCargo) ? b.fechaCargo : null,
   });
   if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.http });
+  // El fichero con los IBAN lo monta y descarga el navegador de quien genera la remesa: aquí queda la constancia (sin datos bancarios).
+  await registrarAccesoBancarioSinBloquear(g.admin, {
+    studioId: g.sesion.studioId, userId: g.sesion.userId, rol: g.sesion.rol, operacion: 'DESCARGA', objeto: 'MANDATO_SEPA',
+    objetoId: r.remesaId, cantidad: (b.reciboIds as string[]).length, finalidad: 'descargar el fichero de la remesa SEPA', origen: 'api/cobros/remesas',
+  });
   return NextResponse.json({ ok: true, remesaId: r.remesaId });
 }
