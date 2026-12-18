@@ -409,3 +409,11 @@
 .student-app[data-capa='nueva'] .chips-tienda { padding-top: 5px; }
 .student-app[data-capa='nueva'] .info-estudio { padding-top: 0; }
 .student-app .info-estudio > .info-estudio__quien { margin-top: -10px; padding-top: 0; }
+
+/* Clases, con la captura del fundador (18-dic): aire entre las secciones y la tira de días, la última tarjeta entera
+   por encima del pie fijo, y en la clase ya reservada «Ver reserva» arriba y «Cancelar reserva» abajo. */
+.student-app[data-capa='nueva'] .reservar-fijo { padding-top: 8px; }
+.student-app .shell main.page:has(.pie-horario) { padding-bottom: calc(96px + var(--safe-bottom, 0px)); }
+.student-app .tarjeta-clase__suya { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+.student-app .tarjeta-clase__ver { font-size: var(--t-meta); font-weight: 500; color: var(--accent); }
+.student-app .tarjeta-clase button.boton-suave--cancelar { background: transparent; border: 1px solid var(--border); color: var(--danger, #b3261e); cursor: pointer; }
