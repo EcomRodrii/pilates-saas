@@ -160,6 +160,48 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
     expect(Object.keys(cuerpo as object)).not.toContain('socioId');
   });
 
+  // Retirada INCOMPLETA: el resultado se queda en pantalla y no dice que se haya cancelado lo que no se ha cancelado. Las
+  // dos puertas desde las que se deja: «Mis clases → Fijas» y la ficha de la clase.
+  const INCOMPLETAS = [
+    { caso: 'se conservan reservas', respuesta: { canceladas: 1, sinAtribuir: 2 },
+      texto: 'Has dejado tu clase fija · se ha cancelado 1 clase reservada · 2 reservas de ese horario siguen en pie: no podemos saber con certeza si son de esta clase fija. Cancela en tus reservas lo que no quieras o habla con tu estudio.' },
+    { caso: 'no se pudieron comprobar', respuesta: { canceladas: 0, sinComprobar: true },
+      texto: 'Has dejado tu clase fija · No hemos podido comprobar tus reservas y no se ha cancelado ninguna. Revísalas en tus reservas o habla con tu estudio.' },
+  ];
+  for (const { caso, respuesta, texto } of INCOMPLETAS) {
+    for (const puerta of ['Mis clases', 'la ficha'] as const) {
+      test(`al dejarla desde ${puerta}, si ${caso} se dice y no se va solo`, async ({ page }) => {
+        const body = { ok: true, plazas: 1, mantenidas: 0, fallidas: 0, sinDejar: 0, ...respuesta };
+        if (puerta === 'Mis clases') {
+          await montar(page);
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/mis-reservas?tab=fijas`);
+          await page.getByTestId('mi-clase-fija').getByTestId('dejar-clase-fija').click({ timeout: 30_000 });
+        } else {
+          await montarClaseQueSeRepite(page, 'cuota', { laTiene: true });
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+          await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'encendido', { timeout: 30_000 });
+          await interruptorDe(page).click();
+        }
+        await page.getByRole('button', { name: 'Sí, dejarla' }).click();
+
+        const resultado = page.getByRole('dialog', { name: 'Revisa tus reservas' });
+        await expect(resultado).toContainText(texto, { timeout: 30_000 });
+        // Pasado lo que dura el aviso más largo (7 s), sigue ahí.
+        await page.waitForTimeout(8_000);
+        await expect(resultado).toBeVisible();
+        const pantalla = page.locator('body');
+        await expect(pantalla).not.toContainText(/se han cancelado (todas|tus)/i);
+        if (respuesta.canceladas === 0) await expect(pantalla).not.toContainText(/se ha(n)? cancelado \d/i);
+
+        await resultado.getByRole('button', { name: 'Entendido' }).click();
+        await expect(resultado).toHaveCount(0);
+        if (puerta === 'la ficha') await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'apagado', { timeout: 30_000 });
+      });
+    }
+  }
+
   test('«Mantenerla» cierra la confirmación sin enviar nada', async ({ page }) => {
     await montar(page);
     let intentos = 0;
