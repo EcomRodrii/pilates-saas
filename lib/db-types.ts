@@ -5053,6 +5053,19 @@ export interface RowArchivoEvidenciaContractual {
   suspension_en: string | null;
 }
 
+export interface RowDpaConfirmaciones {
+  aceptacion_id: string;
+  studio_id: string;
+  estado: string;
+  intentos: number;
+  proveedor: string | null;
+  proveedor_mensaje_id: string | null;
+  ultimo_error: string | null;
+  creada_en: string;
+  actualizada_en: string;
+  enviada_en: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13972,6 +13985,32 @@ export type ArchivoEvidenciaContractualUpdate = {
   suspension_en?: string | null | null;
 }
 
+export type DpaConfirmacionesInsert = {
+  aceptacion_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proveedor?: string | null | null;
+  proveedor_mensaje_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  enviada_en?: string | null | null;
+}
+
+export type DpaConfirmacionesUpdate = {
+  aceptacion_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proveedor?: string | null | null;
+  proveedor_mensaje_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  enviada_en?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15559,6 +15598,11 @@ export type Database = {
         Row: RowArchivoEvidenciaContractual;
         Insert: ArchivoEvidenciaContractualInsert;
         Update: ArchivoEvidenciaContractualUpdate;
+      };
+      dpa_confirmaciones: {
+        Row: RowDpaConfirmaciones;
+        Insert: DpaConfirmacionesInsert;
+        Update: DpaConfirmacionesUpdate;
       };
     };
   };

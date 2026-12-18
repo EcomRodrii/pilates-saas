@@ -80,5 +80,12 @@ ok((rls.data ?? []).length === 0, 'RLS: con el token aal1 la base de datos tampo
 const rls2 = await createClient(URL_SB, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${tokenAal2}` } } }).from('dpa_aceptaciones').select('id').eq('studio_id', p3.id);
 ok((rls2.data ?? []).length === 1, 'RLS: con aal2 la propietaria sí la lee');
 void randomUUID;
+
+console.log('\n## Confirmación por correo: envío apagado por defecto → la aceptación queda y la confirmación PENDIENTE (nada sale)');
+const c3 = (await admin.from('dpa_confirmaciones').select('estado, intentos').eq('studio_id', p3.id)).data ?? [];
+ok(r3b.json?.confirmacion === 'PENDIENTE' && c3.length === 1 && c3[0]?.estado === 'PENDIENTE' && c3[0]?.intentos === 0, 'la respuesta y la tabla dicen PENDIENTE, sin intentos (no se llamó a ningún proveedor)', `${r3b.json?.confirmacion} ${JSON.stringify(c3)}`);
+const g3c = await api(tokenAal2, 'GET', '/api/estudio/dpa');
+ok((g3c.json?.confirmacion as { estado?: string } | null)?.estado === 'PENDIENTE', 'la pantalla (GET) recibe el estado PENDIENTE', JSON.stringify(g3c.json?.confirmacion));
+
 console.log(fallos === 0 ? '\nTODO OK' : `\n${fallos} FALLO(S)`);
 process.exit(fallos === 0 ? 0 : 1);

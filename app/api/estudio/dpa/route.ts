@@ -4,6 +4,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { evidenciaDePeticion } from '@/lib/db/aceptacion-contrato-admin';
+import { confirmacionActiva, proveedorResend } from '@/lib/dpa/confirmacion';
+import { confirmarAceptacion } from '@/lib/dpa/confirmacion-servidor';
 import { DECLARACION_REPRESENTACION, esVersionVigente, firmanteValido, identidadEstudio } from '@/lib/dpa/reglas';
 
 // Acuerdo de encargo estudio–Tentare. SOLO PROPIETARIO (con el segundo paso si lo tiene exigido: lo resuelve
@@ -38,7 +40,9 @@ export async function GET(req: NextRequest) {
   const e = await g.admin.from('studios').select('nombre, razon_social, nif, direccion').eq('id', g.sesion.studioId).maybeSingle();
   if (e.error) return errorInterno('estudio/dpa:estudio', e.error, 'No se han podido leer los datos del estudio.');
   const ident = identidadEstudio(e.data);
+  const c = a.data ? await g.admin.from('dpa_confirmaciones').select('estado, enviada_en').eq('aceptacion_id', (a.data as { id: string }).id).maybeSingle() : null;
   return NextResponse.json({
+    confirmacion: c?.data ?? null,
     // Sin versión publicada: `vigente` es null y la pantalla dice que está pendiente. No se enseña ningún texto.
     vigente: v.data ?? null,
     aceptacion: a.data ?? null,
@@ -95,5 +99,12 @@ export async function POST(req: NextRequest) {
   // Se CONFIRMA leyendo lo escrito: no se da por registrada una aceptación que no se ve en la base.
   const lee = await g.admin.from('dpa_aceptaciones').select(COLS_ACEPTACION).eq('id', id).maybeSingle();
   if (lee.error || !lee.data) return errorInterno('estudio/dpa:confirmar', lee.error ?? new Error('no se lee'), 'No hemos podido confirmar la aceptación. No la des por registrada.');
-  return NextResponse.json({ aceptacion: lee.data }, { status: 201 });
+  // La aceptación ya es válida: la confirmación por correo es aparte, idempotente y apagada por defecto
+  // (DPA_CONFIRMACION_CORREO=activa). Si falla, no deshace nada; queda PENDIENTE/FALLIDA y consta en `confirmacion`.
+  const base = process.env.NEXT_PUBLIC_APP_URL ?? new URL(req.url).origin;
+  const conf = await confirmarAceptacion(g.admin, {
+    aceptacionId: id, activa: confirmacionActiva(process.env), proveedor: proveedorResend(process.env),
+    urlPanel: `${base.replace(/\/$/, '')}/configuracion/proteccion-datos`,
+  }).catch(() => null);
+  return NextResponse.json({ aceptacion: lee.data, confirmacion: conf?.estado ?? 'PENDIENTE' }, { status: 201 });
 }

@@ -19,6 +19,7 @@ type Dpa = {
   vigente: { hash: string; version: string; texto: string; publicada_en: string } | null;
   aceptacion: { id: string; firmante_nombre: string; firmante_cargo: string; aceptada_en: string; version_hash: string } | null;
   aceptadaLaVigente: boolean;
+  confirmacion?: { estado: string; enviada_en: string | null } | null;
   datosDelEstudioFaltan: string[];
 };
 
@@ -146,6 +147,14 @@ export default function ProteccionDatosPage() {
               Aceptado por {dpa.aceptacion.firmante_nombre} ({dpa.aceptacion.firmante_cargo}) el {dpa.aceptacion.aceptada_en}.{' '}
               {!dpa.aceptadaLaVigente && dpa.vigente && <strong>Hay una versión más reciente pendiente de aceptar.</strong>}
               <Button type="button" variant="outline" className="ml-2" onClick={() => void descargar()}>Descargar acuerdo aceptado</Button>
+            </p>
+          )}
+          {dpa.aceptacion && (
+            <p className="text-[12.5px] text-muted-foreground" data-testid="estado-confirmacion-dpa">
+              {dpa.confirmacion?.estado === 'ENVIADA' ? 'Te hemos enviado por correo la confirmación del registro.'
+                : dpa.confirmacion?.estado === 'FALLIDA' ? 'La confirmación por correo no se ha podido enviar todavía; el justificante se puede descargar igualmente.'
+                : dpa.confirmacion?.estado === 'OMITIDA' ? 'No se envió confirmación por correo (la cuenta no tiene un correo verificado). El justificante se puede descargar.'
+                : 'La confirmación por correo está pendiente de envío. El justificante se puede descargar ahora.'}
             </p>
           )}
           {dpa.vigente && !dpa.aceptadaLaVigente && (
