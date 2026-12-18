@@ -12,14 +12,16 @@ export interface PoliticaDatos {
   exigirEvidenciaMandato: boolean;
   /** Alta mínima: solo nombre y correo (sin apellidos en el panel ni teléfono en el checkout de invitada). */
   altaMinima: boolean;
+  /** Menores de 18 solo con autorización DECLARADA de madre, padre o tutor (lib/menores/autorizacion-tutor.ts). */
+  exigirAutorizacionTutor: boolean;
 }
 
-export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false };
+export const POLITICA_POR_DEFECTO: PoliticaDatos = { bloquearMenores: false, saludDesactivada: false, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false, exigirAutorizacionTutor: false };
 /** Si no se puede leer el ajuste: IA y salud se cierran (lo peor es un texto de serie); menores no corta altas. */
-export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: true, altaMinima: false };
+export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: false, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: true, altaMinima: false, exigirAutorizacionTutor: false };
 
 export const EDAD_MINIMA_ALTA = 18;
-export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato, politica_alta_minima';
+export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato, politica_alta_minima, politica_autorizacion_tutor';
 
 export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientas.';
 export const MENSAJE_SALUD_DESACTIVADA = 'Este estudio ha desactivado los datos de salud.';
@@ -33,6 +35,7 @@ export function politicaDeFila(r: Record<string, unknown> | null | undefined): P
     iaDesactivada: r.politica_ia_desactivada === true,
     exigirEvidenciaMandato: r.politica_exigir_evidencia_mandato === true,
     altaMinima: r.politica_alta_minima === true,
+    exigirAutorizacionTutor: r.politica_autorizacion_tutor === true,
   };
 }
 

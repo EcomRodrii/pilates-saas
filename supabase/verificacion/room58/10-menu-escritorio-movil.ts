@@ -35,7 +35,7 @@ for (const [nombre, vp] of [['escritorio', { width: 1280, height: 900 }], ['movi
   await page.waitForLoadState('networkidle');
   const ancho = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
   ok(ancho.sw <= ancho.cw + 1, `${nombre}: la pantalla no desborda horizontalmente`, `${ancho.sw} ≤ ${ancho.cw}`);
-  await page.getByRole('button', { name: 'Activar', exact: true }).first().waitFor({ timeout: 20000 }).catch(() => {}); const nAct = await page.getByRole('button', { name: 'Activar', exact: true }).count(); ok(nAct === 5, `${nombre}: los cinco controles son accesibles`, `${nAct}`);
+  await page.getByRole('button', { name: 'Activar', exact: true }).first().waitFor({ timeout: 20000 }).catch(() => {}); const nAct = await page.getByRole('button', { name: 'Activar', exact: true }).count(); ok(nAct === 6, `${nombre}: los seis controles son accesibles`, `${nAct}`);
   await page.screenshot({ path: `${carpeta}/pantalla-${nombre}.png`, fullPage: true });
   await ctx.close();
 }

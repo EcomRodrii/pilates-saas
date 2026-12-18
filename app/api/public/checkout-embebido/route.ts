@@ -1,5 +1,6 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
 import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { decidirAltaDeMenor, MENSAJE_AUTORIZACION_NO_DISPONIBLE } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
@@ -265,10 +266,16 @@ export async function POST(req: NextRequest) {
   // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
   // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
   // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
-  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const politicaAlta = await leerPoliticaEstudio(body.studioId);
+  const edadAlta = comprobarEdadAlta(politicaAlta, { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
   const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => conCorsWidget(req, NextResponse.json(r === 'MENOR'
     ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
   if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
+  // Opt-in: con la autorización del tutor exigida, este flujo NO puede recoger esa declaración: un menor identificado por
+  // su fecha no compra ni se da de alta aquí; lo da de alta el estudio (importación). Antes de cualquier cobro.
+  if (!decidirAltaDeMenor(politicaAlta, body.fechaNacimiento, null, new Date()).ok) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_AUTORIZACION_NO_DISPONIBLE, codigo: 'AUTORIZACION_TUTOR_REQUERIDA' }, { status: 422 }));
+  }
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de
   // idempotencia y en los parámetros del cobro y del Customer (5-oct-2026). La clave
   // ya lo normalizaba y los parámetros no: otra pestaña con «Maria@…» en vez de

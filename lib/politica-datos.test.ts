@@ -23,7 +23,7 @@ test('opt-in: solo el estudio que lo activa bloquea, y solo con fecha de menor',
 
 test('cada ajuste es independiente y solo `true` activa', () => {
   assert.deepEqual(politicaDeFila({ politica_salud_desactivada: true, politica_ia_desactivada: 'true' }),
-    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false });
+    { bloquearMenores: false, saludDesactivada: true, iaDesactivada: false, exigirEvidenciaMandato: false, altaMinima: false, exigirAutorizacionTutor: false });
 });
 
 test('si falla la lectura: IA y salud cerradas, las altas no se cortan', () => {

@@ -1244,6 +1244,8 @@ export interface RowStudios {
   politica_exigir_evidencia_mandato: boolean | null;
   // migr 20261218120500.
   politica_alta_minima: boolean | null;
+  // migr 20261218170000.
+  politica_autorizacion_tutor: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -6642,6 +6644,7 @@ export type StudiosInsert = {
   politica_ia_desactivada?: boolean | null | null;
   politica_exigir_evidencia_mandato?: boolean | null | null;
   politica_alta_minima?: boolean | null | null;
+  politica_autorizacion_tutor?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6839,6 +6842,7 @@ export type StudiosUpdate = {
   politica_ia_desactivada?: boolean | null | null;
   politica_exigir_evidencia_mandato?: boolean | null | null;
   politica_alta_minima?: boolean | null | null;
+  politica_autorizacion_tutor?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {

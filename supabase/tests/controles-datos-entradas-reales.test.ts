@@ -59,7 +59,7 @@ test('activar menores exige confirmar que es una edad DECLARADA; salud, IA y alt
   assert.equal((await leer()).b, false);
   const r = await put({ bloquearMenores: true, confirmaComprobacionEdad: true, saludDesactivada: true, iaDesactivada: true, altaMinima: true });
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { bloquearMenores: true, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: false, altaMinima: true });
+  assert.deepEqual(await r.json(), { bloquearMenores: true, saludDesactivada: true, iaDesactivada: true, exigirEvidenciaMandato: false, altaMinima: true, exigirAutorizacionTutor: false });
   assert.deepEqual(await leer(), { b: true, s: true, i: true, m: true });
 });
 
@@ -123,4 +123,32 @@ test('sin activar nada (estudio por defecto) las mismas entradas se comportan co
   await admin.from('socios').insert({ id: socio, studio_id: g.studioId, nombre: 'Ficticia', apellidos: 'Prueba', email: `${socio}@rls-test.invalid` });
   const sr = await salud.POST(req(`/api/socios/${socio}/consentimiento-salud`, { method: 'POST', token: t, json: {} }), { params: Promise.resolve({ id: socio }) });
   assert.notEqual(((await sr.json().catch(() => ({}))) as { codigo?: string }).codigo, 'SALUD_DESACTIVADA');
+});
+
+test('menores con autorización del tutor: la importación exige nombre y vínculo, lo guarda como declaración y el estudio por defecto no cambia', async () => {
+  const g = await crearStudioConPropietaria(admin); fixtures.push(g);
+  const t = (await g.comoPropietaria.auth.getSession()).data.session!.access_token;
+  const r0 = await politica.PUT(req('/api/estudio/politica-datos', { method: 'PUT', token: t, json: { exigirAutorizacionTutor: true } }));
+  assert.equal(r0.status, 200); assert.equal(((await r0.json()) as { exigirAutorizacionTutor: boolean }).exigirAutorizacionTutor, true);
+  const año = new Date().getFullYear();
+  const filas = [
+    { nombre: 'Sin', apellidos: 'Tutor', email: 'tut-sin@rls-test.invalid', fechaNacimiento: `${año - 10}-05-05` },
+    { nombre: 'Vinculo', apellidos: 'Malo', email: 'tut-vinculo@rls-test.invalid', fechaNacimiento: `${año - 10}-05-05`, tutorNombre: 'Madre Ficticia', tutorVinculo: 'VECINA' },
+    { nombre: 'Con', apellidos: 'Tutor', email: 'tut-con@rls-test.invalid', fechaNacimiento: `${año - 16}-05-05`, tutorNombre: 'Padre  Ficticio', tutorVinculo: 'PADRE' },
+    { nombre: 'Adulta', apellidos: 'Normal', email: 'tut-adulta@rls-test.invalid', fechaNacimiento: `${año - 30}-05-05` },
+  ];
+  const r = await importar.POST(req('/api/socios/import', { method: 'POST', token: t, json: { rows: filas } }));
+  const cuerpo = await r.json() as { errores?: { motivo: string }[] };
+  assert.ok(r.status < 300, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.errores?.filter(e => /autorización de su madre/.test(e.motivo)).length, 2, 'sin tutor y con vínculo no válido: rechazadas');
+  const dentro = await sql<{ email: string; campos_extra: Record<string, { tutor: string; vinculo: string; tramo: string; origen: string }> }[]>`
+    select email, campos_extra from public.socios where studio_id = ${g.studioId} and email like 'tut-%' order by email`;
+  assert.deepEqual(dentro.map(x => x.email), ['tut-adulta@rls-test.invalid', 'tut-con@rls-test.invalid']);
+  const a = dentro[1]!.campos_extra.__autorizacion_tutor!;
+  assert.deepEqual([a.tutor, a.vinculo, a.tramo, a.origen], ['Padre Ficticio', 'PADRE', 'DE_14_A_17', 'IMPORTACION']);
+  assert.equal(dentro[0]!.campos_extra.__autorizacion_tutor, undefined, 'la adulta no lleva ninguna declaración');
+  // Con el bloqueo de menores TAMBIÉN activo, manda el bloqueo: ni siquiera con autorización.
+  await politica.PUT(req('/api/estudio/politica-datos', { method: 'PUT', token: t, json: { bloquearMenores: true, confirmaComprobacionEdad: true } }));
+  const b = await importar.POST(req('/api/socios/import', { method: 'POST', token: t, json: { confirmaMayoresDeEdad: true, rows: [{ nombre: 'Otro', apellidos: 'Menor', email: 'tut-bloq@rls-test.invalid', fechaNacimiento: `${año - 9}-01-01`, tutorNombre: 'Madre Ficticia', tutorVinculo: 'MADRE' }] } }));
+  assert.ok(((await b.json()) as { errores?: { motivo: string }[] }).errores?.some(e => /Menor de 18 años: no se puede dar de alta/.test(e.motivo)));
 });

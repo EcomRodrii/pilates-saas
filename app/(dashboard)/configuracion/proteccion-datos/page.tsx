@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authHeader } from '@/lib/api-client';
 
-type Politica = { bloquearMenores: boolean; saludDesactivada: boolean; iaDesactivada: boolean; exigirEvidenciaMandato: boolean; altaMinima: boolean };
+type Politica = { bloquearMenores: boolean; saludDesactivada: boolean; iaDesactivada: boolean; exigirEvidenciaMandato: boolean; altaMinima: boolean; exigirAutorizacionTutor: boolean };
 type Dpa = {
   vigente: { hash: string; version: string; texto: string; publicada_en: string } | null;
   aceptacion: { id: string; firmante_nombre: string; firmante_cargo: string; aceptada_en: string; version_hash: string } | null;
@@ -30,6 +30,7 @@ const AJUSTES: { clave: keyof Politica; titulo: string; detalle: string }[] = [
   { clave: 'iaDesactivada', titulo: 'No usar IA con datos de clientes', detalle: 'Se apagan el asistente, la redacción automática y el análisis de importaciones que envían datos a un proveedor de IA.' },
   { clave: 'exigirEvidenciaMandato', titulo: 'Exigir evidencia del mandato SEPA para remesar', detalle: 'No se genera la remesa mientras algún mandato vigente no tenga registrada la evidencia del mandato firmado ligada a sus datos actuales.' },
   { clave: 'altaMinima', titulo: 'Alta mínima: solo nombre y correo', detalle: 'El alta en el panel no exige apellidos y el pago de una invitada no exige teléfono. Si se escriben, se guardan. Lo que haga falta para facturar (NIF, domicilio) no cambia.' },
+  { clave: 'exigirAutorizacionTutor', titulo: 'Menores de 18 solo con autorización de su madre, padre o tutor', detalle: 'Al importar clientes, una ficha con fecha de nacimiento de menor solo entra si indicas el nombre y el vínculo de quien autoriza. Es una declaración tuya: no se verifica ninguna identidad ni representación. El pago online no da de alta a menores. Si activas también «No admitir altas de menores», manda ese bloqueo.' },
 ];
 
 export default function ProteccionDatosPage() {

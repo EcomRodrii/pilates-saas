@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { altaBloqueadaPorMenor, comprobarEdadAlta } from '@/lib/politica-datos';
+import { CLAVE_AUTORIZACION_TUTOR, decidirAltaDeMenor } from '@/lib/menores/autorizacion-tutor';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -33,6 +34,9 @@ interface FilaEntrada {
   fechaAlta?: string | null;
   direccion?: string | null;
   fechaNacimiento?: string | null;
+  // Menores con autorización declarada (solo si el estudio lo activó): quién autoriza y su vínculo.
+  tutorNombre?: string | null;
+  tutorVinculo?: string | null;
 }
 
 const MENSAJE_IMPORT_EDAD = 'Hay clientes sin fecha de nacimiento y este estudio no admite menores: confirma que todos tienen 18 años o más para importarlos.';
@@ -117,6 +121,12 @@ export async function POST(req: NextRequest) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: no se puede dar de alta' });
       return;
     }
+    // Opt-in: menor de 18 solo con la autorización DECLARADA de su madre, padre o tutor en la propia fila.
+    const menor = decidirAltaDeMenor(politica, parsearFecha(f.fechaNacimiento)?.slice(0, 10), { nombre: f.tutorNombre, vinculo: f.tutorVinculo }, new Date(ahora));
+    if (!menor.ok) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: falta la autorización de su madre, padre o tutor (nombre y vínculo)' });
+      return;
+    }
     const clave = claveNombre(nombre, apellidos);
     if (email
       ? emailsBD.has(email) || vistosEnLote.has(email) || nombres.sinEmail.has(clave)
@@ -153,6 +163,7 @@ export async function POST(req: NextRequest) {
       // leads. Una migración desde otra plataforma trae socias ya
       // establecidas, no leads nuevos.
       lead_stage: 'ACTIVA',
+      ...(menor.guardar ? { campos_extra: { [CLAVE_AUTORIZACION_TUTOR]: { tutor: menor.guardar.nombre, vinculo: menor.guardar.vinculo, tramo: menor.guardar.tramo, declaradaEn: menor.guardar.declaradaEn, origen: 'IMPORTACION' } } } : {}),
     });
   });
 
