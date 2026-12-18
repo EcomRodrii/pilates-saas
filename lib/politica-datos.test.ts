@@ -166,3 +166,17 @@ test('indicador público: solo expone un booleano y las pantallas de alta lo usa
     assert.match(leer(u), /exigeMayorDeEdad/, u);
   }
 });
+
+test('alta manual (Clientes/caja): la BD exige la confirmación del equipo sin fecha, no la guarda y solo vale desde el navegador del equipo', () => {
+  const m = leer('supabase/migrations/20261218120300_alta_manual_edad_declarada.sql');
+  assert.doesNotMatch(m, /add column|grant /i); // sin columna ni grants nuevos en `socios`
+  assert.match(m, /- '__edad_declarada_equipo'/); // clave de tránsito: se quita siempre, no se guarda
+  assert.match(m, /EDAD_NO_DECLARADA/);
+  assert.match(m, /v_rol = 'authenticated'/); // el servidor aplica su propia regla en código
+  assert.match(m, /revoke all on function public\.socios_bloquear_menores\(\) from public, anon, authenticated/);
+  assert.match(leer('lib/supabase-data.ts'), /__edad_declarada_equipo: edadDeclaradaEquipo/);
+  assert.match(leer('lib/errores.ts'), /EDAD_NO_DECLARADA/);
+  for (const u of ['app/(dashboard)/clientas/page.tsx', 'components/clientas/nuevo-cliente.tsx']) assert.match(leer(u), /exigeMayorDeEdad/, u);
+  const v1 = leer('app/api/v1/clientas/route.ts');
+  assert.ok(v1.indexOf('comprobarEdadAlta(') > 0 && v1.indexOf('comprobarEdadAlta(') < v1.indexOf('registrarSociaPublica({'));
+});

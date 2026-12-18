@@ -1951,8 +1951,16 @@ function videoOnDemandToDb(v: VideoOnDemand) {
 
 // ─── Write functions (fire-and-forget, errors logged to console) ──────────────
 
-export async function dbInsertSocio(socio: Socio): Promise<ResultadoEscritura> {
-  const { error } = await supabase.from('socios').insert(socioToDb(socio));
+/**
+ * `edadDeclaradaEquipo`: lo que el equipo declara al dar de alta a mano («es mayor de 18»). Viaja solo en este insert, como
+ * la clave reservada `__edad_declarada_equipo` de `campos_extra`, y un trigger de BD la quita siempre: no se guarda.
+ * Solo cuenta si el estudio activó «no admitir menores».
+ */
+export async function dbInsertSocio(socio: Socio, edadDeclaradaEquipo?: boolean): Promise<ResultadoEscritura> {
+  const fila = socioToDb(socio);
+  const { error } = await supabase.from('socios').insert(edadDeclaradaEquipo === undefined
+    ? fila
+    : { ...fila, campos_extra: { ...(fila.campos_extra ?? {}), __edad_declarada_equipo: edadDeclaradaEquipo } });
   if (!error) return ESCRITURA_OK;
   // Email duplicado al dar de alta: el choque más común con diferencia, y ya
   // tiene su propio mensaje accionable en mensajeDeFalloAlGuardar ("reactiva

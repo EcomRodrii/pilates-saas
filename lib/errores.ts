@@ -100,6 +100,10 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
     : typeof error === 'string' ? error
     : '';
 
+  // Opt-in del estudio «no admitir menores» (trigger `socios_bloquear_menores`): el motivo es de negocio, no un fallo.
+  if (/EDAD_NO_DECLARADA/.test(msg)) return 'Este estudio no admite menores: confirma que la persona tiene 18 años o más para darla de alta.';
+  if (/MENOR_DE_EDAD/.test(msg)) return 'Este estudio no admite altas de menores de 18 años.';
+
   // El ÚNICO caso en el que "revisa tu conexión" es verdad.
   if (e.name === 'AbortError' || /load failed|failed to fetch|networkerror|network request failed|the operation was aborted/i.test(msg)) {
     return ERROR_RED;
