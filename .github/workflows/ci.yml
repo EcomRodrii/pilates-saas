@@ -34,6 +34,9 @@ env:
   # es la clave de ejemplo pública y documentada por el propio Stripe
   # (docs.stripe.com), no un secreto de ninguna cuenta real.
   NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_TYooMQauvdEDq54NiTphI7jx
+  # La capa nueva de la app va encendida de serie en producción (18-dic-2026). La suite e2e del diseño anterior la
+  # necesita apagada; las specs del diseño nuevo la piden con `?nueva=1` o localStorage, que mandan sobre esto.
+  NEXT_PUBLIC_APP_CAPA_GLOBAL: 'off'
   # Clave PÚBLICA de Web Push (VAPID). Sin ella `NEXT_PUBLIC_VAPID_PUBLIC_KEY`
   # sale undefined del build y la tarjeta de avisos entra —correctamente— en
   # el estado «el estudio aún no tiene los avisos configurados», así que los

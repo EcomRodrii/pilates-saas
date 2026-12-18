@@ -28,7 +28,6 @@ export async function montarReferencia(page: Page, opciones: Parameters<typeof s
     ],
     ...opciones,
   });
-  await page.addInitScript(() => localStorage.setItem('tentare:capa-global', '1'));
   await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(USUARIO)));
   await page.addInitScript(([token, usuario]) => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({

@@ -269,6 +269,9 @@ export default defineConfig({
     timeout: 180_000,
     env: {
       E2E_TEST: '1',
+      // La capa nueva va encendida de serie (18-dic-2026). Las e2e del diseño anterior la necesitan apagada; las del
+      // diseño nuevo la piden con `?nueva=1` / `localStorage`, que mandan sobre esto.
+      NEXT_PUBLIC_APP_CAPA_GLOBAL: 'off',
       // Plaza fija desde la app: el ajuste lo resuelve el SERVIDOR
       // (`lib/studio-seo.ts`), así que `page.route` no llega. Encendido aquí para
       // que la spec de la alumna pueda pedir plaza y pausa — redundante desde el
