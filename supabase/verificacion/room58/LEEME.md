@@ -13,3 +13,9 @@ Tras 01 y las migraciones 120000-120300: `psql -d <bd> -f 05-pruebas-acuerdo-baj
 Prueba: sin versión publicada no hay aceptación posible; con una versión ficticia, A acepta con la identidad de su ficha, no puede repetir, B no la ve; la descarga conserva texto, huella (recalculada), identificador, firmante, fecha y titular; la baja lógica no pierde la evidencia y el estudio no se puede borrar (FK 23503); aceptación y versión son inmutables.
 **Es un ensayo técnico, no la aprobación del acuerdo real**: el texto es de prueba, sin valor jurídico. El esquema es mínimo (`studios` y sus grants simulados).
 Referencias oficiales aportadas por Marcos (no verificadas desde este entorno; no sustituyen la revisión jurídica ni verifican proveedores): RGPD art. 28 (EUR-Lex 32016R0679), cláusulas responsable–encargado (EUR-Lex 32021D0915), guía de contratos de la AEPD.
+
+## 06 y 07 — recorrido real con dos/tres estudios ficticios (servidor y Supabase locales reales)
+Requieren `supabase start` + `supabase db reset --no-seed` (con los ajustes del job `calidad-rls` del CI y el CLI 2.114.0), `next dev` con `NEXT_PUBLIC_SUPABASE_URL`/`NEXT_PUBLIC_SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` locales y una `SEPA_CLAVE_CIFRADO` de prueba (32 bytes en base64), y `SUPABASE_LOCAL_*` exportadas.
+- `node --experimental-strip-types 06-recorrido-dos-estudios.ts` (sobre BD recién reseteada: comprueba también «sin versión publicada»): alta mínima, controles menores/salud/IA, mandato → remesa 19.14 → devolución simulada, aceptar y descargar el acuerdo de ensayo, baja lógica.
+- `node --experimental-strip-types 07-panel-navegador.ts <carpeta>` (Chromium vía `CHROMIUM=`): la pantalla `/configuracion/proteccion-datos` en un navegador real; deja capturas.
+Simulado: el paso «remesa enviada al banco» (el recibo se pasa a EN_CURSO por servicio) y la devolución. No existe importación de ficheros de devoluciones ni conciliación.
