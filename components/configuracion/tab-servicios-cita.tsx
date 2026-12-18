@@ -122,7 +122,7 @@ export function TabServiciosCita({ showToast }: { showToast: MostrarToast }) {
           {servicios.length} servicio{servicios.length !== 1 ? 's' : ''} de cita ·{' '}
           los que <span className="font-medium text-foreground">la reservan solas</span> salen en tu página de reservas y en la app de tus clientes
         </p>
-        <button className={btnPrimary} onClick={openNueva}>
+        <button className={`${btnPrimary} shrink-0 whitespace-nowrap`} onClick={openNueva}>
           <Plus size={14} />
           Nuevo servicio
         </button>

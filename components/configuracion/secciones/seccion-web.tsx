@@ -125,14 +125,19 @@ export function SeccionWeb({ showToast }: { showToast: (m: string) => void }) {
           <div aria-busy className="h-64 animate-pulse rounded-2xl bg-muted" />
         )
       ) : (<>
-      <GrupoFilas titulo="Tu página y tu app">
-        <FilaDireccionYEnlaces onAbrir={() => abrir('direccion-y-enlaces')} showToast={showToast} />
-        <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
+      {/* Por DESTINO real: lo que solo toca la app de tus clientes, lo que solo va a tu web y lo que afecta a las dos. */}
+      <GrupoFilas titulo="La app de tus clientes">
+        {herramientas.filter(f => f.id === 'contenido-de-tu-app').map(f => <FilaHerramienta key={f.id} {...f} />)}
         <FilaInterruptor id="network" icono={Globe} on={dataLoaded && studio ? studio.visibleEnApp : null} onCambiar={cambiarNetwork} />
       </GrupoFilas>
 
-      <GrupoFilas titulo="Lo que ven en tu app y en tu web">
-        {herramientas.map(f => <FilaHerramienta key={f.id} {...f} />)}
+      <GrupoFilas titulo="Tu web">
+        {herramientas.filter(f => f.id === 'widgets').map(f => <FilaHerramienta key={f.id} {...f} />)}
+      </GrupoFilas>
+
+      <GrupoFilas titulo="Las dos: enlaces y visibilidad">
+        <FilaDireccionYEnlaces onAbrir={() => abrir('direccion-y-enlaces')} showToast={showToast} />
+        <FilaAjuste id="pagina-publica" icono={EyeOff} valor={resumenPaginaPublica(paginaPublica)} onAbrir={abrir} />
       </GrupoFilas>
       </>)}
 
