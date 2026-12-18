@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DECLARACION_REPRESENTACION, constanciaAceptacion, esVersionVigente, firmanteValido, identidadEstudio, textoDescarga } from './reglas.ts';
+import { DECLARACION_REPRESENTACION, constanciaAceptacion, acuerdoPendiente, esVersionVigente, firmanteValido, identidadEstudio, textoDescarga } from './reglas.ts';
 
 // Datos FICTICIOS. Ninguno de estos textos es jurídico ni vigente: son cadenas de prueba.
 const v = { version: 'v-prueba-1', hash: 'a'.repeat(64), texto: 'TEXTO DE PRUEBA, no es un acuerdo real.', subencargados: [{ proveedor: 'Proveedor ficticio' }], publicada_en: '2026-12-18T10:00:00Z' };
@@ -61,4 +61,12 @@ test('la constancia compara la huella recalculada con la registrada y dice si NO
   assert.match(constanciaAceptacion(a, v, 'f'.repeat(64)), /NO COINCIDE con la registrada/);
   assert.doesNotMatch(constanciaAceptacion(a, v), /Comprobación al descargar/);
   assert.match(textoDescarga(a, v, v.hash), /COINCIDE/);
+});
+
+test('aviso del panel: solo hay acuerdo pendiente si existe una versión vigente que el estudio no ha aceptado', () => {
+  assert.equal(acuerdoPendiente(null, []), false, 'sin versión publicada no hay nada que aceptar');
+  assert.equal(acuerdoPendiente(null, [{ version_hash: 'a' }]), false);
+  assert.equal(acuerdoPendiente({ hash: 'b' }, []), true);
+  assert.equal(acuerdoPendiente({ hash: 'b' }, [{ version_hash: 'a' }]), true, 'haber aceptado una versión anterior no vale');
+  assert.equal(acuerdoPendiente({ hash: 'b' }, [{ version_hash: 'a' }, { version_hash: 'b' }]), false);
 });
