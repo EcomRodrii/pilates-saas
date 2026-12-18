@@ -496,6 +496,10 @@ export interface RowPlanesTarifa {
   reparto_sesiones: any | null;
   // migr 20261217100000.
   max_altas_activas: number | null;
+  // migr 20261218130000.
+  baja_preaviso_dias: number | null;
+  // migr 20261218130000.
+  controla_capacidad: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -1268,6 +1272,10 @@ export interface RowSuscripciones {
   cuota_ventana_desde: string | null;
   // migr 20261217010000.
   cuota_ventana_hasta: string | null;
+  // migr 20261218130000.
+  baja_efectiva_en: string | null;
+  // migr 20261218130000.
+  baja_solicitada_en: string | null;
 }
 
 export interface RowTiposClase {
@@ -4952,6 +4960,10 @@ export interface RowTarifaAltasPlazas {
   intento: number;
   created_at: string;
   updated_at: string;
+  // migr 20261218130000.
+  periodo_desde: string | null;
+  // migr 20261218130000.
+  periodo_hasta: string | null;
 }
 
 export interface RowValoracionesSolicitudes {
@@ -5015,6 +5027,29 @@ export interface RowDpaAceptaciones {
   email_firmante: string | null;
   // migr 20261218120400.
   email_verificado: boolean | null;
+}
+
+export interface RowCapacidadCuotasConfig {
+  studio_id: string;
+  margen_plazas_por_clase: number;
+  updated_at: string;
+}
+
+export interface RowTarifaEspera {
+  id: string;
+  studio_id: string;
+  plan_id: string;
+  socio_id: string;
+  estado: string;
+  sin_cobro_automatico: boolean;
+  creada_en: string;
+  oferta_n: number;
+  oferta_creada_en: string | null;
+  oferta_expira_en: string | null;
+  aviso_reclamado_en: string | null;
+  avisada_en: string | null;
+  suscripcion_id: string | null;
+  updated_at: string;
 }
 
 export interface RowRemesasSepa {
@@ -5950,6 +5985,8 @@ export type PlanesTarifaInsert = {
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
   max_altas_activas?: number | null | null;
+  baja_preaviso_dias?: number | null | null;
+  controla_capacidad?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5976,6 +6013,8 @@ export type PlanesTarifaUpdate = {
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
   max_altas_activas?: number | null | null;
+  baja_preaviso_dias?: number | null | null;
+  controla_capacidad?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -6941,6 +6980,8 @@ export type SuscripcionesInsert = {
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
+  baja_efectiva_en?: string | null | null;
+  baja_solicitada_en?: string | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -6956,6 +6997,8 @@ export type SuscripcionesUpdate = {
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
+  baja_efectiva_en?: string | null | null;
+  baja_solicitada_en?: string | null | null;
 }
 
 export type TiposClaseInsert = {
@@ -13852,6 +13895,8 @@ export type TarifaAltasPlazasInsert = {
   intento?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  periodo_desde?: string | null | null;
+  periodo_hasta?: string | null | null;
 }
 
 export type TarifaAltasPlazasUpdate = {
@@ -13866,6 +13911,8 @@ export type TarifaAltasPlazasUpdate = {
   intento?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  periodo_desde?: string | null | null;
+  periodo_hasta?: string | null | null;
 }
 
 export type ValoracionesSolicitudesInsert = {
@@ -13984,6 +14031,52 @@ export type DpaAceptacionesUpdate = {
   nivel_autenticacion?: string | null | null;
   email_firmante?: string | null | null;
   email_verificado?: boolean | null | null;
+}
+
+export type CapacidadCuotasConfigInsert = {
+  studio_id?: string | null;
+  margen_plazas_por_clase?: number | null;
+  updated_at?: string | null;
+}
+
+export type CapacidadCuotasConfigUpdate = {
+  studio_id?: string | null;
+  margen_plazas_por_clase?: number | null;
+  updated_at?: string | null;
+}
+
+export type TarifaEsperaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  socio_id?: string | null;
+  estado?: string | null;
+  sin_cobro_automatico?: boolean | null;
+  creada_en?: string | null;
+  oferta_n?: number | null;
+  oferta_creada_en?: string | null | null;
+  oferta_expira_en?: string | null | null;
+  aviso_reclamado_en?: string | null | null;
+  avisada_en?: string | null | null;
+  suscripcion_id?: string | null | null;
+  updated_at?: string | null;
+}
+
+export type TarifaEsperaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  socio_id?: string | null;
+  estado?: string | null;
+  sin_cobro_automatico?: boolean | null;
+  creada_en?: string | null;
+  oferta_n?: number | null;
+  oferta_creada_en?: string | null | null;
+  oferta_expira_en?: string | null | null;
+  aviso_reclamado_en?: string | null | null;
+  avisada_en?: string | null | null;
+  suscripcion_id?: string | null | null;
+  updated_at?: string | null;
 }
 
 export type RemesasSepaInsert = {
@@ -15813,6 +15906,16 @@ export type Database = {
         Row: RowDpaAceptaciones;
         Insert: DpaAceptacionesInsert;
         Update: DpaAceptacionesUpdate;
+      };
+      capacidad_cuotas_config: {
+        Row: RowCapacidadCuotasConfig;
+        Insert: CapacidadCuotasConfigInsert;
+        Update: CapacidadCuotasConfigUpdate;
+      };
+      tarifa_espera: {
+        Row: RowTarifaEspera;
+        Insert: TarifaEsperaInsert;
+        Update: TarifaEsperaUpdate;
       };
       remesas_sepa: {
         Row: RowRemesasSepa;

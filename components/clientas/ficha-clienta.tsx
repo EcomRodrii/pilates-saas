@@ -52,6 +52,8 @@ import { ERROR_GENERICO } from '@/lib/errores';
 import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
+import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
+import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
 import { dbRecibosPendientesDeCuota } from '@/lib/supabase-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -375,6 +377,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
   // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirCancelarSus`).
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
+  const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // ── AI instructor notes ────────────────────────────────────────────────────
@@ -867,6 +870,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // `cancelarSuscripcion` en studio-context.
   function abrirCancelarSus() {
     if (!suscripcion) return;
+    // Tarifa con preaviso: se calcula antes de confirmar (plazo, fecha efectiva, último cobro).
+    setVistaPreaviso(null);
+    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); });
     // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con
     // ellos según la política del estudio (`textoCobrosAlCancelar`).
     setPendientesCuota([]);
@@ -905,6 +911,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     try {
       const res = await programarBajaSuscripcion(suscripcion.id, programar);
       if (!res.ok) { setToastError(res.error); return; }
+      if (programar && vistaPreaviso?.aplica) { setToast(resumenBajaConfirmada(vistaPreaviso)); setConfirmarCancelarSus(null); return; }
       setToast(programar
         ? `Se dará de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`
         : 'Baja programada quitada: seguirá renovando');
@@ -3411,11 +3418,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {' '}Puedes volver a activarla después desde esta misma tarjeta.
                 </p>
               )}
+              {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
+                <ul className="mt-3 space-y-1 text-left text-sm text-foreground" aria-label="Baja con preaviso">
+                  {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
+                </ul>
+              ) : null}
             </div>
             {suscripcion && confirmarCancelarSus === 'elegir' ? (
               <div className="flex flex-col gap-2 w-full">
                 <button onClick={() => handleProgramarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
+                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
                 </button>
                 <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
                   Cancelar ahora

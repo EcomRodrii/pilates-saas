@@ -183,6 +183,10 @@ test('reconoce la cuota completa y dice otra cosa que la etapa agotada', () => {
   assert.equal(mensajeDeAgotado(new CupoAltasLlenoError()), 'Esta cuota está completa de momento.');
   assert.equal(mensajeDeAgotado(new EtapaAgotadaError()), 'Las plazas de esta oferta se han agotado.');
   assert.ok(!esCupoAltasLleno(new EtapaAgotadaError()));
+  // Capacidad compartida agotada: misma respuesta que el tope (409), no un 500 «no se pudo iniciar el cobro».
+  assert.ok(esCupoAltasLleno({ code: 'P0001', message: 'CAPACIDAD_LLENA' }));
+  assert.ok(esEtapaAgotada({ code: 'P0001', message: 'CAPACIDAD_LLENA' }));
+  assert.equal(mensajeDeAgotado({ message: 'CAPACIDAD_LLENA' }), 'Esta cuota está completa de momento.');
 });
 
 test('la limpieza que ya comprobó el pago NO suelta la reserva que otro comprador acaba de reutilizar', async () => {

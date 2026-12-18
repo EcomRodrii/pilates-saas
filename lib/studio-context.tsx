@@ -67,6 +67,7 @@ import {
   dbUpdateStudio, dbUpdateHorarioEstudio, dbUpdateStudioConfig, resolverEstudioDeLaSesion, setCurrentStudioId, getCurrentStudioId,
   setDbErrorListener, dbMisLikesComunidad,
 } from '@/lib/supabase-data';
+import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { mensajeDeFalloAlGuardar, mensajeHttp, mensajeSeguro, type ResultadoEscritura, type ResultadoAlta } from '@/lib/errores';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from '@/lib/reservar/vista-previa-sin-escrituras';
 
@@ -3514,9 +3515,17 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       return { ok: false, error: 'Solo se puede programar la baja de una cuota activa con fecha de renovación.' };
     }
 
-    const res = await dbUpdateSuscripcion(susId, { bajaAlVencer: programar });
-    if (!res.ok) return res;
-    setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, bajaAlVencer: programar } : s));
+    // Tarifa con preaviso: la cuenta (plazo, fecha efectiva) la hace la base por la ruta; el cliente no marca la baja a mano.
+    if (plan?.bajaPreavisoDias) {
+      const r = await consultarBajaPreaviso(susId, programar ? 'confirmar' : 'revocar');
+      if (!r.ok) return { ok: false, error: r.error };
+      const enPlazo = programar && r.baja.aplica && r.baja.enPlazo === true;
+      setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, bajaAlVencer: enPlazo } : s));
+    } else {
+      const res = await dbUpdateSuscripcion(susId, { bajaAlVencer: programar });
+      if (!res.ok) return res;
+      setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, bajaAlVencer: programar } : s));
+    }
     // Con la baja programada, lo reservado DESPUÉS de su fin ya no lo cubre.
     if (programar) await soltarClasesPlazaFijaSinCuota(sus.socioId);
 

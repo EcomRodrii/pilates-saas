@@ -863,6 +863,10 @@ export interface PlanTarifa {
    * Solo frena altas NUEVAS; no cancela a nadie. El cierre manual (`activo`) es otro interruptor.
    */
   maxAltasActivas?: number | null;
+  /** Cuota: días de preaviso antes del siguiente cobro para que una baja sea efectiva a fin del periodo. `null` = apagado. */
+  bajaPreavisoDias?: number | null;
+  /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
+  controlaCapacidad?: boolean;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**

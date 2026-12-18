@@ -908,13 +908,15 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     matriculaGratisHasta: r.matricula_gratis_hasta ?? null,
     matriculaGratisCupos: r.matricula_gratis_cupos ?? null,
     maxAltasActivas: r.max_altas_activas ?? null,
+    bajaPreavisoDias: r.baja_preaviso_dias ?? null,
+    controlaCapacidad: r.controla_capacidad === true,
     matriculaGratisUsados: r.matricula_gratis_usados ?? 0,
     esPrueba: r.es_prueba === true,
   } as PlanTarifa;
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -1668,6 +1670,8 @@ const COLUMNAS_PLAN = {
   matriculaGratisHasta: 'matricula_gratis_hasta',
   matriculaGratisCupos: 'matricula_gratis_cupos',
   maxAltasActivas: 'max_altas_activas',
+  bajaPreavisoDias: 'baja_preaviso_dias',
+  controlaCapacidad: 'controla_capacidad',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
 
