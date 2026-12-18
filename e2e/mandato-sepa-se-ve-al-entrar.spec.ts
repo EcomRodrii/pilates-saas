@@ -141,7 +141,7 @@ test.describe('Mandato SEPA: se ve al entrar', () => {
     expect(patchesRecibos, 'la vista previa no marca nada').toHaveLength(0);
     await dialogo.getByRole('button', { name: 'Generar el fichero (1)' }).click();
 
-    await expect(page.getByText(/Fichero listo: 1 recibo/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/Fichero descargado: 1 recibo/)).toBeVisible({ timeout: 15_000 });
     // El IBAN se pidió al servidor al generar, no estaba en el panel.
     expect(pedidosIban.length).toBeGreaterThan(0);
     await expect(page.getByText(/Ningún recibo pendiente tiene mandato SEPA/)).toHaveCount(0);
