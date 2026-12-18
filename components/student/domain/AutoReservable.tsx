@@ -66,6 +66,8 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
   const [vista, setVista] = useState<ResultadoPrevisualizacion | null>(null);
   const idCuerpo = useId();
   const e = local ?? data;
+  // Sin una vista previa válida no se confirma «Cada semana»: nadie pide sin ver qué fechas se cubren. `intento` la vuelve a pedir.
+  const [intento, setIntento] = useState(0);
   const sesionPrevia = e?.accion?.tipo === 'PEDIR' ? e.accion.sesionId : null;
   useEffect(() => {
     if (!hoja || !sesionPrevia || modo !== 'SEMANAL') return;
@@ -74,7 +76,7 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
     setVista(null);
     void previsualizarClaseFijaAlumna(estudio.slug, estudio.id, sesionPrevia).then((r) => { if (vivo) setVista(r); });
     return () => { vivo = false; };
-  }, [hoja, sesionPrevia, modo, estudio.slug, estudio.id]);
+  }, [hoja, sesionPrevia, modo, intento, estudio.slug, estudio.id]);
   if (!e) return null;
 
   // Sin cuota: no hay clase fija. Con bono, reservar las próximas clases (otra cosa, con su propio nombre); sin bono, una frase.
@@ -188,11 +190,12 @@ export function AutoReservable({ claseId, fecha, hora, salaId, tipoClaseId, vent
               {vista === null && <p className="t-meta" data-testid="plan-clase-fija-cargando" style={{ margin: 0 }}>{T.planCargando}</p>}
               {vista?.ok && <PlanClaseFijaVista plan={vista.plan} />}
               {vista && !vista.ok && <p role="status" data-testid="plan-clase-fija-error" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{vista.error}</p>}
+              {vista && !vista.ok && <Button full variant="ghost" onClick={() => setIntento((n) => n + 1)}>{T.planReintentar}</Button>}
               <p style={{ margin: 0, fontSize: 'var(--t-small)', color: 'var(--muted-foreground)' }}>
                 {estudio.plazaFijaAutomatica ? T.quePasaAutomatica : T.quePasa}
               </p>
               {error && <p role="alert" style={{ margin: 0, fontSize: 'var(--t-small)', fontWeight: 700, color: 'var(--danger, #b00020)', textAlign: 'center' }}>{error}</p>}
-              <Button full loading={enviando} disabled={!online} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
+              <Button full loading={enviando} disabled={!online || !vista?.ok} onClick={() => void activar()} style={{ height: 50, fontSize: 'var(--t-body)' }}>
                 {T.autoActivar}
               </Button>
             </>

@@ -399,6 +399,46 @@ test.describe('Student PWA · cómo pedir una clase fija', () => {
     expect(visto.intentos).toBe(1);
   });
 
+  test('⚠️ sin vista previa no se confirma «Cada semana»: se puede reintentar, y «Solo esta clase» sigue disponible', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    let solicitudes = 0;
+    await page.route('**/api/public/plaza-fija', (r) => {
+      const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+      if (cuerpo.accion !== 'previsualizar') { solicitudes++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"solicitudId":"spf-9"}' }); }
+      previas++;
+      return previas === 1 ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill(VISTA_PREVIA);
+    });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toBeVisible();
+    await expect(confirmar).toBeDisabled();
+
+    await hoja.getByText('Solo esta clase', { exact: true }).click();
+    await expect(hoja.getByRole('button', { name: 'Entendido' })).toBeEnabled();
+    await hoja.getByText('Cada semana', { exact: true }).click();
+    // Volver a «Cada semana» vuelve a pedirla; si aún fallara, está «Reintentar».
+    await expect(confirmar).toBeEnabled();
+    expect(previas).toBeGreaterThan(1);
+    expect(solicitudes, 'nada se ha pedido todavía').toBe(0);
+  });
+
+  test('⚠️ «Reintentar» recupera la vista previa y entonces sí deja confirmar', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let arreglada = false;
+    await page.route('**/api/public/plaza-fija', (r) => (arreglada ? r.fulfill(VISTA_PREVIA) : r.fulfill({ status: 500, contentType: 'application/json', body: '{}' })));
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(confirmar).toBeDisabled();
+    arreglada = true;
+    await hoja.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(confirmar).toBeEnabled();
+  });
+
   test('si el servidor dice que no, la hoja sigue abierta con el motivo y NO se enciende', async ({ page }) => {
     await montarClaseQueSeRepite(page, 'cuota');
     const visto = await contarPeticiones(page, { status: 409, body: { error: 'Ya tienes otra clase a esa hora.' } });
