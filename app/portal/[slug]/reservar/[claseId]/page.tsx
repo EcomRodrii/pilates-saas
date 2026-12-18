@@ -348,7 +348,11 @@ export default function FichaClasePage() {
               <h2>Instructora</h2>
               <button type="button" className="ficha__fila" data-testid="fila-instructora" onClick={() => setVerInstructora(true)}>
                 <CaraInstructora i={inst} lado={32} />
-                <span>{inst.nombre}{notaInst && <small data-testid="nota-instructora"> ★ {notaInst.valor} {notaInst.votos}</small>}</span>
+                {/* La nota solo se publica con 5 alumnas distintas (`agregadoPublicable`, para que la instructora
+                    no sepa quién puntuó qué); hasta entonces el sitio no se queda vacío. */}
+                <span>{inst.nombre}{notaInst
+                  ? <small data-testid="nota-instructora"> ★ {notaInst.valor} {notaInst.votos}</small>
+                  : <small data-testid="nota-instructora-pendiente"> · Aún sin valoraciones</small>}</span>
               </button>
             </section>
           )}

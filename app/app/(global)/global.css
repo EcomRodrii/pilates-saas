@@ -415,3 +415,9 @@
 .gl main[data-pantalla='bandeja'] .gl-fila { border-bottom: 0; padding: 0; gap: 14px; }
 .gl main[data-pantalla='bandeja'] .gl-fila [data-avatar-estudio] { box-shadow: 0 0 0 1px var(--g-linea); }
 .gl main[data-pantalla='bandeja'] .gl-conv { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; border-bottom: 1px solid var(--g-linea); }
+
+/* «Recomendado»: los estudios que pagan Tentare (captura del fundador, 19-dic). Píldora lila, encima de la portada. */
+.gl .gl-recomendado { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; background: #f1efff; border: 1px solid #ddd8ff; color: #3b2d8f; font-size: 13px; font-weight: 700; line-height: 1; }
+.gl .gl-recomendado svg { color: #635cdf; }
+.gl .gl-portada > .gl-recomendado { position: absolute; top: 12px; left: 12px; box-shadow: 0 1px 6px rgba(0, 0, 0, .08); }
+.gl .gl-fila .gl-recomendado { height: 22px; padding: 0 9px; font-size: 12px; margin-bottom: 4px; align-self: flex-start; }

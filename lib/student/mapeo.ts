@@ -351,6 +351,8 @@ export interface PayloadMin {
       fechaAlta?: string | null;
     } | null;
     suscripciones?: SuscripcionMin[];
+    /** Las clases ya terminadas de sus reservas (90 días); el catálogo solo trae las que no han acabado. */
+    sesionesPasadas?: PayloadMin['sesiones'];
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
       bonoSuscripcionId?: string | null;
