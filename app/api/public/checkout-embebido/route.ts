@@ -46,7 +46,7 @@ import { codigosYaUsadosPorSocia } from '@/lib/billing/codigos-ya-usados';
 import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupoMatriculaUnaVez, esRespuestaRepetida } from '@/lib/billing/matricula-online';
 import {
   asignarRefPlaza, claveStripe, esCupoAltasLleno, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado,
-  recuperarPlazasCaducadas, reservarPlazaEtapa, type PlazaReservada,
+  recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa, type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
@@ -804,6 +804,7 @@ export async function POST(req: NextRequest) {
   let plaza: PlazaReservada | null = null;
   try {
     await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, stripeAccount);
+    await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, stripeAccount);
     plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, idemKey);
   } catch (err) {
     if (cupoMatriculaReservado && !pagoClaseRecreado) await soltarMatriculaPropia(cupoMatriculaReservado);

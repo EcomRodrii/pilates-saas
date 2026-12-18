@@ -11,6 +11,8 @@ on:
     paths:
       - '.github/workflows/prueba-migracion-room58.yml'
       - 'scripts/room58/**'
+      - 'supabase/tests/mensualidades-*'
+      - 'lib/opening/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
   workflow_dispatch:
 
