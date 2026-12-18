@@ -971,7 +971,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     // La reservada a mano NO es de su clase fija, aunque coincidiera el horario.
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
 
     await page.getByRole('button', { name: /^Cancelar$/ }).nth(1).click();
     const aviso = page.getByTestId('cancelar-clase-fija-aviso');
@@ -988,7 +988,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Tu clase fija ✓')).toHaveCount(6);
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
     await expect(page.getByTestId('fijas-ocultas')).toHaveText('Y 3 clases más de tu clase fija, ya reservadas: irán apareciendo aquí según se acerquen.');
   });
 

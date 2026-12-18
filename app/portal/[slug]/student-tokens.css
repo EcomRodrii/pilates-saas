@@ -417,3 +417,24 @@
 .student-app .tarjeta-clase__suya { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
 .student-app .tarjeta-clase__ver { font-size: var(--t-meta); font-weight: 500; color: var(--accent); }
 .student-app .tarjeta-clase button.boton-suave--cancelar { background: transparent; border: 1px solid var(--border); color: var(--danger, #b3261e); cursor: pointer; }
+
+/* Capturas del fundador (18-dic, tarde): cabecera con botones cuadrados de borde fino y sin sombra, «Reservada» en
+   verde suave y «Filtrar» con contorno. */
+.student-app[data-capa='nueva'] .cabecera-estudio__arriba :is(.boton-redondo, .buscador-estudio) { border: 1px solid #ececf0 !important; border-radius: 12px !important; background: #fcfcfd !important; box-shadow: none !important; }
+.student-app[data-capa='nueva'] .badge--booked { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; background: #e8f8ea; color: #2a6e2f; font-weight: 500; }
+.student-app[data-capa='nueva'] .pie-horario__filtrar { border: 1.5px solid color-mix(in srgb, var(--accent) 45%, #fff); border-radius: 10px; background: #fbfbff; color: var(--accent); }
+
+/* La «i»: hoja de cristal con tres atajos redondos y las filas lisas. */
+.student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio) { background: rgba(240,240,243,.78) !important; }
+.student-app .info-estudio__atajos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,.9); }
+.student-app .info-estudio__atajos a { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: 14px; line-height: 1.25; color: var(--foreground); }
+.student-app .info-estudio__atajos i { display: flex; align-items: center; justify-content: center; width: 66px; height: 66px; border-radius: 999px; background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.9); box-shadow: 0 2px 10px rgba(20,16,50,.07); }
+.student-app .info-estudio__atajos .info-estudio__qr i { color: var(--accent); }
+.student-app .info-estudio__lista { background: none; border-radius: 0; }
+.student-app[data-capa='nueva'] [role='dialog'] .info-estudio__lista .fila-toque { background: none; padding: 0 6px; }
+.student-app .info-estudio__lista .fila-toque + .fila-toque { border-top-color: rgba(255,255,255,.9); }
+.student-app .info-estudio__lista .fila-toque > svg:first-child { padding: 0; width: 22px; height: 22px; border-radius: 0; background: none; color: var(--foreground); }
+.student-app .info-estudio__lista .fila-toque em { font-style: normal; color: var(--accent); }
+.student-app .info-estudio__cifras span { color: var(--muted-foreground); }
+.student-app .info-estudio__cifras svg { display: none; }
+@media (prefers-reduced-transparency: reduce) { .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio) { background: #f0f0f3 !important; } }
