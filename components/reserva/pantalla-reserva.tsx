@@ -112,6 +112,7 @@ export function PantallaReserva({
   t, onVolver, estudioNombre, ocultarNombreEstudio, estudioDireccion, studioId, clase, precio, matricula = 0, fase,
   loginForm, onChangeLoginForm, datosError, datosCargando,
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
+  exigeMayorDeEdad = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
   onContinuar, pago,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
@@ -153,6 +154,10 @@ export function PantallaReserva({
   privacidadAceptada: boolean;
   onTogglePrivacidad: (v: boolean) => void;
   onAbrirPrivacidad: () => void;
+  /** El estudio no admite menores: se pide declarar «tengo 18 años o más» (sí/no, no se guarda). */
+  exigeMayorDeEdad?: boolean;
+  mayorDeEdad?: boolean;
+  onToggleMayorDeEdad?: (v: boolean) => void;
   mostrarCodigo: boolean;
   onMostrarCodigo: () => void;
   codigoDescuento: string;
@@ -224,7 +229,7 @@ export function PantallaReserva({
   const [infoAdicionalAbierta, setInfoAdicionalAbierta] = useState(
     () => !!(infoAdicional.genero || infoAdicional.comoConociste || infoAdicional.codigoPostal || infoAdicional.fechaNacimiento)
   );
-  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada);
+  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada, exigeMayorDeEdad && !mayorDeEdad);
   const formValido = camposIncompletos.length === 0;
   const ctaActivo = formValido && !datosCargando;
   const idPlanes = useId();
@@ -670,6 +675,17 @@ export function PantallaReserva({
                   </span>
                 </label>
 
+                {exigeMayorDeEdad && (
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, cursor: 'pointer', userSelect: 'none' }}>
+                    <input type="checkbox" checked={mayorDeEdad}
+                      onChange={e => onToggleMayorDeEdad?.(e.target.checked)}
+                      style={{ marginTop: 1, width: 18, height: 18, flexShrink: 0, accentColor: 'var(--portal-brand)', cursor: 'pointer' }} />
+                    <span style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--portal-ink)' }}>
+                      Tengo 18 años o más. Este estudio no admite menores; es una declaración tuya, no te pedimos ningún documento.
+                    </span>
+                  </label>
+                )}
+
                 {/* ⚠️ Auditoría de conversión (2026-08-31): total+CTA
                     pegados al fondo del VIEWPORT en móvil (`.pantalla-reserva-cta-pegada`,
                     solo por debajo de 760px — @container en globals.css, el
@@ -861,7 +877,7 @@ function queIncluye(p: PlanTarifa): string {
  *  rellenan los campos — para explicar el botón deshabilitado en vez de
  *  dejarlo mudo (Fase 3 del rediseño: "validación que explique exactamente
  *  qué falta"). */
-function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean): string[] {
+function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean, faltaMayorDeEdad = false): string[] {
   const faltan: string[] = [];
   // Diseño "Tentare Portal Reservas": un solo campo "Nombre y apellido" — sin
   // requisito separado de apellidos.
@@ -869,6 +885,7 @@ function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean):
   if (!loginForm.email.trim()) faltan.push('email');
   if (!telefonoValido(loginForm.telefono)) faltan.push('teléfono');
   if (!privacidadAceptada) faltan.push('aceptar la política de privacidad');
+  if (faltaMayorDeEdad) faltan.push('confirmar que tienes 18 años o más');
   return faltan;
 }
 

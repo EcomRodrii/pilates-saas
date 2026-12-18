@@ -123,3 +123,46 @@ test('SEPA: IBAN igual no se reescribe; la remesa se corta si el estudio exige e
   assert.match(mig, /mandatos_sepa_ligar_evidencia/);
   assert.match(mig, /mandatos_sepa_historial_inmutable/);
 });
+
+test('alta nueva con el control activo: sin fecha ni declaración no entra; con declaración sí; sin control, nada cambia', () => {
+  const activo = { ...POLITICA_POR_DEFECTO, bloquearMenores: true };
+  assert.equal(comprobarEdadAlta(activo, {}, HOY, true), 'EDAD_NO_DECLARADA');
+  assert.equal(comprobarEdadAlta(activo, { fechaNacimiento: '' }, HOY, true), 'EDAD_NO_DECLARADA');
+  assert.equal(comprobarEdadAlta(activo, { mayorDeEdad: false }, HOY, true), 'MENOR');
+  assert.equal(comprobarEdadAlta(activo, { mayorDeEdad: true }, HOY, true), 'OK');
+  assert.equal(comprobarEdadAlta(POLITICA_POR_DEFECTO, {}, HOY, true), 'OK');
+});
+
+test('rutas de alta: exigen la declaración en ficha NUEVA y antes de cobrar; la compra de una socia con ficha no la vuelve a pedir', () => {
+  for (const ruta of ['app/api/public/checkout-embebido/route.ts', 'app/api/stripe/checkout/route.ts']) {
+    const f = leer(ruta);
+    const POST = f.slice(f.indexOf('export async function POST'));
+    assert.match(POST, /comprobarEdadAlta\([^\n]*new Date\(\), true\)/, `${ruta}: exige declaración`);
+    const rechazoNueva = POST.indexOf("if (!socioId && edadAlta === 'EDAD_NO_DECLARADA')");
+    assert.ok(rechazoNueva > 0, `${ruta}: rechazo de ficha nueva sin declaración`);
+    assert.ok(rechazoNueva < POST.indexOf('sessions.create') || POST.indexOf('sessions.create') === -1, `${ruta}: antes de crear la sesión de cobro`);
+    for (const marca of ['stripe.paymentIntents.create', 'stripe.customers.create', 'reservarPlazaEtapa(', 'reservarMatricula(']) {
+      const i = POST.indexOf(marca);
+      assert.ok(i === -1 || rechazoNueva < i, `${ruta}: ${marca} antes del rechazo`);
+    }
+  }
+  const s = leer('app/api/public/socio/route.ts');
+  assert.match(s, /yaTieneFicha/);
+  assert.ok(s.indexOf('comprobarEdadAlta(') < s.indexOf('registrarSociaPublica({'), 'registrar: la edad antes de crear la ficha');
+});
+
+test('importación: con el control activo y filas sin fecha se pide confirmación ANTES de insertar nada', () => {
+  const f = leer('app/api/socios/import/route.ts');
+  const pide = f.indexOf("codigo: 'CONFIRMA_MAYORES_DE_EDAD'");
+  assert.ok(pide > 0 && pide < f.indexOf('.insert('), 'el 422 precede al insert');
+  assert.match(leer('app/(dashboard)/clientas/importar/page.tsx'), /CONFIRMA_MAYORES_DE_EDAD/);
+});
+
+test('indicador público: solo expone un booleano y las pantallas de alta lo usan', () => {
+  const p = leer('app/api/public/politica-alta/route.ts');
+  assert.match(p, /exigeMayorDeEdad: p\.bloquearMenores === true/);
+  assert.doesNotMatch(p, /saludDesactivada|iaDesactivada|exigirEvidenciaMandato/);
+  for (const u of ['app/portal/[slug]/acceso/registro/page.tsx', 'app/reservar/[slug]/page.tsx', 'components/widget/formulario-acceso.tsx']) {
+    assert.match(leer(u), /exigeMayorDeEdad/, u);
+  }
+});

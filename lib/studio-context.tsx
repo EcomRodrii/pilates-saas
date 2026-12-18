@@ -468,7 +468,7 @@ interface StudioContextValue {
   /** `avisos`: lo que NO salió del todo bien con el alta ya hecha (la matrícula sin anotar, un cobro sin confirmar,
    *  una factura sin sellar). No es un fallo del alta —la socia existe—, y quien llama tiene que enseñarlos. */
   addSocio: (fields: Omit<Socio, 'id' | 'studioId' | 'fechaAlta'> & { planId?: string; aceptacionContrato?: AceptacionContrato; cobroAlta?: CobroAlta }) => Promise<ResultadoEscritura & { id?: string; avisos?: string[] }>;
-  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean }) => Promise<ResultadoEscritura>;
+  addSocioFromPortal: (fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }) => Promise<ResultadoEscritura>;
   /** Consentimiento de marketing de la propia socia en /reservar (solo el «sí» de la casilla del alta). */
   darConsentimientoMarketingPublico: () => Promise<ResultadoEscritura>;
   updateSocio: (id: string, changes: Partial<Socio>) => Promise<ResultadoEscritura>;
@@ -2852,7 +2852,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
   }
 
-  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean }): Promise<ResultadoEscritura> {
+  async function addSocioFromPortal(fields: { id: string; nombre: string; email: string; telefono?: string; aceptacionContrato?: AceptacionContrato; referidoPor?: string | null; origenLead?: string | null; marketing?: boolean; mayorDeEdad?: boolean }): Promise<ResultadoEscritura> {
     const cpub = ctxPublico();
     if (cpub) {
       // Alta pública vía endpoint (service-role). Se AWAITea para que la reserva
@@ -2867,6 +2867,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         origenLead: fields.origenLead ?? null,
         // Solo el «sí»: el servidor pone texto, fecha y origen, y no marcarla no retira nada.
         ...(fields.marketing === true ? { marketing: true } : {}),
+        // Estudio sin menores: solo el «sí» a «tengo 18 años o más» (no se guarda).
+        ...(fields.mayorDeEdad === true ? { mayorDeEdad: true } : {}),
       });
     }
     const nuevaSocia: Socio = {

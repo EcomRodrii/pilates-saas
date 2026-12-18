@@ -262,11 +262,13 @@ export async function POST(req: NextRequest) {
   }
   // Opt-in del estudio (lib/politica-datos.ts): sin alta ni cobro si la fecha indica < 18. Antes de cobrar;
   // la BD lo repite con un trigger en `socios`. No es verificación de identidad: solo la fecha declarada.
-  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date());
-  if (edadAlta !== 'OK') {
-    return conCorsWidget(req, NextResponse.json(edadAlta === 'MENOR'
-      ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
-  }
+  // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
+  // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
+  // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
+  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => conCorsWidget(req, NextResponse.json(r === 'MENOR'
+    ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 }));
+  if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de
   // idempotencia y en los parámetros del cobro y del Customer (5-oct-2026). La clave
   // ya lo normalizaba y los parámetros no: otra pestaña con «Maria@…» en vez de
@@ -346,6 +348,8 @@ export async function POST(req: NextRequest) {
     const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
     if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
   }
+  // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
+  if (!socioId && edadAlta === 'EDAD_NO_DECLARADA') return respuestaEdad('EDAD_NO_DECLARADA');
   // Pagar Y reservar: la firma de acuerdos se comprueba ANTES de cobrar, nunca después.
   if (body.sesionId) {
     const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId ?? null, body.sesionId);

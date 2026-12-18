@@ -11,6 +11,7 @@ import { useAuthStudent } from '@/lib/student/auth';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useOnline } from '@/lib/student/useOnline';
 import { guardarFirma, leerFirma } from '@/lib/student/consentimiento';
+import { useExigeMayorDeEdad } from '@/lib/student/usar-exige-mayor-edad';
 import { catalogo } from '@/lib/student/catalogo';
 import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-textos';
 import { useSesionStudent } from '@/lib/student/sesion';
@@ -109,7 +110,9 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
   const href = usePortalHref();
 
   // `marketing` empieza en false y así debe quedarse: el RGPD no admite la casilla premarcada.
-  const [f, setF] = useState({ nombre: '', telefono: '', acepto: false, marketing: false });
+  const [f, setF] = useState({ nombre: '', telefono: '', acepto: false, marketing: false, mayorDeEdad: false });
+  // Solo si el estudio no admite menores: declaración de edad (no verifica nada y no se guarda).
+  const exigeMayorDeEdad = useExigeMayorDeEdad(estudio.id);
   const [err, setErr] = useState<Record<string, string>>({});
   const [global, setGlobal] = useState('');
   const [cargando, setCargando] = useState(false);
@@ -158,6 +161,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
     const e: Record<string, string> = {};
     if (!f.nombre.trim()) e.nombre = 'Escribe tu nombre';
     if (!f.acepto) e.acepto = 'Necesitamos tu consentimiento';
+    if (exigeMayorDeEdad && !f.mayorDeEdad) e.mayorDeEdad = 'Este estudio es solo para mayores de 18 años';
     setErr(e); setGlobal('');
     if (Object.keys(e).length) return;
     if (!textoLegal) { setGlobal('Estamos cargando las condiciones. Inténtalo en un segundo.'); return; }
@@ -169,6 +173,7 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
       versionTexto: textoLegal,
       telefono: f.telefono.trim() || undefined,
       marketing: f.marketing || undefined,
+      mayorDeEdad: exigeMayorDeEdad && f.mayorDeEdad ? true : undefined,
     });
 
     // `guardarFirma` se traga sus fallos (modo privado, almacenamiento lleno):
@@ -260,6 +265,25 @@ function TusDatos({ viaCodigo, autenticado, online, entrarConGoogle, alTerminar,
         </span>
       </label>
       {err.acepto && <p role="alert" className="field-error" style={{ marginTop: -6 }}>{err.acepto}</p>}
+
+      {exigeMayorDeEdad && (
+        <>
+          <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
+            <button
+              type="button" role="checkbox" aria-checked={f.mayorDeEdad}
+              aria-label="Confirmo que tengo 18 años o más"
+              onClick={() => setF({ ...f, mayorDeEdad: !f.mayorDeEdad })}
+              style={casilla(f.mayorDeEdad)}
+            >
+              {f.mayorDeEdad && <Icono nombre="hecho" tamano={16} grosor={2} />}
+            </button>
+            <span style={{ fontSize: 'var(--t-small)', color: 'var(--muted-foreground)', lineHeight: 1.5 }}>
+              Tengo 18 años o más. {estudio.nombre} no admite menores; es una declaración tuya, no te pedimos ningún documento.
+            </span>
+          </label>
+          {err.mayorDeEdad && <p role="alert" className="field-error" style={{ marginTop: -6 }}>{err.mayorDeEdad}</p>}
+        </>
+      )}
 
       {/* Consentimiento de marketing: APARTE del contrato, desmarcado y opcional.
           No marcarlo no cambia nada del alta (RGPD art. 7.4). */}

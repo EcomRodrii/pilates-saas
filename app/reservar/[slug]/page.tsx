@@ -8,6 +8,7 @@ import { bizumPermitidoPara } from '@/lib/billing/bizum-permitido';
 import { queImparten } from '@/lib/equipo';
 
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useExigeMayorDeEdad } from '@/lib/student/usar-exige-mayor-edad';
 import dynamic from 'next/dynamic';
 import { EnlaceRegalo } from '@/components/regalo/enlace-regalo';
 import { useSearchParams, useParams, useRouter } from 'next/navigation';
@@ -907,6 +908,9 @@ export default function ReservarPage() {
   // por el mecanismo de siempre (el portal la pide en la primera visita, ver
   // nota CREAR_FICHA en app/api/public/checkout-embebido/route.ts).
   const [privacidadAceptada, setPrivacidadAceptada] = useState(false);
+  // Estudio sin menores: declaración «18 años o más» de la invitada (sí/no; no se guarda).
+  const exigeMayorDeEdad = useExigeMayorDeEdad(studio?.id);
+  const [mayorDeEdadDecl, setMayorDeEdadDecl] = useState(false);
 
   // Documento legal a mostrar en modal (texto renderizado por React → escapado;
   // sustituye al document.write con HTML sin escapar, que era un vector XSS).
@@ -1848,6 +1852,7 @@ export default function ReservarPage() {
       // `ref` primero (el camino de siempre), luego `invita` y luego lo guardado antes del correo (`referidorDeAlta`).
       referidoPor: referidorDeAlta({ refValido: referidoValido, invitaUrl: invita, guardado: leerReferidor(slug), nuevoId: id }),
       marketing: marketingAceptado,
+      mayorDeEdad: exigeMayorDeEdad && mayorDeEdadDecl,
       // P1 auditoría Momence: valor CRUDO de `?ref=`, no `referidoValido` —
       // uno es la cadena de atribución a guardar, el otro solo la lógica de
       // recompensa entre socias.
@@ -2087,6 +2092,7 @@ export default function ReservarPage() {
           // reescribió sus condiciones (P06): ya se comprueba arriba (`if (!privacidadAceptada)`),
           // pero quien tiene que exigirlo es el servidor.
           aceptaCondiciones: privacidadAceptada,
+          ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
       const data = await res.json() as { clientSecret?: string; error?: string; total?: number; motivoCodigo?: string };
@@ -2150,6 +2156,7 @@ export default function ReservarPage() {
           // quien tiene que exigirlo — no basta con que el navegador no deje
           // pulsar.
           aceptaCondiciones: privacidadAceptada,
+          ...(exigeMayorDeEdad && mayorDeEdadDecl ? { mayorDeEdad: true } : {}),
         }),
       });
       const data = await res.json() as { url?: string; error?: string };
@@ -4761,6 +4768,9 @@ export default function ReservarPage() {
                 datosCargando={datosCargando}
                 privacidadAceptada={privacidadAceptada}
                 onTogglePrivacidad={setPrivacidadAceptada}
+                exigeMayorDeEdad={exigeMayorDeEdad}
+                mayorDeEdad={mayorDeEdadDecl}
+                onToggleMayorDeEdad={setMayorDeEdadDecl}
                 onAbrirPrivacidad={() => setLegalDoc({ label: 'Política de privacidad', text: studioConfig.politicaPrivacidad })}
                 mostrarCodigo={mostrarCodigo}
                 onMostrarCodigo={() => setMostrarCodigo(true)}

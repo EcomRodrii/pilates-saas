@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { altaBloqueadaPorMenor } from '@/lib/politica-datos';
+import { altaBloqueadaPorMenor, comprobarEdadAlta } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
@@ -35,6 +35,8 @@ interface FilaEntrada {
   fechaNacimiento?: string | null;
 }
 
+const MENSAJE_IMPORT_EDAD = 'Hay clientes sin fecha de nacimiento y este estudio no admite menores: confirma que todos tienen 18 años o más para importarlos.';
+
 export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'socios-import', { max: 10, windowSeconds: 60 });
   if (limited) return limited;
@@ -48,7 +50,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No tienes permiso para importar miembros' }, { status: 403 });
   }
 
-  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string } | null;
+  const body = (await req.json().catch(() => null)) as { rows?: FilaEntrada[]; batchId?: string; confirmaMayoresDeEdad?: boolean } | null;
   const filas = body?.rows;
   // Migración Mágica: si viene batchId válido, los ids creados se registran en
   // migracion_batches para poder deshacer esta ejecución exacta con un clic.
@@ -86,6 +88,13 @@ export async function POST(req: NextRequest) {
   const ahora = new Date().toISOString();
   const politica = await leerPoliticaEstudio(sesion.studioId);
   let duplicadas = 0;
+  // Opt-in del estudio: con el control de menores activo, toda fila sin fecha válida exige que quien importa
+  // confirme que son personas de 18 años o más (declaración del estudio, no verificación). Sin ella no se
+  // importa NADA (422 antes de insertar) para que la pantalla pida la confirmación y reenvíe.
+  if (politica.bloquearMenores && body?.confirmaMayoresDeEdad !== true
+    && filas.some((f) => comprobarEdadAlta(politica, { fechaNacimiento: parsearFecha(f.fechaNacimiento)?.slice(0, 10) }, new Date(ahora), true) === 'EDAD_NO_DECLARADA')) {
+    return NextResponse.json({ error: MENSAJE_IMPORT_EDAD, codigo: 'CONFIRMA_MAYORES_DE_EDAD' }, { status: 422 });
+  }
 
   filas.forEach((f, i) => {
     const numFila = i + 1;
