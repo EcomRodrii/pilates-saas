@@ -31,7 +31,9 @@ order by 1;
 select 'APAGADO|tarifas con preaviso|' || count(*) from public.planes_tarifa p where (to_jsonb(p) ->> 'baja_preaviso_dias') is not null;
 select 'APAGADO|tarifas con capacidad compartida|' || count(*) from public.planes_tarifa p where coalesce((to_jsonb(p) ->> 'controla_capacidad')::boolean, false);
 select 'APAGADO|suscripciones con baja_efectiva_en|' || count(*) from public.suscripciones s where (to_jsonb(s) ->> 'baja_efectiva_en') is not null;
-select 'APAGADO|filas en tarifa_espera|' || case when to_regclass('public.tarifa_espera') is null then 0 else (select count(*) from public.tarifa_espera) end;
+-- query_to_xml: la tabla puede no existir todavía (antes de aplicar) y un SELECT directo fallaría al planificar.
+select 'APAGADO|filas en tarifa_espera|' || case when to_regclass('public.tarifa_espera') is null then '0'
+  else (xpath('/row/c/text()', query_to_xml('select count(*) as c from public.tarifa_espera', false, true, '')))[1]::text end;
 
 -- Conteos informativos de lo que mueven reservas y renovaciones.
 select 'DATO|suscripciones ACTIVA|' || count(*) from public.suscripciones where estado = 'ACTIVA';
