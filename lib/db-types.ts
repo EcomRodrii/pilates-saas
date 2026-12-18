@@ -5039,6 +5039,20 @@ export interface RowBancoLineas {
   creada_en: string;
 }
 
+export interface RowArchivoEvidenciaContractual {
+  id: string;
+  studio_id: string;
+  tipo: string;
+  origen_id: string;
+  contenido: any;
+  huella_sha256: string;
+  archivado_en: string;
+  retener_hasta: string | null;
+  purga_suspendida: boolean;
+  suspension_motivo: string | null;
+  suspension_en: string | null;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -13930,6 +13944,34 @@ export type BancoLineasUpdate = {
   creada_en?: string | null;
 }
 
+export type ArchivoEvidenciaContractualInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  origen_id?: string | null;
+  contenido?: any | null;
+  huella_sha256?: string | null;
+  archivado_en?: string | null;
+  retener_hasta?: string | null | null;
+  purga_suspendida?: boolean | null;
+  suspension_motivo?: string | null | null;
+  suspension_en?: string | null | null;
+}
+
+export type ArchivoEvidenciaContractualUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  origen_id?: string | null;
+  contenido?: any | null;
+  huella_sha256?: string | null;
+  archivado_en?: string | null;
+  retener_hasta?: string | null | null;
+  purga_suspendida?: boolean | null;
+  suspension_motivo?: string | null | null;
+  suspension_en?: string | null | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15512,6 +15554,11 @@ export type Database = {
         Row: RowBancoLineas;
         Insert: BancoLineasInsert;
         Update: BancoLineasUpdate;
+      };
+      archivo_evidencia_contractual: {
+        Row: RowArchivoEvidenciaContractual;
+        Insert: ArchivoEvidenciaContractualInsert;
+        Update: ArchivoEvidenciaContractualUpdate;
       };
     };
   };
