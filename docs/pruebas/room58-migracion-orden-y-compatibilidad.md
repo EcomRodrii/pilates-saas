@@ -2,8 +2,8 @@
 
 Estado: **no aplicada en ningún entorno real**. Este documento no autoriza aplicarla. Verificado en CI con Supabase
 desechable: orden de nombre (A, job RLS) y orden de producción (B, workflow `prueba-migracion-room58.yml`, ejecutada en
-GitHub Actions el 18-dic-2026: 18/18 tests de `mensualidades-*` y esquema A = B sin diferencias). Limitación: B parte de
-la hipótesis de que 140000–170000 ya están en producción (su estado real es desconocido) y no usa datos de producción.
+GitHub Actions el 18-dic-2026: 18/18 tests de `mensualidades-*` y esquema A = B sin diferencias), con todas las demás
+aplicadas antes y la 130000 la última. No usa datos de producción.
 
 ## 1. Qué exige y qué toca
 
@@ -25,9 +25,9 @@ Apagado de serie: `baja_preaviso_dias` NULL, `controla_capacidad` false, cola si
 
 ## 2. Orden frente a las ya aplicadas
 
-Conocido (memoria 18-dic-2026): `20261218200000` (IBAN) **aplicada**; `…180000` y `…190000` **no aplicadas**;
-`140000–170000` **desconocido**. Por tanto la 130000 se aplicaría **después** de una posterior por nombre: el orden de
-aplicación ≠ orden de nombre.
+Confirmado en el historial de Supabase de producción (18-dic-2026, lectura por Marcos): `140000`–`170000`, `180000` (salud),
+`190000` (huella/archivo) y `200000` (IBAN) **aplicadas**; la `130000` es la **única pendiente**. Por tanto se aplicaría
+**la última**, después de seis posteriores por nombre: el orden de aplicación ≠ orden de nombre.
 
 Dependencia funcional con 140000–200000: **ninguna** (escaneo estático, no ejecutado: solo comparten `studios`, `socios`,
 `recibos`, `nivel_acceso_suficiente`, que aquí solo se referencian). Aun así, la compatibilidad se demuestra con la prueba B, no con el escaneo.
@@ -46,8 +46,7 @@ Con datos ya escritos en `tarifa_espera` se pierde la cola. **No probado.**
 ## 3. Cómo probar la compatibilidad en base desechable
 
 - **A (orden de nombre, ya en CI):** `supabase db reset` + `supabase/tests/**`. Verde en `bc9982271`.
-- **B (orden de producción, ejecutada en CI; ver el workflow):** Postgres/Supabase local vacío. 1) Aplicar todas las migraciones **excepto** 130000, 180000 y 190000. 2) Cargar datos ficticios con tarifas MENSUAL, suscripciones activas y plazas fijas (para validar los `validate constraint`). 3) Aplicar 130000. 4) Aplicar 180000 y 190000. 5) Comparar `pg_dump --schema-only` de A y B: el diff debe ser vacío salvo el orden. 6) Correr `supabase/tests/**` sobre B, en especial `mensualidades-*`.
-- Repetir B con y sin 140000–170000 aplicadas si el ledger real lo deja ambiguo.
+- **B (orden de producción, ejecutada en CI; ver el workflow):** Postgres/Supabase local vacío. 1) Aplicar todas las migraciones **excepto** 130000. 2) Cargar datos ficticios con tarifas MENSUAL, suscripciones activas y plazas fijas (para validar los `validate constraint`). 3) Aplicar 130000 la última. 5) Comparar `pg_dump --schema-only` de A y B: el diff debe ser vacío salvo el orden. 6) Correr `supabase/tests/**` sobre B, en especial `mensualidades-*`.
 
 ## 4. Reserva libre ≠ plaza fija (no se dan por compatibles)
 

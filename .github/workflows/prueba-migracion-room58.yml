@@ -3,10 +3,9 @@ name: Prueba B — migración ROOM 58 en orden de producción
 # Base DESECHABLE en el runner (Supabase local en Docker). Sin secretos, sin datos del proyecto, sin red hacia
 # producción: ningún `secrets.*`, permisos de solo lectura y datos ficticios de los propios tests.
 #
-# Reproduce el orden de producción conocido: 20261218200000 (IBAN) aplicada; 130000 (ROOM 58), 180000 y 190000 NO
-# aplicadas. Se levanta todo MENOS esas tres, se aplica 130000 AL FINAL (después de 200000) y luego 180000 y 190000.
-# El resultado se compara con el orden de nombre (job RLS de ci.yml): el esquema debe ser idéntico.
-# 140000–170000 son desconocidas en producción: aquí se consideran aplicadas (hipótesis declarada en el resumen).
+# Orden de producción confirmado en el historial de Supabase (18-dic-2026): están aplicadas 140000–170000, 180000
+# (salud), 190000 (huella/archivo) y 200000 (IBAN); 130000 (ROOM 58) es la ÚNICA pendiente. Se levanta todo MENOS 130000
+# y se aplica 130000 LA ÚLTIMA. El resultado se compara con el orden de nombre (job RLS de ci.yml): esquema idéntico.
 on:
   pull_request:
     paths:
@@ -57,17 +56,17 @@ jobs:
             $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
           mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
 
-      - name: Apartar 130000, 180000 y 190000 (no aplicadas en producción)
+      - name: Apartar SOLO 130000 (única pendiente en producción)
         run: |
           set -e
           APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
-          for v in 20261218130000 20261218180000 20261218190000; do
+          for v in 20261218130000; do
             f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
           done
           ls $MIG | awk '$0>="20261218"'
 
-      - name: Arrancar Supabase local con el estado «de producción» (sin esas tres)
+      - name: Arrancar Supabase local con el estado «de producción» (sin 130000)
         run: |
           set -e
           supabase start
@@ -81,20 +80,13 @@ jobs:
           echo "tarifa_espera antes: $n"; test "$n" = 0
           psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee antes.txt
 
-      - name: Aplicar 20261218130000 AL FINAL (después de 200000)
+      - name: Aplicar 20261218130000 LA ÚLTIMA (después de 180000, 190000 y 200000)
         run: |
           set -e
           mv "$APARTE"/20261218130000_*.sql $MIG/
           supabase migration up --include-all
-
-      - name: Aplicar después 180000 y 190000
-        run: |
-          set -e
-          mv "$APARTE"/20261218180000_*.sql "$APARTE"/20261218190000_*.sql $MIG/
-          supabase migration up --include-all
           eval "$(supabase status -o env)"
           psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee despues.txt
-          # Orden de aplicación real = orden del ledger al insertarse: 130000 NO es la última antes de 180000/190000.
           grep -q 20261218130000 despues.txt
 
       - name: Volcar esquema B (orden de producción)
@@ -126,7 +118,7 @@ jobs:
       - name: Tests de cupos, espera (apagada de serie) y preaviso sobre B
         run: node --import ./scripts/register-test-hooks.mjs --test --test-concurrency=1 --experimental-strip-types "supabase/tests/mensualidades-*.test.ts"
 
-      - name: Esquema A (orden de nombre) — reset completo con las tres al sitio
+      - name: Esquema A (orden de nombre) — reset completo con 130000 en su sitio por nombre
         run: |
           set -e
           supabase db reset --no-seed
