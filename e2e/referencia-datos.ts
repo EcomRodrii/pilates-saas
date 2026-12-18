@@ -70,5 +70,11 @@ function estudioConHorario() {
     hh('2026-08-13', '09:00', 50, 'tc-r', 'sala-1', 'ins-1', 'ses-p5'),
     hh('2026-08-13', '18:00', 50, 'tc-b', 'sala-2', 'ins-2', 'ses-p6'),
   ];
-  return { ...f, tiposClase: tipos, instructores: instr, salas, sesiones };
+  // Tarifas inventadas para que Bonos tenga qué enseñar. Sin exigir plan: la hoja de reserva sigue confirmando.
+  const plan = (id: string, nombre: string, tipo: string, sesiones: number | null, precio: number) => ({ id, studioId: f.studio.id, nombre, tipo, sesiones, precio, activo: true });
+  const planesTarifa = [
+    plan('plan-m4', '4 clases al mes', 'MENSUAL', 4, 49), plan('plan-m8', '8 clases al mes', 'MENSUAL', 8, 85),
+    plan('plan-b5', 'Bono 5 sesiones', 'BONO', 5, 65), plan('plan-b10', 'Bono 10 sesiones', 'BONO', 10, 120),
+  ];
+  return { ...f, studio: { ...f.studio, reservaExigirPlan: false }, tiposClase: tipos, instructores: instr, salas, sesiones, planesTarifa };
 }
