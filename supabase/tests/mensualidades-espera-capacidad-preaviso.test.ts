@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { barrerEsperaDeCuotas } from '../../lib/cuotas/espera.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
+// El interruptor de avisos reales va apagado por defecto: estas pruebas lo encienden explícitamente porque sus canales son dobles.
+const barrer = (a: Parameters<typeof barrerEsperaDeCuotas>[0], pub: Parameters<typeof barrerEsperaDeCuotas>[1]) => barrerEsperaDeCuotas(a, pub, new Date(), { avisosReales: true });
 const admin = clienteAdminLocal();
 let n = 0;
 const id = (p: string) => `${p}-m58-${process.pid}-${Date.now()}-${++n}`;
@@ -213,12 +215,12 @@ test('aviso de espera de extremo a extremo (publicador SIMULADO): 1 aviso a la p
     const mios = () => salida.filter(x => x.studioId === q);
 
     // Sin plaza libre: el barrido no ofrece ni avisa.
-    await barrerEsperaDeCuotas(admin, publicar);
+    await barrer(admin, publicar);
     assert.equal(mios().length, 0, 'tarifa llena: nadie recibe aviso');
 
     // Se libera la plaza: aviso a la PRIMERA (u2) y solo a ella.
     await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', alta);
-    await barrerEsperaDeCuotas(admin, publicar);
+    await barrer(admin, publicar);
     assert.equal(mios().length, 1);
     assert.equal(mios()[0].type, 'cuota.espera_plaza');
     assert.equal(mios()[0].socioId, u2);
@@ -229,15 +231,15 @@ test('aviso de espera de extremo a extremo (publicador SIMULADO): 1 aviso a la p
     assert.equal((await admin.from('tarifa_espera').select('estado').eq('plan_id', p).eq('socio_id', u3).single()).data?.estado, 'ESPERANDO');
 
     // Reintento/solape: otro barrido no repite el aviso.
-    await barrerEsperaDeCuotas(admin, publicar);
-    await Promise.all([barrerEsperaDeCuotas(admin, publicar), barrerEsperaDeCuotas(admin, publicar)]);
+    await barrer(admin, publicar);
+    await Promise.all([barrer(admin, publicar), barrer(admin, publicar)]);
     assert.equal(mios().length, 1, 'ningún barrido repetido duplica el aviso');
     // La oferta no reserva plaza: la tarifa sigue sin plazas ocupadas.
     assert.equal((await admin.from('tarifa_altas_plazas').select('id').eq('studio_id', q).eq('estado', 'RESERVADA')).data?.length, 0);
 
     // u2 no compra y la oferta caduca: pasa a u3, con su propio aviso (clave distinta).
     await admin.from('tarifa_espera').update({ oferta_expira_en: new Date(Date.now() - 60_000).toISOString() }).eq('id', f2.id);
-    await barrerEsperaDeCuotas(admin, publicar);
+    await barrer(admin, publicar);
     assert.equal(mios().length, 2);
     assert.equal(mios()[1].socioId, u3);
     assert.notEqual(mios()[1].dedupKey, mios()[0].dedupKey);

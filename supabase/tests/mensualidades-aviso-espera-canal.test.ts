@@ -15,6 +15,8 @@ import { procesarEvento, retry } from '../../lib/notifications/process.ts';
 import { CANALES } from '../../lib/notifications/channels.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, crearSocia, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 
+// El interruptor de avisos reales va apagado por defecto: estas pruebas lo encienden explícitamente porque sus canales son dobles.
+const barrer = (a: Parameters<typeof barrerEsperaDeCuotas>[0], pub: Parameters<typeof barrerEsperaDeCuotas>[1]) => barrerEsperaDeCuotas(a, pub, new Date(), { avisosReales: true });
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
 let n = 0;
@@ -85,7 +87,7 @@ test('un fallo al OFRECER no revierte la baja: la suscripción queda cancelada y
     // El fallo desaparece: el barrido ofrece a la primera y la avisa. Nada se perdió.
     await sql`drop trigger trg_test_fallo_oferta on public.tarifa_espera`;
     const avisados: string[] = [];
-    const r = await barrerEsperaDeCuotas(admin, async e => { avisados.push(String(e.data.socioId)); return [0]; });
+    const r = await barrer(admin, async e => { avisados.push(String(e.data.socioId)); return [0]; });
     assert.deepEqual([r.ofertas, r.avisos, r.fallos], [1, 1, 0]);
     assert.deepEqual(avisados, [u2]);
   });
@@ -100,7 +102,7 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
     const resend = conCanalEmailSimulado();
     try {
       // 1) El notificador cae: la baja sigue hecha, la oferta existe y NO queda marcada como avisada.
-      const caido = await barrerEsperaDeCuotas(admin, async () => { throw new Error('motor caído'); });
+      const caido = await barrer(admin, async () => { throw new Error('motor caído'); });
       // La oferta ya la hizo el trigger al cancelarse la suscripción (el barrido no ofrece de nuevo): solo falla el aviso.
       assert.deepEqual([caido.ofertas, caido.avisos, caido.fallos], [0, 0, 1]);
       const f = (await admin.from('tarifa_espera').select('id, estado, avisada_en, oferta_n').eq('plan_id', planId).eq('socio_id', u2).single()).data!;
@@ -109,10 +111,10 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
       assert.equal(resend.enviados.length, 0);
 
       // 2) Mientras el reclamo sigue vivo (5 min) nadie más lo reclama; al caducar, el siguiente barrido lo reintenta.
-      const pronto = await barrerEsperaDeCuotas(admin, publicadorReal);
+      const pronto = await barrer(admin, publicadorReal);
       assert.equal(pronto.avisos, 0, 'reclamo vivo: no se pisa');
       await admin.from('tarifa_espera').update({ aviso_reclamado_en: new Date(Date.now() - 6 * 60_000).toISOString() }).eq('id', f.id);
-      const retry = await barrerEsperaDeCuotas(admin, publicadorReal);
+      const retry = await barrer(admin, publicadorReal);
       assert.deepEqual([retry.avisos, retry.fallos], [1, 0]);
 
       // 3) El motor entregó UN correo, a la socia ficticia, por el canal EMAIL declarado en el catálogo; y quedó constancia de la entrega.
@@ -126,8 +128,8 @@ test('aviso por el canal EMAIL existente con destinatario ficticio; un fallo al 
       assert.ok((await admin.from('tarifa_espera').select('avisada_en').eq('id', f.id).single()).data?.avisada_en);
 
       // 4) Más barridos no repiten el aviso; la siguiente de la cola (u3) sigue sin oferta ni correo.
-      await barrerEsperaDeCuotas(admin, publicadorReal);
-      await Promise.all([barrerEsperaDeCuotas(admin, publicadorReal), barrerEsperaDeCuotas(admin, publicadorReal)]);
+      await barrer(admin, publicadorReal);
+      await Promise.all([barrer(admin, publicadorReal), barrer(admin, publicadorReal)]);
       assert.equal(resend.enviados.length, 1, 'ningún barrido repetido duplica el correo');
       assert.equal((await admin.from('tarifa_espera').select('estado').eq('plan_id', planId).eq('socio_id', u3).single()).data?.estado, 'ESPERANDO');
     } finally { resend.restaurar(); }
@@ -145,7 +147,7 @@ test('si el proveedor rechaza el correo: el aviso in-app existe y la oferta qued
       async enviar() { intentos++; return intentos === 1 ? { status: 'FAILED', error: 'The `to` field must be a valid email address.' } : { status: 'SENT', providerId: 'sim-reintento' }; },
     };
     try {
-      const r = await barrerEsperaDeCuotas(admin, publicadorReal);
+      const r = await barrer(admin, publicadorReal);
       assert.deepEqual([r.avisos, r.fallos], [1, 0], 'el aviso (fila in-app) está hecho aunque el correo falle');
       const f = (await admin.from('tarifa_espera').select('id, avisada_en').eq('plan_id', planId).eq('socio_id', u2).single()).data!;
       assert.ok(f.avisada_en);
@@ -156,7 +158,7 @@ test('si el proveedor rechaza el correo: el aviso in-app existe y la oferta qued
       assert.match(String(fallida.error), /valid email/);
 
       // Los barridos siguientes NO reenvían solos un FAILED (decisión del motor: se reintenta a mano desde el centro de avisos).
-      await barrerEsperaDeCuotas(admin, publicadorReal);
+      await barrer(admin, publicadorReal);
       assert.equal(intentos, 1);
       assert.equal((await entrega()).status, 'FAILED');
 
