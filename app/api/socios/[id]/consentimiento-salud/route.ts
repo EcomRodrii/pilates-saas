@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { SALUD_ACTIVA, MENSAJE_SALUD_DESACTIVADA } from '@/lib/politica-datos';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { puedeVerFichaClinica } from '@/lib/permisos-reglas';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -28,6 +29,8 @@ import { comprobarAccesoSaludSocia } from '@/lib/datos-salud/acceso-servidor';
 // ya no tiene INSERT/UPDATE sobre esas columnas (migr 20260913214142).
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  // Otorgar consentimiento de salud desactivado por política; revocar vive en /revocar y sigue abierto.
+  if (!SALUD_ACTIVA) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeVerFichaClinica(sesion.rol)) {

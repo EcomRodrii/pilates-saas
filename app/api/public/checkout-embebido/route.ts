@@ -1,4 +1,5 @@
 import { sesionWidgetValida } from '@/lib/reservar/compra-en-embudo';
+import { esMenorParaAlta, MENSAJE_MENOR } from '@/lib/politica-datos';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import * as Sentry from '@sentry/nextjs';
@@ -255,6 +256,11 @@ export async function POST(req: NextRequest) {
   const EMAIL_RE = /^[^\s@%_]+@[^\s@%_]+\.[^\s@%_]+$/;
   if (body.socioEmail != null && !EMAIL_RE.test(body.socioEmail.trim())) {
     return conCorsWidget(req, NextResponse.json({ error: 'Email no válido' }, { status: 400 }));
+  }
+  // Menores: sin alta ni cobro si la fecha de nacimiento indica < 18 (lib/politica-datos.ts;
+  // la BD lo repite con un trigger en `socios`). Antes de cualquier cobro.
+  if (esMenorParaAlta(body.fechaNacimiento, new Date())) {
+    return conCorsWidget(req, NextResponse.json({ error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' }, { status: 422 }));
   }
   // Normalizado UNA vez (sin espacios, en minúsculas) y el MISMO en la clave de
   // idempotencia y en los parámetros del cobro y del Customer (5-oct-2026). La clave

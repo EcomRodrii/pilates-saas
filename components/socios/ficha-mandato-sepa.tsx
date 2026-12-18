@@ -27,6 +27,8 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
   const [iban, setIban] = useState('');
   const [ref, setRef] = useState('');
   const [firma, setFirma] = useState(isoHoy());
+  const [evTipo, setEvTipo] = useState<'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'>('PAPEL_FIRMADO_ARCHIVADO');
+  const [evRef, setEvRef] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
@@ -34,6 +36,7 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
     setIban('');
     setRef(mandato?.refMandato ?? '');
     setFirma(mandato?.fechaFirma?.slice(0, 10) ?? isoHoy());
+    setEvRef('');
     setErr(null);
     setEditando(true);
   }
@@ -43,9 +46,10 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
     const conservaIban = !!mandato && !iban.trim();
     if (!conservaIban && !validarIBAN(iban)) { setErr('IBAN no válido.'); return; }
     if (!ref.trim() || !firma) { setErr('Falta la referencia del mandato o la fecha de firma.'); return; }
+    if (!conservaIban && evRef.trim().length < 3) { setErr('Indica dónde conservas el mandato firmado (carpeta, expediente o id de la firma).'); return; }
     setGuardando(true);
     try {
-      const res = await ponerMandato(socioId, iban, ref.trim(), firma);
+      const res = await ponerMandato(socioId, iban, ref.trim(), firma, conservaIban ? undefined : { tipo: evTipo, referencia: evRef.trim() });
       if (!res.ok) { setErr(res.error); return; }
       setEditando(false);
       setErr(null);
@@ -95,6 +99,19 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
             <div>
               <label className={labelCls}>Fecha de firma</label>
               <input type="date" className={inputCls} value={firma} onChange={e => setFirma(e.target.value)} />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className={labelCls}>Mandato firmado</label>
+              <select className={inputCls} value={evTipo} onChange={e => setEvTipo(e.target.value as typeof evTipo)}>
+                <option value="PAPEL_FIRMADO_ARCHIVADO">En papel, archivado</option>
+                <option value="ELECTRONICO_CONSERVADO">Electrónico, conservado</option>
+              </select>
+            </div>
+            <div>
+              <label className={labelCls}>Dónde lo conservas</label>
+              <input className={inputCls} value={evRef} onChange={e => setEvRef(e.target.value)} placeholder="Archivador 2026 / carpeta / id de firma" maxLength={300} />
             </div>
           </div>
           {err && <p className="text-xs font-medium text-destructive">{err}</p>}

@@ -3178,12 +3178,13 @@ export function mapMandatoSepa(r: Pick<RowMandatosSepa, 'id' | 'studio_id' | 'so
 /** Pone (o cambia) el mandato vigente de una socia. Devuelve el mandato guardado, sin el IBAN. */
 export async function dbUpsertMandatoSepa(
   socioId: string, iban: string, refMandato: string, fechaFirma: string,
+  evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string },
 ): Promise<ResultadoEscritura & { mandato?: MandatoSEPA }> {
   try {
     const res = await fetch('/api/cobros/mandatos-sepa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) },
-      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma }),
+      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma, evidenciaTipo: evidencia?.tipo, evidenciaReferencia: evidencia?.referencia }),
     });
     const cuerpo = await res.json().catch(() => ({})) as { mandato?: RowMandatosSepa; error?: string };
     if (!res.ok || !cuerpo.mandato) return falloEscritura('[dbUpsertMandatoSepa]', { ...cuerpo, status: res.status });

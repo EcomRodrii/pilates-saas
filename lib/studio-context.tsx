@@ -435,7 +435,7 @@ interface StudioContextValue {
    * clientas parecerían sin domiciliar. 'error' si no se pudieron leer.
    */
   estadoMandatosSepa: 'cargando' | 'listo' | 'error';
-  ponerMandato: (socioId: string, iban: string, refMandato: string, fechaFirma: string) => Promise<ResultadoEscritura>;
+  ponerMandato: (socioId: string, iban: string, refMandato: string, fechaFirma: string, evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string }) => Promise<ResultadoEscritura>;
   quitarMandato: (id: string) => Promise<ResultadoEscritura>;
   ponerExcepcion: (socioId: string, tipo: string, motivo: string | null) => Promise<ResultadoEscritura>;
   quitarExcepcion: (socioId: string, tipo: string) => Promise<ResultadoEscritura>;
@@ -2131,8 +2131,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // F2 (B2.10): mandato SEPA de una socia (uno vigente por socia). El servidor
   // reutiliza el id del vigente, cifra el IBAN y devuelve el mandato sin él: el
   // estado del panel solo guarda lo que devuelve (2-oct-2026).
-  async function ponerMandato(socioId: string, iban: string, refMandato: string, fechaFirma: string): Promise<ResultadoEscritura> {
-    const res = await dbUpsertMandatoSepa(socioId, iban, refMandato, fechaFirma);
+  async function ponerMandato(socioId: string, iban: string, refMandato: string, fechaFirma: string, evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string }): Promise<ResultadoEscritura> {
+    const res = await dbUpsertMandatoSepa(socioId, iban, refMandato, fechaFirma, evidencia);
     if (!res.ok) return res;
     const m = res.mandato;
     if (m) setMandatosSepa(prev => [...prev.filter(x => x.id !== m.id), m]);

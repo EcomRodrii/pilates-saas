@@ -26,6 +26,7 @@ import { HistorialDinero } from '@/components/auditoria/historial-dinero';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
 import { asignarVentaAClienta, esError, ventasPorAsignarDePlan, type VentaPorAsignar } from '@/lib/pos/cliente';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
+import { SALUD_ACTIVA } from '@/lib/politica-datos';
 import { FichaSalud } from '@/components/socios/ficha-salud';
 import { FichaPlazaFija } from '@/components/socios/ficha-plaza-fija';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
@@ -1167,7 +1168,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     alertas.push({
       icono: HeartPulse, tono: semaforoSocio === 'ROJO' ? 'problema' : 'aviso',
       texto: <>Salud: <strong className="font-semibold">{SEMAFORO_META[semaforoSocio].label}</strong>{verFichaClinica ? ' · ver su ficha' : ''}</>,
-      onClick: verFichaClinica ? () => setActiveTab('salud') : undefined,
+      onClick: verFichaClinica && SALUD_ACTIVA ? () => setActiveTab('salud') : undefined,
     });
   }
   if (!socio.aceptacionContrato) {
@@ -1223,7 +1224,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     { id: 'historia', nombre: 'Historia' },
     { id: 'reservas', nombre: 'Reservas' },
     ...(verFinanzas ? [{ id: 'pagos' as Tab, nombre: 'Pagos' }] : []),
-    ...(verFichaClinica ? [{ id: 'salud' as Tab, nombre: 'Salud' }] : []),
+    ...(verFichaClinica && SALUD_ACTIVA ? [{ id: 'salud' as Tab, nombre: 'Salud' }] : []),
     // Mismo rol que puede subir/borrar (puedeGestionarClientas, espejo de la
     // RLS de `documentos_socio`) — sin esto la pestaña se enseñaría a quien
     // luego recibiría un 403 al abrirla.
@@ -2272,7 +2273,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
 
               {/* ═══ TAB: SALUD (ficha clínica) ═════════════════════════════ */}
-              {activeTab === 'salud' && verFichaClinica && (
+              {activeTab === 'salud' && verFichaClinica && SALUD_ACTIVA && (
                 <div className="space-y-4">
                   {/* Encima de la ficha clínica: es lo que declaró ELLA, y da
                       el contexto con el que leer todo lo demás. */}

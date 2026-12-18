@@ -35,12 +35,18 @@ export async function POST(req: NextRequest) {
   const g = await guardia(req);
   if ('error' in g) return g.error;
   const { sesion, admin } = g;
-  const body = await req.json().catch(() => null) as { socioId?: unknown; iban?: unknown; refMandato?: unknown; fechaFirma?: unknown } | null;
+  const body = await req.json().catch(() => null) as { socioId?: unknown; iban?: unknown; refMandato?: unknown; fechaFirma?: unknown; evidenciaTipo?: unknown; evidenciaReferencia?: unknown } | null;
   const socioId = typeof body?.socioId === 'string' ? body.socioId : '';
   const iban = typeof body?.iban === 'string' ? body.iban : '';
   const refMandato = typeof body?.refMandato === 'string' ? body.refMandato.trim() : '';
   const fechaFirma = typeof body?.fechaFirma === 'string' ? body.fechaFirma.slice(0, 10) : '';
   if (!socioId) return NextResponse.json({ error: 'Falta el cliente' }, { status: 400 });
+  // Un mandato nuevo exige constancia del documento firmado (el estudio es quien lo conserva).
+  const evidenciaTipo = body?.evidenciaTipo === 'PAPEL_FIRMADO_ARCHIVADO' || body?.evidenciaTipo === 'ELECTRONICO_CONSERVADO' ? body.evidenciaTipo : null;
+  const evidenciaReferencia = typeof body?.evidenciaReferencia === 'string' ? body.evidenciaReferencia.trim() : '';
+  if (iban.trim() !== '' && (!evidenciaTipo || evidenciaReferencia.length < 3 || evidenciaReferencia.length > 300)) {
+    return NextResponse.json({ error: 'Indica cómo conservas el mandato firmado y dónde (mínimo 3 caracteres).' }, { status: 400 });
+  }
   // Sin IBAN solo se puede EDITAR un mandato que ya existe: se conserva el cifrado.
   const conservaIban = iban.trim() === '';
   if (!conservaIban && !validarIBAN(iban)) return NextResponse.json({ error: 'IBAN no válido.' }, { status: 400 });
@@ -73,6 +79,8 @@ export async function POST(req: NextRequest) {
     const { data, error } = await admin.from('mandatos_sepa').upsert({
       id, studio_id: sesion.studioId, socio_id: socioId, iban: cifrado, iban_ultimos4: ultimos4(iban),
       ref_mandato: refMandato, fecha_firma: fechaFirma, estado: 'VIGENTE',
+      evidencia_tipo: evidenciaTipo, evidencia_referencia: evidenciaReferencia,
+      registrado_por: sesion.userId, registrado_en: new Date().toISOString(),
     }, { onConflict: 'id' }).select(COLUMNAS).single();
     if (error || !data) throw error ?? new Error('sin fila');
     return NextResponse.json({ mandato: data });

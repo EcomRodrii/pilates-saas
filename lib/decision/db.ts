@@ -17,6 +17,7 @@ import type { NuevoHechoMemoria } from './memoria.ts';
 import type { ResultadoEjecucion } from './resultado-ejecucion.ts';
 import type { CandidataPriorizada } from './prioridad.ts';
 import { type AutonomiaConfig, AUTONOMIA_CONFIG_DEFAULT, sanitizarConfig } from './autonomia.ts';
+import { IA_DATOS_CLIENTAS_ACTIVA } from '../politica-datos.ts';
 import { FLAG_REDACCION_IA, redaccionIaActiva } from './redaccion-ia.ts';
 
 // Decision OS escribe con el cliente service-role (salta RLS). Con el cliente
@@ -710,6 +711,7 @@ export async function dbListFeatureFlagRows(studioId: string): Promise<{ flag: D
  * estudio.
  */
 export async function dbRedaccionIaActiva(studioId: string): Promise<boolean> {
+  if (!IA_DATOS_CLIENTAS_ACTIVA) return false; // política de plataforma (lib/politica-datos.ts)
   const { data, error } = await db().from('decision_feature_flags').select('flag, activo')
     .eq('studio_id', studioId).eq('flag', FLAG_REDACCION_IA);
   if (error) { reportError('[dbRedaccionIaActiva]', error); return false; }

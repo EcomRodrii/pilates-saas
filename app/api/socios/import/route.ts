@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { esMenorParaAlta } from '@/lib/politica-datos';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { errorInterno } from '@/lib/errores-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -98,6 +99,11 @@ export async function POST(req: NextRequest) {
     // Vacío se admite (se completa después en la ficha); mal escrito, no.
     if (emailRaw && !emailValido(emailRaw)) {
       errores.push({ fila: numFila, email: emailRaw, motivo: 'Email no válido' });
+      return;
+    }
+    // Menores: no se importan (lib/politica-datos.ts; la BD lo repite con un trigger).
+    if (esMenorParaAlta(parsearFecha(f.fechaNacimiento)?.slice(0, 10), new Date(ahora))) {
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'Menor de 18 años: no se puede dar de alta' });
       return;
     }
     const clave = claveNombre(nombre, apellidos);
