@@ -32,6 +32,8 @@ export interface CuotaDelCambio {
   /** Baja programada (a fin de periodo, o con preaviso fuera de plazo: `baja_efectiva_en`). */
   bajaAlVencer?: boolean | null;
   bajaEfectivaEn?: string | null;
+  /** Cuota regalada (`suscripciones.es_cortesia`): su ciclo no está pagado y no cuenta como primer plan. */
+  esCortesia?: boolean | null;
 }
 
 export interface PlanDelCambio {
@@ -74,6 +76,12 @@ export function planificarCambioConDiferencia(e: {
   if (cuota.stripeSubscriptionId) {
     return { ok: false, status: 409, codigo: 'CUOTA_EN_STRIPE', error: 'Esta cuota la gestiona Stripe: cámbiala desde su suscripción.' };
   }
+  if (cuota.esCortesia) {
+    return {
+      ok: false, status: 409, codigo: 'CUOTA_DE_CORTESIA',
+      error: 'Es una cuota de cortesía: no hay periodo pagado que aprovechar. Empieza un ciclo nuevo hoy con el plan de pago (y su matrícula, si es el primero).',
+    };
+  }
   if (!planActual || planActual.tipo !== 'MENSUAL') {
     return { ok: false, status: 409, codigo: 'NO_ES_CUOTA', error: 'Solo se cobra la diferencia al cambiar de una cuota mensual a otra.' };
   }
@@ -82,6 +90,13 @@ export function planificarCambioConDiferencia(e: {
   }
   if (planNuevo.id === planActual.id) {
     return { ok: false, status: 409, codigo: 'MISMO_PLAN', error: 'Ya tiene ese plan.' };
+  }
+  // Con sesiones repartidas por actividad el saldo se cuenta por cuota
+  // (`reservas.cuota_suscripcion_id`): la cuota nueva empezaría con el contador a
+  // cero a mitad de ciclo y regalaría las sesiones ya gastadas. Mismo criterio que
+  // `planificarCambioAlRenovar`.
+  if (planActual.conReparto || planNuevo.conReparto) {
+    return { ok: false, status: 409, codigo: 'CUOTA_CON_REPARTO', error: 'Con sesiones repartidas por actividad no se puede cobrar solo la diferencia: empieza un ciclo nuevo hoy.' };
   }
   if (e.recibosSinCobrar) {
     return {
@@ -147,6 +162,12 @@ export function planificarCambioAlRenovar(e: {
   }
   if (cuota.stripeSubscriptionId) {
     return { ok: false, status: 409, codigo: 'CUOTA_EN_STRIPE', error: 'Esta cuota la gestiona Stripe: cámbiala desde su suscripción.' };
+  }
+  if (cuota.esCortesia) {
+    return {
+      ok: false, status: 409, codigo: 'CUOTA_DE_CORTESIA',
+      error: 'Es una cuota de cortesía: no hay periodo pagado que aprovechar. Empieza un ciclo nuevo hoy con el plan de pago (y su matrícula, si es el primero).',
+    };
   }
   if (!planActual || planActual.tipo !== 'MENSUAL') {
     return { ok: false, status: 409, codigo: 'NO_ES_CUOTA', error: 'Solo se mantiene la fecha de renovación al cambiar de una cuota a otra.' };
