@@ -1,4 +1,4 @@
-// `clientas_nuevas_por_origen` (migración 20261219150000), contra Postgres de
+// `clientas_nuevas_por_origen` (migración 20261219015817), contra Postgres de
 // verdad (job `calidad-rls`):
 //
 //  · agrupa las altas por `origen_lead` y cuenta primera reserva, primera

@@ -3968,7 +3968,7 @@ export async function dbEmbudoWidgetPorOrigen(desde: string): Promise<{ origen: 
 }
 
 // Crecimiento F1: clientas nuevas por `socios.origen_lead` y lo que hicieron en
-// sus primeros 30 días (migr 20261219150000). `null` = no se pudo leer (no
+// sus primeros 30 días (migr 20261219015817). `null` = no se pudo leer (no
 // «ninguna alta»). `conCompra`/`ingresos30Dias` llegan a `null` a quien no puede
 // ver finanzas: la base no le deja leer recibos y no se inventa un cero.
 export interface ClientasNuevasOrigen {
