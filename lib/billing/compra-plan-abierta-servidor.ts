@@ -26,7 +26,10 @@ import { esTablaQueFalta } from '@/lib/db/tabla-que-falta';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const TABLA = 'compras_plan_abiertas';
-const COLUMNAS = 'id, estado, plan_id, codigo_descuento_id, importe_centimos, payment_intent_id, creado_en, actualizado_en';
+const COLUMNAS = 'id, estado, plan_id, codigo_descuento_id, importe_centimos, terminos_hash, payment_intent_id, creado_en, actualizado_en';
+
+/** Un cobro pagado que sigue sin entregar pasado este tiempo bloquea la compra: se avisa (no se cierra solo). */
+const SEGUNDOS_AVISO_SIN_ENTREGAR = 3600;
 
 export type PreparacionCompraPlan =
   | { tipo: 'crear'; fila: FilaCompraPlan }
@@ -89,6 +92,14 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
 
     switch (decision) {
       case 'en-curso':
+        if (pi?.status === 'succeeded' && ahora.getTime() / 1000 - pi.created > SEGUNDOS_AVISO_SIN_ENTREGAR) {
+          // Pagado y sin recibo pasada una hora: la entrega falló y esta socia no puede volver a comprar el plan.
+          // No se cierra sola (sería el doble cobro): lo resuelve el estudio o soporte.
+          Sentry.captureMessage('[compra-plan-abierta] cobro pagado sin entregar bloquea la compra', {
+            level: 'warning', tags: { modulo: 'compra-plan-abierta', paso: 'sin-entregar' },
+            extra: { studioId: p.studioId, compraId: fila?.id, paymentIntentId: pi.id },
+          });
+        }
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_EN_CURSO, error: MENSAJE_COMPRA_EN_CURSO };
       case 'a-medias':
         return { tipo: 'rechazo', status: 409, codigo: CODIGO_PAGO_A_MEDIAS, error: MENSAJE_COMPRA_A_MEDIAS };
@@ -123,7 +134,8 @@ export async function prepararCompraDePlan(admin: SupabaseClient, stripe: Stripe
     const id = `cpa-${globalThis.crypto.randomUUID()}`;
     const { data: creada, error: errCrear } = await admin.from(TABLA).insert({
       id, studio_id: p.studioId, pagador, socio_id: p.socioId, plan_id: p.contenido.planId,
-      codigo_descuento_id: p.contenido.codigoDescuentoId, importe_centimos: p.contenido.importeCentimos, estado: 'ABIERTA',
+      codigo_descuento_id: p.contenido.codigoDescuentoId, importe_centimos: p.contenido.importeCentimos,
+      terminos_hash: p.contenido.terminosHash, estado: 'ABIERTA',
       creado_en: ahora.toISOString(), actualizado_en: ahora.toISOString(),
     }).select(COLUMNAS).single();
     if (!errCrear && creada) return { tipo: 'crear', fila: creada as FilaCompraPlan };

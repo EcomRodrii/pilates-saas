@@ -525,6 +525,22 @@ test('2l · Bono sin clase: con la compra anterior CANCELADA, comprar otra vez s
   assert.deepEqual(filasCompra(db).map(f => f.estado), ['CERRADA', 'ABIERTA']);
 });
 
+test('2n · Bono sin clase de una INVITADA (solo email): no usa el ancla, nadie recibe su cobro por saber su email', { skip: omitir }, async () => {
+  const db = baseEstudio({ planes_tarifa: PLANES });
+  db.tablas.studios[0].compra_publica_modo = 'CREAR_FICHA';
+  preparar(db);
+  comoAlumna(null);
+  cobrosConEstado({});
+  const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');
+  const r = await llamar(POST as Manejador, '/api/public/checkout-embebido', {
+    method: 'POST', body: { studioId: STUDIO, planId: 'plan-bono', socioEmail: 'invitada-bono@example.com', socioNombre: 'Invitada' },
+  });
+  sinRechazos(r, db);
+  assert.equal(r.status, 200, contexto(r, db));
+  assert.deepEqual(filasCompra(db), [], 'sin socia del token no hay fila de compra');
+  assert.match(peticiones('POST', '/v1/payment_intents')[0].idempotencia ?? '', /^checkout-embebido-v2-/, 'la invitada sigue con su clave de siempre');
+});
+
 test('2m · Bono sin clase: otro código de descuento cancela el cobro anterior antes de abrir otro', { skip: omitir }, async () => {
   const db = baseEstudio({
     planes_tarifa: PLANES,

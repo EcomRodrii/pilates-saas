@@ -5,9 +5,9 @@ import { claveDePagoDeClase } from './pago-de-clase.ts';
 
 // Datos ficticios.
 const AHORA = Date.parse('2026-12-19T10:00:00Z');
-const contenido: ContenidoCompraPlan = { planId: 'plan-bono-10', codigoDescuentoId: null, importeCentimos: 9000 };
+const contenido: ContenidoCompraPlan = { planId: 'plan-bono-10', codigoDescuentoId: null, importeCentimos: 9000, terminosHash: 'h1' };
 const fila = (o: Partial<FilaCompraPlan> = {}): FilaCompraPlan => ({
-  id: 'cpa-1', estado: 'ABIERTA', plan_id: 'plan-bono-10', codigo_descuento_id: null, importe_centimos: 9000,
+  id: 'cpa-1', estado: 'ABIERTA', plan_id: 'plan-bono-10', codigo_descuento_id: null, importe_centimos: 9000, terminos_hash: 'h1',
   payment_intent_id: 'pi_test_1', creado_en: '2026-12-19T09:50:00Z', actualizado_en: '2026-12-19T09:58:00Z', ...o,
 });
 
@@ -56,9 +56,12 @@ test('3DS a medias: reciente bloquea sin cobrar; abandonado (10 min desde la úl
   assert.equal(decidirCompraPlan(fila({ actualizado_en: '2026-12-19T09:49:00Z' }), contenido, AHORA, { estado: 'requires_action' }), 'cancelar-y-crear');
 });
 
-test('mismaCompra compara plan, código e importe', () => {
+test('mismaCompra compara plan, código, importe y condiciones', () => {
   assert.equal(mismaCompra(fila(), contenido), true);
   assert.equal(mismaCompra(fila(), { ...contenido, planId: 'otro' }), false);
+  // El estudio cambió sus condiciones: el cobro viejo lleva el sello viejo, no se reutiliza.
+  assert.equal(mismaCompra(fila(), { ...contenido, terminosHash: 'h2' }), false);
+  assert.equal(decidirCompraPlan(fila(), { ...contenido, terminosHash: 'h2' }, AHORA, { estado: 'requires_payment_method' }), 'cancelar-y-crear');
 });
 
 test('la clave es la fila, con prefijo propio (no choca con la de pagos de clase)', () => {

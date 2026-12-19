@@ -26,6 +26,8 @@ export interface ContenidoCompraPlan {
   codigoDescuentoId: string | null;
   /** El precio tras el código (y el prorrateo), en céntimos, sin la matrícula. */
   importeCentimos: number;
+  /** Las condiciones vigentes al crear el cobro: si el estudio las cambia, el cobro viejo no las lleva. */
+  terminosHash: string | null;
 }
 
 /** La fila tal como se lee de `compras_plan_abiertas`. */
@@ -35,6 +37,7 @@ export interface FilaCompraPlan {
   plan_id: string;
   codigo_descuento_id: string | null;
   importe_centimos: number;
+  terminos_hash: string | null;
   payment_intent_id: string | null;
   creado_en: string;
   actualizado_en?: string | null;
@@ -51,7 +54,8 @@ export function claveDeCompraPlan(filaId: string): string {
 export function mismaCompra(f: FilaCompraPlan, c: ContenidoCompraPlan): boolean {
   return f.plan_id === c.planId
     && (f.codigo_descuento_id ?? null) === (c.codigoDescuentoId ?? null)
-    && Number(f.importe_centimos) === c.importeCentimos;
+    && Number(f.importe_centimos) === c.importeCentimos
+    && (f.terminos_hash ?? null) === (c.terminosHash ?? null);
 }
 
 export type DecisionCompraPlan =

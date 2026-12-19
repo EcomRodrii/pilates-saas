@@ -14,6 +14,9 @@
 -- conserva, seudónima por socio_id; `pagador` es su socio_id o un hash del email,
 -- nunca el email. Clasificada en lib/socios/supresion-clasificacion.ts (`documentadaEn`).
 --
+-- Solo para socias identificadas (su socio_id sale del token): a una invitada se la reconoce
+-- solo por el email que escribe, y reutilizar su cobro se lo entregaría a quien lo sepa.
+--
 -- Solo la escribe y la lee el servidor (service_role). Nadie más la ve: no hay
 -- política permisiva para `authenticated`.
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -28,6 +31,8 @@ create table if not exists public.compras_plan_abiertas (
   codigo_descuento_id text,
   -- El precio tras el código (y el prorrateo), sin la matrícula: si cambia, es otra compra.
   importe_centimos    integer not null check (importe_centimos >= 0),
+  -- Las condiciones vigentes al crear el cobro: con otras, el cobro viejo no se reutiliza.
+  terminos_hash       text,
   payment_intent_id   text unique,
   estado              text not null default 'ABIERTA' check (estado in ('ABIERTA', 'CERRADA')),
   creado_en           timestamptz not null default now(),
@@ -41,6 +46,9 @@ comment on table public.compras_plan_abiertas is
 create unique index if not exists compras_plan_abiertas_una_viva
   on public.compras_plan_abiertas (studio_id, pagador, plan_id)
   where estado = 'ABIERTA';
+-- Lo que recorren el borrado del estudio (cascade) y el de la socia (set null).
+create index if not exists compras_plan_abiertas_por_estudio on public.compras_plan_abiertas (studio_id);
+create index if not exists compras_plan_abiertas_por_socio on public.compras_plan_abiertas (socio_id) where socio_id is not null;
 
 -- ── Permisos y RLS ───────────────────────────────────────────────────────────
 -- Una tabla nueva nace con `arwdm` para `authenticated` (pg_default_acl): se quita todo.

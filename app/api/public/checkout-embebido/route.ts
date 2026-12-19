@@ -675,11 +675,15 @@ export async function POST(req: NextRequest) {
   // (lib/billing/compra-plan-abierta.ts): el reintento reutiliza ESE cobro, y en cuanto el anterior
   // está entregado, cancelado o devuelto se abre otro (comprar otro bono sigue funcionando). Sin
   // identidad (`guest`) colisionarían personas distintas: como antes. Sin la tabla, como antes.
+  // ⚠️ Solo con socia identificada (`socioId`, que sale del token, nunca del body). A una invitada
+  // se la reconoce solo por el email que escribe: reutilizar su cobro abierto entregaría su
+  // client_secret, y dejaría reescribir sus datos, a cualquiera que sepa ese email (revisión de
+  // dinero, 19-dic). La invitada sigue con la clave por minuto, como antes.
   let compraPlan: FilaCompraPlan | null = null;
-  if (!body.sesionId && (socioId || socioEmail)) {
+  if (!body.sesionId && socioId) {
     const prepCompra = await prepararCompraDePlan(admin, stripe, stripeAccount, {
       studioId: body.studioId, socioId, email: socioEmail,
-      contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100) },
+      contenido: { planId: body.planId, codigoDescuentoId, importeCentimos: Math.round(importe * 100), terminosHash: sello?.hash ?? null },
     });
     if (prepCompra.tipo === 'rechazo') {
       return conCorsWidget(req, NextResponse.json({ error: prepCompra.error, codigo: prepCompra.codigo }, { status: prepCompra.status }));
