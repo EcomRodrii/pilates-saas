@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  desdeDeCampanas, enlaceDeCampana, estadoDeCampana, etiquetaDeCampana, ordenarCampanas,
+  CAMPANA_AUTOPILOT, desdeDeCampanas, enlaceDeCampana, estadoDeCampana, etiquetaDeCampana, ordenarCampanas,
   resultadosDeCampanas, validarCampana, type CampanaEnlace, type EntradaCampana,
 } from './campanas.ts';
 import { normalizarOrigen } from '../reservar/origen-llegada.ts';
@@ -98,4 +98,10 @@ test('resultadosDeCampanas: cruza por etiqueta y no inventa ceros', () => {
   assert.equal(oculto.get('camp-a')?.ingresos30Dias, null);
   assert.equal(oculto.get('camp-b')?.ingresos30Dias, null);
   assert.equal(oculto.get('camp-a')?.costePorAlta, 20);
+});
+
+test('CAMPANA_AUTOPILOT: su etiqueta es la que generaría el formulario y pasa el CHECK de la tabla', () => {
+  assert.equal(CAMPANA_AUTOPILOT.etiqueta, etiquetaDeCampana(CAMPANA_AUTOPILOT.nombre, new Set()));
+  assert.match(CAMPANA_AUTOPILOT.etiqueta, /^camp-[a-z0-9-]{1,35}$/);
+  assert.equal(normalizarOrigen(CAMPANA_AUTOPILOT.etiqueta), CAMPANA_AUTOPILOT.etiqueta);
 });
