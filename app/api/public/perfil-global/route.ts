@@ -19,11 +19,13 @@ export async function GET(req: NextRequest) {
   try {
     const [dias, fila] = await Promise.all([
       asistenciasDe(admin, userId),
-      admin.from('perfil_global').select('color, marco, titulo, visible_estudios').eq('auth_user_id', userId).maybeSingle(),
+      admin.from('perfil_global').select('color, marco, titulo, visible_estudios, clases_extra').eq('auth_user_id', userId).maybeSingle(),
     ]);
     if (fila.error) throw fila.error;
-    const p = fila.data as { color: string | null; marco: string | null; titulo: string | null; visible_estudios: boolean } | null;
-    return NextResponse.json({ ...progresoDe(dias.length), color: p?.color ?? null, marco: p?.marco ?? null, titulo: p?.titulo ?? null, premio: siguientePremioNivel(dias.length), retos: retosConseguidos(dias), visible: p?.visible_estudios === true });
+    const p = fila.data as { color: string | null; marco: string | null; titulo: string | null; visible_estudios: boolean; clases_extra: number | null } | null;
+    // `clases_extra`: un ajuste que solo se pone desde la base de datos (cuentas de prueba).
+    const n = dias.length + (p?.clases_extra ?? 0);
+    return NextResponse.json({ ...progresoDe(n), color: p?.color ?? null, marco: p?.marco ?? null, titulo: p?.titulo ?? null, premio: siguientePremioNivel(n), retos: retosConseguidos(dias), visible: p?.visible_estudios === true });
   } catch (e) {
     return errorInterno('public/perfil-global:GET', e, 'No se ha podido cargar tu nivel.');
   }
@@ -38,8 +40,12 @@ export async function POST(req: NextRequest) {
   if (sesion.fallo) return sesion.fallo;
   const { admin, userId } = sesion;
   try {
-    const clases = await asistenciasDe(admin, userId);
-    const nivel = nivelDe(clases.length);
+    const [clases, extra] = await Promise.all([
+      asistenciasDe(admin, userId),
+      admin.from('perfil_global').select('clases_extra').eq('auth_user_id', userId).maybeSingle(),
+    ]);
+    if (extra.error) throw extra.error;
+    const nivel = nivelDe(clases.length + ((extra.data as { clases_extra: number | null } | null)?.clases_extra ?? 0));
     const cambios: Record<string, unknown> = { auth_user_id: userId, actualizado_en: new Date().toISOString() };
     for (const [campo, lista] of [['color', COLORES], ['marco', MARCOS], ['titulo', TITULOS]] as const) {
       const v = body[campo];

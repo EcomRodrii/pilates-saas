@@ -4865,6 +4865,8 @@ export interface RowPerfilGlobal {
   titulo: string | null;
   visible_estudios: boolean;
   actualizado_en: string;
+  // migr 20261219120000.
+  clases_extra: number | null;
 }
 
 export interface RowActivacionEventos {
@@ -4931,7 +4933,7 @@ export interface RowFirmasAcuerdos {
   firmado_en: string;
   ip_hmac: string | null;
   user_agent: string | null;
-  // migr 20261219140000.
+  // migr 20261219170000.
   plantilla_id: string | null;
   // migr 20261219171500.
   origen: string | null;
@@ -5186,6 +5188,21 @@ export interface RowIbanRecifradoAuditoria {
   clave_destino: string | null;
   detalle: string | null;
   registrada_en: string;
+}
+
+export interface RowComprasPlanAbiertas {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  socio_id: string | null;
+  plan_id: string;
+  codigo_descuento_id: string | null;
+  importe_centimos: number;
+  terminos_hash: string | null;
+  payment_intent_id: string | null;
+  estado: string;
+  creado_en: string;
+  actualizado_en: string;
 }
 
 export interface RowPlantillasAcuerdos {
@@ -13731,6 +13748,7 @@ export type PerfilGlobalInsert = {
   titulo?: string | null | null;
   visible_estudios?: boolean | null;
   actualizado_en?: string | null;
+  clases_extra?: number | null | null;
 }
 
 export type PerfilGlobalUpdate = {
@@ -13740,6 +13758,7 @@ export type PerfilGlobalUpdate = {
   titulo?: string | null | null;
   visible_estudios?: boolean | null;
   actualizado_en?: string | null;
+  clases_extra?: number | null | null;
 }
 
 export type ActivacionEventosInsert = {
@@ -14364,6 +14383,36 @@ export type IbanRecifradoAuditoriaUpdate = {
   clave_destino?: string | null | null;
   detalle?: string | null | null;
   registrada_en?: string | null;
+}
+
+export type ComprasPlanAbiertasInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type ComprasPlanAbiertasUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
 }
 
 export type PlantillasAcuerdosInsert = {
@@ -16028,6 +16077,11 @@ export type Database = {
         Row: RowIbanRecifradoAuditoria;
         Insert: IbanRecifradoAuditoriaInsert;
         Update: IbanRecifradoAuditoriaUpdate;
+      };
+      compras_plan_abiertas: {
+        Row: RowComprasPlanAbiertas;
+        Insert: ComprasPlanAbiertasInsert;
+        Update: ComprasPlanAbiertasUpdate;
       };
       plantillas_acuerdos: {
         Row: RowPlantillasAcuerdos;

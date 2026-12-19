@@ -11,6 +11,8 @@ import { fichaDeEstudio } from '@/lib/descubrir/servidor';
 import { BASE_URL } from '@/lib/seo/paginas';
 import { estudioIndexable } from '@/lib/seo/estudio-indexable-servidor';
 import { getStudioSeo } from '@/lib/studio-seo';
+import { eventosJsonLd } from '@/lib/seo/recomendados-jsonld';
+import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 
 // La ficha pública de un estudio del buscador, entera en el HTML del servidor: es lo que leen Google y las IAs. Quién tiene
 // ficha lo decide el buscador (`fichaDeEstudio`); quién se indexa, la misma regla que su página de reservas.
@@ -68,6 +70,11 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
       { '@type': 'ListItem', position: 3, name: datos.nombre, item: url },
     ],
   };
+  // Los que pagan Tentare: cada clase del horario que se ve aquí, como evento (lib/seo/recomendados-jsonld.ts).
+  const eventos = ficha.estudio.recomendado ? eventosJsonLd({
+    estudio: { nombre: datos.nombre, url, direccion: datos.direccion, ciudad: datos.ciudad, codigoPostal: estudio.codigoPostal, foto: ficha.estudio.foto },
+    clases: ficha.clases, diasVisibles: new Set(horario.map((d) => d.dia)), diaDe: diaEnEstudio, reservar: `${BASE_URL}${reservar}`,
+  }) : [];
 
   return (
     <MarcoEstudios>
@@ -77,12 +84,14 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
       }} />
       <FaqStructuredData items={preguntas} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(migas).replace(/</g, '\\u003c') }} />
+      {eventos.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(eventos).replace(/</g, '\\u003c') }} />}
 
       {ficha.estudio.foto && (
         // eslint-disable-next-line @next/next/no-img-element -- foto del estudio, de un host que no está en la lista de next/image
         <img src={ficha.estudio.foto} alt={`Sala de ${datos.nombre}`} className="aspect-[21/9] w-full rounded-3xl object-cover" />
       )}
-      <h1 className="pt-6 text-4xl font-semibold tracking-tight">{datos.nombre}</h1>
+      {ficha.estudio.recomendado && <p className="pt-6 text-xs font-semibold uppercase tracking-[.08em] text-[#635cdf]">Recomendado</p>}
+      <h1 className={`${ficha.estudio.recomendado ? 'pt-1' : 'pt-6'} text-4xl font-semibold tracking-tight`}>{datos.nombre}</h1>
       {donde && (
         <p className="pt-2 text-neutral-600">
           {donde}

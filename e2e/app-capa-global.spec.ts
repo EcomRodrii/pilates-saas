@@ -325,6 +325,38 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   expect(fotos).toEqual(['POST ?studioId=st-alba', 'DELETE ?studioId=st-alba']);
 });
 
+test('Información personal con dos estudios: una foto y unos apellidos, guardados en los dos', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  await page.route('**/api/app/mis-fichas', (r) => r.fulfill(json({ fichas: [
+    { studioId: 'st-alba', slug: 'alba-pilates', estudio: 'Alba', apellidos: '', foto: null },
+    { studioId: 'st-ritmo', slug: 'ritmo', estudio: 'Ritmo', apellidos: 'Pérez', foto: null },
+  ] })));
+  const escrito: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', (r) => { escrito.push(r.request().postDataJSON() as Record<string, unknown>); return r.fulfill(json({ ok: true })); });
+  const fotos: string[] = [];
+  await page.route('**/api/public/foto-perfil*', (r) => {
+    fotos.push(`${r.request().method()} ${new URL(r.request().url()).search}`);
+    return r.fulfill(json({ url: 'https://cdn.example/nueva.png' }));
+  });
+  await page.route('**/cdn.example/**', (r) => r.fulfill({ status: 404, body: '' }));
+
+  await page.goto('/app/cuenta/datos');
+  // Un solo campo y una sola foto, no uno por estudio.
+  await expect(page.getByLabel('Apellidos')).toHaveValue('Pérez', { timeout: 60_000 });
+  await expect(page.getByText(/Apellidos en/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Añadir una foto' })).toHaveCount(1);
+  await captura(page, 'info-personal-dos-estudios');
+
+  await page.getByLabel('Apellidos').fill('Pérez Gil');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
+  expect(escrito.map((e) => e.studioId).sort()).toEqual(['st-alba', 'st-ritmo']);
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('Foto guardada')).toBeVisible();
+  expect(fotos).toEqual(['POST ?studioId=st-alba', 'POST ?studioId=st-ritmo']);
+});
+
 test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
   const guardado: Record<string, unknown>[] = [];
@@ -348,6 +380,18 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', full_name: 'Lucía Pérez', telefono: '600111222' });
   expect(guardado[0]).not.toHaveProperty('datos_app');
   await expect(guardar).toBeDisabled();
+});
+
+test('Buscar: el estudio que paga Tentare sale primero y con «Recomendado»', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: [
+    ESTUDIOS[0], { ...ESTUDIOS[1], recomendado: true, foto: '/landing/fotos/sala-pilates-espejos-arco-anoche-1120.webp' },
+  ] })));
+  await page.goto('/app/buscar');
+  await expect(page.locator('[data-resultado]').first()).toHaveAttribute('data-resultado', 'nucleo-reformer', { timeout: 60_000 });
+  await expect(page.locator('[data-recomendado]')).toHaveCount(1);
+  await expect(page.locator('[data-recomendado]')).toHaveText('Recomendado');
+  await captura(page, 'buscar-recomendado');
 });
 
 test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async ({ page }) => {

@@ -130,7 +130,7 @@ test('la helper SQL resta lo devuelto solo en COBRADO', () => {
   assert.match(cuerpo, /greatest\(coalesce\(p_importe, 0\) - coalesce\(p_importe_devuelto, 0\), 0\)/);
 });
 
-for (const rpc of ['informe_ingresos', 'informe_ingresos_neto', 'ingresos_por_dia', 'ventas_por_tipo']) {
+for (const rpc of ['informe_ingresos', 'informe_ingresos_neto', 'ingresos_por_dia', 'ventas_por_tipo', 'clientas_nuevas_por_origen']) {
   test(`${rpc} suma lo ingresado neto, no el importe bruto`, () => {
     const cuerpo = cuerpoVigente(rpc);
     assert.match(cuerpo, /recibo_importe_ingresado\(/, `${rpc} no usa la helper`);

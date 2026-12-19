@@ -7,6 +7,7 @@ import { supabasePortal } from '@/lib/db/supabase-portal';
 import { useStudio } from '@/lib/studio-context';
 import { mensajeSeguro } from '@/lib/errores';
 import { sessionIdWidget } from './reservar/eventos.ts';
+import { origenDeVisita } from './reservar/origen-sesion.ts';
 import { ESCRITURA_EN_VISTA_PREVIA, enVistaPreviaDelPanel } from './reservar/vista-previa-sin-escrituras.ts';
 import { pasoDelPortal } from '@/lib/student/doble-factor-portal';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
@@ -111,7 +112,12 @@ export function useSociaSession(slug: string) {
     // Quien la invita a ESTA clase (P04) viaja también: abriendo el correo en otra pestaña, lo guardado no está.
     const invitaUrl = params.get('invita');
     const invita = referidorUtilizable(invitaUrl, null) ? `&invita=${encodeURIComponent((invitaUrl as string).trim())}` : '';
-    const base = `${sesionId ? `?sesion=${encodeURIComponent(sesionId)}` : '?acceso=1'}${prueba}${invita}`;
+    // El origen de la visita (Crecimiento F1) también: solo vive en memoria
+    // (lib/reservar/origen-sesion.ts), así que la única forma de que el alta
+    // al volver sepa por dónde llegó es que vaya en la URL, ya normalizado.
+    const origenVisita = origenDeVisita(slug, params);
+    const origen = origenVisita ? `&ref=${encodeURIComponent(origenVisita)}` : '';
+    const base = `${sesionId ? `?sesion=${encodeURIComponent(sesionId)}` : '?acceso=1'}${prueba}${invita}${origen}`;
     // Fase 8 (CRO): propaga el sessionId ANÓNIMO (sessionStorage, no
     // identidad de socia — eventos.ts) al enlace mágico para poder medir
     // lead_completed al volver: es la única forma de emparejar "pidió el
