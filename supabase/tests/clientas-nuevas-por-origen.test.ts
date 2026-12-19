@@ -1,4 +1,4 @@
-// `clientas_nuevas_por_origen` (migración 20261219120000), contra Postgres de
+// `clientas_nuevas_por_origen` (migración 20261219150000), contra Postgres de
 // verdad (job `calidad-rls`):
 //
 //  · agrupa las altas por `origen_lead` y cuenta primera reserva, primera
@@ -15,6 +15,7 @@ import {
   clienteAdminLocal, crearInstructora, crearSesion, crearSocia, crearStudioConPropietaria,
   limpiarFixtures, limpiarInstructora, sqlLocal, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
+import { normalizarOrigen } from '../../lib/reservar/origen-llegada.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -121,5 +122,19 @@ test('clientas_nuevas_por_origen: cuenta por origen, neto y solo para quien ve e
     await limpiarInstructora(admin, manager);
     await limpiarInstructora(admin, instructora);
     await limpiarFixtures(admin, [a, b]);
+  }
+});
+
+// La limpieza de la migración usa la misma regla que `normalizarOrigen`: se
+// comprueba que el SQL vigente vacía lo que la regla nueva rechaza y respeta
+// las etiquetas normales.
+test('la regla de limpieza de orígenes antiguos coincide con normalizarOrigen', async () => {
+  const casos = ['ana@example.com', 'ana\uFF20example.com', '+34612345678', '612 34 56 78', 'web-horario', 'flyer-2026', '12345678', 'soc-1734567890123'];
+  for (const v of casos) {
+    const [r] = await sql`
+      select (o like '%@%' or o like '%＠%'
+              or (o ~ '^[0-9[:space:]().+-]+$' and length(regexp_replace(o, '[^0-9]', '', 'g')) >= 9)) as vaciar
+      from (select ${v}::text as o) as x`;
+    assert.equal(r.vaciar, normalizarOrigen(v) === null, v);
   }
 });

@@ -1,34 +1,28 @@
-'use client';
 // El origen de la visita, entre el enlace que se abre y el alta o la compra.
 //
-// Mismo problema que el referidor (`lib/student/referido-sesion.ts`): entre
-// abrir el enlace de Instagram y crear la ficha puede haber un correo, una
-// vuelta por Google o por Stripe, y la URL de vuelta ya no trae `?ref=` ni las
-// UTM. Sin guardarlo, la alta quedaba sin «Llegó por».
+// Se recuerda SOLO EN MEMORIA, mientras la página sigue abierta: nada en
+// `sessionStorage`, `localStorage` ni cookies. Saber por qué canal llegó una
+// clienta es medición, no algo imprescindible para reservar, y guardarlo en su
+// dispositivo pediría consentimiento (art. 22.2 LSSI). Leer `?ref=` o las UTM
+// de la URL que ella misma abre no guarda nada en su dispositivo.
 //
-// `sessionStorage`, no `localStorage`: es un dato de esta visita. Solo la
-// etiqueta ya normalizada (nunca un dato personal), en el propio dominio y
-// para esta pestaña; si se cierra, se pierde la atribución, nunca el alta.
-import { normalizarOrigen, origenDeLlegada, type ParametrosUrl } from './origen-llegada.ts';
+// Para que sobreviva a la vuelta del enlace de acceso por correo, viaja en esa
+// URL como `?ref=` (lib/use-socia-session.ts). Si recarga a mitad, se pierde
+// la atribución, nunca el alta.
+import { origenDeLlegada, type ParametrosUrl } from './origen-llegada.ts';
 
-const clave = (slug: string) => `st_origen_${slug}`;
+const recordado = new Map<string, string>();
 
 /**
- * El origen de esta visita: el de la URL si lo trae (y lo recuerda para el
- * resto de la visita) o, si no, el que trajo al llegar. Una URL con otro origen
- * lo sustituye: cuenta el último enlace que la trajo de verdad.
+ * El origen de esta visita: el de la URL si lo trae (y lo recuerda mientras la
+ * página siga abierta) o, si no, el que trajo al llegar. Una URL con otro
+ * origen lo sustituye: cuenta el último enlace que la trajo de verdad.
  */
 export function origenDeVisita(slug: string, params: ParametrosUrl | null | undefined): string | null {
   const deUrl = origenDeLlegada(params);
-  try {
-    if (deUrl) {
-      sessionStorage.setItem(clave(slug), deUrl);
-      return deUrl;
-    }
-    // Se revalida al leer: lo guardado en el navegador se puede manipular.
-    return normalizarOrigen(sessionStorage.getItem(clave(slug)));
-  } catch {
-    // Sin almacenamiento (modo privado, servidor): vale lo de la URL.
+  if (deUrl) {
+    recordado.set(slug, deUrl);
     return deUrl;
   }
+  return recordado.get(slug) ?? null;
 }

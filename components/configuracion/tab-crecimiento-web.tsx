@@ -271,7 +271,7 @@ function TablaPorWidget({ filas, enfoque }: { filas: EmbudoWidget[] | null; enfo
 }
 
 // Crecimiento F1: clientas nuevas por origen (`socios.origen_lead`, migr
-// 20261219120000). Mide ALTAS, no visitas: cuántas fichas nuevas trajo cada
+// 20261219150000). Mide ALTAS, no visitas: cuántas fichas nuevas trajo cada
 // etiqueta o UTM y qué hicieron en sus primeros 30 días. Compras e ingresos
 // solo a quien puede ver finanzas — a MANAGER la base se los da a `null`, y
 // aquí no se pinta un «0» que diría que nadie compró.
@@ -346,6 +346,9 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias }: { filas: Clienta
           </table>
         </div>
       )}
+      <p className="border-t border-border px-5 py-3 text-[11.5px] text-muted-foreground">
+        En tus enlaces y campañas usa nombres de canal (<code className="text-[11px]">instagram</code>, <code className="text-[11px]">flyer-gimnasio</code>), nunca el nombre, el correo ni el teléfono de una persona.
+      </p>
     </section>
   );
 }

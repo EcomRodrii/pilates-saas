@@ -91,3 +91,26 @@ comment on function public.clientas_nuevas_por_origen(date) is
 revoke all on function public.clientas_nuevas_por_origen(date) from public;
 revoke all on function public.clientas_nuevas_por_origen(date) from anon;
 grant execute on function public.clientas_nuevas_por_origen(date) to authenticated;
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- Limpieza de orígenes antiguos. Antes de esta fase `origen_lead` y
+-- `widget_eventos.origen` aceptaban cualquier texto que llegara en la URL, y
+-- ahora se enseñan agrupados en el panel. Un origen no debe ser nunca un dato
+-- personal (RGPD art. 5.1.c): se vacían los que parecen un correo o un
+-- teléfono, la misma regla que aplica hoy `normalizarOrigen`
+-- (lib/reservar/origen-llegada.ts) a lo nuevo. Vaciar solo pierde una
+-- atribución; ni el webhook de la API (no vigila `origen_lead`) ni las guardas
+-- de `socios` reaccionan a esta columna.
+update public.socios
+set origen_lead = null
+where origen_lead is not null
+  and (origen_lead like '%@%' or origen_lead like '%＠%'
+       or (origen_lead ~ '^[0-9[:space:]().+-]+$'
+           and length(regexp_replace(origen_lead, '[^0-9]', '', 'g')) >= 9));
+
+update public.widget_eventos
+set origen = null
+where origen is not null
+  and (origen like '%@%' or origen like '%＠%'
+       or (origen ~ '^[0-9[:space:]().+-]+$'
+           and length(regexp_replace(origen, '[^0-9]', '', 'g')) >= 9));
