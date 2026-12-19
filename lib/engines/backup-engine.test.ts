@@ -165,6 +165,11 @@ test('backupsAPodar: las automáticas NO caducan por fecha, solo por número', (
   assert.deepEqual(backupsAPodar(diarias, 'DIARIO', AHORA).map(b => b.id).sort(), ['b-14', 'b-15']);
 });
 
+test('backupsAPodar: se guardan 3 mensuales (≈90 días): las más viejas sobran', () => {
+  const mensuales = [0, 30, 61, 92, 122].map(d => hace(d));
+  assert.deepEqual(backupsAPodar(mensuales, 'MENSUAL', AHORA).map(b => b.id).sort(), ['b-122', 'b-92']);
+});
+
 test('backupsAPodar: una fecha ilegible no se borra por fecha', () => {
   assert.deepEqual(backupsAPodar([{ id: 'x', creado_en: 'basura', storage_key: null }], 'MANUAL', AHORA), []);
 });
