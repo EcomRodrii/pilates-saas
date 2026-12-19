@@ -220,7 +220,9 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 89, descuento: 0, matricula: 0, total: 89 } }),
     });
     await abrirPago(page);
-    await page.locator('[data-plan="plan-mes"]').click({ timeout: 30_000 });
+    // La lista de la página, detrás de la hoja, también la enseña: como cuota, no como un bono de 0 clases.
+    await page.locator('.opciones-pago [data-plan="plan-mes"]').click({ timeout: 30_000 });
+    await expect(page.getByTestId('opciones-de-clase')).toContainText('Cuota: se renueva cada mes');
     await expect(page.getByText('Cuota: se renueva y se cobra cada mes.')).toBeVisible();
     await expect(precio(page)).toHaveText('89 €');
     await page.getByRole('button', { name: /^Comprar ahora/ }).click({ timeout: 30_000 });
