@@ -185,6 +185,11 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261006052737_pagos_clase.sql',
     detalle: 'El registro de cada pago de una clase (ids, importes, estados y fechas): cuadra con el recibo fiscal que ya se conserva, con el mismo seudónimo por socio_id. `pagador` es su socio_id o un hash de su email, nunca el email.',
   },
+  compras_plan_abiertas: {
+    accion: 'CONSERVAR',
+    documentadaEn: '20261219163000_compras_plan_abiertas.sql',
+    detalle: 'El ancla técnica de una compra de plan sin clase (ids, importe, estado y el id del cobro): evita cobrar dos veces el mismo bono y cuadra con el recibo fiscal que ya se conserva, con el mismo seudónimo por socio_id. `pagador` es su socio_id o un hash de su email, nunca el email.',
+  },
   tarjetas_regalo: {
     accion: 'CONSERVAR',
     documentadaEn: '20261008231136_tarjetas_regalo.sql',
