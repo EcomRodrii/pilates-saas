@@ -426,6 +426,7 @@
 /* Email y contraseña (19-dic): filas en «Información personal» y una pantalla para cada uno, con código. */
 .gl .gl-accesos { margin-top: 8px; }
 .gl .gl-accesos .gl-ajuste span { flex: none; }
+.gl .gl-accesos .gl-ajuste svg { margin-left: auto; }
 .gl .gl-accesos .gl-ajuste em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
 .gl .gl-acceso { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; animation: gl-acceso-entra .24s cubic-bezier(.2, .8, .2, 1); }
 .gl .gl-acceso .gl-dato { margin-bottom: 0; font-size: 13px; font-weight: 500; }

@@ -357,7 +357,7 @@ test('Información personal con dos estudios: una foto y unos apellidos, guardad
   expect(fotos).toEqual(['POST ?studioId=st-alba', 'POST ?studioId=st-ritmo']);
 });
 
-test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
+test('Información personal: edita nombre y teléfono, el email va aparte y guardar espera a un cambio', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
   const guardado: Record<string, unknown>[] = [];
   await page.route('**/auth/v1/user*', (r) => {
@@ -370,7 +370,8 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   await expect(page).toHaveURL(/\/app\/cuenta\/datos$/, { timeout: 60_000 });
   const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
-  await expect(page.getByLabel('Email')).toBeDisabled();
+  // El email no se edita aquí: tiene su pantalla, con código (ver «Email: el nuevo y un código a cada buzón»).
+  await expect(page.getByRole('link', { name: /Email/ })).toHaveAttribute('href', '/app/cuenta/email');
   await expect(guardar).toBeDisabled();
   await page.getByLabel('Nombre').fill('Lucía Pérez');
   await captura(page, 'info-personal');
@@ -418,6 +419,7 @@ test('Contraseña: código al email de la cuenta y la nueva; lo comprueba el ser
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
   await expect(page.getByRole('heading', { name: 'Contraseña cambiada' })).toBeVisible();
   expect(cambios.at(-1)).toEqual({ codigo: '123456', contrasena: 'Contrasena1' });
+  await page.waitForTimeout(600); // que termine la entrada antes de la foto
   await captura(page, 'contrasena-cambiada');
 });
 
