@@ -103,27 +103,33 @@ async function leerTipoClase(
 }
 
 /**
- * Las firmas de la socia con las versiones vigentes. Dos consultas acotadas (las «una vez», sin clase, y las de
- * ESTA clase) en vez de una con `limit` sin orden: con muchas firmas «cada vez» un recorte arbitrario podía dejar
- * fuera la firma que cuenta y volver a pedir una ya hecha.
+ * Las firmas de la socia con las versiones vigentes, en dos consultas acotadas en vez de una con `limit` sin orden
+ * (con muchas firmas «cada vez» un recorte arbitrario podía dejar fuera la que cuenta):
+ *  · documentos «una vez»: cualquier firma de esa versión, sea cual sea su clase (así un cambio de «cada vez» a
+ *    «una vez» con el mismo texto no obliga a firmar de nuevo);
+ *  · documentos «cada vez»: solo las de ESTA clase.
  */
 async function leerFirmas(
-  admin: SupabaseClient, studioId: string, socioId: string, sesionId: string | null, hashes: string[], conPlantilla: boolean,
+  admin: SupabaseClient, studioId: string, socioId: string, sesionId: string | null,
+  docs: PlantillaFirma[], conPlantilla: boolean,
 ): Promise<FirmaPrevia[]> {
   const columnas = conPlantilla ? 'texto_hash, sesion_id, plantilla_id' : 'texto_hash, sesion_id';
-  const base = () => admin.from('firmas_acuerdos').select(columnas)
+  const consulta = (hashes: string[]) => admin.from('firmas_acuerdos').select(columnas)
     .eq('studio_id', studioId).eq('socio_id', socioId).in('texto_hash', hashes);
-  const [generales, deClase] = await Promise.all([
-    base().is('sesion_id', null).limit(500),
-    sesionId ? base().eq('sesion_id', sesionId).limit(500) : Promise.resolve({ data: [], error: null }),
+  const hashesUnaVez = [...new Set(docs.filter((d) => d.modo === 'una_vez').map((d) => d.hash))];
+  const hashesCadaVez = [...new Set(docs.filter((d) => d.modo === 'cada_vez').map((d) => d.hash))];
+  const vacio = Promise.resolve({ data: [], error: null });
+  const [unaVez, cadaVez] = await Promise.all([
+    hashesUnaVez.length > 0 ? consulta(hashesUnaVez).limit(500) : vacio,
+    hashesCadaVez.length > 0 && sesionId ? consulta(hashesCadaVez).eq('sesion_id', sesionId).limit(500) : vacio,
   ]);
-  const error = generales.error ?? deClase.error;
+  const error = unaVez.error ?? cadaVez.error;
   if (error) {
     // Sin la columna nueva (código antes que migración) solo hay firmas del texto histórico.
-    if (conPlantilla && faltaLaMigracion(error)) return leerFirmas(admin, studioId, socioId, sesionId, hashes, false);
+    if (conPlantilla && faltaLaMigracion(error)) return leerFirmas(admin, studioId, socioId, sesionId, docs, false);
     throw error;
   }
-  return [...(generales.data ?? []), ...(deClase.data ?? [])] as unknown as FirmaPrevia[];
+  return [...(unaVez.data ?? []), ...(cadaVez.data ?? [])] as unknown as FirmaPrevia[];
 }
 
 interface Evaluacion { aplicables: PlantillaFirma[]; pendientes: PlantillaFirma[] }
@@ -138,7 +144,7 @@ async function evaluar(
   // Sin ficha (invitada que paga y reserva) no puede haber firma suya.
   let firmas: FirmaPrevia[] = [];
   if (socioId && aplicables.length > 0) {
-    firmas = await leerFirmas(admin, studioId, socioId, sesionId, aplicables.map((p) => p.hash), true);
+    firmas = await leerFirmas(admin, studioId, socioId, sesionId, aplicables, true);
   }
   return { aplicables, pendientes: plantillasPendientes({ plantillas: aplicables, firmas, sesionId, tipoClaseId }) };
 }

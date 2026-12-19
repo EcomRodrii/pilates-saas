@@ -97,7 +97,14 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
     if (r.ok) {
       // Puede quedar otro documento obligatorio: el servidor lo dice en la misma respuesta. Si no queda ninguno
       // (o no se sabe), se cierra; el servidor sigue siendo quien cierra la puerta al reservar.
-      if (r.estado?.necesita) { setTrazo([]); setEstado(r.estado); return; }
+      if (r.estado?.necesita) {
+        // El mismo documento otra vez: la firma no ha contado. Se dice, en vez de repetir la pantalla en silencio.
+        if (r.estado.hash === estado.hash && (r.estado.plantillaId ?? null) === (estado.plantillaId ?? null)) {
+          setError('No hemos podido dar por buena tu firma. Inténtalo de nuevo.');
+          return;
+        }
+        setTrazo([]); setEstado(r.estado); return;
+      }
       onCerrar();
       return;
     }

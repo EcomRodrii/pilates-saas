@@ -12,6 +12,9 @@
 -- con una versión anterior se conserva exacto aunque la plantilla cambie. Solo escribe el servicio; el
 -- panel de gestión llega en la fase 2.
 
+-- Como el resto de migraciones: si la tabla está ocupada, falla pronto en vez de dejar escrituras en cola.
+set lock_timeout = '5s';
+
 create table if not exists public.plantillas_acuerdos (
   id uuid primary key default gen_random_uuid(),
   studio_id text not null references public.studios(id) on delete cascade,

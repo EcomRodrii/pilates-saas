@@ -8,7 +8,7 @@
 // Ver `supabase/tests/rls-invariantes.test.ts` para por qué este fichero vive en `supabase/tests/`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
+import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
@@ -124,5 +124,48 @@ test('ROOM 58 · remesas y banco: son datos operativos, se van con el estudio, p
     }
   } finally {
     await limpiarFixtures(admin, [s]);
+  }
+});
+
+test('plantillas de acuerdos: una firma solo apunta a una plantilla de SU estudio, la plantilla con firmas no se borra, y borrar el estudio se lleva todo', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  const b = await crearStudioConPropietaria(admin);
+  try {
+    const socia = await crearSocia(admin, a.studioId);
+    const pa = await admin.from('plantillas_acuerdos').insert({ studio_id: a.studioId, nombre: 'Condiciones de Reformer', texto: 'Texto de prueba A', tipos_clase_ids: ['tc-prueba'] }).select('id, hash').single();
+    assert.ok(!pa.error && pa.data, pa.error?.message);
+    assert.match(pa.data.hash, /^[0-9a-f]{64}$/, 'el servidor fija el hash');
+    const pb = await admin.from('plantillas_acuerdos').insert({ studio_id: b.studioId, nombre: 'Otra', texto: 'Texto de prueba B' }).select('id').single();
+    assert.ok(!pb.error && pb.data, pb.error?.message);
+    const ver = await admin.from('acuerdos_firma_versiones').select('hash').eq('studio_id', a.studioId).eq('hash', pa.data.hash);
+    assert.equal(ver.data?.length, 1, 'la versión del texto queda guardada');
+
+    const trazo = [[[10, 500], [200, 300], [400, 600], [700, 350]]];
+    const firma = (plantillaId: string | null) => admin.from('firmas_acuerdos').insert({
+      studio_id: a.studioId, socio_id: socia, texto_hash: pa.data.hash, plantilla_id: plantillaId, trazo,
+    });
+    // De otro estudio: la FK compuesta lo impide.
+    assert.equal((await firma(pb.data.id)).error?.code, '23503', 'una plantilla de otro estudio no vale');
+    assert.ok(!(await firma(pa.data.id)).error, 'una plantilla del estudio vale');
+    assert.ok(!(await firma(null)).error, 'sin plantilla (el texto histórico) vale');
+
+    // Con firmas ligadas, la plantilla no se borra.
+    assert.equal((await admin.from('plantillas_acuerdos').delete().eq('id', pa.data.id)).error?.code, '23503');
+
+    // Cambiar el texto conserva la versión anterior y crea la nueva.
+    const nuevo = await admin.from('plantillas_acuerdos').update({ texto: 'Texto de prueba A v2' }).eq('id', pa.data.id).select('hash').single();
+    assert.ok(!nuevo.error && nuevo.data && nuevo.data.hash !== pa.data.hash, nuevo.error?.message);
+    const versiones = await admin.from('acuerdos_firma_versiones').select('hash').eq('studio_id', a.studioId);
+    assert.equal(versiones.data?.length, 2, 'la versión vieja sigue y la nueva existe');
+
+    // Borrar el estudio: sin error y sin restos.
+    const borrado = await admin.from('studios').delete().eq('id', a.studioId);
+    assert.ok(!borrado.error, `borrar el estudio falló: ${borrado.error?.message}`);
+    for (const t of ['plantillas_acuerdos', 'firmas_acuerdos', 'acuerdos_firma_versiones']) {
+      const { count } = await admin.from(t).select('*', { count: 'exact', head: true }).eq('studio_id', a.studioId);
+      assert.equal(count, 0, `${t}: se fue con el estudio`);
+    }
+  } finally {
+    await limpiarFixtures(admin, [a, b]);
   }
 });
