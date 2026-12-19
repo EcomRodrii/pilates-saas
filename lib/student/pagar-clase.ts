@@ -17,6 +17,22 @@ import {
   type InicioPagoClase, type LecturaOpcionesClase, type LecturaReservaPagada, type LecturaReservaPrueba,
 } from '@/lib/student/pagar-clase-reglas';
 
+/** Sus tarjetas guardadas para la pantalla «Reserva». `null` si no hay o falla: se escribe la tarjeta. */
+export async function pedirSesionDeTarjetas(studioId: string): Promise<string | null> {
+  try {
+    const res = await fetch('/api/public/sesion-tarjetas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
+      body: JSON.stringify({ studioId }),
+      cache: 'no-store',
+    });
+    const c = await res.json().catch(() => null) as { sesionTarjetas?: unknown } | null;
+    return res.ok && typeof c?.sesionTarjetas === 'string' && c.sesionTarjetas ? c.sesionTarjetas : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function pedirOpcionesClase(studioId: string, sesionId: string, spotId: string | null): Promise<LecturaOpcionesClase> {
   try {
     const res = await fetch('/api/public/opciones-clase', {

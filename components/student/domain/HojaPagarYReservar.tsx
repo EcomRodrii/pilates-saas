@@ -5,15 +5,14 @@ import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Sello } from '@/components/student/ui/Sello';
-import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
-import { tokensDePago } from '@/lib/student/tokens-pago';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { clavePublicableStripe, comprobarCodigo } from '@/lib/student/comprar';
-import { esperarReservaDePago, iniciarPagoDeClase, pedirOpcionesClase, reservarPruebaGratis, type DesenlacePagoClase } from '@/lib/student/pagar-clase';
+import { esperarReservaDePago, iniciarPagoDeClase, pedirOpcionesClase, pedirSesionDeTarjetas, reservarPruebaGratis, type DesenlacePagoClase } from '@/lib/student/pagar-clase';
 import { REINTENTOS_PREPARANDOSE, textoCompensacion, type InicioPagoClase } from '@/lib/student/pagar-clase-reglas';
 import { esperarCompraEntregada } from '@/lib/student/estado-compra';
 import { confirmarReserva } from '@/lib/student/reservar';
 import { PagoExpres, type CobroCreado } from '@/components/student/domain/PagoExpres';
+import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 import { euros, fechaLarga } from '@/lib/student/formato';
@@ -26,9 +25,10 @@ import type { PlanTarifa } from '@/lib/types';
 // se reserva. Cada paso lo decide el SERVIDOR:
 //   1. «Comprobando la plaza…»: /api/public/opciones-clase dice si hay sitio PARA
 //      ELLA y con qué puede venir. Si no, su texto y nada de pago.
-//   2. «Continuar»: /api/public/checkout-embebido con la clase. Vuelve a comprobar la
+//   2. UNA sola pantalla: opciones, tarjeta (o Apple/Google Pay), descuento y total.
+//      Al pulsar, /api/public/checkout-embebido con la clase: vuelve a comprobar la
 //      plaza antes de crear el cobro, y hay un solo pago vivo por clase.
-//   3. Stripe cobra (el mismo `CheckoutEmbebido` de /reservar y de la tienda).
+//   3. Stripe cobra, en la misma pantalla. Nunca un importe distinto del que se ve.
 //   4. «Pago hecho. Confirmando tu plaza…»: /api/public/estado-pago con su pago. Solo
 //      «Reservada ✓» si el servidor la confirma; si no hubo plaza, lo que tiene a su
 //      favor (nunca un ✓); si tarda, «no vuelvas a pagar».
@@ -54,14 +54,8 @@ type Fase =
   /** `aviso`: el servidor dijo que la prueba no vale aquí; las demás opciones siguen a la vista (P07). */
   | { fase: 'elegir'; opciones: OpcionDeClase[]; aviso?: string; espera?: Espera }
   | { fase: 'no-se-puede'; titulo: string; mensaje: string; impago?: boolean }
+  /** Solo la prueba gratis: con cobro no se sale de 'elegir' (la tarjeta tiene que seguir montada). */
   | { fase: 'preparando'; opciones: OpcionDeClase[]; espera?: Espera }
-  /** `importe`: el TOTAL del cargo (cuota + matrícula), el que va en el botón. */
-  | {
-    fase: 'pagando'; opciones: OpcionDeClase[]; plan: PlanTarifa; clientSecret: string; importe: number; descuento: number; matricula: number;
-    customerSessionClientSecret: string | null; motivoCodigo?: string; espera?: Espera;
-    /** Apple Pay no siguió porque el servidor cobraría otro total: se dice cuál, y se paga con la tarjeta. */
-    totalCambiado?: boolean;
-  }
   | { fase: 'confirmando'; pi: string; espera?: boolean }
   | { fase: 'resuelto'; desenlace: Resultado }
   | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; opciones?: OpcionDeClase[] };
@@ -73,11 +67,6 @@ const detalleOpcion = (o: OpcionDeClase) => (o.tipo === 'suelta'
     ? (o.gratis ? 'Tu primera clase es gratis. Solo una vez por persona' : 'Una clase, la que elijas. Solo una vez por persona')
     : `${o.sesiones} clases · ${euros(o.precioPorClase)}/clase · esta y ${o.quedanTrasEsta === 1 ? '1 más' : `${o.quedanTrasEsta} más`}${o.ahorroPct ? ` · ahorras un ${o.ahorroPct} %` : ''}`);
 const precioOpcion = (o: OpcionDeClase) => (o.gratis ? 'Gratis' : euros(o.importe));
-/** El plan que pinta el checkout: el del catálogo, o uno mínimo con lo que dijo el servidor (la prueba no sale en la tienda). */
-const planDeOpcion = (planes: readonly PlanTarifa[], o: OpcionDeClase, studioId: string): PlanTarifa =>
-  planes.find((p) => p.id === o.planId)
-  ?? ({ id: o.planId, studioId, nombre: o.tipo === 'prueba' ? 'Tu primera clase' : o.nombre, tipo: 'PUNTUAL', precio: o.importe, sesiones: o.sesiones, activo: true } as unknown as PlanTarifa);
-
 /** Lo que se suma al elegir una opción: el plan, menos el código (si el servidor lo dio por bueno), más la matrícula. */
 const totalDe = (o: OpcionDeClase, descuento: number) => (o.gratis ? 0 : Math.max(0, o.importe - descuento) + (o.matricula ?? 0));
 
@@ -110,14 +99,27 @@ export function HojaPagarYReservar({
   const [estado, setEstado] = useState<Fase>({ fase: 'comprobando' });
   const [elegida, setElegida] = useState<string | null>(null);
   const [acepta, setAcepta] = useState(false);
-  const [confirmandoStripe, setConfirmandoStripe] = useState(false);
+  // Con tarjeta: desde que pulsa hasta que Stripe contesta. No se cierra ni se toca nada.
+  const [pagandoTarjeta, setPagandoTarjeta] = useState(false);
+  const [tarjetaLista, setTarjetaLista] = useState(false);
+  const tarjeta = useRef<PuenteDeTarjeta>(null);
+  const pulsado = useRef(false);
+  const [sesionTarjetas, setSesionTarjetas] = useState<string | null>(null);
+  // La cartera del dispositivo (la dice Stripe) y la pestaña elegida: «Tarjeta» de entrada, como la referencia.
+  const [cartera, setCartera] = useState<'Apple Pay' | 'Google Pay' | null>(null);
+  const [metodo, setMetodo] = useState<'tarjeta' | 'cartera'>('tarjeta');
+  // El servidor cobraría otro total que el que se veía: no se cobra, se enseña el suyo y vuelve a decidir.
+  const [ajuste, setAjuste] = useState<{ clave: string; total: number; matricula: number; descuento: number } | null>(null);
+  // El último cobro creado en esta pantalla. Antes de crear otro se le pregunta a Stripe cómo quedó: si se perdió la
+  // respuesta, ya está pagado; si no, se reintenta sobre el MISMO (nunca dos cobros por pulsar dos veces).
+  const ultimoCobro = useRef<{ clave: string; cobro: Extract<CobroCreado, { ok: true }> } | null>(null);
   // El código de descuento: solo se manda si el servidor lo dio por bueno (la misma función que el cobro).
   const [codigo, setCodigo] = useState('');
   const [codigoDicho, setCodigoDicho] = useState<{ ok: true; descuento: number } | null>(null);
   const [pidiendoCodigo, setPidiendoCodigo] = useState(false);
-  // Apple/Google Pay: mientras crea el cobro y Stripe responde, la pantalla no se cierra; si falla, se dice aquí.
+  // Apple/Google Pay: mientras crea el cobro y Stripe responde, la pantalla no se cierra. Lo que falle se dice aquí.
   const [expresEnCurso, setExpresEnCurso] = useState(false);
-  const [falloExpres, setFalloExpres] = useState<string | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
   const publishableKey = clavePublicableStripe();
   const viva = useRef(true);
   useEffect(() => {
@@ -214,7 +216,8 @@ export function HojaPagarYReservar({
     if (arrancada.current) return;
     arrancada.current = true;
     void comprobar();
-  }, [comprobar]);
+    void pedirSesionDeTarjetas(studioId).then((s) => { if (viva.current) setSesionTarjetas(s); });
+  }, [comprobar, studioId]);
 
   // El cobro en el servidor (vuelve a comprobar la plaza). En la lista de espera, sin la clase: es la compra del bono.
   const pedirCobro = useCallback(async (op: OpcionDeClase, espera: boolean): Promise<InicioPagoClase | null> => {
@@ -233,108 +236,101 @@ export function HojaPagarYReservar({
     return viva.current ? r : null;
   }, [studioId, socioId, clase.id, spotId, codigo, codigoDicho, textosLegales, acepta]);
 
-  // 2. «Continuar»: el cobro. El estado de carga se enciende ANTES de la petición.
-  const continuar = useCallback(async (opciones: OpcionDeClase[], espera?: Espera) => {
-    const op = opciones.find((o) => o.planId === elegida);
-    if (!op) return;
-    const plan = planDeOpcion(planes, op, studioId);
-    setFalloExpres(null);
+  // La prueba gratis (P07) no pasa por Stripe: la reserva de siempre con `pruebaPlanId`.
+  const reservarGratis = useCallback(async (op: OpcionDeClase, opciones: OpcionDeClase[], espera?: Espera) => {
+    setFallo(null);
     setEstado({ fase: 'preparando', opciones, espera });
-    if (op.tipo === 'prueba' && op.gratis) {
-      // P07: la prueba gratis no pasa por Stripe: la reserva de siempre con `pruebaPlanId`.
-      const g = await reservarPruebaGratis({ studioId, sesionId: clase.id, spotId, pruebaPlanId: op.planId });
-      if (!viva.current) return;
-      switch (g.tipo) {
-        case 'confirmada':
-          onReservada();
-          setEstado({ fase: 'resuelto', desenlace: { tipo: 'confirmada', clase: null } });
-          return;
-        case 'lista_espera':
-          setEstado({ fase: 'resuelto', desenlace: { tipo: 'prueba-en-espera', posicion: g.posicion } });
-          return;
-        case 'rechazo-prueba': {
-          const resto = opciones.filter((o) => o.tipo !== 'prueba');
-          if (resto.length === 0) { setEstado({ fase: 'no-se-puede', titulo: 'Tu primera clase', mensaje: g.mensaje }); return; }
-          setElegida(resto[0].planId);
-          setEstado({ fase: 'elegir', opciones: resto, aviso: g.mensaje });
-          return;
-        }
-        case 'rechazo':
-          setEstado({ fase: 'no-se-puede', titulo: 'No hemos podido reservarla', mensaje: g.mensaje });
-          return;
-        case 'dos-pasos': onSegundoPaso(); return;
-        case 'sesion':
-          setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar.', sesionCaducada: true });
-          return;
-        default:
-          setEstado({ fase: 'error', mensaje: g.mensaje, opciones });
+    const g = await reservarPruebaGratis({ studioId, sesionId: clase.id, spotId, pruebaPlanId: op.planId });
+    if (!viva.current) return;
+    switch (g.tipo) {
+      case 'confirmada':
+        onReservada();
+        setEstado({ fase: 'resuelto', desenlace: { tipo: 'confirmada', clase: null } });
+        return;
+      case 'lista_espera':
+        setEstado({ fase: 'resuelto', desenlace: { tipo: 'prueba-en-espera', posicion: g.posicion } });
+        return;
+      case 'rechazo-prueba': {
+        const resto = opciones.filter((o) => o.tipo !== 'prueba');
+        if (resto.length === 0) { setEstado({ fase: 'no-se-puede', titulo: 'Tu primera clase', mensaje: g.mensaje }); return; }
+        setElegida(resto[0].planId);
+        setEstado({ fase: 'elegir', opciones: resto, aviso: g.mensaje });
+        return;
       }
-      return;
+      case 'rechazo':
+        setEstado({ fase: 'no-se-puede', titulo: 'No hemos podido reservarla', mensaje: g.mensaje });
+        return;
+      case 'dos-pasos': onSegundoPaso(); return;
+      case 'sesion':
+        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar.', sesionCaducada: true });
+        return;
+      default:
+        setEstado({ fase: 'error', mensaje: g.mensaje, opciones });
+    }
+  }, [studioId, clase.id, spotId, onSegundoPaso, onReservada]);
+
+  // El cobro, para tarjeta y para Apple/Google Pay. Lo que no sea un cobro listo se cuenta en la pantalla; lo que la
+  // cambia va en `luego`.
+  const crearCobro = async (op: OpcionDeClase, opciones: OpcionDeClase[], espera?: Espera): Promise<CobroCreado> => {
+    setFallo(null);
+    const no = (mensaje: string, luego?: () => void): CobroCreado => ({ ok: false, mensaje, luego });
+    const clave = `${op.planId}|${codigoDicho ? codigo : ''}|${espera ? 'espera' : ''}`;
+    const previo = ultimoCobro.current;
+    if (previo) {
+      const s = tarjeta.current?.stripe;
+      const visto = s ? await s.retrievePaymentIntent(previo.cobro.clientSecret).catch(() => null) : null;
+      if (!visto?.paymentIntent) return no('No podemos comprobar tu pago anterior. Mira tus reservas antes de volver a pagar.');
+      const { status } = visto.paymentIntent;
+      if (status === 'succeeded' || status === 'processing') {
+        const pi = piDeClientSecret(previo.cobro.clientSecret);
+        return no('', () => { if (previo.clave.endsWith('|espera')) void apuntar(pi); else if (pi) void confirmar(pi); });
+      }
+      if (status === 'canceled') ultimoCobro.current = null;
+      else if (previo.clave === clave) return previo.cobro;
     }
     const r = await pedirCobro(op, !!espera);
-    if (!r) return;
+    if (!r) return no('No se ha completado el pago. No te hemos cobrado nada.');
     switch (r.tipo) {
       case 'ok':
-        setEstado({
-          fase: 'pagando', opciones, plan, clientSecret: r.clientSecret,
-          importe: r.total ?? (r.importe ?? op.importe) + r.matricula, descuento: r.descuento, matricula: r.matricula,
-          customerSessionClientSecret: r.customerSessionClientSecret, motivoCodigo: r.motivoCodigo, espera,
-        });
-        return;
-      case 'pago-en-curso':
-        if (r.pi) { void confirmar(r.pi); return; }
-        setEstado({ fase: 'error', mensaje: r.mensaje, opciones });
-        return;
+        if (r.motivoCodigo) {
+          setCodigo('');
+          setCodigoDicho(null);
+          return no(`El código no se ha aplicado: ${r.motivoCodigo}. No te hemos cobrado nada: revisa el total.`);
+        }
+      {
+        const cobro = { ok: true as const, clientSecret: r.clientSecret, total: r.total ?? (r.importe ?? op.importe) + r.matricula, matricula: r.matricula, descuento: r.descuento };
+        ultimoCobro.current = { clave, cobro };
+        return cobro;
+      }
+      case 'pago-en-curso': {
+        const pi = r.pi;
+        return pi ? no('', () => void confirmar(pi)) : no(r.mensaje);
+      }
       case 'rechazo': {
         // P07: la prueba no vale (ya no es su primera visita, otra a medio pagar…): las demás opciones siguen.
         const resto = opciones.filter((o) => o.tipo !== 'prueba');
         if (r.codigo?.startsWith('prueba-') && resto.length > 0) {
-          setElegida(resto[0].planId);
-          setEstado({ fase: 'elegir', opciones: resto, aviso: r.mensaje });
-          return;
+          return no('', () => { setElegida(resto[0].planId); setEstado({ fase: 'elegir', opciones: resto, aviso: r.mensaje, espera }); });
         }
         // La plaza ya no está, o algo cambió: lo que diga el servidor, y nada de pago.
-        setEstado({
+        return no('', () => setEstado({
           fase: 'no-se-puede', titulo: r.codigo === 'pago-a-medias' ? 'Tienes un pago a medias' : 'No hemos podido cobrarte',
           mensaje: r.mensaje, impago: r.codigo === 'impago',
-        });
-        return;
+        }));
       }
-      case 'preparandose':
-        setEstado({ fase: 'error', mensaje: 'Estamos preparando tu pago. Inténtalo en un momento: no se te ha cobrado nada.', opciones });
-        return;
+      case 'preparandose': return no('Estamos preparando tu pago. Inténtalo en un momento: no se te ha cobrado nada.');
       case 'faltan-preguntas':
-        setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. No te hemos cobrado nada.' });
-        return;
-      case 'dos-pasos':
-        onSegundoPaso();
-        return;
+        return no('', () => setEstado({ fase: 'no-se-puede', titulo: 'Antes, unas preguntas del estudio', mensaje: 'Contéstalas y vuelve a intentarlo. No te hemos cobrado nada.' }));
+      case 'dos-pasos': return no('', onSegundoPaso);
       case 'sesion':
-        setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.', sesionCaducada: true });
-        return;
-      default:
-        setEstado({ fase: 'error', mensaje: r.mensaje, opciones });
+        return no('', () => setEstado({ fase: 'error', mensaje: 'Tu sesión ha caducado. Vuelve a entrar: no se te ha cobrado nada.', sesionCaducada: true }));
+      default: return no(r.mensaje);
     }
-  }, [elegida, planes, studioId, clase.id, spotId, pedirCobro, confirmar, onSegundoPaso, onReservada]);
-
-  // Apple/Google Pay: el mismo cobro, creado tras el «sí» del dispositivo. Lo que no sea un cobro listo se cuenta en
-  // la pantalla (y la hoja de Apple Pay se cancela sin cargo).
-  const cobroExpres = useCallback(async (op: OpcionDeClase, espera: boolean): Promise<CobroCreado> => {
-    setFalloExpres(null);
-    const r = await pedirCobro(op, espera);
-    if (!r) return { ok: false, mensaje: 'No se ha completado el pago. No te hemos cobrado nada.' };
-    if (r.tipo === 'ok') {
-      const total = r.total ?? (r.importe ?? op.importe) + r.matricula;
-      if (r.motivoCodigo) return { ok: false, mensaje: `El código no se ha aplicado: ${r.motivoCodigo}. No te hemos cobrado nada.` };
-      return { ok: true, clientSecret: r.clientSecret, total };
-    }
-    if (r.tipo === 'pago-en-curso' && r.pi) { void confirmar(r.pi); return { ok: false, mensaje: '' }; }
-    if (r.tipo === 'dos-pasos') { onSegundoPaso(); return { ok: false, mensaje: '' }; }
-    return { ok: false, mensaje: 'mensaje' in r && r.mensaje ? r.mensaje : 'No hemos podido cobrarte. No te hemos cobrado nada.' };
-  }, [pedirCobro, confirmar, onSegundoPaso]);
+  };
 
   const sinCobro = !stripeAccountId || !publishableKey;
-  const bloqueada = estado.fase === 'preparando' || estado.fase === 'confirmando' || confirmandoStripe || expresEnCurso;
+  const ocupada = estado.fase === 'preparando' || pagandoTarjeta || expresEnCurso;
+  const bloqueada = ocupada || estado.fase === 'confirmando';
 
   // La opción elegida y lo que costaría, con el código si el servidor lo dio por bueno. Es una ESTIMACIÓN para el
   // desglose y el botón: el importe que se cobra lo decide el servidor al crear el cobro (y es el que se enseña luego).
@@ -343,36 +339,99 @@ export function HojaPagarYReservar({
   const op = opciones?.find((o) => o.planId === elegida) ?? null;
   const admiteCodigo = !!op && !op.gratis && op.tipo !== 'prueba';
   const descuentoVisto = admiteCodigo && codigoDicho?.ok ? Math.min(codigoDicho.descuento, op.importe) : 0;
-  const totalVisto = op ? totalDe(op, descuentoVisto) : 0;
+  const claveAjuste = op ? `${op.planId}|${descuentoVisto > 0 ? codigo : ''}` : '';
+  const totalDelServidor = ajuste && ajuste.clave === claveAjuste ? ajuste.total : null;
+  const totalVisto = totalDelServidor ?? (op ? totalDe(op, descuentoVisto) : 0);
+  // Con el cobro ya creado, el desglose es el del SERVIDOR, sin deducir nada por resta.
+  const delServidor = totalDelServidor !== null ? ajuste : null;
+  const matriculaVista = delServidor ? delServidor.matricula : (op?.matricula ?? 0);
+  const descuentoDesglose = delServidor ? delServidor.descuento : descuentoVisto;
+  const importeDesglose = !op ? 0 : delServidor ? Math.round((delServidor.total - delServidor.matricula + delServidor.descuento) * 100) / 100 : op.importe;
+  const centimos = Math.round(totalVisto * 100);
+  const conCobro = !!op && !op.gratis && !sinCobro;
+  // Sin cobro (opción gratis o por debajo del mínimo) no hay cartera: queda el botón de siempre.
+  const enCartera = conCobro && centimos >= 50 && !!cartera && metodo === 'cartera';
   const puedeSeguir = !!op && !(textosLegales && !op.gratis && !acepta);
   const conOpciones = !!opciones && !(sinCobro && !opciones.some((o) => o.gratis));
 
+  // Con tarjeta, todo desde este botón: datos → cobro en el servidor → confirmación, sin cambiar de pantalla.
+  const pagarConTarjeta = async () => {
+    const t = tarjeta.current;
+    if (!op || !opciones || !t || pulsado.current) return;
+    pulsado.current = true;
+    setPagandoTarjeta(true);
+    setFallo(null);
+    // Hasta aquí no ha salido ningún cargo: si algo falla antes, se puede decir.
+    let confirmando = false;
+    try {
+      t.elements.update({ amount: centimos });
+      // Antes de crear nada: si la tarjeta está incompleta, el propio formulario lo marca.
+      const { error: alRecoger } = await t.elements.submit();
+      if (alRecoger) { setFallo(alRecoger.message ?? 'Revisa los datos de la tarjeta. No te hemos cobrado nada.'); return; }
+      const cobro = await crearCobro(op, opciones, espera);
+      if (!viva.current) return;
+      if (!cobro.ok) { setFallo(cobro.mensaje || null); cobro.luego?.(); return; }
+      if (Math.round(cobro.total * 100) !== centimos) { setAjuste({ clave: claveAjuste, total: cobro.total, matricula: cobro.matricula, descuento: cobro.descuento }); return; }
+      confirmando = true;
+      let reloj: ReturnType<typeof setTimeout> | undefined;
+      const r = await Promise.race([
+        t.stripe.confirmPayment({
+          elements: t.elements, clientSecret: cobro.clientSecret,
+          confirmParams: { return_url: window.location.href }, redirect: 'if_required',
+        }),
+        new Promise<never>((_, no) => { reloj = setTimeout(() => no(new Error('sin respuesta')), 90_000); }),
+      ]).finally(() => clearTimeout(reloj));
+      if (!viva.current) return;
+      if (r.error) { setFallo(r.error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      if (r.paymentIntent?.status !== 'succeeded' && r.paymentIntent?.status !== 'processing') { setFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      const pi = piDeClientSecret(cobro.clientSecret);
+      if (espera) void apuntar(pi);
+      else if (pi) void confirmar(pi);
+      else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
+    } catch {
+      // Ni «cobrado» ni «no cobrado»: no lo sabemos.
+      if (viva.current) {
+        setFallo(confirmando
+          ? 'No sabemos si el pago se ha completado. Antes de volver a pagar, mira tus reservas o escribe al estudio.'
+          : 'No se ha podido iniciar el pago. No te hemos cobrado nada.');
+      }
+    } finally {
+      pulsado.current = false;
+      if (viva.current) setPagandoTarjeta(false);
+    }
+  };
+
+  const textoPagar = !op ? '' : op.gratis ? 'Reservar gratis' : espera ? 'Pagar y apuntarme' : 'Pagar y reservar';
+
   const pie = conOpciones && op ? (
     <div className="reserva__pie">
-      {!op.gratis && !sinCobro && estado.fase === 'elegir' && (
-        <PagoExpres
-          // Con otro importe, otro Elements: el de Apple Pay enseña el que ve en pantalla.
-          key={`${op.planId}:${totalVisto}`}
-          publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importe={totalVisto}
-          deshabilitado={!puedeSeguir}
-          crearCobro={() => cobroExpres(op, !!espera)}
-          onPagando={setExpresEnCurso}
-          onPagado={(pi) => void (espera ? apuntar(pi) : confirmar(pi))}
-          onTotalDistinto={(c) => setEstado({
-            fase: 'pagando', opciones: opciones!, plan: planDeOpcion(planes, op, studioId), clientSecret: c.clientSecret,
-            importe: c.total, descuento: descuentoVisto, matricula: Math.max(0, c.total - (op.importe - descuentoVisto)),
-            customerSessionClientSecret: null, espera, totalCambiado: true,
-          })}
-          onFallo={(m) => setFalloExpres(m || null)}
-        />
-      )}
       <div className="reserva__pie-fila">
         <span className="reserva__precio t-num">{op.gratis ? 'Gratis' : euros(totalVisto)}</span>
-        <Button loading={estado.fase === 'preparando'} disabled={!puedeSeguir || expresEnCurso} onClick={() => void continuar(opciones!, espera)}>
-          {estado.fase === 'preparando'
-            ? (op.gratis ? 'Reservando…' : espera ? 'Preparando el pago…' : 'Comprobando tu plaza…')
-            : op.gratis ? 'Reservar gratis' : `Continuar · ${euros(totalVisto)}`}
-        </Button>
+        {conCobro && (
+          <div className="reserva__cartera" hidden={!enCartera}>
+            <PagoExpres
+              // Con otro importe, otro Elements: el de Apple Pay enseña el que ve en pantalla.
+              key={`${op.planId}:${totalVisto}`}
+              publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importe={totalVisto}
+              deshabilitado={!puedeSeguir || pagandoTarjeta}
+              crearCobro={() => crearCobro(op, opciones!, espera)}
+              onPagando={setExpresEnCurso}
+              onPagado={(pi) => void (espera ? apuntar(pi) : confirmar(pi))}
+              onTotalDistinto={(c) => setAjuste({ clave: claveAjuste, total: c.total, matricula: c.matricula, descuento: c.descuento })}
+              onFallo={(m) => setFallo(m || null)}
+              onDisponible={setCartera}
+            />
+          </div>
+        )}
+        {!enCartera && (
+          <Button
+            loading={estado.fase === 'preparando' || pagandoTarjeta}
+            disabled={!puedeSeguir || expresEnCurso || (!op.gratis && !tarjetaLista)}
+            onClick={() => void (op.gratis ? reservarGratis(op, opciones!, espera) : pagarConTarjeta())}
+          >
+            {estado.fase === 'preparando' ? 'Reservando…' : pagandoTarjeta ? 'Pagando…' : textoPagar}
+          </Button>
+        )}
       </div>
     </div>
   ) : undefined;
@@ -385,7 +444,8 @@ export function HojaPagarYReservar({
       <div className="reserva">
         <TarjetaClase clase={clase} />
 
-        <div key={estado.fase} data-testid={'pagar-clase-' + estado.fase} className="reserva__fase a-fade">
+        {/* La misma clave al «preparar»: si se remontara, se perdería lo escrito. */}
+        <div key={estado.fase === 'preparando' ? 'elegir' : estado.fase} data-testid={'pagar-clase-' + estado.fase} className="reserva__fase a-fade">
           {estado.fase === 'comprobando' ? (
             <section className="reserva__caja" aria-busy>
               <h3>Elige cómo vienes</h3>
@@ -427,7 +487,12 @@ export function HojaPagarYReservar({
                     {`Esta clase está llena. Elige un bono y te apuntamos a la lista de espera${espera.posicion ? ` (serías la ${espera.posicion}.ª)` : ''}. Si se libera una plaza, entras sola y gastas una clase del bono; si no, el bono te sirve para otras clases.`}
                   </p>
                 )}
-                {falloExpres && <p role="alert" className="note note--warn" data-testid="fallo-expres">{falloExpres}</p>}
+                {fallo && <p role="alert" className="note note--warn" data-testid="fallo-pago">{fallo}</p>}
+                {totalDelServidor !== null && (
+                  <p role="status" data-testid="total-cambiado" className="note note--warn">
+                    {`El total final es ${euros(totalDelServidor)}: no te hemos cobrado nada. Revisa el desglose y vuelve a pulsar.`}
+                  </p>
+                )}
                 <section className="reserva__caja">
                   <h3 id="reserva-opciones">{espera ? 'Elige tu bono' : 'Elige cómo vienes'}</h3>
                   <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="reserva__chips opciones-pago">
@@ -435,7 +500,7 @@ export function HojaPagarYReservar({
                       <label key={o.planId} className="reserva__chip" data-plan={o.planId} data-elegida={elegida === o.planId ? '' : undefined}>
                         <input
                           type="radio" name="opcion-clase" value={o.planId} checked={elegida === o.planId}
-                          disabled={estado.fase === 'preparando'} onChange={() => setElegida(o.planId)}
+                          disabled={ocupada} onChange={() => { setElegida(o.planId); setFallo(null); }}
                         />
                         <span className="reserva__chip-nombre">{nombreOpcion(o)}</span>
                         <span className="reserva__chip-precio t-num">{precioOpcion(o)}</span>
@@ -448,7 +513,26 @@ export function HojaPagarYReservar({
                 {!op?.gratis && (
                   <section className="reserva__caja">
                     <h3>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
-                    <p className="reserva__metodos t-small t-dim">Apple Pay o Google Pay con un toque, abajo. O con tarjeta (también las guardadas) al continuar.</p>
+                    {cartera && (
+                      <div className="reserva__metodos" role="group" aria-label="Método de pago">
+                        {(['tarjeta', 'cartera'] as const).map((m) => (
+                          <button key={m} type="button" aria-pressed={metodo === m} disabled={ocupada} onClick={() => { setMetodo(m); setFallo(null); }}>
+                            {m === 'tarjeta' ? 'Tarjeta' : cartera}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {enCartera && <p className="t-small t-dim">{`Paga con ${cartera} desde el botón de abajo.`}</p>}
+                    {conCobro && centimos >= 50 && (
+                      <div hidden={enCartera}>
+                        <TarjetaEnLaReserva
+                          publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
+                          capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
+                          guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
+                          puenteRef={tarjeta} onListo={setTarjetaLista}
+                        />
+                      </div>
+                    )}
                   </section>
                 )}
 
@@ -458,10 +542,10 @@ export function HojaPagarYReservar({
                     {codigoDicho?.ok ? (
                       <div className="reserva__fila">
                         <span><b>{codigo}</b> <small className="t-dim">−{euros(descuentoVisto)}</small></span>
-                        <button type="button" className="reserva__enlace" disabled={estado.fase === 'preparando'} onClick={() => { setCodigo(''); setCodigoDicho(null); }}>Quitar código</button>
+                        <button type="button" className="reserva__enlace" disabled={ocupada} onClick={() => { setCodigo(''); setCodigoDicho(null); }}>Quitar código</button>
                       </div>
                     ) : (
-                      <button type="button" className="reserva__campo" disabled={estado.fase === 'preparando'} onClick={() => setPidiendoCodigo(true)}>
+                      <button type="button" className="reserva__campo" disabled={ocupada} onClick={() => setPidiendoCodigo(true)}>
                         Código promocional
                       </button>
                     )}
@@ -471,16 +555,16 @@ export function HojaPagarYReservar({
                 {op && !op.gratis && (
                   <details className="reserva__caja reserva__desglose" open>
                     <summary><h3>Desglose del precio</h3></summary>
-                    <div className="reserva__linea"><span>{nombreOpcion(op)} <small className="t-dim">x1</small></span><span className="t-num">{euros(op.importe)}</span></div>
-                    {descuentoVisto > 0 && <div className="reserva__linea"><span>Descuento</span><span className="t-num">−{euros(descuentoVisto)}</span></div>}
-                    {op.matricula ? <div className="reserva__linea"><span>Matrícula <small className="t-dim">· solo la primera vez</small></span><span className="t-num">{euros(op.matricula)}</span></div> : null}
+                    <div className="reserva__linea"><span>{nombreOpcion(op)} <small className="t-dim">x1</small></span><span className="t-num">{euros(importeDesglose)}</span></div>
+                    {descuentoDesglose > 0 && <div className="reserva__linea"><span>Descuento</span><span className="t-num">−{euros(descuentoDesglose)}</span></div>}
+                    {matriculaVista > 0 ? <div className="reserva__linea"><span>Matrícula <small className="t-dim">· solo la primera vez</small></span><span className="t-num">{euros(matriculaVista)}</span></div> : null}
                     <div className="reserva__linea reserva__total"><span>Total</span><span className="t-num">{euros(totalVisto)}</span></div>
                   </details>
                 )}
 
                 {textosLegales && !op?.gratis && (
                   <label className="reserva__acepto t-small">
-                    <input type="checkbox" checked={acepta} disabled={estado.fase === 'preparando'} onChange={(e) => setAcepta(e.target.checked)} />
+                    <input type="checkbox" checked={acepta} disabled={ocupada} onChange={(e) => setAcepta(e.target.checked)} />
                     <span>Acepto las condiciones y la política de privacidad del estudio.</span>
                   </label>
                 )}
@@ -489,51 +573,6 @@ export function HojaPagarYReservar({
                   : 'Comprobamos tu plaza antes de cobrar. El cobro lo hace el estudio a través de Stripe.'}</p>
               </>
             )
-          ) : estado.fase === 'pagando' ? (
-            <>
-              {estado.totalCambiado && (
-                <p role="status" data-testid="total-cambiado" className="note note--warn">
-                  {`El total final es ${euros(estado.importe)}: no te hemos cobrado nada. Págalo con tu tarjeta aquí debajo.`}
-                </p>
-              )}
-              {estado.motivoCodigo && (
-                <p role="status" data-testid="codigo-resultado" className="note note--warn">El código no se ha aplicado: {estado.motivoCodigo}.</p>
-              )}
-              {/* Sin descuento ni matrícula el total ya lo dice el propio pago (abajo): no se repite. */}
-              {(estado.descuento > 0 || estado.matricula > 0) && (
-              <details className="reserva__caja reserva__desglose" data-testid="desglose" open>
-                <summary><h3>Desglose del precio</h3></summary>
-                <div className="reserva__linea"><span>{estado.plan.nombre} <small className="t-dim">x1</small></span><span className="t-num">{euros(estado.importe - estado.matricula + estado.descuento)}</span></div>
-                {estado.descuento > 0 && <div className="reserva__linea"><span>Descuento</span><span className="t-num">−{euros(estado.descuento)}</span></div>}
-                {estado.matricula > 0 && <div className="reserva__linea"><span>Matrícula</span><span className="t-num">{euros(estado.matricula)}</span></div>}
-                <div className="reserva__linea reserva__total"><span>Total</span><span className="t-num">{euros(estado.importe)}</span></div>
-              </details>
-              )}
-              <section className="reserva__caja">
-                <h3>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
-                {publishableKey && stripeAccountId && (
-                  <CheckoutEmbebido
-                    t={tokensDePago(capaNueva)}
-                    plan={estado.plan}
-                    clientSecret={estado.clientSecret}
-                    publishableKey={publishableKey}
-                    stripeAccountId={stripeAccountId}
-                    importeTotal={estado.importe}
-                    customerSessionClientSecret={estado.customerSessionClientSecret}
-                    textoBoton={estado.espera ? `Pagar ${euros(estado.importe)} y apuntarme` : `Pagar ${euros(estado.importe)} y reservar`}
-                    onProcesando={setConfirmandoStripe}
-                    onExito={() => {
-                      setConfirmandoStripe(false);
-                      const pi = piDeClientSecret(estado.clientSecret);
-                      if (estado.espera) void apuntar(pi);
-                      else if (pi) void confirmar(pi);
-                      else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
-                    }}
-                    onCerrar={onCerrar}
-                  />
-                )}
-              </section>
-            </>
           ) : estado.fase === 'confirmando' ? (
             <div role="status" aria-live="polite" className="reserva__en-curso">
               <span aria-hidden className="reserva__aro" />

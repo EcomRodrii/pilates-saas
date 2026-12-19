@@ -1152,7 +1152,11 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .reserva__chip-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student-app .reserva__chip-precio { flex: none; color: var(--accent); font-weight: 600; font-size: 12px; }
 .student-app .reserva__detalle { margin: 10px 0 0; }
-.student-app .reserva__metodos { margin: 0; }
+.student-app .reserva__metodos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 12px; }
+.student-app .reserva__metodos button { min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 500; }
+.student-app .reserva__metodos button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.student-app .reserva__cartera { flex: 1; min-width: 0; }
+.student-app .reserva__cartera[hidden] { display: none; }
 .student-app .reserva__campo {
   display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--border);
   border-radius: 10px; background: var(--card); color: var(--muted-foreground); font: inherit; font-size: 15px; text-align: left;

@@ -95,6 +95,10 @@ window.Stripe = function (pk, opcionesStripe) {
       };
     },
     createToken: function () { return Promise.resolve({}); },
+    // Cómo quedó un cobro ya creado: por defecto, sin pagar; __TENTARE_PI_ESTADO elige otro.
+    retrievePaymentIntent: function () {
+      return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } });
+    },
     createPaymentMethod: function () { return Promise.resolve({}); },
     confirmCardPayment: function () { return Promise.resolve({}); },
     confirmPayment: function (o) {
