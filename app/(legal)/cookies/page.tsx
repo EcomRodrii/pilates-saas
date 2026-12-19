@@ -43,6 +43,19 @@ export default function Cookies() {
             <td>No (imprescindibles)</td>
           </tr>
           <tr>
+            <td>Técnicas — reservas y app de cada estudio</td>
+            <td>
+              Mientras reservas, te das de alta o compras en la página de reservas de un estudio, guardamos en el
+              almacenamiento de esa pestaña lo que hace falta para no perder el trámite si vas a tu correo y
+              vuelves: el contrato que estás aceptando, los datos que has escrito en el formulario y, si llegaste
+              con el enlace de una amiga, quién te invitó. Se borra al cerrar la pestaña. En la app del estudio
+              se guardan además en tu dispositivo ajustes del propio funcionamiento (por ejemplo, una invitación
+              de instructora pendiente, que caduca en 24 horas y se borra al cerrar sesión). Nada de esto se usa
+              para medir ni para publicidad.
+            </td>
+            <td>No (necesarias para el servicio que pides)</td>
+          </tr>
+          <tr>
             <td>De terceros — pagos</td>
             <td>Nuestro proveedor de pagos (Stripe) puede establecer cookies durante el proceso de cobro para procesarlo y prevenir el fraude.</td>
             <td>No cuando son necesarias para el servicio solicitado</td>
@@ -63,6 +76,8 @@ export default function Cookies() {
               guarda nada en tu dispositivo</strong>: el identificador anónimo solo existe mientras la página está
               abierta, y las direcciones se envían sin parámetros ni identificadores personales. No se usa en la
               app de alumnas de los estudios, en la página ni en el widget de reservas, ni en nuestro backoffice.
+              Lo que cada estudio ve de su página de reservas (visitas, reservas empezadas y por qué enlace o
+              campaña llegó cada clienta nueva) se mide en nuestros servidores sin guardar nada en tu dispositivo.
             </td>
             <td>No instala cookies ni almacenamiento en tu dispositivo</td>
           </tr>

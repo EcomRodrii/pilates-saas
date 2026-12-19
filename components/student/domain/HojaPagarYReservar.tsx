@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { textoEsperaConBono } from '@/lib/student/texto-espera';
 import Link from 'next/link';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
@@ -484,7 +485,7 @@ export function HojaPagarYReservar({
                 )}
                 {espera && (
                   <p role="status" className="note" data-testid="reserva-espera">
-                    {`Esta clase está llena. Elige un bono y te apuntamos a la lista de espera${espera.posicion ? ` (serías la ${espera.posicion}.ª)` : ''}. Si se libera una plaza, entras sola y gastas una clase del bono; si no, el bono te sirve para otras clases.`}
+                    {`Esta clase está llena. Elige un bono y te apuntamos a la lista de espera${espera.posicion ? ` (serías la ${espera.posicion}.ª)` : ''}. ${textoEsperaConBono(clase.plazoEsperaMin)} Si no, el bono te sirve para otras clases.`}
                   </p>
                 )}
                 {fallo && <p role="alert" className="note note--warn" data-testid="fallo-pago">{fallo}</p>}
@@ -666,7 +667,7 @@ function Desenlace({ d, clase, onCerrar, hrefMisReservas, hrefMensajes, onApunta
     case 'fallida': titulo = 'Pago hecho, pero sin plaza'; cuerpo = 'No hemos podido darte la plaza. El estudio ya lo sabe y te lo resuelve.'; break;
     case 'espera-apuntada':
       titulo = d.posicion ? `Estás la ${d.posicion}.ª en la lista de espera` : 'Estás en la lista de espera';
-      cuerpo = 'Tu bono ya está activo. Si se libera una plaza entras sola, te avisamos y gastas una clase del bono.';
+      cuerpo = `Tu bono ya está activo. ${textoEsperaConBono(clase.plazoEsperaMin)}`;
       break;
     case 'bono-sin-apuntar':
       titulo = 'Tu bono está activo';

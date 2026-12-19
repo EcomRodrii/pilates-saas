@@ -8,6 +8,7 @@ import type { SocioMetodoPago } from '@/lib/billing/metodo-cobro';
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
 import { capturar } from '@/lib/analytics';
 import { supabase } from '@/lib/db/supabase';
+import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 import { configLegalDeFila, tieneTextoPropio } from '@/lib/legal-textos';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { heredarDeLaCuenta } from '@/lib/student/heredar-cuenta-servidor';
@@ -490,6 +491,8 @@ function studioPublico(r: RowStudios) {
     reservaAntelacionMaximaDias: r.reserva_antelacion_maxima_dias ?? null,
     reservaAntelacionHora: horaHHMM(r.reserva_antelacion_hora),
     permiteListaEspera: r.permite_lista_espera ?? true,
+    // Sin él la app no puede decir, al apuntarse, que la plaza liberada hay que aceptarla a tiempo.
+    listaEsperaPlazoAceptacionMinutos: r.lista_espera_plazo_aceptacion_minutos ?? 0,
     // El estudio aprueba cada reserva (migr 20260730192445). Solo decide si la fila del horario de la alumna ENSEÑA el
     // atajo de «Reservar»: quien decide es `crearReservaPublica` con `heredaOverride`. Sin esta línea llegaría
     // `undefined` y la fila ofrecería el atajo en un estudio que aprueba a mano.
@@ -2787,7 +2790,7 @@ export function registrarEventoWidget(admin: SupabaseClient, params: {
     session_id: params.sessionId,
     tipo: params.tipo,
     sesion_clase_id: params.sesionClaseId ?? null,
-    origen: params.origen ?? null,
+    origen: normalizarOrigen(params.origen),
     // Una carga que dice dónde está pegado nunca lleva socia: atarían a una
     // persona con una web (widget_eventos_pegado_sin_socia).
     socio_id: params.forma ? null : (params.socioId ?? null),
@@ -7166,6 +7169,8 @@ export async function registrarSociaPublica(params: {
   if (!admin) throw new Error('Service role no configurada');
   const { data: studio } = await admin.from('studios').select('id').eq('id', params.studioId).maybeSingle();
   if (!studio) return { error: 'Estudio no encontrado' as const };
+  // Llega de un endpoint público: se guarda saneada (lib/reservar/origen-llegada.ts).
+  const origenLead = normalizarOrigen(params.origenLead);
 
   // Idempotencia: si este usuario de auth ya tiene socia en el estudio (p. ej.
   // reintento tras registrarse), no creamos una duplicada — devolvemos la suya.
@@ -7228,7 +7233,7 @@ export async function registrarSociaPublica(params: {
       ...(referido ? { referido_por: referido } : {}),
       // Igual criterio: no pisar el origen real de quien ya iba a comprar
       // antes de este alta con el de un enlace de referido posterior.
-      ...(params.origenLead && !fantasma.origen_lead ? { origen_lead: params.origenLead } : {}),
+      ...(origenLead && !fantasma.origen_lead ? { origen_lead: origenLead } : {}),
     }).eq('id', fantasma.id);
     if (error) return { error: error.message };
     if (params.authUserId) await heredarDeLaCuenta(admin, params.authUserId, fantasma.id as string);
@@ -7248,7 +7253,7 @@ export async function registrarSociaPublica(params: {
     aceptacion_version: params.aceptacion?.versionTexto ?? null,
     aceptacion_origen: params.aceptacion?.origen ?? null,
     referido_por: referido,
-    origen_lead: params.origenLead ?? null,
+    origen_lead: origenLead,
   });
   // Carrera de doble clic en handleSignContract (17ª auditoría, P-6): el
   // cerrojo de cliente cierra el caso normal, pero dos peticiones que

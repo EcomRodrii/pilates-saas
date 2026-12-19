@@ -33,7 +33,6 @@ async function tokenDePortal(): Promise<string | null> {
   }
 }
 
-const CLAVE_SESSION_ID = 'tentare_widget_session';
 
 // La etiqueta de seguimiento (`?ref=`) con la que se abrió este widget. La
 // fija la página una vez al montar y la llevan TODOS sus eventos, no solo los
@@ -84,9 +83,15 @@ export function visitaYaContada(p: { get(k: string): string | null }): boolean {
   return p.get('directo') === '1' && p.get('embed') !== '1';
 }
 
+let idDeVisita: string | null = null;
+
 /**
- * Un id por pestaña/visita — sessionStorage, se pierde al cerrarla. Nunca se
- * cruza con `socios`: es anónimo por diseño, no un identificador de persona.
+ * Un id por visita, SOLO EN MEMORIA: dura lo que la página siga abierta y no
+ * se guarda en el dispositivo (ni `sessionStorage` ni cookies). Es medición del
+ * embudo, no algo imprescindible para reservar, y guardarlo en el navegador
+ * pediría consentimiento (art. 22.2 LSSI). Una recarga empieza otra visita:
+ * cuesta algo de precisión al embudo, nunca una reserva. Nunca se cruza con
+ * `socios`: es anónimo por diseño, no un identificador de persona.
  *
  * ⚠️ `uuidV4`, nunca `crypto.randomUUID()` a secas: dentro del iframe de una
  * web del estudio en `http` la página NO es un contexto seguro (lo es solo si
@@ -95,19 +100,8 @@ export function visitaYaContada(p: { get(k: string): string | null }): boolean {
  */
 export function sessionIdWidget(): string {
   if (typeof window === 'undefined') return '';
-  try {
-    let id = window.sessionStorage.getItem(CLAVE_SESSION_ID);
-    if (!id) {
-      id = uuidV4();
-      window.sessionStorage.setItem(CLAVE_SESSION_ID, id);
-    }
-    return id;
-  } catch {
-    // Safari en modo privado (o cookies/storage bloqueados) puede lanzar al
-    // tocar sessionStorage — un id nuevo cada vez no rompe nada, solo hace
-    // que esa visitante cuente como varias "sesiones" en el funnel.
-    return uuidV4();
-  }
+  idDeVisita ??= uuidV4();
+  return idDeVisita;
 }
 
 /**

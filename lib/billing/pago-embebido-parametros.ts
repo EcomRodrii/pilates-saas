@@ -1,4 +1,5 @@
 import type Stripe from 'stripe';
+import { normalizarOrigen } from '../reservar/origen-llegada.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los parámetros con los que `/api/public/checkout-embebido` crea el
@@ -123,7 +124,8 @@ export function metadataVolatilEmbebida(d: DatosCompraEmbebida): Record<string, 
   // mismo intento, la segunda reserva una plaza que el cobro de la primera no
   // llevaba. Ligada por su referencia (`asignarRefPlaza`), no por la creación.
   if (d.plazaEtapaId) metadata.plazaEtapaId = d.plazaEtapaId;
-  if (d.origenLead) metadata.origenLead = d.origenLead;
+  const origenLead = normalizarOrigen(d.origenLead);
+  if (origenLead) metadata.origenLead = origenLead;
   if (d.socioNombre) metadata.socioNombre = d.socioNombre;
   if (d.socioTelefono) metadata.socioTelefono = d.socioTelefono;
   // La sesión del widget, para anotar la compra en su embudo al entregarla.

@@ -21,6 +21,7 @@ import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { TarjetaClase } from '@/components/student/domain/ReservaKit';
 import { saldoBono } from '@/lib/student/saldo-bono';
 import { textoDonde } from '@/lib/student/ficha-clase-textos';
+import { textoEsperaConBono, textoListaEspera } from '@/lib/student/texto-espera';
 
 /**
  * La hoja de reserva: la de la ficha de la clase, y la que abre «Reservar» desde la fila del horario. Una sola, para
@@ -180,10 +181,10 @@ export function HojaReserva({
                   {enEspera && (
                     <p role="status" className="note" data-testid="reserva-espera">
                       {vaAPagar
-                        ? 'Esta clase está llena. Con un bono te apuntamos a su lista de espera: si se libera una plaza, entras sola.'
+                        ? `Esta clase está llena. Con un bono te apuntamos a su lista de espera. ${textoEsperaConBono(clase.plazoEsperaMin)}`
                         : exigePlanSinBono
                           ? 'Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.'
-                          : 'Esta clase está llena. Apuntarte no cuesta nada: si se libera una plaza entras sola, te avisamos y cuenta como una reserva normal.'}
+                          : `Esta clase está llena. ${textoListaEspera(clase.plazoEsperaMin)}`}
                     </p>
                   )}
                   {como && (
@@ -273,10 +274,9 @@ export function HojaReserva({
             <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />
           )}
           {enEspera && !exigePlanSinBono && (
-            // Era «Sin coste — solo reservas si se libera y tú confirmas»: la plaza se da SOLA al liberarse
-            // (`trasPromocionDeEspera`) y consume como cualquier reserva; ella no confirma nada.
+            // Con plazo del estudio la plaza se OFRECE y caduca: hay que decírselo antes de apuntarse.
             <p className="t-meta" style={{ marginTop: 8, textAlign: 'center' }}>
-              Sin coste al apuntarte. Si se libera una plaza, te avisamos; al entrar cuenta como una reserva normal.
+              {textoListaEspera(clase.plazoEsperaMin)}
             </p>
           )}
           {enEspera && exigePlanSinBono && !vaAPagar && (
