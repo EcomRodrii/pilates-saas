@@ -160,3 +160,15 @@ test('webhook (sesión y PaymentIntent) y conciliador pasan el ciclo prometido; 
   assert.match(leer('lib/inngest/conciliar-cobros.ts'), /cicloFinISO: sesion\?\.metadata\?\.cicloFin \?\? pi\?\.metadata\?\.cicloFin/);
   assert.doesNotMatch(leer('lib/billing/entregar-plan-comprado.ts').replace(/^\s*\/\/.*$/gm, ''), /prorrateoDeAlta|cobroCuotaOnline/);
 });
+
+test('las dos rutas: el rechazo (cuota ya activa) sale antes de crear nada en Stripe', () => {
+  for (const ruta of ['app/api/stripe/checkout/route.ts', 'app/api/public/checkout-embebido/route.ts']) {
+    const f = leer(ruta).replace(/^\s*\/\/.*$/gm, '');
+    const iRechazo = f.indexOf("cobroCuota.tipo === 'rechazo'");
+    assert.ok(iRechazo > 0, ruta);
+    for (const crea of ['stripe.customers.create(', 'stripe.paymentIntents.create(', 'stripe.checkout.sessions.create(', 'reservarMatricula(']) {
+      const i = f.indexOf(crea, f.indexOf('export async function POST'));
+      assert.ok(i < 0 || i > iRechazo, `${ruta}: ${crea} va antes del rechazo`);
+    }
+  }
+});
