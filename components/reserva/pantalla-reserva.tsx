@@ -88,7 +88,7 @@ export interface ClaseParaPantallaReserva {
   instructorNombre: string | null;
   /** Su foto, si la ha subido: la tarjeta de la instructora, como en la app. Sin ella, sus iniciales. */
   instructorFotoUrl?: string | null;
-  /** `PROPIETARIO` → «Directora»; cualquier otro → «Instructora». */
+  /** `PROPIETARIO` → «Director»; cualquier otro → «Instructor». */
   instructorRol?: string | null;
   salaNombre: string | null;
   nivel: string | null;

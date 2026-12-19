@@ -45,10 +45,10 @@ const CANDADO = /pg_advisory_xact_lock\(hashtext\(p_studio_id \|\| ':' \|\| (v_s
 const DESCUENTO = /begin\s+perform public\.consumir_bono_interno\(\s*[\w.]+,\s*public\.elegir_bono_consumible\([^)]*\),\s*p_studio_id\);\s+exception when raise_exception then\s+null;\s+end;/;
 
 for (const fn of ['resolver_reserva_pendiente', 'aceptar_oferta_lista_espera', 'promocionar_siguiente_espera']) {
-  test(`⚠️ ${fn}: candado de la socia y descuento en la misma transacción`, () => {
+  test(`⚠️ ${fn}: candado del cliente y descuento en la misma transacción`, () => {
     const cuerpo = cuerpoVigente(fn);
     const candado = CANDADO.exec(cuerpo);
-    assert.ok(candado, `${fn}: sin el candado por socia de reservar_plaza`);
+    assert.ok(candado, `${fn}: sin el candado por cliente de reservar_plaza`);
     const descuento = DESCUENTO.exec(cuerpo);
     assert.ok(descuento, `${fn}: sin el descuento dentro de su bloque defensivo`);
     // El descuento, DESPUÉS de confirmar.

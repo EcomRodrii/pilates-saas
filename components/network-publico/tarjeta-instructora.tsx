@@ -51,7 +51,7 @@ export function TarjetaInstructoraPublica({ perfil, distanciaKm }: { perfil: Per
             </span>
           )}
         </div>
-        <p className="text-[12.5px] text-muted-foreground">Instructora de Pilates</p>
+        <p className="text-[12.5px] text-muted-foreground">Instructor de Pilates</p>
         {perfil.ciudad && (
           <p className="text-[12.5px] text-muted-foreground flex items-center gap-1">
             <MapPin size={12} className="shrink-0" />

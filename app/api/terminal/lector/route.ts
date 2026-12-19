@@ -28,7 +28,7 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const NO_AUTORIZADO = { error: 'No autorizado' };
-const SIN_PERMISO = { error: 'Conectar el datáfono lo hace la propietaria o recepción.' };
+const SIN_PERMISO = { error: 'Conectar el datáfono lo hace el propietario o recepción.' };
 
 /** El estudio de la sesión, con su datáfono. Solo después de comprobar el rol. */
 async function cargar(studioId: string) {

@@ -100,7 +100,7 @@ function fx(slug: string, conSocia: boolean) {
     aforoReservas,
     socia: conSocia ? {
       socio: {
-        id: SOCIO_ID, studioId: S, nombre: 'Socia', apellidos: 'Prueba', email: 'socia-f5@example.com', telefono: '+34 600 000 111',
+        id: SOCIO_ID, studioId: S, nombre: 'Cliente', apellidos: 'Prueba', email: 'socia-f5@example.com', telefono: '+34 600 000 111',
         aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null },
       },
       reservas, plazasFijas: [], recibos: [],
@@ -129,7 +129,7 @@ async function montar(page: Page, slug: string, tamano: Tamano, conSocia = true)
         user: { id: 'auth-e2e', email: 'socia-f5@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
       }));
     });
-    await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Socia Prueba', email: 'socia-f5@example.com' })));
+    await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-f5@example.com' })));
   } else {
     await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 404)));
   }
@@ -399,7 +399,7 @@ for (const slug of ['tentare', 'tentare-carbon']) {
     await perfil.click();
     await expect(perfil).toHaveAttribute('aria-pressed', 'true');
     const principal = page.getByRole('main');
-    await expect(principal.getByText('Socia Prueba', { exact: true })).toBeVisible();
+    await expect(principal.getByText('Cliente Prueba', { exact: true })).toBeVisible();
     await expect(principal.getByRole('heading', { name: 'Tus datos' })).toBeVisible();
     await expect(principal.getByLabel('Teléfono')).toHaveValue('+34 600 000 111');
     // Sin cambios, no hay nada que guardar.

@@ -91,7 +91,7 @@ async function abrirDialogo(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Pedir disponibilidad' })).toBeVisible();
 }
 
-test.describe('Pedir disponibilidad a varias instructoras a la vez', () => {
+test.describe('Pedir disponibilidad a varios instructores a la vez', () => {
   test('"Enviar a todas por email" manda solo a quien tiene email, y confirma fila a fila', async ({ page }) => {
     const { enviosRecibidos } = await mockBackend(page);
     await seedSesionDeDuena(page);

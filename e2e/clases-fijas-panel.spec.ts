@@ -93,7 +93,7 @@ test.describe('Inicio · petición de una clase fija', () => {
     expect(decisiones[0]).toMatchObject({ id: 'spf-1', aprobar: true, confirmarLimite: false });
   });
 
-  test('si la clase fija está completa se le avisa a la propietaria antes de aprobar', async ({ page }) => {
+  test('si la clase fija está completa se le avisa al propietario antes de aprobar', async ({ page }) => {
     await abrirInicio(page, { ...PETICION, claseFija: { ...PETICION.claseFija, aviso: 'La clase fija está completa: si la aprueba, pasa del tope de plazas.' } }, { status: 200, body: { ok: true, mensaje: 'x' } });
     await expect(page.getByTestId('plazas-fijas-por-decidir')).toContainText('La clase fija está completa: si la aprueba, pasa del tope de plazas.', { timeout: 30_000 });
   });

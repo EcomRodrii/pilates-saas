@@ -7,16 +7,16 @@ import {
 
 const base = { rolActor: 'PROPIETARIO', esPropia: false, rolDeLaPersona: 'RECEPCION', activa: false };
 
-test('solo la propietaria elimina, y solo a alguien ya de baja que no sea ella ni la dueña', () => {
+test('solo el propietario elimina, y solo a alguien ya de baja que no sea ella ni la dueña', () => {
   assert.deepEqual(puedeEliminarDefinitivamente(base), { ok: true });
   assert.deepEqual(puedeEliminarDefinitivamente({ ...base, rolDeLaPersona: 'INSTRUCTOR' }), { ok: true });
 
   const casos: Array<[string, Partial<typeof base>, string, number]> = [
     ['una responsable de sede no', { rolActor: 'MANAGER' }, 'SOLO_PROPIETARIA', 403],
     ['recepción no', { rolActor: 'RECEPCION' }, 'SOLO_PROPIETARIA', 403],
-    ['una instructora no', { rolActor: 'INSTRUCTOR' }, 'SOLO_PROPIETARIA', 403],
+    ['un instructor no', { rolActor: 'INSTRUCTOR' }, 'SOLO_PROPIETARIA', 403],
     ['ni a sí misma', { esPropia: true }, 'ES_UNA_MISMA', 409],
-    ['ni a la propietaria', { rolDeLaPersona: 'PROPIETARIO' }, 'ES_PROPIETARIA', 409],
+    ['ni al propietario', { rolDeLaPersona: 'PROPIETARIO' }, 'ES_PROPIETARIA', 409],
     ['ni a quien sigue en el equipo', { activa: true }, 'SIGUE_ACTIVA', 409],
   ];
   for (const [nombre, cambio, motivo, http] of casos) {
@@ -27,7 +27,7 @@ test('solo la propietaria elimina, y solo a alguien ya de baja que no sea ella n
   }
 });
 
-test('quien no es la propietaria no ve otro motivo: no se le cuenta nada de la persona', () => {
+test('quien no es el propietario no ve otro motivo: no se le cuenta nada de la persona', () => {
   // El orden importa: el rol se comprueba PRIMERO (una responsable de sede no tiene por qué saber si alguien sigue activo).
   const v = puedeEliminarDefinitivamente({ rolActor: 'MANAGER', esPropia: true, rolDeLaPersona: 'PROPIETARIO', activa: true });
   assert.ok(!v.ok && v.motivo === 'SOLO_PROPIETARIA');
@@ -40,7 +40,7 @@ test('los códigos de la base de datos se traducen a una frase, y lo desconocido
   assert.match(interpretarErrorEliminarPersona('TIENE_LIQUIDACION_SIN_PAGAR').error, /liquidación sin pagar/);
   assert.match(interpretarErrorEliminarPersona('TIENE_JORNADA_ABIERTA').error, /jornada abierta/);
   assert.equal(interpretarErrorEliminarPersona('TIENE_JORNADA_ABIERTA').http, 409);
-  assert.match(interpretarErrorEliminarPersona('ES_PROPIETARIA').error, /propietaria/);
+  assert.match(interpretarErrorEliminarPersona('ES_PROPIETARIA').error, /propietario/);
   for (const raro of ['CODIGO_NUEVO', 'duplicate key value violates unique constraint "x"', '', null, undefined, 'constructor', '__proto__']) {
     assert.deepEqual(interpretarErrorEliminarPersona(raro as string), { error: ERROR_GENERICO, http: 500 }, String(raro));
   }

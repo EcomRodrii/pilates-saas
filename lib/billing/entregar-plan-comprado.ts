@@ -34,6 +34,7 @@ import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
 import { confirmarPlazaPorRef } from '../opening/cupo.ts';
 import { idsDe } from './ids-compra.ts';
 import { registrarCompraEnEmbudo } from '../reservar/compra-en-embudo.ts';
+import { normalizarOrigen } from '../reservar/origen-llegada.ts';
 
 export interface CompraPlan {
   /**
@@ -316,7 +317,7 @@ export async function entregarPlanComprado(
         fecha_alta: ahora,
         campos_extra: camposExtra,
         fecha_nacimiento: datos?.fechaNacimiento ?? null,
-        origen_lead: compra.origenLead ?? null,
+        origen_lead: normalizarOrigen(compra.origenLead),
         // Sin contrato aceptado a propósito: no lo ha firmado. El portal se lo
         // pedirá la primera vez que entre (reservar/[slug] mira !aceptacionContrato).
       });

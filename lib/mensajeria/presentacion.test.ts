@@ -29,7 +29,7 @@ test('equipo: leido_hasta posterior al último mensaje → leído', () => {
 // puede marcarlo leído (la RLS de la marca exige que la fila sea suya). Si «sin
 // fila» contara como «sin leer», la bandeja y el menú contarían para siempre
 // todos los hilos de su equipo.
-test('equipo: la propietaria supervisando sin fila (solo_lectura) → leído', () => {
+test('equipo: el propietario supervisando sin fila (solo_lectura) → leído', () => {
   const c = base({ leido_hasta: null, solo_lectura: true, ultimo_remitente_auth_user_id: 'socia' });
   assert.equal(tieneSinLeer(c, 'propietaria', 'equipo'), false);
 });
@@ -42,7 +42,7 @@ test('equipo: un canal EQUIPO no tiene filas → leído', () => {
 // '-infinity' es el valor por defecto de `leido_hasta`: «nunca lo he abierto».
 // `new Date('-infinity')` es NaN y la comparación daba falso: un hilo que la
 // instructora nunca abrió salía leído.
-test('equipo: la instructora que nunca abrió el hilo (\'-infinity\') → sin leer', () => {
+test('equipo: el instructor que nunca abrió el hilo (\'-infinity\') → sin leer', () => {
   const c = base({ leido_hasta: '-infinity', ultimo_remitente_auth_user_id: 'socia' });
   assert.equal(tieneSinLeer(c, 'instructora', 'equipo'), true);
 });
@@ -124,11 +124,11 @@ test('el push de un hilo con un cliente no lleva el texto, en ninguno de los dos
   assert.equal(previsualizacionParaAviso('EQUIPO', 'Hola'), 'Hola');
 });
 
-test('el cliente ve el nombre de su instructora; «Tu instructora» solo si no llega', () => {
+test('el cliente ve el nombre de su instructor; «Tu instructor» solo si no llega', () => {
   assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_MOSTRADOR' }, 'Estudio Norte'), 'Estudio Norte');
   assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_INSTRUCTORA', interlocutor: { nombre: 'Laura' } }, 'Estudio Norte'), 'Laura');
-  assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_INSTRUCTORA', interlocutor: null }, 'Estudio Norte'), 'Tu instructora');
-  assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_INSTRUCTORA', interlocutor: { nombre: '  ' } }, 'Estudio Norte'), 'Tu instructora');
+  assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_INSTRUCTORA', interlocutor: null }, 'Estudio Norte'), 'Tu instructor');
+  assert.equal(tituloConversacionAlumna({ tipo: 'ALUMNA_INSTRUCTORA', interlocutor: { nombre: '  ' } }, 'Estudio Norte'), 'Tu instructor');
 });
 
 test('el mensaje propio llega dos veces (respuesta del POST y broadcast), en cualquier orden, y se pinta una', () => {

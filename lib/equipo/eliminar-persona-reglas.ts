@@ -24,9 +24,9 @@ export type MotivoNoSePuede = 'SOLO_PROPIETARIA' | 'ES_UNA_MISMA' | 'ES_PROPIETA
 export type Veredicto = { ok: true } | { ok: false; motivo: MotivoNoSePuede; mensaje: string; http: number };
 
 const MENSAJES: Record<MotivoNoSePuede, { mensaje: string; http: number }> = {
-  SOLO_PROPIETARIA: { mensaje: 'Solo la propietaria puede eliminar definitivamente a alguien del equipo.', http: 403 },
+  SOLO_PROPIETARIA: { mensaje: 'Solo el propietario puede eliminar definitivamente a alguien del equipo.', http: 403 },
   ES_UNA_MISMA: { mensaje: 'No puedes eliminar tu propia ficha.', http: 409 },
-  ES_PROPIETARIA: { mensaje: 'La propietaria del estudio no se puede eliminar.', http: 409 },
+  ES_PROPIETARIA: { mensaje: 'El propietario del estudio no se puede eliminar.', http: 409 },
   SIGUE_ACTIVA: { mensaje: 'Primero da de baja a esta persona. Solo se elimina definitivamente a quien ya no forma parte del equipo.', http: 409 },
 };
 

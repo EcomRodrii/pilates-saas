@@ -183,7 +183,7 @@ const AVISO_MIT = 'Copyright (c) 2026 Louis Raillé';
  */
 const CON_TENTI: Record<string, { usos: number; motivo: string }> = {
   // Resumen: los tres sitios donde estaba el Orb.
-  'app/(dashboard)/dashboard/page.tsx': { usos: 1, motivo: 'el enlace «Sistema autónomo»: Tentare ejecuta cosas por su cuenta (solo la propietaria)' },
+  'app/(dashboard)/dashboard/page.tsx': { usos: 1, motivo: 'el enlace «Sistema autónomo»: Tentare ejecuta cosas por su cuenta (solo el propietario)' },
   // 3 en el código, 1 en pantalla: la home de siempre pinta la tira; la nueva (panel nuevo, 14-oct-2026) la pinta dentro de su
   // tarjeta o, con el día vacío, como el propio vacío («Hoy no hay clases. Tentare sigue atento…»), nunca las dos.
   'components/dashboard/hoy-en-el-estudio.tsx': { usos: 3, motivo: 'la tira «Tentare ha encontrado…»: lo que Tentare ha visto en la agenda del día (y, en la home nueva, la misma frase como vacío del día)' },
@@ -736,7 +736,7 @@ test('quien importa a Tenti no le cambia el nombre (la guardia lo busca por su e
 
 // ── 4 · El diferido decide antes de descargar nada ───────────────────────────
 
-test('TentiDiferido solo trae el motor por dynamic(), sin SSR, y solo para la propietaria', () => {
+test('TentiDiferido solo trae el motor por dynamic(), sin SSR, y solo para el propietario', () => {
   const src = leerCodigo(`${DIFERIDO}.tsx`);
   for (const m of src.matchAll(/import\s+([^;]*?)\s+from\s*['"]\.\/tenti['"]/g)) {
     assert.match(m[1], /^type\s/, 'De ./tenti solo el tipo: un import de valor mete el motor en el chunk de Listo, y Listo viaja con /calendario.');

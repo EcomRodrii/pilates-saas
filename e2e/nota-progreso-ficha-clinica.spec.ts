@@ -65,7 +65,7 @@ async function mockBackend(page: Page) {
 }
 
 test.describe('Nota de sesión IA: detrás de la ficha clínica', () => {
-  test('recepción no ve la nota de sesión IA en la ficha de una socia', async ({ page }) => {
+  test('recepción no ve la nota de sesión IA en la ficha de un cliente', async ({ page }) => {
     await mockBackend(page);
     await seedSesion(page, UID_RECEPCION, 'sara@example.com');
     await page.goto('/clientas/soc-1');

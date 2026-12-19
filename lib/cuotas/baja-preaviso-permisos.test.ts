@@ -12,7 +12,7 @@ test('la ruta exige puedeMoverDinero salvo para previsualizar', () => {
   assert.ok(ruta.indexOf('puedeMoverDinero(sesion.rol)') < ruta.indexOf('requireSupabaseAdmin()'), 'el permiso se comprueba antes de tocar la base');
 });
 
-test('el manager gestiona clientas pero no mueve dinero (por eso no puede confirmar ni revocar)', () => {
+test('el manager gestiona clientes pero no mueve dinero (por eso no puede confirmar ni revocar)', () => {
   assert.equal(puedeGestionarClientas('MANAGER'), true);
   assert.equal(puedeMoverDinero('MANAGER'), false);
   assert.equal(puedeMoverDinero('PROPIETARIO'), true);

@@ -200,7 +200,7 @@ test.describe('Feedback de carga en sustituciones', () => {
     expect(escrituras.filter(e => e.metodo === 'POST')).toHaveLength(1);
   });
 
-  test('una instructora con varias clases ese día: se marcan todas de una vez, una baja por clase', async ({ page }) => {
+  test('un instructor con varias clases ese día: se marcan todas de una vez, una baja por clase', async ({ page }) => {
     const libres = ['ses-2', 'ses-3', 'ses-4'].map((id, i) => sesionRow(id, `2099-08-0${4 + i}T08:00:00+00:00`));
     const { escrituras } = await mockBackend(page, { retrasoMs: 100, sesiones: [SESION_CON_BAJA, ...libres] });
     await seedSesionDeDuena(page);

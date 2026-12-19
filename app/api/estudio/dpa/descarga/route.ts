@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   if (limited) return limited;
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo la propietaria puede descargar el acuerdo' }, { status: 403 });
+  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo el propietario puede descargar el acuerdo' }, { status: 403 });
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const a = await admin.from('dpa_aceptaciones')

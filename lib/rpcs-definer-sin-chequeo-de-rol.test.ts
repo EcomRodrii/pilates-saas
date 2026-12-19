@@ -183,7 +183,7 @@ for (const fn of ['congelar_suscripcion', 'descongelar_suscripcion']) {
     assert.ok(
       /puede_mover_dinero\s*\(\s*\)/.test(cuerpo!),
       `${fn} es SECURITY DEFINER y la RLS no la protege: sin este chequeo, una ` +
-      'INSTRUCTORA puede pausar el cobro de cualquier socia de su estudio ' +
+      'INSTRUCTOR puede pausar el cobro de cualquier cliente de su estudio ' +
       'desde la consola del navegador.',
     );
     assert.ok(
@@ -231,7 +231,7 @@ test('reservar_cita: sin EXECUTE para authenticated (su único llamante usa serv
   assert.equal(
     authenticatedPuedeEjecutar('reservar_cita'), false,
     'reservar_cita fija el PRECIO desde los argumentos y no comprueba rol: si ' +
-    'authenticated puede ejecutarla, una INSTRUCTORA crea citas CONFIRMADAS a 0 € ' +
+    'authenticated puede ejecutarla, un INSTRUCTOR crea citas CONFIRMADAS a 0 € ' +
     '(la RLS citas_escritura_insert le prohíbe justo eso por la vía normal).',
   );
 });

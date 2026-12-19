@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   const asignarA = typeof body?.asignarA === 'string' ? body.asignarA : null;
   if (asignarA) {
     const candidata = await candidataDelEstudio(admin, asignarA, sesion.studioId);
-    if (!candidata) return NextResponse.json({ error: 'Esa instructora no está en el equipo de este estudio' }, { status: 404 });
+    if (!candidata) return NextResponse.json({ error: 'Ese instructor no está en el equipo de este estudio' }, { status: 404 });
     const baja = await crearBaja(admin, {
       studioId: sesion.studioId, sesionId, motivo: body?.motivo ?? null, origen: 'panel', soloRegistrar: true,
     });
@@ -267,7 +267,7 @@ export async function PATCH(req: NextRequest) {
     // alumnas). La RPC lo vuelve a comprobar, pero aquí se corta con un 404
     // claro en vez de un 409 que diría «ya resuelta».
     const candidata = await candidataDelEstudio(admin, instructorId, sesion.studioId);
-    if (!candidata) return NextResponse.json({ error: 'Esa instructora no está en el equipo de este estudio' }, { status: 404 });
+    if (!candidata) return NextResponse.json({ error: 'Ese instructor no está en el equipo de este estudio' }, { status: 404 });
 
     // La secuencia (clase sin empezar, RPC atómica, avisos) es la de
     // `confirmarSustituta`, el dueño único de «sustitución confirmada».
@@ -331,7 +331,7 @@ export async function PATCH(req: NextRequest) {
     if (upd.error) {
       if (upd.error.code === '23P01') {
         return NextResponse.json(
-          { error: 'En ese horario la instructora o la sala ya tienen otra clase. Prueba con otro hueco.' },
+          { error: 'En ese horario el instructor o la sala ya tienen otra clase. Prueba con otro hueco.' },
           { status: 409 },
         );
       }

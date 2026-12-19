@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 const fuente = readFileSync(new URL('../../app/api/estudio/dpa/confirmacion/route.ts', import.meta.url), 'utf8');
 const codigo = fuente.replace(/\/\/.*$/gm, '');
 
-test('solo propietaria, con aal2 y con límite de ritmo; el estudio sale de la sesión, no del cuerpo', () => {
+test('solo propietario, con aal2 y con límite de ritmo; el estudio sale de la sesión, no del cuerpo', () => {
   assert.match(codigo, /verificarSesionStaff/);
   assert.match(codigo, /rol !== 'PROPIETARIO'[\s\S]*403/);
   assert.match(codigo, /aut\?\.nivel !== 'aal2'[\s\S]*SEGUNDO_FACTOR_REQUERIDO/);

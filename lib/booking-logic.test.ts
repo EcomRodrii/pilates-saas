@@ -173,7 +173,7 @@ test('contarReferidosPremiadosMes: solo mismo referidor, mismo mes y trigger REF
 const ahora = new Date('2026-03-15T00:00:00.000Z');
 const primeraAsistencia = [res({ sesionId: 's1', socioId: 'nueva', estado: 'ASISTIDA' })];
 
-test('no premia si la socia no fue referida', () => {
+test('no premia si el cliente no fue referido', () => {
   const r = decidirPremioReferido({
     socia: socia({ id: 'nueva' }), reservasTrasCheckin: primeraAsistencia,
     rewardActions: [], topeMensual: null, ahora,
@@ -468,7 +468,7 @@ test('clasesConHuecoProximas: ordena por ratio ascendente (más vacía primero)'
 // ── candidatasParaHueco (público objetivo del aviso) ──────────────────────────
 const HOY = '2026-07-10';
 
-test('candidatasParaHueco: incluye solo socias con entitlement activo Y asistencia previa al MISMO tipo de clase', () => {
+test('candidatasParaHueco: incluye solo clientes con entitlement activo Y asistencia previa al MISMO tipo de clase', () => {
   const huecoSesion = sesion({ id: 'hueco', inicio: '2026-07-11T08:00:00.000Z', tipoClaseId: 'reformer' });
   const sesiones = [
     huecoSesion,
@@ -488,7 +488,7 @@ test('candidatasParaHueco: incluye solo socias con entitlement activo Y asistenc
   assert.deepEqual(r.map(s => s.id), ['con-historial-reformer']);
 });
 
-test('candidatasParaHueco: excluye socias sin entitlement activo', () => {
+test('candidatasParaHueco: excluye clientes sin entitlement activo', () => {
   const huecoSesion = sesion({ id: 'hueco', inicio: '2026-07-11T08:00:00.000Z', tipoClaseId: 'reformer' });
   const sesiones = [huecoSesion, sesion({ id: 'pasada', inicio: '2026-06-01T08:00:00.000Z', tipoClaseId: 'reformer' })];
   const socios = [socia({ id: 'sin-plan' })];
@@ -500,7 +500,7 @@ test('candidatasParaHueco: excluye socias sin entitlement activo', () => {
   assert.equal(r.length, 0);
 });
 
-test('candidatasParaHueco: excluye socias que ya tienen reserva activa en esa sesión', () => {
+test('candidatasParaHueco: excluye clientes que ya tienen reserva activa en esa sesión', () => {
   const huecoSesion = sesion({ id: 'hueco', inicio: '2026-07-11T08:00:00.000Z', tipoClaseId: 'reformer' });
   const sesiones = [huecoSesion, sesion({ id: 'pasada', inicio: '2026-06-01T08:00:00.000Z', tipoClaseId: 'reformer' })];
   const socios = [socia({ id: 'ya-apuntada' })];
@@ -515,7 +515,7 @@ test('candidatasParaHueco: excluye socias que ya tienen reserva activa en esa se
   assert.equal(r.length, 0);
 });
 
-test('candidatasParaHueco: excluye socias inactivas', () => {
+test('candidatasParaHueco: excluye clientes inactivos', () => {
   const huecoSesion = sesion({ id: 'hueco', inicio: '2026-07-11T08:00:00.000Z', tipoClaseId: 'reformer' });
   const sesiones = [huecoSesion, sesion({ id: 'pasada', inicio: '2026-06-01T08:00:00.000Z', tipoClaseId: 'reformer' })];
   const socios = [socia({ id: 'baja', activo: false })];

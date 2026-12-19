@@ -26,7 +26,7 @@ test('sin saber qué ha cerrado (aún no contesta el servidor), no sale: no se r
   assert.equal(ayudaQueToca({ ...base, aprendido: null }), null);
 });
 
-test('según el rol: la instructora no ve lo de gestión', () => {
+test('según el rol: el instructor no ve lo de gestión', () => {
   assert.equal(ayudaQueToca({ ...base, pathname: '/productos', rol: 'INSTRUCTOR' }), null);
   assert.equal(ayudaQueToca({ ...base, pathname: '/productos', rol: 'MANAGER' })?.ayuda.clave, 'productos.bonos');
   assert.ok(ayudaQueToca({ ...base, rol: 'INSTRUCTOR' }));

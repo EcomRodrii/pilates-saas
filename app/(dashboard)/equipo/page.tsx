@@ -92,7 +92,7 @@ const labelCls = 'text-[12px] font-semibold text-foreground block mb-1.5';
 // selector de rol), no un catálogo duplicado en más sitios.
 const ROL_DESC: Record<Rol, string> = {
   PROPIETARIO: 'Acceso total: negocio, marketing, automatizaciones y equipo.',
-  MANAGER: 'Lleva el día a día de la sede: horario, clientes, lista de espera, sustituciones y equipo. No ve facturación, informes de ingresos ni ajustes del negocio, y no puede dar acceso de propietaria.',
+  MANAGER: 'Lleva el día a día de la sede: horario, clientes, lista de espera, sustituciones y equipo. No ve facturación, informes de ingresos ni ajustes del negocio, y no puede dar acceso de propietario.',
   RECEPCION: 'Reservas, clientes, cobros y caja — sin acceso a marketing, informes ni ajustes del negocio.',
   INSTRUCTOR: 'Calendario, citas (sin precios), miembros, oferta digital, comunidad y mensajería — sin datos de facturación.',
 };
@@ -593,7 +593,7 @@ export default function EquipoPage() {
     <div data-tour="equipo-vista" className="space-y-5">
       <PageHeader
         title="Equipo"
-        description="Instructoras y personal del estudio"
+        description="Instructores y personal del estudio"
         actions={tab === 'equipo' && gestiona && (panelNuevo ? accionesNuevas : (
           <div className="flex items-center gap-2">
             {puedeGestionarEquipo(miRol) && (
@@ -719,7 +719,7 @@ export default function EquipoPage() {
             options={(['activas', 'todas', 'inactivas'] as FiltroEstadoEquipo[]).map(v => [v, ESTADO_LABEL[v]])} />
           {gestiona && (
             <PillSelect label="Rol" value={filtroRol} onChange={v => setFiltroRol(v as FiltroRol)}
-              options={[['todos', 'Todos'], ['PROPIETARIO', 'Propietaria'], ['MANAGER', 'Responsable de sede'], ['RECEPCION', 'Recepción'], ['INSTRUCTOR', 'Instructora']]} />
+              options={[['todos', 'Todos'], ['PROPIETARIO', 'Propietario'], ['MANAGER', 'Responsable de sede'], ['RECEPCION', 'Recepción'], ['INSTRUCTOR', 'Instructor']]} />
           )}
           <div data-equipo-orden className="ml-auto flex items-center gap-2">
             <PillSelect label="Ordenar" value={orden} onChange={v => setOrden(v as Orden)}
@@ -743,7 +743,7 @@ export default function EquipoPage() {
           icono={Users}
           escena="conexion"
           titulo="No hemos podido cargar tu equipo"
-          descripcion="Es un problema nuestro, no que te falten instructoras. Vuelve a intentarlo."
+          descripcion="Es un problema nuestro, no que te falten instructores. Vuelve a intentarlo."
           cta={{ label: 'Reintentar', onClick: () => { setCargandoTarjetas(true); recargarTarjetas(); } }}
         />
       ) : tarjetas.length === 0 && panelNuevo ? (
@@ -753,20 +753,20 @@ export default function EquipoPage() {
           tono="verde"
           Icono={Users}
           titulo="Añade a quien da clase contigo"
-          texto="Verás a cada instructora con sus clases de la semana, cómo se llenan y qué día tiene libre."
+          texto="Verás a cada instructor con sus clases de la semana, cómo se llenan y qué día tiene libre."
           ejemplos={[
             { accion: 'Pídele su disponibilidad', cuando: 'con un enlace que abre en el móvil, sin crear cuenta.' },
             { accion: 'Si un día no puede dar su clase,', cuando: 'avisa ella y se busca sustituta.' },
             { accion: 'Mira quién tiene el día libre', cuando: 'cuando falte alguien.' },
           ]}
-          accion={gestiona ? { label: 'Añadir a mi primera instructora', Icono: Plus, onClick: openNuevo } : undefined}
+          accion={gestiona ? { label: 'Añadir a mi primer instructor', Icono: Plus, onClick: openNuevo } : undefined}
           secundaria={puedeGestionarEquipo(miRol) && puedeVer(miRol, '/migracion') ? { label: '¿Vienes de otro programa? Tráelas con tus clases', href: '/migracion' } : undefined}
         />
       ) : tarjetas.length === 0 ? (
         <EmptyState
           icono={Users}
           titulo="Aún no hay nadie en el equipo"
-          descripcion={gestiona ? 'Añade a tus instructoras para asignarles clases y citas' : undefined}
+          descripcion={gestiona ? 'Añade a tus instructores para asignarles clases y citas' : undefined}
           cta={gestiona ? { label: 'Nuevo miembro', onClick: openNuevo, icono: Plus } : undefined}
         />
       ) : ordenados.length === 0 ? (
@@ -949,7 +949,7 @@ export default function EquipoPage() {
                   de invitación o, para una instructora, «Como instructora» en
                   la app del estudio (15-sep-2026). */}
               {form.rol === 'INSTRUCTOR'
-                ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructora».</>
+                ? <>Para entrar, que abra la invitación del correo o entre en la app del estudio con <strong className="text-foreground">{form.email.trim()}</strong> y elija «Como instructor».</>
                 : <>Para acceder al panel, esta persona tiene que abrir la invitación que le llega a <strong className="text-foreground">{form.email.trim()}</strong>.</>}
             </p>
           )}
@@ -1109,7 +1109,7 @@ export default function EquipoPage() {
             <DialogTitle>Dar de baja</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            ¿Seguro que quieres dar de baja a <strong className="text-foreground">{confirmDel?.nombre}</strong>? Deja de formar parte del equipo y pierde el acceso; puedes reactivarla cuando quieras. Sus clases futuras no se cancelan ni se tocan las reservas: quedarán marcadas «Instructor/a no disponible» y en tu bandeja de Inicio decidirás si las pasas a otra instructora, las mantienes sin instructora o las cancelas.
+            ¿Seguro que quieres dar de baja a <strong className="text-foreground">{confirmDel?.nombre}</strong>? Deja de formar parte del equipo y pierde el acceso; puedes reactivarla cuando quieras. Sus clases futuras no se cancelan ni se tocan las reservas: quedarán marcadas «Instructor/a no disponible» y en tu bandeja de Inicio decidirás si las pasas a otro instructor, las mantienes sin instructor o las cancelas.
           </p>
           {(() => {
             const dep = confirmDel ? dependencySnapshots.find(s => s.instructorId === confirmDel.id) : undefined;
@@ -1474,7 +1474,7 @@ function ActividadTab({ actividadReciente, panelNuevo = false, cargado = true }:
         ejemplos={[
           { accion: 'Alta o baja de alguien del equipo', cuando: 'y quién la hizo' },
           { accion: 'Un cambio en un plan', cuando: 'o en la ficha de un cliente' },
-          { accion: 'Una clase que pasa a otra instructora', cuando: 'con la hora del cambio' },
+          { accion: 'Una clase que pasa a otro instructor', cuando: 'con la hora del cambio' },
         ]}
       />
     );
@@ -1573,7 +1573,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
     if (!res.ok) {
       setEnviando(false);
       setError(res.error === 'CONFLICTO_SIN_OMITIR'
-        ? `${destino?.nombre ?? 'Esa instructora'} ya tiene otra clase a la misma hora que alguna de estas. Marca "saltar las que choquen" para mover el resto.`
+        ? `${destino?.nombre ?? 'Ese instructor'} ya tiene otra clase a la misma hora que alguna de estas. Marca "saltar las que choquen" para mover el resto.`
         : res.error);
       return;
     }
@@ -1603,7 +1603,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
 
     setEnviando(false);
     setResultado({ movidas: res.reasignadas.length, conflictos: res.conflictos.length, avisadas });
-    if (res.reasignadas.length > 0) onToast(`${res.reasignadas.length} clase(s) ahora las da ${destino?.nombre ?? 'la nueva instructora'}`);
+    if (res.reasignadas.length > 0) onToast(`${res.reasignadas.length} clase(s) ahora las da ${destino?.nombre ?? 'el nuevo instructor'}`);
   }
 
   return (
@@ -1616,7 +1616,7 @@ function ReasignarDialog({ instructor, instructores, sesiones, tiposClase, salas
             <p className="text-[13px] text-foreground">
               {resultado.movidas === 0
                 ? 'No había ninguna clase suya en esas fechas.'
-                : `${resultado.movidas} clase${resultado.movidas === 1 ? '' : 's'} cambiada${resultado.movidas === 1 ? '' : 's'} de instructora.`}
+                : `${resultado.movidas} clase${resultado.movidas === 1 ? '' : 's'} cambiada${resultado.movidas === 1 ? '' : 's'} de instructor.`}
               {resultado.conflictos > 0 && ` ${resultado.conflictos} se quedaron sin mover porque ya tenía otra clase a esa hora.`}
               {resultado.avisadas > 0 && ` Se ha avisado a ${resultado.avisadas} cliente(s).`}
             </p>

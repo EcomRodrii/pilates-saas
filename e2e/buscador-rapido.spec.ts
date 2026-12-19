@@ -95,7 +95,7 @@ async function mockBackend(page: Page, rol: string) {
 }
 
 test.describe('Buscador rápido', () => {
-  test('encuentra una clase por instructora y salta a su día', async ({ page }) => {
+  test('encuentra una clase por instructor y salta a su día', async ({ page }) => {
     await mockBackend(page, 'PROPIETARIO');
     await seedAuth(page, 'auth-e2e-duena', 'cloe@example.com');
     await page.goto('/calendario');

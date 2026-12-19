@@ -22,10 +22,10 @@ import type { Rol } from '../types';
 export const EMAIL_GESTORIA_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export const MENSAJES_ENVIO_GESTORIA = {
-  sinPermiso: 'Solo la propietaria o recepción pueden enviar el cierre a la gestoría.',
+  sinPermiso: 'Solo el propietario o recepción pueden enviar el cierre a la gestoría.',
   emailInvalido: 'Introduce un email de gestoría válido',
-  sinEmailGuardado: 'Todavía no hay un email de gestoría guardado. Pide a la propietaria que lo configure enviando el primer cierre.',
-  soloPropietariaCambia: 'Solo la propietaria puede cambiar el email de la gestoría. Envíalo al email que ya está guardado.',
+  sinEmailGuardado: 'Todavía no hay un email de gestoría guardado. Pide al propietario que lo configure enviando el primer cierre.',
+  soloPropietariaCambia: 'Solo el propietario puede cambiar el email de la gestoría. Envíalo al email que ya está guardado.',
 } as const;
 
 export type DecisionEnvioGestoria =

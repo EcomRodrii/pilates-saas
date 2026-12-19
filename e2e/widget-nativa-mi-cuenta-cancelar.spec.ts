@@ -52,7 +52,7 @@ function fx() {
     citasServicios: [], citasDisponibilidad: [],
     aforoReservas: reservas.map(r => ({ id: r.id, sesion_id: r.sesionId, estado: r.estado })),
     socia: {
-      socio: { id: SOCIO_ID, studioId: S, nombre: 'Socia', apellidos: 'Prueba', email: 'socia-nativa@example.com', aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null } },
+      socio: { id: SOCIO_ID, studioId: S, nombre: 'Cliente', apellidos: 'Prueba', email: 'socia-nativa@example.com', aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null } },
       reservas, plazasFijas: [], recibos: [], suscripciones: [],
     },
   };
@@ -75,7 +75,7 @@ async function enSuWeb(page: Page) {
   await page.route(`${TENTARE}/widget.js`, r => r.fulfill({ path: BUNDLE, contentType: 'text/javascript' }));
   await page.route(`${TENTARE}/widget-fuentes/**`, r => r.fulfill({ status: 404 }));
   await page.route(`${TENTARE}/api/public/studio-data**`, r => responder(r, fx()));
-  await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: SOCIO_ID, nombre: 'Socia Prueba', email: 'socia-nativa@example.com' }));
+  await page.route(`${TENTARE}/api/public/session**`, r => responder(r, { socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-nativa@example.com' }));
   await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',

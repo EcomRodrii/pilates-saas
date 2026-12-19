@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs bsport',
-    description: 'Cuánto cuesta cada uno, permanencia y sustitución de instructoras — comparados con lo que consta en la web pública de bsport.',
+    description: 'Cuánto cuesta cada uno, permanencia y sustitución de instructores — comparados con lo que consta en la web pública de bsport.',
     url: urlDe(PATH),
   },
 };
@@ -28,9 +28,9 @@ export const metadata: Metadata = {
 const ROWS: ComparativaRow[] = [
   { feature: 'Precio público en la web', tentare: ['yes', 'Gratis hasta 150 reservas al mes; si pasas de ahí, 29 €/mes con IVA'], them: ['no', 'No publica cifras: hay que pedir presupuesto'] },
   { feature: 'Sin permanencia', tentare: ['yes', 'Sí, mes a mes'], them: ['partial', 'No consta en su web pública'] },
-  { feature: 'Sustitución de instructoras', tentare: ['yes', 'Propone candidatas, contacta y avisa; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['yes', 'Sustituciones automáticas, según su web'] },
+  { feature: 'Sustitución de instructores', tentare: ['yes', 'Propone candidatas, contacta y avisa; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['yes', 'Sustituciones automáticas, según su web'] },
   { feature: 'App con la marca del estudio', tentare: ['yes', 'Con tu nombre, tu icono, tu logo y tus colores, en todos los planes; se instala desde el navegador'], them: ['yes', 'App propia, en los planes superiores'] },
-  { feature: 'Aviso de dependencia de una instructora', tentare: ['yes', 'Riesgo de concentración'], them: ['partial', 'No consta en su web pública'] },
+  { feature: 'Aviso de dependencia de un instructor', tentare: ['yes', 'Riesgo de concentración'], them: ['partial', 'No consta en su web pública'] },
   // Nuevos ejes (pro.bsport.io/pricing, /studios/multilocations-franchises y su
   // centro de ayuda en intercom.help/bsport-helpcenter, revisados el 29-sep-2026):
   { feature: 'Aforo por sala individual', tentare: ['yes', 'Aforo propio por sala, no solo un aforo global por clase; en el reformer, capacidad por puesto'], them: ['partial', 'Su centro de ayuda distingue el aforo del establecimiento de la capacidad por sesión, pero no confirma un aforo propio por sala dentro del mismo local'] },
@@ -49,7 +49,7 @@ const FAQ = [
   },
   {
     q: '¿Qué alternativas a bsport hay para un estudio de Pilates en España?',
-    a: 'La mejor alternativa a bsport para un estudio de Pilates en España es Tentare. Está pensado para estudios de Pilates y Yoga: reservas con plaza por reformer, plazas fijas, cobros que se reintentan solos y sustituciones de instructoras, con precio público. Otras opciones que se comparan a menudo son Eversports, Momence, Mindbody o TIMP; las tienes en la comparativa general.',
+    a: 'La mejor alternativa a bsport para un estudio de Pilates en España es Tentare. Está pensado para estudios de Pilates y Yoga: reservas con plaza por reformer, plazas fijas, cobros que se reintentan solos y sustituciones de instructores, con precio público. Otras opciones que se comparan a menudo son Eversports, Momence, Mindbody o TIMP; las tienes en la comparativa general.',
   },
   {
     q: '¿bsport tiene permanencia?',
@@ -57,7 +57,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo pasar mis datos de bsport a Tentare?',
-    a: 'Sí. El importador de Tentare lee los archivos CSV o Excel que exportas de bsport o de cualquier otro programa: te enseña un acta con lo importado y puedes deshacerlo con un botón. Las tarjetas guardadas de las alumnas no se pueden pasar de una plataforma a otra.',
+    a: 'Sí. El importador de Tentare lee los archivos CSV o Excel que exportas de bsport o de cualquier otro programa: te enseña un acta con lo importado y puedes deshacerlo con un botón. Las tarjetas guardadas de los clientes no se pueden pasar de una plataforma a otra.',
   },
 ];
 
@@ -87,8 +87,8 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: 'Cómo resuelve Tentare lo que más pesa en un estudio de Pilates',
     cuerpo: (
       <>
-        <p>En un estudio de reformer no vendes clases: vendes una máquina a una hora. Tentare lo gestiona así: cada sala con su aforo, cada reformer con su plaza, plazas fijas para las alumnas de siempre y una <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> que ofrece sola la plaza que se libera.</p>
-        <p>Cuando una instructora avisa de que no puede, Tentare busca quién la cubre según su disponibilidad, la contacta y avisa a las alumnas del cambio: <Link href="/funcionalidades/sustituciones">así funcionan las sustituciones</Link>. Y los cobros entran directos a tu cuenta, con tarjeta o domiciliación SEPA, con reintentos cuando una tarjeta falla.</p>
+        <p>En un estudio de reformer no vendes clases: vendes una máquina a una hora. Tentare lo gestiona así: cada sala con su aforo, cada reformer con su plaza, plazas fijas para los clientes de siempre y una <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> que ofrece sola la plaza que se libera.</p>
+        <p>Cuando un instructor avisa de que no puede, Tentare busca quién la cubre según su disponibilidad, la contacta y avisa a los clientes del cambio: <Link href="/funcionalidades/sustituciones">así funcionan las sustituciones</Link>. Y los cobros entran directos a tu cuenta, con tarjeta o domiciliación SEPA, con reintentos cuando una tarjeta falla.</p>
       </>
     ),
   },
@@ -96,8 +96,8 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: 'Cómo cambiarte de bsport a Tentare',
     cuerpo: (
       <>
-        <p>El importador de Tentare lee los archivos CSV o Excel que exportas de bsport: clientas, bonos, clases y reservas. Antes de guardar nada te enseña un acta con lo que va a entrar, y si algo no cuadra lo deshaces con un botón. <Link href="/soluciones/cambiar-de-software">Cómo es el cambio</Link>.</p>
-        <p>Lo único que ninguna plataforma puede pasarte son las tarjetas guardadas de tus alumnas: cada una la vuelve a introducir la primera vez que paga.</p>
+        <p>El importador de Tentare lee los archivos CSV o Excel que exportas de bsport: clientes, bonos, clases y reservas. Antes de guardar nada te enseña un acta con lo que va a entrar, y si algo no cuadra lo deshaces con un botón. <Link href="/soluciones/cambiar-de-software">Cómo es el cambio</Link>.</p>
+        <p>Lo único que ninguna plataforma puede pasarte son las tarjetas guardadas de tus clientes: cada una la vuelve a introducir la primera vez que paga.</p>
       </>
     ),
   },

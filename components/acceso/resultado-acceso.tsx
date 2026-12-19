@@ -105,7 +105,7 @@ export function ResultadoAcceso({
             <Dato k="Hora" v={lugar(r.clase)} />
             <Dato k="Estado" v={etiquetaEstadoReserva(r.estadoReserva)} />
             {r.tipoAcceso && <Dato k="Tipo de acceso" v={ETIQUETA_TIPO_ACCESO[r.tipoAcceso]} />}
-            {r.clase.instructora && <Dato k="Instructora" v={r.clase.instructora} />}
+            {r.clase.instructora && <Dato k="Instructor" v={r.clase.instructora} />}
           </dl>
         )}
 

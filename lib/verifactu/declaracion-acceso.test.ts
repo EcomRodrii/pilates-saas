@@ -11,7 +11,7 @@ test('la página existe dentro del panel', () => {
   assert.ok(existsSync('app/api/verifactu/declaracion-responsable/route.ts'));
 });
 
-test('la ven propietaria, gerencia y recepción; la instructora no usa el panel', () => {
+test('la ven propietario, gerencia y recepción; el instructor no usa el panel', () => {
   const ruta = '/verifactu/declaracion-responsable';
   assert.equal(puedeVer('PROPIETARIO', ruta), true);
   assert.equal(puedeVer('MANAGER', ruta), true);

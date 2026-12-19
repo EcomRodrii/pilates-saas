@@ -222,7 +222,7 @@ test('pasar lista da la clase por dada a su hora, y no pisa lo que ya había', a
   assert.equal(tablas.clases_impartidas_auditoria.length, 1);
 });
 
-test('estado de la instructora: la clase actual (en curso gana) y sus olvidadas, solo suyas', async () => {
+test('estado del instructor: la clase actual (en curso gana) y sus olvidadas, solo suyas', async () => {
   const AHORA = new Date('2026-09-24T16:10:00.000Z');
   const { admin } = crearAdmin({
     sesiones: [

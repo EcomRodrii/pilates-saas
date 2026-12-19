@@ -269,7 +269,7 @@ export default function ImportarPlazasFijasPage() {
                 {resultado.importadas} {resultado.importadas === 1 ? 'clase fija importada' : 'clases fijas importadas'}
               </p>
               <p className="text-[13px] text-muted-foreground mt-1">
-                {resultado.duplicadas > 0 && `${resultado.duplicadas} omitidas por existir ya (misma socia, día, hora y sala). `}
+                {resultado.duplicadas > 0 && `${resultado.duplicadas} omitidas por existir ya (mismo cliente, día, hora y sala). `}
                 {resultado.errores.length > 0 && `${resultado.errores.length} con errores.`}
                 {resultado.duplicadas === 0 && resultado.errores.length === 0 && 'Todo limpio.'}
               </p>

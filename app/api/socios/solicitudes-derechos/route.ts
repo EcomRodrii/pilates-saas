@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
         .eq('studio_id', sesion.studioId).eq('socio_id', socioId).order('solicitada_en', { ascending: false }),
     ]);
     if (eSocia || eSol) return errorInterno('socios/solicitudes-derechos:GET:socia', eSocia ?? eSol);
-    if (!socia) return NextResponse.json({ error: 'Socia no encontrada' }, { status: 404 });
+    if (!socia) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
     return NextResponse.json({
       excluirDePerfilado: socia.excluir_de_perfilado === true,
       solicitudes: (filas ?? []).map(f => ({ ...mapSolicitudDerechos(f), socia: null })),

@@ -28,7 +28,7 @@ test('mide la web pública, que es lo que existe para posicionar', () => {
   }
 });
 
-test('no mide el panel: son URLs con id de socia y personal autenticado', () => {
+test('no mide el panel: son URLs con id de cliente y personal autenticado', () => {
   // El caso que de verdad importa. `/socios/<id>` y `/clientas/<id>` mandarían
   // a un tercero la URL de la ficha de una persona concreta.
   for (const path of [

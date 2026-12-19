@@ -81,7 +81,7 @@ export function correoEsperaSinPlaza(p: PropsEsperaSinPlaza): string {
       { label: 'Fecha', value: p.fecha },
       { label: 'Hora', value: p.hora },
       { label: 'Sala', value: p.sala },
-      { label: 'Instructora', value: p.instructor },
+      { label: 'Instructor', value: p.instructor },
     ] },
     boton: p.urlHorario ? { href: p.urlHorario, texto: 'Ver el horario' } : null,
     conPortada: false,

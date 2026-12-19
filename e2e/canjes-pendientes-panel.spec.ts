@@ -49,7 +49,7 @@ async function conCanjePendiente(page: Page, opts: { rpc?: (body: string) => unk
 }
 
 test.describe('Canjes pendientes en la home', () => {
-  test('la propietaria ve el canje sin ir a buscarlo, con quién y con qué código', async ({ page }) => {
+  test('el propietario ve el canje sin ir a buscarlo, con quién y con qué código', async ({ page }) => {
     await conCanjePendiente(page);
     await ir(page, 'dashboard');
 
@@ -77,7 +77,7 @@ test.describe('Canjes pendientes en la home', () => {
     await expect(tarjeta).toHaveCount(0);
   });
 
-  test('y también con el código que trae la socia', async ({ page }) => {
+  test('y también con el código que trae el cliente', async ({ page }) => {
     const llamadas = await conCanjePendiente(page);
     await ir(page, 'dashboard');
     await expect(page.getByTestId('canjes-pendientes')).toContainText('Marcos Roca', { timeout: 30_000 });

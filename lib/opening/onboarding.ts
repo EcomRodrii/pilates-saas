@@ -15,7 +15,7 @@ export const OBJETIVOS = {
   FUNDADORAS: 'Vender plazas fundadoras',
   LISTA_ESPERA: 'Crear una lista de espera',
   LLENAR_HORARIOS: 'Llenar mis primeros horarios',
-  CONTRATAR: 'Contratar instructoras',
+  CONTRATAR: 'Contratar instructores',
   TODO_PREPARADO: 'Tener todo preparado para abrir',
 } as const;
 export type Objetivo = keyof typeof OBJETIVOS;
@@ -113,7 +113,7 @@ export function recomendar(c: ContextoRecomendaciones): Recomendacion[] {
       : { id: 'plan-fundadora', titulo: 'Crea la cuota Fundadora', motivo: 'Primero el plan con su precio especial; después, su etapa aquí.', href: '/productos' });
   }
   if (objetivos.has('CONTRATAR')) {
-    out.push({ id: 'contratar', titulo: 'Busca instructoras', motivo: 'Encuentra y contacta profesionales en Tentare Network.', href: '/network/buscar' });
+    out.push({ id: 'contratar', titulo: 'Busca instructores', motivo: 'Encuentra y contacta profesionales en Tentare Network.', href: '/network/buscar' });
   }
   if (objetivos.has('PRIMERAS_CLIENTAS') || objetivos.has('LISTA_ESPERA')) {
     out.push({ id: 'interesadas', titulo: 'Apunta a tus primeras interesadas', motivo: 'Tenlas localizadas para avisarlas cuando abras la venta.', href: '/clientas?nuevo=1' });

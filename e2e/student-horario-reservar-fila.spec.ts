@@ -57,7 +57,8 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await montar(page);
     await abrirHorario(page);
     await fila(page).getByRole('link', { name: 'Reservar clase: Reformer a las 10:00' }).click();
-    await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}?reservar=1`, { timeout: 30_000 });
+    // El atajo lleva `?reservar=1`; la ficha lo atiende y lo quita de la URL (recargar no lo repite).
+    await page.waitForURL((u) => u.pathname.endsWith(`/reservar/${SESION_ID}`), { timeout: 30_000 });
     // La hoja ya abierta, sin tocar nada más. Reservar sigue siendo un toque suyo.
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
   });

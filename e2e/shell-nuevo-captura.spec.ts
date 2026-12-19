@@ -63,7 +63,7 @@ test('a sangre — 1440 oscuro', async ({ page }) => {
   await page.screenshot({ path: 'test-results/shell-sangre-1440-oscuro.png' });
 });
 
-test('a sangre — clientas y configuración', async ({ page }) => {
+test('a sangre — clientes y configuración', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   for (const ruta of ['clientas', 'configuracion']) {
@@ -220,7 +220,7 @@ test('a sangre — tablet (768): el mismo menú a sangre que en escritorio (Shop
   await page.screenshot({ path: 'test-results/shell-sangre-tablet-768.png' });
 });
 
-test('a sangre — tablet (1024): clientas sin desbordes', async ({ page }) => {
+test('a sangre — tablet (1024): clientes sin desbordes', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1024, height: 768 });
   await ir(page, 'clientas');
@@ -590,7 +590,7 @@ test('a sangre — móvil como app: pantallas de lista y configuración', async 
   }
 });
 
-test('a sangre — móvil como app: calendario y clientas', async ({ page }) => {
+test('a sangre — móvil como app: calendario y clientes', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 402, height: 874 });
   for (const ruta of ['calendario', 'clientas']) {

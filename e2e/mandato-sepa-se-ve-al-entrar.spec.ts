@@ -126,7 +126,7 @@ test.describe('Mandato SEPA: se ve al entrar', () => {
     expect(select.split(',').map(c => c.trim())).not.toContain('iban');
   });
 
-  test('la remesa 19.14 de Cobros incluye el recibo de la socia domiciliada', async ({ page }) => {
+  test('la remesa 19.14 de Cobros incluye el recibo del cliente domiciliado', async ({ page }) => {
     const { lecturas, patchesRecibos, pedidosIban } = await montar(page, '/cobros');
     const boton = page.getByRole('button', { name: 'Preparar recibos para el banco' });
     await expect(boton).toBeVisible({ timeout: 30_000 });

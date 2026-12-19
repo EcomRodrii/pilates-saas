@@ -79,7 +79,7 @@ test('ningún flujo del contexto crea un recibo ya cobrado', () => {
   assert.doesNotMatch(ctx, /addVentaPOS|dbInsertVentaPOS/, 'el escritor de ventas del navegador no tenía ningún llamador y creaba recibos cobrados');
 });
 
-test('el alta de socia con cobro crea recibos pendientes y los cobra por el servidor, sin factura local', () => {
+test('el alta de cliente con cobro crea recibos pendientes y los cobra por el servidor, sin factura local', () => {
   const ctx = sinComentarios(leer('lib/studio-context.tsx'));
   const alta = cuerpoDe(ctx, 'async function addSocio(');
   assert.match(alta, /estado: 'PENDIENTE'/);

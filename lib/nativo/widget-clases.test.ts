@@ -39,7 +39,7 @@ test('máximo 3 por defecto, y una clase repetida en dos reservas cuenta una vez
   assert.deepEqual(out.map((c) => c.id), ['c1', 'c2', 'c3']);
 });
 
-test('lleva solo lo mínimo: sin ids de alumna ni de instructora, y sin campos vacíos', () => {
+test('lleva solo lo mínimo: sin ids de cliente ni de instructor, y sin campos vacíos', () => {
   const [c] = clasesParaElWidget({
     reservas: [conf('c1')],
     clases: [{ ...clase('c1', 2), sala: '  ', instructoraId: 'nadie' }],

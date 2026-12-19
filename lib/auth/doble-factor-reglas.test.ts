@@ -23,12 +23,12 @@ test('el nombre del factor interno es el que pone /interno/mfa', () => {
   assert.match(migr, new RegExp(`is distinct from '${NOMBRE_FACTOR_INTERNO}'`));
 });
 
-test('regla A: quien la tiene activada necesita el segundo paso, también una instructora', () => {
+test('regla A: quien la tiene activada necesita el segundo paso, también un instructor', () => {
   assert.equal(exigeSegundoPaso({ factoresVerificados: 1, estudioLoExige: false, rol: 'RECEPCION' }), true);
   assert.equal(exigeSegundoPaso({ factoresVerificados: 1, estudioLoExige: false, rol: 'INSTRUCTOR' }), true);
 });
 
-test('regla B: el estudio la exige al equipo del panel, no a la instructora', () => {
+test('regla B: el estudio la exige al equipo del panel, no al instructor', () => {
   assert.equal(exigeSegundoPaso({ factoresVerificados: 0, estudioLoExige: true, rol: 'PROPIETARIO' }), true);
   assert.equal(exigeSegundoPaso({ factoresVerificados: 0, estudioLoExige: true, rol: 'MANAGER' }), true);
   assert.equal(exigeSegundoPaso({ factoresVerificados: 0, estudioLoExige: true, rol: 'INSTRUCTOR' }), false);

@@ -9,13 +9,13 @@ const sus = (o: Partial<SustitucionHistorial> & Pick<SustitucionHistorial, 'id' 
   motivo: null, sustitutaFinalId: null, creadoEn: null, resueltoEn: null, ...o,
 });
 
-test('sustitución abierta sin resolver: un solo evento, "sin instructora"', () => {
+test('sustitución abierta sin resolver: un solo evento, "sin instructor"', () => {
   const ev = historialSustituciones(
     [sus({ id: 's1', estado: 'buscando', motivo: 'Gripe', creadoEn: '2026-07-13T07:00:00Z' })],
     resolver,
   );
   assert.equal(ev.length, 1);
-  assert.equal(ev[0].texto, 'Sin instructora — Gripe');
+  assert.equal(ev[0].texto, 'Sin instructor — Gripe');
 });
 
 test('sin motivo, texto genérico sin guion colgando', () => {
@@ -23,7 +23,7 @@ test('sin motivo, texto genérico sin guion colgando', () => {
     [sus({ id: 's1', estado: 'buscando', creadoEn: '2026-07-13T07:00:00Z' })],
     resolver,
   );
-  assert.equal(ev[0].texto, 'Sin instructora');
+  assert.equal(ev[0].texto, 'Sin instructor');
 });
 
 test('sustitución confirmada: dos eventos (abierta + resuelta con nombre)', () => {
@@ -36,7 +36,7 @@ test('sustitución confirmada: dos eventos (abierta + resuelta con nombre)', () 
   );
   assert.equal(ev.length, 2);
   assert.equal(ev[0].texto, 'Cubierta con Aina'); // más reciente primero
-  assert.equal(ev[1].texto, 'Sin instructora — Gripe');
+  assert.equal(ev[1].texto, 'Sin instructor — Gripe');
 });
 
 test('sustituta_final_id sin nombre resoluble: texto genérico, no revienta', () => {

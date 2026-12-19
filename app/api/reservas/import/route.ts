@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
     const socioId = socioPorEmail.get((f.email ?? '').toLowerCase().trim());
     if (!socioId) {
       sinSocia++;
-      errores.push({ fila: i + 1, motivo: `No hay ninguna socia con el email ${f.email}` });
+      errores.push({ fila: i + 1, motivo: `No hay ningún cliente con el email ${f.email}` });
       return;
     }
     const tipoId = tipoIdPorNombre.get(norm(f.clase ?? ''));
@@ -250,7 +250,7 @@ export async function POST(req: NextRequest) {
       }
       return errorInterno('reservas:import', error,
         `Se han importado ${importadas} reservas y el proceso se ha detenido ahí. `
-        + 'Comprueba que las socias y las clases del archivo existan ya en tu cuenta, y vuelve a subirlo.',
+        + 'Comprueba que los clientes y las clases del archivo existan ya en tu cuenta, y vuelve a subirlo.',
         500, { importadas });
     }
     idsCreados.push(...lote.map(l => l.id));

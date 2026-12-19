@@ -5,7 +5,7 @@ export default function Contenido() {
     <>
       <AyudaAntesDeEmpezar>
         La Caja está en <strong>Negocio &gt; Caja</strong>, y es una pantalla de mostrador: se usa de pie, con el
-        cliente delante. Solo la ven la propietaria y recepción — quien no mueve dinero no la tiene en el menú.
+        cliente delante. Solo la ven el propietario y recepción — quien no mueve dinero no la tiene en el menú.
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Monta el ticket">

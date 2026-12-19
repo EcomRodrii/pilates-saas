@@ -58,7 +58,7 @@ export function QuePasaConElBono() {
   return (
     <PanelClaro
       titulo="Quién recupera su sesión y quién no"
-      nota="Las dos últimas filas siguen el mismo ajuste: una clase entera que se cae —la cancelas tú, no llega al mínimo o cierras el centro— no la ha decidido la alumna, y por defecto recupera su sesión."
+      nota="Las dos últimas filas siguen el mismo ajuste: una clase entera que se cae —la cancelas tú, no llega al mínimo o cierras el centro— no la ha decidido el cliente, y por defecto recupera su sesión."
     >
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 560, borderCollapse: 'separate', borderSpacing: 0, fontSize: 13.5 }}>
@@ -101,7 +101,7 @@ export function CicloDeLaPenalizacion() {
   return (
     <PanelClaro
       titulo="Por qué una penalización acabó cobrándose — o no"
-      nota="Las tres filas grises no son errores: son las razones por las que el sistema decidió NO cobrar. Viven como estado propio y no como una línea de log, porque cuando una socia pregunte «¿por qué a mí sí y a ella no?» hay que poder responder."
+      nota="Las tres filas grises no son errores: son las razones por las que el sistema decidió NO cobrar. Viven como estado propio y no como una línea de log, porque cuando un cliente pregunte «¿por qué a mí sí y a él no?» hay que poder responder."
     >
       <div style={{ display: 'grid', gap: 8 }}>
         {ESTADOS.map((s) => (

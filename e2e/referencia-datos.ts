@@ -18,8 +18,22 @@ export const MIS_ESTUDIOS = {
   estudios: [estudio(SLUG, 'Tentare', '#3d4a36'), estudio('nucleo-reformer', 'Núcleo', '#7a4b3a'), estudio('alba-pilates', 'Alba', '#2f3f55')],
   propias: [],
   proximas: [],
-  novedades: [{ id: 'nov-1', slug: SLUG, estudio: 'Tentare', color: '#3d4a36', icono: icono('T', '#3d4a36'), fecha: '2026-08-10T10:00:00Z', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp', evento: null, texto: 'Horarios de agosto. Del 15 al 17 cerramos por festivo y el lunes 18 volvemos con las clases de siempre. Si tienes una reserva esos días, te devolvemos la clase a tu bono. Nos vemos pronto en la sala.' }],
+  novedades: [{ id: 'nov-1', slug: SLUG, estudio: 'Tentare', color: '#3d4a36', icono: icono('T', '#3d4a36'), fecha: '2026-08-10T10:00:00Z', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp', evento: null, texto: 'Horarios de agosto. Del 15 al 17 cerramos por festivo y el lunes 18 volvemos con las clases de siempre. Si tienes una reserva esos días, te devolvemos la clase a tu bono. Nos vemos pronto en la sala.' }, { id: 'nov-2', slug: 'nucleo-reformer', estudio: 'Núcleo', color: '#7a4b3a', icono: icono('N', '#7a4b3a'), fecha: '2026-08-08T09:00:00Z', imagen: null, evento: { fecha: '2026-08-20T17:00:00Z', lugar: 'Sala 1' }, texto: 'Masterclass de Reformer con invitada. Plazas limitadas: resérvala desde la app.' }],
 };
+
+// El buscador: uno que paga Tentare (con foto y horas), otro con foto y dos sin ella. Inventados.
+const clase = (id: string, inicio: string, nombre: string) => ({ id, inicio, nombre, disciplina: 'reformer', libres: 3 });
+const enBuscador = (slug: string, nombre: string, ciudad: string, color: string, foto: string | null, clases: ReturnType<typeof clase>[], recomendado = false) => ({
+  slug, nombre, ciudad, provincia: '28', direccion: 'Calle Ficticia 1', color, icono: icono(nombre[0], color), foto, disciplinas: ['reformer'], clases, recomendado,
+});
+export const DESCUBRIR = [
+  enBuscador('aurora-pilates', 'Aurora Pilates', 'Madrid', '#635cdf', '/landing/fotos/estudio-pilates-reformer-heroe-movil-828.webp',
+    [clase('d-1', '2026-08-12T16:00:00Z', 'Reformer'), clase('d-2', '2026-08-13T07:30:00Z', 'Mat'), clase('d-3', '2026-08-14T17:00:00Z', 'Barre')], true),
+  enBuscador('nucleo-reformer', 'Núcleo Reformer', 'Madrid', '#7a4b3a', '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp',
+    [clase('d-4', '2026-08-13T09:00:00Z', 'Reformer')]),
+  enBuscador('alba-pilates', 'Alba Pilates', 'Madrid', '#2f3f55', null, [clase('d-5', '2026-08-15T10:00:00Z', 'Reformer')]),
+  enBuscador('casa-mat', 'Casa Mat', 'Alcobendas', '#3d4a36', null, []),
+];
 
 export async function montarReferencia(page: Page, opciones: Parameters<typeof sembrarSociaCompleta>[1] = {}) {
   const andamiaje = await sembrarSociaCompleta(page, {
@@ -40,6 +54,7 @@ export async function montarReferencia(page: Page, opciones: Parameters<typeof s
   // clase las capturas no se pueden comparar con la referencia.
   await page.route('**/api/public/studio-data', (r) => r.fulfill(json(estudioConHorario())));
   await page.route('**/api/app/mis-estudios*', (r) => r.fulfill(json(MIS_ESTUDIOS)));
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: DESCUBRIR })));
   await page.route('**/api/app/mis-fichas*', (r) => r.fulfill(json({ fichas: [{ studioId: 'studio-ficticio', slug: SLUG, estudio: 'Tentare', apellidos: 'Ficticia', foto: null }] })));
   await page.route('**/api/public/regalo/mis-tarjetas*', (r) => r.fulfill(json({ tarjetas: [] })));
   await page.route('**/api/public/regalo/info*', (r) => r.fulfill(json({

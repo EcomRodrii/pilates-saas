@@ -339,7 +339,7 @@ test('BLOCK_CATALOG derivado es el catálogo de antes MÁS el contenedor', () =>
     { kind: 'faq', label: 'Preguntas frecuentes', icono: 'HelpCircle', descripcion: 'Lista de preguntas y respuestas, plegable.', defaultConfig: { titulo: '', preguntas: [] } },
     { kind: 'galeria', label: 'Galería de imágenes', icono: 'GalleryHorizontal', descripcion: 'Varias imágenes en un carrusel horizontal.', defaultConfig: { imagenes: [] } },
     { kind: 'video', label: 'Vídeo', icono: 'Video', descripcion: 'Un vídeo embebido de YouTube o Vimeo.', defaultConfig: { titulo: '', url: '' } },
-    { kind: 'testimonios', label: 'Testimonios', icono: 'Quote', descripcion: 'Citas de socias, con autora y rol opcional.', defaultConfig: { titulo: '', testimonios: [] } },
+    { kind: 'testimonios', label: 'Testimonios', icono: 'Quote', descripcion: 'Citas de clientes, con autora y rol opcional.', defaultConfig: { titulo: '', testimonios: [] } },
   ]);
 });
 

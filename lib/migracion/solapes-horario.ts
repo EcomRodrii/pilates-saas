@@ -104,7 +104,7 @@ export function textoConflicto(
 ): string {
   const quien = c.recurso === 'sala'
     ? `la sala ${nombres.sala?.(c.recursoId) ?? ''}`.trim()
-    : `${nombres.instructora?.(c.recursoId) ?? 'la instructora'}`;
+    : `${nombres.instructora?.(c.recursoId) ?? 'el instructor'}`;
   const con = c.contra.tipo === 'existente' ? 'otra clase que ya tienes' : `la fila ${c.contra.fila} del archivo`;
   const verbo = c.recurso === 'sala' ? 'ya está ocupada' : 'ya da otra clase';
   return `Fila ${c.fila} · ${c.clase} · ${formatoFecha(c.inicio)}: ${quien} ${verbo} a esa hora (${con}).`;

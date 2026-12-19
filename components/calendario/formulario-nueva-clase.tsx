@@ -218,7 +218,7 @@ export function FormularioNuevaClase({
   const aCrear = plan.crear.length;
 
   const nombreSala = (id: string) => salas.find(s => s.id === id)?.nombre ?? 'La sala';
-  const nombreInstructora = (id: string) => instructores.find(i => i.id === id)?.nombre ?? 'La instructora';
+  const nombreInstructora = (id: string) => instructores.find(i => i.id === id)?.nombre ?? 'El instructor';
   const nombreClase = (s: SlotConTipo) => (s.tipoClaseId ? tiposClase.find(t => t.id === s.tipoClaseId)?.nombre : null);
   const nombres = { sala: nombreSala, instructora: nombreInstructora, clase: nombreClase };
 
@@ -285,7 +285,7 @@ export function FormularioNuevaClase({
     repite ? `${aCrear} ${aCrear === 1 ? 'clase' : 'clases'} desde el ${fechaCorta(fecha)}` : fechaCorta(fecha),
     `${horaInicio}–${horaFin}`,
     sala.nombre,
-    instructorId ? nombreInstructora(instructorId) : 'sin instructora',
+    instructorId ? nombreInstructora(instructorId) : 'sin instructor',
     `${aforoMaximo} plazas`,
   ].join(' · ');
 
@@ -334,11 +334,11 @@ export function FormularioNuevaClase({
           {/* Una instructora crea SU clase: no se le ofrece elegir (la RLS
               rechazaría el INSERT de una clase de otra). */}
           {!esInstructora && (
-            <FormField label="Instructora">
+            <FormField label="Instructor">
               <select className={selectCls} value={instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
                 {/* Opcional: una clase sin instructora es un estado que el producto ya admite
                     (instructor_id nulo); se asigna después desde la clase. */}
-                <option value="">Sin instructora (la asignas después)</option>
+                <option value="">Sin instructor (la asignas después)</option>
                 {opcionesInstructora.map(i => {
                   const au = fecha ? ausenciaEnFecha(ausencias, i.id, mediodia(fecha)) : null;
                   return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
@@ -479,7 +479,7 @@ export function FormularioNuevaClase({
                     </ul>
                     <p className={cn('mt-1.5 text-xs', aCrear === 0 ? 'text-destructive' : 'text-foreground')}>
                       {aCrear === 0
-                        ? 'No queda ninguna fecha libre: cambia la hora, la sala o la instructora.'
+                        ? 'No queda ninguna fecha libre: cambia la hora, la sala o el instructor.'
                         : `Se ${aCrear === 1 ? 'creará la otra' : `crearán las otras ${aCrear}`} y te diremos cuáles se han saltado.`}
                     </p>
                   </div>
@@ -574,7 +574,7 @@ export function FormularioNuevaClase({
               {choqueUnico.instructor.length > 0 && (
                 <p><span className="font-bold">{nombreInstructora(instructorId)}</span> ya tiene clase: {choqueUnico.instructor.map(c => `${horaEstudio(c.inicio)}–${horaEstudio(c.fin)}`).join(', ')}</p>
               )}
-              <p>Cambia la hora, la sala o la instructora para poder guardar.</p>
+              <p>Cambia la hora, la sala o el instructor para poder guardar.</p>
             </div>
           </div>
         </div>

@@ -49,7 +49,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       textoCliente: body?.versionTexto,
       // Mismo criterio que `actorNombre` del panel: la propietaria no tiene
       // nombre propio en la sesión (`sesion.nombre` es el del estudio).
-      introducidaPor: sesion.rol === 'PROPIETARIO' ? 'Propietaria' : (sesion.nombre || 'el estudio'),
+      introducidaPor: sesion.rol === 'PROPIETARIO' ? 'Propietario' : (sesion.nombre || 'el estudio'),
       actorUid: sesion.userId,
       actorRol: sesion.rol,
       evidencia: evidenciaDePeticion(req),

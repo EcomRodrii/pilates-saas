@@ -36,7 +36,7 @@ test('oculta o suspendida: nunca', () => {
   assert.equal(paginaEstudioIndexable({ ...REAL, suspendido: true }), false);
 });
 
-test('una prueba del equipo con una reserva suelta y casi ninguna alumna no se indexa', () => {
+test('una prueba del equipo con una reserva suelta y casi ningún cliente no se indexa', () => {
   assert.equal(paginaEstudioIndexable({ ...REAL, sociasActivas: 0 }), false);
   assert.equal(paginaEstudioIndexable({ ...REAL, sociasActivas: MIN_SOCIAS_INDEXABLE - 1 }), false);
   assert.equal(paginaEstudioIndexable({ ...REAL, sociasActivas: MIN_SOCIAS_INDEXABLE }), true);

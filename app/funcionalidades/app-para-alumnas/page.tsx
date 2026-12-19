@@ -23,7 +23,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Está en App Store y en Google Play?',
-    a: 'En App Store, sí: la app se llama Tentare y, al entrar con su correo, tu alumna ve tu estudio con tu logo y tus colores. En Google Play no. Y no hay una app con el nombre de tu estudio en las tiendas: si quieres su icono con tu nombre, se instala desde el navegador con «Añadir a pantalla de inicio».',
+    a: 'En App Store, sí: la app se llama Tentare y, al entrar con su correo, tu cliente ve tu estudio con tu logo y tus colores. En Google Play no. Y no hay una app con el nombre de tu estudio en las tiendas: si quieres su icono con tu nombre, se instala desde el navegador con «Añadir a pantalla de inicio».',
   },
   {
     q: '¿Tienen que crearse una cuenta y recordar otra contraseña?',
@@ -31,7 +31,7 @@ const FAQ = [
   },
   {
     q: '¿Puedo cambiar los colores y las fuentes?',
-    a: 'Sí, con un editor propio (en todos los planes): paleta, tipografías, forma de los botones y qué bloques aparecen en su pantalla de inicio. Se previsualiza antes de publicarlo, así que nada cambia para tus alumnas hasta que tú lo publicas.',
+    a: 'Sí, con un editor propio (en todos los planes): paleta, tipografías, forma de los botones y qué bloques aparecen en su pantalla de inicio. Se previsualiza antes de publicarlo, así que nada cambia para tus clientes hasta que tú lo publicas.',
   },
   {
     q: '¿Los avisos llegan al móvil de verdad?',
@@ -61,7 +61,7 @@ export default function AppAlumnasPage() {
       <Seccion id="problema" titulo="El WhatsApp del estudio no escala">
         <Entradilla>
           «¿Me quedan sesiones?» «¿Hay sitio el jueves?» «¿Me apuntas al de las 19:00?». Ninguna de esas preguntas es
-          difícil. Todas interrumpen, y todas se responden solas si la alumna puede mirarlo ella.
+          difícil. Todas interrumpen, y todas se responden solas si el cliente puede mirarlo él.
         </Entradilla>
         <p>
           El salto no es de WhatsApp a un formulario web: es a un sitio donde ella tiene <strong>lo suyo</strong> — sus
@@ -72,7 +72,7 @@ export default function AppAlumnasPage() {
 
       <Seccion id="pantallas" titulo="Qué tiene dentro">
         <PantallasDelPortal />
-        <CapturaMovil pie="La app de un estudio en el móvil de su alumna: su próxima clase, el botón para escribir al estudio y accesos a las clases, sus bonos y la comunidad. El nombre, el logo y el color son del estudio, no de Tentare.">
+        <CapturaMovil pie="La app de un estudio en el móvil de su cliente: su próxima clase, el botón para escribir al estudio y accesos a las clases, sus bonos y la comunidad. El nombre, el logo y el color son del estudio, no de Tentare.">
           <AppAlumna />
         </CapturaMovil>
         <p>
@@ -106,7 +106,7 @@ export default function AppAlumnasPage() {
           ]}
         />
         <p>
-          Se previsualiza antes de publicar, así que puedes probar sin que tus alumnas vean nada a medias. El manifiesto de
+          Se previsualiza antes de publicar, así que puedes probar sin que tus clientes vean nada a medias. El manifiesto de
           instalación se genera por estudio: el nombre de la app, el color y el logo son los tuyos, y su ámbito está
           anclado a tu dirección.
         </p>
@@ -114,7 +114,7 @@ export default function AppAlumnasPage() {
 
       <Seccion id="app-store" titulo="En el iPhone, desde App Store">
         <p>
-          Tus alumnas descargan <strong>Tentare</strong>, entran con su correo y se encuentran tu estudio. Además de
+          Tus clientes descargan <strong>Tentare</strong>, entran con su correo y se encuentran tu estudio. Además de
           reservar, en el iPhone tienen avisos, su próxima clase en un widget o preguntándosela a Siri, sus próximas
           clases aunque se queden sin conexión y bloqueo con Face ID si lo quieren.
         </p>
@@ -123,7 +123,7 @@ export default function AppAlumnasPage() {
 
       <Seccion id="instalable" titulo="Y con tu nombre, desde el navegador">
         <p>
-          La app de App Store se llama Tentare. Si quieres el icono con el nombre de tu estudio, o tu alumna usa Android,
+          La app de App Store se llama Tentare. Si quieres el icono con el nombre de tu estudio, o tu cliente usa Android,
           se instala desde el navegador. Estas son las diferencias:
         </p>
         <InstalableVsNativa />
@@ -139,7 +139,7 @@ export default function AppAlumnasPage() {
           funcione: una plaza que se libera a las diez de la noche no sirve de nada por email.
         </p>
         <p>
-          Cada alumna ajusta qué quiere recibir desde su propio perfil, por categorías. El detalle de qué se envía y por
+          Cada cliente ajusta qué quiere recibir desde su propio perfil, por categorías. El detalle de qué se envía y por
           qué vía está en <Link href="/funcionalidades/automatizaciones-y-avisos">automatizaciones y avisos</Link>.
         </p>
         <Limite titulo="En iPhone, hace falta tener una de las dos instalada">

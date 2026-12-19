@@ -134,7 +134,7 @@ test('pedirRevisionLiquidacionPenalizacion: "sin_periodo" cuando 0 filas y esa l
   assert.equal(resultado, 'sin_periodo');
 });
 
-test('pedirRevisionLiquidacionPenalizacion: "sin_periodo" sin reserva, sin instructora o sin procesada_en — nada que revisar', async () => {
+test('pedirRevisionLiquidacionPenalizacion: "sin_periodo" sin reserva, sin instructor o sin procesada_en — nada que revisar', async () => {
   const { admin: sinReserva } = fakeAdmin();
   // Reutiliza el fake tal cual (siempre da reserva/instructor), así que el
   // único camino que queda para probar "nada que revisar" desde aquí es

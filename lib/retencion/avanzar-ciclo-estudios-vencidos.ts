@@ -126,7 +126,7 @@ async function borrarFicherosDelEstudio(
       (from, to) => admin.from('socios').select('id').eq('studio_id', studioId).order('id').range(from, to)),
   ]);
   if (docs.error) throw new Error(`leyendo documentos: ${docs.error.message}`);
-  if (socias.error) throw new Error(`leyendo socias: ${socias.error.message}`);
+  if (socias.error) throw new Error(`leyendo clientes: ${socias.error.message}`);
 
   const porTandas = async (bucket: string, rutas: string[]) => {
     for (let i = 0; i < rutas.length; i += 100) {
@@ -227,7 +227,7 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
         const to = s.owner_auth_user_id ? await emailDeLaPropietaria(admin, s.owner_auth_user_id, s.email) : null;
         const envio = to
           ? await enviarAvisoEstudioVencido({ to, fase: paso.fase, motivo: paso.motivo, estudioNombre: s.nombre ?? 'tu estudio', fechaPurga: paso.fechaPurga })
-          : { ok: false, error: 'la propietaria no tiene email' };
+          : { ok: false, error: 'el propietario no tiene email' };
         await registrar(admin, s, actual, paso.fase, paso.programadaPara, envio.ok ? ahora : null, envio.ok
           ? { email: 'enviado', fecha_purga: paso.fechaPurga.toISOString() }
           : { error: 'skipped' in envio && envio.skipped ? 'Resend sin configurar' : envio.error, intentado_en: ahora.toISOString() });
@@ -262,7 +262,7 @@ export async function avanzarCicloEstudiosVencidos(ahora: Date = new Date()): Pr
       const to = s.owner_auth_user_id ? await emailDeLaPropietaria(admin, s.owner_auth_user_id, s.email).catch(() => null) : null;
       const confirmacion = to
         ? await enviarConfirmacionBorrado({ to, estudioNombre: s.nombre ?? 'tu estudio', fecha: ahora })
-        : { ok: false, error: 'la propietaria no tiene email' };
+        : { ok: false, error: 'el propietario no tiene email' };
       await registrar(admin, s, actual, 'purga', paso.programadaPara, ahora, {
         modo: 'activa', recuentos: hecho, ficheros, r2, a_peticion: !!s.supresion_pedida_en,
         confirmacion: confirmacion.ok ? 'enviada' : (confirmacion.error ?? 'sin enviar'),

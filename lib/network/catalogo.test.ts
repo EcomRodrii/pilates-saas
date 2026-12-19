@@ -21,12 +21,12 @@ test('disciplinasDe: hiit/otro no cuentan como disciplina', () => {
 });
 
 test('tituloProfesionalDe: una disciplina', () => {
-  assert.equal(tituloProfesionalDe(['reformer']), 'Instructora de Pilates');
-  assert.equal(tituloProfesionalDe(['yoga']), 'Instructora de Yoga');
+  assert.equal(tituloProfesionalDe(['reformer']), 'Instructor de Pilates');
+  assert.equal(tituloProfesionalDe(['yoga']), 'Instructor de Yoga');
 });
 
 test('tituloProfesionalDe: las dos disciplinas', () => {
-  assert.equal(tituloProfesionalDe(['reformer', 'yoga']), 'Instructora de Pilates y Yoga');
+  assert.equal(tituloProfesionalDe(['reformer', 'yoga']), 'Instructor de Pilates y Yoga');
 });
 
 test('tituloProfesionalDe: sin disciplina reconocible, genérico — nunca "Pilates" fabricado', () => {

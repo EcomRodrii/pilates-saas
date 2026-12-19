@@ -25,12 +25,12 @@ test('sin estudio, sin perfil, con el onboarding a medias o suspendido → reanu
   assert.equal(resolverDestinoPostLogin(false, 'suspended'), '/network/reanudar');
 });
 
-test('F0: sin estudio ni instructora, con perfil de cliente → la vía de cliente, nunca la de instructora', () => {
+test('F0: sin estudio ni instructor, con perfil de cliente → la vía de cliente, nunca la de instructor', () => {
   assert.equal(resolverDestinoPostLogin(false, null, 'published'), '/network/alumna/inicio');
   assert.equal(resolverDestinoPostLogin(false, null, 'draft'), '/network/alumna/reanudar');
 });
 
-test('F0: instructora manda sobre cliente cuando hay las dos y ninguna tiene estudio', () => {
+test('F0: instructor manda sobre cliente cuando hay las dos y ninguna tiene estudio', () => {
   // La rama de instructora se resuelve primero — mismo orden que ya usaba el
   // código antes de F0, alumna es una tercera vía añadida, no una que compita.
   assert.equal(resolverDestinoPostLogin(false, 'published', 'published'), '/network/inicio');
@@ -128,7 +128,7 @@ test('cuenta SOLO cliente con onboarding a medias entra a reanudar', () => {
   }
 });
 
-test('⚠️ cuenta de instructora o de estudio intentando /network/alumna/acceso: bloqueada', () => {
+test('⚠️ cuenta de instructor o de estudio intentando /network/alumna/acceso: bloqueada', () => {
   assert.deepEqual(
     resolverAccesoPorProducto('network-alumna', { tieneEstudio: true, estadoPerfilNetwork: null, estadoPerfilNetworkAlumna: null }),
     { tipo: 'cuenta-de-otro-producto' },

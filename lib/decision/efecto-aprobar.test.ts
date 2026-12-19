@@ -40,7 +40,7 @@ const CASOS: Array<{ caso: string; r: RecomendacionParaEfecto; canales?: Canales
     efecto: 'MARCAR', rotulo: 'Hecho',
   },
   {
-    caso: 'CONTACTO_MANUAL con socia, mensaje para ella y por dónde mandárselo se lo manda',
+    caso: 'CONTACTO_MANUAL con cliente, mensaje para ella y por dónde mandárselo se lo manda',
     r: rec({}),
     canales: { whatsapp: false, email: true },
     efecto: 'ENVIAR_MENSAJE', rotulo: 'Enviarle el mensaje',
@@ -58,17 +58,17 @@ const CASOS: Array<{ caso: string; r: RecomendacionParaEfecto; canales?: Canales
     efecto: 'MARCAR', rotulo: 'Hecho',
   },
   {
-    caso: 'CONTACTO_MANUAL sin socia solo marca',
+    caso: 'CONTACTO_MANUAL sin cliente solo marca',
     r: rec({ socioId: null }),
     efecto: 'MARCAR', rotulo: 'Hecho',
   },
   {
-    caso: 'CONTACTO_MANUAL de un tipo sin mensaje para la socia solo marca',
+    caso: 'CONTACTO_MANUAL de un tipo sin mensaje para el cliente solo marca',
     r: rec({ tipo: 'RIESGO_RESERVA_FALLIDA' }),
     efecto: 'MARCAR', rotulo: 'Hecho',
   },
   {
-    caso: 'CONTACTO_MANUAL sin el nombre de la socia (no hay mensaje que escribirle) solo marca',
+    caso: 'CONTACTO_MANUAL sin el nombre del cliente (no hay mensaje que escribirle) solo marca',
     r: rec({ datosUsados: {} }),
     efecto: 'MARCAR', rotulo: 'Hecho',
   },
@@ -96,7 +96,7 @@ test('«Hecho» solo existe donde aprobar no hace nada fuera del panel', () => {
   assert.equal(ROTULO_EFECTO.MARCAR, 'Hecho');
 });
 
-test('«Ya la he contactado» solo donde aprobar le escribiría a la socia, nunca en un cobro', () => {
+test('«Ya la he contactado» solo donde aprobar le escribiría al cliente, nunca en un cobro', () => {
   assert.equal(admiteYaContactada('ENVIAR_MENSAJE'), true);
   assert.equal(admiteYaContactada('ENVIAR_EMAIL'), true);
   assert.equal(admiteYaContactada('COBRAR'), false);
@@ -187,7 +187,7 @@ test('emailConfigurado: sin clave o con el marcador de ejemplo, no', () => {
 });
 
 // ─── Qué recibos cobra «Cobrar ahora» ────────────────────────────────────────
-test('mismosRecibos: los que vio la propietaria contra los de ahora, como conjunto', () => {
+test('mismosRecibos: los que vio el propietario contra los de ahora, como conjunto', () => {
   assert.equal(mismosRecibos(['a', 'b'], ['b', 'a']), true);
   assert.equal(mismosRecibos(['a', 'b'], ['a', 'b', 'c', 'd', 'e']), false, 'el análisis añadió recibos: no se cobran a ciegas');
   assert.equal(mismosRecibos(['a', 'b', 'c'], ['a', 'b']), false);
@@ -274,8 +274,8 @@ test('trasDecidir: un cobro cerrado dice lo que pasó de verdad, cobrado o no', 
     { tipo: 'COBRO_TERMINADO', texto: 'Cobrado: 89 €.', enlaceACobros: true });
 
   // Rechazado: un fallo, en rojo, con el motivo — y SIN «Lo ves en Cobros»: un rechazo no deja nada allí.
-  const fallida = cerradoCon('FALLIDA', [{ ok: false, errorCode: 'SIN_TARJETA', error: 'La socia no tiene método de pago guardado' }]);
-  assert.deepEqual(fallida, { tipo: 'FALLIDA', texto: 'No se ha podido cobrar. La socia no tiene método de pago guardado.' });
+  const fallida = cerradoCon('FALLIDA', [{ ok: false, errorCode: 'SIN_TARJETA', error: 'El cliente no tiene método de pago guardado' }]);
+  assert.deepEqual(fallida, { tipo: 'FALLIDA', texto: 'No se ha podido cobrar. El cliente no tiene método de pago guardado.' });
   assert.equal(TONO_TRAS_DECIDIR[fallida!.tipo], 'fallo');
 
   // Ya pagado por otra vía entre el análisis y el clic: ni «cobrado» ni «no se pudo», y sí se ve en Cobros.
@@ -379,7 +379,7 @@ test('«Enviarle el mensaje»: tras haber mensaje para ella, todo «ok: true» v
   assert.match(contacto, /if \(!base\) return \{ ok: true,/);
   // Desde la línea siguiente a la salida de «sin mensaje»: lo que pasa cuando SÍ lo hay.
   const trasBase = contacto.slice(contacto.indexOf('\n', contacto.indexOf('if (!base)')));
-  assert.ok(trasBase.search(/enviarWhatsAppTexto\(|resend\.emails\.send\(/) > 0, 'sin mensaje para la socia no se manda nada: la salida va antes de cualquier envío');
+  assert.ok(trasBase.search(/enviarWhatsAppTexto\(|resend\.emails\.send\(/) > 0, 'sin mensaje para el cliente no se manda nada: la salida va antes de cualquier envío');
   // Los canales, con el mismo criterio que el botón.
   assert.match(trasBase, /const canales = canalesSocia\(/);
   assert.match(trasBase, /if \(!puedeEscribirle\(canales\)\) \{[^}]*return \{ ok: false, detalle: `No se le ha enviado nada/);
@@ -420,7 +420,7 @@ test('las ofertas: los dos ejecutores vuelven a mirar el permiso al enviar y les
   assert.match(EJECUTOR, /`\$\{appUrl\(\)\}\/api\/marketing\/baja\?token=\$\{firmarBajaMarketing\(studioId, socioId\)\}`/);
 });
 
-test('el piloto automático no aprueba lo que no podría mandar: lo deja con su «Hecho» para la propietaria', () => {
+test('el piloto automático no aprueba lo que no podría mandar: lo deja con su «Hecho» para el propietario', () => {
   const paso = EJECUTOR.slice(EJECUTOR.indexOf("step.run('seleccionar-autonomas'"), EJECUTOR.indexOf("step.run('seleccionar-autonomas'") + 1500);
   assert.match(paso, /const canales = await canalesDeSocias\(studioId, pendientes\);/);
   // Sin poder leer su permiso, una oferta tampoco se aprueba sola.
@@ -566,7 +566,7 @@ test('aprobar solo ejecuta lo que el botón dijo —y en un cobro, los recibos q
   // un cobro, los mismos recibos—, y se comprueba ANTES de aprobar, con los
   // canales de ahora: una pestaña con el «Hecho» de antes no cobra.
   const comprobacion = src.search(/const comprobacion = comprobarAprobacion\(recomendacion, cuerpo, canales\(recomendacion\)\);\s*if \(!comprobacion\.ok\) return NextResponse\.json\(\{ error: comprobacion\.error \}, \{ status: 409 \}\);/);
-  assert.ok(comprobacion >= 0, 'aprobar no compara lo que vio la propietaria (409)');
+  assert.ok(comprobacion >= 0, 'aprobar no compara lo que vio el propietario (409)');
   assert.ok(comprobacion < transicion, 'se comprueba antes de aprobar');
   assert.ok(src.indexOf('canalesDeSocias(sesion.studioId, [recomendacion])') < comprobacion);
   // El ejecutor recibe lo comprobado, no lo que haya en la fila cuando le toque.

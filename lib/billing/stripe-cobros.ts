@@ -144,16 +144,16 @@ export async function cobrarReciboOffSession(params: {
   // con el filtro por studio_id, una socia de otro tenant llega aquí como null y
   // decir "no tiene método de pago" sería engañoso.
   if (socioError || !socio) {
-    return { ok: false, error: 'Socia no encontrada', errorCode: 'NO_ENCONTRADO' };
+    return { ok: false, error: 'Cliente no encontrado', errorCode: 'NO_ENCONTRADO' };
   }
   if (!socio.stripe_customer_id) {
-    return { ok: false, error: 'La socia no tiene método de pago guardado', errorCode: 'SIN_TARJETA' };
+    return { ok: false, error: 'El cliente no tiene método de pago guardado', errorCode: 'SIN_TARJETA' };
   }
   // Elige método: SEPA domiciliado (si la socia lo tiene listo y preferido) o
   // tarjeta guardada. Si no hay ninguno, no se puede cobrar sola.
   const metodo = elegirMetodoCobro(socio);
   if (!metodo.ok) {
-    return { ok: false, error: 'La socia no tiene tarjeta ni mandato SEPA guardado', errorCode: 'SIN_TARJETA' };
+    return { ok: false, error: 'El cliente no tiene tarjeta ni mandato SEPA guardado', errorCode: 'SIN_TARJETA' };
   }
   if (studioError || !studio?.stripe_account_id) {
     return { ok: false, error: 'El estudio no tiene Stripe conectado', errorCode: 'SIN_STRIPE_CONECTADO' };
@@ -386,8 +386,8 @@ export async function cobrarReciboOffSession(params: {
     return {
       ok: false, status: paymentIntent.status, errorCode: 'FALLO_COBRO',
       error: esSepa
-        ? `El adeudo SEPA no se pudo iniciar (estado: ${paymentIntent.status}). Revisa el mandato de la socia.`
-        : 'El banco pidió autenticación adicional (3DS) que no se puede completar sin la socia presente. Pídele que pague desde un enlace de cobro normal.',
+        ? `El adeudo SEPA no se pudo iniciar (estado: ${paymentIntent.status}). Revisa el mandato del cliente.`
+        : 'El banco pidió autenticación adicional (3DS) que no se puede completar sin el cliente presente. Pídele que pague desde un enlace de cobro normal.',
     };
   } catch (err) {
     // El mensaje de Stripe/JS es para el log, nunca para la socia ni para quien

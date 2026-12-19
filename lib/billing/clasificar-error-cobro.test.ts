@@ -41,7 +41,7 @@ test('rate limit sostenido: transitorio (el SDK ya reintentó solo antes de lleg
   assert.equal(clasificarErrorCobro(err), 'ERROR_TRANSITORIO');
 });
 
-test('clave de API mal puesta: transitorio — es fallo nuestro, no de la tarjeta de la socia', () => {
+test('clave de API mal puesta: transitorio — es fallo nuestro, no de la tarjeta del cliente', () => {
   // Avanzar el dunning aquí acabaría marcando FALLIDO y avisando a la socia de
   // un fallo de pago que nunca ocurrió.
   const err = new Stripe.errors.StripeAuthenticationError(raw('authentication_error') as never);

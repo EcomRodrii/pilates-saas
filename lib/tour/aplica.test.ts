@@ -5,7 +5,7 @@ import { pasoPorId } from './capitulos.ts';
 
 const nuevo: EstudioParaVisita = { tourObligatorio: true, tourCompletadoEn: null, bienvenidaVistaEn: '2026-10-07T10:00:00Z' };
 
-test('se impone a la propietaria de un estudio nuevo', () => {
+test('se impone al propietario de un estudio nuevo', () => {
   assert.equal(visitaObligatoria(nuevo, 'PROPIETARIO'), true);
 });
 

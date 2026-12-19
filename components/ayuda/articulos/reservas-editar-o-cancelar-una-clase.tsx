@@ -12,7 +12,7 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Editar una clase</h2>
       <p>
         Al tocar una clase en el Calendario se abre su ficha, y en su &ldquo;⋯&rdquo;, &ldquo;Editar esta clase&rdquo; abre este formulario:
-        tipo de clase, sala, instructora, fecha, horario y aforo máximo.
+        tipo de clase, sala, instructor, fecha, horario y aforo máximo.
       </p>
       <AyudaCaptura
         src="/help/reservas/editar-clase-form.png"
@@ -28,7 +28,7 @@ export default function Contenido() {
       </p>
       <p>
         &ldquo;Guardar esta y las siguientes&rdquo; no guarda al pulsarlo: antes te enseña qué va a pasar. Cuántas
-        clases cambian y desde qué fecha, qué cambia (hora, sala, instructora&hellip;), cuántas reservas confirmadas
+        clases cambian y desde qué fecha, qué cambia (hora, sala, instructor&hellip;), cuántas reservas confirmadas
         se ven afectadas y a cuántos clientes se avisará (una vez a cada una, aunque cambien varias de sus clases),
         qué clientes tienen clase fija en esas clases, quién está en lista de espera y qué reservas se hicieron
         con una recuperación. Solo se guarda —y se avisa— cuando confirmas. Si cambias únicamente el aforo o las

@@ -90,11 +90,11 @@ test('una clase cancelada del tramo no aporta reservas ni avisos', () => {
   assert.equal(i.reservasAfectadas, 1);
 });
 
-test('cambiar solo la instructora avisa; cambiar solo aforo o notas NO', () => {
+test('cambiar solo el instructor avisa; cambiar solo aforo o notas NO', () => {
   const reservas = [res('a0', 's0', 'ana'), res('m1', 's1', 'marta')];
   const instr = calcular({ edicion: { instructorId: 'ins-2' }, reservas });
   assert.equal(instr.alumnasAvisadas, 2);
-  assert.ok(lineasDeImpacto(instr).some(x => x.texto === '2 reservas confirmadas cambian de instructora.'));
+  assert.ok(lineasDeImpacto(instr).some(x => x.texto === '2 reservas confirmadas cambian de instructor.'));
 
   const aforo = calcular({ edicion: { aforoMaximo: 10 }, reservas });
   assert.equal(aforo.alumnasAvisadas, 0);
@@ -106,17 +106,17 @@ test('cambiar solo la instructora avisa; cambiar solo aforo o notas NO', () => {
   assert.equal(notas.alumnasAvisadas, 0);
 });
 
-test('varios cambios a la vez se enumeran: «hora y sala», «hora, sala e instructora»', () => {
+test('varios cambios a la vez se enumeran: «hora y sala», «hora, sala e instructor»', () => {
   const reservas = [res('a0', 's0', 'ana')];
   const dos = lineasDeImpacto(calcular({ edicion: { horaInicio: '13:00', horaFin: '14:00', salaId: 'sala-2' }, reservas }));
   assert.ok(dos.some(x => x.texto === '1 reserva confirmada cambia de hora y sala.'));
   const tres = lineasDeImpacto(calcular({ edicion: { horaInicio: '13:00', horaFin: '14:00', salaId: 'sala-2', instructorId: 'ins-2' }, reservas }));
-  assert.ok(tres.some(x => x.texto === '1 reserva confirmada cambia de hora, sala e instructora.'));
+  assert.ok(tres.some(x => x.texto === '1 reserva confirmada cambia de hora, sala e instructor.'));
 });
 
 test('con avisos y nadie apuntada, lo dice en vez de callar', () => {
   const i = calcular({ edicion: { horaInicio: '13:00', horaFin: '14:00' } });
-  assert.deepEqual(lineasDeImpacto(i), [{ tono: 'calma', texto: 'Ningún cliente está apuntada a estas clases: no se avisa a nadie.' }]);
+  assert.deepEqual(lineasDeImpacto(i), [{ tono: 'calma', texto: 'Ningún cliente está apuntado a estas clases: no se avisa a nadie.' }]);
 });
 
 test('plazas fijas: cuenta clientes (no plazas), y dice que se mueven solo si cambia hora o sala', () => {
@@ -222,6 +222,6 @@ test('el formato en que la BASE devuelve el inicio (+00:00) NO cuenta como cambi
 test('cambiosPorClase da, por clase, el nuevo inicio y qué cambia', () => {
   const [a, b] = cambiosPorClase([clase(0), clase(1, { instructorId: 'ins-2' })], { ...igual, horaInicio: '13:00', horaFin: '14:00', instructorId: 'ins-2' });
   assert.deepEqual([a.hora, a.sala, a.instructora, a.avisa], [true, false, true, true]);
-  assert.deepEqual([b.hora, b.sala, b.instructora, b.avisa], [true, false, false, true], 'la 2.ª ya tenía a la instructora nueva (una sustitución)');
+  assert.deepEqual([b.hora, b.sala, b.instructora, b.avisa], [true, false, false, true], 'la 2.ª ya tenía al instructor nuevo (una sustitución)');
   assert.equal(a.nuevoInicio, '2026-09-01T11:00:00.000Z', '13:00 Madrid en septiembre = 11:00 UTC');
 });

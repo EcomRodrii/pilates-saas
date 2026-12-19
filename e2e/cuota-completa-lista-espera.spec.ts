@@ -42,7 +42,7 @@ test.describe('Tienda · cuota completa', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('con avisos activos: ofrece «Avisarme», apunta sin mandar la socia y no promete plaza ni cobro', async ({ page }) => {
+  test('con avisos activos: ofrece «Avisarme», apunta sin mandar el cliente y no promete plaza ni cobro', async ({ page }) => {
     const altas = await montar(page, { espera: true });
     await intentarContratar(page);
     await expect(page.getByText('Esta cuota está completa de momento.')).toBeVisible();

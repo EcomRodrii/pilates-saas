@@ -56,7 +56,7 @@ test('bono sin caducidad usa el supuesto de semanas', () => {
   assert.equal(r.plazas, 6); // 8 / 8 semanas × 6 semanas
 });
 
-test('puntual no genera demanda recurrente, aunque la socia tenga historial', () => {
+test('puntual no genera demanda recurrente, aunque el cliente tenga historial', () => {
   assert.deepEqual(demanda(sus({}), plan({ tipo: 'PUNTUAL', sesiones: 1 }), asistidas(24, 2)), { plazas: 0, origen: 'ESTIMADA_POR_PLAN', motivo: 'PUNTUAL' });
 });
 
@@ -87,7 +87,7 @@ test('demanda y capacidad en la misma ventana; suscripciones no activas no cuent
   assert.equal(r.riesgo, 'VERDE');
 });
 
-test('una socia con dos cuotas y historial cuenta una vez, no dos', () => {
+test('un cliente con dos cuotas y historial cuenta una vez, no dos', () => {
   const r = analizarCapacidad(entrada({
     sesiones: [sesion(1)],
     planes: [plan({ id: 'm', limiteSemanal: null }), plan({ id: 'b', tipo: 'BONO', sesiones: 10 })],

@@ -36,13 +36,13 @@ const PLAZO = `${PLAZO_CONSERVACION_ANIOS} años`;
  */
 export const AVISO_PARA_LA_PERSONA =
   'Cuando trabajes con el dinero del estudio en el panel (recibos, cuotas, planes, reembolsos, ingresos), '
-  + 'Tentare anota quién lo hizo, cuándo y qué valor había antes. Solo lo ve la propietaria y se guarda '
+  + 'Tentare anota quién lo hizo, cuándo y qué valor había antes. Solo lo ve el propietario y se guarda '
   + `${PLAZO}; después se borra solo.`;
 
 /** Lo que se le dice A LA PROPIETARIA al dar de alta a alguien (el aviso es del estudio, no de Tentare). */
 export const AVISO_AL_DAR_DE_ALTA =
   'Lo que esta persona haga con el dinero en el panel (recibos, cuotas, planes, reembolsos, ingresos) quedará '
-  + `anotado: quién, cuándo y qué valor había antes. Solo lo ve la propietaria y se guarda ${PLAZO}. `
+  + `anotado: quién, cuándo y qué valor había antes. Solo lo ve el propietario y se guarda ${PLAZO}. `
   + 'El correo de invitación se lo cuenta; si no se lo envías, díselo tú.';
 
 /** La nota fija de la pantalla de Equipo, para la propietaria. */

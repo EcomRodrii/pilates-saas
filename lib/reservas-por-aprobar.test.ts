@@ -77,7 +77,7 @@ test('409: ya no estaba pendiente — la fila se va y nunca afirma «aprobada»'
 });
 
 test('400: sigue pendiente, la fila se queda con el motivo del servidor (y nunca uno técnico)', () => {
-  const limite = 'La socia ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.';
+  const limite = 'El cliente ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.';
   assert.deepEqual(resultadoDecisionReserva(true, { status: 400, body: { error: limite } }), { quitar: false, mensaje: limite });
   assert.deepEqual(resultadoDecisionReserva(true, { status: 400, body: { error: 'duplicate key value violates unique constraint' } }),
     { quitar: false, mensaje: SIN_GUARDAR });

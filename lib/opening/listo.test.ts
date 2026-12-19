@@ -29,12 +29,12 @@ test('un estudio con todo en orden no tiene nada pendiente', () => {
   assert.deepEqual(bloqueantesPendientes(cs), []);
 });
 
-test('clases: canceladas o sin instructora no cuentan como reservables', () => {
+test('clases: canceladas o sin instructor no cuentan como reservables', () => {
   assert.equal(estado(listo({ sesiones: [] }), 'clases'), 'FALTA');
   assert.equal(estado(listo({ sesiones: [{ ...clase, cancelada: true }] }), 'clases'), 'FALTA');
   const c = evaluarListo(listo({ sesiones: [{ ...clase, instructorId: null }] }), now, todo).find(x => x.id === 'clases')!;
   assert.equal(c.estado, 'FALTA');
-  assert.match(c.detalle, /1 clase sin instructora/);
+  assert.match(c.detalle, /1 clase sin instructor/);
 });
 
 test('venta: un plan que no cubre las clases no vale si se exige plan; sin exigirlo, no bloquea', () => {

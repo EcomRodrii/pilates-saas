@@ -22,7 +22,7 @@ test('lo tecleado sobrevive a un guardado de OTRO campo', () => {
   assert.deepEqual(camposEditados(r, servidor), ['nif']);
 });
 
-test('si el servidor cambia un campo que la propietaria SÍ tocó, gana lo tecleado', () => {
+test('si el servidor cambia un campo que el propietario SÍ tocó, gana lo tecleado', () => {
   const form: Form = { ...base, razonSocial: 'Lo mío' };
   const servidor: Form = { ...base, razonSocial: 'Lo de otra pestaña' };
   assert.equal(sincronizarFormulario(form, base, servidor).razonSocial, 'Lo mío');

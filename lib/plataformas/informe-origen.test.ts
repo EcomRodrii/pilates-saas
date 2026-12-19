@@ -20,7 +20,7 @@ const RESERVAS: ReservaInforme[] = [
 const DESDE = new Date('2026-10-01T00:00:00Z');
 const HASTA = new Date('2026-10-31T23:59:59Z');
 
-test('cuenta por plataforma solo lo del periodo, sin las socias ni las clases canceladas', () => {
+test('cuenta por plataforma solo lo del periodo, sin los clientes ni las clases canceladas', () => {
   assert.deepEqual(resumenPorPlataforma(RESERVAS, SESIONES, DESDE, HASTA), [
     { plataforma: 'CLASSPASS', vinieron: 1, noVinieron: 1, pendientes: 0, canceladas: 1 },
     { plataforma: 'URBAN_SPORTS_CLUB', vinieron: 1, noVinieron: 0, pendientes: 0, canceladas: 0 },

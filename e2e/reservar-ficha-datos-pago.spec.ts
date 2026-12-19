@@ -80,7 +80,7 @@ function fx(slug: string, conSocia: boolean) {
     aforoReservas,
     socia: conSocia ? {
       socio: {
-        id: SOCIO_ID, studioId: S, nombre: 'Socia Prueba', email: 'socia-f4@example.com', telefono: '+34 600 000 111',
+        id: SOCIO_ID, studioId: S, nombre: 'Cliente Prueba', email: 'socia-f4@example.com', telefono: '+34 600 000 111',
         aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null },
       },
       reservas: [], plazasFijas: [], recibos: [],
@@ -110,7 +110,7 @@ async function montar(page: Page, slug: string, tamano: Tamano, conSocia: boolea
         user: { id: 'auth-e2e', email: 'socia-f4@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
       }));
     });
-    await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Socia Prueba', email: 'socia-f4@example.com' })));
+    await page.route('**/api/public/session', (r) => r.fulfill(json({ socioId: SOCIO_ID, nombre: 'Cliente Prueba', email: 'socia-f4@example.com' })));
   } else {
     await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 404)));
   }

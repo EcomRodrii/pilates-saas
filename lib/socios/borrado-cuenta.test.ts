@@ -23,7 +23,7 @@ test('cubre los vínculos que exige la decisión de producto', () => {
   }
 });
 
-test('una otra ficha de socia, una instructora o una dueña conservan la cuenta', () => {
+test('una otra ficha de cliente, un instructor o una dueña conservan la cuenta', () => {
   for (const clave of ['otras_fichas_socia', 'instructora', 'duena_estudio', 'duena_cadena', 'perfil_network', 'admin_plataforma', 'network_vacantes', 'network_resenas']) {
     const r = decidirBorradoCuenta({ ...ceros(), [clave]: 1 });
     assert.deepEqual(r, { borrar: false, motivo: 'tiene_vinculos', vinculos: [clave] });

@@ -23,7 +23,7 @@ export function pestanasVisibles(conTentare: boolean): readonly PestanaAyuda[] {
 
 /** Las preguntas de ejemplo de Inicio (las mismas que enseña el chat al abrirse). */
 export const PREGUNTAS_DE_EJEMPLO: readonly string[] = [
-  '¿Cuántas alumnas activas tengo?',
+  '¿Cuántos clientes activos tengo?',
   '¿Qué clases hay mañana?',
   '¿Cuánto he facturado este mes?',
   '¿Qué debería revisar hoy?',

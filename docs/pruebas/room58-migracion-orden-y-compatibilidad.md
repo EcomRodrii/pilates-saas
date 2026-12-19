@@ -70,3 +70,68 @@ Preparado (solo lectura, `begin transaction read only` + `rollback`):
 - `scripts/room58/comprobacion-reservas-renovaciones.sql`: instantánea ANTES/DESPUÉS. Las líneas `INV|` (funciones de reserva y plazas fijas, triggers de `reservas`/`sesiones`) deben ser idénticas; los triggers previos de `suscripciones` siguen iguales (solo se añaden los nuevos); y las líneas `APAGADO|` (tarifas con preaviso/capacidad, bajas con fecha efectiva, cola) a 0.
 
 Ambos scripts se ejecutan en CI sobre la base desechable (workflow `prueba-migracion-room58.yml`, antes y después de aplicar `130000`). Contra producción **solo** con permiso expreso y una conexión de solo lectura.
+
+## 6. Comparación de definiciones: base desechable frente a producción (solo lectura)
+
+Estado: la migración de #3137 figura en producción como `20261218222503` (aplicada el 18-dic-2026 con el contenido de
+`20261218130000_mensualidades_espera_capacidad_preaviso.sql`). El nombre del fichero en el repo sigue siendo `130000`;
+no se renombra: la convención del repo es cruzar las migraciones aplicadas **por nombre** (`mensualidades_espera_capacidad_preaviso`), no por número; otras ya aplicadas (p. ej. `iban_estudio_cifrado_y_auditoria_bancaria`, `20261218142552` en producción y `20261218200000` en el repo) también difieren de su fichero.
+
+Qué se compara, sin datos de clientes (solo texto de definiciones y su md5):
+
+| Qué | Script (solo catálogo) | Esperado, leído en producción | Lo compara |
+|---|---|---|---|
+| 25 funciones de ROOM 58 (incl. `tarifa_altas_reservar` y `_base`), 7 triggers, columnas, CHECK, índices, políticas RLS, RLS/ACL de las 2 tablas nuevas | `scripts/room58/huella-objetos.sql` | `scripts/room58/huella-produccion-esperada.txt` | paso «Huella de definiciones B…» de `prueba-migracion-room58.yml` |
+| Funciones de reserva/plazas fijas y triggers de reservas, sesiones, suscripciones, planes y plazas de cuota | `scripts/room58/comprobacion-reservas-renovaciones.sql` (líneas `INV\|`/`TRG\|`) | `scripts/room58/inv-trg-produccion-esperado.txt` | paso «Reservas y renovaciones — B frente a…» |
+
+La base desechable (B) se construye con el orden de producción y el fichero exacto de `main` aplicado el último. Cualquier
+diferencia con lo leído en producción rompe el paso y deja `huella-diff.txt` / `inv-trg-diff.txt` en el artefacto
+`prueba-b-esquemas`.
+
+Límites, dichos sin rodeos:
+- Las huellas de producción son de una lectura puntual; si alguien cambia esas funciones después, el esperado queda viejo.
+- Lo que NO se puede comprobar solo con definiciones: que producción tuviera el mismo contenido de `reservar_plaza` etc.
+  **antes** de aplicar. Solo se puede decir que **ahora** coincide (o no) con una base construida desde las migraciones.
+- La instantánea «antes» de producción se tomó con una agregación de md5 que no quedó guardada como líneas; no es
+  comparable con la de «después». Se mantienen los recuentos (6 funciones, 33 triggers de reservas/sesiones,
+  20 triggers previos de suscripciones/planes/plazas): coinciden.
+
+Si el paso falla por una diferencia, la consulta de solo lectura que tendría que autorizar Marcos para dar la causa:
+
+```sql
+-- Solo catálogo; sin datos de clientes. Sustituir <nombre> por la función que difiera.
+select pg_get_functiondef(p.oid) from pg_proc p
+ where p.pronamespace = 'public'::regnamespace and p.proname = '<nombre>';
+```
+
+Y, para ver si el historial de aplicación coincide con el fichero (solo nombres/versiones, sin contenido de datos):
+
+```sql
+select version, name from supabase_migrations.schema_migrations where name = 'mensualidades_espera_capacidad_preaviso';
+```
+
+### Resultado de la primera comparación (PR #3149, SHA `9fb8af2f8`)
+
+- Objetos de ROOM 58 (73 huellas): **0 diferencias** entre la base desechable y producción.
+- Triggers de reservas, sesiones, suscripciones, planes y plazas, y `reservar_plaza`, `cuota_cubre_plaza_fija`,
+  `plan_cubre_tipo_clase`: idénticos.
+- **Deriva encontrada, no de ROOM 58**: `fin_periodo_de_cuota`, `materializar_plazas_fijas` y
+  `reservas_plaza_fija_sin_cuota` tienen en producción una definición distinta de la que construyen las migraciones del repo.
+  `130000` no las toca (la prueba A/B de antes/después las da idénticas), así que no se puede atribuir a esta migración.
+  Causa NO determinada: puede ser un cambio hecho fuera de migraciones, una migración aplicada con otro contenido o un
+  efecto de orden. Por eso el workflow las compara aparte (`deriva-conocida.txt`) sin bloquear, y guarda la definición de B
+  (`def-B-*.sql`).
+- Para cerrarla hace falta que Marcos autorice leer `pg_get_functiondef` de esas tres funciones en producción (catálogo,
+  sin datos de clientes) y compararlas con `def-B-*.sql`.
+
+### Deriva de las 3 funciones: causa acotada (lectura autorizada por Marcos, solo catálogo)
+
+Se leyó `pg_get_functiondef` de `fin_periodo_de_cuota`, `materializar_plazas_fijas` y `reservas_plaza_fija_sin_cuota` en
+producción y se comparó con la base desechable (definiciones impresas en el log de la prueba B de `593bb0a8b`).
+Resultado: **idénticas una vez quitados los comentarios `--` y los espacios**; producción no conserva los comentarios que sí
+trae el fichero del repo (y `reservas_plaza_fija_sin_cuota` tiene un salto de línea distinto). Es decir, la deriva es de
+texto, no de comportamiento.
+
+No determinado: por qué producción perdió los comentarios (por ejemplo, aplicada con el SQL sin ellos). No afecta a ROOM 58.
+El paso del workflow sigue comparando esas tres aparte, sin bloquear, porque la comparación exacta seguirá mostrando la
+diferencia de texto.

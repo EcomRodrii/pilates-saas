@@ -17,7 +17,7 @@ test('verificar: token manipulado (firma no coincide) → null', () => {
   assert.equal(verificarBajaMarketing(manipulado), null);
 });
 
-test('verificar: token de otra socia no cuela para esta (no hay confusión de ids)', () => {
+test('verificar: token de otro cliente no cuela para esta (no hay confusión de ids)', () => {
   const tokenOtra = firmarBajaMarketing('e1', 'otra-socia');
   const r = verificarBajaMarketing(tokenOtra);
   assert.notEqual(r?.socioId, 's1');

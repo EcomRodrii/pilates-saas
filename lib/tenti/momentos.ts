@@ -304,7 +304,7 @@ function encontrado(resumen: { problemas: number }, clases: readonly ClaseParaFr
   const conHueco = clases.filter(c => !c.finalizada && c.estado !== 'CANCELADA' && c.huecos > 0).length;
   const partes: string[] = [];
   if (conHueco > 0) partes.push(`${conHueco} clase${conHueco === 1 ? '' : 's'} con hueco que puedes llenar`);
-  if (sinInstructora > 0) partes.push(`${sinInstructora} clase${sinInstructora === 1 ? '' : 's'} sin instructora`);
+  if (sinInstructora > 0) partes.push(`${sinInstructora} clase${sinInstructora === 1 ? '' : 's'} sin instructor`);
   const otros = resumen.problemas - sinInstructora;
   if (otros > 0) partes.push(`${otros} clase${otros === 1 ? '' : 's'} con algo que resolver`);
   if (partes.length === 0) return { texto: null, soloHuecos: false };

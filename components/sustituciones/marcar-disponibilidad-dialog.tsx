@@ -69,7 +69,7 @@ export function MarcarDisponibilidadDialog({
     return () => { vivo = false; };
   }, [abierto, id]);
 
-  const nombre = instructoras.find((i) => i.id === id)?.nombre ?? 'la instructora';
+  const nombre = instructoras.find((i) => i.id === id)?.nombre ?? 'el instructor';
 
   // «Rellenar con sus clases» (evaluación del 13-sep): las franjas en las que
   // ya da clase, con las clases que el panel tiene cargadas. Es un punto de
@@ -125,7 +125,7 @@ export function MarcarDisponibilidadDialog({
 
         {instructoras.length > 1 && (
           <label className="mt-1 block text-[12px] font-semibold text-muted-foreground">
-            Instructora
+            Instructor
             <select
               value={id ?? ''}
               onChange={(e) => setId(e.target.value)}

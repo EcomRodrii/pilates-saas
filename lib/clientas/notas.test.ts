@@ -7,7 +7,7 @@ const ANA = 'uid-ana';
 const CLOE = 'uid-cloe';
 const de = (autorUid: string | null, visibilidad: 'EQUIPO' | 'PRIVADA') => ({ autorUid, visibilidad });
 
-test('quién ve cada nota: la de equipo, todo el mostrador; la privada, su autora y la propietaria; la instructora, ninguna', () => {
+test('quién ve cada nota: la de equipo, todo el mostrador; la privada, su autora y el propietario; el instructor, ninguna', () => {
   const equipo = de(ANA, 'EQUIPO');
   const privadaDeAna = de(ANA, 'PRIVADA');
   const antigua = de(null, 'PRIVADA');
@@ -21,7 +21,7 @@ test('quién ve cada nota: la de equipo, todo el mostrador; la privada, su autor
   assert.equal(notaVisiblePara(antigua, 'PROPIETARIO', CLOE), true);
 });
 
-test('editar es de la autora (las antiguas, de la propietaria); borrar, de la autora o la propietaria', () => {
+test('editar es de la autora (las antiguas, del propietario); borrar, de la autora o el propietario', () => {
   assert.equal(puedeEditarNota(de(ANA, 'EQUIPO'), 'RECEPCION', ANA), true);
   assert.equal(puedeEditarNota(de(ANA, 'EQUIPO'), 'PROPIETARIO', CLOE), false);
   assert.equal(puedeEditarNota(de(null, 'PRIVADA'), 'PROPIETARIO', CLOE), true);
@@ -38,15 +38,15 @@ test('el nombre de quien la escribió: «Tú», nombre y rol, o nada si no se sa
     { authUserId: 'uid-marta', nombre: 'Marta Ruiz', rol: 'MANAGER' as const },
   ] };
   assert.equal(nombreAutora(ANA, ctx), 'Tú');
-  assert.equal(nombreAutora(CLOE, ctx), 'Cloe · propietaria');
+  assert.equal(nombreAutora(CLOE, ctx), 'Cloe · propietario');
   assert.equal(nombreAutora('uid-marta', ctx), 'Marta · gerencia');
   assert.equal(nombreAutora(null, ctx), null);
   assert.equal(nombreAutora('uid-ida', ctx), 'Alguien que ya no está en el equipo');
-  assert.equal(nombreAutora(CLOE, { ...ctx, equipo: [] }), 'La propietaria');
+  assert.equal(nombreAutora(CLOE, { ...ctx, equipo: [] }), 'El propietario');
 });
 
-test('«privada» dice la verdad: la propietaria también la lee', () => {
-  assert.equal(textoVisibilidad('PRIVADA', 'RECEPCION'), 'Solo tú y la propietaria');
+test('«privada» dice la verdad: el propietario también la lee', () => {
+  assert.equal(textoVisibilidad('PRIVADA', 'RECEPCION'), 'Solo tú y el propietario');
   assert.equal(textoVisibilidad('EQUIPO', 'RECEPCION'), 'Todo el equipo');
 });
 

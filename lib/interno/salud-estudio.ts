@@ -62,7 +62,7 @@ export function evaluarSalud(s: SenalesEstudio, ahora: Date = new Date()): Salud
   if (s.clasesProximas7d === 0) avisos.push('Sin clases en los próximos 7 días');
   if (s.reservas7d === 0) avisos.push('Ninguna reserva en los últimos 7 días');
   if (s.cobrosFallidos30d !== null && s.cobrosFallidos30d > 0) {
-    avisos.push(`${s.cobrosFallidos30d} ${s.cobrosFallidos30d === 1 ? 'cobro fallido' : 'cobros fallidos'} a sus alumnas (30 días)`);
+    avisos.push(`${s.cobrosFallidos30d} ${s.cobrosFallidos30d === 1 ? 'cobro fallido' : 'cobros fallidos'} a sus clientes (30 días)`);
   }
 
   if (s.reservas7d === null || s.clasesProximas7d === null || s.cobrosFallidos30d === null) {

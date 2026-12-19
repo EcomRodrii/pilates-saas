@@ -9,7 +9,7 @@ import { EVENTOS, REGLAS, plantillaDe, render } from './catalog.ts';
 
 const RAIZ = join(import.meta.dirname, '..', '..');
 
-test('baja.revisada va solo por PUSH y a la instructora del evento', () => {
+test('baja.revisada va solo por PUSH y al instructor del evento', () => {
   const r = REGLAS[EVENTOS.BAJA_REVISADA];
   assert.deepEqual(r.canales, ['PUSH']);
   assert.equal(r.audiencia, 'instructora-del-evento');

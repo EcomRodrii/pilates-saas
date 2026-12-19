@@ -156,7 +156,7 @@ export function certificadoJsx({
           Este reconocimiento acredita la integración del estudio en el ecosistema digital de Tentare.
         </div>
         <div style={{ display: 'flex', marginTop: 30, fontSize: 20, fontWeight: 600, color: GRIS, letterSpacing: 4, textAlign: 'center' }}>
-          RESERVAS · ALUMNAS · PAGOS · AGENDA · ASISTENCIA · OPERACIONES
+          RESERVAS · CLIENTES · PAGOS · AGENDA · ASISTENCIA · OPERACIONES
         </div>
         {esFounding && (
           <div style={{ display: 'flex', marginTop: 16, fontSize: 18, fontWeight: 600, color: DISCO, textAlign: 'center' }}>

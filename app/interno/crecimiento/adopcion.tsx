@@ -13,7 +13,7 @@ const ETIQUETA_MADUREZ: Record<string, string> = {
   activado: 'Activado', operativo: 'Operativo', avanzado: 'Avanzado',
 };
 const ETIQUETA_BLOQUEO: Record<string, string> = {
-  sin_bases: 'Sin sala, instructora o tipo de clase', sin_primera_clase: 'Sin primera clase', sin_tarifas: 'Paquete sin terminar',
+  sin_bases: 'Sin sala, instructor o tipo de clase', sin_primera_clase: 'Sin primera clase', sin_tarifas: 'Paquete sin terminar',
   app_sin_publicar: 'App sin compartir', sin_reservas: 'Sin primera reserva',
 };
 const p = (n: number | null) => (n === null ? '—' : `${n} %`);
