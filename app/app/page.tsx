@@ -24,10 +24,11 @@ import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { Bienvenida } from '@/components/app-entrada/Bienvenida';
 import { capaGlobalActiva, CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
 import { AccesoNuevo } from '@/components/app-entrada/AccesoNuevo';
-import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
+import { esAppNativa } from '@/lib/nativo/puente';
+import { consultarAppDeEstudio, type ConsultaApp } from '@/lib/app-nativa/consulta-app';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
-  entradaEnCadena, esAppDeEstudio, sedesDeLaApp, tipoDeApp, type AppDeEstudio, type SedeDeLaApp,
+  entradaEnCadena, sedesDeLaApp, type AppDeEstudio, type SedeDeLaApp,
 } from '@/lib/app-nativa/app-estudio';
 import {
   CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, entradaDirecta, rutaDeEntrada, type EstudioDeLaCuenta,
@@ -71,27 +72,6 @@ const guardarUltimo = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIM
 const SLUG = /^[a-z0-9-]{1,80}$/;
 const emailValido = (e: string) => /.+@.+\..+/.test(e.trim());
 
-/**
- * ¿Es esta la app de un estudio? `null` = no (la web o la app «Tentare»); `'error'` = no
- * hemos podido comprobarlo; `'no-disponible'` = es la app de un estudio pero no está activa
- * (desactivada desde /interno). En los dos últimos NO se cae al selector de «Tentare»: una
- * app con el nombre de un estudio que enseña el logo de otro producto y un buscador con otros
- * estudios es peor que decir que no hay conexión o que no está disponible.
- */
-type ConsultaApp = AppDeEstudio | null | 'error' | 'no-disponible';
-async function consultarAppDeEstudio(): Promise<ConsultaApp> {
-  const bundle = await bundleIdDeLaApp();
-  if (tipoDeApp(bundle) !== 'estudio') return null;
-  try {
-    const res = await fetch(`/api/public/app/app-estudio?bundle=${encodeURIComponent(bundle as string)}`, { cache: 'no-store' });
-    if (res.status === 404) return 'no-disponible';
-    const datos = await res.json().catch(() => null);
-    return res.ok && esAppDeEstudio(datos) ? datos : 'error';
-  } catch {
-    return 'error';
-  }
-}
-
 const enlace = {
   border: 'none', background: 'none', fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', padding: '6px 0',
 } as const;
@@ -105,7 +85,9 @@ function Atras({ onClick, children }: { onClick: () => void; children: string })
 }
 
 // Un estudio en el que aún no está: con la app nueva entra a mirar (la ficha se crea al reservar).
-const alEstudioNuevo = (slug: string) => `/portal/${encodeURIComponent(slug)}${capaGlobalActiva() ? '' : '/acceso/registro'}`;
+// En la app «Tentare» va a su ficha, donde «Seguir» la da de alta. En la app de un estudio, a mirar su portal.
+const alEstudioNuevo = (slug: string, deEstudio: boolean) =>
+  capaGlobalActiva() ? `/${deEstudio ? 'portal' : 'app/buscar'}/${encodeURIComponent(slug)}` : `/portal/${encodeURIComponent(slug)}/acceso/registro`;
 
 export default function EntradaApp() {
   const r = useRouter();
@@ -192,7 +174,7 @@ export default function EntradaApp() {
         if (d.tipo === 'ir') { ir(suyas.get(d.slug)!); return; }
         if (d.tipo === 'alta') {
           guardarUltimo(d.slug);
-          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(d.slug));
+          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(d.slug, true));
           return;
         }
         setNombre(datos.nombre ?? null);
@@ -207,7 +189,7 @@ export default function EntradaApp() {
         const suyo = datos.estudios.find((e) => e.slug === estudio);
         // Aún no es suya: a darse de alta en él, con la cuenta que ya tiene.
         if (suyo) ir(suyo);
-        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(estudio));
+        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(estudio, app !== null));
         return;
       }
       if (conCapa) {
@@ -539,7 +521,7 @@ export default function EntradaApp() {
                     onClick={() => {
                       if (s.suya) { ir(s.suya); return; }
                       guardarUltimo(s.slug);
-                      if (montada.current) r.replace(alEstudioNuevo(s.slug));
+                      if (montada.current) r.replace(alEstudioNuevo(s.slug, true));
                     }}
                     style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: 12, textAlign: 'left', border: '1.5px solid var(--border)', borderRadius: 18, background: 'var(--card)', color: 'inherit' }}
                   >

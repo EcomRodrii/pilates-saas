@@ -15,6 +15,7 @@ import { imagenDeClase } from '@/lib/imagenes-por-defecto';
 import { monogramaDeEstudio } from '@/lib/monograma-estudio';
 import { textoSeguidores, type ClaseFicha, type FichaEstudio } from '@/lib/descubrir/modelo';
 import { useSeguir } from '@/lib/student/use-seguir';
+import { AvisoAlSeguir } from '@/components/app-global/AceptarYGuardar';
 import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 import { horaEstudio, TZ_ESTUDIO } from '@/lib/utils';
@@ -50,7 +51,7 @@ export default function FichaDeBuscar() {
   // Quien llega con un enlace directo no tiene a dónde «volver».
   const volver = () => (window.history.length > 1 ? r.back() : r.push('/app/buscar'));
   const ficha = datos && typeof datos === 'object' ? datos : null;
-  const seguir = useSeguir(slug, ficha?.estudio.seguidores);
+  const seguir = useSeguir(slug, ficha?.estudio.seguidores, { alta: true });
   const dias = new Map<string, ClaseFicha[]>();
   for (const c of ficha?.clases ?? []) dias.set(diaEnEstudio(c.inicio), [...(dias.get(diaEnEstudio(c.inicio)) ?? []), c]);
   const estado = datos === null ? 'cargando' : datos === 'error' ? 'error' : 'listo';
@@ -82,6 +83,7 @@ export default function FichaDeBuscar() {
               <Link href={`/app?estudio=${encodeURIComponent(slug)}`} className="gl-contorno">Ya voy a este estudio</Link>
               <BotonCompartirEstudio slug={slug} nombre={e.nombre} className="gl-contorno" />
             </div>
+            {seguir.estado === false && <AvisoAlSeguir estudio={{ slug, nombre: e.nombre }} />}
           </div>
 
           {!dia && (

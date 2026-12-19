@@ -450,7 +450,11 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
     texto: 'Abrimos un grupo de reformer los sábados por la mañana.', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp',
     fecha: enDias(-1), evento: null,
   };
-  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }));
+  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }), { datos_app: true, full_name: 'Lucía Prueba' });
+  // Seguir es además darse de alta: su catálogo (para las condiciones) y el alta, simulados.
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ studio: { id: 'studio-alba', nombre: 'Alba', politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' } })));
+  const altas: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', (r) => { altas.push(r.request().postDataJSON()); return r.fulfill(json({ ok: true })); });
   let falla = true;
   const escrituras: string[] = [];
   await page.route(/\/api\/app\/seguir/, (r) => {
@@ -470,6 +474,8 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
 
   await page.locator('[data-novedad] a').click();
   const seguir = page.getByRole('button', { name: 'Seguir' });
+  await expect(page.getByText('recibirá tu nombre, tu correo')).toBeVisible({ timeout: 60_000 });
+  expect(altas).toEqual([]);
   await seguir.click({ timeout: 60_000 });
   await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
   await expect(seguir).toHaveAttribute('aria-pressed', 'false');
@@ -479,6 +485,8 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await expect(page.getByText('128 seguidores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
+  expect(altas[0]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba' });
+  await expect(page.getByText('recibirá tu nombre, tu correo')).toBeHidden();
   await captura(page, 'ficha-siguiendo');
 });
 

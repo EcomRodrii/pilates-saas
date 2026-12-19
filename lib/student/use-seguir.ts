@@ -4,10 +4,12 @@
 import { useEffect, useState } from 'react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
+import { firmaDeLaCuenta, unirse } from '@/lib/student/unirse';
 
 interface Respuesta { slugs?: string[]; siguiendo?: boolean; seguidores?: number | null }
 
-export function useSeguir(slug: string, cifraInicial?: number | null) {
+/** `alta`: seguirlo es además darse de alta (ficha). Solo donde va escrito el aviso, antes del botón. */
+export function useSeguir(slug: string, cifraInicial?: number | null, { alta = false }: { alta?: boolean } = {}) {
   /** `null` = aún no se sabe (o no se pudo saber): sin botón. */
   const [estado, setEstado] = useState<'sin-sesion' | boolean | null>(null);
   const [cifra, setCifra] = useState<number | null>(null);
@@ -35,6 +37,13 @@ export function useSeguir(slug: string, cifraInicial?: number | null) {
     setEnviando(true);
     setFallo(false);
     try {
+      // Primero la ficha y después el seguir: si el alta falla, el botón sigue en «Seguir» y se puede reintentar.
+      if (alta && !estado) {
+        const firma = await firmaDeLaCuenta();
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Sale de la ficha: se quiere la carga completa.
+        if (!firma) { window.location.assign('/app/datos'); return; }
+        if (!(await unirse({ slug }, firma))) { setFallo(true); return; }
+      }
       const res = await fetch('/api/app/seguir', {
         method: estado ? 'DELETE' : 'PUT',
         headers: { 'Content-Type': 'application/json', ...await portalAuthHeader() },
