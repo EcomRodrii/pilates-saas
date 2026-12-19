@@ -60,7 +60,12 @@ export function validarTrazo(entrada: unknown): ResultadoTrazo {
   return { ok: true, trazo };
 }
 
-export interface FirmaPrevia { texto_hash: string; sesion_id: string | null }
+export interface FirmaPrevia {
+  texto_hash: string;
+  sesion_id: string | null;
+  /** Qué plantilla firmó. `null`/ausente = el texto único histórico del estudio (`studios.firma_acuerdos_*`). */
+  plantilla_id?: string | null;
+}
 
 export interface EntradaNecesitaFirma {
   activa: boolean;
@@ -80,4 +85,56 @@ export function necesitaFirma(e: EntradaNecesitaFirma): boolean {
   // «cada_vez» sin saber la clase no se puede comprobar: se pide (la puerta cierra, no abre).
   if (!e.sesionId) return true;
   return !delTexto.some((f) => f.sesion_id === e.sesionId);
+}
+
+// ───────────────────────────────────────────────────────────
+// Plantillas de acuerdos (fase 1, dic-2026). Un estudio puede tener VARIOS documentos: el texto único de
+// siempre («Acuerdos del estudio», `id: null`, para todas las clases) y plantillas extra, cada una con su
+// ámbito (todas las clases o tipos de clase concretos), obligatoria u opcional, y su modo.
+//
+//  · Solo las OBLIGATORIAS y ACTIVAS bloquean; una opcional nunca impide reservar.
+//  · Una firma vale para su plantilla y su versión exacta (hash): si el texto cambia, esa plantilla se vuelve
+//    a pedir y lo firmado con la versión anterior sigue guardado.
+//  · Ámbito de tipos concretos y clase desconocida (p. ej. comprar un bono, sin clase): NO aplica. Reservar
+//    siempre llega con clase; lo que no se puede saber no se bloquea por un documento de un servicio.
+// ───────────────────────────────────────────────────────────
+
+export interface PlantillaFirma {
+  /** `null` = el texto único histórico del estudio. */
+  id: string | null;
+  nombre: string;
+  texto: string;
+  hash: string;
+  modo: ModoFirma;
+  obligatoria: boolean;
+  /** `null` = todas las clases. */
+  tiposClase: string[] | null;
+}
+
+export const NOMBRE_ACUERDOS_ESTUDIO = 'Acuerdos del estudio';
+
+/** ¿Este documento se aplica a esta clase? */
+export function plantillaAplica(p: PlantillaFirma, tipoClaseId: string | null): boolean {
+  if (p.tiposClase === null) return true;
+  return tipoClaseId !== null && p.tiposClase.includes(tipoClaseId);
+}
+
+/** Las firmas que cuentan para ESTA plantilla (la histórica es la que no lleva plantilla). */
+function firmasDe(p: PlantillaFirma, firmas: FirmaPrevia[]): FirmaPrevia[] {
+  return firmas.filter((f) => (f.plantilla_id ?? null) === p.id);
+}
+
+/** Los documentos que la alumna tiene que firmar ahora, en orden, para reservar esta clase. */
+export function plantillasPendientes(e: {
+  plantillas: PlantillaFirma[]; firmas: FirmaPrevia[]; sesionId: string | null; tipoClaseId: string | null;
+}): PlantillaFirma[] {
+  return e.plantillas.filter((p) =>
+    p.obligatoria && plantillaAplica(p, e.tipoClaseId) && necesitaFirma({
+      activa: true, modo: p.modo, hash: p.hash, firmas: firmasDe(p, e.firmas), sesionId: e.sesionId,
+    }));
+}
+
+/** Para reservar varias clases con un gesto: ¿alguno de los documentos que aplican pide firma en cada reserva? */
+export function pideFirmaEnCadaReserva(plantillas: PlantillaFirma[], tipoClaseId: string | null): boolean {
+  return plantillas.some((p) => p.obligatoria && p.modo === 'cada_vez' && plantillaAplica(p, tipoClaseId));
 }

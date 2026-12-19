@@ -57,3 +57,61 @@ test('modos válidos', () => {
   assert.equal(esModoFirma('cada_vez'), true);
   assert.equal(esModoFirma('siempre'), false);
 });
+
+// ── Plantillas (fase 1) ──────────────────────────────────────────────────────
+import { plantillaAplica, plantillasPendientes, pideFirmaEnCadaReserva, type PlantillaFirma } from './firma-acuerdos.ts';
+
+const pl = (o: Partial<PlantillaFirma> = {}): PlantillaFirma => ({
+  id: null, nombre: 'Acuerdos del estudio', texto: 't', hash: 'h1', modo: 'una_vez', obligatoria: true, tiposClase: null, ...o,
+});
+const pend = (plantillas: PlantillaFirma[], firmas: Parameters<typeof plantillasPendientes>[0]['firmas'] = [], tipoClaseId: string | null = 'reformer', sesionId: string | null = 's1') =>
+  plantillasPendientes({ plantillas, firmas, sesionId, tipoClaseId });
+
+test('plantillas: el texto histórico (sin plantilla) se comporta como siempre', () => {
+  assert.equal(pend([pl()]).length, 1);
+  assert.equal(pend([pl()], [{ texto_hash: 'h1', sesion_id: null }]).length, 0);
+  assert.equal(pend([pl()], [{ texto_hash: 'h1', sesion_id: null, plantilla_id: null }]).length, 0);
+});
+
+test('plantillas: una firma de otra plantilla (aunque tenga el mismo hash) no vale', () => {
+  const reformer = pl({ id: 'p-ref', hash: 'h1', nombre: 'Condiciones de Reformer' });
+  assert.equal(pend([reformer], [{ texto_hash: 'h1', sesion_id: null, plantilla_id: null }]).length, 1);
+  assert.equal(pend([reformer], [{ texto_hash: 'h1', sesion_id: null, plantilla_id: 'p-ref' }]).length, 0);
+  assert.equal(pend([pl()], [{ texto_hash: 'h1', sesion_id: null, plantilla_id: 'p-ref' }]).length, 1);
+});
+
+test('plantillas: el ámbito por tipo de clase solo bloquea ese servicio', () => {
+  const reformer = pl({ id: 'p-ref', hash: 'hr', tiposClase: ['reformer'] });
+  assert.equal(pend([reformer], [], 'reformer').length, 1);
+  assert.equal(pend([reformer], [], 'mat').length, 0);
+  // Clase desconocida (p. ej. comprar un bono): un documento de un servicio no se aplica.
+  assert.equal(pend([reformer], [], null).length, 0);
+  assert.equal(plantillaAplica(pl(), null), true);
+});
+
+test('plantillas: la opcional nunca bloquea', () => {
+  assert.equal(pend([pl({ id: 'p-op', obligatoria: false })]).length, 0);
+});
+
+test('plantillas: si cambia el texto (otro hash) se vuelve a pedir esa plantilla y solo esa', () => {
+  const a = pl({ id: 'a', hash: 'a2' }), b = pl({ id: 'b', hash: 'b1' });
+  const firmas = [
+    { texto_hash: 'a1', sesion_id: null, plantilla_id: 'a' }, // versión anterior de A
+    { texto_hash: 'b1', sesion_id: null, plantilla_id: 'b' },
+  ];
+  assert.deepEqual(pend([a, b], firmas).map((p) => p.id), ['a']);
+});
+
+test('plantillas: «cada vez» pide por clase y «una vez» no; el orden se conserva', () => {
+  const cada = pl({ id: 'c', hash: 'hc', modo: 'cada_vez' }), una = pl({ id: 'u', hash: 'hu' });
+  const f = [{ texto_hash: 'hc', sesion_id: 's1', plantilla_id: 'c' }];
+  assert.deepEqual(pend([una, cada], f, 'x', 's1').map((p) => p.id), ['u']);
+  assert.deepEqual(pend([una, cada], f, 'x', 's2').map((p) => p.id), ['u', 'c']);
+});
+
+test('plantillas: la tanda se frena solo si un documento que aplica pide firma en cada reserva', () => {
+  const cada = pl({ id: 'c', modo: 'cada_vez', tiposClase: ['reformer'] });
+  assert.equal(pideFirmaEnCadaReserva([cada], 'reformer'), true);
+  assert.equal(pideFirmaEnCadaReserva([cada], 'mat'), false);
+  assert.equal(pideFirmaEnCadaReserva([pl({ obligatoria: false, modo: 'cada_vez' })], null), false);
+});

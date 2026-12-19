@@ -92,9 +92,17 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
     const v = validarTrazo(trazo);
     if (!v.ok) { setError(v.error); return; }
     setEnviando(true);
-    const r = await enviarFirma(estudio.id, sesionId, estado.hash, v.trazo);
+    const r = await enviarFirma(estudio.id, sesionId, estado.hash, v.trazo, estado.plantillaId ?? null);
+    if (r.ok) {
+      // Puede quedar otro documento obligatorio: se carga el siguiente; si no queda ninguno, el efecto de arriba cierra.
+      const siguiente = await getEstadoFirma(estudio.id, sesionId);
+      setEnviando(false);
+      if (!siguiente) { onCerrar(); return; }
+      setTrazo([]);
+      setEstado(siguiente);
+      return;
+    }
     setEnviando(false);
-    if (r.ok) { onCerrar(); return; }
     setError(r.error);
     // El estudio cambió el texto mientras firmaba: se recarga para que lea el nuevo.
     if (r.textoCambiado) { setTrazo([]); setEstado(await getEstadoFirma(estudio.id, sesionId)); }
@@ -106,9 +114,12 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
       <main className="page" style={{ paddingBottom: 'calc(var(--s-6) + var(--safe-bottom))' }}>
         <div className="px stack a-up" style={{ ['--gap' as string]: 'var(--s-4)', marginTop: 18, maxWidth: 520 }}>
           <div>
-            <h1 id="firma-titulo" className="t-h1">Acuerdos de {estudio.nombre}</h1>
+            <h1 id="firma-titulo" className="t-h1">
+              {estado?.plantillaId && estado.nombre ? estado.nombre : `Acuerdos de ${estudio.nombre}`}
+            </h1>
             <p className="t-body t-dim" style={{ marginTop: 8 }}>
               Lee y firma con el dedo para poder reservar.
+              {(estado?.pendientes ?? 0) > 1 ? ` Te faltan ${estado?.pendientes} documentos.` : ''}
               {estado?.modo === 'una_vez' ? ' Solo lo pedimos una vez.' : ''}
             </p>
           </div>
