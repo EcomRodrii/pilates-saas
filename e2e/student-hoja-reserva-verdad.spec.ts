@@ -205,7 +205,8 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
       await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinita */ } }));
       await page.screenshot({ path: `${process.env.CAPTURAS}/reserva-con-bono.png` });
     }
-    await reserva.getByRole('button', { name: 'Confirmar 10:00 con bono' }).click();
+    // Sin la hora escrita: la clase se pinta en el huso del dispositivo (en CI, UTC).
+    await reserva.getByRole('button', { name: /^Confirmar \d{2}:\d{2} con bono$/ }).click();
     await expect.poll(() => reservas.length, { timeout: 30_000 }).toBe(1);
     expect(opciones, 'con bono no se pregunta por formas de pagar').toBe(0);
   });
