@@ -13,14 +13,14 @@ const opcion = (o: Record<string, unknown> = {}) => ({
   validezDias: null, quedanTrasEsta: 0, ...o,
 });
 
-test('opciones: solo con 200, pagos online y opciones pagables (máximo 3, nunca por debajo de 0,50 €)', () => {
+test('opciones: solo con 200, pagos online y opciones pagables (todas, nunca por debajo de 0,50 €)', () => {
   const r = leerOpcionesClase(200, {
     pagosOnline: true, plaza: { ok: true },
     opciones: [opcion(), opcion({ planId: 'p-0', importe: 0.3 }), opcion({ planId: 'b5', tipo: 'bono', importe: 80 }),
       opcion({ planId: 'b10', importe: 150 }), opcion({ planId: 'b20', importe: 280 }), opcion({ planId: 'np', noPagable: true })],
   });
   assert.equal(r.tipo, 'opciones');
-  if (r.tipo === 'opciones') assert.deepEqual(r.opciones.map((o) => o.planId), ['p-suelta', 'b5', 'b10']);
+  if (r.tipo === 'opciones') assert.deepEqual(r.opciones.map((o) => o.planId), ['p-suelta', 'b5', 'b10', 'b20']);
 });
 
 test('opciones: el rechazo del servidor manda, con su texto y su puesto', () => {

@@ -14,10 +14,11 @@ const BONO_MAT = plan({ id: 'bono-mat', nombre: 'Bono Mat', precio: 50, sesiones
 const MENSUAL = plan({ id: 'mes', nombre: 'Mensual', tipo: 'MENSUAL', sesiones: null, precio: 89 });
 const PRUEBA = plan({ id: 'prueba', nombre: 'Prueba', tipo: 'PUNTUAL', sesiones: 1, precio: 5, esPrueba: true });
 
-test('la suelta al precio de su tarifa y los bonos que cubren la clase; ni cuotas ni la prueba', () => {
+test('la suelta al precio de su tarifa y los bonos y cuotas que cubren la clase; la prueba no', () => {
   const r = opcionesDeClase({ planes: [MENSUAL, BONO8, SUELTA, BONO_MAT, PRUEBA], tipoClaseId: 'tc-r' });
   assert.equal(r.precioEspecial, false);
-  assert.deepEqual(r.opciones.map((o) => o.planId), ['suelta', 'bono8']);
+  assert.deepEqual(r.opciones.map((o) => o.planId), ['suelta', 'bono8', 'mes']);
+  assert.deepEqual(r.opciones[2], { tipo: 'cuota', planId: 'mes', nombre: 'Mensual', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 });
   const [s, b] = r.opciones;
   assert.deepEqual(s, { tipo: 'suelta', planId: 'suelta', nombre: 'Clase suelta', importe: 15, sesiones: 1, precioPorClase: 15, validezDias: null, quedanTrasEsta: 0 });
   // 96/8 = 12 €/clase frente a 15 €: un 20 % exacto.

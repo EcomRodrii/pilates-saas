@@ -65,7 +65,8 @@ type Fase =
   | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; opciones?: OpcionDeClase[] };
 
 const nombreOpcion = (o: OpcionDeClase) => (o.tipo === 'suelta' ? 'Solo esta clase' : o.tipo === 'prueba' ? 'Tu primera clase' : o.nombre);
-const precioOpcion = (o: OpcionDeClase) => (o.gratis ? 'Gratis' : euros(o.importe));
+const cadaCuanto = (meses?: number) => ((meses ?? 1) > 1 ? `cada ${meses} meses` : 'cada mes');
+const precioOpcion = (o: OpcionDeClase) => (o.gratis ? 'Gratis' : o.tipo === 'cuota' && (o.meses ?? 1) === 1 ? `${euros(o.importe)}/mes` : euros(o.importe));
 /** Lo que se suma al elegir una opción: el plan, menos el código (si el servidor lo dio por bueno), más la matrícula. */
 const totalDe = (o: OpcionDeClase, descuento: number) => (o.gratis ? 0 : Math.max(0, o.importe - descuento) + (o.matricula ?? 0));
 
@@ -361,7 +362,9 @@ export function HojaPagarYReservar({
   const centimos = Math.round(totalVisto * 100);
   const conCobro = !!op && !op.gratis && !sinCobro;
   // Sin cobro (opción gratis o por debajo del mínimo) no hay cartera: queda el botón de siempre.
-  const enCartera = conCobro && centimos >= 50 && !!cartera && metodo === 'cartera';
+  // La cuota guarda la tarjeta para renovarse: el botón aparte no vale para eso (Apple Pay sigue en el formulario).
+  const esCuota = op?.tipo === 'cuota';
+  const enCartera = conCobro && centimos >= 50 && !!cartera && !esCuota && metodo === 'cartera';
   const puedeSeguir = !!op && !(textosLegales && !op.gratis && !acepta);
   const conOpciones = !!opciones && !(sinCobro && !opciones.some((o) => o.gratis));
 
@@ -430,7 +433,7 @@ export function HojaPagarYReservar({
       )}
       <div className="reserva__pie-fila">
         <span className="reserva__precio t-num">{op.gratis ? 'Gratis' : euros(totalVisto)}</span>
-        {conCobro && (
+        {conCobro && !esCuota && (
           <div className="reserva__cartera" data-oculta={enCartera ? undefined : ''}>
             <PagoExpres
               // Con otro importe, otro Elements: el de Apple Pay enseña el que ve en pantalla.
@@ -468,10 +471,14 @@ export function HojaPagarYReservar({
         {enPago && op ? (
           <section className="reserva__caja" data-testid="ficha-plan">
             <h3>{op.nombre}</h3>
-            <div className="reserva__plan-datos">
-              <span><b className="t-num">{op.sesiones || 1}</b><small className="t-dim">{(op.sesiones || 1) === 1 ? 'clase' : 'clases'}</small></span>
-              {op.validezDias ? <span><small className="t-dim">Caduca</small><small className="t-dim">después de {op.validezDias} días</small></span> : null}
-            </div>
+            {esCuota ? (
+              <p className="t-small t-dim reserva__detalle">{`Cuota: se renueva y se cobra ${cadaCuanto(op.meses)}.`}</p>
+            ) : (
+              <div className="reserva__plan-datos">
+                <span><b className="t-num">{op.sesiones || 1}</b><small className="t-dim">{(op.sesiones || 1) === 1 ? 'clase' : 'clases'}</small></span>
+                {op.validezDias ? <span><small className="t-dim">Caduca</small><small className="t-dim">después de {op.validezDias} días</small></span> : null}
+              </div>
+            )}
           </section>
         ) : <TarjetaClase clase={clase} />}
 
@@ -553,7 +560,8 @@ export function HojaPagarYReservar({
                   <section className="reserva__caja">
                     <h3 onClick={conDiagnostico ? () => setToques((n) => n + 1) : undefined}>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
                     {conDiagnostico && toques >= 5 && <DiagnosticoApplePay cuenta={stripeAccountId} clave={publishableKey} avisos={avisos} />}
-                    {cartera && (
+                    {esCuota && !enPago && <p className="t-small t-dim reserva__detalle">{`Cuota: se renueva y se cobra ${cadaCuanto(op!.meses)}.`}</p>}
+                    {cartera && !esCuota && (
                       <div className="reserva__metodos" role="group" aria-label="Método de pago">
                         {(['tarjeta', 'cartera'] as const).map((m) => (
                           <button key={m} type="button" aria-pressed={metodo === m} disabled={ocupada} onClick={() => { setMetodo(m); setFallo(null); }}>
@@ -570,7 +578,7 @@ export function HojaPagarYReservar({
                           publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
                           capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
                           guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
-                          puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera}
+                          puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera && !esCuota}
                         />
                       </div>
                     )}

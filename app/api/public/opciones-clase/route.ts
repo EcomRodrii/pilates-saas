@@ -15,6 +15,7 @@ import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { errorInterno } from '@/lib/errores-servidor';
 import { primeraVezConPlan } from '@/lib/billing/matricula-online';
+import { hoyEnEstudio } from '@/lib/utils';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -110,7 +111,16 @@ export async function POST(req: NextRequest) {
     // clase que quizá no llega a hacer.
     const paraLaEspera = !plaza.ok && plaza.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial
       ? opciones.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
-    const vendibles = plaza.ok ? (pagosOnline ? opciones : []) : paraLaEspera;
+    // Una cuota que ya tiene viva no se le ofrece: el cobro la rechazaría (`cuota-ya-activa`).
+    let cuotasVivas = new Set<string>();
+    if (opciones.some((o) => o.tipo === 'cuota')) {
+      const { data: vivas, error } = await admin.from('suscripciones').select('plan_id, fecha_fin')
+        .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['ACTIVA', 'PAUSADA']);
+      if (error) throw error;
+      const hoy = hoyEnEstudio();
+      cuotasVivas = new Set((vivas ?? []).filter((s) => !s.fecha_fin || (s.fecha_fin as string) >= hoy).map((s) => s.plan_id as string));
+    }
+    const vendibles = plaza.ok ? (pagosOnline ? opciones.filter((o) => !(o.tipo === 'cuota' && cuotasVivas.has(o.planId))) : []) : paraLaEspera;
 
     // La matrícula PREVISTA de cada plan, si es su primera vez con uno (la misma regla que el cobro, que la decide al
     // crearlo). Solo lectura: no reserva ninguna plaza de la promoción.

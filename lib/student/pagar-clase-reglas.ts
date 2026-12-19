@@ -57,7 +57,7 @@ export function leerOpcionesClase(status: number, cuerpo: unknown): LecturaOpcio
   if (c.pagoEnCurso && typeof c.pagoEnCurso.pi === 'string' && c.pagoEnCurso.pi) return { tipo: 'pago-en-curso', pi: c.pagoEnCurso.pi };
   // Llena con lista de espera y bonos que la cubren: comprar uno y apuntarse. Solo bonos, y solo si se cobra online.
   if (c.espera && c.pagosOnline === true) {
-    const bonos = validasDe(c.espera.opciones, true).filter((o) => o.tipo === 'bono').slice(0, 3);
+    const bonos = validasDe(c.espera.opciones, true).filter((o) => o.tipo === 'bono');
     if (bonos.length > 0) {
       return { tipo: 'espera', opciones: bonos, posicionEspera: typeof c.espera.posicionEspera === 'number' ? c.espera.posicionEspera : null };
     }
@@ -71,8 +71,8 @@ export function leerOpcionesClase(status: number, cuerpo: unknown): LecturaOpcio
   }
   if (c.precioEspecial === true) return { tipo: 'sin-pago-online', precioEspecial: true };
   const validas = validasDe(c.opciones, c.pagosOnline === true);
-  // La prueba (si la hay) primera, y después como mucho tres formas de venir.
-  const opciones = [...validas.filter((o) => o.tipo === 'prueba').slice(0, 1), ...validas.filter((o) => o.tipo !== 'prueba').slice(0, 3)];
+  // La prueba (si la hay) primera, y después TODAS las formas de venir: recortar la lista dejaba planes sin enseñar.
+  const opciones = [...validas.filter((o) => o.tipo === 'prueba').slice(0, 1), ...validas.filter((o) => o.tipo !== 'prueba')];
   if (opciones.length === 0) return { tipo: 'sin-pago-online', precioEspecial: false };
   return { tipo: 'opciones', opciones };
 }
