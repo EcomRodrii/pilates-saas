@@ -111,6 +111,8 @@ export interface Clase {
   penalizacionTardiaEur?: number | null;
   /** Hasta cuántas horas antes del inicio se cobraría (`horasDeCobroTardio`); `null` = nunca. */
   penalizacionTardiaHoras?: number | null;
+  /** Minutos para aceptar la plaza liberada de su lista de espera; 0/ausente = entra sola. */
+  plazoEsperaMin?: number;
   /**
    * Cuándo se abre la reserva de esta clase (ISO), con los días del tipo o del
    * estudio y la hora fija del estudio; `null`/ausente = sin límite. Es el

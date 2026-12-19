@@ -6,6 +6,7 @@ import {
   MAX_VALOR_METADATA, metadataCompraEmbebida, metadataEstableEmbebida, metadataVolatilEmbebida, parametrosClienteInvitada,
   parametrosPaymentIntentEmbebido, recortarMetadata, type DatosCompraEmbebida,
 } from './pago-embebido-parametros.ts';
+import { MAX_ORIGEN } from '../reservar/origen-llegada.ts';
 
 // Stripe devuelve el MISMO PaymentIntent a dos peticiones con la misma
 // Idempotency-Key solo si los parámetros son idénticos. Con clase concreta la
@@ -177,7 +178,8 @@ test('Modo A (Checkout hospedado): lo del formulario tampoco va al crear la sesi
 test('lo volátil nunca pasa de lo que Stripe admite por valor', () => {
   const largo = 'x'.repeat(MAX_VALOR_METADATA + 50);
   const m = metadataVolatilEmbebida(datos({ origenLead: largo, socioNombre: largo, codigoPostal: '28001' }));
-  assert.equal(m.origenLead.length, MAX_VALOR_METADATA);
+  // El origen se sanea antes (lib/reservar/origen-llegada.ts): nunca pasa de 40.
+  assert.equal(m.origenLead.length, MAX_ORIGEN);
   assert.equal(m.socioNombre.length, MAX_VALOR_METADATA);
   assert.equal(m.codigoPostal, '28001');
   assert.deepEqual(recortarMetadata({ a: largo }), { a: largo.slice(0, MAX_VALOR_METADATA) });

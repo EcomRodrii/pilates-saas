@@ -211,6 +211,8 @@ export interface FichaEstudio {
     foto: string | null;
     /** Cuántas cuentas lo siguen; `null` si no se ha podido contar. */
     seguidores?: number | null;
+    /** Paga Tentare: «Recomendado» y más datos para buscadores (lib/seo/recomendados-jsonld.ts). */
+    recomendado?: boolean;
   };
   clases: ClaseFicha[];
   /** Las que ofrece su página de reservas. */

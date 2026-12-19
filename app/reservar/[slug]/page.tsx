@@ -1,6 +1,9 @@
 'use client';
+import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
+import { origenDeVisita } from '@/lib/reservar/origen-sesion';
+import { origenDeLlegada } from '@/lib/reservar/origen-llegada';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { aFechaCal, eventoIcs, nombreIcs } from '@/lib/calendario-ics';
 import { esClavePublicable } from '@/lib/billing/modo-stripe';
@@ -628,9 +631,9 @@ export default function ReservarPage() {
   // la URL; el resto del embudo sí se cuenta aquí.
   const [visitaContada] = useState(() => visitaYaContada(searchParams));
   useEffect(() => {
-    fijarOrigenWidget(refCode);
+    fijarOrigenWidget(origenDeVisita(slug, searchParams));
     silenciarEventosWidget(esVistaPrevia);
-  }, [refCode, esVistaPrevia]);
+  }, [slug, searchParams, esVistaPrevia]);
   // Fase C del constructor: dónde está pegado y con qué versión, para «Visto en
   // … hace 2 h» en el panel (lib/reservar/pegado-widget.ts). Una sola vez y en
   // su propio efecto, no en el de arriba (que se repite si cambia `ref`): la URL
@@ -651,12 +654,12 @@ export default function ReservarPage() {
     if (widgetLoadedRef.current || !studio?.id) return;
     widgetLoadedRef.current = true;
     if (visitaContada) return;
-    trackEventoWidget(studio.id, 'widget_loaded', { origen: searchParams.get('ref') });
+    trackEventoWidget(studio.id, 'widget_loaded', { origen: origenDeVisita(slug, searchParams) });
     // Fase 8 (CRO): en Modo A "cargado" y "visto" son el mismo instante
     // (página completa, visible al pintar) — Modo B ya dispara los dos
     // juntos (main.tsx), aquí faltaba este.
-    trackEventoWidget(studio.id, 'widget_viewed', { origen: searchParams.get('ref') });
-  }, [studio?.id, searchParams, visitaContada]);
+    trackEventoWidget(studio.id, 'widget_viewed', { origen: origenDeVisita(slug, searchParams) });
+  }, [studio?.id, slug, searchParams, visitaContada]);
 
   const [filtroTipo, setFiltroTipo] = useState('');
   // Un tipo archivado sale mientras le queden clases por dar (se pueden seguir
@@ -1853,10 +1856,11 @@ export default function ReservarPage() {
       referidoPor: referidorDeAlta({ refValido: referidoValido, invitaUrl: invita, guardado: leerReferidor(slug), nuevoId: id }),
       marketing: marketingAceptado,
       mayorDeEdad: exigeMayorDeEdad && mayorDeEdadDecl,
-      // P1 auditoría Momence: valor CRUDO de `?ref=`, no `referidoValido` —
-      // uno es la cadena de atribución a guardar, el otro solo la lógica de
+      // P1 auditoría Momence: la etiqueta de la visita (`?ref=` o las UTM, ya
+      // normalizada y recordada tras el correo), no `referidoValido` — uno es
+      // la cadena de atribución a guardar, el otro solo la lógica de
       // recompensa entre socias.
-      origenLead: refCode ?? null,
+      origenLead: origenDeVisita(slug, searchParams),
     });
     // Dada de alta: lo guardado ya no hace falta, y no debe colarse en otra alta de esta pestaña.
     if (r.ok) olvidarReferidor(slug);
@@ -2071,7 +2075,7 @@ export default function ReservarPage() {
           // Antes se validaba y se TIRABA: la ficha que crea el webhook
           // quedaba sin teléfono aunque la persona lo acabara de escribir.
           socioTelefono: loginForm.telefono.trim(),
-          origenLead: searchParams.get('ref') ?? null,
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
@@ -2102,7 +2106,7 @@ export default function ReservarPage() {
         total: typeof data.total === 'number' && Number.isFinite(data.total) ? data.total : null,
         motivoCodigo: codigoDescuento.trim() && typeof data.motivoCodigo === 'string' ? data.motivoCodigo : null,
       });
-      trackEventoWidget(studio.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: null });
+      trackEventoWidget(studio.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
       setLoginStep('pago');
     } catch {
       setDatosError('Error de conexión. Inténtalo de nuevo.');
@@ -2142,7 +2146,7 @@ export default function ReservarPage() {
           socioEmail: loginForm.email.trim(),
           socioNombre: loginForm.nombre.trim(),
           socioTelefono: loginForm.telefono.trim(),
-          origenLead: searchParams.get('ref') ?? null,
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           spotId: selectedSpot || undefined,
@@ -2161,7 +2165,7 @@ export default function ReservarPage() {
       });
       const data = await res.json() as { url?: string; error?: string };
       if (data.url) {
-        trackEventoWidget(studio?.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: null });
+        trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: null });
         // Escapa del <iframe> del widget embebido, mismo criterio que
         // handleContratarPlan.
         (window.top ?? window).location.href = data.url;
@@ -2500,13 +2504,12 @@ export default function ReservarPage() {
           socioEmail: socia?.email ?? null,
           socioNombre: socia?.nombre ?? 'Socia',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
-          // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se lee
-          // `searchParams.get('ref')` directo, no la variable `refCode` de
-          // arriba: referenciarla aquí disparaba 3 falsos positivos del
-          // linter de React Compiler en funciones sin relación (hoisting de
-          // `openBooking`, `Date.now` en `handleSignContract`, mutación de
-          // `window.top`) — mismo valor, sin ese efecto colateral.
-          origenLead: searchParams.get('ref') ?? null,
+          // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
+          // `origenDeVisita` aquí mismo, no a la variable `refCode` de arriba:
+          // referenciarla disparaba 3 falsos positivos del linter de React
+          // Compiler en funciones sin relación (hoisting de `openBooking`,
+          // `Date.now` en `handleSignContract`, mutación de `window.top`).
+          origenLead: origenDeVisita(slug, searchParams),
           widgetSesion: sessionIdWidget(),
           codigoDescuento: codigoDescuento.trim() || undefined,
           // Pagos España: el checkout hospedado de Stripe ya sabe pintar su
@@ -2533,7 +2536,7 @@ export default function ReservarPage() {
         // efecto de siempre en /reservar/[slug] visitado directo).
         // Antes de navegar fuera: booking_completed se mide en Stripe (importe
         // real), esto solo marca que la visitante LLEGÓ a intentar pagar.
-        trackEventoWidget(studio?.id, 'checkout_started', { origen: searchParams.get('ref'), socioId: socia?.socioId ?? null });
+        trackEventoWidget(studio?.id, 'checkout_started', { origen: origenDeVisita(slug, searchParams), socioId: socia?.socioId ?? null });
         (window.top ?? window).location.href = data.url;
       } else {
         setStripeError(data.error ?? 'Error al procesar el pago');
@@ -4079,7 +4082,7 @@ export default function ReservarPage() {
               nombreEstudio={studio?.nombre ?? ''}
               emailEstudio={studio?.email || null}
               telefonoEstudio={studio?.telefono || null}
-              origen={refCode}
+              origen={origenDeLlegada(searchParams)}
               vistaPrevia={esVistaPrevia}
               onAbrirPrivacidad={() => setLegalDoc({ label: 'Política de privacidad', text: studioConfig.politicaPrivacidad })}
               // Solo cuando la portada no la enseña ya (su condición, negada):
@@ -4968,7 +4971,7 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — te apuntaremos en lista de espera
+                      Clase llena — lista de espera. {textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
                     </p>
                   )}
                   {(() => {

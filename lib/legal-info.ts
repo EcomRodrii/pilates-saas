@@ -35,7 +35,7 @@ export const LEGAL = {
   // Fecha de última revisión del contenido legal (no la de render).
   // ⚠️ Si cambia, cambia también `VERSION_TEXTOS_LEGALES` (abajo): es lo que se
   // guarda como aceptado en cada alta. Lo vigila lib/legal-info.test.ts.
-  actualizado: '6 de octubre de 2026',
+  actualizado: '19 de diciembre de 2026',
 
   // ── Identificación del titular (LSSI-CE art. 10) ────────────────────────────
   // Persona física (autónomo). Sin datos registrales (ver cabecera).
@@ -60,7 +60,7 @@ export const LEGAL = {
 // el texto legal es una decisión, y la versión aceptada tiene que cambiar con
 // ella, no por un retoque de redacción de la fecha. Si las dos dejan de decir el
 // mismo día, lib/legal-info.test.ts falla.
-export const VERSION_TEXTOS_LEGALES = '2026-10-06';
+export const VERSION_TEXTOS_LEGALES = '2026-12-19';
 
 // Encargados/subencargados del tratamiento realmente usados por el producto
 // (RGPD art. 28). Se listan en la Política de Privacidad. Mantener en sync con
