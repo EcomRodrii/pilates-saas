@@ -211,6 +211,13 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.reservas, 'la reserva la hace el servidor tras cobrar').toBe(0);
   });
 
+  test('Apple Pay que Stripe anuncia DESPUÉS de montarse: sale su pestaña', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS_TARDE: boolean }).__TENTARE_EXPRESS_TARDE = true; });
+    await montar(page);
+    await abrirPago(page);
+    await expect(page.getByRole('button', { name: 'Apple Pay', exact: true })).toBeVisible({ timeout: 30_000 });
+  });
+
   test('Apple Pay: si el servidor cobraría otro total, no se confirma nada y se enseña el suyo', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     await montar(page, {

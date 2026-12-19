@@ -109,6 +109,11 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
     }
   };
 
+  const ofrecer = (apple: boolean, google: boolean, otra = false) => {
+    setVisible(apple || google || otra);
+    onDisponible(apple ? 'Apple Pay' : google ? 'Google Pay' : null);
+  };
+
   return (
     <div className="pago-expres" data-testid="pago-expres" data-oculta={visible ? undefined : ''} aria-disabled={deshabilitado || undefined}>
       <ExpressCheckoutElement
@@ -118,10 +123,15 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
           paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
           layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
         }}
+        // Stripe marca como obsoleto lo que dice `ready`: la lista buena llega (y puede llegar DESPUÉS) en
+        // `availablepaymentmethodschange`. `ready` solo suma, nunca quita lo que ya se hubiera ofrecido.
         onReady={(e) => {
           const m = e.availablePaymentMethods;
-          setVisible(!!m && Object.values(m).some(Boolean));
-          onDisponible(m?.applePay ? 'Apple Pay' : m?.googlePay ? 'Google Pay' : null);
+          if (m && Object.values(m).some(Boolean)) ofrecer(!!m.applePay, !!m.googlePay, true);
+        }}
+        onAvailablePaymentMethodsChange={(e) => {
+          const m = e.paymentMethods;
+          ofrecer(!!m?.applePay?.available, !!m?.googlePay?.available);
         }}
         onClick={(e) => { if (deshabilitado) return; e.resolve(); }}
         onConfirm={(e) => void confirmar(e)}
