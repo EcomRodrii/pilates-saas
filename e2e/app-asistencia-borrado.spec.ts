@@ -25,6 +25,9 @@ test('Asistencia → «Borrar mi cuenta» de Cuenta, hasta la confirmación', as
   const envios = await preparar(page);
   // Las respuestas vienen abiertas, como en la referencia.
   await expect(page.getByText('¿Cómo borro mi cuenta de Tentare?')).toBeVisible({ timeout: 60_000 });
+  // «Versión de la aplicación», como la referencia; en la web no hay versión instalada que copiar.
+  await expect(page.getByTestId('version-app')).toContainText('Estás en la versión web: siempre es la más reciente.');
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/asistencia.png`, fullPage: true });
   await page.getByRole('link', { name: 'Ir a «Borrar mi cuenta»' }).click();
   await expect(page).toHaveURL(/\/app\/cuenta\/borrar$/, { timeout: 60_000 });
   await expect(page.getByLabel(/para confirmar/)).toBeInViewport({ timeout: 60_000 });
