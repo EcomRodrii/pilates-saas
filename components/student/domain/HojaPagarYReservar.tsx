@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { textoEsperaConBono } from '@/lib/student/texto-espera';
 import Link from 'next/link';
-import { Check, ChevronRight, CreditCard, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, CreditCard, X } from 'lucide-react';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Sello } from '@/components/student/ui/Sello';
@@ -440,7 +440,7 @@ export function HojaPagarYReservar({
             disabled={!puedeSeguir || expresEnCurso || (!op.gratis && !(tarjetaLista && tarjetaPuesta))}
             onClick={() => void (op.gratis ? reservarGratis(op, opciones!, espera) : pagarConTarjeta())}
           >
-            {estado.fase === 'preparando' ? 'Reservando…' : pagandoTarjeta ? 'Pagando…' : <>{textoPagar} <span aria-hidden>→</span></>}
+            {estado.fase === 'preparando' ? 'Reservando…' : pagandoTarjeta ? 'Pagando…' : <>{textoPagar} <ArrowRight size={18} aria-hidden /></>}
           </Button>
         )}
       </div>
