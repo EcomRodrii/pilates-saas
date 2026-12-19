@@ -390,9 +390,9 @@ test('«Enviarle el mensaje»: tras haber mensaje para ella, todo «ok: true» v
   assert.equal(exitos.length, 2, 'un «ok: true» nuevo tras haber mensaje: tiene que venir de un envío');
   for (const e of exitos) {
     const antes = trasBase.slice(0, e.index ?? 0);
-    const deWhatsapp = /^return \{ ok: true, detalle: `WhatsApp enviado/.test(e[0]) && /if \(rw\.ok\) $/.test(antes);
+    const deWhatsapp = /^return \{ ok: true, detalle: ['`]WhatsApp enviado/.test(e[0]) && /if \(rw\.ok\) $/.test(antes);
     const envio = antes.lastIndexOf('resend.emails.send(');
-    const deEmail = /^return \{ ok: true, detalle: `Mensaje enviado por email/.test(e[0])
+    const deEmail = /^return \{ ok: true, detalle: ['`]Mensaje enviado por email/.test(e[0])
       && envio >= 0 && /if \(error\) return \{ ok: false/.test(antes.slice(envio));
     assert.ok(deWhatsapp || deEmail, `«${e[0]}» no viene de un envío`);
   }

@@ -57,6 +57,7 @@ import {
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
 import { seleccionarAutonomas } from '@/lib/decision/autonomia';
+import { limpiarTexto } from '@/lib/sentry-scrub';
 import type { Recomendacion, EspecialistaId, TipoRecomendacion } from '@/lib/decision/tipos';
 import type { CandidataPriorizada } from '@/lib/decision/prioridad';
 
@@ -559,14 +560,14 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: error.message };
+  if (error) return { ok: false, detalle: limpiarTexto(error.message) };
   // El código va en el detalle para que quede visible en el feed "Actividad" del
   // Centro de Control: el propietario tiene que poder ver qué se prometió.
   return {
     ok: true,
     detalle: codigoDescuento
-      ? `Email enviado a ${socio.email} · código ${codigoDescuento}`
-      : `Email enviado a ${socio.email}`,
+      ? `Email enviado · código ${codigoDescuento}`
+      : 'Email enviado',
   };
 }
 
@@ -586,6 +587,10 @@ async function botonReservar(studioId: string, slug: string | null | undefined):
     : `${origen}${ruta}`;
   return { url, texto: 'Reservar clase' };
 }
+
+// El `detalle` que devuelven los ejecutores pasa por Inngest (EE. UU.) antes de guardarse
+// en la recomendación: no lleva el email ni el teléfono de la socia (la ficha ya dice a
+// quién iba) y los mensajes de error del proveedor van con correos y teléfonos enmascarados.
 
 /** El enlace de baja de las ofertas del estudio: el mismo de Automatizaciones y Campañas. */
 function enlaceBajaOfertas(studioId: string, socioId: string): string {
@@ -666,7 +671,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
   if (canales.whatsapp && whatsapp) {
     const cuerpo = baja ? `${mensaje.cuerpo}\n\nPara dejar de recibir ofertas de ${studio.nombre || 'tu estudio'}: ${baja}` : mensaje.cuerpo;
     const rw = await enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo);
-    if (rw.ok) return { ok: true, detalle: `WhatsApp enviado a ${socio.telefono}` };
+    if (rw.ok) return { ok: true, detalle: 'WhatsApp enviado' };
     // no-ok → sigue al respaldo por email, si lo hay
     if (!canales.email) return { ok: false, detalle: 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.' };
   }
@@ -686,8 +691,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: error.message };
-  return { ok: true, detalle: `Mensaje enviado por email a ${socio.email}` };
+  if (error) return { ok: false, detalle: limpiarTexto(error.message) };
+  return { ok: true, detalle: 'Mensaje enviado por email' };
 }
 
 /**
