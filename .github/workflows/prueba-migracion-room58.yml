@@ -115,6 +115,39 @@ jobs:
           grep '^APAGADO|' despues-inst.txt | tee apagado.txt
           ! grep -v '|0$' apagado.txt
 
+      - name: Huella de definiciones B frente a las verificadas en producción (solo catálogo)
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/huella-objetos.sql > huella-B.txt
+          wc -l huella-B.txt scripts/room58/huella-produccion-esperada.txt
+          # Producción se leyó el 18-dic-2026 (versión 20261218222503). Cualquier diferencia rompe el paso.
+          diff -u scripts/room58/huella-produccion-esperada.txt huella-B.txt | tee huella-diff.txt
+          test ! -s huella-diff.txt
+
+      - name: Reservas y renovaciones — B frente a las líneas INV/TRG leídas en producción (solo catálogo)
+        run: |
+          set -e
+          grep -E '^(INV|TRG)\|' despues-inst.txt | LC_ALL=C sort > inv-trg-B.txt
+          LC_ALL=C sort scripts/room58/inv-trg-produccion-esperado.txt > inv-trg-prod.txt
+          wc -l inv-trg-B.txt inv-trg-prod.txt
+          # Deriva ya vista en producción (leída el 18-dic-2026), distinta de lo que construyen las migraciones y NO tocada por
+          # 130000 (la prueba A/B y el paso de arriba prueban que antes/después son idénticas). Se compara aparte, sin ocultarla.
+          DERIVA='^INV\|funcion\|(fin_periodo_de_cuota|materializar_plazas_fijas|reservas_plaza_fija_sin_cuota)\('
+          grep -Ev "$DERIVA" inv-trg-prod.txt > prod-estricto.txt
+          grep -Ev "$DERIVA" inv-trg-B.txt > B-estricto.txt
+          diff -u prod-estricto.txt B-estricto.txt | tee inv-trg-diff.txt
+          test ! -s inv-trg-diff.txt
+          echo "== Deriva conocida (informativa, pendiente de causa): producción frente a B"
+          diff -u <(grep -E "$DERIVA" inv-trg-prod.txt) <(grep -E "$DERIVA" inv-trg-B.txt) | tee deriva-conocida.txt || true
+          for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
+            eval "$(supabase status -o env)"
+            psql "$DB_URL" -Atc "select pg_get_functiondef(p.oid) from pg_proc p where p.pronamespace='public'::regnamespace and p.proname='$f'" > "def-B-$f.sql"
+          done
+          for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
+            echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
+          done
+
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
 
@@ -168,4 +201,12 @@ jobs:
             ${{ runner.temp }}/esquema-A.sql
             ${{ runner.temp }}/esquema-B.sql
             ${{ runner.temp }}/diff-AB.txt
+            huella-B.txt
+            huella-diff.txt
+            inv-trg-B.txt
+            inv-trg-diff.txt
+            deriva-conocida.txt
+            def-B-*.sql
+            antes-inst.txt
+            despues-inst.txt
           if-no-files-found: ignore
