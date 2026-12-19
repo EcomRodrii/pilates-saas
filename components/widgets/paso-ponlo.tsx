@@ -5,7 +5,7 @@ import { AlertCircle, BookOpen, Check, Code2, Copy, Info, Loader2, Mail, Send } 
 import { cn, copiarAlPortapapeles } from '@/lib/utils';
 import { btnPrimary, btnSecondary, inputCls } from '@/components/configuracion/estilos';
 import { METODOS, type MetodoIntegracion } from '@/lib/widgets/catalogo';
-import { ETIQUETA_VALIDA, esCopiaCompleta, type ConfigConstructor, type Copiado } from '@/lib/widgets/config';
+import { esCopiaCompleta, etiquetaDeWidgetValida, type ConfigConstructor, type Copiado } from '@/lib/widgets/config';
 import { botonDeCodigoAnterior } from '@/lib/widgets/en-tu-web';
 import type { AvisoSoloHorario } from '@/lib/widgets/solo-horario';
 import {
@@ -436,7 +436,8 @@ function ParaQuienHaceLaWeb({ entrada, metodo, receta, falta, cambiar, onMetodo,
   const c = entrada.config;
   const porDefecto = `web-${w.id}`;
   const etiqueta = c.etiqueta ?? porDefecto;
-  const invalida = c.etiqueta !== null && c.etiqueta !== '' && !ETIQUETA_VALIDA.test(c.etiqueta);
+  const invalida = c.etiqueta !== null && c.etiqueta !== '' && !etiquetaDeWidgetValida(c.etiqueta);
+  const deCampana = invalida && /^camp-/i.test(c.etiqueta ?? '');
   const nativaNo = receta.desactivados.nativa;
   const conReact = plataformasDe(metodo).length > 0 && !botonPropio;
 
@@ -480,7 +481,7 @@ function ParaQuienHaceLaWeb({ entrada, metodo, receta, falta, cambiar, onMetodo,
               onChange={e => cambiar({ etiqueta: e.target.value === porDefecto ? null : e.target.value })}
               className={cn(inputCls, 'max-w-xs font-mono', invalida && 'border-destructive')}
             />
-            {invalida && <p role="alert" className="mt-1.5 text-[12px] text-destructive">Solo letras, números, «-» y «_». Mientras tanto no se usa.</p>}
+            {invalida && <p role="alert" className="mt-1.5 text-[12px] text-destructive">{deCampana ? 'Las etiquetas que empiezan por «camp-» son de tus Campañas. Usa otra; mientras tanto no se usa.' : 'Solo letras, números, «-» y «_». Mientras tanto no se usa.'}</p>}
           </Ajuste>
 
           {metodo === 'iframe' && (

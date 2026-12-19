@@ -5184,6 +5184,19 @@ export interface RowIbanRecifradoAuditoria {
   registrada_en: string;
 }
 
+export interface RowCampanasEnlace {
+  id: string;
+  studio_id: string;
+  nombre: string;
+  canal: string;
+  etiqueta: string;
+  inicio: string | null;
+  fin: string | null;
+  gasto: number | null;
+  creado_en: string;
+  actualizado_en: string;
+}
+
 export interface RowComprasPlanAbiertas {
   id: string;
   studio_id: string;
@@ -14358,6 +14371,32 @@ export type IbanRecifradoAuditoriaUpdate = {
   registrada_en?: string | null;
 }
 
+export type CampanasEnlaceInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  canal?: string | null;
+  etiqueta?: string | null;
+  inicio?: string | null | null;
+  fin?: string | null | null;
+  gasto?: number | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type CampanasEnlaceUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  canal?: string | null;
+  etiqueta?: string | null;
+  inicio?: string | null | null;
+  fin?: string | null | null;
+  gasto?: number | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
 export type ComprasPlanAbiertasInsert = {
   id?: string | null;
   studio_id?: string | null;
@@ -16020,6 +16059,11 @@ export type Database = {
         Row: RowIbanRecifradoAuditoria;
         Insert: IbanRecifradoAuditoriaInsert;
         Update: IbanRecifradoAuditoriaUpdate;
+      };
+      campanas_enlace: {
+        Row: RowCampanasEnlace;
+        Insert: CampanasEnlaceInsert;
+        Update: CampanasEnlaceUpdate;
       };
       compras_plan_abiertas: {
         Row: RowComprasPlanAbiertas;

@@ -19,7 +19,7 @@ import { TrendingUp } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
 import { puedeGestionarPortalHome, puedeVerFinanzas } from '@/lib/permisos-reglas';
-import { dbClientasNuevasPorOrigen, dbEmbudoWidget, dbEmbudoWidgetPorDia, dbEmbudoWidgetPorOrigen, type ClientasNuevasOrigen } from '@/lib/supabase-data';
+import { dbCampanasEnlace, dbClientasNuevasPorOrigen, dbEmbudoWidget, dbEmbudoWidgetPorDia, dbEmbudoWidgetPorOrigen, type ClientasNuevasOrigen } from '@/lib/supabase-data';
 import { embudoPorWidget, nombreDeEtiqueta, type EmbudoWidget } from '@/lib/widgets/embudo';
 import { formatEuro, inicioDeSemana } from '@/lib/utils';
 import { cardCls } from '@/components/configuracion/estilos';
@@ -64,6 +64,7 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
   const [porWidget, setPorWidget] = useState<EmbudoWidget[] | null>([]);
   // `null` = no se pudo leer (distinto de «ninguna alta en el periodo»).
   const [clientasNuevas, setClientasNuevas] = useState<ClientasNuevasOrigen[] | null>([]);
+  const [nombresCampanas, setNombresCampanas] = useState<ReadonlyMap<string, string>>(new Map());
 
   const desde = useMemo(() => isoFecha(inicioDePeriodo(period, new Date())), [period]);
   // Un enlace de «invita a una amiga» lleva `?ref=<id de la socia>`: ese origen
@@ -72,9 +73,12 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
 
   useEffect(() => {
     if (!puedeVer) return;
-    Promise.all([dbEmbudoWidget(desde), dbEmbudoWidgetPorDia(desde), dbEmbudoWidgetPorOrigen(desde), dbClientasNuevasPorOrigen(desde)]).then(([totales, porDia, porOrigen, nuevas]) => {
+    Promise.all([dbEmbudoWidget(desde), dbEmbudoWidgetPorDia(desde), dbEmbudoWidgetPorOrigen(desde), dbClientasNuevasPorOrigen(desde), dbCampanasEnlace()]).then(([totales, porDia, porOrigen, nuevas, campanas]) => {
+      // Una etiqueta `camp-…` se enseña con el nombre de su campaña (Crecimiento F2).
+      const nombres = new Map((campanas ?? []).map(c => [c.etiqueta, `Campaña «${c.nombre}»`]));
+      setNombresCampanas(nombres);
       setPorTipo(new Map(totales.map(t => [t.tipo, t.n])));
-      setPorWidget(porOrigen ? embudoPorWidget(porOrigen) : null);
+      setPorWidget(porOrigen ? embudoPorWidget(porOrigen).map(w => (w.etiqueta && nombres.has(w.etiqueta) ? { ...w, nombre: nombres.get(w.etiqueta)! } : w)) : null);
       setClientasNuevas(nuevas);
       const visitasPorDia = new Map(porDia.filter(r => r.tipo === 'widget_loaded').map(r => [r.dia, r.n]));
       const dias = Array.from(new Set(porDia.map(r => r.dia))).sort();
@@ -145,7 +149,7 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
 
       <TablaPorWidget filas={porWidget} enfoque={enfoque} />
 
-      <TablaClientasNuevas filas={clientasNuevas} verDinero={puedeVerFinanzas(rol)} idsDeSocias={idsDeSocias} />
+      <TablaClientasNuevas filas={clientasNuevas} verDinero={puedeVerFinanzas(rol)} idsDeSocias={idsDeSocias} nombresCampanas={nombresCampanas} />
 
       <div className={`${cardCls} divide-y divide-border`}>
         {filas.map(f => (
@@ -277,9 +281,11 @@ function TablaPorWidget({ filas, enfoque }: { filas: EmbudoWidget[] | null; enfo
 // aquí no se pinta un «0» que diría que nadie compró.
 const RECOMENDACION = 'recomendacion';
 
-function nombreDeOrigen(origen: string | null): string {
+function nombreDeOrigen(origen: string | null, nombresCampanas: ReadonlyMap<string, string>): string {
   if (origen === null) return 'Sin origen (mostrador, app o enlace sin etiqueta)';
   if (origen === RECOMENDACION) return 'Recomendación de una clienta';
+  const campana = nombresCampanas.get(origen);
+  if (campana) return campana;
   return nombreDeEtiqueta(origen).nombre;
 }
 
@@ -297,7 +303,7 @@ function agruparRecomendaciones(filas: ClientasNuevasOrigen[], idsDeSocias: Read
   return [...porClave.values()];
 }
 
-function TablaClientasNuevas({ filas, verDinero, idsDeSocias }: { filas: ClientasNuevasOrigen[] | null; verDinero: boolean; idsDeSocias: ReadonlySet<string> }) {
+function TablaClientasNuevas({ filas, verDinero, idsDeSocias, nombresCampanas }: { filas: ClientasNuevasOrigen[] | null; verDinero: boolean; idsDeSocias: ReadonlySet<string>; nombresCampanas: ReadonlyMap<string, string> }) {
   if (filas === null) {
     return (
       <div className={`${cardCls} p-5`}>
@@ -335,7 +341,7 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias }: { filas: Clienta
             <tbody className="divide-y divide-border">
               {ordenadas.map(f => (
                 <tr key={f.origen ?? '—'}>
-                  <th scope="row" className="px-5 py-2.5 text-left font-medium text-foreground [overflow-wrap:anywhere]">{nombreDeOrigen(f.origen)}</th>
+                  <th scope="row" className="px-5 py-2.5 text-left font-medium text-foreground [overflow-wrap:anywhere]">{nombreDeOrigen(f.origen, nombresCampanas)}</th>
                   <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{f.altas.toLocaleString('es-ES')}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{f.conReserva.toLocaleString('es-ES')}</td>
                   {conDinero && <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{(f.conCompra ?? 0).toLocaleString('es-ES')}</td>}
