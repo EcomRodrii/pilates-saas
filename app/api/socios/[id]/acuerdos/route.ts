@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 // «Acuerdos» de la ficha de la clienta (fase 3): qué documentos tiene firmados y cuáles le faltan. Solo lectura.
 // Mismo gate que el resto de la ficha (`puedeGestionarClientas`): recepción necesita saber qué le falta a quien
-// tiene delante. No devuelve el trazo, el texto ni la huella de IP: eso sigue solo en «Firmas recibidas» (propietaria).
+// tiene delante. Devuelve el texto de cada documento (es del estudio) para poder leerlo y firmarlo en recepción, pero no el trazo ni la huella de IP: eso sigue solo en «Firmas recibidas» (propietaria).
 export async function GET(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });

@@ -169,3 +169,30 @@ test('plantillas de acuerdos: una firma solo apunta a una plantilla de SU estudi
     await limpiarFixtures(admin, [a, b]);
   }
 });
+
+test('firmas de acuerdos: por defecto son de la app; las de recepción exigen quién las registró', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  try {
+    const socia = await crearSocia(admin, a.studioId);
+    const p = await admin.from('plantillas_acuerdos').insert({ studio_id: a.studioId, nombre: 'Normas', texto: 'Texto de prueba origen' }).select('id, hash').single();
+    assert.ok(!p.error && p.data, p.error?.message);
+    const trazo = [[[10, 500], [200, 300], [400, 600], [700, 350]]];
+    const base = { studio_id: a.studioId, socio_id: socia, texto_hash: p.data.hash, plantilla_id: p.data.id, trazo };
+
+    const app = await admin.from('firmas_acuerdos').insert(base).select('origen, registrada_por').single();
+    assert.ok(!app.error && app.data, app.error?.message);
+    assert.equal(app.data.origen, 'app');
+    assert.equal(app.data.registrada_por, null);
+
+    // Recepción sin quién la registró, o la app con alguien registrado, o un origen inventado: no.
+    assert.equal((await admin.from('firmas_acuerdos').insert({ ...base, origen: 'recepcion' })).error?.code, '23514');
+    assert.equal((await admin.from('firmas_acuerdos').insert({ ...base, origen: 'app', registrada_por: a.authUserId })).error?.code, '23514');
+    assert.equal((await admin.from('firmas_acuerdos').insert({ ...base, origen: 'otra', registrada_por: a.authUserId })).error?.code, '23514');
+
+    const rec = await admin.from('firmas_acuerdos').insert({ ...base, origen: 'recepcion', registrada_por: a.authUserId }).select('origen').single();
+    assert.ok(!rec.error && rec.data, rec.error?.message);
+    assert.equal(rec.data.origen, 'recepcion');
+  } finally {
+    await limpiarFixtures(admin, [a]);
+  }
+});

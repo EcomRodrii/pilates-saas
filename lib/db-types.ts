@@ -4933,6 +4933,10 @@ export interface RowFirmasAcuerdos {
   user_agent: string | null;
   // migr 20261219140000.
   plantilla_id: string | null;
+  // migr 20261219171500.
+  origen: string | null;
+  // migr 20261219171500.
+  registrada_por: string | null;
 }
 
 export interface RowPaymentsDevoluciones {
@@ -13857,6 +13861,8 @@ export type FirmasAcuerdosInsert = {
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
   plantilla_id?: string | null | null;
+  origen?: string | null | null;
+  registrada_por?: string | null | null;
 }
 
 export type FirmasAcuerdosUpdate = {
@@ -13870,6 +13876,8 @@ export type FirmasAcuerdosUpdate = {
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
   plantilla_id?: string | null | null;
+  origen?: string | null | null;
+  registrada_por?: string | null | null;
 }
 
 export type PaymentsDevolucionesInsert = {

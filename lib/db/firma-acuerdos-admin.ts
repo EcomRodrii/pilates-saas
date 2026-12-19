@@ -177,6 +177,9 @@ export interface AcuerdoDeSocia {
   tiposClaseIds: string[] | null;
   estado: EstadoDocumentoSocia;
   firmadoEn: string | null;
+  /** Para leerlo y firmarlo en recepción (el texto es del estudio, no un dato de la clienta). */
+  texto: string;
+  hash: string;
 }
 
 /**
@@ -197,6 +200,7 @@ export async function acuerdosDeSocia(admin: SupabaseClient, studioId: string, s
   const firmas = (r.data ?? []) as unknown as FirmaConstancia[];
   return docs.map((d) => ({
     plantillaId: d.id, nombre: d.nombre, obligatoria: d.obligatoria, modo: d.modo, tiposClaseIds: d.tiposClase,
+    texto: d.texto, hash: d.hash,
     ...estadoDocumentoSocia(d, firmas),
   }));
 }
@@ -248,6 +252,44 @@ export async function registrarFirmaAcuerdos(admin: SupabaseClient, req: Request
   });
   if (error) throw error;
   return { ok: true, estado: await leerEstadoFirma(admin, p.studioId, p.socioId, p.sesionId) };
+}
+
+/**
+ * Firma REGISTRADA en recepción: la clienta firma con el dedo en el dispositivo del estudio y una persona del
+ * equipo la anota. Solo documentos «una vez» (los de «cada reserva» se firman al reservar esa clase) y de
+ * cualquier ámbito (no hay clase). Queda `origen = 'recepcion'` y quién la registró. Sin las columnas de origen
+ * (código antes que migración) NO se guarda: una firma sin su origen sería una prueba distinta de la que se cree.
+ */
+export async function registrarFirmaEnRecepcion(admin: SupabaseClient, req: Request, p: {
+  studioId: string; socioId: string; plantillaId: string | null; trazo: unknown; hashVisto: unknown; actorUid: string;
+}): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const todas = await leerPlantillas(admin, p.studioId);
+  const doc = todas.find((x) => x.id === p.plantillaId);
+  if (!doc) return { ok: false, status: 409, error: 'Ese documento ya no está activo.' };
+  if (doc.modo !== 'una_vez') return { ok: false, status: 400, error: 'Este documento se firma al reservar cada clase.' };
+  if (p.hashVisto !== doc.hash) {
+    return { ok: false, status: 409, error: 'El texto ha cambiado mientras firmaba. Léelo de nuevo y firma otra vez.' };
+  }
+  const t = validarTrazo(p.trazo);
+  if (!t.ok) return { ok: false, status: 400, error: t.error };
+
+  // Ya tiene este texto firmado: no se duplica la prueba.
+  const previas = await leerFirmas(admin, p.studioId, p.socioId, null, [doc], true);
+  if (previas.some((f) => (f.plantilla_id ?? null) === doc.id && f.texto_hash === doc.hash)) {
+    return { ok: false, status: 409, error: 'Ya tiene este documento firmado.' };
+  }
+  const ev = evidenciaDePeticion(req);
+  const { error } = await admin.from('firmas_acuerdos').insert({
+    studio_id: p.studioId, socio_id: p.socioId, texto_hash: doc.hash,
+    ...(doc.id ? { plantilla_id: doc.id } : {}),
+    sesion_id: null, trazo: t.trazo, ip_hmac: ev.ipHmac, user_agent: ev.userAgent,
+    origen: 'recepcion', registrada_por: p.actorUid,
+  });
+  if (error) {
+    if (faltaLaMigracion(error)) return { ok: false, status: 503, error: 'La firma en recepción todavía no está disponible en tu estudio.' };
+    throw error;
+  }
+  return { ok: true };
 }
 
 /**
