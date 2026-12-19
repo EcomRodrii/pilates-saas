@@ -1,13 +1,15 @@
 // Códigos para cambiar el email o la contraseña (migr 20261219130000_codigos_cambio_cuenta): solo el
 // servidor los ve; los intentos se cuentan en la base de datos y un código se gasta una sola vez.
 // Contra Postgres de verdad (job `calidad-rls`).
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
 const sql = sqlLocal();
+// Sin cerrar la conexión el proceso no termina y el job se agota a los 15 min (pasó dos veces en #3154).
+after(async () => { await sql.end(); });
 const hash = (texto: string) => createHmac('sha256', 'prueba').update(texto).digest('hex');
 
 async function guardar(userId: string, proposito: 'contrasena' | 'email', h: string, minutos = 10) {
