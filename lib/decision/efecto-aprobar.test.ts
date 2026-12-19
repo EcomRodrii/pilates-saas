@@ -375,7 +375,9 @@ test('«Enviarle el mensaje»: tras haber mensaje para ella, todo «ok: true» v
   const contacto = cuerpoDe(EJECUTOR, 'async function ejecutarContactoSocia(');
   // Sin socia o sin mensaje para ella, solo se marca: es el «Hecho» del botón.
   assert.match(contacto, /if \(!r\.socioId\) return \{ ok: true,/);
-  assert.match(contacto, /const base = mensajeParaSocia\(r\.tipo, r\.datosUsados,/);
+  // `datos` son los de la recomendación; en una deuda, con el importe comprobado al enviar.
+  assert.match(contacto, /let datos = r\.datosUsados;/);
+  assert.match(contacto, /const base = mensajeParaSocia\(r\.tipo, datos,/);
   assert.match(contacto, /if \(!base\) return \{ ok: true,/);
   // Desde la línea siguiente a la salida de «sin mensaje»: lo que pasa cuando SÍ lo hay.
   const trasBase = contacto.slice(contacto.indexOf('\n', contacto.indexOf('if (!base)')));
