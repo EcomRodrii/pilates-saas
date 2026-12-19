@@ -30,9 +30,20 @@ test('checkout-embebido: plaza y pago vivo antes de matrícula, Customer y cobro
   antes(f, 'comprobarPlazaAntesDeCobrar(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'prepararPagoDeClase('], ruta);
   antes(f, 'prepararPagoDeClase(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'reservarPlazaEtapa('], ruta);
   // La clave de Stripe, la de la fila cuando la hay.
-  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id\) : claveCheckoutEmbebido\(/);
+  // Sin clase, la de su fila de `compras_plan_abiertas`; la del minuto solo queda para quien no se identifica.
+  assert.match(f, /const idemKey = pagoClase \? claveDePagoDeClase\(pagoClase\.id\) : compraPlan \? claveDeCompraPlan\(compraPlan\.id\) : claveCheckoutEmbebido\(/);
   // Y el cobro queda anclado a su fila antes de entregarse.
   antes(f, 'anclarCobroDePago(admin, pagoClase.id, paymentIntent.id', ['clientSecret: paymentIntent.client_secret'], ruta);
+});
+
+test('checkout-embebido: un bono SIN clase reutiliza su compra viva antes de matrícula, Customer y cobro', () => {
+  const ruta = 'app/api/public/checkout-embebido/route.ts';
+  const f = leer(ruta);
+  assert.match(f, /if \(!body\.sesionId && \(socioId \|\| socioEmail\)\) \{\s*const prepCompra = await prepararCompraDePlan\(/);
+  antes(f, 'prepararCompraDePlan(admin', ['reservarMatricula(', 'stripe.customers.create(', 'stripe.paymentIntents.create(', 'reservarPlazaEtapa('], ruta);
+  antes(f, 'anclarCobroDeCompra(admin, compraPlan.id, paymentIntent.id', ['clientSecret: paymentIntent.client_secret'], ruta);
+  // Si no llega a tener cobro, su fila se cierra en los mismos puntos que la de una clase.
+  assert.match(f, /const cerrarPagoClaseSinCobro = async \(soltarMatricula = true\): Promise<void> => \{[\s\S]{0,200}await cerrarCompraPlanSinCobro\(\);/);
 });
 
 test('checkout-embebido: con Authorization, la identidad SIEMPRE del token', () => {
