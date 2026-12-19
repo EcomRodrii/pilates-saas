@@ -382,57 +382,88 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   await expect(guardar).toBeDisabled();
 });
 
-test('Información personal: cambiar el email manda un enlace y la contraseña pide un código del email', async ({ page }) => {
+test('Contraseña: código al email de la cuenta y la nueva; lo comprueba el servidor', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  const pedidos: unknown[] = [];
   const cambios: Record<string, unknown>[] = [];
-  let reautenticar = 0;
-  let codigoMalo = true;
-  await page.route('**/auth/v1/reauthenticate*', (r) => {
-    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
-    reautenticar++;
-    return r.fulfill(json({}));
-  });
-  await page.route('**/auth/v1/user*', (r) => {
-    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
-    if (r.request().method() === 'PUT') {
-      const body = r.request().postDataJSON() as Record<string, unknown>;
-      cambios.push(body);
-      if (body.password && codigoMalo) return r.fulfill(json({ code: 'reauthentication_not_valid', msg: 'Token has expired or is invalid' }, 400));
-    }
-    // El email sigue siendo el de antes: el cambio queda pendiente de confirmar.
-    return r.fulfill(json({ ...USUARIO, user_metadata: { datos_app: true, nombre: 'Lucía' } }));
+  await page.route('**/api/app/cuenta/codigo', (r) => { pedidos.push(r.request().postDataJSON()); return r.fulfill(json({ enviado: true, a: ['lu•••@example.com'] })); });
+  await page.route('**/api/app/cuenta/contrasena', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    cambios.push(body);
+    return body.codigo === '123456'
+      ? r.fulfill(json({ ok: true }))
+      : r.fulfill(json({ error: 'El código no es correcto.', campo: 'codigo', resultado: 'incorrecto' }, 400));
   });
   await page.goto('/app/cuenta/datos');
-  await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
+  await page.getByRole('link', { name: /^Contraseña/ }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/contrasena$/, { timeout: 60_000 });
+  await expect(page.getByText('te enviaremos un código a')).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(page.getByTestId('codigo-contrasena')).toBeVisible();
+  expect(pedidos).toEqual([{ proposito: 'contrasena' }]);
+  await expect(page.getByRole('button', { name: /Reenviar código en \d+ s/ })).toBeDisabled();
 
-  // Email: el nuevo, y un enlace para confirmarlo.
-  await page.getByRole('button', { name: 'Cambiar email' }).click();
-  await page.getByLabel('Email nuevo').fill('no-es-un-email');
-  await page.getByRole('button', { name: 'Enviar enlace' }).click();
-  await expect(page.getByText('Escribe un email válido.')).toBeVisible();
-  await page.getByLabel('Email nuevo').fill('nueva@example.com');
-  await captura(page, 'cambiar-email');
-  await page.getByRole('button', { name: 'Enviar enlace' }).click();
-  await expect(page.getByText(/Te hemos enviado un enlace a nueva@example\.com/)).toBeVisible();
-  expect(cambios[0]).toMatchObject({ email: 'nueva@example.com' });
-
-  // Contraseña: primero el código al email; sin el código bueno no se cambia.
+  await page.getByTestId('codigo-contrasena').fill('000000');
+  await page.getByLabel('Nueva contraseña').fill('corta');
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
-  await expect(page.getByLabel('Código del email')).toBeVisible();
-  expect(reautenticar).toBe(1);
-  await page.getByLabel('Código del email').fill('123456');
-  await page.getByLabel('Nueva contraseña').fill('Contrasena-nueva-1');
-  await page.getByLabel('Repite la contraseña').fill('Contrasena-nueva-2');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Las dos contraseñas no coinciden.')).toBeVisible();
-  await page.getByLabel('Repite la contraseña').fill('Contrasena-nueva-1');
+  await expect(page.getByText('La contraseña necesita 8 caracteres, con una letra y un número.')).toBeVisible();
+  expect(cambios, 'una contraseña que no vale no llega al servidor').toHaveLength(0);
+  await page.getByLabel('Nueva contraseña').fill('Contrasena1');
+  await page.getByRole('button', { name: 'Ver contraseña' }).click();
+  await expect(page.getByLabel('Nueva contraseña')).toHaveValue('Contrasena1');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByText('El código no es correcto.')).toBeVisible();
+  await page.getByTestId('codigo-contrasena').fill('123456');
   await captura(page, 'cambiar-contrasena');
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('El código no es correcto o ha caducado. Pide otro.')).toBeVisible();
-  codigoMalo = false;
-  await page.getByRole('button', { name: 'Guardar', exact: true }).click();
-  await expect(page.getByText('Contraseña cambiada.')).toBeVisible();
-  expect(cambios.at(-1)).toMatchObject({ password: 'Contrasena-nueva-1', nonce: '123456' });
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByRole('heading', { name: 'Contraseña cambiada' })).toBeVisible();
+  expect(cambios.at(-1)).toEqual({ codigo: '123456', contrasena: 'Contrasena1' });
+  await captura(page, 'contrasena-cambiada');
+});
+
+test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  const pedidos: unknown[] = [];
+  const cambios: Record<string, unknown>[] = [];
+  await page.route('**/api/app/cuenta/codigo', (r) => {
+    pedidos.push(r.request().postDataJSON());
+    return r.fulfill(json({ enviado: true, a: ['lu•••@example.com', 'nu•••@example.com'] }));
+  });
+  await page.route('**/api/app/cuenta/email', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    cambios.push(body);
+    return body.codigo === '111111' && body.codigoNuevo === '222222'
+      ? r.fulfill(json({ ok: true, email: 'nueva@example.com' }))
+      : r.fulfill(json({ error: 'El código no es correcto.', resultado: 'incorrecto' }, 400));
+  });
+  await page.route('**/auth/v1/token*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    return r.fulfill(json({ access_token: 'x', refresh_token: 'y', expires_in: 3600, token_type: 'bearer', user: { ...USUARIO, email: 'nueva@example.com' } }));
+  });
+  await page.goto('/app/cuenta/datos');
+  await expect(page.getByRole('link', { name: /Email/ })).toContainText('lucia@example.com', { timeout: 60_000 });
+  await captura(page, 'info-personal-acceso');
+  await page.getByRole('link', { name: /Email/ }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/email$/);
+  await page.getByLabel('Email nuevo').fill('lucia@example.com');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('Ese ya es tu email.')).toBeVisible();
+  await page.getByLabel('Email nuevo').fill('  Nueva@Example.com ');
+  await captura(page, 'cambiar-email');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByTestId('codigo-email-nuevo')).toBeVisible();
+  expect(pedidos).toEqual([{ proposito: 'email', email: 'nueva@example.com' }]);
+
+  await page.getByTestId('codigo-email-actual').fill('111111');
+  await page.getByTestId('codigo-email-nuevo').fill('999999');
+  await page.getByRole('button', { name: 'Cambiar email' }).click();
+  await expect(page.getByText('El código no es correcto.')).toBeVisible();
+  await page.getByTestId('codigo-email-nuevo').fill('222222');
+  await captura(page, 'cambiar-email-codigos');
+  await page.getByRole('button', { name: 'Cambiar email' }).click();
+  await expect(page.getByRole('heading', { name: 'Email cambiado' })).toBeVisible();
+  await expect(page.getByText('nueva@example.com')).toBeVisible();
+  expect(cambios.at(-1)).toEqual({ codigo: '111111', codigoNuevo: '222222' });
 });
 
 test('Buscar: el estudio que paga Tentare sale primero y con «Recomendado»', async ({ page }) => {

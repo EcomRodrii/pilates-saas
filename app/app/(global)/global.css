@@ -423,17 +423,29 @@
 .gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
 @media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
-/* Cambiar email y contraseña (19-dic): debajo de los datos, cada uno con su paso de verificación. */
-.gl .gl-accesos { margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--g-linea); gap: 18px; }
-.gl .gl-acceso { display: flex; flex-direction: column; }
-.gl .gl-acceso__titulo { font-size: 13px; font-weight: 500; }
-.gl .gl-acceso .gl-dato { margin-bottom: 0; }
-.gl .gl-acceso__abrir { align-self: flex-start; padding: 8px 0 0; color: var(--g-marca); font-size: 15px; }
-.gl .gl-acceso__abrir:disabled { opacity: .5; }
-.gl .gl-acceso__paso { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; animation: gl-acceso-entra .22s cubic-bezier(.2, .8, .2, 1); }
-.gl .gl-acceso__paso .gl-nota { margin: 0; }
-.gl .gl-acceso__botones { display: flex; gap: 10px; }
-.gl .gl-acceso__botones .gl-boton { flex: 1; margin-top: 0; }
-.gl .gl-acceso > .gl-nota, .gl .gl-acceso > .gl-fallo { margin: 8px 0 0; }
-@keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { .gl .gl-acceso__paso { animation: none; } }
+/* Email y contraseña (19-dic): filas en «Información personal» y una pantalla para cada uno, con código. */
+.gl .gl-accesos { margin-top: 8px; }
+.gl .gl-accesos .gl-ajuste span { flex: none; }
+.gl .gl-accesos .gl-ajuste em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.gl .gl-acceso { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; animation: gl-acceso-entra .24s cubic-bezier(.2, .8, .2, 1); }
+.gl .gl-acceso .gl-dato { margin-bottom: 0; font-size: 13px; font-weight: 500; }
+.gl .gl-acceso .gl-dato input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 10px; background: var(--card); font: inherit; font-size: 16px; font-weight: 400; color: inherit; }
+.gl .gl-acceso__texto { margin: 0; font-size: 15px; line-height: 22px; color: var(--g-ink); overflow-wrap: anywhere; }
+.gl .gl-acceso__ayuda { margin: -6px 0 0; font-size: 13px; line-height: 18px; color: var(--g-gris); }
+.gl .gl-acceso .gl-fallo { margin: 0; }
+.gl .gl-acceso .gl-boton { margin-top: 6px; }
+.gl .gl-acceso__codigo { display: flex; flex-direction: column; gap: 10px; }
+.gl .gl-acceso__codigo > span { font-size: 13px; color: var(--g-gris); }
+.gl .gl-acceso__codigo b { color: var(--g-ink); font-weight: 600; }
+.gl .gl-acceso__reenviar { align-self: center; padding: 4px 0; color: var(--g-marca); font-size: 14px; }
+.gl .gl-acceso__reenviar:disabled { color: var(--g-gris); }
+.gl .gl-clave__caja { position: relative; display: block; }
+.gl .gl-clave__caja input { padding-right: 48px !important; }
+.gl .gl-clave__caja button { position: absolute; top: 6px; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; background: none; color: var(--g-gris); }
+.gl .gl-acceso--hecho { align-items: center; padding-top: 40px; text-align: center; }
+.gl .gl-acceso--hecho h2 { margin: 6px 0 0; font-size: 22px; font-weight: 600; }
+.gl .gl-acceso--hecho .gl-boton { align-self: stretch; margin-top: 18px; }
+.gl .gl-acceso__ok { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: color-mix(in srgb, var(--g-marca) 12%, var(--card)); color: var(--g-marca); animation: gl-acceso-ok .42s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(6px); } }
+@keyframes gl-acceso-ok { from { opacity: 0; transform: scale(.6); } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-acceso, .gl .gl-acceso__ok { animation: none; } }
