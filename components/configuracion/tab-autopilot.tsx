@@ -187,7 +187,7 @@ export function TabAutopilot({ showToast, onVerCampanas }: { showToast: MostrarT
       <div className="space-y-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h5 className="text-[14px] font-semibold text-foreground">Esperan tu aprobación</h5>
-          <Link href="/centro-de-control" className="text-[12.5px] font-medium text-brand underline-offset-2 hover:underline">
+          <Link href="/centro-de-control" className="text-[12.5px] font-medium text-brand-medio underline-offset-2 hover:underline">
             Ver todo en el Centro de Control
           </Link>
         </div>
