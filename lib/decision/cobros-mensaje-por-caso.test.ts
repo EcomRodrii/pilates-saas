@@ -216,7 +216,8 @@ test('la deuda del WhatsApp se pide al pulsar, a una ruta acotada al estudio, y 
   const href = pagina.slice(pagina.indexOf('function whatsappHref('), pagina.indexOf('function whatsappAlPulsar('));
   assert.match(href, /esDeudaPorComprobar\(r\.tipo, r\.datosUsados\) \? '' : mensaje\.cuerpo/);
   const alPulsarSrc = pagina.slice(pagina.indexOf('function whatsappAlPulsar('), pagina.indexOf('function whatsappAlPulsar(') + 1800);
-  assert.match(alPulsarSrc, /e\.preventDefault\(\)/);
+  // Solo se intercepta el clic si la pestaña se abrió: bloqueada, abre el enlace sin texto del botón.
+  assert.match(alPulsarSrc, /const ventana = window\.open\('', '_blank'\);\s*if \(!ventana\) return;\s*e\.preventDefault\(\);/);
   assert.match(alPulsarSrc, /leerDeudaVigente: \(\) => leerDeudaVigente\(r\.id\)/);
   assert.equal([...pagina.matchAll(/onWhatsapp=\{/g)].length, 3, 'veredicto y las dos listas');
   assert.match(leer('../../components/decision/acciones-recomendacion.tsx'), /<a href=\{whatsappHref\}[^>]*onClick=\{onWhatsapp\}/);

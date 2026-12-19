@@ -286,20 +286,23 @@ export default function CentroDeControlPage() {
   // que debe EN ESE MOMENTO y solo entonces se redacta (sin texto si ya pagó o
   // no se ha podido comprobar). La pestaña se abre ya, dentro del clic —si no,
   // el navegador la bloquea—, y se lleva al chat cuando se sabe qué decir.
+  // Si aun así el navegador la bloquea, el clic sigue su curso normal: abre el
+  // enlace del propio botón, que en una deuda va sin texto (`whatsappHref`).
+  // Probado en e2e/centro-control-botones.spec.ts.
   function whatsappAlPulsar(r: RecomendacionAPI): ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined {
     if (!r.socioId || !esDeudaPorComprobar(r.tipo, r.datosUsados)) return undefined;
     const telefono = socios.find(s => s.id === r.socioId)?.telefono;
     return (e) => {
-      e.preventDefault();
       const ventana = window.open('', '_blank');
-      if (ventana) ventana.opener = null;
+      if (!ventana) return;
+      e.preventDefault();
+      ventana.opener = null;
       void enlaceWhatsAppDeDeudaAlPulsar({
         tipo: r.tipo, datos: r.datosUsados, telefono, estudio: studio?.nombre ?? '',
         leerDeudaVigente: () => leerDeudaVigente(r.id),
       }).then(enlace => {
-        if (!enlace) { ventana?.close(); return; }
-        if (ventana) ventana.location.href = enlace;
-        else window.open(enlace, '_blank', 'noopener,noreferrer');
+        if (enlace) ventana.location.href = enlace;
+        else ventana.close();
       });
     };
   }
