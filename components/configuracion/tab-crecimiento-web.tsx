@@ -18,10 +18,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { useRol } from '@/lib/permisos';
-import { puedeGestionarPortalHome } from '@/lib/permisos-reglas';
-import { dbEmbudoWidget, dbEmbudoWidgetPorDia, dbEmbudoWidgetPorOrigen } from '@/lib/supabase-data';
+import { puedeGestionarPortalHome, puedeVerFinanzas } from '@/lib/permisos-reglas';
+import { dbClientasNuevasPorOrigen, dbEmbudoWidget, dbEmbudoWidgetPorDia, dbEmbudoWidgetPorOrigen, type ClientasNuevasOrigen } from '@/lib/supabase-data';
 import { embudoPorWidget, nombreDeEtiqueta, type EmbudoWidget } from '@/lib/widgets/embudo';
-import { inicioDeSemana } from '@/lib/utils';
+import { formatEuro, inicioDeSemana } from '@/lib/utils';
 import { cardCls } from '@/components/configuracion/estilos';
 import { ChartLine } from '@/components/dashboard/custom-charts';
 import type { TipoEventoWidget } from '@/lib/reservar/eventos';
@@ -54,7 +54,7 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
   /** La etiqueta del widget en el que centrarse («Ver resultados» de un widget); `null`, ninguno. */
   enfoque?: string | null;
 }) {
-  const { studio } = useStudio();
+  const { studio, socios } = useStudio();
   const rol = useRol();
   const puedeVer = puedeGestionarPortalHome(rol);
   const [period, setPeriod] = useState<Period>('month');
@@ -62,14 +62,20 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
   const [serieVisitas, setSerieVisitas] = useState<{ label: string; value: number }[]>([]);
   // `null` = no se pudo leer (distinto de «ningún widget con visitas»).
   const [porWidget, setPorWidget] = useState<EmbudoWidget[] | null>([]);
+  // `null` = no se pudo leer (distinto de «ninguna alta en el periodo»).
+  const [clientasNuevas, setClientasNuevas] = useState<ClientasNuevasOrigen[] | null>([]);
 
   const desde = useMemo(() => isoFecha(inicioDePeriodo(period, new Date())), [period]);
+  // Un enlace de «invita a una amiga» lleva `?ref=<id de la socia>`: ese origen
+  // es una recomendación, no un canal, y no se enseña el id.
+  const idsDeSocias = useMemo(() => new Set(socios.map(x => x.id)), [socios]);
 
   useEffect(() => {
     if (!puedeVer) return;
-    Promise.all([dbEmbudoWidget(desde), dbEmbudoWidgetPorDia(desde), dbEmbudoWidgetPorOrigen(desde)]).then(([totales, porDia, porOrigen]) => {
+    Promise.all([dbEmbudoWidget(desde), dbEmbudoWidgetPorDia(desde), dbEmbudoWidgetPorOrigen(desde), dbClientasNuevasPorOrigen(desde)]).then(([totales, porDia, porOrigen, nuevas]) => {
       setPorTipo(new Map(totales.map(t => [t.tipo, t.n])));
       setPorWidget(porOrigen ? embudoPorWidget(porOrigen) : null);
+      setClientasNuevas(nuevas);
       const visitasPorDia = new Map(porDia.filter(r => r.tipo === 'widget_loaded').map(r => [r.dia, r.n]));
       const dias = Array.from(new Set(porDia.map(r => r.dia))).sort();
       setSerieVisitas(dias.map(d => ({ label: d.slice(5), value: visitasPorDia.get(d) ?? 0 })));
@@ -138,6 +144,8 @@ export function TabCrecimientoWeb({ showToast: _showToast, enfoque = null }: {
       </div>
 
       <TablaPorWidget filas={porWidget} enfoque={enfoque} />
+
+      <TablaClientasNuevas filas={clientasNuevas} verDinero={puedeVerFinanzas(rol)} idsDeSocias={idsDeSocias} />
 
       <div className={`${cardCls} divide-y divide-border`}>
         {filas.map(f => (
@@ -258,6 +266,89 @@ function TablaPorWidget({ filas, enfoque }: { filas: EmbudoWidget[] | null; enfo
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+// Crecimiento F1: clientas nuevas por origen (`socios.origen_lead`, migr
+// 20261219015817). Mide ALTAS, no visitas: cuántas fichas nuevas trajo cada
+// etiqueta o UTM y qué hicieron en sus primeros 30 días. Compras e ingresos
+// solo a quien puede ver finanzas — a MANAGER la base se los da a `null`, y
+// aquí no se pinta un «0» que diría que nadie compró.
+const RECOMENDACION = 'recomendacion';
+
+function nombreDeOrigen(origen: string | null): string {
+  if (origen === null) return 'Sin origen (mostrador, app o enlace sin etiqueta)';
+  if (origen === RECOMENDACION) return 'Recomendación de una clienta';
+  return nombreDeEtiqueta(origen).nombre;
+}
+
+/** Junta en una fila los `?ref=<id de socia>` de «invita a una amiga»: no se enseña el id de nadie. */
+function agruparRecomendaciones(filas: ClientasNuevasOrigen[], idsDeSocias: ReadonlySet<string>): ClientasNuevasOrigen[] {
+  const suma = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
+  const porClave = new Map<string | null, ClientasNuevasOrigen>();
+  for (const f of filas) {
+    const origen = f.origen !== null && idsDeSocias.has(f.origen) ? RECOMENDACION : f.origen;
+    const prev = porClave.get(origen);
+    porClave.set(origen, prev
+      ? { origen, altas: prev.altas + f.altas, conReserva: prev.conReserva + f.conReserva, conCompra: suma(prev.conCompra, f.conCompra), ingresos30Dias: suma(prev.ingresos30Dias, f.ingresos30Dias) }
+      : { ...f, origen });
+  }
+  return [...porClave.values()];
+}
+
+function TablaClientasNuevas({ filas, verDinero, idsDeSocias }: { filas: ClientasNuevasOrigen[] | null; verDinero: boolean; idsDeSocias: ReadonlySet<string> }) {
+  if (filas === null) {
+    return (
+      <div className={`${cardCls} p-5`}>
+        <p className="text-[12.5px] text-muted-foreground">No hemos podido leer las clientas nuevas por origen. Vuelve a intentarlo en un momento.</p>
+      </div>
+    );
+  }
+  // Sin origen, al final: lo que interesa es qué canal trae gente.
+  const ordenadas = agruparRecomendaciones(filas, idsDeSocias).sort((a, b) => (a.origen === null ? 1 : 0) - (b.origen === null ? 1 : 0) || b.altas - a.altas);
+  const conDinero = verDinero && ordenadas.every(f => f.conCompra !== null && f.ingresos30Dias !== null);
+  return (
+    <section aria-labelledby="clientas-nuevas-titulo" className={`${cardCls} overflow-hidden`}>
+      <div className="px-5 pt-4 pb-3">
+        <h5 id="clientas-nuevas-titulo" className="text-[13px] font-semibold text-foreground">Clientas nuevas por origen</h5>
+        <p className="mt-0.5 text-[12px] text-muted-foreground">
+          {ordenadas.length === 0
+            ? 'Aún no se ha dado de alta nadie en este periodo.'
+            : conDinero
+              ? 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas y compras de sus primeros 30 días; los ingresos son netos de devoluciones.'
+              : 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas de sus primeros 30 días.'}
+        </p>
+      </div>
+      {ordenadas.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-[12.5px]">
+            <thead>
+              <tr className="border-y border-border bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <th scope="col" className="px-5 py-2 font-semibold">Origen</th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">Altas</th>
+                <th scope="col" className="px-3 py-2 text-right font-semibold">Reservaron</th>
+                {conDinero && <th scope="col" className="px-3 py-2 text-right font-semibold">Compraron</th>}
+                {conDinero && <th scope="col" className="px-5 py-2 text-right font-semibold">Ingresos 30 días</th>}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {ordenadas.map(f => (
+                <tr key={f.origen ?? '—'}>
+                  <th scope="row" className="px-5 py-2.5 text-left font-medium text-foreground [overflow-wrap:anywhere]">{nombreDeOrigen(f.origen)}</th>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{f.altas.toLocaleString('es-ES')}</td>
+                  <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{f.conReserva.toLocaleString('es-ES')}</td>
+                  {conDinero && <td className="px-3 py-2.5 text-right tabular-nums text-foreground">{(f.conCompra ?? 0).toLocaleString('es-ES')}</td>}
+                  {conDinero && <td className="px-5 py-2.5 text-right font-semibold tabular-nums text-foreground">{formatEuro(f.ingresos30Dias ?? 0)}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="border-t border-border px-5 py-3 text-[11.5px] text-muted-foreground">
+        En tus enlaces y campañas usa nombres de canal (<code className="text-[11px]">instagram</code>, <code className="text-[11px]">flyer-gimnasio</code>), nunca el nombre, el correo ni el teléfono de una persona.
+      </p>
     </section>
   );
 }

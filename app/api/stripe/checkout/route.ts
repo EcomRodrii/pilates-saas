@@ -63,6 +63,7 @@ import { MENSAJE_PAGO_ONLINE_CON_COBRO_DE_LA_CAJA } from '@/lib/pos/referencia-c
 import { telefonoValido } from '@/lib/csv';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import { cierreAperturaSuave, MENSAJE_APERTURA_SUAVE } from '@/lib/opening/apertura-suave';
+import { normalizarOrigen } from '@/lib/reservar/origen-llegada';
 
 // Inicia un pago con Stripe Checkout sobre la cuenta conectada del estudio
 // (direct charge: el importe va a la cuenta del estudio; la plataforma recauda
@@ -679,7 +680,8 @@ export async function POST(req: NextRequest) {
   // marca presente.
   if (body.reciboId && pagadorVerificado) metadata.pagadorVerificado = '1';
   // Stripe exige valores de metadata como string no vacío.
-  if (body.origenLead) metadataVolatil.origenLead = body.origenLead;
+  const origenLead = normalizarOrigen(body.origenLead);
+  if (origenLead) metadataVolatil.origenLead = origenLead;
   // "Pagar y reservar sin login" con Bizum: el webhook (checkout.session.
   // completed → entregarPlanComprado, y el bloque de reserva justo después)
   // necesita estos mismos campos que ya viaja checkout-embebido — sin ellos
