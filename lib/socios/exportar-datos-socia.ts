@@ -334,8 +334,10 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     // Historial de su aceptación del contrato (migr 20260914015133). Sin `ip_hmac`,
     // `user_agent`, `introducida_por` ni `actor_uid`: son prueba técnica o datos del personal.
     tabla('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
-    // Sus firmas de acuerdos al reservar (migr 20261215120000). Sin `ip_hmac` ni `user_agent`: prueba técnica.
-    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, trazo', 'firmado_en'),
+    // Sus firmas de acuerdos al reservar (migr 20261215120000). Con `plantilla_id` (qué documento) y `origen`
+    // (app o recepción; migr 20261219170000 y 20261219171500). Sin `ip_hmac` ni `user_agent`: prueba técnica,
+    // ni `registrada_por`: es la cuenta del personal.
+    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, plantilla_id, origen, trazo', 'firmado_en'),
     // Historial de su consentimiento de marketing (migr 20260922004313). Sin
     // `ip_hmac` ni `user_agent`: prueba técnica, no algo que necesite ver de sí misma.
     tabla('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),
