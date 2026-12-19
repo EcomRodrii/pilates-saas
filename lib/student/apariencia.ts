@@ -23,7 +23,7 @@
 import { hexToHsl, hslToHex, colorLegibleSobre } from '../color-utils.ts';
 import { hexARgb } from '../wcag-contrast.ts';
 import { ratioContraste } from '../wcag-contrast.ts';
-import { acentoCssText, acentoDeEstudio, type AcentoStudent } from './tema.ts';
+import { acentoCssText, acentoDeEstudio, type AcentoStudent, acentoElegidoDecl, haElegidoColor } from './tema.ts';
 
 // ── Estilos ──────────────────────────────────────────────────────────────────
 
@@ -376,6 +376,27 @@ export function temaAppCssText(
   // vista previa se ANULA el publicado con `initial`, que hace caer al de serie.
   if (a.encuadre) decl.push(`--portada-y:${Y_ENCUADRE[a.encuadre]}`);
   else if (completo) decl.push('--portada-y:initial');
+  // Lo elegido, repetido como `--studio-*`: la capa nueva fija sus propios colores y letra, y solo cede ante estos.
+  // En la vista previa (`completo`) lo no elegido se anula con `initial`, para no heredar lo publicado.
+  const elegido = new Map<string, string>();
+  const apunta = (lineas: string[]) => { for (const l of lineas) { const i = l.indexOf(':'); elegido.set(l.slice(0, i), l.slice(i + 1)); } };
+  if (haElegidoColor(colorPrimario) || a.acento) apunta(acentoElegidoDecl(acento));
+  if (boton) apunta([`--studio-primary:${boton.accent}`, `--studio-primary-foreground:${boton.accentForeground}`]);
+  if (e.id !== 'crema') {
+    apunta(['velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground', 'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet']
+      .flatMap((n) => decl.filter((l) => l.startsWith(`--${n}:`)).map((l) => `--studio-${l.slice(2)}`)));
+    if (!boton) apunta([`--studio-primary:${e.tinta}`, `--studio-primary-foreground:${e.tintaForeground}`]);
+  }
+  if (t.id !== 'moderna') {
+    apunta([`--studio-font-sans:${t.texto}`, `--studio-font-heading:${t.titulos}`, `--studio-heading-weight:${t.pesoTitulo}`, `--studio-heading-tracking:${t.trackingTitulo}`]);
+  }
+  const anulables = completo
+    ? ['accent', 'accent-foreground', 'ring', 'accent-soft', 'accent-soft-foreground', 'primary', 'primary-foreground', 'primary-pulsado',
+      'primary-apagado', 'progreso-pendiente', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
+      'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet', 'font-sans', 'font-heading', 'heading-weight', 'heading-tracking']
+      .filter((n) => !elegido.has(`--studio-${n}`)).map((n) => `--studio-${n}:initial`)
+    : [];
+  decl.push(...[...elegido].map(([k, v]) => `${k}:${v}`), ...anulables);
   // ⚠️ El `body` es de la hoja del PANEL, no de la app, así que se queda con su
   // crema: al rebotar el scroll en el móvil (y en el hueco bajo la barra del
   // navegador) asomaba una franja blanca debajo de una app oscura. Y

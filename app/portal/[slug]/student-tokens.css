@@ -1,31 +1,32 @@
 /* Sistema de diseño de la capa nueva. ÚNICA fuente de color, letra, espacio, radios, capas y movimiento.
    Referencia: docs/producto/tentare-alumna-referencia-video-y-fases.md §2.
    [M] medido sobre el vídeo a 1206×2622 (±2 pt, ±3 por canal) · [E] estimado: la grabación no permite medirlo.
-   `!important` en los tokens porque el acento del estudio llega en una etiqueta <style> posterior. */
+   Lo que el estudio elige en su editor MANDA: llega en `--studio-*` (lib/student/apariencia.ts) y lo de aquí es lo que
+   se ve sin elegir nada. */
 
 @font-face { font-family: 'Inter App'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../../_fuentes/inter/inter-latin-wght-normal.woff2') format('woff2'); }
 @font-face { font-family: 'Inter App'; font-style: normal; font-weight: 100 900; font-display: swap; src: url('../../_fuentes/inter/inter-latin-ext-wght-normal.woff2') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
 
 .student-app[data-capa='nueva'], .student-app.app-tentare {
   /* Superficies [M] */
-  --background: #f1f1f3 !important; --card: #ffffff !important; --muted: #e6e5ea !important;
-  --border: #e6e6e6 !important; --border-strong: #dcdce2 !important; --velo: rgba(255,255,255,.97) !important;
+  --background: var(--studio-background, #f1f1f3) !important; --card: var(--studio-card, #ffffff) !important; --muted: var(--studio-muted, #e6e5ea) !important;
+  --border: var(--studio-border, #e6e6e6) !important; --border-strong: var(--studio-border-strong, #dcdce2) !important; --velo: var(--studio-velo, rgba(255,255,255,.97)) !important;
   --esqueleto: #cac8d5; --esqueleto-brillo: #dddce5; /* brillo [E] */
   /* Texto [M]; contraste sobre blanco ≥ 4,5:1 salvo placeholder y deshabilitado */
-  --foreground: #222226 !important; --muted-foreground: #4b4a53 !important; --subtle-foreground: #6d6c75 !important;
+  --foreground: var(--studio-foreground, #222226) !important; --muted-foreground: var(--studio-muted-foreground, #4b4a53) !important; --subtle-foreground: var(--studio-subtle-foreground, #6d6c75) !important;
   --placeholder: #83828a;
   /* Acento [M] y estados */
-  --accent: #594bd6 !important; --accent-foreground: #fff !important; --primary: #594bd6 !important; --primary-foreground: #fff !important;
-  --ring: #594bd6 !important; --primary-pulsado: #4a3db8; /* [E] */
-  --primary-apagado: #c8c5f0; --progreso-pendiente: #a096f7;
-  --accent-soft: #e4e2fa !important; --accent-soft-foreground: #383271 !important;
+  --accent: var(--studio-accent, #594bd6) !important; --accent-foreground: var(--studio-accent-foreground, #fff) !important; --primary: var(--studio-primary, #594bd6) !important; --primary-foreground: var(--studio-primary-foreground, #fff) !important;
+  --ring: var(--studio-ring, #594bd6) !important; --primary-pulsado: var(--studio-primary-pulsado, #4a3db8); /* [E] */
+  --primary-apagado: var(--studio-primary-apagado, #c8c5f0); --progreso-pendiente: var(--studio-progreso-pendiente, #a096f7);
+  --accent-soft: var(--studio-accent-soft, #e4e2fa) !important; --accent-soft-foreground: var(--studio-accent-soft-foreground, #383271) !important;
   /* Semánticos: error [M]; éxito y aviso [E] */
   --destructive: #a5233f !important; --destructive-foreground: #8d2039 !important; --destructive-soft: #fdecef !important;
   --success: #1f8a4c !important;
 
   /* Letra: Inter [E: la referencia usa Inter o una casi igual] */
-  --font-sans: 'Inter App', system-ui, -apple-system, sans-serif !important;
-  --font-heading: var(--font-sans) !important; --heading-weight: 600 !important; --heading-tracking: -.01em !important; /* tracking [E] */
+  --font-sans: var(--studio-font-sans, 'Inter App', system-ui, -apple-system, sans-serif) !important;
+  --font-heading: var(--studio-font-heading, var(--font-sans)) !important; --heading-weight: var(--studio-heading-weight, 600) !important; --heading-tracking: var(--studio-heading-tracking, -.01em) !important; /* tracking [E] */
   --t-h1: calc(22px * var(--escala-texto, 1)) !important; --t-h2: calc(20px * var(--escala-texto, 1)) !important;
   --t-h3: calc(18px * var(--escala-texto, 1)) !important; --t-body: calc(16px * var(--escala-texto, 1)) !important;
   --t-small: calc(15px * var(--escala-texto, 1)) !important; --t-meta: calc(13px * var(--escala-texto, 1)) !important;
@@ -35,7 +36,7 @@
   /* Espacio: escala de 4 [M: márgenes 16, entre tarjetas 16, relleno 16] */
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
   /* Radios [M] */
-  --r-control: 8px; --radius-card: 16px !important; --radius-hero: 16px !important; --radius-sheet: 40px !important; --r-pill: 999px;
+  --r-control: 8px; --radius-card: var(--studio-radius-card, 16px) !important; --radius-hero: var(--studio-radius-hero, 16px) !important; --radius-sheet: var(--studio-radius-sheet, 40px) !important; --r-pill: 999px;
   /* Alturas y áreas táctiles [M] */
   --h-control-lg: 44px !important; --h-toque: 44px; --h-fila: 64px; --h-tabbar: 83px;
   --miniatura: 56px; --logo: 64px;

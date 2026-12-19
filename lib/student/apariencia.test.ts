@@ -225,3 +225,23 @@ test('acento y botones a mano: se leen, no tocan nada más y sin ellos todo sigu
   const marca = temaAppCssText('#5a6b4f', { boton: 'marca' }).match(/--primary:(#\w+)/)?.[1];
   assert.equal(temaAppCssText('#5a6b4f', { boton: 'marca', acento: '#1D4ED8' }).match(/--primary:(#\w+)/)?.[1], marca);
 });
+
+test('la capa nueva cede ante lo que el estudio elige, y solo ante eso', () => {
+  // Sin elegir (ni con el oliva de fábrica) no se toca nada: se ve el diseño de la capa.
+  for (const color of [null, '#343825']) assert.doesNotMatch(temaAppCssText(color, {}), /--studio-/);
+  const conColor = temaAppCssText('#B0306A', {});
+  assert.match(conColor, /--studio-accent:#/);
+  assert.match(conColor, /--studio-primary:#/);
+  assert.doesNotMatch(conColor, /--studio-background/);
+  assert.match(temaAppCssText(null, { estilo: 'carbon' }), /--studio-background:#/);
+  assert.match(temaAppCssText(null, { tipografia: 'romantica' }), /--studio-font-sans:/);
+  // La vista previa anula lo publicado cuando el borrador vuelve al diseño de serie.
+  assert.match(temaAppCssText(null, {}, '.student-app.student-app', { completo: true }), /--studio-background:initial/);
+});
+
+test('cada --studio-* que se emite lo lee la hoja de la capa nueva', () => {
+  const hoja = readFileSync(new URL('../../app/portal/[slug]/student-tokens.css', import.meta.url), 'utf8');
+  const emitidas = new Set(temaAppCssText('#B0306A', { estilo: 'carbon', tipografia: 'romantica' }).match(/--studio-[a-z-]+(?=:)/g));
+  assert.ok(emitidas.size > 15);
+  for (const v of emitidas) assert.ok(hoja.includes(`var(${v},`), v);
+});
