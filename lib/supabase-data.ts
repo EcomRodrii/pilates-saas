@@ -3,6 +3,7 @@ import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
 import type { FilaCobrada } from '@/lib/billing/export-cobrado';
+import type { CampanaEnlace, DatosCampana } from '@/lib/crecimiento/campanas';
 import { paginarTodo } from '@/lib/paginar-todo';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
 import { unaVez } from '@/lib/una-vez';
@@ -61,6 +62,7 @@ import type {
   RowAutomatizaciones,
   RowBackups,
   RowCampanas,
+  RowCampanasEnlace,
   RowPenalizaciones,
   RowChallengeDefinitions,
   RowChallengeHistory,
@@ -3990,6 +3992,54 @@ export async function dbClientasNuevasPorOrigen(desde: string): Promise<Clientas
       conCompra: num(r.con_compra),
       ingresos30Dias: num(r.ingresos_30_dias),
     }));
+}
+
+// Crecimiento F2: campañas como enlaces y QR medidos (migr 20261219160000).
+// Sin filtro por studio_id: la RLS ya acota al estudio y a PROPIETARIO/MANAGER.
+// `null` = no se pudo leer (distinto de «ninguna campaña»).
+function mapCampanaEnlace(r: RowCampanasEnlace): CampanaEnlace {
+  return {
+    id: r.id,
+    nombre: r.nombre,
+    canal: r.canal as CampanaEnlace['canal'],
+    etiqueta: r.etiqueta,
+    inicio: r.inicio,
+    fin: r.fin,
+    gasto: r.gasto === null ? null : Number(r.gasto),
+    creadoEn: r.creado_en,
+  };
+}
+
+export async function dbCampanasEnlace(): Promise<CampanaEnlace[] | null> {
+  const { data, error } = await supabase
+    .from('campanas_enlace')
+    .select('id, studio_id, nombre, canal, etiqueta, inicio, fin, gasto, creado_en, actualizado_en')
+    .order('creado_en', { ascending: false }) as { data: RowCampanasEnlace[] | null; error: { message: string } | null };
+  if (error) { reportDbError('[dbCampanasEnlace]', error); return null; }
+  return (data ?? []).map(mapCampanaEnlace);
+}
+
+export async function dbCrearCampanaEnlace(studioId: string, etiqueta: string, datos: DatosCampana): Promise<{ ok: true; campana: CampanaEnlace } | { ok: false; error: string }> {
+  const { data, error } = await supabase.from('campanas_enlace')
+    .insert({ studio_id: studioId, etiqueta, ...datos })
+    .select('id, studio_id, nombre, canal, etiqueta, inicio, fin, gasto, creado_en, actualizado_en')
+    .single() as { data: RowCampanasEnlace | null; error: { message: string } | null };
+  if (error || !data) {
+    const r = falloEscritura('[dbCrearCampanaEnlace]', error ?? new Error('sin fila'));
+    return { ok: false, error: r.ok ? 'No se pudo crear la campaña.' : r.error };
+  }
+  return { ok: true, campana: mapCampanaEnlace(data) };
+}
+
+export async function dbActualizarCampanaEnlace(id: string, datos: DatosCampana): Promise<ResultadoEscritura> {
+  const { error } = await supabase.from('campanas_enlace')
+    .update({ ...datos, actualizado_en: new Date().toISOString() }).eq('id', id);
+  return error ? falloEscritura('[dbActualizarCampanaEnlace]', error) : ESCRITURA_OK;
+}
+
+export async function dbBorrarCampanaEnlace(id: string): Promise<ResultadoEscritura> {
+  const { error } = await supabase.from('campanas_enlace').delete().eq('id', id);
+  return error ? falloEscritura('[dbBorrarCampanaEnlace]', error) : ESCRITURA_OK;
 }
 
 // Fase C del constructor de widgets: dónde se ha visto cada pieza pegada y con
