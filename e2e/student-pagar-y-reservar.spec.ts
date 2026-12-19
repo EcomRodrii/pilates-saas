@@ -230,6 +230,18 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
+  test('diagnóstico oculto de Apple Pay: solo tras cinco toques en «Método de pago»', async ({ page }) => {
+    await montar(page);
+    await abrirPago(page);
+    const titulo = page.getByRole('heading', { name: 'Método de pago' });
+    await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
+    for (let i = 0; i < 4; i++) await titulo.click();
+    await expect(page.getByTestId('diagnostico-applepay')).toHaveCount(0);
+    await titulo.click();
+    await expect(page.getByTestId('diagnostico-applepay')).toContainText('Aviso «listo»: "ninguno"');
+    await expect(page.getByTestId('diagnostico-applepay')).toContainText('Cuenta de Stripe: acct_');
+  });
+
   test('Apple Pay: si el servidor cobraría otro total, no se confirma nada y se enseña el suyo', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     await montar(page, {
