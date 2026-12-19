@@ -1183,7 +1183,8 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .reserva__metodos button { min-height: 44px; border: 1px solid var(--border); border-radius: 12px; background: none; color: inherit; font: inherit; font-weight: 500; }
 .student-app .reserva__metodos button[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .student-app .reserva__cartera { flex: 1; min-width: 0; }
-.student-app .reserva__cartera[hidden] { display: none; }
+/* Oculto SIN `display:none` (como los ejemplos de Stripe): el botón se monta midiendo su hueco y así puede contestar. */
+.student-app .reserva__cartera[data-oculta] { position: absolute; left: 0; right: 0; visibility: hidden; pointer-events: none; }
 .student-app .reserva__campo {
   display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--border);
   border-radius: 10px; background: var(--card); color: var(--muted-foreground); font: inherit; font-size: 15px; text-align: left;
@@ -1223,7 +1224,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .pantalla-completa__pie > .reserva__pie,
 .student-app .pantalla-completa__pie > .reserva__pie-fila { flex: 1; min-width: 0; }
 .student-app .reserva__pie { display: flex; flex-direction: column; gap: 10px; }
-.student-app .reserva__pie-fila { display: flex; align-items: center; gap: 12px; }
+.student-app .reserva__pie-fila { position: relative; display: flex; align-items: center; gap: 12px; }
 .student-app .pago-expres { min-height: 50px; }
-.student-app .pago-expres[hidden] { display: none; }
+.student-app .pago-expres[data-oculta] { visibility: hidden; pointer-events: none; }
 .student-app .pago-expres[aria-disabled] { opacity: .45; pointer-events: none; }

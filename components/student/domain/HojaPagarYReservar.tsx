@@ -419,7 +419,7 @@ export function HojaPagarYReservar({
       <div className="reserva__pie-fila">
         <span className="reserva__precio t-num">{op.gratis ? 'Gratis' : euros(totalVisto)}</span>
         {conCobro && (
-          <div className="reserva__cartera" hidden={!enCartera}>
+          <div className="reserva__cartera" data-oculta={enCartera ? undefined : ''}>
             <PagoExpres
               // Con otro importe, otro Elements: el de Apple Pay enseña el que ve en pantalla.
               key={`${op.planId}:${totalVisto}`}

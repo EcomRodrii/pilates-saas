@@ -110,7 +110,7 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
   };
 
   return (
-    <div className="pago-expres" data-testid="pago-expres" hidden={!visible} aria-disabled={deshabilitado || undefined}>
+    <div className="pago-expres" data-testid="pago-expres" data-oculta={visible ? undefined : ''} aria-disabled={deshabilitado || undefined}>
       <ExpressCheckoutElement
         options={{
           buttonType: compra ? { applePay: 'buy', googlePay: 'buy' } : { applePay: 'book', googlePay: 'book' },
