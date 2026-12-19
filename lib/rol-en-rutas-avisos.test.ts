@@ -42,7 +42,7 @@ test('avisar-cancelada solo avisa de una clase cancelada en la BD', () => {
 
 test('emails/send: rol por tipo, y recibo y clase armados desde la BD', () => {
   const fuente = leer('app/api/emails/send/route.ts');
-  assert.ok(fuente.includes('puedeEnviarEmail('), 'sin rol por tipo, una instructora manda recibos');
+  assert.ok(fuente.includes('puedeEnviarEmail('), 'sin rol por tipo, un instructor manda recibos');
   assert.ok(fuente.includes(".from('recibos')"), 'el justificante se arma desde el recibo cobrado');
   assert.ok(fuente.includes('clasesParaAviso('), 'los correos de clase se arman desde la sesión');
   assert.doesNotMatch(fuente, /body\.data as/, 'nada de castear el body a los datos del correo');
@@ -70,5 +70,5 @@ test('calendario: el equipo pasa por instructoresVisiblesPorRol antes de salir',
   const fuente = leer('app/api/calendario/route.ts');
   assert.ok(fuente.includes('instructoresVisiblesPorRol('));
   assert.doesNotMatch(fuente, /instructores:\s*\(\(instructoresRows[^\n]*\.map\(mapInstructor\),/,
-    'mapInstructor a secas entrega email y teléfono de todo el equipo a la instructora');
+    'mapInstructor a secas entrega email y teléfono de todo el equipo al instructor');
 });

@@ -364,7 +364,7 @@ function BadgeNuevoMenu() {
       </div>
       <p className="mt-1 text-[12.5px] text-muted-foreground">
         La entrada que elijas sale con un distintivo <strong>NUEVO</strong> en el menú de
-        todas las propietarias. Se queda ahí hasta que la quites tú aquí abajo — no
+        todos los propietarios. Se queda ahí hasta que la quites tú aquí abajo — no
         caduca ni se apaga sola.
       </p>
 
@@ -434,7 +434,7 @@ export default function ActualizacionesInterno() {
         <div>
           <h1 className="text-[17px] font-bold text-foreground">Novedades</h1>
           <p className="text-[12.5px] text-muted-foreground">
-            El changelog que ve cualquier propietaria en su panel. Publicar aparece al instante, sin desplegar nada.
+            El changelog que ve cualquier propietario en su panel. Publicar aparece al instante, sin desplegar nada.
           </p>
         </div>
         <NuevaVersion onCreada={() => void cargar()} />

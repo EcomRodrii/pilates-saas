@@ -341,7 +341,7 @@ export function Preguntas() {
         <p>
           Tentare es el software para estudios y centros de Pilates y yoga en España que reúne en un solo panel las{' '}
           <Link href="/funcionalidades/reservas-online">reservas online</Link> con lista de espera, la{' '}
-          <Link href="/funcionalidades/app-para-alumnas">app de tus alumnas</Link>, los bonos y los{' '}
+          <Link href="/funcionalidades/app-para-alumnas">app de tus clientes</Link>, los bonos y los{' '}
           <Link href="/funcionalidades/cobros-recurrentes">cobros recurrentes</Link>, el{' '}
           <Link href="/funcionalidades/calendario-y-salas">calendario</Link> y el equipo. Está hecho para estudios de Pilates (
           <Link href="/soluciones/estudio-de-pilates-reformer">reformer</Link> y mat) y de <Link href="/soluciones/estudio-de-yoga">yoga</Link>, no para gimnasios generalistas.

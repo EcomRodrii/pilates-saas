@@ -164,7 +164,7 @@ export default function RespuestasPage() {
               Tus clientes todavía no las contestan en su app: solo se rellenan desde su ficha.{' '}
               {configura
                 ? <Link href="/configuracion?tab=altas" className="font-semibold underline underline-offset-2">Activa «Preguntar los datos extra en su app»</Link>
-                : 'Puede activarlo la propietaria en Configuración.'}
+                : 'Puede activarlo el propietario en Configuración.'}
             </p>
           )}
 

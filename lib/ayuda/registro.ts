@@ -34,7 +34,7 @@ export const CATEGORIAS: CategoriaAyuda[] = [
   { slug: 'empezar', titulo: 'Empezar con Tentare', descripcion: 'Crea tu cuenta, configura tu estudio y prepara tu primera semana de clases.', icono: 'Sparkles' },
   { slug: 'reservas', titulo: 'Reservas y calendario', descripcion: 'Clases, horarios, lista de espera, cancelaciones y las reglas con las que reserva cada cliente.', icono: 'CalendarDays' },
   { slug: 'clientes', titulo: 'Clientes y CRM', descripcion: 'Ficha de cada cliente, historial, notas e importación desde tu software anterior.', icono: 'Users' },
-  { slug: 'instructores', titulo: 'Instructoras y equipo', descripcion: 'Altas, disponibilidad, tarifas, permisos y sustituciones cuando alguien no puede dar su clase.', icono: 'UserRound' },
+  { slug: 'instructores', titulo: 'Instructores y equipo', descripcion: 'Altas, disponibilidad, tarifas, permisos y sustituciones cuando alguien no puede dar su clase.', icono: 'UserRound' },
   { slug: 'pagos', titulo: 'Pagos y facturación', descripcion: 'Stripe, tarjeta guardada, cobros fallidos, reembolsos y factura de cada cobro.', icono: 'CreditCard' },
   { slug: 'bonos', titulo: 'Bonos y membresías', descripcion: 'Bonos de sesiones, cuotas mensuales, clases fijas, créditos y caducidades.', icono: 'Ticket' },
   { slug: 'portal', titulo: 'App y página de reservas', descripcion: 'La app donde tus clientes reservan, su enlace y su QR, y la página de reservas que va en tu web: personalización, marca y acceso.', icono: 'LayoutTemplate' },
@@ -43,7 +43,7 @@ export const CATEGORIAS: CategoriaAyuda[] = [
   { slug: 'integraciones', titulo: 'Integraciones', descripcion: 'Qué conecta con Tentare hoy y cómo activarlo.', icono: 'Plug' },
   { slug: 'app', titulo: 'App de tus clientes', descripcion: 'Lo que ve un cliente en su móvil: próxima clase, plan, progreso y recompensas.', icono: 'Smartphone' },
   { slug: 'configuracion', titulo: 'Configuración de tu cuenta', descripcion: 'Datos del estudio, usuarios y permisos, marca, idioma y seguridad.', icono: 'Settings2' },
-  { slug: 'informes', titulo: 'Informes y analítica', descripcion: 'Ocupación, ingresos, retención y el rendimiento de cada instructora.', icono: 'BarChart3' },
+  { slug: 'informes', titulo: 'Informes y analítica', descripcion: 'Ocupación, ingresos, retención y el rendimiento de cada instructor.', icono: 'BarChart3' },
   { slug: 'problemas', titulo: 'Problemas y soluciones', descripcion: 'Cuando algo no va: acceso, pagos, reservas y el widget.', icono: 'LifeBuoy' },
 ];
 
@@ -98,7 +98,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'crear-una-clase', categoria: 'reservas', tipo: 'guia',
     titulo: 'Cómo crear una clase',
-    descripcion: 'Una clase suelta o una serie recurrente, con su sala, instructora y aforo.',
+    descripcion: 'Una clase suelta o una serie recurrente, con su sala, instructor y aforo.',
     terminos: ['nueva clase', 'horario', 'serie', 'recurrente'],
     actualizado: '2026-09-16',
     relacionados: ['reservas/editar-o-cancelar-una-clase', 'reservas/lista-de-espera', 'instructores/dar-de-alta-una-instructora', 'reservas/clases-que-se-repiten'],
@@ -205,7 +205,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   // ─── Instructoras y equipo ──────────────────────────────────────────────
   {
     slug: 'dar-de-alta-una-instructora', categoria: 'instructores', tipo: 'guia',
-    titulo: 'Dar de alta a una instructora',
+    titulo: 'Dar de alta a un instructor',
     descripcion: 'Su acceso, permisos y en qué sedes puede trabajar si tienes más de un centro.',
     actualizado: '2026-09-14',
     relacionados: ['instructores/disponibilidad-y-tarifas', 'instructores/permisos-por-rol', 'instructores/la-app-de-tus-instructoras'],
@@ -214,7 +214,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'disponibilidad-y-tarifas', categoria: 'instructores', tipo: 'guia',
     titulo: 'Disponibilidad, horario y tarifa por hora',
-    descripcion: 'Cada instructora pone su propia disponibilidad; tú fijas su tarifa para la liquidación mensual.',
+    descripcion: 'Cada instructor pone su propia disponibilidad; tú fijas su tarifa para la liquidación mensual.',
     actualizado: '2026-09-21',
     relacionados: ['instructores/dar-de-alta-una-instructora', 'instructores/sustituciones'],
     estado: 'publicado',
@@ -222,7 +222,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'sustituciones', categoria: 'instructores', tipo: 'guia',
     titulo: 'Cómo funcionan las sustituciones',
-    descripcion: 'Una instructora avisa desde la app de que no puede dar su clase y Tentare busca sustituta en tu equipo, con el grado de autonomía que elijas.',
+    descripcion: 'Un instructor avisa desde la app de que no puede dar su clase y Tentare busca sustituta en tu equipo, con el grado de autonomía que elijas.',
     terminos: ['baja', 'no puedo asistir', 'candidatas', 'autonomía'],
     actualizado: '2026-09-15',
     relacionados: ['instructores/disponibilidad-y-tarifas', 'reservas/editar-o-cancelar-una-clase'],
@@ -240,7 +240,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'control-horario', categoria: 'instructores', tipo: 'guia',
     titulo: 'Control horario: jornadas y clases',
-    descripcion: 'Contratada o autónoma, cómo empieza cada clase la instructora, qué revisas tú en Tiempo trabajado y cómo afecta a la liquidación.',
+    descripcion: 'Contratada o autónoma, cómo empieza cada clase el instructor, qué revisas tú en Tiempo trabajado y cómo afecta a la liquidación.',
     terminos: ['fichaje', 'fichar', 'jornada', 'registro horario', 'empezar clase', 'retraso', 'autonoma', 'contratada', 'tiempo trabajado', 'no la di'],
     actualizado: '2026-09-21',
     relacionados: ['instructores/disponibilidad-y-tarifas', 'instructores/horas-y-contrato', 'instructores/la-app-de-tus-instructoras'],
@@ -248,16 +248,16 @@ export const ARTICULOS: ArticuloAyuda[] = [
   },
   {
     slug: 'pasar-clases-a-otra', categoria: 'instructores', tipo: 'guia',
-    titulo: 'Pasar las clases de una instructora a otra',
+    titulo: 'Pasar las clases de un instructor a otra',
     descripcion: 'Una baja larga o un cambio de cuadrante, resuelto de una vez en lugar de clase por clase.',
-    terminos: ['baja', 'reasignar', 'cambiar profesor', 'cambiar instructora', 'masivo', 'periodo'],
+    terminos: ['baja', 'reasignar', 'cambiar profesor', 'cambiar instructor', 'masivo', 'periodo'],
     actualizado: '2026-09-05',
     relacionados: ['instructores/sustituciones', 'instructores/horas-y-contrato'],
     estado: 'publicado',
   },
   {
     slug: 'permisos-por-rol', categoria: 'instructores', tipo: 'guia',
-    titulo: 'Qué puede hacer cada rol: propietaria, responsable de sede, recepción e instructora',
+    titulo: 'Qué puede hacer cada rol: propietario, responsable de sede, recepción e instructor',
     descripcion: 'Quién ve qué en el panel — y por qué la ficha de salud no la ve cualquiera.',
     actualizado: '2026-09-16',
     relacionados: ['instructores/dar-de-alta-una-instructora', 'configuracion/usuarios-y-permisos', 'instructores/la-app-de-tus-instructoras'],
@@ -266,9 +266,9 @@ export const ARTICULOS: ArticuloAyuda[] = [
 
   {
     slug: 'la-app-de-tus-instructoras', categoria: 'instructores', tipo: 'guia',
-    titulo: 'La app de tus instructoras',
+    titulo: 'La app de tus instructores',
     descripcion: 'Tu equipo trabaja desde el móvil: su agenda, pasar lista, su disponibilidad, sus clientes y los mensajes. Cómo entran la primera vez y qué ve cada una.',
-    terminos: ['app instructora', 'equipo', 'pasar lista', 'agenda', 'móvil', 'invitación', 'cómo entra'],
+    terminos: ['app instructor', 'equipo', 'pasar lista', 'agenda', 'móvil', 'invitación', 'cómo entra'],
     actualizado: '2026-09-21',
     relacionados: ['instructores/dar-de-alta-una-instructora', 'instructores/permisos-por-rol', 'instructores/disponibilidad-y-tarifas', 'instructores/sustituciones'],
     estado: 'publicado',
@@ -659,7 +659,7 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'no-llega-un-whatsapp', categoria: 'problemas', tipo: 'problema',
     titulo: 'No llega un WhatsApp',
-    descripcion: 'Qué comprobar cuando un aviso por WhatsApp no le llega a una instructora o cliente.',
+    descripcion: 'Qué comprobar cuando un aviso por WhatsApp no le llega a un instructor o cliente.',
     actualizado: '2026-09-15',
     relacionados: ['automatizaciones/recordatorios-automaticos', 'problemas/no-llega-un-email'],
     estado: 'publicado',

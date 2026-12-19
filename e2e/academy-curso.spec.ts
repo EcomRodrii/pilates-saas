@@ -42,7 +42,7 @@ async function abrir(page: Page, ruta: string, o: Opciones = {}) {
   return { escrituras };
 }
 
-test('el curso «Conoce Tentare» ofrece «Cambiar a Tentare» a quien gestiona clientas', async ({ page }) => {
+test('el curso «Conoce Tentare» ofrece «Cambiar a Tentare» a quien gestiona clientes', async ({ page }) => {
   await abrir(page, 'primeros-pasos');
   const enlace = page.getByRole('link', { name: /Cambiar a Tentare/ });
   await expect(enlace).toBeVisible({ timeout: 300_000 });

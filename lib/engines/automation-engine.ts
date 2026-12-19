@@ -604,7 +604,7 @@ export function computeAutomationCandidatos(
           if (yaAvisado) return;
           candidatos.push({
             rule, socio,
-            titulo: 'Socia nueva sin actividad',
+            titulo: 'Cliente nuevo sin actividad',
             notaInterna: `${socio.nombre} se dio de alta hace ${diasDesdeAlta} días y todavía no ha venido a ninguna clase. Puede valer la pena una llamada antes de que se enfríe.`,
             proximaAccionEn: null,
             accion: 'NOTIFICAR_ADMIN',

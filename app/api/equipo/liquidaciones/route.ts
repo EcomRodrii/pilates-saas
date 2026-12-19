@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
 
   const { data: ficha } = await admin
     .from('instructores').select('id, rol').eq('id', instructorId).eq('studio_id', sesion.studioId).maybeSingle();
-  if (!ficha) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!ficha) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   // Mismo guard que POST /api/equipo/tarifas (`puedeGestionarFichaDe`,
   // lib/permisos-reglas.ts): un manager no gestiona la compensación de la

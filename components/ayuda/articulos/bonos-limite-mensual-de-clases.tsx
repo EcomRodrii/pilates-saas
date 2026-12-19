@@ -32,13 +32,13 @@ export default function Contenido() {
       </p>
       <p>
         El mismo límite se comprueba al reservar desde el portal o la app, al aceptar una oferta de la lista de espera
-        y cuando Tentare promociona una plaza. Así, la alumna no recibe una plaza que ya superaría su cuota.
+        y cuando Tentare promociona una plaza. Así, el cliente no recibe una plaza que ya superaría su cuota.
       </p>
 
       <h2>Plazas fijas y recuperaciones</h2>
       <p>
         Las plazas fijas quedan fuera del máximo mensual: son un hueco semanal ya concedido. Una recuperación tampoco
-        permite reservar por encima del máximo mensual. Si el límite se alcanza, la alumna puede elegir otra clase el
+        permite reservar por encima del máximo mensual. Si el límite se alcanza, el cliente puede elegir otra clase el
         mes siguiente o consultar contigo si necesita un plan distinto.
       </p>
 

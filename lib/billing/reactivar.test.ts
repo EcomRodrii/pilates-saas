@@ -9,7 +9,7 @@ test('la dirección es la pedida: /studio/<estudio>/access_account/reactivate', 
   assert.equal(rutaReactivar('studio-a'), '/studio/studio-a/access_account/reactivate');
 });
 
-test('con el plazo pasado, la propietaria paga ahí', () => {
+test('con el plazo pasado, el propietario paga ahí', () => {
   assert.deepEqual(decidirReactivacion(BLOQUEADA, 'studio-a'), { accion: 'pagar', plan: 'BASE' });
   assert.deepEqual(decidirReactivacion({ ...BLOQUEADA, plan: 'ESTUDIO' }, null), { accion: 'pagar', plan: 'ESTUDIO' });
   // Desde el plan gratis se pasa a Founding Studio, diga lo que diga la columna.
@@ -25,7 +25,7 @@ test('⚠️ el estudio de la URL no manda: se corrige al de la sesión', () => 
   assert.deepEqual(decidirReactivacion(BLOQUEADA, 'studio-otro'), { accion: 'ir', a: rutaReactivar('studio-a') });
 });
 
-test('a /suscripcion: quien no es propietaria, Cadena y la sede que solo puede contratar Cadena', () => {
+test('a /suscripcion: quien no es propietario, Cadena y la sede que solo puede contratar Cadena', () => {
   for (const estado of [
     { ...BLOQUEADA, esPropietaria: false },
     { ...BLOQUEADA, estudioId: undefined },
@@ -51,7 +51,7 @@ test('el pago incrustado no gasta un descuento al abrir la pantalla, ni vale par
   assert.ok(sale < pos('async function checkoutPrevio('), 'antes de tocar Stripe');
   assert.ok(sale < pos('canjearRecompensa(admin, recompensa)'));
   assert.ok(pos("if (incrustado && plan === 'CADENA') {") < pos("if (plan === 'CADENA') {\n      let cadenaId"));
-  assert.ok(pos("if (sesion.rol !== 'PROPIETARIO') {") < sale, 'el secreto del pago solo llega a la propietaria');
+  assert.ok(pos("if (sesion.rol !== 'PROPIETARIO') {") < sale, 'el secreto del pago solo llega al propietario');
   assert.ok(ruta.includes('-dentro-${caducadas[0] ?? \'\'}'), 'la clave de idempotencia distingue el pago incrustado');
   assert.ok(ruta.includes("payment_method_types: ['card' as const]"), 'dentro de la pantalla, solo tarjeta (con Apple Pay y Google Pay)');
 });

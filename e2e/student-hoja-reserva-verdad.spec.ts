@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SLUG, STUDIO_ID, SESION_ID, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
+import { SLUG, STUDIO_ID, SESION_ID, conBono, fixtureSociaLista, sembrarSociaLista } from './socia-lista';
 import { STRIPE_STUB } from './stripe-stub';
+import { encenderDisenoNuevo } from './diseno-nuevo';
 
 // P01 (6-oct-2026): la hoja de reserva dice DESDE EL PRINCIPIO cómo se viene a esta clase.
 //
@@ -126,11 +127,10 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await expect(opciones).toContainText('Clase suelta');
     await expect(opciones).toContainText('15 €');
     await expect(opciones).toContainText('ahorras un 20 %');
+    // Sin nada con qué venir: «Reservar clase» abre DIRECTAMENTE la pantalla de pagar, sin una hoja en medio.
     await page.getByRole('button', { name: /^Reservar clase$/ }).first().click();
-    const hoja = page.locator('[role="dialog"]').last();
-    await expect(hoja.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
-    await hoja.getByRole('button', { name: 'Ver cómo venir · desde 15 €' }).click();
     await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
     expect(opcionesClase).toHaveLength(1);
     // La tienda con esta clase sigue existiendo (el «Ver opciones» de «Cómo vienes»).
     await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
@@ -143,7 +143,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     expect(m.reservas, 'no se reserva nada antes de pagar').toHaveLength(0);
   });
 
-  test('comprado para la clase: «Reservar Reformer» solo cuando el servidor confirma, y abre la hoja de esa clase', async ({ page }) => {
+  test('comprado para la clase: «Reservar Reformer» solo cuando el servidor confirma, y la reserva se hace sola con ese bono', async ({ page }) => {
     const m = await montar(page, { exige: true, stripe: true });
     await m.responder({ cuerpo: { ok: true, estado: 'CONFIRMADA' } });
     await page.route('https://js.stripe.com/**', (r) => r.fulfill({ status: 200, contentType: 'application/javascript', body: STRIPE_STUB }));
@@ -163,11 +163,51 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await expect(page.getByText('Pago recibido. Activando tu clase suelta…')).toBeVisible({ timeout: 15_000 });
     // Mientras el servidor no confirma, no hay botón para reservar (el servidor la rechazaría «sin plan»).
     await expect(page.getByRole('button', { name: 'Reservar Reformer' })).toHaveCount(0);
+    // Desde aquí la socia YA tiene el bono (lo que leería la ficha tras la compra).
+    const conElBono = conBono(fixtureSociaLista() as unknown as Record<string, unknown>);
+    Object.assign(conElBono.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(conElBono)));
+    expect(m.reservas, 'nada antes de tocar').toHaveLength(0);
     await page.getByRole('button', { name: 'Reservar Reformer' }).click({ timeout: 30_000 });
     expect(estadoPago).toBeGreaterThanOrEqual(2);
-    await expect(page).toHaveURL(new RegExp(`/reservar/${SESION_ID}\\?reservar=1$`), { timeout: 30_000 });
-    // La hoja nace abierta, y confirmar sigue siendo un toque suyo: no se ha reservado nada solo.
-    await expect(page.getByRole('heading', { name: 'Confirma tu plaza' })).toBeVisible({ timeout: 45_000 });
-    expect(m.reservas, 'se reservó sin que ella lo confirmara').toHaveLength(0);
+    // «Reserva automática»: la ficha la reserva sola con el bono (UNA vez) y quita la marca de la URL.
+    await expect(page).toHaveURL(new RegExp(`/reservar/${SESION_ID}$`), { timeout: 45_000 });
+    await expect.poll(() => m.reservas.length, { timeout: 30_000 }).toBe(1);
+    expect(m.reservas[0]).toMatchObject({ sesionId: SESION_ID });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(1500);
+    expect(m.reservas, 'recargar no la vuelve a reservar').toHaveLength(1);
+  });
+  test('con bono, en el diseño nuevo: la MISMA «Reserva» a pantalla completa, con su bono y su saldo, y se reserva', async ({ page }) => {
+    await encenderDisenoNuevo(page);
+    await sembrarSociaLista(page);
+    const f = conBono(fixtureSociaLista() as unknown as Record<string, unknown>, { restantes: 5 });
+    Object.assign(f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
+    await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+    await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
+    await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(json({ socioId: 'socio-e2e-1', nombre: 'Ana Test', email: 'socia-e2e@test.com' })));
+    const reservas: unknown[] = [];
+    await page.route('**/api/public/reserva', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      reservas.push(r.request().postDataJSON());
+      return r.fulfill(json({ ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' }));
+    });
+    let opciones = 0;
+    await page.route((u) => u.pathname === '/api/public/opciones-clase', (r) => { opciones += 1; return r.fulfill(json({})); });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
+    const reserva = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(reserva.getByRole('heading', { name: 'Reserva', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(reserva.getByRole('heading', { name: 'Cómo vienes' })).toBeVisible();
+    await expect(reserva.locator('.reserva__chip')).toContainText('Bono 8 sesiones');
+    await expect(reserva).toContainText('Te quedan 5 clases; esta gasta 1');
+    if (process.env.CAPTURAS) {
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinita */ } }));
+      await page.screenshot({ path: `${process.env.CAPTURAS}/reserva-con-bono.png` });
+    }
+    // Sin la hora escrita: la clase se pinta en el huso del dispositivo (en CI, UTC).
+    await reserva.getByRole('button', { name: /^Confirmar \d{2}:\d{2} con bono$/ }).click();
+    await expect.poll(() => reservas.length, { timeout: 30_000 }).toBe(1);
+    expect(opciones, 'con bono no se pregunta por formas de pagar').toBe(0);
   });
 });

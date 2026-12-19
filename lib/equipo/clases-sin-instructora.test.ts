@@ -26,20 +26,20 @@ test('sin nadie de baja no hay nada que decidir, aunque haya clases', () => {
   assert.deepEqual(clasesSinInstructora([ses('1', 'b', '2026-09-26T10:00:00Z')], [instr[1]], AHORA), []);
 });
 
-test('reactivar a la instructora hace que dejen de estar pendientes', () => {
+test('reactivar al instructor hace que dejen de estar pendientes', () => {
   const s = [ses('1', 'a', '2026-09-26T10:00:00Z')];
   assert.equal(clasesSinInstructora(s, instr, AHORA).length, 1);
   assert.equal(clasesSinInstructora(s, [{ id: 'a', nombre: 'Ana', activo: true }], AHORA).length, 0);
 });
 
-test('agrupa por instructora y ordena las clases por fecha', () => {
+test('agrupa por instructor y ordena las clases por fecha', () => {
   const g = clasesSinInstructora([
     ses('2', 'a', '2026-10-01T10:00:00Z'), ses('1', 'a', '2026-09-26T10:00:00Z'),
   ], instr, AHORA);
   assert.deepEqual(g[0].sesiones.map((s) => s.id), ['1', '2']);
 });
 
-test('la etiqueta de una clase de una instructora de baja', () => {
+test('la etiqueta de una clase de un instructor de baja', () => {
   assert.equal(nombreInstructoraDeClase('a', instr), ETIQUETA_INSTRUCTORA_NO_DISPONIBLE);
   assert.equal(nombreInstructoraDeClase('b', instr), 'Berta');
   assert.equal(nombreInstructoraDeClase('', instr), null);

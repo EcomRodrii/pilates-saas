@@ -14,7 +14,7 @@ function r(socioId: string, sesionId: string, estado: string, finSesion: string 
 }
 
 // ── Id del body ────────────────────────────────────────────────────────────
-test('id de socia: formato real sí, cualquier cosa que rompa un filtro .or() no', () => {
+test('id de cliente: formato real sí, cualquier cosa que rompa un filtro .or() no', () => {
   for (const id of ['soc-1', 'soc-mf3k2-a-x9z1q', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'SOC_7']) {
     assert.equal(esIdSociaValido(id), true, id);
   }
@@ -74,7 +74,7 @@ test('solo se solicita a quien es visible en clase o comparte clase contigo', ()
   assert.equal(puedeSolicitarCompanera({ solicitanteId: 'A', destinataria: visible, compartenClase: false }), true);
 });
 
-test('una socia que no existe recibe la misma negativa que una no elegible', () => {
+test('un cliente que no existe recibe la misma negativa que una no elegible', () => {
   assert.equal(puedeSolicitarCompanera({ solicitanteId: 'A', destinataria: null, compartenClase: true }), false);
   assert.equal(
     puedeSolicitarCompanera({ solicitanteId: 'A', destinataria: null, compartenClase: false }),

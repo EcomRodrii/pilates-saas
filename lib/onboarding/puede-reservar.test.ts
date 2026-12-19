@@ -123,7 +123,7 @@ test('(12) apertura suave: las clases de antes del día de apertura no son para 
   assert.deepEqual(evaluar(datos({ estudio: { aperturaSuave: true, fechaApertura: null } })), { estado: 'SI' });
 });
 
-test('(13) una clase sin instructora cuenta: el gate solo la mira para el rol INSTRUCTOR', () => {
+test('(13) una clase sin instructor cuenta: el gate solo la mira para el rol INSTRUCTOR', () => {
   // `evaluarListo` sí la exige, y por eso no se reutiliza tal cual.
   const listo = evaluarListo({
     sesiones: [{ inicio: MANANA, cancelada: false, tipoClaseId: 'tc-1', instructorId: null, aforoMaximo: 8 }],

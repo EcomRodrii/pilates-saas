@@ -115,7 +115,7 @@ test('la RPC pública conserva el lock hasta insertar y está cerrada a anon/aut
   assert.match(MIGRACION_WRAPPER, /has_function_privilege\('authenticated', 'public\.reservar_plaza_con_max_diario/);
 });
 
-test('solo la reserva pública de la alumna usa el wrapper atómico y su rechazo se traduce', () => {
+test('solo la reserva pública del cliente usa el wrapper atómico y su rechazo se traduce', () => {
   const admin = leer('lib/db/supabase-data-admin.ts');
   const inicio = admin.indexOf('export async function crearReservaPublica(');
   const fin = admin.indexOf('export async function reservarPlazaTrasPagoPublico(', inicio);
@@ -123,7 +123,7 @@ test('solo la reserva pública de la alumna usa el wrapper atómico y su rechazo
   const crear = admin.slice(inicio, fin);
   assert.match(crear, /admin\.rpc\('reservar_plaza_con_max_diario'/);
   assert.equal((admin.match(/rpc\('reservar_plaza_con_max_diario'/g) ?? []).length, 1,
-    'el gate diario debe seguir limitado al canal de reserva pública de alumna');
+    'el gate diario debe seguir limitado al canal de reserva pública de cliente');
   assert.match(crear, /esCodigoReserva\(error\.message, 'MAX_POR_DIA'\)/);
   assert.match(leer('lib/reservas/errores-rpc.ts'), /MAX_POR_DIA:/,
     'el código SQL debe tener traducción en el catálogo de errores');

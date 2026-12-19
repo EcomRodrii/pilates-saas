@@ -76,7 +76,7 @@ export async function registrarFalloCobro(params: {
       level: 'warning', tags: { area: 'cobros', tipo: 'dunning' },
       extra: {
         reciboId, studioId, esSepa,
-        queHacer: 'El recibo está COBRADO o DEVUELTO: no se avanza su ciclo de dunning ni se avisa a la socia. Revisar si el fallo era real y llegó tarde.',
+        queHacer: 'El recibo está COBRADO o DEVUELTO: no se avanza su ciclo de dunning ni se avisa al cliente. Revisar si el fallo era real y llegó tarde.',
       },
     });
     return null;
@@ -223,7 +223,7 @@ async function notificarFalloCobro(params: {
   if (socio?.email) {
     await enviarEmailImpago({
       to: socio.email,
-      toName: socio.nombre ?? 'socia',
+      toName: socio.nombre ?? 'cliente',
       estudioNombre,
       studioId: rec.studio_id,
       concepto: rec.concepto,

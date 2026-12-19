@@ -129,7 +129,7 @@ const LEAD: DatosProspecto = {
 const CUERPO_LIMPIO = `Hola,
 
 He visto Pilates BCN y que gestionáis las reservas con Bsport. Os escribo por
-una cosa concreta: cubrir una baja de instructora sigue siendo trabajo manual.
+una cosa concreta: cubrir una baja de instructor sigue siendo trabajo manual.
 
 Si os interesa, os lo enseño en 15 minutos.
 

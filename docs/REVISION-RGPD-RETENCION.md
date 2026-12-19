@@ -27,6 +27,16 @@ han borrado ni actualizado datos de producción como parte de esta revisión.
   prueban por sí solas una solicitud real de derecho extremo a extremo en la
   base de producción.
 
+- Origen de las altas (Crecimiento F1, 19-12-2026). `socios.origen_lead` y
+  `widget_eventos.origen` guardan una etiqueta de canal (`?ref=` o UTM),
+  nunca un dato personal: `lib/reservar/origen-llegada.ts` descarta correos y
+  teléfonos y la migración `clientas_nuevas_por_origen` vacía los antiguos que
+  lo parezcan. El origen no se guarda en el dispositivo de la alumna (solo en
+  memoria, `lib/reservar/origen-sesion.ts`). Se exporta con la ficha, se borra
+  al anonimizarla, y en `widget_eventos` se purga a los 13 meses. Tentare lo
+  trata como encargado por cuenta del estudio; que el acuerdo de encargo
+  vigente lo cubra queda pendiente de confirmar (texto en `dpa_versiones`).
+
 ## Riesgos y decisiones pendientes
 
 1. **Accesos a ficha de salud:** `lecturas_ficha_salud` se conserva al suprimir

@@ -76,7 +76,7 @@ function PagosFallidos() {
   if (d.abiertos.length === 0) {
     return (
       <p className="text-[12.5px] text-muted-foreground">
-        Ningún pago fallido ahora mismo. Se avisa a la propietaria los días {d.politica.dias.join(', ')} desde el primer fallo.
+        Ningún pago fallido ahora mismo. Se avisa al propietario los días {d.politica.dias.join(', ')} desde el primer fallo.
       </p>
     );
   }

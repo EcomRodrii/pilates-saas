@@ -11,14 +11,14 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Quieres que tus alumnas tengan clases grabadas en su app, sin pagar un servicio de vídeo. Subes los vídeos a
+        Quieres que tus clientes tengan clases grabadas en su app, sin pagar un servicio de vídeo. Subes los vídeos a
         YouTube, pegas su enlace en Tentare y decides quién puede verlos.
       </AyudaAntesDeEmpezar>
 
       <h2 style={{ ...h2, marginTop: 4 }}>Dónde está</h2>
       <p>
-        En el menú, <strong>Clases online</strong>. Lo gestionan la propietaria y la gerencia; recepción y las
-        instructoras no lo ven.
+        En el menú, <strong>Clases online</strong>. Lo gestionan el propietario y la gerencia; recepción y los
+        instructores no lo ven.
       </p>
 
       <h2 style={h2}>Cómo se monta</h2>
@@ -34,13 +34,13 @@ export default function Contenido() {
         </li>
         <li>
           <strong>Elige quién puede verla:</strong> quien tenga una cuota activa, quien tenga ciertos planes o bonos,
-          todas tus alumnas o personas concretas.
+          todas tus clientes o personas concretas.
         </li>
         <li>
           <strong>Publícala</strong> con el interruptor de la lista. Mientras sea un borrador no la ve nadie.
         </li>
         <li>
-          Para que salga en la app, enciende <strong>«Mostrar On Demand en la app de las alumnas»</strong>. Viene
+          Para que salga en la app, enciende <strong>«Mostrar On Demand en la app de los clientes»</strong>. Viene
           apagado.
         </li>
       </ul>
@@ -48,7 +48,7 @@ export default function Contenido() {
       <h2 style={h2}>Qué pasa con los bonos</h2>
       <p>
         Con un bono basta con tenerlo <strong>activo y compatible</strong>: ver un vídeo no gasta sesiones y no hay
-        límite de visionados mientras el bono siga vigente. Un bono agotado o caducado, o una alumna con la
+        límite de visionados mientras el bono siga vigente. Un bono agotado o caducado, o un cliente con la
         membresía en pausa, deja de ver lo que era solo para planes.
       </p>
 
@@ -61,7 +61,7 @@ export default function Contenido() {
         </li>
         <li>Borrar una colección o un vídeo en Tentare no lo borra de tu cuenta de YouTube.</li>
         <li>
-          En la app de iPhone cada alumna ve solo lo que le toca por su plan; no hay compras ni desbloqueos dentro de
+          En la app de iPhone cada cliente ve solo lo que le toca por su plan; no hay compras ni desbloqueos dentro de
           la app.
         </li>
       </ul>

@@ -52,7 +52,7 @@ async function montarSolicitudes(page: Page, opts: { resolverStatus?: number } =
   return { intentosResolver: () => intentosResolver };
 }
 
-test.describe('Solicitudes de contacto (instructora)', () => {
+test.describe('Solicitudes de contacto (instructor)', () => {
   test('acepta una solicitud pendiente y pasa a "Aceptada"', async ({ page }) => {
     await montarSolicitudes(page);
     await page.goto('/network/solicitudes');

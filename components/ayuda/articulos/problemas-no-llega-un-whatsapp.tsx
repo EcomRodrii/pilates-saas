@@ -6,7 +6,7 @@ export default function Contenido() {
   return (
     <>
       <QueEstaPasando>
-        Un aviso por WhatsApp (a una instructora sobre una sustitución, a un cliente sobre su clase) no ha llegado.
+        Un aviso por WhatsApp (a un instructor sobre una sustitución, a un cliente sobre su clase) no ha llegado.
       </QueEstaPasando>
 
       <CausasComunes items={[

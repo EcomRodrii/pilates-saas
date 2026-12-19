@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede exportar todos los datos del estudio' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede exportar todos los datos del estudio' }, { status: 403 });
   }
 
   const tabla = req.nextUrl.searchParams.get('tabla') as Tabla | null;
@@ -89,7 +89,7 @@ export async function GET(req: NextRequest) {
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
     const sesionPorId = new Map((sesiones ?? []).map(s => [s.id, s]));
     const nombrePorTipo = new Map((tipos ?? []).map(t => [t.id, t.nombre]));
-    return csvResponse('reservas.csv', ['Email de la socia', 'Clase', 'Fecha de la clase', 'Estado', 'Check-in'],
+    return csvResponse('reservas.csv', ['Email del cliente', 'Clase', 'Fecha de la clase', 'Estado', 'Check-in'],
       (reservas ?? []).map(r => {
         const ses = r.sesion_id ? sesionPorId.get(r.sesion_id) : undefined;
         return [
@@ -110,7 +110,7 @@ export async function GET(req: NextRequest) {
     if (eSub || eS || eP) return NextResponse.json({ error: 'No se pudo leer suscripciones' }, { status: 500 });
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
     const nombrePorPlan = new Map((planes ?? []).map(p => [p.id, p.nombre]));
-    return csvResponse('suscripciones.csv', ['Email de la socia', 'Plan', 'Estado', 'Fecha de inicio', 'Fecha de fin', 'Sesiones restantes'],
+    return csvResponse('suscripciones.csv', ['Email del cliente', 'Plan', 'Estado', 'Fecha de inicio', 'Fecha de fin', 'Sesiones restantes'],
       (subs ?? []).map(s => [
         s.socio_id ? emailPorSocio.get(s.socio_id) ?? '' : '',
         s.plan_id ? nombrePorPlan.get(s.plan_id) ?? '' : '',
@@ -126,7 +126,7 @@ export async function GET(req: NextRequest) {
     ]);
     if (eRec || eS) return NextResponse.json({ error: 'No se pudo leer recibos' }, { status: 500 });
     const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
-    return csvResponse('recibos.csv', ['Email de la socia', 'Concepto', 'Importe', 'Estado', 'Fecha de vencimiento', 'Fecha de cobro'],
+    return csvResponse('recibos.csv', ['Email del cliente', 'Concepto', 'Importe', 'Estado', 'Fecha de vencimiento', 'Fecha de cobro'],
       (recibos ?? []).map(r => [
         r.socio_id ? emailPorSocio.get(r.socio_id) ?? '' : '',
         r.concepto, r.importe.toFixed(2), r.estado, r.fecha_vencimiento, r.fecha_cobro ?? '',
@@ -149,7 +149,7 @@ export async function GET(req: NextRequest) {
   ]);
   if (ePag || eS) return NextResponse.json({ error: 'No se pudo leer pagos históricos' }, { status: 500 });
   const emailPorSocio = new Map((socios ?? []).map(s => [s.id, s.email]));
-  return csvResponse('pagos-historicos.csv', ['Email de la socia', 'Fecha', 'Concepto', 'Importe', 'Medio de pago'],
+  return csvResponse('pagos-historicos.csv', ['Email del cliente', 'Fecha', 'Concepto', 'Importe', 'Medio de pago'],
     (pagos ?? []).map(p => [emailPorSocio.get(p.socio_id) ?? '', p.fecha, p.concepto ?? '', p.importe.toFixed(2), p.medio_pago ?? '']));
 }
 

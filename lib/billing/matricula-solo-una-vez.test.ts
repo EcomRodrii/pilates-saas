@@ -57,7 +57,7 @@ test('los dos caminos de mostrador cobran la matrícula en un recibo APARTE', ()
   const recibos = [...ctx.matchAll(/concepto: `Matrícula — \$\{plan\.nombre\}`/g)];
   assert.equal(
     recibos.length, 2,
-    'debería haber exactamente dos recibos de matrícula (alta de socia y asignar plan): ' +
+    'debería haber exactamente dos recibos de matrícula (alta de cliente y asignar plan): ' +
       `encontrados ${recibos.length}`,
   );
   // El importe del recibo del PLAN nunca puede llevarla dentro.

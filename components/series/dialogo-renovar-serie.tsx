@@ -116,7 +116,7 @@ export function DialogoRenovarSerie({ serieId, nombre, onClose, onHecho }: {
         </DialogHeader>
         <p className="text-sm font-semibold text-foreground -mt-1">{nombre}</p>
         <p className="text-xs text-muted-foreground">
-          Se alarga la misma serie con el horario, la sala, el tipo de clase, la instructora, el aforo y las notas de su
+          Se alarga la misma serie con el horario, la sala, el tipo de clase, el instructor, el aforo y las notas de su
           última clase. Las clases que ya están en el calendario no se tocan.
         </p>
 
@@ -150,12 +150,12 @@ export function DialogoRenovarSerie({ serieId, nombre, onClose, onHecho }: {
                 </li>
               )}
               {simulacion.instructoraInactiva && (
-                <li className="text-warning">La instructora de esta clase ya no está en el equipo: se renueva sin instructora.</li>
+                <li className="text-warning">El instructor de esta clase ya no está en el equipo: se renueva sin instructor.</li>
               )}
               {simulacion.sinInstructora.length > 0 && (
                 <li className="text-warning">
                   {simulacion.sinInstructora.length === 1 ? '1 clase queda' : `${simulacion.sinInstructora.length} clases quedan`} sin
-                  instructora porque la de siempre ya tiene otra clase a esa hora. Asígnalas en el calendario.
+                  instructor porque la de siempre ya tiene otra clase a esa hora. Asígnalas en el calendario.
                 </li>
               )}
               {omitidas.length > 0 && (

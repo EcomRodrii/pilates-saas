@@ -242,7 +242,7 @@ export function PildoraPrueba({ className = '' }: { className?: string }) {
             </Link>
           ) : (
             <p className="mt-4 rounded-xl bg-muted px-3 py-2.5 text-[12.5px] text-muted-foreground">
-              Solo la propietaria puede contratar el plan.
+              Solo el propietario puede contratar el plan.
             </p>
           )}
         </div>

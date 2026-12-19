@@ -66,7 +66,7 @@ const progresoGuardado = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, unknown>, CLAVE_PROGRESO);
 
 test.describe('el tutorial de la pantalla', () => {
-  test('se abre solo a la propietaria de un estudio nuevo; ← → Esc; saltado no vuelve; el «?» lo repite', async ({ page }) => {
+  test('se abre solo al propietario de un estudio nuevo; ← → Esc; saltado no vuelve; el «?» lo repite', async ({ page }) => {
     await estudioNuevo(page);
     await ir(page, 'productos');
 

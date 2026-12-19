@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
     .from('socios')
     .select('id, studio_id, studios!socios_studio_id_fkey ( nombre, slug )')
     .eq('auth_user_id', usuario.userId);
-  if (error) return errorInterno('network:alumna:puente:GET', error, 'No se ha podido comprobar si ya eres socia de algún estudio.');
+  if (error) return errorInterno('network:alumna:puente:GET', error, 'No se ha podido comprobar si ya eres cliente de algún estudio.');
 
   type Fila = { id: string; studio_id: string; studios: { nombre: string | null; slug: string | null } | null };
   const estudios = ((data ?? []) as unknown as Fila[])

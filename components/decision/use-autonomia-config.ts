@@ -6,6 +6,8 @@ import type { AutonomiaConfig, TipoAccion } from '@/lib/decision/autonomia';
 
 export interface AutonomiaEstado {
   config: AutonomiaConfig | null;
+  /** Autopilot (Crecimiento) distingue un plan sin Centro de Control (403) de un fallo. */
+  carga: 'cargando' | 'lista' | 'no-incluido' | 'error';
   tiposDisponibles: TipoAccion[];
   maxTope: number;
   guardando: boolean;
@@ -22,6 +24,7 @@ export interface AutonomiaEstado {
 // resultado a `<PilotoAutomatico autonomia={...} />` por props.
 export function useAutonomiaConfig(): AutonomiaEstado {
   const [config, setConfig] = useState<AutonomiaConfig | null>(null);
+  const [carga, setCarga] = useState<AutonomiaEstado['carga']>('cargando');
   const [tiposDisponibles, setTiposDisponibles] = useState<TipoAccion[]>([]);
   const [maxTope, setMaxTope] = useState(50);
   const [guardando, setGuardando] = useState(false);
@@ -32,13 +35,14 @@ export function useAutonomiaConfig(): AutonomiaEstado {
     (async () => {
       try {
         const res = await fetch('/api/decisiones/autonomia', { headers: { ...(await authHeader()) } });
-        if (!res.ok) return;
+        if (!res.ok) { if (vivo) setCarga(res.status === 403 ? 'no-incluido' : 'error'); return; }
         const d = await res.json();
         if (!vivo) return;
+        setCarga('lista');
         setConfig(d.config ?? null);
         setTiposDisponibles(d.tiposDisponibles ?? []);
         setMaxTope(d.maxDiarioTope ?? 50);
-      } catch { /* silencioso: el bloque "Requiere tu aprobación" y la tarjeta del piloto simplemente no aparecen */ }
+      } catch { if (vivo) setCarga('error'); /* el bloque "Requiere tu aprobación" y la tarjeta del piloto simplemente no aparecen */ }
     })();
     return () => { vivo = false; };
   }, []);
@@ -71,5 +75,5 @@ export function useAutonomiaConfig(): AutonomiaEstado {
     }
   }, []);
 
-  return { config, tiposDisponibles, maxTope, guardando, error, guardar };
+  return { config, carga, tiposDisponibles, maxTope, guardando, error, guardar };
 }

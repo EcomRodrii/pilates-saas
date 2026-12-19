@@ -24,7 +24,7 @@ function duracion(min: number): string {
 }
 
 export function csvJornadas(jornadas: readonly JornadaEquipo[], nombre: (instructorId: string) => string): string {
-  const cabecera = ['Instructora', 'Fecha', 'Entrada', 'Salida', 'Duración (h:mm)', 'Horas', 'Estado', 'Corregida'];
+  const cabecera = ['Instructor', 'Fecha', 'Entrada', 'Salida', 'Duración (h:mm)', 'Horas', 'Estado', 'Corregida'];
   const filas = [...jornadas]
     .sort((a, b) => nombre(a.instructorId).localeCompare(nombre(b.instructorId), 'es') || a.checkInAt.localeCompare(b.checkInAt))
     .map((j) => [
@@ -55,7 +55,7 @@ const ORIGEN: Record<NonNullable<ClaseEquipo['origen']>, string> = {
 
 /** Las clases del mes: si se dieron, a qué hora empezaron y cómo se supo. */
 export function csvClases(clases: readonly ClaseEquipo[], nombre: (instructorId: string) => string): string {
-  const cabecera = ['Instructora', 'Fecha', 'Clase', 'Horario', 'Estado', 'Empezó', 'Terminó', 'Retraso (min)', 'Cómo se supo'];
+  const cabecera = ['Instructor', 'Fecha', 'Clase', 'Horario', 'Estado', 'Empezó', 'Terminó', 'Retraso (min)', 'Cómo se supo'];
   const filas = [...clases]
     .sort((a, b) => nombre(a.instructorId).localeCompare(nombre(b.instructorId), 'es') || a.inicio.localeCompare(b.inicio))
     .map((c) => [

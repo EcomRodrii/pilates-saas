@@ -21,7 +21,7 @@ test('el servidor paga solo si la semana en curso está hecha, y con el interrup
   assert.doesNotMatch(fn, /objetivo|metaPersonal|objetivoClasesMes/);
 });
 
-test('la ruta del panel: sesión de personal y rol ANTES del interruptor; estudio de la sesión y socia de la reserva', () => {
+test('la ruta del panel: sesión de personal y rol ANTES del interruptor; estudio de la sesión y cliente de la reserva', () => {
   const ruta = sinComentarios(leer('app/api/gamificacion/semana-completa/route.ts'));
   const orden = [
     pos(ruta, 'enforceRateLimit(req'),

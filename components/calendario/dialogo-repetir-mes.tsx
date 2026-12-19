@@ -97,7 +97,7 @@ export function DialogoRepetirMes({ mes, onCerrar, onHecho, onIncierto }: {
   return (
     <ConfirmarFechas
       titulo={tituloRepetir(mes)}
-      descripcion="Se crean las clases que se repiten cada semana, con su sala, su instructora y su aforo. Los clientes con clase fija siguen en ellas."
+      descripcion="Se crean las clases que se repiten cada semana, con su sala, su instructor y su aforo. Los clientes con clase fija siguen en ellas."
       fechas={fechas}
       marcadas={dias}
       onCambiar={setDias}
@@ -134,10 +134,10 @@ export function DialogoRepetirMes({ mes, onCerrar, onHecho, onIncierto }: {
                       {!motivo && (s.instructoraInactiva || (s.sinInstructora ?? 0) > 0) && (
                         <span className="block text-xs text-warning">
                           {s.instructoraInactiva
-                            ? 'Su instructora ya no está en el equipo: se crean sin instructora'
+                            ? 'Su instructor ya no está en el equipo: se crean sin instructor'
                             : s.sinInstructora === 1
-                              ? '1 queda sin instructora: la de siempre tiene otra clase a esa hora'
-                              : `${s.sinInstructora} quedan sin instructora: la de siempre tiene otra clase a esa hora`}
+                              ? '1 queda sin instructor: la de siempre tiene otra clase a esa hora'
+                              : `${s.sinInstructora} quedan sin instructor: la de siempre tiene otra clase a esa hora`}
                         </span>
                       )}
                     </span>

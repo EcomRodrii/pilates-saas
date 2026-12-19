@@ -161,7 +161,7 @@ test.describe.skip('Sustitución agotada → asignar la clase a una profesional 
   });
 
   test('409 (ya tiene otra clase a esa hora) enseña el motivo del servidor y NUNCA «asignada»', async ({ page }) => {
-    const motivo = 'No se puede: esta instructora ya tiene otra clase en ese horario. Elige otra candidata.';
+    const motivo = 'No se puede: este instructor ya tiene otra clase en ese horario. Elige otra candidata.';
     const llamadas = await mockBackend(page, { status: 409, body: { error: motivo, ok: false, motivo: 'conflicto_horario' } });
     await seedSesionDeDuena(page);
     await abrirSustituciones(page);

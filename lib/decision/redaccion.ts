@@ -27,7 +27,7 @@ REGLAS ABSOLUTAS:
 3. PROHIBIDO exagerar logros o dramatizar problemas.
 4. Título ≤ 80 caracteres, sin punto final. Motivo ≤ 240 caracteres, 1–3 frases.
 5. Sin emojis, sin mayúsculas de énfasis, sin jerga técnica ni anglicismos.
-6. Trata a las socias por su nombre de pila. Habla del negocio como "tu estudio".
+6. Trata a los clientes por su nombre de pila. Habla del negocio como "tu estudio".
 
 Responde SOLO con JSON válido:
 {"saludo": "string", "items": [{"id": "string", "titulo": "string", "motivo": "string"}]}`;

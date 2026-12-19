@@ -125,6 +125,11 @@ export const REGLAS: Record<string, ReglaEvento> = {
   // envío — la prioridad se queda en ALTA, no CRITICA, porque no es un fallo
   // del sistema.
   [EVENTOS.RESERVA_OFERTA_LISTA_ESPERA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
+  // Plaza de una MENSUALIDAD ofrecida desde la lista de espera. Mismos canales que RESERVA_OFERTA_LISTA_ESPERA: la socia
+  // tiene un plazo para actuar. EMAIL es el canal transaccional de siempre (Resend, con la marca del estudio) y respeta la
+  // preferencia de la destinataria; sin RESEND configurado queda SKIPPED, no falla. Lo que sí es garantizado es la fila
+  // in-app: el envío externo es best-effort y deja su estado en `notification_delivery`.
+  [EVENTOS.CUOTA_ESPERA_PLAZA]: { category: 'reservas', priority: 'ALTA', canales: ['PUSH', 'EMAIL'], audiencia: 'socia-del-evento' },
   // Solo EMAIL a propósito (§5.2 del diseño): un push sería más intrusivo de
   // lo que merece un recordatorio informativo, y el canal in-app no llega a
   // quien todavía no ha vuelto a abrir la app. BAJA prioridad — informativo,
@@ -638,6 +643,11 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // Fase 2b: a diferencia de RESERVA_PLAZA_LIBERADA (ya confirmada), esta se
   // dispara cuando el estudio exige plazo de aceptación — la socia tiene que
   // ACTUAR antes de {hora} o pierde el sitio.
+  [`${EVENTOS.CUOTA_ESPERA_PLAZA}#SOCIA`]: {
+    title: 'Se ha liberado una plaza en {cuota}',
+    body: 'Puedes hacerla tuya hasta las {hora} del {dia}. Si no la coges, pasa a la siguiente persona.',
+    deepLink: (d: Datos) => `/portal/${s(d.slug)}/comprar`,
+  },
   [`${EVENTOS.RESERVA_OFERTA_LISTA_ESPERA}#SOCIA`]: {
     title: 'Se ha liberado una plaza',
     body: 'Tienes hasta las {hora} para aceptar tu plaza en {clase} ({cuando}).',
@@ -893,7 +903,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // una única plantilla basta.
   [`${EVENTOS.PAGO_PENALIZACION_BLOQUEADA}#PROPIETARIO`]: {
     title: 'Penalización sin cobrar',
-    body: 'Una penalización de {importe} € no se ha podido cobrar porque la socia no ha aceptado el contrato con la cláusula actualizada.',
+    body: 'Una penalización de {importe} € no se ha podido cobrar porque el cliente no ha aceptado el contrato con la cláusula actualizada.',
     // A su ficha: es a ella a quien hay que contactar para que acepte el
     // contrato. Sin enlace, el clic solo marcaba el aviso como leído — y este es
     // un aviso de dinero. `emitirPenalizacionBloqueada` ya manda `socioId`.
@@ -1013,7 +1023,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     deepLink: (d: Datos) => `/clientas/${s(d.socioId)}`,
   },
   [`${EVENTOS.CLASE_CREADA_POR_INSTRUCTOR}#PROPIETARIO`]: {
-    title: 'Clase nueva creada por una instructora',
+    title: 'Clase nueva creada por un instructor',
     body: '{instructora} ha creado {clase} el {cuando}.',
     deepLink: (d: Datos) => `/calendario?sesion=${s(d.sesionId)}`,
   },
@@ -1044,7 +1054,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   // ── Equipo ──
   [`${EVENTOS.INSTRUCTORA_BAJA}#PROPIETARIO`]: {
-    title: 'Una instructora no puede dar su clase',
+    title: 'Un instructor no puede dar su clase',
     // Sin el motivo ni el tipo de ausencia: pueden ser salud de una empleada y
     // un push viaja por servicios de terceros y se queda en `notification`.
     // El detalle está en el panel, para quien puede verlo.

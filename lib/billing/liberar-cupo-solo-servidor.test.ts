@@ -70,6 +70,9 @@ test('⚠️ quien la usa lo hace desde una ruta de servidor, no desde una panta
     // El dueño del pago de una clase (P06): `server-only`, lo llaman las rutas de cobro con
     // service_role para devolver el cupo del pago anterior que cancela.
     .filter(ruta => ruta !== 'lib/billing/pago-de-clase-servidor.ts')
+    // Su gemelo para la compra de un plan SIN clase (`compras_plan_abiertas`): `server-only`, lo llama
+    // checkout-embebido con service_role para devolver el cupo del cobro anterior que cancela.
+    .filter(ruta => ruta !== 'lib/billing/compra-plan-abierta-servidor.ts')
     // El barrido de los pagos de clase (P06): corre DENTRO del conciliador (Inngest, service_role) y devuelve el
     // cupo de un cobro abandonado solo cuando Stripe confirma que está cancelado.
     .filter(ruta => ruta !== 'lib/billing/barrido-pagos-clase.ts');

@@ -50,7 +50,7 @@ test('el trigger no puede tumbar la reserva que lo dispara', () => {
   const cuerpo = sql.slice(sql.indexOf('function public.difundir_cambio_aforo'));
   assert.match(cuerpo, /exception when others then/,
     'Cuelga de la transacción de reservar y cancelar, que mueve bonos y dinero: '
-    + 'un fallo al avisar no puede dejar a una socia sin reservar.');
+    + 'un fallo al avisar no puede dejar a un cliente sin reservar.');
 });
 
 // ── Qué cambios despiertan a las pantallas ───────────────────────────────────
@@ -75,7 +75,7 @@ test('el WHEN de sesiones cubre capacidad, cancelación y encuadre', () => {
 });
 
 // ── La cerradura de tenant ───────────────────────────────────────────────────
-test('solo escucha el staff del estudio o una socia activa suya', () => {
+test('solo escucha el staff del estudio o un cliente activo suya', () => {
   // ⚠️ Con el nombre a secas casaría también `aforo_broadcast_lectura_anonima`,
   // que lo lleva dentro — la misma trampa de prefijo de `LIMITE_SEMANAL`.
   const sql = migracionViva('create policy aforo_broadcast_lectura on');
@@ -92,9 +92,9 @@ test('solo escucha el staff del estudio o una socia activa suya', () => {
   const fuenteSocia = /public\.es_socia_activa_de\(/.test(pol)
     ? migracionViva('create or replace function public.es_socia_activa_de')
     : pol;
-  assert.match(fuenteSocia, /s\.auth_user_id = \(select auth\.uid\(\)\)/, 'vía socia');
+  assert.match(fuenteSocia, /s\.auth_user_id = \(select auth\.uid\(\)\)/, 'vía cliente');
   assert.match(fuenteSocia, /s\.activo = true/,
-    'Una socia dada de baja no sigue escuchando el estudio.');
+    'Un cliente dado de baja no sigue escuchando el estudio.');
 });
 
 // ── Que nadie se olvide de engancharlo ───────────────────────────────────────

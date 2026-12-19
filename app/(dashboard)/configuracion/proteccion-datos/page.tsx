@@ -53,7 +53,7 @@ export default function ProteccionDatosPage() {
         fetch('/api/estudio/politica-datos', { headers: h, cache: 'no-store' }),
         fetch('/api/estudio/dpa', { headers: h, cache: 'no-store' }),
       ]);
-      if (!a.ok || !b.ok) { setError(a.status === 403 || b.status === 403 ? 'Solo la propietaria puede ver esto.' : 'No se ha podido cargar.'); return; }
+      if (!a.ok || !b.ok) { setError(a.status === 403 || b.status === 403 ? 'Solo el propietario puede ver esto.' : 'No se ha podido cargar.'); return; }
       setPol(await a.json() as Politica);
       setDpa(await b.json() as Dpa);
     } catch { setError('No se ha podido cargar.'); }

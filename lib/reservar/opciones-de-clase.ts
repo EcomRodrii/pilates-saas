@@ -48,6 +48,12 @@ export interface OpcionDeClase {
   noPagable?: boolean;
   /** Solo la prueba: a 0 € no se paga, se reserva con `pruebaPlanId` («Reservar gratis»). */
   gratis?: boolean;
+  /**
+   * La matrícula que se le sumaría (es su primera vez con un plan aquí), PREVISTA: la que cobra la decide
+   * `reservar_matricula` al crear el cobro (puede salirle gratis por una promoción). Solo la añade `opciones-clase`.
+   * Sirve para enseñar el total antes de pagar (y para el importe de Apple Pay, que se comprueba con el del cobro).
+   */
+  matricula?: number;
 }
 
 /**

@@ -136,7 +136,7 @@ export async function emitirReservaCancelada(
   try {
     const ctx = await ctxSesion(admin, p.studioId, p.sesionId);
     const motivoTexto = p.motivo === 'rechazada'
-      ? ' La propietaria no ha podido confirmarla.'
+      ? ' El propietario no ha podido confirmarla.'
       : p.motivo === 'expirada'
         ? ' No se aprobó a tiempo: la clase ya ha empezado.'
         : p.motivo === 'oferta_caducada'
@@ -699,7 +699,7 @@ export async function emitirClaseCreadaPorInstructor(
     ]);
     await publish({
       type: EVENTOS.CLASE_CREADA_POR_INSTRUCTOR, studioId: p.studioId,
-      data: { ...ctx, instructora: (instructora?.nombre as string | null) ?? 'Una instructora' },
+      data: { ...ctx, instructora: (instructora?.nombre as string | null) ?? 'Un instructor' },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `clase-creada-instructor:${p.sesionId}`,
     });
@@ -907,7 +907,7 @@ export async function emitirInstructoraBaja(
       type: EVENTOS.INSTRUCTORA_BAJA, studioId: p.studioId,
       data: {
         ...ctx,
-        instructora: (instr?.nombre as string | null) ?? 'Una instructora',
+        instructora: (instr?.nombre as string | null) ?? 'Un instructor',
       },
       resource: { type: 'sustitucion', id: p.sustitucionId },
       dedupKey: `instructora-baja:${p.sustitucionId}`,
@@ -962,7 +962,7 @@ export async function emitirSustitucionRechazada(
     const { data: instr } = await admin.from('instructores').select('nombre').eq('id', p.instructorId).maybeSingle();
     await publish({
       type: EVENTOS.SUSTITUCION_RECHAZADA, studioId: p.studioId,
-      data: { ...ctx, instructora: (instr?.nombre as string | null) ?? 'Una instructora', siguiente: p.siguiente },
+      data: { ...ctx, instructora: (instr?.nombre as string | null) ?? 'Un instructor', siguiente: p.siguiente },
       resource: { type: 'sustitucion', id: p.sustitucionId },
       dedupKey: `sustitucion-rechazada:${p.sustitucionId}:${p.instructorId}`,
     });
@@ -1584,7 +1584,7 @@ export async function emitirValorarClase(
     const creadas = await publish({
       type: EVENTOS.VALORAR_CLASE,
       studioId: p.studioId,
-      data: { ...ctx, socioId: p.socioId, reservaId: p.reservaId, instructora: p.instructora || 'tu instructora' },
+      data: { ...ctx, socioId: p.socioId, reservaId: p.reservaId, instructora: p.instructora || 'tu instructor' },
       resource: { type: 'sesion', id: p.sesionId },
       dedupKey: `valorar:${p.sesionId}:${p.socioId}`,
     });
@@ -1775,8 +1775,8 @@ export async function emitirDenunciaNueva(
   if (p.recipients.length === 0) return;
   try {
     const que = p.ambito === 'AMIGAS' ? 'Han reportado a una persona en Amigas.' : p.motivo === 'BLOQUEO'
-      ? (p.ambito === 'TABLON' ? 'Un cliente ha bloqueado a otra en el tablón.' : 'Han bloqueado a alguien en un chat con su instructora.')
-      : (p.ambito === 'TABLON' ? 'Han denunciado un comentario del tablón.' : 'Han denunciado un mensaje del chat con una instructora.');
+      ? (p.ambito === 'TABLON' ? 'Un cliente ha bloqueado a otro en el tablón.' : 'Han bloqueado a alguien en un chat con su instructor.')
+      : (p.ambito === 'TABLON' ? 'Han denunciado un comentario del tablón.' : 'Han denunciado un mensaje del chat con un instructor.');
     await publish({
       type: EVENTOS.DENUNCIA_NUEVA, studioId: p.studioId,
       data: { denunciaId: p.denunciaId, ambito: p.ambito, queDenuncia: que, authUserIds: p.recipients.map(r => r.userId) },

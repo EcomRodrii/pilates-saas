@@ -18,20 +18,20 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: '¿Por qué dos alumnas de la misma clase aportan importes distintos?',
+    q: '¿Por qué dos clientes de la misma clase aportan importes distintos?',
     a: 'Porque pagan de forma distinta. Una con bono de 10 por 120 € aporta 12 € por sesión; una con mensualidad de 79 € que viene dos veces por semana aporta unos 9 €, y otra con la misma mensualidad que viene una vez aporta el doble. Repartir el ingreso mensual a partes iguales entre las clases escondería exactamente eso.',
   },
   {
     q: '¿El margen incluye el alquiler del local?',
-    a: 'No. Hoy no existe un coste de sala en el sistema, así que el cálculo se queda en el coste de instructora y se etiqueta como tal — nunca como «margen total». Preferimos una cifra que sabes interpretar a una completa que sea mentira a medias.',
+    a: 'No. Hoy no existe un coste de sala en el sistema, así que el cálculo se queda en el coste de instructor y se etiqueta como tal — nunca como «margen total». Preferimos una cifra que sabes interpretar a una completa que sea mentira a medias.',
   },
   {
-    q: '¿Qué pasa si no he puesto la tarifa de una instructora?',
+    q: '¿Qué pasa si no he puesto la tarifa de un instructor?',
     a: 'El coste y el margen de sus clases aparecen como «—», no como cero. Un cero haría parecer rentabilísima una clase que simplemente no se ha medido, que es el error más caro que puede cometer un informe.',
   },
   {
-    q: '¿Puede ver recepción lo que cobra cada instructora?',
-    a: 'No. Informes es solo de la propietaria: ni recepción ni gerencia entran. La tarifa es dato salarial.',
+    q: '¿Puede ver recepción lo que cobra cada instructor?',
+    a: 'No. Informes es solo del propietario: ni recepción ni gerencia entran. La tarifa es dato salarial.',
   },
   {
     q: '¿Puedo sacar los datos para mi gestoría?',
@@ -60,8 +60,8 @@ export default function InformesPage() {
         </Entradilla>
         <p>
           Es el punto ciego de casi todo el software de gestión: agrega por periodo porque es lo fácil, y la unidad
-          económica real de un estudio de Pilates no es el mes — es <strong>la clase</strong>. Una sala, una hora, una
-          instructora pagada y entre tres y diez personas que han llegado ahí por caminos de pago distintos.
+          económica real de un estudio de Pilates no es el mes — es <strong>la clase</strong>. Una sala, una hora, un
+          instructor pagado y entre tres y diez personas que han llegado ahí por caminos de pago distintos.
         </p>
         <p>
           Y hasta que no separas esa unidad, las decisiones se toman a ojo: se sube el precio general en vez de mover una
@@ -86,7 +86,7 @@ export default function InformesPage() {
           ]}
         />
         <p>
-          El reparto de la cuota mensual es la parte interesante. Una alumna de mensualidad que viene cuatro veces al mes
+          El reparto de la cuota mensual es la parte interesante. Un cliente de mensualidad que viene cuatro veces al mes
           aporta el doble por clase que otra, con la misma cuota, que viene ocho. Es la razón por la que las clases más
           llenas de un estudio no siempre son las más rentables.
         </p>
@@ -102,7 +102,7 @@ export default function InformesPage() {
           Estos tres huecos están escritos dentro del propio cálculo, no en una nota al pie:
         </p>
         <LoQueNoEntraEnElMargen />
-        <Limite titulo="Se llama «margen sobre coste de instructora» en todas partes">
+        <Limite titulo="Se llama «margen sobre coste de instructor» en todas partes">
           Y no «margen» a secas ni «beneficio». Mientras no exista un coste de sala en el sistema, ampliar el nombre sería
           prometer una foto completa que no es. La cifra sirve para comparar clases entre sí y detectar las que están por
           debajo del punto de equilibrio — no para calcular tu beneficio real.
@@ -116,11 +116,11 @@ export default function InformesPage() {
         <Rejilla
           columnas={2}
           items={[
-            { titulo: 'Ingresos del periodo', body: 'Total cobrado, número de cobros y cuántas alumnas distintas han pagado, con la evolución por día.' },
+            { titulo: 'Ingresos del periodo', body: 'Total cobrado, número de cobros y cuántos clientes distintas han pagado, con la evolución por día.' },
             { titulo: 'Ventas por tipo', body: 'Planes, bonos, clases sueltas y otros — con la variación frente al periodo anterior de igual duración.' },
             { titulo: 'Ocupación por tipo de clase', body: 'Plazas ocupadas sobre aforo. Donde se ven las franjas que salen medio vacías todas las semanas.' },
             { titulo: 'Retención por cohorte', body: 'Qué porcentaje de las que entraron cada mes sigue viniendo. La métrica que anticipa el problema antes de que se vea en la caja.' },
-            { titulo: 'Estado de tus clientas', body: 'Cuántas están activas hoy, cuántas en pausa o sin renovar, y cuántas son nuevas en el periodo.' },
+            { titulo: 'Estado de tus clientes', body: 'Cuántas están activas hoy, cuántas en pausa o sin renovar, y cuántas son nuevas en el periodo.' },
             { titulo: 'Margen por clase', body: 'El margen de cada clase del periodo, por tipo de clase y por franja.' },
           ]}
         />
@@ -132,15 +132,15 @@ export default function InformesPage() {
 
       <Seccion id="permisos" titulo="Quién ve cada cifra">
         <p>
-          Hoy el informe entero es solo de la propietaria:
+          Hoy el informe entero es solo del propietario:
         </p>
         <Tabla
           cabeceras={['', 'Ingresos y ocupación', 'Coste y margen por clase']}
           filas={[
-            ['Propietaria', 'Sí', 'Sí'],
+            ['Propietario', 'Sí', 'Sí'],
             ['Gerencia', 'No', 'No'],
             ['Recepción', 'No', 'No'],
-            ['Instructora', 'No', 'No'],
+            ['Instructor', 'No', 'No'],
           ]}
         />
         <p>

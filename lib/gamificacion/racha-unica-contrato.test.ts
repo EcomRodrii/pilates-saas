@@ -21,7 +21,7 @@ test('el interruptor existe, se llama RACHA_UNICA y está apagado de serie', () 
   assert.match(leer('lib/interruptor-por-estudio.ts'), /rachaUnicaEncendida = \(studioId: string\) => encendidaPara\(process\.env\.RACHA_UNICA, studioId\)/);
 });
 
-test('la ruta de la app: sesión de socia y estudio verificados ANTES del interruptor y de leer nada', () => {
+test('la ruta de la app: sesión de cliente y estudio verificados ANTES del interruptor y de leer nada', () => {
   const ruta = sinComentarios(leer('app/api/public/racha/route.ts'));
   const orden = [
     pos(ruta, 'enforceRateLimit(req'),
@@ -36,7 +36,7 @@ test('la ruta de la app: sesión de socia y estudio verificados ANTES del interr
   assert.match(ruta, /unica: false/);
 });
 
-test('el cargador filtra TODA consulta por estudio (corre con service-role) y las del cliente por socia', () => {
+test('el cargador filtra TODA consulta por estudio (corre con service-role) y las del cliente por cliente', () => {
   const fuente = sinComentarios(leer('lib/gamificacion/racha-unica-servidor.ts'));
   const tablas = [...fuente.matchAll(/\.from\('([a-z_]+)'\)([\s\S]*?)(?=\.from\(|$)/g)];
   assert.ok(tablas.length >= 6, 'las seis tablas que lee');
@@ -46,7 +46,7 @@ test('el cargador filtra TODA consulta por estudio (corre con service-role) y la
   }
   for (const tabla of ['suscripciones', 'plazas_fijas']) {
     const [, , resto] = tablas.find(([, t]) => t === tabla)!;
-    assert.match(resto.slice(0, 260), /\.eq\('socio_id', socioId\)/, `${tabla} sin filtro por socia`);
+    assert.match(resto.slice(0, 260), /\.eq\('socio_id', socioId\)/, `${tabla} sin filtro por cliente`);
   }
   // Sin select('*'): lista de columnas.
   assert.doesNotMatch(fuente, /select\('\*'\)/);

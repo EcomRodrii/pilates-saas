@@ -110,7 +110,7 @@ test('solo el servidor escribe origen, y en TypeScript TENTARE solo para el pilo
   assert.match(ejecutor, /resueltoPor\s*===\s*'AUTONOMIA'\s*\?\s*'TENTARE'\s*:\s*'EQUIPO'/,
     'el ejecutor debe firmar TENTARE solo lo que aprobó el piloto automático');
   for (const ruta of ['app/api/decisiones/[id]/rechazar/route.ts', 'app/api/decisiones/[id]/posponer/route.ts']) {
-    assert.match(leer(ruta), /origen:\s*'EQUIPO'/, `${ruta}: lo decide la propietaria`);
+    assert.match(leer(ruta), /origen:\s*'EQUIPO'/, `${ruta}: lo decide el propietario`);
   }
 });
 

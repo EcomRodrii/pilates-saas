@@ -60,7 +60,7 @@ test('bono sin tocar: vuelve a 0 y restaura el estado anterior', () => {
   assert.equal(r.consumidasDesde, 0);
 });
 
-test('⚠️ ha usado 3 de 10: se puede revertir, PERO se le dice a la propietaria', () => {
+test('⚠️ ha usado 3 de 10: se puede revertir, PERO se le dice al propietario', () => {
   // Este aviso es lo que más valor aporta de toda la función: es lo que hace
   // que elija un reembolso parcial en Stripe en vez de revertir.
   const r = calcularReversion({ snapshot: BONO_ENTREGADO, actual: actual({ sesionesRestantes: 7 }) });

@@ -245,7 +245,7 @@ function TarjetaFormalizacion({
       <div className="px-4 py-2.5 border-b border-border bg-amber-50 space-y-2">
         <p className="text-[12.5px] text-amber-900">
           {miLado === 'estudio'
-            ? <>La instructora propone que la contrates como <strong>{TIPO_CONTRATO_LABEL[formalizacion.tipoContrato]}</strong>.</>
+            ? <>El instructor propone que la contrates como <strong>{TIPO_CONTRATO_LABEL[formalizacion.tipoContrato]}</strong>.</>
             : <>El estudio propone contratarte como <strong>{TIPO_CONTRATO_LABEL[formalizacion.tipoContrato]}</strong>.</>}{' '}
           ¿Confirmas?
         </p>

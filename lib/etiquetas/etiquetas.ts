@@ -38,7 +38,7 @@ export const SUGERIDAS: readonly { readonly nombre: string; readonly color: Colo
   { nombre: 'Embarazo', color: 'verde' },
   { nombre: 'Baja temp.', color: 'gris' },
   { nombre: 'Online', color: 'azul' },
-  { nombre: 'Profesora', color: 'naranja' },
+  { nombre: 'Instructor', color: 'naranja' },
 ];
 
 /** Los colores de la paleta categórica del panel (clara y oscura, con contraste comprobado), no hexadecimales sueltos. */

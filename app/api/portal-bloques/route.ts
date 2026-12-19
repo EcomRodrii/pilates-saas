@@ -44,7 +44,7 @@ export async function PUT(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeGestionarPortalHome(sesion.rol))
-    return NextResponse.json({ error: 'Solo la propietaria o la gerencia pueden editar los bloques del portal' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario o la gerencia pueden editar los bloques del portal' }, { status: 403 });
   const pantalla = pantallaDe(req);
   if (!pantalla) return NextResponse.json({ error: 'Pantalla desconocida' }, { status: 400 });
 

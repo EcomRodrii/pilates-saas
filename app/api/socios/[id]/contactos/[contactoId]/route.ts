@@ -33,7 +33,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { data, error } = await q.select('id');
     if (error) return errorInterno('socios:contactos:borrar', error, 'No se ha podido borrar el contacto. Vuelve a intentarlo.');
     if (!data || data.length === 0) {
-      return NextResponse.json({ error: 'Este contacto no existe o lo apuntó otra persona: solo lo puede borrar ella o la propietaria.' }, { status: 404 });
+      return NextResponse.json({ error: 'Este contacto no existe o lo apuntó otra persona: solo lo puede borrar ella o el propietario.' }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

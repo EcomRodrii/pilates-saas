@@ -27,7 +27,7 @@ const MARTA = {
 };
 
 const TEXTO_FALLO = 'No hemos podido cargar el rendimiento';
-const TEXTO_VACIO = 'Todavía no hay instructoras de alta.';
+const TEXTO_VACIO = 'Todavía no hay instructores de alta.';
 
 /** Monta el panel y contesta `/api/equipo/rendimiento` con lo que diga `responder`. */
 async function abrir(page: Page, responder: (r: Route) => Promise<void>) {
@@ -43,17 +43,17 @@ async function abrir(page: Page, responder: (r: Route) => Promise<void>) {
   return { intentos: () => intentos };
 }
 
-test('con un 500 dice que ha fallado, no que no hay instructoras', async ({ page }) => {
+test('con un 500 dice que ha fallado, no que no hay instructores', async ({ page }) => {
   const { intentos } = await abrir(page, (r) => json(r, { error: 'No se ha podido completar la operación.' }, 500));
 
   await expect(page.getByText(TEXTO_FALLO)).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText('Es un problema nuestro, no que te falten instructoras.')).toBeVisible();
+  await expect(page.getByText('Es un problema nuestro, no que te falten instructores.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   await expect(page.getByText(TEXTO_VACIO)).toHaveCount(0);
   expect(intentos(), 'la petición del rendimiento tiene que salir').toBeGreaterThan(0);
 });
 
-test('sin red dice que ha fallado, no que no hay instructoras', async ({ page }) => {
+test('sin red dice que ha fallado, no que no hay instructores', async ({ page }) => {
   const { intentos } = await abrir(page, (r) => r.abort('internetdisconnected'));
 
   await expect(page.getByText(TEXTO_FALLO)).toBeVisible({ timeout: 30_000 });
@@ -79,7 +79,7 @@ test('«Reintentar» vuelve a pedir y, si el servidor ya contesta, pinta el info
   expect(intentos(), '«Reintentar» tiene que volver a pedir').toBeGreaterThan(antes);
 });
 
-test('con `{ items: [] }` sí dice que no hay instructoras, sin hablar de fallos', async ({ page }) => {
+test('con `{ items: [] }` sí dice que no hay instructores, sin hablar de fallos', async ({ page }) => {
   const { intentos } = await abrir(page, (r) => json(r, { items: [] }));
 
   await expect(page.getByText(TEXTO_VACIO)).toBeVisible({ timeout: 30_000 });

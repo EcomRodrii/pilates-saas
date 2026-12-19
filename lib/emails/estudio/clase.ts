@@ -33,7 +33,7 @@ function filas(p: PropsClase): FilaDetalle[] {
     { label: 'Fecha', value: p.fecha },
     { label: 'Hora', value: p.hora },
     { label: 'Sala', value: p.sala },
-    { label: 'Instructora', value: p.instructor },
+    { label: 'Instructor', value: p.instructor },
     ...(p.zoomJoinUrl ? [{ label: 'Enlace de Zoom', value: p.zoomJoinUrl }] : []),
   ];
 }

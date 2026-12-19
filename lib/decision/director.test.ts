@@ -28,7 +28,7 @@ function priorizada(p: Partial<CandidataPriorizada> = {}): CandidataPriorizada {
 
 // ── coordinación ──────────────────────────────────────────────────────────
 
-test('coordinarColisiones: dos candidatas de la misma socia → gana la de mayor score, la otra queda de contexto', () => {
+test('coordinarColisiones: dos candidatas del mismo cliente → gana la de mayor score, la otra queda de contexto', () => {
   const floja = candidata({ especialista: 'INGRESOS', socioId: 'a', tituloMotor: 'Insight menor', impacto: { valor: 5, unidad: 'EUR_MES', formula: '' }, urgencia: 0.1, esfuerzo: 0.9 });
   const fuerte = candidata({ especialista: 'RETENCION', socioId: 'a', tituloMotor: 'Riesgo real', impacto: { valor: 400, unidad: 'EUR_MES', formula: '' }, urgencia: 1, esfuerzo: 0 });
   const resultado = coordinarColisiones([floja, fuerte]);
@@ -37,7 +37,7 @@ test('coordinarColisiones: dos candidatas de la misma socia → gana la de mayor
   assert.ok(String(resultado[0].datosUsados.contextoAdicional).includes('Insight menor'));
 });
 
-test('coordinarColisiones: candidatas de socias distintas no se fusionan', () => {
+test('coordinarColisiones: candidatas de clientes distintas no se fusionan', () => {
   const c1 = candidata({ socioId: 'a' });
   const c2 = candidata({ socioId: 'b' });
   assert.equal(coordinarColisiones([c1, c2]).length, 2);
@@ -116,7 +116,7 @@ function resumenCobro(p: Partial<ResumenCobro> = {}): ResumenCobro {
   };
 }
 
-test('construirMientrasDormias: un cobro que aprobó la propietaria no es «mientras dormías»', () => {
+test('construirMientrasDormias: un cobro que aprobó el propietario no es «mientras dormías»', () => {
   // COBRAR_RECIBOS nunca es autónomo: lo aprobó ella, y su resultado lo ve en la
   // tarjeta y en Actividad, no bajo «Ejecutado automáticamente».
   const rec = recomendacion({

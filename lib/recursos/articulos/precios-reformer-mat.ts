@@ -27,7 +27,7 @@ const articulo: Articulo = {
     'rentabilidad de un reformer',
   ],
   respuesta:
-    'Una plaza de reformer cuesta más que una de mat porque el aforo lo fijan las máquinas: los mismos costes de instructora y local se reparten entre seis reformers en lugar de entre doce esterillas. En los seis estudios de nuestra muestra que venden los dos formatos con la misma tarifa, la máquina cuesta entre 1,27 y 2,2 veces el suelo (mediana: 1,6). Con 25 clases a la semana, un 70 % de ocupación y 18,75 € de precio medio por sesión, cada reformer ingresa unos 1.420 € al mes.',
+    'Una plaza de reformer cuesta más que una de mat porque el aforo lo fijan las máquinas: los mismos costes de instructor y local se reparten entre seis reformers en lugar de entre doce esterillas. En los seis estudios de nuestra muestra que venden los dos formatos con la misma tarifa, la máquina cuesta entre 1,27 y 2,2 veces el suelo (mediana: 1,6). Con 25 clases a la semana, un 70 % de ocupación y 18,75 € de precio medio por sesión, cada reformer ingresa unos 1.420 € al mes.',
   entradilla:
     'Muchos estudios ponen al reformer el precio de la competencia y al suelo, lo que queda. Funciona hasta que haces la cuenta: son dos negocios con costes y techos de ingresos distintos bajo el mismo techo. Aquí está la cuenta de cada plaza, lo que factura una máquina y lo que cobran de verdad 32 estudios españoles.',
   secciones: [
@@ -37,7 +37,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'En suelo, otra alumna cabe casi gratis: una esterilla de estudio cuesta 20,70 € con IVA en la tienda oficial de Elina Pilates. En reformer, el aforo queda fijado el día que compras las máquinas, y un reformer profesional cuesta en la misma tienda entre 2.891,90 y 6.037,90 € con IVA. La instructora y el local cuestan lo mismo con seis alumnas que con doce, así que cada plaza de reformer carga con una parte más grande de esos costes.',
+          texto: 'En suelo, otro cliente cabe casi gratis: una esterilla de estudio cuesta 20,70 € con IVA en la tienda oficial de Elina Pilates. En reformer, el aforo queda fijado el día que compras las máquinas, y un reformer profesional cuesta en la misma tienda entre 2.891,90 y 6.037,90 € con IVA. El instructor y el local cuestan lo mismo con seis clientes que con doce, así que cada plaza de reformer carga con una parte más grande de esos costes.',
         },
         {
           t: 'lista',
@@ -56,13 +56,13 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'El coste de una plaza es lo que cuesta dar una clase (la instructora más su parte de los gastos fijos) dividido entre las plazas que de verdad se ocupan. Por debajo de esa cifra, llenar la clase te hace perder dinero. Un ejemplo con los costes del escenario base de nuestra [calculadora de rentabilidad](/recursos/rentabilidad-estudio-de-pilates):',
+          texto: 'El coste de una plaza es lo que cuesta dar una clase (el instructor más su parte de los gastos fijos) dividido entre las plazas que de verdad se ocupan. Por debajo de esa cifra, llenar la clase te hace perder dinero. Un ejemplo con los costes del escenario base de nuestra [calculadora de rentabilidad](/recursos/rentabilidad-estudio-de-pilates):',
         },
         {
           t: 'tabla',
           cabecera: ['Concepto', 'Reformer (6 máquinas)', 'Suelo (12 esterillas)'],
           filas: [
-            ['Instructora por clase', '25 €', '25 €'],
+            ['Instructor por clase', '25 €', '25 €'],
             ['Gastos fijos por clase', '23,11 € (local y reserva para máquinas)', '18,46 € (local)'],
             ['Coste de dar la clase', '48,11 €', '43,46 €'],
             ['Coste por plaza, con la clase llena', '8,02 €', '3,62 €'],
@@ -94,7 +94,7 @@ const articulo: Articulo = {
             ['80 %', '87', '1.625 €', '1.343 €'],
             ['90 %', '98', '1.828 €', '1.511 €'],
           ],
-          nota: 'Cálculo: 25 clases × 52/12 semanas × ocupación × 18,75 € (cuota mediana de una clase semanal de reformer en 32 estudios, 25-sep-2026, entre cuatro clases). Sin IVA, al 21 %. Sesiones redondeadas. Si todas tus alumnas pagan esa cuota, el mes tiene de media 4,33 semanas y cada sesión sale a 17,31 €: los ingresos son un 8 % más bajos.',
+          nota: 'Cálculo: 25 clases × 52/12 semanas × ocupación × 18,75 € (cuota mediana de una clase semanal de reformer en 32 estudios, 25-sep-2026, entre cuatro clases). Sin IVA, al 21 %. Sesiones redondeadas. Si todas tus clientes pagan esa cuota, el mes tiene de media 4,33 semanas y cada sesión sale a 17,31 €: los ingresos son un 8 % más bajos.',
         },
         {
           t: 'p',
@@ -119,7 +119,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'La comparación más limpia es dentro de un mismo estudio. En los seis que venden los dos formatos con la misma tarifa, la máquina siempre cuesta más: entre **1,27 y 2,2 veces** el suelo, con una mediana de **1,6**. Ojo con la conclusión: con los números de arriba, una clase de suelo llena ingresa más (12 × 13,75 € = 165 €) que una de reformer llena (6 × 18,75 € = 112,50 €). El reformer no se sostiene por el margen de cada plaza, sino por lo que la alumna está dispuesta a pagar por él; si tu sala de suelo se llena, no la descuides.',
+          texto: 'La comparación más limpia es dentro de un mismo estudio. En los seis que venden los dos formatos con la misma tarifa, la máquina siempre cuesta más: entre **1,27 y 2,2 veces** el suelo, con una mediana de **1,6**. Ojo con la conclusión: con los números de arriba, una clase de suelo llena ingresa más (12 × 13,75 € = 165 €) que una de reformer llena (6 × 18,75 € = 112,50 €). El reformer no se sostiene por el margen de cada plaza, sino por lo que el cliente está dispuesta a pagar por él; si tu sala de suelo se llena, no la descuides.',
         },
         {
           t: 'p',
@@ -134,7 +134,7 @@ const articulo: Articulo = {
         {
           t: 'pasos',
           items: [
-            { titulo: 'Bonos y cuotas por formato', texto: 'Un bono de reformer y otro de suelo, cada uno con su precio. Es lo más claro para la alumna y lo más fácil de explicar en recepción.' },
+            { titulo: 'Bonos y cuotas por formato', texto: 'Un bono de reformer y otro de suelo, cada uno con su precio. Es lo más claro para el cliente y lo más fácil de explicar en recepción.' },
             { titulo: 'Un bono con créditos', texto: 'Si prefieres un solo producto, la sesión de reformer descuenta más créditos que la de suelo. Mantienes la diferencia sin multiplicar bonos, pero hay que explicarlo bien.' },
             { titulo: 'La cuota que cubre los dos', texto: 'Para quien hace los dos formatos cada semana: una cuota con un límite de clases a la semana, más cara que la de solo suelo.' },
             { titulo: 'La escalera dentro de cada formato', texto: 'Suelta, bono de 5, bono de 10 y cuota, cada escalón más barato por sesión que el anterior. Cómo hacerla, en [bonos de pilates](/recursos/bonos-de-pilates).' },
@@ -166,7 +166,7 @@ const articulo: Articulo = {
         {
           t: 'producto',
           titulo: 'El reformer y el mat, cada uno con su precio y sus reglas',
-          texto: 'En Tentare los bonos y las cuotas pueden ser de un tipo de clase concreto, si defines los puestos de la sala la alumna elige su reformer al reservar, y la plaza que se libera pasa sola a la primera de la lista de espera. Gratis hasta 150 reservas al mes, sin permanencia.',
+          texto: 'En Tentare los bonos y las cuotas pueden ser de un tipo de clase concreto, si defines los puestos de la sala el cliente elige su reformer al reservar, y la plaza que se libera pasa sola a la primera de la lista de espera. Gratis hasta 150 reservas al mes, sin permanencia.',
         },
       ],
     },

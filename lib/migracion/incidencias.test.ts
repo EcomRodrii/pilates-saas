@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { agruparIncidencias, incidenciasACsv, incidenciasDeImportacion, plantillaDeMotivo } from './incidencias.ts';
 
 test('el motivo se agrupa sin lo que cambia de una fila a otra', () => {
-  assert.equal(plantillaDeMotivo('No hay ninguna socia con el email ana@example.com'), 'No hay ninguna socia con el email …');
+  assert.equal(plantillaDeMotivo('No hay ningún cliente con el email ana@example.com'), 'No hay ningún cliente con el email …');
   assert.equal(
     plantillaDeMotivo('No hay ninguna clase de "Yoga" el 2026-10-12 a las 08:00'),
     'No hay ninguna clase de "…" el … a las …',
@@ -38,17 +38,17 @@ test('si el tope de errores devueltos deja filas fuera, vale el contador', () =>
   assert.equal(r.total, 40);
 });
 
-test('instructora o sala inexistentes: se dicen, pero NO son filas que no han entrado', () => {
+test('instructor o sala inexistentes: se dicen, pero NO son filas que no han entrado', () => {
   const r = incidenciasDeImportacion({ errores: [], sinInstructor: 8, sinSala: 1 });
   assert.equal(r.total, 0, 'entraron: no impiden dar el acta por buena');
   assert.equal(r.notas.length, 2);
-  assert.match(r.notas[0], /8 filas con una instructora que no existe/);
+  assert.match(r.notas[0], /8 filas con un instructor que no existe/);
 });
 
-test('una fila que se pisa por sala Y por instructora cuenta UNA vez', () => {
+test('una fila que se pisa por sala Y por instructor cuenta UNA vez', () => {
   const r = incidenciasDeImportacion({ errores: [
     { fila: 4, motivo: 'se pisa con otra clase en la misma sala' },
-    { fila: 4, motivo: 'se pisa con otra clase con la misma instructora' },
+    { fila: 4, motivo: 'se pisa con otra clase con el mismo instructor' },
     { fila: 9, motivo: 'otra cosa' },
   ] });
   assert.equal(r.total, 2);

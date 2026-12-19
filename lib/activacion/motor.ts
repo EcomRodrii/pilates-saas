@@ -142,7 +142,7 @@ export function detectarBloqueo(s: SenalesEstudio, opciones: { sinInactividad?: 
   const base = { horasSinActividad: h };
   const salt = new Set(s.saltados ?? []);
   if (!(s.salas && s.instructoras && s.tipos)) {
-    return { ...base, tipo: 'sin_bases', tarea: 'Crear tu sala, tu instructora y tu tipo de clase', href: '/puesta-en-marcha', motivo: 'Faltan las bases para programar clases.' };
+    return { ...base, tipo: 'sin_bases', tarea: 'Crear tu sala, tu instructor y tu tipo de clase', href: '/puesta-en-marcha', motivo: 'Faltan las bases para programar clases.' };
   }
   if (!s.clasesProgramadas) {
     return { ...base, tipo: 'sin_primera_clase', tarea: 'Programar tu primera clase', href: '/calendario?nueva=1', motivo: 'Tiene las bases pero ninguna clase en el calendario.' };
@@ -210,7 +210,7 @@ const GESTION = ['PROPIETARIO', 'MANAGER'] as const;
 export const RECOMENDACIONES: readonly Recomendacion[] = [
   {
     id: 'lista-espera', titulo: 'Activa la lista de espera', prioridad: 10, enfriamientoDias: 14, requiere: 'lista_espera', roles: GESTION,
-    beneficio: 'Si una clase se llena, tus clientas se apuntan a la espera y la plaza que se libere no se pierde.',
+    beneficio: 'Si una clase se llena, tus clientes se apuntan a la espera y la plaza que se libere no se pierde.',
     accion: { label: 'Ver la lista de espera', href: '/configuracion?tab=reservas' },
     aplica: (_s, u) => (u.clasesLlenasSinEspera ?? 0) >= 2,
     hecha: (s) => s.funcionesUsadas.includes('lista_espera'),
@@ -224,7 +224,7 @@ export const RECOMENDACIONES: readonly Recomendacion[] = [
   },
   {
     id: 'sustituciones', titulo: 'Automatiza las sustituciones', prioridad: 30, enfriamientoDias: 21, requiere: 'sustituciones', roles: GESTION,
-    beneficio: 'Si una instructora falta, Tentare avisa a las demás por ti y la clase no se cae.',
+    beneficio: 'Si un instructor falta, Tentare avisa a las demás por ti y la clase no se cae.',
     accion: { label: 'Configurar sustituciones', href: '/equipo' },
     aplica: (_s, u) => u.instructoras >= 2 && u.sustitucionesAutomaticas === false,
     hecha: (_s, u) => u.sustitucionesAutomaticas === true,
@@ -237,15 +237,15 @@ export const RECOMENDACIONES: readonly Recomendacion[] = [
     hecha: (s, u) => s.cobrosOnline && u.cobrosAutomaticosActivos === true,
   },
   {
-    id: 'app-sin-personalizar', titulo: 'Haz tuya la app de tus clientas', prioridad: 40, enfriamientoDias: 14, requiere: 'marca', roles: GESTION,
-    beneficio: 'Con tu logo y tu color, tus clientas reconocen tu estudio al reservar.',
+    id: 'app-sin-personalizar', titulo: 'Haz tuya la app de tus clientes', prioridad: 40, enfriamientoDias: 14, requiere: 'marca', roles: GESTION,
+    beneficio: 'Con tu logo y tu color, tus clientes reconocen tu estudio al reservar.',
     accion: { label: 'Personalizar mi app', href: '/configuracion?tab=marca' },
     aplica: (s) => !s.marcaPersonalizada && (s.reservasTotal ?? 0) > 0,
     hecha: (s) => s.marcaPersonalizada,
   },
   {
     id: 'compartir-enlace', titulo: 'Comparte tu enlace de reservas', prioridad: 15, enfriamientoDias: 7, requiere: 'enlace', roles: GESTION,
-    beneficio: 'Tus clientas reservan desde el móvil sin llamarte. Un mensaje de WhatsApp basta.',
+    beneficio: 'Tus clientes reservan desde el móvil sin llamarte. Un mensaje de WhatsApp basta.',
     accion: { label: 'Compartir mi enlace', href: '/puesta-en-marcha?paso=lanzamiento' },
     aplica: (s) => s.clasesProgramadas && s.enlaceCompartido === false,
     hecha: (s) => s.enlaceCompartido === true,

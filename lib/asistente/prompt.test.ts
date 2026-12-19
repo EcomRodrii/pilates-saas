@@ -19,7 +19,7 @@ test('el prompt es una constante: sin fechas, sin estudio y sin nada que cambie 
 test('la fecha va DESPUÉS del punto de caché, en contextoDelDia', () => {
   const c = contextoDelDia({ hoy: '2026-10-05', rol: 'PROPIETARIO' });
   assert.match(c, /^Hoy es lunes 5 de octubre de 2026 \(2026-10-05\), hora de Madrid\. Próximos días: martes 2026-10-06; miércoles 2026-10-07;/);
-  assert.match(c, /jueves 2026-10-15\. Hablas con la propietaria del estudio\.$/);
+  assert.match(c, /jueves 2026-10-15\. Hablas con el propietario del estudio\.$/);
   assert.match(contextoDelDia({ hoy: '2026-10-05', rol: 'MANAGER' }), /gerente.*No ve el dinero/);
 });
 
@@ -45,7 +45,7 @@ test('el nombre del estudio es un dato: sin saltos, sin comillas que cierren y c
 
 test('quien escribe: su referencia va en el contexto, nunca su nombre', () => {
   const c = contextoDelDia({ hoy: '2026-10-06', rol: 'PROPIETARIO', quienEscribe: 'EQUIPO_1' });
-  assert.match(c, /Quien te escribe es \[EQUIPO_1\], la propietaria/);
+  assert.match(c, /Quien te escribe es \[EQUIPO_1\], el propietario/);
   assert.match(contextoDelDia({ hoy: '2026-10-06', rol: 'MANAGER', quienEscribe: 'EQUIPO_4' }), /\[EQUIPO_4\], la gerente/);
   assert.doesNotMatch(contextoDelDia({ hoy: '2026-10-06', rol: 'PROPIETARIO', quienEscribe: null }), /Quien te escribe/);
 });
@@ -96,7 +96,7 @@ test('el prefijo cacheable (herramientas + prompt) pasa de 4.096 tokens también
   }
 });
 
-test('al modelo se le enseña UN solo juego de herramientas, el mismo para propietaria y gerente (una sola caché)', () => {
+test('al modelo se le enseña UN solo juego de herramientas, el mismo para propietario y gerente (una sola caché)', () => {
   assert.equal(HERRAMIENTAS_DEL_ASISTENTE.length, 19);
   assert.equal(JSON.stringify(HERRAMIENTAS_DEL_ASISTENTE), JSON.stringify(aHerramientasAnthropic(herramientasDelRol('PROPIETARIO'))));
   const chars = JSON.stringify(HERRAMIENTAS_DEL_ASISTENTE).length + PROMPT_SISTEMA.length;

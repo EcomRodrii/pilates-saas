@@ -145,7 +145,7 @@ test('más de 5.000 listas: se dice antes y el botón no envía nada', async ({ 
   expect(importadas).toHaveLength(0);
 });
 
-test('una clienta sin email también se importa, y viaja sin email', async ({ page }) => {
+test('un cliente sin email también se importa, y viaja sin email', async ({ page }) => {
   const { importadas } = await montarCon(page, { encendido: true });
   await pegar(page, 'Nombre\tApellidos\tEmail\nAna\tSin Correo\t\n');
   await expect(page.getByText('Pegado desde tu hoja')).toBeVisible({ timeout: 20_000 });

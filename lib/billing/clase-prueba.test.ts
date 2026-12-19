@@ -121,7 +121,7 @@ test('prueba sin clase → 400; a 0 € por Stripe → 409', async () => {
   assert.equal((await rechazoCompraPrueba(admin, { studioId: 'st', plan: { es_prueba: true, precio: 0 }, socioId: null, email: 'x@example.com', sesionId: 's1' }))?.status, 409);
 });
 
-test('prueba de pago: la nueva pasa, la socia de siempre recibe 409', async () => {
+test('prueba de pago: la nueva pasa, el cliente de siempre recibe 409', async () => {
   const nueva = falso(historial({ ficha: null }));
   assert.equal(await rechazoCompraPrueba(nueva.admin, { studioId: 'st', plan: { es_prueba: true, precio: 12 }, socioId: null, email: 'x@example.com', sesionId: 's1' }), null);
   const vieja = falso(historial({ rec: 3 }));
@@ -187,7 +187,7 @@ test('plan que no es prueba, de pago, inactivo o de otro estudio: no disponible'
   }
 });
 
-test('una socia con historial no la estrena', async () => {
+test('un cliente con historial no la estrena', async () => {
   const { admin, llamadas } = gratis({ historia: { rec: 1 } });
   const r = await concederClasePruebaGratis(admin, base);
   assert.equal(!r.ok && r.codigo, 'prueba-no-disponible');

@@ -100,8 +100,8 @@ test('el plan de una cuota sale por su nombre; si no se conoce, no se inventa', 
 
 test('quién: el nombre lo pone quien pinta con la plantilla del equipo; sin él, solo el rol', () => {
   assert.equal(quienDe({ actorRol: 'RECEPCION' }, 'Lucía'), 'Lucía · Recepción');
-  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }), 'Propietaria');
-  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }, '   '), 'Propietaria', 'un nombre en blanco no cuenta');
+  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }), 'Propietario');
+  assert.equal(quienDe({ actorRol: 'PROPIETARIO' }, '   '), 'Propietario', 'un nombre en blanco no cuenta');
   assert.equal(quienDe({ actorRol: 'CONTABLE' }), 'Contable', 'un rol desconocido no rompe');
   // Una persona que ya no está en la plantilla se sigue viendo por su rol: el libro no guarda su nombre.
   const e = entrada();

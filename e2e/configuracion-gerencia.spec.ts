@@ -115,7 +115,7 @@ test.describe('En el portátil', () => {
     await panelGerencia(page);
     await ir(page, 'configuracion?tab=cobros');
 
-    await expect(page.getByRole('status').filter({ hasText: 'Esta parte la gestiona la propietaria' }))
+    await expect(page.getByRole('status').filter({ hasText: 'Esta parte la gestiona el propietario' }))
       .toBeVisible({ timeout: 30_000 });
     await expect(filaInicio(page, 'estudio')).toBeVisible();
     // Y una herramienta suya se abre igual de bien por su enlace.
@@ -161,7 +161,7 @@ test.describe('En el portátil', () => {
 
     // Las tres reglas de dinero se LEEN: ni campo ni «Personalizar».
     await panel.getByRole('button', { name: /^Si cancelan o no vienen/ }).click();
-    await expect(panel.getByText('Lo decide la propietaria').first()).toBeVisible();
+    await expect(panel.getByText('Lo decide el propietario').first()).toBeVisible();
     await expect(panel.getByLabel('Cargo por cancelar tarde o no venir sin avisar, en euros')).toHaveCount(0);
     await expect(panel.getByLabel('Plazo para cancelar sin perder la sesión, en horas')).toHaveCount(0);
     await expect(panel.getByRole('button', { name: /^Personalizar: ¿Se le cobra algo/ })).toHaveCount(0);

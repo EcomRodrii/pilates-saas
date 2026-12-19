@@ -439,7 +439,7 @@ export function EditorAparienciaApp() {
         </>)}
         {!soyPropietaria && (
           <p className="mt-3 rounded-lg bg-muted px-3 py-2 text-[13px] text-foreground">
-            Puedes probar estilos, pero solo la propietaria del estudio puede publicarlos.
+            Puedes probar estilos, pero solo el propietario del estudio puede publicarlos.
           </p>
         )}
         {soyPropietaria && !incluidoEnPlan && (
@@ -706,7 +706,7 @@ export function EditorAparienciaApp() {
                 {[
                   { href: '/configuracion?tab=marca#logo-y-favicon', titulo: 'Logo', detalle: 'En la cabecera de la app y en el icono del móvil' },
                   { href: '/configuracion?tab=clases', titulo: 'Fotos de tus clases', detalle: 'Una por tipo de clase, en el horario y en cada reserva' },
-                  { href: '/equipo', titulo: 'Fotos de tu equipo', detalle: 'En la ficha de cada instructora' },
+                  { href: '/equipo', titulo: 'Fotos de tu equipo', detalle: 'En la ficha de cada instructor' },
                 ].map(f => (
                   <li key={f.href}>
                     <Link href={f.href} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted/50">
@@ -770,7 +770,7 @@ export function EditorAparienciaApp() {
                     type="button"
                     onClick={publicar}
                     disabled={!puedePublicar}
-                    title={!soyPropietaria ? 'Solo la propietaria puede publicar' : cambios.length === 0 ? 'No hay cambios que publicar' : undefined}
+                    title={!soyPropietaria ? 'Solo el propietario puede publicar' : cambios.length === 0 ? 'No hay cambios que publicar' : undefined}
                     className={cn(BOTON_DESTACADO, 'h-10 px-5 text-[14px] disabled:pointer-events-none disabled:opacity-50')}
                   >
                     {reciénPublicado ? <><Check size={15} aria-hidden /> Publicada</> : publicando ? 'Publicando…' : 'Publicar mi app'}
@@ -832,7 +832,7 @@ export function EditorAparienciaApp() {
                 : cn(btnPrimary, 'transition-transform duration-200 active:scale-[.97]')}
               disabled={!puedePublicar}
               onClick={publicar}
-              title={!soyPropietaria ? 'Solo la propietaria puede publicar' : undefined}
+              title={!soyPropietaria ? 'Solo el propietario puede publicar' : undefined}
             >
               {reciénPublicado
                 ? <span className="inline-flex items-center gap-1.5"><Check size={15} aria-hidden /> Publicado</span>

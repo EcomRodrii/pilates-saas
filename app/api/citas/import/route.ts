@@ -152,7 +152,7 @@ export async function POST(req: NextRequest) {
     const socioId = socioPorEmail.get((f.email ?? '').toLowerCase().trim());
     if (!socioId) {
       sinSocia++;
-      errores.push({ fila: i + 1, motivo: `No hay ninguna socia con el email ${f.email}` });
+      errores.push({ fila: i + 1, motivo: `No hay ningún cliente con el email ${f.email}` });
       return;
     }
     if (!f.fecha || !f.horaInicio) {
@@ -217,7 +217,7 @@ export async function POST(req: NextRequest) {
       // no se había guardado nada cuando podían llevar 4.500 dentro.
       return errorInterno('citas/import:POST', error,
         `Se han importado ${importadas} citas y el proceso se ha detenido ahí. `
-        + 'Comprueba que las socias del archivo existan ya en tu cuenta, y vuelve a subirlo: '
+        + 'Comprueba que los clientes del archivo existan ya en tu cuenta, y vuelve a subirlo: '
         + 'las que ya están importadas se detectan y no se duplican.',
         500, { importadas });
     }

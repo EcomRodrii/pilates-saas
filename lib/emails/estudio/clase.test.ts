@@ -57,7 +57,7 @@ test('sin url no se pinta un botón que no lleva a ninguna parte', () => {
   assert.ok(!html.includes('Ver mis clases'));
 });
 
-test('la intro de la propietaria sustituye al párrafo de fábrica', () => {
+test('la intro del propietario sustituye al párrafo de fábrica', () => {
   const html = correoReserva({ ...BASE, intro: 'Qué alegría verte por aquí, Ana.' });
   assert.match(html, /Qué alegría verte por aquí/);
   assert.ok(!html.includes('ya tienes sitio en'), 'el texto de fábrica debería haberse ido');
@@ -163,7 +163,7 @@ test('los cuatro correos de clase se ven distintos entre sí', () => {
   assert.equal(new Set(correos).size, 4);
 });
 
-test('la propietaria puede poner la foto de portada de ESTE correo', () => {
+test('el propietario puede poner la foto de portada de ESTE correo', () => {
   const html = correoReserva({ ...BASE, personalizacion: { portadaUrl: 'https://cdn.example.com/mi-foto.jpg' } });
   assert.ok(html.includes('cdn.example.com/mi-foto.jpg'));
   assert.ok(!html.includes('cdn.example.com/portada.jpg'), 'su foto debería mandar sobre la de su app');

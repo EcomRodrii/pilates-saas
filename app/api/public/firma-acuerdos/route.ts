@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
   const limited = await enforceRateLimit(req, 'public-firma-acuerdos', { max: 10, windowSeconds: 60 });
   if (limited) return limited;
   const body = await req.json().catch(() => null) as
-    { studioId?: string; sesionId?: string | null; trazo?: unknown; hash?: unknown } | null;
+    { studioId?: string; sesionId?: string | null; trazo?: unknown; hash?: unknown; plantillaId?: string | null } | null;
   const studioId = body?.studioId ?? '';
   if (!studioId) return NextResponse.json({ error: 'Faltan datos' }, { status: 400 });
   const socioId = await resolver(req, studioId);
@@ -51,6 +51,7 @@ export async function POST(req: NextRequest) {
     const r = await registrarFirmaAcuerdos(admin, req, {
       studioId, socioId, sesionId: typeof body?.sesionId === 'string' ? body.sesionId : null,
       trazo: body?.trazo, hashVisto: body?.hash,
+      plantillaId: typeof body?.plantillaId === 'string' ? body.plantillaId : null,
     });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     return NextResponse.json(r.estado);

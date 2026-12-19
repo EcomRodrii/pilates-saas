@@ -42,7 +42,7 @@ async function montar(page: Page, escaneo: (cuerpo: Record<string, unknown>) => 
   const contador = { escanear: [] as Record<string, unknown>[], decidir: [] as Record<string, unknown>[] };
   await camaraQueEnsena(page, QR_E2E);
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [], bajas: [] }));
   await page.route('**/api/portal/instructora/lista', (route) => json(route, {
@@ -68,7 +68,7 @@ async function montar(page: Page, escaneo: (cuerpo: Record<string, unknown>) => 
 const fila = (page: Page, nombre: string) => page.getByTestId('alumna-en-lista').filter({ hasText: nombre });
 const cerrarEscaner = (page: Page) => page.getByRole('dialog', { name: 'Escanear QR' }).getByRole('button', { name: 'Cerrar' }).click();
 
-test.describe('La instructora escanea el QR desde «Pasar lista»', () => {
+test.describe('El instructor escanea el QR desde «Pasar lista»', () => {
   test.describe.configure({ timeout: 120_000 });
 
   test('🟢 lee el QR, manda SU clase y la fila pasa a «Ha venido» con lo que confirma el servidor', async ({ page }) => {

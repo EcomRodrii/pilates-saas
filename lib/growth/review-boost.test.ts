@@ -30,7 +30,7 @@ test('Stripe conectado ya no hace falta: con uso real basta (Founding Studio gra
   assert.equal(isEligibleForReviewBoost(BASE), true);
 });
 
-test('no elegible sin clases, socias o planes', () => {
+test('no elegible sin clases, clientes o planes', () => {
   assert.equal(isEligibleForReviewBoost({ ...BASE, numSesiones: 0 }), false);
   assert.equal(isEligibleForReviewBoost({ ...BASE, numSocios: 0 }), false);
   assert.equal(isEligibleForReviewBoost({ ...BASE, numPlanesTarifa: 0 }), false);

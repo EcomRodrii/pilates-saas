@@ -168,8 +168,8 @@ export default function Contenido() {
       </p>
       <p>
         En esa misma pantalla ves, debajo del interruptor, <strong>cómo lo ve tu cliente</strong>, con sus mismas
-        palabras. Y en la vista «Horario» del calendario te recordamos si están encendidas o no; si eres la
-        propietaria, desde ahí llegas al ajuste.
+        palabras. Y en la vista «Horario» del calendario te recordamos si están encendidas o no; si eres el
+        propietario, desde ahí llegas al ajuste.
       </p>
       <p>
         Te llega un aviso y las decides en Resumen, en «{'Una petición de clase fija espera tu respuesta'}». Si con esa

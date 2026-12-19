@@ -57,7 +57,7 @@ export default function TentiPagina() {
         <h1 className="text-[22px] font-bold text-foreground">Tenti</h1>
         <p className="mt-1 max-w-2xl text-[13.5px] text-muted-foreground">
           La mascota de Tentare. Mueve los ojos hacia el cursor, parpadea sola, se aplasta si la tocas y se marea si insistes.
-          Así se comporta también en el panel, en todos sus sitios; abajo, las dos primeras veces de la propietaria.
+          Así se comporta también en el panel, en todos sus sitios; abajo, las dos primeras veces del propietario.
         </p>
       </header>
 
@@ -126,7 +126,7 @@ export default function TentiPagina() {
       <RejillaDelTraje traje={traje ?? 'bruja'} />
 
       <section>
-        <p className={rotulo}>Las primeras veces en el panel (solo la propietaria)</p>
+        <p className={rotulo}>Las primeras veces en el panel (solo el propietario)</p>
         <p className="mb-3 max-w-3xl text-[12.5px] text-muted-foreground">
           Sin insignia, decorativo y sin sonido; en el panel, además, se dejan tocar.
         </p>

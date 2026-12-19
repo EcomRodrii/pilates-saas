@@ -16,7 +16,7 @@ import {
 
 // M1 (auditoría RGPD 2026-09-13). Espejo de `puede_ver_datos_privados_socia()`:
 // si esto cambia sin la función SQL, la UI enseña campos que la RPC devuelve vacíos.
-test('datos privados de la socia (NIF, dirección, nacimiento, firma, pago): solo propietaria y recepción', () => {
+test('datos privados del cliente (NIF, dirección, nacimiento, firma, pago): solo propietario y recepción', () => {
   assert.equal(puedeVerDatosPrivadosSocia('PROPIETARIO'), true);
   assert.equal(puedeVerDatosPrivadosSocia('RECEPCION'), true);
   assert.equal(puedeVerDatosPrivadosSocia('MANAGER'), false);
@@ -36,11 +36,11 @@ test('recepción SÍ mueve dinero: cobra en mostrador y vende bonos', () => {
   assert.equal(puedeMoverDinero('RECEPCION'), true);
 });
 
-test('la propietaria mueve dinero', () => {
+test('el propietario mueve dinero', () => {
   assert.equal(puedeMoverDinero('PROPIETARIO'), true);
 });
 
-test('la instructora NO mueve dinero', () => {
+test('el instructor NO mueve dinero', () => {
   // El caso que motivó todo: 18 instructoras con login en una cadena.
   assert.equal(puedeMoverDinero('INSTRUCTOR'), false);
 });
@@ -55,13 +55,13 @@ test('el manager NO mueve dinero — es la mitad de su definición', () => {
 // Ahora que las reglas son puras, el resto del modelo de roles también se puede
 // atar. Estas eran las que ya existían sin una sola prueba.
 
-test('una instructora no llega a la facturación ni a los informes', () => {
+test('un instructor no llega a la facturación ni a los informes', () => {
   for (const ruta of ['/transacciones', '/informes', '/configuracion', '/equipo']) {
     assert.equal(puedeVer('INSTRUCTOR', ruta), false, ruta);
   }
 });
 
-test('Tentare Core retirado: una instructora no llega a ninguna pantalla del panel', () => {
+test('Tentare Core retirado: un instructor no llega a ninguna pantalla del panel', () => {
   // Su trabajo está en la app del estudio; DashboardShell la manda allí.
   for (const ruta of ['/dashboard', '/calendario', '/clientas', '/citas', '/mensajeria', '/mi-perfil', '/comunidad', '/actualizaciones', '/calendario/pase']) {
     assert.equal(puedeVer('INSTRUCTOR', ruta), false, ruta);
@@ -88,7 +88,7 @@ test('recepción hace lo operativo pero no toca el negocio', () => {
   assert.equal(puedeVer('RECEPCION', '/equipo'), false);
 });
 
-test('ni siquiera la propietaria ve un módulo congelado', () => {
+test('ni siquiera el propietario ve un módulo congelado', () => {
   // El feature-freeze manda sobre el rol: si no, reactivar por accidente un
   // módulo se lo enseñaría solo a ella y nadie lo notaría.
   assert.equal(puedeVer('PROPIETARIO', '/kiosk'), false);
@@ -188,7 +188,7 @@ test('recepción sigue viendo cobros y el manager no: es la diferencia', () => {
   assert.equal(puedeVer('MANAGER', '/equipo'), true);
 });
 
-test('un manager NO puede repartir su propio nivel ni el de propietaria', () => {
+test('un manager NO puede repartir su propio nivel ni el de propietario', () => {
   // El permiso de dar de alta gente es el que se puede usar para darse permisos.
   // Esta lista es el espejo en UI de la policy de la migración 0113.
   const puede = rolesQuePuedeAsignar('MANAGER');
@@ -197,7 +197,7 @@ test('un manager NO puede repartir su propio nivel ni el de propietaria', () => 
   assert.equal(puede.includes('MANAGER'), false, 'no se clona');
 });
 
-test('la propietaria reparte todo, incluido el rol nuevo', () => {
+test('el propietario reparte todo, incluido el rol nuevo', () => {
   assert.deepEqual(rolesQuePuedeAsignar('PROPIETARIO'), ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR']);
 });
 
@@ -206,25 +206,25 @@ test('quien no gestiona equipo no reparte nada', () => {
   assert.deepEqual(rolesQuePuedeAsignar('INSTRUCTOR'), []);
 });
 
-test('gestionar clientes: el manager sí, la instructora no', () => {
+test('gestionar clientes: el manager sí, el instructor no', () => {
   assert.equal(puedeGestionarClientas('MANAGER'), true);
   assert.equal(puedeGestionarClientas('RECEPCION'), true);
   assert.equal(puedeGestionarClientas('INSTRUCTOR'), false);
 });
 
-test('gestionar equipo: ni recepción ni instructoras', () => {
+test('gestionar equipo: ni recepción ni instructores', () => {
   assert.equal(puedeGestionarEquipo('RECEPCION'), false);
   assert.equal(puedeGestionarEquipo('INSTRUCTOR'), false);
 });
 
-test('crear clases propias: todos los roles de panel, incluida la instructora (20260731100000)', () => {
+test('crear clases propias: todos los roles de panel, incluida el instructor (20260731100000)', () => {
   assert.equal(puedeCrearClasesPropias('PROPIETARIO'), true);
   assert.equal(puedeCrearClasesPropias('MANAGER'), true);
   assert.equal(puedeCrearClasesPropias('RECEPCION'), true);
   assert.equal(puedeCrearClasesPropias('INSTRUCTOR'), true);
 });
 
-test('crear clases propias: si el estudio las asigna, la instructora no crea; el resto sí (20260914104856)', () => {
+test('crear clases propias: si el estudio las asigna, el instructor no crea; el resto sí (20260914104856)', () => {
   assert.equal(puedeCrearClasesPropias('INSTRUCTOR', false), false);
   assert.equal(puedeCrearClasesPropias('INSTRUCTOR', true), true);
   assert.equal(puedeCrearClasesPropias('PROPIETARIO', false), true);
@@ -237,7 +237,7 @@ test('crear clases propias: si el estudio las asigna, la instructora no crea; el
 // de importación quedaban a la vista de la instructora, que además es de quien
 // más se fía el estudio para NO tocar el alta masiva.
 
-test('la instructora no llega a ninguna pantalla de importación', () => {
+test('el instructor no llega a ninguna pantalla de importación', () => {
   assert.equal(puedeVer('INSTRUCTOR', '/clientas/importar'), false);
   assert.equal(puedeVer('INSTRUCTOR', '/clientas/importar/membresias'), false);
   assert.equal(puedeVer('INSTRUCTOR', '/clientas/importar/plazas-fijas'), false);
@@ -247,7 +247,7 @@ test('la instructora no llega a ninguna pantalla de importación', () => {
 });
 
 
-test('recepción y propietaria sí importan: es trabajo de mostrador', () => {
+test('recepción y propietario sí importan: es trabajo de mostrador', () => {
   for (const rol of ['PROPIETARIO', 'RECEPCION'] as const) {
     assert.equal(puedeVer(rol, '/clientas/importar'), true, rol);
     assert.equal(puedeVer(rol, '/clientas/importar/membresias'), true, rol);
@@ -315,7 +315,7 @@ test('los helpers de UI reparten igual que las funciones de la RLS', () => {
 // cierres, salas y averías, tipos de clase y horario de citas. Espejo de
 // `puede_gestionar_sede()`; el contrato de la migración está en
 // lib/gerencia-permisos-sede-contrato.test.ts.
-test('operación de sede: propietaria y gerencia; recepción e instructora no', () => {
+test('operación de sede: propietario y gerencia; recepción e instructor no', () => {
   assert.equal(puedeGestionarSede('PROPIETARIO'), true);
   assert.equal(puedeGestionarSede('MANAGER'), true);
   assert.equal(puedeGestionarSede('RECEPCION'), false);
@@ -334,13 +334,13 @@ test('operación de sede no abre el dinero a la gerencia', () => {
 });
 
 // El lector de pases cuelga de /calendario A PROPÓSITO. La lista blanca se
-// compara por prefijo, así que colgar de ahí se lo da a la instructora sin
+// compara por prefijo, así que colgar de ahí se lo da a la instructor sin
 // tocar los permisos — y es lo correcto: hoy ya marca asistencia a mano en la
 // pestaña Asistentes, esto solo le ahorra buscar el nombre.
 //
 // Ese mismo mecanismo de prefijos ya coló seis pantallas de importación donde
 // no debían, así que aquí queda escrito que esta herencia sí se quiere.
-test('el personal del panel puede leer un pase de acceso (la instructora pasa lista en la app)', () => {
+test('el personal del panel puede leer un pase de acceso (el instructor pasa lista en la app)', () => {
   assert.equal(puedeVer('INSTRUCTOR', '/calendario/pase'), false);
   assert.equal(puedeVer('RECEPCION', '/calendario/pase'), true);
   assert.equal(puedeVer('MANAGER', '/calendario/pase'), true);
@@ -348,7 +348,7 @@ test('el personal del panel puede leer un pase de acceso (la instructora pasa li
 });
 
 // ── Arquitectura de marca: Tentare Manager (Tentare Core retirado) ─────────
-test('la instructora ve la marca paraguas, el resto Tentare Manager', () => {
+test('el instructor ve la marca paraguas, el resto Tentare Manager', () => {
   assert.equal(nombreAppPorRol('INSTRUCTOR'), 'Tentare');
   assert.equal(nombreAppPorRol('PROPIETARIO'), 'Tentare Manager');
   assert.equal(nombreAppPorRol('MANAGER'), 'Tentare Manager');
@@ -361,7 +361,7 @@ test('la instructora ve la marca paraguas, el resto Tentare Manager', () => {
 // propietaria y de todas las socias. Solo la propietaria, porque la pantalla es
 // la unión de dominios vedados por separado al resto (dinero, decisiones,
 // salud, informes) — el razonamiento largo está junto a la función.
-test('el centro de notificaciones es solo de la propietaria', () => {
+test('el centro de notificaciones es solo del propietario', () => {
   assert.equal(puedeVerCentroNotificaciones('PROPIETARIO'), true);
   assert.equal(puedeVerCentroNotificaciones('MANAGER'), false);
   assert.equal(puedeVerCentroNotificaciones('RECEPCION'), false);
@@ -384,7 +384,7 @@ test('la pantalla de notificaciones se cierra igual que su API', () => {
 // ── Rutas de servicio que solo pedían sesión de staff ───────────────────────
 const TODOS_LOS_ROLES = ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const;
 
-test('actuar sobre una clase: mostrador y manager cualquiera; la instructora, ninguna desde el panel', () => {
+test('actuar sobre una clase: mostrador y manager cualquiera; el instructor, ninguna desde el panel', () => {
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
     assert.equal(puedeOperarClase(rol), true, rol);
   }
@@ -417,7 +417,7 @@ test('un justificante de pago lo manda quien mueve dinero, sin excepciones', () 
   }
 });
 
-test('la instructora no manda ningún email del panel, ni el de cancelación de su clase', () => {
+test('el instructor no manda ningún email del panel, ni el de cancelación de su clase', () => {
   // Tentare Core retirado (14-sep-2026): cancelar y avisar es trabajo de mostrador.
   for (const tipo of TIPOS_EMAIL_PANEL) {
     assert.equal(puedeEnviarEmail('INSTRUCTOR', tipo), false, tipo);
@@ -436,14 +436,14 @@ test('ejecutar automatizaciones: exactamente quien ve la pantalla', () => {
   assert.equal(puedeGestionarAutomatizaciones('RECEPCION'), false, 'recepción cobra, pero no escribe campañas');
 });
 
-test('el contacto del equipo lo recibe quien organiza el calendario, no la instructora', () => {
+test('el contacto del equipo lo recibe quien organiza el calendario, no el instructor', () => {
   for (const rol of TODOS_LOS_ROLES) {
     assert.equal(puedeVerContactoEquipo(rol), puedeGestionarCalendario(rol), rol);
   }
   assert.equal(puedeVerContactoEquipo('INSTRUCTOR'), false);
 });
 
-test('valoraciones con comentario: solo propietaria y manager', () => {
+test('valoraciones con comentario: solo propietario y manager', () => {
   assert.equal(puedeVerValoracionesDe('PROPIETARIO', false), true);
   assert.equal(puedeVerValoracionesDe('MANAGER', false), true);
   assert.equal(puedeVerValoracionesDe('RECEPCION', false), false, 'recepción no ve /equipo');
@@ -452,7 +452,7 @@ test('valoraciones con comentario: solo propietaria y manager', () => {
   assert.equal(puedeVerValoracionesDe('INSTRUCTOR', false), false);
 });
 
-test('la media de valoraciones en vivo: el mostrador entero; la instructora, ni la suya', () => {
+test('la media de valoraciones en vivo: el mostrador entero; el instructor, ni la suya', () => {
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
     assert.equal(puedeVerResumenValoracionDe(rol, false), true, rol);
   }
@@ -460,7 +460,7 @@ test('la media de valoraciones en vivo: el mostrador entero; la instructora, ni 
   assert.equal(puedeVerResumenValoracionDe('INSTRUCTOR', false), false);
 });
 
-test('puedeGestionarPortalHome: propietaria y manager sí, recepción e instructora no', () => {
+test('puedeGestionarPortalHome: propietario y manager sí, recepción e instructor no', () => {
   assert.equal(puedeGestionarPortalHome('PROPIETARIO'), true);
   assert.equal(puedeGestionarPortalHome('MANAGER'), true);
   assert.equal(puedeGestionarPortalHome('RECEPCION'), false);
@@ -472,14 +472,14 @@ test('puedeGestionarPortalHome: propietaria y manager sí, recepción e instruct
 // — más autoridad operativa que RECEPCIÓN, que ya veía el semáforo desde
 // e1d66301. No había ninguna decisión documentada que excluyera a MANAGER;
 // confirmado con el usuario que era un descuido, no una decisión.
-test('puedeVerSemaforo: propietaria, instructora, recepción y manager sí; nadie más', () => {
+test('puedeVerSemaforo: propietario, instructor, recepción y manager sí; nadie más', () => {
   assert.equal(puedeVerSemaforo('PROPIETARIO'), true);
   assert.equal(puedeVerSemaforo('INSTRUCTOR'), true);
   assert.equal(puedeVerSemaforo('RECEPCION'), true);
   assert.equal(puedeVerSemaforo('MANAGER'), true);
 });
 
-test('puedeVerFichaClinica: en el panel solo la propietaria ve el detalle clínico', () => {
+test('puedeVerFichaClinica: en el panel solo el propietario ve el detalle clínico', () => {
   assert.equal(puedeVerFichaClinica('PROPIETARIO'), true);
   // La instructora lo lee en la app del estudio, por su propia ruta (Tentare Core retirado).
   assert.equal(puedeVerFichaClinica('INSTRUCTOR'), false);
@@ -491,7 +491,7 @@ test('puedeVerFichaClinica: en el panel solo la propietaria ve el detalle clíni
 // le dé filas. La RLS de condiciones_salud solo se las da a la propietaria, así
 // que el resto va por la RPC. A la gerencia se le abrió el permiso y se le dejó
 // el cálculo local, que con la RLS le da siempre vacío: nunca vio un punto.
-test('semaforoDesdeServidor: gerencia y recepción por la RPC; la propietaria, cálculo local', () => {
+test('semaforoDesdeServidor: gerencia y recepción por la RPC; el propietario, cálculo local', () => {
   assert.equal(semaforoDesdeServidor('MANAGER'), true);
   assert.equal(semaforoDesdeServidor('RECEPCION'), true);
   assert.equal(semaforoDesdeServidor('PROPIETARIO'), false);
@@ -535,7 +535,7 @@ test('puedeVerRetribucionDe espeja la RLS de tarifas/liquidaciones', () => {
   assert.equal(puedeVerRetribucionDe('PROPIETARIO', undefined, false), true);
 });
 
-test('filtrarRetribucionVisible: el manager solo se lleva recepción, instructoras y lo suyo', () => {
+test('filtrarRetribucionVisible: el manager solo se lleva recepción, instructores y lo suyo', () => {
   const roles = new Map([
     ['ins-prop', 'PROPIETARIO'], ['ins-mgr-yo', 'MANAGER'], ['ins-mgr-otra', 'MANAGER'],
     ['ins-rec', 'RECEPCION'], ['ins-ana', 'INSTRUCTOR'],
@@ -557,7 +557,7 @@ test('filtrarRetribucionVisible: el manager solo se lleva recepción, instructor
   assert.deepEqual(
     ids(filtrarRetribucionVisible(filas, { rolActor: 'PROPIETARIO', rolPorInstructor: roles, propioInstructorId: null })),
     ids(filas),
-    'la propietaria lo ve todo, también fichas que ya no están',
+    'el propietario lo ve todo, también fichas que ya no están',
   );
   // Sin ficha propia resuelta, el manager no gana nada extra.
   assert.deepEqual(
@@ -584,7 +584,7 @@ test('filtrarRetribucionVisible: la liquidación propia en BORRADOR no se ve (li
   assert.deepEqual(visibles.map(f => f.instructorId), ['ins-ana']);
 });
 
-test('puedeGestionarCamposPersonalizados: solo la propietaria define qué se pregunta (igual que la RLS)', () => {
+test('puedeGestionarCamposPersonalizados: solo el propietario define qué se pregunta (igual que la RLS)', () => {
   // Lo rellenado va a `campos_extra`, que lee todo el personal: si una
   // instructora pudiera crear «Lesiones previas», la salud se saldría de la
   // ficha clínica. Migr 20260913214150.
@@ -608,7 +608,7 @@ test('puedeVerDetalleAusencias: tipo y motivo solo para quien gestiona el equipo
   }
 });
 
-test('puedeVerSolicitudesSoporte: solo la propietaria lee lo que el estudio escribe a Tentare', () => {
+test('puedeVerSolicitudesSoporte: solo el propietario lee lo que el estudio escribe a Tentare', () => {
   // Migr 20260914000205 (`soporte_leer_propietaria`).
   assert.equal(puedeVerSolicitudesSoporte('PROPIETARIO'), true);
   assert.equal(puedeVerSolicitudesSoporte('MANAGER'), false);
@@ -616,7 +616,7 @@ test('puedeVerSolicitudesSoporte: solo la propietaria lee lo que el estudio escr
   assert.equal(puedeVerSolicitudesSoporte('INSTRUCTOR'), false);
 });
 
-test('el historial de cambios de dinero lo ve solo la propietaria: ni recepción, que sí mueve dinero', () => {
+test('el historial de cambios de dinero lo ve solo el propietario: ni recepción, que sí mueve dinero', () => {
   assert.equal(puedeVerAuditoriaFinanciera('PROPIETARIO'), true);
   for (const rol of ['RECEPCION', 'MANAGER', 'INSTRUCTOR'] as const) {
     assert.equal(puedeVerAuditoriaFinanciera(rol), false, rol);
@@ -659,7 +659,7 @@ test('activar acceso: nadie reparte poderes de dinero que no tiene (recorre todo
   }
 });
 
-test('borrar los datos de un cliente (RGPD) es solo de la propietaria; darla de baja, de todo el mostrador', () => {
+test('borrar los datos de un cliente (RGPD) es solo del propietario; darla de baja, de todo el mostrador', () => {
   assert.equal(puedeBorrarDatosClienta('PROPIETARIO'), true);
   for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) assert.equal(puedeBorrarDatosClienta(rol), false, rol);
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) assert.equal(puedeGestionarClientas(rol), true, rol);
@@ -670,7 +670,7 @@ test('las notas del equipo las leen y escriben quienes gestionan clientes, como 
   assert.equal(puedeVerNotasInternas('INSTRUCTOR'), false);
 });
 
-test('quitar la verificación en dos pasos de un cliente: solo propietaria y gerencia', async () => {
+test('quitar la verificación en dos pasos de un cliente: solo propietario y gerencia', async () => {
   const { puedeQuitarVerificacionClienta } = await import('./permisos-reglas.ts');
   assert.equal(puedeQuitarVerificacionClienta('PROPIETARIO'), true);
   assert.equal(puedeQuitarVerificacionClienta('MANAGER'), true);

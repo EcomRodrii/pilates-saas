@@ -843,7 +843,7 @@ export function PanelPayments() {
               )}
               {!propietario && (
                 <p className="text-sm text-muted-foreground">
-                  La propietaria puede activar o actualizar esta cuenta.
+                  El propietario puede activar o actualizar esta cuenta.
                 </p>
               )}
               {!cuenta.conectada && !cobro.disponible && (

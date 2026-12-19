@@ -46,7 +46,7 @@ const BLOQUES: Bloque[] = [
     icono: <CalendarDays size={15} strokeWidth={1.6} />,
     etiqueta: 'Reservas y horario',
     titulo: 'Que las clases se llenen.',
-    texto: 'Tus alumnas reservan solas desde el móvil y tú pones las reglas, clase por clase: antelación, cancelación, lista de espera y plazas fijas.',
+    texto: 'Tus clientes reservan solas desde el móvil y tú pones las reglas, clase por clase: antelación, cancelación, lista de espera y plazas fijas.',
     paths: ['/funcionalidades/reservas-online', '/funcionalidades/lista-de-espera', '/funcionalidades/plazas-fijas', '/funcionalidades/calendario-y-salas', '/funcionalidades/clases-recurrentes', '/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/control-de-asistencia'],
     escena: <EscenaReservas />,
   },
@@ -55,7 +55,7 @@ const BLOQUES: Bloque[] = [
     icono: <Users size={15} strokeWidth={1.6} />,
     etiqueta: 'Equipo',
     titulo: 'Que el equipo funcione sin ti.',
-    texto: 'Quién puede dar qué, cuánto cuesta cada hora y qué pasa el día que una instructora no puede dar su clase.',
+    texto: 'Quién puede dar qué, cuánto cuesta cada hora y qué pasa el día que un instructor no puede dar su clase.',
     paths: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones'],
     escena: <EscenaEquipo />,
   },
@@ -71,9 +71,9 @@ const BLOQUES: Bloque[] = [
   {
     id: 'alumnas',
     icono: <Smartphone size={15} strokeWidth={1.6} />,
-    etiqueta: 'Alumnas y app',
+    etiqueta: 'Clientes y app',
     titulo: 'Que nadie se te escape.',
-    texto: 'Cada alumna con su historial, su ficha de salud y su app con tu nombre; y avisos que salen solos cuando algo pide atención.',
+    texto: 'Cada cliente con su historial, su ficha de salud y su app con tu nombre; y avisos que salen solos cuando algo pide atención.',
     paths: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/app-para-alumnas', '/funcionalidades/automatizaciones-y-avisos'],
     escena: <EscenaAlumnas />,
   },
@@ -131,7 +131,7 @@ export default function FuncionalidadesPage() {
             <Etiqueta icono={<CircleHelp size={15} strokeWidth={1.6} />}>Con franqueza</Etiqueta>
             <h2 id="hx-limites-t">Y lo que todavía no hacemos</h2>
             <p>
-              No hay una app con el nombre de tu estudio en las tiendas —tus alumnas usan la de Tentare en App Store o la instalan desde el
+              No hay una app con el nombre de tu estudio en las tiendas —tus clientes usan la de Tentare en App Store o la instalan desde el
               navegador—, ni herramienta de campañas de email marketing, ni pantalla de kiosko para fichar en tablet. Está en la <Link href="/comparativa">comparativa</Link>, sin rodeos.
             </p>
           </div>

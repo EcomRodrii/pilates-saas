@@ -299,7 +299,7 @@ function reglaR6(socio: Socio, idx: IndicesSenal, now: Date): Candidata | null {
   if (!confianza) return null;
 
   const valor = redondear2(valorMensual(socio.id, idx, now));
-  const motivoMotor = `${socio.nombre} lleva ${dias} días sin venir pero se le sigue cobrando la mensualidad. Antes de que cancele de golpe, yo le ofrecería congelarla una temporada — así no pierde el dinero ni tú a la socia.`;
+  const motivoMotor = `${socio.nombre} lleva ${dias} días sin venir pero se le sigue cobrando la mensualidad. Antes de que cancele de golpe, yo le ofrecería congelarla una temporada — así no pierde el dinero ni tú al cliente.`;
 
   return {
     especialista: 'RETENCION',

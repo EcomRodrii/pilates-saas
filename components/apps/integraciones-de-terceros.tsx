@@ -176,7 +176,7 @@ function SoloEstado({ conectada }: { conectada: boolean | null }) {
         <p className="text-[14px] font-semibold text-foreground">{conectada ? 'Conectada' : 'Sin conectar'}</p>
       )}
       <p className={cn('text-[13.5px] text-muted-foreground text-pretty', conectada !== null && 'mt-1')}>
-        Conectar, cambiar o quitar una integración es cosa de la propietaria: guarda claves y permisos de tu estudio.
+        Conectar, cambiar o quitar una integración es cosa del propietario: guarda claves y permisos de tu estudio.
       </p>
     </div>
   );

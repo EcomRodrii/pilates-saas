@@ -45,7 +45,7 @@ function montar(opts: { token?: string | null; fichas?: Record<string, string> }
 const pedir = (codigoTexto: string, pideSocia: boolean, deps: DepsValidarCodigo) =>
   validarCodigoPublico({ studioId: ESTUDIO, codigo: codigoTexto, subtotal: 18, pideSocia }, deps);
 
-test('diciendo venir de una socia pero sin sesión: 401 y no se consulta el historial de nadie', async () => {
+test('diciendo venir de un cliente pero sin sesión: 401 y no se consulta el historial de nadie', async () => {
   const { deps, llamadas } = montar({ token: null });
   const r = await pedir('BIENVENIDA', true, deps);
   assert.equal(r.status, 401);
@@ -57,7 +57,7 @@ test('diciendo venir de una socia pero sin sesión: 401 y no se consulta el hist
   assert.deepEqual(llamadas.esNuevaDe, []);
 });
 
-test('con sesión pero sin ficha en ESTE estudio: 403, sin tocar datos de socia', async () => {
+test('con sesión pero sin ficha en ESTE estudio: 403, sin tocar datos de cliente', async () => {
   const { deps, llamadas } = montar({ token: 'user-de-otro-estudio' });
   const r = await pedir('BIENVENIDA', true, deps);
   assert.equal(r.status, 403);
@@ -67,7 +67,7 @@ test('con sesión pero sin ficha en ESTE estudio: 403, sin tocar datos de socia'
   assert.deepEqual(llamadas.esNuevaDe, []);
 });
 
-test('con sesión: responde con el historial de la socia de la sesión, nunca con el de otra', async () => {
+test('con sesión: responde con el historial del cliente de la sesión, nunca con el de otra', async () => {
   // BIENVENIDA ya lo canjeó OTRA socia. A la de la sesión le vale igual: la
   // respuesta no puede reflejar el historial ajeno.
   const { deps, llamadas } = montar({ token: 'user-yo' });
@@ -84,7 +84,7 @@ test('con sesión: su propio historial y «solo nuevas» siguen aplicándose', a
   assert.deepEqual((await pedir('SOLONUEVAS', true, deps)).cuerpo, { ok: false, motivo: 'Ese código es solo para clientes nuevos' });
 });
 
-test('sin socia (pagar y reservar sin cuenta): comprobación permisiva de siempre, sin mirar sesión', async () => {
+test('sin cliente (pagar y reservar sin cuenta): comprobación permisiva de siempre, sin mirar sesión', async () => {
   const { deps, llamadas } = montar({ token: 'user-yo' });
   const r = await pedir('SOLONUEVAS', false, deps);
   assert.equal(r.status, 200);

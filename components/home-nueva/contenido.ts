@@ -45,7 +45,7 @@ export const FUNCIONES = {
   titulo: 'Todo lo que tu estudio necesita, en un solo lugar.',
   reservas: {
     titulo: 'Reservas sin complicaciones',
-    texto: 'Tus alumnas reservan cuando quieren. Tú gestionas las reservas y los cambios, y siempre lo tienes bajo control.',
+    texto: 'Tus clientes reservan cuando quieren. Tú gestionas las reservas y los cambios, y siempre lo tienes bajo control.',
     chips: ['Reservas', 'Cambios de clase', 'Pagos', 'Recordatorios'],
     instantanea: 'Reserva al instante',
     recordatorios: 'Recordatorios automáticos',
@@ -57,7 +57,7 @@ export const FUNCIONES = {
   clases: {
     titulo: 'Clases a tu ritmo',
     texto: 'Organiza tus clases y sigue cada sesión con una agenda que se adapta al ritmo de tu estudio.',
-    chips: ['Clases', 'Horario', 'Instructoras', 'Sesiones', 'Disponibilidad'],
+    chips: ['Clases', 'Horario', 'Instructores', 'Sesiones', 'Disponibilidad'],
     panel: 'Mis clases',
     pestanas: ['Próximas', 'En curso', 'Completadas'],
     filas: [
@@ -68,11 +68,11 @@ export const FUNCIONES = {
     mas: 'Ver más',
   },
   clientes: {
-    titulo: 'Cada alumna, más cerca',
-    texto: 'Su ficha, su plan, su asistencia y sus reservas, juntos: conoces a cada alumna y la acompañas mejor.',
+    titulo: 'Cada cliente, más cerca',
+    texto: 'Su ficha, su plan, su asistencia y sus reservas, juntos: conoces a cada cliente y la acompañas mejor.',
     chips: ['Fichas', 'Cuotas y bonos', 'Asistencia', 'Reservas', 'Constancia'],
-    lateral: 'Alumna',
-    central: 'Alumna',
+    lateral: 'Cliente',
+    central: 'Cliente',
   },
   pagos: {
     titulo: 'Cobros seguros',
@@ -108,7 +108,7 @@ export const BENEFICIOS = {
   texto: 'Tu trabajo es cuidar de cada persona que entra en tu estudio. Deja que la gestión encuentre su propio ritmo.',
   lista: [
     { titulo: 'Simplifica tu día a día.', detalle: null },
-    { titulo: 'Crea mejores experiencias para tus alumnas.', detalle: 'Haz que cada interacción sea más fluida, más sencilla y más agradable para quienes atiendes.' },
+    { titulo: 'Crea mejores experiencias para tus clientes.', detalle: 'Haz que cada interacción sea más fluida, más sencilla y más agradable para quienes atiendes.' },
     { titulo: 'Ordena la gestión de tu estudio.', detalle: null },
     { titulo: 'Haz crecer tu negocio con confianza.', detalle: null },
   ],
@@ -142,11 +142,11 @@ export const PRECIOS = {
   planes: [
     {
       nombre: 'Founding Studio', texto: 'Todo lo esencial, gratis hasta 150 reservas al mes.', precio: 'Gratis', periodo: '', boton: 'Empezar gratis', destacado: false,
-      lista: ['Calendario de clases y salas', 'Reservas online con lista de espera', 'Cuotas, bonos y clases sueltas', 'Cobros con tarjeta', 'App de tus alumnas con tu marca'],
+      lista: ['Calendario de clases y salas', 'Reservas online con lista de espera', 'Cuotas, bonos y clases sueltas', 'Cobros con tarjeta', 'App de tus clientes con tu marca'],
     },
     {
       nombre: 'Estudio', texto: 'Más herramientas para un estudio que crece.', precio: '79 €', periodo: '/ mes', boton: 'Elegir Estudio', destacado: true,
-      lista: ['Todo lo de Founding Studio', 'Sin límite de alumnas ni de reservas', 'Centro de Control', 'Redacción con IA', 'Más consultas al asistente'],
+      lista: ['Todo lo de Founding Studio', 'Sin límite de clientes ni de reservas', 'Centro de Control', 'Redacción con IA', 'Más consultas al asistente'],
     },
     {
       nombre: 'Cadena', texto: 'Para quien lleva varios estudios.', precio: '249 €', periodo: '/ mes', boton: 'Hablar con el equipo', destacado: false,
@@ -162,11 +162,11 @@ export const FAQ = {
   texto: '¿Quieres saber más sobre Tentare? Aquí tienes algunas respuestas para empezar.',
   boton: { texto: 'Ver planes', href: '#precio' },
   preguntas: [
-    { q: '¿Pueden mis alumnas reservar clases online?', a: 'Sí. Reservan desde la página de tu estudio o desde su propia app, a cualquier hora del día.' },
+    { q: '¿Pueden mis clientes reservar clases online?', a: 'Sí. Reservan desde la página de tu estudio o desde su propia app, a cualquier hora del día.' },
     { q: '¿Cómo se gestionan los pagos?', a: 'Puedes consultar el estado de los pagos y de las cuotas desde tu panel. Las opciones de pago disponibles dependen de cómo tengas configurado tu estudio.' },
     { q: '¿Cuánto se tarda en configurar mi estudio?', a: 'Puedes empezar gratis y añadir tus clases, tus salas y tus planes a tu ritmo. No te ata a nada.' },
     { q: '¿Puedo gestionar cuotas y bonos?', a: 'Sí. Cuotas, bonos y clases sueltas viven en el mismo sitio, cada uno con sus propias reglas.' },
-    { q: '¿Dónde encuentro la información de mis alumnas?', a: 'En la ficha de cada alumna: su plan, sus reservas, su asistencia y sus pagos, todo junto.' },
+    { q: '¿Dónde encuentro la información de mis clientes?', a: 'En la ficha de cada cliente: su plan, sus reservas, su asistencia y sus pagos, todo junto.' },
   ],
   abierta: 1,
 } as const;
@@ -174,7 +174,7 @@ export const FAQ = {
 export const CONTACTO = {
   etiqueta: 'Contacto',
   titulo: 'Hablemos de tu estudio.',
-  texto: 'Cuéntanos un poco cómo trabajas. Te enseñaremos cómo puede encajar tentare.app en tu estudio y con tus alumnas.',
+  texto: 'Cuéntanos un poco cómo trabajas. Te enseñaremos cómo puede encajar tentare.app en tu estudio y con tus clientes.',
   listos: '¿Listo para simplificar la gestión de tu estudio? Busquemos juntos la solución adecuada.',
   boton: { texto: 'Escribir al equipo', href: 'mailto:soporte@tentare.app' },
   formulario: {
@@ -197,7 +197,7 @@ export const CONTACTO = {
 
 export const PIE = {
   lema: 'Tu estudio. Tu gente. A tu manera.',
-  texto: 'Gestiona tu estudio con claridad, conecta con tus alumnas y haz más sitio para crecer.',
+  texto: 'Gestiona tu estudio con claridad, conecta con tus clientes y haz más sitio para crecer.',
   columnas: [
     { titulo: 'PRODUCTO', enlaces: [{ t: 'Funciones', h: '/funcionalidades' }, { t: 'Precios', h: '/precios' }, { t: 'Soluciones', h: '/soluciones' }, { t: 'Pedir una demo', h: '#contacto' }] },
     { titulo: 'EMPRESA', enlaces: [{ t: 'Contacto', h: '#contacto' }, { t: 'Seguridad', h: '/seguridad' }, { t: 'Privacidad', h: '/privacidad' }, { t: 'Cookies', h: '/cookies' }] },
@@ -210,12 +210,12 @@ export const PIE = {
 // Textos alternativos de las fotos (las que dejó el fundador en el escritorio; derivadas en public/landing-nueva/).
 export const ALT = {
   hierba: '',
-  alumna1: 'Una alumna de pilates ante el espejo de un estudio, con su móvil',
-  alumna2: 'Una alumna con su móvil en una sala de entrenamiento',
-  alumna3: 'Una alumna sobre un reformer de pilates, ante el espejo',
-  cobros: 'Una alumna consulta en su móvil el pago de una clase',
-  postura: 'Una alumna en una postura de pilates, con luz cálida de estudio',
-  meditacion: 'Dos alumnas meditando sobre sus esterillas, con luz cálida de estudio',
-  retrato: 'Una alumna con auriculares, con los ojos cerrados y luz natural',
+  alumna1: 'Un cliente de pilates ante el espejo de un estudio, con su móvil',
+  alumna2: 'Un cliente con su móvil en una sala de entrenamiento',
+  alumna3: 'Un cliente sobre un reformer de pilates, ante el espejo',
+  cobros: 'Un cliente consulta en su móvil el pago de una clase',
+  postura: 'Un cliente en una postura de pilates, con luz cálida de estudio',
+  meditacion: 'Dos clientes meditando sobre sus esterillas, con luz cálida de estudio',
+  retrato: 'Un cliente con auriculares, con los ojos cerrados y luz natural',
 } as const;
 

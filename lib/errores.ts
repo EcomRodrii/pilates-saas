@@ -146,7 +146,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // que vuelva a entrar, la gerencia no cambia la penalización, el plazo para
   // cancelar ni el exigir plan. Se dice de quién es la decisión.
   if (code === '42501' && /tipos_clase_dinero_solo_propietaria/i.test(msg)) {
-    return 'Esa regla la cambia la propietaria del estudio.';
+    return 'Esa regla la cambia el propietario del estudio.';
   }
   // COBRADO lo escribe el servidor (trigger `recibos_cobrado_solo_servidor`, migr 20261001131500).
   // Es un 42501, pero «vuelve a entrar» sería un mal consejo y falso: el permiso está bien. Lo que
@@ -192,7 +192,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // 23P01: violación de exclusión (GiST anti-solape de sala/instructora). Es el
   // motivo típico de que mover una clase a otra hora no llegue a guardarse.
   if (code === '23P01' || /exclusion constraint|conflicting key value/i.test(msg)) {
-    return 'Esa sala o instructora ya tiene una clase a esa hora. Elige otro hueco.';
+    return 'Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.';
   }
   // Si el servidor mandó una frase apta para una persona, es mejor que la
   // nuestra — y eso vale TAMBIÉN con un 4xx. Este `if` estaba antes de la línea

@@ -438,3 +438,5 @@
 .student-app .info-estudio__cifras span { color: var(--muted-foreground); }
 .student-app .info-estudio__cifras svg { display: none; }
 @media (prefers-reduced-transparency: reduce) { .student-app[data-capa='nueva'] [role='dialog']:has(.info-estudio) { background: #f0f0f3 !important; } }
+
+.student-app[data-capa='nueva'] .reserva__chips.opciones-pago label:not([data-elegida]) { border-color: transparent; background: var(--muted); color: inherit; }

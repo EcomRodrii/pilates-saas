@@ -14,6 +14,9 @@ import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-rec
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
+import { origenPublico } from '@/lib/legal-info';
+import { rutaPaginaReservas } from '@/lib/enlaces-estudio';
+import { CAMPANA_AUTOPILOT, enlaceDeCampana } from '@/lib/crecimiento/campanas';
 import { remitentePorMarca } from '../emails/remitente.ts';
 import { uid } from '@/lib/utils';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
@@ -21,7 +24,8 @@ import { ejecutarAnalisis } from '@/lib/decision/motor';
 import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision/redaccion';
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
-import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
+import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, porQueNoLeLlega, puedeEscribirle,
   recibosACobrar, recibosAprobadosFuera,
@@ -48,7 +52,7 @@ import {
   dbInsertDecisionSession, dbExisteDecisionSession, dbCerrarSesionInterrumpida, dbFinalizarDecisionSession, dbUpsertRecomendacion, dbTransicionarRecomendacion,
   dbListPendientes, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
-  dbLogActividadReciente, dbGetAutonomiaConfig, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
+  dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
   dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
@@ -291,9 +295,9 @@ export const analizarEstudio = inngest.createFunction(
     // autonomía ≥2 cuyo tipo esté en su allowlist se APRUEBAN y ejecutan solas,
     // hasta el tope diario. La ejecución reutiliza F3 (DECISION_APPROVED); quedan
     // marcadas con resuelto_por='AUTONOMIA' y con traza en el feed de actividad.
-    const { ids: autonomas, maxDiario } = await step.run('seleccionar-autonomas', async () => {
+    const { ids: autonomas, maxDiario, diasEntreMensajes } = await step.run('seleccionar-autonomas', async () => {
       const config = await dbGetAutonomiaConfig(studioId);
-      if (!config.activa) return { ids: [] as { id: string }[], maxDiario: config.maxDiario };
+      if (!config.activa) return { ids: [] as { id: string }[], maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
       const yaHoy = await dbCountCupoAutonomasHoy(studioId, now);
       // Se releen las PENDIENTE reales (estado + id ya persistidos), no el objeto en memoria.
       const pendientes = await dbListPendientes(studioId);
@@ -310,7 +314,7 @@ export const analizarEstudio = inngest.createFunction(
         return efectoAlAprobar(r, c) === 'MARCAR';
       };
       const aprobables = pendientes.filter(r => !sinPorDonde(r));
-      return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario };
+      return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
     });
 
     // Batch autonomías en un solo evento en lugar de N llamadas individuales.
@@ -326,7 +330,7 @@ export const analizarEstudio = inngest.createFunction(
     const autonomasAprobadas: string[] = [];
     for (const a of autonomas) {
       const aprobada = await step.run(`autonomia-aprobar-${a.id}`, () =>
-        dbAprobarAutonoma(a.id, studioId, maxDiario)
+        dbAprobarAutonoma(a.id, studioId, maxDiario, diasEntreMensajes)
       );
       // Solo se emite el evento de ejecución si la aprobación realmente ocurrió
       // (evita ejecutar dos veces ante un replay del handler, o colarse por
@@ -485,7 +489,7 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
 // SIEMPRE se manda el mensaje orientado a ella (mensajeParaSocia), reescrito con
 // IA para que suene personal (falla-suave al determinista).
 async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: false, detalle: 'Sin socia asociada' };
+  if (!r.socioId) return { ok: false, detalle: 'Sin cliente asociado' };
   // La marca sale de `resolverMarcaEstudio`, no de un `select` a mano: el color
   // de `studios.color_primario` es un índigo de alta (lib/emails/color-marca.ts)
   // y de paso trae el Reply-To del estudio.
@@ -497,14 +501,14 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada' };
-  if (!socio.email) return { ok: false, detalle: 'La socia no tiene email registrado' };
+  if (!socio.email) return { ok: false, detalle: 'El cliente no tiene email registrado' };
 
   const estudioNombre = studio.nombre ?? '';
 
   // Sin mensaje para la socia NO se envía nada: antes caía al texto del
   // propietario, que es justo lo que no debe recibir.
   const previo = mensajeParaSocia(r.tipo, r.datosUsados, estudioNombre);
-  if (!previo) return { ok: false, detalle: 'Sin mensaje para la socia para este tipo de recomendación' };
+  if (!previo) return { ok: false, detalle: 'Sin mensaje para el cliente para este tipo de recomendación' };
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!emailConfigurado(apiKey)) return { ok: false, detalle: 'Resend no configurado (RESEND_API_KEY)' };
@@ -539,11 +543,13 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     conIA,
   });
 
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, estudioNombre || 'Tu estudio'),
     // LSSI: toda comunicación comercial lleva enlace de baja.
     ...(base.comercial ? { unsubscribeUrl: enlaceBajaOfertas(r.studioId, r.socioId) } : {}),
+    ...(accion ? { accion } : {}),
   });
   const { error } = await resend.emails.send(
     {
@@ -562,6 +568,23 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
       ? `Email enviado a ${socio.email} · código ${codigoDescuento}`
       : `Email enviado a ${socio.email}`,
   };
+}
+
+/**
+ * El botón de los mensajes comerciales del motor (Crecimiento F3): a la página
+ * de reservas del estudio, con la etiqueta de la campaña de Autopilot si sigue
+ * existiendo, para que lo que consigue se mida en Campañas. Sin slug no hay
+ * botón (el mensaje ya se entiende solo); sin la campaña, el enlace va limpio.
+ * Solo una etiqueta de campaña, nunca nada de la clienta.
+ */
+async function botonReservar(studioId: string, slug: string | null | undefined): Promise<{ url: string; texto: string } | null> {
+  if (!slug) return null;
+  const origen = origenPublico(appUrl());
+  const ruta = rutaPaginaReservas(slug);
+  const url = (await dbHayCampanaAutopilot(studioId))
+    ? enlaceDeCampana(origen, ruta, CAMPANA_AUTOPILOT.etiqueta)
+    : `${origen}${ruta}`;
+  return { url, texto: 'Reservar clase' };
 }
 
 /** El enlace de baja de las ofertas del estudio: el mismo de Automatizaciones y Campañas. */
@@ -584,14 +607,23 @@ function enlaceBajaOfertas(studioId: string, socioId: string): string {
 // Un mensaje comercial, además, solo si ha aceptado recibir ofertas y siempre con
 // el enlace de baja, también en el WhatsApp.
 async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin socia — marcada como gestionada.' };
+  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin cliente — marcada como gestionada.' };
   const [{ data: socio }, studio, conIA] = await Promise.all([
     // Acotada a SU estudio, como en `ejecutarEnvioEmail`.
     requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  const base = mensajeParaSocia(r.tipo, r.datosUsados, studio.nombre ?? '');
+  // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
+  // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
+  let datos = r.datosUsados;
+  if (r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA') {
+    const deuda = (await deudasVigentesDeSocias(r.studioId, [r.socioId]))?.get(r.socioId) ?? null;
+    if (deuda === null) return { ok: false, detalle: 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.' };
+    if (deuda <= 0) return { ok: false, detalle: 'Ya no tiene pagos pendientes: no se le ha enviado nada.' };
+    datos = { ...datos, total: deuda };
+  }
+  const base = mensajeParaSocia(r.tipo, datos, studio.nombre ?? '');
   if (!base) return { ok: true, detalle: 'Sin mensaje automático para este tipo — marcada como gestionada.' };
   if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada.' };
 
@@ -622,7 +654,11 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
-  const mensaje = await personalizarMensajeSocia(base, { nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: r.datosUsados, conIA });
+  const mensaje = await personalizarMensajeSocia(base, {
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
+    literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
+  });
   // LSSI: toda comunicación comercial lleva enlace de baja, también la de WhatsApp
   // (como el motor de marketing). Después de la IA, para que no lo toque.
   const baja = base.comercial ? enlaceBajaOfertas(r.studioId, r.socioId) : null;
@@ -636,10 +672,12 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
   }
 
   const resend = new Resend(apiKey);
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, 'Tu estudio'),
     ...(baja ? { unsubscribeUrl: baja } : {}),
+    ...(accion ? { accion } : {}),
   });
   const { error } = await resend.emails.send(
     {

@@ -149,7 +149,7 @@ test('studio-data falla: se ve el error y NI bienvenida NI ceros', async ({ page
 });
 
 for (const [titulo, payload] of [
-  ['sin ficha (socia null)', (f: Record<string, unknown>) => { f.socia = null; }],
+  ['sin ficha (cliente null)', (f: Record<string, unknown>) => { f.socia = null; }],
   ['con el payload incompleto', (f: Record<string, unknown>) => { (f.socia as Record<string, unknown>).incompleta = true; }],
 ] as const) {
   test(`${titulo}: no se sabe quién es, así que Inicio queda como siempre`, async ({ page }) => {

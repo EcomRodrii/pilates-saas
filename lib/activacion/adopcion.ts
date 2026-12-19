@@ -22,11 +22,11 @@ const pct = (n: number, d: number): number | null => (d > 0 ? Math.round((n / d)
 /** Las funciones que se miden con datos reales del estudio, en el orden del camino. */
 export const FUNCIONES_MEDIDAS: readonly { id: string; etiqueta: string; usa: (s: SenalesEstudio) => boolean }[] = [
   { id: 'salas', etiqueta: 'Sala creada', usa: s => s.salas },
-  { id: 'instructoras', etiqueta: 'Instructora añadida', usa: s => s.instructoras },
+  { id: 'instructoras', etiqueta: 'Instructor añadido', usa: s => s.instructoras },
   { id: 'tipos', etiqueta: 'Tipo de clase creado', usa: s => s.tipos },
   { id: 'clases', etiqueta: 'Clase programada', usa: s => s.clasesProgramadas },
   { id: 'tarifas', etiqueta: 'Paquete con precio', usa: s => s.tarifas },
-  { id: 'clientas', etiqueta: 'Clientas dadas de alta', usa: s => s.clientas },
+  { id: 'clientas', etiqueta: 'Clientes dados de alta', usa: s => s.clientas },
   { id: 'marca', etiqueta: 'App con su marca', usa: s => s.marcaPersonalizada },
   { id: 'enlace', etiqueta: 'Enlace compartido', usa: s => s.enlaceCompartido === true },
   { id: 'reservas', etiqueta: 'Primera reserva', usa: s => (s.reservasTotal ?? 0) > 0 },

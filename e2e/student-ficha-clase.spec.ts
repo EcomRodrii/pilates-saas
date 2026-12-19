@@ -121,8 +121,11 @@ test.describe('Student PWA · ficha de una clase', () => {
     // A quien viene con su cuota no se le habla de sesiones devueltas.
     await expect(page.locator('[data-fila="cancelacion"]')).not.toContainText('sesión');
     await page.getByRole('button', { name: /^Reservar clase$/ }).click();
-    await expect(page.getByText('Incluida en tu cuota. No pagas nada hoy.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Confirmar 10:00 con tu cuota' })).toBeVisible();
+    const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(hoja.getByText('Incluida en tu cuota')).toHaveCount(1);
+    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
+    // Sin la hora escrita: la clase se pinta en el huso del dispositivo (en CI, UTC).
+    await expect(hoja.getByRole('button', { name: /^Confirmar \d{2}:\d{2} con tu cuota$/ })).toBeVisible();
     await expect(page.getByText(/Te quedan/)).toHaveCount(0);
   });
 

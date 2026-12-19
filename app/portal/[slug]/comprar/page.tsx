@@ -19,6 +19,7 @@ import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components
 import { Button } from '@/components/student/ui/Button';
 import { HojaCompra } from '@/components/student/domain/HojaCompra';
 import { useSesionStudent } from '@/lib/student/sesion';
+import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { proyectarClases } from '@/lib/student/mapeo';
@@ -59,7 +60,9 @@ function Comprar() {
   const setSoloFamilia = (f: string | null) => setChip({ de: ver, f });
 
   const router = useRouter();
-  const { socia } = useSesionStudent(estudio.slug);
+  const { socia, sinFicha } = useSesionStudent(estudio.slug);
+  // El plan que quiere comprar quien aún no tiene ficha en este estudio: primero se crea aquí mismo.
+  const [pendiente, setPendiente] = useState<PlanTarifa | null>(null);
   // El plan COMPLETO que se está comprando: `CheckoutEmbebido` lo necesita
   // entero, y el catálogo de la tienda es una proyección reducida.
   const [comprando, setComprando] = useState<PlanTarifa | null>(null);
@@ -143,8 +146,13 @@ function Comprar() {
       // Sin socia resuelta el servidor cobraría como invitada
       // anónima y el bono no quedaría ligado a nadie: primero se
       // resuelve la identidad.
-      if (!socia?.socioId) { router.push(href('/acceso/verificar')); return; }
       const plan = (data?.planes ?? []).find((x) => x.id === p.id) ?? null;
+      // ⚠️ Sin ficha, `/acceso/verificar` la devolvía a Inicio y la compra se perdía sin decir nada (19-dic-2026).
+      if (!socia?.socioId) {
+        if (nueva && sinFicha) setPendiente(plan);
+        else router.push(href('/acceso/verificar'));
+        return;
+      }
       setComprando(plan);
     };
 
@@ -284,6 +292,24 @@ function Comprar() {
         ))}
       </div>
 
+      <Sheet open={!!pendiente} onClose={() => setPendiente(null)} label={`Antes de comprar en ${estudio.nombre}`}>
+        {pendiente && (
+          <ConAlta>
+            {(alta) => (
+              <>
+                <h2 className="t-h1">Antes de comprar</h2>
+                <p className="t-meta" style={{ marginTop: 4 }}>Es tu primera vez en {estudio.nombre}: acepta sus condiciones y sigues con «{pendiente.nombre}».</p>
+                {alta.campos}
+                <Button full disabled={alta.ocupado} loading={alta.ocupado} style={{ marginTop: 'var(--s-3)' }}
+                  onClick={() => void alta.conFicha(() => { setPendiente(null); setComprando(pendiente); })}>
+                  Continuar
+                </Button>
+              </>
+            )}
+          </ConAlta>
+        )}
+      </Sheet>
+
       <HojaCompra
         // `key`, no un efecto dentro de HojaCompra: cambiar de plan tiene que
         // reiniciar su estado de cero (ver el comentario largo ahí sobre el
@@ -314,7 +340,8 @@ function Comprar() {
           nombre: claseDestino.nombre,
           onReservar: () => {
             invalidarCatalogo(estudio.slug);
-            router.push(`${href(`/reservar/${encodeURIComponent(claseDestino.id)}`)}?reservar=1`);
+            // `auto`: la ficha la reserva sola con el bono recién comprado (la reserva de siempre; decide el servidor).
+            router.push(`${href(`/reservar/${encodeURIComponent(claseDestino.id)}`)}?reservar=auto`);
           },
         } : undefined}
       />
