@@ -35,7 +35,7 @@ async function montar(page: Page, { conSesion = false, conFactor = false } = {})
 /** `/api/app/mis-estudios` con la respuesta que se pida, contando las veces. */
 async function misEstudios(page: Page, responder: () => { status: number; body: unknown }) {
   const n = { pedidas: 0 };
-  await page.route('**/api/app/mis-estudios', (r) => { n.pedidas++; const x = responder(); return r.fulfill(json(x.body, x.status)); });
+  await page.route('**/api/app/mis-estudios*', (r) => { n.pedidas++; const x = responder(); return r.fulfill(json(x.body, x.status)); });
   return n;
 }
 

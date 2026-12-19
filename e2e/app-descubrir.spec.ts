@@ -15,7 +15,7 @@ test('/app/descubrir lleva a /app/buscar, sin pintar el buscador antiguo', async
   await page.goto('/app/descubrir');
   await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
-  expect(pedidas).toBeGreaterThan(0);
+  await expect.poll(() => pedidas).toBeGreaterThan(0);
   await expect(page.getByRole('heading', { name: '¿Dónde empieza tu ritual?' })).toHaveCount(0);
 });
 
@@ -31,5 +31,5 @@ test('el enlace antiguo de un estudio lleva a su ficha nueva', async ({ page }) 
   await page.goto('/app/descubrir/aurora');
   await expect(page).toHaveURL(/\/app\/buscar\/aurora$/, { timeout: 60_000 });
   await expect(page.getByRole('heading', { name: 'Estudio Aurora' })).toBeVisible({ timeout: 60_000 });
-  expect(pedidas).toBeGreaterThan(0);
+  await expect.poll(() => pedidas).toBeGreaterThan(0);
 });
