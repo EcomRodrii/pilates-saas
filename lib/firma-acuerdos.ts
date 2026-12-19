@@ -141,3 +141,27 @@ export function plantillasPendientes(e: {
 export function pideFirmaEnCadaReserva(aplicables: PlantillaFirma[]): boolean {
   return aplicables.some((p) => p.obligatoria && p.modo === 'cada_vez');
 }
+
+// ───────────────────────────────────────────────────────────
+// Estado de UN documento para UNA clienta, para la ficha del panel (fase 3). No decide si puede reservar (eso
+// es `plantillasPendientes`, que depende de la clase): cuenta lo que consta en su ficha.
+//
+//  · «firmado»: tiene firma del texto vigente (en «cada reserva», alguna firma del texto vigente).
+//  · «texto_nuevo»: firmó una versión anterior y el estudio ha cambiado el texto.
+//  · «pendiente» / «opcional»: no ha firmado nada de este documento.
+// ───────────────────────────────────────────────────────────
+
+export type EstadoDocumentoSocia = 'firmado' | 'texto_nuevo' | 'pendiente' | 'opcional';
+
+export interface FirmaConstancia extends FirmaPrevia { firmado_en: string }
+
+export function estadoDocumentoSocia(
+  p: PlantillaFirma, firmas: FirmaConstancia[],
+): { estado: EstadoDocumentoSocia; firmadoEn: string | null } {
+  const suyas = firmas.filter((f) => (f.plantilla_id ?? null) === p.id)
+    .sort((a, b) => b.firmado_en.localeCompare(a.firmado_en));
+  const vigente = suyas.find((f) => f.texto_hash === p.hash);
+  if (vigente) return { estado: 'firmado', firmadoEn: vigente.firmado_en };
+  if (suyas.length > 0) return { estado: 'texto_nuevo', firmadoEn: suyas[0].firmado_en };
+  return { estado: p.obligatoria ? 'pendiente' : 'opcional', firmadoEn: null };
+}

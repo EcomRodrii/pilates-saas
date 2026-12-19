@@ -35,6 +35,7 @@ import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autoriz
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
 import { FichaMandatoSepa } from '@/components/socios/ficha-mandato-sepa';
 import { FichaDocumentos } from '@/components/socios/ficha-documentos';
+import { FichaAcuerdos } from '@/components/socios/ficha-acuerdos';
 import { NivelGlobal } from '@/components/clientas/nivel-global';
 import { DerechosRgpdFicha } from '@/components/socios/derechos-rgpd-ficha';
 import { BotonBajaRecuperacion } from '@/components/socios/boton-baja-recuperacion';
@@ -2675,7 +2676,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
               {/* ═══ TAB: DOCUMENTOS ════════════════════════════════════════ */}
               {activeTab === 'documentos' && gestionaClientas && (
-                <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                <div className="space-y-4">
+                  <FichaAcuerdos socioId={id} />
+                  <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                </div>
               )}
 
 

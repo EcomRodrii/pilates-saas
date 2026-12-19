@@ -118,3 +118,18 @@ test('plantillas: la tanda se frena si un documento YA aplicable pide firma en c
   assert.equal(pideFirmaEnCadaReserva([pl({ obligatoria: false, modo: 'cada_vez' })]), false);
   assert.equal(pideFirmaEnCadaReserva([pl({ modo: 'una_vez' })]), false);
 });
+
+test('ficha: estado de un documento para una clienta', async () => {
+  const { estadoDocumentoSocia } = await import('./firma-acuerdos.ts');
+  const doc = { id: 'p1', nombre: 'Reformer', texto: 't', hash: 'h2', modo: 'una_vez', obligatoria: true, tiposClase: null } as const;
+  const f = (hash: string, en: string, pl: string | null) => ({ texto_hash: hash, sesion_id: null, plantilla_id: pl, firmado_en: en });
+  assert.deepEqual(estadoDocumentoSocia(doc, []), { estado: 'pendiente', firmadoEn: null });
+  assert.deepEqual(estadoDocumentoSocia({ ...doc, obligatoria: false }, []), { estado: 'opcional', firmadoEn: null });
+  assert.deepEqual(estadoDocumentoSocia(doc, [f('h2', '2026-12-02T10:00:00Z', 'p1')]), { estado: 'firmado', firmadoEn: '2026-12-02T10:00:00Z' });
+  // Firmó la versión anterior: toca firmar otra vez, y se ve cuándo firmó la vieja.
+  assert.deepEqual(estadoDocumentoSocia(doc, [f('h1', '2026-12-01T10:00:00Z', 'p1')]), { estado: 'texto_nuevo', firmadoEn: '2026-12-01T10:00:00Z' });
+  // La firma de otro documento (o del histórico) no cuenta para este.
+  assert.deepEqual(estadoDocumentoSocia(doc, [f('h2', '2026-12-02T10:00:00Z', null), f('h2', '2026-12-02T10:00:00Z', 'p9')]), { estado: 'pendiente', firmadoEn: null });
+  // Con varias firmas del vigente, la más reciente.
+  assert.equal(estadoDocumentoSocia({ ...doc, modo: 'cada_vez' }, [f('h2', '2026-12-02T10:00:00Z', 'p1'), f('h2', '2026-12-05T10:00:00Z', 'p1')]).firmadoEn, '2026-12-05T10:00:00Z');
+});

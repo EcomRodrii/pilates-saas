@@ -6,8 +6,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { evidenciaDePeticion } from '@/lib/db/aceptacion-contrato-admin';
 import {
   CODIGO_FALTA_FIRMA, NOMBRE_ACUERDOS_ESTUDIO, esModoFirma, pideFirmaEnCadaReserva, plantillaAplica,
-  plantillasPendientes, validarTrazo,
-  type FirmaPrevia, type ModoFirma, type PlantillaFirma,
+  estadoDocumentoSocia, plantillasPendientes, validarTrazo,
+  type EstadoDocumentoSocia, type FirmaConstancia, type FirmaPrevia, type ModoFirma, type PlantillaFirma,
 } from '@/lib/firma-acuerdos';
 
 // Firma de acuerdos al reservar, activable por estudio. Lectura y escritura con el cliente de servicio:
@@ -166,6 +166,39 @@ export async function leerEstadoFirma(
     activa: true, modo: vigente.modo, texto: vigente.texto, hash: vigente.hash, necesita: false,
     plantillaId: vigente.id, nombre: vigente.nombre, pendientes: 0,
   };
+}
+
+export interface AcuerdoDeSocia {
+  plantillaId: string | null;
+  nombre: string;
+  obligatoria: boolean;
+  modo: ModoFirma;
+  /** `null` = todas las clases. */
+  tiposClaseIds: string[] | null;
+  estado: EstadoDocumentoSocia;
+  firmadoEn: string | null;
+}
+
+/**
+ * Para la ficha del panel: cada documento ACTIVO del estudio y qué consta de ella. Solo lectura; no incluye el
+ * trazo ni la huella de IP. Una ficha de otro estudio no existe aquí (todas las consultas van con `studio_id`).
+ */
+export async function acuerdosDeSocia(admin: SupabaseClient, studioId: string, socioId: string): Promise<AcuerdoDeSocia[]> {
+  const docs = await leerPlantillas(admin, studioId);
+  if (docs.length === 0) return [];
+  const consulta = (columnas: string) => admin.from('firmas_acuerdos').select(columnas)
+    .eq('studio_id', studioId).eq('socio_id', socioId)
+    .in('texto_hash', [...new Set(docs.map((d) => d.hash))])
+    .order('firmado_en', { ascending: false }).limit(500);
+  let r = await consulta('texto_hash, sesion_id, plantilla_id, firmado_en');
+  // Sin la columna nueva (código antes que migración) solo hay firmas del texto histórico.
+  if (r.error && faltaLaMigracion(r.error)) r = await consulta('texto_hash, sesion_id, firmado_en');
+  if (r.error) throw r.error;
+  const firmas = (r.data ?? []) as unknown as FirmaConstancia[];
+  return docs.map((d) => ({
+    plantillaId: d.id, nombre: d.nombre, obligatoria: d.obligatoria, modo: d.modo, tiposClaseIds: d.tiposClase,
+    ...estadoDocumentoSocia(d, firmas),
+  }));
 }
 
 export type ResultadoFirmar =
