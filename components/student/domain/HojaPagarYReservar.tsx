@@ -8,11 +8,11 @@ import { Sello } from '@/components/student/ui/Sello';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { tokensDePago } from '@/lib/student/tokens-pago';
 import { useCapaNueva } from '@/lib/student/use-capa-nueva';
-import { clavePublicableStripe } from '@/lib/student/comprar';
+import { clavePublicableStripe, comprobarCodigo } from '@/lib/student/comprar';
 import { esperarReservaDePago, iniciarPagoDeClase, pedirOpcionesClase, reservarPruebaGratis, type DesenlacePagoClase } from '@/lib/student/pagar-clase';
 import { REINTENTOS_PREPARANDOSE, textoCompensacion } from '@/lib/student/pagar-clase-reglas';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
-import { euros, fechaLarga } from '@/lib/student/formato';
+import { euros, fechaCorta, fechaLarga } from '@/lib/student/formato';
 import type { OpcionDeClase } from '@/lib/reservar/opciones-de-clase';
 import type { PlanTarifa } from '@/lib/types';
 
@@ -39,7 +39,7 @@ type Fase =
   | { fase: 'no-se-puede'; titulo: string; mensaje: string; impago?: boolean }
   | { fase: 'preparando'; opciones: OpcionDeClase[] }
   /** `importe`: el TOTAL del cargo (cuota + matrícula), el que va en el botón. */
-  | { fase: 'pagando'; opciones: OpcionDeClase[]; plan: PlanTarifa; clientSecret: string; importe: number; descuento: number; matricula: number; customerSessionClientSecret: string | null }
+  | { fase: 'pagando'; opciones: OpcionDeClase[]; plan: PlanTarifa; clientSecret: string; importe: number; descuento: number; matricula: number; customerSessionClientSecret: string | null; motivoCodigo?: string }
   | { fase: 'confirmando'; pi: string }
   | { fase: 'resuelto'; desenlace: DesenlacePagoClase }
   | { fase: 'error'; mensaje: string; sesionCaducada?: boolean; opciones?: OpcionDeClase[] };
@@ -56,13 +56,19 @@ const planDeOpcion = (planes: readonly PlanTarifa[], o: OpcionDeClase, studioId:
   planes.find((p) => p.id === o.planId)
   ?? ({ id: o.planId, studioId, nombre: o.tipo === 'prueba' ? 'Tu primera clase' : o.nombre, tipo: 'PUNTUAL', precio: o.importe, sesiones: o.sesiones, activo: true } as unknown as PlanTarifa);
 
+/** La clase que se paga, con lo que pinta su tarjeta de arriba (lo opcional, si se sabe). */
+type ClaseDeLaHoja = {
+  id: string; nombre: string; fecha: string; hora: string;
+  duracionMin?: number | null; instructora?: string | null; lugar?: string | null; foto?: string | null;
+};
+
 export function HojaPagarYReservar({
   studioId, socioId, clase, spotId, planes, stripeAccountId, textosLegales, onCerrar, onReservada,
   onSesionCaducada, onSegundoPaso, hrefPagos, hrefMisReservas, hrefMensajes,
 }: {
   studioId: string;
   socioId: string | null;
-  clase: { id: string; nombre: string; fecha: string; hora: string };
+  clase: ClaseDeLaHoja;
   /** El sitio que eligió en la sala, si la sala tiene mapa. */
   spotId: string | null;
   /** Las tarifas del estudio: el `CheckoutEmbebido` pinta el plan elegido (nombre y tipo). */
@@ -84,6 +90,10 @@ export function HojaPagarYReservar({
   const [elegida, setElegida] = useState<string | null>(null);
   const [acepta, setAcepta] = useState(false);
   const [confirmandoStripe, setConfirmandoStripe] = useState(false);
+  // El código de descuento: solo se manda si el servidor lo dio por bueno (la misma función que el cobro).
+  const [codigo, setCodigo] = useState('');
+  const [codigoDicho, setCodigoDicho] = useState<{ ok: true; descuento: number } | null>(null);
+  const [pidiendoCodigo, setPidiendoCodigo] = useState(false);
   const publishableKey = clavePublicableStripe();
   const viva = useRef(true);
   useEffect(() => {
@@ -191,7 +201,7 @@ export function HojaPagarYReservar({
       return;
     }
     let r = await iniciarPagoDeClase({
-      studioId, planId: op.planId, socioId, sesionId: clase.id, spotId, codigoDescuento: null,
+      studioId, planId: op.planId, socioId, sesionId: clase.id, spotId, codigoDescuento: op.tipo !== 'prueba' && codigoDicho ? codigo : null,
       aceptaCondiciones: textosLegales ? acepta : true,
     });
     // Otro intento suyo está creando el cobro (doble toque, otra pestaña): un segundo y otra vez.
@@ -199,7 +209,7 @@ export function HojaPagarYReservar({
       await new Promise((ok) => setTimeout(ok, 1000));
       if (!viva.current) return;
       r = await iniciarPagoDeClase({
-        studioId, planId: op.planId, socioId, sesionId: clase.id, spotId, codigoDescuento: null,
+        studioId, planId: op.planId, socioId, sesionId: clase.id, spotId, codigoDescuento: op.tipo !== 'prueba' && codigoDicho ? codigo : null,
         aceptaCondiciones: textosLegales ? acepta : true,
       });
     }
@@ -209,7 +219,7 @@ export function HojaPagarYReservar({
         setEstado({
           fase: 'pagando', opciones, plan, clientSecret: r.clientSecret,
           importe: r.total ?? (r.importe ?? op.importe) + r.matricula, descuento: r.descuento, matricula: r.matricula,
-          customerSessionClientSecret: r.customerSessionClientSecret,
+          customerSessionClientSecret: r.customerSessionClientSecret, motivoCodigo: r.motivoCodigo,
         });
         return;
       case 'pago-en-curso':
@@ -246,143 +256,258 @@ export function HojaPagarYReservar({
       default:
         setEstado({ fase: 'error', mensaje: r.mensaje, opciones });
     }
-  }, [elegida, planes, studioId, socioId, clase.id, spotId, textosLegales, acepta, confirmar, onSegundoPaso, onReservada]);
+  }, [elegida, planes, studioId, socioId, clase.id, spotId, textosLegales, acepta, codigo, codigoDicho, confirmar, onSegundoPaso, onReservada]);
 
   const sinCobro = !stripeAccountId || !publishableKey;
   const bloqueada = estado.fase === 'preparando' || estado.fase === 'confirmando' || confirmandoStripe;
 
-  return (
-    <Sheet open onClose={bloqueada ? () => {} : onCerrar} label={`Pagar y reservar ${clase.nombre}`}>
-      <div className="px" style={{ paddingBottom: 16 }}>
-        <h2 className="t-title">{clase.nombre}</h2>
-        <p className="t-meta" style={{ marginTop: 2 }}>{fechaLarga(clase.fecha)} · {clase.hora}</p>
+  // La opción elegida y lo que costaría, con el código si el servidor lo dio por bueno. Es una ESTIMACIÓN para el
+  // desglose y el botón: el importe que se cobra lo decide el servidor al crear el cobro (y es el que se enseña luego).
+  const opciones = estado.fase === 'elegir' || estado.fase === 'preparando' ? estado.opciones : null;
+  const op = opciones?.find((o) => o.planId === elegida) ?? null;
+  const admiteCodigo = !!op && !op.gratis && op.tipo !== 'prueba';
+  const descuentoVisto = admiteCodigo && codigoDicho?.ok ? Math.min(codigoDicho.descuento, op.importe) : 0;
+  const totalVisto = op ? (op.gratis ? 0 : Math.max(0, op.importe - descuentoVisto)) : 0;
+  const puedeSeguir = !!op && !(textosLegales && !op.gratis && !acepta);
+  const conOpciones = !!opciones && !(sinCobro && !opciones.some((o) => o.gratis));
 
-        <div key={estado.fase} data-testid={'pagar-clase-' + estado.fase} className="a-fade" style={{ marginTop: 'var(--s-3)' }}>
+  const pie = conOpciones && op ? (
+    <>
+      <span className="reserva__precio t-num">{op.gratis ? 'Gratis' : euros(totalVisto)}</span>
+      <Button loading={estado.fase === 'preparando'} disabled={!puedeSeguir} onClick={() => void continuar(opciones!)}>
+        {estado.fase === 'preparando'
+          ? (op.gratis ? 'Reservando…' : 'Comprobando tu plaza…')
+          : op.gratis ? 'Reservar gratis' : `Continuar · ${euros(op.importe)}`}
+      </Button>
+    </>
+  ) : undefined;
+
+  return (
+    <Sheet
+      open onClose={bloqueada ? () => {} : onCerrar} label={`Pagar y reservar ${clase.nombre}`}
+      completa={{ titulo: 'Reserva', pie, sinCerrar: bloqueada }}
+    >
+      <div className="reserva">
+        <TarjetaClase clase={clase} />
+
+        <div key={estado.fase} data-testid={'pagar-clase-' + estado.fase} className="reserva__fase a-fade">
           {estado.fase === 'comprobando' ? (
-            <p role="status" className="t-meta">Comprobando la plaza…</p>
+            <section className="reserva__caja" aria-busy>
+              <h3>Elige cómo vienes</h3>
+              <p role="status" className="t-meta">Comprobando la plaza…</p>
+              <div className="reserva__esqueleto" aria-hidden><i /><i /><i /><i /></div>
+            </section>
           ) : estado.fase === 'no-se-puede' ? (
-            <>
-              <h3 className="t-card-title">{estado.titulo}</h3>
-              <p role="alert" className="note note--warn" style={{ marginTop: 8 }}>{estado.mensaje}</p>
-              <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
+            <section className="reserva__caja">
+              <h3>{estado.titulo}</h3>
+              <p role="alert" className="note note--warn">{estado.mensaje}</p>
+              <div className="reserva__botones">
                 {estado.impago && <Link href={hrefPagos} className="btn btn--primary" style={{ flex: 1 }}>Pagar lo pendiente</Link>}
                 <Button variant="secondary" full={!estado.impago} onClick={onCerrar}>Cerrar</Button>
               </div>
-            </>
+            </section>
           ) : estado.fase === 'error' ? (
-            <>
+            <section className="reserva__caja">
               <p role="alert" className="note note--warn">{estado.mensaje}</p>
-              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+              <div className="reserva__botones">
                 {estado.sesionCaducada
                   ? <Button full onClick={onSesionCaducada}>Volver a entrar</Button>
                   : <Button full onClick={() => void comprobar()}>Intentar de nuevo</Button>}
                 <Button variant="secondary" onClick={onCerrar}>Cerrar</Button>
               </div>
-            </>
+            </section>
           ) : estado.fase === 'elegir' || estado.fase === 'preparando' ? (
-            sinCobro && !estado.opciones.some((o) => o.gratis) ? (
-              <>
+            !conOpciones ? (
+              <section className="reserva__caja">
                 <p className="t-meta">Este estudio todavía no tiene los pagos activados en la app. Escríbeles y te lo resuelven.</p>
-                <Button variant="secondary" full onClick={onCerrar} style={{ marginTop: 14 }}>Entendido</Button>
-              </>
+                <Button variant="secondary" full onClick={onCerrar}>Entendido</Button>
+              </section>
             ) : (
               <>
                 {estado.fase === 'elegir' && estado.aviso && (
-                  <p role="status" className="note note--warn" data-testid="aviso-prueba" style={{ marginBottom: 'var(--s-3)' }}>{estado.aviso}</p>
+                  <p role="status" className="note note--warn" data-testid="aviso-prueba">{estado.aviso}</p>
                 )}
-                <p className="t-label" style={{ marginBottom: 'var(--s-2)' }}>Cómo vienes</p>
-                <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="stack opciones-pago" style={{ ['--gap' as string]: 'var(--s-2)' }}>
-                  {estado.opciones.filter((o) => o.gratis || !sinCobro).map((o) => (
-                    <label
-                      key={o.planId}
-                      className="card card--pad"
-                      data-plan={o.planId}
-                      style={{ display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer', outline: elegida === o.planId ? '2px solid var(--accent)' : undefined }}
-                    >
-                      <input
-                        type="radio" name="opcion-clase" value={o.planId} checked={elegida === o.planId}
-                        disabled={estado.fase === 'preparando'} onChange={() => setElegida(o.planId)}
-                      />
-                      <span style={{ flex: 1, minWidth: 0 }}>
-                        <span style={{ display: 'block', fontWeight: 800 }}>{nombreOpcion(o)}</span>
-                        <span className="t-meta">{detalleOpcion(o)}</span>
-                      </span>
-                      <span className="t-num no-shrink" style={{ fontWeight: 800 }}>{precioOpcion(o)}</span>
-                    </label>
-                  ))}
-                </div>
-                {textosLegales && !estado.opciones.find((o) => o.planId === elegida)?.gratis && (
-                  <label className="t-small" style={{ display: 'flex', gap: 8, alignItems: 'flex-start', marginTop: 'var(--s-3)' }}>
+                <section className="reserva__caja">
+                  <h3 id="reserva-opciones">Elige cómo vienes</h3>
+                  <div role="radiogroup" aria-label="Cómo vienes a esta clase" className="reserva__chips opciones-pago">
+                    {estado.opciones.filter((o) => o.gratis || !sinCobro).map((o) => (
+                      <label key={o.planId} className="reserva__chip" data-plan={o.planId} data-elegida={elegida === o.planId ? '' : undefined}>
+                        <input
+                          type="radio" name="opcion-clase" value={o.planId} checked={elegida === o.planId}
+                          disabled={estado.fase === 'preparando'} onChange={() => setElegida(o.planId)}
+                        />
+                        <span className="reserva__chip-nombre">{nombreOpcion(o)}</span>
+                        <span className="reserva__chip-precio t-num">{precioOpcion(o)}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {op && <p className="t-small t-dim reserva__detalle">{detalleOpcion(op)}</p>}
+                </section>
+
+                {!op?.gratis && (
+                  <section className="reserva__caja">
+                    <h3>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
+                    <p className="reserva__metodos t-small t-dim">Tarjeta, Apple Pay o Google Pay, con tus tarjetas guardadas. Lo eliges al continuar.</p>
+                  </section>
+                )}
+
+                {admiteCodigo && (
+                  <section className="reserva__caja">
+                    <h3>Descuento</h3>
+                    {codigoDicho?.ok ? (
+                      <div className="reserva__fila">
+                        <span><b>{codigo}</b> <small className="t-dim">−{euros(descuentoVisto)}</small></span>
+                        <button type="button" className="reserva__enlace" disabled={estado.fase === 'preparando'} onClick={() => { setCodigo(''); setCodigoDicho(null); }}>Quitar código</button>
+                      </div>
+                    ) : (
+                      <button type="button" className="reserva__campo" disabled={estado.fase === 'preparando'} onClick={() => setPidiendoCodigo(true)}>
+                        Código promocional
+                      </button>
+                    )}
+                  </section>
+                )}
+
+                {op && !op.gratis && (
+                  <details className="reserva__caja reserva__desglose" open>
+                    <summary><h3>Desglose del precio</h3></summary>
+                    <div className="reserva__linea"><span>{nombreOpcion(op)} <small className="t-dim">x1</small></span><span className="t-num">{euros(op.importe)}</span></div>
+                    {descuentoVisto > 0 && <div className="reserva__linea"><span>Descuento</span><span className="t-num">−{euros(descuentoVisto)}</span></div>}
+                    <div className="reserva__linea reserva__total"><span>Total</span><span className="t-num">{euros(totalVisto)}</span></div>
+                  </details>
+                )}
+
+                {textosLegales && !op?.gratis && (
+                  <label className="reserva__acepto t-small">
                     <input type="checkbox" checked={acepta} disabled={estado.fase === 'preparando'} onChange={(e) => setAcepta(e.target.checked)} />
                     <span>Acepto las condiciones y la política de privacidad del estudio.</span>
                   </label>
                 )}
-                <p className="t-small t-dim" style={{ marginTop: 'var(--s-3)' }}>
-                  Comprobamos tu plaza antes de cobrar. El cobro lo hace el estudio a través de Stripe.
-                </p>
-                {(() => {
-                  const op = estado.opciones.find((o) => o.planId === elegida);
-                  return (
-                    <Button
-                      full
-                      loading={estado.fase === 'preparando'}
-                      disabled={!op || (!!textosLegales && !op.gratis && !acepta)}
-                      onClick={() => void continuar(estado.opciones)}
-                      style={{ marginTop: 'var(--s-3)' }}
-                    >
-                      {estado.fase === 'preparando'
-                        ? (op?.gratis ? 'Reservando…' : 'Comprobando tu plaza…')
-                        : op?.gratis ? 'Reservar gratis' : `Continuar · ${op ? euros(op.importe) : ''}`}
-                    </Button>
-                  );
-                })()}
+                <p className="t-small t-dim reserva__nota">Comprobamos tu plaza antes de cobrar. El cobro lo hace el estudio a través de Stripe.</p>
               </>
             )
           ) : estado.fase === 'pagando' ? (
             <>
+              {estado.motivoCodigo && (
+                <p role="status" data-testid="codigo-resultado" className="note note--warn">El código no se ha aplicado: {estado.motivoCodigo}.</p>
+              )}
+              {/* Sin descuento ni matrícula el total ya lo dice el propio pago (abajo): no se repite. */}
               {(estado.descuento > 0 || estado.matricula > 0) && (
-                <div className="card card--pad stack" data-testid="desglose" style={{ ['--gap' as string]: 'var(--s-1)', marginBottom: 'var(--s-3)' }}>
-                  {estado.descuento > 0 && (
-                    <div className="row row--between"><span className="t-small t-dim">Descuento</span><span className="t-small t-num">−{euros(estado.descuento)}</span></div>
-                  )}
-                  {estado.matricula > 0 && (
-                    <div className="row row--between"><span className="t-small t-dim">Matrícula</span><span className="t-small t-num">{euros(estado.matricula)}</span></div>
-                  )}
-                  <div className="row row--between"><span className="t-card-title">Total</span><span className="t-card-title t-num">{euros(estado.importe)}</span></div>
-                </div>
+              <details className="reserva__caja reserva__desglose" data-testid="desglose" open>
+                <summary><h3>Desglose del precio</h3></summary>
+                <div className="reserva__linea"><span>{estado.plan.nombre} <small className="t-dim">x1</small></span><span className="t-num">{euros(estado.importe - estado.matricula + estado.descuento)}</span></div>
+                {estado.descuento > 0 && <div className="reserva__linea"><span>Descuento</span><span className="t-num">−{euros(estado.descuento)}</span></div>}
+                {estado.matricula > 0 && <div className="reserva__linea"><span>Matrícula</span><span className="t-num">{euros(estado.matricula)}</span></div>}
+                <div className="reserva__linea reserva__total"><span>Total</span><span className="t-num">{euros(estado.importe)}</span></div>
+              </details>
               )}
-              {publishableKey && stripeAccountId && (
-                <CheckoutEmbebido
-                  t={tokensDePago(capaNueva)}
-                  plan={estado.plan}
-                  clientSecret={estado.clientSecret}
-                  publishableKey={publishableKey}
-                  stripeAccountId={stripeAccountId}
-                  importeTotal={estado.importe}
-                  customerSessionClientSecret={estado.customerSessionClientSecret}
-                  textoBoton={`Pagar ${euros(estado.importe)} y reservar`}
-                  onProcesando={setConfirmandoStripe}
-                  onExito={() => {
-                    setConfirmandoStripe(false);
-                    const pi = piDeClientSecret(estado.clientSecret);
-                    if (pi) void confirmar(pi);
-                    else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
-                  }}
-                  onCerrar={onCerrar}
-                />
-              )}
+              <section className="reserva__caja">
+                <h3>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
+                {publishableKey && stripeAccountId && (
+                  <CheckoutEmbebido
+                    t={tokensDePago(capaNueva)}
+                    plan={estado.plan}
+                    clientSecret={estado.clientSecret}
+                    publishableKey={publishableKey}
+                    stripeAccountId={stripeAccountId}
+                    importeTotal={estado.importe}
+                    customerSessionClientSecret={estado.customerSessionClientSecret}
+                    textoBoton={`Pagar ${euros(estado.importe)} y reservar`}
+                    onProcesando={setConfirmandoStripe}
+                    onExito={() => {
+                      setConfirmandoStripe(false);
+                      const pi = piDeClientSecret(estado.clientSecret);
+                      if (pi) void confirmar(pi);
+                      else setEstado({ fase: 'resuelto', desenlace: { tipo: 'tarda' } });
+                    }}
+                    onCerrar={onCerrar}
+                  />
+                )}
+              </section>
             </>
           ) : estado.fase === 'confirmando' ? (
-            <div role="status" aria-live="polite" style={{ textAlign: 'center', padding: '12px 0 4px' }}>
-              <span aria-hidden style={{ display: 'inline-block', width: 22, height: 22, borderRadius: 'var(--radius-round)', border: '2px solid var(--border-strong)', borderTopColor: 'var(--accent)', animation: 'apSpin .7s linear infinite' }} />
-              <h3 className="t-title" style={{ marginTop: 12 }}>Pago hecho. Confirmando tu plaza…</h3>
-              <p className="t-meta" style={{ marginTop: 6 }}>Tarda unos segundos; no tienes que hacer nada.</p>
+            <div role="status" aria-live="polite" className="reserva__en-curso">
+              <span aria-hidden className="reserva__aro" />
+              <h3>Pago hecho. Confirmando tu plaza…</h3>
+              <p className="t-meta">Tarda unos segundos; no tienes que hacer nada.</p>
             </div>
           ) : (
-            <Desenlace d={estado.desenlace} clase={clase} onCerrar={onCerrar} hrefMisReservas={hrefMisReservas} hrefMensajes={hrefMensajes} />
+            <section className="reserva__caja">
+              <Desenlace d={estado.desenlace} clase={clase} onCerrar={onCerrar} hrefMisReservas={hrefMisReservas} hrefMensajes={hrefMensajes} />
+            </section>
           )}
         </div>
       </div>
+
+      {pidiendoCodigo && op && (
+        <HojaCodigo
+          inicial={codigo}
+          onCerrar={() => setPidiendoCodigo(false)}
+          comprobar={async (texto) => {
+            const r = await comprobarCodigo(studioId, texto, op.importe, socioId);
+            if (r.ok) { setCodigo(texto); setCodigoDicho({ ok: true, descuento: r.descuento }); setPidiendoCodigo(false); return null; }
+            return r.motivo;
+          }}
+        />
+      )}
+    </Sheet>
+  );
+}
+
+/** Arriba, la clase: foto, nombre, cuándo, cuánto dura, con quién y dónde (como la referencia). */
+function TarjetaClase({ clase }: { clase: ClaseDeLaHoja }) {
+  return (
+    <section className="reserva__caja reserva__clase">
+      <div className="reserva__clase-cabeza">
+        {clase.foto
+          // eslint-disable-next-line @next/next/no-img-element -- la foto de la clase, de cualquier origen
+          ? <img src={clase.foto} alt="" className="reserva__clase-foto" loading="eager" decoding="async" />
+          : <span aria-hidden className="reserva__clase-foto reserva__clase-foto--vacia" />}
+        <h3>{clase.nombre}</h3>
+      </div>
+      <div className="reserva__clase-datos">
+        <span>
+          <span className="t-num">{fechaCorta(clase.fecha)} · {clase.hora}</span>
+          {clase.duracionMin ? <small className="t-dim">{clase.duracionMin} min</small> : null}
+        </span>
+        {(clase.instructora || clase.lugar) && (
+          <span>
+            {clase.instructora && <span>{clase.instructora}</span>}
+            {clase.lugar && <small className="t-dim">{clase.lugar}</small>}
+          </span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** «Código promocional» en su propia hoja (referencia): lo comprueba el servidor; aquí no se resta nada. */
+function HojaCodigo({ inicial, onCerrar, comprobar }: {
+  inicial: string; onCerrar: () => void; comprobar: (codigo: string) => Promise<string | null>;
+}) {
+  const [texto, setTexto] = useState(inicial);
+  const [motivo, setMotivo] = useState<string | null>(null);
+  const [comprobando, setComprobando] = useState(false);
+  const aplicar = async () => {
+    const t = texto.trim();
+    if (!t || comprobando) return;
+    setComprobando(true);
+    const m = await comprobar(t);
+    setComprobando(false);
+    setMotivo(m);
+  };
+  return (
+    <Sheet open onClose={onCerrar} label="Descuento">
+      <h2 className="t-title">Descuento</h2>
+      <form className="reserva__codigo" onSubmit={(e) => { e.preventDefault(); void aplicar(); }}>
+        <input
+          className="input" value={texto} autoFocus
+          onChange={(e) => { setTexto(e.target.value.toUpperCase()); setMotivo(null); }}
+          placeholder="Código promocional" aria-label="Código promocional"
+          autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+        />
+        <Button type="submit" loading={comprobando} disabled={!texto.trim()}>Aplicar</Button>
+      </form>
+      {motivo && <p role="status" data-testid="codigo-resultado" className="note note--warn" style={{ marginTop: 10 }}>{motivo}</p>}
     </Sheet>
   );
 }

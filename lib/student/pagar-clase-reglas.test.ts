@@ -132,3 +132,10 @@ test('P07 gratis: confirmada solo con ok+CONFIRMADA; los rechazos de la prueba a
   assert.equal(e.tipo, 'error');
   assert.deepEqual(leerReservaPrueba(401, {}), { tipo: 'sesion' });
 });
+
+test('cobro: un código que el servidor no aplicó trae su motivo; sin código no hay motivo', () => {
+  const sinAplicar = leerInicioPagoClase(200, { clientSecret: 's', importe: 20, descuento: 0, motivoCodigo: 'ya ha caducado' });
+  assert.equal(sinAplicar.tipo === 'ok' && sinAplicar.motivoCodigo, 'ya ha caducado');
+  const sinCodigo = leerInicioPagoClase(200, { clientSecret: 's', importe: 20 });
+  assert.equal(sinCodigo.tipo === 'ok' && 'motivoCodigo' in sinCodigo, false);
+});

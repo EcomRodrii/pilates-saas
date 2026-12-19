@@ -101,7 +101,17 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.opciones[0]).toMatchObject({ studioId: STUDIO_ID, sesionId: SESION_ID });
     // Las formas de venir con su precio; por defecto, la primera.
     await expect(page.getByRole('radio')).toHaveCount(2);
+    // Solo con CAPTURAS=<carpeta>: la pantalla «Reserva» para compararla con la referencia (datos ficticios).
+    if (process.env.CAPTURAS) {
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinita (spinner) */ } }));
+      await page.screenshot({ path: `${process.env.CAPTURAS}/reserva-elegir.png` });
+    }
     await page.getByRole('button', { name: 'Continuar · 15 €' }).click();
+    if (process.env.CAPTURAS) {
+      await expect(page.getByTestId('pagar-clase-pagando')).toBeVisible({ timeout: 30_000 });
+      await page.evaluate(() => document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinita (spinner) */ } }));
+      await page.screenshot({ path: `${process.env.CAPTURAS}/reserva-pagar.png` });
+    }
     await page.getByRole('button', { name: 'Pagar 15 € y reservar' }).click({ timeout: 30_000 });
     await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
     await adelantar(page, 2);
@@ -112,6 +122,50 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.estado[0]).toContain(`pi=${PI}`);
     expect(await confirmLlamadas(page)).toBe(1);
     expect(c.reservas, 'la reserva la hace el servidor tras cobrar, no la app').toBe(0);
+  });
+
+  test('código de descuento: lo comprueba el servidor, se manda con el cobro y el total es el que él dice', async ({ page }) => {
+    const c = await montar(page, {
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 12, descuento: 3, matricula: 0, total: 12 } }),
+    });
+    const pedidos: Record<string, unknown>[] = [];
+    await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => {
+      const b = r.request().postDataJSON() as Record<string, unknown>;
+      pedidos.push(b);
+      return r.fulfill(json(b.codigo === 'VERANO' ? { ok: true, descuento: 3 } : { ok: false, motivo: 'Ese código no existe' }));
+    });
+    await abrirPago(page);
+    await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Código promocional' }).click();
+    const campo = page.getByRole('textbox', { name: 'Código promocional' });
+    await campo.fill('nada');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(page.getByText('Ese código no existe')).toBeVisible();
+    await campo.fill('verano');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(page.getByText('VERANO')).toBeVisible();
+    expect(pedidos.at(-1)).toMatchObject({ studioId: STUDIO_ID, codigo: 'VERANO', subtotal: 15 });
+    // El desglose lo enseña; el botón sigue diciendo el precio de la opción hasta que el servidor cree el cobro.
+    await expect(page.locator('.reserva__desglose')).toContainText('−3 €');
+    await page.getByRole('button', { name: 'Continuar · 15 €' }).click();
+    await expect(page.getByRole('button', { name: 'Pagar 12 € y reservar' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('desglose')).toContainText('12 €');
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-suelta', codigoDescuento: 'VERANO' });
+  });
+
+  test('sin código aplicado no se manda ninguno, aunque se haya escrito uno que no valía', async ({ page }) => {
+    const c = await montar(page, {});
+    await page.route((u) => u.pathname === '/api/public/validar-codigo-descuento', (r) => r.fulfill(json({ ok: false, motivo: 'Ya ha caducado' })));
+    await abrirPago(page);
+    await expect(page.getByTestId('pagar-clase-elegir')).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: 'Código promocional' }).click();
+    await page.getByRole('textbox', { name: 'Código promocional' }).fill('VIEJO');
+    await page.getByRole('button', { name: 'Aplicar' }).click();
+    await expect(page.getByText('Ya ha caducado')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Continuar · 15 €' }).click();
+    await expect(page.getByRole('button', { name: 'Pagar 15 € y reservar' })).toBeVisible({ timeout: 30_000 });
+    expect(c.checkout[0].codigoDescuento).toBeUndefined();
   });
 
   test('⚠️ con matrícula, el botón y el total dicen el cargo entero (cuota + matrícula), el que da el servidor', async ({ page }) => {

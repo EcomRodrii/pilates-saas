@@ -518,7 +518,10 @@ export default function FichaClasePage() {
         <HojaPagarYReservar
           studioId={estudio.id}
           socioId={data?.socioId ?? null}
-          clase={{ id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora }}
+          clase={{
+            id: clase.id, nombre: clase.nombre, fecha: clase.fecha, hora: clase.hora, duracionMin: clase.duracionMin,
+            instructora: inst?.nombre ?? null, lugar: donde.sub ?? donde.linea, foto: clase.fotoUrl ?? null,
+          }}
           spotId={pagar.spotId}
           planes={data?.planesTarifa ?? []}
           stripeAccountId={data?.stripeAccountId ?? null}
