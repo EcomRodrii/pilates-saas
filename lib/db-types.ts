@@ -1798,6 +1798,10 @@ export interface RowDecisionAutonomiaConfig {
   max_diario: number;
   actualizado_en: string | null;
   actualizado_por: string | null;
+  // migr 20261219105210.
+  dias_entre_mensajes: number | null;
+  // migr 20261219105210.
+  descuentos_automaticos: boolean | null;
 }
 
 export interface RowInstructorEnlacesVigentes {
@@ -7900,6 +7904,8 @@ export type DecisionAutonomiaConfigInsert = {
   max_diario?: number | null;
   actualizado_en?: string | null | null;
   actualizado_por?: string | null | null;
+  dias_entre_mensajes?: number | null | null;
+  descuentos_automaticos?: boolean | null | null;
 }
 
 export type DecisionAutonomiaConfigUpdate = {
@@ -7909,6 +7915,8 @@ export type DecisionAutonomiaConfigUpdate = {
   max_diario?: number | null;
   actualizado_en?: string | null | null;
   actualizado_por?: string | null | null;
+  dias_entre_mensajes?: number | null | null;
+  descuentos_automaticos?: boolean | null | null;
 }
 
 export type InstructorEnlacesVigentesInsert = {
