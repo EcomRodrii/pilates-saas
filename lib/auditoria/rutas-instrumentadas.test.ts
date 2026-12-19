@@ -32,6 +32,8 @@ const RUTAS: Array<{ ruta: string; acciones: string[] }> = [
   { ruta: 'app/api/cobros/reintentar-banco/route.ts', acciones: [] }, // la anota lib/billing/marcar-devuelto.ts
   { ruta: 'app/api/suscripciones/cambiar-con-diferencia/route.ts', acciones: ['CUOTA_CAMBIADA_CON_DIFERENCIA'] },
   { ruta: 'app/api/suscripciones/cambiar-al-renovar/route.ts', acciones: ['CUOTA_CAMBIADA_AL_RENOVAR'] },
+  { ruta: 'app/api/suscripciones/cortesia/route.ts', acciones: [] }, // la anota lib/billing/cortesia-servidor.ts (CORTESIA_ASIGNADA)
+  { ruta: 'app/api/suscripciones/eximir-matricula/route.ts', acciones: [] }, // la anota lib/billing/cortesia-servidor.ts (MATRICULA_EXIMIDA)
   { ruta: 'app/api/cobros/alineacion-dia1/route.ts', acciones: ['ALINEACION_DIA_1_MODO_CAMBIADO'] },
 ];
 

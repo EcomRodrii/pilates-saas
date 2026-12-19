@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
   const studioId = sesion.studioId;
 
   const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id, baja_al_vencer, baja_efectiva_en')
+    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id, baja_al_vencer, baja_efectiva_en, es_cortesia')
     .eq('id', suscripcionActualId).eq('studio_id', studioId).maybeSingle();
   if (errCuota) {
     Sentry.captureException(new Error(`[cambiar-al-renovar] cuota: ${errCuota.message}`), { tags: { area: 'cobros' } });
@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
       id: cuota.id as string, socioId: (cuota.socio_id as string | null) ?? null, estado: cuota.estado as string,
       fechaFin: (cuota.fecha_fin as string | null) ?? null, planId: (cuota.plan_id as string | null) ?? null,
       stripeSubscriptionId: (cuota.stripe_subscription_id as string | null) ?? null,
+      esCortesia: (cuota.es_cortesia as boolean | null) ?? null,
       bajaAlVencer: (cuota.baja_al_vencer as boolean | null) ?? null, bajaEfectivaEn: (cuota.baja_efectiva_en as string | null) ?? null,
     } : null,
     planActual: plan(cuota?.plan_id as string | null),

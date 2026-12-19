@@ -38,6 +38,7 @@ const rechazos: Array<[string, Partial<ReturnType<typeof base>>, string]> = [
   ['cuota ya cancelada (reintento o cambio previo)', { cuota: cuota({ estado: 'CANCELADA' }) }, 'CUOTA_NO_ACTIVA'],
   ['cuota pausada', { cuota: cuota({ estado: 'PAUSADA' }) }, 'CUOTA_NO_ACTIVA'],
   ['cuota que cobra Stripe', { cuota: cuota({ stripeSubscriptionId: 'sub_x' }) }, 'CUOTA_EN_STRIPE'],
+  ['cuota de cortesía (su ciclo no se pagó)', { cuota: cuota({ esCortesia: true }) }, 'CUOTA_DE_CORTESIA'],
   ['el plan actual es un bono', { planActual: plan({ id: 'plan-a', tipo: 'BONO' }) }, 'NO_ES_CUOTA'],
   ['el plan nuevo es un bono', { planNuevo: plan({ id: 'plan-b', tipo: 'BONO' }) }, 'PLAN_NO_VALIDO'],
   ['el plan nuevo no está a la venta', { planNuevo: plan({ id: 'plan-b', activo: false }) }, 'PLAN_NO_VALIDO'],

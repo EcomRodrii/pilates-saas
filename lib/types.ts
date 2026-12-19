@@ -392,6 +392,9 @@ export interface Studio {
   // panel y en la app del estudio). Ausente = true, el comportamiento de siempre
   // (#550). La RLS de INSERT en `sesiones` lo exige también.
   instructorasCreanClases?: boolean;
+  // Migr 20261219180000: si recepción puede dar cortesías (planes sin cobro) y
+  // eximir la matrícula. Ausente = false. Lo comprueba el servidor.
+  recepcionDaCortesias?: boolean;
   // Devoluciones desde el panel (migr 20260811091725). Apagadas por defecto: un
   // botón que mueve dinero real no aparece solo, lo enciende la propietaria —
   // mismo criterio que `penalizacionImporteEur`. Sin override por tipo de clase

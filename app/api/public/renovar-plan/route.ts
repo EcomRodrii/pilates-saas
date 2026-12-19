@@ -51,19 +51,28 @@ export async function POST(req: NextRequest) {
     // Suscripción de la socia: la ACTIVA, o la más reciente si ninguna lo está.
     const { data: susRows, error: susErr } = await admin
       .from('suscripciones')
-      .select('id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes')
+      .select('id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, es_cortesia')
       .eq('studio_id', body.studioId)
       .eq('socio_id', socioId)
       .order('fecha_inicio', { ascending: false });
     if (susErr) throw new Error(susErr.message);
     const elegida = elegirSuscripcionARenovar(
-      (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; fecha_fin: string | null }>,
+      (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; fecha_fin: string | null; es_cortesia?: boolean | null }>,
       typeof body.suscripcionId === 'string' ? body.suscripcionId : null,
     );
     if (!elegida.ok) {
       return NextResponse.json({ error: elegida.error, ...(elegida.codigo ? { codigo: elegida.codigo } : {}) }, { status: elegida.status });
     }
     const sus = elegida.sus;
+    // Una cortesía es un regalo del estudio, no un plan suyo: renovarla la convertiría
+    // en plan de pago sin matrícula y seguiría contando como «sin plan de pago»
+    // (decisión del fundador, 19-dic-2026). Para seguir, elige un plan del estudio.
+    if (sus.es_cortesia === true) {
+      return NextResponse.json(
+        { error: 'Este plan te lo regaló tu estudio y no se renueva. Mira los planes de tu estudio para seguir viniendo.', codigo: 'CORTESIA_NO_SE_RENUEVA' },
+        { status: 409 },
+      );
+    }
 
     // ¿Lo puede renovar ELLA? (lib/billing/renovar-plan-reglas.ts). Renovar deja la
     // suscripción ACTIVA al cobrarse: una cuota en PAUSADA no se renueva desde la
