@@ -87,7 +87,7 @@ window.Stripe = function (pk, opcionesStripe) {
       on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return el; },
       off: function () { return el; },
       once: function (ev, fn) { return el.on(ev, fn); },
-      update: function () { return el; },
+      update: function (o) { if (tipo === 'payment') window.__TENTARE_PAYMENT_OPTS = Object.assign({}, window.__TENTARE_PAYMENT_OPTS, o); return el; },
       destroy: function () {}, unmount: function () {},
       blur: function () {}, clear: function () {}, focus: function () {}, collapse: function () {},
     };
