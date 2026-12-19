@@ -6,7 +6,7 @@
 import { esModoFirma, TEXTO_FIRMA_MAX, type ModoFirma } from './firma-acuerdos.ts';
 
 export const NOMBRE_PLANTILLA_MAX = 80;
-/** Tope por estudio (activas + archivadas): evita listas inmanejables y consultas largas en cada reserva. */
+/** Tope por estudio, contando también las archivadas (archivar NO libera hueco): evita listas inmanejables y consultas largas en cada reserva. */
 export const PLANTILLAS_MAX = 20;
 export const TIPOS_AMBITO_MAX = 200;
 

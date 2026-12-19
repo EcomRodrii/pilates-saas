@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       if (faltaLaTabla(eCuenta)) return errorPeticion(SIN_MIGRACION, 503);
       throw eCuenta;
     }
-    if ((count ?? 0) >= PLANTILLAS_MAX) return errorPeticion(`Has llegado al máximo de ${PLANTILLAS_MAX} documentos. Archiva alguno que ya no uses y vuelve a intentarlo.`, 409);
+    if ((count ?? 0) >= PLANTILLAS_MAX) return errorPeticion(`Has llegado al máximo de ${PLANTILLAS_MAX} documentos, contando los archivados. Edita uno existente o reactiva uno archivado en lugar de crear otro.`, 409);
     const { data, error } = await p.admin.from('plantillas_acuerdos').insert({
       studio_id: p.sesion.studioId,
       nombre: v.valor.nombre, texto: v.valor.texto, modo: v.valor.modo,
