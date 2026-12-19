@@ -491,6 +491,8 @@ function studioPublico(r: RowStudios) {
     reservaAntelacionMaximaDias: r.reserva_antelacion_maxima_dias ?? null,
     reservaAntelacionHora: horaHHMM(r.reserva_antelacion_hora),
     permiteListaEspera: r.permite_lista_espera ?? true,
+    // Sin él la app no puede decir, al apuntarse, que la plaza liberada hay que aceptarla a tiempo.
+    listaEsperaPlazoAceptacionMinutos: r.lista_espera_plazo_aceptacion_minutos ?? 0,
     // El estudio aprueba cada reserva (migr 20260730192445). Solo decide si la fila del horario de la alumna ENSEÑA el
     // atajo de «Reservar»: quien decide es `crearReservaPublica` con `heredaOverride`. Sin esta línea llegaría
     // `undefined` y la fila ofrecería el atajo en un estudio que aprueba a mano.

@@ -313,13 +313,15 @@ export interface PayloadMin {
     requiereAprobacion?: boolean | null;
     /** «Exigir plan o bono para reservar» (lo hereda el tipo que no lo fije). Viaja en `studioPublico`. */
     reservaExigirPlan?: boolean | null;
+    /** Minutos para aceptar una plaza liberada (0 = entra sola). Viaja en `studioPublico`. */
+    listaEsperaPlazoAceptacionMinutos?: number | null;
   } | null;
   sesiones?: {
     id: string; inicio: string; fin: string; aforoMaximo: number;
     tipoClaseId: string; salaId: string; instructorId: string;
     cancelada: boolean; precioPuntual: number | null;
   }[];
-  tiposClase?: { id: string; nombre: string; color?: string | null; nivel?: string | null; fotoUrl?: string | null; logoUrl?: string | null; descripcion?: string | null; objetivos?: string[] | null; ventanaCancelacionHoras?: number | null; permiteListaEspera?: boolean | null; reservaAntelacionMaximaDias?: number | null; reservaVentanaMinimaMinutos?: number | null; orden?: number | null; penalizacionImporteEur?: number | null; requiereAprobacion?: boolean | null; requiereAutorizacion?: boolean | null; reservaExigirPlan?: boolean | null }[];
+  tiposClase?: { id: string; nombre: string; color?: string | null; nivel?: string | null; fotoUrl?: string | null; logoUrl?: string | null; descripcion?: string | null; objetivos?: string[] | null; ventanaCancelacionHoras?: number | null; permiteListaEspera?: boolean | null; reservaAntelacionMaximaDias?: number | null; reservaVentanaMinimaMinutos?: number | null; orden?: number | null; penalizacionImporteEur?: number | null; requiereAprobacion?: boolean | null; requiereAutorizacion?: boolean | null; reservaExigirPlan?: boolean | null; listaEsperaPlazoAceptacionMinutos?: number | null }[];
   /** Los sitios de cada sala (`mapSpot`). Viajan desde siempre; la hoja de la ficha los usa para elegir sitio. */
   spots?: { id: string; salaId: string; activo?: boolean | null }[];
   levelDefinitions?: NivelDef[];
@@ -480,6 +482,8 @@ export function proyectarClases(d: PayloadMin, fecha?: string): Clase[] {
       penalizacionTardiaEur: penalizacionTardiaDe(d, tipo),
       penalizacionTardiaHoras: horasDeCobroDe(d, tipo),
       permiteListaEspera: tipo?.permiteListaEspera ?? null,
+      // Misma herencia que el servidor al promocionar: manda el tipo, luego el estudio.
+      plazoEsperaMin: tipo?.listaEsperaPlazoAceptacionMinutos ?? d.studio?.listaEsperaPlazoAceptacionMinutos ?? 0,
       seAbreEl: seAbreEl(s.inicio, tipo?.reservaAntelacionMaximaDias, d.studio),
       cierraEl: cierraEl(s.inicio, tipo?.reservaVentanaMinimaMinutos, d.studio),
       creditosAlAsistir: porAsistir,
