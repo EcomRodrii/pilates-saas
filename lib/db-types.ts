@@ -5184,6 +5184,21 @@ export interface RowIbanRecifradoAuditoria {
   registrada_en: string;
 }
 
+export interface RowComprasPlanAbiertas {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  socio_id: string | null;
+  plan_id: string;
+  codigo_descuento_id: string | null;
+  importe_centimos: number;
+  terminos_hash: string | null;
+  payment_intent_id: string | null;
+  estado: string;
+  creado_en: string;
+  actualizado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14343,6 +14358,36 @@ export type IbanRecifradoAuditoriaUpdate = {
   registrada_en?: string | null;
 }
 
+export type ComprasPlanAbiertasInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type ComprasPlanAbiertasUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -15975,6 +16020,11 @@ export type Database = {
         Row: RowIbanRecifradoAuditoria;
         Insert: IbanRecifradoAuditoriaInsert;
         Update: IbanRecifradoAuditoriaUpdate;
+      };
+      compras_plan_abiertas: {
+        Row: RowComprasPlanAbiertas;
+        Insert: ComprasPlanAbiertasInsert;
+        Update: ComprasPlanAbiertasUpdate;
       };
     };
   };
