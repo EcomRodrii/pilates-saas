@@ -346,7 +346,7 @@ test.describe('Ficha · quitar la verificación en dos pasos', () => {
     await abrirFicha(page);
     await (await menu(page)).getByRole('menuitem', { name: 'Verificación en dos pasos' }).click();
     const dialogo = page.getByTestId('dialogo-doble-factor');
-    await expect(dialogo.getByText(/Solo la propietaria o la gerencia/)).toBeVisible();
+    await expect(dialogo.getByText(/Solo el propietario o la gerencia/)).toBeVisible();
     await expect(dialogo.getByRole('button', { name: 'Quitar la verificación' })).toHaveCount(0);
   });
 });

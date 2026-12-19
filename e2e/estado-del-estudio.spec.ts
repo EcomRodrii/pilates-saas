@@ -230,7 +230,7 @@ test.describe('Lo que se aprueba, dentro de la bandeja', () => {
       .getByRole('link', { name: /Una baja de última hora del equipo/ });
     await expect(linea).toHaveAttribute('href', '#decidir-bajas-equipo');
 
-    await tarjeta.getByLabel(/Nota para la instructora/).fill('Lo vemos el jueves');
+    await tarjeta.getByLabel(/Nota para el instructor/).fill('Lo vemos el jueves');
     await tarjeta.getByRole('button', { name: 'Lo hablamos', exact: true }).click();
 
     await expect(page.getByTestId('bajas-por-revisar')).toHaveCount(0, { timeout: 15_000 });

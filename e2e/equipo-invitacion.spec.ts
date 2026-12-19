@@ -203,7 +203,7 @@ test.describe('Aviso: lo que hace el equipo con el dinero se anota', () => {
     // Dice también qué pasa si no se le invita ahora: el aviso lo da el estudio.
     await expect(aviso).toContainText('si no se lo envías, díselo tú');
 
-    await dialogo.getByRole('button', { name: /^Instructora/ }).click();
+    await dialogo.getByRole('button', { name: /^Instructor/ }).click();
     await expect(dialogo.getByTestId('aviso-registro-alta')).toHaveCount(0);
   });
 });
