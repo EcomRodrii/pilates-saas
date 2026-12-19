@@ -2892,6 +2892,14 @@ export async function dbUpdateSuscripcion(id: string, changes: Partial<Suscripci
 }
 
 // F2 (B2.8): congelar = ventana + estado PAUSADA, atómico en el servidor.
+/** Relee suscripciones por id tras un cambio hecho por el servidor (la pantalla pinta lo guardado, no lo imitado). `null` si falla. */
+export async function dbReleerSuscripciones(ids: string[]): Promise<Suscripcion[] | null> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('suscripciones').select(COLUMNAS_SUSCRIPCION_PANEL).eq('studio_id', getCurrentStudioId()).in('id', ids);
+  if (error) return null;
+  return (data ?? []).map(mapSuscripcion);
+}
+
 export async function dbCongelarSuscripcion(susId: string, studioId: string, motivo: string | null): Promise<ResultadoEscritura> {
   const { error } = await supabase.rpc('congelar_suscripcion', {
     p_id: `cong-${uid()}`,

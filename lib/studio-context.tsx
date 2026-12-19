@@ -23,7 +23,7 @@ import {
   dbFetchPlantillasEmail, dbUpsertPlantillaEmail,
   dbFetchDependencySnapshots,
   dbInsertPlanTarifa, dbUpdatePlanTarifa, dbDeletePlanTarifa, type ResultadoTarifa,
-  dbInsertSuscripcion, dbUpdateSuscripcion, dbCongelarSuscripcion, dbDescongelarSuscripcion,
+  dbInsertSuscripcion, dbUpdateSuscripcion, dbReleerSuscripciones, dbCongelarSuscripcion, dbDescongelarSuscripcion,
   dbSocioTieneAlgunPlan,
   dbReservarMatricula,
   dbInsertBloqueoMaquina, dbCerrarBloqueoMaquina,
@@ -234,7 +234,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
-import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia } from '@/lib/api-client';
+import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -275,6 +275,13 @@ import { puedeCambiarFechaRenovacion, validarFechaRenovacion } from '@/lib/cobro
 /** Cambio de cuota a una más cara cobrando la diferencia proporcional (la confirma el servidor). */
 export interface OpcionesAsignarPlan {
   cobrarDiferencia?: { suscripcionActualId: string; importeConfirmado: number };
+  /** Cuota → cuota manteniendo la fecha de renovación: el periodo pagado no se cobra otra vez (lo hace el servidor). */
+  alRenovar?: { suscripcionActualId: string };
+  /**
+   * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). En una cuota solo regala el PRIMER
+   * periodo; renueva como siempre. El motivo queda en su historial.
+   */
+  sinCobro?: { motivo: string };
 }
 /** `reciboCuotaId`: el recibo PENDIENTE de la cuota recién dada (alta o diferencia), o null. */
 export interface ResultadoAsignarPlan {
@@ -283,6 +290,7 @@ export interface ResultadoAsignarPlan {
   /** Si hoy no se cobra nada por quedar pocos días: «Tu primera cuota (50 €) se cobra el 1 de noviembre». */
   avisoCuota?: string | null;
 }
+import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { useContentStore, type OpcionesAddPost } from '@/lib/stores/use-content-store';
 import { useDiscountCodesStore } from '@/lib/stores/use-discount-codes-store';
 import { useIntegrationsStore } from '@/lib/stores/use-integrations-store';
@@ -3149,6 +3157,16 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (opciones.cobrarDiferencia && planId) {
       return cambiarConDiferencia(socioId, planId, opciones.cobrarDiferencia);
     }
+    if (opciones.alRenovar && planId) {
+      return cambiarAlRenovar(socioId, planId, opciones.alRenovar.suscripcionActualId);
+    }
+    let motivoCortesia = '';
+    if (opciones.sinCobro) {
+      const v = validarMotivoCortesia(opciones.sinCobro.motivo);
+      if (!v.ok) throw new Error(v.error);
+      motivoCortesia = v.motivo;
+    }
+    const cortesia = opciones.sinCobro !== undefined;
     // Un bono con sesiones sin gastar es DINERO QUE LA CLIENTA YA PAGÓ. Antes,
     // asignarle cualquier otro plan cancelaba TODAS sus suscripciones activas sin
     // mirar si les quedaba algo dentro y sin avisar: venderle un bono de mat de
@@ -3233,7 +3251,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // («gratis para las N primeras, hasta tal fecha») gasta su plaza ahí, para
     // que el mostrador y los dos checkouts online no repartan el mismo cupo
     // cada uno por su cuenta.
-    const primeraVez = (plan?.matricula ?? 0) > 0
+    // Una cortesía no cobra matrícula ni gasta una plaza de su promoción.
+    const primeraVez = !cortesia && (plan?.matricula ?? 0) > 0
       && (await dbSocioTieneAlgunPlan(socioId, getCurrentStudioId())) === false;
     const importeMatricula = primeraVez && plan
       ? await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0)
@@ -3262,7 +3281,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     let reciboPlan: Recibo | null = null;
     // `cicloAlta.importe`: el precio de siempre, o la parte proporcional del mes en
     // curso si el estudio lo activó (0 = por debajo del mínimo: sin recibo).
-    const importeCuota = cicloAlta?.importe ?? 0;
+    // De cortesía no hay recibo: no se le debe nada.
+    const importeCuota = cortesia ? 0 : cicloAlta?.importe ?? 0;
     if (nueva && plan && importeCuota > 0) {
       const rec: Recibo = {
         // Marca de origen solo en un alta: un cambio de cuota no lo es.
@@ -3344,7 +3364,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const socio = socios.find(s => s.id === socioId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} ${plan ? `asignó el plan "${plan.nombre}"` : 'quitó el plan'} a ${socio?.nombre ?? 'una socia'}`,
+      `${actorNombre ?? 'Alguien'} ${plan ? `asignó el plan "${plan.nombre}"` : 'quitó el plan'} a ${socio?.nombre ?? 'una socia'}${plan && cortesia ? ` sin cobrarlo (cortesía: ${motivoCortesia})` : ''}`,
       socioId,
       `/socios/${socioId}`
     );
@@ -3353,8 +3373,36 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     if (fallos.length > 0) throw new Error(fallos.join(' '));
     return {
       reciboCuotaId: reciboPlan?.id ?? null, importeCuota: reciboPlan?.importe ?? 0,
-      avisoCuota: cicloAlta?.aviso ?? null,
+      // El aviso habla del cobro de la cuota: en una cortesía no hay cobro de este periodo.
+      avisoCuota: cortesia ? null : cicloAlta?.aviso ?? null,
     };
+  }
+
+  // «Cambiar plan» de una cuota a otra manteniendo la fecha de renovación. Lo hace el
+  // servidor entero (cuota nueva con la misma fecha y baja de la antigua) o nada; la
+  // pantalla relee lo guardado. Sin recibo: el precio nuevo se cobra al renovar.
+  async function cambiarAlRenovar(socioId: string, planId: string, suscripcionActualId: string): Promise<ResultadoAsignarPlan> {
+    const r = await cambiarCuotaAlRenovar({ socioId, suscripcionActualId, planNuevoId: planId });
+    if (!r.ok) throw new Error(r.error);
+    setSuscripciones(prev => prev.map(s => s.id === suscripcionActualId ? { ...s, estado: 'CANCELADA' as const } : s));
+    const releidas = await dbReleerSuscripciones([suscripcionActualId, r.suscripcionId]);
+    if (releidas) {
+      const porId = new Map(releidas.map(x => [x.id, x]));
+      setSuscripciones(prev => [...prev.filter(x => !porId.has(x.id)), ...releidas]);
+    } else {
+      toastAviso.show('El cambio se ha guardado, pero no se ha podido refrescar la ficha. Recárgala para verlo.');
+    }
+    // La cuota antigua se canceló: su plaza fija pierde la cuota si la nueva no cubre.
+    await soltarClasesPlazaFijaSinCuota(socioId);
+    const socio = socios.find(x => x.id === socioId);
+    const planNuevo = planesTarifa.find(p => p.id === planId);
+    addActividadReciente(
+      'PLAN_ASIGNADO',
+      `${actorNombre ?? 'Alguien'} cambió a "${planNuevo?.nombre ?? 'otro plan'}" a ${socio?.nombre ?? 'una socia'} manteniendo su fecha de renovación${r.fechaRenovacion ? ` (${r.fechaRenovacion})` : ''}`,
+      socioId,
+      `/socios/${socioId}`,
+    );
+    return { reciboCuotaId: null, importeCuota: 0 };
   }
 
   // «Cambiar plan» a una cuota más cara cobrando la diferencia proporcional. El

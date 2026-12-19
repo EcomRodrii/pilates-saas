@@ -346,7 +346,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const cambiandoPlanRef = useRef(false);
   // Cambio a una cuota más cara a mitad de ciclo: la confirmación con la diferencia
   // proporcional (la calcula `diferenciaCambioPlan`; el servidor la RECALCULA al confirmar).
-  const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan } | null>(null);
+  // Cambio de cuota a cuota: cómo se trata el periodo ya pagado (cobrar la diferencia, mantener la renovación o ciclo nuevo).
+  const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan | null } | null>(null);
+  // «Asignar plan» de cortesía: sin recibo ni matrícula, con el motivo en su historial.
+  const [cortesia, setCortesia] = useState<{ activa: boolean; motivo: string }>({ activa: false, motivo: '' });
   // La clase suelta que ya cubre su cuota, a punto de anularse (con su confirmación).
   const [sueltaAAnular, setSueltaAAnular] = useState<SueltaQueCubreLaCuota | null>(null);
   const [anulandoSuelta, setAnulandoSuelta] = useState(false);
@@ -795,13 +798,29 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     return d.aplica ? d : null;
   }
 
+  // ¿Se puede pasar a `p` manteniendo la fecha de renovación de la cuota activa? (El servidor lo revalida.)
+  function puedeMantenerRenovacion(p: PlanTarifa): boolean {
+    if (!puedeCobrar || !suscripcion || suscripcion.estado !== 'ACTIVA' || suscripcion.stripeSubscriptionId) return false;
+    if (plan?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL' || (p.periodicidadMeses ?? 1) !== 1 || p.id === plan.id) return false;
+    // Mismas reglas que el servidor (`planificarCambioAlRenovar`): solo bajar, sin baja programada ni sesiones repartidas.
+    if (p.precio > plan.precio || plan.repartoSesiones || p.repartoSesiones || suscripcion.bajaAlVencer) return false;
+    const fin = suscripcion.fechaFin?.slice(0, 10);
+    return !!fin && fin >= hoyEnEstudio();
+  }
+
   function elegirPlan(p: PlanTarifa) {
+    if (cortesia.activa) {
+      void cambiarPlan(p.id, p.nombre, { sinCobro: { motivo: cortesia.motivo.trim() } });
+      return;
+    }
     const dif = diferenciaAlCambiarA(p);
-    if (dif) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, dif }); return; }
+    if (dif || puedeMantenerRenovacion(p)) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, dif }); return; }
     void cambiarPlan(p.id, p.nombre);
   }
 
-  async function cambiarPlan(planId: string, nombrePlan: string, opciones: { aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number } } = {}) {
+  async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
+    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string };
+  } = {}) {
     if (cambiandoPlan || cambiandoPlanRef.current) return;
     cambiandoPlanRef.current = true;
     setCambiandoPlan(true);
@@ -811,7 +830,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       // 10-sep se vendió una cuota así y, un minuto después, se dio de alta el
       // mismo plan aquí: dos recibos por un solo pago. Si la consulta falla se
       // sigue como siempre — el aviso ayuda, no bloquea el alta.
-      if (!opciones.aunqueEsteCobradoEnTPV) {
+      // Sin cobro hoy (cortesía o mantener la renovación) no hay venta que duplicar.
+      if (!opciones.aunqueEsteCobradoEnTPV && !opciones.alRenovar && !opciones.sinCobro) {
         const r = await ventasPorAsignarDePlan(planId);
         // `Array.isArray`: una respuesta con otra forma no puede tumbar el alta.
         if (!esError(r) && Array.isArray(r.ventas) && r.ventas.length > 0) {
@@ -832,10 +852,21 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         setToast(`Plan "${nombrePlan}" asignado · diferencia de ${formatEuro(r.importeCuota)} pendiente: cóbrala aquí en Pagos`);
         return;
       }
-      const asignado = await assignPlan(id, planId);
+      // Cuota → cuota manteniendo la fecha de renovación: lo hace el servidor, sin recibo.
+      if (opciones.alRenovar && suscripcion) {
+        await assignPlan(id, planId, { alRenovar: { suscripcionActualId: suscripcion.id } });
+        setShowChangePlan(false);
+        setToast(`Plan "${nombrePlan}" asignado. No se cobra nada hoy: el precio nuevo se cobra al renovar.`);
+        ofrecerPlazaFijaSiCuota(planId, nombrePlan);
+        return;
+      }
+      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : {});
       setShowChangePlan(false);
       setVentaPorAsignar(null);
-      setToast(asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
+      setCortesia({ activa: false, motivo: '' });
+      setToast(opciones.sinCobro
+        ? `Plan "${nombrePlan}" asignado sin cobro (cortesía)`
+        : asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
       ofrecerPlazaFijaSiCuota(planId, nombrePlan);
     } catch (e) {
       setToastError(e instanceof Error ? e.message : ERROR_GENERICO);
@@ -3092,7 +3123,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       )}
 
       {/* Change plan */}
-      <Dialog open={showChangePlan && verFinanzas} onOpenChange={open => !open && setShowChangePlan(false)}>
+      <Dialog open={showChangePlan && verFinanzas} onOpenChange={open => { if (!open) { setShowChangePlan(false); setCortesia({ activa: false, motivo: '' }); } }}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-foreground">{plan ? 'Cambiar plan' : 'Asignar plan'}</DialogTitle>
@@ -3132,11 +3163,39 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                 </Link>
               </div>
             )}
+            {/* De cortesía: se le da sin cobrarlo (ni recibo ni matrícula). Mismo permiso que cobrar; el motivo queda en su historial. */}
+            {puedeCobrar && planesTarifa.some(p => p.activo) && (
+              <div className="rounded-xl border border-border px-4 py-3">
+                <label className="flex items-start gap-2 text-sm font-semibold text-foreground">
+                  <input
+                    type="checkbox" className="mt-0.5" data-testid="asignar-cortesia" checked={cortesia.activa} disabled={cambiandoPlan}
+                    onChange={e => setCortesia(c => ({ ...c, activa: e.target.checked }))}
+                  />
+                  <span>
+                    Dárselo sin cobrar (cortesía)
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      No se anota ningún cobro. Si es una cuota, solo es gratis este primer periodo: después renueva como siempre.
+                    </span>
+                  </span>
+                </label>
+                {cortesia.activa && (
+                  <label className="mt-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    Motivo
+                    <input
+                      type="text" maxLength={200} data-testid="motivo-cortesia" value={cortesia.motivo} disabled={cambiandoPlan}
+                      placeholder="Ej.: compensación por una clase cancelada"
+                      onChange={e => setCortesia(c => ({ ...c, motivo: e.target.value }))}
+                      className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-medium normal-case tracking-normal text-foreground"
+                    />
+                  </label>
+                )}
+              </div>
+            )}
             {planesTarifa.filter(p => p.activo).map(p => (
               <button
                 key={p.id}
                 onClick={() => elegirPlan(p)}
-                disabled={cambiandoPlan}
+                disabled={cambiandoPlan || (cortesia.activa && cortesia.motivo.trim().length < 3)}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-brand/10 disabled:opacity-40"
                 style={{
                   borderColor: suscripcion?.planId === p.id ? 'color-mix(in srgb, var(--info) 12%, var(--card))' : 'var(--border)',
@@ -3241,27 +3300,47 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                 Ahora tiene «{plan.nombre}» ({formatEuro(plan.precio)}) y su ciclo acaba el {suscripcion?.fechaFin ? new Date(`${suscripcion.fechaFin}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—'}.
                 El plan nuevo cuesta {formatEuro(cambioDiferencia.precioNuevo)}.
               </p>
-              <button
-                onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: cambioDiferencia.dif.importe } })}
-                disabled={cambiandoPlan}
-                className="w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40"
-              >
-                Cambiar y cobrar {formatEuro(cambioDiferencia.dif.importe)} de diferencia
-                <span className="mt-1 block text-xs font-normal opacity-90">
-                  {cambioDiferencia.dif.texto} = {formatEuro(cambioDiferencia.dif.importe)}. Mantiene la misma fecha de renovación; el siguiente cobro es el del plan nuevo entero.
-                </span>
-              </button>
+              {cambioDiferencia.dif && (
+                <button
+                  onClick={() => cambioDiferencia.dif && void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: cambioDiferencia.dif.importe } })}
+                  disabled={cambiandoPlan}
+                  className="w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40"
+                >
+                  Cambiar y cobrar {formatEuro(cambioDiferencia.dif.importe)} de diferencia
+                  <span className="mt-1 block text-xs font-normal opacity-90">
+                    {cambioDiferencia.dif.texto} = {formatEuro(cambioDiferencia.dif.importe)}. Mantiene la misma fecha de renovación; el siguiente cobro es el del plan nuevo entero.
+                  </span>
+                </button>
+              )}
+              {(() => { const p = planesTarifa.find(x => x.id === cambioDiferencia.planId); return !!p && puedeMantenerRenovacion(p); })() && suscripcion && (
+                <button
+                  data-testid="cambiar-al-renovar"
+                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: true })}
+                  disabled={cambiandoPlan}
+                  className={cambioDiferencia.dif
+                    ? 'w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40'
+                    : 'w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40'}
+                >
+                  Cambiar y cobrar el precio nuevo al renovar
+                  <span className={cambioDiferencia.dif ? 'mt-1 block text-xs font-normal text-muted-foreground' : 'mt-1 block text-xs font-normal opacity-90'}>
+                    Hoy no se cobra ni se devuelve nada: su periodo pagado sigue hasta el {suscripcion.fechaFin ? new Date(`${suscripcion.fechaFin.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—'} con el plan nuevo, y la renovación cobra {formatEuro(cambioDiferencia.precioNuevo)}.
+                  </span>
+                </button>
+              )}
               <button
                 onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan)}
                 disabled={cambiandoPlan}
                 className="w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
               >
-                Cambiar sin cobrar la diferencia
+                Empezar un ciclo nuevo hoy
                 <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Como siempre: empieza una cuota nueva hoy y se anota el precio entero del plan nuevo ({formatEuro(cambioDiferencia.precioNuevo)}).
+                  Se da de baja su cuota actual, empieza una nueva hoy y se anota el precio entero del plan nuevo ({formatEuro(cambioDiferencia.precioNuevo)}).
                 </span>
               </button>
-              <p className="text-xs text-muted-foreground">La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). Bajar a un plan más barato no cobra ni devuelve nada.</p>
+              <p className="text-xs text-muted-foreground">
+                {cambioDiferencia.dif ? 'La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). ' : ''}
+                Ninguna opción devuelve dinero: si hace falta, se hace desde Pagos.
+              </p>
             </div>
           )}
         </DialogContent>
