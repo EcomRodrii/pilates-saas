@@ -17,9 +17,9 @@ import type { PlanTarifa } from '@/lib/types';
 import { diferenciaCambioPlan, prorrateoDeAlta, type DiferenciaCambioPlan } from '@/lib/billing/prorrateo';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
-import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
+import { anularClaseSueltaPorCuota, borrarContacto, eximirMatriculaServidor, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
 import { atajosDeRenovacion, puedeCambiarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
-import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas } from '@/lib/permisos';
+import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas, puedeDarCortesia } from '@/lib/permisos';
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
@@ -55,7 +55,9 @@ import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
 import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
-import { dbRecibosPendientesDeCuota } from '@/lib/supabase-data';
+import { dbRecibosPendientesDeCuota, dbSocioTieneAlgunPlan } from '@/lib/supabase-data';
+import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
+import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
@@ -258,6 +260,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     refrescarTrasPausa,
     memberCredits,
   } = useStudio();
+  // Cortesías y eximir matrícula: dirección siempre; recepción si el estudio se lo da (el servidor lo comprueba).
+  const puedeCortesia = puedeDarCortesia(rol, studio?.recepcionDaCortesias === true);
   // P2.8: con los filtros nuevos de Clientas encendidos, la media de la ficha es
   // la MISMA que la de la lista (sin la semana en curso mientras está vacía); si
   // no, un lunes la lista decía «Alta» y la ficha una media de «Media». Apagado,
@@ -350,12 +354,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan | null } | null>(null);
   // «Asignar plan» de cortesía: sin recibo ni matrícula, con el motivo en su historial.
   const [cortesia, setCortesia] = useState<{ activa: boolean; motivo: string }>({ activa: false, motivo: '' });
+  // Primer plan de pago con matrícula: se enseña el importe ANTES de confirmar, y quien tiene permiso puede eximirla.
+  const [confirmMatricula, setConfirmMatricula] = useState<{ plan: PlanTarifa; promo: boolean; eximir: boolean; motivo: string; error: string | null } | null>(null);
   // La clase suelta que ya cubre su cuota, a punto de anularse (con su confirmación).
   const [sueltaAAnular, setSueltaAAnular] = useState<SueltaQueCubreLaCuota | null>(null);
   const [anulandoSuelta, setAnulandoSuelta] = useState(false);
   // El plan que se iba a dar de alta y las ventas del TPV que ya lo cobraron sin
   // clienta. `null` = no hay nada que avisar.
-  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number } } | null>(null);
+  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number }; sinMatricula?: true } | null>(null);
   // Tras asignar una cuota: el nombre del plan mientras se pregunta si le da
   // plaza fija, y el diálogo de plaza fija si dice que sí.
   const [ofrecerPlazaFija, setOfrecerPlazaFija] = useState<string | null>(null);
@@ -791,6 +797,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // activa, o null si no procede (no es cuota→cuota, no es más cara, ciclo vencido…).
   function diferenciaAlCambiarA(p: PlanTarifa): DiferenciaCambioPlan | null {
     if (studio?.cobroProporcionalAltaActivo !== true || !puedeCobrar || !suscripcion || suscripcion.estado !== 'ACTIVA' || plan?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL') return null;
+    // Con sesiones repartidas el servidor lo rechaza (el saldo se cuenta por cuota): no se ofrece.
+    if (plan.repartoSesiones || p.repartoSesiones) return null;
     const d = diferenciaCambioPlan({
       precioActual: plan.precio, precioNuevo: p.precio, fechaFin: suscripcion.fechaFin ?? null,
       mesesCicloActual: mesesDeCiclo(plan), mesesCicloNuevo: mesesDeCiclo(p), hoyISO: hoyEnEstudio(),
@@ -808,9 +816,18 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     return !!fin && fin >= hoyEnEstudio();
   }
 
-  function elegirPlan(p: PlanTarifa) {
+  async function elegirPlan(p: PlanTarifa) {
     if (cortesia.activa) {
       void cambiarPlan(p.id, p.nombre, { sinCobro: { motivo: cortesia.motivo.trim() } });
+      return;
+    }
+    // ¿Es su primer plan de pago y lleva matrícula? Se pregunta al servidor (las
+    // cortesías, la de prueba y las sueltas no cuentan) y se enseña antes de cobrar.
+    // Si no se puede saber, no se cobra (lo mismo que decide `assignPlan`).
+    const tieneAlgunPlan = (p.matricula ?? 0) > 0 && studio?.id ? await dbSocioTieneAlgunPlan(id, studio.id) : null;
+    if (tieneAlgunPlan === false) {
+      setShowChangePlan(false);
+      setConfirmMatricula({ plan: p, promo: promocionMatriculaVigente(p, hoyEnEstudio()), eximir: false, motivo: '', error: null });
       return;
     }
     const dif = diferenciaAlCambiarA(p);
@@ -818,8 +835,20 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     void cambiarPlan(p.id, p.nombre);
   }
 
+  // Confirmar el primer plan con matrícula: cobrándola, o eximida (antes, en el servidor: permiso, motivo y auditoría).
+  async function confirmarMatricula() {
+    const c = confirmMatricula;
+    if (!c) return;
+    if (!c.eximir) { await cambiarPlan(c.plan.id, c.plan.nombre); return; }
+    const v = validarMotivoCortesia(c.motivo);
+    if (!v.ok) { setConfirmMatricula({ ...c, error: v.error }); return; }
+    const r = await eximirMatriculaServidor({ socioId: id, planId: c.plan.id, motivo: v.motivo });
+    if (!r.ok) { setConfirmMatricula({ ...c, error: r.error }); return; }
+    await cambiarPlan(c.plan.id, c.plan.nombre, { sinMatricula: true });
+  }
+
   async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
-    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string };
+    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string }; sinMatricula?: true;
   } = {}) {
     if (cambiandoPlan || cambiandoPlanRef.current) return;
     cambiandoPlanRef.current = true;
@@ -836,7 +865,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         // `Array.isArray`: una respuesta con otra forma no puede tumbar el alta.
         if (!esError(r) && Array.isArray(r.ventas) && r.ventas.length > 0) {
           setShowChangePlan(false);
-          setVentaPorAsignar({ planId, nombrePlan, ventas: r.ventas, cobrarDiferencia: opciones.cobrarDiferencia });
+          setVentaPorAsignar({ planId, nombrePlan, ventas: r.ventas, cobrarDiferencia: opciones.cobrarDiferencia, sinMatricula: opciones.sinMatricula });
           return;
         }
       }
@@ -860,12 +889,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         ofrecerPlazaFijaSiCuota(planId, nombrePlan);
         return;
       }
-      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : {});
+      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : opciones.sinMatricula ? { sinMatricula: true } : {});
       setShowChangePlan(false);
       setVentaPorAsignar(null);
       setCortesia({ activa: false, motivo: '' });
+      setConfirmMatricula(null);
       setToast(opciones.sinCobro
         ? `Plan "${nombrePlan}" asignado sin cobro (cortesía)`
+        : opciones.sinMatricula ? `Plan "${nombrePlan}" asignado sin matrícula (eximida)`
         : asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
       ofrecerPlazaFijaSiCuota(planId, nombrePlan);
     } catch (e) {
@@ -3163,8 +3194,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                 </Link>
               </div>
             )}
-            {/* De cortesía: se le da sin cobrarlo (ni recibo ni matrícula). Mismo permiso que cobrar; el motivo queda en su historial. */}
-            {puedeCobrar && planesTarifa.some(p => p.activo) && (
+            {/* De cortesía: se le da sin cobrarlo (ni recibo ni matrícula). Dirección siempre; recepción si el estudio se lo
+                concede (Configuración → Mi equipo). El servidor lo comprueba y deja el motivo en la auditoría. */}
+            {puedeCortesia && planesTarifa.some(p => p.activo) && (
               <div className="rounded-xl border border-border px-4 py-3">
                 <label className="flex items-start gap-2 text-sm font-semibold text-foreground">
                   <input
@@ -3174,7 +3206,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   <span>
                     Dárselo sin cobrar (cortesía)
                     <span className="block text-xs font-normal text-muted-foreground">
-                      No se anota ningún cobro. Si es una cuota, solo es gratis este primer periodo: después renueva como siempre.
+                      No se anota ningún cobro. Si es una cuota, regala un periodo y no se renueva sola. No cuenta como su primer plan: la matrícula se cobra con el primero de pago.
                     </span>
                   </span>
                 </label>
@@ -3194,7 +3226,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             {planesTarifa.filter(p => p.activo).map(p => (
               <button
                 key={p.id}
-                onClick={() => elegirPlan(p)}
+                onClick={() => void elegirPlan(p)}
                 disabled={cambiandoPlan || (cortesia.activa && cortesia.motivo.trim().length < 3)}
                 className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-brand/10 disabled:opacity-40"
                 style={{
@@ -3236,6 +3268,72 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               </button>
             ))}
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Primer plan de pago con matrícula: el importe se ve ANTES de confirmar. Eximirla es expreso, con permiso
+          (`puedeDarCortesia`), motivo y auditoría en el servidor; después se asigna sin ese recibo. */}
+      <Dialog open={confirmMatricula !== null && verFinanzas} onOpenChange={open => { if (!open && !cambiandoPlan) setConfirmMatricula(null); }}>
+        <DialogContent className="max-w-sm" data-testid="dialogo-matricula">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-foreground">Es su primer plan: lleva matrícula</DialogTitle>
+          </DialogHeader>
+          {confirmMatricula && (
+            <div className="mt-2 space-y-3">
+              <p className="text-sm text-muted-foreground">
+                Al asignar <strong className="font-semibold text-foreground">{confirmMatricula.plan.nombre}</strong> se le cobra
+                {' '}<strong className="font-semibold text-foreground">{formatEuro(confirmMatricula.plan.matricula ?? 0)} de matrícula</strong>, una sola vez,
+                además del plan.
+              </p>
+              {confirmMatricula.promo && (
+                <p className="text-xs text-muted-foreground">
+                  Este plan tiene la matrícula gratis de promoción: si aún queda plaza al confirmar, no se le cobra.
+                </p>
+              )}
+              {puedeCortesia && (
+                <div className="rounded-xl border border-border px-4 py-3">
+                  <label className="flex items-start gap-2 text-sm font-semibold text-foreground">
+                    <input
+                      type="checkbox" className="mt-0.5" data-testid="eximir-matricula" checked={confirmMatricula.eximir} disabled={cambiandoPlan}
+                      onChange={e => setConfirmMatricula(c => (c ? { ...c, eximir: e.target.checked, error: null } : c))}
+                    />
+                    <span>
+                      Eximir la matrícula
+                      <span className="block text-xs font-normal text-muted-foreground">Queda apuntado quién la perdonó y por qué.</span>
+                    </span>
+                  </label>
+                  {confirmMatricula.eximir && (
+                    <label className="mt-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                      Motivo
+                      <input
+                        type="text" maxLength={200} data-testid="motivo-exencion" value={confirmMatricula.motivo} disabled={cambiandoPlan}
+                        placeholder="Ej.: vuelve tras una lesión"
+                        onChange={e => setConfirmMatricula(c => (c ? { ...c, motivo: e.target.value, error: null } : c))}
+                        className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-medium normal-case tracking-normal text-foreground"
+                      />
+                    </label>
+                  )}
+                </div>
+              )}
+              {confirmMatricula.error && <p role="alert" className="text-xs font-medium text-destructive">{confirmMatricula.error}</p>}
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button" disabled={cambiandoPlan} onClick={() => setConfirmMatricula(null)}
+                  className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
+                >
+                  Volver
+                </button>
+                <button
+                  type="button" data-testid="confirmar-matricula"
+                  className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-40"
+                  disabled={cambiandoPlan || (confirmMatricula.eximir && confirmMatricula.motivo.trim().length < 3)}
+                  onClick={() => void confirmarMatricula()}
+                >
+                  {confirmMatricula.eximir ? 'Asignar sin matrícula' : `Asignar y cobrar ${formatEuro(confirmMatricula.plan.matricula ?? 0)}`}
+                </button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
 
@@ -3386,7 +3484,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               )}
               <div className="flex flex-col gap-2 pt-1">
                 <button
-                  onClick={() => void cambiarPlan(ventaPorAsignar.planId, ventaPorAsignar.nombrePlan, { aunqueEsteCobradoEnTPV: true, cobrarDiferencia: ventaPorAsignar.cobrarDiferencia })}
+                  onClick={() => void cambiarPlan(ventaPorAsignar.planId, ventaPorAsignar.nombrePlan, { aunqueEsteCobradoEnTPV: true, cobrarDiferencia: ventaPorAsignar.cobrarDiferencia, sinMatricula: ventaPorAsignar.sinMatricula })}
                   disabled={cambiandoPlan || asignandoVenta}
                   className="w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
                 >

@@ -234,7 +234,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
-import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar } from '@/lib/api-client';
+import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarCortesiaServidor } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -278,10 +278,13 @@ export interface OpcionesAsignarPlan {
   /** Cuota → cuota manteniendo la fecha de renovación: el periodo pagado no se cobra otra vez (lo hace el servidor). */
   alRenovar?: { suscripcionActualId: string };
   /**
-   * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). En una cuota solo regala el PRIMER
-   * periodo; renueva como siempre. El motivo queda en su historial.
+   * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). Lo crea el SERVIDOR
+   * (`/api/suscripciones/cortesia`: permiso, motivo y auditoría). En una cuota regala UN ciclo y no
+   * se renueva sola. No cuenta como primer plan: la matrícula llega con el primer plan de pago.
    */
   sinCobro?: { motivo: string };
+  /** La matrícula de este primer plan ya se ha eximido en el servidor (`eximirMatriculaServidor`): no se cobra. */
+  sinMatricula?: true;
 }
 /** `reciboCuotaId`: el recibo PENDIENTE de la cuota recién dada (alta o diferencia), o null. */
 export interface ResultadoAsignarPlan {
@@ -3252,7 +3255,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // que el mostrador y los dos checkouts online no repartan el mismo cupo
     // cada uno por su cuenta.
     // Una cortesía no cobra matrícula ni gasta una plaza de su promoción.
-    const primeraVez = !cortesia && (plan?.matricula ?? 0) > 0
+    // Una matrícula eximida (con permiso, ya auditada en el servidor) tampoco.
+    const primeraVez = !cortesia && !opciones.sinMatricula && (plan?.matricula ?? 0) > 0
       && (await dbSocioTieneAlgunPlan(socioId, getCurrentStudioId())) === false;
     const importeMatricula = primeraVez && plan
       ? await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0)
@@ -3260,7 +3264,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const cobraMatricula = importeMatricula > 0;
 
     // 1) El plan nuevo. Si esto falla no se ha tocado nada: se corta aquí.
-    if (nueva) {
+    //    Una cortesía la crea el servidor (quién puede, el motivo y la auditoría se
+    //    deciden allí) y la pantalla pinta lo que guardó.
+    let nuevaGuardada = nueva;
+    if (nueva && cortesia) {
+      const r = await asignarCortesiaServidor({ socioId, planId: nueva.planId, suscripcionId: nueva.id, motivo: motivoCortesia });
+      if (!r.ok) throw new Error(r.error);
+      const releidas = await dbReleerSuscripciones([nueva.id]);
+      nuevaGuardada = releidas?.[0] ?? { ...nueva, bajaAlVencer: plan?.tipo === 'MENSUAL' };
+    } else if (nueva) {
       const res = await dbInsertSuscripcion(nueva);
       if (!res.ok) throw new Error(res.error);
     }
@@ -3352,7 +3364,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       const bajas = prev.map(s =>
         desactivadas.has(s.id) ? { ...s, estado: 'CANCELADA' as const } : s
       );
-      return nueva ? [...bajas, nueva] : bajas;
+      return nuevaGuardada ? [...bajas, nuevaGuardada] : bajas;
     });
     const nuevosRecibos = [reciboPlan, reciboMatricula].filter((r): r is Recibo => r !== null);
     if (nuevosRecibos.length > 0) setRecibos(prev => [...prev, ...nuevosRecibos]);

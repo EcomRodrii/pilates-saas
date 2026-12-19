@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  BellRing, Briefcase, CalendarPlus, ConciergeBell, KeyRound, PersonStanding, Repeat, Smartphone, Users, Wallet, type LucideIcon,
+  BellRing, Briefcase, CalendarPlus, ConciergeBell, Gift, KeyRound, PersonStanding, Repeat, Smartphone, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { leerTarifasEquipo, type TarifaInstructor } from '@/lib/api-client';
@@ -68,6 +68,13 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
     return null;
   }
 
+  async function cambiarCortesiasRecepcion(v: boolean): Promise<string | null> {
+    const res = await updateStudio({ recepcionDaCortesias: v });
+    if (!res.ok) return res.error;
+    showToast(v ? 'Recepción ya puede dar cortesías' : 'Solo tú das cortesías');
+    return null;
+  }
+
   const sustituciones = filaAOtraPantalla('fila-sustituciones');
   const liquidaciones = filaAOtraPantalla('fila-liquidaciones');
   const pantallaEquipo = filaAOtraPantalla('fila-equipo');
@@ -80,6 +87,12 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
           icono={CalendarPlus}
           on={cargado ? (cargado.instructorasCreanClases ?? true) : null}
           onCambiar={cambiarCrearClases}
+        />
+        <FilaInterruptor
+          id="ajuste-recepcion-da-cortesias"
+          icono={Gift}
+          on={cargado ? cargado.recepcionDaCortesias === true : null}
+          onCambiar={cambiarCortesiasRecepcion}
         />
         <FilaAppInstructoras showToast={showToast} />
       </GrupoFilas>

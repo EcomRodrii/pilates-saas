@@ -45,6 +45,7 @@ import {
 } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { COLUMNAS_COBRO_EN_MARCHA, SELECT_RECIBOS_REMESA, type FilaReciboRemesa, type LecturaRecibosRemesa } from '@/lib/billing/remesa-sepa-reglas';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
+import { contarPlanesDePago } from '@/lib/billing/primer-plan';
 import type { ColumnaReciboActualizable, ColumnaReciboInsertable } from '@/lib/cobros/recibo-escritura-navegador';
 import type { ColumnaEstudioInsertable } from '@/lib/estudio/alta-escritura-navegador';
 import type { ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -916,7 +917,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -2853,21 +2854,13 @@ export async function dbReservarMatricula(
 }
 
 export async function dbSocioTieneAlgunPlan(socioId: string, studioId: string): Promise<boolean | null> {
-  // Ni la «clase de prueba» ni una clase suelta (PUNTUAL) cuentan como plan:
-  // la matrícula se cobra en el primer bono o cuota. Mismo cálculo que
-  // `primeraVezConPlan` (todas menos las de prueba y las sueltas), y misma
-  // dirección de fallo: ante la duda, `null` = «ya tenía».
-  const [todas, pruebas, sueltas] = await Promise.all([
-    supabase.from('suscripciones').select('id', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId),
-    supabase.from('suscripciones').select('id, planes_tarifa!inner(es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.es_prueba', true),
-    supabase.from('suscripciones').select('id, planes_tarifa!inner(tipo, es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.tipo', 'PUNTUAL').eq('planes_tarifa.es_prueba', false),
-  ]);
-  const error = todas.error ?? pruebas.error ?? sueltas.error;
-  if (error) { console.error('[dbSocioTieneAlgunPlan]', error); return null; }
-  return (todas.count ?? 0) - (pruebas.count ?? 0) - (sueltas.count ?? 0) > 0;
+  // Ni la «clase de prueba», ni una clase suelta (PUNTUAL), ni una cortesía cuentan
+  // como plan: la matrícula se cobra en el primer bono o cuota de pago. El cálculo
+  // es el de `lib/billing/primer-plan.ts`, el mismo que los checkouts, y con la
+  // misma dirección de fallo: ante la duda, `null` = «ya tenía».
+  const n = await contarPlanesDePago(supabase, studioId, socioId);
+  if (n === null) { console.error('[dbSocioTieneAlgunPlan] no se ha podido contar'); return null; }
+  return n > 0;
 }
 
 export async function dbInsertSuscripcion(sus: Suscripcion): Promise<ResultadoEscritura> {
@@ -5288,6 +5281,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('recuperacionAutoSemanal' in changes) db.recuperacion_auto_semanal = changes.recuperacionAutoSemanal;
   if ('recuperacionSoloEnLaSemana' in changes) db.recuperacion_solo_en_la_semana = changes.recuperacionSoloEnLaSemana;
   if ('instructorasCreanClases' in changes) db.instructoras_crean_clases = changes.instructorasCreanClases;
+  if ('recepcionDaCortesias' in changes) db.recepcion_da_cortesias = changes.recepcionDaCortesias === true;
   if ('visibleEnNetwork' in changes) db.visible_en_network = changes.visibleEnNetwork;
   if ('visibleEnApp' in changes) db.visible_en_app = changes.visibleEnApp;
   if ('onboardingDescartadoEn' in changes) db.onboarding_descartado_en = changes.onboardingDescartadoEn;
@@ -5745,6 +5739,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     recuperacionAutoSemanal: r.recuperacion_auto_semanal ?? false,
     recuperacionSoloEnLaSemana: r.recuperacion_solo_en_la_semana ?? false,
     instructorasCreanClases: r.instructoras_crean_clases ?? true,
+    recepcionDaCortesias: r.recepcion_da_cortesias === true,
     stripeTerminalReaderId: r.stripe_terminal_reader_id ?? null,
     stripeTerminalLocationId: r.stripe_terminal_location_id ?? null,
     onboardingDescartadoEn: r.onboarding_descartado_en ?? null,

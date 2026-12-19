@@ -234,7 +234,8 @@ test('nueve herramientas con pantalla propia, cada una de UNA sección y con sus
 });
 
 test('«Mi equipo»: crear clases se guarda al tocarlo y la app es una acción; lo demás lleva a su pantalla', () => {
-  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'app-de-tus-instructoras']);
+  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'ajuste-recepcion-da-cortesias', 'app-de-tus-instructoras']);
+  assert.equal(tarjetaPorId('ajuste-recepcion-da-cortesias').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('ajuste-instructoras-crean-clases').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('app-de-tus-instructoras').guardado, 'accion');
   // Con Tentare Core retirado la instructora no edita clases en ningún sitio: la frase no puede prometerlo.

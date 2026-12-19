@@ -11,10 +11,12 @@ test('el motivo es obligatorio y se normaliza', () => {
 });
 
 // `assignPlan` vive en un contexto de React: lo que no puede cambiar sin decidirlo se fija en el código.
-test('assignPlan de cortesía: valida el motivo, no crea recibo de cuota, no cobra matrícula ni gasta su promoción', () => {
+test('assignPlan de cortesía: la crea el servidor, no crea recibo de cuota, no cobra matrícula ni gasta su promoción', () => {
   const fuente = readFileSync(new URL('../studio-context.tsx', import.meta.url), 'utf8');
   assert.match(fuente, /validarMotivoCortesia\(opciones\.sinCobro\.motivo\)/);
   assert.match(fuente, /const importeCuota = cortesia \? 0 : cicloAlta\?\.importe \?\? 0;/);
-  assert.match(fuente, /const primeraVez = !cortesia && \(plan\?\.matricula \?\? 0\) > 0/);
+  assert.match(fuente, /const primeraVez = !cortesia && !opciones\.sinMatricula && \(plan\?\.matricula \?\? 0\) > 0/);
+  // La suscripción de cortesía no se inserta desde el navegador: permiso, motivo y auditoría van en el servidor.
+  assert.match(fuente, /if \(nueva && cortesia\) \{\s*const r = await asignarCortesiaServidor\(/);
   assert.match(fuente, /sin cobrarlo \(cortesía: \$\{motivoCortesia\}\)/);
 });

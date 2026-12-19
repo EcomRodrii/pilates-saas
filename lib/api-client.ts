@@ -945,6 +945,39 @@ export async function cambiarCuotaAlRenovar(params: {
   }
 }
 
+// Cortesía (plan sin cobro) y exención de matrícula: quién puede, el motivo y la
+// auditoría los decide el servidor (lib/billing/cortesia-servidor.ts). NUNCA lanzan.
+export type ResultadoCortesia =
+  | { ok: true; yaHecho: boolean }
+  | { ok: false; error: string; codigo?: string };
+
+async function postCortesia(ruta: string, params: Record<string, unknown>, perdida: string): Promise<ResultadoCortesia> {
+  try {
+    const res = await fetch(ruta, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return { ok: true, yaHecho: Boolean(data.yaHecho) };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: perdida };
+  }
+}
+
+/** Crea la suscripción de cortesía con el id que da la pantalla (repetir con el mismo id no duplica). */
+export function asignarCortesiaServidor(params: { socioId: string; planId: string; suscripcionId: string; motivo: string }) {
+  return postCortesia('/api/suscripciones/cortesia', params, 'No hemos podido confirmar la cortesía. Mira la ficha antes de repetirla: puede haberse guardado.');
+}
+
+/** Deja constancia de que se perdona la matrícula del primer plan de pago (antes de asignarlo). */
+export function eximirMatriculaServidor(params: { socioId: string; planId: string; motivo: string }) {
+  return postCortesia('/api/suscripciones/eximir-matricula', params, 'No hemos podido confirmar la exención de la matrícula. Inténtalo otra vez.');
+}
+
 /** `errorCode` de un cobro/devolución cuya respuesta no llegó: el servidor puede haberlo hecho. La pantalla relee el estado. */
 export const CODIGO_RESPUESTA_PERDIDA = 'RESPUESTA_PERDIDA';
 
