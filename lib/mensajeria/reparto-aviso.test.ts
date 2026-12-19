@@ -15,7 +15,7 @@ import { leerHasta } from './avisos-leidos.ts';
 const RECEPCION: FichaEquipo = { id: 'ins-rec', auth_user_id: 'recepcion', rol: 'RECEPCION', activo: true };
 const PROFE: FichaEquipo = { id: 'ins-profe', auth_user_id: 'profe', rol: 'INSTRUCTOR', activo: true };
 
-test('mostrador: escribe el cliente → la dueña como PROPIETARIO aunque sea socia del estudio, y recepción con su rol', () => {
+test('mostrador: escribe el cliente → la dueña como PROPIETARIO aunque sea cliente del estudio, y recepción con su rol', () => {
   const r = repartirAvisoMensaje({
     tipo: 'ALUMNA_MOSTRADOR', remitente: 'ana',
     socia: { socioId: 'soc-ana', cuenta: 'ana' },
@@ -27,7 +27,7 @@ test('mostrador: escribe el cliente → la dueña como PROPIETARIO aunque sea so
   ]);
 });
 
-test('mostrador: contesta recepción → el cliente como SOCIA (con su ficha) y el resto del equipo, sin quien escribe', () => {
+test('mostrador: contesta recepción → el cliente como CLIENTE (con su ficha) y el resto del equipo, sin quien escribe', () => {
   const r = repartirAvisoMensaje({
     tipo: 'ALUMNA_MOSTRADOR', remitente: 'recepcion',
     socia: { socioId: 'soc-ana', cuenta: 'ana' },
@@ -39,7 +39,7 @@ test('mostrador: contesta recepción → el cliente como SOCIA (con su ficha) y 
   ]);
 });
 
-test('mostrador: una ficha de instructora o una de baja no es mostrador', () => {
+test('mostrador: una ficha de instructor o una de baja no es mostrador', () => {
   const r = repartirAvisoMensaje({
     tipo: 'ALUMNA_MOSTRADOR', remitente: 'ana',
     socia: { socioId: 'soc-ana', cuenta: 'ana' },
@@ -49,7 +49,7 @@ test('mostrador: una ficha de instructora o una de baja no es mostrador', () => 
   assert.deepEqual(r, []);
 });
 
-test('hilo con la instructora: la instructora que además es cliente del estudio recibe como INSTRUCTOR, no como SOCIA', () => {
+test('hilo con el instructor: el instructor que además es cliente del estudio recibe como INSTRUCTOR, no como CLIENTE', () => {
   const r = repartirAvisoMensaje({
     tipo: 'ALUMNA_INSTRUCTORA', remitente: 'ana',
     socia: { socioId: 'soc-ana', cuenta: 'ana' },
@@ -58,7 +58,7 @@ test('hilo con la instructora: la instructora que además es cliente del estudio
   assert.deepEqual(r, [{ role: 'INSTRUCTOR', userId: 'profe', instructorId: 'ins-profe' }]);
 });
 
-test('hilo con la instructora: dada de baja en este estudio no se entera; el cliente sí', () => {
+test('hilo con el instructor: dada de baja en este estudio no se entera; el cliente sí', () => {
   const r = repartirAvisoMensaje({
     tipo: 'ALUMNA_INSTRUCTORA', remitente: 'profe',
     socia: { socioId: 'soc-ana', cuenta: 'ana' },

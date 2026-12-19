@@ -43,7 +43,7 @@ export const ESQUEMAS: Record<string, Esquema> = {
     nif: str('Solo con el permiso clientas:datos_fiscales.'), direccion: str('Solo con el permiso clientas:datos_fiscales.'),
   }),
   Recibo: obj({
-    id: strReq(), clientaId: str('null en ventas de mostrador sin clienta.'), suscripcionId: str(), concepto: str(), moneda,
+    id: strReq(), clientaId: str('null en ventas de mostrador sin cliente.'), suscripcionId: str(), concepto: str(), moneda,
     importe: cent('Importe del recibo, IVA incluido.'), importeDevuelto: cent('Acumulado reembolsado.'),
     importeIngresado: cent('Lo que de verdad entró: importe − devuelto si está cobrado; 0 si no.'),
     estado: str('PENDIENTE, EN_CURSO, COBRADO, FALLIDO, DEVUELTO o ANULADO.'),
@@ -91,7 +91,7 @@ export const ESQUEMAS: Record<string, Esquema> = {
     matricula: cent('Matrícula.'), activa: bool(),
   }),
   Reserva: obj({
-    id: strReq(), sesionId: str(), socioId: str('La clienta (nombre original de la v1). null en reservas de ClassPass/USC.'),
+    id: strReq(), sesionId: str(), socioId: str('El cliente (nombre original de la v1). null en reservas de ClassPass/USC.'),
     clientaId: str('Igual que `socioId`, con el nombre del resto de la API.'),
     estado: str('CONFIRMADA, LISTA_ESPERA, PENDIENTE_APROBACION, CANCELADA, ASISTIDA o NO_ASISTIO.'),
     spotId: str('Máquina o sitio, si la clase los numera.'), creadoEn: instante('Cuándo se reservó.'),
@@ -102,11 +102,11 @@ export const ESQUEMAS: Record<string, Esquema> = {
   }),
   Evento: obj({
     id: strReq('Único: úsalo para no procesar dos veces el mismo evento.'),
-    tipo: { type: 'string', enum: [...TIPOS_EVENTO], description: '`<recurso>.<creado|actualizado|eliminado>` (en femenino para factura, devolución, venta y clienta).' },
+    tipo: { type: 'string', enum: [...TIPOS_EVENTO], description: '`<recurso>.<creado|actualizado|eliminado>` (en femenino para factura, devolución, venta y cliente).' },
     creadoEn: strReq('Cuándo ocurrió.'), estudioId: strReq(),
-    recurso: { type: 'string', enum: Object.keys(SCOPE_DE_RECURSO) }, recursoId: strReq('Id del recibo, factura, devolución, venta o clienta.'),
+    recurso: { type: 'string', enum: Object.keys(SCOPE_DE_RECURSO) }, recursoId: strReq('Id del recibo, factura, devolución, venta o cliente.'),
     version: { type: 'string', enum: ['v1'] },
-    datos: { type: ['object', 'null'], description: 'El recurso con la misma forma que su endpoint (Recibo, Factura, Devolucion, Venta, Clienta sin datos fiscales, Reserva o Suscripcion), tal y como estaba segundos después del cambio. null si ya no existe.' },
+    datos: { type: ['object', 'null'], description: 'El recurso con la misma forma que su endpoint (Recibo, Factura, Devolucion, Venta, Cliente sin datos fiscales, Reserva o Suscripcion), tal y como estaba segundos después del cambio. null si ya no existe.' },
   }),
 };
 
@@ -180,12 +180,12 @@ export const RUTAS: Record<string, unknown> = {
     },
   },
   '/clientas': {
-    ...lista('Clientas', 'clientas:leer', 'Clienta', [], 'Con clientas:datos_fiscales incluye NIF y dirección.'),
-    post: { summary: 'Crear una clienta', security: [{ bearer: [] }], 'x-scope': 'clientas:escribir', parameters: [IDEMPOTENCIA], responses: { 201: { description: 'Creada' }, ...ERRORES_IDEMPOTENCIA, 409: { description: 'Ya existe una clienta con ese email, u otra petición con la misma Idempotency-Key sigue en marcha' }, ...ERRORES } },
+    ...lista('Clientes', 'clientas:leer', 'Cliente', [], 'Con clientas:datos_fiscales incluye NIF y dirección.'),
+    post: { summary: 'Crear un cliente', security: [{ bearer: [] }], 'x-scope': 'clientas:escribir', parameters: [IDEMPOTENCIA], responses: { 201: { description: 'Creada' }, ...ERRORES_IDEMPOTENCIA, 409: { description: 'Ya existe un cliente con ese email, u otra petición con la misma Idempotency-Key sigue en marcha' }, ...ERRORES } },
   },
   '/recibos': lista('Recibos (cobros)', 'pagos:leer', 'Recibo', [
     q('fecha', '`cobro` lista por fecha de cobro (solo lo cobrado); `vencimiento` (por defecto) lista todo.', { type: 'string', enum: ['vencimiento', 'cobro'] }),
-    q('estado', 'Filtra por estado.'), q('clientaId', 'Filtra por clienta.'),
+    q('estado', 'Filtra por estado.'), q('clientaId', 'Filtra por cliente.'),
   ], 'Para contabilizar ingresos usa `importeIngresado` con `fecha=cobro`.'),
   '/recibos/{id}': uno('Un recibo', 'pagos:leer', 'Recibo'),
   '/facturas': lista('Facturas emitidas', 'facturas:leer', 'Factura', [q('tipo', 'F1, F2, R1…R5.')]),
@@ -193,11 +193,11 @@ export const RUTAS: Record<string, unknown> = {
   '/ventas': lista('Ventas de la caja', 'pagos:leer', 'Venta', [q('estado', 'PENDIENTE_PAGO, PAGADA o ANULADA.')],
     'Cada venta pagada tiene su recibo en /recibos: no sumes las dos cosas.'),
   '/devoluciones': lista('Reembolsos y contracargos', 'pagos:leer', 'Devolucion'),
-  '/suscripciones': lista('Cuotas y bonos', 'planes:leer', 'Suscripcion', [q('estado', 'ACTIVA, PAUSADA, CANCELADA o EXPIRADA.'), q('clientaId', 'Filtra por clienta.')]),
+  '/suscripciones': lista('Cuotas y bonos', 'planes:leer', 'Suscripcion', [q('estado', 'ACTIVA, PAUSADA, CANCELADA o EXPIRADA.'), q('clientaId', 'Filtra por cliente.')]),
   '/tarifas': { get: { summary: 'Catálogo de planes y bonos', security: [{ bearer: [] }], 'x-scope': 'planes:leer', parameters: [q('activas', 'true: solo las que se venden.')], responses: { 200: { description: 'Todas (sin paginar)', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Tarifa' } } } } }, ...ERRORES } } },
   '/planes': { get: { summary: 'Obsoleto: usa /suscripciones', deprecated: true, security: [{ bearer: [] }], 'x-scope': 'planes:leer', responses: { 200: { description: 'Suscripciones (forma antigua)' }, ...ERRORES } } },
   '/reservas': {
-    get: { summary: 'Reservas', security: [{ bearer: [] }], 'x-scope': 'reservas:leer', parameters: [q('estado', 'CONFIRMADA por defecto.'), q('socioId', 'Filtra por clienta.'), { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } }], responses: { 200: { description: 'Las más recientes primero (sin paginar: es la forma con la que nació para Zapier). Solo reservas de clientas de Tentare.', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Reserva' } } } } }, ...ERRORES } },
+    get: { summary: 'Reservas', security: [{ bearer: [] }], 'x-scope': 'reservas:leer', parameters: [q('estado', 'CONFIRMADA por defecto.'), q('socioId', 'Filtra por cliente.'), { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 25 } }], responses: { 200: { description: 'Las más recientes primero (sin paginar: es la forma con la que nació para Zapier). Solo reservas de clientes de Tentare.', content: { 'application/json': { schema: { type: 'array', items: { $ref: '#/components/schemas/Reserva' } } } } }, ...ERRORES } },
     post: { summary: 'Crear una reserva', security: [{ bearer: [] }], 'x-scope': 'reservas:escribir', parameters: [IDEMPOTENCIA], responses: { 201: { description: 'Creada' }, ...ERRORES_IDEMPOTENCIA, ...ERRORES } },
   },
   '/reservas/cancelar': { post: { summary: 'Cancelar una reserva', security: [{ bearer: [] }], 'x-scope': 'reservas:escribir', parameters: [IDEMPOTENCIA], responses: { 200: { description: 'Cancelada' }, ...ERRORES_IDEMPOTENCIA, ...ERRORES } } },
@@ -208,7 +208,7 @@ export const RUTAS: Record<string, unknown> = {
       summary: 'Registro de eventos (lo que ha cambiado)',
       description: 'Los mismos eventos que mandan los webhooks, de más antiguo a más nuevo (se guardan 30 días). '
         + 'Guarda X-Siguiente-Cursor —viene también cuando ya no hay más— y vuelve a preguntar con él. '
-        + 'Cada tipo exige el permiso de su recurso (recibo, venta y devolución: pagos:leer; factura: facturas:leer; clienta: clientas:leer).',
+        + 'Cada tipo exige el permiso de su recurso (recibo, venta y devolución: pagos:leer; factura: facturas:leer; cliente: clientas:leer).',
       security: [{ bearer: [] }],
       parameters: [
         q('cursor', 'El de la cabecera X-Siguiente-Cursor de la respuesta anterior. Sin él, desde el principio.'),

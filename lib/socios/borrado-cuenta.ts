@@ -24,7 +24,7 @@ export interface VinculoCuenta {
 }
 
 export const VINCULOS_CUENTA: readonly VinculoCuenta[] = [
-  { clave: 'otras_fichas_socia', tabla: 'socios', columna: 'auth_user_id', descripcion: 'otra ficha de socia' },
+  { clave: 'otras_fichas_socia', tabla: 'socios', columna: 'auth_user_id', descripcion: 'otra ficha de cliente' },
   { clave: 'instructora', tabla: 'instructores', columna: 'auth_user_id', descripcion: 'ficha de equipo' },
   { clave: 'duena_estudio', tabla: 'studios', columna: 'owner_auth_user_id', descripcion: 'dueña de un estudio' },
   { clave: 'duena_cadena', tabla: 'cadenas', columna: 'owner_auth_user_id', descripcion: 'dueña de una cadena' },

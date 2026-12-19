@@ -18,7 +18,7 @@ test('solo ASISTIDA: ni confirmadas sin pasar lista, ni no-asistió, ni cancelad
   assert.deepEqual(r, [{ socio_id: 'a', reserva_id: 'r-a', nombre: 'Ana Pérez', email: 'ana@x.es', conCuenta: true, authUserId: 'u-a' }]);
 });
 
-test('una socia borrada no recibe nada aunque asistiera', () => {
+test('un cliente borrado no recibe nada aunque asistiera', () => {
   assert.deepEqual(destinatariasValoracion([{ id: 'r-c', socio_id: 'c', estado: 'ASISTIDA' }], socios), []);
 });
 
@@ -26,7 +26,7 @@ test('sin email se devuelve igualmente (quien envía decide saltarla), sin apell
   assert.deepEqual(destinatariasValoracion([{ id: 'r-b', socio_id: 'b', estado: 'ASISTIDA' }], socios), [{ socio_id: 'b', reserva_id: 'r-b', nombre: 'Bea', email: null, conCuenta: false, authUserId: null }]);
 });
 
-test('una socia con dos reservas en la misma sesión cuenta una vez', () => {
+test('un cliente con dos reservas en la misma sesión cuenta una vez', () => {
   const r = destinatariasValoracion([{ id: 'r-a', socio_id: 'a', estado: 'ASISTIDA' }, { id: 'r-a', socio_id: 'a', estado: 'ASISTIDA' }], socios);
   assert.equal(r.length, 1);
 });
@@ -35,7 +35,7 @@ test('nadie asistió → lista vacía (la clase NO se marca como pedida: se rein
   assert.deepEqual(destinatariasValoracion([{ id: 'r-a', socio_id: 'a', estado: 'CONFIRMADA' }], socios), []);
 });
 
-test('una reserva de ClassPass/USC (sin socia) no recibe la petición de valoración', () => {
+test('una reserva de ClassPass/USC (sin cliente) no recibe la petición de valoración', () => {
   const lista = destinatariasValoracion(
     [{ id: 'r-ext', socio_id: null, estado: 'ASISTIDA' }, { id: 'r-1', socio_id: 's-1', estado: 'ASISTIDA' }],
     [{ id: 's-1', nombre: 'Ana', apellidos: null, email: 'ana@example.com', borrado_en: null, auth_user_id: null }],

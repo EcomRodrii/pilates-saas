@@ -48,7 +48,7 @@ test('PUNTUAL con precioPuntual fijado: ingreso = asistentes × precioPuntual, s
   assert.equal(r.margen, 10);
 });
 
-test('BONO: ingreso por asistente = precio/sesiones del plan real de cada socia', () => {
+test('BONO: ingreso por asistente = precio/sesiones del plan real de cada cliente', () => {
   const se = claseUnaHora('s1');
   const p = plan({ id: 'bono10', tipo: 'BONO', precio: 100, sesiones: 10 });
   const reservas = [reserva({ socioId: 'soc1', estado: 'CONFIRMADA', sesionId: 's1' })];
@@ -74,7 +74,7 @@ test('MENSUAL: ingreso por asistente según su frecuencia real, no el promedio d
   assert.equal(r.ingresoImputado, 20);
 });
 
-test('Sin frecuencia fiable (historial insuficiente): la socia MENSUAL no aporta ingreso, no se inventa uno', () => {
+test('Sin frecuencia fiable (historial insuficiente): el cliente MENSUAL no aporta ingreso, no se inventa uno', () => {
   const se = claseUnaHora('s1');
   const p = plan({ id: 'men1', tipo: 'MENSUAL', precio: 86.6 });
   const reservas = [reserva({ socioId: 'soc1', estado: 'CONFIRMADA', sesionId: 's1' })];
@@ -85,7 +85,7 @@ test('Sin frecuencia fiable (historial insuficiente): la socia MENSUAL no aporta
   assert.equal(r.ingresoImputado, 0);
 });
 
-test('Tarifa de instructora sin fijar: coste y margen quedan en null, nunca en 0€', () => {
+test('Tarifa de instructor sin fijar: coste y margen quedan en null, nunca en 0€', () => {
   const se = claseUnaHora('s1', { precioPuntual: 20 });
   const reservas = [reserva({ socioId: 'soc1', estado: 'CONFIRMADA', sesionId: 's1' })];
   const snap = snapshot({ sesiones: [se], reservas }); // sin instructorTarifas
@@ -112,7 +112,7 @@ test('Solo cuentan CONFIRMADA/ASISTIDA — lista de espera, pendiente y cancelad
   assert.equal(r.ingresoImputado, 20);
 });
 
-test('Socia con dos suscripciones ACTIVAS (MENSUAL general + BONO de este tipo de clase): usa la que cubre la clase, no la primera del array', () => {
+test('Cliente con dos suscripciones ACTIVAS (MENSUAL general + BONO de este tipo de clase): usa la que cubre la clase, no la primera del array', () => {
   const se = claseUnaHora('s1', { tipoClaseId: 'reformer' });
   const mensualGeneral = plan({ id: 'mensual-general', tipo: 'MENSUAL', precio: 999 }); // sin tiposClaseIds = cubre todas
   const bonoReformer = plan({ id: 'bono-reformer', tipo: 'BONO', precio: 100, sesiones: 10, tiposClaseIds: ['reformer'] });

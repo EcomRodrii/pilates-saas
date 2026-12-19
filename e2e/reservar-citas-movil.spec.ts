@@ -68,7 +68,7 @@ async function montar(page: Page) {
   await page.route('**/api/public/session', r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ socioId: SOCIO_ID, nombre: 'Marta E2E', email: 'socia-citas@test.com' }) }));
 }
 
-test('en móvil: elegir servicio, instructora y hueco reserva la cita de verdad', async ({ page }) => {
+test('en móvil: elegir servicio, instructor y hueco reserva la cita de verdad', async ({ page }) => {
   const peticiones: Record<string, unknown>[] = [];
   await montar(page);
   await page.route('**/api/public/citas**', async route => {

@@ -201,7 +201,7 @@ export const SECCIONES = [
       { id: 'pedir-valoraciones-app', titulo: 'Pedir valoración en la app', frase: 'La app y su aviso del móvil piden valorar. Con el correo apagado también, no se pide nunca.', guardado: 'al-pulsar', palabras: ['valoración en la app', 'desactivar valoración', 'encuesta de clase', 'estrellas'] },
       { id: 'resenas-y-premio', titulo: 'Reseñas y premio', frase: 'El enlace de tu página de reseñas y, si quieres, un descuento para quien valora una clase.', guardado: 'barra', palabras: ['reseñas', 'reseña', 'opiniones', 'google', 'valoración', 'valorar', 'premio', 'descuento', 'enlace de reseñas'] },
       { id: 'integracion-resend', titulo: 'Nombre y respuesta de tus correos', frase: 'El nombre que ven tus clientes como remitente y la dirección donde llegan sus respuestas.', guardado: 'catalogo', palabras: ['remitente', 'emails'] },
-      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de profesional, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructora'] },
+      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de profesional, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructor'] },
     ],
   },
   {
@@ -292,7 +292,7 @@ export const SECCIONES = [
       // «siempre pueden editar las suyas» dejó de ser verdad al retirarse Tentare
       // Core (14-sep): la instructora solo trabaja en la app, y allí no edita clases.
       { id: 'ajuste-instructoras-crean-clases', titulo: 'Los profesionales crean sus clases', frase: 'Si pueden crear clases suyas desde su app o solo dan las que tú les asignas.', guardado: 'al-pulsar', palabras: ['profesoras', 'nueva clase'] },
-      { id: 'app-de-tus-instructoras', titulo: 'La app de tu equipo', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructoras', 'profesoras', 'enlace'] },
+      { id: 'app-de-tus-instructoras', titulo: 'La app de tu equipo', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructores', 'profesoras', 'enlace'] },
     ],
   },
   {

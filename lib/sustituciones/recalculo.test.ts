@@ -47,7 +47,7 @@ test('si todas rechazaron, queda vacío (no se reciclan)', () => {
 
 // ── En qué estado queda ─────────────────────────────────────────────────────
 
-test('agotada + opciones nuevas → vuelve a manos de la propietaria', () => {
+test('agotada + opciones nuevas → vuelve a manos del propietario', () => {
   assert.equal(estadoTrasRecalcular('agotada', 2), 'pendiente_aprobacion');
 });
 

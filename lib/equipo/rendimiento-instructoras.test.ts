@@ -29,7 +29,7 @@ test('datosInsuficientes: menos de 5 clientes atribuidos → sin métricas', () 
   assert.equal(r[0].retencionPct, null);
 });
 
-test('datosInsuficientes: instructora nueva (<60 días en el equipo) aunque tenga clientes → sin métricas', () => {
+test('datosInsuficientes: instructor nuevo (<60 días en el equipo) aunque tenga clientes → sin métricas', () => {
   const sesiones = Array.from({ length: 5 }, (_, i) => sesion('i1', i));
   const asistencias = sesiones.flatMap((se, i) => [
     asistencia(`s${i}`, se.id, i), asistencia(`s${i}`, se.id, i),
@@ -63,7 +63,7 @@ test('retención: cliente atribuido con primera clase hace ≥60 días y asisten
   assert.equal(r[0].retencionPct, 100);
 });
 
-test('retención: una prueba puntual con OTRA instructora no adelanta artificialmente la antigüedad con la atribuida', () => {
+test('retención: una prueba puntual con OTRO instructor no adelanta artificialmente la antigüedad con la atribuida', () => {
   // 'mixta' asiste una vez con i2 (sustituta) hace 85 días, luego se decanta
   // por i1 y asiste 5 veces entre los días 20 y 12 (atribuida a i1: 5/6 ≈
   // 83% ≥ 80%). Su primera clase REAL con i1 fue hace solo 20 días — no
@@ -118,7 +118,7 @@ test('retención: cliente que no vuelve en 30 días no cuenta como retenida', ()
   assert.equal(r[0].retencionPct, 60); // 3 de 5 retenidas
 });
 
-test('conversión: primera clase con esta instructora y vuelve ≥2 veces en 30 días → convertida', () => {
+test('conversión: primera clase con este instructor y vuelve ≥2 veces en 30 días → convertida', () => {
   const sesiones = [sesion('i1', 20), sesion('i1', 15), sesion('i1', 5)];
   // 5 alumnas de relleno para pasar el umbral de "datos suficientes".
   const relleno = Array.from({ length: 5 }, (_, i) => socio(`r${i}`, 200));
@@ -144,7 +144,7 @@ test('conversión: primera clase con esta instructora y vuelve ≥2 veces en 30 
   assert.equal(r[0].conversionPct, 50); // n1 convertida, n2 no
 });
 
-test('red social: cliente referido por otro cliente de la MISMA instructora cuenta; referida de fuera no', () => {
+test('red social: cliente referido por otro cliente del MISMO instructor cuenta; referida de fuera no', () => {
   const sesiones = [sesion('i1', 70)];
   const alumnas = Array.from({ length: 5 }, (_, i) => `a${i}`);
   const asistencias = alumnas.flatMap(id => [asistencia(id, sesiones[0].id, 70), asistencia(id, sesiones[0].id, 70)]);
@@ -161,7 +161,7 @@ test('red social: cliente referido por otro cliente de la MISMA instructora cuen
   assert.equal(r[0].redSocialPct, 20); // 1 de 5 (a1)
 });
 
-test('atribución: socia que reparte sus asistencias entre dos instructoras (<80% con ninguna) no se atribuye a nadie', () => {
+test('atribución: cliente que reparte sus asistencias entre dos instructores (<80% con ninguna) no se atribuye a nadie', () => {
   const otraInstructora = { id: 'i2', nombre: 'Elena' };
   const sesiones = [sesion('i1', 20), sesion('i2', 15)];
   const relleno1 = Array.from({ length: 5 }, (_, i) => socio(`r1-${i}`, 200));

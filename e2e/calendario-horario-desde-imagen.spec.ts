@@ -198,7 +198,7 @@ test('editar la tabla: una fila que no vale no se crea, quitar y añadir, «Est�
 
   // «Está bien» quita la marca de revisar (y editar, no).
   await expect(page.getByRole('button', { name: 'Revisar la fila 2: está bien' })).toBeVisible();
-  await page.getByLabel('Instructora de la fila 2').fill('Marta Ruiz');
+  await page.getByLabel('Instructor de la fila 2').fill('Marta Ruiz');
   await expect(page.getByRole('button', { name: 'Revisar la fila 2: está bien' })).toBeVisible();
   await page.getByRole('button', { name: 'Revisar la fila 2: está bien' }).click();
   await expect(page.getByRole('button', { name: 'Revisar la fila 2: está bien' })).toHaveCount(0);

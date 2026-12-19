@@ -255,7 +255,7 @@ test('con una sola valoración no hay nada que comparar', () => {
   assert.deepEqual(queHaCambiado(h), []);
 });
 
-test('el cambio que le importa a la instructora sale nombrado', () => {
+test('el cambio que le importa al instructor sale nombrado', () => {
   const h = repartirHistorial([
     fila('a', 'COMPLETADA', '2026-01-10T10:00:00Z', { tieneMolestias: true, zonas: ['lumbar'], nivel: 'principiante' }),
     fila('b', 'COMPLETADA', '2026-04-10T10:00:00Z', { tieneMolestias: false, zonas: [], nivel: 'intermedio' }),

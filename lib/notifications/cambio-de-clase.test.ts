@@ -11,7 +11,7 @@ test('solo cambia quién la da: aviso de sustituta, no «tu clase ha cambiado»'
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioHora: false, cambioSala: false }), 'sustituta');
 });
 
-test('si se mueve la hora o la sala es una clase modificada (aunque cambie también la instructora)', () => {
+test('si se mueve la hora o la sala es una clase modificada (aunque cambie también el instructor)', () => {
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioHora: true }), 'modificada');
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: true, cambioSala: true }), 'modificada');
   assert.equal(avisoDeCambioDeClase({ cambiaInstructora: false, cambioHora: true }), 'modificada');

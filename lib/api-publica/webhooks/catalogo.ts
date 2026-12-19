@@ -73,7 +73,7 @@ export const NOMBRE_RECURSO: Record<RecursoEvento, string> = {
   factura: 'Facturas',
   devolucion: 'Devoluciones',
   venta: 'Ventas de la caja',
-  clienta: 'Alumnas',
+  clienta: 'Clientes',
   reserva: 'Reservas',
   suscripcion: 'Cuotas y bonos',
 };

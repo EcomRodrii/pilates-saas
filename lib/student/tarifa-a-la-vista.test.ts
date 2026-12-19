@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tarifaALaVista } from './tienda.ts';
 
-test('una tarifa archivada o desactivada no se le enseña a la alumna', () => {
+test('una tarifa archivada o desactivada no se le enseña al cliente', () => {
   assert.equal(tarifaALaVista({ activo: true, precio: 95 }), true);
   assert.equal(tarifaALaVista({ activo: false, precio: 64 }), false);
   assert.equal(tarifaALaVista({ activo: true, esPrueba: true, precio: 10 }), false);

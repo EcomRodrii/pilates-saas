@@ -48,7 +48,7 @@ test('estudio que NO exige evidencia: nada cambia, ni siquiera con mandatos sin 
   assert.equal(remesa([sinEvidencia]).nAdeudos, 1);
 });
 
-test('un recibo cuya socia no tiene mandato vigente queda fuera de la remesa y se cuenta', () => {
+test('un recibo cuya cliente no tiene mandato vigente queda fuera de la remesa y se cuenta', () => {
   const r = construirRemesa({
     acreedor, recibosPendientes: [{ id: 'r9', socioId: 's-zoe', importe: 30, concepto: 'x' }], mandatosVigentes: [],
     nombreSocio: id => id, msgId: 'MSG-FICTICIO-2', creDtTm: '2026-12-18T10:00:00', fechaCobro: '2026-12-28',

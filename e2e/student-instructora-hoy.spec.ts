@@ -35,7 +35,7 @@ const HILO_SIN_LEER = {
 async function montar(page: Page, opciones: { puedeCrearClases?: boolean; hilos?: unknown[]; mensajesFalla?: boolean } = {}) {
   const contador = { hilos: 0 };
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) =>
     json(route, { clases: [], bajas: [], puedeCrearClases: opciones.puedeCrearClases ?? false }));
@@ -52,7 +52,7 @@ async function montar(page: Page, opciones: { puedeCrearClases?: boolean; hilos?
   return contador;
 }
 
-test.describe('«Hoy» de la instructora con pocas clases', () => {
+test.describe('«Hoy» del instructor con pocas clases', () => {
   test('enseña sus accesos, cuántos mensajes tiene sin leer y su nota', async ({ page }) => {
     const contador = await montar(page, { hilos: [HILO_SIN_LEER] });
     await page.goto(`/portal/${SLUG}/equipo`);

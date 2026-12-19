@@ -348,7 +348,7 @@ test('2d · Tienda: pagar con Bizum (Checkout de Stripe con tarjeta y Bizum)', {
   assert.deepEqual(parametrosDe(p).payment_method_types, ['card', 'bizum']);
 });
 
-test('2e · Tienda: una socia sin Customer en el estudio (se crea, con su clave)', { skip: omitir }, async () => {
+test('2e · Tienda: un cliente sin Customer en el estudio (se crea, con su clave)', { skip: omitir }, async () => {
   const db = baseEstudio({ planes_tarifa: PLANES }, { stripe_customer_id: null });
   preparar(db);
   const { POST } = await import('../../app/api/public/checkout-embebido/route.ts');

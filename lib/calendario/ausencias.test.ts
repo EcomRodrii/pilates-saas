@@ -21,7 +21,7 @@ test('un bloqueo sin horas pisa el día entero; con horas, solo lo que se solapa
   assert.equal(bloqueoPisaSesion({ horaInicio: '18:00', horaFin: '19:15' }, ini, fin), false);
 });
 
-test('las vacaciones dejan la clase sin su instructora, con su tipo y sus fechas', () => {
+test('las vacaciones dejan la clase sin su instructor, con su tipo y sus fechas', () => {
   const bloqueos: BloqueoAgenda[] = [{ instructorId: 'ins-lucia', fecha: '2026-10-06', horaInicio: null, horaFin: null, ausenciaId: 'aus-1' }];
   assert.deepEqual(ausenciaDeSesion(CLASE, bloqueos, VACACIONES), { tipo: 'VACACIONES', desde: '2026-10-02', hasta: '2026-10-09' });
 });
@@ -31,7 +31,7 @@ test('un bloqueo suelto (sin ausencia detrás) cuenta como «no está disponible
   assert.deepEqual(ausenciaDeSesion(CLASE, bloqueos, new Map()), { tipo: 'OTRO', desde: '2026-10-06', hasta: '2026-10-06' });
 });
 
-test('el bloqueo de OTRA instructora o de otro día no toca la clase', () => {
+test('el bloqueo de OTRO instructor o de otro día no toca la clase', () => {
   const bloqueos: BloqueoAgenda[] = [
     { instructorId: 'ins-marta', fecha: '2026-10-06', horaInicio: null, horaFin: null, ausenciaId: 'aus-1' },
     { instructorId: 'ins-lucia', fecha: '2026-10-07', horaInicio: null, horaFin: null, ausenciaId: 'aus-1' },

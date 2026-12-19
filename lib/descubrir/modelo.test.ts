@@ -62,7 +62,7 @@ test('al buscador solo se sale con dirección, equipo y clases', () => {
   assert.deepEqual(faltaParaSalir({ direccion: 'Calle Mayor 1', conEquipo: true, conClases: true }), []);
   assert.deepEqual(faltaParaSalir({ direccion: '   ', conEquipo: true, conClases: true }), ['la dirección']);
   assert.equal(fraseFalta(faltaParaSalir({ direccion: null, conEquipo: false, conClases: false })),
-    'Te falta la dirección, una instructora y clases programadas.');
+    'Te falta la dirección, un instructor y clases programadas.');
 });
 
 test('busca palabra a palabra, en cualquier orden, juntando nombre, ciudad y clases', () => {

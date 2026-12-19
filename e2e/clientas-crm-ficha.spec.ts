@@ -154,7 +154,7 @@ test.describe('Ficha · notas del equipo', () => {
     await expect(tarjeta.getByText(/Ana · recepción/)).toBeVisible();
 
     await tarjeta.getByRole('textbox', { name: 'Nueva nota sobre ella' }).fill('No le gusta que la corrijan delante de otras.');
-    await tarjeta.getByRole('radio', { name: 'Solo propietarias' }).click();
+    await tarjeta.getByRole('radio', { name: 'Solo propietarios' }).click();
     await tarjeta.getByRole('button', { name: 'Guardar' }).click();
 
     await expect.poll(() => db.altas.length).toBe(1);
@@ -342,7 +342,7 @@ test.describe('Ficha · quitar la verificación en dos pasos', () => {
   test('sin permiso para quitarla (recepción): se ve el motivo y no hay botón', async ({ page }) => {
     await montar(page);
     await page.route((u) => u.pathname === '/api/socios/soc-1/doble-factor', (r) =>
-      json(r, { activa: true, sePuedeQuitar: false, motivo: 'Solo la propietaria o la gerencia del estudio pueden quitársela. Pídeselo a ellas.' }));
+      json(r, { activa: true, sePuedeQuitar: false, motivo: 'Solo el propietario o la gerencia del estudio pueden quitársela. Pídeselo a ellas.' }));
     await abrirFicha(page);
     await (await menu(page)).getByRole('menuitem', { name: 'Verificación en dos pasos' }).click();
     const dialogo = page.getByTestId('dialogo-doble-factor');

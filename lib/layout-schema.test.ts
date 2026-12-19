@@ -190,7 +190,7 @@ test('layoutConfigSchema: acepta los 3 tipos de bloque nuevos (galería/vídeo/t
         draft: [
           { id: 'g', kind: 'galeria', config: { imagenes: [{ url: 'https://x.com/i.png', alt: 'x' }] } },
           { id: 'v', kind: 'video', config: { titulo: 'T', url: 'https://youtube.com/watch?v=abc' } },
-          { id: 't', kind: 'testimonios', config: { titulo: 'T', testimonios: [{ cita: 'x', autor: 'Ana', rol: 'Socia' }] } },
+          { id: 't', kind: 'testimonios', config: { titulo: 'T', testimonios: [{ cita: 'x', autor: 'Ana', rol: 'Cliente' }] } },
         ],
         publicado: [],
       },

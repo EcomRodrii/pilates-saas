@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   } | null;
 
   if (!body?.studioId || !body?.socioId) {
-    return NextResponse.json({ error: 'Falta el estudio o la socia' }, { status: 400 });
+    return NextResponse.json({ error: 'Falta el estudio o el cliente' }, { status: 400 });
   }
 
   // Auditoría 22-ago: pertenecer al estudio NO basta. Sin esto, conocer un
@@ -78,10 +78,10 @@ export async function POST(req: NextRequest) {
     .eq('id', body.socioId)
     .maybeSingle();
   if (socioErr || !socio) {
-    return NextResponse.json({ error: 'Socia no encontrada' }, { status: 404 });
+    return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
   }
   if (socio.studio_id !== body.studioId) {
-    return NextResponse.json({ error: 'Esa socia no pertenece a este estudio' }, { status: 403 });
+    return NextResponse.json({ error: 'Ese cliente no pertenece a este estudio' }, { status: 403 });
   }
 
   const { data: studio } = await admin

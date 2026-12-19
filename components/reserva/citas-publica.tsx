@@ -304,7 +304,7 @@ export function CitasPublica({
           </div>
 
           {/* Instructora */}
-          <p style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.12em', color: 'var(--portal-muted)', marginTop: 20 }}>INSTRUCTORA</p>
+          <p style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.12em', color: 'var(--portal-muted)', marginTop: 20 }}>INSTRUCTOR</p>
           <div style={{ display: 'flex', gap: 8, overflowX: 'auto', marginTop: 10, paddingBottom: 2 }}>
             {[{ id: CUALQUIERA, nombre: 'Cualquiera' }, ...instructorasDisponibles].map(i => {
               const sel = i.id === instructorSel;
@@ -362,10 +362,10 @@ export function CitasPublica({
             ) : (
               <EstadoNoFeliz
                 tono="vacio" titulo="Sin huecos disponibles"
-                cuerpo="Prueba otro día, o mira si otra instructora tiene hueco."
+                cuerpo="Prueba otro día, o mira si otro instructor tiene hueco."
                 acciones={[
                   { label: 'Ver otro día', onClick: () => setSelectedDay(localDayKey(addDays(new Date(selectedDay), 1))) },
-                  ...(instructorSel !== CUALQUIERA ? [{ label: 'Cualquier instructora', onClick: () => setInstructorSel(CUALQUIERA) }] : []),
+                  ...(instructorSel !== CUALQUIERA ? [{ label: 'Cualquier instructor', onClick: () => setInstructorSel(CUALQUIERA) }] : []),
                 ]}
               />
             )}

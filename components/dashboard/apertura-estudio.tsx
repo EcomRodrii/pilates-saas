@@ -123,7 +123,7 @@ function ListaParaAbrir({ listo, onComprobar, comprobando }: { listo: Comprobaci
                   </span>
                 </span>
                 <span className="mt-0.5 block text-[11.5px] leading-snug text-muted-foreground">
-                  {c.detalle}{c.href ? '' : ' Lo resuelve la propietaria.'}
+                  {c.detalle}{c.href ? '' : ' Lo resuelve el propietario.'}
                 </span>
               </span>
             );

@@ -16,13 +16,13 @@ const pos = (s: string) => {
   return i;
 };
 
-test('límite por IP primero, luego la sesión (con su segundo paso) y la socia de ESE estudio, luego su límite', () => {
+test('límite por IP primero, luego la sesión (con su segundo paso) y el cliente de ESE estudio, luego su límite', () => {
   assert.ok(pos("enforceRateLimit(req, 'opciones-clase'") < pos('usuarioSupabaseConPaso(req)'));
   assert.ok(pos('usuarioSupabaseConPaso(req)') < pos("r.paso === 'doble_factor'"));
   assert.ok(pos("r.paso === 'doble_factor'") < pos('socioAutenticado(r.usuario.userId, studioId)'));
   assert.ok(pos('socioAutenticado(r.usuario.userId, studioId)') < pos('`opciones-clase-socia:${socioId}`'));
   assert.ok(pos('`opciones-clase-socia:${socioId}`') < pos('paginaCerradaParaPeticion(req, studioId)'));
-  assert.doesNotMatch(f, /body\.socioId/, 'la socia sale del token, nunca del cuerpo');
+  assert.doesNotMatch(f, /body\.socioId/, 'el cliente sale del token, nunca del cuerpo');
 });
 
 test('lo que el cobro mira, aquí también: modo de Stripe, suscripción del estudio, preguntas, ventana y plaza', () => {
@@ -48,7 +48,7 @@ test('solo lectura: ni Stripe, ni escrituras', () => {
   assert.doesNotMatch(f, /\.rpc\(/);
 });
 
-test('P07 · GET /api/public/prueba: límite, sesión con su segundo paso, la socia del token, y solo lectura', () => {
+test('P07 · GET /api/public/prueba: límite, sesión con su segundo paso, el cliente del token, y solo lectura', () => {
   const g = sinComentarios(readFileSync(join(raiz, 'app/api/public/prueba/route.ts'), 'utf8'));
   const p = (x: string) => {
     const i = g.indexOf(x);

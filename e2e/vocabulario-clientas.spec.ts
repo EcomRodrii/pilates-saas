@@ -101,7 +101,7 @@ async function textoDe(page: Page, ancla: RegExp): Promise<string> {
 }
 
 test.describe('El panel usa una sola palabra: clientes', () => {
-  test('el dashboard no mezcla alumnos, socias y clientes', async ({ page }) => {
+  test('el dashboard no mezcla alumnos, clientes y clientes', async ({ page }) => {
     await montar(page, '/dashboard');
     const texto = await textoDe(page, /Pagos pendientes/);
 
@@ -113,7 +113,7 @@ test.describe('El panel usa una sola palabra: clientes', () => {
     await expect(page.getByText('Nuevo cliente').first()).toBeVisible();
   });
 
-  test('la libreta habla de clientes, no de socias', async ({ page }) => {
+  test('la libreta habla de clientes, no de clientes', async ({ page }) => {
     await montar(page, '/libreta');
     const texto = await textoDe(page, /Libreta de clientes/);
 

@@ -5,5 +5,5 @@ export const size = OG_IMAGE_SIZE;
 export const contentType = OG_IMAGE_CONTENT_TYPE;
 
 export default async function Image() {
-  return generarOgImage('Tentare frente a la competencia.', 'Sustituciones automáticas de instructoras, facturación electrónica, lista de espera inteligente y dashboards que enseñan números reales.');
+  return generarOgImage('Tentare frente a la competencia.', 'Sustituciones automáticas de instructores, facturación electrónica, lista de espera inteligente y dashboards que enseñan números reales.');
 }

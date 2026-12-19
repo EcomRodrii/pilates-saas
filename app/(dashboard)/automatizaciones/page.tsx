@@ -346,7 +346,7 @@ function pasosDeRegla(rule: AutomationRule): PasoVisible[] {
       ];
     case 'PAGO_MENSUAL_DIA_10':
       return [
-        { accion: 'ENVIAR_PUSH', cuando: 'Desde el día 10 de cada mes, una vez, si sigue pendiente el recibo de una cuota mensual. La alumna puede seguir reservando.' },
+        { accion: 'ENVIAR_PUSH', cuando: 'Desde el día 10 de cada mes, una vez, si sigue pendiente el recibo de una cuota mensual. El cliente puede seguir reservando.' },
       ];
     case 'CLASE_MANANA':
       return [
@@ -718,7 +718,7 @@ function LogItem({
         {onAprobarEnvio && (
           <div className="mt-2 rounded-lg border border-border bg-card px-2.5 py-2">
             <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
-              Esto es lo que recibirá la socia
+              Esto es lo que recibirá el cliente
             </p>
             {log.mensajeCliente ? (
               <p className="text-xs text-foreground whitespace-pre-wrap">{log.mensajeCliente}</p>
@@ -1549,8 +1549,8 @@ export default function AutomatizacionesPage() {
             {confirmarEncender?.trigger === 'AUSENCIA_DIAS' && inactividad30dActiva && (
               <p className="rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-foreground">
                 Ya tienes activa <span className="font-semibold">&quot;Sin actividad 45 días&quot;</span> en
-                Marketing → Automatizaciones. Se solapa con esta secuencia (días 7/14/25): una
-                socia inactiva podría recibir avisos de las dos. Puedes tener ambas si lo prefieres —
+                Marketing → Automatizaciones. Se solapa con esta secuencia (días 7/14/25): un
+                cliente inactivo podría recibir avisos de las dos. Puedes tener ambas si lo prefieres —
                 el sistema evita que coincidan el mismo día.
               </p>
             )}

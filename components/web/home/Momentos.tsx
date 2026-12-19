@@ -31,7 +31,7 @@ const MOMENTOS: readonly Momento[] = [
     texto: 'A las siete de la mañana, desde la app de tu estudio. Sin escribirte.',
     src: `/landing/fotos-aportadas/${FOTOS_APORTADAS.app.base}-864.webp`,
     srcAvif: `/landing/fotos-aportadas/${FOTOS_APORTADAS.app.base}-864.avif`,
-    alt: 'Alumna sonriendo con el móvil en la mano y una esterilla de yoga',
+    alt: 'Cliente sonriendo con el móvil en la mano y una esterilla de yoga',
     ancho: 864,
     alto: 1080,
     posicion: '50% 22%',
@@ -42,7 +42,7 @@ const MOMENTOS: readonly Momento[] = [
     // La aportada y no FOTOS.selfie: esa ya va en la tarjeta «Voy a abrir mi estudio».
     src: `/landing/fotos-aportadas/${FOTOS_APORTADAS.reservas.base}.webp`,
     srcAvif: `/landing/fotos-aportadas/${FOTOS_APORTADAS.reservas.base}.avif`,
-    alt: 'Alumna haciéndose una foto en el espejo de un estudio de Pilates con reformers',
+    alt: 'Cliente haciéndose una foto en el espejo de un estudio de Pilates con reformers',
     ancho: FOTOS_APORTADAS.reservas.ancho,
     alto: FOTOS_APORTADAS.reservas.alto,
     posicion: '50% 35%',

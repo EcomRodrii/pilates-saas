@@ -41,7 +41,7 @@ async function editarNif(page: Page, telefono: string) {
   return dialogo;
 }
 
-test('la propietaria cambia el NIF de un cliente y viaja al servidor, no a la tabla', async ({ page }) => {
+test('el propietario cambia el NIF de un cliente y viaja al servidor, no a la tabla', async ({ page }) => {
   await montar(page);
   const parches = await espiarSocios(page);
   const envios: { metodo: string; nif: unknown }[] = [];
@@ -67,12 +67,12 @@ test('si el servidor rechaza el NIF, la ficha no lo da por guardado ni escribe e
   let intentos = 0;
   await page.route((u) => u.pathname === '/api/socios/soc-1/nif', (r) => {
     intentos++;
-    return r.fulfill({ status: 403, json: { error: 'Solo la propietaria o recepción pueden cambiar el NIF de un cliente.' } });
+    return r.fulfill({ status: 403, json: { error: 'Solo el propietario o recepción pueden cambiar el NIF de un cliente.' } });
   });
 
   const dialogo = await editarNif(page, '600999111');
 
-  await expect(page.getByText('Solo la propietaria o recepción pueden cambiar el NIF de un cliente.')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Solo el propietario o recepción pueden cambiar el NIF de un cliente.')).toBeVisible({ timeout: 30_000 });
   expect(intentos).toBeGreaterThan(0);
   await expect(dialogo).toBeVisible();
   await expect(page.getByText('Cliente actualizada')).toHaveCount(0);

@@ -25,7 +25,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeGestionarClientas(sesion.rol)) {
-    return NextResponse.json({ error: 'No tienes permiso para ver documentos de una socia.' }, { status: 403 });
+    return NextResponse.json({ error: 'No tienes permiso para ver documentos de un cliente.' }, { status: 403 });
   }
 
   const { id } = await params;

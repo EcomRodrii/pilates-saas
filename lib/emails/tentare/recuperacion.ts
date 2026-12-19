@@ -16,19 +16,19 @@ const TEXTOS: Record<TipoBloqueo, { asunto: (e: string) => string; titular: stri
   sin_primera_clase: {
     asunto: e => `${e}: tu primera clase está a un paso`,
     titular: '¿Necesitas ayuda para configurar tus clases?',
-    parrafos: e => [`Ya tienes lo necesario en ${e}: falta programar tu primera clase para que tus clientas puedan reservar.`, 'Si quieres, escríbenos y te la dejamos montada contigo en cinco minutos.'],
+    parrafos: e => [`Ya tienes lo necesario en ${e}: falta programar tu primera clase para que tus clientes puedan reservar.`, 'Si quieres, escríbenos y te la dejamos montada contigo en cinco minutos.'],
     boton: 'Programar mi primera clase',
   },
   sin_tarifas: {
     asunto: e => `${e}: te falta poco para tu primer paquete`,
     titular: 'Tu primer paquete, casi listo',
-    parrafos: e => [`Empezaste a crear un paquete en ${e} y quedó a medias. Con él, tus clientas compran desde su app y tú dejas de cobrar clase a clase.`, 'Si algo no cuadra con tus precios, cuéntanoslo y lo vemos juntas.'],
+    parrafos: e => [`Empezaste a crear un paquete en ${e} y quedó a medias. Con él, tus clientes compran desde su app y tú dejas de cobrar clase a clase.`, 'Si algo no cuadra con tus precios, cuéntanoslo y lo vemos juntas.'],
     boton: 'Terminar mi paquete',
   },
   app_sin_publicar: {
-    asunto: e => `${e}: que tus clientas descarguen tu app`,
+    asunto: e => `${e}: que tus clientes descarguen tu app`,
     titular: 'Tu app está lista para salir',
-    parrafos: e => [`Ya tienes clases en ${e}. Lo que falta es que tus clientas lo sepan: un mensaje de WhatsApp con tu enlace es suficiente.`, 'Si prefieres que te echemos una mano con el mensaje o con el QR, aquí estamos.'],
+    parrafos: e => [`Ya tienes clases en ${e}. Lo que falta es que tus clientes lo sepan: un mensaje de WhatsApp con tu enlace es suficiente.`, 'Si prefieres que te echemos una mano con el mensaje o con el QR, aquí estamos.'],
     boton: 'Compartir mi enlace',
   },
   sin_reservas: {
@@ -50,7 +50,7 @@ export function correoRecuperacion(p: { tipo: TipoBloqueo; estudioNombre: string
     parrafos: t.parrafos(estudio),
     boton: { href: p.urlDirecta, texto: t.boton },
     enlace: { href: `mailto:${LEGAL.email}`, texto: `Escribirnos a ${LEGAL.email}` },
-    motivo: `Te escribimos porque eres la propietaria de ${estudio} en Tentare y estás montando tu estudio.`,
+    motivo: `Te escribimos porque eres el propietario de ${estudio} en Tentare y estás montando tu estudio.`,
   });
   return { asunto: t.asunto(estudio), preheader, html };
 }

@@ -28,13 +28,13 @@ test('la tabla es solo de servidor: RLS sin políticas y sin privilegios para an
   assert.doesNotMatch(sql, /grant [^;]*bajas_instructora[^;]* to (anon|authenticated|public)/);
 });
 
-test('crearBaja no escribe el motivo de la instructora en sustituciones', () => {
+test('crearBaja no escribe el motivo del instructor en sustituciones', () => {
   const src = sinComentarios(leer('lib/sustituciones/baja.ts'));
   assert.match(src, /motivo: origen === 'instructora' \? null : motivo/);
   assert.match(src, /from\('bajas_instructora'\)\.insert\(/);
 });
 
-test('la agenda de la instructora lee solo su revisión: acotada a ella y sin el motivo', () => {
+test('la agenda del instructor lee solo su revisión: acotada a ella y sin el motivo', () => {
   const src = sinComentarios(leer('lib/portal-instructora/agenda-servidor.ts'));
   const consulta = src.slice(src.indexOf("from('bajas_instructora')"));
   assert.ok(consulta.length > 0);
@@ -75,13 +75,13 @@ test('la bandeja cuenta las bajas por revisar solo para quien gestiona el equipo
   assert.match(sql, /from public\.bajas_instructora b[\s\S]*?\(v_propia is null or b\.instructor_id <> v_propia\)/);
 });
 
-test('la ruta de la app limita por IP antes de verificar y por instructora después', () => {
+test('la ruta de la app limita por IP antes de verificar y por instructor después', () => {
   const src = sinComentarios(leer('app/api/portal/instructora/baja/route.ts'));
   const ip = src.indexOf("enforceRateLimit(req, 'portal-instructora-baja-ip'");
   const verificar = src.indexOf('verificarInstructoraEnEstudio(req');
   const instructora = src.indexOf('rateLimit(`portal-instructora-baja:${sesion.instructorId}`');
   assert.ok(ip >= 0 && verificar > ip, 'el límite por IP va antes de verificar el token');
-  assert.ok(instructora > verificar, 'el límite por instructora va después de verificarla');
+  assert.ok(instructora > verificar, 'el límite por instructor va después de verificarla');
 });
 
 test('el calendario del panel solo devuelve el motivo de una baja a quien gestiona el equipo', () => {

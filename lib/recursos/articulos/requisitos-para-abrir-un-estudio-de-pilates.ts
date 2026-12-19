@@ -19,7 +19,7 @@ const articulo: Articulo = {
     'seguro para estudio de pilates',
     'titulación para dar clases de pilates',
   ],
-  respuesta: 'Para abrir un estudio de pilates en España necesitas: alta en Hacienda con el modelo 036 en el epígrafe 967.2 del IAE; alta en la Seguridad Social, como autónoma o como sociedad; licencia de actividad o declaración responsable, según tu ayuntamiento; seguro de responsabilidad civil; cumplir el RGPD con los datos de salud de tus alumnas; hojas de reclamaciones de tu comunidad; y que quien dé las clases tenga la titulación que exija tu comunidad autónoma.',
+  respuesta: 'Para abrir un estudio de pilates en España necesitas: alta en Hacienda con el modelo 036 en el epígrafe 967.2 del IAE; alta en la Seguridad Social, como autónoma o como sociedad; licencia de actividad o declaración responsable, según tu ayuntamiento; seguro de responsabilidad civil; cumplir el RGPD con los datos de salud de tus clientes; hojas de reclamaciones de tu comunidad; y que quien dé las clases tenga la titulación que exija tu comunidad autónoma.',
   entradilla: 'Los requisitos para abrir un estudio de pilates no están en una sola ley: se los reparten Hacienda, la Seguridad Social, tu ayuntamiento y tu comunidad autónoma. Aquí los tienes en orden, con la norma o la fuente oficial de cada uno, y marcado lo que cambia según dónde abras.',
   secciones: [
     {
@@ -63,8 +63,8 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Epígrafe 967.2 de la sección primera, «Escuelas y servicios de perfeccionamiento del deporte».** Cuando las clases se dan dentro de una organización: un estudio con su local, su equipo y sus alumnas. Es el epígrafe de tu estudio.',
-            '**Grupo 826 de la sección segunda, «Personal docente de enseñanzas diversas, tales como educación física y deportes…».** Cuando una profesional enseña de forma personal e independiente: la instructora autónoma que factura a estudios.',
+            '**Epígrafe 967.2 de la sección primera, «Escuelas y servicios de perfeccionamiento del deporte».** Cuando las clases se dan dentro de una organización: un estudio con su local, su equipo y sus clientes. Es el epígrafe de tu estudio.',
+            '**Grupo 826 de la sección segunda, «Personal docente de enseñanzas diversas, tales como educación física y deportes…».** Cuando una profesional enseña de forma personal e independiente: el instructor autónoma que factura a estudios.',
           ],
         },
         {
@@ -90,7 +90,7 @@ const articulo: Articulo = {
           t: 'lista',
           items: [
             '**93.13, «Actividades de los centros deportivos».** Incluye expresamente «las actividades de estudios de pilates» y la instrucción que se imparte en ellos. Es el código de tu estudio.',
-            '**85.51, «Educación deportiva y recreativa».** Incluye «las clases de yoga o pilates» y la actividad de instructores y entrenadores; el INE manda aquí la formación que dan profesoras individuales. Es el de la instructora que trabaja por su cuenta.',
+            '**85.51, «Educación deportiva y recreativa».** Incluye «las clases de yoga o pilates» y la actividad de instructores y entrenadores; el INE manda aquí la formación que dan instructores individuales. Es el del instructor que trabaja por su cuenta.',
           ],
         },
       ],
@@ -109,11 +109,11 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'Una sociedad limitada se puede constituir con 1 € de capital desde la Ley 18/2022. Por debajo de 3.000 € hay condiciones: destinar al menos el 20 % del beneficio a reserva legal hasta llegar a esa cifra y, si la sociedad se liquida sin bienes suficientes, responder las socias de la diferencia. Qué forma te conviene lo decides con tu gestoría y tus números.',
+          texto: 'Una sociedad limitada se puede constituir con 1 € de capital desde la Ley 18/2022. Por debajo de 3.000 € hay condiciones: destinar al menos el 20 % del beneficio a reserva legal hasta llegar a esa cifra y, si la sociedad se liquida sin bienes suficientes, responder los clientes de la diferencia. Qué forma te conviene lo decides con tu gestoría y tus números.',
         },
         {
           t: 'p',
-          texto: 'Si vas a contratar a instructoras por cuenta ajena, antes de la primera contratación te inscribes como empresaria en la Seguridad Social, que te asigna un código de cuenta de cotización. Lo que cobra una instructora, en [cuánto cobra una instructora de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates).',
+          texto: 'Si vas a contratar a instructores por cuenta ajena, antes de la primera contratación te inscribes como empresaria en la Seguridad Social, que te asigna un código de cuenta de cotización. Lo que cobra un instructor, en [cuánto cobra un instructor de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates).',
         },
       ],
     },
@@ -151,11 +151,11 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: '**Seguro de responsabilidad civil.** Según el Consejo COLEF (mayo de 2024), la mayoría de las leyes autonómicas del deporte obligan a las profesionales a tenerlo: en su recuento, 13 comunidades, entre ellas Andalucía, Cataluña, Madrid y la Comunitat Valenciana. Aunque en la tuya no lo fuera, contrátalo: que cubra la responsabilidad profesional (una lesión en clase) y la del local (una caída en el vestuario), y que alcance a todas las instructoras.',
+          texto: '**Seguro de responsabilidad civil.** Según el Consejo COLEF (mayo de 2024), la mayoría de las leyes autonómicas del deporte obligan a las profesionales a tenerlo: en su recuento, 13 comunidades, entre ellas Andalucía, Cataluña, Madrid y la Comunitat Valenciana. Aunque en la tuya no lo fuera, contrátalo: que cubra la responsabilidad profesional (una lesión en clase) y la del local (una caída en el vestuario), y que alcance a todos los instructores.',
         },
         {
           t: 'p',
-          texto: '**Datos de salud.** Un cuestionario de salud (lesiones, embarazo, patologías) contiene datos de categoría especial para el RGPD: su tratamiento está prohibido salvo que se dé una excepción del artículo 9, como el consentimiento explícito de la alumna (AEPD). Pide solo lo que vayas a usar, explica para qué y guárdalo bien. En Tentare, la ficha de cada alumna guarda su información de salud junto con el consentimiento que dio para tratarla; qué preguntas y para qué las usas lo decide el estudio, que es el responsable del tratamiento.',
+          texto: '**Datos de salud.** Un cuestionario de salud (lesiones, embarazo, patologías) contiene datos de categoría especial para el RGPD: su tratamiento está prohibido salvo que se dé una excepción del artículo 9, como el consentimiento explícito del cliente (AEPD). Pide solo lo que vayas a usar, explica para qué y guárdalo bien. En Tentare, la ficha de cada cliente guarda su información de salud junto con el consentimiento que dio para tratarla; qué preguntas y para qué las usas lo decide el estudio, que es el responsable del tratamiento.',
         },
         {
           t: 'p',
@@ -181,7 +181,7 @@ const articulo: Articulo = {
         },
         {
           t: 'nota',
-          titulo: 'Si contratas instructoras',
+          titulo: 'Si contratas instructores',
           texto: 'Guarda copia de su titulación y de su seguro. Si te facturan como autónomas, revisa con tu gestoría que no sea un contrato laboral encubierto.',
         },
       ],
@@ -192,21 +192,21 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Ningún trámite te obliga a tenerlo, pero desde la primera semana vas a necesitar un sitio donde tus alumnas reserven, donde se cobren las cuotas y los bonos y desde donde salgan las facturas. Con hojas de cálculo y WhatsApp funciona mientras tienes diez alumnas; con cincuenta, se te comen las tardes.',
+          texto: 'Ningún trámite te obliga a tenerlo, pero desde la primera semana vas a necesitar un sitio donde tus clientes reserven, donde se cobren las cuotas y los bonos y desde donde salgan las facturas. Con hojas de cálculo y WhatsApp funciona mientras tienes diez clientes; con cincuenta, se te comen las tardes.',
         },
         {
           t: 'lista',
           items: [
-            '**Reservas y aforo**: que cada alumna reserve y cancele desde el móvil, con lista de espera cuando la clase se llena.',
+            '**Reservas y aforo**: que cada cliente reserve y cancele desde el móvil, con lista de espera cuando la clase se llena.',
             '**Cobros**: cuotas y bonos que se cobran solos, con tarjeta o domiciliación SEPA.',
             '**Facturas**: numeradas como exige la ley desde la primera clase que cobras.',
-            '**Datos de salud**: el cuestionario y el consentimiento de cada alumna, guardados y con acceso restringido.',
+            '**Datos de salud**: el cuestionario y el consentimiento de cada cliente, guardados y con acceso restringido.',
           ],
         },
         {
           t: 'producto',
           titulo: 'Tentare, el software de gestión para estudios de Pilates',
-          texto: 'Reservas, lista de espera, bonos, cobros y facturas desde el primer día, y cuando una instructora no puede venir busca sustituta por ti. Empieza gratis, sin tarjeta.',
+          texto: 'Reservas, lista de espera, bonos, cobros y facturas desde el primer día, y cuando un instructor no puede venir busca sustituta por ti. Empieza gratis, sin tarjeta.',
         },
       ],
     },
@@ -228,11 +228,11 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué epígrafe del IAE corresponde a un estudio de pilates?',
-      a: 'El 967.2 de la sección primera, «Escuelas y servicios de perfeccionamiento del deporte», si las clases se dan en un estudio organizado como negocio. La instructora que enseña por su cuenta va al grupo 826 de la sección segunda (consulta V2661-14 de la DGT).',
+      a: 'El 967.2 de la sección primera, «Escuelas y servicios de perfeccionamiento del deporte», si las clases se dan en un estudio organizado como negocio. El instructor que enseña por su cuenta va al grupo 826 de la sección segunda (consulta V2661-14 de la DGT).',
     },
     {
       q: '¿Cuál es el CNAE de un estudio de pilates?',
-      a: 'En la CNAE-2025, el 93.13, «Actividades de los centros deportivos», que según el INE incluye expresamente los estudios de pilates. La instructora que trabaja por su cuenta encaja en el 85.51, «Educación deportiva y recreativa».',
+      a: 'En la CNAE-2025, el 93.13, «Actividades de los centros deportivos», que según el INE incluye expresamente los estudios de pilates. El instructor que trabaja por su cuenta encaja en el 85.51, «Educación deportiva y recreativa».',
     },
     {
       q: '¿Hace falta licencia de apertura para un estudio de pilates?',
@@ -293,7 +293,7 @@ const articulo: Articulo = {
   ],
   cta: {
     titulo: 'Con los papeles en regla, que la gestión no te quite horas',
-    texto: 'Tentare lleva las reservas, los bonos, los cobros y las facturas de tu estudio desde el primer día, con la ficha de salud de cada alumna. Empieza gratis, sin tarjeta.',
+    texto: 'Tentare lleva las reservas, los bonos, los cobros y las facturas de tu estudio desde el primer día, con la ficha de salud de cada cliente. Empieza gratis, sin tarjeta.',
   },
   revision: [
     'La DGT publicó en mayo de 2026 la consulta V1288-26 (967.2 frente a actividad profesional, en entrenamiento personal); no se pudo leer el texto oficial porque la base de datos de la DGT no respondía. Revisar si matiza el criterio de V2661-14.',

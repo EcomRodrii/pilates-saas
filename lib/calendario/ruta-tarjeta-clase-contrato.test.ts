@@ -10,7 +10,7 @@ const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace
 const leer = (r: string) => sinComentarios(readFileSync(new URL(r, import.meta.url), 'utf8'));
 const ruta = leer('../../app/api/estudio/tarjeta-clase/route.ts');
 
-test('la puerta: sesión → solo propietaria → interruptor, antes de leer el body o escribir', () => {
+test('la puerta: sesión → solo propietario → interruptor, antes de leer el body o escribir', () => {
   const pos = (s: string) => { const i = ruta.indexOf(s); assert.ok(i > 0, `falta «${s}»`); return i; };
   const orden = [
     pos('verificarSesionStaff(req)'),

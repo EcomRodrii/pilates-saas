@@ -84,11 +84,11 @@ export default async function MarketplaceEstudiosPage({
               Todavía no hay estudios publicados aquí.
             </p>
             <p className="mt-2 text-[14px]" style={{ color: NW_MUTED }}>
-              Estamos empezando por Barcelona y Madrid — mientras tanto, explora las instructoras ya disponibles.
+              Estamos empezando por Barcelona y Madrid — mientras tanto, explora los instructores ya disponibles.
             </p>
             <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
               <Link href="/network/instructoras" className="px-5 py-2.5 rounded-full text-[13.5px] font-bold text-white" style={{ background: NW_PRODUCTO }}>
-                Explorar instructoras
+                Explorar instructores
               </Link>
               <Link href="/network/acceso" className="px-5 py-2.5 rounded-full text-[13.5px] font-bold" style={{ border: `1px solid ${NW_TINTA}`, color: NW_TINTA }}>
                 Soy un estudio

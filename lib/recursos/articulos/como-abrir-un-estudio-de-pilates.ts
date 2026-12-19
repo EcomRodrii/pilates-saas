@@ -39,7 +39,7 @@ const articulo: Articulo = {
             ['4. Equipamiento', 'Máquinas elegidas, con plazo de entrega, montaje y garantía para uso profesional', 'Precios por marca en el artículo de costes'],
             ['5. Trámites', 'Altas en Hacienda y Seguridad Social, licencia o declaración responsable, seguro, datos y hojas de reclamaciones', '[Requisitos para abrir un estudio de pilates](/recursos/requisitos-para-abrir-un-estudio-de-pilates)'],
             ['6. Precios', 'Clase suelta, bonos, cuota, caducidad y política de cancelación', '[Precio de una clase de pilates](/recursos/precio-clase-de-pilates)'],
-            ['7. Equipo y sistema', 'Instructoras contratadas, horario publicado, reservas y cobros online funcionando', '[Cuánto cobra una instructora de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates)'],
+            ['7. Equipo y sistema', 'Instructores contratados, horario publicado, reservas y cobros online funcionando', '[Cuánto cobra un instructor de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates)'],
             ['8. Lanzamiento', 'Preventa, clases de prueba, perfil en Google y redes, y las primeras semanas medidas', 'Paso 8, abajo'],
           ],
           nota: 'Orden recomendado. Las fases 3 y 5 se solapan: la consulta al ayuntamiento sobre el uso del local va antes de firmar el alquiler, y el alta en Hacienda, antes de pagar las máquinas.',
@@ -52,14 +52,14 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'El formato decide casi todo lo demás: cuánto inviertes, cuántos metros necesitas, cuántas alumnas caben por clase y cómo pones precio. Un estudio de mat se equipa con esterillas y accesorios; uno de reformer, con máquinas que cuestan miles de euros cada una y que fijan el aforo de cada clase.',
+          texto: 'El formato decide casi todo lo demás: cuánto inviertes, cuántos metros necesitas, cuántos clientes caben por clase y cómo pones precio. Un estudio de mat se equipa con esterillas y accesorios; uno de reformer, con máquinas que cuestan miles de euros cada una y que fijan el aforo de cada clase.',
         },
         {
           t: 'tabla',
           cabecera: ['Formato', 'Equipamiento por plaza', 'Aforo de la clase', 'Lo que implica'],
           filas: [
             ['Mat', 'Una esterilla de estudio: 20,70 € la de 180 × 58 cm, 592,90 € la profesional con asas', 'Lo marcan los metros de la sala', 'Menos inversión; puedes ampliar la clase sin comprar máquinas'],
-            ['Reformer', 'Un reformer profesional: de 2.891,90 € a 6.037,90 €', 'Una alumna por máquina', 'Más inversión y más metros por plaza; el precio tiene que pagar la máquina'],
+            ['Reformer', 'Un reformer profesional: de 2.891,90 € a 6.037,90 €', 'Un cliente por máquina', 'Más inversión y más metros por plaza; el precio tiene que pagar la máquina'],
             ['Mixto', 'Las dos cosas', 'Mat en una sala y máquinas en otra, o por turnos', 'Llenas franjas distintas con públicos distintos, con más horario que coordinar'],
           ],
           nota: 'Precios con IVA de la tienda oficial europea de Elina Pilates, consultados el 25 de septiembre de 2026. Más marcas y modelos, en el artículo de costes.',
@@ -89,7 +89,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Antes de firmar nada, separa dos cifras: la **inversión inicial** (máquinas, obra, fianza, licencias, lanzamiento) y los **gastos fijos de cada mes** (alquiler, instructoras, seguros, software, cuota de autónoma). Los precios reales de cada partida, con un presupuesto de ejemplo para seis reformers, están en [cuánto cuesta abrir un estudio de pilates](/recursos/cuanto-cuesta-abrir-un-estudio-de-pilates).',
+          texto: 'Antes de firmar nada, separa dos cifras: la **inversión inicial** (máquinas, obra, fianza, licencias, lanzamiento) y los **gastos fijos de cada mes** (alquiler, instructores, seguros, software, cuota de autónoma). Los precios reales de cada partida, con un presupuesto de ejemplo para seis reformers, están en [cuánto cuesta abrir un estudio de pilates](/recursos/cuanto-cuesta-abrir-un-estudio-de-pilates).',
         },
         {
           t: 'p',
@@ -99,7 +99,7 @@ const articulo: Articulo = {
           t: 'lista',
           ordenada: true,
           items: [
-            'Calcula el margen por plaza: lo que ingresas de media por alumna y clase, sin IVA, menos lo que te cuesta esa plaza (lo que pagas a la instructora por la clase dividido entre las plazas).',
+            'Calcula el margen por plaza: lo que ingresas de media por cliente y clase, sin IVA, menos lo que te cuesta esa plaza (lo que pagas al instructor por la clase dividido entre las plazas).',
             'Divide tus gastos fijos mensuales entre ese margen: son las plazas que necesitas vender al mes.',
             'Compáralo con tu capacidad: clases a la semana × plazas por clase × 4,33 semanas que tiene de media un mes.',
           ],
@@ -126,11 +126,11 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Superficie según las máquinas.** Un reformer mide unos 2,4-2,5 m de largo por 0,65-0,8 m de ancho (tabla de abajo), y alrededor necesitas paso para la instructora y sitio para brazos y piernas. Pide al fabricante el espacio libre que recomienda.',
+            '**Superficie según las máquinas.** Un reformer mide unos 2,4-2,5 m de largo por 0,65-0,8 m de ancho (tabla de abajo), y alrededor necesitas paso para el instructor y sitio para brazos y piernas. Pide al fabricante el espacio libre que recomienda.',
             '**Altura de techo**, si usarás torre o ejercicios de pie: Merrithew indica, en su SPX Max, un techo mínimo de 2,48 m para los ejercicios de pie.',
-            '**Suelo** nivelado y resistente: un reformer de estudio pesa unos 63-66 kg sin la alumna (fichas del Elina Nubium y del Align-Pilates C8 Pro).',
+            '**Suelo** nivelado y resistente: un reformer de estudio pesa unos 63-66 kg sin el cliente (fichas del Elina Nubium y del Align-Pilates C8 Pro).',
             '**Accesibilidad y evacuación**: el local tiene que cumplir el Código Técnico de la Edificación en accesibilidad y seguridad de utilización (DB-SUA) y en caso de incendio (DB-SI); si no, calcula la obra antes de firmar.',
-            '**Vestuario, aseos y vecinos**: lo que exija tu ayuntamiento, lo que esperan tus alumnas y dónde no molestará la música a primera hora.',
+            '**Vestuario, aseos y vecinos**: lo que exija tu ayuntamiento, lo que esperan tus clientes y dónde no molestará la música a primera hora.',
           ],
         },
         {
@@ -170,14 +170,14 @@ const articulo: Articulo = {
             { titulo: 'Alta en la Seguridad Social', texto: 'Antes de empezar y como mucho 60 días antes. En tu primera alta como autónoma puedes pedir la cuota reducida, que la ley fijó en 80 € al mes durante 12 meses para 2023-2025; confirma la cuantía vigente al darte de alta.' },
             { titulo: 'Ayuntamiento', texto: 'Declaración responsable o licencia de actividad, según tu municipio, y el permiso de obra si reformas.' },
             { titulo: 'Seguro', texto: 'Responsabilidad civil para el estudio y para quien da clase: según el Consejo COLEF, la mayoría de las leyes autonómicas del deporte la exige a las profesionales.' },
-            { titulo: 'Datos de salud', texto: 'Un cuestionario de salud contiene datos de categoría especial del RGPD: necesitas una excepción del artículo 9, como el consentimiento explícito de la alumna.' },
+            { titulo: 'Datos de salud', texto: 'Un cuestionario de salud contiene datos de categoría especial del RGPD: necesitas una excepción del artículo 9, como el consentimiento explícito del cliente.' },
             { titulo: 'Hojas de reclamaciones y música', texto: 'Las hojas oficiales de tu comunidad y, si pones música grabada, las licencias de la SGAE y de Somos Música (AGEDI y AIE).' },
           ],
         },
         {
           t: 'nota',
-          titulo: '¿Y si no eres instructora?',
-          texto: 'Puedes ser la propietaria sin dar clases. Lo que tu comunidad puede exigir es la titulación de quien las da: diez comunidades tienen ley de profesiones del deporte, según el Consejo COLEF, y cada una decide qué títulos pide.',
+          titulo: '¿Y si no eres instructor?',
+          texto: 'Puedes ser el propietario sin dar clases. Lo que tu comunidad puede exigir es la titulación de quien las da: diez comunidades tienen ley de profesiones del deporte, según el Consejo COLEF, y cada una decide qué títulos pide.',
         },
       ],
     },
@@ -187,7 +187,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Fija los precios desde tus números, no desde los del estudio de enfrente: cada plaza tiene que pagar su parte de alquiler, de máquina y de instructora. Cómo ponerle precio a una clase, en [precio de una clase de pilates](/recursos/precio-clase-de-pilates); la diferencia entre reformer y mat, en [reformer vs. mat](/recursos/precios-reformer-mat). La oferta mínima para abrir:',
+          texto: 'Fija los precios desde tus números, no desde los del estudio de enfrente: cada plaza tiene que pagar su parte de alquiler, de máquina y de instructor. Cómo ponerle precio a una clase, en [precio de una clase de pilates](/recursos/precio-clase-de-pilates); la diferencia entre reformer y mat, en [reformer vs. mat](/recursos/precios-reformer-mat). La oferta mínima para abrir:',
         },
         {
           t: 'lista',
@@ -207,19 +207,19 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Si no vas a dar todas las clases tú, necesitas instructoras antes de publicar el horario, con la titulación que pida tu comunidad, su seguro y un contrato claro. Lo que cobran, en [cuánto cobra una instructora de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates). Y decide desde el primer mes quién cubre una baja: [cómo cubrir una baja de instructora](/recursos/cubrir-baja-instructora).',
+          texto: 'Si no vas a dar todas las clases tú, necesitas instructores antes de publicar el horario, con la titulación que pida tu comunidad, su seguro y un contrato claro. Lo que cobran, en [cuánto cobra un instructor de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates). Y decide desde el primer mes quién cubre una baja: [cómo cubrir una baja de instructor](/recursos/cubrir-baja-instructora).',
         },
         {
           t: 'p',
-          texto: 'Después, el sistema. El primer día tus alumnas tienen que poder reservar y cancelar sin escribirte, la lista de espera tiene que funcionar sola y los bonos, descontarse y caducar sin hojas de cálculo. Y tienes que cobrar online: con Stripe, por ejemplo, la tarifa estándar en España es de un 1,5 % + 0,25 € por pago con tarjeta estándar del Espacio Económico Europeo y 0,35 € por adeudo SEPA, sin cuota mensual.',
+          texto: 'Después, el sistema. El primer día tus clientes tienen que poder reservar y cancelar sin escribirte, la lista de espera tiene que funcionar sola y los bonos, descontarse y caducar sin hojas de cálculo. Y tienes que cobrar online: con Stripe, por ejemplo, la tarifa estándar en España es de un 1,5 % + 0,25 € por pago con tarjeta estándar del Espacio Económico Europeo y 0,35 € por adeudo SEPA, sin cuota mensual.',
         },
         {
           t: 'p',
-          texto: 'Es lo que hace [Tentare](/funcionalidades/reservas-online): tus alumnas reservan y cancelan desde el móvil e instalan la app del estudio en su pantalla de inicio con tu nombre y tu icono; la lista de espera es automática; hay bonos con caducidad, cuotas mensuales y clases sueltas, con reglas por tipo de clase; y los cobros recurrentes con tarjeta y Stripe se reintentan dos veces si fallan y te avisan; la domiciliación va por remesa SEPA, que presentas en tu banco. Founding Studio gratis (hasta 150 reservas al mes; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia ([precios](/precios)). Si ya tienes web, las reservas se ponen dentro con un widget: [reservas en tu web](/recursos/reservas-en-tu-web).',
+          texto: 'Es lo que hace [Tentare](/funcionalidades/reservas-online): tus clientes reservan y cancelan desde el móvil e instalan la app del estudio en su pantalla de inicio con tu nombre y tu icono; la lista de espera es automática; hay bonos con caducidad, cuotas mensuales y clases sueltas, con reglas por tipo de clase; y los cobros recurrentes con tarjeta y Stripe se reintentan dos veces si fallan y te avisan; la domiciliación va por remesa SEPA, que presentas en tu banco. Founding Studio gratis (hasta 150 reservas al mes; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia ([precios](/precios)). Si ya tienes web, las reservas se ponen dentro con un widget: [reservas en tu web](/recursos/reservas-en-tu-web).',
         },
         {
           t: 'llamada',
-          texto: 'Que tus alumnas reserven, tengan su bono y paguen desde el móvil el día que abres es cosa de dejarlo configurado antes: Tentare lo trae de serie, gratis hasta 150 reservas al mes, sin permanencia.',
+          texto: 'Que tus clientes reserven, tengan su bono y paguen desde el móvil el día que abres es cosa de dejarlo configurado antes: Tentare lo trae de serie, gratis hasta 150 reservas al mes, sin permanencia.',
         },
       ],
     },
@@ -230,8 +230,8 @@ const articulo: Articulo = {
         {
           t: 'pasos',
           items: [
-            { titulo: 'Preventa', texto: 'Bonos de fundadora a precio de apertura, con plazas y plazo limitados: caja para los primeros meses y alumnas desde el primer día.' },
-            { titulo: 'Clases de prueba', texto: 'En las horas que prevés más flojas, y a cada alumna que prueba, una propuesta concreta para seguir.' },
+            { titulo: 'Preventa', texto: 'Bonos de fundadora a precio de apertura, con plazas y plazo limitados: caja para los primeros meses y clientes desde el primer día.' },
+            { titulo: 'Clases de prueba', texto: 'En las horas que prevés más flojas, y a cada cliente que prueba, una propuesta concreta para seguir.' },
             { titulo: 'Google y redes', texto: 'Perfil de empresa en Google con horario, fotos reales y enlace para reservar; en redes, la sala, el equipo y cómo es una clase.' },
             { titulo: 'Alianzas de barrio', texto: 'Fisioterapeutas, matronas, clubes y comercios cercanos: ofréceles una clase para su equipo o su público.' },
             { titulo: 'Semana de apertura', texto: 'Puertas abiertas, horario completo publicado y reservas online funcionando.' },
@@ -259,15 +259,15 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué necesito para abrir un estudio de pilates?',
-      a: 'Un concepto claro, un local donde tu ayuntamiento admita la actividad y quepan las máquinas, el equipamiento, las altas en Hacienda (modelo 036, epígrafe 967.2) y en la Seguridad Social, la licencia o declaración responsable, un seguro de responsabilidad civil, instructoras con la titulación que pida tu comunidad y un sistema de reservas y cobros.',
+      a: 'Un concepto claro, un local donde tu ayuntamiento admita la actividad y quepan las máquinas, el equipamiento, las altas en Hacienda (modelo 036, epígrafe 967.2) y en la Seguridad Social, la licencia o declaración responsable, un seguro de responsabilidad civil, instructores con la titulación que pida tu comunidad y un sistema de reservas y cobros.',
     },
     {
       q: '¿Cuánto dinero hace falta para montar un estudio de pilates?',
       a: 'Depende del formato y del local. En reformer, las máquinas son la partida grande: en la tienda oficial de Elina Pilates, un reformer profesional cuesta de 2.891,90 € a 6.037,90 € con IVA, así que seis suman de 17.351,40 € a 36.227,40 €. Súmale fianza, obra, licencias, seguros y un colchón para los primeros meses.',
     },
     {
-      q: '¿Hace falta ser instructora para abrir un centro de pilates?',
-      a: 'No. Puedes ser la propietaria y contratar a quien dé las clases. Lo que puede exigir tu comunidad es la titulación de quien las imparte: diez tienen ley de profesiones del deporte, y cada una decide qué títulos pide.',
+      q: '¿Hace falta ser instructor para abrir un centro de pilates?',
+      a: 'No. Puedes ser el propietario y contratar a quien dé las clases. Lo que puede exigir tu comunidad es la titulación de quien las imparte: diez tienen ley de profesiones del deporte, y cada una decide qué títulos pide.',
     },
     {
       q: '¿Necesito licencia para abrir un estudio de pilates?',

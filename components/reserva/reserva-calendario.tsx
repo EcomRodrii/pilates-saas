@@ -894,7 +894,7 @@ export function ReservaCalendario({
                 {deInstructora.length > 0 && (
                   <>
                     <span aria-hidden style={{ width: 1, alignSelf: 'stretch', margin: '4px 4px', background: t.line, flexShrink: 0 }} />
-                    <div role="group" aria-label="Filtrar por instructora" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+                    <div role="group" aria-label="Filtrar por instructor" style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
                       {deInstructora.map(pintarChip)}
                     </div>
                   </>

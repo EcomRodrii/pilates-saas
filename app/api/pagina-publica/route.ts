@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeCambiarVisibilidadPagina(sesion.rol))
-    return NextResponse.json({ error: 'Solo la propietaria del estudio puede ver y cambiar la visibilidad de la página.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario del estudio puede ver y cambiar la visibilidad de la página.' }, { status: 403 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'No disponible' }, { status: 503 });
@@ -59,7 +59,7 @@ export async function PUT(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeCambiarVisibilidadPagina(sesion.rol))
-    return NextResponse.json({ error: 'Solo la propietaria del estudio puede cambiar la visibilidad de la página.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario del estudio puede cambiar la visibilidad de la página.' }, { status: 403 });
 
   const body = await req.json().catch(() => null) as { oculta?: unknown; clave?: unknown } | null;
   if (!body || typeof body.oculta !== 'boolean')

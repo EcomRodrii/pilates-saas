@@ -511,7 +511,7 @@ export function ConfigShell() {
 
         {tab !== null && !permitida && (
           <p role="status" className="rounded-xl border border-border bg-muted/50 px-4 py-3 text-sm text-muted-foreground">
-            Esta parte la gestiona la propietaria.
+            Esta parte la gestiona el propietario.
           </p>
         )}
 

@@ -20,7 +20,7 @@
 
 /** Los tipos de dato que el importador mueve (mismo orden y etiquetas que en la página). */
 export const SE_LLEVA: string[] = [
-  'Clientas — con su historial de bonos y asistencia',
+  'Clientes — con su historial de bonos y asistencia',
   'Bonos y membresías',
   'Clases y horario',
   'Reservas',
@@ -31,5 +31,5 @@ export const SE_LLEVA: string[] = [
 /** Lo que no viaja solo, dicho como la página lo dice. */
 export const NO_SE_LLEVA = {
   titulo: 'Las tarjetas guardadas',
-  texto: 'Ningún software puede leer la tarjeta que otro tiene guardada. Cada alumna la vuelve a introducir una vez, la primera vez que le cobres con Tentare.',
+  texto: 'Ningún software puede leer la tarjeta que otro tiene guardada. Cada cliente la vuelve a introducir una vez, la primera vez que le cobres con Tentare.',
 } as const;

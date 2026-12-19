@@ -59,7 +59,7 @@ export function disciplinasDe(especialidades: EspecialidadNetwork[]): Disciplina
 export function tituloProfesionalDe(especialidades: EspecialidadNetwork[]): string {
   const discs = disciplinasDe(especialidades);
   if (discs.length === 0) return 'Profesional de Tentare Network';
-  return `Instructora de ${discs.map(d => DISCIPLINA_LABEL[d]).join(' y ')}`;
+  return `Instructor de ${discs.map(d => DISCIPLINA_LABEL[d]).join(' y ')}`;
 }
 
 export const HORARIOS_NETWORK = ['mananas', 'tardes', 'noches', 'fines_semana'] as const;

@@ -198,7 +198,7 @@ test('por id, lo que ve su web se compara con lo PUBLICADO; una versión anterio
 
 // ── La ruta de aplicar ───────────────────────────────────────────────────────
 
-test('⚠️ la ruta de aplicar: solo la propietaria, el estudio de la sesión y sin escritura a ciegas', () => {
+test('⚠️ la ruta de aplicar: solo el propietario, el estudio de la sesión y sin escritura a ciegas', () => {
   const ruta = readFileSync(join(import.meta.dirname, '..', '..', 'app/api/estudio/widget-pieza/route.ts'), 'utf8');
   assert.match(ruta, /sesion\.rol !== 'PROPIETARIO'/);
   assert.match(ruta, /studio_id: sesion\.studioId/);

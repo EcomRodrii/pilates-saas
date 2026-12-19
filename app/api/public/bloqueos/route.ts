@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     const nombreSocia = new Map(((socias.data ?? []) as { id: string; nombre: string | null; apellidos: string | null }[])
       .map((s) => [s.id, nombreEnElTablon(s).nombre]));
     const nombreEquipo = new Map(((equipo ?? []) as { auth_user_id: string; nombre: string | null }[])
-      .map((e) => [e.auth_user_id, nombreCortoInstructora(e.nombre ?? '') || 'Tu instructora']));
+      .map((e) => [e.auth_user_id, nombreCortoInstructora(e.nombre ?? '') || 'Tu instructor']));
 
     const personas = [
       ...relaciones.map((r, i) => ({
@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
       // Solo los hilos con una instructora de este estudio (el del estudio no se bloquea).
       ...bloqueos.filter((b) => staffPorConv.has(b.conversacion_id)).map((b) => ({
         tipo: 'MENSAJES' as const, id: b.conversacion_id,
-        nombre: nombreEquipo.get(staffPorConv.get(b.conversacion_id)!) ?? 'Tu instructora', desde: b.bloqueo_en,
+        nombre: nombreEquipo.get(staffPorConv.get(b.conversacion_id)!) ?? 'Tu instructor', desde: b.bloqueo_en,
       })),
     ];
     return NextResponse.json({ personas }, { headers: { 'Cache-Control': 'no-store' } });

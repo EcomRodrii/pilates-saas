@@ -54,7 +54,7 @@ test('se han encontrado rutas públicas de verdad', () => {
   );
 });
 
-test('toda ruta pública que da de alta a una socia pasa su aceptación', () => {
+test('toda ruta pública que da de alta a un cliente pasa su aceptación', () => {
   const sinConsentimiento: string[] = [];
 
   for (const ruta of rutas) {
@@ -72,7 +72,7 @@ test('toda ruta pública que da de alta a una socia pasa su aceptación', () => 
 
   assert.deepEqual(
     sinConsentimiento, [],
-    'rutas públicas que crean socias SIN traza de consentimiento (aceptacion_origen quedaría NULL, '
+    'rutas públicas que crean clientes SIN traza de consentimiento (aceptacion_origen quedaría NULL, '
     + `art. 7.1 RGPD): ${sinConsentimiento.join(', ')}`,
   );
 });

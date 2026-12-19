@@ -35,7 +35,7 @@ test('plaza fija: con fecha de fin o sin ella', () => {
   assert.equal(fechaVigencia('2027-01-01'), '1 de enero de 2027');
 });
 
-test('el detalle de los avisos es solo para quien los recibe; a la instructora, sin dinero', () => {
+test('el detalle de los avisos es solo para quien los recibe; al instructor, sin dinero', () => {
   assert.deepEqual(detallesAcceso('IMPAGO', { ...vacio, avisos: ['CLIENTA_DESACTIVADA', 'IMPAGO'] }),
     ['Su ficha está desactivada en el estudio.', 'Tiene un recibo impagado.']);
   const instructora = detallesAcceso('ESTADO_A_REVISAR', vacio);

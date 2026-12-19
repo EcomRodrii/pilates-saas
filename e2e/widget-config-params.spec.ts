@@ -94,7 +94,7 @@ test('un filtro de tipo enseña SOLO ese tipo (listado y chips)', async ({ page 
   await expect(chips.getByRole('button', { name: 'Reformer' })).toHaveCount(0);
 });
 
-test('filtro por instructora, por id', async ({ page }) => {
+test('filtro por instructor, por id', async ({ page }) => {
   // Solo Ana da clases en el fixture; filtrar por Bea (que únicamente aparece
   // como sustituida) tiene que dejar el día sin clases de ella.
   await abrir(page, '&instructoras=ins-1');
@@ -150,7 +150,7 @@ test('ocultar-nivel y ocultar-sustituta apagan cada uno lo suyo', async ({ page 
   await expect(page.getByText('Todos los niveles')).toHaveCount(0);
   await expect(page.getByText('Sustituye a Bea hoy')).toHaveCount(0);
   // Sin el aviso queda el rótulo de rol de siempre, no un hueco.
-  await expect(page.getByText('Instructora')).toBeVisible();
+  await expect(page.getByText('Instructor')).toBeVisible();
   // Y el precio sigue: los toggles son independientes.
   await expect(page.locator('.reserva-cta-btn')).toHaveText(/15 €/);
 });

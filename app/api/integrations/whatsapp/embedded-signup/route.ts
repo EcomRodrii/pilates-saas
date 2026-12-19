@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   // Mismo límite que el resto de endpoints de integraciones: solo la
   // propietaria conecta/reconecta el WhatsApp del estudio.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede conectar WhatsApp' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede conectar WhatsApp' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as

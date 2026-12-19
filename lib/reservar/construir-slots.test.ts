@@ -59,7 +59,7 @@ test('filtro por tipo excluye lo que no coincide', () => {
   assert.deepEqual(slots.map(s => s.id), ['b']);
 });
 
-test('sin socia autenticada, nunca cubierta — siempre precio de clase suelta', () => {
+test('sin cliente autenticado, nunca cubierta — siempre precio de clase suelta', () => {
   const slots = construirSlots({
     sesiones: [sesion()], tiposClase: [tipo()], salas: [], instructores: [], reservas: [],
     spots: [], sustitucionesConfirmadas: [], suscripciones: [],

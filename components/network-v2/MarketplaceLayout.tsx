@@ -71,7 +71,7 @@ export async function MarketplaceLayout({
 
       <div className="max-w-[1240px] mx-auto px-6 pt-10 pb-4">
         <h1 className="text-[38px] font-extrabold tracking-tight">
-          Instructoras de {disciplinaFija ? DISCIPLINA_LABEL[disciplinaFija] : 'Pilates y Yoga'}
+          Instructores de {disciplinaFija ? DISCIPLINA_LABEL[disciplinaFija] : 'Pilates y Yoga'}
           {tituloCiudad ? (
             <> en <span style={{ color: NW_PRODUCTO }}>{tituloCiudad}</span></>
           ) : null}
@@ -104,11 +104,11 @@ export async function MarketplaceLayout({
                   Amplía tu búsqueda
                 </Link>
                 <Link href="/network/crear-perfil" className="px-5 py-2.5 rounded-full text-[13.5px] font-bold" style={{ border: `1px solid ${NW_TINTA}`, color: NW_TINTA }}>
-                  Crear perfil de instructora
+                  Crear perfil de instructor
                 </Link>
               </div>
               <div className="mt-8 pt-7 max-w-[420px] mx-auto text-left" style={{ borderTop: `1px solid ${NW_BORDE}` }}>
-                <p className="text-[14.5px] font-extrabold text-center">¿Eres un estudio y buscas instructora?</p>
+                <p className="text-[14.5px] font-extrabold text-center">¿Eres un estudio y buscas instructor?</p>
                 <p className="mt-1 mb-4 text-[13px] text-center" style={{ color: NW_MUTED }}>
                   Cuéntanos qué necesitas y te avisamos en cuanto encaje un perfil.
                 </p>

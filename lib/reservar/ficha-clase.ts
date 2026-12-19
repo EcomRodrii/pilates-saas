@@ -82,7 +82,7 @@ export function cuandoCorto(inicio: string, hoy: string): string {
 
 /** El rótulo de quien da la clase, debajo de su nombre. */
 export function rolInstructora(rol: string | null | undefined): 'Directora' | 'Instructora' {
-  return rol === 'PROPIETARIO' ? 'Directora' : 'Instructora';
+  return rol === 'PROPIETARIO' ? 'Directora' : 'Instructor';
 }
 
 export type ClaveFilaFicha = 'Cuándo' | 'Dónde' | 'Capacidad' | 'Plazas' | 'Cancelación';

@@ -69,7 +69,7 @@ function ficheros(dir: string): string[] {
   });
 }
 
-test('ninguna pantalla, correo ni página promete llamar, configurar o migrar por la propietaria', () => {
+test('ninguna pantalla, correo ni página promete llamar, configurar o migrar por el propietario', () => {
   const infracciones: string[] = [];
   for (const f of DIRECTORIOS.flatMap(ficheros)) {
     const permitidas = EXCEPCIONES[f]?.frases ?? [];

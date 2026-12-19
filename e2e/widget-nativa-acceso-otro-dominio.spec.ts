@@ -151,7 +151,7 @@ async function enLaWebDelEstudio(page: Page, context: BrowserContext, app: strin
   await page.route(`${app}/widget-fuentes/**`, r => r.fulfill({ status: 404 }));
   await page.route(`${app}/api/public/studio-data**`, r => responder(r, datosEstudio()));
   await page.route(`${app}/api/public/session**`, r => responder(r, {
-    socioId: 'socio-e2e-nativa', nombre: 'Socia Prueba', email: 'socia@example.com',
+    socioId: 'socio-e2e-nativa', nombre: 'Cliente Prueba', email: 'socia@example.com',
     aceptacionContrato: { aceptadoEn: '2026-01-01T00:00:00Z', versionTexto: 'x', ip: null },
   }));
   await page.route(`${origen}/**`, r => r.fulfill({

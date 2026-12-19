@@ -78,9 +78,9 @@ export function generar(p: Parametros, ctx: ContextoDemo = CONTEXTO_POR_DEFECTO)
 
   const pasos: PasoDemo[] = [
     {
-      pantalla: { ruta: '/clientas/soc-1', bonos: bonosPanel(null), titular: 'Los bonos de la alumna', detalle: `Tiene ${p.bonos.length} bonos vivos a la vez${p.tieneCuotaMensualQueCubre ? ' y una cuota mensual' : ''}. La ficha suma lo que le queda en todos: ${saldoTotal} sesiones.` },
-      id: 'bonos', titulo: 'Los bonos de la alumna',
-      proposito: 'Una alumna puede tener varios bonos vivos a la vez. Este es su estado.',
+      pantalla: { ruta: '/clientas/soc-1', bonos: bonosPanel(null), titular: 'Los bonos del cliente', detalle: `Tiene ${p.bonos.length} bonos vivos a la vez${p.tieneCuotaMensualQueCubre ? ' y una cuota mensual' : ''}. La ficha suma lo que le queda en todos: ${saldoTotal} sesiones.` },
+      id: 'bonos', titulo: 'Los bonos del cliente',
+      proposito: 'Un cliente puede tener varios bonos vivos a la vez. Este es su estado.',
       bloques: [{ tipo: 'tabla', filas: [...p.bonos.map(filaBono), ...(p.tieneCuotaMensualQueCubre ? [{ k: 'Cuota mensual', v: 'Activa y cubre esta clase' }] : [])] }],
       porQue: [regla.cobertura],
     },
@@ -92,13 +92,13 @@ export function generar(p: Parametros, ctx: ContextoDemo = CONTEXTO_POR_DEFECTO)
       porQue: [regla.mensual, regla.cobertura, regla.orden],
     },
     {
-      pantalla: { ruta: '/clientas/soc-1', bonos: bonosPanel(indiceElegido), titular: nombreElegido ? `Se descuenta de ${nombreElegido}` : p.tieneCuotaMensualQueCubre ? 'No se descuenta ninguna sesión' : 'Ningún bono sirve para esta clase', detalle: nombreElegido ? `Se descuenta de ${nombreElegido} y la ficha, que suma todos los bonos, baja de ${saldoTotal} a ${saldoTotal - 1}.` : p.tieneCuotaMensualQueCubre ? 'La cuota mensual cubre la clase.' : 'La alumna no podría reservar con bono.' },
+      pantalla: { ruta: '/clientas/soc-1', bonos: bonosPanel(indiceElegido), titular: nombreElegido ? `Se descuenta de ${nombreElegido}` : p.tieneCuotaMensualQueCubre ? 'No se descuenta ninguna sesión' : 'Ningún bono sirve para esta clase', detalle: nombreElegido ? `Se descuenta de ${nombreElegido} y la ficha, que suma todos los bonos, baja de ${saldoTotal} a ${saldoTotal - 1}.` : p.tieneCuotaMensualQueCubre ? 'La cuota mensual cubre la clase.' : 'El cliente no podría reservar con bono.' },
       id: 'resultado', titulo: 'De cuál se descuenta',
       proposito: 'El resultado es siempre el mismo para los mismos datos.',
       bloques: [
         { tipo: 'resultado',
           titular: nombreElegido ? `Se descuenta de ${nombreElegido}` : p.tieneCuotaMensualQueCubre ? 'No se descuenta ninguna sesión' : 'Ningún bono sirve para esta clase',
-          detalle: nombreElegido ? `Le quedarán ${(elegido?.sesionesRestantes ?? 1) - 1} en ese bono.` : p.tieneCuotaMensualQueCubre ? 'La cuota mensual cubre la clase.' : 'La alumna no podría reservar con bono.',
+          detalle: nombreElegido ? `Le quedarán ${(elegido?.sesionesRestantes ?? 1) - 1} en ese bono.` : p.tieneCuotaMensualQueCubre ? 'La cuota mensual cubre la clase.' : 'El cliente no podría reservar con bono.',
           tono: nombreElegido || p.tieneCuotaMensualQueCubre ? 'ok' : 'aviso' },
       ],
       porQue: [regla.orden, regla.mensual],
@@ -113,11 +113,11 @@ export function generar(p: Parametros, ctx: ContextoDemo = CONTEXTO_POR_DEFECTO)
   return {
     escenario: 'orden_consumo_bonos',
     titulo: 'De qué bono se descuenta la sesión',
-    objetivo: 'Entender qué bono gasta Tentare cuando una alumna tiene varios y reserva una clase.',
+    objetivo: 'Entender qué bono gasta Tentare cuando un cliente tiene varios y reserva una clase.',
     modulos: ['Planes y bonos', 'Reservas'],
     reglasAplicables: [regla.mensual, regla.cobertura, regla.orden],
     entidades: [
-      { tipo: 'Alumna', descripcion: `Alumna de ejemplo de ${ctx.estudio} con varios bonos.` },
+      { tipo: 'Cliente', descripcion: `Cliente de ejemplo de ${ctx.estudio} con varios bonos.` },
       ...p.bonos.map((_, i) => ({ tipo: NOMBRES[i], descripcion: filaBono(p.bonos[i], i).v })),
     ],
     estadoInicial: `${p.bonos.length} bonos vivos${p.tieneCuotaMensualQueCubre ? ' y una cuota mensual' : ''}.`,

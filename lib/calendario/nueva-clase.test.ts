@@ -93,7 +93,7 @@ test('un solape en una semana POSTERIOR se ve y solo se salta esa fecha', () => 
   assert.equal(plan.saltadas[0].sala[0].id, 'x');
 });
 
-test('la instructora ocupada en otra sala también salta la fecha', () => {
+test('el instructor ocupado en otra sala también salta la fecha', () => {
   const existentes = [sesion('y', '2026-10-13', '08:30', '09:30', 'sala-2', 'ins-1')];
   const plan = planDeFechas({ ...base, fechas: ['2026-10-06', '2026-10-13'], existentes });
   assert.deepEqual(plan.saltadas.map(f => f.fecha), ['2026-10-13']);
@@ -149,7 +149,7 @@ test('cada fecha saltada dice cuándo y por qué, con la clase que ocupa el huec
   ]);
 });
 
-test('la misma clase ocupando sala e instructora se cuenta una vez', () => {
+test('la misma clase ocupando sala e instructor se cuenta una vez', () => {
   const existentes = [sesion('x', '2026-11-05', '09:00', '10:00', 'sala-1', 'ins-1', 'Mat')];
   const [s] = planDeFechas({ ...base, fechas: ['2026-11-05'], existentes }).saltadas;
   assert.equal(motivoSalto(s, { sala: () => 'Sala 1', instructora: () => 'María', clase: (x: Slot) => x.tipo }),

@@ -149,7 +149,7 @@ export function TabCuestionarioSalud({ showToast }: { showToast: MostrarToast })
       <section aria-labelledby={`${uid}-lista`} className="space-y-2">
         <h3 id={`${uid}-lista`} className="text-sm font-semibold text-foreground">Preguntas ({ordenadas.length})</h3>
         {!puedeGestionar && ordenadas.length > 0 && (
-          <p className="text-sm text-muted-foreground">Solo la propietaria puede añadir, editar o quitar preguntas.</p>
+          <p className="text-sm text-muted-foreground">Solo el propietario puede añadir, editar o quitar preguntas.</p>
         )}
         {ordenadas.length === 0 ? (
           <p className="text-sm text-muted-foreground">

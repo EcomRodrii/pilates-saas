@@ -80,7 +80,7 @@ export async function crearStudioConPropietaria(admin: SupabaseClient): Promise<
     email, password, email_confirm: true,
   });
   if (errUser || !userData.user) {
-    throw new Error(`No se pudo crear la propietaria de fixture: ${errUser?.message ?? 'sin usuario'}`);
+    throw new Error(`No se pudo crear el propietario de fixture: ${errUser?.message ?? 'sin usuario'}`);
   }
 
   const studioId = idUnico('studio');
@@ -91,7 +91,7 @@ export async function crearStudioConPropietaria(admin: SupabaseClient): Promise<
 
   const comoPropietaria = clienteAnonLocal();
   const { error: errLogin } = await comoPropietaria.auth.signInWithPassword({ email, password });
-  if (errLogin) throw new Error(`No se pudo autenticar la propietaria de fixture: ${errLogin.message}`);
+  if (errLogin) throw new Error(`No se pudo autenticar el propietario de fixture: ${errLogin.message}`);
 
   return { studioId, authUserId: userData.user.id, comoPropietaria };
 }
@@ -102,7 +102,7 @@ export async function crearSocia(admin: SupabaseClient, studioId: string): Promi
   const { error } = await admin.from('socios').insert({
     id: socioId, studio_id: studioId, nombre: 'RLS', apellidos: 'Test', email: `${socioId}@rls-test.invalid`,
   });
-  if (error) throw new Error(`No se pudo crear la socia de fixture: ${error.message}`);
+  if (error) throw new Error(`No se pudo crear el cliente de fixture: ${error.message}`);
   return socioId;
 }
 
@@ -128,7 +128,7 @@ export async function crearInstructora(
     email, password, email_confirm: true,
   });
   if (errUser || !userData.user) {
-    throw new Error(`No se pudo crear la instructora de fixture: ${errUser?.message ?? 'sin usuario'}`);
+    throw new Error(`No se pudo crear el instructor de fixture: ${errUser?.message ?? 'sin usuario'}`);
   }
 
   // `instructores` es la ficha de EQUIPO, no solo de instructoras — RECEPCION
@@ -138,11 +138,11 @@ export async function crearInstructora(
     id: instructorId, studio_id: studioId, nombre: 'RLS Equipo', rol,
     auth_user_id: userData.user.id, activo: true,
   });
-  if (errInstructor) throw new Error(`No se pudo crear la ficha de instructora de fixture: ${errInstructor.message}`);
+  if (errInstructor) throw new Error(`No se pudo crear la ficha de instructor de fixture: ${errInstructor.message}`);
 
   const comoInstructora = clienteAnonLocal();
   const { error: errLogin } = await comoInstructora.auth.signInWithPassword({ email, password });
-  if (errLogin) throw new Error(`No se pudo autenticar la instructora de fixture: ${errLogin.message}`);
+  if (errLogin) throw new Error(`No se pudo autenticar el instructor de fixture: ${errLogin.message}`);
 
   return { instructorId, authUserId: userData.user.id, comoInstructora };
 }

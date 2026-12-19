@@ -165,7 +165,7 @@ export function TiendaDeApps() {
       if (complementoActivo(a)) return <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted-foreground">Incluido en tu plan</span>;
       return esPropietaria
         ? <Link href={a.href} className={BOTON}>Activar</Link>
-        : <span className="text-[13px] text-muted-foreground">Lo activa la propietaria</span>;
+        : <span className="text-[13px] text-muted-foreground">Lo activa el propietario</span>;
     }
     if (a.origen === 'funcion') return <Link href={a.href} className={BOTON}>Abrir<ArrowRight size={13} aria-hidden /></Link>;
     return <Link href={a.href} className={BOTON}>{integracionConectada(a) ? 'Gestionar' : 'Conectar'}<ArrowRight size={13} aria-hidden /></Link>;
@@ -285,7 +285,7 @@ export function TiendaDeApps() {
           </p>
         )}
         {!esPropietaria && (
-          <p className="px-1 text-[13px] text-muted-foreground">Activar un complemento o conectar una herramienta es cosa de la propietaria del estudio. Tú puedes verlo todo.</p>
+          <p className="px-1 text-[13px] text-muted-foreground">Activar un complemento o conectar una herramienta es cosa del propietario del estudio. Tú puedes verlo todo.</p>
         )}
       </div>
 

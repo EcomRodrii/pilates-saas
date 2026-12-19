@@ -38,7 +38,7 @@ test('NO se salta la cabecera cuando las filas de datos son más estrechas', () 
 });
 
 test('un Excel casero con título se clasifica igualmente como clientes', () => {
-  const a = analiza('Clientas\n\nNombre,Email\nMaría,maria@gmail.com\nNora,nora@hotmail.com\n');
+  const a = analiza('Clientes\n\nNombre,Email\nMaría,maria@gmail.com\nNora,nora@hotmail.com\n');
   assert.equal(a.entidad, 'socias');
   assert.equal(a.ok, 2);
 });

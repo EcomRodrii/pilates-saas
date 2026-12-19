@@ -66,7 +66,7 @@ test('yaTienePlazaFijaEnSlot: false con una BAJA en el mismo slot (ya no cuenta)
   assert.equal(yaTienePlazaFijaEnSlot(HOY_10, 'soc-1', [pf({ id: 'pf-1', estado: 'BAJA' })]), false);
 });
 
-test('yaTienePlazaFijaEnSlot: false si la plaza fija es de OTRA socia', () => {
+test('yaTienePlazaFijaEnSlot: false si la plaza fija es de OTRO cliente', () => {
   assert.equal(yaTienePlazaFijaEnSlot(HOY_10, 'soc-1', [pf({ id: 'pf-1', socioId: 'soc-2' })]), false);
 });
 

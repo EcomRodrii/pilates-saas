@@ -215,13 +215,13 @@ function avisosDeContexto(entidad: EntidadMigracion, validadas: FilaValidadaComu
   if (entidad === 'membresias') contar('plan', ctx.planes, 'Planes', 'crea esos planes antes de ejecutar o esas filas fallarán');
   if (entidad === 'clases') {
     contar('instructor', ctx.instructores, 'Instructoras', ctx.crearInstructoras === false
-      ? 'esas clases entrarán sin instructora asignada (solo la propietaria o la gerencia pueden darlas de alta)'
+      ? 'esas clases entrarán sin instructor asignado (solo el propietario o la gerencia pueden darlas de alta)'
       : 'se darán de alta al importar, sin email ni invitación; las completas luego en Equipo');
     contar('sala', ctx.salas, 'Salas', 'esas clases entrarán sin sala');
   }
   if (entidad === 'citas') {
     contar('servicio', ctx.servicios, 'Servicios', 'esas citas fallarán (el catálogo no se crea solo)');
-    contar('instructor', ctx.instructores, 'Instructoras', 'esas citas entrarán sin instructora');
+    contar('instructor', ctx.instructores, 'Instructoras', 'esas citas entrarán sin instructor');
   }
   return avisos;
 }

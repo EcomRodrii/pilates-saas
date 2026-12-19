@@ -160,7 +160,7 @@ test('si el servidor no lo guarda, no dice que Veri*Factu está activado', async
   await expect(emitir(page)).toHaveAttribute('aria-checked', 'true');
 });
 
-test('la propietaria puede apagar Veri*Factu: avisa de lo ya enviado y de la permanencia hasta el 31-dic, y las facturas siguen', async ({ page }) => {
+test('el propietario puede apagar Veri*Factu: avisa de lo ya enviado y de la permanencia hasta el 31-dic, y las facturas siguen', async ({ page }) => {
   const { envios } = await montar(page, '/configuracion?tab=cobros#facturacion', { fila: { ...FILA, nif: NIF, modo_facturacion: 'verifactu' }, envio: ENVIO_ACTIVO });
   const sinEnvio = page.getByRole('radiogroup', { name: 'Facturación' }).getByRole('radio', { name: /Facturas, sin envío a la AEAT/ });
   await expect(sinEnvio).toBeVisible({ timeout: 30_000 });

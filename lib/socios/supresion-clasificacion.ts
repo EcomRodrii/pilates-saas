@@ -82,7 +82,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   comunicaciones_socio: { accion: 'BORRAR', detalle: 'Registro de correos enviados (asunto).' },
   automation_logs: {
     accion: 'ANONIMIZAR',
-    detalle: '`socio_nombre` → «Socia eliminada», `mensaje_cliente` y `detalle` a NULL. La fila queda para las métricas de la automatización.',
+    detalle: '`socio_nombre` → «Cliente eliminado», `mensaje_cliente` y `detalle` a NULL. La fila queda para las métricas de la automatización.',
   },
   campana_envios: {
     accion: 'ANONIMIZAR',
@@ -90,7 +90,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   },
   notification: {
     accion: 'BORRAR',
-    detalle: 'Las suyas (`recipient_socio_id`, o su cuenta como SOCIA), las del staff que la nombran (`data.socioId` / `data.socioIds`) y los avisos de mensajes de sus conversaciones (`data.conversacionId`: llevan su nombre como remitente). `notification_delivery` en cascada.',
+    detalle: 'Las suyas (`recipient_socio_id`, o su cuenta como CLIENTE), las del staff que la nombran (`data.socioId` / `data.socioIds`) y los avisos de mensajes de sus conversaciones (`data.conversacionId`: llevan su nombre como remitente). `notification_delivery` en cascada.',
   },
   tareas: { accion: 'BORRAR', detalle: 'Tareas del staff sobre ella (título con su nombre), seguimientos incluidos.' },
   consultas_contacto: { accion: 'BORRAR', detalle: 'Lo que preguntó antes de ser cliente: las enlazadas a su ficha y las de su mismo email.' },
@@ -111,21 +111,21 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   widget_eventos: { accion: 'ANONIMIZAR', detalle: '`socio_id` a NULL: el evento cuenta para la analítica del widget sin apuntar a nadie.' },
   instructor_dependency_snapshots: {
     accion: 'ANONIMIZAR',
-    detalle: 'En `detalle` (jsonb [{socioId, nombre, …}]) su elemento pasa a nombre «Socia eliminada».',
+    detalle: 'En `detalle` (jsonb [{socioId, nombre, …}]) su elemento pasa a nombre «Cliente eliminado».',
   },
   instructor_bajas_seguimiento: {
     accion: 'ANONIMIZAR',
-    detalle: 'En `alumnas_cautivas` (misma forma que el detalle anterior) su elemento pasa a nombre «Socia eliminada».',
+    detalle: 'En `alumnas_cautivas` (misma forma que el detalle anterior) su elemento pasa a nombre «Cliente eliminado».',
   },
 
   // ── Mensajería y comunidad ─────────────────────────────────────────────────
   conversaciones: {
     accion: 'BORRAR',
-    detalle: 'Las ALUMNA_* en las que ella es la ÚNICA socia: toda la conversación trata de ella. `mensajes` y participantes en cascada.',
+    detalle: 'Las ALUMNA_* en las que ella es el ÚNICO cliente: toda la conversación trata de ella. `mensajes` y participantes en cascada.',
   },
   mensajes: {
     accion: 'ANONIMIZAR',
-    detalle: 'Los que ella envió en conversaciones que se quedan (con otras socias): `cuerpo` → «[mensaje eliminado]».',
+    detalle: 'Los que ella envió en conversaciones que se quedan (con otros clientes): `cuerpo` → «[mensaje eliminado]».',
   },
   conversacion_participantes: { accion: 'BORRAR', detalle: 'Su participación (con su bloqueo, si lo puso).' },
   posts_comunidad: { accion: 'BORRAR', detalle: 'Publicaciones suyas (`autor_id` = su cuenta o su ficha). Comentarios/likes/asistentes del post en cascada.' },
@@ -148,7 +148,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   challenge_progress: { accion: 'BORRAR', detalle: 'Progreso de retos.' },
   challenge_history: { accion: 'BORRAR', detalle: 'Retos conseguidos.' },
   reto_participaciones: { accion: 'BORRAR', detalle: 'Participación en retos.' },
-  socio_companeras: { accion: 'BORRAR', detalle: 'Relaciones con otras socias (solicitante, destinataria o bloqueo).' },
+  socio_companeras: { accion: 'BORRAR', detalle: 'Relaciones con otros clientes (solicitante, destinataria o bloqueo).' },
   tarifa_espera: {
     accion: 'CONSERVAR',
     detalle: 'Solo el id de la ficha, la tarifa, el estado y fechas (sin nombre ni contacto). Una ficha de baja o anonimizada no recibe ofertas, y el barrido borra las filas cerradas a los 90 días.',
@@ -169,7 +169,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     accion: 'ANONIMIZAR',
     detalle: '`notas` a NULL; las futuras sin cerrar pasan a CANCELADA. La fila queda (precio/pagada).',
   },
-  valoraciones: { accion: 'ANONIMIZAR', detalle: '`comentario` a NULL. La puntuación queda seudónima para la media de la instructora.' },
+  valoraciones: { accion: 'ANONIMIZAR', detalle: '`comentario` a NULL. La puntuación queda seudónima para la media del instructor.' },
   reservas: {
     accion: 'CONSERVAR',
     detalle: 'Seudónima por socio_id (asistencia y métricas). Las futuras las cancela la ruta ANTES, con el núcleo que promociona la lista de espera.',
@@ -188,7 +188,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   tarjetas_regalo: {
     accion: 'CONSERVAR',
     documentadaEn: '20261008231136_tarjetas_regalo.sql',
-    detalle: 'Pasivo del estudio (saldo de una tarjeta regalo vendida y aún no gastada) con su libro: se conserva seudónimo por socio_id. ⚠️ Lleva nombres y emails de terceros (quien compró y quien recibió, que puede ser la propia socia): PENDIENTE de la asesoría legal si deben anonimizarse al suprimirla (hoy se conservan mientras haya saldo vivo o por obligación contable).',
+    detalle: 'Pasivo del estudio (saldo de una tarjeta regalo vendida y aún no gastada) con su libro: se conserva seudónimo por socio_id. ⚠️ Lleva nombres y emails de terceros (quien compró y quien recibió, que puede ser el propio cliente): PENDIENTE de la asesoría legal si deben anonimizarse al suprimirla (hoy se conservan mientras haya saldo vivo o por obligación contable).',
   },
   movimientos_derecho: {
     accion: 'CONSERVAR',
@@ -225,7 +225,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     accion: 'ANONIMIZAR',
     detalle: 'Identidad, contacto, firma, tarjeta, SEPA, Stripe, campos extra, usuario, lead/referido, textos y firmantes de consentimiento (se quedan solo las fechas como prueba) y `visible_en_clase`. Marca `borrado_en`.',
   },
-  email_rebotes: { accion: 'BORRAR', detalle: 'Por email, solo si ninguna otra socia activa, instructora o estudio usa ese email (la tabla es global).' },
+  email_rebotes: { accion: 'BORRAR', detalle: 'Por email, solo si ningún otro cliente activo, instructor o estudio usa ese email (la tabla es global).' },
   rate_limits: { accion: 'BORRAR', detalle: 'Clave `otp-verify-email:<email>`. Las claves por IP no se pueden atribuir.' },
   push_subscription: { accion: 'BORRAR', detalle: 'De su cuenta en este estudio, salvo que esa cuenta sea también staff del estudio.' },
   notification_preference: { accion: 'BORRAR', detalle: 'Ídem.' },

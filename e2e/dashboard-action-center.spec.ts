@@ -85,7 +85,7 @@ function assertSinErrores(errores: string[]) {
 }
 
 test.describe('El dashboard trae lo que necesita atención, sin ir a buscarlo', () => {
-  test('con cosas pendientes, la propietaria las ve arriba y con su importe', async ({ page }) => {
+  test('con cosas pendientes, el propietario las ve arriba y con su importe', async ({ page }) => {
     await montarDashboard(page, {
       prioridades: [
         rec({ id: 'r-1', titulo: 'Laura lleva 21 días sin venir', impacto: { valor: 89, unidad: 'EUR_MES', formula: 'cuota' } }),
@@ -149,7 +149,7 @@ test.describe('El dashboard trae lo que necesita atención, sin ir a buscarlo', 
     assertSinErrores(errores);
   });
 
-  test('recepción no lo ve: /centro-de-control es solo de la propietaria', async ({ page }) => {
+  test('recepción no lo ve: /centro-de-control es solo del propietario', async ({ page }) => {
     await montarDashboard(page, {
       rol: 'RECEPCION',
       prioridades: [rec({ id: 'r-1', titulo: 'Laura lleva 21 días sin venir' })],

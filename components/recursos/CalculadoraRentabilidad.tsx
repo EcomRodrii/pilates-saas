@@ -20,7 +20,7 @@ const CAMPOS: { clave: keyof EntradaRentabilidad; etiqueta: string; ayuda: strin
   { clave: 'clasesPorSemana', etiqueta: 'Clases a la semana', ayuda: 'Todas las salas', paso: 1, sufijo: '' },
   { clave: 'ocupacionPct', etiqueta: 'Ocupación media', ayuda: 'Plazas llenas de cada 100', paso: 1, sufijo: '%' },
   { clave: 'ingresoPorPlaza', etiqueta: 'Ingreso medio por plaza', ayuda: 'Sin IVA ni comisiones, con bonos y cuotas prorrateados', paso: 0.01, sufijo: '€' },
-  { clave: 'costeInstructoraPorClase', etiqueta: 'Coste de instructora por clase', ayuda: 'Lo que te cuesta cada clase dada', paso: 1, sufijo: '€' },
+  { clave: 'costeInstructoraPorClase', etiqueta: 'Coste de instructor por clase', ayuda: 'Lo que te cuesta cada clase dada', paso: 1, sufijo: '€' },
   { clave: 'costesFijosMes', etiqueta: 'Costes fijos al mes', ayuda: 'Alquiler, suministros, seguros, software, reserva para máquinas…', paso: 1, sufijo: '€' },
 ];
 
@@ -64,7 +64,7 @@ export function CalculadoraRentabilidad() {
       <div aria-live="polite" style={{ marginTop: 20, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 12 }}>
         {[
           { v: euros(r.ingresosMes), l: 'Ingresos al mes' },
-          { v: euros(r.costesTotalesMes), l: 'Costes al mes (instructoras + fijos)' },
+          { v: euros(r.costesTotalesMes), l: 'Costes al mes (instructores + fijos)' },
           { v: euros(r.resultadoMes), l: positivo ? 'Te queda al mes, antes de impuestos' : 'Pierdes al mes' },
           { v: r.ocupacionEquilibrioPct === null ? 'No se alcanza' : `${Math.ceil(r.ocupacionEquilibrioPct)} %`, l: 'Ocupación para no perder dinero' },
         ].map((x) => (

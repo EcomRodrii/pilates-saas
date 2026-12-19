@@ -26,7 +26,7 @@ import { test, expect } from '@playwright/test';
 
 import { montarHome, json } from './hoy-home-mock';
 
-test('el día se lee de arriba abajo: hora, instructora, ocupación y estado', async ({ page }) => {
+test('el día se lee de arriba abajo: hora, instructor, ocupación y estado', async ({ page }) => {
   await montarHome(page);
 
   const agenda = page.getByRole('region', { name: 'Hoy en el estudio' });
@@ -49,11 +49,11 @@ test('el día se lee de arriba abajo: hora, instructora, ocupación y estado', a
   await expect(agenda.getByText(/4 clases · 25 clientes · 3 huecos/)).toBeVisible();
 });
 
-test('una clase sin instructora se distingue y lleva a buscar sustituta', async ({ page }) => {
+test('una clase sin instructor se distingue y lleva a buscar sustituta', async ({ page }) => {
   await montarHome(page);
   const agenda = page.getByRole('region', { name: 'Hoy en el estudio' });
 
-  await expect(agenda.getByText('Sin instructora').first()).toBeVisible();
+  await expect(agenda.getByText('Sin instructor').first()).toBeVisible();
   const buscar = agenda.getByRole('link', { name: 'Buscar sustituta' });
   await expect(buscar).toBeVisible();
   // Lleva a la ficha de la clase, que es donde vive esa acción — no se duplica.
@@ -153,7 +153,7 @@ test('avisar dice cuántas se quedaron fuera del tope, no solo cuántas salieron
   expect(seleccionadasEnviadas).toBe(12);
 });
 
-test('avisar a una socia exenta no se queda en un «0 enviados» mudo', async ({ page }) => {
+test('avisar a un cliente exenta no se queda en un «0 enviados» mudo', async ({ page }) => {
   let intentos = 0;
   await montarHome(page);
   await page.route('**/api/marketing/hueco/avisar', route => {

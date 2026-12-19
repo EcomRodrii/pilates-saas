@@ -126,7 +126,7 @@ export function comprobarModoStripe(env: NodeJS.ProcessEnv = process.env): Vered
   if (entorno !== 'produccion' && modo === 'live') {
     return {
       ...base, puedeCobrar: false,
-      motivo: `Esto es ${entorno} y la clave de Stripe es LIVE: un cobro aquí movería dinero real de una socia real. Usa una clave sk_test_.`,
+      motivo: `Esto es ${entorno} y la clave de Stripe es LIVE: un cobro aquí movería dinero real de un cliente real. Usa una clave sk_test_.`,
     };
   }
   return { ...base, puedeCobrar: true, motivo: null };

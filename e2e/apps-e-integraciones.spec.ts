@@ -164,7 +164,7 @@ test.describe('Apps e integraciones', () => {
   test('gerencia: ve la tienda, las integraciones y la API, pero nada que configurar', async ({ page }) => {
     await abrir(page, 'apps/integraciones?pestana=stripe', { rol: 'MANAGER' });
     await expect(page.getByTestId('solo-estado')).toBeVisible({ timeout: 60_000 });
-    await expect(page.getByTestId('solo-estado')).toContainText('cosa de la propietaria');
+    await expect(page.getByTestId('solo-estado')).toContainText('cosa del propietario');
     await page.goto('/apps/api', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('claves-solo-propietaria')).toBeVisible({ timeout: 60_000 });
     await expect(page.getByTestId('endpoint').first()).toBeVisible();

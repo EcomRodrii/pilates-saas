@@ -33,7 +33,7 @@ test('abierta y por revisar: sin salida ni horas, y lo dice', () => {
   assert.equal(b, 'Marta Ruiz;2026-09-16;09:00;;;;Por revisar;Sí');
 });
 
-test('ordenado por instructora y luego por fecha', () => {
+test('ordenado por instructor y luego por fecha', () => {
   const filas = lineas(csvJornadas([
     j({ id: '1', instructorId: 'i1', checkInAt: '2026-09-16T07:00:00.000Z' }),
     j({ id: '2', instructorId: 'i2', checkInAt: '2026-09-17T07:00:00.000Z' }),

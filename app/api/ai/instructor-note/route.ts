@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       admin.from('instructores').select('nombre').eq('studio_id', sesion.studioId).or('activo.is.null,activo.eq.true').order('id'),
     ]);
     if (eSocia || eEquipo || !socia) {
-      return errorInterno('ai/instructor-note:nombres', eSocia ?? eEquipo ?? new Error('sin socia'), 'No se ha podido preparar la nota.');
+      return errorInterno('ai/instructor-note:nombres', eSocia ?? eEquipo ?? new Error('sin cliente'), 'No se ha podido preparar la nota.');
     }
     const personas: PersonaASeudonimizar[] = [
       { marca: 'ALUMNA', nombre: socia.nombre as string | null, apellidos: socia.apellidos as string | null },

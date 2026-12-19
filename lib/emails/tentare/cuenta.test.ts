@@ -79,13 +79,13 @@ test('el acceso activado enseña con qué correo ha entrado', () => {
   assert.ok(!sin.includes('Ha entrado con este correo'));
 });
 
-test('el acceso activado dice con qué rol entra, y a la instructora la manda a la app, no al panel', () => {
+test('el acceso activado dice con qué rol entra, y al instructor la manda a la app, no al panel', () => {
   // Lo que la propietaria tiene que poder juzgar de un vistazo es qué puede ver
   // esa persona desde ahora.
   const recepcion = correoAccesoActivado({ nombre: 'Marta', rol: 'RECEPCION', emailCuenta: null, estudioNombre: 'Casa Pilates', urlEquipo: URL });
   assert.match(recepcion, /entrar al panel de Casa Pilates como recepción/);
   const instructora = correoAccesoActivado({ nombre: 'Marta', rol: 'INSTRUCTOR', emailCuenta: null, estudioNombre: 'Casa Pilates', urlEquipo: URL });
-  assert.match(instructora, /entrar a la app de Casa Pilates como instructora/);
+  assert.match(instructora, /entrar a la app de Casa Pilates como instructor/);
   assert.ok(!instructora.includes('al panel'));
 });
 
@@ -117,7 +117,7 @@ test('ninguno de estos correos lleva la marca de un estudio', () => {
   for (const html of correos) {
     const fuera = [...new Set([...html.matchAll(/#[0-9A-Fa-f]{6}\b/g)].map(m => m[0].toUpperCase()))].filter(h => !kit.has(h));
     assert.deepEqual(fuera, []);
-    assert.match(html, /Te escribimos porque eres la propietaria de Casa Pilates/);
+    assert.match(html, /Te escribimos porque eres el propietario de Casa Pilates/);
   }
 });
 

@@ -176,7 +176,7 @@ function reglaA1(clave: string, franja: FranjaRecurrente, s: SnapshotEstudio, id
   // Coste de oportunidad mensual de las plazas que quedan sin vender en la franja.
   const valor = redondear2(plazasVacias * precioMedio * 4.33);
 
-  const motivoMotor = `Lleva ${ocurrenciasVacias} semanas con una media de ${asistentesMedios} personas (de ${referencia.aforoMaximo} plazas).${fraseTendencia(franja, ocurrenciasVacias)} O la promocionamos o la fusionamos con otra — así no pagas sala e instructora para media clase.`;
+  const motivoMotor = `Lleva ${ocurrenciasVacias} semanas con una media de ${asistentesMedios} personas (de ${referencia.aforoMaximo} plazas).${fraseTendencia(franja, ocurrenciasVacias)} O la promocionamos o la fusionamos con otra — así no pagas sala e instructor para media clase.`;
 
   return {
     especialista: 'AGENDA',
@@ -243,7 +243,7 @@ function reglaA2(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata | 
   const plazasVaciasPorSemana = plazasVaciasEnVacias / (A2_DIAS / 7);
   const valor = redondear2(plazasVaciasPorSemana * precioMedio * 4.33);
 
-  const motivoMotor = `En las últimas ${A2_DIAS / 7} semanas, ${nVacias} de tus ${pasadas.length} clases fueron con la sala a menos del 30% de ocupación. Estás pagando sala e instructora para clases casi vacías — o reagrupas el horario en menos clases más llenas, o promocionas esas franjas.`;
+  const motivoMotor = `En las últimas ${A2_DIAS / 7} semanas, ${nVacias} de tus ${pasadas.length} clases fueron con la sala a menos del 30% de ocupación. Estás pagando sala e instructor para clases casi vacías — o reagrupas el horario en menos clases más llenas, o promocionas esas franjas.`;
 
   return {
     especialista: 'AGENDA',
@@ -425,7 +425,7 @@ function reglaA5(s: SnapshotEstudio, idx: IndicesSenal, now: Date): Candidata[] 
     if (!confianza) continue;
 
     const ins = instructorPorId.get(se.instructorId);
-    const nombre = ins?.nombre ?? 'La instructora';
+    const nombre = ins?.nombre ?? 'El instructor';
     const tipo = idx.tipoClasePorId.get(se.tipoClaseId);
     const { diaSemana, hora } = etiquetaDe(se);
     const reservas = idx.ocupadasPorSesion.get(se.id) ?? 0;

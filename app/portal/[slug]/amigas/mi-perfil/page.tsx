@@ -73,7 +73,7 @@ export default function MiPerfilPage() {
             <p className="t-label">Lo que ven las demás</p>
             <div className="card">
               <Interruptor label="Que mis amigas vean a qué clases voy" sub="Solo tus amigas de este estudio" on={yo.verMisClases} disabled={!online || guardando === 'verMisClases'} onChange={(v) => void cambiar('verMisClases', v)} />
-              <Interruptor label="Salir en «Quién va»" sub="Otras clientas ven tu nombre de pila" on={yo.salirEnQuienVa} disabled={!online || guardando === 'salirEnQuienVa'} onChange={(v) => void cambiar('salirEnQuienVa', v)} />
+              <Interruptor label="Salir en «Quién va»" sub="Otros clientes ven tu nombre de pila" on={yo.salirEnQuienVa} disabled={!online || guardando === 'salirEnQuienVa'} onChange={(v) => void cambiar('salirEnQuienVa', v)} />
               <Interruptor label="Mostrar cuándo estoy en línea" sub="Tus amigas ven «En línea» o tu última vez" on={yo.mostrarConexion} disabled={!online || guardando === 'mostrarConexion'} onChange={(v) => void cambiar('mostrarConexion', v)} />
             </div>
             <p className="t-meta">Nadie ve tu bono, tus pagos ni tus datos de salud.</p>

@@ -257,7 +257,7 @@ test('el aviso a los clientes: doble toque = una escritura, y se queda en lo gua
   expect(patchesStudio).toHaveLength(0);
 });
 
-test('Sustituciones, propietaria: el mismo ajuste y el enlace a Configuración', async ({ page }) => {
+test('Sustituciones, propietario: el mismo ajuste y el enlace a Configuración', async ({ page }) => {
   const { patchesAvisar } = await montar(page);
   await page.goto('/sustituciones');
 
@@ -305,7 +305,7 @@ test('Sustituciones, recepción: lo que pasa y quién lo decide, sin interruptor
   await page.goto('/sustituciones');
 
   await expect(page.getByText(
-    'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide la propietaria o la gerencia.',
+    'Tentare avisa a sus clientes por email y en su app cuando se cubre, se mueve o se cancela una clase. Lo decide el propietario o la gerencia.',
   )).toBeVisible({ timeout: 30_000 });
   await expect(interruptorAvisar(page)).toHaveCount(0);
   // El marco del panel tiene su propio enlace de cuenta a /configuracion; lo que

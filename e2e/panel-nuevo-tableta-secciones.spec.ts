@@ -51,7 +51,7 @@ test('Citas, Informes, Centro de Control y Sustituciones', async ({ page }) => {
   const citas = await controlesCortos([
     ['«Importar»', page.getByRole('link', { name: 'Importar' })],
     ['«Historial»', page.getByRole('button', { name: 'Historial' })],
-    ['filtro de instructora', page.getByRole('button', { name: 'Cloe', exact: true })],
+    ['filtro de instructor', page.getByRole('button', { name: 'Cloe', exact: true })],
     ['«Traerlas de mi programa anterior»', page.getByRole('link', { name: 'Traerlas de mi programa anterior' })],
   ]);
   await abrirPanel(page, 'informes');

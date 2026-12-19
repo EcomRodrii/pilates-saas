@@ -39,7 +39,7 @@ async function montar(
   let items: Ausencia[] = opciones.iniciales ?? [];
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/perfil', (route) => {
     contador.perfil++;
@@ -74,7 +74,7 @@ async function montar(
   return contador;
 }
 
-test.describe('La instructora ve su perfil y gestiona sus ausencias desde la app', () => {
+test.describe('El instructor ve su perfil y gestiona sus ausencias desde la app', () => {
   test('el perfil enseña su tarifa y enlaza con sus otros estudios', async ({ page }) => {
     await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/perfil`);
@@ -87,7 +87,7 @@ test.describe('La instructora ve su perfil y gestiona sus ausencias desde la app
     await expect(page.getByRole('link', { name: 'Tus ausencias', exact: true })).toBeVisible();
   });
 
-  test('registra una ausencia sin mandar ninguna instructora y le avisa de sus clases', async ({ page }) => {
+  test('registra una ausencia sin mandar ningún instructor y le avisa de sus clases', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/ausencias`);
 
@@ -138,7 +138,7 @@ test.describe('La instructora ve su perfil y gestiona sus ausencias desde la app
   });
 });
 
-test.describe('La instructora ve su nota agregada en el perfil', () => {
+test.describe('El instructor ve su nota agregada en el perfil', () => {
   test('con datos suficientes, la media con su número de valoraciones y hasta cuándo', async ({ page }) => {
     const contador = await montar(page, { valoraciones: { media: 4.63, total: 38, hasta: '2026-08-31' } });
     await page.goto(`/portal/${SLUG}/equipo/perfil`);

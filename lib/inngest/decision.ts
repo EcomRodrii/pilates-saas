@@ -485,7 +485,7 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
 // SIEMPRE se manda el mensaje orientado a ella (mensajeParaSocia), reescrito con
 // IA para que suene personal (falla-suave al determinista).
 async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: false, detalle: 'Sin socia asociada' };
+  if (!r.socioId) return { ok: false, detalle: 'Sin cliente asociado' };
   // La marca sale de `resolverMarcaEstudio`, no de un `select` a mano: el color
   // de `studios.color_primario` es un índigo de alta (lib/emails/color-marca.ts)
   // y de paso trae el Reply-To del estudio.
@@ -497,14 +497,14 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     dbRedaccionIaActiva(r.studioId),
   ]);
   if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada' };
-  if (!socio.email) return { ok: false, detalle: 'La socia no tiene email registrado' };
+  if (!socio.email) return { ok: false, detalle: 'El cliente no tiene email registrado' };
 
   const estudioNombre = studio.nombre ?? '';
 
   // Sin mensaje para la socia NO se envía nada: antes caía al texto del
   // propietario, que es justo lo que no debe recibir.
   const previo = mensajeParaSocia(r.tipo, r.datosUsados, estudioNombre);
-  if (!previo) return { ok: false, detalle: 'Sin mensaje para la socia para este tipo de recomendación' };
+  if (!previo) return { ok: false, detalle: 'Sin mensaje para el cliente para este tipo de recomendación' };
 
   const apiKey = process.env.RESEND_API_KEY;
   if (!emailConfigurado(apiKey)) return { ok: false, detalle: 'Resend no configurado (RESEND_API_KEY)' };
@@ -584,7 +584,7 @@ function enlaceBajaOfertas(studioId: string, socioId: string): string {
 // Un mensaje comercial, además, solo si ha aceptado recibir ofertas y siempre con
 // el enlace de baja, también en el WhatsApp.
 async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin socia — marcada como gestionada.' };
+  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin cliente — marcada como gestionada.' };
   const [{ data: socio }, studio, conIA] = await Promise.all([
     // Acotada a SU estudio, como en `ejecutarEnvioEmail`.
     requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),

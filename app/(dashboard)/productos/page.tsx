@@ -697,7 +697,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground text-pretty">
                       {tipoSugerido === 'PUNTUAL'
-                        ? 'Una cuota se cobra sola al cliente cada periodo hasta que se da de baja. Si quieres un único pago, cámbiala.'
+                        ? 'Una cuota se cobra sola al cliente cado periodo hasta que se da de baja. Si quieres un único pago, cámbiala.'
                         : 'Un bono es un puñado de sesiones que se gastan al reservar y caduca. Si es lo que quieres, cámbiala; si no, ignora este aviso.'}
                     </p>
                     <button type="button" onClick={() => cambiarTipo(tipoSugerido)}
@@ -1847,7 +1847,7 @@ export default function Productos() {
               titulo={`Aún no tienes ${TIPO_TABS.find(t => t.v === tipoTab)?.label.toLowerCase()}`}
               descripcion={mueveDinero
                 ? 'Crea uno nuevo o cambia de pestaña para ver otro tipo.'
-                : 'Cambia de pestaña para ver otro tipo. Crearlos es cosa de la propietaria o de recepción.'}
+                : 'Cambia de pestaña para ver otro tipo. Crearlos es cosa del propietario o de recepción.'}
               cta={mueveDinero
                 ? { label: `Añadir ${TIPO_TABS.find(t => t.v === tipoTab)?.singular ?? 'plan'}`, onClick: () => setPlanModal('new') }
                 : undefined}

@@ -331,7 +331,7 @@ export function ModulosNuevo() {
           />
         </label>
         {!esPropietaria && (
-          <p className="px-1 text-[12.5px] text-muted-foreground">Activar u ocultar un módulo es cosa de la propietaria del estudio.</p>
+          <p className="px-1 text-[12.5px] text-muted-foreground">Activar u ocultar un módulo es cosa del propietario del estudio.</p>
         )}
       </div>
 

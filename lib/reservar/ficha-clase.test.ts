@@ -166,6 +166,6 @@ test('lo suyo gana a las plazas: reservada o en espera, aunque esté llena', () 
 
 test('el rótulo de quien da la clase', () => {
   assert.equal(rolInstructora('PROPIETARIO'), 'Directora');
-  assert.equal(rolInstructora('INSTRUCTOR'), 'Instructora');
-  assert.equal(rolInstructora(null), 'Instructora');
+  assert.equal(rolInstructora('INSTRUCTOR'), 'Instructor');
+  assert.equal(rolInstructora(null), 'Instructor');
 });

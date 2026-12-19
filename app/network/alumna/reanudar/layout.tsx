@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 // instructora) — mismo motivo. Privada y autenticada: nunca indexable.
 export const metadata: Metadata = {
   title: 'Continúa | Tentare Network',
-  description: 'Retoma tu cuenta de alumna en Tentare Network.',
+  description: 'Retoma tu cuenta de cliente en Tentare Network.',
   robots: { index: false, follow: false },
 };
 

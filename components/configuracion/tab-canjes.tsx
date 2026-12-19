@@ -73,7 +73,7 @@ export function TabCanjes({ showToast }: { showToast: MostrarToast }) {
   }, [rewardRedemptions, busqueda, filtro, socios, rewardCatalog]);
 
   const nombreSocia = (socioId: string | null) =>
-    socios.find(s => s.id === socioId)?.nombre ?? 'Socia dada de baja';
+    socios.find(s => s.id === socioId)?.nombre ?? 'Cliente dado de baja';
   // El nombre sale del catálogo; si la recompensa se eliminó, del que se guardó
   // en el canje al eliminarla.
   const nombreRecompensa = (canje: RewardRedemption) =>

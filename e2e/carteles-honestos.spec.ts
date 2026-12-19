@@ -53,7 +53,7 @@ async function montar(page: Page, ruta: string) {
 }
 
 test.describe('Carteles que llevan a donde dicen', () => {
-  test('Citas manda a Equipo, que es donde están las instructoras', async ({ page }) => {
+  test('Citas manda a Equipo, que es donde están los instructores', async ({ page }) => {
     await montar(page, '/configuracion?tab=horario-citas');
 
     await expect(page.getByText(/No hay instructoras activas/)).toBeVisible({ timeout: 30_000 });
@@ -68,7 +68,7 @@ test.describe('Carteles que llevan a donde dicen', () => {
     await expect(enlace).toHaveAttribute('href', '/equipo');
   });
 
-  test('Mi perfil ya deja a la propietaria poner su nombre, no solo un cartel honesto', async ({ page }) => {
+  test('Mi perfil ya deja al propietario poner su nombre, no solo un cartel honesto', async ({ page }) => {
     await montar(page, '/configuracion?tab=perfil');
 
     await expect(page.getByText('Nombre', { exact: true })).toBeVisible({ timeout: 30_000 });

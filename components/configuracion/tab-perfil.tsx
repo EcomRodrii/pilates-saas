@@ -42,7 +42,7 @@ export function TabPerfil({ showToast }: { showToast: MostrarToast }) {
   const metaApellidos = (user?.user_metadata?.apellidos as string | undefined) ?? '';
 
   const [form, setForm] = useState({
-    nombre: yo?.nombre ?? metaNombre ?? 'Propietaria',
+    nombre: yo?.nombre ?? metaNombre ?? 'Propietario',
     email: yo?.email ?? user?.email ?? '',
     telefono: yo?.telefono ?? '',
   });

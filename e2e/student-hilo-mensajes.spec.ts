@@ -201,15 +201,15 @@ test.describe('Student PWA · normas de la comunidad y filtro', () => {
   });
 });
 
-test.describe('Student PWA · hilo con su instructora', () => {
+test.describe('Student PWA · hilo con su instructor', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 390, height: 844 }, timezoneId: 'Europe/Madrid' });
 
-  test('la cabecera dice con qué instructora habla, no «Tu instructora»', async ({ page }) => {
+  test('la cabecera dice con qué instructor habla, no «Tu instructor»', async ({ page }) => {
     await montar(page, { conInstructora: true });
     await page.goto(`/portal/${SLUG}/mensajes/${CONV}`, { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Laura M.' })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Tu instructora')).toHaveCount(0);
+    await expect(page.getByText('Tu instructor')).toHaveCount(0);
     await expect(page.getByTestId('aviso-hilo')).toHaveText('El estudio también puede leer esta conversación.');
   });
 });
@@ -422,7 +422,7 @@ test.describe('Student PWA · denunciar y bloquear', () => {
     expect(llamadas.length).toBeGreaterThan(0);
   });
 
-  test('a su instructora la puede bloquear, con confirmación', async ({ page }) => {
+  test('a su instructor la puede bloquear, con confirmación', async ({ page }) => {
     await montar(page, { conInstructora: true });
     const llamadas = await rutaModeracion(page);
     await page.goto(`/portal/${SLUG}/mensajes/${CONV}`, { waitUntil: 'domcontentloaded' });

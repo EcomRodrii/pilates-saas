@@ -32,7 +32,7 @@ const PARA_OPCIONAL: Record<string, string> = {
   marca: 'Tu logo y tu color en la app de tus clientes.',
   stripe: 'Cobra online con tarjeta. Si cobras en el estudio, no hace falta.',
   fiscales: 'Los datos que salen en tus facturas.',
-  equipo: 'Invita a tus instructoras y a recepción.',
+  equipo: 'Invita a tus instructores y a recepción.',
   sedes: 'Abre las demás sedes de tu estudio.',
 };
 

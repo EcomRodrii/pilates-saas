@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
     return NextResponse.json(
-      { error: 'Solo la propietaria puede cambiar la dirección pública del estudio' },
+      { error: 'Solo el propietario puede cambiar la dirección pública del estudio' },
       { status: 403 },
     );
   }

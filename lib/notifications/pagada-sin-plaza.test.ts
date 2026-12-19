@@ -11,10 +11,10 @@ import { EVENTOS, plantillaDe, render } from './catalog.ts';
 
 const base = { sesionId: 'ses-1', socioId: 'soc-1' };
 
-test('ya-tenia-reserva: dos pagos distintos de la misma socia y clase dan DOS avisos', () => {
+test('ya-tenia-reserva: dos pagos distintos del mismo cliente y clase dan DOS avisos', () => {
   const a = dedupKeyPagadaSinPlaza('ya-tenia-reserva', { ...base, paymentIntentId: 'pi_A' });
   const b = dedupKeyPagadaSinPlaza('ya-tenia-reserva', { ...base, paymentIntentId: 'pi_B' });
-  assert.notEqual(a, b, 'con la clave por (sesión, socia) el segundo pago a devolver desaparecía');
+  assert.notEqual(a, b, 'con la clave por (sesión, cliente) el segundo pago a devolver desaparecía');
 });
 
 test('ya-tenia-reserva: el MISMO pago repetido (webhook + conciliador) da UN aviso', () => {
@@ -24,7 +24,7 @@ test('ya-tenia-reserva: el MISMO pago repetido (webhook + conciliador) da UN avi
   );
 });
 
-test('ya-tenia-reserva sin pago conocido cae a (sesión, socia), nunca a una clave vacía', () => {
+test('ya-tenia-reserva sin pago conocido cae a (sesión, cliente), nunca a una clave vacía', () => {
   assert.equal(dedupKeyPagadaSinPlaza('ya-tenia-reserva', { ...base, paymentIntentId: null }), 'reserva-pagada-ya-tenia:ses-1:soc-1');
 });
 
@@ -44,7 +44,7 @@ test('cada situación tiene su propio prefijo de clave: ninguna se traga a otra'
 test('ya-tenia-reserva: el aviso dice que el pago no se usó y lleva a la ficha (donde se devuelve)', () => {
   const pl = plantillaDe(EVENTOS.RESERVA_PAGADA_SIN_PLAZA, 'RECEPCION')!;
   const texto = render(pl.body, {
-    socia: 'Una socia', clase: 'Reformer', cuando: 'el martes',
+    socia: 'Un cliente', clase: 'Reformer', cuando: 'el martes',
     situacion: SITUACION_PAGADA_SIN_PLAZA['ya-tenia-reserva'].texto,
   });
   assert.match(texto, /ya tenía plaza/);
@@ -74,7 +74,7 @@ test('lo que ya tenía decide el aviso: plaza, cola o pendiente de aprobar', () 
 
 test('en la cola o pendiente de aprobar NO se dice «ya tenía plaza», y se lleva al calendario (no a devolver)', () => {
   const pl = plantillaDe(EVENTOS.RESERVA_PAGADA_SIN_PLAZA, 'PROPIETARIO')!;
-  const base = { socia: 'Una socia', clase: 'Reformer', cuando: 'el martes' };
+  const base = { socia: 'Un cliente', clase: 'Reformer', cuando: 'el martes' };
   const cola = render(pl.body, { ...base, situacion: SITUACION_PAGADA_SIN_PLAZA['ya-en-espera'].texto });
   assert.match(cola, /lista de espera/);
   assert.doesNotMatch(cola, /ya tenía plaza/);
@@ -94,7 +94,7 @@ test('en la cola o pendiente de aprobar NO se dice «ya tenía plaza», y se lle
 
 const base_ids = { sesionId: 'ses-1', socioId: 'soc-1' };
 
-test('el aviso guarda su situación y su pago: la pantalla de la socia lo lee por pago', () => {
+test('el aviso guarda su situación y su pago: la pantalla del cliente lo lee por pago', () => {
   const emit = readFileSync(join(import.meta.dirname, 'emit.ts'), 'utf8');
   const cuerpo = emit.slice(emit.indexOf('export async function emitirReservaPagadaSinPlaza('));
   assert.match(cuerpo.slice(0, cuerpo.indexOf('\n}\n')), /situacionCodigo: situacion, paymentIntentId: p\.paymentIntentId \?\? null,/);

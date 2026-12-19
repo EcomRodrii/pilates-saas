@@ -18,8 +18,8 @@ const articulo: Articulo = {
     'penalización por no asistir a clase',
     'derecho de desistimiento en un bono de clases',
   ],
-  respuesta: 'Una política de cancelación de clases dice con cuántas horas se puede cancelar sin perder la sesión (entre 2 y 24 en los estudios españoles revisados), qué pasa si se cancela tarde o no se viene, cómo funcionan la lista de espera, las recuperaciones y las congelaciones, y qué ocurre si cancela el estudio. Para aplicarla, la alumna tiene que conocerla y aceptarla antes de pagar, y no puede incluir penalizaciones desproporcionadas: la ley de consumidores las declara abusivas.',
-  entradilla: 'Tu política de cancelación de clases no es un cartel en la recepción: es parte del contrato con cada alumna. Aquí tienes lo que tiene que decir, las ventanas que usan estudios españoles, dónde pone la ley los límites y una plantilla, cláusula a cláusula, para tu estudio.',
+  respuesta: 'Una política de cancelación de clases dice con cuántas horas se puede cancelar sin perder la sesión (entre 2 y 24 en los estudios españoles revisados), qué pasa si se cancela tarde o no se viene, cómo funcionan la lista de espera, las recuperaciones y las congelaciones, y qué ocurre si cancela el estudio. Para aplicarla, el cliente tiene que conocerla y aceptarla antes de pagar, y no puede incluir penalizaciones desproporcionadas: la ley de consumidores las declara abusivas.',
+  entradilla: 'Tu política de cancelación de clases no es un cartel en la recepción: es parte del contrato con cada cliente. Aquí tienes lo que tiene que decir, las ventanas que usan estudios españoles, dónde pone la ley los límites y una plantilla, cláusula a cláusula, para tu estudio.',
   secciones: [
     {
       id: 'que-debe-decir',
@@ -27,7 +27,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Para que se cancele menos, tienes las tácticas en [cómo reducir las cancelaciones de última hora](/recursos/reducir-cancelaciones-ultima-hora). Esto va del texto que acepta tu alumna al comprar, que tiene que responder a estas preguntas:',
+          texto: 'Para que se cancele menos, tienes las tácticas en [cómo reducir las cancelaciones de última hora](/recursos/reducir-cancelaciones-ultima-hora). Esto va del texto que acepta tu cliente al comprar, que tiene que responder a estas preguntas:',
         },
         {
           t: 'lista',
@@ -39,7 +39,7 @@ const articulo: Articulo = {
             '**Recuperaciones y congelaciones:** si se recuperan clases, en qué plazo y si se puede pausar la cuota.',
             '**Bonos y cuotas:** caducidad, si son personales y cómo se da de baja una cuota.',
             '**Fuerza mayor:** enfermedad o accidente, y qué justificante pides.',
-            '**Cuando cancela el estudio:** qué recibe la alumna si se anula o cambia una clase.',
+            '**Cuando cancela el estudio:** qué recibe el cliente si se anula o cambia una clase.',
             '**Comunicación:** por dónde se cancela y por dónde avisas tú.',
           ],
         },
@@ -56,7 +56,7 @@ const articulo: Articulo = {
           filas: [
             ['True Pilates (Zaragoza)', '24 horas', 'Fuera de plazo, «la clase será contada»'],
             ['Estación Pilates (Madrid)', '12 horas', 'Más tarde, o sin aviso, se consume la clase del bono o de la mensualidad'],
-            ['Olimpia (Madrid)', '6 horas para socias, 12 para el resto', 'Plazo para cancelar o cambiar la reserva'],
+            ['Olimpia (Madrid)', '6 horas para clientes, 12 para el resto', 'Plazo para cancelar o cambiar la reserva'],
             ['Pilates Estudio (Madrid)', '4 horas', 'Con ese aviso, recuperas la clase hasta 6 meses después'],
             ['Corestudio (Sevilla)', '3 horas en grupo; 12 en individuales y en pareja', 'Recuperas con aviso previo y si hay hueco'],
             ['FIGA Yoga Studio (Barcelona)', '2 horas', 'Fuera de plazo, la sesión se da por usada y no se recupera'],
@@ -65,7 +65,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'Ninguno de los seis anuncia en su web una multa: la consecuencia es perder la sesión. Una ventana larga deja tiempo para ocupar la plaza desde la lista de espera; una corta es más cómoda para la alumna. Cómo encaja con la caducidad de los bonos, en [bonos de pilates](/recursos/bonos-de-pilates).',
+          texto: 'Ninguno de los seis anuncia en su web una multa: la consecuencia es perder la sesión. Una ventana larga deja tiempo para ocupar la plaza desde la lista de espera; una corta es más cómoda para el cliente. Cómo encaja con la caducidad de los bonos, en [bonos de pilates](/recursos/bonos-de-pilates).',
         },
       ],
     },
@@ -75,16 +75,16 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Tu política es una condición general: la redactas tú y la alumna la acepta o no, sin negociarla. La regulan el texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios (TRLGDCU) y la Ley de Condiciones Generales de la Contratación (LCGC). Lo que te exigen:',
+          texto: 'Tu política es una condición general: la redactas tú y el cliente la acepta o no, sin negociarla. La regulan el texto refundido de la Ley General para la Defensa de los Consumidores y Usuarios (TRLGDCU) y la Ley de Condiciones Generales de la Contratación (LCGC). Lo que te exigen:',
         },
         {
           t: 'lista',
           items: [
-            '**Informar antes de cobrar.** Antes de que la alumna quede vinculada le debes, con claridad, las condiciones jurídicas y económicas del contrato, incluidas su duración y las penalizaciones por baja (artículo 60 del TRLGDCU). Si reclama, tú tienes que probar que informaste.',
-            '**Que la haya podido leer.** Una condición general solo forma parte del contrato si la alumna la aceptó y pudo conocerla entera al contratar (artículos 5 y 7 de la LCGC). Online, tiene que estar disponible antes de empezar la compra y poder guardarse (artículo 27.4 de la Ley 34/2002); en recepción, si no hay contrato escrito y entregas justificante de pago, basta un cartel visible o el texto en la documentación de la compra (artículo 5.3 de la LCGC).',
-            '**Clara y de buena fe.** Las cláusulas no negociadas tienen que ser concretas, legibles y equilibradas (artículo 80), y ante la duda se interpretan a favor de la alumna.',
+            '**Informar antes de cobrar.** Antes de que el cliente quede vinculado le debes, con claridad, las condiciones jurídicas y económicas del contrato, incluidas su duración y las penalizaciones por baja (artículo 60 del TRLGDCU). Si reclama, tú tienes que probar que informaste.',
+            '**Que la haya podido leer.** Una condición general solo forma parte del contrato si el cliente la aceptó y pudo conocerla entera al contratar (artículos 5 y 7 de la LCGC). Online, tiene que estar disponible antes de empezar la compra y poder guardarse (artículo 27.4 de la Ley 34/2002); en recepción, si no hay contrato escrito y entregas justificante de pago, basta un cartel visible o el texto en la documentación de la compra (artículo 5.3 de la LCGC).',
+            '**Clara y de buena fe.** Las cláusulas no negociadas tienen que ser concretas, legibles y equilibradas (artículo 80), y ante la duda se interpretan a favor del cliente.',
             '**Sin cláusulas abusivas.** Lo son, entre otras, las que imponen «una indemnización desproporcionadamente alta» a quien no cumple (artículo 85.6), las que te dejan cambiar el contrato a tu voluntad sin motivos válidos especificados en él (artículo 85.3) y las que te dejan quedarte con lo pagado por clases que no das cuando eres tú quien resuelve el contrato (artículo 87).',
-            '**Bajas sin obstáculos.** En una cuota, la alumna puede darse de baja por la misma vía por la que se apuntó, sin perder lo pagado por adelantado ni pagar servicios no prestados, y el contrato tiene que explicar cómo hacerlo (artículo 62). Si pactas permanencia, la penalización por irse antes será proporcional a los días que falten.',
+            '**Bajas sin obstáculos.** En una cuota, el cliente puede darse de baja por la misma vía por la que se apuntó, sin perder lo pagado por adelantado ni pagar servicios no prestados, y el contrato tiene que explicar cómo hacerlo (artículo 62). Si pactas permanencia, la penalización por irse antes será proporcional a los días que falten.',
           ],
         },
         {
@@ -118,7 +118,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'Si el desistimiento se aplica, informa de él antes de la compra, con su formulario (artículo 97.1.j); si no, el plazo se alarga doce meses (artículo 105). Si la alumna quiere reservar dentro de esos 14 días, que lo pida de forma expresa (artículo 98.8): si luego desiste, paga la parte proporcional de lo que usó (artículo 108) y le devuelves el resto en 14 días (artículo 107). Si no se aplica, también debes decirlo antes (artículo 97.1.m). Para tu caso, pregunta en el [organismo de consumo de tu comunidad](https://cidoc.consumo.gob.es/directorio-mapas/organismos-consumo-administracion-autonomica) o a una abogada.',
+          texto: 'Si el desistimiento se aplica, informa de él antes de la compra, con su formulario (artículo 97.1.j); si no, el plazo se alarga doce meses (artículo 105). Si el cliente quiere reservar dentro de esos 14 días, que lo pida de forma expresa (artículo 98.8): si luego desiste, paga la parte proporcional de lo que usó (artículo 108) y le devuelves el resto en 14 días (artículo 107). Si no se aplica, también debes decirlo antes (artículo 97.1.m). Para tu caso, pregunta en el [organismo de consumo de tu comunidad](https://cidoc.consumo.gob.es/directorio-mapas/organismos-consumo-administracion-autonomica) o a una abogada.',
         },
       ],
     },
@@ -160,7 +160,7 @@ const articulo: Articulo = {
             },
             {
               titulo: 'Cancelación o cambios por parte del estudio',
-              texto: 'Solo cancelaremos una clase o cambiaremos su horario o su instructora por [baja de la instructora sin sustituta / menos de [3] reservas [2] horas antes / avería o cierre obligado del local], y te avisaremos en cuanto lo sepamos por [canal]. Si cancelamos, recuperas la sesión [o te devolvemos lo pagado por esa clase]; si el cambio no te encaja, puedes cancelar sin coste.',
+              texto: 'Solo cancelaremos una clase o cambiaremos su horario o su instructor por [baja del instructor sin sustituta / menos de [3] reservas [2] horas antes / avería o cierre obligado del local], y te avisaremos en cuanto lo sepamos por [canal]. Si cancelamos, recuperas la sesión [o te devolvemos lo pagado por esa clase]; si el cambio no te encaja, puedes cancelar sin coste.',
             },
             {
               titulo: 'Recuperaciones y congelaciones',
@@ -197,7 +197,7 @@ const articulo: Articulo = {
         },
         {
           t: 'llamada',
-          texto: 'Para que la política se aplique sola, tus alumnas cancelan desde el móvil dentro de la ventana que fijas para cada tipo de clase.',
+          texto: 'Para que la política se aplique sola, tus clientes cancelan desde el móvil dentro de la ventana que fijas para cada tipo de clase.',
         },
       ],
     },
@@ -207,7 +207,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'En Tentare, las alumnas cancelan solas desde el móvil, y las reglas se fijan por tipo de clase, entre ellas la antelación para cancelar sin perder la sesión (puedes cerrar el reformer antes que el mat). La plaza liberada pasa sola a la [lista de espera](/funcionalidades/lista-de-espera), al momento o con un plazo para aceptarla. Y si activas la penalización por cancelación tardía o por no venir, el estudio puede cobrarla a la tarjeta guardada de la alumna, de forma automática o cuando tú la apruebas, y solo si ella aceptó esa cláusula: [cancelaciones y políticas](/funcionalidades/cancelaciones-y-politicas).',
+          texto: 'En Tentare, los clientes cancelan solas desde el móvil, y las reglas se fijan por tipo de clase, entre ellas la antelación para cancelar sin perder la sesión (puedes cerrar el reformer antes que el mat). La plaza liberada pasa sola a la [lista de espera](/funcionalidades/lista-de-espera), al momento o con un plazo para aceptarla. Y si activas la penalización por cancelación tardía o por no venir, el estudio puede cobrarla a la tarjeta guardada del cliente, de forma automática o cuando tú la apruebas, y solo si él aceptó esa cláusula: [cancelaciones y políticas](/funcionalidades/cancelaciones-y-politicas).',
         },
       ],
     },
@@ -215,11 +215,11 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Se puede cobrar una clase no cancelada?',
-      a: 'Sí, si tu política lo decía y la alumna la aceptó antes de pagar: lo habitual es dar por usada la sesión. Cobrar además una penalización exige que la haya aceptado expresamente y que sea proporcional: la ley declara abusivas las indemnizaciones desproporcionadamente altas.',
+      a: 'Sí, si tu política lo decía y el cliente la aceptó antes de pagar: lo habitual es dar por usada la sesión. Cobrar además una penalización exige que la haya aceptado expresamente y que sea proporcional: la ley declara abusivas las indemnizaciones desproporcionadamente altas.',
     },
     {
       q: '¿Es legal una penalización por no asistir a clase?',
-      a: 'Puede serlo si la alumna la conoce y la acepta antes de comprar, está redactada con claridad y el importe es moderado. Si es desproporcionada, un juez puede anularla (artículos 85.6 y 83 del TRLGDCU). Para tu caso, consulta a una abogada o al organismo de consumo de tu comunidad.',
+      a: 'Puede serlo si el cliente la conoce y la acepta antes de comprar, está redactada con claridad y el importe es moderado. Si es desproporcionada, un juez puede anularla (artículos 85.6 y 83 del TRLGDCU). Para tu caso, consulta a una abogada o al organismo de consumo de tu comunidad.',
     },
     {
       q: '¿Tiene derecho de desistimiento un bono de clases?',
@@ -231,10 +231,10 @@ const articulo: Articulo = {
     },
     {
       q: '¿Qué pasa si el estudio cancela la clase?',
-      a: 'Tu política tiene que decir qué recibe la alumna: recuperar la sesión o que se le devuelva lo pagado por esa clase. Quedarte con lo pagado por clases que no das cuando eres tú quien resuelve el contrato es abusivo (artículo 87).',
+      a: 'Tu política tiene que decir qué recibe el cliente: recuperar la sesión o que se le devuelva lo pagado por esa clase. Quedarte con lo pagado por clases que no das cuando eres tú quien resuelve el contrato es abusivo (artículo 87).',
     },
     {
-      q: '¿Puedo cambiar la política a alumnas que ya pagaron?',
+      q: '¿Puedo cambiar la política a clientes que ya pagaron?',
       a: 'No sobre lo ya pagado: cambiar el contrato a tu voluntad sin motivos válidos recogidos en él es abusivo (artículo 85.3 del TRLGDCU). Avisa con antelación y aplica la nueva a las compras y renovaciones posteriores.',
     },
   ],
@@ -261,7 +261,7 @@ const articulo: Articulo = {
   ],
   cta: {
     titulo: 'Que tu política se aplique sola, igual para todas',
-    texto: 'Con Tentare, tus alumnas cancelan desde el móvil dentro de la ventana que fijas para cada tipo de clase, y la plaza pasa sola a la lista de espera. Empieza gratis, sin tarjeta.',
+    texto: 'Con Tentare, tus clientes cancelan desde el móvil dentro de la ventana que fijas para cada tipo de clase, y la plaza pasa sola a la lista de espera. Empieza gratis, sin tarjeta.',
   },
   revision: [
     'Parte legal (TRLGDCU, LCGC y LSSI): que la revise una abogada de consumo antes de publicar. La tabla de desistimiento es una lectura prudente de los artículos 102 y 103.l y de la guía de la Comisión Europea; no se ha encontrado resolución española sobre bonos o cuotas de clases comprados online.',

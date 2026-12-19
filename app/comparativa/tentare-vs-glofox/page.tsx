@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Glofox',
-    description: 'Precio, permanencia, plaza por reformer y sustitución de instructoras, comparados con lo que consta en la web pública de Glofox.',
+    description: 'Precio, permanencia, plaza por reformer y sustitución de instructores, comparados con lo que consta en la web pública de Glofox.',
     url: urlDe(PATH),
   },
 };
@@ -29,9 +29,9 @@ export const metadata: Metadata = {
 const ROWS: ComparativaRow[] = [
   { feature: 'Precio público en la web', tentare: ['yes', 'Gratis hasta 150 reservas al mes; si pasas de ahí, 29 €/mes con IVA'], them: ['partial', 'Anuncia planes desde 99 USD/mes, en dólares; su web remite a pedir una demo para el precio'] },
   { feature: 'Sin permanencia', tentare: ['yes', 'Sí, mes a mes'], them: ['partial', 'No consta en su web pública'] },
-  { feature: 'Plaza por reformer individual', tentare: ['yes', 'Cada alumna reserva su reformer concreto, si la sala tiene sus puestos definidos'], them: ['partial', 'No consta en su web pública'] },
+  { feature: 'Plaza por reformer individual', tentare: ['yes', 'Cada cliente reserva su reformer concreto, si la sala tiene sus puestos definidos'], them: ['partial', 'No consta en su web pública'] },
   { feature: 'Lista de espera automática', tentare: ['yes', 'Por clase: la plaza que se libera pasa a la siguiente'], them: ['partial', 'No consta en su web pública'] },
-  { feature: 'Sustitución de instructoras', tentare: ['yes', 'Propone candidatas, contacta y avisa; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['partial', 'No consta como función nativa en su web pública'] },
+  { feature: 'Sustitución de instructores', tentare: ['yes', 'Propone candidatas, contacta y avisa; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['partial', 'No consta como función nativa en su web pública'] },
   { feature: 'App con la marca del estudio', tentare: ['yes', 'Con tu nombre, tu icono, tu logo y tus colores, en todos los planes; se instala desde el navegador'], them: ['yes', 'App con marca propia, según su web'] },
   { feature: 'Reglas de reserva y cancelación por tipo de clase', tentare: ['yes', 'Antelación, cancelación, bono exigido y lista de espera se fijan por tipo de clase'], them: ['yes', 'Aforo, ventana de reserva y cancelación configurables por clase, según su web'] },
   { feature: 'Cobros con Stripe y domiciliación', tentare: ['yes', 'Stripe para la tarjeta; para la domiciliación, Tentare genera la remesa SEPA que presentas en tu banco'], them: ['yes', 'Stripe y GoCardless, según su web'] },
@@ -51,11 +51,11 @@ const FAQ = [
   },
   {
     q: '¿Glofox gestiona cada reformer por separado?',
-    a: 'No consta en su web pública que reserve una máquina concreta dentro de una misma sesión; sí describe aforo y reglas por clase. En Tentare cada alumna reserva su reformer si la sala tiene sus puestos definidos, y la lista de espera es por clase.',
+    a: 'No consta en su web pública que reserve una máquina concreta dentro de una misma sesión; sí describe aforo y reglas por clase. En Tentare cada cliente reserva su reformer si la sala tiene sus puestos definidos, y la lista de espera es por clase.',
   },
   {
     q: '¿Puedo pasar mis datos de Glofox a Tentare?',
-    a: 'Sí, con el importador de Tentare: te enseña un acta con lo importado antes de guardar nada y puedes deshacerlo con un botón. Conviene exportar antes tus clientas, bonos y reservas desde Glofox.',
+    a: 'Sí, con el importador de Tentare: te enseña un acta con lo importado antes de guardar nada y puedes deshacerlo con un botón. Conviene exportar antes tus clientes, bonos y reservas desde Glofox.',
   },
 ];
 
@@ -64,7 +64,7 @@ const RESUMEN: ResumenCompetidor = {
   precio: 'Desde 99 USD/mes según su web, en dólares; para el resto remite a una demo',
   permanencia: 'No consta en su web pública',
   prueba: 'No consta en su web pública',
-  respuesta: <>Glofox está pensado para gimnasios y centros de fitness con volumen, y su web no detalla la gestión por reformer ni la sustitución de instructoras. Para un estudio de Pilates en España pesan además el precio en dólares y que no consta su permanencia. Tentare publica sus tres planes en euros, sin permanencia, y gestiona cada reformer y las bajas de instructoras.</>,
+  respuesta: <>Glofox está pensado para gimnasios y centros de fitness con volumen, y su web no detalla la gestión por reformer ni la sustitución de instructores. Para un estudio de Pilates en España pesan además el precio en dólares y que no consta su permanencia. Tentare publica sus tres planes en euros, sin permanencia, y gestiona cada reformer y las bajas de instructores.</>,
 };
 
 const ANALISIS: SeccionAnalisis[] = [
@@ -81,8 +81,8 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: 'Lo que cambia en un estudio con reformers',
     cuerpo: (
       <>
-        <p>En un estudio de reformer no vendes clases: vendes una máquina a una hora. Tentare gestiona cada sala con su aforo y cada reformer con su plaza, con <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link> para las alumnas de siempre y <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> en cada clase.</p>
-        <p>Cuando una instructora avisa de que no puede, <Link href="/funcionalidades/sustituciones">Tentare busca quién la cubre</Link> según su disponibilidad, la contacta y avisa a las alumnas del cambio.</p>
+        <p>En un estudio de reformer no vendes clases: vendes una máquina a una hora. Tentare gestiona cada sala con su aforo y cada reformer con su plaza, con <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link> para los clientes de siempre y <Link href="/funcionalidades/lista-de-espera">lista de espera</Link> en cada clase.</p>
+        <p>Cuando un instructor avisa de que no puede, <Link href="/funcionalidades/sustituciones">Tentare busca quién la cubre</Link> según su disponibilidad, la contacta y avisa a los clientes del cambio.</p>
       </>
     ),
   },
@@ -91,7 +91,7 @@ const ANALISIS: SeccionAnalisis[] = [
     cuerpo: (
       <>
         <p>El importador de Tentare lee las exportaciones de otras plataformas. Antes de guardar nada te enseña un acta con lo que va a entrar, y si algo no cuadra lo deshaces con un botón. Más detalle en <Link href="/soluciones/cambiar-de-software">cambiarte de software</Link>.</p>
-        <p>Lo único que ninguna plataforma puede pasarte son las tarjetas guardadas de tus alumnas: cada una la vuelve a introducir la primera vez que paga.</p>
+        <p>Lo único que ninguna plataforma puede pasarte son las tarjetas guardadas de tus clientes: cada una la vuelve a introducir la primera vez que paga.</p>
       </>
     ),
   },
@@ -103,11 +103,11 @@ export default function TentareVsGlofoxPage() {
       name="Glofox"
       slug="tentare-vs-glofox"
       logo={{ src: '/comparativa/logos/glofox.svg', alt: 'Logo de Glofox', height: 24, width: 120 }}
-      intro={<>Glofox es una plataforma irlandesa de gestión para gimnasios y centros de fitness. Para un <strong style={{ color: 'var(--w-texto)' }}>estudio de Pilates en España</strong>, Tentare te deja saber el precio antes de hablar con nadie, gestiona cada reformer y cubre las bajas de las instructoras.</>}
+      intro={<>Glofox es una plataforma irlandesa de gestión para gimnasios y centros de fitness. Para un <strong style={{ color: 'var(--w-texto)' }}>estudio de Pilates en España</strong>, Tentare te deja saber el precio antes de hablar con nadie, gestiona cada reformer y cubre las bajas de los instructores.</>}
       resumen={RESUMEN}
       rows={ROWS}
       analisis={ANALISIS}
-      veredicto={<>Si tu estudio es de Pilates con reformers y equipo de instructoras, Tentare encaja mejor: precio en euros publicado, sin permanencia, plaza por reformer y sustituciones. Glofox puede tener sentido si gestionas un centro de fitness de más volumen y ya trabajas con su ecosistema.</>}
+      veredicto={<>Si tu estudio es de Pilates con reformers y equipo de instructores, Tentare encaja mejor: precio en euros publicado, sin permanencia, plaza por reformer y sustituciones. Glofox puede tener sentido si gestionas un centro de fitness de más volumen y ya trabajas con su ecosistema.</>}
       footnote="Basado en la información pública de Glofox (www.glofox.com) a 29 de septiembre de 2026. «No consta» significa que su web pública no lo indica, no que no exista. Las funciones y precios cambian: verifica siempre con el proveedor."
       faq={FAQ}
     />

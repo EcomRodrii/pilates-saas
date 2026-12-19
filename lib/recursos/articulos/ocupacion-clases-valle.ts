@@ -14,7 +14,7 @@ const articulo: Articulo = {
   slug: 'ocupacion-clases-valle',
   titulo: 'Clases valle: cómo llenar las franjas flojas (y cuándo quitarlas)',
   tituloSeo: 'Clases valle: cómo llenar las franjas flojas',
-  descripcion: 'Cuántas alumnas necesita una clase para no perder dinero, por qué fallan las franjas flojas y ocho formas de llenarlas antes de bajar el precio.',
+  descripcion: 'Cuántos clientes necesita una clase para no perder dinero, por qué fallan las franjas flojas y ocho formas de llenarlas antes de bajar el precio.',
   resumen: 'La cuenta para saber si una clase valle te cuesta dinero, cómo averiguar por qué no se llena y qué hacer con ella: cambiarla, avisar a quien puede venir, ponerle precio de franja o quitarla.',
   categoria: 'rentabilidad',
   seccion: 'Rentabilidad',
@@ -24,32 +24,32 @@ const articulo: Articulo = {
   consultas: [
     'cómo llenar clases a media mañana',
     'subir la ocupación de un estudio de pilates',
-    'clases con pocas alumnas qué hacer',
-    'cuántas alumnas necesita una clase para ser rentable',
+    'clases con pocos clientes qué hacer',
+    'cuántos clientes necesita una clase para ser rentable',
     'precio por franja horaria en clases',
   ],
   respuesta:
-    'Una clase valle es una franja que se queda medio vacía casi todas las semanas, normalmente a media mañana o a primera hora de la tarde. Se llena antes cambiándola que bajándole el precio: primero averigua quién podría venir a esa hora, después prueba otro formato, otra hora o fusionarla con otra, y solo al final un precio distinto para esa franja. Con los costes de nuestro ejemplo, una clase de reformer necesita 2 alumnas para pagar a la instructora y 4 para cubrir también el local y las máquinas.',
+    'Una clase valle es una franja que se queda medio vacía casi todas las semanas, normalmente a media mañana o a primera hora de la tarde. Se llena antes cambiándola que bajándole el precio: primero averigua quién podría venir a esa hora, después prueba otro formato, otra hora o fusionarla con otra, y solo al final un precio distinto para esa franja. Con los costes de nuestro ejemplo, una clase de reformer necesita 2 clientes para pagar al instructor y 4 para cubrir también el local y las máquinas.',
   entradilla:
-    'Todo estudio tiene una clase que nunca se llena. La sala, la luz y la instructora cuestan lo mismo con dos alumnas que con seis, así que esa franja o se llena o se cambia. Aquí está la cuenta para saber cuánto te cuesta, cómo averiguar por qué falla y qué hacer con ella antes de tocar el precio.',
+    'Todo estudio tiene una clase que nunca se llena. La sala, la luz y el instructor cuestan lo mismo con dos clientes que con seis, así que esa franja o se llena o se cambia. Aquí está la cuenta para saber cuánto te cuesta, cómo averiguar por qué falla y qué hacer con ella antes de tocar el precio.',
   secciones: [
     {
       id: 'cuanto-cuesta',
-      titulo: 'Cuántas alumnas necesita una clase para no perder dinero',
+      titulo: 'Cuántos clientes necesita una clase para no perder dinero',
       bloques: [
         {
           t: 'p',
-          texto: 'Hay dos líneas, y conviene no mezclarlas. La primera es **lo que pagas a la instructora** por darla: si quitas la clase, eso te lo ahorras; el alquiler lo pagas igual. La segunda es **lo que cuesta la clase entera**: la instructora más la parte del local (y, en reformer, de las máquinas) que le toca a esa hora.',
+          texto: 'Hay dos líneas, y conviene no mezclarlas. La primera es **lo que pagas al instructor** por darla: si quitas la clase, eso te lo ahorras; el alquiler lo pagas igual. La segunda es **lo que cuesta la clase entera**: el instructor más la parte del local (y, en reformer, de las máquinas) que le toca a esa hora.',
         },
         {
           t: 'tabla',
           cabecera: ['', 'Reformer (6 máquinas)', 'Suelo (12 esterillas)'],
           filas: [
             ['Precio por sesión (cuota de 1 clase a la semana)', '18,75 € (15,50 € sin IVA)', '13,75 € (11,36 € sin IVA)'],
-            ['Alumnas para pagar a la instructora (25 €)', '2', '3'],
-            ['Alumnas para cubrir la clase entera', '4 de 6 (cuesta 48,11 €)', '4 de 12 (cuesta 43,46 €)'],
+            ['Clientes para pagar al instructor (25 €)', '2', '3'],
+            ['Clientes para cubrir la clase entera', '4 de 6 (cuesta 48,11 €)', '4 de 12 (cuesta 43,46 €)'],
           ],
-          nota: 'Costes del ejemplo de la calculadora de rentabilidad: 25 € de instructora por clase y 2.400 € de local al mes, más 604 € de reserva para renovar las máquinas en reformer, repartidos entre 30 clases a la semana. Precio: mediana de la cuota de una clase semanal en 32 estudios españoles (25-sep-2026). Ingresos sin IVA, al 21 %. Cambia los números por los tuyos.',
+          nota: 'Costes del ejemplo de la calculadora de rentabilidad: 25 € de instructor por clase y 2.400 € de local al mes, más 604 € de reserva para renovar las máquinas en reformer, repartidos entre 30 clases a la semana. Precio: mediana de la cuota de una clase semanal en 32 estudios españoles (25-sep-2026). Ingresos sin IVA, al 21 %. Cambia los números por los tuyos.',
         },
         {
           t: 'p',
@@ -58,18 +58,18 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Por debajo de la primera línea**, la clase no paga ni a la instructora: cada semana que sigue igual te cuesta dinero. Cambiarla o quitarla.',
-            '**Entre las dos líneas**, paga a la instructora y ayuda con el alquiler, aunque no lo cubra entero. Quitarla te haría perder ese poco, salvo que sus alumnas puedan pasarse a otra clase con sitio. Es la que hay que llenar.',
+            '**Por debajo de la primera línea**, la clase no paga ni al instructor: cada semana que sigue igual te cuesta dinero. Cambiarla o quitarla.',
+            '**Entre las dos líneas**, paga al instructor y ayuda con el alquiler, aunque no lo cubra entero. Quitarla te haría perder ese poco, salvo que sus clientes puedan pasarse a otra clase con sitio. Es la que hay que llenar.',
             '**Por encima de la segunda**, deja beneficio. No es una clase valle, aunque no se llene.',
           ],
         },
         {
           t: 'p',
-          texto: 'De media en todo el horario, cubrir instructora, local y máquinas son algo más de 3 alumnas por clase de reformer; con el resto de gastos del estudio (suministros, seguros, gestoría…), el punto de equilibrio de la [calculadora de rentabilidad](/recursos/rentabilidad-estudio-de-pilates) sale hacia el 53 % de ocupación.',
+          texto: 'De media en todo el horario, cubrir instructor, local y máquinas son algo más de 3 clientes por clase de reformer; con el resto de gastos del estudio (suministros, seguros, gestoría…), el punto de equilibrio de la [calculadora de rentabilidad](/recursos/rentabilidad-estudio-de-pilates) sale hacia el 53 % de ocupación.',
         },
         {
           t: 'p',
-          texto: 'Un matiz importante: si quien llena la clase valle es una alumna con cuota que antes venía a las 19:00, no ingresas más, solo cambias su plaza de hora. Eso merece la pena si la de las 19:00 tiene lista de espera, porque liberas un sitio que otra va a pagar. Si no la tiene, has movido a una alumna sin ganar nada.',
+          texto: 'Un matiz importante: si quien llena la clase valle es un cliente con cuota que antes venía a las 19:00, no ingresas más, solo cambias su plaza de hora. Eso merece la pena si la de las 19:00 tiene lista de espera, porque liberas un sitio que otra va a pagar. Si no la tiene, has movido a un cliente sin ganar nada.',
         },
       ],
     },
@@ -85,11 +85,11 @@ const articulo: Articulo = {
           t: 'tabla',
           cabecera: ['Lo que pasa', 'Cómo se nota', 'Qué probar'],
           filas: [
-            ['A esa hora tu público trabaja', 'Las de mañana y las de tarde son siempre las mismas alumnas', 'Un formato para quien sí está libre a esa hora'],
+            ['A esa hora tu público trabaja', 'Las de mañana y las de tarde son siempre los mismos clientes', 'Un formato para quien sí está libre a esa hora'],
             ['El formato no encaja', 'Llena en otro horario, pero no en este', 'Cambiar el tipo de clase, no la hora'],
             ['La hora es casi buena', 'Llegan justas o se van antes de acabar', 'Moverla media hora o acortarla'],
             ['Nadie sabe que existe', 'Solo reservan las de siempre', 'Avisar a quien puede venir'],
-            ['Hay dos clases flojas seguidas', 'Cada una con tres alumnas', 'Fusionarlas en una'],
+            ['Hay dos clases flojas seguidas', 'Cada una con tres clientes', 'Fusionarlas en una'],
           ],
           nota: 'Situaciones habituales; para saber cuál es la tuya, mira quién reserva esa franja y quién reserva las de al lado.',
         },
@@ -124,7 +124,7 @@ const articulo: Articulo = {
             },
             {
               titulo: 'Fusiona dos clases flojas',
-              texto: 'Dos clases con tres alumnas cada una son una clase con seis y una instructora libre para otra cosa.',
+              texto: 'Dos clases con tres clientes cada uno son una clase con seis y un instructor libre para otra cosa.',
             },
             {
               titulo: 'Ofrécela como clase de prueba',
@@ -136,7 +136,7 @@ const articulo: Articulo = {
             },
             {
               titulo: 'Plataformas como ClassPass',
-              texto: 'Te traen alumnas nuevas a las plazas que sobran, pero suelen pagar por visita menos que tu precio directo, y quien viene por la plataforma no siempre se queda. Úsalas para las plazas que, si no, se quedarían vacías.',
+              texto: 'Te traen clientes nuevos a las plazas que sobran, pero suelen pagar por visita menos que tu precio directo, y quien viene por la plataforma no siempre se queda. Úsalas para las plazas que, si no, se quedarían vacías.',
             },
           ],
         },
@@ -159,7 +159,7 @@ const articulo: Articulo = {
           t: 'lista',
           items: [
             '**El descuento va en la franja, no en la marca.** Una cuota de mañanas más barata no rebaja tu precio: es otro producto, con sus horarios. Un descuento del 30 % en todo, sí.',
-            '**Siempre con un precio mínimo.** El suelo es lo que pagas a la instructora por la clase dividido entre las alumnas que vienen de verdad: con 25 € de instructora y tres alumnas, 8,33 € por plaza sin IVA, unos 10,08 € con IVA. Por debajo, aunque vengan esas tres alumnas, la clase no paga ni a la instructora.',
+            '**Siempre con un precio mínimo.** El suelo es lo que pagas al instructor por la clase dividido entre los clientes que vienen de verdad: con 25 € de instructor y tres clientes, 8,33 € por plaza sin IVA, unos 10,08 € con IVA. Por debajo, aunque vengan esas tres clientes, la clase no paga ni al instructor.',
           ],
         },
         {
@@ -185,15 +185,15 @@ const articulo: Articulo = {
             },
             {
               titulo: 'Dale de cuatro a seis semanas',
-              texto: 'Una semana buena o mala no dice nada; un mes y medio, sí. Avisa a tus alumnas del cambio y dales tiempo a reorganizarse.',
+              texto: 'Una semana buena o mala no dice nada; un mes y medio, sí. Avisa a tus clientes del cambio y dales tiempo a reorganizarse.',
             },
             {
               titulo: 'Mira de dónde viene la gente',
-              texto: 'Si son alumnas nuevas o que antes no venían, ingresas más. Si son las de otra hora, solo has movido plazas.',
+              texto: 'Si son clientes nuevos o que antes no venían, ingresas más. Si son las de otra hora, solo has movido plazas.',
             },
             {
               titulo: 'Decide con la tabla de arriba',
-              texto: 'Si tras dos cambios sigue por debajo de lo que cuesta darla, quítala o fusiónala. Mantener una clase que pierde dinero «por si acaso» le quita tiempo a la instructora para dar otra que sí se llena.',
+              texto: 'Si tras dos cambios sigue por debajo de lo que cuesta darla, quítala o fusiónala. Mantener una clase que pierde dinero «por si acaso» le quita tiempo al instructor para dar otra que sí se llena.',
             },
           ],
         },
@@ -205,16 +205,16 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'En los informes de Tentare tienes la ocupación por tipo de clase, que es donde se ven las franjas que salen medio vacías todas las semanas, y el margen de cada clase sobre lo que cobra la instructora, por tipo de clase y por franja: es la primera línea de la tabla de arriba, calculada con lo que paga de verdad cada alumna según su cuota o su bono. Lo explica [informes y rentabilidad](/funcionalidades/informes-y-rentabilidad).',
+          texto: 'En los informes de Tentare tienes la ocupación por tipo de clase, que es donde se ven las franjas que salen medio vacías todas las semanas, y el margen de cada clase sobre lo que cobra el instructor, por tipo de clase y por franja: es la primera línea de la tabla de arriba, calculada con lo que paga de verdad cada cliente según su cuota o su bono. Lo explica [informes y rentabilidad](/funcionalidades/informes-y-rentabilidad).',
         },
         {
           t: 'p',
-          texto: 'Y en la agenda del día, cada clase con plazas libres tiene un botón, «Rellenar hueco», que te enseña a quién tiene sentido avisar: primero la lista de espera y después las alumnas con bono o cuota para esa clase que ya han venido antes y aceptaron recibir avisos. Tú eliges a quién, y sale por WhatsApp si lo tienes conectado o por correo.',
+          texto: 'Y en la agenda del día, cada clase con plazas libres tiene un botón, «Rellenar hueco», que te enseña a quién tiene sentido avisar: primero la lista de espera y después los clientes con bono o cuota para esa clase que ya han venido antes y aceptaron recibir avisos. Tú eliges a quién, y sale por WhatsApp si lo tienes conectado o por correo.',
         },
         {
           t: 'producto',
           titulo: 'Saber qué franja te cuesta dinero, sin hojas de cálculo',
-          texto: 'Pon las tarifas de tu equipo y mira el margen de cada clase sobre lo que cobra la instructora, por tipo de clase y por franja.',
+          texto: 'Pon las tarifas de tu equipo y mira el margen de cada clase sobre lo que cobra el instructor, por tipo de clase y por franja.',
         },
       ],
     },
@@ -225,20 +225,20 @@ const articulo: Articulo = {
       a: 'La que se queda medio vacía casi todas las semanas, normalmente a media mañana o a primera hora de la tarde. No es una clase mala: es una hora en la que tu público no está libre o un formato que no encaja con quien sí lo está.',
     },
     {
-      q: '¿Cuántas alumnas necesita una clase de pilates para ser rentable?',
-      a: 'Depende de tus costes y de tu precio. Con 25 € de instructora, 18,75 € por sesión y los gastos de nuestro ejemplo, una clase de reformer necesita 2 alumnas para pagar a la instructora y 4 para cubrir también el local y las máquinas. Pon tus números en la calculadora de rentabilidad.',
+      q: '¿Cuántos clientes necesita una clase de pilates para ser rentable?',
+      a: 'Depende de tus costes y de tu precio. Con 25 € de instructor, 18,75 € por sesión y los gastos de nuestro ejemplo, una clase de reformer necesita 2 clientes para pagar al instructor y 4 para cubrir también el local y las máquinas. Pon tus números en la calculadora de rentabilidad.',
     },
     {
       q: '¿Bajar el precio de una clase valle devalúa el estudio?',
-      a: 'Un descuento en todo, sí. Una cuota o un bono solo para esa franja, no: es otro producto, con sus horarios, y tu precio normal sigue siendo la referencia. Pon siempre un precio mínimo que, con las alumnas que vienen de verdad, pague al menos a la instructora.',
+      a: 'Un descuento en todo, sí. Una cuota o un bono solo para esa franja, no: es otro producto, con sus horarios, y tu precio normal sigue siendo la referencia. Pon siempre un precio mínimo que, con los clientes que vienen de verdad, pague al menos al instructor.',
     },
     {
       q: '¿Cuándo hay que quitar una clase?',
-      a: 'Cuando, después de cambiar el formato o la hora y darle cuatro a seis semanas, sigue sin pagar a la instructora. Mientras pague a la instructora y ayude con el alquiler, quitarla te hace perder dinero, salvo que sus alumnas puedan pasarse a otra clase con sitio.',
+      a: 'Cuando, después de cambiar el formato o la hora y darle cuatro a seis semanas, sigue sin pagar al instructor. Mientras pague al instructor y ayude con el alquiler, quitarla te hace perder dinero, salvo que sus clientes puedan pasarse a otra clase con sitio.',
     },
     {
       q: '¿Sirve ClassPass para llenar las clases valle?',
-      a: 'Puede traerte alumnas nuevas a plazas que se quedarían vacías, pero suele pagar por visita menos que tu precio directo. Úsalo para las plazas que sobran y cuida que no sustituya a alumnas que pagarían el precio normal.',
+      a: 'Puede traerte clientes nuevos a plazas que se quedarían vacías, pero suele pagar por visita menos que tu precio directo. Úsalo para las plazas que sobran y cuida que no sustituya a clientes que pagarían el precio normal.',
     },
     {
       q: '¿Qué horario funciona peor en un estudio?',

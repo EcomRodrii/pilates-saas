@@ -35,7 +35,7 @@ test('duración solo de las cerradas; «a revisar» si lleva abierta más del l�
   assert.equal(aJornadaEquipo(fila({ edited_at: '2026-09-21T13:00:00.000Z' }), AHORA, 12).corregida, true);
 });
 
-test('totales por instructora: suma solo lo cerrado, cuenta abiertas y a revisar', () => {
+test('totales por instructor: suma solo lo cerrado, cuenta abiertas y a revisar', () => {
   const js = [
     aJornadaEquipo(fila({ id: 'a', status: 'CLOSED', check_out_at: '2026-09-21T10:00:00.000Z' }), AHORA, 12),
     aJornadaEquipo(fila({ id: 'b', status: 'CLOSED', check_in_at: '2026-09-20T08:00:00.000Z', check_out_at: '2026-09-20T08:45:00.000Z' }), AHORA, 12),
@@ -47,7 +47,7 @@ test('totales por instructora: suma solo lo cerrado, cuenta abiertas y a revisar
   assert.deepEqual(r.i2, { instructorId: 'i2', minutos: 60, jornadas: 1, abiertas: 0, aRevisar: 0 });
 });
 
-test('la gerente solo ve y corrige las horas de instructoras y recepción; la propietaria, las de todas', () => {
+test('la gerente solo ve y corrige las horas de instructores y recepción; el propietario, las de todas', () => {
   const roles = new Map<string, Rol>([['dueña', 'PROPIETARIO'], ['ger', 'MANAGER'], ['rec', 'RECEPCION'], ['ins', 'INSTRUCTOR']]);
   assert.deepEqual(instructorasGestionables('MANAGER', roles).sort(), ['ins', 'rec']);
   assert.deepEqual(instructorasGestionables('PROPIETARIO', roles).sort(), ['dueña', 'ger', 'ins', 'rec']);

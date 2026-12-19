@@ -49,7 +49,7 @@ export default function ReanudarAlumnaNetworkPage() {
           Hola{nombrePila ? `, ${nombrePila}` : ''}
         </p>
         <p className="mt-3 text-[14px]" style={{ color: NW_MUTED }}>
-          Todavía no tienes un perfil de alumna completo en Tentare Network — de momento puedes explorar la network de instructoras y, si ya eres socia de algún estudio, seguir directamente a tu portal.
+          Todavía no tienes un perfil de cliente completo en Tentare Network — de momento puedes explorar la network de instructores y, si ya eres cliente de algún estudio, seguir directamente a tu portal.
         </p>
 
         {estudios.length > 0 && (
@@ -61,7 +61,7 @@ export default function ReanudarAlumnaNetworkPage() {
                 style={{ borderRadius: NW_RADIO.tarjeta, border: `1px solid ${NW_BORDE}` }}
               >
                 <p className="text-[13px] font-semibold" style={{ color: NW_TINTA }}>
-                  Ya eres socia de {e.nombre}
+                  Ya eres cliente de {e.nombre}
                 </p>
                 <Link
                   href={`/portal/${e.slug}`}
@@ -80,7 +80,7 @@ export default function ReanudarAlumnaNetworkPage() {
           className="inline-block mt-6 text-[13px] font-semibold underline"
           style={{ color: NW_MUTED }}
         >
-          Explora la network de instructoras
+          Explora la network de instructores
         </Link>
       </div>
     </div>

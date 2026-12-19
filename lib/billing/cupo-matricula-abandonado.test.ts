@@ -55,7 +55,7 @@ test('Modo B: PI cobrable con plaza y más viejo que el umbral → candidato a c
   }
 });
 
-test('Modo B: un PI reciente no se cancela — la socia puede seguir delante del pago', () => {
+test('Modo B: un PI reciente no se cancela — el cliente puede seguir delante del pago', () => {
   const pi = { id: 'pi_1', status: 'requires_payment_method', created: AHORA - ABANDONO_PI_SEGUNDOS + 1, metadata: MD_B };
   assert.deepEqual(pisAbandonadosConPlaza([pi], AHORA), []);
 });

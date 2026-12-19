@@ -43,7 +43,7 @@ test('la persona y el estudio salen de la sesión, nunca del cuerpo', () => {
   assert.match(sinComentarios, /const instructorId = typeof body\?\.instructorId === 'string' \? body\.instructorId : null;/);
 });
 
-test('solo la propietaria: el rol se comprueba con la sesión (la regla vive en un módulo puro con sus tests)', () => {
+test('solo el propietario: el rol se comprueba con la sesión (la regla vive en un módulo puro con sus tests)', () => {
   assert.match(sinComentarios, /puedeEliminarDefinitivamente\(\{\s*rolActor: sesion\.rol,/);
   assert.match(sinComentarios, /esPropia: ficha\.auth_user_id != null && ficha\.auth_user_id === sesion\.userId/);
   assert.match(sinComentarios, /activa: ficha\.activo !== false/);
@@ -62,7 +62,7 @@ test('el error de la base de datos no se enseña crudo', () => {
   assert.doesNotMatch(sinComentarios, /NextResponse\.json\(\{ error: errRpc/);
 });
 
-test('la ruta de tarjetas no lista a quien ya está eliminado, salvo a la propietaria mientras le falte algo por borrar', () => {
+test('la ruta de tarjetas no lista a quien ya está eliminado, salvo al propietario mientras le falte algo por borrar', () => {
   const t = readFileSync(new URL('../../app/api/equipo/tarjetas/route.ts', import.meta.url), 'utf8');
   const sinC = t.replace(/\/\/.*$/gm, '');
   assert.match(sinC, /const equipo = \(instructores \?\? \[\]\)\.filter\(i => i\.nombre !== NOMBRE_PERSONA_ELIMINADA \|\| conPendientes\.has\(i\.id\)\);/);
@@ -77,7 +77,7 @@ test('sin poder leer lo pendiente de la vez anterior no se sigue: se perderían 
   assert.match(sinComentarios, /if \(errPrevia\) return NextResponse\.json\(\{ error: 'No se pudo leer a la persona' \}, \{ status: 500 \}\);/);
 });
 
-test('lo que la propietaria tiene que saber va en la respuesta: lo que falta, y el nombre que no se pudo buscar', () => {
+test('lo que el propietario tiene que saber va en la respuesta: lo que falta, y el nombre que no se pudo buscar', () => {
   assert.match(sinComentarios, /\[avisoPendientesEquipo\(pendientes\), avisoNombreSinReconocer\(motivoNombre\)\]/);
   assert.match(sinComentarios, /completa: pendientes\.length === 0,/);
 });

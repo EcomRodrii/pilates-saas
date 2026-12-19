@@ -305,7 +305,7 @@ export function EstiloWeb({ estado, metodo, letraSinMarco = null, soloLectura, v
           </div>
         </Plegable>
         {soloLectura && (
-          <p className="rounded-xl bg-muted px-3.5 py-3 text-[12.5px] text-foreground">Solo la propietaria puede cambiar el estilo de tus widgets.</p>
+          <p className="rounded-xl bg-muted px-3.5 py-3 text-[12.5px] text-foreground">Solo el propietario puede cambiar el estilo de tus widgets.</p>
         )}
       </>
     );
@@ -364,7 +364,7 @@ export function EstiloWeb({ estado, metodo, letraSinMarco = null, soloLectura, v
       {disenoPropio}
 
       {soloLectura ? (
-        <p className="rounded-xl bg-muted px-3.5 py-3 text-[12.5px] text-foreground">Solo la propietaria puede cambiar el estilo de tus widgets.</p>
+        <p className="rounded-xl bg-muted px-3.5 py-3 text-[12.5px] text-foreground">Solo el propietario puede cambiar el estilo de tus widgets.</p>
       ) : !sinBarra && (
         <BarraAplicar estado={estado} onAplicar={() => setConfirmando(true)} />
       )}

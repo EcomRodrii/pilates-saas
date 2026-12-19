@@ -225,7 +225,7 @@ test('tieneEntitlementActivo: sin suscripción → false', () => {
   assert.equal(tieneEntitlementActivo('a', [], [], HOY), false);
 });
 
-test('tieneEntitlementActivo: cuenta solo la suscripción de la socia indicada', () => {
+test('tieneEntitlementActivo: cuenta solo la suscripción del cliente indicado', () => {
   const s = [sus({ socioId: 'otra', planId: 'p1', sesionesRestantes: 5 })];
   assert.equal(tieneEntitlementActivo('a', s, [plan({ id: 'p1', tipo: 'BONO' })], HOY), false);
 });
@@ -505,7 +505,7 @@ test('saldoSesionesBono: comprar otro bono sube el saldo', () => {
   assert.equal(saldoSesionesBono('a', despues, planes, HOY_S)?.restantes, 7);
 });
 
-test('saldoSesionesBono no cuenta caducados, PAUSADAS ni de otra socia', () => {
+test('saldoSesionesBono no cuenta caducados, PAUSADAS ni de otro cliente', () => {
   const planes = [plan({ id: 'p1', tipo: 'BONO', sesiones: 4 })];
   const suscripciones = [
     sus({ id: 's1', socioId: 'a', planId: 'p1', sesionesRestantes: 4, fechaFin: '2026-08-17' }), // caducado ayer
@@ -575,7 +575,7 @@ test('⚠️ ningún camino de consumo de bono crea un recibo de «Renovación»
     assert.ok(
       !/concepto:\s*`Renovación/.test(cuerpo),
       `${funcion} (${fichero}) vuelve a crear un recibo de renovación al agotarse un bono: `
-      + 'eso entra en el dunning y le cobra la tarjeta a la socia por algo que no ha pedido',
+      + 'eso entra en el dunning y le cobra la tarjeta al cliente por algo que no ha pedido',
     );
   }
 });

@@ -102,7 +102,7 @@ test('«Bonos y packs»: `planes=BONO` deja solo los bonos', async ({ page }) =>
   await expect(page.getByRole('button', { name: /Contratar/ })).toHaveCount(1);
 });
 
-test('«Instructoras»: el equipo que da clase, y nada más', async ({ page }) => {
+test('«Instructores»: el equipo que da clase, y nada más', async ({ page }) => {
   await abrir(page, 'embed=1&tab=equipo');
   await expect(page.getByRole('heading', { name: 'Nuestro equipo' })).toBeVisible();
   // Bea está de baja: no sale (`queImparten`, el mismo criterio que «El estudio»).

@@ -156,8 +156,8 @@ export default function PaginaInvitacion() {
           <p className="text-[13.5px] text-muted-foreground">
             Tu agenda, tus clientes y tus horarios están en la app de {inv.estudio}.
             {inv.email
-              ? <> Entra con tu correo <strong className="text-foreground break-all">{inv.email}</strong> (o crea allí tu cuenta con él) y elige «Como instructora».</>
-              : ' Entra con tu correo, o crea allí tu cuenta, y elige «Como instructora».'}
+              ? <> Entra con tu correo <strong className="text-foreground break-all">{inv.email}</strong> (o crea allí tu cuenta con él) y elige «Como instructor».</>
+              : ' Entra con tu correo, o crea allí tu cuenta, y elige «Como instructor».'}
           </p>
           <button
             type="button" onClick={() => irALaApp(app)} data-testid="invitacion-ir-a-la-app"

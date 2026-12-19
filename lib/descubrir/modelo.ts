@@ -33,7 +33,7 @@ export function disciplinaDe(nombre: string | null | undefined): Disciplina | nu
 export function faltaParaSalir(e: { direccion: string | null | undefined; conEquipo: boolean; conClases: boolean }): string[] {
   return [
     !e.direccion?.trim() && 'la dirección',
-    !e.conEquipo && 'una instructora',
+    !e.conEquipo && 'un instructor',
     !e.conClases && 'clases programadas',
   ].filter((x): x is string => x !== false);
 }

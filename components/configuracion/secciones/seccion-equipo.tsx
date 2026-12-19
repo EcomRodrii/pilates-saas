@@ -64,7 +64,7 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
   async function cambiarCrearClases(v: boolean): Promise<string | null> {
     const res = await updateStudio({ instructorasCreanClases: v });
     if (!res.ok) return res.error;
-    showToast(v ? 'Tus instructoras ya pueden crear sus clases' : 'Tus instructoras ya no crean clases');
+    showToast(v ? 'Tus instructores ya pueden crear sus clases' : 'Tus instructores ya no crean clases');
     return null;
   }
 
@@ -74,7 +74,7 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
 
   return (
     <>
-      <GrupoFilas titulo="Tus instructoras">
+      <GrupoFilas titulo="Tus instructores">
         <FilaInterruptor
           id="ajuste-instructoras-crean-clases"
           icono={CalendarPlus}
@@ -104,7 +104,7 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
         />
       </GrupoFilas>
 
-      <GrupoFilas titulo="Pagar a tus instructoras">
+      <GrupoFilas titulo="Pagar a tus instructores">
         <FilaExterna
           id={liquidaciones.id}
           icono={Wallet}
@@ -152,7 +152,7 @@ function FilaAppInstructoras({ showToast }: { showToast: (m: string) => void }) 
         <TituloFila titulo={tarjeta.titulo} />
         <ValorFila valor={corto} descripcion={tarjeta.frase} title={url ?? undefined} />
       </span>
-      {url && <BotonCopiar texto={url} que="El enlace de la app de tus instructoras" showToast={showToast} compacto />}
+      {url && <BotonCopiar texto={url} que="El enlace de la app de tus instructores" showToast={showToast} compacto />}
     </li>
   );
 }

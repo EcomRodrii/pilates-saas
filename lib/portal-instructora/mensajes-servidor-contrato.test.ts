@@ -22,7 +22,7 @@ function cuerpoDe(firma: string): string {
   return SERVIDOR.slice(inicio, fin < 0 ? undefined : fin);
 }
 
-test('esHiloSuyo: mismo estudio, tipo instructora–cliente y ella como parte STAFF', () => {
+test('esHiloSuyo: mismo estudio, tipo instructor–cliente y ella como parte STAFF', () => {
   const c = cuerpoDe('async function esHiloSuyo');
   assert.match(c, /\.eq\('studio_id', p\.studioId\)/);
   assert.match(c, /\.eq\('tipo', TIPO\)/);
@@ -49,7 +49,7 @@ test('la bandeja solo trae hilos de este estudio en los que ella es STAFF', () =
   assert.doesNotMatch(c, /email|telefono/);
 });
 
-test('abrir: la regla de cliente va antes de la RPC y con la instructora del token', () => {
+test('abrir: la regla de cliente va antes de la RPC y con el instructor del token', () => {
   const c = cuerpoDe('export async function abrirHiloConAlumna');
   const regla = c.indexOf('instructoraAtiendeSocia(');
   const rpc = c.indexOf(".rpc('abrir_conversacion'");
@@ -63,7 +63,7 @@ test('el aviso de un mensaje suyo no lleva el texto', () => {
   assert.match(cuerpoDe('export async function avisarMensajeNuevo'), /previsualizacion: previsualizacionParaAviso\(TIPO/);
 });
 
-test('la ruta saca estudio, instructora y remitente del token, nunca del body', () => {
+test('la ruta saca estudio, instructor y remitente del token, nunca del body', () => {
   assert.match(RUTA, /verificarInstructoraEnEstudio\(req, body\.slug\)/);
   assert.match(RUTA, /studioId: sesion\.studioId, instructorId: sesion\.instructorId, userId: sesion\.userId/);
   assert.doesNotMatch(RUTA, /body\.(studioId|instructorId|userId)/);

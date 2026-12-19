@@ -11,7 +11,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeVerFinanzas(sesion.rol)) {
-    return NextResponse.json({ error: 'No tienes permiso para ver los pagos de esta socia' }, { status: 403 });
+    return NextResponse.json({ error: 'No tienes permiso para ver los pagos de este cliente' }, { status: 403 });
   }
 
   const { id: socioId } = await params;

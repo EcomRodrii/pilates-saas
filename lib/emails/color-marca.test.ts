@@ -7,7 +7,7 @@ const ORIGINAL = THEME_PRESETS.find(p => p.id === 'original')!;
 /** El que escribe el alta y no elige nadie. Medido: 10 de 11 estudios en prod. */
 const INDIGO_DEL_ALTA = '#4F46E5';
 
-test('manda el color que la propietaria eligió en Marca', () => {
+test('manda el color que el propietario eligió en Marca', () => {
   assert.equal(colorMarcaDelEstudio('#C2185B', ORIGINAL.primary, INDIGO_DEL_ALTA), '#C2185B');
 });
 

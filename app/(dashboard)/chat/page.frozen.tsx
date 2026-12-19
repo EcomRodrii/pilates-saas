@@ -40,7 +40,7 @@ export default function ChatEquipoPage() {
 
   const yo = instructores.find(i => i.authUserId === user?.id);
   const miInstructorId = yo?.id ?? null;
-  const miNombre = yo?.nombre ?? (user ? 'Propietaria' : 'Equipo');
+  const miNombre = yo?.nombre ?? (user ? 'Propietario' : 'Equipo');
 
   const { canales, canalActivo, setCanalActivo, mensajes, estadoCarga, enviar, reintentar, crearCanal } =
     useTeamChat({ autorInstructorId: miInstructorId, autorNombre: miNombre });
@@ -136,7 +136,7 @@ export default function ChatEquipoPage() {
           <Hash size={16} className="text-muted-foreground" />
           <div className="min-w-0">
             <h1 className="text-sm font-semibold text-foreground truncate">{canalNombre || 'Chat de equipo'}</h1>
-            <p className="text-[11px] text-muted-foreground">Propietaria, recepción e instructoras</p>
+            <p className="text-[11px] text-muted-foreground">Propietario, recepción e instructores</p>
           </div>
         </div>
 

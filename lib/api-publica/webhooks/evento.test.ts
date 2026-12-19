@@ -17,7 +17,7 @@ test('las columnas internas del registro no salen', () => {
   for (const k of ['procesado_en', 'reclamado_hasta', 'seq', 'publicado', 'studio_id', 'recurso_id']) assert.ok(!json.includes(`"${k}"`), k);
 });
 
-test('datos es la misma forma que el endpoint del recurso (clienta, sin datos fiscales)', () => {
+test('datos es la misma forma que el endpoint del recurso (cliente, sin datos fiscales)', () => {
   const f = { id: 'x', studio_id: 's', nif: '00000000T', direccion: 'Calle', nombre: 'N', importe: '10', estado: 'COBRADO', ventas_pos_lineas: [] };
   assert.deepEqual(serializarRecurso('recibo', f), reciboPublico(f));
   assert.deepEqual(serializarRecurso('factura', f), facturaPublica(f));

@@ -46,7 +46,7 @@ const BASE = {
   creadoEn: `${TUTORIALES_DESDE}T10:00:00Z`, ruta: '/calendario', version: 1, progreso: {}, vistoEnSesion: false,
 };
 
-test('se abre solo para la propietaria de un estudio nuevo que no lo ha visto', () => {
+test('se abre solo para el propietario de un estudio nuevo que no lo ha visto', () => {
   assert.equal(debeAbrirseSolo(BASE), true);
 });
 

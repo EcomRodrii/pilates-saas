@@ -60,7 +60,7 @@ test('caducidad: el mismo día 12 meses después; el 29 de febrero, el último d
   assert.equal(caducidadDelPack(new Date('2026-12-31T23:30:00Z')).toISOString(), '2027-12-31T23:30:00.000Z');
 });
 
-test('quién compra: solo la propietaria (la gerente usa el asistente, pero no mueve dinero)', () => {
+test('quién compra: solo el propietario (la gerente usa el asistente, pero no mueve dinero)', () => {
   assert.equal(puedeComprarPacks('PROPIETARIO'), true);
   for (const r of ['MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) assert.equal(puedeComprarPacks(r), false, r);
   assert.equal(puedeComprarPacks(null), false);

@@ -198,7 +198,7 @@ test('errores tipados del SDK → IA_NO_DISPONIBLE (y la clave mala, además, co
   }
 });
 
-test('abortado (la propietaria cierra el panel): se deja de pagar y no se emite nada más', async () => {
+test('abortado (el propietario cierra el panel): se deja de pagar y no se emite nada más', async () => {
   const c = new AbortController();
   const m = montar([() => { c.abort(); throw new Anthropic.APIUserAbortError(); }]);
   const r = await ejecutarTurno(m.deps, { ...m.entrada, signal: c.signal });

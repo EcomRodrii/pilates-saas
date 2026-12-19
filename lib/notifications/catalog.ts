@@ -903,7 +903,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   // una única plantilla basta.
   [`${EVENTOS.PAGO_PENALIZACION_BLOQUEADA}#PROPIETARIO`]: {
     title: 'Penalización sin cobrar',
-    body: 'Una penalización de {importe} € no se ha podido cobrar porque la socia no ha aceptado el contrato con la cláusula actualizada.',
+    body: 'Una penalización de {importe} € no se ha podido cobrar porque el cliente no ha aceptado el contrato con la cláusula actualizada.',
     // A su ficha: es a ella a quien hay que contactar para que acepte el
     // contrato. Sin enlace, el clic solo marcaba el aviso como leído — y este es
     // un aviso de dinero. `emitirPenalizacionBloqueada` ya manda `socioId`.
@@ -1023,7 +1023,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
     deepLink: (d: Datos) => `/clientas/${s(d.socioId)}`,
   },
   [`${EVENTOS.CLASE_CREADA_POR_INSTRUCTOR}#PROPIETARIO`]: {
-    title: 'Clase nueva creada por una instructora',
+    title: 'Clase nueva creada por un instructor',
     body: '{instructora} ha creado {clase} el {cuando}.',
     deepLink: (d: Datos) => `/calendario?sesion=${s(d.sesionId)}`,
   },
@@ -1054,7 +1054,7 @@ export const PLANTILLAS: Record<string, Plantilla> = {
   },
   // ── Equipo ──
   [`${EVENTOS.INSTRUCTORA_BAJA}#PROPIETARIO`]: {
-    title: 'Una instructora no puede dar su clase',
+    title: 'Un instructor no puede dar su clase',
     // Sin el motivo ni el tipo de ausencia: pueden ser salud de una empleada y
     // un push viaja por servicios de terceros y se queda en `notification`.
     // El detalle está en el panel, para quien puede verlo.

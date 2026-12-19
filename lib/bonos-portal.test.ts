@@ -18,7 +18,7 @@ const TIPOS: TipoClase[] = [
 ];
 const SALAS: Sala[] = [{ id: 'sala-1', studioId: 's', nombre: 'Sala Norte', capacidad: 8 } as Sala];
 
-test('sin socia identificada no hay bono', () => {
+test('sin cliente identificado no hay bono', () => {
   assert.equal(bonoActivo([sus({ id: 'a', planId: 'p1' })], [plan({ id: 'p1' })], TIPOS, null), null);
 });
 
@@ -80,7 +80,7 @@ test('una suscripción sin caducidad no le gana a una que sí caduca', () => {
   assert.equal(b?.suscripcionId, 'con-fin');
 });
 
-test('las canceladas y las de otra socia no cuentan', () => {
+test('las canceladas y las de otro cliente no cuentan', () => {
   assert.equal(bonoActivo([sus({ id: 'a', planId: 'p1', estado: 'CANCELADA' })], [plan({ id: 'p1' })], TIPOS, 'soc-1'), null);
   assert.equal(bonoActivo([sus({ id: 'a', planId: 'p1', socioId: 'otra' })], [plan({ id: 'p1' })], TIPOS, 'soc-1'), null);
 });

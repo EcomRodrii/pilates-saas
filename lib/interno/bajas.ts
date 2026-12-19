@@ -164,7 +164,7 @@ export const TEXTO_AVISO: Record<string, string> = {
   sin_marca_de_panel: 'aún sin marca de uso del panel',
   marca_panel_inicial_de_sesiones: 'el uso del panel sale aún de la última sesión del equipo, no de una marca',
   marca_posterior_al_dia: 'una marca de uso posterior al día (no cuenta)',
-  vivo_solo_por_alumnas: 'lo único reciente es de alumnas (app o reservas)',
+  vivo_solo_por_alumnas: 'lo único reciente es de clientes (app o reservas)',
 };
 
 export function textoAviso(codigo: string): string {

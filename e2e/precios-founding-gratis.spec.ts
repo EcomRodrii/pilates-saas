@@ -43,8 +43,8 @@ for (const [nombre, ancho, alto] of [['escritorio', 1440, 900], ['movil', 375, 8
     const main = page.locator('body');
     await expect(main).toContainText('Gratis');
     await expect(main).toContainText('Hasta 150 reservas al mes · si pasas de ahí, 29 €/mes');
-    await expect(main).toContainText('sin tope de alumnas ni de reservas');
-    await expect(main).not.toContainText('Sin límite de alumnas');
+    await expect(main).toContainText('sin tope de clientes ni de reservas');
+    await expect(main).not.toContainText('Sin límite de clientes');
     await expect(main.getByText(FRASE)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Empezar gratis' }).first()).toHaveAttribute('href', '/crear-estudio');
     await expect(main).not.toContainText('días gratis');

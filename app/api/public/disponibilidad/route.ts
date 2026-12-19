@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     .eq('id', claim.instructorId)
     .eq('studio_id', claim.studioId)
     .maybeSingle();
-  if (!instructora) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!instructora) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   const { data: estudio } = await admin
     .from('studios').select('nombre').eq('id', claim.studioId).maybeSingle();
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   const { data: instructora } = await admin
     .from('instructores').select('id')
     .eq('id', claim.instructorId).eq('studio_id', claim.studioId).maybeSingle();
-  if (!instructora) return NextResponse.json({ error: 'Instructora no encontrada' }, { status: 404 });
+  if (!instructora) return NextResponse.json({ error: 'Instructor no encontrado' }, { status: 404 });
 
   const r = await guardarDisponibilidad(admin, {
     studioId: claim.studioId, instructorId: claim.instructorId, celdasRaw: body?.celdas,

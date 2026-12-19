@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   // cerradura real es que aquí se escribe con service-role, así que este
   // chequeo NO es una barrera de UI: es la única que hay en este camino.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede configurar el estudio' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede configurar el estudio' }, { status: 403 });
   }
 
   const admin = getSupabaseAdmin();

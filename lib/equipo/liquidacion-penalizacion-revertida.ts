@@ -24,8 +24,8 @@ export type CausaReversionPenalizacion = 'reembolso' | 'disputa';
 export function motivoRevisionPenalizacion(importe: number, causa: CausaReversionPenalizacion): string {
   const eur = formatEuro(importe);
   return causa === 'disputa'
-    ? `Una penalización de ${eur} ya repartida aquí se ha perdido en una disputa: el banco de la socia le ha devuelto el cargo.`
-    : `Una penalización de ${eur} ya repartida aquí se ha reembolsado a la socia.`;
+    ? `Una penalización de ${eur} ya repartida aquí se ha perdido en una disputa: el banco del cliente le ha devuelto el cargo.`
+    : `Una penalización de ${eur} ya repartida aquí se ha reembolsado al cliente.`;
 }
 
 export async function marcarPenalizacionReembolsada(
