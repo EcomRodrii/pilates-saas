@@ -5197,6 +5197,19 @@ export interface RowCampanasEnlace {
   actualizado_en: string;
 }
 
+export interface RowCodigosCambioCuenta {
+  auth_user_id: string;
+  proposito: string;
+  email_nuevo: string | null;
+  codigo_hash: string;
+  codigo_nuevo_hash: string | null;
+  intentos: number;
+  enviado_en: string;
+  caduca_en: string;
+  usado_en: string | null;
+  and: string | null;
+}
+
 export interface RowComprasPlanAbiertas {
   id: string;
   studio_id: string;
@@ -14397,6 +14410,32 @@ export type CampanasEnlaceUpdate = {
   actualizado_en?: string | null;
 }
 
+export type CodigosCambioCuentaInsert = {
+  auth_user_id?: string | null;
+  proposito?: string | null;
+  email_nuevo?: string | null | null;
+  codigo_hash?: string | null;
+  codigo_nuevo_hash?: string | null | null;
+  intentos?: number | null;
+  enviado_en?: string | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  and?: string | null | null;
+}
+
+export type CodigosCambioCuentaUpdate = {
+  auth_user_id?: string | null;
+  proposito?: string | null;
+  email_nuevo?: string | null | null;
+  codigo_hash?: string | null;
+  codigo_nuevo_hash?: string | null | null;
+  intentos?: number | null;
+  enviado_en?: string | null;
+  caduca_en?: string | null;
+  usado_en?: string | null | null;
+  and?: string | null | null;
+}
+
 export type ComprasPlanAbiertasInsert = {
   id?: string | null;
   studio_id?: string | null;
@@ -16064,6 +16103,11 @@ export type Database = {
         Row: RowCampanasEnlace;
         Insert: CampanasEnlaceInsert;
         Update: CampanasEnlaceUpdate;
+      };
+      codigos_cambio_cuenta: {
+        Row: RowCodigosCambioCuenta;
+        Insert: CodigosCambioCuentaInsert;
+        Update: CodigosCambioCuentaUpdate;
       };
       compras_plan_abiertas: {
         Row: RowComprasPlanAbiertas;

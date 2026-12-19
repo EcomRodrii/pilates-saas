@@ -357,7 +357,7 @@ test('Información personal con dos estudios: una foto y unos apellidos, guardad
   expect(fotos).toEqual(['POST ?studioId=st-alba', 'POST ?studioId=st-ritmo']);
 });
 
-test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
+test('Información personal: edita nombre y teléfono, el email va aparte y guardar espera a un cambio', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía', telefono: '600111222' });
   const guardado: Record<string, unknown>[] = [];
   await page.route('**/auth/v1/user*', (r) => {
@@ -370,7 +370,8 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   await expect(page).toHaveURL(/\/app\/cuenta\/datos$/, { timeout: 60_000 });
   const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(page.getByLabel('Nombre')).toHaveValue('Lucía', { timeout: 60_000 });
-  await expect(page.getByLabel('Email')).toBeDisabled();
+  // El email no se edita aquí: tiene su pantalla, con código (ver «Email: el nuevo y un código a cada buzón»).
+  await expect(page.getByRole('link', { name: /Email/ })).toHaveAttribute('href', '/app/cuenta/email');
   await expect(guardar).toBeDisabled();
   await page.getByLabel('Nombre').fill('Lucía Pérez');
   await captura(page, 'info-personal');
@@ -380,6 +381,95 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', full_name: 'Lucía Pérez', telefono: '600111222' });
   expect(guardado[0]).not.toHaveProperty('datos_app');
   await expect(guardar).toBeDisabled();
+});
+
+test('Contraseña: código al email de la cuenta y la nueva; lo comprueba el servidor', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  const pedidos: unknown[] = [];
+  const cambios: Record<string, unknown>[] = [];
+  await page.route('**/api/app/cuenta/codigo', (r) => { pedidos.push(r.request().postDataJSON()); return r.fulfill(json({ enviado: true, a: ['lu•••@example.com'] })); });
+  await page.route('**/api/app/cuenta/contrasena', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    cambios.push(body);
+    return body.codigo === '123456'
+      ? r.fulfill(json({ ok: true }))
+      : r.fulfill(json({ error: 'El código no es correcto.', campo: 'codigo', resultado: 'incorrecto' }, 400));
+  });
+  await page.goto('/app/cuenta/datos');
+  await page.getByRole('link', { name: /^Contraseña/ }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/contrasena$/, { timeout: 60_000 });
+  await expect(page.getByText('te enviaremos un código a')).toBeVisible();
+  await page.getByRole('button', { name: 'Enviar código' }).click();
+  await expect(page.getByTestId('codigo-contrasena')).toBeVisible();
+  expect(pedidos).toEqual([{ proposito: 'contrasena' }]);
+  await expect(page.getByRole('button', { name: /Reenviar código en \d+ s/ })).toBeDisabled();
+
+  await page.getByTestId('codigo-contrasena').fill('000000');
+  await page.getByLabel('Nueva contraseña').fill('corta');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByText('La contraseña necesita 8 caracteres, con una letra y un número.')).toBeVisible();
+  expect(cambios, 'una contraseña que no vale no llega al servidor').toHaveLength(0);
+  await page.getByLabel('Nueva contraseña').fill('Contrasena1');
+  await page.getByRole('button', { name: 'Ver contraseña' }).click();
+  await expect(page.getByLabel('Nueva contraseña')).toHaveValue('Contrasena1');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  await expect(page.getByText('El código no es correcto.')).toBeVisible();
+  await page.getByTestId('codigo-contrasena').fill('123456');
+  await captura(page, 'cambiar-contrasena');
+  await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
+  // El aro del alta: se cierra en verde con el tic y vuelve sola a Información personal.
+  await expect(page.getByRole('status').filter({ hasText: 'Contraseña cambiada' })).toBeVisible();
+  await expect(page.locator('.gl-aro[data-hecho]')).toBeVisible();
+  expect(cambios.at(-1)).toEqual({ codigo: '123456', contrasena: 'Contrasena1' });
+  await page.waitForTimeout(900); // que el tic termine de dibujarse antes de la foto
+  await captura(page, 'contrasena-cambiada');
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/);
+});
+
+test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  const pedidos: unknown[] = [];
+  const cambios: Record<string, unknown>[] = [];
+  await page.route('**/api/app/cuenta/codigo', (r) => {
+    pedidos.push(r.request().postDataJSON());
+    return r.fulfill(json({ enviado: true, a: ['lu•••@example.com', 'nu•••@example.com'] }));
+  });
+  await page.route('**/api/app/cuenta/email', (r) => {
+    const body = r.request().postDataJSON() as Record<string, unknown>;
+    cambios.push(body);
+    return body.codigo === '111111' && body.codigoNuevo === '222222'
+      ? r.fulfill(json({ ok: true, email: 'nueva@example.com' }))
+      : r.fulfill(json({ error: 'El código no es correcto.', resultado: 'incorrecto' }, 400));
+  });
+  await page.route('**/auth/v1/token*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    return r.fulfill(json({ access_token: 'x', refresh_token: 'y', expires_in: 3600, token_type: 'bearer', user: { ...USUARIO, email: 'nueva@example.com' } }));
+  });
+  await page.goto('/app/cuenta/datos');
+  await expect(page.getByRole('link', { name: /Email/ })).toContainText('lucia@example.com', { timeout: 60_000 });
+  await captura(page, 'info-personal-acceso');
+  await page.getByRole('link', { name: /Email/ }).click();
+  await expect(page).toHaveURL(/\/app\/cuenta\/email$/);
+  await page.getByLabel('Email nuevo').fill('lucia@example.com');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('Ese ya es tu email.')).toBeVisible();
+  await page.getByLabel('Email nuevo').fill('  Nueva@Example.com ');
+  await captura(page, 'cambiar-email');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByTestId('codigo-email-nuevo')).toBeVisible();
+  expect(pedidos).toEqual([{ proposito: 'email', email: 'nueva@example.com' }]);
+
+  await page.getByTestId('codigo-email-actual').fill('111111');
+  await page.getByTestId('codigo-email-nuevo').fill('999999');
+  await page.getByRole('button', { name: 'Cambiar email' }).click();
+  await expect(page.getByText('El código no es correcto.')).toBeVisible();
+  await page.getByTestId('codigo-email-nuevo').fill('222222');
+  await captura(page, 'cambiar-email-codigos');
+  await page.getByRole('button', { name: 'Cambiar email' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Desde ahora entras con nueva@example.com' })).toBeVisible();
+  await expect(page.locator('.gl-aro[data-hecho]')).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/);
+  expect(cambios.at(-1)).toEqual({ codigo: '111111', codigoNuevo: '222222' });
 });
 
 test('Buscar: el estudio que paga Tentare sale primero y con «Recomendado»', async ({ page }) => {
