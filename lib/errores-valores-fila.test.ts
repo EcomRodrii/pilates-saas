@@ -49,3 +49,14 @@ test('un Error corriente conserva su stack; uno con details se sustituye', () =>
   assert.notEqual(errorParaReporte(conDetails), conDetails);
   assert.ok(!errorParaReporte(conDetails).message.includes('Hernia'));
 });
+
+test('jsonb, arrays y números: quita el valor que Postgres repite', () => {
+  const salida = [
+    'Token "Hernia discal L5" is invalid.',
+    'malformed array literal: "{embarazo de 20 semanas}"',
+    'value "tomo ibuprofeno" is out of range for type integer',
+  ].map(quitarValoresDeFila).join(' | ');
+  for (const dato of ['Hernia', 'embarazo', 'ibuprofeno']) assert.ok(!salida.includes(dato), salida);
+  assert.match(salida, /is invalid/);
+  assert.match(salida, /out of range for type integer/);
+});

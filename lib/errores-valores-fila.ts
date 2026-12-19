@@ -22,7 +22,11 @@ export function quitarValoresDeFila(texto: string): string {
       `Key ($1)=(${OCULTO})`,
     )
     .replace(/(invalid input syntax for [^:]+): "[^"]*"/gi, `$1: "${OCULTO}"`)
-    .replace(/(invalid input value for enum [^:]+): "[^"]*"/gi, `$1: "${OCULTO}"`);
+    .replace(/(invalid input value for enum [^:]+): "[^"]*"/gi, `$1: "${OCULTO}"`)
+    // jsonb / arrays / números: Postgres repite el valor en el mensaje o en `details`.
+    .replace(/(malformed [a-z ]+ literal): "[^"]*"/gi, `$1: "${OCULTO}"`)
+    .replace(/\bToken "[^"]*" is invalid/gi, `Token "${OCULTO}" is invalid`)
+    .replace(/\bvalue "[^"]*" is (out of range|too long)/gi, `value "${OCULTO}" is $1`);
 }
 
 interface ErrorConDetalle { message?: unknown; code?: unknown; details?: unknown; hint?: unknown; status?: unknown; name?: unknown }

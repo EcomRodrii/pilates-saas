@@ -132,3 +132,26 @@ test('datos de salud: un texto libre de salud en un mensaje NO se reconoce (lím
   // protección es no interpolar datos de salud en mensajes de error.
   assert.equal(limpiarTexto('falló para paciente con hernia'), 'falló para paciente con hernia');
 });
+
+// Datos clínicos INVENTADOS que Postgres repite en mensajes y `details`: ninguna regex de PII los reconoce,
+// así que el saneado de TODO el evento tiene que quitar los valores de fila (no solo reportDbError).
+test('un evento con errores de Postgres de tablas de salud sale sin texto clínico, por todas las vías', () => {
+  const fila = 'Failing row contains (c-1, st-1, so-1, LESION, Hernia discal L5 operada, {dolor al sentarse}, 2026-01-01)';
+  const evento = sanearEventoSentry({
+    exception: { values: [
+      { value: 'invalid input syntax for type json · details=Token "Hernia discal L5" is invalid.' },
+      { value: 'malformed array literal: "{embarazo de 20 semanas}"' },
+      { value: 'value "tomo ibuprofeno" is out of range for type integer' },
+    ] },
+    extra: { __serialized__: { message: 'violates check', code: '23514', details: fila, hint: null }, details: fila },
+    breadcrumbs: [
+      { category: 'console', message: `[dbUpdateCondicion] Error {"details":"${fila}"}` },
+      { category: 'console', message: 'x', data: { arguments: ['tag', { details: fila }] } },
+    ],
+  });
+  const salida = JSON.stringify(evento);
+  for (const clinico of ['Hernia discal L5', 'dolor al sentarse', 'embarazo de 20 semanas', 'tomo ibuprofeno']) {
+    assert.ok(!salida.includes(clinico), `no debe salir «${clinico}»: ${salida}`);
+  }
+  assert.match(salida, /23514/, 'el código de error se conserva para depurar');
+});

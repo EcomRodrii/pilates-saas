@@ -9,10 +9,11 @@
 // Regla: a Sentry van ids opacos y códigos de error, nunca datos de una persona.
 // Este módulo lo garantiza aunque alguien se equivoque en un `captureException`.
 //
-// Puro y sin imports de runtime (solo tipos), para poder probarlo con node --test
+// Puro y sin imports de runtime (solo tipos y el módulo puro de valores de fila), para poder probarlo con node --test
 // y usarlo en el edge runtime.
 
 import type { Breadcrumb } from '@sentry/nextjs';
+import { quitarValoresDeFila } from './errores-valores-fila.ts';
 
 const FILTRADO = '[Filtrado]';
 
@@ -70,7 +71,9 @@ export function esClaveSensible(clave: string): boolean {
 
 /** Enmascara en un texto libre cualquier dato personal o secreto reconocible. */
 export function limpiarTexto(texto: string): string {
-  return texto
+  // Primero los valores de fila de Postgres (`Failing row contains (…)`, `Key (…)=(…)`, valor que no supo
+  // interpretar): pueden llevar texto clínico que ninguna regex de PII reconoce.
+  return quitarValoresDeFila(texto)
     .replace(RE_JWT, '[jwt]')
     .replace(RE_BEARER, 'Bearer [token]')
     .replace(RE_CLAVE_TENTARE, '[clave]')
