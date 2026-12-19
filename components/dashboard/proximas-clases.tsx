@@ -481,7 +481,7 @@ function TarjetaClase({
       <BarraPlazas ocupadas={clase.ocupadas} aforo={clase.aforo} />
       <p className="mt-1.5 text-[10.5px] text-muted-foreground">
         {clase.estado === 'SIN_INSTRUCTORA'
-          ? <span className="font-medium text-destructive">Sin instructora</span>
+          ? <span className="font-medium text-destructive">Sin instructor</span>
           : clase.huecos > 0
             ? `${clase.huecos} hueco${clase.huecos === 1 ? '' : 's'}`
             : 'Completa'}

@@ -126,7 +126,7 @@ export const ETIQUETA_VARIABLE: Record<string, string> = {
   precioNuevo: 'precio nuevo',
   clases: 'clases que puede recuperar',
   remitente: 'quién escribe',
-  quienEscribe: 'quién le escribe (el estudio o su instructora)',
+  quienEscribe: 'quién le escribe (el estudio o su instructor)',
   autor: 'quién publica',
   previsualizacion: 'el principio del mensaje',
   titulo: 'título del documento',

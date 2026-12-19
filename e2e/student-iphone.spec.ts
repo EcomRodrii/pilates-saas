@@ -84,7 +84,7 @@ test.describe('Student PWA · lo que enseñó el iPhone', () => {
     expect(pequenos.efectivo, `el valor de la regla (${pequenos.decl}) se resuelve a 16 px o más`).toBeGreaterThanOrEqual(16);
   });
 
-  test('la foto de la próxima clase nunca es la de la propietaria', async ({ page }) => {
+  test('la foto de la próxima clase nunca es el del propietario', async ({ page }) => {
     // `studios.foto_url` es la foto de perfil de la propietaria (bucket `avatars`). Salía de portada en la app de sus
     // alumnas. Desde la maqueta de oct-2026 Inicio no tiene portada, pero la tarjeta de la próxima clase hereda foto
     // (tipo → sala → estudio) y el último escalón tiene que ser `imagen_bienvenida_url`, nunca la cara de la dueña.

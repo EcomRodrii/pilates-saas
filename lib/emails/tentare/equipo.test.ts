@@ -11,7 +11,7 @@ const conReglaAlerta = (html: string) => html.includes(`font-size:0;background:$
 
 const URL = 'https://app.example.com/x';
 
-test('la invitación de una instructora la lleva a la app; la del resto, al panel', () => {
+test('la invitación de un instructor la lleva a la app; la del resto, al panel', () => {
   const inst = correoInvitacionEquipo({ nombre: 'Marta', propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rol: 'INSTRUCTOR', url: URL });
   assert.match(inst, /te lleva a la app de Casa Pilates/i);
   assert.match(inst, /Aceptar invitación/);
@@ -20,7 +20,7 @@ test('la invitación de una instructora la lleva a la app; la del resto, al pane
   const rec = correoInvitacionEquipo({ nombre: 'Lola', propietariaNombre: 'Carmen', estudioNombre: 'Casa Pilates', rol: 'RECEPCION', url: URL });
   assert.match(rec, /Crear mi cuenta o entrar/);
   assert.match(rec, /en Tentare Manager\./);
-  assert.ok(!rec.includes('Como instructora'));
+  assert.ok(!rec.includes('Como instructor'));
 });
 
 test('un rol desconocido no deja un hueco en la frase', () => {

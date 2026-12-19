@@ -18,7 +18,7 @@ test('código inexistente no cumple', () => {
   assert.equal(r.ok, false);
 });
 
-test('código válido sin soloNuevas se canjea igual para socia existente', () => {
+test('código válido sin soloNuevas se canjea igual para cliente existente', () => {
   const c = codigo({ codigo: 'VERANO10' });
   const r = resolverDescuentoCheckout([c], 'verano10', { hoyISO: HOY, subtotal: 50, esNueva: false, codigosYaUsados: SIN_USOS });
   assert.equal(r.ok, true);
@@ -26,7 +26,7 @@ test('código válido sin soloNuevas se canjea igual para socia existente', () =
 });
 
 // Regresión del hueco encontrado en el diseño: soloNuevas nunca se comprobaba.
-test('soloNuevas: rechaza a una socia ya existente', () => {
+test('soloNuevas: rechaza a un cliente ya existente', () => {
   const c = codigo({ codigo: 'BIENVENIDA', soloNuevas: true });
   const r = resolverDescuentoCheckout([c], 'BIENVENIDA', { hoyISO: HOY, subtotal: 50, esNueva: false, codigosYaUsados: SIN_USOS });
   assert.equal(r.ok, false);
@@ -53,7 +53,7 @@ test('búsqueda del código ignora mayúsculas y espacios', () => {
 
 // ── P-5 (auditoría 26ª pasada): una vez por socia, tenga o no usosMax ───────
 
-test('P-5: esta socia ya usó este código (aunque no tenga usosMax) → rechazado', () => {
+test('P-5: este cliente ya usó este código (aunque no tenga usosMax) → rechazado', () => {
   const c = codigo({ codigo: 'AMIGAS20', usosMax: null });
   const r = resolverDescuentoCheckout([c], 'AMIGAS20', {
     hoyISO: HOY, subtotal: 50, esNueva: false, codigosYaUsados: new Set([c.id]),
@@ -62,7 +62,7 @@ test('P-5: esta socia ya usó este código (aunque no tenga usosMax) → rechaza
   if (!r.ok) assert.match(r.motivo, /ya has usado/i);
 });
 
-test('P-5: el mismo código lo puede usar OTRA socia sin problema', () => {
+test('P-5: el mismo código lo puede usar OTRO cliente sin problema', () => {
   const c = codigo({ codigo: 'AMIGAS20', usosMax: null });
   // `codigosYaUsados` trae OTRO id de código, no el de este — como si esta
   // socia hubiera usado un código distinto, nunca este.

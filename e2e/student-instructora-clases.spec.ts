@@ -58,7 +58,7 @@ async function montar(page: Page, opciones: {
   };
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [clase], bajas: [] }));
   await page.route('**/api/portal/instructora/fichaje', (route) => {
@@ -93,7 +93,7 @@ async function montar(page: Page, opciones: {
 
 const HOY = `/portal/${SLUG}/equipo`;
 
-test.describe('Instructora: control horario de sus clases', () => {
+test.describe('Instructor: control horario de sus clases', () => {
   test('empezar la clase: un toque, una petición solo con estudio y clase, y pasa a «en curso»', async ({ page }) => {
     const { clase, cuerpos, contador } = await montar(page);
     await page.goto(HOY);

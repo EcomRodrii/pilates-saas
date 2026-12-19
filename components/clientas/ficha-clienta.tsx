@@ -632,7 +632,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   if (!socio) {
     return (
       <div className="text-center py-20">
-        <p className="font-medium text-muted-foreground">Cliente no encontrada.</p>
+        <p className="font-medium text-muted-foreground">Cliente no encontrado.</p>
         <Link href="/clientas" className="text-sm mt-3 inline-block font-semibold text-brand-secondary">
           ← Volver a clientes
         </Link>
@@ -779,7 +779,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
   // Cambiar el plan es cobrar. El toast «Plan "X" asignado» saltaba antes de que
   // el servidor hubiera contestado —y saltaba igual cuando contestaba que no—,
-  // así que una instructora sin permiso veía el mismo mensaje de éxito que la
+  // así que una instructor sin permiso veía el mismo mensaje de éxito que la
   // dueña y el plan reaparecía al recargar. Ahora el aviso dice lo que ha pasado.
   // Solo ASIGNA. Quitar el plan ya no pasa por aquí: `assignPlan(id, null)`
   // protege a propósito los bonos con saldo, así que como «cancelar» mentía.
@@ -1059,7 +1059,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       .filter(i => i.activo !== false && !!i.authUserId && (i.rol === 'PROPIETARIO' || i.rol === 'MANAGER' || i.rol === 'RECEPCION'))
       .map(i => ({ uid: i.authUserId as string, nombre: i.nombre })),
     ...(studio?.ownerAuthUserId && !instructores.some(i => i.authUserId === studio.ownerAuthUserId)
-      ? [{ uid: studio.ownerAuthUserId, nombre: 'La propietaria' }] : []),
+      ? [{ uid: studio.ownerAuthUserId, nombre: 'El propietario' }] : []),
   ];
   // Lo fijado sube a la cabecera: es lo primero que se lee antes de atenderla.
   const notasFijadas = puedeVerNotasInternas(rol)
@@ -2222,7 +2222,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                             <tr className="bg-muted border-b border-border">
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Clase</th>
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructora</th>
+                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructor</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Sala</th>
                               <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                             </tr>

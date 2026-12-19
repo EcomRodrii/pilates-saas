@@ -71,7 +71,7 @@ test('la ruta: la identidad sale del JWT, el intento es solo para reservar y el 
   assert.match(ruta, /export const maxDuration = 60;/);
   assert.match(ruta, /enforceRateLimit\(req, 'public-reserva-proximas', \{ max: 6, windowSeconds: 60 \}\)/);
   assert.match(ruta, /const socioId = await socioAutenticado\(user\.userId, studioId\);/);
-  assert.ok(!/body\??\.socioId/.test(ruta), 'el socio no se lee del body');
+  assert.ok(!/body\??\.socioId/.test(ruta), 'el cliente no se lee del body');
   assert.match(ruta, /const n = normalizarN\(body\?\.n\);/);
   assert.match(ruta, /const intentoId = accion === 'reservar' \? normalizarIntento\(body\?\.intentoId\) : undefined;/);
   // Las mismas puertas que la reserva suelta, solo al RESERVAR.

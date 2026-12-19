@@ -45,21 +45,21 @@ test('reservas/import: el aviso de sobreaforo cuenta solo lo que toca el archivo
   assert.ok(!s.includes('[...sesionPorClave.values()].find('), 'el find dentro del bucle era O(n·m)');
 });
 
-test('clases/import: las instructoras que faltan se crean tras los solapes, antes de las sesiones, y solo si quien importa gestiona el equipo', () => {
+test('clases/import: los instructores que faltan se crean tras los solapes, antes de las sesiones, y solo si quien importa gestiona el equipo', () => {
   const s = leer('app/api/clases/import/route.ts');
   const iSolapes = s.indexOf('detectarSolapes(');
   const iInstr = s.indexOf(".from('instructores').insert(");
   const iSesiones = s.indexOf(".from('sesiones').insert(");
   assert.ok(iSolapes > 0 && iInstr > 0 && iSesiones > 0);
   assert.ok(iSolapes < iInstr, 'no se da de alta a nadie que luego se quede sin ninguna clase por un solape');
-  assert.ok(iInstr < iSesiones, 'la instructora debe existir antes de las sesiones (FK)');
-  assert.match(s, /if \(puedeGestionarEquipo\(sesion\.rol\)\)/, 'dar de alta equipo es de la propietaria o la gerencia');
+  assert.ok(iInstr < iSesiones, 'el instructor debe existir antes de las sesiones (FK)');
+  assert.match(s, /if \(puedeGestionarEquipo\(sesion\.rol\)\)/, 'dar de alta equipo es del propietario o la gerencia');
   assert.match(s, /entidad: 'instructores'/, 'entran en el lote: «Deshacer migración» las borra');
   assert.match(s, /email: null/, 'sin email no se invita a nadie desde un import');
-  assert.match(s, /from\('instructores'\)\.delete\(\)/, 'si falla el insert de sesiones, la instructora sin clases se borra');
+  assert.match(s, /from\('instructores'\)\.delete\(\)/, 'si falla el insert de sesiones, el instructor sin clases se borra');
 });
 
-test('deshacer: las instructoras importadas se borran las últimas (la tarifa que se les pone luego no bloquea a mitad)', async () => {
+test('deshacer: los instructores importados se borran las últimas (la tarifa que se les pone luego no bloquea a mitad)', async () => {
   const { ORDEN_DESHACER } = await import('./batches.ts');
   const i = ORDEN_DESHACER.indexOf('instructores');
   assert.equal(i, ORDEN_DESHACER.length - 1);
@@ -67,7 +67,7 @@ test('deshacer: las instructoras importadas se borran las últimas (la tarifa qu
   assert.ok(i > ORDEN_DESHACER.indexOf('citas'));
 });
 
-test('clases/import: un marcador de «nadie» en la columna de instructora no crea una instructora', () => {
+test('clases/import: un marcador de «nadie» en la columna de instructor no crea un instructor', () => {
   const s = leer('app/api/clases/import/route.ts');
   assert.match(s, /esNombreDeInstructora\(nombre\)/);
 });
@@ -87,7 +87,7 @@ test('recuperaciones/import: lo que YA existía es una duplicada, no una inciden
   assert.match(s, /duplicadas: tope \+ yaExistian/);
 });
 
-test('clases/import: una instructora de nombre de pila se empareja con la única ficha que empieza así, antes de crear', () => {
+test('clases/import: un instructor de nombre de pila se empareja con la única ficha que empieza así, antes de crear', () => {
   const s = leer('app/api/clases/import/route.ts');
   assert.ok(s.indexOf('emparejarPorNombreDePila(') < s.indexOf('nuevasInstructoras.push('));
   assert.match(s, /MAX_INSTRUCTORAS_NUEVAS/);

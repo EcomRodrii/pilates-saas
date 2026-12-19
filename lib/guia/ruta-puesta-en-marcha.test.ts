@@ -20,7 +20,7 @@ test('estudio recién creado: quince pasos, tres hitos ya hechos y el siguiente 
   assert.equal(siguienteBase(r)?.id, 'salas');
 });
 
-test('REGLA DE ORO: nunca se ofrece programar clases sin sala, instructora y tipo de clase', () => {
+test('REGLA DE ORO: nunca se ofrece programar clases sin sala, instructor y tipo de clase', () => {
   let r = rutaPuestaEnMarcha({ ...nada, estudio: true, salas: true });
   assert.equal(r.ahora?.id, 'instructoras');
   const horario = r.pasos.find(p => p.id === 'horario')!;
@@ -52,7 +52,7 @@ test('saltar lo saltable pasa al siguiente sin darlo por hecho; lo imprescindibl
   assert.equal(r.ahora?.id, 'salas');
 });
 
-test('listo para abrir: solo lo imprescindible; pagos, cuotas y clientas no bloquean', () => {
+test('listo para abrir: solo lo imprescindible; pagos, cuotas y clientes no bloquean', () => {
   assert.equal(rutaPuestaEnMarcha({ ...nada, ...bases }).listoParaAbrir, false);
   const r = rutaPuestaEnMarcha({ ...nada, ...bases, horario: true });
   assert.equal(r.listoParaAbrir, true);

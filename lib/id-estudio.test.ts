@@ -31,7 +31,7 @@ test('no depende de la forma Unicode del acento (NFC vs NFD)', () => {
   assert.equal(nfc, nfd);
 });
 
-test('dos propietarias distintas con el MISMO nombre no comparten id', () => {
+test('dos propietarios distintas con el MISMO nombre no comparten id', () => {
   // Este es el caso que el reintento del 23505 sí debe seguir cubriendo: dos
   // estudios "Pilates Barcelona" de dueñas distintas son dos negocios reales.
   const a = idEstudioDe('uuid-ana', 'Pilates Barcelona');
@@ -39,7 +39,7 @@ test('dos propietarias distintas con el MISMO nombre no comparten id', () => {
   assert.notEqual(a, b);
 });
 
-test('la misma propietaria con nombres distintos obtiene ids distintos', () => {
+test('el mismo propietario con nombres distintos obtiene ids distintos', () => {
   // Una dueña puede tener varios negocios independientes (no sedes de cadena,
   // que van por /api/cadena/sedes). No se le puede bloquear el segundo.
   const a = idEstudioDe('uuid-ana', 'Cloe Pilates Eixample');

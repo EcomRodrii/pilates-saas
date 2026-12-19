@@ -39,7 +39,7 @@ test('los planes se crean SIEMPRE como borrador no vendible', () => {
   assert.equal(p.planes.length, 2);
   for (const plan of p.planes) {
     assert.equal(plan.activo, false, 'un plan del onboarding nunca sale activo');
-    assert.equal(plan.precio, 0, 'el precio lo pone la propietaria, no se inventa');
+    assert.equal(plan.precio, 0, 'el precio lo pone el propietario, no se inventa');
   }
 });
 
@@ -334,7 +334,7 @@ test('la franja solo cuenta si el estudio tiene la que pidió (una puesta a mano
   assert.equal(montadoTrasConfigurar(sinFranja, { instructora: false, horario: { apertura: '08:00:00', cierre: '22:00:00' } }).horario, false);
 });
 
-test('la ficha de instructora solo cuenta si la pidió y existe', () => {
+test('la ficha de instructor solo cuenta si la pidió y existe', () => {
   const pide = planificarConfiguracion({ imparteClases: true });
   assert.equal(montadoTrasConfigurar(pide, { instructora: true, horario: null }).instructora, true);
   assert.equal(montadoTrasConfigurar(pide, { instructora: false, horario: null }).instructora, false);

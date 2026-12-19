@@ -14,7 +14,7 @@ test('solo se aceptan los tres tipos del CHECK de la tabla', () => {
   assert.equal(esTipoSolicitud(undefined), false);
 });
 
-test('una supresión NO se da por resuelta si la socia no está suprimida', () => {
+test('una supresión NO se da por resuelta si el cliente no está suprimido', () => {
   const r = validarCierreSolicitud({ accion: 'resolver' }, pendiente('supresion'), false);
   assert.deepEqual(r, { ok: false, status: 409, error: 'Primero hay que ejecutar la supresión de sus datos.' });
   const hecha = validarCierreSolicitud({ accion: 'resolver' }, pendiente('supresion'), true);

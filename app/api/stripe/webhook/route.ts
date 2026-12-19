@@ -358,7 +358,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureMessage(
       sinSecreto
         ? '[stripe webhook] sin secreto de firma configurado — se rechazan todos los eventos de pago'
-        : '[stripe webhook connect] firma inválida — un pago de una socia puede quedarse sin registrar',
+        : '[stripe webhook connect] firma inválida — un pago de un cliente puede quedarse sin registrar',
       {
         level: 'error',
         tags: { area: 'cobros', tipo: sinSecreto ? 'secreto-no-configurado' : 'firma-no-verifica' },
@@ -973,8 +973,8 @@ async function procesarEvento(
             // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
             // código, el recibo) por un fallo al guardar el MÉTODO, lo único
             // secundario de la rama. Queda en Sentry y se sigue.
-            console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia', socioDestino, res.motivo);
-            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia', {
+            console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente', socioDestino, res.motivo);
+            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente', {
               level: 'error', tags: { area: 'cobros' }, extra: { socioId: socioDestino, studioId, sessionId: session.id, detalle: res.motivo },
             });
           }
@@ -1319,8 +1319,8 @@ async function procesarEvento(
           // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
           // código, el recibo) por un fallo al guardar el MÉTODO, lo único
           // secundario de la rama. Queda en Sentry y se sigue.
-          console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', entrega.socioId, res.motivo);
-          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', {
+          console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', entrega.socioId, res.motivo);
+          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', {
             level: 'error', tags: { area: 'cobros' }, extra: { socioId: entrega.socioId, studioId, paymentIntentId: pi.id, detalle: res.motivo },
           });
         }

@@ -43,7 +43,7 @@ export const marketing: Especialista = {
       especialista: 'MARKETING',
       tipo: 'PREPARAR_CAMPANA',
       dedupeKey: `MARKETING:PREPARAR_CAMPANA:${s.studioId}`,
-      tituloMotor: `${n} socias para una campaña de reactivación`,
+      tituloMotor: `${n} clientes para una campaña de reactivación`,
       motivoMotor,
       datosUsados: { publico: n, diasInactiva: DIAS_INACTIVA },
       riesgo: 'OPORTUNIDAD',

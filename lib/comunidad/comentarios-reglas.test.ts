@@ -15,7 +15,7 @@ test('nombre en el tablón: nombre e inicial del primer apellido, lo mismo que l
     ['María José', '  ruiz', 'María José R.', 'MR'],
     ['Ana', null, 'Ana', 'A'],
     ['', ' Ortega', 'O.', 'O'],
-    [null, null, 'Clienta', 'C'],
+    [null, null, 'Cliente', 'C'],
   ];
   for (const [nombre, apellidos, esperado, inicial] of casos) {
     assert.deepEqual(nombreEnElTablon({ nombre, apellidos }), { nombre: esperado, inicial }, `${nombre} ${apellidos}`);
@@ -23,7 +23,7 @@ test('nombre en el tablón: nombre e inicial del primer apellido, lo mismo que l
   const sql = leer('supabase/migrations/20261006014428_comentarios_nombre_corto.sql');
   assert.match(sql, /split_part\(btrim\(coalesce\(s\.apellidos, ''\)\), ' ', 1\)/, 'el primer apellido');
   assert.match(sql, /then 'Clienta'/);
-  assert.match(sql, /where cc\.socio_id is not null/, 'solo las filas de una alumna');
+  assert.match(sql, /where cc\.socio_id is not null/, 'solo las filas de un cliente');
 });
 
 test('publicación para un grupo: cualquier audiencia que no sea «Todas»', () => {
@@ -59,7 +59,7 @@ test('en una publicación para un grupo, solo lo suyo y lo del estudio', () => {
 
 // ── Las rutas: quién es sale del token, y nunca se escribe sin comprobar ────
 
-test('las rutas de la alumna sobre un comentario: token, su ficha en ESTE estudio, nunca el body', () => {
+test('las rutas del cliente sobre un comentario: token, su ficha en ESTE estudio, nunca el body', () => {
   for (const ruta of [
     'app/api/public/comunidad/comentarios/[id]/route.ts',
     'app/api/public/comunidad/comentarios/[id]/denunciar/route.ts',
@@ -73,7 +73,7 @@ test('las rutas de la alumna sobre un comentario: token, su ficha en ESTE estudi
   }
   const s = leer('lib/comunidad/comentarios-servidor.ts');
   // Antes de escribir: el comentario es de este estudio y su publicación va dirigida a ella.
-  const visible = s.slice(s.indexOf('export async function comentarioVisible'), s.indexOf('/** Las socias con las que hay un bloqueo'));
+  const visible = s.slice(s.indexOf('export async function comentarioVisible'), s.indexOf('/** Los clientes con las que hay un bloqueo'));
   assert.match(visible, /\.eq\('id', p\.comentarioId\)\.eq\('studio_id', p\.studioId\)/);
   assert.match(visible, /socioEnLaAudiencia\(/);
   for (const fn of ['borrarComentarioPropio', 'denunciarComentario', 'bloquearAutoraDelComentario']) {
@@ -93,7 +93,7 @@ test('el GET de comentarios filtra por bloqueos y por grupo, y el POST guarda el
   assert.doesNotMatch(f, /autor_nombre: nombreCompleto/, 'nunca el nombre completo');
 });
 
-test('el tablón de la alumna: fijadas primero, y en las de grupo el contador cuenta solo lo que ve', () => {
+test('el tablón del cliente: fijadas primero, y en las de grupo el contador cuenta solo lo que ve', () => {
   const f = leer('app/api/public/comunidad/posts/route.ts');
   assert.match(f, /\.eq\('fijado', true\)/);
   assert.match(f, /\.or\('fijado\.is\.null,fijado\.eq\.false'\)/, 'una fijada no sale dos veces');

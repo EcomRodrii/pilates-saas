@@ -132,7 +132,7 @@ export default function VerifactuPage() {
         <p>Si tu domicilio fiscal está en el <strong>País Vasco o en Navarra</strong>, este reglamento estatal no se te aplica: rige la normativa de tu hacienda foral. En el País Vasco es <strong>TicketBAI</strong>; Navarra tiene su propia normativa. Hoy Tentare emite las facturas con numeración legal correlativa, sin huella ni QR y sin envío a la AEAT: Veri*Factu todavía no está activo en ningún estudio. TicketBAI no está soportado. Si es tu caso, pregúntanoslo antes de decidirte — preferimos decírtelo aquí a que lo descubras después.</p>
 
         <h2 id="s5">La factura electrónica entre empresas es otra obligación</h2>
-        <p>No confundas Veri*factu con la <strong>factura electrónica obligatoria entre empresas y profesionales</strong>, que regula el Real Decreto 238/2026. Solo afecta a las facturas que emites a otras empresas o profesionales, no a las de tus alumnas, que son particulares. Se aplicará doce meses después de la orden ministerial que regula la solución pública de facturación electrónica para quien facture más de 8 millones de euros al año, y veinticuatro meses después para el resto.</p>
+        <p>No confundas Veri*factu con la <strong>factura electrónica obligatoria entre empresas y profesionales</strong>, que regula el Real Decreto 238/2026. Solo afecta a las facturas que emites a otras empresas o profesionales, no a las de tus clientes, que son particulares. Se aplicará doce meses después de la orden ministerial que regula la solución pública de facturación electrónica para quien facture más de 8 millones de euros al año, y veinticuatro meses después para el resto.</p>
 
         <h2 id="s6">Checklist de cumplimiento</h2>
         <Checklist

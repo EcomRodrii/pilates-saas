@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
     if (!datos) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
     await registrarAccesoBancarioSinBloquear(admin, {
       studioId, userId: user.userId, rol: 'ALUMNA', operacion: 'EXPORTACION', objeto: 'MANDATO_SEPA', objetoId: socioId,
-      finalidad: 'la propia clienta descarga sus datos (IBAN enmascarado)', origen: 'api/public/mis-datos',
+      finalidad: 'el propio cliente descarga sus datos (IBAN enmascarado)', origen: 'api/public/mis-datos',
     });
     return new NextResponse(JSON.stringify(datos, null, 2), {
       status: 200,

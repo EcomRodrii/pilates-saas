@@ -499,7 +499,7 @@ function ModalClasesRecurrentes({
               ))}
             </select>
           </FormField>
-          <FormField label="Instructora">
+          <FormField label="Instructor">
             <select className={s2} value={form.instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
               {instructores.map(i => { const au = ausenciaEnFecha(ausencias, i.id, form.fechaInicio || new Date()); return <option key={i.id} value={i.id}>{i.nombre}{sufijoAusencia(au)}</option>; })}
             </select>
@@ -583,14 +583,14 @@ function ModalClasesRecurrentes({
           )}
           {faltaInstructoraOSala && (
             <p className="text-xs text-destructive">
-              {!form.instructorId ? 'No hay ninguna instructora activa que pueda dar clase: añádela en Equipo.' : 'No hay ninguna sala: crea una en Configuración.'}
+              {!form.instructorId ? 'No hay ningún instructor activo que pueda dar clase: añádela en Equipo.' : 'No hay ninguna sala: crea una en Configuración.'}
             </p>
           )}
           {conflictosCount > 0 && (
             <div className="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 flex items-center gap-2">
               <AlertTriangle size={15} className="text-warning shrink-0" />
               <p className="text-sm font-semibold text-warning">
-                {conflictosCount} de estas clases se solapan con la sala o la instructora ya programadas.
+                {conflictosCount} de estas clases se solapan con la sala o el instructor ya programados.
               </p>
             </div>
           )}
@@ -1088,7 +1088,7 @@ export default function Calendario() {
   }, [showForm, sesionActual, form.aforoMaximo]);
 
   const nombreSala = (id: string | null) => salas.find(s => s.id === id)?.nombre ?? 'sala';
-  const nombreInstructor = (id: string | null) => instructores.find(i => i.id === id)?.nombre ?? 'instructora';
+  const nombreInstructor = (id: string | null) => instructores.find(i => i.id === id)?.nombre ?? 'instructor';
 
   // ── Calendar navigation ──────────────────────────────────────────────────────
   function cambiarSemana(delta: number) {
@@ -1640,7 +1640,7 @@ export default function Calendario() {
     const cambios: CambioVisible[] = [];
     if (impacto.cambian.hora > 0) cambios.push({ etiqueta: 'Hora', desde: `${horaEstudio(new Date(base.inicio))}–${horaEstudio(new Date(base.fin))}`, a: `${form.horaInicio}–${form.horaFin}` });
     if (impacto.cambian.sala > 0) cambios.push({ etiqueta: 'Sala', desde: nombreSala(base.salaId), a: nombreSala(form.salaId) });
-    if (impacto.cambian.instructora > 0) cambios.push({ etiqueta: 'Instructora', desde: nombreInstructor(base.instructorId), a: nombreInstructor(form.instructorId) });
+    if (impacto.cambian.instructora > 0) cambios.push({ etiqueta: 'Instructor', desde: nombreInstructor(base.instructorId), a: nombreInstructor(form.instructorId) });
     if (impacto.cambian.tipo > 0) cambios.push({ etiqueta: 'Tipo de clase', desde: base.tipoClase.nombre, a: tiposClase.find(t => t.id === form.tipoClaseId)?.nombre ?? '' });
     if (impacto.cambian.aforo > 0) cambios.push({ etiqueta: 'Aforo', desde: String(base.aforoMaximo), a: String(form.aforoMaximo) });
     if (impacto.cambian.notas > 0) cambios.push({ etiqueta: 'Notas', desde: '', a: form.notas ? 'se actualizan' : 'se quitan' });
@@ -2451,7 +2451,7 @@ export default function Calendario() {
       const r = d.reservasSesion;
       const apuntadas = r.filter(x => x.estado === 'CONFIRMADA' || x.estado === 'ASISTIDA').length;
       const enEspera = r.filter(x => x.estado === 'LISTA_ESPERA').length;
-      const instructora = d.instructor?.nombre ?? 'Sin instructora';
+      const instructora = d.instructor?.nombre ?? 'Sin instructor';
       m.set(id, {
         id, inicio: s.inicio, fin: s.fin, cancelada: s.cancelada,
         tipoNombre: d.tipo.nombre, tipoColor: d.tipo.color || 'var(--muted-foreground)',
@@ -3298,13 +3298,13 @@ export default function Calendario() {
   const menuClase: AccionMenu[] = !sesionActual || !esPropiaClase ? [] : [
     ...(!canceladaActual ? [{
       texto: 'Editar esta clase', icono: Pencil, onClick: openEdit,
-      desactivada: empezadaActual, nota: empezadaActual ? MENSAJE_CLASE_YA_EMPEZADA : 'Hora, sala, instructora, plazas o notas',
+      desactivada: empezadaActual, nota: empezadaActual ? MENSAJE_CLASE_YA_EMPEZADA : 'Hora, sala, instructor, plazas o notas',
     }] : []),
     { texto: 'Duplicar', icono: Copy, onClick: () => openDuplicar(sesionActual), nota: 'La misma clase, la semana que viene' },
     ...(!canceladaActual ? [
       {
         texto: 'Buscar sustituta', icono: UserCheck, onClick: () => setSustitutaPara(sesionActual.id),
-        desactivada: empezadaActual, nota: empezadaActual ? MENSAJE_CLASE_YA_EMPEZADA : 'Su instructora no puede darla',
+        desactivada: empezadaActual, nota: empezadaActual ? MENSAJE_CLASE_YA_EMPEZADA : 'Su instructor no puede darla',
       },
       { texto: 'Anotar incidencia de sala', icono: Wrench, onClick: () => abrirIncidencia(sesionActual.id), nota: 'Una nota para el equipo; no avisa a nadie' },
     ] : []),
@@ -3367,7 +3367,7 @@ export default function Calendario() {
       sustitucionAbierta: !!sesionVista?.sustitucionAbierta,
     })
     : estadoVista === 'INCIDENCIA' ? sesionActual.incidenciaTexto ?? null
-    : estadoVista === 'CONFLICTO' ? 'La sala o la instructora ya tienen otra clase a esa hora.'
+    : estadoVista === 'CONFLICTO' ? 'La sala o el instructor ya tienen otra clase a esa hora.'
     : null;
 
   const BOTON_PRINCIPAL = 'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 text-[14px] font-semibold text-brand-foreground transition-[filter] hover:brightness-95 disabled:opacity-50';
@@ -3577,8 +3577,8 @@ export default function Calendario() {
       cuando={`${capitalizarPrimera(diaCorto(sesionActual.inicio))} · ${horaEstudio(sesionActual.inicio)} – ${horaEstudio(sesionActual.fin)}`}
       donde={[
         salaActual?.nombre,
-        sesionVista ? (datosPorSesionId.get(sesionVista.id)?.instructor?.nombre ?? 'Sin instructora')
-          : sesionActual.instructor.nombre === '?' ? 'Sin instructora' : sesionActual.instructor.nombre,
+        sesionVista ? (datosPorSesionId.get(sesionVista.id)?.instructor?.nombre ?? 'Sin instructor')
+          : sesionActual.instructor.nombre === '?' ? 'Sin instructor' : sesionActual.instructor.nombre,
       ].filter(Boolean).join(' · ')}
       repeticion={sesionActual.serieId ? textoRepeticion(sesionActual.inicio, sesionActual.serieId, horario) : null}
       pastilla={estadoFicha?.pastilla ?? null}
@@ -4260,10 +4260,10 @@ export default function Calendario() {
                   un error crudo de la BD al guardar en vez de no ver la
                   opción siquiera. */}
               {!esInstructorTop && (
-              <FormField label="Instructora">
+              <FormField label="Instructor">
                 <select className={selectCls} value={form.instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
                   {!form.instructorId && (
-                    <option value="">{!instructoresForm.length ? 'Todavía no tienes instructoras' : 'Sin instructora'}</option>
+                    <option value="">{!instructoresForm.length ? 'Todavía no tienes instructores' : 'Sin instructor'}</option>
                   )}
                   {instructoresForm.map(i => { const au = ausenciaEnFecha(ausencias, i.id, form.fecha || new Date()); return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>; })}
                 </select>
@@ -4361,7 +4361,7 @@ export default function Calendario() {
                       {conflictosForm.instructor.length > 0 && (
                         <p><span className="font-bold">{nombreInstructor(form.instructorId)}</span> ya tiene clase: {conflictosForm.instructor.map(c => `${formatHora(c.inicio)}–${formatHora(c.fin)}`).join(', ')}</p>
                       )}
-                      <p>Cambia la hora, la sala o la instructora para poder guardar.</p>
+                      <p>Cambia la hora, la sala o el instructor para poder guardar.</p>
                     </div>
                   </div>
                 )}
@@ -4618,7 +4618,7 @@ export default function Calendario() {
                     ? 'No hay ningún cliente apuntado en esas clases.'
                     : <>Hay <strong className="text-foreground">{alumnas} cliente{alumnas === 1 ? '' : 's'}</strong> apuntada{alumnas === 1 ? '' : 's'} en total. Si avisas, {alumnas === 1 ? 'recibe' : 'reciben'} un correo por cada clase suya que cambie.</>}
                   {descartadas > 0 && (
-                    <> {descartadas} de las marcadas no se {descartadas === 1 ? 'mueve' : 'mueven'}: ya {descartadas === 1 ? 'la da' : 'las da'} esa instructora, o la clase ya empezó.</>
+                    <> {descartadas} de las marcadas no se {descartadas === 1 ? 'mueve' : 'mueven'}: ya {descartadas === 1 ? 'la da' : 'las da'} ese instructor, o la clase ya empezó.</>
                   )}
                 </p>
                 <div className="flex flex-wrap gap-2 mt-4">

@@ -30,7 +30,7 @@ const proponiendo = <I>(preparar: (i: I, ctx: ContextoHerramienta) => Promise<Pr
     const bloque = await guardarPropuesta(ctx, p);
     return {
       paraModelo: {
-        propuesta: 'preparada, a la espera de que la propietaria pulse Confirmar',
+        propuesta: 'preparada, a la espera de que el propietario pulse Confirmar',
         resumen: p.resumen,
         ...(p.avisos.length ? { avisos: p.avisos } : {}),
         ...(p.efecto ? { efecto: p.efecto } : {}),

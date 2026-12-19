@@ -88,7 +88,7 @@ test('con TZ=UTC, lo mismo', () => {
   }
 });
 
-test('instructora nueva: con la regla del importador (nombre igual o nombre de pila de una sola)', () => {
+test('instructor nuevo: con la regla del importador (nombre igual o nombre de pila de una sola)', () => {
   const equipo = ['Ana García', 'Lucía Pérez', 'Lucía Gómez'];
   assert.equal(instructoraNueva('ana garcía', equipo), false, 'igual, sin acentos ni mayúsculas');
   assert.equal(instructoraNueva('Ana', equipo), false, 'el nombre de pila de una sola');

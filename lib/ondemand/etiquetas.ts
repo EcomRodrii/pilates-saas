@@ -4,12 +4,12 @@ import type { AccesoColeccion } from './acceso.ts';
 export const ACCESOS: { valor: AccesoColeccion; titulo: string; detalle: string }[] = [
   { valor: 'CUOTA', titulo: 'Con una cuota activa', detalle: 'Quien tenga una mensualidad en vigor.' },
   { valor: 'PLANES', titulo: 'Con ciertos planes o bonos', detalle: 'Basta con tenerlo activo; ver no gasta sesiones.' },
-  { valor: 'TODAS', titulo: 'Todas mis alumnas', detalle: 'Cualquiera con ficha en tu estudio.' },
+  { valor: 'TODAS', titulo: 'Todas mis clientes', detalle: 'Cualquiera con ficha en tu estudio.' },
   { valor: 'PERSONAS', titulo: 'Personas concretas', detalle: 'Solo las que elijas a mano.' },
 ];
 
 export function etiquetaAcceso(acceso: AccesoColeccion, nPlanes: number, nPersonas: number): string {
-  if (acceso === 'TODAS') return 'Todas las alumnas';
+  if (acceso === 'TODAS') return 'Todos los clientes';
   if (acceso === 'CUOTA') return 'Con cuota activa';
   if (acceso === 'PLANES') return nPlanes === 1 ? '1 plan' : `${nPlanes} planes`;
   return nPersonas === 1 ? '1 persona' : `${nPersonas} personas`;

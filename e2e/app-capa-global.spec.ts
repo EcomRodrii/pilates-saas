@@ -279,7 +279,7 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
-test('Información personal: ve y edita apellidos y foto de su ficha, por las rutas de la alumna', async ({ page }) => {
+test('Información personal: ve y edita apellidos y foto de su ficha, por las rutas del cliente', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
   await page.route('**/api/app/mis-fichas', (r) => r.fulfill(json({ fichas: [
     { studioId: 'st-alba', slug: 'alba-pilates', estudio: 'Alba', apellidos: 'Pérez', foto: null },
@@ -576,7 +576,7 @@ test('elegir: si el alta falla, se dice y no se entra', async ({ page }) => {
   await captura(page, 'elegir-fallo');
 });
 
-test('elegir: en un estudio donde ya es alumna no se vuelve a firmar', async ({ page }) => {
+test('elegir: en un estudio donde ya es cliente no se vuelve a firmar', async ({ page }) => {
   const altas = await elegirConGuardado(page, [DATOS.estudios[0]], () => 200);
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });

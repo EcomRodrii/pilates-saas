@@ -151,7 +151,7 @@ export function tablaNotasProgreso(d: DatosNotasProgreso): TablaCsv & { socios: 
       };
     });
   return {
-    headers: ['Email del cliente', 'Nombre', 'Fecha', 'Instructora', 'Progreso', 'Alertas', 'Plan próxima sesión', 'Ejercicios en casa', 'Texto dictado'],
+    headers: ['Email del cliente', 'Nombre', 'Fecha', 'Instructor', 'Progreso', 'Alertas', 'Plan próxima sesión', 'Ejercicios en casa', 'Texto dictado'],
     rows: ordenar(filas),
     socios: [...new Set(filas.map(f => f.socioId))].sort(),
   };

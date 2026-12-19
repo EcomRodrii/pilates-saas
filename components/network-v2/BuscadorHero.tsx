@@ -65,7 +65,7 @@ export function BuscadorHero() {
           className="shrink-0 m-1 px-6 py-3.5 rounded-2xl text-[14px] font-bold text-white transition-all hover:brightness-110"
           style={{ background: NW_PRODUCTO }}
         >
-          Buscar instructoras
+          Buscar instructores
         </button>
       </form>
       <p className="mt-3 text-[13px]" style={{ color: NW_GRIS_VERDOSO }}>

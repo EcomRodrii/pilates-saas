@@ -117,7 +117,7 @@ export async function POST(req: NextRequest) {
   const c = await contexto(req);
   if ('error' in c) return c.error;
   const { sesion, admin } = c;
-  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo la propietaria puede pedir la app.' }, { status: 403 });
+  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo el propietario puede pedir la app.' }, { status: 403 });
 
   let body: unknown;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Formato no válido' }, { status: 400 }); }

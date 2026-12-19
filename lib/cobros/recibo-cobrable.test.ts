@@ -120,10 +120,10 @@ test('al cliente no se le dice que le devolvieron el dinero cuando lo debe', () 
 //     Cobrado y sin entregar, que es peor.
 // ─────────────────────────────────────────────────────────────────────────────
 
-test('el checkout de la socia no es más estricto que el panel', () => {
+test('el checkout del cliente no es más estricto que el panel', () => {
   const fuente = sinComentarios(leer('app/api/stripe/checkout/route.ts'));
   assert.doesNotMatch(fuente, /recibo\.estado !== 'PENDIENTE'/,
-    'Volver a exigir PENDIENTE deja a la socia bloqueada por un recibo que no puede pagar.');
+    'Volver a exigir PENDIENTE deja al cliente bloqueado por un recibo que no puede pagar.');
   assert.match(fuente, /esReciboCobrable\(/,
     'El checkout tiene que decidir con el criterio compartido, no con una lista propia.');
 });
@@ -136,7 +136,7 @@ test('el confirmador acepta TODO lo que el checkout deja pagar', () => {
     const admitidos = estadosAdmitidosPorOrigen(origen);
     for (const estado of ESTADOS_COBRABLES) {
       assert.ok(admitidos.includes(estado),
-        `${origen} no admite ${estado}: la socia podría pagarlo y quedarse sin entrega.`);
+        `${origen} no admite ${estado}: el cliente podría pagarlo y quedarse sin entrega.`);
     }
   }
   // Y que el único escritor use esa regla en su UPDATE, no una lista propia.

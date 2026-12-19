@@ -108,8 +108,8 @@ const COBRADO = { estado: 'EJECUTADA', resultado: { detalle: 'Cobrado: 89 €.',
 const RECHAZADO = {
   estado: 'FALLIDA',
   resultado: {
-    detalle: 'No se ha podido cobrar. La socia no tiene método de pago guardado.',
-    cobro: resumenCobro({ noCobrados: 1, motivosNoCobrados: ['La socia no tiene método de pago guardado'] }),
+    detalle: 'No se ha podido cobrar. El cliente no tiene método de pago guardado.',
+    cobro: resumenCobro({ noCobrados: 1, motivosNoCobrados: ['El cliente no tiene método de pago guardado'] }),
   },
 };
 // Stripe cobró y el recibo no quedó cobrado (`aviso: 'COBRADO_SIN_PERSISTIR'`):
@@ -421,7 +421,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     expect(preguntas.length).toBe(2);
   });
 
-  test('en una fila, si la tarjeta de la socia se rechaza, lo dice con el motivo — y nada de «cobrado»', async ({ page }) => {
+  test('en una fila, si la tarjeta del cliente se rechaza, lo dice con el motivo — y nada de «cobrado»', async ({ page }) => {
     await page.clock.install();
     await centro(page, MENSAJE);
     const aprobaciones = await contar(page, 'aprobar', (r) => json(r, { estado: 'APROBADA' }));
@@ -435,7 +435,7 @@ test.describe('tras «Cobrar ahora», la tarjeta dice cómo ha ido de verdad', (
     expect(aprobaciones.rutas.length).toBeGreaterThan(0);
 
     await adelantarHasta(page, () => preguntas.length >= 1);
-    const rechazo = f.getByRole('status').filter({ hasText: 'No se ha podido cobrar. La socia no tiene método de pago guardado.' });
+    const rechazo = f.getByRole('status').filter({ hasText: 'No se ha podido cobrar. El cliente no tiene método de pago guardado.' });
     await expect(rechazo).toBeVisible();
     await expect(rechazo).toHaveAttribute('data-tono', 'fallo');
     // Ni «Lo ves en Cobros»: un rechazo no deja nada allí.

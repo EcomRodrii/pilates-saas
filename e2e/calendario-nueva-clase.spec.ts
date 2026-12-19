@@ -143,7 +143,7 @@ test.describe('Nueva clase: se repite', () => {
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
     await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' }))
-      .toHaveText('No se ha creado ninguna. Esa sala o instructora ya tiene una clase a esa hora. Elige otro hueco.');
+      .toHaveText('No se ha creado ninguna. Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.');
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(page.getByText(/Serie creada/)).toHaveCount(0);
     // Sigue abierto con lo que había, para cambiarlo y volver a intentarlo.

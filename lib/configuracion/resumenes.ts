@@ -341,7 +341,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
 
     case 'equipo':
       if (s.instructorasCreanClases === undefined) return null;
-      return s.instructorasCreanClases ? 'Los profesionales crean sus clases' : 'Las instructoras no crean clases';
+      return s.instructorasCreanClases ? 'Los profesionales crean sus clases' : 'Los instructores no crean clases';
 
     case 'marca':
       return unir([
@@ -1333,11 +1333,11 @@ export function resumenEquipo(personas: readonly { rol: string; activo: boolean 
   const recepcion = cuantas('RECEPCION');
   const responsables = cuantas('MANAGER');
   const partes = [
-    instructoras > 0 ? contar(instructoras, 'instructora', 'instructoras') : null,
+    instructoras > 0 ? contar(instructoras, 'instructor', 'instructores') : null,
     recepcion > 0 ? `${recepcion} en recepción` : null,
     responsables > 0 ? contar(responsables, 'responsable de sede', 'responsables de sede') : null,
   ].filter((p): p is string => !!p);
-  if (partes.length === 0) return 'Sin instructoras ni recepción todavía';
+  if (partes.length === 0) return 'Sin instructores ni recepción todavía';
   const todo = partes.join(' · ');
   if (todo.length <= MAX_RESUMEN) return todo;
   return `${contar(instructoras + recepcion + responsables, 'persona', 'personas')} · ${partes[0]}`;
@@ -1355,11 +1355,11 @@ export function resumenTarifas(
   tarifas: readonly { instructorId: string; tarifaHora: number | null }[] | null,
 ): string | null {
   if (!instructoras || !tarifas) return null;
-  if (instructoras.length === 0) return 'Sin instructoras todavía';
+  if (instructoras.length === 0) return 'Sin instructores todavía';
   const conTarifa = new Set(tarifas.filter(t => t.tarifaHora != null).map(t => t.instructorId));
   const con = instructoras.filter(i => conTarifa.has(i.id)).length;
-  if (con === 0) return 'Ninguna instructora con tarifa por hora';
-  return `${con} de ${contar(instructoras.length, 'instructora', 'instructoras')} con tarifa por hora`;
+  if (con === 0) return 'Ningún instructor con tarifa por hora';
+  return `${con} de ${contar(instructoras.length, 'instructor', 'instructores')} con tarifa por hora`;
 }
 
 const MODO_SUSTITUCIONES: Record<string, { nombre: string; valor: string }> = {

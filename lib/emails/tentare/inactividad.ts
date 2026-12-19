@@ -21,12 +21,12 @@ export function correoInactividad(p: {
     antetitulo: 'Tu cuenta',
     titular: 'Llevamos un tiempo sin verte por Tentare',
     parrafos: [
-      `En ${estudio} no ha habido actividad desde hace ${p.dias} días. Tu estudio, tus clientas y tu configuración siguen exactamente como los dejaste.`,
+      `En ${estudio} no ha habido actividad desde hace ${p.dias} días. Tu estudio, tus clientes y tu configuración siguen exactamente como los dejaste.`,
       'Si algo no te encajó o no sabes por dónde seguir, escríbenos y lo vemos contigo. Y si ya no vas a usar Tentare, también puedes decírnoslo.',
     ],
     boton: { href: p.urlPanel, texto: 'Entrar en Tentare' },
     enlace: { href: `mailto:${LEGAL.email}`, texto: `Escribirnos a ${LEGAL.email}` },
-    motivo: `Te escribimos porque eres la propietaria de ${estudio} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${estudio} en Tentare.`,
   });
   return { asunto: `${estudio}: ¿te echamos una mano?`, preheader, html };
 }

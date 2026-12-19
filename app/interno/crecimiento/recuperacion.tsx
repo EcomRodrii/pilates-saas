@@ -12,7 +12,7 @@ const fecha = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }) : '—';
 
 const BLOQUEO: Record<string, string> = {
-  sin_bases: 'Sin sala, instructora o tipo de clase', sin_primera_clase: 'Sin primera clase', sin_tarifas: 'Paquete sin terminar',
+  sin_bases: 'Sin sala, instructor o tipo de clase', sin_primera_clase: 'Sin primera clase', sin_tarifas: 'Paquete sin terminar',
   app_sin_publicar: 'App sin compartir', sin_reservas: 'Sin primera reserva',
 };
 const ESTADO: Record<CasoRecuperacion['estado'], { texto: string; tono: string }> = {

@@ -54,7 +54,7 @@ test('desde el panel de una sede: las claves de la sede, las de su cadena si es 
     `and(studio_id.eq.studio-a,cadena_id.is.null),cadena_id.eq.cadena-1,and(studio_id.eq.studio-a,creada_por.eq.${UID})`);
 });
 
-test('otra propietaria de la sede no ve ni revoca la clave de cadena que creó la dueña allí', () => {
+test('otro propietario de la sede no ve ni revoca la clave de cadena que creó la dueña allí', () => {
   // Sin `cadenaId` (no es la dueña de la cadena), una clave de cadena con
   // studio_id = esta sede solo entra si la creó ella: la rama de la sede exige
   // `cadena_id is null`.

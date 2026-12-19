@@ -212,13 +212,13 @@ export function SustitutaDeClase({
           <>
             <div className="mt-2 flex flex-wrap gap-2">
               <label className="relative min-w-0 flex-1">
-                <span className="sr-only">Instructora que la da</span>
+                <span className="sr-only">Instructor que la da</span>
                 <select
                   value={elegida}
                   onChange={e => setElegida(e.target.value)}
                   className="min-h-11 w-full min-w-[10rem] cursor-pointer appearance-none truncate rounded-xl border border-border bg-background px-3 text-base text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-fine:text-[13.5px]"
                 >
-                  <option value="">Elige una instructora</option>
+                  <option value="">Elige un instructor</option>
                   {opciones.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
                 </select>
               </label>

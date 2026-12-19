@@ -23,7 +23,7 @@ export const POLITICA_SI_FALLA_LA_LECTURA: PoliticaDatos = { bloquearMenores: fa
 export const EDAD_MINIMA_ALTA = 18;
 export const COLUMNAS_POLITICA = 'politica_bloquear_menores, politica_salud_desactivada, politica_ia_desactivada, politica_exigir_evidencia_mandato, politica_alta_minima, politica_autorizacion_tutor';
 
-export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientas.';
+export const MENSAJE_IA_DESACTIVADA = 'Este estudio ha desactivado la IA con datos de sus clientes.';
 export const MENSAJE_SALUD_DESACTIVADA = 'Este estudio ha desactivado los datos de salud.';
 export const MENSAJE_MENOR = 'Este estudio no admite altas de menores de 18 años.';
 

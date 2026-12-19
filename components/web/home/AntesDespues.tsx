@@ -146,7 +146,7 @@ export function AntesDespues({ captura }: { captura: string }) {
           <h2 id="wh-ad-h" className="wh-h2">Del WhatsApp a la app de tu estudio.</h2>
           <p className="wh-lead">
             Antes, una plaza era una conversación: preguntar, esperar a que acabaras la clase y, a veces, llegar tarde.
-            Ahora la alumna la ve libre y la reserva ella, a la hora que sea.
+            Ahora el cliente la ve libre y la reserva él, a la hora que sea.
           </p>
           <p className="wh-ad-pista">Desliza el móvil para comparar.</p>
         </div>

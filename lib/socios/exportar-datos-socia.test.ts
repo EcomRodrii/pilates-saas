@@ -155,7 +155,7 @@ function fixture(sociaExtra: Fila = {}): Record<string, Fila[]> {
 
 const TABLAS_SALUD = ['condiciones_salud', 'respuestas_cuestionario_salud', 'respuestas_sesion', 'valoraciones_iniciales', 'valoraciones_iniciales_salud', 'notas_progreso'];
 
-test('forma: JSON versionado con todas las secciones, y solo lo de ESTA socia en ESTE estudio', async () => {
+test('forma: JSON versionado con todas las secciones, y solo lo de ESTE cliente en ESTE estudio', async () => {
   const { db } = bdFalsa(fixture());
   const r = await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   assert.ok(r);
@@ -167,11 +167,11 @@ test('forma: JSON versionado con todas las secciones, y solo lo de ESTA socia en
   assert.deepEqual(r.socia.camposPersonalizados, [{ campo: 'Horario preferido', valor: 'Mañanas' }]);
 
   const reservas = r.secciones.reservas as Fila[];
-  assert.equal(reservas.length, 1, 'ni la reserva de otra socia ni la suya en otro estudio');
+  assert.equal(reservas.length, 1, 'ni la reserva de otro cliente ni la suya en otro estudio');
   assert.equal(reservas[0].clase, 'Reformer');
   assert.equal(reservas[0].instructora, 'Laura');
   const historial = r.secciones.historialReservas as Fila[];
-  assert.equal(historial.length, 2, 'incluye historial de reservas eliminadas, solo en este estudio y para esta socia');
+  assert.equal(historial.length, 2, 'incluye historial de reservas eliminadas, solo en este estudio y para este cliente');
   assert.deepEqual(historial[0], {
     reservaId: 'r1', fecha: '2026-08-30T10:00:00Z', operacion: 'UPDATE', actor: 'STAFF', rol: 'RECEPCION', via: 'PANEL',
     antes: { estado: 'ESPERA' }, despues: { estado: 'CONFIRMADA' },
@@ -207,7 +207,7 @@ test('historial del contrato (art. 15): fecha, vía, si coincidía y el texto; n
   }
 });
 
-test('alcance: cada lectura de una tabla con socio_id va filtrada por la socia, y por el estudio si la tabla lo tiene', async () => {
+test('alcance: cada lectura de una tabla con socio_id va filtrada por el cliente, y por el estudio si la tabla lo tiene', async () => {
   const { db, llamadas } = bdFalsa(fixture());
   await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   // `normas_comunidad_aceptaciones` va por su cuenta: las normas valen para todos sus estudios.
@@ -215,7 +215,7 @@ test('alcance: cada lectura de una tabla con socio_id va filtrada por la socia, 
   for (const l of llamadas) {
     const tiene = (op: string, c: string, v?: unknown) => l.filtros.some(f => f[0] === op && f[1] === c && (v === undefined || f[2] === v));
     if (l.tabla in COBERTURA_TABLAS) {
-      assert.ok(tiene('eq', 'socio_id', 's1'), `${l.tabla} sin filtro de socia`);
+      assert.ok(tiene('eq', 'socio_id', 's1'), `${l.tabla} sin filtro de cliente`);
     }
     if (!sinEstudio.has(l.tabla)) {
       assert.ok(tiene('eq', 'studio_id', 'st1') || (l.tabla === 'studios' && tiene('eq', 'id', 'st1')), `${l.tabla} sin filtro de estudio`);
@@ -260,7 +260,7 @@ test('salud en el panel: además exige el consentimiento vigente, igual que la R
   assert.notEqual(vigente?.secciones.salud, null);
 });
 
-test('una socia de otro estudio no existe para esta exportación', async () => {
+test('un cliente de otro estudio no existe para esta exportación', async () => {
   const r = await exportarDatosSocia(bdFalsa(fixture()).db,
     { studioId: 'st2', socioId: 's1', incluirSalud: true, saludSoloConConsentimiento: false, puerta: 'alumna', ahora: AHORA });
   assert.equal(r, null);
@@ -351,7 +351,7 @@ test('denuncias: solo salen en su propia descarga, con lo que contó y sin cuent
   assert.ok(!llamadas.some((l) => l.tabla === 'denuncias'));
 });
 
-test('tablón: sus comentarios por su ficha, también los retirados (son suyos), y nada de otra socia', async () => {
+test('tablón: sus comentarios por su ficha, también los retirados (son suyos), y nada de otro cliente', async () => {
   const { db, llamadas } = bdFalsa(fixtureModeracion());
   for (const puerta of ['alumna', { estudio: 'RECEPCION' }] as const) {
     const r = await exportarDatosSocia(db,
@@ -373,7 +373,7 @@ test('mensajes desde el panel: recepción solo se lleva los del hilo con el estu
   assert.ok(!JSON.stringify(r).includes('Laura, ¿me cambias el ejercicio?'));
 });
 
-test('mensajes: la propietaria y el propio cliente se llevan también los de su instructora', async () => {
+test('mensajes: el propietario y el propio cliente se llevan también los de su instructor', async () => {
   for (const puerta of ['alumna', { estudio: 'PROPIETARIO' }] as const) {
     const r = await exportarDatosSocia(bdFalsa(fixtureModeracion()).db,
       { studioId: 'st1', socioId: 's1', incluirSalud: false, saludSoloConConsentimiento: true, puerta, ahora: AHORA });

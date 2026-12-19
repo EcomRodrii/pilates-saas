@@ -18,11 +18,11 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Tengo que emitir yo las facturas una a una?',
-    a: 'No. La facturación viene encendida y, con tu NIF configurado, cada cobro genera su factura: la cuota mensual que se cobra sola, el bono que compra una alumna desde el portal, la venta de mostrador con tarjeta. La excepción es el efectivo, que no la emite solo: la generas desde el recibo si te la piden.',
+    a: 'No. La facturación viene encendida y, con tu NIF configurado, cada cobro genera su factura: la cuota mensual que se cobra sola, el bono que compra un cliente desde el portal, la venta de mostrador con tarjeta. La excepción es el efectivo, que no la emite solo: la generas desde el recibo si te la piden.',
   },
   {
     q: '¿Y si mis facturas ya las hace mi gestoría?',
-    a: 'Apaga la facturación, que viene encendida: está en Configuración → Cobros y facturas, «Facturar automáticamente». Tentare sigue registrando cada cobro y tu alumna recibe su justificante de pago; las facturas las seguís haciendo como hasta ahora.',
+    a: 'Apaga la facturación, que viene encendida: está en Configuración → Cobros y facturas, «Facturar automáticamente». Tentare sigue registrando cada cobro y tu cliente recibe su justificante de pago; las facturas las seguís haciendo como hasta ahora.',
   },
   {
     q: '¿Qué pasa si me equivoco en una factura ya emitida?',
@@ -48,7 +48,7 @@ export default function FacturacionPage() {
       path={PATH}
       busqueda="Facturación para estudios de Pilates y yoga"
       h1={<>Cada cobro, su factura. Sin que tengas que saber cómo.</>}
-      intro={<>La facturación viene encendida: con tu NIF, cada cobro —salvo el efectivo— genera su factura con número correlativo. Sin que abras nada. Si tus facturas las lleva tu gestoría, apágala en Configuración → Cobros y facturas: tus alumnas reciben su justificante de pago.</>}
+      intro={<>La facturación viene encendida: con tu NIF, cada cobro —salvo el efectivo— genera su factura con número correlativo. Sin que abras nada. Si tus facturas las lleva tu gestoría, apágala en Configuración → Cobros y facturas: tus clientes reciben su justificante de pago.</>}
       chips={['Numeración a prueba de carreras', 'Rectificativas', 'Cierre anual para la gestoría']}
       visual={<LoQueLlevaLaFactura />}
     >
@@ -118,7 +118,7 @@ export default function FacturacionPage() {
         />
         <Limite titulo="Dónde está el límite, dicho claro">
           Tus facturas se emiten hoy con numeración legal correlativa, sin huella. Lo que <strong>todavía no ocurre</strong> es
-          Veri*Factu —la huella, la firma y el envío del registro a la AEAT—, y por eso tampoco llevan el QR de cotejo: un QR que la AEAT no puede comprobar le diría a tu clienta que su factura no consta. Preferimos
+          Veri*Factu —la huella, la firma y el envío del registro a la AEAT—, y por eso tampoco llevan el QR de cotejo: un QR que la AEAT no puede comprobar le diría a tu cliente que su factura no consta. Preferimos
           decirlo aquí antes que dejar que te enteres cuando toque. La obligación entra el 1 de enero de 2027 para las
           sociedades, sean del tamaño que sean, y el 1 de julio de 2027 para las autónomas. Además, esto cubre la vía común: los
           territorios forales tienen sus propios sistemas y no están incluidos. Nada de esto es asesoramiento fiscal — el

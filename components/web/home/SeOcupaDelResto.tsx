@@ -104,12 +104,12 @@ export function SeOcupaDelResto() {
     <section id="te-suena" className="wh-seccion wh-resto" aria-labelledby="wh-resto-h">
       <div className="wh-contenedor">
         <div className="wh-bt-cab">
-          <h2 id="wh-resto-h" className="wh-h2">Lo que tus alumnas notan, y tú dejas de hacer a mano.</h2>
+          <h2 id="wh-resto-h" className="wh-h2">Lo que tus clientes notan, y tú dejas de hacer a mano.</h2>
           <p className="wh-lead">Pones la regla una vez y Tentare la aplica igual para todas.</p>
         </div>
 
         <div className="wh-bt">
-          <Tarjeta clase="wh-bt-t1" etiqueta="Reservas y sala" titulo="Cada alumna elige su reformer."
+          <Tarjeta clase="wh-bt-t1" etiqueta="Reservas y sala" titulo="Cada cliente elige su reformer."
             texto="Al reservar desde su app ve el mapa de la sala y escoge su sitio. Nadie más lo ocupa."
             href="/funcionalidades/calendario-y-salas" enlace="Cómo se montan las salas">
             <div className="wh-bt-movil"><AppAlumna captura="elegirReformer" escala={0.7} /></div>
@@ -136,7 +136,7 @@ export function SeOcupaDelResto() {
           </Tarjeta>
 
           <Tarjeta clase="wh-bt-t3" retardo={16} etiqueta="Asistencia" titulo="Reservar no es venir."
-            texto="Cada alumna lleva su QR en la app y lo escaneáis en la puerta: Tentare comprueba en ese momento si tiene plaza en su clase."
+            texto="Cada cliente lleva su QR en la app y lo escaneáis en la puerta: Tentare comprueba en ese momento si tiene plaza en su clase."
             href="/funcionalidades/control-de-asistencia" enlace="Cómo se controla la asistencia">
             <FotoPersonas />
             <Aviso icono="hecho" titulo="María L. · Escaneado" linea="Reformer Fundamental, 09:00 · plaza confirmada" clase="wh-bt-flota-abajo" />
@@ -159,11 +159,11 @@ export function SeOcupaDelResto() {
           </Tarjeta>
 
           <Tarjeta clase="wh-bt-t5" retardo={8} etiqueta="Asistente" titulo="Pregúntale a Tentare por tu estudio."
-            texto="Quién lleva semanas sin venir, qué clases tienen huecos: te responde con tus datos. No cobra, no borra y no escribe a tus alumnas.">
+            texto="Quién lleva semanas sin venir, qué clases tienen huecos: te responde con tus datos. No cobra, no borra y no escribe a tus clientes.">
             <div className="wh-bt-chat">
               <p className="wh-bt-pregunta">¿Quién lleva más de tres semanas sin venir?</p>
               <div className="wh-bt-respuesta">
-                <b>Cuatro alumnas con cuota llevan más de tres semanas sin venir.</b>
+                <b>Cuatro clientes con cuota llevan más de tres semanas sin venir.</b>
                 <ul>
                   <li><span>Marta R.</span><i>34 días</i></li>
                   <li><span>Elena P.</span><i>29 días</i></li>
@@ -174,7 +174,7 @@ export function SeOcupaDelResto() {
           </Tarjeta>
 
           <Tarjeta clase="wh-bt-t6" retardo={16} etiqueta="Bonos y avisos" titulo="Ningún bono caduca por sorpresa."
-            texto="Tentare avisa a la alumna en el móvil cuando su bono está por caducar con sesiones sin usar, y cuando se le agota."
+            texto="Tentare avisa al cliente en el móvil cuando su bono está por caducar con sesiones sin usar, y cuando se le agota."
             href="/funcionalidades/bonos-y-membresias" enlace="Cómo funcionan los bonos">
             <div className="wh-bt-movil"><AppAlumna captura="miPlan" escala={0.7} /></div>
             <Aviso icono="campana" titulo="Tu bono está por caducar" linea="Te quedan 2 sesiones por usar" clase="wh-bt-flota-arriba" />

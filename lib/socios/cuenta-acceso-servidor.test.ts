@@ -4,7 +4,7 @@ import { VINCULOS_CUENTA } from './borrado-cuenta.ts';
 import { borrarCuentaSiQuedaSuelta } from './cuenta-acceso-servidor.ts';
 
 // El helper que decide si la cuenta de acceso de alguien suprimido se borra (socia o equipo).
-// Fail-closed: borrar de más deja a una dueña o a una instructora sin poder entrar.
+// Fail-closed: borrar de más deja a una dueña o a una instructor sin poder entrar.
 
 function adminFalso(o: { vinculos?: Record<string, number | 'error'>; errorBorrado?: { message?: string; status?: number; code?: string } | 'lanza' }) {
   const borrados: string[] = [];
@@ -48,7 +48,7 @@ test('sin ningún otro vínculo, la cuenta se borra', async () => {
   assert.equal(new Set(consultas).size, VINCULOS_CUENTA.length);
 });
 
-test('con otro vínculo (otra sede, socia, dueña…) la cuenta se CONSERVA a propósito: no borra ni es un pendiente', async () => {
+test('con otro vínculo (otra sede, cliente, dueña…) la cuenta se CONSERVA a propósito: no borra ni es un pendiente', async () => {
   for (const clave of ['instructora', 'otras_fichas_socia', 'duena_estudio', 'perfil_network']) {
     const { admin, borrados } = adminFalso({ vinculos: { [clave]: 1 } });
     const r = await borrarCuentaSiQuedaSuelta(admin, 'uid-1', 'test');

@@ -52,7 +52,7 @@ async function conSuscripcion(page: Page, esPropietaria = true) {
 
 const SIN_SALDO = (r: Route) => json(r, { error: 'Sin consultas disponibles', codigo: 'SIN_SALDO', disponibles: 0 }, 429);
 
-test('propietaria sin consultas: la tarjeta con los tres packs en el chat; comprar va a Stripe y la vuelta espera al servidor', async ({ page }) => {
+test('propietario sin consultas: la tarjeta con los tres packs en el chat; comprar va a Stripe y la vuelta espera al servidor', async ({ page }) => {
   const n = await conAsistente(page, { responder: SIN_SALDO });
   await conSaldo(page, { ...SALDO, usadas: 200, disponibles: 0, packsQuedan: 0, packs: [], puedeComprar: true });
   await conSuscripcion(page);
@@ -131,7 +131,7 @@ test('la compra falla (400, 500, red caída): lo dice, no se va a Stripe, y cada
   await expect(comprar).toBeEnabled();
 });
 
-test('gerente sin consultas: «pídeselo a la propietaria» y ni un botón de pagar; con poco saldo, el aviso lo dice igual', async ({ page }) => {
+test('gerente sin consultas: «pídeselo al propietario» y ni un botón de pagar; con poco saldo, el aviso lo dice igual', async ({ page }) => {
   let saldo: Record<string, unknown> = { ...SALDO, usadas: 197, disponibles: 3, packsQuedan: 0, puedeComprar: false };
   const n = await conAsistente(page, { rol: 'MANAGER', responder: SIN_SALDO });
   await page.route((u) => u.pathname === '/api/asistente/saldo', (r) =>
@@ -144,21 +144,21 @@ test('gerente sin consultas: «pídeselo a la propietaria» y ni un botón de pa
   await expect(chat(page).getByText(/¿En qué te ayudo hoy/)).toBeVisible({ timeout: 60_000 });
   // Menos del 10 % de la cuota: el aviso discreto bajo el campo.
   await expect(chat(page).getByTestId('asistente-saldo')).toContainText('Te quedan 3 consultas este mes');
-  await expect(chat(page).getByTestId('saldo-bajo')).toHaveText('Pídele más a la propietaria');
+  await expect(chat(page).getByTestId('saldo-bajo')).toHaveText('Pídele más al propietario');
 
   saldo = { ...saldo, disponibles: 0 };
   await sugerencia(page, '¿Cuántos clientes activos tengo?').click();
   await expect(chat(page).getByRole('alert')).toHaveText('Has usado las consultas de este mes. Vuelven el 1 de noviembre.');
   expect(n.preguntas).toBeGreaterThan(0);
   const tarjeta = chat(page).getByTestId('sin-consultas');
-  await expect(tarjeta).toContainText('Pídeselo a la propietaria');
+  await expect(tarjeta).toContainText('Pídeselo al propietario');
   await expect(tarjeta.getByRole('button')).toHaveCount(0);
   await expect(chat(page).getByRole('button', { name: /^Comprar/ })).toHaveCount(0);
   expect(compras).toBe(0);
   await captura(page, 'chat-gerente-1280-claro');
 });
 
-test('propietaria con poco saldo: «Comprar más» bajo el campo lleva a Suscripción', async ({ page }) => {
+test('propietario con poco saldo: «Comprar más» bajo el campo lleva a Suscripción', async ({ page }) => {
   await conAsistente(page);
   await conSaldo(page, { ...SALDO, usadas: 195, disponibles: 5, packsQuedan: 0, packs: [], puedeComprar: true });
   await abrirDesdeLaBarra(page);
@@ -191,7 +191,7 @@ test('/suscripcion, gerente: ve el uso, pero no los packs (dinero) ni botones de
   await page.goto('/suscripcion');
   const seccion = page.getByTestId('consultas-tentare');
   await expect(seccion).toBeVisible({ timeout: 60_000 });
-  await expect(seccion).toContainText('Solo la propietaria puede comprar packs de consultas. Pídeselo a ella.');
+  await expect(seccion).toContainText('Solo el propietario puede comprar packs de consultas. Pídeselo a ella.');
   await expect(seccion.getByRole('button')).toHaveCount(0);
 });
 

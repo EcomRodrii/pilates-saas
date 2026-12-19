@@ -95,7 +95,7 @@ export function TabCampanas({ slug, showToast }: { slug: string; showToast: Most
         <div className="max-w-[60ch]">
           <h4 id="campanas-titulo" className="text-[15px] font-semibold text-foreground">Campañas</h4>
           <p className="mt-0.5 text-[12.5px] text-muted-foreground text-pretty">
-            Un enlace y un QR para cada acción —un post, un flyer, una colaboración— y cuántas clientas te trae. Tentare no envía nada a nadie: tú lo compartes donde quieras.
+            Un enlace y un QR para cada acción —un post, un flyer, una colaboración— y cuántos clientes te trae. Tentare no envía nada a nadie: tú lo compartes donde quieras.
           </p>
         </div>
         {edicion === null && campanas && campanas.length > 0 && (
@@ -169,7 +169,7 @@ export function TabCampanas({ slug, showToast }: { slug: string; showToast: Most
             ))}
           </ul>
           <p className="text-[11.5px] text-muted-foreground text-pretty">
-            Cuenta desde que creas la campaña. Las clientas nuevas son las que se dieron de alta llegando por su enlace o su QR, con sus reservas{verDinero ? ' y lo que pagaron (neto de devoluciones)' : ''} en sus primeros 30 días.
+            Cuenta desde que creas la campaña. Los clientes nuevos son los que se dieron de alta llegando por su enlace o su QR, con sus reservas{verDinero ? ' y lo que pagaron (neto de devoluciones)' : ''} en sus primeros 30 días.
           </p>
         </>
       )}
@@ -223,12 +223,12 @@ function FilaCampana({ campana: c, estado, resultado: r, verDinero, enlace, slug
       <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Dato termino="Visitas" valor={cifra(r?.visitas)} />
         <Dato termino="Reservas" valor={cifra(r?.reservas)} />
-        <Dato termino="Clientas nuevas" valor={cifra(r?.altas)} />
+        <Dato termino="Clientes nuevos" valor={cifra(r?.altas)} />
         {dinero
           ? <Dato termino="Ingresos 30 días" valor={formatEuro(r?.ingresos30Dias ?? 0)} />
           : <Dato termino="Nuevas que reservaron" valor={cifra(r?.altasQueReservaron)} />}
         {c.gasto !== null && (
-          <Dato termino="Coste por clienta nueva" valor={r?.costePorAlta != null ? formatEuro(r.costePorAlta) : '—'} nota={`Gasto: ${formatEuro(c.gasto)}`} />
+          <Dato termino="Coste por cliente nuevo" valor={r?.costePorAlta != null ? formatEuro(r.costePorAlta) : '—'} nota={`Gasto: ${formatEuro(c.gasto)}`} />
         )}
       </dl>
       <p className="mt-3 select-all break-all text-[11.5px] text-muted-foreground">{enlace}</p>
@@ -302,7 +302,7 @@ function FormularioCampana({ edicion, ocupadas, enlaceDe, onCancelar, onGuardar 
         <Campo label="Hasta (opcional)">
           {id => <input id={id} type="date" className={inputCls} value={e.fin} min={e.inicio || undefined} onChange={x => cambiar({ fin: x.target.value })} />}
         </Campo>
-        <Campo label="Gasto (opcional)" ayuda="Lo que te ha costado: el anuncio, la impresión… Con él verás el coste por clienta nueva.">
+        <Campo label="Gasto (opcional)" ayuda="Lo que te ha costado: el anuncio, la impresión… Con él verás el coste por cliente nuevo.">
           {id => <input id={id} inputMode="decimal" className={inputCls} placeholder="0,00 €" value={e.gasto} onChange={x => cambiar({ gasto: x.target.value })} />}
         </Campo>
       </div>

@@ -132,7 +132,7 @@ test('marcar clases no abre el panel: cambia lo que significa el clic', async ({
   await expect(page.getByText('1 clase marcada')).toBeVisible();
 });
 
-test('cuenta clientes distintas, no reservas, y descarta la que ya da esa instructora', async ({ page }) => {
+test('cuenta clientes distintas, no reservas, y descarta la que ya da ese instructor', async ({ page }) => {
   await montar(page, [], []);
   await marcarLasTres(page);
   await expect(page.getByText('3 clases marcadas')).toBeVisible();

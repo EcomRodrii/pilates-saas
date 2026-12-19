@@ -68,12 +68,12 @@ export const RECURSOS_DESCARGABLES = {
     promesa: 'Te lo mandamos por email: compara hasta tres escenarios de precios con lo que vendes al mes y avisa si un escalón queda por debajo de tu coste.',
   },
   'mensajes-llenar-clases-recuperar-alumnas': {
-    titulo: '12 mensajes para llenar clases y recuperar alumnas',
+    titulo: '12 mensajes para llenar clases y recuperar clientes',
     formato: 'Word',
     // scripts/generar-docx-imanes.mjs lo genera.
     archivo: '/recursos/descargas/mensajes-llenar-clases-recuperar-alumnas-ff41be5e83.docx',
     guia: '/recursos/ocupacion-clases-valle',
-    asunto: 'Tus 12 mensajes para llenar clases y recuperar alumnas',
+    asunto: 'Tus 12 mensajes para llenar clases y recuperar clientes',
     consejo: 'Cambia lo que va entre corchetes, escríbelos con tu voz y mándalos solo a quien te ha dado permiso para escribirle.',
     llamada: 'Descarga los 12 mensajes, listos para copiar',
     promesa: 'Te los mandamos por email, en un documento de Word con lo que tienes que cambiar marcado en amarillo.',
@@ -86,7 +86,7 @@ export const RECURSOS_DESCARGABLES = {
     asunto: 'Tu checklist mensual de gestión',
     consejo: 'Imprímelo o cópialo cada mes y ve marcando; no hace falta hacerlo todo el mismo día.',
     llamada: 'Descarga el checklist del cierre de mes',
-    promesa: 'Te lo mandamos por email: lo que revisar cada mes en alumnas, clases, equipo, dinero y local, en un documento de Word.',
+    promesa: 'Te lo mandamos por email: lo que revisar cada mes en clientes, clases, equipo, dinero y local, en un documento de Word.',
   },
 } as const satisfies Record<string, RecursoDescargable>;
 

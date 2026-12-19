@@ -36,7 +36,7 @@ function studioDataFixture(cancelada: boolean) {
     },
     tiposClase: [{ id: 'tc-reformer', studioId: 'studio-test', nombre: 'Reformer', color: '#F7A6C4', nivel: 'TODOS', ventanaCancelacionHoras: null }],
     salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 10 }],
-    instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Ana Instructora', rol: 'INSTRUCTOR' }],
+    instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Ana Instructor', rol: 'INSTRUCTOR' }],
     spots: [],
     planesTarifa: [],
     // Sesión bien lejos en el futuro: nunca "cancelación tardía", el modal de

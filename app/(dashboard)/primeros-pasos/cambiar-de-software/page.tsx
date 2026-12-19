@@ -77,7 +77,7 @@ export default function CambiarDeSoftwarePage() {
   if (!puede) {
     return (
       <div className="space-y-6 max-w-3xl">
-        <PageHeader back={{ href: '/primeros-pasos', label: 'Volver a Academy' }} title="Cambiar a Tentare" description="Este recorrido lo llevan quienes gestionan las clientas del estudio." />
+        <PageHeader back={{ href: '/primeros-pasos', label: 'Volver a Academy' }} title="Cambiar a Tentare" description="Este recorrido lo llevan quienes gestionan los clientes del estudio." />
       </div>
     );
   }
@@ -95,7 +95,7 @@ export default function CambiarDeSoftwarePage() {
       {video && <VideoFachada video={video} />}
 
       {error && <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3 text-[13px] text-destructive">{error}</p>}
-      {sinTabla && <p role="status" className="rounded-xl border border-border bg-muted px-4 py-3 text-[13px] text-foreground">El guardado del recorrido todavía no está disponible. Lo que sale de tus datos (alumnas, bonos, horario) sí se calcula.</p>}
+      {sinTabla && <p role="status" className="rounded-xl border border-border bg-muted px-4 py-3 text-[13px] text-foreground">El guardado del recorrido todavía no está disponible. Lo que sale de tus datos (clientes, bonos, horario) sí se calcula.</p>}
 
       <div className="rounded-2xl border border-border bg-card p-6" data-testid="resumen-migracion">
         <p className="text-[15px] font-semibold text-foreground">{resumen.completados} de {resumen.total} pasos · {resumen.pct}%</p>

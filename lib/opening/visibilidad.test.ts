@@ -24,7 +24,7 @@ test('estudio migrado: alta reciente pero ya da clases â†’ no se le pregunta cuÃ
   assert.equal(debeMostrarApertura({ fechaApertura: null, fase: null, estudioCreadoEn: '2026-09-20T00:00:00Z', tieneAsistencias: true }, NOW), false);
 });
 
-test('si la propietaria puso fecha, se ve aunque ya haya asistencias (clases de prueba)', () => {
+test('si el propietario puso fecha, se ve aunque ya haya asistencias (clases de prueba)', () => {
   assert.equal(debeMostrarApertura({ fechaApertura: '2026-10-20', fase: null, estudioCreadoEn: null, tieneAsistencias: true }, NOW), true);
 });
 

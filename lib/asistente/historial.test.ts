@@ -15,7 +15,7 @@ function turno(n: number, respuesta = `Respuesta ${n}.`): Anthropic.MessageParam
   ];
 }
 
-test('de cada turno pasado solo viajan la pregunta y el texto que vio la propietaria', () => {
+test('de cada turno pasado solo viajan la pregunta y el texto que vio el propietario', () => {
   const h = historialParaElModelo([...turno(1), ...turno(2)]);
   assert.deepEqual(h, [
     { role: 'user', content: [{ type: 'text', text: 'Pregunta 1' }] },

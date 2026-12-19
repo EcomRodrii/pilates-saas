@@ -10,7 +10,7 @@ const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOStr
 const diasDespues = (n: number) => new Date(NOW.getTime() + n * 86400000).toISOString();
 
 const socio = (p: Partial<Socio> & Pick<Socio, 'id'>): Socio =>
-  ({ studioId: 'e1', nombre: 'Socia', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(100), activo: true, ...p });
+  ({ studioId: 'e1', nombre: 'Cliente', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(100), activo: true, ...p });
 
 // El plan de las suscripciones de prueba: una cuota mensual (da derecho a reservar mientras está vigente).
 const PLANES = [{ id: 'p', studioId: 'e1', nombre: 'Mensual', descripcion: null, precio: 50, tipo: 'MENSUAL', sesiones: null, activo: true } as PlanTarifa];
@@ -57,7 +57,7 @@ test('OR: basta con que se cumpla una condición', () => {
   assert.equal(evaluarSegmento(def, s, ctx([s])), true);
 });
 
-test('dias_desde_ultima_visita: socia que nunca ha venido no cumple una condición numérica (sin dato ≠ infinito)', () => {
+test('dias_desde_ultima_visita: cliente que nunca ha venido no cumple una condición numérica (sin dato ≠ infinito)', () => {
   const s = socio({ id: 's1' });
   const def: DefinicionSegmento = { operador: 'AND', condiciones: [{ campo: 'dias_desde_ultima_visita', comparador: 'mayor_que', valor: 30 }] };
   assert.equal(evaluarSegmento(def, s, ctx([s], [], [])), false);

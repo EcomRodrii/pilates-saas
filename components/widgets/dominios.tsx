@@ -108,7 +108,7 @@ export function GestionDominios({ dominios, onGuardar, showToast, puedeCambiar, 
           <p className="mt-1 text-[11.5px] text-muted-foreground">Se autoriza con «www» y sin él a la vez.</p>
         </div>
       ) : (
-        <p className="text-[12px] text-muted-foreground">Solo la propietaria del estudio puede autorizar webs.</p>
+        <p className="text-[12px] text-muted-foreground">Solo el propietario del estudio puede autorizar webs.</p>
       )}
     </div>
   );

@@ -17,7 +17,7 @@ test('entrar en la app solo mira fichas vivas y suelta la borrada antes de unir'
   assert.ok(f.indexOf('soltarFichasBorradas(') < f.indexOf('.update({ auth_user_id: authUserId })'));
 });
 
-test('la identidad de la alumna y el alta tampoco usan fichas borradas', () => {
+test('la identidad del cliente y el alta tampoco usan fichas borradas', () => {
   assert.match(funcion('socioAutenticado'), /\.is\('borrado_en', null\)/);
   const alta = funcion('registrarSociaPublica');
   assert.match(alta, /soltarFichasBorradas\(/);

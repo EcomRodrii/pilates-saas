@@ -42,9 +42,9 @@ const CATEGORIAS: { id: CategoriaId; nombre: string; icon: LucideIcon }[] = [
   { id: 'producto', nombre: 'Producto y software', icon: LayoutGrid },
   { id: 'modelo', nombre: 'Modelo de estudio y disciplinas', icon: Sparkles },
   { id: 'reservas', nombre: 'Reservas, aforo y cancelaciones', icon: CalendarCheck },
-  { id: 'equipo', nombre: 'Equipo e instructoras', icon: Users },
+  { id: 'equipo', nombre: 'Equipo e instructores', icon: Users },
   { id: 'cobros', nombre: 'Cobros, bonos y fiscalidad', icon: Receipt },
-  { id: 'seguridad', nombre: 'Seguridad y datos de la alumna', icon: ShieldCheck },
+  { id: 'seguridad', nombre: 'Seguridad y datos del cliente', icon: ShieldCheck },
 ];
 
 const TERMINOS: Termino[] = [
@@ -53,7 +53,7 @@ const TERMINOS: Termino[] = [
     categoria: 'producto',
     name: 'Software de gestión para estudios de Pilates',
     description:
-      'Aplicación que centraliza las tareas administrativas de un estudio de Pilates: reservas de clases, cobros y facturación, ficha de cada alumna (historial, bonos, lesiones), calendario de salas e instructoras, y comunicación automática (recordatorios, avisos de cambios).',
+      'Aplicación que centraliza las tareas administrativas de un estudio de Pilates: reservas de clases, cobros y facturación, ficha de cada cliente (historial, bonos, lesiones), calendario de salas e instructores, y comunicación automática (recordatorios, avisos de cambios).',
     extra: 'Sustituye la combinación habitual de agenda en papel o Excel, un grupo de WhatsApp para coordinar al equipo, y una hoja aparte para llevar los cobros.',
   },
   {
@@ -61,22 +61,22 @@ const TERMINOS: Termino[] = [
     categoria: 'producto',
     name: 'CRM para estudios de Pilates',
     description:
-      'Sistema que centraliza el historial de cada alumna —asistencia, bonos, comunicaciones, notas— para que el estudio pueda gestionar la relación con ella más allá de la reserva puntual: recordatorios de renovación, seguimiento de inactividad, avisos personalizados.',
+      'Sistema que centraliza el historial de cada cliente —asistencia, bonos, comunicaciones, notas— para que el estudio pueda gestionar la relación con ella más allá de la reserva puntual: recordatorios de renovación, seguimiento de inactividad, avisos personalizados.',
   },
   {
     slug: 'app-de-marca-pwa',
     categoria: 'producto',
     name: 'App de marca instalable (PWA)',
     description:
-      'Aplicación web progresiva con el nombre, el logo y los colores del estudio, que una alumna puede instalar en la pantalla de inicio de su móvil desde el navegador, sin pasar por App Store ni Google Play. Se diferencia de una app nativa en que no requiere descarga desde una tienda de aplicaciones. Tentare ofrece las dos: esta, con el nombre del estudio, y su app para iPhone en App Store.',
-    guia: { href: '/funcionalidades/app-para-alumnas', label: 'La app para tus alumnas' },
+      'Aplicación web progresiva con el nombre, el logo y los colores del estudio, que un cliente puede instalar en la pantalla de inicio de su móvil desde el navegador, sin pasar por App Store ni Google Play. Se diferencia de una app nativa en que no requiere descarga desde una tienda de aplicaciones. Tentare ofrece las dos: esta, con el nombre del estudio, y su app para iPhone en App Store.',
+    guia: { href: '/funcionalidades/app-para-alumnas', label: 'La app para tus clientes' },
   },
   {
     slug: 'multi-centro-cadena',
     categoria: 'producto',
     name: 'Multi-centro / cadena de estudios',
     description:
-      'Gestión de varias sedes de un mismo negocio desde un solo acceso, con datos separados por sede pero configuración compartida —menú, marca— a nivel de cadena. Una instructora puede trabajar en más de una sede, con rol y tarifa propios en cada una.',
+      'Gestión de varias sedes de un mismo negocio desde un solo acceso, con datos separados por sede pero configuración compartida —menú, marca— a nivel de cadena. Un instructor puede trabajar en más de una sede, con rol y tarifa propios en cada una.',
     guia: { href: '/funcionalidades/multi-centro', label: 'Software para cadenas con varios centros' },
   },
   {
@@ -109,7 +109,7 @@ const TERMINOS: Termino[] = [
     categoria: 'modelo',
     name: 'Punto de equilibrio de un estudio',
     description:
-      'Ocupación media a partir de la cual los ingresos de un estudio cubren sus costes fijos (local, suministros, seguros, software) y los variables (la instructora de cada clase). Por debajo, el estudio pierde dinero aunque sus clases parezcan llenas a ciertas horas.',
+      'Ocupación media a partir de la cual los ingresos de un estudio cubren sus costes fijos (local, suministros, seguros, software) y los variables (el instructor de cada clase). Por debajo, el estudio pierde dinero aunque sus clases parezcan llenas a ciertas horas.',
     guia: { href: '/recursos/rentabilidad-estudio-de-pilates', label: 'Calcula el punto de equilibrio de tu estudio' },
   },
   {
@@ -117,7 +117,7 @@ const TERMINOS: Termino[] = [
     categoria: 'modelo',
     name: 'Comisión por reserva (marketplace de clases)',
     description:
-      'Modelo en el que un software de gestión también opera un directorio público donde alumnas nuevas descubren y reservan clase en distintos estudios, a cambio de una comisión sobre cada reserva o cobro captado por esa vía. Es distinto de un software sin marketplace, que no cobra ese porcentaje pero tampoco aporta esa visibilidad.',
+      'Modelo en el que un software de gestión también opera un directorio público donde clientes nuevos descubren y reservan clase en distintos estudios, a cambio de una comisión sobre cada reserva o cobro captado por esa vía. Es distinto de un software sin marketplace, que no cobra ese porcentaje pero tampoco aporta esa visibilidad.',
     guia: { href: '/comparativa', label: 'Qué modelo usa cada software con el que se compara Tentare' },
   },
   {
@@ -157,21 +157,21 @@ const TERMINOS: Termino[] = [
     categoria: 'reservas',
     name: 'Plaza fija',
     description:
-      'Reserva recurrente de una alumna en el mismo horario semanal, sin tener que reservar clase a clase. Suele combinarse con un sistema de recuperaciones para las semanas en las que la alumna no puede asistir.',
+      'Reserva recurrente de un cliente en el mismo horario semanal, sin tener que reservar clase a clase. Suele combinarse con un sistema de recuperaciones para las semanas en las que el cliente no puede asistir.',
   },
   {
     slug: 'recuperacion-de-clase',
     categoria: 'reservas',
     name: 'Recuperación de clase',
     description:
-      'Sesión que una alumna con plaza fija o bono puede usar más adelante cuando falta a su horario habitual, en lugar de perder esa sesión sin más. El estudio define las condiciones: en cuánto tiempo, en qué otros horarios y con qué límite.',
+      'Sesión que un cliente con plaza fija o bono puede usar más adelante cuando falta a su horario habitual, en lugar de perder esa sesión sin más. El estudio define las condiciones: en cuánto tiempo, en qué otros horarios y con qué límite.',
   },
   {
     slug: 'ventana-de-cancelacion',
     categoria: 'reservas',
     name: 'Ventana de cancelación',
     description:
-      'Plazo mínimo antes del inicio de una clase dentro del cual una alumna puede cancelar su reserva sin penalización y recuperando su sesión o su plaza en el bono. Cancelar fuera de esa ventana suele tratarse como si hubiera asistido.',
+      'Plazo mínimo antes del inicio de una clase dentro del cual un cliente puede cancelar su reserva sin penalización y recuperando su sesión o su plaza en el bono. Cancelar fuera de esa ventana suele tratarse como si hubiera asistido.',
     guia: { href: '/funcionalidades/cancelaciones-y-politicas', label: 'Qué pasa con el bono y la plaza al cancelar' },
   },
   {
@@ -179,24 +179,24 @@ const TERMINOS: Termino[] = [
     categoria: 'reservas',
     name: 'Penalización por no-show',
     description:
-      'Cargo económico opcional que un estudio puede aplicar cuando una alumna reserva una clase y no se presenta, sin haber cancelado a tiempo. Requiere tarjeta guardada y, si se hace bien, un consentimiento explícito comprobado antes de cobrar.',
+      'Cargo económico opcional que un estudio puede aplicar cuando un cliente reserva una clase y no se presenta, sin haber cancelado a tiempo. Requiere tarjeta guardada y, si se hace bien, un consentimiento explícito comprobado antes de cobrar.',
     guia: { href: '/recursos/reducir-cancelaciones-ultima-hora', label: 'Cómo reducir las cancelaciones de última hora' },
   },
   {
     slug: 'sustitucion-de-instructoras',
     categoria: 'equipo',
-    name: 'Sustitución de instructoras',
+    name: 'Sustitución de instructores',
     description:
-      'Proceso por el que un estudio cubre una clase cuando la instructora asignada avisa de que no puede darla: encontrar a alguien disponible con el formato adecuado, actualizar el calendario y avisar a las alumnas ya reservadas.',
-    extra: 'Puede hacerse a mano (llamadas y mensajes) o de forma automatizada por el software, que ya sabe qué instructoras pueden cubrir cada clase.',
-    guia: { href: '/recursos/cubrir-baja-instructora', label: 'Cómo cubrir la baja de una instructora' },
+      'Proceso por el que un estudio cubre una clase cuando el instructor asignado avisa de que no puede darla: encontrar a alguien disponible con el formato adecuado, actualizar el calendario y avisar a los clientes ya reservados.',
+    extra: 'Puede hacerse a mano (llamadas y mensajes) o de forma automatizada por el software, que ya sabe qué instructores pueden cubrir cada clase.',
+    guia: { href: '/recursos/cubrir-baja-instructora', label: 'Cómo cubrir la baja de un instructor' },
   },
   {
     slug: 'riesgo-dependencia-instructora',
     categoria: 'equipo',
-    name: 'Riesgo de dependencia de una instructora',
+    name: 'Riesgo de dependencia de un instructor',
     description:
-      'Indicador que mide qué parte de las clases de un estudio dependen de una sola instructora. Un estudio con dependencia alta sufre más si esa persona causa una baja larga, porque hay pocas alternativas reales para cubrir sus clases.',
+      'Indicador que mide qué parte de las clases de un estudio dependen de una sola instructor. Un estudio con dependencia alta sufre más si esa persona causa una baja larga, porque hay pocas alternativas reales para cubrir sus clases.',
     guia: { href: '/recursos/cubrir-baja-instructora#no-depender', label: 'Que una baja no pare el estudio' },
   },
   {
@@ -204,7 +204,7 @@ const TERMINOS: Termino[] = [
     categoria: 'equipo',
     name: 'Niveles de autonomía en sustituciones',
     description:
-      'Distintos grados de intervención de la propietaria en el proceso de cubrir una baja: desde uno totalmente manual (ella busca y decide) hasta uno autónomo (el sistema busca, contacta y confirma sustituta sin que nadie lo apruebe a mano), pasando por un modo asistido intermedio.',
+      'Distintos grados de intervención del propietario en el proceso de cubrir una baja: desde uno totalmente manual (ella busca y decide) hasta uno autónomo (el sistema busca, contacta y confirma sustituta sin que nadie lo apruebe a mano), pasando por un modo asistido intermedio.',
     guia: { href: '/funcionalidades/sustituciones', label: 'Cómo funciona el motor de sustituciones' },
   },
   {
@@ -213,14 +213,14 @@ const TERMINOS: Termino[] = [
     name: 'Bono de clases vs. suscripción',
     description:
       'Dos modelos de cobro habituales en un estudio. Un bono es un paquete cerrado de sesiones que se consumen y caducan; una suscripción es un cobro recurrente —normalmente mensual— que da acceso a un número de clases o ilimitado mientras esté activa.',
-    extra: 'Difieren en cómo se comporta la caja del estudio (ingreso puntual vs. recurrente) y en el nivel de compromiso que asume la alumna.',
+    extra: 'Difieren en cómo se comporta la caja del estudio (ingreso puntual vs. recurrente) y en el nivel de compromiso que asume el cliente.',
   },
   {
     slug: 'caducidad-del-bono',
     categoria: 'cobros',
     name: 'Caducidad de un bono de clases',
     description:
-      'Plazo en el que la alumna tiene que gastar las sesiones de un bono; pasado ese plazo, las que queden se pierden. Tiene que constar por escrito antes de la venta. En 8 de cada 10 estudios españoles revisados que publican el plazo, el bono de 10 sesiones caduca entre los 2 y los 4 meses.',
+      'Plazo en el que el cliente tiene que gastar las sesiones de un bono; pasado ese plazo, las que queden se pierden. Tiene que constar por escrito antes de la venta. En 8 de cada 10 estudios españoles revisados que publican el plazo, el bono de 10 sesiones caduca entre los 2 y los 4 meses.',
     guia: { href: '/recursos/bonos-de-pilates', label: 'Qué caducidad poner a un bono de pilates' },
   },
   {
@@ -236,7 +236,7 @@ const TERMINOS: Termino[] = [
     categoria: 'cobros',
     name: 'Cobro recurrente y domiciliación SEPA',
     description:
-      'Cobro automático y periódico de una cuota o bono con una tarjeta guardada o una cuenta bancaria domiciliada (SEPA), sin que la alumna tenga que pagar a mano cada mes. Incluye normalmente reintentos automáticos cuando un cobro falla antes de darlo por impagado.',
+      'Cobro automático y periódico de una cuota o bono con una tarjeta guardada o una cuenta bancaria domiciliada (SEPA), sin que el cliente tenga que pagar a mano cada mes. Incluye normalmente reintentos automáticos cuando un cobro falla antes de darlo por impagado.',
     guia: { href: '/funcionalidades/cobros-recurrentes', label: 'Cobro recurrente, SEPA y recuperación de impagos' },
   },
   {
@@ -244,7 +244,7 @@ const TERMINOS: Termino[] = [
     categoria: 'cobros',
     name: 'Margen de contribución por clase',
     description:
-      'Diferencia entre lo que ingresa una clase concreta —repartiendo el precio de bonos y cuotas entre las sesiones que cubren— y el coste de la instructora que la imparte, calculado con su tarifa por hora real. Sirve para ver qué clases dan dinero de verdad, no solo cuáles se llenan.',
+      'Diferencia entre lo que ingresa una clase concreta —repartiendo el precio de bonos y cuotas entre las sesiones que cubren— y el coste del instructor que la imparte, calculado con su tarifa por hora real. Sirve para ver qué clases dan dinero de verdad, no solo cuáles se llenan.',
     guia: { href: '/funcionalidades/informes-y-rentabilidad', label: 'Informes de rentabilidad y margen por clase' },
   },
   {
@@ -276,7 +276,7 @@ const TERMINOS: Termino[] = [
     categoria: 'seguridad',
     name: 'Ficha de salud operativa',
     description:
-      'Registro de condiciones, lesiones o adaptaciones de una alumna pensado para que la instructora sepa qué tener en cuenta al dar la clase —no un historial clínico médico. No diagnostica ni prescribe: es una nota operativa, visible solo para quien debe verla.',
+      'Registro de condiciones, lesiones o adaptaciones de un cliente pensado para que el instructor sepa qué tener en cuenta al dar la clase —no un historial clínico médico. No diagnostica ni prescribe: es una nota operativa, visible solo para quien debe verla.',
     guia: { href: '/seguridad', label: 'Quién puede ver qué dato en Tentare' },
   },
 ];
@@ -291,7 +291,7 @@ export default function GlosarioPage() {
       <header className="glo-portada">
         <Image
           src="/assets/foto-reformer.webp"
-          alt="Dos alumnas practicando pilates reformer en un estudio boutique"
+          alt="Dos clientes practicando pilates reformer en un estudio boutique"
           fill
           priority
           sizes="100vw"
@@ -308,7 +308,7 @@ export default function GlosarioPage() {
           <h1 className="glo-titular">Los términos del software de gestión para Pilates, explicados sin venderte nada.</h1>
           <p className="glo-entrada">
             Definiciones neutrales, no un argumentario: qué significa cada término, en qué se diferencia de otro parecido y, cuando aplica, un enlace a la guía
-            larga. Pensado para una propietaria que está comparando software y se encuentra palabras como &ldquo;aforo por puesto&rdquo; o &ldquo;Veri*factu&rdquo;
+            larga. Pensado para un propietario que está comparando software y se encuentra palabras como &ldquo;aforo por puesto&rdquo; o &ldquo;Veri*factu&rdquo;
             sin que nadie se las haya explicado antes. Agrupado en seis bloques —producto, modelo de estudio, reservas, equipo, cobros y seguridad— para no
             tener que leer los {TERMINOS.length} de un tirón.
           </p>

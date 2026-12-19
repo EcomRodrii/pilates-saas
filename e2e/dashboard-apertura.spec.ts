@@ -391,7 +391,7 @@ test.describe('¿Lista para abrir?', () => {
       inicial: { ...base, listo: [ok('clases', 'Clases para tu apertura'), { id: 'stripe', titulo: 'Cobro online', detalle: 'Stripe sin conectar.', estado: 'FALTA', bloquea: true, href: null }] },
     });
     const bloque = page.locator('#lista-para-abrir');
-    await expect(bloque.getByText('Lo resuelve la propietaria.', { exact: false })).toBeVisible({ timeout: ARRANQUE_MS });
+    await expect(bloque.getByText('Lo resuelve el propietario.', { exact: false })).toBeVisible({ timeout: ARRANQUE_MS });
     await expect(bloque.getByRole('link')).toHaveCount(0);
   });
 });
@@ -463,7 +463,7 @@ test.describe('¿Cuánto necesito aguantar?', () => {
     await expect(filas.nth(1)).toContainText('Llenarías el 67 % de tu horario (269 de 400 plazas al mes)');
     await expect(filas.nth(1)).toContainText('suma al menos 4 cuotas nuevas al mes');
     await expect(page.getByText('No incluye el coste de empresa (Seguridad Social)', { exact: false })).toBeVisible();
-    await expect(page.getByText('Una instructora con clases no tiene tarifa', { exact: false })).toBeVisible();
+    await expect(page.getByText('Un instructor con clases no tiene tarifa', { exact: false })).toBeVisible();
     if (CAPTURAS) await boton.locator('xpath=..').screenshot({ path: `${CAPTURAS}/economia-apertura.png` });
   });
 
@@ -501,7 +501,7 @@ test.describe('Comunicaciones de la apertura', () => {
     expect(decodeURIComponent((await recordar.getAttribute('href'))!.replace(/\+/g, ' '))).toContain('Quedan 17 plazas');
   });
 
-  test('Mensajería llega rellena desde un atajo, y enviar sigue siendo cosa de la propietaria', async ({ page }) => {
+  test('Mensajería llega rellena desde un atajo, y enviar sigue siendo cosa del propietario', async ({ page }) => {
     await montar(page, { inicial: { visible: false } });
     await page.goto('/mensajeria?segmento=ETAPA%3AINTERESADA&asunto=Ya+puedes+reservar&mensaje=Hola%3A%0A%0AYa+est%C3%A1+abierta');
     await expect(page.getByRole('textbox', { name: /asunto/i })).toHaveValue('Ya puedes reservar', { timeout: ARRANQUE_MS });

@@ -189,7 +189,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructora: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -2502,7 +2502,7 @@ export default function ReservarPage() {
           planId: plan.id,
           socioId: socia?.socioId ?? null,
           socioEmail: socia?.email ?? null,
-          socioNombre: socia?.nombre ?? 'Socia',
+          socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
           // `origenDeVisita` aquí mismo, no a la variable `refCode` de arriba:

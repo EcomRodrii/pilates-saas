@@ -9,7 +9,7 @@ test('recepción no imparte clases', () => {
   assert.equal(imparteClases({ rol: 'RECEPCION' }), false);
 });
 
-test('instructora y propietaria sí (en un estudio pequeño la dueña da clases)', () => {
+test('instructor y propietario sí (en un estudio pequeño la dueña da clases)', () => {
   assert.equal(imparteClases({ rol: 'INSTRUCTOR' }), true);
   assert.equal(imparteClases({ rol: 'PROPIETARIO' }), true);
 });

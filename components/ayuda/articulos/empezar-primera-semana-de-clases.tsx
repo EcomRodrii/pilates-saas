@@ -10,7 +10,7 @@ export default function Contenido() {
 
       <AyudaPaso numero={2} titulo="Da de alta a tu equipo, si lo tienes">
         <p>
-          Ver <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>dar de alta a una instructora</Link>. Si trabajas sola, puedes saltarte este paso.
+          Ver <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>dar de alta a un instructor</Link>. Si trabajas sola, puedes saltarte este paso.
         </p>
       </AyudaPaso>
 

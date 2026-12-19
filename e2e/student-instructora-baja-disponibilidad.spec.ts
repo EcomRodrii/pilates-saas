@@ -46,7 +46,7 @@ async function montar(page: Page, opciones: {
   let guardadas: string[] = ['1-manana'];
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => {
     const clase = claseDePasadoManana(bajaPedida ? { estado: 'revisando' } : opciones.bajaInicial ?? null);
@@ -72,7 +72,7 @@ async function montar(page: Page, opciones: {
   return contador;
 }
 
-test.describe('La instructora avisa de una baja y marca su disponibilidad', () => {
+test.describe('El instructor avisa de una baja y marca su disponibilidad', () => {
   test('desde la ficha, «No puedo dar esta clase» pide la baja y enseña el estado real', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/agenda`);

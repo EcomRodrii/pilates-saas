@@ -220,7 +220,7 @@ test('a mano sobre un recibo que ya cobró un «marcar cobrado»: repara el apun
   assert.equal(caja.length, 1);
 });
 
-test('a mano sobre un recibo que la socia ya pagó online: NO se escribe en la caja', async () => {
+test('a mano sobre un recibo que el cliente ya pagó online: NO se escribe en la caja', async () => {
   for (const conciliadoPor of ['webhook', 'conciliador', null]) {
     const { admin } = fakeAdmin({ trasCas: null, actual: { estado: 'COBRADO', stripe_payment_intent_id: 'pi_online', conciliado_por: conciliadoPor } });
     const { orden, caja, deps } = efectos();

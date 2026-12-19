@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const fuente = readFileSync(join(import.meta.dirname, '../../app/api/notifications/prueba-push/route.ts'), 'utf8')
   .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
-test('solo la propietaria, igual que la RLS de los textos', () => {
+test('solo el propietario, igual que la RLS de los textos', () => {
   assert.match(fuente, /sesion\.rol !== 'PROPIETARIO'[\s\S]{0,120}status: 403/);
 });
 

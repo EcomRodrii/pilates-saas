@@ -1223,7 +1223,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // auditoría (addActividadReciente) y el chat de equipo. Sin instructores
   // vinculada, el auth_user_id es el de la propietaria original del negocio.
   const yo = instructores.find(i => i.authUserId === authUserId);
-  const actorNombre = yo?.nombre ?? (user ? 'Propietaria' : null);
+  const actorNombre = yo?.nombre ?? (user ? 'Propietario' : null);
 
   // Chat de equipo: ya NO vive aquí. Se desacopló a su propio hook (useTeamChat),
   // consumido directamente por app/(dashboard)/chat/page.tsx, para que enviar un
@@ -3344,7 +3344,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const socio = socios.find(s => s.id === socioId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} ${plan ? `asignó el plan "${plan.nombre}"` : 'quitó el plan'} a ${socio?.nombre ?? 'una socia'}`,
+      `${actorNombre ?? 'Alguien'} ${plan ? `asignó el plan "${plan.nombre}"` : 'quitó el plan'} a ${socio?.nombre ?? 'un cliente'}`,
       socioId,
       `/socios/${socioId}`
     );
@@ -3389,7 +3389,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const planNuevo = planesTarifa.find(p => p.id === planId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} cambió a "${planNuevo?.nombre ?? 'otro plan'}" a ${socio?.nombre ?? 'una socia'} cobrando la diferencia proporcional (${r.importe} €)`,
+      `${actorNombre ?? 'Alguien'} cambió a "${planNuevo?.nombre ?? 'otro plan'}" a ${socio?.nombre ?? 'un cliente'} cobrando la diferencia proporcional (${r.importe} €)`,
       socioId,
       `/socios/${socioId}`,
     );
@@ -3492,7 +3492,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const plan = planesTarifa.find(p => p.id === sus.planId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} canceló el plan${plan ? ` "${plan.nombre}"` : ''} de ${socio?.nombre ?? 'una socia'}`,
+      `${actorNombre ?? 'Alguien'} canceló el plan${plan ? ` "${plan.nombre}"` : ''} de ${socio?.nombre ?? 'un cliente'}`,
       sus.socioId,
       `/socios/${sus.socioId}`,
     );
@@ -3533,8 +3533,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     addActividadReciente(
       'PLAN_ASIGNADO',
       programar
-        ? `${actorNombre ?? 'Alguien'} programó la baja de${plan ? ` "${plan.nombre}"` : 'l plan'} de ${socio?.nombre ?? 'una socia'} para el ${sus.fechaFin ?? 'final del periodo'}`
-        : `${actorNombre ?? 'Alguien'} quitó la baja programada de${plan ? ` "${plan.nombre}"` : 'l plan'} de ${socio?.nombre ?? 'una socia'}`,
+        ? `${actorNombre ?? 'Alguien'} programó la baja de${plan ? ` "${plan.nombre}"` : 'l plan'} de ${socio?.nombre ?? 'un cliente'} para el ${sus.fechaFin ?? 'final del periodo'}`
+        : `${actorNombre ?? 'Alguien'} quitó la baja programada de${plan ? ` "${plan.nombre}"` : 'l plan'} de ${socio?.nombre ?? 'un cliente'}`,
       sus.socioId,
       `/socios/${sus.socioId}`,
     );
@@ -3562,7 +3562,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const socio = socios.find(s => s.id === sus.socioId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} movió al ${valida.fecha.split('-').reverse().join('/')} la renovación de${plan ? ` "${plan.nombre}"` : ' la cuota'} de ${socio?.nombre ?? 'una socia'}`,
+      `${actorNombre ?? 'Alguien'} movió al ${valida.fecha.split('-').reverse().join('/')} la renovación de${plan ? ` "${plan.nombre}"` : ' la cuota'} de ${socio?.nombre ?? 'un cliente'}`,
       sus.socioId,
       `/socios/${sus.socioId}`,
     );
@@ -4143,7 +4143,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       const plan = planesTarifa.find(p => p.id === sus.planId);
       if (!plan || !avisaBonoAgotado(plan)) continue;
       const socio = socios.find(s => s.id === socioId);
-      const nombreSocio = socio ? `${socio.nombre} ${socio.apellidos}` : 'Socia';
+      const nombreSocio = socio ? `${socio.nombre} ${socio.apellidos}` : 'Cliente';
       toastAviso.show(`Bono agotado: ${nombreSocio} ha consumido su última sesión de ${plan.nombre}.`);
       addActividadReciente(
         'PAGO_PENDIENTE',
@@ -4298,7 +4298,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const socio = socios.find(s => s.id === promovidaSocioId);
     const sesion = sesiones.find(s => s.id === sesionId);
     const tipo = sesion ? tiposClase.find(t => t.id === sesion.tipoClaseId) : null;
-    const nombre = socio ? `${socio.nombre} ${socio.apellidos}` : 'Socia';
+    const nombre = socio ? `${socio.nombre} ${socio.apellidos}` : 'Cliente';
     const clase = tipo?.nombre ?? 'la clase';
     toastAviso.show(`Lista de espera promovida: ${nombre} ha pasado de lista de espera a confirmada en ${clase}.`);
     addActividadReciente('NUEVA_RESERVA', `${nombre} promovida de lista de espera → ${clase}`, promovidaSocioId, `/socios/${promovidaSocioId}`);
@@ -4539,7 +4539,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       if (yaHayReciboPendiente) return;
       // Ese periodo ya tuvo su renovación debiendo el alta (cobrada o anulada): no se crea otra.
       if (yaRenovadaDebiendoElAlta(recibos.filter(r => r.suscripcionId === sus.id), sus.fechaFin, hoy.slice(0, 7))) return;
-      const nombreSocio = socio ? `${socio.nombre} ${socio.apellidos}` : 'Socia';
+      const nombreSocio = socio ? `${socio.nombre} ${socio.apellidos}` : 'Cliente';
       const reciboVencido: Recibo = {
         id: `rec-venc-${uid()}`,
         studioId: getCurrentStudioId(),
@@ -4747,8 +4747,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       addActividadReciente(
         'COBRO_MANUAL',
         sacaFactura
-          ? `${actorNombre ?? 'Alguien'} generó una factura de "${fields.concepto}" (${fields.importe} €) para ${socio?.nombre ?? 'una socia'}`
-          : `${actorNombre ?? 'Alguien'} registró un cobro de "${fields.concepto}" (${fields.importe} €) de ${socio?.nombre ?? 'una socia'}`,
+          ? `${actorNombre ?? 'Alguien'} generó una factura de "${fields.concepto}" (${fields.importe} €) para ${socio?.nombre ?? 'un cliente'}`
+          : `${actorNombre ?? 'Alguien'} registró un cobro de "${fields.concepto}" (${fields.importe} €) de ${socio?.nombre ?? 'un cliente'}`,
         fields.socioId,
         `/socios/${fields.socioId}`
       );
@@ -4869,7 +4869,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       const socio = socios.find(x => x.id === recibo.socioId);
       addActividadReciente(
         'COBRO_MANUAL',
-        `${actorNombre ?? 'Alguien'} marcó como cobrado "${recibo.concepto}" (${recibo.importe} €) de ${socio?.nombre ?? 'una socia'}`,
+        `${actorNombre ?? 'Alguien'} marcó como cobrado "${recibo.concepto}" (${recibo.importe} €) de ${socio?.nombre ?? 'un cliente'}`,
         recibo.socioId ?? undefined,
         recibo.socioId ? `/socios/${recibo.socioId}` : undefined,
       );

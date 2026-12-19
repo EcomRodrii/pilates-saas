@@ -12,7 +12,7 @@ import { PanelClaro, PanelOscuro } from './comunes';
 
 const SEMAFORO = [
   { n: 'Verde', c: '#4E9E7F', bg: '#E7F3EC', d: 'Sin restricciones activas. La clase va como siempre.' },
-  { n: 'Ámbar', c: '#C79A2E', bg: '#F7F0DE', d: 'Hay algo que adaptar. La instructora lo ve antes de empezar.' },
+  { n: 'Ámbar', c: '#C79A2E', bg: '#F7F0DE', d: 'Hay algo que adaptar. El instructor lo ve antes de empezar.' },
   { n: 'Rojo', c: '#C2503A', bg: '#FBF0ED', d: 'Hay algo que no se debe hacer. No es una sugerencia.' },
 ];
 
@@ -87,7 +87,7 @@ export function LineaDeVida() {
   ];
   return (
     <PanelClaro
-      titulo="Todo lo de una alumna, en orden"
+      titulo="Todo lo de un cliente, en orden"
       nota="No hay que cruzar cuatro pantallas para responder «¿qué tal va Nora?». Compras, asistencia, condiciones y avisos automáticos son la misma historia."
     >
       <div style={{ display: 'grid', gap: 0 }}>

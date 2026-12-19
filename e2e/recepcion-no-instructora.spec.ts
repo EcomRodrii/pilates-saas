@@ -86,13 +86,13 @@ async function mockBackend(page: Page) {
   }));
 }
 
-test.describe('Recepción no es instructora', () => {
-  test('no aparece en el filtro de instructoras del calendario', async ({ page }) => {
+test.describe('Recepción no es instructor', () => {
+  test('no aparece en el filtro de instructores del calendario', async ({ page }) => {
     await mockBackend(page);
     await seedSesionDeDuena(page);
     await page.goto('/calendario');
 
-    const filtro = page.getByRole('combobox', { name: 'Filtrar por instructora' });
+    const filtro = page.getByRole('combobox', { name: 'Filtrar por instructor' });
     await expect(filtro).toBeVisible({ timeout: 30_000 });
     await expect(filtro.getByRole('option', { name: 'Marta Sanz' })).toHaveCount(1);
     await expect(filtro.getByRole('option', { name: 'Sara Recepcion' })).toHaveCount(0);
@@ -107,7 +107,7 @@ test.describe('Recepción no es instructora', () => {
     // «Crear clase» pregunta primero qué: una clase de un día.
     await page.getByTestId('crear-clase-suelta').click();
 
-    const selector = page.getByRole('dialog', { name: 'Nueva clase' }).getByRole('combobox', { name: 'Instructora' });
+    const selector = page.getByRole('dialog', { name: 'Nueva clase' }).getByRole('combobox', { name: 'Instructor' });
     await expect(selector).toBeVisible();
     await expect(selector.getByRole('option', { name: 'Sara Recepcion' })).toHaveCount(0);
     // Sara es la primera del equipo: antes quedaba preseleccionada y crear la

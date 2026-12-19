@@ -179,8 +179,8 @@ export function EconomiaApertura() {
               <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-muted-foreground">
                 <li>Precios sin IVA ({datos!.ivaPct} %). Una cuota sin tope semanal se cuenta a {datos!.sesionesSemanaSinTope} clases por semana (lo cambias en «Ajustar previsión»).</li>
                 {r.planesNoMensuales > 0 && <li>Bonos y clases sueltas no entran: no dan un ingreso fijo al mes.</li>}
-                {r.instructorasSinTarifa > 0 && <li>{r.instructorasSinTarifa === 1 ? 'Una instructora con clases no tiene' : `${r.instructorasSinTarifa} instructoras con clases no tienen`} tarifa: su coste no está contado.</li>}
-                {r.hayContratadas && <li>No incluye el coste de empresa (Seguridad Social) de tus instructoras contratadas.</li>}
+                {r.instructorasSinTarifa > 0 && <li>{r.instructorasSinTarifa === 1 ? 'Un instructor con clases no tiene' : `${r.instructorasSinTarifa} instructores con clases no tienen`} tarifa: su coste no está contado.</li>}
+                {r.hayContratadas && <li>No incluye el coste de empresa (Seguridad Social) de tus instructores contratados.</li>}
                 <li>No incluye matrícula ni comisiones de cobro. Las fundadoras cuentan al precio que pagan hoy.</li>
               </ul>
             </>

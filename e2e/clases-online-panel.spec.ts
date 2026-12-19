@@ -57,8 +57,8 @@ const INFORME = {
   anterior: { minutos: 2950, reproducciones: 440, clientas: 58 },
   dias: Array.from({ length: 30 }, (_, i) => ({ dia: `2026-11-${String(i + 1).padStart(2, '0')}`, minutos: 40 + i * 5 + (i % 3) * 20 })),
   clientas: [
-    { id: 'a', nombre: 'Clienta de ejemplo 1', minutos: 412, videos: 31, meGusta: 9, accede: 'Mensual ilimitada', ultimaVez: '2026-11-30' },
-    { id: 'b', nombre: 'Clienta de ejemplo 2', minutos: 286, videos: 22, meGusta: 4, accede: null, ultimaVez: '2026-11-29' },
+    { id: 'a', nombre: 'Cliente de ejemplo 1', minutos: 412, videos: 31, meGusta: 9, accede: 'Mensual ilimitada', ultimaVez: '2026-11-30' },
+    { id: 'b', nombre: 'Cliente de ejemplo 2', minutos: 286, videos: 22, meGusta: 4, accede: null, ultimaVez: '2026-11-29' },
   ],
   videos: [{ id: 'v1', titulo: 'Cuello suelto', youtubeId: 'dQw4w9WgXcQ', minutos: 1604, reproducciones: 214, terminan: 71, meGusta: 38 }],
 };
@@ -114,7 +114,7 @@ test('Informes On Demand enseña las cifras y quién ve más', async ({ page }) 
   await abrirPanel(page, 'ondemand?vista=informes');
   await expect(page.getByRole('heading', { name: 'Informes On Demand', level: 1 })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('3482').or(page.getByText('3.482'))).toBeVisible();
-  await expect(page.getByRole('cell', { name: 'Clienta de ejemplo 1' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Cliente de ejemplo 1' })).toBeVisible();
   await expect(page.getByText('Sin plan activo')).toBeVisible();
   await page.screenshot({ path: 'test-results/od-informes.png' });
 });

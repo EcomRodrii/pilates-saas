@@ -8,13 +8,13 @@ export default function Contenido() {
   return (
     <>
       <AyudaAntesDeEmpezar>
-        Si tienes instructoras contratadas por horas, la pregunta de cada mes es la misma: ¿le estoy dando lo que
+        Si tienes instructores contratados por horas, la pregunta de cada mes es la misma: ¿le estoy dando lo que
         le pago? Tentare te la responde sin que lleves una hoja aparte.
       </AyudaAntesDeEmpezar>
 
       <h2 style={{ ...h2, marginTop: 4 }}>Apunta sus horas de contrato</h2>
       <p>
-        En <strong>Equipo</strong>, edita a la instructora y rellena «Horas semanales de contrato». Está justo
+        En <strong>Equipo</strong>, edita al instructor y rellena «Horas semanales de contrato». Está justo
         debajo de su tarifa por hora, y como ella, solo la ven los roles que gestionan equipo — no aparece en la
         rejilla ni la ve el resto de compañeras.
       </p>
@@ -50,7 +50,7 @@ export default function Contenido() {
       <p>
         «Realizadas» significa que su clase ya pasó y no estaba cancelada. Si una clase no llegó a darse, lo sabrás
         por el{' '}
-        <Link href="/ayuda/instructores/control-horario" style={enlace}>control horario</Link>: la instructora
+        <Link href="/ayuda/instructores/control-horario" style={enlace}>control horario</Link>: el instructor
         empieza cada clase en su app, y si dice que no la dio, sale en Equipo → Tiempo trabajado y no se le paga.
         Si es contratada, lo que fiche por encima de su contrato aparece en su liquidación como horas de más, sin
         pagarse aparte.

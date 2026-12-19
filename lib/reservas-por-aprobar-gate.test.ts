@@ -19,7 +19,7 @@ import type { Rol } from './types';
 const RAIZ = join(import.meta.dirname, '..');
 const leer = (...ruta: string[]) => readFileSync(join(RAIZ, ...ruta), 'utf8');
 
-test('solo quien gestiona el calendario decide reservas: nunca la instructora', () => {
+test('solo quien gestiona el calendario decide reservas: nunca el instructor', () => {
   const esperado: Record<Rol, boolean> = { PROPIETARIO: true, MANAGER: true, RECEPCION: true, INSTRUCTOR: false };
   for (const [rol, puede] of Object.entries(esperado) as [Rol, boolean][]) {
     assert.equal(puedeGestionarCalendario(rol), puede, rol);

@@ -114,7 +114,7 @@ test('detectarHechosPorRegla: 3+ emails sin respuesta en 60d → NUNCA_RESPONDE_
   assert.equal(nuevos[0].clave, 'NUNCA_RESPONDE_EMAIL');
 });
 
-test('detectarHechosPorFeedback: 2 rechazos de contacto sobre la misma socia en 90d → NO_CONTACTAR_HASTA', () => {
+test('detectarHechosPorFeedback: 2 rechazos de contacto sobre el mismo cliente en 90d → NO_CONTACTAR_HASTA', () => {
   function rec(p: Partial<Recomendacion>): Recomendacion {
     return {
       id: 'r', studioId: 'e1', decisionSessionId: 'ds1', algorithmVersion: '1.0.0', especialista: 'RETENCION',

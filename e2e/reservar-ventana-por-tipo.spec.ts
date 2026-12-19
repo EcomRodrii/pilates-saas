@@ -66,7 +66,7 @@ async function mockBackend(page: Page) {
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(studioDataFixture()) }));
 
   await page.route('**/api/public/session', route =>
-    route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'No hay ninguna socia con este email en el estudio' }) }));
+    route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'No hay ningún cliente con este email en el estudio' }) }));
 }
 
 test.describe('La ventana de cancelación que se enseña es la de la clase, no siempre la del estudio', () => {

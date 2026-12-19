@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   // Mismo gate que el GET: esta pantalla es solo de PROPIETARIO.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede recalcular el riesgo de dependencia por instructora' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede recalcular el riesgo de dependencia por instructor' }, { status: 403 });
   }
 
   const admin = getSupabaseAdmin();
@@ -29,6 +29,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, snapshots: data ?? [] });
   } catch (e) {
     return errorInterno('dependency_risk:recalcular', e,
-      'No se ha podido recalcular el riesgo por instructora. Inténtalo de nuevo en unos minutos.');
+      'No se ha podido recalcular el riesgo por instructor. Inténtalo de nuevo en unos minutos.');
   }
 }

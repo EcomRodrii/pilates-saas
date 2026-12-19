@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   // integraciones: PROPIETARIO. Faltaba, y la config se lee con el cliente de
   // servicio, así que la RLS no lo cubría.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede probar las integraciones' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede probar las integraciones' }, { status: 403 });
   }
 
   const intg = await dbGetIntegracionConfig(sesion.studioId, 'KISI');

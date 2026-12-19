@@ -52,14 +52,14 @@ const SAGE = '#F1F2EA';
 const MONO = "'IBM Plex Mono', ui-monospace, monospace";
 
 export const metadata: Metadata = {
-  title: 'Tentare Network — Encuentra tu instructora de Pilates y Yoga',
-  description: 'La red profesional de instructoras de Pilates y Yoga. Estudios buscan por especialidad, ciudad y disponibilidad, y contactan directamente.',
+  title: 'Tentare Network — Encuentra tu instructor de Pilates y Yoga',
+  description: 'La red profesional de instructores de Pilates y Yoga. Estudios buscan por especialidad, ciudad y disponibilidad, y contactan directamente.',
   alternates: { canonical: `${LEGAL.url}/network` },
   openGraph: {
     siteName: 'Tentare',
     type: 'website',
-    title: 'Tentare Network — Red de instructoras de Pilates y Yoga',
-    description: 'La red profesional donde estudios buscan instructoras y viceversa.',
+    title: 'Tentare Network — Red de instructores de Pilates y Yoga',
+    description: 'La red profesional donde estudios buscan instructores y viceversa.',
     images: [{ url: '/network/opengraph-image' }],
   },
 };
@@ -72,19 +72,19 @@ const PASOS_INSTRUCTORA = [
 
 const PASOS_ESTUDIO = [
   { n: '01', titulo: 'Cuéntanos qué necesitas', desc: 'Especialidad, ciudad, tipo de colaboración — una sustitución puntual o algo fijo.' },
-  { n: '02', titulo: 'Buscamos por ti', desc: 'Cruzamos tu petición contra la red de instructoras, no solo el directorio público — también las que ya trabajan en estudios Tentare.' },
+  { n: '02', titulo: 'Buscamos por ti', desc: 'Cruzamos tu petición contra la red de instructores, no solo el directorio público — también las que ya trabajan en estudios Tentare.' },
   { n: '03', titulo: 'Te presentamos candidatas', desc: 'Hablas directamente con quien encaje. Sin comisión, sin intermediarios de por medio.' },
 ] as const;
 
 const CONFIANZA_ITEMS = [
-  { titulo: 'Sin agencia. Sin comisión.', texto: 'Instructora y estudio habláis directamente — Tentare no se queda en medio ni cobra nada sobre lo que acordéis.' },
+  { titulo: 'Sin agencia. Sin comisión.', texto: 'Instructor y estudio habláis directamente — Tentare no se queda en medio ni cobra nada sobre lo que acordéis.' },
   { titulo: 'Email verificado', texto: 'Todo perfil confirma su email antes de publicarse.' },
   { titulo: 'Experiencia confirmada', texto: 'Puedes pedir que un estudio que ya usa Tentare confirme que trabajaste ahí — se marca como verificada en tu perfil.' },
   { titulo: 'Actividad reciente', texto: 'Se nota si sigues buscando o si tu perfil lleva meses parado.' },
 ] as const;
 
 const CASOS_USO = [
-  { titulo: 'Necesitas una sustitución', texto: 'Un estudio se queda sin quien dé la clase de mañana y busca una instructora disponible en su zona.' },
+  { titulo: 'Necesitas una sustitución', texto: 'Un estudio se queda sin quien dé la clase de mañana y busca un instructor disponible en su zona.' },
   { titulo: 'Buscas nuevas oportunidades', texto: 'Terminaste una certificación de Reformer y quieres que los estudios que buscan ese perfil te encuentren.' },
   { titulo: 'Quieres incorporar una especialidad', texto: 'Tu estudio quiere ofrecer Yoga prenatal y hoy no tenéis a nadie formada en eso.' },
 ] as const;
@@ -95,8 +95,8 @@ const FAQ_ITEMS = [
   { q: '¿Quién ve mi teléfono y mi email?', a: 'Nadie, hasta que tú aceptas una solicitud de contacto de un estudio. Antes de eso, solo ven tu perfil público: especialidad, experiencia, disponibilidad y tarifa orientativa.' },
   { q: '¿Cómo saben los estudios que mi experiencia es real?', a: 'Puedes pedir que un estudio donde trabajaste, si usa Tentare, confirme esa experiencia desde su propia cuenta — se marca como verificada en tu perfil, no es algo que rellenes tú misma.' },
   { q: '¿Puedo ocultar mi perfil si dejo de buscar?', a: 'Sí, en cualquier momento, sin perder los datos que ya rellenaste. Vuelves a publicarlo cuando quieras.' },
-  { q: '¿Qué significa que Tentare Network está en beta?', a: 'Que acabamos de abrir la red y estamos incorporando a las primeras instructoras y estudios. Entrar ahora significa formar parte desde el principio, no llegar tarde a algo ya lleno.' },
-  { q: '¿En qué ciudades está disponible?', a: 'Empezamos con las primeras instructoras en Barcelona y Madrid, y vamos a sumar más ciudades según se una gente.' },
+  { q: '¿Qué significa que Tentare Network está en beta?', a: 'Que acabamos de abrir la red y estamos incorporando a las primeras instructores y estudios. Entrar ahora significa formar parte desde el principio, no llegar tarde a algo ya lleno.' },
+  { q: '¿En qué ciudades está disponible?', a: 'Empezamos con las primeras instructores en Barcelona y Madrid, y vamos a sumar más ciudades según se una gente.' },
   { q: '¿Cómo elimino mi cuenta o mi perfil?', a: 'Desde "Mi perfil" puedes ocultar tu perfil sin perder tus datos, o eliminarlo tú misma. Para borrar la cuenta por completo, escríbenos a soporte@tentare.app.' },
 ] as const;
 
@@ -187,7 +187,7 @@ export default function NetworkLandingPage() {
             <span className="nw-fade-up block" style={{ color: NW_PRODUCTO }}>Tu estudio,</span>
             <TituloTrazado texto="A OTRO NIVEL" viewBox="0 0 980 128" fontSize={118} fondo={HERO_BG} className="nw-fade-up w-full max-w-[900px] mt-1" />
           </h1>
-          <p className="nw-fade-up mt-[26px] italic font-semibold text-[clamp(16px,1.8vw,24px)]" style={{ color: NW_PRODUCTO }}>Pilates y Yoga · reservas, pagos, equipo y alumnas</p>
+          <p className="nw-fade-up mt-[26px] italic font-semibold text-[clamp(16px,1.8vw,24px)]" style={{ color: NW_PRODUCTO }}>Pilates y Yoga · reservas, pagos, equipo y clientes</p>
           <div className="nw-fade-up flex flex-wrap gap-4 mt-[30px]">
             <Link href="/network/crear-perfil" className="px-[30px] py-[15px] rounded-xl text-[15.5px] font-extrabold" style={{ background: NW_PRODUCTO, color: PAPEL }}>Empieza</Link>
             <a href="#estudio" className="px-[26px] py-[15px] rounded-xl text-[15.5px] font-extrabold" style={{ color: PAPEL, boxShadow: 'inset 0 0 0 2px rgba(250,249,245,.5)' }}>Ver cómo funciona</a>
@@ -218,7 +218,7 @@ export default function NetworkLandingPage() {
                 <span className="text-[10px] uppercase tracking-[.14em] font-medium" style={{ fontFamily: MONO, color: GRIS_VERDOSO }}>¿Dónde?</span>
                 <input type="text" name="ciudad" defaultValue="Barcelona" placeholder="Ciudad" autoComplete="off" className="mt-[3px] text-[17px] font-semibold bg-transparent border-0 outline-none p-0 w-full" style={{ color: MUTED_2 }} />
               </label>
-              <button type="submit" className="w-full sm:w-auto shrink-0 self-center text-center rounded-full px-7 py-[17px] text-[15.5px] font-extrabold whitespace-nowrap transition-all duration-150 hover:brightness-125 hover:shadow-lg active:scale-[.97]" style={{ background: INK, color: PAPEL }}>Buscar instructoras</button>
+              <button type="submit" className="w-full sm:w-auto shrink-0 self-center text-center rounded-full px-7 py-[17px] text-[15.5px] font-extrabold whitespace-nowrap transition-all duration-150 hover:brightness-125 hover:shadow-lg active:scale-[.97]" style={{ background: INK, color: PAPEL }}>Buscar instructores</button>
             </form>
             <p className="mt-3.5 ml-1 text-[14px]" style={{ color: 'rgba(250,249,245,.75)' }}>
               Populares:{' '}
@@ -240,7 +240,7 @@ export default function NetworkLandingPage() {
               <AppScreen>
                 <p className="m-0 text-[9px] xs:text-[11px] sm:text-[13px] font-semibold" style={{ color: '#5A5A52' }}>Buenas tardes, Laura</p>
                 <h3 className="m-0 mb-2 mt-0.5 text-[13px] xs:text-[16px] sm:text-[24px] font-extrabold tracking-[-.03em] leading-tight">¿Qué te apetece hoy?</h3>
-                <p className="m-0 flex items-center gap-1.5 rounded-full px-2.5 py-2 sm:px-4 sm:py-3.5 text-[8px] xs:text-[9.5px] sm:text-[13.5px] font-semibold" style={{ background: '#fff', border: `1px solid ${BORDE}`, color: GRIS_VERDOSO }}>Buscar clases o instructoras</p>
+                <p className="m-0 flex items-center gap-1.5 rounded-full px-2.5 py-2 sm:px-4 sm:py-3.5 text-[8px] xs:text-[9.5px] sm:text-[13.5px] font-semibold" style={{ background: '#fff', border: `1px solid ${BORDE}`, color: GRIS_VERDOSO }}>Buscar clases o instructores</p>
                 <p className="mt-2.5 mb-1.5 text-[9.5px] xs:text-[11px] sm:text-[16px] font-extrabold">Explora</p>
                 <div className="grid grid-cols-2 gap-1.5 sm:gap-2.5">
                   <span className="block h-[46px] xs:h-[58px] sm:h-[120px] rounded-lg sm:rounded-2xl" style={{ backgroundImage: 'url(/por-defecto/clase-reformer.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }} />
@@ -296,7 +296,7 @@ export default function NetworkLandingPage() {
               <h2 className="m-0 font-extrabold leading-[1.04] tracking-[-.035em] text-[clamp(30px,4.4vw,62px)]">Todo tu estudio.<br />En un solo lugar.</h2>
             </Reveal>
             <Reveal delayMs={120} className="flex-1 min-w-[280px] max-w-[560px]">
-              <p className="mt-1.5 text-[clamp(15px,1.4vw,18px)] leading-[1.65]" style={{ color: MUTED }}>Horario, reservas, bonos, pagos e instructoras — sin hojas de cálculo ni WhatsApp. Tú abres Tentare por la mañana y ya sabes qué pasa hoy en tu estudio.</p>
+              <p className="mt-1.5 text-[clamp(15px,1.4vw,18px)] leading-[1.65]" style={{ color: MUTED }}>Horario, reservas, bonos, pagos e instructores — sin hojas de cálculo ni WhatsApp. Tú abres Tentare por la mañana y ya sabes qué pasa hoy en tu estudio.</p>
               <div className="flex flex-wrap gap-[22px] mt-[22px]">
                 <p className="m-0 text-[13.5px] font-extrabold">Reservas <span className="block text-[12px] font-semibold" style={{ color: MUTED_2 }}>con lista de espera</span></p>
                 <p className="m-0 text-[13.5px] font-extrabold">Pagos <span className="block text-[12px] font-semibold" style={{ color: MUTED_2 }}>bonos y mensualidades</span></p>
@@ -316,10 +316,10 @@ export default function NetworkLandingPage() {
           </Reveal>
           <div className="grid gap-3 mt-[clamp(28px,4vh,44px)]" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))' }}>
             {[
-              { pie: 'Una alumna cancela', h: 'La plaza se ofrece sola a la lista de espera.' },
+              { pie: 'Un cliente cancela', h: 'La plaza se ofrece sola a la lista de espera.' },
               { pie: 'Un pago se queda pendiente', h: 'Recordatorio automático, sin conversaciones incómodas.' },
-              { pie: 'Una alumna deja de venir', h: 'Te avisamos a tiempo, antes de perderla.' },
-              { pie: 'Una instructora se cae', h: 'Network te propone sustituta disponible.' },
+              { pie: 'Un cliente deja de venir', h: 'Te avisamos a tiempo, antes de perderla.' },
+              { pie: 'Un instructor se cae', h: 'Network te propone sustituta disponible.' },
             ].map((c, i) => (
               <Reveal key={c.pie} delayMs={i * 80} className="rounded-[18px] px-[22px] py-5" style={{ background: 'rgba(250,249,245,.06)', border: '1px solid rgba(250,249,245,.12)' }}>
                 <p className="m-0 text-[13px]" style={{ color: 'rgba(250,249,245,.55)' }}>{c.pie}</p>
@@ -366,7 +366,7 @@ export default function NetworkLandingPage() {
       <section id="app" className="scroll-mt-16 overflow-hidden mt-[clamp(56px,9vh,110px)] py-[clamp(64px,10vh,120px)] px-[clamp(18px,3.5vw,48px)]" style={{ background: OSCURO, color: PAPEL }}>
         <div className="max-w-[1340px] mx-auto">
           <Reveal>
-            <h2 className="m-0 font-extrabold leading-[1.1] tracking-[-.03em] text-[clamp(28px,3.8vw,54px)] max-w-[16ch]" style={{ color: NW_PRODUCTO_CLARO }}>Tus alumnas reservan solas.<br />Tú te dedicas a dar clase.</h2>
+            <h2 className="m-0 font-extrabold leading-[1.1] tracking-[-.03em] text-[clamp(28px,3.8vw,54px)] max-w-[16ch]" style={{ color: NW_PRODUCTO_CLARO }}>Tus clientes reservan solas.<br />Tú te dedicas a dar clase.</h2>
           </Reveal>
           <div className="flex justify-start sm:justify-end mt-[clamp(30px,5vh,56px)]">
             <Reveal className="max-w-[560px]">
@@ -381,10 +381,10 @@ export default function NetworkLandingPage() {
         <div className="max-w-[1340px] mx-auto">
           <div className="flex flex-wrap gap-[clamp(26px,4vw,70px)] items-start">
             <Reveal className="flex-1 min-w-[280px]">
-              <h2 className="m-0 font-extrabold leading-[1.04] tracking-[-.035em] text-[clamp(30px,4.4vw,62px)]">Encuentra la instructora que necesitas.<br />O la oportunidad que buscas.</h2>
+              <h2 className="m-0 font-extrabold leading-[1.04] tracking-[-.035em] text-[clamp(30px,4.4vw,62px)]">Encuentra el instructor que necesitas.<br />O la oportunidad que buscas.</h2>
             </Reveal>
             <Reveal delayMs={120} className="flex-1 min-w-[280px] max-w-[560px]">
-              <p className="mt-1.5 text-[clamp(15px,1.4vw,18px)] leading-[1.65]" style={{ color: MUTED }}>La red profesional de Pilates y Yoga donde los estudios encuentran instructoras y las instructoras encuentran sustituciones, vacantes y colaboraciones — perfiles verificados, disponibilidad real, contacto directo. <strong>Sin agencia. Sin comisión.</strong></p>
+              <p className="mt-1.5 text-[clamp(15px,1.4vw,18px)] leading-[1.65]" style={{ color: MUTED }}>La red profesional de Pilates y Yoga donde los estudios encuentran instructores y los instructores encuentran sustituciones, vacantes y colaboraciones — perfiles verificados, disponibilidad real, contacto directo. <strong>Sin agencia. Sin comisión.</strong></p>
               <div className="flex gap-2.5 mt-[22px] flex-wrap">
                 <span className="inline-flex items-center gap-2 rounded-full pr-3.5 pl-[7px] py-[7px] text-[12px] font-extrabold" style={{ background: '#fff', border: `1px solid ${BORDE}` }}>
                   <span aria-hidden="true" className="w-[26px] h-[26px] rounded-full" style={{ backgroundImage: 'url(/por-defecto/clase-reformer.webp)', backgroundSize: 'cover', backgroundPosition: 'center' }} />
@@ -423,7 +423,7 @@ export default function NetworkLandingPage() {
           </Reveal>
           <div className="grid md:grid-cols-2 gap-x-[clamp(26px,4vw,70px)] gap-y-10 mt-[clamp(28px,4vh,44px)]">
             {[
-              { titulo: 'Para instructoras', pasos: PASOS_INSTRUCTORA },
+              { titulo: 'Para instructores', pasos: PASOS_INSTRUCTORA },
               { titulo: 'Para estudios', pasos: PASOS_ESTUDIO },
             ].map(bloque => (
               <div key={bloque.titulo}>
@@ -521,7 +521,7 @@ export default function NetworkLandingPage() {
             <LogoTentare formato="horizontal" tinta="blanco" producto="network" titulo="Tentare Network" alto={22} decorativo />
             <div className="flex gap-5 flex-wrap text-[13px]">
               <a href="#estudio" style={{ color: 'rgba(250,249,245,.7)' }}>Producto</a>
-              <Link href="/network/instructoras" style={{ color: 'rgba(250,249,245,.7)' }}>Explorar instructoras</Link>
+              <Link href="/network/instructoras" style={{ color: 'rgba(250,249,245,.7)' }}>Explorar instructores</Link>
               <Link href="/network/acceso" style={{ color: 'rgba(250,249,245,.7)' }}>Acceso</Link>
               <Link href="/precios" style={{ color: 'rgba(250,249,245,.7)' }}>Precios</Link>
             </div>

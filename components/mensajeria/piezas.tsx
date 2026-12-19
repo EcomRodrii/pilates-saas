@@ -39,7 +39,7 @@ export const LIMITE_CUERPO = 4000;
 // — aquí distingue, no marca.
 export const TIPO_INFO: Record<string, { label: string; Icon: typeof Users; color: string }> = {
   EQUIPO: { label: 'Canal de equipo', Icon: Users, color: 'var(--info)' },
-  ALUMNA_INSTRUCTORA: { label: 'Con instructora', Icon: GraduationCap, color: 'var(--brand)' },
+  ALUMNA_INSTRUCTORA: { label: 'Con instructor', Icon: GraduationCap, color: 'var(--brand)' },
   ALUMNA_MOSTRADOR: { label: 'Mostrador', Icon: Store, color: 'var(--warning)' },
 };
 
@@ -62,13 +62,13 @@ export function identidadDe(row: ConversacionStaff, socios: Socio[], instructore
   }
   const socioId = row.conversacion_participantes.find(p => p.rol_en_conversacion === 'SOCIO')?.socio_id;
   const socio = socioId ? socios.find(s => s.id === socioId) ?? null : null;
-  const nombre = socio ? `${socio.nombre} ${socio.apellidos}`.trim() : 'Socia';
+  const nombre = socio ? `${socio.nombre} ${socio.apellidos}`.trim() : 'Cliente';
   if (row.tipo === 'ALUMNA_MOSTRADOR') {
     return { nombre, contexto: 'Mostrador · dudas generales', socio, instructor: null };
   }
   const staffAuthId = row.conversacion_participantes.find(p => p.rol_en_conversacion === 'STAFF')?.auth_user_id;
   const instructor = staffAuthId ? instructores.find(i => i.authUserId === staffAuthId) ?? null : null;
-  return { nombre, contexto: instructor ? `Con ${instructor.nombre}` : 'Con su instructora', socio, instructor };
+  return { nombre, contexto: instructor ? `Con ${instructor.nombre}` : 'Con su instructor', socio, instructor };
 }
 
 // ── Avatar ──────────────────────────────────────────────────────────────────
@@ -409,7 +409,7 @@ export function HiloVista({
         <div className="px-4 py-2 border-b border-border shrink-0 bg-muted/40" data-testid="aviso-hilo">
           <p className="text-[11px] text-muted-foreground">
             {soloLectura
-              ? `Solo lectura · conversación entre ${identidad.instructor?.nombre ?? 'su instructora'} y ${identidad.nombre}`
+              ? `Solo lectura · conversación entre ${identidad.instructor?.nombre ?? 'su instructor'} y ${identidad.nombre}`
               : AVISO_ESTUDIO_PUEDE_LEER}
           </p>
         </div>
@@ -690,7 +690,7 @@ export function NuevaConversacion({
           {puedeMostrador && instructoresActivos.length > 0 && (
             <>
               <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground pt-0.5">
-                O con una instructora
+                O con un instructor
               </p>
               <div className="flex flex-wrap gap-1.5">
                 {instructoresActivos.map(i => (

@@ -22,7 +22,7 @@ export default function Contenido() {
       <h2 style={{ ...h2, marginTop: 4 }}>El enlace para dárselo</h2>
       <p>
         En <strong>Configuración</strong> &gt; <strong>Mi equipo</strong> &gt;{' '}
-        <strong>«La app de tus instructoras»</strong>, con un botón para copiarlo. Es el enlace que abren para entrar
+        <strong>«La app de tus instructores»</strong>, con un botón para copiarlo. Es el enlace que abren para entrar
         con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.
       </p>
 
@@ -35,9 +35,9 @@ export default function Contenido() {
       </p>
       <p>
         Si esa persona <strong>también es cliente tuya</strong>, la app le pregunta{' '}
-        <strong>«¿Cómo quieres entrar?»</strong> y elige entre <strong>«Como instructora»</strong> (su agenda, sus
+        <strong>«¿Cómo quieres entrar?»</strong> y elige entre <strong>«Como instructor»</strong> (su agenda, sus
         clientes y cuándo puede dar clase) o <strong>«Como cliente»</strong> (reservar clases y ver sus bonos). Si
-        entra como cliente no pierde nada: vuelve a su parte de instructora con el enlace del correo.
+        entra como cliente no pierde nada: vuelve a su parte de instructor con el enlace del correo.
       </p>
       <p>
         Lo primero que le pide es <strong>marcar su disponibilidad</strong>: hasta que no diga al menos una franja en
@@ -86,7 +86,7 @@ export default function Contenido() {
 
       <h2 style={h2}>Qué no hace desde la app</h2>
       <p>
-        La instructora <strong>ya no entra al panel</strong>: si intenta hacerlo, aterriza en su «Hoy». Lo que es
+        El instructor <strong>ya no entra al panel</strong>: si intenta hacerlo, aterriza en su «Hoy». Lo que es
         trabajo de mostrador se queda en el mostrador y no lo verá:
       </p>
       <ul style={lista}>
@@ -102,7 +102,7 @@ export default function Contenido() {
       </p>
 
       <AyudaResultado>
-        Si una instructora te dice que «no ve nada» al entrar, lo más normal es que aún no haya marcado su
+        Si un instructor te dice que «no ve nada» al entrar, lo más normal es que aún no haya marcado su
         disponibilidad, o que esté entrando con un correo distinto del que tiene en su ficha de Equipo. Comprueba ese
         correo antes de volver a invitarla.
       </AyudaResultado>

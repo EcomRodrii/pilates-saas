@@ -37,7 +37,7 @@ async function semanaCon(page: Page, sesiones: ReturnType<typeof clase>[]) {
   await montar(page);
   await page.route((u) => u.pathname === '/api/calendario', (r) => json(r, {
     sesiones, reservas: [], sustituciones: [], salas: [{ id: 'sala-1', studioId: 'studio-test', nombre: 'Sala 1', capacidad: 12 }],
-    instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Instructora de prueba', rol: 'INSTRUCTOR', color: '#8B5CF6', activo: true }],
+    instructores: [{ id: 'ins-1', studioId: 'studio-test', nombre: 'Instructor de prueba', rol: 'INSTRUCTOR', color: '#8B5CF6', activo: true }],
     horaApertura: '07:00', horaCierre: '21:00', horarioSemana: [], rol: 'PROPIETARIO',
   }));
   await ir(page, 'calendario');

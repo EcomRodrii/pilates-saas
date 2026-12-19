@@ -77,14 +77,14 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'login_required' }, { status: 401 });
   if (!puedeGestionarAppsOAuth(sesion.rol)) {
-    return NextResponse.json({ error: 'access_denied', detalle: 'Solo la propietaria o un manager pueden conectar aplicaciones' }, { status: 403 });
+    return NextResponse.json({ error: 'access_denied', detalle: 'Solo el propietario o un manager pueden conectar aplicaciones' }, { status: 403 });
   }
   const { concedibles, fueraPorApp, fueraPorRol } = repartirScopes(sesion.rol, cliente.scopesPermitidos, v.scopes);
   if (concedibles.length === 0) {
     return NextResponse.json({
       error: 'access_denied',
       detalle: fueraPorRol.length > 0
-        ? 'Tu rol no puede dar ninguno de los permisos que pide esta app. Pídeselo a la propietaria del estudio.'
+        ? 'Tu rol no puede dar ninguno de los permisos que pide esta app. Pídeselo al propietario del estudio.'
         : 'Esta aplicación pide permisos que Tentare no le deja pedir.',
     }, { status: 403 });
   }

@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
       const cerrada = await paginaCerradaParaPeticion(req, studioId);
       if (cerrada) return conCorsWidget(req, cerrada);
       if (!body.id || !body.nombre) {
-        return conCorsWidget(req, NextResponse.json({ error: 'Faltan datos de la socia' }, { status: 400 }));
+        return conCorsWidget(req, NextResponse.json({ error: 'Faltan datos del cliente' }, { status: 400 }));
       }
 
       // Una instructora del estudio NO se da de alta como alumna por esta vía
@@ -169,9 +169,9 @@ export async function POST(req: NextRequest) {
           if (!sinVincular?.length) {
             return conCorsWidget(req, NextResponse.json(
               esInstructora
-                ? { error: 'Esta cuenta es de una instructora del estudio.', code: 'ES_INSTRUCTORA' }
+                ? { error: 'Esta cuenta es de un instructor del estudio.', code: 'ES_INSTRUCTORA' }
                 : {
-                  error: 'Te han invitado como instructora de este estudio. Abre el enlace del correo de invitación para entrar.',
+                  error: 'Te han invitado como instructor de este estudio. Abre el enlace del correo de invitación para entrar.',
                   code: 'INVITACION_INSTRUCTORA',
                 },
               { status: 409 }));

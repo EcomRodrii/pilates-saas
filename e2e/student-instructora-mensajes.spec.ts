@@ -39,7 +39,7 @@ function json(route: Route, body: unknown, status = 200) {
 async function montar(page: Page, o: { abrirSinClase?: boolean; enviarFalla?: boolean; hiloNoAdmite?: boolean; denunciarFalla?: boolean } = {}) {
   const contador = { abrir: 0, hilos: 0, enviados: [] as string[], moderacion: [] as Record<string, unknown>[] };
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/perfil', (route) => json(route, { estudios: [], tarifa: null }));
   await page.route('**/api/portal/instructora/alumnas', (route) => json(route, FICHA));
@@ -85,7 +85,7 @@ async function montar(page: Page, o: { abrirSinClase?: boolean; enviarFalla?: bo
   return contador;
 }
 
-test.describe('Mensajes de la instructora con sus clientes', () => {
+test.describe('Mensajes del instructor con sus clientes', () => {
   test('desde la ficha de un cliente le escribe y el mensaje se envía', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/alumnas/soc-aina`);
@@ -158,7 +158,7 @@ test.describe('Mensajes de la instructora con sus clientes', () => {
 // opciones. Cada camino lleva su contador: «no dijo gracias» sería verdad
 // también si la pantalla no hubiera mandado nada.
 // ─────────────────────────────────────────────────────────────────────────────
-test.describe('La instructora denuncia y bloquea', () => {
+test.describe('El instructor denuncia y bloquea', () => {
   test('denunciar un mensaje del cliente: se manda y da las gracias', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/mensajes/conv-1`);

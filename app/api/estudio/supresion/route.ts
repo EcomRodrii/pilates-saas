@@ -22,7 +22,7 @@ const normalizar = (s: string) => s.trim().toLocaleLowerCase('es').replace(/\s+/
 async function propietaria(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return { error: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) };
-  if (sesion.rol !== 'PROPIETARIO') return { error: NextResponse.json({ error: 'Solo la propietaria puede pedirlo' }, { status: 403 }) };
+  if (sesion.rol !== 'PROPIETARIO') return { error: NextResponse.json({ error: 'Solo el propietario puede pedirlo' }, { status: 403 }) };
   const admin = getSupabaseAdmin();
   if (!admin) return { error: NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 }) };
   const { data, error } = await admin.from('studios')

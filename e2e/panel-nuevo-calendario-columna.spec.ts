@@ -29,14 +29,14 @@ async function abrir(page: Page, o: { nuevo: boolean; ancho: number }) {
 const opacidad = (page: Page, quien: string) => page.locator('[data-sesion-id]').filter({ hasText: quien }).first()
   .evaluate(el => getComputedStyle(el).opacity);
 
-test('a la izquierda, el mes y las clases e instructoras de la semana; cerrar un ojo atenúa sus clases', async ({ page }) => {
+test('a la izquierda, el mes y las clases e instructores de la semana; cerrar un ojo atenúa sus clases', async ({ page }) => {
   await abrir(page, { nuevo: true, ancho: 1440 });
   const columna = page.getByRole('complementary', { name: 'Mes y filtros' });
   await expect(columna).toBeVisible();
   await expect(columna.getByRole('region', { name: 'Clases' })).toBeVisible();
-  await expect(columna.getByRole('region', { name: 'Instructoras' })).toBeVisible();
+  await expect(columna.getByRole('region', { name: 'Instructores' })).toBeVisible();
   // La instructora ya no va también en un desplegable arriba: un control, no dos.
-  await expect(page.getByLabel('Filtrar por instructora')).toHaveCount(0);
+  await expect(page.getByLabel('Filtrar por instructor')).toHaveCount(0);
 
   expect(await opacidad(page, 'Marta Ruiz')).toBe('1');
   await columna.getByRole('button', { name: 'Atenuar las clases de Marta Ruiz' }).click();
@@ -61,11 +61,11 @@ test('tocar un día del mes pequeño lleva a esa semana', async ({ page }) => {
 test('sin el panel nuevo no hay columna', async ({ page }) => {
   await abrir(page, { nuevo: false, ancho: 1440 });
   await expect(page.getByRole('complementary', { name: 'Mes y filtros' })).toHaveCount(0);
-  await expect(page.getByLabel('Filtrar por instructora')).toBeVisible();
+  await expect(page.getByLabel('Filtrar por instructor')).toBeVisible();
 });
 
-test('sin ancho para la columna, tampoco: la instructora sigue en su desplegable', async ({ page }) => {
+test('sin ancho para la columna, tampoco: el instructor sigue en su desplegable', async ({ page }) => {
   await abrir(page, { nuevo: true, ancho: 1280 });
   await expect(page.getByRole('complementary', { name: 'Mes y filtros' })).toHaveCount(0);
-  await expect(page.getByLabel('Filtrar por instructora')).toBeVisible();
+  await expect(page.getByLabel('Filtrar por instructor')).toBeVisible();
 });

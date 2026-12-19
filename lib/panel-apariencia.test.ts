@@ -47,7 +47,7 @@ const PANEL_ANTIGUO = 'app/(dashboard)/configuracion/apariencia/panel/page.tsx';
 test('Apariencia monta el editor guiado, y no un cartel', () => {
   const src = leerCodigo(APARIENCIA);
   assert.match(src, /<EditorAparienciaApp/);
-  assert.ok(!/mantenimiento/i.test(src), 'El mantenimiento terminó el 22-sep: un cartel viejo aquí manda a la propietaria a ninguna parte.');
+  assert.ok(!/mantenimiento/i.test(src), 'El mantenimiento terminó el 22-sep: un cartel viejo aquí manda al propietario a ninguna parte.');
 });
 
 test('la ruta del editor de antes lleva a la pantalla nueva', () => {

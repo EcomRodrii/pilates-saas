@@ -11,7 +11,7 @@ const MODELOS = [
   {
     n: 'Cuota mensual',
     tipo: 'MENSUAL',
-    quien: 'La socia que viene siempre',
+    quien: 'El cliente que viene siempre',
     detalle: ['Se renueva y se cobra sola', 'Tope semanal opcional', 'Se puede congelar sin perder días'],
     color: '#214E36',
   },
@@ -42,7 +42,7 @@ export function CuatroModelos() {
   return (
     <PanelClaro
       titulo="Cómo cobra un estudio de Pilates"
-      nota="Los cuatro conviven en el mismo estudio y en la misma socia: puede tener una cuota mensual para el mat y un bono suelto de reformer a la vez."
+      nota="Los cuatro conviven en el mismo estudio y en el mismo cliente: puede tener una cuota mensual para el mat y un bono suelto de reformer a la vez."
     >
       <div className="bon-modelos" style={{ display: 'grid', gap: 12 }}>
         {MODELOS.map((m) => (
@@ -73,7 +73,7 @@ export function PlazaFijaYRecuperacion() {
   return (
     <PanelClaro
       titulo="La plaza fija y su recuperación"
-      nota="La recuperación es un crédito con fecha de caducidad, no una sesión devuelta al bono. Así se distingue lo que la socia pagó de lo que el estudio le concedió, y ese crédito no se acumula para siempre."
+      nota="La recuperación es un crédito con fecha de caducidad, no una sesión devuelta al bono. Así se distingue lo que el cliente pagó de lo que el estudio le concedió, y ese crédito no se acumula para siempre."
     >
       <div style={{ display: 'grid', gap: 12 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', background: '#E8F1EC', border: '1px solid #D3E4DA', borderRadius: 12, padding: '14px 16px', flexWrap: 'wrap' }}>

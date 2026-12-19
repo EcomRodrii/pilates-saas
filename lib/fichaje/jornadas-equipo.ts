@@ -149,6 +149,6 @@ export async function nombresPorCuenta(admin: SupabaseClient, studioId: string, 
     if (f.nombre) m.set(f.auth_user_id, f.nombre);
   }
   const duena = (estudio.data as { owner_auth_user_id: string | null } | null)?.owner_auth_user_id;
-  if (duena && ids.includes(duena) && !m.has(duena)) m.set(duena, 'Propietaria');
+  if (duena && ids.includes(duena) && !m.has(duena)) m.set(duena, 'Propietario');
   return m;
 }

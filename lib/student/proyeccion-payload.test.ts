@@ -37,7 +37,7 @@ test('clases: los campos que el diseño pinta llegan todos', () => {
     assert.ok(c.capacidad > 0, 'aforo a cero');
     assert.ok(c.plazasLibres >= 0 && c.plazasLibres <= c.capacidad, 'plazas fuera de rango');
     assert.ok(['Todos', 'Iniciación', 'Medio', 'Avanzado'].includes(c.nivel), `nivel sin traducir: ${c.nivel}`);
-    assert.ok(c.instructoraId, 'sin instructora');
+    assert.ok(c.instructoraId, 'sin instructor');
   }
 });
 
@@ -122,17 +122,17 @@ test('aforo: una CONFIRMADA sí resta plaza', () => {
   assert.equal(despues.plazasLibres, Math.max(0, base.plazasLibres - 1));
 });
 
-test('instructoras: llegan con nombre e iniciales', () => {
+test('instructores: llegan con nombre e iniciales', () => {
   const ins = proyectarInstructoras(payload);
-  assert.ok(ins.length > 0, 'sin instructoras: nombre de campo equivocado');
+  assert.ok(ins.length > 0, 'sin instructores: nombre de campo equivocado');
   for (const i of ins) {
-    assert.ok(i.nombre, 'instructora sin nombre');
+    assert.ok(i.nombre, 'instructor sin nombre');
     assert.equal(i.iniciales.length, 2);
     assert.equal(i.iniciales, i.iniciales.toUpperCase());
   }
 });
 
-test('sin socia: reservas, bonos y pagos vienen vacíos, no rotos', () => {
+test('sin cliente: reservas, bonos y pagos vienen vacíos, no rotos', () => {
   const anonimo: PayloadMin = { ...payload, socia: null };
   assert.deepEqual(proyectarReservas(anonimo), []);
   assert.deepEqual(proyectarBonos(anonimo, Date.now()), []);

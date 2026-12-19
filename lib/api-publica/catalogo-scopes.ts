@@ -34,15 +34,15 @@ export function scopesValidos(scopes: string[]): scopes is ScopeOAuth[] {
 
 // Descripción en español para la pantalla de consentimiento y para el panel.
 export const DESCRIPCION_SCOPE: Record<ScopeOAuth, string> = {
-  'clientas:leer': 'Leer tus clientas (nombre y contacto)',
-  'clientas:escribir': 'Crear y editar clientas',
-  'clientas:datos_fiscales': 'Leer el NIF y la dirección de tus clientas',
+  'clientas:leer': 'Leer tus clientes (nombre y contacto)',
+  'clientas:escribir': 'Crear y editar clientes',
+  'clientas:datos_fiscales': 'Leer el NIF y la dirección de tus clientes',
   'reservas:leer': 'Leer tus reservas',
   'reservas:escribir': 'Crear y cancelar reservas',
   'pagos:leer': 'Leer tus cobros, devoluciones y ventas de la caja',
   'facturas:leer': 'Leer tus facturas (con el nombre y el NIF de quien las recibe)',
-  'planes:leer': 'Leer los planes y bonos de tus clientas y tu catálogo de tarifas',
-  'instructores:leer': 'Leer tu equipo de instructoras',
+  'planes:leer': 'Leer los planes y bonos de tus clientes y tu catálogo de tarifas',
+  'instructores:leer': 'Leer tu equipo de instructores',
   'notas:leer': 'Leer notas operativas',
   'notas:escribir': 'Crear notas operativas',
   'tareas:leer': 'Leer tareas',

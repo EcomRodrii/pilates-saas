@@ -157,7 +157,7 @@ export function MiAppDeTienda({ studioId }: { studioId: string }) {
 
   // ── Solo la propietaria la pide ─────────────────────────────────────────────
   if (!datos.esPropietaria) {
-    return <p className="text-[13px] leading-relaxed text-muted-foreground" data-testid="mi-app-solo-propietaria">Solo la propietaria del estudio puede pedir la app.</p>;
+    return <p className="text-[13px] leading-relaxed text-muted-foreground" data-testid="mi-app-solo-propietaria">Solo el propietario del estudio puede pedir la app.</p>;
   }
 
   // ── Pedirla ─────────────────────────────────────────────────────────────────

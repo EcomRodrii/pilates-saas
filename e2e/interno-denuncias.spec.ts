@@ -18,7 +18,7 @@ const CONTRA_EL_ESTUDIO = {
 };
 const SIN_REVISAR = {
   id: 'den-2', ambito: 'CHAT_INSTRUCTORA', motivo: 'DENUNCIA', creadaEn: '2026-10-03T08:00:00Z',
-  detalle: null, contenido: 'Mensaje de una instructora', contenidoRetirado: false,
+  detalle: null, contenido: 'Mensaje de un instructor', contenidoRetirado: false,
   autor: 'Ana (equipo)', denunciante: 'Otro cliente', estudio: { id: 'studio-e2e-2', nombre: 'Otro estudio' },
   porQue: 'SIN_REVISAR_POR_EL_ESTUDIO', acciones: ['MANTENER', 'OCULTAR', 'CERRAR_CONVERSACION'],
 };

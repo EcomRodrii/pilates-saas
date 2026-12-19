@@ -104,7 +104,7 @@ test('el plazo de la oferta: hasta qué hora y cuánto queda; caducada, nada', (
 
 // ── Iconos ───────────────────────────────────────────────────────────────────
 
-test('todo icono que se pide existe en el set (`Icono.tsx`), y «Cambio de profesora» lleva el de instructoras', () => {
+test('todo icono que se pide existe en el set (`Icono.tsx`), y «Cambio de instructor» lleva el de instructores', () => {
   const set = readFileSync(join(process.cwd(), 'components/student/ui/Icono.tsx'), 'utf8');
   const tipos = ['plaza-liberada', 'recordatorio', 'bono', 'estudio', 'valorar', 'atencion'];
   const nombres = new Set([...EVENTOS_DE_ALUMNA, 'mensaje.recibido', 'otro.cualquiera'].flatMap((ev) => tipos.map((t) => iconoDeAviso(ev, t))));

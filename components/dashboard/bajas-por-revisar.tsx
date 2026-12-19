@@ -74,7 +74,7 @@ export function BajasPorRevisar({ onToast }: { onToast: MostrarToast }) {
         </p>
       </div>
       <p className="mb-3 text-[11px] text-muted-foreground">
-        Solo queda anotado: no descuenta nada ni cambia su tarifa. La instructora verá lo que decidas y tu nota.
+        Solo queda anotado: no descuenta nada ni cambia su tarifa. El instructor verá lo que decidas y tu nota.
       </p>
 
       <div className="flex flex-col gap-2">
@@ -92,8 +92,8 @@ export function BajasPorRevisar({ onToast }: { onToast: MostrarToast }) {
               onChange={(e) => setNotas((prev) => ({ ...prev, [b.id]: e.target.value }))}
               maxLength={MAX_NOTA_ESTUDIO}
               disabled={enviando === b.id}
-              placeholder="Nota para la instructora (opcional)"
-              aria-label={`Nota para la instructora (opcional): ${b.instructora}`}
+              placeholder="Nota para el instructor (opcional)"
+              aria-label={`Nota para el instructor (opcional): ${b.instructora}`}
               className="h-9 min-w-0 rounded-lg border border-border bg-background px-3 text-[13px] placeholder:text-muted-foreground"
             />
             <div className="flex justify-end gap-2">

@@ -239,7 +239,7 @@ test('barrerEntregasPendientes sin nada pendiente no toca nada', async () => {
 
 // ── retry() (botón "Reintentar" del Notification Center, auditoría 23ª) ─────
 
-test('retry: resuelve el email real de la socia antes de reintentar (antes SIEMPRE quedaba sin destinatario)', async () => {
+test('retry: resuelve el email real del cliente antes de reintentar (antes SIEMPRE quedaba sin destinatario)', async () => {
   const { admin, actualizados } = fakeAdmin({
     notification: [noti('n-1', { recipient_role: 'SOCIA', recipient_socio_id: 'soc-1', recipient_user_id: null })],
     notification_delivery: [

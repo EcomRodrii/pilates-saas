@@ -71,7 +71,7 @@ export function BuscadorEstudio() {
               </label>
               <button type="button" className="boton-redondo tap" onClick={cerrar} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
             </div>
-            {!texto && <p className="buscador-pantalla__nota">Busca clases y profesoras en {estudio.nombre}</p>}
+            {!texto && <p className="buscador-pantalla__nota">Busca clases y instructores en {estudio.nombre}</p>}
             {texto && fallo && <p className="buscador-pantalla__nota" role="alert">No hemos podido buscar. Revisa la conexión.</p>}
             {texto && !datos && !fallo && <p className="buscador-pantalla__nota" role="status">Buscando…</p>}
             {texto && datos && grupos.size === 0 && <p className="buscador-pantalla__nota" role="status">Nada con «{q.trim()}».</p>}

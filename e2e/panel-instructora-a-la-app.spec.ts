@@ -71,8 +71,8 @@ async function mockBackend(page: Page, sedes: unknown[] = [SEDE_INSTRUCTORA]) {
   return intentos;
 }
 
-test.describe('Tentare Core retirado: la instructora va a la app del estudio', () => {
-  test('la instructora que abre el panel acaba en la app de su estudio', async ({ page }) => {
+test.describe('Tentare Core retirado: el instructor va a la app del estudio', () => {
+  test('el instructor que abre el panel acaba en la app de su estudio', async ({ page }) => {
     const intentos = await mockBackend(page);
     await seedSesion(page, UID_INSTRUCTORA, 'marta@example.com');
     await page.goto('/dashboard');
@@ -119,7 +119,7 @@ test.describe('Tentare Core retirado: la instructora va a la app del estudio', (
     expect(intentos.misEstudios).toBeGreaterThan(0);
   });
 
-  test('si la BD no confirma que es instructora aquí, no la saca del panel: le pide recargar', async ({ page }) => {
+  test('si la BD no confirma que es instructor aquí, no la saca del panel: le pide recargar', async ({ page }) => {
     // El caso real: falla la lectura del equipo y el cliente resuelve el rol
     // mínimo (INSTRUCTOR) a una gerente o a recepción. `mis_estudios()` dice otra cosa.
     const intentos = await mockBackend(page, [{ ...SEDE_INSTRUCTORA, rol: 'MANAGER' }]);

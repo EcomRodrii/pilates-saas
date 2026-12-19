@@ -28,7 +28,7 @@ const horasAntes = (h: number) => new Date(NOW.getTime() - h * 3600000).toISOStr
 
 let n = 0;
 function socio(p: Partial<Socio> & Pick<Socio, 'id'>): Socio {
-  return { studioId: 'e1', nombre: `Socia ${p.id}`, apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: '2025-01-01', activo: true, ...p };
+  return { studioId: 'e1', nombre: `Cliente ${p.id}`, apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: '2025-01-01', activo: true, ...p };
 }
 function reserva(p: Partial<Reserva> & Pick<Reserva, 'socioId' | 'estado' | 'sesionId'>): Reserva {
   return { id: `res-${++n}`, studioId: 'e1', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, creadoEn: diasAntes(1), ...p };
@@ -142,7 +142,7 @@ test('valorMensual: la periodicidad no toca a una tarifa suelta, que no es una c
   assert.equal(valorMensual('ana', construirIndices(s), NOW), 18);
 });
 
-test('precioMedioSesion: la misma socia con la cuota mensual, trimestral o anual da el mismo precio por clase', () => {
+test('precioMedioSesion: el mismo cliente con la cuota mensual, trimestral o anual da el mismo precio por clase', () => {
   const base = snapshot({
     socios: [socio({ id: 'ana' }), socio({ id: 'bea' })],
     suscripciones: [suscripcion({ socioId: 'ana', planId: 'cuota' }), suscripcion({ socioId: 'bea', planId: 'bono' })],

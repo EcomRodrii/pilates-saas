@@ -65,7 +65,7 @@ test('la herramienta de «qué revisar hoy» seudonimiza con TODAS las personas 
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('./herramientas/estudio.ts', import.meta.url), 'utf8');
   assert.match(src, /marcarPersonasEnPregunta\(texto, ctx\.personas, ctx\.refs\)/,
-    'sinNombres tiene que usar la lista entera (ctx.personas), no solo la socia de la recomendación');
+    'sinNombres tiene que usar la lista entera (ctx.personas), no solo el cliente de la recomendación');
   assert.doesNotMatch(src, /sinNombres\([^)]*socioId/);
 });
 

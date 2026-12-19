@@ -372,7 +372,7 @@ export default function FichaClasePage() {
           )}
           {inst && (
             <section>
-              <h2>Instructora</h2>
+              <h2>Instructor</h2>
               <button type="button" className="ficha__fila" data-testid="fila-instructora" onClick={() => setVerInstructora(true)}>
                 <CaraInstructora i={inst} lado={32} />
                 {/* La nota solo se publica con 5 alumnas distintas (`agregadoPublicable`, para que la instructora
@@ -450,7 +450,7 @@ export default function FichaClasePage() {
               <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
                 <span style={{ display: 'block', fontSize: 'var(--t-body)', fontWeight: 800 }}>{inst.nombre}</span>
                 <span className="t-meta" style={{ display: 'block' }}>
-                  Instructora
+                  Instructor
                   {/* Su nota con el número de votos al lado: un «5,0» a secas con dos votos diría «perfecta». */}
                   {notaInst && <> · <span data-testid="nota-instructora" style={{ whiteSpace: 'nowrap' }}>{notaInst.valor} <Icono nombre="estrella" tamano={12} fill="var(--warning)" stroke="var(--warning)" style={{ display: 'inline-block', verticalAlign: '-1px' }} /> {notaInst.votos}</span></>}
                 </span>

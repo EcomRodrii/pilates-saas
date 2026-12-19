@@ -128,7 +128,7 @@ export function etiquetaAccion(accion: AccionDenuncia, ambito: AmbitoDenuncia): 
 
 /** Cómo se nombra el ámbito en el panel y en /interno. */
 export function etiquetaAmbito(ambito: AmbitoDenuncia): string {
-  if (ambito === 'CHAT_INSTRUCTORA') return 'Chat con su instructora';
+  if (ambito === 'CHAT_INSTRUCTORA') return 'Chat con su instructor';
   if (ambito === 'CHAT_ESTUDIO') return 'Chat con el estudio';
   if (ambito === 'AMIGAS') return 'Amigas';
   return 'Tablón';
