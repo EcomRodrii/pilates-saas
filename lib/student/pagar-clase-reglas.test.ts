@@ -139,3 +139,18 @@ test('cobro: un código que el servidor no aplicó trae su motivo; sin código n
   const sinCodigo = leerInicioPagoClase(200, { clientSecret: 's', importe: 20 });
   assert.equal(sinCodigo.tipo === 'ok' && 'motivoCodigo' in sinCodigo, false);
 });
+
+test('opciones: llena con lista de espera → solo los bonos, con su puesto; sin pagos online, el rechazo de siempre', () => {
+  const bono = { tipo: 'bono', planId: 'b10', nombre: 'Bono 10', importe: 120, sesiones: 10, precioPorClase: 12, validezDias: 90, quedanTrasEsta: 9, matricula: 20 };
+  const suelta = { tipo: 'suelta', planId: 's', nombre: 'Suelta', importe: 15, sesiones: 1, precioPorClase: 15, validezDias: null, quedanTrasEsta: 0 };
+  const rechazo = { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.', posicionEspera: 3 };
+  assert.deepEqual(
+    leerOpcionesClase(200, { pagosOnline: true, rechazo, espera: { posicionEspera: 3, opciones: [suelta, bono] }, opciones: [] }),
+    { tipo: 'espera', opciones: [bono], posicionEspera: 3 },
+  );
+  assert.equal(leerOpcionesClase(200, { pagosOnline: false, rechazo, espera: { opciones: [bono] }, opciones: [] }).tipo, 'rechazo');
+  assert.equal(leerOpcionesClase(200, { pagosOnline: true, rechazo, espera: { opciones: [suelta] }, opciones: [] }).tipo, 'rechazo');
+  // Una matrícula que no es un número no se cuela en el total.
+  const raro = leerOpcionesClase(200, { pagosOnline: true, plaza: { ok: true }, opciones: [{ ...suelta, matricula: 'x' }] });
+  assert.ok(raro.tipo === 'opciones' && !('matricula' in raro.opciones[0]));
+});

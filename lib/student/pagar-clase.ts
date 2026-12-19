@@ -34,7 +34,8 @@ export async function pedirOpcionesClase(studioId: string, sesionId: string, spo
 }
 
 export async function iniciarPagoDeClase(p: {
-  studioId: string; planId: string; socioId: string | null; sesionId: string; spotId: string | null;
+  /** `null`: la compra del bono sin la clase (para apuntarse a su lista de espera): la de la tienda. */
+  studioId: string; planId: string; socioId: string | null; sesionId: string | null; spotId: string | null;
   codigoDescuento: string | null; aceptaCondiciones: boolean;
 }): Promise<InicioPagoClase> {
   try {
@@ -42,7 +43,8 @@ export async function iniciarPagoDeClase(p: {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({
-        studioId: p.studioId, planId: p.planId, socioId: p.socioId, sesionId: p.sesionId, spotId: p.spotId,
+        studioId: p.studioId, planId: p.planId, socioId: p.socioId,
+        ...(p.sesionId ? { sesionId: p.sesionId, spotId: p.spotId } : {}),
         codigoDescuento: p.codigoDescuento || undefined, aceptaCondiciones: p.aceptaCondiciones,
       }),
     });

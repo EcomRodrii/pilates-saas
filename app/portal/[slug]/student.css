@@ -1177,3 +1177,12 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
   background: var(--background) !important; border-radius: 0 !important; margin: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
 }
 .student-app[data-capa='nueva'] .reserva__chip input { width: 100%; height: 100%; }
+
+/* Pie de la «Reserva»: Apple/Google Pay a lo ancho encima (si el dispositivo lo tiene) y debajo precio + acción. */
+.student-app .pantalla-completa__pie > .reserva__pie,
+.student-app .pantalla-completa__pie > .reserva__pie-fila { flex: 1; min-width: 0; }
+.student-app .reserva__pie { display: flex; flex-direction: column; gap: 10px; }
+.student-app .reserva__pie-fila { display: flex; align-items: center; gap: 12px; }
+.student-app .pago-expres { min-height: 50px; }
+.student-app .pago-expres[hidden] { display: none; }
+.student-app .pago-expres[aria-disabled] { opacity: .45; pointer-events: none; }

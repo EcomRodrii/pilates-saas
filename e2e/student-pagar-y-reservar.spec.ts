@@ -74,8 +74,8 @@ async function montar(page: Page, o: {
 
 async function abrirPago(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+  // Sin nada con qué venir y pagable aquí, «Reservar clase» abre directamente la pantalla de pagar (sin hoja en medio).
   await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
-  await page.locator('[role="dialog"]').last().getByRole('button', { name: 'Ver cómo venir · desde 15 €' }).click();
 }
 
 const confirmLlamadas = (page: Page) =>
@@ -145,12 +145,96 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await page.getByRole('button', { name: 'Aplicar' }).click();
     await expect(page.getByText('VERANO')).toBeVisible();
     expect(pedidos.at(-1)).toMatchObject({ studioId: STUDIO_ID, codigo: 'VERANO', subtotal: 15 });
-    // El desglose lo enseña; el botón sigue diciendo el precio de la opción hasta que el servidor cree el cobro.
+    // El desglose y el botón dicen el total con el código; el que se cobra lo dice el servidor al crear el cobro.
     await expect(page.locator('.reserva__desglose')).toContainText('−3 €');
-    await page.getByRole('button', { name: 'Continuar · 15 €' }).click();
+    await page.getByRole('button', { name: 'Continuar · 12 €' }).click();
     await expect(page.getByRole('button', { name: 'Pagar 12 € y reservar' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('desglose')).toContainText('12 €');
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-suelta', codigoDescuento: 'VERANO' });
+  });
+
+  test('clase llena con lista de espera: compra un bono (sin la clase) y con él se apunta; «Estás la 2.ª»', async ({ page }) => {
+    const bono = OPCIONES[1];
+    const c = await montar(page, {
+      opciones: () => ({ body: {
+        pagosOnline: true, precioEspecial: false, opciones: [],
+        rechazo: { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.', posicionEspera: 2 },
+        espera: { posicionEspera: 2, opciones: [bono] },
+      } }),
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 96, descuento: 0, matricula: 0, total: 96 } }),
+      estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'en_proceso', compra: { entregada: true, plan: 'Bono 8 sesiones', sesionesRestantes: 8, fechaFin: null } } }),
+    });
+    const apuntes: unknown[] = [];
+    await page.route('**/api/public/reserva', (r) => {
+      if (r.request().method() !== 'POST') return r.continue();
+      apuntes.push(r.request().postDataJSON());
+      return r.fulfill(json({ ok: true, estado: 'LISTA_ESPERA', posicionEspera: 2, reservaId: 'res-espera' }));
+    });
+    await abrirPago(page);
+    await expect(page.getByTestId('reserva-espera')).toContainText('serías la 2.ª', { timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Elige tu bono' })).toBeVisible();
+    await expect(page.getByRole('radio')).toHaveCount(1);
+    expect(apuntes, 'nada antes de pagar').toHaveLength(0);
+    await page.getByRole('button', { name: 'Continuar · 96 €' }).click();
+    await page.getByRole('button', { name: 'Pagar 96 € y apuntarme' }).click({ timeout: 30_000 });
+    // La compra es la de la tienda: sin la clase (no se retiene una plaza que no hay).
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-bono' });
+    expect(c.checkout[0].sesionId).toBeUndefined();
+    await expect(page.getByText('Pago hecho. Apuntándote a la lista de espera…')).toBeVisible({ timeout: 15_000 });
+    expect(apuntes, 'no se apunta hasta que el servidor da el bono por entregado').toHaveLength(0);
+    await adelantar(page, 2);
+    await expect(page.getByTestId('pago-clase-espera-apuntada')).toContainText('Estás la 2.ª en la lista de espera', { timeout: 20_000 });
+    expect(apuntes).toHaveLength(1);
+    expect(apuntes[0]).toMatchObject({ sesionId: SESION_ID });
+  });
+
+  test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    const c = await montar(page, {
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 0, total: 15 } }),
+      estado: (n) => ({ body: n < 2 ? { estado: 'en_proceso' } : { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }),
+    });
+    await abrirPago(page);
+    await expect(page.getByTestId('pago-expres')).toBeVisible({ timeout: 30_000 });
+    // El importe que vería en la hoja de Apple Pay: el de la opción elegida, en céntimos.
+    const expres = await page.evaluate(() => (window as unknown as { __TENTARE_ELEMENTS_EXPRES: { amount: number; currency: string; mode: string }[] }).__TENTARE_ELEMENTS_EXPRES);
+    expect(expres.at(-1)).toMatchObject({ mode: 'payment', amount: 1500, currency: 'eur' });
+    expect(c.checkout, 'ni un cobro antes del «sí» de Apple Pay').toHaveLength(0);
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_PAGAR: () => boolean }).__TENTARE_EXPRESS_PAGAR())).toBe(true);
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout).toHaveLength(1);
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-suelta', sesionId: SESION_ID });
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_CONFIRM_SECRETOS: string[] }).__TENTARE_CONFIRM_SECRETOS)).toEqual([`${PI}_secret_x`]);
+    await adelantar(page, 2);
+    await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
+    expect(c.reservas, 'la reserva la hace el servidor tras cobrar').toBe(0);
+  });
+
+  test('Apple Pay: si el servidor cobraría otro total, no se confirma nada y se sigue con la tarjeta y su total', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    await montar(page, {
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 15, descuento: 0, matricula: 20, total: 35 } }),
+    });
+    await abrirPago(page);
+    await expect(page.getByTestId('pago-expres')).toBeVisible({ timeout: 30_000 });
+    await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_PAGAR: () => boolean }).__TENTARE_EXPRESS_PAGAR());
+    await expect(page.getByTestId('total-cambiado')).toContainText('El total final es 35 €', { timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Pagar 35 € y reservar' })).toBeVisible({ timeout: 30_000 });
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_EXPRESS_FALLOS?: number }).__TENTARE_EXPRESS_FALLOS ?? 0)).toBe(1);
+    expect(await confirmLlamadas(page), 'no se confirma un cargo distinto del que vio').toBe(0);
+  });
+
+  test('la matrícula prevista se suma al total antes de pagar (y al importe de Apple Pay)', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
+    await montar(page, {
+      opciones: () => ({ body: { ...OK_OPCIONES, opciones: [{ ...OPCIONES[0], matricula: 20 }, OPCIONES[1]] } }),
+    });
+    await abrirPago(page);
+    await expect(page.locator('.reserva__desglose')).toContainText('Matrícula', { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Continuar · 35 €' })).toBeVisible();
+    await expect(page.getByTestId('pago-expres')).toBeVisible();
+    const expres = await page.evaluate(() => (window as unknown as { __TENTARE_ELEMENTS_EXPRES: { amount: number }[] }).__TENTARE_ELEMENTS_EXPRES);
+    expect(expres.at(-1)?.amount).toBe(3500);
   });
 
   test('sin código aplicado no se manda ninguno, aunque se haya escrito uno que no valía', async ({ page }) => {

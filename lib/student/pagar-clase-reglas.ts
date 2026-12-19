@@ -18,6 +18,11 @@ import { IMPORTE_MINIMO_EUR, type OpcionDeClase } from '../reservar/opciones-de-
 
 export type LecturaOpcionesClase =
   | { tipo: 'opciones'; opciones: OpcionDeClase[] }
+  /**
+   * La clase está llena y tiene lista de espera: no se vende la clase, pero sí un bono que la cubre, y con él se apunta
+   * a la cola (compra de tienda + «apuntarme», los dos por el servidor).
+   */
+  | { tipo: 'espera'; opciones: OpcionDeClase[]; posicionEspera: number | null }
   /** El servidor dice que no se puede pagar esta clase aquí (llena, ya cubierta, impago…), con su texto. */
   | { tipo: 'rechazo'; codigo: string; mensaje: string; posicionEspera: number | null }
   /** Ya la ha pagado y se está confirmando: nada de volver a pagar, se sondea ese pago. */
@@ -40,6 +45,7 @@ export function leerOpcionesClase(status: number, cuerpo: unknown): LecturaOpcio
   const c = (cuerpo && typeof cuerpo === 'object' ? cuerpo : {}) as {
     codigo?: unknown; error?: unknown; pagosOnline?: unknown; bloqueo?: unknown; pagoEnCurso?: { pi?: unknown };
     rechazo?: { codigo?: unknown; error?: unknown; posicionEspera?: unknown }; precioEspecial?: unknown; opciones?: unknown;
+    espera?: { posicionEspera?: unknown; opciones?: unknown };
   };
   const s = deSesion(status, c);
   if (s) return s;
@@ -49,6 +55,13 @@ export function leerOpcionesClase(status: number, cuerpo: unknown): LecturaOpcio
   }
   if (c.bloqueo === 'faltan-preguntas') return { tipo: 'faltan-preguntas' };
   if (c.pagoEnCurso && typeof c.pagoEnCurso.pi === 'string' && c.pagoEnCurso.pi) return { tipo: 'pago-en-curso', pi: c.pagoEnCurso.pi };
+  // Llena con lista de espera y bonos que la cubren: comprar uno y apuntarse. Solo bonos, y solo si se cobra online.
+  if (c.espera && c.pagosOnline === true) {
+    const bonos = validasDe(c.espera.opciones, true).filter((o) => o.tipo === 'bono').slice(0, 3);
+    if (bonos.length > 0) {
+      return { tipo: 'espera', opciones: bonos, posicionEspera: typeof c.espera.posicionEspera === 'number' ? c.espera.posicionEspera : null };
+    }
+  }
   if (c.rechazo && typeof c.rechazo.codigo === 'string') {
     return {
       tipo: 'rechazo', codigo: c.rechazo.codigo,
@@ -57,17 +70,27 @@ export function leerOpcionesClase(status: number, cuerpo: unknown): LecturaOpcio
     };
   }
   if (c.precioEspecial === true) return { tipo: 'sin-pago-online', precioEspecial: true };
-  const validas = (Array.isArray(c.opciones) ? c.opciones : [])
-    .filter((o): o is OpcionDeClase => !!o && typeof o === 'object' && typeof (o as OpcionDeClase).planId === 'string'
-      && typeof (o as OpcionDeClase).importe === 'number')
-    // La prueba gratis no pasa por Stripe (P07): vale aunque el estudio no cobre online.
-    .filter((o) => (o.tipo === 'prueba' && o.gratis === true) || c.pagosOnline === true)
-    // Por debajo del mínimo de Stripe no se ofrece (el servidor lo rechazaría); la gratis no se paga.
-    .filter((o) => (o.tipo === 'prueba' && o.gratis === true) || (!o.noPagable && o.importe >= IMPORTE_MINIMO_EUR));
+  const validas = validasDe(c.opciones, c.pagosOnline === true);
   // La prueba (si la hay) primera, y después como mucho tres formas de venir.
   const opciones = [...validas.filter((o) => o.tipo === 'prueba').slice(0, 1), ...validas.filter((o) => o.tipo !== 'prueba').slice(0, 3)];
   if (opciones.length === 0) return { tipo: 'sin-pago-online', precioEspecial: false };
   return { tipo: 'opciones', opciones };
+}
+
+function validasDe(lista: unknown, pagosOnline: boolean): OpcionDeClase[] {
+  return (Array.isArray(lista) ? lista : [])
+    .filter((o): o is OpcionDeClase => !!o && typeof o === 'object' && typeof (o as OpcionDeClase).planId === 'string'
+      && typeof (o as OpcionDeClase).importe === 'number')
+    // La prueba gratis no pasa por Stripe (P07): vale aunque el estudio no cobre online.
+    .filter((o) => (o.tipo === 'prueba' && o.gratis === true) || pagosOnline)
+    // Por debajo del mínimo de Stripe no se ofrece (el servidor lo rechazaría); la gratis no se paga.
+    .filter((o) => (o.tipo === 'prueba' && o.gratis === true) || (!o.noPagable && o.importe >= IMPORTE_MINIMO_EUR))
+    // La matrícula prevista solo si es un número de verdad: con otra cosa, no se suma nada (el cobro dice la suya).
+    .map((o) => {
+      if (o.matricula === undefined || (typeof o.matricula === 'number' && Number.isFinite(o.matricula) && o.matricula > 0)) return o;
+      const { matricula: _fuera, ...sin } = o;
+      return sin;
+    });
 }
 
 // ── 2. El cobro ─────────────────────────────────────────────────────────────
