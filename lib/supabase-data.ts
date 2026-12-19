@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
@@ -353,7 +354,9 @@ function esErrorDeRedCliente(error: unknown): boolean {
 }
 
 export function reportDbError(tag: string, error: unknown, opts?: { escrituraVisible?: boolean; recargaTrasSesion?: boolean }) {
-  console.error(tag, error);
+  // La consola alimenta las migas de Sentry y `details` de un error de Postgres
+  // puede traer la fila entera (fichas de salud incluidas): se registra sin valores.
+  console.error(tag, errorSinValoresDeFila(error));
   // A-3: sesión caducada. Antes esto seguía el camino normal (Sentry + toast
   // genérico) y la UI se quedaba con un `[]` — la propietaria con la pestaña
   // dormida veía su estudio VACÍO sin explicación. Ahora se avisa al
@@ -401,7 +404,9 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
   if (!esErrorDeRedCliente(error) && !esConflictoDeNegocioEsperado(error)) {
     try {
       capturarExcepcion(
-        error instanceof Error ? error : new Error(`${tag}: ${typeof error === 'string' ? error : JSON.stringify(error)}`),
+        // Copia sin los valores de la fila (el `details` de Postgres los trae). El error
+        // original sigue yendo al listener y al toast, que no salen del navegador.
+        errorParaReporte(error),
         { tags: { area: 'db', studioId: STUDIO_ID || 'desconocido' }, extra: { op: tag } },
       );
     } catch {
@@ -4478,7 +4483,7 @@ export async function dbRegistrarLecturaFichaSalud(p: {
     leido_por_nombre: p.leidoPorNombre,
     leido_por_rol: p.leidoPorRol,
   });
-  if (error) console.error('[dbRegistrarLecturaFichaSalud]', error);
+  if (error) console.error('[dbRegistrarLecturaFichaSalud]', errorSinValoresDeFila(error));
 }
 
 export async function dbUpdateCondicion(id: string, changes: Partial<CondicionSalud>): Promise<ResultadoEscritura> {

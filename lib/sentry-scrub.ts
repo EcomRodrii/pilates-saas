@@ -9,10 +9,11 @@
 // Regla: a Sentry van ids opacos y códigos de error, nunca datos de una persona.
 // Este módulo lo garantiza aunque alguien se equivoque en un `captureException`.
 //
-// Puro y sin imports de runtime (solo tipos), para poder probarlo con node --test
+// Puro y sin imports de runtime (solo tipos y el módulo puro de valores de fila), para poder probarlo con node --test
 // y usarlo en el edge runtime.
 
 import type { Breadcrumb } from '@sentry/nextjs';
+import { quitarValoresDeFila } from './errores-valores-fila.ts';
 
 const FILTRADO = '[Filtrado]';
 
@@ -32,6 +33,16 @@ const CLAVES_SENSIBLES = new Set([
   'firma', 'password', 'contrasena', 'secret', 'secreto',
   'token', 'accesstoken', 'refreshtoken', 'idtoken', 'authorization', 'cookie', 'cookies', 'authcode',
   'metadata', 'notas', 'nota', 'mensaje', 'cuerpo', 'texto',
+  // Datos de salud (categoría especial, art. 9 RGPD): fichas clínicas, condiciones
+  // y respuestas de seguimiento. Por nombre de clave; un texto libre de salud dentro
+  // de un mensaje de error NO se reconoce (no hay regex fiable) — por eso el código
+  // no debe interpolar datos de salud en mensajes de error ni `captureException`.
+  'salud', 'datossalud', 'condicion', 'condiciones', 'condicionessalud', 'condicionsalud',
+  'fichaclinica', 'fichaclinicasocio', 'fichaclinicaclase', 'notaclinica', 'notasclinicas',
+  'observaciones', 'observacionesclinicas', 'historialclinico', 'anamnesis',
+  'lesion', 'lesiones', 'patologia', 'patologias', 'diagnostico', 'medicacion', 'medicamentos',
+  'alergia', 'alergias', 'embarazo', 'restricciones', 'molestias', 'dolor',
+  'cuestionariosalud', 'respuestassalud', 'notasprogreso', 'notaprogreso',
 ]);
 
 const RE_EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
@@ -60,7 +71,9 @@ export function esClaveSensible(clave: string): boolean {
 
 /** Enmascara en un texto libre cualquier dato personal o secreto reconocible. */
 export function limpiarTexto(texto: string): string {
-  return texto
+  // Primero los valores de fila de Postgres (`Failing row contains (…)`, `Key (…)=(…)`, valor que no supo
+  // interpretar): pueden llevar texto clínico que ninguna regex de PII reconoce.
+  return quitarValoresDeFila(texto)
     .replace(RE_JWT, '[jwt]')
     .replace(RE_BEARER, 'Bearer [token]')
     .replace(RE_CLAVE_TENTARE, '[clave]')
