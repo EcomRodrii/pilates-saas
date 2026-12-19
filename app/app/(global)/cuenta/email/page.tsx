@@ -4,10 +4,9 @@
 // Lo comprueba el servidor (app/api/app/cuenta/email). Sin enlaces: en la app nativa se abrirían en Safari.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Check } from 'lucide-react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { Marco } from '@/components/app-global/Marco';
+import { Aro } from '@/components/app-global/Aro';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { emailNormalizado } from '@/lib/cuenta/cambio-acceso-reglas';
@@ -18,14 +17,16 @@ const VACIO = () => Array<string>(LONGITUD_OTP).fill('');
 export default function CambiarEmail() {
   const r = useRouter();
   const [actual, setActual] = useState<string | null>(null);
-  const [paso, setPaso] = useState<'email' | 'codigos' | 'hecho'>('email');
+  const [paso, setPaso] = useState<'email' | 'codigos'>('email');
   const [nuevo, setNuevo] = useState('');
   const [enviadoA, setEnviadoA] = useState<string[]>([]);
   const [codigo, setCodigo] = useState<string[]>(VACIO);
   const [codigoNuevo, setCodigoNuevo] = useState<string[]>(VACIO);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [final, setFinal] = useState('');
+  // Guardando: el aro del alta a pantalla completa; al acabar se cierra en verde con el tic y vuelve sola.
+  const [guardando, setGuardando] = useState(false);
+  const [final, setFinal] = useState<string | null>(null);
   const { espera, reiniciar } = useEspera();
 
   useEffect(() => {
@@ -47,12 +48,14 @@ export default function CambiarEmail() {
   };
 
   const confirmar = async () => {
-    setOcupado(true); setError(null);
+    setOcupado(true); setGuardando(true); setError(null);
     const res = await cambiarEmail(codigo.join(''), codigoNuevo.join(''));
-    if (!res.ok) { setOcupado(false); setError(res.error); return; }
+    if (!res.ok) { setOcupado(false); setGuardando(false); setError(res.error); return; }
     // La sesión aún lleva el email de antes: se renueva para que toda la app vea el nuevo.
     await supabasePortal.auth.refreshSession().catch(() => undefined);
-    setOcupado(false); setFinal(res.email); setPaso('hecho');
+    setFinal(res.email);
+    await new Promise((ok) => setTimeout(ok, 1500));
+    r.replace('/app/cuenta/datos');
   };
 
   const completos = codigo.join('').length === LONGITUD_OTP && codigoNuevo.join('').length === LONGITUD_OTP;
@@ -102,12 +105,11 @@ export default function CambiarEmail() {
         </form>
       )}
 
-      {paso === 'hecho' && (
-        <div className="gl-acceso gl-acceso--hecho" role="status">
-          <span className="gl-acceso__ok" aria-hidden><Check size={26} strokeWidth={2.4} /></span>
-          <h2>Email cambiado</h2>
-          <p className="gl-acceso__texto">Desde ahora entras con <b>{final}</b>.</p>
-          <Link href="/app/cuenta/datos" className="gl-boton">Hecho</Link>
+      {guardando && (
+        <div className="gl-conectando" role="status">
+          <Aro hecho={final !== null} />
+          <h2>{final !== null ? 'Email cambiado' : 'Un momento…'}</h2>
+          <p>{final !== null ? `Desde ahora entras con ${final}` : 'Cambiando tu email'}</p>
         </div>
       )}
     </Marco>

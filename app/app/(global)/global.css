@@ -252,7 +252,8 @@
 .gl .gl-ubicacion { position: fixed; inset: 0; z-index: 20; margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px 18px calc(150px + env(safe-area-inset-bottom)); background: #fff; border-radius: 0; box-shadow: none; }
 .gl .gl-ubicacion .gl-boton { position: absolute; left: 18px; right: 18px; width: auto; height: 52px; bottom: calc(76px + env(safe-area-inset-bottom)); }
 .gl .gl-ubicacion .gl-boton.gl-claro { bottom: calc(16px + env(safe-area-inset-bottom)); }
-.gl .gl-conectando { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: calc(110px + env(safe-area-inset-top)); background: #fff; text-align: center; animation: gl-velo .25s ease both; }
+/* Por encima de la barra de abajo (z 40): mientras trabaja, nada más se toca. */
+.gl .gl-conectando { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: calc(110px + env(safe-area-inset-top)); background: #fff; text-align: center; animation: gl-velo .25s ease both; }
 .gl .gl-conectando h2 { margin: 6px 0 0; font-size: 20px; font-weight: 500; }
 .gl .gl-conectando p { margin: 0; font-size: 15px; color: #3f3e4a; }
 .gl .gl-aro circle, .gl .gl-aro path { transition: stroke .35s ease, stroke-dasharray .35s ease; }
@@ -443,10 +444,5 @@
 .gl .gl-clave__caja { position: relative; display: block; }
 .gl .gl-clave__caja input { padding-right: 48px !important; }
 .gl .gl-clave__caja button { position: absolute; top: 6px; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; background: none; color: var(--g-gris); }
-.gl .gl-acceso--hecho { align-items: center; padding-top: 40px; text-align: center; }
-.gl .gl-acceso--hecho h2 { margin: 6px 0 0; font-size: 22px; font-weight: 600; }
-.gl .gl-acceso--hecho .gl-boton { align-self: stretch; margin-top: 18px; }
-.gl .gl-acceso__ok { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border-radius: 50%; background: color-mix(in srgb, var(--g-marca) 12%, var(--card)); color: var(--g-marca); animation: gl-acceso-ok .42s cubic-bezier(.34, 1.56, .64, 1); }
 @keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(6px); } }
-@keyframes gl-acceso-ok { from { opacity: 0; transform: scale(.6); } }
-@media (prefers-reduced-motion: reduce) { .gl .gl-acceso, .gl .gl-acceso__ok { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-acceso { animation: none; } }

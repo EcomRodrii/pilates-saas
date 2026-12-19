@@ -417,10 +417,13 @@ test('Contraseña: código al email de la cuenta y la nueva; lo comprueba el ser
   await page.getByTestId('codigo-contrasena').fill('123456');
   await captura(page, 'cambiar-contrasena');
   await page.getByRole('button', { name: 'Cambiar contraseña' }).click();
-  await expect(page.getByRole('heading', { name: 'Contraseña cambiada' })).toBeVisible();
+  // El aro del alta: se cierra en verde con el tic y vuelve sola a Información personal.
+  await expect(page.getByRole('status').filter({ hasText: 'Contraseña cambiada' })).toBeVisible();
+  await expect(page.locator('.gl-aro[data-hecho]')).toBeVisible();
   expect(cambios.at(-1)).toEqual({ codigo: '123456', contrasena: 'Contrasena1' });
-  await page.waitForTimeout(600); // que termine la entrada antes de la foto
+  await page.waitForTimeout(900); // que el tic termine de dibujarse antes de la foto
   await captura(page, 'contrasena-cambiada');
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/);
 });
 
 test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor', async ({ page }) => {
@@ -463,8 +466,9 @@ test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor'
   await page.getByTestId('codigo-email-nuevo').fill('222222');
   await captura(page, 'cambiar-email-codigos');
   await page.getByRole('button', { name: 'Cambiar email' }).click();
-  await expect(page.getByRole('heading', { name: 'Email cambiado' })).toBeVisible();
-  await expect(page.getByText('nueva@example.com')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Desde ahora entras con nueva@example.com' })).toBeVisible();
+  await expect(page.locator('.gl-aro[data-hecho]')).toBeVisible();
+  await expect(page).toHaveURL(/\/app\/cuenta\/datos$/);
   expect(cambios.at(-1)).toEqual({ codigo: '111111', codigoNuevo: '222222' });
 });
 

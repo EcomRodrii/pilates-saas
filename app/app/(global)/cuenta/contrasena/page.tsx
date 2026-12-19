@@ -4,11 +4,10 @@
 // (app/api/app/cuenta/contrasena), no esta pantalla. Vale también para quien nunca tuvo contraseña.
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Check } from 'lucide-react';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { Marco } from '@/components/app-global/Marco';
 import { CampoClave } from '@/components/app-global/CampoClave';
+import { Aro } from '@/components/app-global/Aro';
 import { OtpInput } from '@/components/auth/otp-input';
 import { LONGITUD_OTP } from '@/lib/otp-utils';
 import { MINIMO_PASSWORD, motivoClaveDeAlta } from '@/lib/student/password-regla';
@@ -19,11 +18,14 @@ const VACIO = () => Array<string>(LONGITUD_OTP).fill('');
 export default function CambiarContrasena() {
   const r = useRouter();
   const [email, setEmail] = useState<string | null>(null);
-  const [paso, setPaso] = useState<'inicio' | 'codigo' | 'hecho'>('inicio');
+  const [paso, setPaso] = useState<'inicio' | 'codigo'>('inicio');
   const [enviadoA, setEnviadoA] = useState('');
   const [digitos, setDigitos] = useState<string[]>(VACIO);
   const [clave, setClave] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  // Guardando: el aro del alta a pantalla completa; al acabar se cierra en verde con el tic y vuelve sola.
+  const [guardando, setGuardando] = useState(false);
+  const [hecho, setHecho] = useState(false);
   const [error, setError] = useState<{ texto: string; campo?: string } | null>(null);
   const { espera, reiniciar } = useEspera();
 
@@ -45,11 +47,12 @@ export default function CambiarContrasena() {
   const guardar = async () => {
     const falta = motivoClaveDeAlta(clave);
     if (falta) { setError({ texto: falta, campo: 'contrasena' }); return; }
-    setOcupado(true); setError(null);
+    setOcupado(true); setGuardando(true); setError(null);
     const res = await cambiarContrasena(digitos.join(''), clave);
-    setOcupado(false);
-    if (!res.ok) { setError({ texto: res.error, campo: res.campo }); return; }
-    setClave(''); setPaso('hecho');
+    if (!res.ok) { setOcupado(false); setGuardando(false); setError({ texto: res.error, campo: res.campo }); return; }
+    setClave(''); setHecho(true);
+    await new Promise((ok) => setTimeout(ok, 1500));
+    r.replace('/app/cuenta/datos');
   };
 
   const completo = digitos.join('').length === LONGITUD_OTP;
@@ -84,12 +87,11 @@ export default function CambiarContrasena() {
         </form>
       )}
 
-      {paso === 'hecho' && (
-        <div className="gl-acceso gl-acceso--hecho" role="status">
-          <span className="gl-acceso__ok" aria-hidden><Check size={26} strokeWidth={2.4} /></span>
-          <h2>Contraseña cambiada</h2>
-          <p className="gl-acceso__texto">Ya puedes entrar con ella. Hemos cerrado la sesión en tus otros dispositivos.</p>
-          <Link href="/app/cuenta/datos" className="gl-boton">Hecho</Link>
+      {guardando && (
+        <div className="gl-conectando" role="status">
+          <Aro hecho={hecho} />
+          <h2>{hecho ? 'Contraseña cambiada' : 'Un momento…'}</h2>
+          <p>{hecho ? 'Hemos cerrado la sesión en tus otros dispositivos' : 'Guardando tu contraseña nueva'}</p>
         </div>
       )}
     </Marco>
