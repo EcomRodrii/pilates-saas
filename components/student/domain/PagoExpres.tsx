@@ -3,6 +3,7 @@
 import { useMemo, useState, useRef } from 'react';
 import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import { codigoDeError, resumenMetodos, SIN_STRIPE_JS } from '@/lib/student/diagnostico-wallet';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 
 // Apple Pay / Google Pay con UN toque desde la pantalla «Reserva», como la referencia.
@@ -25,7 +26,8 @@ export type CobroCreado =
 
 const centimos = (euros: number) => Math.round(euros * 100);
 
-export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra }: {
+export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra, onAviso }: {
+  onAviso?: (cual: 'carga' | 'listo' | 'cambio' | 'error', texto: string) => void;
   publishableKey: string;
   /** «Pago» de un bono o una cuota: el botón dice «comprar» y no «reservar». */
   compra?: boolean;
@@ -45,7 +47,12 @@ export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabili
   onDisponible: (cartera: 'Apple Pay' | 'Google Pay' | null) => void;
 }) {
   const stripe = useMemo(
-    () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => null),
+    () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => {
+      onAviso?.('error', SIN_STRIPE_JS);
+      return null;
+    }),
+    // `onAviso` queda fuera a propósito: cambiarlo no debe volver a cargar Stripe.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [publishableKey, stripeAccountId],
   );
   const cts = centimos(importe);
@@ -57,13 +64,14 @@ export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabili
     >
       <BotonExpres
         importe={cts} deshabilitado={deshabilitado} crearCobro={crearCobro} onPagando={onPagando}
-        onPagado={onPagado} onTotalDistinto={onTotalDistinto} onFallo={onFallo} onDisponible={onDisponible} compra={compra}
+        onPagado={onPagado} onTotalDistinto={onTotalDistinto} onFallo={onFallo} onDisponible={onDisponible} compra={compra} onAviso={onAviso}
       />
     </Elements>
   );
 }
 
-function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra }: {
+function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra, onAviso }: {
+  onAviso?: (cual: 'carga' | 'listo' | 'cambio' | 'error', texto: string) => void;
   compra?: boolean;
   importe: number; deshabilitado?: boolean;
   crearCobro: () => Promise<CobroCreado>;
@@ -130,13 +138,17 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
         // haya hablado, y nunca quita nada.
         onReady={(e) => {
           const m = e.availablePaymentMethods;
+          onAviso?.('carga', 'montado');
+          onAviso?.('listo', resumenMetodos(m));
           if (!hayAvisoNuevo.current && m && Object.values(m).some(Boolean)) ofrecer(!!m.applePay, !!m.googlePay, true);
         }}
         onAvailablePaymentMethodsChange={(e) => {
           hayAvisoNuevo.current = true;
           const m = e.paymentMethods;
+          onAviso?.('cambio', resumenMetodos(m));
           ofrecer(!!m?.applePay?.available, !!m?.googlePay?.available);
         }}
+        onLoadError={(e) => onAviso?.('error', codigoDeError(e.error.type))}
         onClick={(e) => { if (deshabilitado) return; e.resolve(); }}
         onConfirm={(e) => void confirmar(e)}
       />
