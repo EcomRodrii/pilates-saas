@@ -95,9 +95,9 @@ test('diseño nuevo · la pestaña Bonos es la tienda, y Mi plan está tras la �
   await expect(bonos).toHaveAttribute('href', `/portal/${SLUG}/comprar`, { timeout: 90_000 });
   await expect(bonos).toHaveAttribute('aria-current', 'page');
   await page.getByRole('button', { name: /^Más opciones/ }).click();
-  await page.getByRole('dialog').getByRole('link', { name: 'Mi plan' }).click();
+  await page.getByRole('dialog').getByRole('link', { name: 'Mis membresías' }).click();
   await expect(page).toHaveURL(new RegExp(`/portal/${SLUG}/bonos$`), { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 60_000 });
   // Mi plan lleva las cuatro pestañas de la cuenta, como la referencia; ya no las del estudio.
   await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Cuenta' })).toHaveAttribute('aria-current', 'page');
   await page.clock.runFor(1500);

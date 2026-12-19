@@ -14,6 +14,7 @@ import { pruebaCubreTipo, pruebaParaSocia } from '@/lib/billing/clase-prueba';
 import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { errorInterno } from '@/lib/errores-servidor';
+import { primeraVezConPlan } from '@/lib/billing/matricula-online';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Las opciones para venir a UNA clase, dichas por el SERVIDOR (P06 · Fase A,
@@ -104,12 +105,29 @@ export async function POST(req: NextRequest) {
     const opcionPrueba = prueba && pruebaCubreTipo(prueba, tipoClaseId) && (prueba.gratis || pagosOnline)
       ? [opcionDePrueba(prueba)] : [];
 
+    // Llena, pero con lista de espera: se le ofrecen los BONOS que cubren la clase. Los compra como en la tienda (sin la
+    // clase: no se retiene plaza que no hay) y con él se apunta a la cola. Ni la suelta ni la prueba: sería cobrar una
+    // clase que quizá no llega a hacer.
+    const paraLaEspera = !plaza.ok && plaza.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial
+      ? opciones.filter((o) => o.tipo === 'bono' && !o.noPagable) : [];
+    const vendibles = plaza.ok ? (pagosOnline ? opciones : []) : paraLaEspera;
+
+    // La matrícula PREVISTA de cada plan, si es su primera vez con uno (la misma regla que el cobro, que la decide al
+    // crearlo). Solo lectura: no reserva ninguna plaza de la promoción.
+    const conMatricula = vendibles.some((o) => Number(planes.find((p) => p.id === o.planId)?.matricula ?? 0) > 0)
+      && await primeraVezConPlan(admin, studioId, socioId, null);
+    const conSuMatricula = (o: typeof opciones[number]) => {
+      const m = conMatricula ? Number(planes.find((p) => p.id === o.planId)?.matricula ?? 0) : 0;
+      return m > 0 ? { ...o, matricula: Math.round(m * 100) / 100 } : o;
+    };
+
     return json({
       pagosOnline,
       ...(plaza.ok ? { plaza: { ok: true } } : { rechazo: { codigo: plaza.codigo, error: plaza.error, ...(plaza.posicionEspera != null ? { posicionEspera: plaza.posicionEspera } : {}) } }),
+      ...(paraLaEspera.length ? { espera: { posicionEspera: plaza.ok ? null : (plaza.posicionEspera ?? null), opciones: paraLaEspera.map(conSuMatricula) } } : {}),
       precioEspecial,
-      // Sin plaza para ella, no se le ofrece pagar nada.
-      opciones: plaza.ok ? [...opcionPrueba, ...(pagosOnline ? opciones : [])] : [],
+      // Sin plaza para ella, no se le ofrece pagar nada por la clase.
+      opciones: plaza.ok ? [...opcionPrueba, ...vendibles.map(conSuMatricula)] : [],
     });
   } catch (err) {
     return errorInterno('public/opciones-clase:POST', err, 'No hemos podido comprobar la clase. Inténtalo en un momento.');

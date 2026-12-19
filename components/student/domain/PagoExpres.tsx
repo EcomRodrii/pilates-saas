@@ -1,0 +1,128 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
+import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
+
+// Apple Pay / Google Pay con UN toque desde la pantalla «Reserva», como la referencia.
+//
+// El orden de siempre no cambia: el cobro lo crea el SERVIDOR al tocar el botón (`crearCobro` → checkout-embebido,
+// que vuelve a comprobar la plaza y decide el importe). Lo único nuevo es que los datos del pago se recogen ANTES
+// (Elements sin intento, «deferred»). Por eso:
+//   · El importe que enseña la hoja de Apple Pay es el que la pantalla ya enseña (opción − código + matrícula
+//     prevista). Si el servidor crea el cobro con OTRO total, NO se confirma nada: se cancela la hoja de Apple Pay
+//     y la pantalla sigue con el cobro ya creado y su total de verdad (`onTotalDistinto`), con la tarjeta.
+//   · Sin el botón disponible (sin Apple/Google Pay en el dispositivo, o Stripe no carga), no se pinta nada: el pago
+//     con tarjeta sigue debajo.
+// Solo para planes SIN uso futuro de la tarjeta (suelta y bonos): el `setup_future_usage` del intento tiene que ser
+// el mismo que el de Elements, y aquí los dos van sin él.
+
+export type CobroCreado =
+  | { ok: true; clientSecret: string; total: number; matricula: number; descuento: number }
+  /** `luego`: lo que cambia de pantalla, DESPUÉS de cerrar la hoja de Apple Pay. */
+  | { ok: false; mensaje: string; luego?: () => void };
+
+const centimos = (euros: number) => Math.round(euros * 100);
+
+export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible }: {
+  publishableKey: string;
+  stripeAccountId: string;
+  /** El total que la pantalla enseña, en euros. */
+  importe: number;
+  deshabilitado?: boolean;
+  /** Crea el cobro en el servidor (comprueba la plaza otra vez). Solo se llama tras el «sí» de Apple/Google Pay. */
+  crearCobro: () => Promise<CobroCreado>;
+  /** Desde que se crea el cobro hasta que Stripe responde: la pantalla no se puede cerrar. */
+  onPagando: (activo: boolean) => void;
+  onPagado: (pi: string) => void;
+  /** El servidor cobraría otro total (la matrícula le sale gratis, el código caducó…): no se ha confirmado nada. */
+  onTotalDistinto: (cobro: { total: number; matricula: number; descuento: number }) => void;
+  onFallo: (mensaje: string) => void;
+  /** La cartera que ofrece este dispositivo, si hay alguna: la pantalla enseña entonces su pestaña. */
+  onDisponible: (cartera: 'Apple Pay' | 'Google Pay' | null) => void;
+}) {
+  const stripe = useMemo(
+    () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => null),
+    [publishableKey, stripeAccountId],
+  );
+  const cts = centimos(importe);
+  if (cts < 50) return null;
+  return (
+    <Elements
+      stripe={stripe}
+      options={{ mode: 'payment', amount: cts, currency: 'eur', locale: 'es' }}
+    >
+      <BotonExpres
+        importe={cts} deshabilitado={deshabilitado} crearCobro={crearCobro} onPagando={onPagando}
+        onPagado={onPagado} onTotalDistinto={onTotalDistinto} onFallo={onFallo} onDisponible={onDisponible}
+      />
+    </Elements>
+  );
+}
+
+function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible }: {
+  importe: number; deshabilitado?: boolean;
+  crearCobro: () => Promise<CobroCreado>;
+  onPagando: (activo: boolean) => void;
+  onPagado: (pi: string) => void;
+  onTotalDistinto: (cobro: { total: number; matricula: number; descuento: number }) => void;
+  onFallo: (mensaje: string) => void;
+  onDisponible: (cartera: 'Apple Pay' | 'Google Pay' | null) => void;
+}) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const [visible, setVisible] = useState(false);
+
+  const confirmar = async (ev: StripeExpressCheckoutElementConfirmEvent) => {
+    if (!stripe || !elements) { ev.paymentFailed({ reason: 'fail' }); return; }
+    onPagando(true);
+    try {
+      const { error: alRecoger } = await elements.submit();
+      if (alRecoger) { ev.paymentFailed({ reason: 'fail' }); onFallo(alRecoger.message ?? 'No se ha podido usar este método de pago. No te hemos cobrado nada.'); return; }
+      const cobro = await crearCobro();
+      if (!cobro.ok) { ev.paymentFailed({ reason: 'fail' }); onFallo(cobro.mensaje); cobro.luego?.(); return; }
+      if (centimos(cobro.total) !== importe) {
+        // Nunca un cargo distinto del que vio en la hoja de Apple Pay.
+        ev.paymentFailed({ reason: 'fail' });
+        onTotalDistinto(cobro);
+        return;
+      }
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements, clientSecret: cobro.clientSecret,
+        confirmParams: { return_url: window.location.href },
+        redirect: 'if_required',
+      });
+      if (error) { onFallo(error.message ?? 'El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      // Solo «cobrado» o «en proceso» es un pago: con cualquier otra cosa no se le dice que ha pagado.
+      if (paymentIntent?.status !== 'succeeded' && paymentIntent?.status !== 'processing') { onFallo('El pago no se ha completado. No te hemos cobrado nada.'); return; }
+      const pi = piDeClientSecret(cobro.clientSecret);
+      if (pi) onPagado(pi);
+      else onFallo('Tu pago está hecho y la plaza se está confirmando: no vuelvas a pagar.');
+    } catch {
+      onFallo('El pago no se ha completado. Si ves el cargo, escribe al estudio: no vuelvas a pagar.');
+    } finally {
+      onPagando(false);
+    }
+  };
+
+  return (
+    <div className="pago-expres" data-testid="pago-expres" hidden={!visible} aria-disabled={deshabilitado || undefined}>
+      <ExpressCheckoutElement
+        options={{
+          buttonType: { applePay: 'book', googlePay: 'book' },
+          buttonHeight: 50,
+          paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+          layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
+        }}
+        onReady={(e) => {
+          const m = e.availablePaymentMethods;
+          setVisible(!!m && Object.values(m).some(Boolean));
+          onDisponible(m?.applePay ? 'Apple Pay' : m?.googlePay ? 'Google Pay' : null);
+        }}
+        onClick={(e) => { if (deshabilitado) return; e.resolve(); }}
+        onConfirm={(e) => void confirmar(e)}
+      />
+    </div>
+  );
+}

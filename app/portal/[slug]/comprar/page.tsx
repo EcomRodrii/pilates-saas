@@ -340,7 +340,8 @@ function Comprar() {
           nombre: claseDestino.nombre,
           onReservar: () => {
             invalidarCatalogo(estudio.slug);
-            router.push(`${href(`/reservar/${encodeURIComponent(claseDestino.id)}`)}?reservar=1`);
+            // `auto`: la ficha la reserva sola con el bono recién comprado (la reserva de siempre; decide el servidor).
+            router.push(`${href(`/reservar/${encodeURIComponent(claseDestino.id)}`)}?reservar=auto`);
           },
         } : undefined}
       />

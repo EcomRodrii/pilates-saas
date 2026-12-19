@@ -91,7 +91,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={18} grosor={1.5} /><span>{p.label}</span><Icono nombre="chevron-derecha" tamano={18} /></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={18} /><span>Tu cuenta</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
-        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mi plan</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
+        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mis membresías</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={18} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}<Icono nombre="chevron-derecha" tamano={18} /></Link>
         </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}
