@@ -21,15 +21,18 @@ import { useStudio } from '@/lib/studio-context';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Plus, Trash2, Pencil, CalendarClock, Pause } from 'lucide-react';
 import { IconoAviso } from '@/lib/iconos';
-import { plazasFijasSinSesion } from '@/lib/plazas-fijas-slot';
+import { plazasFijasSinSesion, sesionEncajaEnPlaza } from '@/lib/plazas-fijas-slot';
+import { coberturaPlazaFija, fraseCobertura } from '@/lib/plazas-fijas-cobertura';
 import { estadoPausa } from '@/lib/plazas-fijas-pausa';
 import { fechaLimiteDecidirVuelta } from '@/lib/plazas-fijas-solicitudes';
 import { cuotaParaPlazaFija } from '@/lib/plazas-fijas-reglas';
+import { avisoRetirada } from '@/lib/plazas-fijas-retirada';
 import { hoyEnEstudio } from '@/lib/utils';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
 import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { DialogoPausaPlazaFija } from '@/components/plazas-fijas/dialogo-pausa-plaza-fija';
 import { CalendarioPlazaFija } from '@/components/plazas-fijas/calendario-plaza-fija';
+import { FechasDeLaPlaza } from '@/components/plazas-fijas/fechas-de-la-plaza';
 import type { PlazaFija } from '@/lib/types';
 
 // Lunes primero (UX); los valores son los de extract(dow) de Postgres (0=domingo).
@@ -48,7 +51,7 @@ function fechaCorta(iso: string | null | undefined): string {
 const AVISO_SIN_CLASE = 'No hay ninguna clase programada ese día a esa hora en esa sala en las próximas semanas. Si la clase se movió, cámbiala a la clase nueva.';
 
 // Lo que ha pasado de verdad al quitar la plaza, con las cifras del servidor.
-function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: number): string {
+function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: number, retirada: { sinAtribuir?: number; sinComprobar?: boolean } = {}): string {
   const partes = ['Clase fija quitada'];
   if (canceladas > 0) partes.push(canceladas === 1 ? '1 clase cancelada' : `${canceladas} clases canceladas`);
   if (mantenidas > 0) {
@@ -61,6 +64,8 @@ function textoPlazaQuitada(canceladas: number, mantenidas: number, fallidas: num
       ? '1 no se pudo cancelar: revísala en el calendario'
       : `${fallidas} no se pudieron cancelar: revísalas en el calendario`);
   }
+  const aviso = avisoRetirada(retirada, 'panel');
+  if (aviso) partes.push(aviso);
   return partes.join(' · ');
 }
 
@@ -135,6 +140,13 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
             // clienta de bono agotado y plaza fija, sin ningún aviso.
             const sinCuota = hoy !== null && p.estado === 'ACTIVA'
               && !cuotaParaPlazaFija(socioId, suscripciones, planesTarifa, hoy, p.tipoClaseId);
+            const cobertura = ahoraMs && p.estado === 'ACTIVA' ? fraseCobertura(coberturaPlazaFija(
+              sesiones
+                .filter(s => !s.cancelada && Date.parse(s.inicio) >= ahoraMs
+                  && sesionEncajaEnPlaza({ ...p, vigenciaHasta: null }, s))
+                .map(s => hoyEnEstudio(new Date(s.inicio))),
+              p.vigenciaHasta,
+            ), p.vigenciaHasta, fechaCorta, 'estudio') : null;
             return (
               <div key={p.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
                 <div className="min-w-0">
@@ -147,6 +159,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                     {sala?.nombre ?? 'Sala'}{spot ? ` · ${spot.nombre}` : ''}{tipo ? ` · ${tipo.nombre}` : ''}
                     {' · desde '}{fechaCorta(p.vigenciaDesde)}{p.vigenciaHasta ? ` hasta ${fechaCorta(p.vigenciaHasta)}` : ''}
                   </p>
+                  {cobertura && <p data-testid="plaza-fija-cobertura" className="text-xs font-medium text-foreground mt-1">{cobertura}</p>}
                   {pausa !== 'sin_pausa' && (
                     <p className="text-[11px] font-semibold text-foreground mt-1 flex items-center gap-1">
                       <Pause size={11} className="shrink-0 text-muted-foreground" aria-hidden />
@@ -173,6 +186,7 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
                       Sin cuota que incluya esta clase: no se le reserva nada hasta que tenga una
                     </p>
                   )}
+                  {p.estado === 'ACTIVA' && <FechasDeLaPlaza socioId={socioId} plazaId={p.id} />}
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   {(p.estado === 'ACTIVA' || conSitioLibre) && (
@@ -238,14 +252,14 @@ export function FichaPlazaFija({ socioId, onToast }: { socioId: string; onToast:
         open={aBorrar !== null}
         onOpenChange={a => { if (!a) setABorrar(null); }}
         titulo={aBorrar ? `¿Quitar la clase fija del ${diaLabel(aBorrar.diaSemana)} ${aBorrar.horaInicio.slice(0, 5)}?` : ''}
-        descripcion="Deja de reservarle esa clase cada semana y cancela las que ya tenía apuntadas en ese horario, sin penalización; si hay alguien en lista de espera, entra en su lugar. Las que empiezan dentro del plazo de cancelación se mantienen."
+        descripcion={`Deja de reservarle esa clase cada semana y cancela las que le había reservado esta clase fija, sin penalización; si hay alguien en lista de espera, entra en su lugar. Las que empiezan dentro del plazo de cancelación se mantienen. Si no se puede saber si una reserva es de este grupo, no se cancela y te lo decimos.`}
         textoConfirmar="Quitar"
         destructivo
         onConfirm={async () => {
           if (aBorrar) {
             const res = await quitarPlazaFija(aBorrar.id);
             if (!res.ok) { onToast(res.error, { variant: 'error' }); return; }
-            onToast(textoPlazaQuitada(res.canceladas ?? 0, res.mantenidas ?? 0, res.fallidas ?? 0), (res.fallidas ?? 0) > 0 ? { variant: 'error' } : undefined);
+            onToast(textoPlazaQuitada(res.canceladas ?? 0, res.mantenidas ?? 0, res.fallidas ?? 0, res), (res.fallidas ?? 0) > 0 || res.sinComprobar ? { variant: 'error' } : undefined);
           }
           setABorrar(null);
         }}

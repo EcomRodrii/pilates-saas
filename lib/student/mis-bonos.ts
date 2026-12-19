@@ -18,6 +18,8 @@ export interface MovimientosVista {
 }
 
 export interface SemanaVista extends SemanaCuota {
+  /** Cuota con sesiones por actividad. */
+  reparto?: { sesiones: number; usadas: number; actividades: string; hasta: string }[];
   suscripcionId: string; desde: string; hasta: string;
   /** Ausente en un servidor anterior al máximo mensual: se trata como «sin máximo al mes». */
   mes?: MesCuota | null;

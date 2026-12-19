@@ -341,7 +341,7 @@ function valorDe(id: SeccionId, d: DatosConfiguracion): string | null {
 
     case 'equipo':
       if (s.instructorasCreanClases === undefined) return null;
-      return s.instructorasCreanClases ? 'Las instructoras crean sus clases' : 'Las instructoras no crean clases';
+      return s.instructorasCreanClases ? 'Los profesionales crean sus clases' : 'Las instructoras no crean clases';
 
     case 'marca':
       return unir([

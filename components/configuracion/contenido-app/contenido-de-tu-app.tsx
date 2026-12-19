@@ -706,7 +706,7 @@ export function ContenidoDeTuApp() {
   // Misma puerta que la RLS de las dos tablas (PROPIETARIO/MANAGER): la UI no es el
   // límite, pero no se enseña un editor que el servidor va a rechazar.
   if (rol !== 'PROPIETARIO' && rol !== 'MANAGER') {
-    return <p className="text-[13px] text-muted-foreground">Solo la propietaria y gerencia pueden publicar contenido en la app de los clientes.</p>;
+    return <p className="text-[13px] text-muted-foreground">Solo la cuenta titular y gerencia pueden publicar contenido en la app de los clientes.</p>;
   }
 
   const enVista: TarjetaEnVista[] = hoy ? tarjetas.flatMap(t => {

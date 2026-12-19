@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
+import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useAhoraMs } from '@/lib/student/use-ahora';
@@ -83,6 +84,7 @@ const FRANJAS: Array<[Franja, string]> = [['todo', 'Todo el día'], ['manana', '
 export default function HorarioPage() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
+  const router = useRouter();
   const sp = useSearchParams();
   const ahoraMs = useAhoraMs();
   // El instante en que se abrió la pantalla, para el día automático (el patrón de `useAsync`): nada de `setState` en
@@ -109,6 +111,10 @@ export default function HorarioPage() {
   // Búsqueda por texto, que el paquete no tenía. Llega desde el buscador de la
   // Home como `?q=`, y se puede editar aquí.
   const [q, setQ] = useState(sp.get('q') ?? '');
+  // Buscar desde la cabecera estando ya aquí cambia `?q=` sin volver a montar la pantalla.
+  const qUrl = sp.get('q');
+  const [qVista, setQVista] = useState(qUrl);
+  if (qUrl !== qVista) { setQVista(qUrl); setQ(qUrl ?? ''); }
   const [verFiltros, setVerFiltros] = useState(false);
   // La sombra del bloque fijo solo con la lista ya por debajo. Un atributo puesto a mano, sin estado de React: el scroll
   // no vuelve a pintar la pantalla.
@@ -243,6 +249,7 @@ export default function HorarioPage() {
           onChange={setDia}
           dias={diasTira}
           formato="semana"
+          desdeLunes
           marcados={data ? diasConReserva(data.reservas, data.clases) : undefined}
           habilitados={data ? diasConClases(data.clases) : undefined}
         />
@@ -292,10 +299,17 @@ export default function HorarioPage() {
                 topeLleno: topeSemanalLleno(c, bono, data.reservas, data.clases, hoy),
                 recuperaciones: data.recuperaciones,
               });
+              const suya = temporal === 'en-curso' || temporal === 'terminada' ? undefined
+                : data.reservas.find((r) => r.claseId === c.id && r.estado === 'confirmada');
               return (
                 <FilaHorario
                   key={c.id}
                   clase={c}
+                  reserva={suya ? {
+                    href: href(`/mis-reservas/${suya.id}`),
+                    // La misma confirmación de siempre (plazo, penalización, plaza fija), que vive en Mis clases.
+                    onCancelar: () => { dejarAccionPendiente({ tipo: 'no-puedo-ir', sesionId: c.id, slug: estudio.slug }); router.push(href('/mis-reservas')); },
+                  } : undefined}
                   instructora={data.instructoras.find((x) => x.id === c.instructoraId)}
                   estado={disp}
                   temporal={temporal}
@@ -315,7 +329,9 @@ export default function HorarioPage() {
 
       {(
         <div className="pie-horario">
-          <span>{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
+          {dia !== hoy && <button type="button" className="pie-horario__hoy" onClick={() => setDia(hoy)}>Hoy</button>}
+          <span className="pie-horario__fecha">{new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+          <span className="pie-horario__n">{lista.length === 1 ? '1 clase' : `${lista.length} clases`}</span>
           <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap pie-horario__filtrar">
             <Icono nombre="filtros" tamano={16} />Filtrar{filtrosActivos > 0 ? ` (${filtrosActivos})` : ''}
           </button>
@@ -403,7 +419,7 @@ export default function HorarioPage() {
             {lista.length === 1 ? 'Ver 1 clase' : `Ver ${lista.length} clases`}
           </button>
         </div>
-      </Sheet>
+            </Sheet>
 
       {elegida && (
         <HojaReserva

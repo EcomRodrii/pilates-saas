@@ -7,6 +7,7 @@
 // progreso que miente sobre el saldo de un bono pagado es de las peores cosas
 // que puede hacer esta pantalla.
 
+import { textoReparto } from './planes/reparto-texto.ts';
 import type { PlanTarifa, PlazaFija, Sala, Suscripcion, TipoClase } from './types.ts';
 import { calcularEstadoSuscripcion, textoCaducidad } from './suscripcion-estado.ts';
 
@@ -75,6 +76,8 @@ export interface BonoActivo {
     total: number | null;
     caducaEn: string | null;
     textoCaducidad: string | null;
+    /** Cuota con sesiones por actividad: qué incluye, en palabras. */
+    incluye?: string | null;
     /** Ya sin sesiones: se enseña apagado, no se esconde (lo pagó). */
     agotado: boolean;
   }[];
@@ -207,7 +210,9 @@ export function bonoActivo(
         ? tiposClase.find(tc => tc.id === tiposB[0])?.nombre ?? null
         : null;
       const estadoB = calcularEstadoSuscripcion(b, p);
+      const incluye = textoReparto(p!.repartoSesiones, Object.fromEntries(tiposClase.map(tc => [tc.id, tc.nombre])));
       return {
+        ...(incluye ? { incluye } : {}),
         nombre: nombreTipoB ? `${p!.nombre} · ${nombreTipoB}` : p!.nombre,
         restantes: b.sesionesRestantes ?? null,
         total: p!.sesiones ?? null,

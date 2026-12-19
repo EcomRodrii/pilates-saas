@@ -471,6 +471,8 @@ export async function montar(page: Page, opciones: { avisoAppStore?: boolean } =
 
   await page.route('**/api/layout**', (r) => json(r, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
   await page.route('**/api/billing/estado**', (r) => json(r, { bloqueado: false }));
+  // Aviso «acuerdo de encargo pendiente» del inicio: sin versión publicada no hay nada pendiente.
+  await page.route((u) => u.pathname === '/api/estudio/dpa/estado', (r) => json(r, { pendiente: false }));
   await page.route('**/api/billing/status**', (r) => json(r, { activa: true, plan: 'ESTUDIO', features: {} }));
   // El tema de fábrica (DEFAULT_THEME): el de 8 de los 10 estudios reales al
   // pasar al Brand System. Con él el panel pinta la marca por defecto (Sand/Ink,

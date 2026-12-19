@@ -32,7 +32,7 @@ import { recortarMetadata } from '@/lib/billing/pago-embebido-parametros';
 import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
-  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, MENSAJE_ETAPA_AGOTADA, recuperarPlazasCaducadas, reservarPlazaEtapa,
+  asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
   type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
@@ -47,6 +47,8 @@ import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
 import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
+import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
 import { CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido } from '@/lib/billing/renovar-plan-reglas';
 import {
@@ -177,6 +179,7 @@ export async function POST(req: NextRequest) {
     codigoPostal?: string | null;
     /** ISO `yyyy-mm-dd`. */
     fechaNacimiento?: string | null;
+    mayorDeEdad?: boolean;
     /**
      * RECIBOS (6-oct-2026): `'incrustado'` = la app de la alumna paga el recibo SIN
      * salir (Checkout de Stripe incrustado). Solo para un recibo, solo la titular con
@@ -213,6 +216,13 @@ export async function POST(req: NextRequest) {
   // pos-bizum, terminal/cobrar y reembolsos, pero no esta ni
   // /api/public/checkout-embebido: un estudio con la suscripción a Tentare
   // caducada seguía cobrando a sus socias por enlace público y widget.
+  // Con exigencia de declaración: «MENOR» se rechaza aquí, antes de cualquier cobro. «EDAD_NO_DECLARADA» solo
+  // vale para ficha NUEVA (la que crea el webhook tras pagar): quien compra con su sesión ya tiene ficha y no
+  // vuelve a declarar. Esa segunda comprobación va en cuanto se sabe si hay `socioId`, también antes de cobrar.
+  const edadAlta = comprobarEdadAlta(await leerPoliticaEstudio(body.studioId), { fechaNacimiento: body.fechaNacimiento, mayorDeEdad: body.mayorDeEdad }, new Date(), true);
+  const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
+    ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
+  if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
   const bloqueo = await bloqueoPorSuscripcion(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
@@ -434,6 +444,8 @@ export async function POST(req: NextRequest) {
       const sinPreguntas = await bloqueoPorPreguntasAlta(body.studioId, socioId, 'comprar');
       if (sinPreguntas) return conCorsWidget(req, sinPreguntas);
     }
+    // Ficha nueva (invitada) sin declaración de edad en un estudio que la exige: no se cobra.
+    if (!socioId && edadAlta === 'EDAD_NO_DECLARADA') return respuestaEdad('EDAD_NO_DECLARADA');
     // Pagar Y reservar: la firma de acuerdos se comprueba ANTES de cobrar, nunca después.
     if (body.sesionId && !body.reciboId) {
       const sinFirma = await bloqueoPorFirmaAcuerdos(body.studioId, socioId ?? null, body.sesionId);
@@ -919,13 +931,14 @@ export async function POST(req: NextRequest) {
   if (!body.reciboId && body.planId) {
     try {
       await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
+      await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
       plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, clavePlan ?? `cs-${globalThis.crypto.randomUUID()}`);
     } catch (err) {
       if (cupoMatriculaReservado) {
         await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
       }
       if (esEtapaAgotada(err)) {
-        return conCorsWidget(req, NextResponse.json({ error: MENSAJE_ETAPA_AGOTADA }, { status: 409 }));
+        return conCorsWidget(req, NextResponse.json({ error: mensajeDeAgotado(err) }, { status: 409 }));
       }
       return conCorsWidget(req, errorInterno('stripe/checkout:plaza', err, 'No se pudo iniciar el cobro. Inténtalo de nuevo.'));
     }

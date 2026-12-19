@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { idsDe } from '../billing/ids-compra.ts';
 import {
-  claveDeRefPOS, claveStripe, esEtapaAgotada, EtapaAgotadaError, liberarPlazaSiEsDe, liberarPlazaSinCobro, recuperarPlazasCaducadas, refPlazaPOS,
+  claveDeRefPOS, claveStripe, CupoAltasLlenoError, esCupoAltasLleno, esEtapaAgotada, EtapaAgotadaError, mensajeDeAgotado, liberarPlazaSiEsDe, liberarPlazaSinCobro, recuperarPlazasCaducadas, refPlazaPOS,
 } from './cupo.ts';
 
 // Revisión del 5-oct (#4/#8): la plaza de un intento puede ser la del cobro de OTRA
@@ -25,6 +25,8 @@ test('soltar la plaza solo si es de este cobro, o de ninguno', async () => {
       };
       return b;
     },
+    // La misma plaza puede ser también del máximo de altas de la cuota: otra RPC, aquí sin nada que soltar.
+    rpc: async () => ({ data: false, error: null }),
   } as unknown as SupabaseClient;
   assert.equal(await liberarPlazaSiEsDe(admin, 'p1', 'pi_123'), true);
   assert.deepEqual(llamadas[0].filtros, ['id=p1', 'estado=RESERVADA']);
@@ -60,15 +62,33 @@ function fakeAdmin(
   plazas: { id: string; stripe_ref: string | null }[],
   ventas: Record<string, Venta | null> = {},
   vendidasPorSus: Set<string> = new Set(),
+  // Plazas que, tras comprobar el pago, otra limpieza soltó y otro comprador reutilizó (la fila ya es otro intento).
+  cambiadas: Set<string> = new Set(),
 ) {
   const liberadas: string[] = [];
   const from = (tabla: string) => {
     const f: Record<string, unknown> = {};
+    // La liberación es un UPDATE condicional (compare-and-set): si la fila ya no es el intento comprobado, no suelta nada.
+    const u = {
+      eq: (c: string, v: unknown) => { f[c] = v; return u; },
+      is: (c: string, v: unknown) => { f[`${c}:is`] = v; return u; },
+      select: async () => {
+        if (cambiadas.has(f.id as string)) return { data: [], error: null };
+        const fila = plazas.find(x => x.id === f.id);
+        const intento = (fila as { intento?: number } | undefined)?.intento ?? 0;
+        if (f.intento !== intento) return { data: [], error: null };
+        if (fila?.stripe_ref ? f.stripe_ref !== fila.stripe_ref : f['stripe_ref:is'] !== null) return { data: [], error: null };
+        liberadas.push(f.id as string);
+        return { data: [{ id: f.id }], error: null };
+      },
+    };
     const q = {
+      update: () => u,
       select: () => q,
       eq: (c: string, v: unknown) => { f[c] = v; return q; },
-      in: () => q, lt: () => q,
-      limit: async () => ({ data: plazas, error: null }),
+      in: () => q, lt: () => q, is: () => q,
+      // Las plazas del máximo de altas de la cuota tienen su propia prueba (supabase/tests/rls-cupo-altas-tarifa).
+      limit: async () => ({ data: tabla === 'launch_stage_plazas' ? plazas : [], error: null }),
       maybeSingle: async () => {
         if (tabla === 'ventas_pos') return { data: ventas[f.idempotencia_clave as string] ?? null, error: null };
         if (tabla === 'launch_stage_plazas') return { data: vendidasPorSus.has(f.suscripcion_id as string) ? { id: 'otra' } : null, error: null };
@@ -80,10 +100,7 @@ function fakeAdmin(
   };
   const admin = {
     from,
-    rpc: async (fn: string, args: Record<string, unknown>) => {
-      if (fn === 'liberar_plaza_etapa') liberadas.push(args.p_plaza_id as string);
-      return { data: true, error: null };
-    },
+    rpc: async () => ({ data: true, error: null }),
   } as unknown as SupabaseClient;
   return { admin, liberadas };
 }
@@ -158,4 +175,28 @@ test('sin cuenta de Stripe solo recupera lo que no depende de Stripe', async () 
   const { stripe } = fakeStripe({ cs_1: 'expired' });
   await recuperarPlazasCaducadas(admin, stripe, 'plan-x', 'studio-1', null);
   assert.deepEqual(liberadas.sort(), ['pos-anulada', 'sin-ref']);
+});
+
+test('reconoce la cuota completa y dice otra cosa que la etapa agotada', () => {
+  assert.ok(esCupoAltasLleno({ code: 'P0001', message: 'CUPO_ALTAS_LLENO' }));
+  assert.ok(esEtapaAgotada(new CupoAltasLlenoError()), 'las vías de compra la tratan como un agotado: 409 antes del cobro');
+  assert.equal(mensajeDeAgotado(new CupoAltasLlenoError()), 'Esta cuota está completa de momento.');
+  assert.equal(mensajeDeAgotado(new EtapaAgotadaError()), 'Las plazas de esta oferta se han agotado.');
+  assert.ok(!esCupoAltasLleno(new EtapaAgotadaError()));
+  // Capacidad compartida agotada: misma respuesta que el tope (409), no un 500 «no se pudo iniciar el cobro».
+  assert.ok(esCupoAltasLleno({ code: 'P0001', message: 'CAPACIDAD_LLENA' }));
+  assert.ok(esEtapaAgotada({ code: 'P0001', message: 'CAPACIDAD_LLENA' }));
+  assert.equal(mensajeDeAgotado({ message: 'CAPACIDAD_LLENA' }), 'Esta cuota está completa de momento.');
+});
+
+test('la limpieza que ya comprobó el pago NO suelta la reserva que otro comprador acaba de reutilizar', async () => {
+  const { admin, liberadas } = fakeAdmin([
+    { id: 'reutilizada', stripe_ref: 'cs_1' },
+    { id: 'caducada-de-verdad', stripe_ref: 'cs_2' },
+  ], {}, new Set(), new Set(['reutilizada']));
+  const { stripe } = fakeStripe({ cs_1: 'expired', cs_2: 'expired' });
+  const n = await recuperarPlazasCaducadas(admin, stripe, 'plan-x', 'studio-1', 'acct_1');
+  // Stripe dice que las dos caducaron, pero la primera ya es otro intento: solo la segunda vuelve a abrir el cupo.
+  assert.deepEqual(liberadas, ['caducada-de-verdad']);
+  assert.equal(n, 1);
 });

@@ -101,11 +101,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // pruebas caducadas con cientos de clases y ninguna alumna.
   const indexables = await slugsEstudiosIndexables(admin);
   // La ficha de cada uno (/estudios/<slug>): solo la de quien está en el buscador. Si no se puede leer, el sitemap sale sin ellas.
-  const enBuscador = new Set((await directorioDeEstudios().catch(() => [])).map((e) => e.slug));
+  const directorio = await directorioDeEstudios().catch(() => []);
+  const enBuscador = new Set(directorio.map((e) => e.slug));
+  const recomendados = new Set(directorio.filter((e) => e.recomendado).map((e) => e.slug));
   const fichasEstudio: MetadataRoute.Sitemap = indexables.filter((s) => enBuscador.has(s)).map((slug) => ({
     url: `${BASE_URL}/estudios/${slug}`,
     changeFrequency: 'daily',
-    priority: 0.8,
+    // Los que pagan Tentare, con más peso.
+    priority: recomendados.has(slug) ? 0.9 : 0.8,
   }));
   const paginasEstudio: MetadataRoute.Sitemap = indexables.map((slug) => ({
     url: `${BASE_URL}/reservar/${slug}`,

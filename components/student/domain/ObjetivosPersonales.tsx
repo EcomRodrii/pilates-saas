@@ -5,6 +5,7 @@ import { useToast } from '@/components/student/ui/Toast';
 import { Button } from '@/components/student/ui/Button';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { crearObjetivo, getObjetivos, pausarObjetivo, quitarObjetivo, type Objetivo, type Periodo } from '@/lib/student/objetivos';
+import { pedirValoracionAppStore } from '@/lib/nativo/puente';
 import { MAX_OBJETIVOS, TOPE } from '@/lib/student/objetivos-reglas';
 
 const nombreDe = (o: Pick<Objetivo, 'periodo' | 'meta'>) => `${o.meta} ${o.meta === 1 ? 'clase' : 'clases'} ${o.periodo === 'semana' ? 'a la semana' : 'al mes'}`;
@@ -24,6 +25,10 @@ export function ObjetivosPersonales({ studioId }: { studioId: string }) {
     void getObjetivos(studioId).then((l) => { if (vivo) setLista(l); });
     return () => { vivo = false; };
   }, [studioId]);
+  const conseguido = lista?.some((o) => !o.pausado && o.hechas >= o.meta) ?? false;
+  useEffect(() => {
+    if (conseguido) void pedirValoracionAppStore(['primer-objetivo']);
+  }, [conseguido]);
   if (!lista) return null;
 
   const hacer = async (accion: Promise<{ ok: true } | { ok: false; error: string }>) => {

@@ -156,7 +156,7 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(`${base}/mis-reservas`);
 
     await expect(badgeEnCurso(page).first()).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('Reservada ✓', { exact: true })).toHaveCount(0);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(0);
     // Una sola vez y con la hora de fin (6-oct-2026): el rótulo «Tu clase, en curso» al lado del badge decía lo mismo.
     const heroe = page.getByRole('region', { name: 'Tu clase de ahora' });
     await expect(heroe.getByTestId('badge-en-curso')).toHaveText(/En curso\s*·\s*hasta 10:50/);

@@ -1,5 +1,6 @@
 'use client';
 
+import { diaISO } from '@/lib/student/formato';
 import { useState } from 'react';
 import { Button } from '@/components/student/ui/Button';
 import type { ClasePendiente } from '@/lib/fichaje/clases-impartidas';
@@ -13,7 +14,6 @@ import type { ClasePendiente } from '@/lib/fichaje/clases-impartidas';
 
 const fmtDia = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short' });
 const fmtHora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const fmtFecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' });
 
 export type RespuestaClase =
   | { sesionId: string; modo: 'A_SU_HORA' | 'NO_DADA' }
@@ -46,7 +46,7 @@ export function ClasesSinConfirmar({ clases, enviando, onResponder }: {
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  onResponder([{ sesionId: c.id, modo: 'OTRO_HORARIO', fecha: fmtFecha.format(new Date(c.inicio)), inicio: otroHorario.inicio, fin: otroHorario.fin }]);
+                  onResponder([{ sesionId: c.id, modo: 'OTRO_HORARIO', fecha: diaISO(new Date(c.inicio)), inicio: otroHorario.inicio, fin: otroHorario.fin }]);
                   setOtroHorario(null);
                 }}
                 style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}

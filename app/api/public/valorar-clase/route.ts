@@ -7,7 +7,10 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { normalizarValoracion, puedeValorarReserva } from '@/lib/valoraciones/reglas';
 import { guardarValoracion } from '@/lib/valoraciones/guardar';
 import { extrasDeValoracion } from '@/lib/valoraciones/premio-servidor';
-import { elegirClaseParaValorar, VENTANA_VALORAR_MS } from '@/lib/valoraciones/pendiente';
+import { clasesParaValorar, VENTANA_VALORAR_MS } from '@/lib/valoraciones/pendiente';
+import { datosPendiente } from '@/lib/valoraciones/flujo';
+import { ajustesDeValoracion } from '@/lib/valoraciones/elegibilidad';
+import { descartarPeticion, hayEsquemaSolicitudes, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 
 // Valorar una clase DESDE LA APP de la alumna (la otra puerta es el deep link
 // del email, `/api/public/valorar`, con token firmado).
@@ -54,10 +57,17 @@ export async function GET(req: NextRequest) {
       .order('creado_en', { ascending: false }).limit(1).maybeSingle(),
     admin.from('valoraciones').select('puntuacion, comentario').eq('studio_id', studioId).eq('sesion_id', sesionId).eq('socio_id', socioId).maybeSingle(),
   ]);
-  const puede = puedeValorarReserva(res?.estado);
+  let puede = puedeValorarReserva(res?.estado);
+  let motivo: string | null = puede.ok ? null : puede.motivo;
+  // Una valoración por combinación (tipo de clase + profesional): si ya valoró OTRA clase igual, aquí no se ofrece.
+  if (puede.ok && !val && await hayEsquemaSolicitudes(admin)) {
+    const { data: ses } = await admin.from('sesiones').select('tipo_clase_id, instructor_id').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
+    const previa = ses ? await solicitudDeCombinacion(admin, { studioId, socioId, tipoClaseId: (ses.tipo_clase_id as string | null) ?? null, instructorId: (ses.instructor_id as string | null) ?? null }) : null;
+    if (previa?.estado === 'VALORADA') { puede = { ok: false, motivo: 'no-asistida' }; motivo = 'ya-valorada'; }
+  }
   return NextResponse.json({
     puedeValorar: puede.ok,
-    motivo: puede.ok ? null : puede.motivo,
+    motivo,
     valoracion: val ? { puntuacion: val.puntuacion, comentario: val.comentario ?? null } : null,
   });
 }
@@ -67,8 +77,22 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
 
   const body = (await req.json().catch(() => null)) as
-    { studioId?: string; sesionId?: string; puntuacion?: number; comentario?: string | null; soloSiNueva?: boolean } | null;
+    { studioId?: string; sesionId?: string; puntuacion?: number; comentario?: string | null; soloSiNueva?: boolean; accion?: string } | null;
   if (!body?.studioId || !body?.sesionId) return NextResponse.json({ error: 'Faltan datos' }, { status: 400 });
+
+  // «Ahora no»: esa combinación no se vuelve a pedir, ni en la app ni por correo.
+  if (body.accion === 'descartar') {
+    const socioDescarta = await socia(req, body.studioId);
+    if (!socioDescarta) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+    const adminDescarta = getSupabaseAdmin();
+    if (!adminDescarta) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
+    try {
+      const descartada = await descartarPeticion(adminDescarta, { studioId: body.studioId, socioId: socioDescarta, sesionId: body.sesionId });
+      return NextResponse.json({ ok: true, descartada });
+    } catch (err) {
+      return errorInterno('public/valorar-clase:descartar', err, 'No se ha podido guardar tu respuesta.');
+    }
+  }
   const v = normalizarValoracion(body.puntuacion, body.comentario);
   if (!v) return NextResponse.json({ error: 'Puntuación no válida' }, { status: 400 });
 
@@ -121,7 +145,7 @@ async function pendiente(req: NextRequest, studioId: string) {
     // El estudio puede no pedir la valoración dentro de la app. Sin la columna (despliegue antes que la
     // migración) la consulta falla y se sigue pidiendo, como hasta ahora.
     const { data: ajuste } = await admin.from('studios').select('app_pide_valoracion').eq('id', studioId).maybeSingle();
-    if (ajuste?.app_pide_valoracion === false) return NextResponse.json({ pendiente: null });
+    if (!ajustesDeValoracion(ajuste).pedirEnApp) return NextResponse.json({ pendiente: null });
     const ahora = Date.now();
     // Las clases del estudio que terminaron en las últimas 24 h: una ventana
     // corta, así que son pocas filas pase lo que pase con el historial.
@@ -135,17 +159,38 @@ async function pendiente(req: NextRequest, studioId: string) {
     if (!sesiones?.length) return NextResponse.json({ pendiente: null });
     const ids = sesiones.map((x) => x.id as string);
 
-    const [{ data: reservas, error: e2 }, { data: valoradas, error: e3 }] = await Promise.all([
-      admin.from('reservas').select('sesion_id, estado').eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', ids),
-      admin.from('valoraciones').select('sesion_id').eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', ids),
-    ]);
+    const { data: reservas, error: e2 } = await admin.from('reservas').select('sesion_id, estado').eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', ids);
     if (e2) throw e2;
-    if (e3) throw e3;
+    const estadoDe = new Map((reservas ?? []).map((r) => [r.sesion_id as string, r.estado as string]));
     const asistidas = new Set((reservas ?? []).filter((r) => puedeValorarReserva(r.estado as string).ok).map((r) => r.sesion_id as string));
-    const yaValoradas = new Set((valoradas ?? []).map((v) => v.sesion_id as string));
-    const elegida = elegirClaseParaValorar(
-      sesiones.map((x) => ({ id: x.id as string, fin: x.fin as string })), asistidas, yaValoradas, ahora,
+    const candidatas = clasesParaValorar(
+      sesiones.map((x) => ({ id: x.id as string, fin: x.fin as string })), asistidas, new Set<string>(), ahora,
     );
+
+    // Una sola vez cada combinación (tipo de clase + profesional): la primera que la pide la reclama en la base de
+    // datos (el correo o la app, a la vez); aquí solo se enseña la que está PENDIENTE de ESTA clase.
+    let elegida: { id: string; fin: string } | null = null;
+    // Migración sin aplicar: como antes (la última asistida sin valorar) y sin «Ahora no».
+    const conEsquema = await hayEsquemaSolicitudes(admin);
+    if (!conEsquema) {
+      const { data: hechas, error: e3 } = await admin.from('valoraciones').select('sesion_id').eq('studio_id', studioId).eq('socio_id', socioId).in('sesion_id', ids);
+      if (e3) throw e3;
+      const valoradas = new Set((hechas ?? []).map((v) => v.sesion_id as string));
+      elegida = candidatas.find((x) => !valoradas.has(x.id)) ?? null;
+    }
+    for (const cand of conEsquema ? candidatas : []) {
+      const f = sesiones.find((x) => x.id === cand.id)!;
+      const combinacion = { studioId, socioId, tipoClaseId: (f.tipo_clase_id as string | null) ?? null, instructorId: (f.instructor_id as string | null) ?? null };
+      const previa = await solicitudDeCombinacion(admin, combinacion);
+      if (previa) {
+        // La tarjeta proactiva es solo del canal ganador: si la distribuye el correo, la app no insiste
+        // (sigue pudiendo valorar a voluntad desde la ficha de la reserva).
+        if (previa.estado === 'PENDIENTE' && previa.sesionId === cand.id && previa.canal === 'APP') { elegida = cand; break; }
+        continue;
+      }
+      const r = await reclamarPeticion(admin, { ...combinacion, sesionId: cand.id, estadoReserva: estadoDe.get(cand.id), canal: 'APP' });
+      if (r.ganada) { elegida = cand; break; }
+    }
     if (!elegida) return NextResponse.json({ pendiente: null });
 
     const fila = sesiones.find((x) => x.id === elegida.id)!;
@@ -156,12 +201,11 @@ async function pendiente(req: NextRequest, studioId: string) {
       admin.from('instructores').select('nombre').eq('id', fila.instructor_id as string).eq('studio_id', studioId).maybeSingle(),
     ]);
     return NextResponse.json({
-      pendiente: {
-        sesionId: elegida.id,
-        fin: elegida.fin,
+      pendiente: datosPendiente({
+        sesionId: elegida.id, fin: elegida.fin, conEsquema,
         clase: (tipo?.nombre as string | undefined) ?? 'tu clase',
         instructora: (instructora?.nombre as string | undefined) ?? null,
-      },
+      }),
     });
   } catch (err) {
     return errorInterno('public/valorar-clase:pendiente', err, 'No se ha podido comprobar tu última clase.');

@@ -410,7 +410,7 @@ export default function SustitucionesPage() {
                   />
                   {seccionesVisibles(rolPanel).some(s => s.id === 'reservas') && (
                     <Link
-                      href="/configuracion?tab=reservas#ajuste-avisar-alumnas"
+                      href="/configuracion?tab=comunicacion#ajuste-avisar-alumnas"
                       className="zona-tactil text-[12.5px] font-semibold underline-offset-2 hover:underline"
                       style={{ color: 'var(--t-text-link)' }}
                     >
@@ -438,7 +438,7 @@ export default function SustitucionesPage() {
           />
           {seccionesVisibles(rolPanel).some(s => s.id === 'reservas') && (
             <Link
-              href="/configuracion?tab=reservas#ajuste-avisar-alumnas"
+              href="/configuracion?tab=comunicacion#ajuste-avisar-alumnas"
               className="text-[12px] font-medium text-foreground underline underline-offset-2 hover:no-underline"
             >
               Qué más pasa cuando una clase cambia

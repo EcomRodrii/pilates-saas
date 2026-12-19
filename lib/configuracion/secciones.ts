@@ -125,7 +125,7 @@ export const SECCIONES = [
       { id: 'tipos-de-clase', titulo: 'Tipos de clase', frase: 'Reformer, Suelo, Embarazadas…: nombre, duración, plazas y, si quieres, sus propias reglas de reserva.', guardado: 'catalogo', ancho: 'amplio', herramienta: 'tipos-de-clase', roles: SEDE, palabras: ['reformer', 'suelo', 'mat', 'duración'] },
       { id: 'catalogo-de-la-cadena', titulo: 'Catálogo de la cadena', frase: 'Tipos de clase comunes a tus sedes. Se copian a cada sede al crearla o al pulsar «Aplicar catálogo».', guardado: 'catalogo', condicion: 'cadena' },
       { id: 'servicios-de-cita', titulo: 'Servicios de cita', frase: 'Sesiones individuales, como una clase privada o una valoración.', guardado: 'catalogo', ancho: 'amplio' },
-      { id: 'horario-de-citas', titulo: 'Horario de citas', frase: 'Las horas en que cada instructora acepta citas.', guardado: 'barra', ancho: 'amplio', roles: SEDE },
+      { id: 'horario-de-citas', titulo: 'Horario de citas', frase: 'Las horas en que cada profesional acepta citas.', guardado: 'barra', ancho: 'amplio', roles: SEDE },
     ],
   },
   {
@@ -150,7 +150,6 @@ export const SECCIONES = [
       { id: 'si-se-queda-sin-cuota', titulo: 'Si se queda sin cuota', frase: 'Qué pasa con su clase fija cuando su cuota se cancela, se pausa o no se renueva.', guardado: 'barra', palabras: ['clase fija', 'clases fijas', 'plaza fija', 'cuota', 'baja', 'impago', 'pausa'] },
       { id: 'plaza-fija-desde-la-app', titulo: 'Peticiones desde su app', frase: 'Si tus clientes pueden pedir una clase fija o una pausa desde su app, y si las apruebas tú o se dan solas.', guardado: 'barra', palabras: ['clase fija', 'plaza fija', 'pausa', 'app', 'autoservicio', 'pedir', 'aprobación automática', 'aprobar'] },
       { id: 'si-pausa-su-plaza-fija', titulo: 'Si pausa su clase fija', frase: 'Si durante una pausa su sitio queda libre para otro cliente, y qué pasa al terminar.', guardado: 'barra', palabras: ['clase fija', 'plaza fija', 'pausa', 'vacaciones', 'sitio', 'volver'] },
-      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de instructora, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructora'] },
     ],
   },
   {
@@ -183,9 +182,9 @@ export const SECCIONES = [
       { id: 'compra-desde-tu-enlace', titulo: 'Compra desde tu enlace', frase: 'Si alguien que aún no es cliente compra un bono en tu página: que se registre antes de pagar o que pague directamente.', guardado: 'barra', palabras: ['registro', 'comprar un bono'] },
       { id: 'datos-extra-de-la-ficha', titulo: 'Datos extra de la ficha', frase: 'Preguntas tuyas, como su objetivo o cómo te conoció. Salen en el alta, en su ficha y, si quieres, en su app.', guardado: 'catalogo', palabras: ['campos', 'preguntas'] },
       { id: 'preguntas-en-su-app', titulo: 'Preguntar los datos extra en su app', frase: 'Tu cliente contesta tus «Datos extra» en su app antes de reservar o comprar. Las obligatorias no se saltan.', guardado: 'al-pulsar', palabras: ['preguntas', 'obligatorias', 'registro', 'alta', 'formulario'] },
-      { id: 'firma-de-acuerdos', titulo: 'Firma de acuerdos al reservar', frase: 'Tu cliente lee tu texto y firma con el dedo antes de reservar: en cada reserva o solo la primera vez.', guardado: 'barra', palabras: ['firma', 'acuerdos', 'consentimiento', 'condiciones', 'legal'] },
+      { id: 'firma-de-acuerdos', titulo: 'Firma de acuerdos al reservar', frase: 'Lo que tu cliente firma con el dedo antes de reservar: en cada reserva o solo la primera vez.', guardado: 'barra', palabras: ['firma', 'acuerdos', 'consentimiento', 'condiciones', 'legal'] },
       { id: 'valoracion-inicial', titulo: 'Valoración inicial', frase: 'Tus clientes te cuentan qué buscan antes de sus primeras clases.', guardado: 'al-pulsar', palabras: ['objetivos'] },
-      { id: 'cuestionario-de-salud', titulo: 'Cuestionario de salud', frase: 'Preguntas de salud que rellenáis tú o tus instructoras en la ficha de cada cliente; ella no lo rellena.', guardado: 'catalogo', palabras: ['lesiones'] },
+      { id: 'cuestionario-de-salud', titulo: 'Cuestionario de salud', frase: 'Preguntas de salud que rellenáis tú o tu equipo en la ficha de cada cliente; el cliente no las rellena.', guardado: 'catalogo', palabras: ['lesiones'] },
       { id: 'etiquetas', titulo: 'Etiquetas', frase: 'Agrupa a tus clientes a tu manera, como «Mamás»: las pones en su ficha y filtras por ellas.', guardado: 'catalogo', palabras: ['etiqueta', 'vip', 'grupo', 'grupos', 'agrupar', 'segmento', 'color', 'colores'] },
     ],
   },
@@ -198,10 +197,11 @@ export const SECCIONES = [
     tarjetas: [
       { id: 'correos-automaticos', titulo: 'Correos automáticos', frase: 'Bienvenida, reserva, recordatorio, cancelación…: apaga los que no quieras o cambia lo que dicen.', guardado: 'catalogo', herramienta: 'correos-automaticos', palabras: ['emails', 'recordatorio', 'bienvenida', 'plantillas'] },
       { id: 'avisos-del-movil', titulo: 'Avisos en el móvil', frase: 'Cuándo le llega a cada cliente el recordatorio de su clase y qué dicen los avisos de su móvil, con tus palabras.', guardado: 'catalogo', herramienta: 'avisos-del-movil', palabras: ['push', 'notificaciones', 'antelación', 'recordatorio de clase', 'textos'] },
-      { id: 'pedir-valoraciones-email', titulo: 'Pedir valoración por email', frase: 'Envía un correo después de cada clase asistida. Los avisos dentro de la app siguen activos.', guardado: 'al-pulsar', palabras: ['emails de valoración', 'desactivar valoración', 'encuesta de clase'] },
+      { id: 'pedir-valoraciones-email', titulo: 'Pedir valoración por email', frase: 'Un correo la primera vez que un cliente asiste a cada clase con cada profesional.', guardado: 'al-pulsar', palabras: ['emails de valoración', 'desactivar valoración', 'encuesta de clase'] },
+      { id: 'pedir-valoraciones-app', titulo: 'Pedir valoración en la app', frase: 'La app y su aviso del móvil piden valorar. Con el correo apagado también, no se pide nunca.', guardado: 'al-pulsar', palabras: ['valoración en la app', 'desactivar valoración', 'encuesta de clase', 'estrellas'] },
       { id: 'resenas-y-premio', titulo: 'Reseñas y premio', frase: 'El enlace de tu página de reseñas y, si quieres, un descuento para quien valora una clase.', guardado: 'barra', palabras: ['reseñas', 'reseña', 'opiniones', 'google', 'valoración', 'valorar', 'premio', 'descuento', 'enlace de reseñas'] },
-      { id: 'amigas-en-la-app', titulo: 'Amigas en la app', frase: 'Pueden hacerse amigas, ver quién va y avisarse de una clase. Apágalo si tienes menores o no lo quieres.', guardado: 'al-pulsar', palabras: ['amigas', 'compañeras', 'quién va', 'en línea', 'privacidad', 'menores'] },
       { id: 'integracion-resend', titulo: 'Nombre y respuesta de tus correos', frase: 'El nombre que ven tus clientes como remitente y la dirección donde llegan sus respuestas.', guardado: 'catalogo', palabras: ['remitente', 'emails'] },
+      { id: 'ajuste-avisar-alumnas', titulo: 'Avisos a los clientes', frase: 'Si por una baja una clase cambia de profesional, se mueve o se cancela, avisa a sus clientes por email y en su app.', guardado: 'al-pulsar', palabras: ['sustitución', 'cambio de instructora'] },
     ],
   },
   {
@@ -224,6 +224,7 @@ export const SECCIONES = [
       { id: 'niveles', titulo: 'Niveles', frase: 'El nivel sube con los créditos ganados en total; canjear nunca lo hace bajar.', guardado: 'catalogo' },
       { id: 'retos', titulo: 'Retos', frase: 'Objetivos con fecha de inicio y fin: solo cuenta lo que pasa dentro de ese periodo.', guardado: 'catalogo', palabras: ['desafíos'] },
       { id: 'canjes', titulo: 'Canjes', frase: 'Las recompensas que han pedido tus clientes: las que faltan por entregar y su historial.', guardado: 'accion', herramienta: 'canjes', palabras: ['entregar', 'pedidos'] },
+      { id: 'amigas-en-la-app', titulo: 'Amigas en la app', frase: 'Pueden hacerse amigas, ver quién va y avisarse de una clase. Apágalo si tienes menores o no lo quieres.', guardado: 'al-pulsar', palabras: ['amigas', 'compañeras', 'quién va', 'en línea', 'privacidad', 'menores'] },
     ],
   },
   // «Marca» salió de «Mi app y mi web» el 15-sep (v2): el logo estaba en una
@@ -278,7 +279,7 @@ export const SECCIONES = [
   {
     id: 'equipo',
     titulo: 'Mi equipo',
-    resumen: 'Roles, sustituciones, pagos y la app de tus instructoras',
+    resumen: 'Roles, sustituciones, pagos y la app de tu equipo',
     frase: 'Qué puede hacer cada persona de tu equipo, cómo se cubren las bajas y cómo les pagas.',
     roles: SOLO_PROPIETARIA,
     // Filas con su valor de hoy (16-sep, v2), como el resto: el sí/no de crear
@@ -290,8 +291,8 @@ export const SECCIONES = [
     tarjetas: [
       // «siempre pueden editar las suyas» dejó de ser verdad al retirarse Tentare
       // Core (14-sep): la instructora solo trabaja en la app, y allí no edita clases.
-      { id: 'ajuste-instructoras-crean-clases', titulo: 'Las instructoras crean sus clases', frase: 'Si pueden crear clases suyas desde su app o solo dan las que tú les asignas.', guardado: 'al-pulsar', palabras: ['profesoras', 'nueva clase'] },
-      { id: 'app-de-tus-instructoras', titulo: 'La app de tus instructoras', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructoras', 'profesoras', 'enlace'] },
+      { id: 'ajuste-instructoras-crean-clases', titulo: 'Los profesionales crean sus clases', frase: 'Si pueden crear clases suyas desde su app o solo dan las que tú les asignas.', guardado: 'al-pulsar', palabras: ['profesoras', 'nueva clase'] },
+      { id: 'app-de-tus-instructoras', titulo: 'La app de tu equipo', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructoras', 'profesoras', 'enlace'] },
     ],
   },
   {
@@ -400,7 +401,7 @@ export type TarjetaId = (typeof SECCIONES)[number]['tarjetas'][number]['id'];
 /** «Mi cuenta» no es una sección: es la última fila, que lleva a /mi-perfil. */
 export const MI_CUENTA = { titulo: 'Mi cuenta', resumen: 'Tu nombre, tu foto y cómo entras.', href: '/mi-perfil' } as const;
 
-export type FilaExternaId = 'mi-cuenta';
+export type FilaExternaId = 'politicas' | 'proteccion-datos' | 'mi-cuenta';
 
 /** Una fila del inicio que lleva a OTRA pantalla del panel, no a una sección. */
 export interface FilaExterna {
@@ -419,6 +420,9 @@ export interface FilaExterna {
  * se queda solo para el estudio bloqueado y la vuelta de Stripe.
  */
 export const FILAS_EXTERNAS: Readonly<Record<FilaExternaId, FilaExterna>> = {
+  politicas: { id: 'politicas', titulo: 'Políticas', resumen: 'Devoluciones, cancelaciones, privacidad y términos', href: '/configuracion/politicas', palabras: ['privacidad', 'términos', 'condiciones', 'legal'] },
+  // Solo la propietaria (sin `roles`): ajustes de menores, salud e IA, mandatos SEPA y el acuerdo de encargo (art. 28 RGPD).
+  'proteccion-datos': { id: 'proteccion-datos', titulo: 'Protección de datos y acuerdo de encargo', resumen: 'Menores, salud, IA, mandatos SEPA y el acuerdo con Tentare', href: '/configuracion/proteccion-datos', palabras: ['rgpd', 'privacidad', 'dpa', 'encargo', 'menores', 'salud', 'ia', 'datos'] },
   // Su propio perfil: a /mi-perfil llega todo el personal del panel.
   'mi-cuenta': { id: 'mi-cuenta', ...MI_CUENTA, resumen: 'Tu nombre, tu foto y cómo entras', palabras: ['perfil', 'foto'], roles: ['PROPIETARIO', 'MANAGER', 'RECEPCION'] },
 };
@@ -443,7 +447,7 @@ export const FILAS_A_OTRA_PANTALLA = [
   // El modo de autonomía y la tarifa se cambian en su pantalla: su único
   // escritor es su ruta de servidor (`/api/sustituciones`, `/api/equipo/tarifas`).
   { id: 'fila-sustituciones', seccion: 'equipo', titulo: 'Sustituciones', resumen: 'Cuánto decide Tentare cuando alguien no puede dar su clase', href: '/sustituciones' },
-  { id: 'fila-liquidaciones', seccion: 'equipo', titulo: 'Tarifas y liquidaciones', resumen: 'Lo que cobra cada instructora y lo que le debes cada mes', href: '/equipo/liquidaciones' },
+  { id: 'fila-liquidaciones', seccion: 'equipo', titulo: 'Tarifas y liquidaciones', resumen: 'Lo que cobra cada profesional y lo que le debes cada mes', href: '/equipo/liquidaciones' },
   { id: 'fila-equipo', seccion: 'equipo', titulo: 'Equipo', resumen: 'Da de alta a cada persona y elige su rol', href: '/equipo' },
 ] as const satisfies readonly FilaAOtraPantalla[];
 
@@ -468,7 +472,7 @@ export const GRUPOS: readonly GrupoConfiguracion[] = [
   { id: 'tu-imagen', titulo: 'Tu imagen', secciones: ['marca', 'web'] },
   { id: 'equipo', titulo: 'Equipo', secciones: ['equipo'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', secciones: ['conexiones', 'datos'] },
-  { id: 'tu-cuenta', titulo: 'Tu cuenta', secciones: ['plan', 'avisos', 'panel'], externas: ['mi-cuenta'] },
+  { id: 'tu-cuenta', titulo: 'Tu cuenta', secciones: ['plan', 'avisos', 'panel'], externas: ['politicas', 'proteccion-datos', 'mi-cuenta'] },
 ];
 
 /**
@@ -488,11 +492,11 @@ export interface GrupoPanelNuevo extends GrupoConfiguracion {
 
 export const GRUPOS_PANEL_NUEVO: readonly GrupoPanelNuevo[] = [
   { id: 'tu-estudio', titulo: 'Tu estudio', frase: 'Datos, horario, salas, tipos de clase y tu equipo.', secciones: ['estudio', 'clases', 'equipo'] },
-  { id: 'reservas-y-cobros', titulo: 'Reservas y cobros', frase: 'Las reglas para reservar y cancelar, y cómo cobras y facturas.', secciones: ['reservas', 'cobros'] },
-  { id: 'tus-alumnas', titulo: 'Tus clientes', frase: 'Cómo se dan de alta, qué les llega y lo que las anima a volver.', secciones: ['altas', 'comunicacion', 'motivacion'] },
+  { id: 'reservas-y-cobros', titulo: 'Reservas y cobros', frase: 'Las reglas para reservar y cancelar, y cómo cobras y facturas.', secciones: ['reservas', 'cobros'], externas: ['politicas'] },
+  { id: 'tus-alumnas', titulo: 'Tus clientes', frase: 'Cómo se dan de alta, qué les llega y lo que les anima a volver.', secciones: ['altas', 'comunicacion', 'motivacion'] },
   { id: 'tu-app-y-tu-web', titulo: 'Tu app y tu web', frase: 'Tu logo, cómo se ve tu app y dónde te encuentran.', secciones: ['marca', 'web'] },
   { id: 'conexiones-y-datos', titulo: 'Conectar y proteger', frase: 'Todo lo que conectas con otras herramientas, tus datos y la seguridad.', secciones: ['conexiones', 'datos'] },
-  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['mi-cuenta'] },
+  { id: 'tu-cuenta', titulo: 'Tu cuenta', frase: 'Tu plan de Tentare, los avisos que te llegan a ti y cómo ves tu panel.', secciones: ['plan', 'avisos', 'panel'], externas: ['proteccion-datos', 'mi-cuenta'] },
 ];
 
 /**

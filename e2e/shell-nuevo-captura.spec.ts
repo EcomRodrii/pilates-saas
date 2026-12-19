@@ -472,9 +472,9 @@ for (const encendido of [true, false]) {
     await preparar(page, true);
     await page.route('**/rest/v1/studios**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...STUDIO_ROW, avisar_alumnas: encendido }) }));
     await page.setViewportSize({ width: 1440, height: 900 });
-    await ir(page, 'configuracion?tab=reservas');
+    await ir(page, 'configuracion?tab=comunicacion');
     await listo(page);
-    const interruptor = page.locator('[data-config-raiz] button[role="switch"]').first();
+    const interruptor = page.locator('#ajuste-avisar-alumnas button[role="switch"]');
     await expect(interruptor).toHaveAttribute('aria-checked', String(encendido), { timeout: 120_000 });
     await interruptor.scrollIntoViewIfNeeded();
     // La transición de la bola dura 200 ms: se mide cuando ya ha llegado.
@@ -564,8 +564,15 @@ test('a sangre — móvil como app: barra flotante y menú a pantalla completa c
   expect((pildora?.y ?? 0) + (pildora?.height ?? 0), 'y flota sobre el borde de abajo').toBeLessThan(874 - 16);
   await expect(page.locator('[data-movil-cabecera]')).toBeVisible();
   await page.screenshot({ path: 'test-results/shell-movil-app-inicio.png' });
+  await expect(barra.getByRole('link', { name: 'Escanear QR' }), 'el escáner, donde estaba la lupa').toHaveAttribute('href', '/calendario/pase');
   await barra.getByRole('button', { name: 'Abrir el menú' }).click();
   await expect(page.locator('[data-movil-lista]')).toBeVisible();
+  // Buscar no se pierde: pasa a ser la primera fila del menú.
+  await page.locator('[data-movil-lista]').getByRole('button', { name: 'Buscar' }).click();
+  await expect(page.getByRole('dialog', { name: 'Buscar' })).toBeVisible({ timeout: 60_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Buscar' })).toHaveCount(0);
+  await barra.getByRole('button', { name: 'Abrir el menú' }).click();
   await page.getByRole('button', { name: /^Paquetes/ }).click();
   await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Tarifas' })).first()).toBeVisible();
   await page.waitForTimeout(600);

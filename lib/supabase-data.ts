@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
 import type { FilaCobrada } from '@/lib/billing/export-cobrado';
@@ -893,6 +894,9 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     validezDias: r.validez_dias ?? null,
     limiteSemanal: r.limite_semanal ?? null,
     limiteMensual: r.limite_mensual ?? null,
+    cancelacionTardiaGastaClase: r.cancelacion_tardia_gasta_clase ?? false,
+    ...(r.reparto_sesiones ? { repartoSesiones: r.reparto_sesiones as PlanTarifa['repartoSesiones'] } : {}),
+    plazaFijaRespetaLimiteMensual: r.plaza_fija_respeta_limite_mensual ?? false,
     activo: r.activo,
     archivadoEn: r.archivado_en ?? null,
     ofertaHasta: r.oferta_hasta ?? null,
@@ -903,12 +907,16 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     matricula: r.matricula ?? 0,
     matriculaGratisHasta: r.matricula_gratis_hasta ?? null,
     matriculaGratisCupos: r.matricula_gratis_cupos ?? null,
+    maxAltasActivas: r.max_altas_activas ?? null,
+    bajaPreavisoDias: r.baja_preaviso_dias ?? null,
+    controlaCapacidad: r.controla_capacidad === true,
     matriculaGratisUsados: r.matricula_gratis_usados ?? 0,
     esPrueba: r.es_prueba === true,
   } as PlanTarifa;
 }
 
-export function mapSuscripcion(r: RowSuscripciones): Suscripcion {
+// Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -1034,6 +1042,7 @@ export function mapTipoClase(r: RowTiposClase): TipoClase {
     especialidadNetwork: (r.especialidad_network as TipoClase['especialidadNetwork']) ?? null,
     esOnline: r.es_online ?? false,
     aforoPorDefecto: r.aforo_por_defecto ?? null,
+    maxPlazasFijas: r.max_plazas_fijas ?? null,
     archivadoEn: r.archivado_en ?? null,
     orden: r.orden ?? null,
   } as TipoClase;
@@ -1145,6 +1154,7 @@ export function mapReserva(r: RowReservas): Reserva {
     origen: origenDe(r.origen),
     nombreExterno: r.nombre_externo ?? null,
     bonoSuscripcionId: r.bono_suscripcion_id ?? null,
+    ...(r.gasta_clase_cuota ? { gastaClaseCuota: true } : {}),
   } as Reserva;
 }
 
@@ -1645,6 +1655,9 @@ const COLUMNAS_PLAN = {
   validezDias: 'validez_dias',
   limiteSemanal: 'limite_semanal',
   limiteMensual: 'limite_mensual',
+  cancelacionTardiaGastaClase: 'cancelacion_tardia_gasta_clase',
+  repartoSesiones: 'reparto_sesiones',
+  plazaFijaRespetaLimiteMensual: 'plaza_fija_respeta_limite_mensual',
   activo: 'activo',
   archivadoEn: 'archivado_en',
   ofertaHasta: 'oferta_hasta',
@@ -1656,6 +1669,9 @@ const COLUMNAS_PLAN = {
   // una, la propietaria sube los cupos.
   matriculaGratisHasta: 'matricula_gratis_hasta',
   matriculaGratisCupos: 'matricula_gratis_cupos',
+  maxAltasActivas: 'max_altas_activas',
+  bajaPreavisoDias: 'baja_preaviso_dias',
+  controlaCapacidad: 'controla_capacidad',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
 
@@ -1943,8 +1959,16 @@ function videoOnDemandToDb(v: VideoOnDemand) {
 
 // ─── Write functions (fire-and-forget, errors logged to console) ──────────────
 
-export async function dbInsertSocio(socio: Socio): Promise<ResultadoEscritura> {
-  const { error } = await supabase.from('socios').insert(socioToDb(socio));
+/**
+ * `edadDeclaradaEquipo`: lo que el equipo declara al dar de alta a mano («es mayor de 18»). Viaja solo en este insert, como
+ * la clave reservada `__edad_declarada_equipo` de `campos_extra`, y un trigger de BD la quita siempre: no se guarda.
+ * Solo cuenta si el estudio activó «no admitir menores».
+ */
+export async function dbInsertSocio(socio: Socio, edadDeclaradaEquipo?: boolean): Promise<ResultadoEscritura> {
+  const fila = socioToDb(socio);
+  const { error } = await supabase.from('socios').insert(edadDeclaradaEquipo === undefined
+    ? fila
+    : { ...fila, campos_extra: { ...(fila.campos_extra ?? {}), __edad_declarada_equipo: edadDeclaradaEquipo } });
   if (!error) return ESCRITURA_OK;
   // Email duplicado al dar de alta: el choque más común con diferencia, y ya
   // tiene su propio mensaje accionable en mensajeDeFalloAlGuardar ("reactiva
@@ -2584,6 +2608,9 @@ export async function dbUpdatePlanTarifa(id: string, changes: Partial<PlanTarifa
   // otra puerta.
   const { data: tocadas, error } = await supabase
     .from('planes_tarifa').update(db).eq('id', id).select('id');
+  if (error?.message?.includes('TARIFA_CON_CLIENTES')) {
+    return { ok: false, error: 'Esta tarifa ya la tienen clientes. Para repartir por actividad, crea una tarifa nueva.' };
+  }
   if (error) return falloEscritura('[dbUpdatePlanTarifa]', error);
   if (!tocadas?.length) return { ok: false, error: await motivoSinEfecto(id, 'cambiar') };
   if ('tiposClaseIds' in changes) {
@@ -3167,12 +3194,13 @@ export function mapMandatoSepa(r: Pick<RowMandatosSepa, 'id' | 'studio_id' | 'so
 /** Pone (o cambia) el mandato vigente de una socia. Devuelve el mandato guardado, sin el IBAN. */
 export async function dbUpsertMandatoSepa(
   socioId: string, iban: string, refMandato: string, fechaFirma: string,
+  evidencia?: { tipo: 'PAPEL_FIRMADO_ARCHIVADO' | 'ELECTRONICO_CONSERVADO'; referencia: string },
 ): Promise<ResultadoEscritura & { mandato?: MandatoSEPA }> {
   try {
     const res = await fetch('/api/cobros/mandatos-sepa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) },
-      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma }),
+      body: JSON.stringify({ socioId, iban, refMandato, fechaFirma, evidenciaTipo: evidencia?.tipo, evidenciaReferencia: evidencia?.referencia }),
     });
     const cuerpo = await res.json().catch(() => ({})) as { mandato?: RowMandatosSepa; error?: string };
     if (!res.ok || !cuerpo.mandato) return falloEscritura('[dbUpsertMandatoSepa]', { ...cuerpo, status: res.status });
@@ -3201,11 +3229,42 @@ export async function dbCancelarMandatoSepa(id: string): Promise<ResultadoEscrit
  * la remesa. No se guardan en ningún estado del panel: quien llama los usa y
  * los suelta. Lanza si no se pueden leer todos.
  */
-export async function dbIbanesParaRemesa(): Promise<{ socioId: string; iban: string; refMandato: string; fechaFirma: string }[]> {
+export async function dbIbanesParaRemesa(): Promise<{ mandatos: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban: string | null }> {
   const res = await fetch('/api/cobros/mandatos-sepa/remesa', { headers: await staffAuthHeader(), cache: 'no-store' });
-  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; error?: string };
+  const cuerpo = await res.json().catch(() => ({})) as { mandatos?: { socioId: string; iban: string; refMandato: string; fechaFirma: string }[]; acreedorIban?: string | null; error?: string };
   if (!res.ok || !Array.isArray(cuerpo.mandatos)) throw new Error(cuerpo.error ?? 'No se han podido leer las domiciliaciones');
-  return cuerpo.mandatos;
+  return { mandatos: cuerpo.mandatos, acreedorIban: cuerpo.acreedorIban ?? null };
+}
+
+/** Deja constancia de una remesa preparada y descargada (no afirma que llegara al banco). Devuelve su id, o null si no se pudo. */
+export async function dbRegistrarRemesa(p: { reciboIds: string[]; mensajeId: string; xmlSha256: string | null; fechaCargo: string | null }): Promise<string | null> {
+  try {
+    const res = await fetch('/api/cobros/remesas', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify(p) });
+    const c = await res.json().catch(() => ({})) as { remesaId?: string };
+    return res.ok && c.remesaId ? c.remesaId : null;
+  } catch { return null; }
+}
+
+export type RemesaPanel = { id: string; mensaje_id: string; estado: string; n_recibos: number; total_centimos: number; fecha_cargo: string | null; creada_en: string };
+export type EventoRemesaPanel = { remesa_id: string; estado: string; origen: string; detalle: Record<string, unknown>; creado_en: string };
+export async function dbLeerRemesas(): Promise<{ remesas: RemesaPanel[]; eventos: EventoRemesaPanel[] }> {
+  const res = await fetch('/api/cobros/remesas', { headers: await staffAuthHeader(), cache: 'no-store' });
+  const c = await res.json().catch(() => ({})) as { remesas?: RemesaPanel[]; eventos?: EventoRemesaPanel[]; error?: string };
+  if (!res.ok || !c.remesas) throw new Error(c.error ?? 'No se han podido leer las remesas');
+  return { remesas: c.remesas, eventos: c.eventos ?? [] };
+}
+
+export async function dbRegistrarEnvioRemesa(remesaId: string, fechaEnvio: string, nota?: string): Promise<{ ok: boolean; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/envio', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ remesaId, fechaEnvio, nota }) });
+  const c = await res.json().catch(() => ({})) as { error?: string };
+  return res.ok ? { ok: true } : { ok: false, error: c.error ?? 'No se ha podido registrar.' };
+}
+
+export type ResumenBancoPanel = { tipo: string; lineas: number; aplicadas: number; yaAplicadas: number; sinRecibo: number; noAplicables: number; noReconocidas: number; remesaEstado: string | null; detalle: { endToEndId: string | null; resultado: string; efecto: string }[] };
+export async function dbImportarFicheroBanco(contenido: string): Promise<{ ok: boolean; yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string }> {
+  const res = await fetch('/api/cobros/remesas/importar-banco', { method: 'POST', headers: { 'Content-Type': 'application/json', ...(await staffAuthHeader()) }, body: JSON.stringify({ contenido }) });
+  const c = await res.json().catch(() => ({})) as { yaImportado?: boolean; resumen?: ResumenBancoPanel | null; error?: string };
+  return res.ok ? { ok: true, yaImportado: c.yaImportado, resumen: c.resumen } : { ok: false, error: c.error ?? 'No se ha podido importar.' };
 }
 
 export async function dbInsertSesion(ses: Sesion): Promise<ResultadoEscritura> {
@@ -4689,8 +4748,9 @@ export async function dbInsertTipoClase(t: TipoClase): Promise<ResultadoEscritur
     especialidad_network: t.especialidadNetwork ?? null,
     es_online: t.esOnline ?? false,
     aforo_por_defecto: t.aforoPorDefecto ?? null,
+    max_plazas_fijas: t.maxPlazasFijas ?? null,
   };
-  const { error } = await supabase.from('tipos_clase').insert(row);
+  const { error } = await sinTopeSiFaltaLaColumna(row, (f) => supabase.from('tipos_clase').insert(f));
   return error ? falloEscritura('[dbInsertTipoClase]', error) : ESCRITURA_OK;
 }
 
@@ -4718,12 +4778,13 @@ export async function dbUpdateTipoClase(id: string, changes: Partial<TipoClase>)
   if ('especialidadNetwork' in changes) db.especialidad_network = changes.especialidadNetwork;
   if ('esOnline' in changes) db.es_online = changes.esOnline;
   if ('aforoPorDefecto' in changes) db.aforo_por_defecto = changes.aforoPorDefecto;
+  if ('maxPlazasFijas' in changes) db.max_plazas_fijas = changes.maxPlazasFijas ?? null;
   if ('archivadoEn' in changes) db.archivado_en = changes.archivadoEn ?? null;
   if ('orden' in changes) db.orden = changes.orden ?? null;
   // Alta y edición: `puede_gestionar_sede()`. Las reglas de dinero (penalización,
   // ventana de cancelación, exigir plan) las rechaza un trigger con 42501 si no
   // es la propietaria, y eso sí llega como error.
-  const { data: tocadas, error } = await supabase.from('tipos_clase').update(db).eq('id', id).select('id');
+  const { data: tocadas, error } = await sinTopeSiFaltaLaColumna(db, (f) => supabase.from('tipos_clase').update(f).eq('id', id).select('id'));
   if (error) return falloEscritura('[dbUpdateTipoClase]', error);
   if (!tocadas?.length) {
     return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo a la propietaria o a la responsable de sede.');
@@ -5098,6 +5159,8 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('codigoPostal' in changes) db.codigo_postal = changes.codigoPostal;
   if ('sitioWeb' in changes) db.sitio_web = changes.sitioWeb;
   if ('normasTexto' in changes) db.normas_texto = changes.normasTexto;
+  if ('avisoLegal' in changes) db.aviso_legal = changes.avisoLegal;
+  if ('politicaDevoluciones' in changes) db.politica_devoluciones = changes.politicaDevoluciones;
   if ('email' in changes) db.email = changes.email;
   if ('telefono' in changes) db.telefono = changes.telefono;
   if ('colorPrimario' in changes) db.color_primario = changes.colorPrimario;
@@ -5533,6 +5596,8 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     codigoPostal: r.codigo_postal,
     sitioWeb: r.sitio_web ?? null,
     normasTexto: r.normas_texto ?? null,
+    avisoLegal: r.aviso_legal ?? null,
+    politicaDevoluciones: r.politica_devoluciones ?? null,
     email: r.email,
     telefono: r.telefono,
     colorPrimario: r.color_primario,
@@ -5651,7 +5716,9 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     stripeTerminalLocationId: r.stripe_terminal_location_id ?? null,
     onboardingDescartadoEn: r.onboarding_descartado_en ?? null,
     sepaAcreedorId: r.sepa_acreedor_id ?? null,
-    sepaIban: r.sepa_iban ?? null,
+    // Nunca el IBAN: el panel solo conoce los 4 últimos dígitos (el real lo pide la remesa al servidor al generarse,
+    // /api/cobros/mandatos-sepa/remesa). Una fila antigua aún en claro también se enmascara aquí.
+    sepaIban: r.sepa_iban ? `•••• ${r.sepa_iban_ultimos4 ?? (r.sepa_iban.startsWith('enc:v1:') ? '' : r.sepa_iban.replace(/\s+/g, '').slice(-4))}`.trimEnd() : null,
     sepaTitular: r.sepa_titular ?? null,
     // A diferencia del resto de campos de este mapper, aquí NO se puede usar
     // `?? null`: un valor NULL real (estudio recién creado) y una fila que ni
@@ -5895,7 +5962,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     db.from('tipos_clase').select('*').eq('studio_id', sid),
     db.from('instructores').select('*').eq('studio_id', sid),
     fetchAllRows(sid, 'sesiones', (from, to) => db.from('sesiones').select('id, studio_id, tipo_clase_id, sala_id, instructor_id, inicio, fin, aforo_maximo, cancelada, notas, precio_puntual, google_event_id, serie_id, incidencia_texto, zoom_meeting_id, zoom_join_url').eq('studio_id', sid).order('id').range(from, to)),
-    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, origen, nombre_externo, bono_suscripcion_id').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id').eq('studio_id', sid).order('id').range(from, to)),
     // La misma lista que la relectura tras un cobro (`COLUMNAS_RECIBO_PANEL`): eran dos
     // copias del mismo texto, y dos listas escritas a mano acaban leyendo cosas distintas.
     fetchAllRows(sid, 'recibos', (from, to) => db.from('recibos').select(COLUMNAS_RECIBO_PANEL).eq('studio_id', sid).order('id').range(from, to)),
@@ -6132,7 +6199,7 @@ const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fe
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
   const { data, error } = await supabase.from('reservas')
-    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, origen, nombre_externo, bono_suscripcion_id')
+    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id')
     .eq('studio_id', getCurrentStudioId()).eq('socio_id', socioId);
   return error ? null : (data ?? []).map(r => mapReserva(r as RowReservas));
 }

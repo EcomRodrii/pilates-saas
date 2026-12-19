@@ -9,6 +9,7 @@ import { hoyISO } from '@/lib/student/formato';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { Icono } from '@/components/student/ui/Icono';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
+import { pedirValoracionAppStore } from '@/lib/nativo/puente';
 import { ObjetivosPersonales } from '@/components/student/domain/ObjetivosPersonales';
 
 /**
@@ -30,6 +31,10 @@ export function TuProgreso({ studioId, minimoSemanal, hrefMas }: { studioId: str
     void getHistorial(studioId).then((h) => { if (vivo) setHistorial(h); });
     return () => { vivo = false; };
   }, [studioId]);
+  const haVenido = historial?.some((c) => c.estado === 'ASISTIDA') ?? false;
+  useEffect(() => {
+    if (haVenido) void pedirValoracionAppStore(['primera-clase', 'semanas']);
+  }, [haVenido]);
   if (!historial || ahoraMs === null) return null;
   const hoy = hoyISO(new Date(ahoraMs));
   const dias = semanaDe(

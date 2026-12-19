@@ -13,7 +13,7 @@ import { AlertTriangle, CheckCheck, Landmark, Loader2 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import type { Recibo } from '@/lib/types';
 import { construirRemesa } from '@/lib/sepa-19-14';
-import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa } from '@/lib/supabase-data';
+import { dbEstadosPenalizacionDeRecibos, dbIbanesParaRemesa, dbLeerRecibosParaRemesa, dbRegistrarRemesa } from '@/lib/supabase-data';
 import { avisoPenalizacionesFueraDeRemesa, recibosParaRemesa } from '@/lib/billing/penalizacion-aprobar-reglas';
 import {
   DIAS_HASTA_CARGO_REMESA, avisoCobrosEnMarchaFueraDeRemesa, avisoXmlFallido, avisoYaNoPendientes, prepararRemesa, recibosSinCobroEnMarcha,
@@ -105,11 +105,11 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
   async function generar() {
     if (generando.current) return;
     if (!studio?.sepaAcreedorId || !studio?.sepaIban || !studio?.sepaTitular) return;
-    const acreedor = { nombre: studio.nombre, titular: studio.sepaTitular, iban: studio.sepaIban, idAcreedor: studio.sepaAcreedorId };
+    const { sepaTitular, sepaAcreedorId, nombre: nombreEstudio } = studio;
     generando.current = true;
     generado.current = true;
     setFase({ tipo: 'generando' });
-    const setAviso = (texto: string, ok = false) => setFase({ tipo: 'hecho', texto, ok });
+    const setAviso = (texto: string, o: boolean | { variant: 'error' } = false) => setFase({ tipo: 'hecho', texto, ok: o === true });
     const nombreSocio = (id: string) => {
       const s = socios.find(x => x.id === id);
       return s ? `${s.nombre} ${s.apellidos}` : 'Socia';
@@ -123,7 +123,10 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       // Los IBAN enteros los da el servidor ahora, descifrados, y solo viven en
       // esta función: el panel no los guarda (lib/billing/iban-cifrado.ts). Si
       // no se pueden leer todos, lanza y no se marca nada (el catch de abajo).
-      const ibanes = await dbIbanesParaRemesa();
+      const { mandatos: ibanes, acreedorIban } = await dbIbanesParaRemesa();
+      // El IBAN de la cuenta del estudio, igual que los de las alumnas, solo viene del servidor al generar la remesa.
+      if (!acreedorIban) throw new Error('No se ha podido leer el IBAN de la cuenta del estudio');
+      const acreedor = { nombre: nombreEstudio, titular: sepaTitular, iban: acreedorIban, idAcreedor: sepaAcreedorId };
       const remesa = recibosParaRemesa(pendientes, await dbEstadosPenalizacionDeRecibos(pendientes.map(r => r.id)));
       const libres = recibosSinCobroEnMarcha(remesa.entran, await dbLeerRecibosParaRemesa(remesa.entran.map(r => r.id)));
       const porId = new Map(libres.entran.map(r => [r.id, r]));
@@ -138,7 +141,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
         }),
         mandatosVigentes: ibanes,
         nombreSocio,
-        msgId: `TENTARE-${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getHours())}${String(hoy.getMinutes())}`,
+        msgId: `TENTARE-${hoy.getFullYear()}${String(hoy.getMonth() + 1).padStart(2, '0')}${String(hoy.getDate()).padStart(2, '0')}-${String(hoy.getHours())}${String(hoy.getMinutes())}-${Math.random().toString(36).slice(2, 6)}`,
         creDtTm: hoy.toISOString().slice(0, 19),
         fechaCobro,
       });
@@ -193,7 +196,13 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      setAviso(`Fichero listo: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Súbelo a la web de tu banco.`, true);
+      // Constancia de la remesa (descargada, NO enviada): sin ella no se podría conciliar lo que conteste el banco.
+      const huella = await sha256Hex(r.xml);
+      const msgId = r.xml.match(/<MsgId>([^<]+)<\/MsgId>/)?.[1] ?? '';
+      const remesaId = await dbRegistrarRemesa({ reciboIds: r.ids, mensajeId: msgId, xmlSha256: huella, fechaCargo: r.fechaCargo });
+      const resumenRemesa = `Fichero descargado: ${r.ids.length} recibo(s), cargo pedido para el ${fechaCorta(r.fechaCargo, hoyEnEstudio())}.${previa.sinMandato > 0 ? ` (${previa.sinMandato} recibo(s) sin mandato quedaron fuera.)` : ''}${extra(r.caidos)} Todavía NO se ha enviado nada al banco: súbelo a su web y después regístralo en «Remesas y banco».`;
+      if (remesaId) setAviso(resumenRemesa, true);
+      else setAviso(`${resumenRemesa} No se ha podido guardar la constancia de esta remesa: no se podrá conciliar con el fichero del banco.`, { variant: 'error' });
     } catch {
       // Antes de marcar (lecturas o la previa del fichero): no se ha tocado nada.
       setAviso('No se pudo preparar la remesa. Inténtalo de nuevo.');
@@ -270,7 +279,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
             ))}
           </ul>
           <p className="text-[12.5px] text-muted-foreground">
-            Al generarlo, estos recibos pasan a «En el banco» y se descarga el fichero para subirlo a la web de tu banco.
+            Al generarlo, estos recibos pasan a «Fichero preparado» (no a «enviado») y se descarga el fichero para que lo subas tú a la web de tu banco.
             Antes se vuelve a comprobar cada uno: si alguno se ha cobrado mientras tanto, no va.
           </p>
         </>
@@ -294,6 +303,13 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
       )}
     </Cuerpo>
   );
+}
+
+async function sha256Hex(texto: string): Promise<string | null> {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(texto));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch { return null; }
 }
 
 function Cuerpo({ children, onCerrar, principal }: { children: React.ReactNode; onCerrar: () => void; principal?: React.ReactNode }) {

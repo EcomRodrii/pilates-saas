@@ -17,6 +17,13 @@ export function encendidaPara(valor: string | undefined, studioId: string): bool
   return !!estudios && !!studioId && estudios.includes(studioId);
 }
 
+/**
+ * El cron crea la renovación de una cuota vencida aunque su recibo de ALTA siga sin
+ * cobrar (sin cobro automático ni aviso a la alumna). Se enciende estudio a estudio:
+ * en los que ya tienen cuotas paradas, encenderla les crea esos recibos al día siguiente.
+ */
+export const renovacionConAltaPendienteEncendida = (studioId: string) => encendidaPara(process.env.RENOVACION_CON_ALTA_PENDIENTE, studioId);
+
 /** Aviso de festivos en la bandeja (P1.6). */
 export const avisoFestivosEncendido = (studioId: string) => encendidaPara(process.env.FESTIVOS_AVISO, studioId);
 

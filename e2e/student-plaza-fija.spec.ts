@@ -160,6 +160,48 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
     expect(Object.keys(cuerpo as object)).not.toContain('socioId');
   });
 
+  // Retirada INCOMPLETA: el resultado se queda en pantalla y no dice que se haya cancelado lo que no se ha cancelado. Las
+  // dos puertas desde las que se deja: «Mis clases → Fijas» y la ficha de la clase.
+  const INCOMPLETAS = [
+    { caso: 'se conservan reservas', respuesta: { canceladas: 1, sinAtribuir: 2 },
+      texto: 'Has dejado tu clase fija · se ha cancelado 1 clase reservada · 2 reservas de ese horario siguen en pie: no podemos saber con certeza si son de esta clase fija. Cancela en tus reservas lo que no quieras o habla con tu estudio.' },
+    { caso: 'no se pudieron comprobar', respuesta: { canceladas: 0, sinComprobar: true },
+      texto: 'Has dejado tu clase fija · No hemos podido comprobar tus reservas y no se ha cancelado ninguna. Revísalas en tus reservas o habla con tu estudio.' },
+  ];
+  for (const { caso, respuesta, texto } of INCOMPLETAS) {
+    for (const puerta of ['Mis clases', 'la ficha'] as const) {
+      test(`al dejarla desde ${puerta}, si ${caso} se dice y no se va solo`, async ({ page }) => {
+        const body = { ok: true, plazas: 1, mantenidas: 0, fallidas: 0, sinDejar: 0, ...respuesta };
+        if (puerta === 'Mis clases') {
+          await montar(page);
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/mis-reservas?tab=fijas`);
+          await page.getByTestId('mi-clase-fija').getByTestId('dejar-clase-fija').click({ timeout: 30_000 });
+        } else {
+          await montarClaseQueSeRepite(page, 'cuota', { laTiene: true });
+          await contarPeticiones(page, { status: 200, body });
+          await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+          await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'encendido', { timeout: 30_000 });
+          await interruptorDe(page).click();
+        }
+        await page.getByRole('button', { name: 'Sí, dejarla' }).click();
+
+        const resultado = page.getByRole('dialog', { name: 'Revisa tus reservas' });
+        await expect(resultado).toContainText(texto, { timeout: 30_000 });
+        // Pasado lo que dura el aviso más largo (7 s), sigue ahí.
+        await page.waitForTimeout(8_000);
+        await expect(resultado).toBeVisible();
+        const pantalla = page.locator('body');
+        await expect(pantalla).not.toContainText(/se han cancelado (todas|tus)/i);
+        if (respuesta.canceladas === 0) await expect(pantalla).not.toContainText(/se ha(n)? cancelado \d/i);
+
+        await resultado.getByRole('button', { name: 'Entendido' }).click();
+        await expect(resultado).toHaveCount(0);
+        if (puerta === 'la ficha') await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'apagado', { timeout: 30_000 });
+      });
+    }
+  }
+
   test('«Mantenerla» cierra la confirmación sin enviar nada', async ({ page }) => {
     await montar(page);
     let intentos = 0;
@@ -273,12 +315,20 @@ async function montarClaseQueSeRepite(page: Page, plan: 'cuota' | 'bono' | 'ning
   }));
 }
 
+const VISTA_PREVIA = {
+  status: 200, contentType: 'application/json',
+  body: JSON.stringify({ plan: { fechas: [], resumen: { confirmadas: 0, pendientes: 0, sinPlaza: 0 }, avisoCuota: null }, aprobacion: 'ESTUDIO', grupo: { ocupadas: 0, tope: null } }),
+};
+
 /** La petición de plaza fija que llega al servidor, contada, para no dar por bueno un camino que no pide nada. */
 async function contarPeticiones(page: Page, respuesta: { status: number; body: unknown } = { status: 200, body: { ok: true, solicitudId: 'spf-9' } }) {
   const visto = { intentos: 0, cuerpo: null as Record<string, unknown> | null };
   await page.route('**/api/public/plaza-fija', (r) => {
+    const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    // La vista previa de fechas solo lee: se contesta aparte y no cuenta como petición.
+    if (cuerpo.accion === 'previsualizar') return r.fulfill(VISTA_PREVIA);
     visto.intentos++;
-    visto.cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+    visto.cuerpo = cuerpo;
     return r.fulfill({ status: respuesta.status, contentType: 'application/json', body: JSON.stringify(respuesta.body) });
   });
   return visto;
@@ -389,6 +439,46 @@ test.describe('Student PWA · cómo pedir una clase fija', () => {
     await page.getByTestId('auto-reservable-hoja').getByRole('button', { name: 'Hacerla mi clase fija' }).click();
     await expect(interruptorDe(page)).toHaveAttribute('data-estado', 'pendiente', { timeout: 30_000 });
     expect(visto.intentos).toBe(1);
+  });
+
+  test('⚠️ sin vista previa no se confirma «Cada semana»: se puede reintentar, y «Solo esta clase» sigue disponible', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    let solicitudes = 0;
+    await page.route('**/api/public/plaza-fija', (r) => {
+      const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>;
+      if (cuerpo.accion !== 'previsualizar') { solicitudes++; return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"solicitudId":"spf-9"}' }); }
+      previas++;
+      return previas === 1 ? r.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : r.fulfill(VISTA_PREVIA);
+    });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toBeVisible();
+    await expect(confirmar).toBeDisabled();
+
+    await hoja.getByText('Solo esta clase', { exact: true }).click();
+    await expect(hoja.getByRole('button', { name: 'Entendido' })).toBeEnabled();
+    await hoja.getByText('Cada semana', { exact: true }).click();
+    // Volver a «Cada semana» vuelve a pedirla; si aún fallara, está «Reintentar».
+    await expect(confirmar).toBeEnabled();
+    expect(previas).toBeGreaterThan(1);
+    expect(solicitudes, 'nada se ha pedido todavía').toBe(0);
+  });
+
+  test('⚠️ «Reintentar» recupera la vista previa y entonces sí deja confirmar', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let arreglada = false;
+    await page.route('**/api/public/plaza-fija', (r) => (arreglada ? r.fulfill(VISTA_PREVIA) : r.fulfill({ status: 500, contentType: 'application/json', body: '{}' })));
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    const confirmar = hoja.getByRole('button', { name: 'Hacerla mi clase fija' });
+    await expect(confirmar).toBeDisabled();
+    arreglada = true;
+    await hoja.getByRole('button', { name: 'Reintentar' }).click();
+    await expect(confirmar).toBeEnabled();
   });
 
   test('si el servidor dice que no, la hoja sigue abierta con el motivo y NO se enciende', async ({ page }) => {
@@ -881,7 +971,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     // La reservada a mano NO es de su clase fija, aunque coincidiera el horario.
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
 
     await page.getByRole('button', { name: /^Cancelar$/ }).nth(1).click();
     const aviso = page.getByTestId('cancelar-clase-fija-aviso');
@@ -898,7 +988,7 @@ test.describe('Student PWA · tu clase fija', () => {
     await page.goto(`${base}/mis-reservas`);
     await expect(page.getByText('Tu clase fija ✓').first()).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Tu clase fija ✓')).toHaveCount(6);
-    await expect(page.getByText('Reservada ✓')).toHaveCount(1);
+    await expect(page.getByText('Reservada', { exact: true })).toHaveCount(1);
     await expect(page.getByTestId('fijas-ocultas')).toHaveText('Y 3 clases más de tu clase fija, ya reservadas: irán apareciendo aquí según se acerquen.');
   });
 

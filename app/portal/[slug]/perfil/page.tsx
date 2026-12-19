@@ -163,11 +163,22 @@ export default function PerfilPage() {
             }]} />
           )}
 
+          {/* Retos, ranking, niveles y marcos, a un toque: dentro de «Mi trayectoria» no los encontraba nadie. */}
+          <ProfileSection
+            titulo="Tu club"
+            items={[
+              { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad', valor: 'Niveles y logros' },
+              { label: 'Reto del mes', href: href('/perfil/ranking'), icono: 'calendario' },
+              // La clasificación va con el interruptor social del estudio, como Amigas.
+              ...(amigas?.activo !== false ? [{ label: 'Ranking', href: href('/perfil/ranking/clasificacion'), icono: 'trofeo' as const }] : []),
+              { label: 'Mis marcos', href: href('/perfil/identidad'), icono: 'estrella' },
+            ]}
+          />
+
           <ProfileSection
             titulo="Cuenta"
             items={[
               ...filaClaseFija,
-              { label: 'Mi trayectoria', href: href('/perfil/trayectoria'), icono: 'actividad' },
               { label: 'Mis datos', href: href('/perfil/datos'), icono: 'perfil' },
               { label: 'Avisos', href: href('/perfil/preferencias'), icono: 'campana' },
               { label: 'Pagos', href: href('/pagos'), icono: 'tarjeta', valor: valorRecibos ?? valorMetodo, valorDestacado: !!valorRecibos },

@@ -321,7 +321,7 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     await expect.poll(() => cuenta.conteosTrasLeido, { timeout: 15_000 }).toBeGreaterThan(0);
     expect(cuenta.conteos).toBeGreaterThanOrEqual(2);
     await volverAInicio(page);
-    await expect(page.getByRole('link', { name: 'Notificaciones', exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Más opciones', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
   test('si el servidor dice que no (500), la campana sigue encendida', async ({ page }) => {
@@ -339,7 +339,7 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     // Sin confirmación no se da por leído: ni se relee la campana.
     expect(cuenta.conteosTrasLeido).toBe(0);
     await volverAInicio(page);
-    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Más opciones, 1 avisos sin leer', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
   test('si se cae la red al marcar leído, la campana sigue encendida', async ({ page }) => {
@@ -353,7 +353,7 @@ test.describe('Student PWA · mensajes sin leer y sus avisos', () => {
     await page.waitForTimeout(1500);
     expect(cuenta.conteosTrasLeido).toBe(0);
     await volverAInicio(page);
-    await expect(page.getByRole('link', { name: 'Notificaciones, 1 sin leer' })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole('button', { name: 'Más opciones, 1 avisos sin leer', exact: true })).toBeVisible({ timeout: 15_000 });
   });
 
   test('en Avisos, tocar «Nuevo mensaje» abre el hilo, y el aviso no lleva el texto', async ({ page }) => {

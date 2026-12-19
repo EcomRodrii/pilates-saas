@@ -677,3 +677,11 @@ test('quitar la verificación en dos pasos de un cliente: solo propietaria y ger
   assert.equal(puedeQuitarVerificacionClienta('RECEPCION'), false);
   assert.equal(puedeQuitarVerificacionClienta('INSTRUCTOR'), false);
 });
+
+test('Tentare Payments en Configuración: finanzas sí, gerencia no, y no abre el resto', () => {
+  assert.equal(puedeVer('PROPIETARIO', '/configuracion/payments'), true);
+  assert.equal(puedeVer('RECEPCION', '/configuracion/payments'), true);
+  assert.equal(puedeVer('RECEPCION', '/configuracion'), false);
+  assert.equal(puedeVer('MANAGER', '/configuracion/payments'), false);
+  assert.equal(puedeVer('INSTRUCTOR', '/configuracion/payments'), false);
+});

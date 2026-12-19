@@ -22,7 +22,7 @@ import { TarjetaClaseNueva } from '@/components/student/domain/TarjetaClaseNueva
  * La foto es la de la clase (`fotoUrl`: la del tipo, la de su sala o la de por defecto de su disciplina), como en la
  * maqueta: antes solo se ponía la foto PROPIA y las demás filas salían con una inicial.
  */
-export function FilaHorario({ clase, instructora, estado, temporal, onReservar, usaRecuperacion = false, semanaLlena = false, atajoFicha }: {
+export function FilaHorario({ clase, instructora, estado, temporal, onReservar, usaRecuperacion = false, semanaLlena = false, atajoFicha, reserva }: {
   clase: Clase; instructora?: Instructora; estado: Disponibilidad; temporal: EstadoTemporal;
   /** Solo cuando se puede ofrecer el atajo; sin él, la flecha. */
   onReservar?: () => void;
@@ -33,18 +33,21 @@ export function FilaHorario({ clase, instructora, estado, temporal, onReservar, 
   /** Se puede reservar (o apuntarse a la espera) pero antes hay que pagar o elegir sitio: el botón abre la ficha con la
    *  hoja ya puesta. Solo en el diseño nuevo. */
   atajoFicha?: 'reservar' | 'espera';
+  /** Su reserva de esta clase, mientras aún se puede cancelar. Solo en el diseño nuevo. */
+  reserva?: { href: string; onCancelar: () => void };
 }) {
   const href = usePortalHref();
   const suya = estado === 'reservada';
   return (
       <TarjetaClaseNueva
-        clase={clase} instructora={instructora} onReservar={onReservar}
+        clase={clase} instructora={instructora} onReservar={onReservar} reserva={reserva}
         cuando={temporal === 'en-curso' ? `${clase.hora} · hasta ${horaFin(clase.hora, clase.duracionMin)}` : clase.hora}
         chip={<EstadoDeClase clase={clase} estado={estado} temporal={temporal} compacta />}
         texto={suya ? 'Ver reserva' : semanaLlena ? 'Ya tienes tus clases de la semana'
           : atajoFicha === 'reservar' ? 'Reservar clase' : atajoFicha === 'espera' ? 'Apuntarme a la lista de espera' : 'Ver clase'}
         destinoBoton={atajoFicha ? href(`/reservar/${clase.id}?reservar=1`) : undefined}
         detalle={usaRecuperacion ? 'Usa tu recuperación' : undefined}
+        finalizada={temporal === 'terminada' && !suya}
       />
   );
 }

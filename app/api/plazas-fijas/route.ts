@@ -40,7 +40,7 @@ function leerDatos(body: Record<string, unknown> | null): Omit<DatosPlazaFija, '
 
 function responder(r: ResultadoGuardarPlazaFija) {
   if (r.ok) return NextResponse.json(r);
-  const status = r.codigo === 'SUPERA_LIMITE' ? 409 : /no encontrada/i.test(r.error) ? 404 : 400;
+  const status = r.codigo === 'SUPERA_LIMITE' || r.codigo === 'SIN_CUPO_FIJO' ? 409 : /no encontrada/i.test(r.error) ? 404 : 400;
   return NextResponse.json(r, { status });
 }
 

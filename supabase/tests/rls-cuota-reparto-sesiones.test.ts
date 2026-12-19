@@ -1,0 +1,458 @@
+// Cuotas con las sesiones repartidas por actividad (`planes_tarifa.reparto_sesiones`), contra una base de datos real.
+// La cuota de referencia: 2 de Reformer + 2 compartidas entre Yoga y Fuerza. Fechas en 2028 para que sigan en el futuro.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
+} from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+let contador = 0;
+const idUnico = (prefijo: string) => `${prefijo}-reparto-${process.pid}-${Date.now()}-${contador++}`;
+
+type Tipo = 'reformer' | 'yoga' | 'fuerza';
+type Grupo = { id: string; sesiones: number; tipos: Tipo[] };
+const MIX4: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['reformer'] }, { id: 'g2', sesiones: 2, tipos: ['yoga', 'fuerza'] }];
+const A_TIEMPO = 1;
+const SIEMPRE_TARDE = 720;
+
+interface Ctx {
+  studioId: string;
+  socio: string;
+  tipoId: (t: Tipo) => string;
+  cuota: (o: { grupos: Grupo[] | null; gasta?: boolean; socio?: string }) => Promise<{ sus: string; plan: string }>;
+  bono: (saldo: number) => Promise<string>;
+  clase: (t: Tipo, dia: string, aforo?: number) => Promise<string>;
+  reservar: (sesion: string, socio?: string) => Promise<{ id: string; error: string | null }>;
+  si: (t: Tipo, dia: string) => Promise<string>;
+  no: (t: Tipo, dia: string) => Promise<void>;
+  cancelar: (reservaId: string) => Promise<void>;
+}
+
+async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void>) {
+  const studio: StudioFixture = await crearStudioConPropietaria(admin);
+  const studioId = studio.studioId;
+  const meter = async (tabla: string, fila: Record<string, unknown>) => {
+    const { error } = await admin.from(tabla).insert(fila);
+    assert.ok(!error, `${tabla}: ${error?.message}`);
+  };
+  try {
+    const { error: eSt } = await admin.from('studios').update({ cancelacion_ventana_horas: ventanaHoras }).eq('id', studioId);
+    assert.ok(!eSt, eSt?.message);
+    const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc') };
+    for (const [nombre, id] of Object.entries(tipos)) await meter('tipos_clase', { id, studio_id: studioId, nombre });
+    const socio = await crearSocia(admin, studioId);
+    let hora = 6;
+
+    const reservar = async (sesion: string, quien = socio) => {
+      const id = idUnico('res');
+      const { error } = await admin.rpc('reservar_plaza', {
+        p_studio_id: studioId, p_sesion_id: sesion, p_socio_id: quien, p_reserva_id: id, p_spot_id: null,
+      });
+      return { id, error: error?.message ?? null };
+    };
+    const clase = async (t: Tipo, dia: string, aforo = 10) => {
+      const id = idUnico('ses');
+      const h = String(hora++ % 14 + 6).padStart(2, '0');
+      await meter('sesiones', {
+        id, studio_id: studioId, tipo_clase_id: tipos[t], aforo_maximo: aforo,
+        inicio: `${dia}T${h}:00:00Z`, fin: `${dia}T${h}:50:00Z`,
+      });
+      return id;
+    };
+
+    await prueba({
+      studioId, socio,
+      tipoId: t => tipos[t],
+      clase, reservar,
+      cuota: async ({ grupos, gasta = false, socio: quien = socio }) => {
+        const plan = idUnico('plan');
+        const reparto = grupos?.map(g => ({ ...g, tipos: g.tipos.map(t => tipos[t]) })) ?? null;
+        await meter('planes_tarifa', {
+          id: plan, studio_id: studioId, nombre: 'Cuota', precio: 69, tipo: 'MENSUAL',
+          cancelacion_tardia_gasta_clase: gasta, ...(reparto ? { reparto_sesiones: reparto } : {}),
+        });
+        for (const tipoId of new Set((reparto ?? []).flatMap(g => g.tipos))) {
+          await meter('plan_tipos_clase', { studio_id: studioId, plan_id: plan, tipo_clase_id: tipoId });
+        }
+        const sus = idUnico('sus');
+        await meter('suscripciones', {
+          id: sus, studio_id: studioId, socio_id: quien, plan_id: plan, estado: 'ACTIVA',
+          fecha_inicio: '2028-01-18', fecha_fin: '2028-02-18', sesiones_restantes: null,
+        });
+        return { sus, plan };
+      },
+      bono: async saldo => {
+        const plan = idUnico('plan');
+        await meter('planes_tarifa', { id: plan, studio_id: studioId, nombre: 'Bono', precio: 50, tipo: 'BONO', sesiones: saldo });
+        const sus = idUnico('sus');
+        await meter('suscripciones', { id: sus, studio_id: studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: '2028-01-18', sesiones_restantes: saldo });
+        return sus;
+      },
+      si: async (t, dia) => {
+        const r = await reservar(await clase(t, dia));
+        assert.equal(r.error, null, `${t} el ${dia} tenía que entrar`);
+        return r.id;
+      },
+      no: async (t, dia) => {
+        const r = await reservar(await clase(t, dia));
+        assert.match(r.error ?? 'entró', /LIMITE_MENSUAL/, `${t} el ${dia} tenía que rechazarse`);
+      },
+      cancelar: async reservaId => {
+        // La ventana máxima del estudio son 720 h: para cancelar «tarde» la clase se acerca un momento y luego vuelve.
+        const { data, error: e0 } = await admin.from('reservas').select('sesion_id, sesiones!inner(inicio, fin)').eq('id', reservaId).single();
+        assert.ok(!e0, e0?.message);
+        const fila = data as unknown as { sesion_id: string; sesiones: { inicio: string; fin: string } };
+        const cerca = new Date(Date.now() + 48 * 3600_000);
+        const mover = async (inicio: string, fin: string) => {
+          const { error } = await admin.from('sesiones').update({ inicio, fin }).eq('id', fila.sesion_id);
+          assert.ok(!error, error?.message);
+        };
+        await mover(cerca.toISOString(), new Date(cerca.getTime() + 3000_000).toISOString());
+        const { error } = await admin.rpc('cancelar_reserva_plaza', {
+          p_studio_id: studioId, p_reserva_id: reservaId, p_socio_id: null, p_omitir_penalizacion: false,
+        });
+        await mover(fila.sesiones.inicio, fila.sesiones.fin);
+        assert.ok(!error, error?.message);
+      },
+    });
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+}
+
+test('una cuota normal sigue igual: sin reparto no hay saldo ni se vincula la reserva', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: null });
+    for (let d = 19; d <= 24; d++) {
+      const id = await c.si('reformer', `2028-01-${d}`);
+      const { data } = await admin.from('reservas').select('cuota_suscripcion_id, cuota_grupo_id').eq('id', id).single();
+      assert.deepEqual(data, { cuota_suscripcion_id: null, cuota_grupo_id: null });
+    }
+  });
+});
+
+test('Mix 4: dos de Reformer y la tercera no, aunque le sobren las de suelo', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.no('reformer', '2028-01-21');
+    await c.si('yoga', '2028-01-22');
+  });
+});
+
+test('Mix 4: las dos de suelo se comparten entre Yoga y Fuerza', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('yoga', '2028-01-19');
+    await c.si('fuerza', '2028-01-20');
+    await c.no('yoga', '2028-01-21');
+    await c.no('fuerza', '2028-01-24');
+    await c.si('reformer', '2028-01-25');
+  });
+});
+
+test('otra combinación: 3 de Reformer + 1 de Yoga + 2 de Fuerza', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'a', sesiones: 3, tipos: ['reformer'] }, { id: 'b', sesiones: 1, tipos: ['yoga'] }, { id: 'c', sesiones: 2, tipos: ['fuerza'] }] });
+    for (const d of ['19', '20', '21']) await c.si('reformer', `2028-01-${d}`);
+    await c.no('reformer', '2028-01-22');
+    await c.si('yoga', '2028-01-23');
+    await c.no('yoga', '2028-01-24');
+    await c.si('fuerza', '2028-01-25');
+    await c.si('fuerza', '2028-01-26');
+    await c.no('fuerza', '2028-01-27');
+  });
+});
+
+test('la reserva queda vinculada a la cuota y al grupo que la paga', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const id = await c.si('fuerza', '2028-01-19');
+    const { data } = await admin.from('reservas').select('cuota_suscripcion_id, cuota_grupo_id').eq('id', id).single();
+    assert.deepEqual(data, { cuota_suscripcion_id: sus, cuota_grupo_id: 'g2' });
+  });
+});
+
+test('con el grupo agotado no se le gasta un bono que también cubre la clase', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    const bono = await c.bono(5);
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.no('reformer', '2028-01-21');
+    const { data } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', bono).single();
+    assert.equal(data?.sesiones_restantes, 5);
+  });
+});
+
+test('cancelar a tiempo devuelve la sesión a su mismo grupo', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4, gasta: true });
+    const primera = await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.si('yoga', '2028-01-21');
+    await c.si('yoga', '2028-01-22');
+    await c.cancelar(primera);
+    await c.no('fuerza', '2028-01-24');
+    await c.si('reformer', '2028-01-25');
+  });
+});
+
+test('cancelar tarde con la regla activada: sigue contando en su grupo', async () => {
+  await conEstudio(SIEMPRE_TARDE, async c => {
+    await c.cuota({ grupos: MIX4, gasta: true });
+    await c.cancelar(await c.si('reformer', '2028-01-19'));
+    await c.si('reformer', '2028-01-20');
+    await c.no('reformer', '2028-01-21');
+    await c.si('yoga', '2028-01-22');
+    await c.si('fuerza', '2028-01-24');
+  });
+});
+
+test('cancelar tarde sin la regla: la sesión vuelve', async () => {
+  await conEstudio(SIEMPRE_TARDE, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.cancelar(await c.si('reformer', '2028-01-19'));
+    await c.si('reformer', '2028-01-20');
+    await c.si('reformer', '2028-01-21');
+  });
+});
+
+test('dos cuotas solapadas: la regla de perder la clase de la otra no se le aplica', async () => {
+  await conEstudio(SIEMPRE_TARDE, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.cuota({ grupos: null, gasta: true });
+    const id = await c.si('reformer', '2028-01-19');
+    await c.cancelar(id);
+    const { data } = await admin.from('reservas').select('gasta_clase_cuota').eq('id', id).single();
+    assert.equal(data?.gasta_clase_cuota, false);
+  });
+});
+
+test('dos cuotas solapadas: con el grupo agotado no se gasta en silencio la otra cuota', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.cuota({ grupos: null });
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.no('reformer', '2028-01-21');
+  });
+});
+
+test('dos reservas a la vez para la última sesión de Reformer: entra una', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    const clases = [];
+    for (let d = 20; d <= 25; d++) clases.push(await c.clase('reformer', `2028-01-${d}`));
+    const res = await Promise.all(clases.map(s => c.reservar(s)));
+    assert.equal(res.filter(r => r.error === null).length, 1);
+    assert.ok(res.filter(r => r.error !== null).every(r => /LIMITE_MENSUAL/.test(r.error!)));
+  });
+});
+
+test('dos confirmaciones directas a la vez, sin pasar por reservar_plaza: entra una', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    const clases = [];
+    for (let d = 20; d <= 25; d++) clases.push(await c.clase('reformer', `2028-01-${d}`));
+    const res = await Promise.all(clases.map(s => admin.from('reservas')
+      .insert({ id: idUnico('res'), studio_id: c.studioId, sesion_id: s, socio_id: c.socio, estado: 'CONFIRMADA' })));
+    assert.equal(res.filter(r => !r.error).length, 1);
+  });
+});
+
+test('el periodo es el de cobro, no el mes natural: del 18 de enero al 18 de febrero son 2 de Reformer', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-18');
+    await c.si('reformer', '2028-02-10');
+    await c.no('reformer', '2028-02-16');
+    await c.no('reformer', '2028-02-18');
+  });
+});
+
+test('renovación sin arrastre: el periodo siguiente tiene 2, ni 3 aunque sobrara una', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    const { error } = await admin.from('suscripciones').update({ fecha_fin: '2028-03-18' }).eq('id', sus);
+    assert.ok(!error, error?.message);
+    await c.si('reformer', '2028-02-21');
+    await c.si('reformer', '2028-02-23');
+    await c.no('reformer', '2028-02-25');
+  });
+});
+
+test('cuota alineada al día 1: los periodos son meses enteros, también tras febrero', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const { error } = await admin.from('suscripciones').update({ fecha_fin: '2028-02-29' }).eq('id', sus);
+    assert.ok(!error, error?.message);
+    await c.si('reformer', '2028-02-02');
+    await c.si('reformer', '2028-02-28');
+    await c.no('reformer', '2028-02-29');
+    await c.si('reformer', '2028-03-30');
+    await c.si('reformer', '2028-03-31');
+    await c.no('reformer', '2028-03-29');
+  });
+});
+
+test('la lista de espera no le confirma una plaza de un grupo agotado', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    const otra = await crearSocia(admin, c.studioId);
+    await c.cuota({ grupos: null, socio: otra });
+    const llena = await c.clase('reformer', '2028-01-26', 1);
+    const deOtra = await c.reservar(llena, otra);
+    assert.equal(deOtra.error, null);
+    const espera = await c.reservar(llena);
+    assert.equal(espera.error, null);
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.cancelar(deOtra.id);
+    const { error } = await admin.rpc('promocionar_siguiente_espera', { p_studio_id: c.studioId, p_sesion_id: llena, p_plazo_minutos: 0 });
+    assert.ok(!error, error?.message);
+    const { data } = await admin.from('reservas').select('estado').eq('id', espera.id).single();
+    assert.equal(data?.estado, 'LISTA_ESPERA');
+  });
+});
+
+test('plazas fijas: una cuota repartida no cubre clase fija (todavía no es compatible)', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    const { data, error } = await admin.rpc('cuota_cubre_plaza_fija', {
+      p_studio_id: c.studioId, p_socio_id: c.socio, p_tipo_clase_id: c.tipoId('reformer'), p_fecha: '2028-01-19',
+    });
+    assert.ok(!error, error?.message);
+    assert.equal(data, false);
+  });
+});
+
+test('la base de datos rechaza un reparto mal formado: actividad en dos filas, o cero sesiones', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const malos = [
+      [{ id: 'a', sesiones: 2, tipos: ['x'] }, { id: 'b', sesiones: 2, tipos: ['x'] }],
+      [{ id: 'a', sesiones: 0, tipos: ['x'] }],
+      [{ id: 'a', sesiones: 2, tipos: [] }],
+      [{ id: 'a', sesiones: 2, tipos: ['x'] }, { id: 'a', sesiones: 2, tipos: ['y'] }],
+      [],
+    ];
+    for (const reparto of malos) {
+      const { error } = await admin.from('planes_tarifa')
+        .insert({ id: idUnico('plan'), studio_id: c.studioId, nombre: 'Mala', precio: 1, tipo: 'MENSUAL', reparto_sesiones: reparto });
+      assert.ok(error, `tenía que rechazar ${JSON.stringify(reparto)}`);
+    }
+  });
+});
+
+test('una pausa alarga el periodo abierto, no regala otras dos', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    const poner = async (cambio: Record<string, unknown>) => {
+      const { error } = await admin.from('suscripciones').update(cambio).eq('id', sus);
+      assert.ok(!error, error?.message);
+    };
+    await poner({ estado: 'PAUSADA' });
+    await poner({ estado: 'ACTIVA', fecha_fin: '2028-02-28' });
+    await c.no('reformer', '2028-02-05');
+    await c.no('reformer', '2028-02-27');
+    await c.si('reformer', '2028-03-02');
+    await c.si('reformer', '2028-03-05');
+    await c.no('reformer', '2028-03-08');
+  });
+});
+
+test('una tarifa que ya tienen clientes no se puede pasar a repartida', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { plan } = await c.cuota({ grupos: null });
+    const { error } = await admin.from('planes_tarifa')
+      .update({ reparto_sesiones: [{ id: 'a', sesiones: 2, tipos: [c.tipoId('reformer')] }] }).eq('id', plan);
+    assert.match(error?.message ?? 'se guardó', /TARIFA_CON_CLIENTES/);
+  });
+});
+
+test('el historial de antes del alta no gasta sesiones ni corta una importación', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const hoy = new Date();
+    const { error: e0 } = await admin.from('suscripciones')
+      .update({ fecha_inicio: hoy.toISOString().slice(0, 10) }).eq('id', sus);
+    assert.ok(!e0, e0?.message);
+    for (const d of ['10', '11', '12']) {
+      const id = idUnico('res');
+      const { error } = await admin.from('reservas')
+        .insert({ id, studio_id: c.studioId, sesion_id: await c.clase('reformer', `2025-06-${d}`), socio_id: c.socio, estado: 'ASISTIDA' });
+      assert.equal(error, null);
+      const { data } = await admin.from('reservas').select('cuota_suscripcion_id').eq('id', id).single();
+      assert.equal(data?.cuota_suscripcion_id, null);
+    }
+  });
+});
+
+test('dos cuotas repartidas: agotada la primera, la segunda no paga en silencio', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.cuota({ grupos: MIX4 });
+    await c.si('reformer', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+    await c.no('reformer', '2028-01-21');
+  });
+});
+
+test('una tarifa repartida que se queda sin actividades no pasa a ser ilimitada', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { plan } = await c.cuota({ grupos: [{ id: 'g1', sesiones: 2, tipos: ['reformer'] }] });
+    const { error } = await admin.from('plan_tipos_clase').delete().eq('plan_id', plan);
+    assert.ok(!error, error?.message);
+    await c.no('yoga', '2028-01-19');
+    await c.si('reformer', '2028-01-20');
+  });
+});
+
+test('el saldo que ve la alumna es la misma cuenta que decide si reserva', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const hoy = new Date();
+    const dia = (n: number) => new Date(hoy.getTime() + n * 86_400_000).toISOString().slice(0, 10);
+    const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(26) }).eq('id', sus);
+    assert.ok(!e0, e0?.message);
+    await c.si('reformer', dia(3));
+    const cancelada = await c.si('yoga', dia(4));
+    await c.si('fuerza', dia(5));
+    const saldo = async () => {
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: c.studioId, p_suscripcion_id: sus });
+      assert.ok(!error, error?.message);
+      return (data as { grupo_id: string; sesiones: number; usadas: number }[]).map(f => `${f.grupo_id}:${f.usadas}/${f.sesiones}`);
+    };
+    assert.deepEqual(await saldo(), ['g1:1/2', 'g2:2/2']);
+    await c.cancelar(cancelada);
+    assert.deepEqual(await saldo(), ['g1:1/2', 'g2:1/2']);
+  });
+});
+
+test('con dos cuotas repartidas, solo se enseña el saldo de la que paga', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    const { sus } = await c.cuota({ grupos: MIX4 });
+    const dia = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
+    const { error: e0 } = await admin.from('suscripciones').update({ fecha_inicio: dia(-2), fecha_fin: dia(20) }).eq('id', sus);
+    assert.ok(!e0, e0?.message);
+    const { data: fila, error: e1 } = await admin.from('suscripciones').select('*').eq('id', sus).single();
+    assert.ok(!e1, e1?.message);
+    const otra = `${sus}-b`;
+    const { error: e2 } = await admin.from('suscripciones').insert({ ...fila, id: otra, fecha_fin: dia(27) });
+    assert.ok(!e2, e2?.message);
+    const filas = async (id: string) => {
+      const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: c.studioId, p_suscripcion_id: id });
+      assert.ok(!error, error?.message);
+      return (data as unknown[]).length;
+    };
+    assert.equal(await filas(sus), 2);
+    assert.equal(await filas(otra), 0);
+  });
+});

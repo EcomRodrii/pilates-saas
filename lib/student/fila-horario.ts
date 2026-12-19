@@ -82,7 +82,7 @@ const USAN_LA_SEMANA: ReadonlySet<string> = new Set(['confirmada', 'asistida', '
 export function topeSemanalLleno(
   clase: Pick<Clase, 'fecha' | 'tipoClaseId'>,
   bono: Pick<Bono, 'tipoPlan' | 'limiteSemanal' | 'limitePorTipo' | 'tiposClaseIds'> | null,
-  reservas: readonly Pick<Reserva, 'claseId' | 'estado'>[],
+  reservas: readonly Pick<Reserva, 'claseId' | 'estado' | 'gastaClase'>[],
   clases: readonly Pick<Clase, 'id' | 'fecha' | 'tipoClaseId'>[],
   hoy: string,
 ): boolean {
@@ -97,8 +97,14 @@ export function topeSemanalLleno(
   const cubre = (tipo: string | null | undefined) => tipos.length === 0 || !tipo || tipos.includes(tipo);
   let total = 0;
   let delTipo = 0;
+  const vivas = new Set(reservas.filter((r) => USAN_LA_SEMANA.has(r.estado)).map((r) => r.claseId));
+  const tardias = new Set<string>();
   for (const r of reservas) {
-    if (!USAN_LA_SEMANA.has(r.estado)) continue;
+    if (!USAN_LA_SEMANA.has(r.estado)) {
+      // La cancelada fuera de plazo que gasta clase: una por clase, y no si volvió a apuntarse.
+      if (r.estado !== 'cancelada' || !r.gastaClase || vivas.has(r.claseId) || tardias.has(r.claseId)) continue;
+      tardias.add(r.claseId);
+    }
     const c = porId.get(r.claseId);
     if (!c) {
       // No sabemos su clase: ante la duda, de esta semana si la que se mira es la de hoy, y de su tipo.

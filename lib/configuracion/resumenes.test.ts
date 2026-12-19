@@ -75,7 +75,7 @@ test('cada sección resume lo guardado, y las que no se pueden saber no dicen na
   assert.equal(r.altas.valor, 'Se registra antes de pagar');
   // WhatsApp se gestiona en Integraciones: Cómo me comunico ya no resume nada.
   assert.equal(r.comunicacion.valor, null);
-  assert.equal(r.equipo.valor, 'Las instructoras crean sus clases');
+  assert.equal(r.equipo.valor, 'Los profesionales crean sus clases');
   assert.equal(r.web.valor, 'Fuera del buscador de la app');
   // Sin el tema cargado, del color no se dice nada.
   assert.equal(r.marca.valor, 'Sin logo');

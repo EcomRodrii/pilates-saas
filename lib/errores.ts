@@ -100,6 +100,10 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
     : typeof error === 'string' ? error
     : '';
 
+  // Opt-in del estudio «no admitir menores» (trigger `socios_bloquear_menores`): el motivo es de negocio, no un fallo.
+  if (/EDAD_NO_DECLARADA/.test(msg)) return 'Este estudio no admite menores: confirma que la persona tiene 18 años o más para darla de alta.';
+  if (/MENOR_DE_EDAD/.test(msg)) return 'Este estudio no admite altas de menores de 18 años.';
+
   // El ÚNICO caso en el que "revisa tu conexión" es verdad.
   if (e.name === 'AbortError' || /load failed|failed to fetch|networkerror|network request failed|the operation was aborted/i.test(msg)) {
     return ERROR_RED;
@@ -127,6 +131,11 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // Política de congelación del estudio (migr 20261110121938): la base de datos rechaza congelar si la propietaria lo apagó.
   if (/CONGELACION_NO_PERMITIDA/.test(msg)) {
     return 'Tu estudio tiene apagada la congelación de cuotas y bonos. Puedes encenderla en Configuración → Cobros y facturas → Congelar una cuota o un bono.';
+  }
+  // «Máximo de altas activas» de una cuota (migr 20261217100000): el trigger de suscripciones rechaza el alta (o la
+  // reactivación) de la ficha con la cuota llena. No se ha creado nada.
+  if (/CUPO_ALTAS_LLENO/.test(msg)) {
+    return 'Esa cuota está completa: ya tiene todas las plazas ocupadas o reservadas. Si quieres darle una plaza a más gente, sube el máximo en Paquetes → Editar tarifa → Disponibilidad.';
   }
   if (/ETAPA_AGOTADA/.test(msg)) {
     return 'Las plazas de esa oferta se han agotado. Si quieres vender más, amplía el cupo de la etapa en Resumen.';

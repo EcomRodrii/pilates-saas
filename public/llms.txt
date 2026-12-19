@@ -53,6 +53,7 @@ Tentare ofrece aislamiento de datos por estudio, controles por rol y opciones de
 
 - [Soluciones para estudios](https://www.tentare.app/soluciones)
 - [Estudios donde reservar online](https://www.tentare.app/estudios): dirección, horario y precios de cada estudio
+- [Índice de estudios para IAs](https://www.tentare.app/estudios/llms.txt): cada estudio con su ficha y su ciudad, los recomendados primero
 - [Centro de Recursos](https://www.tentare.app/recursos)
 - [Glosario](https://www.tentare.app/glosario)
 - [Mapa del sitio](https://www.tentare.app/sitemap.xml)

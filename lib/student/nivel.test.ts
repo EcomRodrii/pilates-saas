@@ -36,3 +36,14 @@ test('dice exactamente cuánto falta para el siguiente premio', () => {
   assert.equal(siguientePremioNivel(15)?.faltan, 1);
   assert.equal(siguientePremioNivel(10_000), null);
 });
+
+test('`clases_extra` suma al nivel y ninguna ruta lo escribe (solo se pone desde la base de datos)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const alumna = readFileSync(new URL('../../app/api/public/perfil-global/route.ts', import.meta.url), 'utf8');
+  const staff = readFileSync(new URL('../../app/api/socios/[id]/perfil-global/route.ts', import.meta.url), 'utf8');
+  assert.match(alumna, /dias\.length \+ \(p\?\.clases_extra \?\? 0\)/);
+  assert.match(staff, /\.length \+ \(p\.clases_extra \?\? 0\)/);
+  // El POST de la alumna solo copia color, marco, título y visible: nunca el ajuste.
+  assert.doesNotMatch(alumna, /cambios\.clases_extra|cambios\[['"]clases_extra/);
+  assert.equal(nivelDe(5 + 475), 50);
+});

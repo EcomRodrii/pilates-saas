@@ -82,6 +82,23 @@ test('con sitio dentro del cupo se da y queda ACTIVA; al llegar al cupo, la sigu
   }
 });
 
+test('en el límite, quien ya es del grupo no consigue una segunda plaza en la misma franja', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const salaId = await montarSala(studio.studioId);
+    const [a, b] = await Promise.all([crearSocia(admin, studio.studioId), crearSocia(admin, studio.studioId)]);
+    assert.equal(((await dar(studio.studioId, salaId, a, `pf-m-a-${Date.now()}`, 2)).data as Resultado).ok, true);
+    assert.equal(((await dar(studio.studioId, salaId, b, `pf-m-b-${Date.now()}`, 2)).data as Resultado).ok, true);
+    // No cuenta contra sí misma en el umbral (ya ocupa su sitio): lo para el índice único de la franja.
+    const repetida = await dar(studio.studioId, salaId, a, `pf-m-a2-${Date.now()}`, 2);
+    assert.equal(repetida.error?.code, '23505', JSON.stringify(repetida.data));
+    const { data: filas } = await admin.from('plazas_fijas').select('id').eq('studio_id', studio.studioId);
+    assert.equal(filas?.length, 2);
+  } finally {
+    await limpiar(studio);
+  }
+});
+
 test('cupo 0 (sin dato de aforo): no se da ninguna sola', async () => {
   const studio = await crearStudioConPropietaria(admin);
   try {

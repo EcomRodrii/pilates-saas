@@ -1639,20 +1639,23 @@ export interface ResultadoImport {
   conRenovacion?: number;
   errores: { fila: number; email: string; motivo: string }[];
   error?: string;
+  /** `CONFIRMA_MAYORES_DE_EDAD`: el estudio pide confirmar que son mayores de edad (nada se importó). */
+  codigo?: string;
 }
 
 // Envía las filas ya validadas al servidor, que re-valida, deduplica contra la
 // BD del estudio e inserta en lote. El studio_id lo pone el servidor (JWT).
-export async function importarSocias(rows: FilaSocia[], batchId?: string): Promise<ResultadoImport> {
+export async function importarSocias(rows: FilaSocia[], batchId?: string, confirmaMayoresDeEdad?: boolean): Promise<ResultadoImport> {
   try {
     const res = await fetch('/api/socios/import', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ rows, batchId }),
+      body: JSON.stringify({ rows, batchId, confirmaMayoresDeEdad }),
     });
     const data = await res.json();
     if (!res.ok) {
       return {
+        codigo: typeof data.codigo === 'string' ? data.codigo : undefined,
         total: 0,
         importadas: data.importadas ?? 0,
         duplicadas: data.duplicadas ?? 0,
@@ -4194,4 +4197,24 @@ export function retirarComentarioComunidad(id: string, retirar: boolean): Promis
 
 export function cerrarConversacionPanel(id: string, cerrar: boolean): Promise<ResultadoModeracion> {
   return postModeracion(`/api/mensajeria/conversaciones/${encodeURIComponent(id)}/cerrar`, { cerrar });
+}
+
+/**
+ * Recepción: qué fechas se reservarían al dar una clase fija a este cliente, cuáles no y por qué (solo lee; el servidor aplica las
+ * mismas reglas que al guardar). Nunca lanza.
+ */
+export async function previsualizarClaseFijaStaff(
+  socioId: string, sesionId: string, plazaId?: string,
+): Promise<{ ok: true; plan: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo: { ocupadas: number; tope: number | null } } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/plazas-fijas/previsualizar', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ socioId, sesionId, ...(plazaId ? { plazaId } : {}) }),
+    });
+    const d = await res.json().catch(() => null) as { plan?: import('@/lib/plazas-fijas-previsualizacion').PlanClaseFija; grupo?: { ocupadas: number; tope: number | null }; error?: string } | null;
+    if (!res.ok || !d?.plan) return { ok: false, error: d?.error ?? 'No se han podido calcular las fechas.' };
+    return { ok: true, plan: d.plan, grupo: d.grupo ?? { ocupadas: 0, tope: null } };
+  } catch {
+    return { ok: false, error: 'Sin conexión: no se han podido calcular las fechas.' };
+  }
 }

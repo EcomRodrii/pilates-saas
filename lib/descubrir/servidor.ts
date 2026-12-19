@@ -9,6 +9,7 @@ import { aforoApartadasDe, fetchPublicStudioData } from '@/lib/db/supabase-data-
 import { fetchAllRows } from '@/lib/supabase-data';
 import { marcaDelEstudio } from '@/lib/app-nativa/icono-estudio';
 import { MARCA_DE_FABRICA } from '@/lib/panel-marca';
+import { planDePagoActivo } from '@/lib/billing/plan-de-pago-activo';
 import { apartadasPorSesion, plazasLibresParaReservar } from '@/lib/booking-logic';
 import { construirSlots } from '@/lib/reservar/construir-slots';
 import { fotoPropia } from '@/lib/imagenes-por-defecto';
@@ -22,12 +23,14 @@ const DIAS_FICHA = 14;
 /** Por estudio: de sobra para «hoy», «mañana» y las horas de la tarjeta. */
 const TOPE_CLASES = 40;
 
-const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion, lat, lng';
+const COLUMNAS_ESTUDIO = 'id, slug, nombre, direccion, ciudad, codigo_postal, logo_url, color_primario, imagen_bienvenida_url, descripcion, lat, lng, subscription_status';
 
 interface FilaEstudio {
   id: string; slug: string; nombre: string | null; direccion: string | null; ciudad: string | null;
   codigo_postal: string | null; logo_url: string | null; color_primario: string | null; imagen_bienvenida_url: string | null;
   descripcion: string | null; lat: number | null; lng: number | null;
+  /** El plan de Tentare: los que pagan salen «Recomendado» y delante (`planDePagoActivo`). */
+  subscription_status: string | null;
 }
 
 function admin() {
@@ -96,16 +99,24 @@ export async function seguidoresDe(studioId: string): Promise<number | null> {
  * Lo que esos estudios han sacado fuera. Si no se puede leer (o la columna aún no existe),
  * ninguna: las novedades nunca tumban la pantalla que las enseña.
  */
-export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[]> {
+export async function novedadesDe(ids: string[], cuantas = 20, miembroDe: readonly string[] = []): Promise<Novedad[]> {
   if (!ids.length) return [];
   try {
     const visibles = new Map((await estudiosConocidos(ids)).map((e) => [e.id, e]));
     if (!visibles.size) return [];
+    // Donde ya es alumna o del equipo, lo publicado «para todas» le llega aunque el estudio no lo
+    // saque fuera (como en la Comunidad del portal). De los que solo sigue, únicamente lo de fuera.
+    const suyos = [...visibles.keys()].filter((id) => miembroDe.includes(id));
+    const ajenos = [...visibles.keys()].filter((id) => !miembroDe.includes(id));
+    const filtro = [
+      suyos.length ? `studio_id.in.(${suyos.join(',')})` : null,
+      ajenos.length ? `and(studio_id.in.(${ajenos.join(',')}),visible_fuera.eq.true)` : null,
+    ].filter(Boolean).join(',');
     const { data, error } = await admin().from('posts_comunidad')
       .select('id, studio_id, texto, imagen_url, creado_en, tipo, evento_fecha, evento_lugar')
       .in('studio_id', [...visibles.keys()])
-      // Las dos condiciones, aunque la base ya apaga la primera si no es para todas.
-      .eq('visible_fuera', true).eq('audiencia', 'TODAS')
+      .eq('audiencia', 'TODAS')
+      .or(filtro)
       .order('creado_en', { ascending: false }).limit(cuantas);
     if (error) throw new Error(error.message);
     const marcas = new Map(await Promise.all([...new Set((data ?? []).map((p) => p.studio_id as string))]
@@ -129,19 +140,22 @@ export async function novedadesDe(ids: string[], cuantas = 20): Promise<Novedad[
   }
 }
 
-export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null }
+export interface EstudioEnDirectorio { slug: string; nombre: string; ciudad: string | null; provincia: string | null; direccion: string | null; foto: string | null; color: string | null; recomendado: boolean }
 
 /** Los del buscador, sin horario: lo que necesita /estudios para enlazar sus fichas. */
 export async function directorioDeEstudios(ahora = new Date()): Promise<EstudioEnDirectorio[]> {
   const estudios = await estudiosPublicos(undefined, ahora);
-  return Promise.all(estudios.map(async (e) => ({
+  const lista = await Promise.all(estudios.map(async (e) => ({
     slug: e.slug,
     nombre: e.nombre ?? e.slug,
     ...lugarDe(e.codigo_postal, e.ciudad),
     direccion: e.direccion,
     foto: fotoPropia(e.imagen_bienvenida_url),
     color: (await marcaDe(e)).color,
+    recomendado: planDePagoActivo(e.subscription_status),
   })));
+  // Los que pagan, primero (el orden se mantiene dentro de cada provincia en /estudios).
+  return lista.sort((a, b) => Number(b.recomendado) - Number(a.recomendado));
 }
 
 export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubrir[]> {
@@ -195,6 +209,7 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
       direccion: e.direccion,
       lat: e.lat,
       lng: e.lng,
+      recomendado: planDePagoActivo(e.subscription_status),
       foto: fotoPropia(e.imagen_bienvenida_url, ...susTipos.map((t) => t.foto_url)),
       disciplinas: [...new Set(susTipos.map((t) => disciplinaDe(t.nombre)).filter((d): d is Disciplina => d !== null))],
       clases,
@@ -236,6 +251,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       ...await marcaDe(e),
       seguidores: await seguidoresDe(e.id),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
+      recomendado: planDePagoActivo(e.subscription_status),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
       id: s.id,

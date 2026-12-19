@@ -15,6 +15,7 @@
 // servidor (qué cobra): una sola regla. Sin `@/`: lo prueba `node --test`.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { lasQueUsanClase } from '../recuperaciones/derecho-semanal.ts';
 import type { PlanTarifa, Suscripcion } from '../types.ts';
 import { planCubreTipoClase } from '../bono-logic.ts';
 import { idReciboDeClaseSuelta, PREFIJO_RECIBO_DE_CLASE_SUELTA } from '../cobros/recibo-de-cita.ts';
@@ -319,6 +320,9 @@ export function semanaEnEstudio(inicioISO: string): string {
 /** Una reserva de la alumna, con lo que hace falta para contar su tope semanal. */
 export interface ReservaParaTope {
   estado: string;
+  /** `reservas.gasta_clase_cuota`: cancelada fuera de plazo que sigue contando para el tope. */
+  gastaClase?: boolean | null;
+  sesionId?: string | null;
   inicio: string;
   tipoClaseId: string | null;
   cancelada?: boolean;
@@ -332,7 +336,8 @@ export function cabeEnElTopeSemanal(
   reservas: readonly ReservaParaTope[],
 ): boolean {
   const semana = semanaEnEstudio(inicioClase);
-  const deLaSemana = reservas.filter(r => RESERVA_VIVA.has(r.estado) && !r.cancelada && semanaEnEstudio(r.inicio) === semana);
+  const deLaSemana = lasQueUsanClase(reservas, r => ({ estado: r.estado, gasta: r.gastaClase, sesionId: r.sesionId }))
+    .filter(r => !r.cancelada && semanaEnEstudio(r.inicio) === semana);
   const tope = plan.limiteSemanal ?? 0;
   if (tope > 0 && deLaSemana.filter(r => planCubreTipoClase(plan, r.tipoClaseId)).length > tope) return false;
   const topeTipo = tipoClaseId ? plan.limitePorTipo?.[tipoClaseId] ?? 0 : 0;
@@ -381,7 +386,7 @@ export interface SueltaQueCubreLaCuota {
 export function clasesSueltasQueCubreSuCuota(p: {
   socioId: string;
   recibos: readonly (ReciboParaCifras & { id: string; socioId?: string | null; suscripcionId?: string | null })[];
-  reservas: readonly { id: string; socioId: string; sesionId: string; estado: string; bonoSuscripcionId?: string | null }[];
+  reservas: readonly { id: string; socioId: string; sesionId: string; estado: string; bonoSuscripcionId?: string | null; gastaClaseCuota?: boolean }[];
   sesion: (id: string) => { inicio: string; tipoClaseId: string | null; cancelada?: boolean } | undefined;
   suscripciones: readonly Suscripcion[];
   planes: readonly PlanTarifa[];
@@ -390,7 +395,7 @@ export function clasesSueltasQueCubreSuCuota(p: {
   for (const r of p.reservas) {
     if (r.socioId !== p.socioId) continue;
     const ses = p.sesion(r.sesionId);
-    if (ses) paraTope.push({ estado: r.estado, inicio: ses.inicio, tipoClaseId: ses.tipoClaseId, cancelada: ses.cancelada });
+    if (ses) paraTope.push({ estado: r.estado, gastaClase: r.gastaClaseCuota, sesionId: r.sesionId, inicio: ses.inicio, tipoClaseId: ses.tipoClaseId, cancelada: ses.cancelada });
   }
   const fuera: SueltaQueCubreLaCuota[] = [];
   for (const r of p.recibos) {

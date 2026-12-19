@@ -48,6 +48,8 @@ export interface StudioConfig {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea. `null`/ausente = la app no pinta la sección. */
   normasTexto?: string | null;
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   /** «Tu progreso esta semana» en Inicio. Ausente = sale (lo de siempre). */
   muestraProgreso?: boolean;
   /** La app pide valorar la última clase (Inicio y reserva). Ausente = se pide. */
@@ -225,6 +227,8 @@ export type EstadoReserva = 'confirmada' | 'cancelada' | 'asistida' | 'no-asisti
 export interface Reserva {
   id: string; claseId: string; alumnaId: string; estado: EstadoReserva;
   creadaEn: string;
+  /** Cancelada fuera de plazo que sigue contando para el tope de su cuota. */
+  gastaClase?: boolean;
   /** El bono que la pagó (`reservas.bono_suscripcion_id`); `null`/ausente = no se sabe (ver la nota de abajo). */
   bonoId?: string | null;
   /**
@@ -265,6 +269,8 @@ export interface Bono {
   tiposClaseIds?: string[];
   /** Clases por semana que permite su plan (una cuota «2 clases/semana»). `null`/ausente = sin tope. */
   limiteSemanal?: number | null;
+  /** Cuota con sesiones por actividad (`planes_tarifa.reparto_sesiones`). `null`/ausente = cuota normal. */
+  reparto?: { id: string; sesiones: number; tipos: string[] }[] | null;
   /** Clases por MES NATURAL que permite su cuota mensual. `null`/ausente = sin máximo al mes. */
   limiteMensual?: number | null;
   /**

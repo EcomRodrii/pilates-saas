@@ -1,6 +1,7 @@
+import { datosDeTarjeta } from './cifras-paquetes.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { totalReparto,
   planVacio, planAFormulario, formularioAPlan, motivoNoGuardable, caducaPorDias,
   type FormularioPlan,
   erroresPlan, resumenCondicionesPlan, tipoSugeridoPorNombre, tarifaDuplicada,
@@ -62,7 +63,7 @@ test('los espacios se limpian y una descripción vacía es null, no ""', () => {
 test('editar y volver a guardar sin tocar nada no cambia el plan', () => {
   const guardado = {
     id: 'plan-1', studioId: 's-1', nombre: 'Bono 10 clases', descripcion: 'Diez sesiones',
-    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null, limiteMensual: null,
+    precio: 120, tipo: 'BONO', sesiones: 10, validezDias: 60, limiteSemanal: null, limiteMensual: null, cancelacionTardiaGastaClase: false, plazaFijaRespetaLimiteMensual: false, repartoSesiones: null,
     tiposClaseIds: ['tc-1'], activo: true, ofertaHasta: null,
     periodicidadMeses: 1, matricula: 0,
     // Como `ofertaHasta`: se emiten siempre (es lo que permite APAGAR la
@@ -514,4 +515,65 @@ test('máximo mensual: las condiciones del plan lo dicen', () => {
   const l = resumenCondicionesPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '4' }));
   assert.ok(l.includes('Máximo 4 clases por mes'), l.join(' | '));
   assert.ok(resumenCondicionesPlan(form({ nombre: 'M', precio: '60', tipo: 'MENSUAL', limiteMensual: '1' })).includes('Máximo 1 clase por mes'));
+});
+
+test('«si cancela fuera de plazo, pierde la clase» solo se guarda en una cuota mensual', () => {
+  const conAjuste = { nombre: 'X', precio: '60', limiteMensual: '4', cancelacionTardiaGastaClase: true };
+  assert.equal(formularioAPlan(form({ ...conAjuste, tipo: 'MENSUAL' })).cancelacionTardiaGastaClase, true);
+  assert.equal(formularioAPlan(form({ ...conAjuste, tipo: 'BONO' })).cancelacionTardiaGastaClase, false);
+  assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60' })).cancelacionTardiaGastaClase, false);
+});
+
+test('«su clase fija se para al llegar al máximo» solo se guarda en una cuota mensual con máximo al mes', () => {
+  const base = { nombre: 'X', precio: '60', plazaFijaRespetaLimiteMensual: true };
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'MENSUAL', limiteMensual: '4' })).plazaFijaRespetaLimiteMensual, true);
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'MENSUAL' })).plazaFijaRespetaLimiteMensual, false);
+  assert.equal(formularioAPlan(form({ ...base, tipo: 'BONO', limiteMensual: '4' })).plazaFijaRespetaLimiteMensual, false);
+});
+
+const MIX4 = [
+  { id: 'g1', sesiones: '2', tipos: ['reformer'] },
+  { id: 'g2', sesiones: '2', tipos: ['yoga', 'fuerza'] },
+];
+
+test('reparto por actividad: se guardan las filas, cubre su unión y no lleva topes semanal ni mensual', () => {
+  const p = formularioAPlan(form({ nombre: 'Mix 4', precio: '69', tipo: 'MENSUAL', reparto: MIX4, limiteSemanal: '2', limiteMensual: '8' }));
+  assert.deepEqual(p.repartoSesiones, [
+    { id: 'g1', sesiones: 2, tipos: ['reformer'] },
+    { id: 'g2', sesiones: 2, tipos: ['yoga', 'fuerza'] },
+  ]);
+  assert.deepEqual(p.tiposClaseIds, ['reformer', 'yoga', 'fuerza']);
+  assert.equal(p.limiteSemanal, null);
+  assert.equal(p.limiteMensual, null);
+  assert.equal(p.precio, 69);
+});
+
+test('reparto por actividad: una cuota normal o un bono no lo llevan, aunque quede escrito', () => {
+  assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60', tipo: 'MENSUAL' })).repartoSesiones, null);
+  assert.equal(formularioAPlan(form({ nombre: 'X', precio: '60', tipo: 'BONO', sesiones: '4', reparto: MIX4 })).repartoSesiones, null);
+});
+
+test('reparto por actividad: el total se suma, no se escribe', () => {
+  assert.equal(totalReparto(MIX4), 4);
+  assert.deepEqual(
+    resumenCondicionesPlan(form({ tipo: 'MENSUAL', reparto: [...MIX4, { id: 'g3', sesiones: '5', tipos: ['mat'] }] })),
+    ['Se renueva y se cobra cada mes', '9 sesiones al mes', 'Lo que no use no pasa al mes siguiente'],
+  );
+});
+
+test('reparto por actividad: qué no se deja guardar', () => {
+  const error = (reparto: typeof MIX4, extra = {}) => erroresPlan(form({ nombre: 'X', precio: '69', tipo: 'MENSUAL', reparto, ...extra })).reparto;
+  assert.equal(error(MIX4), undefined);
+  assert.match(error([]) ?? '', /al menos una fila/);
+  assert.match(error([{ id: 'a', sesiones: '', tipos: ['x'] }]) ?? '', /cuántas sesiones/);
+  assert.match(error([{ id: 'a', sesiones: '2', tipos: [] }]) ?? '', /al menos una actividad/);
+  assert.match(error([{ id: 'a', sesiones: '2', tipos: ['x'] }, { id: 'b', sesiones: '2', tipos: ['x'] }]) ?? '', /dos filas/);
+  assert.match(error(MIX4, { periodicidadMeses: '3' }) ?? '', /cada mes/);
+});
+
+test('reparto por actividad: la lista de tarifas no la llama «sin límite»', () => {
+  assert.equal(
+    datosDeTarjeta({ tipo: 'MENSUAL', precio: 69, sesiones: null, repartoSesiones: [{ sesiones: 2 }, { sesiones: 2 }] }).sesiones,
+    '4 sesiones al mes, por actividad',
+  );
 });

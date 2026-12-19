@@ -98,6 +98,9 @@ export interface Studio {
    * el panel diciendo una cosa y el portal otra.
    */
   normasTexto: string | null;
+  /** Textos informativos del módulo Políticas. No entran en el texto legal que se sella. */
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   email: string;
   telefono: string;
   colorPrimario: string;
@@ -772,6 +775,9 @@ export interface RespuestaSesionRow {
   creadoEn: string;
 }
 
+/** Una fila de «Repartir por actividad»: tantas sesiones por periodo para cualquiera de esos tipos de clase. */
+export type GrupoSesiones = { id: string; sesiones: number; tipos: string[] };
+
 export interface PlanTarifa {
   id: string;
   studioId: string;
@@ -788,6 +794,12 @@ export interface PlanTarifa {
   // Máx. clases por MES NATURAL (hora de Madrid) de una cuota MENSUAL (null = sin tope). Lo decide la base de datos
   // (`calcular_excede_limite_mensual`) y NINGUNA recuperación lo paga. Convive con `limiteSemanal`.
   limiteMensual?: number | null;
+  // Cuota MENSUAL con tope: si cancela fuera de plazo, esa clase sigue contando para el tope (migr 20261216230000).
+  cancelacionTardiaGastaClase?: boolean;
+  // Cuota MENSUAL con las sesiones repartidas por actividad (migr 20261217010000). Ausente o null = cuota normal.
+  repartoSesiones?: GrupoSesiones[] | null;
+  // Cuota MENSUAL con máximo al mes: la clase fija se deja de reservar sola al llegar a él (migr 20261216233000).
+  plazaFijaRespetaLimiteMensual?: boolean;
   // Tipos de clase que cubre este plan (tabla puente `plan_tipos_clase`, migr
   // 0111). Vacío o ausente = cubre TODAS, que es como se han comportado siempre.
   // Permite el "Bono 10 Reformer" que no sirve para Mat.
@@ -846,6 +858,15 @@ export interface PlanTarifa {
    */
   matriculaGratisHasta?: string | null;
   matriculaGratisCupos?: number | null;
+  /**
+   * Cuota: máximo de altas activas (ACTIVA o PAUSADA) más las reservadas en camino. `null`/ausente = sin límite.
+   * Solo frena altas NUEVAS; no cancela a nadie. El cierre manual (`activo`) es otro interruptor.
+   */
+  maxAltasActivas?: number | null;
+  /** Cuota: días de preaviso antes del siguiente cobro para que una baja sea efectiva a fin del periodo. `null` = apagado. */
+  bajaPreavisoDias?: number | null;
+  /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
+  controlaCapacidad?: boolean;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**
@@ -1088,6 +1109,11 @@ export interface TipoClase {
   // no es un ajuste del estudio sino la sala donde se programe.
   aforoPorDefecto: number | null;
   /**
+   * Tope explícito de clientes con clase fija por franja de este tipo (migr 20261217030000). null = sin tope propio. Lo hace cumplir
+   * la base de datos en todas las vías (app, aprobación, mostrador); no es el aforo de cada fecha ni el % de la aprobación automática.
+   */
+  maxPlazasFijas?: number | null;
+  /**
    * Archivado (migr 20260930215125): `null`/ausente = activo. Con fecha, ya no
    * se programan clases nuevas suyas — lo impide un trigger en `sesiones` — y
    * deja de salir en los selectores para programar. Su historial y las clases
@@ -1241,6 +1267,8 @@ export interface Sesion {
 export interface Reserva {
   id: string;
   studioId: string;
+  /** Cancelada fuera de plazo y sigue contando para el tope de su cuota (`reservas.gasta_clase_cuota`). */
+  gastaClaseCuota?: boolean;
   sesionId: string;
   socioId: string;
   estado: EstadoReserva;

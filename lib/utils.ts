@@ -234,7 +234,10 @@ export function finDelDiaEstudio(fechaISO: string, tz: string = TZ_ESTUDIO): str
  * servidor ni la del navegador.
  */
 export function hoyEnEstudio(ahora: Date = new Date(), tz: string = TZ_ESTUDIO): string {
-  return formatoHoy(tz).format(ahora);
+  // Por partes: el patrón de `en-CA` depende del ICU del aparato (ver `diaISO` en lib/student/formato.ts).
+  const p: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
+  for (const { type, value } of formatoHoy(tz).formatToParts(ahora)) p[type] = value;
+  return `${p.year}-${p.month}-${p.day}`;
 }
 
 // 'en-CA' da exactamente 'YYYY-MM-DD', que es el formato que espera una columna
@@ -321,12 +324,6 @@ export function franjaLocalDe(inicioISO: string, tz: string = TZ_ESTUDIO): Franj
   return { dow, hora, minuto };
 }
 
-const FORMATO_DIA_ESTUDIO = new Intl.DateTimeFormat('en-CA', { timeZone: TZ_ESTUDIO });
-
-function formatoDiaEstudio(tz: string): Intl.DateTimeFormat {
-  return tz === TZ_ESTUDIO ? FORMATO_DIA_ESTUDIO : new Intl.DateTimeFormat('en-CA', { timeZone: tz });
-}
-
 /**
  * Clave ('YYYY-MM-DD', LUNES) de la semana natural del ESTUDIO que contiene
  * `instante` — determinista con independencia del huso del runtime que la
@@ -343,7 +340,7 @@ function formatoDiaEstudio(tz: string): Intl.DateTimeFormat {
  */
 export function claveSemanaEstudio(instante: Date, tz: string = TZ_ESTUDIO): string {
   const { dow } = franjaLocalDe(instante.toISOString(), tz); // 0=domingo..6=sábado, hora del estudio
-  const diaEstudio = formatoDiaEstudio(tz).format(instante); // 'YYYY-MM-DD' en hora del estudio
+  const diaEstudio = hoyEnEstudio(instante, tz);
   return masDias(diaEstudio, -((dow + 6) % 7));
 }
 

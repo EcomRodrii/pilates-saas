@@ -11,7 +11,8 @@ import { useOnline } from '@/lib/student/useOnline';
 import { useAuthStudent } from '@/lib/student/auth';
 import { usePortalHref, useEstudio } from '@/components/student/contexto';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
-import { recuerdaSesion, fijarRecordarSesion } from '@/lib/db/portal-almacen-sesion';
+import { esAppInstalada, recuerdaSesion, fijarRecordarSesion } from '@/lib/db/portal-almacen-sesion';
+import { useSyncExternalStore } from 'react';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 import { enmascararCorreo, mensajeCodigoFallido, MINUTOS_CADUCIDAD_CODIGO } from '@/lib/student/entrada-codigo';
 import { formatearCuentaAtras, LONGITUD_OTP } from '@/lib/otp-utils';
@@ -70,6 +71,8 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
   const [yendoAGoogle, setYendoAGoogle] = useState(false);
   // Arranca con lo que eligió la última vez, no con un valor fijo.
   const [recordar, setRecordar] = useState(recuerdaSesion);
+  // En la app no se pregunta: allí se recuerda siempre.
+  const instalada = useSyncExternalStore(() => () => {}, esAppInstalada, () => false);
   // Las seis casillas. `intento` las vuelve a montar (y a enfocar la primera)
   // cuando un código falla.
   const [digitos, setDigitos] = useState<string[]>(VACIO);
@@ -171,7 +174,7 @@ export function PuertaDeEntrada({ titulo, subtitulo, destino }: {
     });
   };
 
-  const casillaRecordar = (
+  const casillaRecordar = instalada ? <span /> : (
     <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
       {/* No «activa» la persistencia (ya persistía): decide si la sesión MUERE
           al cerrar el navegador, para el móvil prestado o la tablet del estudio. */}

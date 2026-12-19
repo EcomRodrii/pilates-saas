@@ -17,7 +17,7 @@ const COLUMNAS_ESTABLES =
 const COLUMNAS_JOVENES =
   'creditos_nombre, lema, frase_heroe, frase_manuscrita, subtitulo_heroe, titulo_acceso, imagen_bienvenida_url, '
   + 'plaza_fija_solicitar_desde_app, plaza_fija_pausa_desde_app, apertura_suave, fecha_apertura, preguntas_alta_activas, '
-  + 'control_acceso_qr, ondemand_activo, plaza_fija_aprobacion, normas_texto, app_muestra_progreso, app_pide_valoracion';
+  + 'control_acceso_qr, ondemand_activo, plaza_fija_aprobacion, normas_texto, aviso_legal, politica_devoluciones, app_muestra_progreso, app_pide_valoracion';
 
 /** La fila tal y como la lee esta función: las jóvenes pueden no venir. */
 interface FilaStudio {
@@ -37,6 +37,8 @@ interface FilaStudio {
   ondemand_activo?: boolean | null;
   plaza_fija_aprobacion?: string | null;
   normas_texto?: string | null;
+  aviso_legal?: string | null;
+  politica_devoluciones?: string | null;
   app_muestra_progreso?: boolean | null;
   app_pide_valoracion?: boolean | null;
 }
@@ -143,6 +145,8 @@ export interface StudioSeo {
   tituloAcceso: string | null;
   /** Normas del centro, una por línea (`studios.normas_texto`). `null` = no las ha escrito: la app no pinta la sección. */
   normasTexto: string | null;
+  avisoLegal?: string | null;
+  politicaDevoluciones?: string | null;
   /** «Tu progreso esta semana» en Inicio (migr 20261201232050). Sin la columna, «no sé» es «sale» (lo de antes). */
   appMuestraProgreso: boolean;
   /** La app pide valorar la última clase (migr 20261201232050). Sin la columna, «no sé» es «se pide» (lo de antes). */
@@ -403,6 +407,8 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     subtituloHeroe: (data.subtitulo_heroe as string | null) ?? null,
     tituloAcceso: (data.titulo_acceso as string | null) ?? null,
     normasTexto: (data.normas_texto as string | null) ?? null,
+    avisoLegal: (data.aviso_legal as string | null) ?? null,
+    politicaDevoluciones: (data.politica_devoluciones as string | null) ?? null,
     appMuestraProgreso: data.app_muestra_progreso !== false,
     appPideValoracion: data.app_pide_valoracion !== false,
     imagenBienvenidaUrl: (data.imagen_bienvenida_url as string | null) ?? null,

@@ -1,6 +1,7 @@
 'use client';
 
 import { AyudaDelPaso } from '@/components/guia/ayuda-del-paso';
+import { authHeader } from '@/lib/api-client';
 import { Suspense, useState, useId, useEffect, useRef, useMemo } from 'react';
 import { Toast, type ToastVariante } from '@/components/ui/toast';
 import { Interruptor as InterruptorUI } from '@/components/ui/interruptor';
@@ -26,7 +27,7 @@ import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   planVacio, planAFormulario, formularioAPlan, erroresPlan, precioANumero,
-  resumenCondicionesPlan, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
+  resumenCondicionesPlan, totalReparto, NOMBRE_TIPO_PLAN, EXPLICACION_TIPO_PLAN, PERIODICIDADES_CUOTA, tipoSugeridoPorNombre, tarifaDuplicada, precioSospechoso, agruparTiposClase,
   type FormularioPlan, type CampoPlan,
 } from '@/lib/planes/formulario';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
@@ -200,6 +201,31 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
         {form.descripcion.trim() && (
           <p className="mt-2 text-[13px] text-muted-foreground break-words">{form.descripcion.trim()}</p>
         )}
+        {form.tipo === 'MENSUAL' && form.reparto && (
+          <div className="mt-3 pt-3 border-t border-border space-y-3" data-testid="resumen-reparto">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Se cobra hoy</p>
+              <p className="text-[13px] text-foreground">
+                {Number.isFinite(precio) && form.precio.trim() ? `${fmt(precio)} €` : '—'} en un solo cobro, o la parte proporcional si la tienes activada.
+              </p>
+            </div>
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">
+                Incluye {totalReparto(form.reparto)} sesiones
+              </p>
+              <ul className="space-y-1">
+                {form.reparto.map(g => {
+                  const acts = g.tipos.map(id => tiposClase.find(tc => tc.id === id)?.nombre ?? 'Actividad borrada');
+                  return (
+                    <li key={g.id} className="text-[13px] text-foreground">
+                      {g.sesiones || '—'} de {acts.length === 0 ? '…' : acts.length === 1 ? acts[0] : `${acts.slice(0, -1).join(', ')} o ${acts[acts.length - 1]}`}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        )}
         <ul className="mt-3 space-y-1">
           {resumenCondicionesPlan(form).map(linea => (
             <li key={linea} className="flex items-start gap-1.5 text-[13px] text-foreground">
@@ -208,17 +234,238 @@ function ResumenPlan({ form, tiposClase }: { form: FormularioPlan; tiposClase: {
             </li>
           ))}
         </ul>
+        {!(form.tipo === 'MENSUAL' && form.reparto) && (
         <div className="mt-3 pt-3 border-t border-border">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground mb-1">Sirve para</p>
           <p className="text-[13px] text-foreground">
             {nombres.length === 0 ? 'Todas tus clases' : nombres.join(' · ')}
           </p>
         </div>
+        )}
       </div>
       {!form.activo && (
         <p className="mt-3 text-[12px] text-muted-foreground">
           Ahora mismo está oculto: nadie puede comprarlo hasta que lo pongas a la venta.
         </p>
+      )}
+    </div>
+  );
+}
+
+interface OcupacionCuota { maximo: number | null; ocupadas?: number; reservadas?: number; quedan?: number }
+
+interface ActividadPeriodo { tipo_clase_id: string; tipo_nombre: string; sesiones: number; plazas_aforo: number; plazas_fijas: number; margen: number; oferta: number; demanda_solo_aqui: number; cabe: boolean; hay_calendario: boolean }
+interface DisponibilidadPanel {
+  completa: boolean; cerradaAMano: boolean; motivo: string;
+  capacidad: { controlada: boolean; cabe: boolean; verificable: boolean; bloqueo: string | null };
+  periodos: { n: number; desde: string; hasta: string; actividades: ActividadPeriodo[] }[];
+  espera: { id: string; estado: string; creada_en: string; oferta_expira_en: string | null; avisada_en: string | null; socios?: { nombre?: string; apellidos?: string } | null }[];
+}
+
+/**
+ * Preaviso de baja, capacidad compartida y estado de la tarifa («por qué está completa»). Todo lo decide la base: esto
+ * solo lo cuenta, con las cifras que se pueden comprobar (oferta del calendario por actividad y periodo).
+ */
+function PreavisoYCapacidad({ form, set, planId, uid, visible, tocar }: {
+  form: FormularioPlan;
+  set: (k: 'bajaPreavisoDias' | 'controlaCapacidad', v: string | boolean) => void;
+  planId?: string;
+  uid: string;
+  visible: string | undefined;
+  tocar: () => void;
+}) {
+  const [d, setD] = useState<DisponibilidadPanel | null>(null);
+  useEffect(() => {
+    if (!planId) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/planes/disponibilidad?planId=${encodeURIComponent(planId)}`, { headers: await authHeader() });
+        if (!res.ok || !vivo) return;
+        const j = await res.json();
+        // Solo se pinta una respuesta con la forma esperada (un `{}` o un error no debe romper el diálogo).
+        if (j && Array.isArray(j.espera) && Array.isArray(j.periodos) && j.capacidad) setD(j as DisponibilidadPanel);
+      } catch { /* sin cifras: los campos se pueden editar igual */ }
+    })();
+    return () => { vivo = false; };
+  }, [planId]);
+  const preaviso = form.bajaPreavisoDias.trim() !== '';
+  const conReparto = form.reparto !== null;
+  return (
+    <div className="mt-5 border-t border-border pt-4 space-y-5">
+      <div>
+        <div className="flex items-start gap-2.5">
+          <InterruptorUI on={preaviso} onChange={v => set('bajaPreavisoDias', v ? '7' : '')} labelledBy={`${uid}-preaviso-tx`} />
+          <div>
+            <span id={`${uid}-preaviso-tx`} onClick={() => set('bajaPreavisoDias', preaviso ? '' : '7')}
+              className="text-sm font-medium text-foreground cursor-pointer select-none">Pedir preaviso para darse de baja</span>
+            <p className="text-[12px] text-muted-foreground mt-0.5">
+              {preaviso
+                ? 'Antes de confirmar la baja se enseña si entra en plazo, cuándo es efectiva y el último cobro. Fuera de plazo se aplica el siguiente ciclo: un cobro más, nunca dos renovaciones.'
+                : 'Apagado: la baja programada sigue hasta el final del periodo, como siempre.'}
+            </p>
+          </div>
+        </div>
+        {preaviso && (
+          <div className="mt-3 pl-[52px]">
+            <label htmlFor={`${uid}-preaviso`} className="text-sm font-medium text-foreground">Días antes del siguiente cobro</label>
+            <div className="mt-1 flex items-center gap-2 max-w-[240px]">
+              <input id={`${uid}-preaviso`} value={form.bajaPreavisoDias} onChange={e => set('bajaPreavisoDias', e.target.value)} onBlur={tocar}
+                type="number" min="1" max="60" inputMode="numeric" aria-invalid={!!visible}
+                className={cn('w-full rounded-lg border bg-background px-3 py-2 text-sm tabular-nums', visible ? 'border-destructive' : 'border-border')} />
+              <span className="text-sm text-muted-foreground shrink-0">días</span>
+            </div>
+            {visible && <p className="mt-1 text-xs text-destructive">{visible}</p>}
+            <p className="mt-1 text-xs text-muted-foreground max-w-[460px]">
+              Se cuenta en días de calendario y en la hora del estudio: con 7 días y el cobro el día 1, el último día para avisar es el 25
+              (el propio día 25 entra). La plaza no se libera hasta que la baja es efectiva.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {conReparto && (
+        <div>
+          <div className="flex items-start gap-2.5">
+            <InterruptorUI on={form.controlaCapacidad} onChange={v => set('controlaCapacidad', v)} labelledBy={`${uid}-capacidad-tx`} />
+            <div>
+              <span id={`${uid}-capacidad-tx`} onClick={() => set('controlaCapacidad', !form.controlaCapacidad)}
+                className="text-sm font-medium text-foreground cursor-pointer select-none">Vender solo si caben en el calendario</span>
+              <p className="text-[12px] text-muted-foreground mt-0.5">
+                Cada sesión de la cuota se cuenta una sola vez contra las plazas reales de las clases publicadas, junto a las demás cuotas con reparto,
+                descontando plazas fijas y el margen para recuperaciones y sueltas. Es la misma regla en web, widget, mostrador y ficha. «Disponible para vender» sigue siendo tu cierre manual.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {d && (d.completa || d.espera.length > 0 || d.capacidad.controlada) && (
+        <div className="rounded-xl border border-border p-3 space-y-3" aria-label="Estado de la tarifa">
+          <p className="text-sm font-medium text-foreground">
+            {d.cerradaAMano ? 'Cerrada a mano' : d.completa ? 'Completa' : 'Con plazas'}
+          </p>
+          {d.completa && d.motivo && <p className="text-xs text-muted-foreground whitespace-pre-line">Por qué: {d.motivo}</p>}
+          {d.capacidad.controlada && !d.capacidad.verificable && (
+            <p className="text-xs text-warning">Algún periodo no tiene calendario publicado: no se puede comprobar y no se inventa una estimación.</p>
+          )}
+          {d.periodos.map(p => (
+            <div key={p.n}>
+              <p className="text-xs font-medium text-foreground">{p.n === 1 ? 'Este periodo' : 'Renovación'} · {p.desde} a {p.hasta}</p>
+              {p.actividades.length === 0 || !p.actividades.some(a => a.hay_calendario)
+                ? <p className="text-xs text-muted-foreground">Sin calendario publicado en este periodo.</p>
+                : (
+                  <table className="mt-1 w-full text-xs tabular-nums">
+                    <thead><tr className="text-left text-muted-foreground"><th className="font-normal">Actividad</th><th className="font-normal text-right">Sesiones</th><th className="font-normal text-right">Plazas</th><th className="font-normal text-right">Fijas</th><th className="font-normal text-right">Margen</th><th className="font-normal text-right">Oferta</th></tr></thead>
+                    <tbody>{p.actividades.map(a => (
+                      <tr key={a.tipo_clase_id}><td>{a.tipo_nombre}</td><td className="text-right">{a.sesiones}</td><td className="text-right">{a.plazas_aforo}</td><td className="text-right">{a.plazas_fijas}</td><td className="text-right">{a.margen}/clase</td><td className="text-right font-medium">{a.oferta}</td></tr>
+                    ))}</tbody>
+                  </table>
+                )}
+            </div>
+          ))}
+          <div>
+            <p className="text-xs font-medium text-foreground">Lista de espera ({d.espera.length})</p>
+            {d.espera.length === 0
+              ? <p className="text-xs text-muted-foreground">Nadie espera esta cuota.</p>
+              : (
+                <ol className="mt-1 space-y-0.5 text-xs">
+                  {d.espera.map((e, i) => (
+                    <li key={e.id} className="flex justify-between gap-2">
+                      <span>{i + 1}. {[e.socios?.nombre, e.socios?.apellidos].filter(Boolean).join(' ') || 'Cliente'}</span>
+                      <span className="text-muted-foreground">
+                        {e.estado === 'OFRECIDA' ? `Plaza ofrecida${e.oferta_expira_en ? ` hasta ${new Date(e.oferta_expira_en).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}` : ''}${e.avisada_en ? ' · avisada' : ' · aviso pendiente'}` : 'Esperando'}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * «Máximo de altas activas» de una cuota. Vacío = sin límite. Cuenta las altas que hay AHORA (activas o en pausa, y las
+ * bajas programadas hasta que se hacen efectivas) más las que están en camino; no es «Disponible para vender»: cerrar la
+ * venta a mano sigue siendo cosa de ese interruptor y una baja no lo reabre.
+ */
+function MaximoAltas({ form, set, planId, uid, visible, tocar }: {
+  form: FormularioPlan;
+  set: (k: 'maxAltasActivas', v: string) => void;
+  planId?: string;
+  uid: string;
+  visible: string | undefined;
+  tocar: () => void;
+}) {
+  const [oc, setOc] = useState<OcupacionCuota | null>(null);
+  useEffect(() => {
+    if (!planId) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const res = await fetch(`/api/planes/cupo-altas?planId=${encodeURIComponent(planId)}`, { headers: await authHeader() });
+        if (res.ok && vivo) setOc(await res.json());
+      } catch { /* sin cifras: el campo se puede editar igual */ }
+    })();
+    return () => { vivo = false; };
+  }, [planId]);
+  const activo = form.maxAltasActivas.trim() !== '';
+  const maximoGuardado = oc?.maximo ?? null;
+  const pasado = oc && oc.maximo != null && (oc.ocupadas ?? 0) + (oc.reservadas ?? 0) > oc.maximo;
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <div className="flex items-start gap-2.5">
+        <InterruptorUI on={activo} onChange={v => set('maxAltasActivas', v ? (maximoGuardado ? String(maximoGuardado) : '10') : '')}
+          labelledBy={`${uid}-max-altas-tx`} />
+        <div>
+          <span id={`${uid}-max-altas-tx`}
+            onClick={() => set('maxAltasActivas', activo ? '' : '10')}
+            className="text-sm font-medium text-foreground cursor-pointer select-none">
+            Limitar las altas activas
+          </span>
+          <p className="text-[12px] text-muted-foreground mt-0.5">
+            {activo
+              ? 'Cuando se llene, nadie nuevo puede apuntarse a esta cuota (web, widget, mostrador o ficha). Quien ya la tiene no se toca.'
+              : 'Sin límite: se puede vender todo lo que se quiera.'}
+          </p>
+        </div>
+      </div>
+      {activo && (
+        <div className="mt-3 pl-[52px] space-y-3">
+          <div>
+            <label htmlFor={`${uid}-max-altas`} className="text-sm font-medium text-foreground">Máximo de altas activas</label>
+            <div className="mt-1 flex items-center gap-2 max-w-[240px]">
+              <input id={`${uid}-max-altas`} value={form.maxAltasActivas} onChange={e => set('maxAltasActivas', e.target.value)}
+                onBlur={tocar} type="number" min="1" max="10000" inputMode="numeric" aria-invalid={!!visible}
+                className={cn('w-full rounded-lg border bg-background px-3 py-2 text-sm tabular-nums', visible ? 'border-destructive' : 'border-border')} />
+              <span className="text-sm text-muted-foreground shrink-0">plazas</span>
+            </div>
+            {visible && <p className="mt-1 text-xs text-destructive">{visible}</p>}
+          </div>
+          {oc && oc.maximo != null && (
+            <dl className="grid grid-cols-3 gap-2 max-w-[420px] text-center" aria-label="Plazas de esta cuota">
+              {([['Ocupadas', oc.ocupadas], ['Reservadas', oc.reservadas], ['Quedan', oc.quedan]] as const).map(([t, v]) => (
+                <div key={t} className="rounded-lg border border-border px-2 py-2">
+                  <dd className="text-lg font-semibold tabular-nums text-foreground">{v ?? 0}</dd>
+                  <dt className="text-[11px] text-muted-foreground">{t}</dt>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="text-xs text-muted-foreground max-w-[420px]">
+            Ocupan plaza las cuotas activas y en pausa (una baja programada la conserva hasta que se hace efectiva) y las
+            reservadas son altas en camino: un pago a medias o una venta del mostrador sin terminar. Renovar no ocupa otra.
+            Cerrar la venta a mano con «Disponible para vender» sigue cerrada aunque se libere una plaza.
+          </p>
+          {pasado && (
+            <p className="text-xs text-warning max-w-[420px]">
+              Ahora mismo hay más altas que el máximo. No se cancela a nadie: solo se frenan las nuevas hasta que bajen.
+            </p>
+          )}
+        </div>
       )}
     </div>
   );
@@ -277,7 +524,9 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
   const [intentado, setIntentado] = useState(false);
   const [confirmandoCierre, setConfirmandoCierre] = useState(false);
 
-  const set = (k: keyof FormularioPlan, v: string | boolean | string[]) => setForm(f => ({ ...f, [k]: v }));
+  const set = (k: keyof FormularioPlan, v: string | boolean | string[] | FormularioPlan['reparto']) => setForm(f => ({ ...f, [k]: v }));
+  const conReparto = form.tipo === 'MENSUAL' && form.reparto !== null;
+  const filaNueva = () => ({ id: crypto.randomUUID(), sesiones: '2', tipos: [] as string[] });
   const tocar = (k: string) => setTocados(t => ({ ...t, [k]: true }));
 
   const errores = erroresPlan(form);
@@ -286,8 +535,10 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
   // ¿El campo que falla está de verdad en pantalla? `sesiones` y `validezDias`
   // solo se pintan para algunos tipos.
   const enPantalla: Record<CampoPlan, boolean> = {
-    nombre: true, precio: true, limiteSemanal: form.limiteSemanal.trim() !== '',
-    limiteMensual: form.tipo === 'MENSUAL' && form.limiteMensual.trim() !== '',
+    nombre: true, precio: true, limiteSemanal: !conReparto && form.limiteSemanal.trim() !== '',
+    limiteMensual: form.tipo === 'MENSUAL' && !conReparto && form.limiteMensual.trim() !== '',
+    reparto: conReparto, maxAltas: form.tipo === 'MENSUAL' && form.maxAltasActivas.trim() !== '',
+    preaviso: form.tipo === 'MENSUAL' && form.bajaPreavisoDias.trim() !== '',
     sesiones: form.tipo === 'BONO', validezDias: form.tipo !== 'MENSUAL',
     matricula: form.matricula.trim() !== '',
     esPrueba: form.tipo !== 'MENSUAL',
@@ -323,8 +574,8 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
       // El error se pinta pegado a su campo, que con el modal desplazado queda
       // fuera de vista mientras el botón «Crear» está fijo abajo: se pulsaba y
       // «no pasaba nada». Se lleva el foco (y la vista) al primer campo con error.
-      const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'limiteMensual', 'matricula', 'esPrueba'];
-      const sufijo: Partial<Record<CampoPlan, string>> = { nombre: 'nombre', precio: 'precio', sesiones: 'sesiones', validezDias: 'validez', limiteSemanal: 'limite', limiteMensual: 'limite-mes', matricula: 'matricula', esPrueba: 'validez' };
+      const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'limiteMensual', 'reparto', 'matricula', 'esPrueba'];
+      const sufijo: Partial<Record<CampoPlan, string>> = { nombre: 'nombre', precio: 'precio', sesiones: 'sesiones', validezDias: 'validez', limiteSemanal: 'limite', limiteMensual: 'limite-mes', reparto: 'reparto', matricula: 'matricula', esPrueba: 'validez' };
       const primero = orden.find(c => errores[c] && enPantalla[c]);
       if (primero) {
         setTimeout(() => {
@@ -339,7 +590,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
     enVuelo.current = true;
     setGuardando(true);
     setErrorGuardar(null);
-    void onSave(modoClases === 'todas' ? { ...form, tiposClaseIds: [] } : form)
+    void onSave(modoClases === 'todas' && !conReparto ? { ...form, tiposClaseIds: [] } : form)
       .then(error => { if (error) setErrorGuardar(error); })
       // Una promesa rota no puede dejar el botón en «Guardando…» para siempre.
       .catch(() => setErrorGuardar('No hemos podido hablar con el servidor. Inténtalo de nuevo.'))
@@ -567,6 +818,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                 {/* El límite semanal era un input suelto con «Sin límite» de
                     marcador: parecía un campo a rellenar y no se entendía que
                     vacío ya era la respuesta. Ahora se activa a propósito. */}
+                {!conReparto && (
                 <div>
                   <div className="flex items-center gap-2.5">
                     <Interruptor
@@ -595,12 +847,13 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* Máximo AL MES, solo en cuotas mensuales: «1 clase a la semana» no deja adelantar una
                     clase a quien va a turnos, y sin tope semanal nada frena que vengan a más de las contratadas.
                     Mes natural (del 1 al último día, hora de Madrid); una recuperación no paga lo que lo pasa.
                     Se combina con el semanal de arriba y los dos son opcionales. */}
-                {form.tipo === 'MENSUAL' && (
+                {form.tipo === 'MENSUAL' && !conReparto && (
                   <div>
                     <div className="flex items-center gap-2.5">
                       <Interruptor
@@ -629,8 +882,48 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                         <p className="mt-2 text-xs text-muted-foreground max-w-[420px]">
                           Cuenta el mes natural, del 1 al último día. Las clases de más no las puede pagar con una recuperación.
                         </p>
+                        <fieldset className="mt-4 max-w-[420px]">
+                          <legend className="text-sm font-medium text-foreground">Si tiene clase fija y el mes trae cinco semanas</legend>
+                          {([
+                            [false, 'Viene todas las semanas', 'Se le reserva también la quinta, aunque pase del máximo.'],
+                            [true, 'Se para en su máximo', 'Se le reservan las primeras del mes hasta llegar al máximo. Se aplica a lo que se le reserve desde que lo actives.'],
+                          ] as const).map(([valor, titulo, ayuda]) => (
+                            <label key={titulo} className="mt-2 flex items-start gap-2.5 cursor-pointer">
+                              <input type="radio" name={`${uid}-quinta`} className="mt-1"
+                                checked={form.plazaFijaRespetaLimiteMensual === valor}
+                                onChange={() => set('plazaFijaRespetaLimiteMensual', valor)} />
+                              <span>
+                                <span className="block text-sm text-foreground">{titulo}</span>
+                                <span className="block text-xs text-muted-foreground">{ayuda}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </fieldset>
                       </div>
                     )}
+                  </div>
+                )}
+
+                {/* Solo tiene efecto con algún tope (semanal, mensual o por actividad): sin tope no hay clase que gastar. */}
+                {form.tipo === 'MENSUAL' && (conReparto || form.limiteSemanal.trim() !== '' || form.limiteMensual.trim() !== ''
+                  || form.tiposClaseIds.some(id => (form.limitePorTipo[id] ?? '').trim() !== '')) && (
+                  <div>
+                    <div className="flex items-center gap-2.5">
+                      <Interruptor
+                        activo={form.cancelacionTardiaGastaClase}
+                        onChange={v => set('cancelacionTardiaGastaClase', v)}
+                        labelledBy={`${uid}-tardia-tx`}
+                        describedBy={`${uid}-tardia-ayuda`} />
+                      <span
+                        id={`${uid}-tardia-tx`}
+                        onClick={() => set('cancelacionTardiaGastaClase', !form.cancelacionTardiaGastaClase)}
+                        className="text-sm font-medium text-foreground cursor-pointer select-none">
+                        Si cancela fuera de plazo, pierde la clase
+                      </span>
+                    </div>
+                    <p id={`${uid}-tardia-ayuda`} className="mt-1.5 pl-[52px] text-xs leading-relaxed text-muted-foreground max-w-[472px]">
+                      {conReparto ? 'La sesión sigue gastada en su fila.' : 'La clase sigue contando para su máximo de la semana o del mes.'} Si cancela a tiempo, o la clase la cancelas tú, la recupera. Se aplica a lo que cancele desde que lo actives.
+                    </p>
                   </div>
                 )}
 
@@ -717,24 +1010,90 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                       debajo («Sin marcar nada, sirve para todas tus clases»)
                       que era la regla de negocio entera escondida en letra
                       pequeña. Ahora la decisión se toma arriba y explícita. */}
-                  <div role="radiogroup" aria-label="Clases incluidas" className="grid gap-2 sm:grid-cols-2">
+                  <div role="radiogroup" aria-label="Clases incluidas" className={cn('grid gap-2', form.tipo === 'MENSUAL' ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
                     {([['todas', 'Todas las clases', 'Sirve para cualquier clase de tu horario.'],
-                       ['algunas', 'Solo algunas clases', 'Tú eliges en cuáles se puede usar.']] as const).map(([v, t, d]) => (
+                       ['algunas', 'Solo algunas clases', 'Tú eliges en cuáles se puede usar.'],
+                       ...(form.tipo === 'MENSUAL' ? [['reparto', 'Repartir por actividad', 'Tantas sesiones de una cosa y tantas de otra.'] as const] : []),
+                      ] as const).map(([v, t, d]) => {
+                      const elegido = v === 'reparto' ? conReparto : !conReparto && modoClases === v;
+                      return (
                       <button
-                        key={v} type="button" role="radio" aria-checked={modoClases === v}
-                        onClick={() => { setModoClases(v); if (v === 'todas') set('tiposClaseIds', []); }}
+                        key={v} type="button" role="radio" aria-checked={elegido}
+                        onClick={() => {
+                          if (v === 'reparto') { if (!conReparto) set('reparto', [filaNueva()]); return; }
+                          set('reparto', null);
+                          setModoClases(v);
+                          if (v === 'todas') set('tiposClaseIds', []);
+                        }}
                         className={cn(
                           'text-left rounded-xl border p-3 transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--ring)]',
-                          modoClases === v ? 'border-brand' : 'border-border hover:border-muted-foreground/40',
+                          elegido ? 'border-brand' : 'border-border hover:border-muted-foreground/40',
                         )}
-                        style={modoClases === v ? { backgroundColor: 'color-mix(in srgb, var(--brand) 8%, var(--card))' } : undefined}>
+                        style={elegido ? { backgroundColor: 'color-mix(in srgb, var(--brand) 8%, var(--card))' } : undefined}>
                         <p className="text-sm font-semibold text-foreground">{t}</p>
                         <p className="mt-0.5 text-[12px] text-muted-foreground leading-snug">{d}</p>
                       </button>
-                    ))}
+                      );
+                    })}
                   </div>
 
-                  {modoClases === 'algunas' && (
+                  {conReparto && form.reparto && (
+                    <div id={`${uid}-reparto`} tabIndex={-1} className="space-y-3 outline-none">
+                      {form.reparto.map((fila, i) => {
+                        const filas = form.reparto!;
+                        const cambiar = (cambio: Partial<typeof fila>) => {
+                          tocar('reparto');
+                          set('reparto', filas.map(x => x.id === fila.id ? { ...x, ...cambio } : x));
+                        };
+                        return (
+                          <fieldset key={fila.id} className="rounded-xl border border-border p-3">
+                            <legend className="px-1 text-[12px] font-semibold text-muted-foreground">Fila {i + 1}</legend>
+                            <div className="flex items-center gap-2">
+                              <input type="number" min="1" inputMode="numeric" value={fila.sesiones}
+                                aria-label={`Sesiones de la fila ${i + 1}`}
+                                onChange={e => cambiar({ sesiones: e.target.value })}
+                                className={cn(cajaCls(undefined), 'tabular-nums w-20')} />
+                              <span className="text-sm text-muted-foreground">sesiones al mes de</span>
+                              {filas.length > 1 && (
+                                <button type="button" className="ml-auto text-[12px] font-semibold text-muted-foreground hover:underline"
+                                  onClick={() => set('reparto', filas.filter(x => x.id !== fila.id))}>
+                                  Quitar
+                                </button>
+                              )}
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {tiposClase.filter(tc => !tc.archivadoEn || fila.tipos.includes(tc.id)).map(tc => {
+                                const puesto = fila.tipos.includes(tc.id);
+                                const enOtra = filas.findIndex(x => x.id !== fila.id && x.tipos.includes(tc.id));
+                                return (
+                                  <button key={tc.id} type="button" aria-pressed={puesto} disabled={enOtra >= 0}
+                                    title={enOtra >= 0 ? `Ya está en la fila ${enOtra + 1}` : undefined}
+                                    onClick={() => cambiar({ tipos: puesto ? fila.tipos.filter(x => x !== tc.id) : [...fila.tipos, tc.id] })}
+                                    className={cn(
+                                      'rounded-full border px-3 py-1.5 text-[13px] transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+                                      puesto ? 'border-brand text-foreground font-semibold' : 'border-border text-muted-foreground hover:border-muted-foreground/40',
+                                    )}
+                                    style={puesto ? { backgroundColor: 'color-mix(in srgb, var(--brand) 8%, var(--card))' } : undefined}>
+                                    {tc.nombre}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </fieldset>
+                        );
+                      })}
+                      <button type="button" className="text-[13px] font-semibold text-brand-medio hover:underline"
+                        onClick={() => set('reparto', [...form.reparto!, filaNueva()])}>
+                        + Añadir otra fila
+                      </button>
+                      {visible('reparto') && <p role="alert" className="text-[12px]" style={{ color: 'var(--destructive)' }}>{visible('reparto')}</p>}
+                      <p className="text-[12px] text-muted-foreground leading-snug">
+                        Las actividades de una misma fila comparten sus sesiones. Cada periodo de cobro empieza de nuevo: lo que no use no se acumula. De momento no sirve para clases fijas.
+                      </p>
+                    </div>
+                  )}
+
+                  {!conReparto && modoClases === 'algunas' && (
                     <div className="rounded-xl border border-border overflow-hidden divide-y divide-border">
                       {/* Los activos, y un archivado solo si este plan ya lo
                           tenía: se ve (y se puede quitar), pero no se ofrece.
@@ -778,7 +1137,7 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                       })}
                     </div>
                   )}
-                  {modoClases === 'algunas' && form.tiposClaseIds.length === 0 && (
+                  {!conReparto && modoClases === 'algunas' && form.tiposClaseIds.length === 0 && (
                     <p role="status" className="text-[12px] text-muted-foreground">
                       No has marcado ninguna todavía, así que de momento sirve para todas.
                     </p>
@@ -804,6 +1163,15 @@ function PlanModal({ initial, tiposClase, tipoInicial, otrasTarifas, onSave, onC
                     </p>
                   </div>
                 </div>
+
+                {form.tipo === 'MENSUAL' && (
+                  <MaximoAltas form={form} set={set} planId={initial?.id} uid={uid}
+                    visible={visible('maxAltas')} tocar={() => tocar('maxAltas')} />
+                )}
+                {form.tipo === 'MENSUAL' && (
+                  <PreavisoYCapacidad form={form} set={set} planId={initial?.id} uid={uid}
+                    visible={visible('preaviso')} tocar={() => tocar('preaviso')} />
+                )}
               </Seccion>
             </div>
 

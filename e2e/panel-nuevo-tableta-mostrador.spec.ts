@@ -169,15 +169,17 @@ test.describe('ficha del cliente, iPad tumbado (1024×768)', () => {
       await page.waitForTimeout(2000); await page.reload({ waitUntil: 'domcontentloaded' });
     }
     expect(await controlesCortos([
-      ['volver a «Clientes»', page.getByRole('link', { name: 'Clientes', exact: true }).last()],
-      ['«Reservar»', page.getByRole('button', { name: 'Reservar', exact: true })],
+      ['volver a «Clientes»', page.getByRole('link', { name: 'Volver a clientes' })],
       ['«Más acciones»', page.getByRole('button', { name: 'Más acciones' }).first()],
-      ['pestaña «Historia»', page.getByRole('tablist', { name: 'Secciones de la ficha' }).getByRole('tab', { name: 'Historia' })],
+      ['«Registrar contacto»', page.getByRole('button', { name: 'Registrar contacto' })],
       ['«Cambiar plan»', page.getByRole('button', { name: 'Cambiar plan' })],
       ['«Reservar otra»', page.getByRole('button', { name: 'Reservar otra' })],
       ['quitar una etiqueta', page.getByRole('button', { name: 'Quitar la etiqueta reformer' })],
-      ['añadir etiqueta', page.getByRole('button', { name: 'Añadir', exact: true })],
+      ['añadir etiqueta', page.getByRole('button', { name: 'Añadir etiqueta' })],
     ])).toEqual([]);
+    // La asistencia vive en Reservas, que se abre desde «Más acciones».
+    await page.getByRole('button', { name: 'Más acciones' }).first().click();
+    await page.getByRole('menuitem', { name: 'Reservas', exact: true }).click();
     // «Asistencia últimos meses» se quedaba en «Asistencia últimos m…» por las píldoras de al lado.
     const titulo = page.getByRole('heading', { name: 'Asistencia últimos meses' }).locator('span.truncate');
     await titulo.scrollIntoViewIfNeeded();

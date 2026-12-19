@@ -58,7 +58,7 @@ test('con varios estudios, /app lleva a Inicio: sus estudios, sus clases y Cuent
   await expect(page.getByText('lucia@example.com')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: 'Administrar mi estudio' })).toBeVisible();
   // Borrar la cuenta sigue a mano (lo exige Apple) y no se puede sin escribir la palabra.
-  await page.getByRole('button', { name: 'Borrar mi cuenta' }).click();
+  await page.getByRole('link', { name: 'Borrar mi cuenta' }).click();
   await expect(page.getByRole('button', { name: 'Borrar mi cuenta' })).toBeDisabled();
   await captura(page, 'cuenta');
   expect(n.pedidas).toBeGreaterThan(0);
@@ -257,11 +257,12 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   });
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/datos$/, { timeout: 60_000 });
-  await page.getByRole('button', { name: 'Continuar' }).click();
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await expect(page.locator('.gl-fallo')).toContainText('Escribe tu nombre');
   expect(guardado).toHaveLength(0);
   await page.getByLabel('Nombre').fill('Lucía Pérez');
   await captura(page, 'datos');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
@@ -288,7 +289,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await page.goto('/app/cuenta/datos');
   const apellidos = page.getByLabel('Apellidos');
   await expect(apellidos).toHaveValue('Pérez', { timeout: 60_000 });
-  const guardar = page.getByRole('button', { name: 'Guardar apellidos' });
+  const guardar = page.getByRole('button', { name: 'Guardar cambios' });
   await expect(guardar).toBeDisabled();
 
   // Si el servidor dice que no, se ve su motivo y se puede reintentar.
@@ -298,7 +299,7 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await expect(guardar).toBeEnabled();
   falla = false;
   await guardar.click();
-  await expect(page.getByText('Apellidos guardados')).toBeVisible();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
   // Sin id de socia: de quién es la ficha lo decide el token.
   expect(escrito[1]).toEqual({ accion: 'actualizar', studioId: 'st-alba', cambios: { apellidos: 'Pérez Gil' } });
 
@@ -311,6 +312,38 @@ test('Información personal: ve y edita apellidos y foto de su ficha, por las ru
   await expect(page.getByText('Foto quitada')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Añadir una foto' })).toBeVisible();
   expect(fotos).toEqual(['POST ?studioId=st-alba', 'DELETE ?studioId=st-alba']);
+});
+
+test('Información personal con dos estudios: una foto y unos apellidos, guardados en los dos', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
+  await page.route('**/api/app/mis-fichas', (r) => r.fulfill(json({ fichas: [
+    { studioId: 'st-alba', slug: 'alba-pilates', estudio: 'Alba', apellidos: '', foto: null },
+    { studioId: 'st-ritmo', slug: 'ritmo', estudio: 'Ritmo', apellidos: 'Pérez', foto: null },
+  ] })));
+  const escrito: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', (r) => { escrito.push(r.request().postDataJSON() as Record<string, unknown>); return r.fulfill(json({ ok: true })); });
+  const fotos: string[] = [];
+  await page.route('**/api/public/foto-perfil*', (r) => {
+    fotos.push(`${r.request().method()} ${new URL(r.request().url()).search}`);
+    return r.fulfill(json({ url: 'https://cdn.example/nueva.png' }));
+  });
+  await page.route('**/cdn.example/**', (r) => r.fulfill({ status: 404, body: '' }));
+
+  await page.goto('/app/cuenta/datos');
+  // Un solo campo y una sola foto, no uno por estudio.
+  await expect(page.getByLabel('Apellidos')).toHaveValue('Pérez', { timeout: 60_000 });
+  await expect(page.getByText(/Apellidos en/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Añadir una foto' })).toHaveCount(1);
+  await captura(page, 'info-personal-dos-estudios');
+
+  await page.getByLabel('Apellidos').fill('Pérez Gil');
+  await page.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(page.getByText('Cambios guardados')).toBeVisible();
+  expect(escrito.map((e) => e.studioId).sort()).toEqual(['st-alba', 'st-ritmo']);
+
+  await page.locator('input[type=file]').setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  await expect(page.getByText('Foto guardada')).toBeVisible();
+  expect(fotos).toEqual(['POST ?studioId=st-alba', 'POST ?studioId=st-ritmo']);
 });
 
 test('Información personal: edita nombre y teléfono, el email no se toca y guardar espera a un cambio', async ({ page }) => {
@@ -338,6 +371,18 @@ test('Información personal: edita nombre y teléfono, el email no se toca y gua
   await expect(guardar).toBeDisabled();
 });
 
+test('Buscar: el estudio que paga Tentare sale primero y con «Recomendado»', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: [
+    ESTUDIOS[0], { ...ESTUDIOS[1], recomendado: true, foto: '/landing/fotos/sala-pilates-espejos-arco-anoche-1120.webp' },
+  ] })));
+  await page.goto('/app/buscar');
+  await expect(page.locator('[data-resultado]').first()).toHaveAttribute('data-resultado', 'nucleo-reformer', { timeout: 60_000 });
+  await expect(page.locator('[data-recomendado]')).toHaveCount(1);
+  await expect(page.locator('[data-recomendado]')).toHaveText('Recomendado');
+  await captura(page, 'buscar-recomendado');
+});
+
 test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async ({ page }) => {
   const n = await montar(page, () => ({ status: 200, body: NINGUNO }));
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
@@ -348,7 +393,7 @@ test('«Buscar cerca de mí» va a los estudios y no vuelve a preguntar', async 
   // Se puede seguir sin dar la ubicación, y continuar sin elegir ninguno.
   await captura(page, 'ubicacion');
   await page.getByRole('button', { name: 'Más tarde' }).click();
-  await expect(page.getByRole('link', { name: 'Continuar' })).toHaveAttribute('href', '/app/inicio');
+  await expect(page.getByRole('button', { name: 'Continuar' })).toBeVisible();
   await captura(page, 'elegir');
   await page.goto('/app');
   await expect(page).toHaveURL(/\/app\/buscar$/, { timeout: 60_000 });
@@ -437,7 +482,13 @@ test('cuatro pestañas: Feed y Bandeja llevan a lo de sus estudios', async ({ pa
   await montar(page, () => ({ status: 200, body: DATOS }));
   await page.goto('/app/inicio');
   const barra = page.getByRole('navigation', { name: 'Principal' });
-  await expect(barra.getByRole('link')).toHaveText(['Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
+  await expect(barra.getByRole('link')).toHaveText(['Buscar', 'Inicio', 'Feed', 'Bandeja de entrada', 'Cuenta'], { timeout: 60_000 });
+  // La pastilla se desliza desde la pestaña de la que se viene, aunque cada pantalla monte su barra.
+  await barra.getByRole('link', { name: 'Feed' }).click();
+  const pastilla = barra.locator('i');
+  await expect(barra.getByRole('link', { name: 'Feed' })).toHaveAttribute('aria-current', 'page', { timeout: 60_000 });
+  await expect(pastilla).toHaveAttribute('style', /translateX\(100%\)/);
+  expect(await pastilla.evaluate((el) => el.getAnimations().length)).toBeGreaterThan(0);
   await barra.getByRole('link', { name: 'Bandeja' }).click();
   await expect(page.locator('[data-conversacion]').first()).toHaveAttribute('href', /\/portal\/.+\/mensajes$/, { timeout: 60_000 });
   await captura(page, 'bandeja');
@@ -459,4 +510,116 @@ test('Bandeja: último mensaje, hora y sin leer por estudio, lo más reciente ar
   await expect(filas.nth(1)).toContainText('Escribe a tu estudio');
   await expect(filas.nth(1).locator('time, .gl-punto')).toHaveCount(0);
   await captura(page, 'bandeja-con-mensajes');
+});
+
+// «Continuar» crea fichas y firma condiciones: qué se manda, a quién, y que un fallo no pase por éxito.
+async function elegirConGuardado(page: Page, suyos: typeof DATOS.estudios, respuestaAlta: () => number) {
+  await montar(page, () => ({ status: 200, body: { nombre: 'Lucía', estudios: suyos, propias: [], proximas: [] } }), { datos_app: true, nombre: 'Lucía Prueba' });
+  const altas: Record<string, unknown>[] = [];
+  await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
+  await page.route('**/api/app/seguir', (r) => r.fulfill(json({ slugs: ['alba-pilates'] })));
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ studio: { id: 'studio-alba', slug: 'alba-pilates', nombre: 'Alba Pilates', politicaPrivacidad: 'Privacidad de Alba', terminosServicio: 'Condiciones de Alba' } })));
+  await page.route('**/api/public/socio', (r) => {
+    altas.push(r.request().postDataJSON() as Record<string, unknown>);
+    const status = respuestaAlta();
+    return r.fulfill(json(status === 200 ? { ok: true } : { error: 'no' }, status));
+  });
+  await page.goto('/app/buscar?elegir=1');
+  await page.getByRole('button', { name: 'Más tarde' }).click({ timeout: 60_000 });
+  await expect(page.getByText('Al continuar te unes a Alba Pilates y aceptas')).toBeVisible({ timeout: 60_000 });
+  return altas;
+}
+
+test('elegir: sin pulsar Continuar no se da de alta; al pulsarlo, una ficha con su aceptación', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [], () => 200);
+  await captura(page, 'elegir-guardado');
+  // Toda la tarjeta marca y desmarca.
+  await page.locator('[data-resultado="nucleo-reformer"]').click({ force: true });
+  await expect(page.getByRole('button', { name: 'Seguir Núcleo Reformer' })).toHaveAttribute('aria-pressed', 'true');
+  await captura(page, 'elegir-dos');
+  await page.getByRole('button', { name: 'Seguir Núcleo Reformer' }).click();
+  await expect(page.getByRole('button', { name: 'Seguir Núcleo Reformer' })).toHaveAttribute('aria-pressed', 'false');
+  await page.getByRole('button', { name: 'sus condiciones y su política de privacidad' }).click();
+  await page.getByRole('dialog').getByText('Alba Pilates').click();
+  await expect(page.getByRole('dialog')).toContainText('Condiciones de Alba');
+  await captura(page, 'elegir-condiciones');
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+  expect(altas).toEqual([]);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('¡Ya está!')).toBeVisible();
+  await page.waitForTimeout(1050);
+  await captura(page, 'elegir-correcto');
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(altas).toHaveLength(1);
+  expect(altas[0]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba', aceptacion: { firma: 'Lucía Prueba' } });
+  expect(altas[0]).not.toHaveProperty('marketing');
+});
+
+test('elegir: si el alta falla, se dice y no se entra', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [], () => 500);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page.getByText('No hemos podido unirte a Alba Pilates.', { exact: false })).toBeVisible({ timeout: 60_000 });
+  await expect(page).toHaveURL(/\/app\/buscar\?elegir=1$/);
+  expect(altas).toHaveLength(1);
+  await captura(page, 'elegir-fallo');
+});
+
+test('elegir: en un estudio donde ya es alumna no se vuelve a firmar', async ({ page }) => {
+  const altas = await elegirConGuardado(page, [DATOS.estudios[0]], () => 200);
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
+  expect(altas).toEqual([]);
+});
+
+test('cuenta nueva: nombre y apellidos, se guardan juntos y sale la bienvenida', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: { nombre: null, estudios: [], propias: [], proximas: [] } }), {});
+  const guardado: Record<string, unknown>[] = [];
+  let falla = true;
+  await page.route('**/auth/v1/user*', (r) => {
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    if (r.request().method() !== 'PUT') return r.fulfill(json(USUARIO));
+    guardado.push((r.request().postDataJSON() as { data: Record<string, unknown> }).data);
+    return r.fulfill(falla ? json({ message: 'no' }, 422) : json(USUARIO));
+  });
+  await page.goto('/app/datos');
+  await page.getByLabel('Nombre').fill('Lucía', { timeout: 60_000 });
+  await page.getByLabel('Apellidos').fill('Prueba Ruiz');
+  await captura(page, 'alta-nombre');
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByText('No se ha podido guardar. Inténtalo de nuevo.')).toBeVisible();
+  await expect(page.getByText('Tu cuenta se ha creado')).toHaveCount(0);
+  falla = false;
+  await page.getByRole('button', { name: 'Siguiente' }).click();
+  await expect(page.getByRole('heading', { name: '¡Te damos la bienvenida, Lucía!' })).toBeVisible();
+  expect(guardado.at(-1)).toMatchObject({ nombre: 'Lucía Prueba Ruiz', datos_app: true });
+  await page.waitForTimeout(1100);
+  await captura(page, 'alta-bienvenida');
+  await page.getByRole('button', { name: 'Continuar' }).click();
+  await expect(page).toHaveURL(/\/app\/codigo$/, { timeout: 60_000 });
+});
+
+test('sesión caducada y sin red para renovarla: ofrece reintentar, no pide el correo otra vez', async ({ page }) => {
+  test.setTimeout(240_000);
+  await montar(page, () => ({ status: 200, body: DATOS }));
+  await page.addInitScript(([token, usuario]) => {
+    if (sessionStorage.getItem('e2e-caducada')) return;
+    sessionStorage.setItem('e2e-caducada', '1');
+    localStorage.setItem('sb-portal-auth', JSON.stringify({ access_token: token, refresh_token: 'e2e-refresh', token_type: 'bearer', expires_at: 1000, expires_in: 3600, user: usuario }));
+  }, [tokenDeSesion('auth-lucia'), USUARIO] as const);
+  let hayRed = false;
+  await page.route('**/auth/v1/token*', (r) => {
+    if (!hayRed) return r.abort('internetdisconnected');
+    if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS });
+    return r.fulfill(json({ access_token: tokenDeSesion('auth-lucia'), refresh_token: 'e2e-refresh-2', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, user: USUARIO }));
+  });
+  await page.goto('/app');
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByTestId('bienvenida')).toHaveCount(0);
+  hayRed = true;
+  // auth-js no vuelve a intentarlo en el acto tras un fallo: se pulsa como lo haría ella, hasta que entra.
+  await expect(async () => {
+    const boton = page.getByRole('button', { name: 'Reintentar' });
+    if (await boton.isVisible()) await boton.click();
+    await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 5_000 });
+  }).toPass({ timeout: 100_000 });
 });

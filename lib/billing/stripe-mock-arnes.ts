@@ -395,13 +395,22 @@ export interface BaseMemoria {
   rpcsLlamadas: { nombre: string; args: Record<string, unknown> }[];
   /** Cada consulta resuelta (`tabla op filtros`), para entender qué lee una ruta. */
   consultas: string[];
+  /** Fallos transitorios de escritura, solo para probar recuperaciones parciales. */
+  fallosEscritura: Array<{ tabla: string; op: Escritura['op']; error: { message: string; code?: string } }>;
+  fallarSiguienteEscritura(tabla: string, op: Escritura['op'], error?: { message: string; code?: string }): void;
   cliente: unknown;
 }
 
 const comparar = (a: unknown, b: unknown) => (a == null || b == null ? NaN : String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0);
 
 export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<string, Rpc> = {}): BaseMemoria {
-  const db: BaseMemoria = { tablas, escrituras: [], rpcsLlamadas: [], consultas: [], cliente: null };
+  const db: BaseMemoria = {
+    tablas, escrituras: [], rpcsLlamadas: [], consultas: [], fallosEscritura: [],
+    fallarSiguienteEscritura(tabla, op, error = { message: 'fallo transitorio de fixture', code: '40001' }) {
+      db.fallosEscritura.push({ tabla, op, error });
+    },
+    cliente: null,
+  };
 
   const consulta = (tabla: string) => {
     let op: 'select' | Escritura['op'] = 'select';
@@ -423,6 +432,8 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<strin
       if (op === 'select') {
         salida = casan();
       } else if (op === 'insert' || op === 'upsert') {
+        const indiceFallo = db.fallosEscritura.findIndex(f => f.tabla === tabla && f.op === op);
+        if (indiceFallo >= 0) return { data: null, error: db.fallosEscritura.splice(indiceFallo, 1)[0].error };
         const nuevas = (Array.isArray(payload) ? payload : [payload]) as Fila[];
         db.escrituras.push({ tabla, op, payload, filtros: apuntes });
         for (const n of nuevas) {
@@ -430,10 +441,14 @@ export function baseEnMemoria(tablas: Record<string, Fila[]>, rpcs: Record<strin
           if (ya) { Object.assign(ya, n); salida.push(ya); } else { const c = { ...n }; filas.push(c); salida.push(c); }
         }
       } else if (op === 'update') {
+        const indiceFallo = db.fallosEscritura.findIndex(f => f.tabla === tabla && f.op === op);
+        if (indiceFallo >= 0) return { data: null, error: db.fallosEscritura.splice(indiceFallo, 1)[0].error };
         db.escrituras.push({ tabla, op, payload, filtros: apuntes });
         salida = casan();
         for (const f of salida) Object.assign(f, payload as Fila);
       } else {
+        const indiceFallo = db.fallosEscritura.findIndex(f => f.tabla === tabla && f.op === op);
+        if (indiceFallo >= 0) return { data: null, error: db.fallosEscritura.splice(indiceFallo, 1)[0].error };
         db.escrituras.push({ tabla, op, payload: null, filtros: apuntes });
         salida = casan();
         db.tablas[tabla] = filas.filter(f => !salida.includes(f));

@@ -52,6 +52,8 @@ import { ERROR_GENERICO } from '@/lib/errores';
 import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
+import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
+import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
 import { dbRecibosPendientesDeCuota } from '@/lib/supabase-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -97,6 +99,8 @@ import {
   type AlertaCabecera, type CeldaCabecera,
 } from '@/components/clientas/ficha/piezas-ficha';
 import type { AccionMenu } from '@/components/ui/menu-acciones';
+import { ActividadFicha, BarraFicha, FranjaFicha, LateralFicha, PlanYProximaClase } from '@/components/clientas/ficha/ficha-nueva';
+import { LIENZO_CLIENTE, botonChip } from '@/components/clientas/cliente-estilo';
 import { ReservarClase } from '@/components/clientas/ficha/reservar-clase';
 import { ProfileAvatar, AvatarPicker } from '@/components/ui/profile-avatar';
 import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/toast';
@@ -373,6 +377,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
   // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirCancelarSus`).
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
+  const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // ── AI instructor notes ────────────────────────────────────────────────────
@@ -591,6 +596,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [filtroHistoria, setFiltroHistoria] = useState<'TODO' | GrupoHistoria>('TODO');
   const [historiaVisibles, setHistoriaVisibles] = useState(30);
   const [showReservar, setShowReservar] = useState(false);
+  // Panel nuevo: la ventana con todas sus notas (editar, fijar, borrar), desde el lápiz de «Notas».
+  const [verNotasEquipo, setVerNotasEquipo] = useState(false);
   const [enviandoAcceso, setEnviandoAcceso] = useState(false);
   // «Apuntar un contacto»: abierto con un canal ya marcado (o ninguno).
   const [apuntando, setApuntando] = useState<{ canal: CanalContacto | null } | null>(null);
@@ -863,6 +870,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // `cancelarSuscripcion` en studio-context.
   function abrirCancelarSus() {
     if (!suscripcion) return;
+    // Tarifa con preaviso: se calcula antes de confirmar (plazo, fecha efectiva, último cobro).
+    setVistaPreaviso(null);
+    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); });
     // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con
     // ellos según la política del estudio (`textoCobrosAlCancelar`).
     setPendientesCuota([]);
@@ -901,6 +911,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     try {
       const res = await programarBajaSuscripcion(suscripcion.id, programar);
       if (!res.ok) { setToastError(res.error); return; }
+      if (programar && vistaPreaviso?.aplica) { setToast(resumenBajaConfirmada(vistaPreaviso)); setConfirmarCancelarSus(null); return; }
       setToast(programar
         ? `Se dará de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`
         : 'Baja programada quitada: seguirá renovando');
@@ -1316,17 +1327,242 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     }
   }
 
+  // ── Panel nuevo ──────────────────────────────────────────────────────────────
+  // Sin pestañas a la vista: Reservas, Pagos, Salud, Documentos y Datos y permisos se abren desde «Más acciones»
+  // (las mismas, con los mismos permisos: salen de `pestanas`).
+  const seccionNueva = panelNuevo && activeTab !== 'resumen' && activeTab !== 'historia'
+    ? pestanas.find(p => p.id === activeTab)?.nombre ?? null
+    : null;
+  const enResumenNuevo = panelNuevo && (activeTab === 'resumen' || activeTab === 'historia');
+  const iconoDePestana: Partial<Record<Tab, LucideIcon>> = { reservas: CalendarCheck, pagos: CreditCard, salud: HeartPulse, documentos: FileSignature, datos: ShieldCheck };
+  const menuNuevo: AccionMenu[] = [
+    ...(reservaPermitida && socio.activo !== false ? [{ texto: 'Reservar una clase', icono: CalendarPlus, onClick: () => setShowReservar(true) }] : []),
+    ...pestanas
+      .filter(p => p.id !== 'resumen' && p.id !== 'historia')
+      .map(p => ({ texto: p.nombre, icono: iconoDePestana[p.id] ?? ChevronRight, onClick: () => setActiveTab(p.id) })),
+    ...menu.map((a, i) => (i === 0 ? { ...a, separar: true } : a)),
+  ];
+  const celdasNuevas: CeldaCabecera[] = celdas.map(c => (
+    c.etiqueta === 'Última clase' ? { ...c, etiqueta: 'Última asistencia' }
+      : c.etiqueta === 'Este mes' ? { ...c, etiqueta: 'Clases este mes' }
+        : c
+  ));
+  const DIA_DE_GRUPO = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const gruposSuyos = plazasFijas
+    .filter(p => p.socioId === id && p.estado !== 'BAJA' && (!p.vigenciaHasta || p.vigenciaHasta >= hoyTxt))
+    .sort((a, b) => (a.diaSemana || 7) - (b.diaSemana || 7) || a.horaInicio.localeCompare(b.horaInicio))
+    .map(p => {
+      const nombre = tiposClase.find(tc => tc.id === p.tipoClaseId)?.nombre ?? salas.find(x => x.id === p.salaId)?.nombre ?? 'Clase';
+      return { id: p.id, texto: `${nombre} · ${DIA_DE_GRUPO[p.diaSemana]} ${p.horaInicio.slice(0, 5)} · ${p.estado === 'PAUSADA' ? 'Plaza fija en pausa' : 'Plaza fija'}` };
+    });
+  const planNuevo = plan && suscripcion ? {
+    nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
+    lineas: [
+      <>{[lineaPlan, verFinanzas ? `${formatEuro(plan.precio)}${plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}` : null].filter(Boolean).join(' · ')}{usoSemana !== null && ` · esta semana, ${usoSemana.n} de ${usoSemana.tope}`}</>,
+      ...(sesionesTotales !== null && sesionesRestantes !== null ? [sesionesRestantes === 0 ? 'Bono agotado' : `Quedan ${sesionesRestantes} de ${sesionesTotales} ${sesionesTotales === 1 ? 'sesión' : 'sesiones'}`] : []),
+      ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
+        ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
+      ...(suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin
+        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{puedeCobrar && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok && (
+          <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={() => setFechaRenovacion({ valor: suscripcion.fechaFin!.slice(0, 10), error: null, enCurso: false })} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
+        )}</span>] : []),
+    ],
+  } : null;
+  const accionesPlanNuevo = (
+    <>
+      {!planNuevo && puedeCobrar && <button type="button" className={botonChip} onClick={() => setShowChangePlan(true)}>Asignar plan</button>}
+      {planNuevo && verFinanzas && <button type="button" className={botonChip} onClick={() => setShowChangePlan(true)}>Cambiar plan</button>}
+      {planNuevo && puedeCobrar && suscripcion?.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
+        <button type="button" className={botonChip} disabled={studio?.congelacionPermitida === false}
+          title={studio?.congelacionPermitida === false
+            ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
+            : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
+          onClick={() => setEditandoPausa(true)}>Pausar</button>
+      )}
+      {planNuevo && puedeCobrar && suscripcion?.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
+        <button type="button" className={botonChip} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</button>
+      )}
+      {planNuevo && puedeCobrar && suscripcion?.estado === 'CANCELADA' && (
+        <button type="button" className={botonChip} disabled={reactivando}
+          onClick={async () => {
+            setReactivando(true);
+            try {
+              const res = await reactivarSuscripcion(suscripcion.id);
+              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
+            } finally { setReactivando(false); }
+          }}>{reactivando ? 'Reactivando…' : 'Reactivar'}</button>
+      )}
+      {planNuevo && puedeCobrar && suscripcion && suscripcion.estado !== 'CANCELADA' && (
+        <button type="button" className={botonChip} disabled={cambiandoPlan} onClick={() => abrirCancelarSus()}>{cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}</button>
+      )}
+      {proximasReservas.length === 0
+        ? <Link href="/calendario" className={botonChip}>Ver calendario</Link>
+        : reservaPermitida && socio.activo !== false && <button type="button" className={botonChip} onClick={() => setShowReservar(true)}>Reservar otra</button>}
+    </>
+  );
+  const eventosActividad = compactarHistoria(eventosHistoria, { agruparClases: true, meses: false, hoyISO: hoyTxt });
+  const inicialesMias = (yo?.nombre ?? user?.email ?? 'Tú').split(/\s+/).map(x => x[0]).slice(0, 2).join('').toUpperCase();
+  const resumenNuevo = (
+    // En el móvil, el contacto y sus datos van antes que la actividad (como en la referencia); en escritorio son la columna derecha.
+    <div className={cn('grid items-start gap-5', !estrecha && 'md:grid-cols-[minmax(0,656fr)_minmax(200px,253fr)] md:grid-rows-[auto_1fr] md:gap-x-[42px]')}>
+      <div className="min-w-0 space-y-5">
+        <div>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="min-w-0 text-[26px] font-semibold leading-tight tracking-[-0.01em] md:text-[22px]">{nombreCompleto}</h1>
+            <NivelGlobal socioId={socio.id} />
+            {estadoEsta && <PastillaEstado estado={estadoEsta.estado} desde={textoDesde(estadoEsta, hoyTxt, { baja: bajasSuyas.find(b => !b.altaEn) })} />}
+            {aviso && <PastillaAviso aviso={aviso} ella={t.ella} />}
+            {plazaFijaViva && (
+              <span data-testid="etiqueta-clienta-fija" title="Tiene clase fija: se le reserva sola cada semana" className="inline-flex items-center rounded-[7px] bg-[var(--cl-chip)] px-2 py-1 text-[12px] md:text-[11.5px]">
+                {etiquetaFija(socio.genero)}
+              </span>
+            )}
+          </div>
+          <div className={cn('mt-3', !estrecha && 'md:mt-4')}><FranjaFicha celdas={celdasNuevas} estrecha={estrecha} /></div>
+        </div>
+        {alertas.length > 0 && (
+          <ul className="space-y-1.5 rounded-[14px] border border-[var(--cl-borde)] bg-[var(--cl-banda)] px-4 py-3">
+            {alertas.map((a, i) => (
+              <li key={i} className="text-[13px] md:text-[12px]">
+                {a.onClick
+                  ? <button type="button" onClick={a.onClick} className="zona-tactil inline-flex items-start gap-1.5 text-left hover:underline underline-offset-2"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></button>
+                  : <span className="inline-flex items-start gap-1.5"><a.icono size={14} aria-hidden className="mt-0.5 shrink-0" /><span className="text-pretty">{a.texto}</span></span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <PlanYProximaClase
+          plan={planNuevo}
+          acciones={accionesPlanNuevo}
+          proximas={proximasReservas.slice(0, 3).map(r => {
+            const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
+            return {
+              id: r.id,
+              clase: getReservaInfo(r).label,
+              cuando: inicio ? cuandoClase(inicio, hoyTxt) : '',
+              enEspera: r.estado === 'LISTA_ESPERA',
+              extra: r.estado === 'CONFIRMADA' ? <BotonBajaRecuperacion reserva={r} socio={socio} /> : null,
+            };
+          })}
+        >
+          {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
+            <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
+              Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota
+              {puedeCobrar && (
+                <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="zona-tactil font-semibold underline underline-offset-2 disabled:opacity-50">Deshacer</button>
+              )}
+            </p>
+          )}
+          <EstadoPausa
+            socioId={id}
+            pausas={pausas}
+            puedeEditar={puedeCobrar}
+            onEditar={() => setEditandoPausa(true)}
+            onCambio={() => refrescarTrasPausa(id)}
+            onAviso={setToast}
+          />
+        </PlanYProximaClase>
+        {gestionaClientas && (errorSeguimientos || (seguimientos ?? []).some(sg => sg.estado !== 'HECHA')) && (
+          <TarjetaSeguimiento
+            seguimientos={seguimientos}
+            error={errorSeguimientos}
+            hoyISO={hoyTxt}
+            uid={user?.id ?? null}
+            equipo={equipoSeguimientos}
+            puedeBorrarTodo={rol === 'PROPIETARIO'}
+            ella={t.ella}
+            lo={t.lo}
+            onNuevo={() => setRecordando({ titulo: tituloPropuesto(socio.nombre, aviso && !aviso.dinero ? aviso.etiqueta : null), recomendacionId: aviso?.recomendacionId ?? null })}
+            onCambio={() => void recargarSeguimientos()}
+            onToast={setToast}
+          />
+        )}
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-2 md:row-span-2 md:row-start-1')}>
+        <LateralFicha
+          onCopiado={setToast}
+          contacto={{
+            email: socio.email || null,
+            telefono: socio.telefono ? telefonoLegible(socio.telefono) : null,
+            waHref,
+            telHref: telefonoLimpio ? `tel:${telefonoLimpio}` : null,
+            onWhatsApp: () => setContactoEnCurso('WHATSAPP'),
+            onLlamar: () => setContactoEnCurso('LLAMADA'),
+            lineas: [
+              socio.fechaAlta ? `Cliente desde el ${fecha(socio.fechaAlta)}` : null,
+              socio.aceptacionContrato ? 'Condiciones aceptadas' : 'Todavía no ha aceptado las condiciones',
+              cumpleanos ? `Cumpleaños: ${cumpleanos}` : null,
+              comoLlego,
+              pruebaSuya ? `Su prueba: ${fecha(pruebaSuya.fechaInicio)}${compraTrasPrueba ? '' : ' · todavía no ha comprado'}` : null,
+              creditos && creditos.saldo > 0 ? `${creditos.saldo} créditos para gastar` : null,
+            ].filter((x): x is string => !!x),
+            menu: gestionaClientas ? [
+              { texto: 'Editar sus datos', icono: Pencil, onClick: openEdit },
+              ...(socio.email ? [
+                { texto: 'Escribirle un correo', icono: Mail, onClick: () => setShowSendMessage(true) },
+                { texto: enviandoAcceso ? 'Enviando el acceso…' : 'Enviarle el acceso a la app', icono: Smartphone, onClick: () => void enviarAccesoApp() },
+              ] : []),
+              { texto: 'Cambiar su foto', icono: ImageIcon, onClick: () => setShowAvatarPicker(v => !v) },
+            ] : [],
+          }}
+          grupos={gruposSuyos}
+          onGrupos={() => setActiveTab('reservas')}
+          facturacion={veDatosPrivados ? { nif: socio.nif ?? null, onEditar: gestionaClientas ? openEdit : null } : null}
+          etiquetas={tags.map(nombre => ({ nombre }))}
+          onAnadirEtiqueta={gestionaClientas ? () => setShowAddTag(true) : null}
+          onQuitarEtiqueta={gestionaClientas ? (nombre => { void removeTagSocio(id, nombre).then(res => { if (!res.ok) setToastError(res.error); }); }) : null}
+          notas={puedeVerNotasInternas(rol) ? {
+            lista: misNotas.filter(n => n.tipo !== 'SISTEMA' && notaVisiblePara(n, rol, user?.id ?? null)).map(n => ({ id: n.id, texto: n.texto })),
+            onEditar: () => setVerNotasEquipo(true),
+          } : null}
+          extra={camposPersonalizados.filter(c => c.activo).sort((a, b) => a.orden - b.orden).flatMap(c => {
+            const v = socio.camposExtra?.[c.id];
+            if (v == null || v === '') return [];
+            return [{ etiqueta: c.etiqueta, valor: c.tipo === 'booleano' ? (v ? 'Sí' : 'No') : String(v) }];
+          })}
+        />
+      </div>
+      <div className={cn('min-w-0', !estrecha && 'md:col-start-1 md:row-start-2')}>
+        <ActividadFicha
+          socioId={id}
+          iniciales={inicialesMias}
+          rol={rol}
+          puedeNotas={puedeVerNotasInternas(rol)}
+          onContacto={gestionaClientas ? () => setApuntando({ canal: null }) : null}
+          items={eventosActividad.slice(0, historiaVisibles)}
+          hoyISO={hoyTxt}
+          quedan={eventosActividad.slice(historiaVisibles).filter(i => i.tipo === 'EVENTO').length}
+          onVerMas={() => setHistoriaVisibles(v => v + 30)}
+          onToast={setToast}
+          accion={e => {
+            if (e.tipo !== 'CONTACTO') return null;
+            const c = contactosSuyos.find(x => `con-${x.id}` === e.id);
+            if (!c || !puedeBorrarContacto(c)) return null;
+            return (
+              <button type="button" disabled={borrandoContacto === c.id} onClick={() => setContactoABorrar(c.id)} className="zona-tactil shrink-0 text-[12px] text-[var(--cl-gris)] hover:text-destructive disabled:opacity-50 md:text-[11px]">
+                {borrandoContacto === c.id ? 'Borrando…' : 'Borrar'}
+              </button>
+            );
+          }}
+        />
+      </div>
+    </div>
+  );
+
   return (
-    <div data-tour="ficha-clienta" className={cn(modo === 'pagina' && 'min-h-dvh pb-24')} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
-      <div className={cn('space-y-4', modo === 'pagina' && 'mx-auto max-w-6xl')}>
-        {modo === 'pagina' && (
+    <div data-tour="ficha-clienta" data-testid={panelNuevo ? 'ficha-cliente' : undefined} className={cn(modo === 'pagina' && 'min-h-dvh pb-24', panelNuevo && LIENZO_CLIENTE)} style={modo === 'pagina' ? { backgroundColor: 'var(--background)' } : undefined}>
+      <div className={cn('space-y-4', modo === 'pagina' && (panelNuevo ? 'mx-auto max-w-[951px]' : 'mx-auto max-w-6xl'))}>
+        {panelNuevo && (
+          <BarraFicha nombre={nombreCompleto} seccion={seccionNueva} menu={menuNuevo} conVolver={modo === 'pagina'} onVolver={volverALista} onResumen={() => setActiveTab('resumen')} />
+        )}
+        {modo === 'pagina' && !panelNuevo && (
           <Link href="/clientas" onClick={volverALista} className="zona-tactil inline-flex min-h-10 items-center gap-1.5 rounded-lg pr-2 text-[13.5px] font-semibold text-muted-foreground hover:text-foreground">
             <ArrowLeft size={16} aria-hidden />
             Clientes
           </Link>
         )}
 
-        <CabeceraFicha
+        {!panelNuevo && <CabeceraFicha
           estrecha={estrecha}
           avatar={
             <button type="button" onClick={() => setShowAvatarPicker(v => !v)} aria-label="Cambiar su foto" className="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -1372,7 +1608,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           menu={menu}
           celdas={celdas}
           alertas={alertas}
-        />
+        />}
+
+        {panelNuevo && puedeVerNotasInternas(rol) && (
+          <Dialog open={verNotasEquipo} onOpenChange={setVerNotasEquipo}>
+            <DialogContent className="max-h-[85dvh] max-w-md overflow-y-auto">
+              <DialogHeader><DialogTitle className="sr-only">Notas</DialogTitle></DialogHeader>
+              <NotasDelEquipo socioId={id} notas={misNotas} rol={rol} autoras={autoras} hoyISO={hoyTxt} ella={t.ella} onToast={setToast} />
+            </DialogContent>
+          </Dialog>
+        )}
 
         {contactoEnCurso && gestionaClientas && (
           <PreguntaTrasContacto
@@ -1425,7 +1670,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
           </div>
         )}
 
-        {aviso && (
+        {aviso && !seccionNueva && (
           <PorQueTeAviso
             aviso={aviso}
             atendido={avisoAtendido && ultimoContactoSuyo
@@ -1472,7 +1717,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         )}
 
         {/* Pestañas: con su URL en la página (?pestana=pagos), para volver a la misma. */}
-        <div
+        {!panelNuevo && <div
           role="tablist"
           aria-label="Secciones de la ficha"
           // Panel nuevo: en píldora, como las pestañas del resto del panel.
@@ -1499,10 +1744,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {p.nombre}
             </button>
           ))}
-        </div>
+        </div>}
 
         <ReanimarAlCambiar clave={activeTab} animClassName="tab-content-in">
-          {activeTab === 'resumen' && (
+          {enResumenNuevo && resumenNuevo}
+          {activeTab === 'resumen' && !panelNuevo && (
             <div className={cn('grid items-start gap-4', !estrecha && 'lg:grid-cols-[minmax(0,1fr)_340px]')}>
               <div className="min-w-0 space-y-4">
                 {/* La valoración va PRIMERO: lo que la define es qué busca y de
@@ -1849,7 +2095,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             </div>
           )}
 
-          {activeTab === 'historia' && (
+          {activeTab === 'historia' && !panelNuevo && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center gap-1.5">
                 {gruposHistoria.map(g => (
@@ -1915,6 +2161,28 @@ export function FichaClienta({ id, modo = 'pagina' }: {
               {/* ═══ TAB: RESERVAS ══════════════════════════════════════════ */}
               {activeTab === 'reservas' && (
                 <div className="space-y-4">
+                  {/* Panel nuevo: su valoración y su asistencia viven aquí, con sus clases. */}
+                  {panelNuevo && valoracionHecha && <FichaValoracion historial={historialValoracion} />}
+                  {panelNuevo && (
+                    <TarjetaFicha
+                      titulo="Asistencia últimos meses"
+                      icono={<CalendarClock size={16} />}
+                      accion={<Pildoras opciones={[{ valor: 6, label: '6 meses' }, { valor: 12, label: '1 año' }]} valor={mesesAsistencia} onCambio={setMesesAsistencia} />}
+                    >
+                      <GraficaArea
+                        titulo="Clases a las que vino cada mes"
+                        alto={180}
+                        enteros
+                        puntos={asistenciaPorMes(asistenciasSuyas, now, mesesAsistencia).map(m => ({
+                          eje: MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1].slice(0, 3),
+                          nombre: `${MESES_LARGOS[Number(m.clave.slice(5, 7)) - 1]} de ${m.clave.slice(0, 4)}`,
+                          valor: m.valor,
+                        }))}
+                        formato={n => `${n} ${n === 1 ? 'clase' : 'clases'}`}
+                        vacio="Cada clase a la que venga, cuando se pase lista, sumará aquí."
+                      />
+                    </TarjetaFicha>
+                  )}
                   {/* Plaza fija (F2 · B2.2), recuperaciones (F2 · B2.3) y niveles: todo lo
                       que decide qué clases tiene y puede reservar, junto a sus reservas. */}
                   <FichaPlazaFija socioId={id} onToast={setToast} />
@@ -3150,11 +3418,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {' '}Puedes volver a activarla después desde esta misma tarjeta.
                 </p>
               )}
+              {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
+                <ul className="mt-3 space-y-1 text-left text-sm text-foreground" aria-label="Baja con preaviso">
+                  {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
+                </ul>
+              ) : null}
             </div>
             {suscripcion && confirmarCancelarSus === 'elegir' ? (
               <div className="flex flex-col gap-2 w-full">
                 <button onClick={() => handleProgramarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
+                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
                 </button>
                 <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
                   Cancelar ahora

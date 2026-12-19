@@ -5,6 +5,7 @@
 // es quien fija la regla de vigencia en servidor. Import relativo por el
 // mismo motivo que el resto del fichero.
 import type { PausaDeAlumna } from '../pausas/reglas.ts';
+import { diaISO } from './formato.ts';
 import { horaEstudio, hoyEnEstudio } from '../utils.ts';
 import { importeIngresado, situacionRecibo } from '../billing/situacion-recibo.ts';
 import { horasDeCobroTardio, penalizacionTardiaQueSeCobraria } from '../billing/penalizacion-importe.ts';
@@ -173,6 +174,7 @@ export interface PlanMin {
   /** Clases por semana que permite (una cuota «2 clases/semana»). `null` = sin tope. */
   limiteSemanal?: number | null;
   limiteMensual?: number | null;
+  repartoSesiones?: { id: string; sesiones: number; tipos: string[] }[] | null;
   /** Topes por actividad (`plan_tipos_clase.limite_semanal`), por id de tipo. `null` = ese tipo sin tope. Lo cuelga
       `hidratarTiposDePlanes` en el payload público junto a `tiposClaseIds`. */
   limitePorTipo?: Record<string, number | null>;
@@ -254,6 +256,7 @@ export function bonoDeSuscripcion(
     limiteSemanal: plan?.limiteSemanal ?? null,
     limiteMensual: plan?.limiteMensual ?? null,
     limitePorTipo: topesPorTipoDe(plan),
+    ...(plan?.repartoSesiones?.length ? { reparto: plan.repartoSesiones } : {}),
     tipoPlan,
     sesionesDelPlan: delPlan,
     renovado: opciones.renovado === true,
@@ -278,8 +281,7 @@ export function bonoDeSuscripcion(
 
 /** Fecha ISO local (YYYY-MM-DD) del instante dado, en la zona del estudio. */
 export function fechaLocal(iso: string): string {
-  // `sv-SE` da exactamente `YYYY-MM-DD`, que es el formato del diseño.
-  return new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' });
+  return diaISO(new Date(iso));
 }
 
 /** Hora local HH:mm. */
@@ -349,9 +351,13 @@ export interface PayloadMin {
       fechaAlta?: string | null;
     } | null;
     suscripciones?: SuscripcionMin[];
+    /** Las clases ya terminadas de sus reservas (90 días); el catálogo solo trae las que no han acabado. */
+    sesionesPasadas?: PayloadMin['sesiones'];
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
-      bonoSuscripcionId?: string | null }[];
+      bonoSuscripcionId?: string | null;
+      /** `reservas.gasta_clase_cuota` (`mapReserva`). */
+      gastaClaseCuota?: boolean }[];
     recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
       /** Es la renovación de su plan (`recibos.es_renovacion`, `mapRecibo`): decide si «de M» sigue siendo verdad. */
       esRenovacion?: boolean | null }[];
@@ -804,6 +810,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     posicionEspera: r.posicionEspera ?? undefined,
     ofertaExpiraEn: r.ofertaExpiraEn ?? undefined,
     bonoId: r.bonoSuscripcionId ?? null,
+    ...(r.gastaClaseCuota ? { gastaClase: true } : {}),
   }));
 }
 

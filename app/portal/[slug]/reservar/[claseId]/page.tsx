@@ -1,5 +1,7 @@
 'use client';
 
+import { tarifaALaVista } from '@/lib/student/tienda';
+import { usePedirAvisos } from '@/components/app-global/usePedirAvisos';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 
 import { useCallback, useState } from 'react';
@@ -75,6 +77,8 @@ import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 //     confirmación que nadie ha confirmado (§K.8 del handoff pide quitarlo).
 //   · ⚠️ Antes de la barra fija no puede haber ningún BOTÓN con «reservar» en su nombre: es el que buscan las guardas.
 export default function FichaClasePage() {
+  // En la app, el permiso de avisos de iOS antes de su primera reserva (también si llega por un enlace). Solo pregunta una vez.
+  usePedirAvisos();
   const { claseId } = useParams<{ claseId: string }>();
   const router = useRouter();
   const href = usePortalHref();
@@ -278,7 +282,7 @@ export default function FichaClasePage() {
           {!online && <OfflineState cuerpo="Puedes ver la clase, pero reservar necesita conexión." />}
     </>
   );
-  const planes = (data?.planesTarifa ?? []).filter((p) => p.precio > 0);
+  const planes = (data?.planesTarifa ?? []).filter(tarifaALaVista);
 
   return (
     // La foto sube hasta arriba (`headerTransparente`) y SIN la barra del
@@ -325,7 +329,11 @@ export default function FichaClasePage() {
               <h2>Instructora</h2>
               <button type="button" className="ficha__fila" data-testid="fila-instructora" onClick={() => setVerInstructora(true)}>
                 <CaraInstructora i={inst} lado={32} />
-                <span>{inst.nombre}{notaInst && <small data-testid="nota-instructora"> ★ {notaInst.valor} {notaInst.votos}</small>}</span>
+                {/* La nota solo se publica con 5 alumnas distintas (`agregadoPublicable`, para que la instructora
+                    no sepa quién puntuó qué); hasta entonces el sitio no se queda vacío. */}
+                <span>{inst.nombre}{notaInst
+                  ? <small data-testid="nota-instructora"> ★ {notaInst.valor} {notaInst.votos}</small>
+                  : <small data-testid="nota-instructora-pendiente"> · Aún sin valoraciones</small>}</span>
               </button>
             </section>
           )}

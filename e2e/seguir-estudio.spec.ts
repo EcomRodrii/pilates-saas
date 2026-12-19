@@ -23,6 +23,7 @@ test('la cabecera del estudio enseña los seguidores, y seguir y dejar de seguir
   });
 
   await page.goto(`/portal/${SLUG}`);
+  await page.getByRole('button', { name: /^Más opciones/ }).click({ timeout: 60_000 });
   await expect(page.getByText('127 seguidores')).toBeVisible({ timeout: 60_000 });
   await page.getByRole('button', { name: 'Seguir' }).click();
   await expect(page.getByText('128 seguidores')).toBeVisible();

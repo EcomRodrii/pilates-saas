@@ -130,6 +130,10 @@ export async function POST(req: NextRequest) {
     p_fecha_fin_esperada: (cuota?.fecha_fin as string | null) ?? null,
   });
   if (errRpc) {
+    // La tarifa nueva tiene un máximo de altas y está completa: no se ha tocado nada.
+    if (errRpc.message.includes('CUPO_ALTAS_LLENO')) {
+      return NextResponse.json({ error: 'Esa cuota está completa de momento. Elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
+    }
     // P0001/P0002: la función dice «no» con una regla (la cuota cambió entre
     // medias). Nada se escribió. Cualquier otro error: tampoco (todo o nada).
     const regla = errRpc.code === 'P0001' || errRpc.code === 'P0002';

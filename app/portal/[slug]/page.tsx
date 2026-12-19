@@ -197,7 +197,8 @@ export default function InicioPage() {
     <StudentShell conLema vistaPrevia>
       <TirarParaActualizar onRefrescar={actualizar} />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingTop: 6, paddingBottom: 8 }}>
-        <h1 className="saludo-inicio a-up" suppressHydrationWarning>{saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombrePila)}</h1>
+        {/* Inicio empieza por «Próximamente para ti», sin saludo a la vista (referencia del fundador). */}
+        <h1 className="sr-only" suppressHydrationWarning>{saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombrePila)}</h1>
 
         {estado === 'loading' && (
           <>

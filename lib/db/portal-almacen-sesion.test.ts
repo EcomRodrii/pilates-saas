@@ -92,3 +92,22 @@ test('sin sesión previa, cambiar la preferencia no inventa una', () => {
   assert.equal(local.getItem(CLAVE), null);
   assert.equal(sesion.getItem(CLAVE), null);
 });
+
+for (const [donde, extra] of [
+  ['la app de iOS', { Capacitor: { isNativePlatform: () => true } }],
+  ['la web instalada en iPhone', { navigator: { standalone: true } }],
+  ['la web instalada (display-mode)', { matchMedia: () => ({ matches: true }) }],
+] as const) {
+  test(`en ${donde} la sesión sobrevive aunque desmarcara «Recordar sesión»`, () => {
+    const w = (globalThis as unknown as { window: Record<string, unknown> }).window;
+    local.setItem('sb-portal-recordar', '0');
+    Object.assign(w, extra);
+    try {
+      almacenSesionPortal.setItem(CLAVE, 'token-app');
+      assert.equal(local.getItem(CLAVE), 'token-app');
+      assert.equal(sesion.getItem(CLAVE), null);
+    } finally {
+      for (const k of Object.keys(extra)) delete w[k];
+    }
+  });
+}

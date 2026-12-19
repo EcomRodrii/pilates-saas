@@ -72,7 +72,7 @@ function useAltaAlReservar(onFicha?: () => unknown): Alta {
     }).catch(() => ({ ok: false as const, motivo: 'servidor' as const }));
     if (!r.ok) {
       setCreando(false);
-      setError(r.motivo === 'sin-sesion' ? 'Tu sesión ha caducado. Vuelve a entrar.' : 'No hemos podido darte de alta en este estudio. Inténtalo de nuevo o escríbeles.');
+      setError(r.motivo === 'sin-sesion' ? 'Tu sesión ha caducado. Vuelve a entrar.' : r.motivo === 'edad' ? 'Este estudio solo admite a personas de 18 años o más. Crea tu cuenta desde «Crear cuenta» y confirma tu edad allí.' : 'No hemos podido darte de alta en este estudio. Inténtalo de nuevo o escríbeles.');
       return false;
     }
     await avisarFichaCreada();
