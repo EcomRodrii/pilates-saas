@@ -251,6 +251,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       ...await marcaDe(e),
       seguidores: await seguidoresDe(e.id),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
+      recomendado: planDePagoActivo(e.subscription_status),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
       id: s.id,
