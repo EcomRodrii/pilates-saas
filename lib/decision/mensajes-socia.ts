@@ -64,19 +64,41 @@ export function deudaAlEnviar(recibos: ReciboParaCobro[], ahora: Date, prefijoPe
   return Math.round(total * 100) / 100;
 }
 
+/** Un recordatorio de DEUDA: su importe hay que comprobarlo antes de escribirle. */
+export function esDeudaPorComprobar(tipo: string, datos: Datos): boolean {
+  return tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA';
+}
+
 /**
  * Los datos con los que redactar el mensaje que la PROPIETARIA abre a mano (el
- * WhatsApp del Centro de Control), con la deuda comprobada por el servidor
- * (`deudaVigente`, de GET /api/decisiones):
+ * WhatsApp del Centro de Control), con la deuda comprobada por el servidor al
+ * pulsar (`deudaVigente`, de GET /api/decisiones/[id]/deuda):
  * - una deuda vigente → el importe de ahora, no el de cuando se generó;
  * - ya pagada (0) o sin poder comprobarla (null/ausente) → `null`: no se le
  *   prepara ningún texto que hable de una deuda ni de un importe antiguo;
  * - cualquier otro caso → los datos tal cual.
  */
 export function datosConDeudaComprobada(tipo: string, datos: Datos, deudaVigente: number | null | undefined): Datos | null {
-  if (tipo !== 'COBRAR_PENDIENTE' || motivoDeCobro(datos) !== 'DEUDA') return datos;
+  if (!esDeudaPorComprobar(tipo, datos)) return datos;
   if (typeof deudaVigente !== 'number' || !(deudaVigente > 0)) return null;
   return { ...datos, total: deudaVigente };
+}
+
+/**
+ * El enlace de WhatsApp de un recordatorio de deuda, construido AL PULSAR: lee
+ * lo que debe en ese momento (`leerDeudaVigente`, la ruta de arriba) y solo
+ * entonces redacta. Lo que vino al cargar el panel puede estar viejo: si pagó
+ * después, o si la lectura falla o lanza, el chat se abre sin texto.
+ */
+export async function enlaceWhatsAppDeDeudaAlPulsar(p: {
+  tipo: string; datos: Datos; telefono: string | null | undefined; estudio: string;
+  leerDeudaVigente: () => Promise<number | null>;
+}): Promise<string | null> {
+  let deuda: number | null = null;
+  try { deuda = await p.leerDeudaVigente(); } catch { deuda = null; }
+  const datos = datosConDeudaComprobada(p.tipo, p.datos, deuda);
+  const texto = datos ? mensajeParaSocia(p.tipo, datos, p.estudio)?.cuerpo ?? '' : '';
+  return enlaceWhatsApp(p.telefono, texto);
 }
 
 /**

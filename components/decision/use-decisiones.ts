@@ -40,10 +40,6 @@ export interface RecomendacionAPI {
   /** Qué hace el botón principal (lib/decision/efecto-aprobar.ts), según el
    * servidor. Opcional: una respuesta sin él se resuelve con `efectoDe`. */
   efecto?: EfectoAprobar;
-  /** Solo en un recordatorio de deuda: lo que debe AHORA según el servidor (0 = ya pagó,
-   * null = no se ha podido comprobar). El WhatsApp manual se redacta con esto, nunca con
-   * el importe guardado (`datosConDeudaComprobada`). */
-  deudaVigente?: number | null;
   /** Su mensaje es una oferta y la socia no ha aceptado recibirlas: por eso el
    * botón es «Hecho» y no «Enviarle el mensaje» (`CanalesSocia.sinPermisoOfertas`). */
   sinPermisoOfertas?: boolean;
@@ -231,6 +227,22 @@ async function leerEstado(id: string): Promise<EstadoRecomendacionAPI | null> {
     const cuerpo = await res.json().catch(() => null);
     if (!cuerpo || typeof cuerpo.estado !== 'string') return null;
     return { estado: cuerpo.estado, resultado: cuerpo.resultado && typeof cuerpo.resultado === 'object' ? cuerpo.resultado : null };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * GET /api/decisiones/[id]/deuda, al pulsar «WhatsApp» en un recordatorio de
+ * deuda: lo que debe ahora (0 si ya pagó). `null` si no hay una respuesta con
+ * forma (red, 4xx/5xx): entonces no se le redacta ninguna deuda.
+ */
+export async function leerDeudaVigente(id: string): Promise<number | null> {
+  try {
+    const res = await fetch(`/api/decisiones/${encodeURIComponent(id)}/deuda`, { headers: { ...(await authHeader()) }, cache: 'no-store' });
+    if (!res.ok) return null;
+    const cuerpo = await res.json().catch(() => null);
+    return cuerpo && typeof cuerpo.deudaVigente === 'number' ? cuerpo.deudaVigente : null;
   } catch {
     return null;
   }
