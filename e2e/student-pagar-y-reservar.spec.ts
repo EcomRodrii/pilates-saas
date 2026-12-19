@@ -213,6 +213,25 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
+  test('Apple Pay del formulario cerrado sin pagar: lo dice, no crea ni confirma nada y se puede pagar con Tarjeta', async ({ page }) => {
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_PAGA_CON: 'apple_pay', __TENTARE_CARTERA_CANCELADA: true }); });
+    const c = await montar(page, { estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }) });
+    await abrirPago(page);
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByTestId('fallo-pago')).toHaveText('No se ha completado el pago con Apple Pay. No te hemos cobrado nada.', { timeout: 15_000 });
+    expect(c.checkout).toHaveLength(0);
+    expect(await confirmLlamadas(page)).toBe(0);
+    // Sigue en la misma pantalla: elige Tarjeta y paga, con un solo cobro.
+    await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __TENTARE_ELEGIR: (t: string) => void }).__TENTARE_ELEGIR('card'));
+    await expect(boton(page)).toBeEnabled();
+    await boton(page).click();
+    await adelantar(page, 2);
+    await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
+    expect(c.checkout).toHaveLength(1);
+    expect(await confirmLlamadas(page)).toBe(1);
+  });
+
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, {
