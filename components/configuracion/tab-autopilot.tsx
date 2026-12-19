@@ -32,9 +32,16 @@ const PERMISO_TIPO: Partial<Record<TipoAccion, { titulo: string; detalle: string
   },
 };
 
-/** Lo que Autopilot propone: mensajes a una clienta concreta (no cobros ni avisos internos). */
+/**
+ * Lo que Autopilot propone: mensajes a una clienta concreta para recuperarla,
+ * convertirla o renovarla. Fuera los avisos internos y los de dinero: reclamar
+ * un recibo pendiente también es un contacto con una clienta, pero no es
+ * crecimiento y se gestiona en el Centro de Control.
+ */
+const TIPOS_DE_COBRO = new Set(['COBRAR_PENDIENTE', 'RECUPERAR_PAGOS']);
 function esPropuesta(r: RecomendacionAPI): boolean {
-  return !!r.socioId && (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL');
+  return !!r.socioId && !TIPOS_DE_COBRO.has(r.tipo)
+    && (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL');
 }
 
 const MAX_PROPUESTAS = 5;
