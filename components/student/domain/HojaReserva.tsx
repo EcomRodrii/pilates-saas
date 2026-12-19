@@ -20,6 +20,7 @@ import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { Icono } from '@/components/student/ui/Icono';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
+import { textoListaEspera } from '@/lib/student/texto-espera';
 
 /**
  * La hoja de reserva: la de la ficha de la clase, y la que abre «Reservar» desde la fila del horario. Una sola, para
@@ -133,10 +134,9 @@ export function HojaReserva({
             <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />
           )}
           {enEspera && !exigePlanSinBono && (
-            // Era «Sin coste — solo reservas si se libera y tú confirmas»: la plaza se da SOLA al liberarse
-            // (`trasPromocionDeEspera`) y consume como cualquier reserva; ella no confirma nada.
+            // Con plazo del estudio la plaza se OFRECE y caduca: hay que decírselo antes de apuntarse.
             <p className="t-meta" style={{ marginTop: 8, textAlign: 'center' }}>
-              Sin coste al apuntarte. Si se libera una plaza, te avisamos; al entrar cuenta como una reserva normal.
+              {textoListaEspera(clase.plazoEsperaMin)}
             </p>
           )}
           {enEspera && exigePlanSinBono && (
