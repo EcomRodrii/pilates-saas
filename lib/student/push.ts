@@ -194,7 +194,7 @@ const claveRenovado = (slug: string) => `tentare:push-renovado:${slug}`;
  * toque de la alumna puede fallar, y la dejaría sin avisos.
  */
 export async function renovarSuscripcionPush(studioId: string, slug: string): Promise<void> {
-  if (esAppNativa()) { await renovarPushNativo(studioId); return; }
+  if (esAppNativa()) { if (!avisosApagadosAposta(slug)) await renovarPushNativo(studioId); return; }
   if (!pushSoportado() || estadoPermiso() !== 'granted') return;
   if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) return;
   let ultima: number | null = null;

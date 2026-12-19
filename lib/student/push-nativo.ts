@@ -13,6 +13,8 @@ import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 /** El endpoint con el que el servidor guardó ESTE dispositivo (`apns://…`). Uno por app y aparato. */
 const CLAVE_ENDPOINT = 'tentare:push-nativo:endpoint';
 const CLAVE_RENOVADO = 'tentare:push-nativo:renovado';
+/** Los apagó ella desde la app: el permiso de iOS sigue concedido, pero no se la vuelve a registrar. */
+const CLAVE_APAGADOS = 'tentare:push-nativo:apagados';
 
 const leer = (k: string) => { try { return localStorage.getItem(k); } catch { return null; } };
 const escribir = (k: string, v: string | null) => {
@@ -43,11 +45,14 @@ async function registrar(studioId: string): Promise<Resultado> {
   }
 }
 
+/** Si los apagó en este iPhone, nada los enciende solo: solo ella, a mano. */
+export const avisosNativosApagados = () => leer(CLAVE_APAGADOS) === '1';
+
 export async function contextoPushNativo(studioId?: string): Promise<ContextoPush> {
   const permiso = await permisoPushNativo();
   let suscrita = false;
   const endpoint = leer(CLAVE_ENDPOINT);
-  if (permiso === 'granted' && endpoint) {
+  if (permiso === 'granted' && endpoint && !avisosNativosApagados()) {
     try {
       const res = await fetch(`/api/notifications/subscribe?endpoint=${encodeURIComponent(endpoint)}`, { headers: await portalAuthHeader() });
       const d = (await res.json().catch(() => null)) as { registrada?: boolean } | null;
@@ -62,7 +67,10 @@ export async function contextoPushNativo(studioId?: string): Promise<ContextoPus
   return { permiso, esIOS: true, esStandalone: true, hayClave: true, suscrita };
 }
 
-export const activarPushNativo = (studioId: string) => registrar(studioId);
+export function activarPushNativo(studioId: string): Promise<Resultado> {
+  escribir(CLAVE_APAGADOS, null);
+  return registrar(studioId);
+}
 
 async function borrarEnServidor(endpoint: string): Promise<boolean> {
   try {
@@ -79,6 +87,7 @@ async function borrarEnServidor(endpoint: string): Promise<boolean> {
 
 /** Ella apaga los avisos de este dispositivo (el permiso de iOS no se retira desde aquí). */
 export async function desactivarPushNativo(): Promise<boolean> {
+  escribir(CLAVE_APAGADOS, '1');
   const endpoint = leer(CLAVE_ENDPOINT);
   if (!endpoint) return true;
   const ok = await borrarEnServidor(endpoint);
@@ -99,13 +108,16 @@ export async function soltarPushNativo(): Promise<void> {
 }
 
 /**
- * Al abrir la app, como mucho una vez al día, vuelve a mandar el token (iOS
- * puede cambiarlo). Solo si ya tenía los avisos activados aquí: nunca pregunta.
+ * Con el permiso de iOS concedido, registra este iPhone si aún no lo está (aceptar
+ * el diálogo, por sí solo, no lo registraba) y después renueva el token como mucho
+ * una vez al día. Nunca pregunta, y respeta si ella los apagó.
  */
 export async function renovarPushNativo(studioId: string): Promise<void> {
-  if (!leer(CLAVE_ENDPOINT) || (await permisoPushNativo()) !== 'granted') return;
-  const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
-  if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
+  if (avisosNativosApagados() || (await permisoPushNativo()) !== 'granted') return;
+  if (leer(CLAVE_ENDPOINT)) {
+    const ultima = Number(leer(CLAVE_RENOVADO) ?? 'NaN');
+    if (!tocaRenovarPush(Number.isFinite(ultima) ? ultima : null, Date.now())) return;
+  }
   if (!(await portalAuthHeader()).Authorization) return;
   await registrar(studioId).catch(() => undefined);
 }
