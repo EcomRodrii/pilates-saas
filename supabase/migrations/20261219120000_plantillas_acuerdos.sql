@@ -26,7 +26,9 @@ create table if not exists public.plantillas_acuerdos (
   activa boolean not null default true,
   orden integer not null default 0,
   creada_en timestamptz not null default now(),
-  actualizada_en timestamptz not null default now()
+  actualizada_en timestamptz not null default now(),
+  -- Para la FK compuesta de las firmas: una firma solo puede apuntar a una plantilla de SU estudio.
+  constraint plantillas_acuerdos_estudio_id_uk unique (studio_id, id)
 );
 
 create index if not exists idx_plantillas_acuerdos_estudio on public.plantillas_acuerdos (studio_id, activa, orden);
@@ -46,7 +48,7 @@ drop policy if exists exige_doble_factor on public.plantillas_acuerdos;
 create policy exige_doble_factor on public.plantillas_acuerdos as restrictive for all to authenticated
   using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()));
 
--- Hash y fecha, en el servidor.
+-- Hash y fecha, en el servidor. Se recalcula en TODA escritura: el hash nunca puede quedar desfasado del texto.
 create or replace function public.plantillas_acuerdos_version()
 returns trigger
 language plpgsql
@@ -63,10 +65,10 @@ revoke all on function public.plantillas_acuerdos_version() from public, anon, a
 
 drop trigger if exists plantillas_acuerdos_version on public.plantillas_acuerdos;
 create trigger plantillas_acuerdos_version
-  before insert or update of texto on public.plantillas_acuerdos
+  before insert or update on public.plantillas_acuerdos
   for each row execute function public.plantillas_acuerdos_version();
 
--- La copia de cada versión va en un AFTER (la FK necesita la fila ya creada).
+-- La copia de cada versión se guarda tras fijar el hash (AFTER); las versiones antiguas no se borran nunca.
 create or replace function public.plantillas_acuerdos_copia()
 returns trigger
 language plpgsql
@@ -84,13 +86,20 @@ revoke all on function public.plantillas_acuerdos_copia() from public, anon, aut
 
 drop trigger if exists plantillas_acuerdos_copia on public.plantillas_acuerdos;
 create trigger plantillas_acuerdos_copia
-  after insert or update of texto on public.plantillas_acuerdos
+  after insert or update of texto, hash on public.plantillas_acuerdos
   for each row execute function public.plantillas_acuerdos_copia();
 
 -- Qué plantilla firmó cada firma. null = el texto único histórico del estudio (todas las firmas de hoy).
 -- Sin ON DELETE: una plantilla con firmas no se borra (se desactiva), porque son la prueba.
 alter table public.firmas_acuerdos
-  add column if not exists plantilla_id uuid references public.plantillas_acuerdos(id);
+  add column if not exists plantilla_id uuid;
+
+-- FK compuesta (como la de la versión del texto): con `plantilla_id` null no se comprueba, y con valor exige
+-- que la plantilla sea del mismo estudio.
+alter table public.firmas_acuerdos
+  drop constraint if exists firmas_acuerdos_plantilla_fk,
+  add constraint firmas_acuerdos_plantilla_fk
+    foreign key (studio_id, plantilla_id) references public.plantillas_acuerdos (studio_id, id);
 
 create index if not exists idx_firmas_acuerdos_plantilla on public.firmas_acuerdos (plantilla_id);
 

@@ -75,7 +75,8 @@ async function leerPlantillas(admin: SupabaseClient, studioId: string): Promise<
     .eq('studio_id', studioId).eq('activa', true)
     .order('orden', { ascending: true }).order('creada_en', { ascending: true }).order('id');
   if (ePl) {
-    if (faltaLaTabla(ePl) || faltaLaMigracion(ePl)) return lista;
+    // Solo «la tabla no existe» es migración pendiente; cualquier otro fallo cierra (fail-closed).
+    if (faltaLaTabla(ePl)) return lista;
     throw ePl;
   }
   for (const f of (filas ?? []) as FilaPlantilla[]) {
@@ -101,6 +102,30 @@ async function leerTipoClase(
   return typeof data?.tipo_clase_id === 'string' ? data.tipo_clase_id : null;
 }
 
+/**
+ * Las firmas de la socia con las versiones vigentes. Dos consultas acotadas (las «una vez», sin clase, y las de
+ * ESTA clase) en vez de una con `limit` sin orden: con muchas firmas «cada vez» un recorte arbitrario podía dejar
+ * fuera la firma que cuenta y volver a pedir una ya hecha.
+ */
+async function leerFirmas(
+  admin: SupabaseClient, studioId: string, socioId: string, sesionId: string | null, hashes: string[], conPlantilla: boolean,
+): Promise<FirmaPrevia[]> {
+  const columnas = conPlantilla ? 'texto_hash, sesion_id, plantilla_id' : 'texto_hash, sesion_id';
+  const base = () => admin.from('firmas_acuerdos').select(columnas)
+    .eq('studio_id', studioId).eq('socio_id', socioId).in('texto_hash', hashes);
+  const [generales, deClase] = await Promise.all([
+    base().is('sesion_id', null).limit(500),
+    sesionId ? base().eq('sesion_id', sesionId).limit(500) : Promise.resolve({ data: [], error: null }),
+  ]);
+  const error = generales.error ?? deClase.error;
+  if (error) {
+    // Sin la columna nueva (código antes que migración) solo hay firmas del texto histórico.
+    if (conPlantilla && faltaLaMigracion(error)) return leerFirmas(admin, studioId, socioId, sesionId, hashes, false);
+    throw error;
+  }
+  return [...(generales.data ?? []), ...(deClase.data ?? [])] as unknown as FirmaPrevia[];
+}
+
 interface Evaluacion { aplicables: PlantillaFirma[]; pendientes: PlantillaFirma[] }
 
 async function evaluar(
@@ -113,19 +138,7 @@ async function evaluar(
   // Sin ficha (invitada que paga y reserva) no puede haber firma suya.
   let firmas: FirmaPrevia[] = [];
   if (socioId && aplicables.length > 0) {
-    const { data, error } = await admin.from('firmas_acuerdos').select('texto_hash, sesion_id, plantilla_id')
-      .eq('studio_id', studioId).eq('socio_id', socioId)
-      .in('texto_hash', aplicables.map((p) => p.hash)).limit(500);
-    if (error) {
-      // Sin la columna nueva (código antes que migración) solo hay firmas del texto histórico.
-      if (!faltaLaMigracion(error)) throw error;
-      const r = await admin.from('firmas_acuerdos').select('texto_hash, sesion_id')
-        .eq('studio_id', studioId).eq('socio_id', socioId).in('texto_hash', aplicables.map((p) => p.hash)).limit(500);
-      if (r.error) throw r.error;
-      firmas = (r.data ?? []) as FirmaPrevia[];
-    } else {
-      firmas = (data ?? []) as FirmaPrevia[];
-    }
+    firmas = await leerFirmas(admin, studioId, socioId, sesionId, aplicables.map((p) => p.hash), true);
   }
   return { aplicables, pendientes: plantillasPendientes({ plantillas: aplicables, firmas, sesionId, tipoClaseId }) };
 }
@@ -255,7 +268,8 @@ export async function bloqueoPorFirmaEnTanda(
   if (!admin) return NextResponse.json({ error: 'Servicio no disponible' }, { status: 503 });
   try {
     const { aplicables } = await evaluar(admin, studioId, socioId, sesionId);
-    if (pideFirmaEnCadaReserva(aplicables, null)) {
+    // `aplicables` ya viene filtrado por el tipo de la clase: no se vuelve a filtrar por ámbito.
+    if (pideFirmaEnCadaReserva(aplicables)) {
       return NextResponse.json({ error: 'Este estudio pide firmar en cada reserva: reserva cada clase por separado.' }, { status: 409 });
     }
   } catch (err) {

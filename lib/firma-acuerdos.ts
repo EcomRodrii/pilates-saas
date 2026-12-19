@@ -134,7 +134,10 @@ export function plantillasPendientes(e: {
     }));
 }
 
-/** Para reservar varias clases con un gesto: ¿alguno de los documentos que aplican pide firma en cada reserva? */
-export function pideFirmaEnCadaReserva(plantillas: PlantillaFirma[], tipoClaseId: string | null): boolean {
-  return plantillas.some((p) => p.obligatoria && p.modo === 'cada_vez' && plantillaAplica(p, tipoClaseId));
+/**
+ * Para reservar varias clases con un gesto: ¿alguno de los documentos YA FILTRADOS por la clase (`aplicables`)
+ * pide firma en cada reserva? No se vuelve a filtrar por ámbito: hacerlo con otra clase desconocida los descartaba.
+ */
+export function pideFirmaEnCadaReserva(aplicables: PlantillaFirma[]): boolean {
+  return aplicables.some((p) => p.obligatoria && p.modo === 'cada_vez');
 }

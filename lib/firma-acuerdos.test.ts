@@ -109,9 +109,12 @@ test('plantillas: «cada vez» pide por clase y «una vez» no; el orden se cons
   assert.deepEqual(pend([una, cada], f, 'x', 's2').map((p) => p.id), ['u', 'c']);
 });
 
-test('plantillas: la tanda se frena solo si un documento que aplica pide firma en cada reserva', () => {
+test('plantillas: la tanda se frena si un documento YA aplicable pide firma en cada reserva (también con ámbito)', () => {
   const cada = pl({ id: 'c', modo: 'cada_vez', tiposClase: ['reformer'] });
-  assert.equal(pideFirmaEnCadaReserva([cada], 'reformer'), true);
-  assert.equal(pideFirmaEnCadaReserva([cada], 'mat'), false);
-  assert.equal(pideFirmaEnCadaReserva([pl({ obligatoria: false, modo: 'cada_vez' })], null), false);
+  // Regresión: antes se volvía a filtrar con clase `null` y un documento por tipo nunca frenaba la tanda.
+  const aplicables = [cada].filter((p) => plantillaAplica(p, 'reformer'));
+  assert.equal(pideFirmaEnCadaReserva(aplicables), true);
+  assert.equal(pideFirmaEnCadaReserva([cada].filter((p) => plantillaAplica(p, 'mat'))), false);
+  assert.equal(pideFirmaEnCadaReserva([pl({ obligatoria: false, modo: 'cada_vez' })]), false);
+  assert.equal(pideFirmaEnCadaReserva([pl({ modo: 'una_vez' })]), false);
 });

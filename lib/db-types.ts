@@ -4931,6 +4931,8 @@ export interface RowFirmasAcuerdos {
   firmado_en: string;
   ip_hmac: string | null;
   user_agent: string | null;
+  // migr 20261219120000.
+  plantilla_id: string | null;
 }
 
 export interface RowPaymentsDevoluciones {
@@ -5180,6 +5182,21 @@ export interface RowIbanRecifradoAuditoria {
   clave_destino: string | null;
   detalle: string | null;
   registrada_en: string;
+}
+
+export interface RowPlantillasAcuerdos {
+  id: string;
+  studio_id: string;
+  nombre: string;
+  texto: string;
+  hash: string | null;
+  tipos_clase_ids: string[] | null;
+  obligatoria: boolean;
+  modo: string;
+  activa: boolean;
+  orden: number;
+  creada_en: string;
+  actualizada_en: string;
 }
 
 
@@ -13839,6 +13856,7 @@ export type FirmasAcuerdosInsert = {
   firmado_en?: string | null;
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
+  plantilla_id?: string | null | null;
 }
 
 export type FirmasAcuerdosUpdate = {
@@ -13851,6 +13869,7 @@ export type FirmasAcuerdosUpdate = {
   firmado_en?: string | null;
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
+  plantilla_id?: string | null | null;
 }
 
 export type PaymentsDevolucionesInsert = {
@@ -14337,6 +14356,36 @@ export type IbanRecifradoAuditoriaUpdate = {
   clave_destino?: string | null | null;
   detalle?: string | null | null;
   registrada_en?: string | null;
+}
+
+export type PlantillasAcuerdosInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  texto?: string | null;
+  hash?: string | null | null;
+  tipos_clase_ids?: string[] | null | null;
+  obligatoria?: boolean | null;
+  modo?: string | null;
+  activa?: boolean | null;
+  orden?: number | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+}
+
+export type PlantillasAcuerdosUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  texto?: string | null;
+  hash?: string | null | null;
+  tipos_clase_ids?: string[] | null | null;
+  obligatoria?: boolean | null;
+  modo?: string | null;
+  activa?: boolean | null;
+  orden?: number | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
 }
 
 export type Database = {
@@ -15971,6 +16020,11 @@ export type Database = {
         Row: RowIbanRecifradoAuditoria;
         Insert: IbanRecifradoAuditoriaInsert;
         Update: IbanRecifradoAuditoriaUpdate;
+      };
+      plantillas_acuerdos: {
+        Row: RowPlantillasAcuerdos;
+        Insert: PlantillasAcuerdosInsert;
+        Update: PlantillasAcuerdosUpdate;
       };
     };
   };
