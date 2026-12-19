@@ -1,4 +1,4 @@
-// `campanas_enlace` (migración 20261219160000), contra Postgres de verdad (job
+// `campanas_enlace` (migración 20261219094103), contra Postgres de verdad (job
 // `calidad-rls`):
 //
 //  · propietaria y manager del estudio crean, leen, cambian y borran;

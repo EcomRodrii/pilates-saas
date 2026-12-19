@@ -5189,8 +5189,7 @@ export interface RowCampanasEnlace {
   studio_id: string;
   nombre: string;
   canal: string;
-  etiqueta: string | null;
-  and: string | null;
+  etiqueta: string;
   inicio: string | null;
   fin: string | null;
   gasto: number | null;
@@ -14362,8 +14361,7 @@ export type CampanasEnlaceInsert = {
   studio_id?: string | null;
   nombre?: string | null;
   canal?: string | null;
-  etiqueta?: string | null | null;
-  and?: string | null | null;
+  etiqueta?: string | null;
   inicio?: string | null | null;
   fin?: string | null | null;
   gasto?: number | null | null;
@@ -14376,8 +14374,7 @@ export type CampanasEnlaceUpdate = {
   studio_id?: string | null;
   nombre?: string | null;
   canal?: string | null;
-  etiqueta?: string | null | null;
-  and?: string | null | null;
+  etiqueta?: string | null;
   inicio?: string | null | null;
   fin?: string | null | null;
   gasto?: number | null | null;

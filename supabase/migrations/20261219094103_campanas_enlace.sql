@@ -23,19 +23,17 @@ create table if not exists public.campanas_enlace (
     'instagram', 'facebook', 'tiktok', 'google', 'email', 'whatsapp',
     'flyer', 'evento', 'colaboracion', 'otro'
   )),
-  -- Mismo alfabeto que deja `normalizarOrigen` (lib/reservar/origen-llegada.ts)
-  -- y dentro de su tope de 40: la etiqueta llega a la medición tal cual.
-  -- Sin 9 cifras o más: un teléfono no acaba en un enlace público.
-  etiqueta text not null check (
-    etiqueta ~ '^camp-[a-z0-9-]{1,35}$'
-    and length(regexp_replace(etiqueta, '[^0-9]', '', 'g')) < 9
-  ),
+  etiqueta text not null,
   inicio date,
   fin date,
   gasto numeric(10, 2) check (gasto is null or gasto >= 0),
   creado_en timestamptz not null default now(),
   actualizado_en timestamptz not null default now(),
   constraint campanas_enlace_fechas check (inicio is null or fin is null or fin >= inicio),
+  -- Mismo alfabeto que deja `normalizarOrigen` (lib/reservar/origen-llegada.ts)
+  -- y dentro de su tope de 40: la etiqueta llega a la medición tal cual. Sin 9
+  -- cifras o más: un teléfono no acaba en un enlace público.
+  constraint campanas_enlace_etiqueta_formato check (etiqueta ~ '^camp-[a-z0-9-]{1,35}$' and length(regexp_replace(etiqueta, '[^0-9]', '', 'g')) < 9),
   constraint campanas_enlace_etiqueta_unica unique (studio_id, etiqueta)
 );
 

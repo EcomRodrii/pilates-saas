@@ -3994,7 +3994,7 @@ export async function dbClientasNuevasPorOrigen(desde: string): Promise<Clientas
     }));
 }
 
-// Crecimiento F2: campañas como enlaces y QR medidos (migr 20261219160000).
+// Crecimiento F2: campañas como enlaces y QR medidos (migr 20261219094103).
 // Sin filtro por studio_id: la RLS ya acota al estudio y a PROPIETARIO/MANAGER.
 // `null` = no se pudo leer (distinto de «ninguna campaña»).
 function mapCampanaEnlace(r: RowCampanasEnlace): CampanaEnlace {
