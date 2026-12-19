@@ -34,6 +34,7 @@ import { HojaPagarRecibo } from '@/components/student/domain/HojaPagarRecibo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
 import { getGamificacion } from '@/lib/student/gamificacion-datos';
 import { MisEstadisticas, MisLogros, ProximasClases } from '@/components/student/domain/MiPlanResumen';
+import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Mi plan (antes «Bonos»; maqueta «Clase fija y bonos, ordenados», aprobada el 6-oct-2026). Responde UNA pregunta:
 // «¿qué tengo y cuánto me queda?». En este orden: lo que hay que pagar, la cuota, el bono, las recuperaciones, y al final
@@ -51,6 +52,9 @@ import { MisEstadisticas, MisLogros, ProximasClases } from '@/components/student
 function MiPlan() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
+  // Diseño nuevo: «Mis membresías» de la cuenta (como la referencia). Solo cambia cómo se ve: las mismas reglas, los
+  // mismos atajos de pago y renovación. Próximas clases, cifras y logros ya están en Inicio: aquí, solo lo que tiene.
+  const nueva = useCapaNueva();
 
   const cargar = useCallback(async () => {
     // Todo del MISMO payload cacheado.
@@ -132,20 +136,24 @@ function MiPlan() {
   return (
     // Copia de la maqueta (fundador, 19-oct-2026): sin la barra del estudio, «Mi plan» grande y el engranaje a sus
     // preferencias. La tarjeta del bono es la de siempre (lo único que el fundador dejó fuera de la copia).
-    <StudentShell sinCabecera>
+    <StudentShell sinCabecera={!nueva}>
       <TirarParaActualizar onRefrescar={actualizar} />
-      <div style={{ paddingTop: 'calc(8px + var(--safe-top))' }}>
-        <PageHeader
-          titulo="Mi plan" sub="Tu bienestar, a tu ritmo."
-          accion={(
-            <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono cabecera-pantalla__boton">
-              <Icono nombre="ajustes" tamano={24} />
-            </Link>
-          )}
-        />
-      </div>
+      {nueva ? (
+        <PageHeader titulo="Mis membresías" back />
+      ) : (
+        <div style={{ paddingTop: 'calc(8px + var(--safe-top))' }}>
+          <PageHeader
+            titulo="Mi plan" sub="Tu bienestar, a tu ritmo."
+            accion={(
+              <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono cabecera-pantalla__boton">
+                <Icono nombre="ajustes" tamano={24} />
+              </Link>
+            )}
+          />
+        </div>
+      )}
 
-      <div className="px stack" style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14 }}>
+      <div className={`px stack${nueva ? ' membresias' : ''}`} style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14 }}>
         {confirmando && (
           <div className="card card--pad row" role="status" aria-live="polite">
             <span aria-hidden style={{ width: 16, height: 16, borderRadius: 'var(--radius-round)', border: '2px solid var(--border-strong)', borderTopColor: 'var(--accent)', animation: 'apSpin .7s linear infinite' }} />
@@ -231,7 +239,15 @@ function MiPlan() {
                     {renovando ? 'Preparando el pago…' : esCuota(t.anteriores[0]) ? 'Renovar mi cuota' : 'Renovar mi bono'}
                   </button>
                 </div>
-              ) : !tieneAlgo(t) && porPagar.length === 0 && (
+              ) : !tieneAlgo(t) && porPagar.length === 0 && (nueva ? (
+                // Como la referencia: una tarjeta, su icono y dos líneas. Con tienda, el atajo de siempre.
+                <section className="card membresias__vacia" data-testid="membresias-vacia">
+                  <span className="membresias__icono" aria-hidden><Icono nombre="bono" tamano={22} /></span>
+                  <p className="membresias__titulo">Aún no tienes ninguna membresía activa</p>
+                  <p className="t-meta">Tus membresías activas aparecerán aquí.</p>
+                  {tienda && <Link href={href('/comprar')} className="btn btn--primary btn--sm tap">Ver la tienda</Link>}
+                </section>
+              ) : (
                 // La recién llegada: no se le promete nada que su estudio no venda.
                 <EmptyState
                   ilustracion="bono"
@@ -242,16 +258,20 @@ function MiPlan() {
                   accion={tienda ? 'Ver la tienda' : undefined}
                   href={tienda ? href('/comprar') : undefined}
                 />
-              )
+              ))
             )}
 
             {/* ── Debajo de lo que tiene (maqueta de oct-2026): sus próximas clases, sus cifras y sus logros. ── */}
-            <ProximasClases
-              reservas={cargado.reservas} clases={cargado.clases} instructoras={cargado.instructoras} hoy={hoy}
-              href={href} hrefTodas={href('/mis-reservas')}
-            />
-            <MisEstadisticas studioId={estudio.id} />
-            {cargado.gamificacion.hay && <MisLogros logros={cargado.gamificacion.logros} hrefTodos={href('/logros')} />}
+            {!nueva && (
+              <>
+                <ProximasClases
+                  reservas={cargado.reservas} clases={cargado.clases} instructoras={cargado.instructoras} hoy={hoy}
+                  href={href} hrefTodas={href('/mis-reservas')}
+                />
+                <MisEstadisticas studioId={estudio.id} />
+                {cargado.gamificacion.hay && <MisLogros logros={cargado.gamificacion.logros} hrefTodos={href('/logros')} />}
+              </>
+            )}
 
             {/* Comprar y pagar: un nombre para cada cosa. */}
             <section className="card" aria-label="Tienda y recibos" style={{ padding: '0 16px', overflow: 'hidden' }}>

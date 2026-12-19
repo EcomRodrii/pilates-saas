@@ -22,7 +22,7 @@ for (const ancho of [320, 390]) test(`identidad verbal sin desbordamientos a ${a
     ['/comunidad', 'Tu Wellness Club', '02-comunidad'],
     ['/amigas', 'Amigas', '03-amigas'],
     ['/amigas/mi-perfil', 'Mi perfil', '04-perfil'],
-    ['/bonos', 'Mi plan', '05-mi-plan'],
+    ['/bonos', 'Mis membresías', '05-mi-plan'],
     ['/ondemand', 'On Demand', '06-online'],
     ['/mis-reservas', 'My Journey', '07-actividad'],
   ];

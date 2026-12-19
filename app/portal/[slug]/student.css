@@ -401,6 +401,16 @@
    casos y se alinean entre tarjetas vecinas, que es lo que se nota. */
 .student-app .card--pad { padding: var(--s-3) var(--s-4); }
 .student-app .card--pad-lg { padding: var(--s-4); }
+/* Hilo de mensajes (diseño nuevo, como la referencia): «Tu mensaje» en píldora y enviar en un cuadrado redondeado. */
+.student-app .compositor-hilo { flex-shrink: 0; background: var(--background); }
+.student-app .compositor-hilo textarea { background: var(--card); border: 1px solid var(--border); }
+.student-app .compositor-hilo button[aria-label="Enviar"] { width: 44px; height: 44px; flex-shrink: 0; border: none; border-radius: 12px; background: var(--accent); color: var(--accent-foreground); display: flex; align-items: center; justify-content: center; transition: background .15s, opacity .15s; }
+.student-app .compositor-hilo button[aria-label="Enviar"]:disabled { background: var(--accent-soft); color: var(--accent-soft-foreground); opacity: .75; }
+/* «Mis membresías» (diseño nuevo, como la referencia): sin nada activo, una tarjeta blanca con su icono y dos líneas. */
+.student-app .membresias__vacia { display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; padding: 22px 18px 20px; border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .04); }
+.student-app .membresias__icono { width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); color: var(--accent); background: var(--card); margin-bottom: 6px; }
+.student-app .membresias__titulo { margin: 0; font-size: var(--t-body); font-weight: 700; color: var(--foreground); }
+.student-app .membresias__vacia .btn { margin-top: 10px; }
 .student-app .card--pad-xl { padding: var(--s-5) var(--s-4); }
 .student-app .card--tap { cursor: pointer; transition: transform var(--dur-fast) var(--ease), box-shadow .25s, border-color .25s; }
 .student-app .card--tap:active { transform: scale(.98); }
