@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -76,6 +76,8 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
   const stripe = useStripe();
   const elements = useElements();
   const [visible, setVisible] = useState(false);
+  // En cuanto habla `availablepaymentmethodschange`, su lista manda: un `ready` posterior ya no cuenta.
+  const hayAvisoNuevo = useRef(false);
 
   const confirmar = async (ev: StripeExpressCheckoutElementConfirmEvent) => {
     if (!stripe || !elements) { ev.paymentFailed({ reason: 'fail' }); return; }
@@ -124,12 +126,14 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
           layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
         }}
         // Stripe marca como obsoleto lo que dice `ready`: la lista buena llega (y puede llegar DESPUÉS) en
-        // `availablepaymentmethodschange`. `ready` solo suma, nunca quita lo que ya se hubiera ofrecido.
+        // `availablepaymentmethodschange`, que tiene prioridad llegue antes o después. `ready` solo vale mientras ese no
+        // haya hablado, y nunca quita nada.
         onReady={(e) => {
           const m = e.availablePaymentMethods;
-          if (m && Object.values(m).some(Boolean)) ofrecer(!!m.applePay, !!m.googlePay, true);
+          if (!hayAvisoNuevo.current && m && Object.values(m).some(Boolean)) ofrecer(!!m.applePay, !!m.googlePay, true);
         }}
         onAvailablePaymentMethodsChange={(e) => {
+          hayAvisoNuevo.current = true;
           const m = e.paymentMethods;
           ofrecer(!!m?.applePay?.available, !!m?.googlePay?.available);
         }}
