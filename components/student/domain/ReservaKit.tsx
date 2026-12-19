@@ -9,6 +9,8 @@ import { fechaCorta } from '@/lib/student/formato';
 export type ClaseDeLaReserva = {
   id: string; nombre: string; fecha: string; hora: string;
   duracionMin?: number | null; instructora?: string | null; lugar?: string | null; foto?: string | null;
+  /** Minutos para aceptar una plaza que se libera; 0 = se entra sola. */
+  plazoEsperaMin?: number;
 };
 
 /** Arriba, la clase: foto, nombre, cuándo, cuánto dura, con quién y dónde. */

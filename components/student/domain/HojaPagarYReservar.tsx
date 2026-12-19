@@ -636,7 +636,7 @@ function HojaCodigo({ inicial, onCerrar, comprobar }: {
 }
 
 function Desenlace({ d, clase, onCerrar, hrefMisReservas, hrefMensajes, onApuntar }: {
-  d: Resultado; clase: { nombre: string; fecha: string; hora: string };
+  d: Resultado; clase: ClaseDeLaReserva;
   onCerrar: () => void; hrefMisReservas: string; hrefMensajes: string;
   /** El bono ya está: volver a intentar SOLO lo de apuntarse (sin cobrar nada). */
   onApuntar: () => void;
