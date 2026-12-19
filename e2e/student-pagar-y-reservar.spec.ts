@@ -32,13 +32,17 @@ async function montar(page: Page, o: {
   checkout?: (n: number) => Resp;
   estado?: (n: number) => Resp;
   confirm?: string;
+  /** Otro id de estudio en todo lo que devuelve `studio-data` (el diagnóstico va por estudio). */
+  estudio?: string;
 } = {}) {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown> | unknown[]>;
   Object.assign(f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
   f.planesTarifa = [SUELTA, BONO];
   // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
-  await page.route('**/api/public/studio-data', (r) => r.fulfill(json(f)));
+  // El portal resuelve el id del estudio por su slug contra `rest/v1`: con otro estudio, también aquí.
+  if (o.estudio) { const id = o.estudio; await page.route('**/rest/v1/**', (r) => r.fulfill({ ...json({ id }), headers: { 'access-control-allow-origin': '*' } })); }
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json(o.estudio ? JSON.parse(JSON.stringify(f).replaceAll(STUDIO_ID, o.estudio)) : f)));
   await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill(json({ items: [], unread: 0 })));
   await page.route((u) => u.pathname === '/api/public/session', (r) => r.fulfill(
     json({ socioId: 'socio-e2e-1', nombre: 'Ana Test', email: 'socia-e2e@test.com' }),
@@ -72,8 +76,8 @@ async function montar(page: Page, o: {
   return c;
 }
 
-async function abrirPago(page: Page) {
-  await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+async function abrirPago(page: Page, ruta = base) {
+  await page.goto(`${ruta}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
   // Sin nada con qué venir y pagable aquí, «Reservar clase» abre directamente la pantalla de pagar (sin hoja en medio).
   await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 45_000 });
 }
@@ -230,13 +234,13 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
-  for (const autorizado of [false, true]) {
-    test(autorizado ? 'diagnóstico de Apple Pay en un estudio autorizado: textos fijos y cuenta enmascarada' : 'un cliente normal no ve el diagnóstico de Apple Pay, por mucho que toque', async ({ page }) => {
-      // Autorizado solo cuando el servidor arranca con la variable; en CI no está y se prueba lo que ve un cliente.
-      const conVariable = !!process.env.NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS?.split(',').includes(STUDIO_ID);
-      test.skip(autorizado !== conVariable, 'depende de NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS');
-      await montar(page);
-      await abrirPago(page);
+  // Los dos casos corren SIEMPRE (también en CI, sin variables de entorno): el no autorizado y `studio-1`, la
+  // excepción temporal de `lib/student/diagnostico-wallet.ts`. Al retirarla, se borra el segundo.
+  for (const { estudio, autorizado } of [{ estudio: STUDIO_ID, autorizado: false }, { estudio: 'studio-1', autorizado: true }]) {
+    test(autorizado ? 'diagnóstico de Apple Pay en el estudio autorizado: textos fijos y cuenta enmascarada' : 'en un estudio sin autorizar no hay diagnóstico de Apple Pay, por mucho que se toque', async ({ page }) => {
+      await montar(page, { estudio });
+      // El id lo resuelve el SERVIDOR por el slug (`lib/studio-seo.ts`, solo en E2E).
+      await abrirPago(page, autorizado ? base.replace(SLUG, 'tentare-soporte') : base);
       await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
       const titulo = page.getByRole('heading', { name: 'Método de pago' });
       for (let i = 0; i < 8; i++) await titulo.click();
