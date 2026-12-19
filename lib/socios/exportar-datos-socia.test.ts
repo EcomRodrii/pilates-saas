@@ -404,3 +404,22 @@ test('tablón y moderación: sus «me gusta», a quién bloqueó (sin quién era
   assert.ok(!('bloqueos' in o) && !('normasDeLaComunidadAceptadas' in o));
   assert.ok(!llamadas.some((l) => l.tabla === 'socio_companeras' || l.tabla === 'normas_comunidad_aceptaciones'));
 });
+
+test('firmas de acuerdos: incluye qué documento y por dónde se firmó, sin IP, user-agent ni la cuenta del equipo', async () => {
+  const base = fixture();
+  base.firmas_acuerdos = [
+    { id: 'fa1', studio_id: 'st1', socio_id: 's1', firmado_en: '2026-09-01T09:00:00Z', texto_hash: 'a'.repeat(64), sesion_id: null, plantilla_id: 'pl1', origen: 'recepcion',
+      trazo: 'M0 0', registrada_por: 'staff-uid-firma', ip_hmac: 'd'.repeat(64), user_agent: 'UA-firma-recepcion' },
+    { id: 'fa2', studio_id: 'st1', socio_id: 's2', firmado_en: '2026-09-01T09:00:00Z', texto_hash: 'b'.repeat(64), sesion_id: null, plantilla_id: null, origen: 'app', trazo: 'M1 1' },
+  ];
+  const { db } = bdFalsa(base);
+  const r = await exportarDatosSocia(db, { studioId: 'st1', socioId: 's1', incluirSalud: false, saludSoloConConsentimiento: true, puerta: 'alumna', ahora: AHORA });
+  const firmas = (r!.secciones.consentimientos as Record<string, Fila[]>).firmasAcuerdos;
+  assert.equal(firmas.length, 1, 'solo las suyas');
+  assert.equal(firmas[0].plantilla_id, 'pl1');
+  assert.equal(firmas[0].origen, 'recepcion');
+  const json = JSON.stringify(r);
+  for (const prohibido of ['staff-uid-firma', 'UA-firma-recepcion', 'd'.repeat(64), 'registrada_por', 'ip_hmac', 'user_agent']) {
+    assert.ok(!json.includes(prohibido), `no debe filtrar ${prohibido}`);
+  }
+});
