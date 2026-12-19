@@ -121,7 +121,7 @@ export async function reservarPruebaGratis(p: {
     });
     const cuerpo = await res.json().catch(() => null);
     if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'faltan-preguntas') avisarFaltanPreguntas();
-    if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'falta-firma') avisarFaltaFirma(null);
+    if ((cuerpo as { codigo?: unknown } | null)?.codigo === 'falta-firma') avisarFaltaFirma(p.sesionId);
     return leerReservaPrueba(res.status, cuerpo);
   } catch {
     // No se sabe si llegó: el texto honesto es mirar sus reservas antes de reintentar.
