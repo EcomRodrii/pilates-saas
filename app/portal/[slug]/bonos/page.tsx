@@ -53,7 +53,7 @@ function MiPlan() {
   const { estudio } = useEstudio();
   const href = usePortalHref();
   // Diseño nuevo: «Mis membresías» de la cuenta (como la referencia). Solo cambia cómo se ve: las mismas reglas, los
-  // mismos atajos de pago y renovación. Próximas clases, cifras y logros ya están en Inicio: aquí, solo lo que tiene.
+  // mismos atajos de pago, renovación y ajustes, y lo mismo debajo (próximas clases, cifras y logros).
   const nueva = useCapaNueva();
 
   const cargar = useCallback(async () => {
@@ -139,7 +139,14 @@ function MiPlan() {
     <StudentShell sinCabecera={!nueva}>
       <TirarParaActualizar onRefrescar={actualizar} />
       {nueva ? (
-        <PageHeader titulo="Mis membresías" back />
+        <PageHeader
+          titulo="Mis membresías" back
+          accion={(
+            <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono">
+              <Icono nombre="ajustes" tamano={22} />
+            </Link>
+          )}
+        />
       ) : (
         <div style={{ paddingTop: 'calc(8px + var(--safe-top))' }}>
           <PageHeader
@@ -153,7 +160,7 @@ function MiPlan() {
         </div>
       )}
 
-      <div className={`px stack${nueva ? ' membresias' : ''}`} style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14 }}>
+      <div className="px stack" style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14 }}>
         {confirmando && (
           <div className="card card--pad row" role="status" aria-live="polite">
             <span aria-hidden style={{ width: 16, height: 16, borderRadius: 'var(--radius-round)', border: '2px solid var(--border-strong)', borderTopColor: 'var(--accent)', animation: 'apSpin .7s linear infinite' }} />
@@ -262,16 +269,12 @@ function MiPlan() {
             )}
 
             {/* ── Debajo de lo que tiene (maqueta de oct-2026): sus próximas clases, sus cifras y sus logros. ── */}
-            {!nueva && (
-              <>
-                <ProximasClases
-                  reservas={cargado.reservas} clases={cargado.clases} instructoras={cargado.instructoras} hoy={hoy}
-                  href={href} hrefTodas={href('/mis-reservas')}
-                />
-                <MisEstadisticas studioId={estudio.id} />
-                {cargado.gamificacion.hay && <MisLogros logros={cargado.gamificacion.logros} hrefTodos={href('/logros')} />}
-              </>
-            )}
+            <ProximasClases
+              reservas={cargado.reservas} clases={cargado.clases} instructoras={cargado.instructoras} hoy={hoy}
+              href={href} hrefTodas={href('/mis-reservas')}
+            />
+            <MisEstadisticas studioId={estudio.id} />
+            {cargado.gamificacion.hay && <MisLogros logros={cargado.gamificacion.logros} hrefTodos={href('/logros')} />}
 
             {/* Comprar y pagar: un nombre para cada cosa. */}
             <section className="card" aria-label="Tienda y recibos" style={{ padding: '0 16px', overflow: 'hidden' }}>
