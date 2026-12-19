@@ -83,9 +83,9 @@ test('«Rellenar hueco» enseña a quién ofrecérselo antes de mandar nada', as
 
   // Y enseña a QUIÉN, con la razón de cada una: las dos que tienen bono en
   // vigor y ya vinieron a esta misma clase. Nadie más.
-  await expect(panel.getByText('Socia7 Prueba')).toBeVisible();
-  await expect(panel.getByText('Socia8 Prueba')).toBeVisible();
-  await expect(panel.getByText('Socia0 Prueba')).toHaveCount(0);
+  await expect(panel.getByText('Cliente7 Prueba')).toBeVisible();
+  await expect(panel.getByText('Cliente8 Prueba')).toBeVisible();
+  await expect(panel.getByText('Cliente0 Prueba')).toHaveCount(0);
   await expect(panel.getByText('Ya ha venido antes').first()).toBeVisible();
 
   // Lo importante: abrir el panel no manda ningún mensaje. El aviso sale solo
@@ -93,7 +93,7 @@ test('«Rellenar hueco» enseña a quién ofrecérselo antes de mandar nada', as
   expect(avisos).toBe(0);
   const enviar = panel.getByRole('button', { name: /Avisar a/ });
   await expect(enviar).toBeDisabled();
-  await panel.getByRole('checkbox', { name: /Socia7/ }).check();
+  await panel.getByRole('checkbox', { name: /Cliente7/ }).check();
   await expect(enviar).toBeEnabled();
 });
 
@@ -170,7 +170,7 @@ test('avisar a un cliente exenta no se queda en un «0 enviados» mudo', async (
   const panel = page.getByRole('dialog', { name: /Rellenar hueco en Pilates Máquina/ });
   // La exenta sigue saliendo en la lista: el panel no filtra por
   // `socio_excepciones`. Por eso hace falta explicarlo DESPUÉS, al contestar.
-  await panel.getByRole('checkbox', { name: /Socia7/ }).check();
+  await panel.getByRole('checkbox', { name: /Cliente7/ }).check();
   await panel.getByRole('button', { name: /Avisar a 1 seleccionada/ }).click();
 
   // Con cero enviados el cajón NO se cierra: el motivo se queda a la vista,
