@@ -8,6 +8,7 @@
 // nada raro en pantalla, simplemente dejas de enterarte de los 500.
 
 import { limpiarTexto } from './sentry-scrub.ts';
+import { quitarValoresDeFila } from './errores-valores-fila.ts';
 
 /**
  * El mismo texto, ya SANEADO (IBAN, NIF, correo, teléfono, claves): es lo que va al log del servidor. Un error de
@@ -26,9 +27,11 @@ export function detalle(causa: unknown): string {
     const c = causa as { message?: unknown; code?: unknown; details?: unknown; hint?: unknown };
     // Los errores de Supabase traen code/details/hint, que suelen decir más que
     // el propio message. Se registran todos.
-    return [c.message, c.code && `code=${c.code}`, c.details && `details=${c.details}`, c.hint && `hint=${c.hint}`]
+    // `details` trae a veces el contenido de la fila (datos de salud incluidos):
+    // se quitan los valores y se dejan los nombres de columna.
+    return quitarValoresDeFila([c.message, c.code && `code=${c.code}`, c.details && `details=${c.details}`, c.hint && `hint=${c.hint}`]
       .filter(Boolean)
-      .join(' · ');
+      .join(' · '));
   }
   return String(causa);
 }
