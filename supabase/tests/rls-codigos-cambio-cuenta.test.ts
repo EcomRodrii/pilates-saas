@@ -52,7 +52,7 @@ test('solo service_role: sin políticas permisivas ni permisos para anon/authent
   assert.deepEqual(politicas.map((p) => ({ ...p })), [{ polname: 'exige_doble_factor', polpermissive: false }]);
   const permisos = await sql`select grantee, privilege_type from information_schema.role_table_grants
     where table_schema = 'public' and table_name = 'codigos_cambio_cuenta' and grantee in ('anon', 'authenticated', 'public')`;
-  assert.deepEqual(permisos, [], 'anon/authenticated no tienen permisos sobre la tabla');
+  assert.deepEqual(permisos.map((p) => ({ ...p })), [], 'anon/authenticated no tienen permisos sobre la tabla');
 });
 
 test('el código vivo se comprueba, se gasta una vez y no vale para el otro propósito', async () => {
