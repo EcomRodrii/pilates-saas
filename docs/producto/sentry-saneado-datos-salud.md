@@ -2,6 +2,8 @@
 
 Estado a 19-dic-2026. Probado con datos ficticios sobre el saneado del evento completo (`lib/sentry-scrub.test.ts`); no probado con datos reales ni contra un Sentry real.
 
+> **Límite explícito:** este saneado NO filtra texto clínico libre arbitrario. Quita los valores de fila que Postgres repite en sus errores y los valores de claves de salud conocidas; un texto clínico escrito dentro de un mensaje cualquiera o bajo una clave no listada sale tal cual. No es una garantía de que Sentry no reciba nunca datos de salud: la garantía real es no interpolarlos en mensajes ni capturas.
+
 ## Qué cubre
 
 - **Por nombre de clave** (`lib/sentry-scrub.ts`, `CLAVES_SENSIBLES`): en `extra`, `contexts`, `tags`, migas y anidados, el valor de claves como `condiciones`, `fichaClinica`, `lesiones`, `medicacion`, `alergias`, `embarazo`, `restricciones`, `molestias`, `dolor`, `notasProgreso`, `salud`… se sustituye por `[Filtrado]`.

@@ -155,3 +155,11 @@ test('un evento con errores de Postgres de tablas de salud sale sin texto clíni
   }
   assert.match(salida, /23514/, 'el código de error se conserva para depurar');
 });
+
+// LÍMITE CONOCIDO, a propósito en un test para que nadie lo dé por resuelto: un texto clínico libre dentro de un
+// mensaje cualquiera o bajo una clave no listada NO se reconoce y sale. Si algún día se filtra, este test cambia.
+test('límite conocido: el texto clínico libre arbitrario NO se filtra', () => {
+  const evento = sanearEventoSentry({ message: 'No se pudo guardar la condición: Hernia discal L5', extra: { texto_libre_ficha: 'dolor al sentarse' } });
+  const salida = JSON.stringify(evento);
+  assert.ok(salida.includes('Hernia discal L5') && salida.includes('dolor al sentarse'), 'si esto falla, actualiza el doc de sentry-saneado-datos-salud');
+});
