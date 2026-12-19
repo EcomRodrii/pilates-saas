@@ -86,6 +86,7 @@ export function FirmasRecibidas() {
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-foreground break-words">{f.nombre}</span>
                     <span className="mt-0.5 block text-xs text-muted-foreground">{cuando(f.firmadoEn)}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{f.plantilla?.nombre ?? 'Acuerdos del estudio'}</span>
                     {deClase && <span className="mt-0.5 block text-xs text-muted-foreground">{deClase}</span>}
                     <span className="mt-0.5 block text-xs text-muted-foreground">
                       {f.vigente ? 'Firmó el texto vigente' : 'Firmó un texto anterior'}
