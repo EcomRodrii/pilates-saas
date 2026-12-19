@@ -1101,6 +1101,33 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .od-acciones .btn { gap: 6px; }
 .student-app .od-error { color: var(--destructive); font-size: var(--t-small); margin: 0; }
 
+/* La «Reserva» calcada de la referencia (dic-2026): grupos dentro de «Método de pago», hoja de tarjeta y compra en curso. */
+.student-app .reserva__desglose summary h3, .student-app .reserva__plegable summary h3 { flex: 1; }
+.student-app .reserva__desglose:not([open]) summary h3, .student-app .reserva__plegable:not([open]) summary h3 { margin-bottom: 0; }
+.student-app .reserva__chips.opciones-pago .reserva__chip { max-width: 100%; border-color: transparent; background: var(--muted); border-radius: 99px; }
+.student-app .reserva__chips.opciones-pago .reserva__chip[data-elegida] { border-color: var(--accent); background: var(--accent-soft); }
+.student-app .reserva__grupo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.student-app .reserva__rotulo { margin: 0 0 8px; font-size: 13px; color: var(--muted-foreground); }
+.student-app .reserva__fila-hoja { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--muted); color: inherit; font: inherit; text-align: left; }
+.student-app .reserva__fila-hoja span { flex: 1; }
+.student-app .reserva__plan-datos { display: flex; justify-content: space-between; align-items: flex-end; }
+.student-app .reserva__plan-datos > span { display: flex; flex-direction: column; }
+.student-app .reserva__plan-datos > span:last-child:not(:first-child) { align-items: flex-end; }
+.student-app .reserva__subhoja { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; justify-content: flex-end; visibility: hidden; pointer-events: none; transition: visibility 0s .25s; }
+.student-app .reserva__subhoja[data-abierta] { visibility: visible; pointer-events: auto; transition: none; }
+.student-app .reserva__subhoja-velo { position: absolute; inset: 0; border: 0; background: rgba(0,0,0,.3); opacity: 0; transition: opacity .25s; }
+.student-app .reserva__subhoja[data-abierta] .reserva__subhoja-velo { opacity: 1; }
+.student-app .reserva__subhoja-panel { position: relative; max-height: 88%; overflow-y: auto; padding: 14px 16px calc(20px + var(--safe-bottom, 0px)); border-radius: 24px 24px 0 0; background: var(--card); transform: translateY(100%); transition: transform .25s ease; }
+.student-app .reserva__subhoja[data-abierta] .reserva__subhoja-panel { transform: none; }
+.student-app .reserva__subhoja-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.student-app .reserva__subhoja-cabeza h3 { flex: 1; margin: 0; text-align: center; font-size: 16px; font-weight: 600; }
+.student-app .reserva__redondo { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: var(--muted); color: inherit; }
+.student-app .reserva__redondo--ok { background: var(--accent); color: #fff; }
+.student-app .reserva__redondo--ok:disabled { opacity: .4; }
+.student-app .reserva__tapando { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--background); }
+.student-app .reserva__tapando h3 { margin: 0; font-size: 17px; font-weight: 500; }
+@media (prefers-reduced-motion: reduce) { .student-app .reserva__subhoja-panel, .student-app .reserva__subhoja-velo { transition: none; } }
+
 /* ── Pantalla completa (Sheet `completa`) y la «Reserva» de pagar y reservar una clase (referencia de dic-2026) ──
    Cabecera con ✕ y título centrado, el contenido en cajas blancas sobre el gris y una barra fija abajo con el precio y la
    acción. Entra deslizando desde abajo; con «reducir movimiento», sin animación. */
@@ -1131,7 +1158,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .reserva { display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin: 0 auto; }
 .student-app .reserva__fase { display: flex; flex-direction: column; gap: 12px; }
 .student-app .reserva__caja { padding: 14px; border-radius: 14px; background: var(--card); }
-.student-app .reserva__caja > h3, .student-app .reserva__desglose summary h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
+.student-app .reserva__caja > h3, .student-app .reserva__desglose summary h3, .student-app .reserva__plegable summary h3 { margin: 0 0 12px; font-size: 16px; font-weight: 600; }
 .student-app .reserva__obligatorio { color: var(--destructive, #d33); }
 .student-app .reserva__clase-cabeza { display: flex; align-items: center; gap: 12px; }
 .student-app .reserva__clase-cabeza h3 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.25; }
@@ -1163,10 +1190,10 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 }
 .student-app .reserva__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .student-app .reserva__enlace { border: 0; background: none; padding: 6px 0; color: var(--accent); font: inherit; font-weight: 600; }
-.student-app .reserva__desglose summary { display: flex; justify-content: space-between; list-style: none; cursor: pointer; }
-.student-app .reserva__desglose summary::-webkit-details-marker { display: none; }
-.student-app .reserva__desglose summary::after { content: ''; width: 9px; height: 9px; margin-top: 4px; border: solid var(--muted-foreground); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .2s ease; }
-.student-app .reserva__desglose[open] summary::after { rotate: 225deg; margin-top: 8px; }
+.student-app .reserva__desglose summary, .student-app .reserva__plegable summary { display: flex; justify-content: space-between; list-style: none; cursor: pointer; }
+.student-app .reserva__desglose summary::-webkit-details-marker, .student-app .reserva__plegable summary::-webkit-details-marker { display: none; }
+.student-app .reserva__desglose summary::after, .student-app .reserva__plegable summary::after { content: ''; width: 9px; height: 9px; margin-top: 4px; border: solid var(--muted-foreground); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .2s ease; }
+.student-app .reserva__desglose[open] summary::after, .student-app .reserva__plegable[open] summary::after { rotate: 225deg; margin-top: 8px; }
 .student-app .reserva__linea { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 14px; }
 .student-app .reserva__total { margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--border); font-weight: 600; }
 .student-app .reserva__acepto { display: flex; gap: 8px; align-items: flex-start; padding: 0 4px; }

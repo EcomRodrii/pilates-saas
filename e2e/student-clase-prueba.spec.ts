@@ -153,7 +153,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
     });
     await abrirPago(page);
     await expect(page.locator('.reserva__precio')).toHaveText('16 €');
-    await page.getByRole('button', { name: 'Pagar y reservar' }).click({ timeout: 30_000 });
+    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await expect(page.getByTestId('aviso-prueba')).toContainText('Ya tienes tu clase de prueba a medio pagar', { timeout: 20_000 });
     expect(c.checkout.length).toBeGreaterThan(0);
     expect(c.checkout[0]).toMatchObject({ planId: 'plan-prueba', sesionId: SESION_ID });
@@ -165,7 +165,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
     const c = await montar(page, { opciones: { body: { pagosOnline: true, plaza: { ok: true }, precioEspecial: false, opciones: [op(16), OP_SUELTA] } } });
     await abrirPago(page);
     await expect(page.locator('.reserva__precio')).toHaveText('16 €');
-    await page.getByRole('button', { name: 'Pagar y reservar' }).click({ timeout: 30_000 });
+    await page.getByRole('button', { name: /^Reservar ahora/ }).click({ timeout: 30_000 });
     await page.clock.fastForward(9_000);
     await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
     expect(await confirmLlamadas(page)).toBe(1);

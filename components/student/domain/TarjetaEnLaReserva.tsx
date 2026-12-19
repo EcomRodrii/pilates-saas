@@ -15,7 +15,7 @@ import { tokensDePago } from '@/lib/student/tokens-pago';
 
 export type PuenteDeTarjeta = { stripe: Stripe; elements: StripeElements } | null;
 
-export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, capaNueva, sesionTarjetas, guardaParaRenovar, puenteRef, onListo }: {
+export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, capaNueva, sesionTarjetas, guardaParaRenovar, puenteRef, onListo, onPuesta }: {
   publishableKey: string;
   stripeAccountId: string;
   importeCentimos: number;
@@ -26,10 +26,12 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
   guardaParaRenovar: boolean;
   puenteRef: MutableRefObject<PuenteDeTarjeta>;
   onListo: (listo: boolean) => void;
+  /** La tarjeta está entera (escrita o elegida), o `null`: hasta entonces no se puede pagar. */
+  onPuesta: (puesta: { ultimos: string | null } | null) => void;
 }) {
   const [fallo, setFallo] = useState(false);
   // Al desmontarse (opción gratis) deja de estar lista: el botón no puede adelantarse a la siguiente.
-  useEffect(() => () => onListo(false), [onListo]);
+  useEffect(() => () => { onListo(false); onPuesta(null); }, [onListo, onPuesta]);
   const stripe = useMemo(
     () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => null),
     [publishableKey, stripeAccountId],
@@ -80,7 +82,9 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
     <div data-testid="tarjeta-en-reserva">
       <Elements stripe={stripe} options={opciones}>
         <Puente puenteRef={puenteRef} />
-        <PaymentElement onReady={() => onListo(true)} options={{ wallets: { applePay: 'never', googlePay: 'never' } }} />
+        <PaymentElement
+          onReady={() => onListo(true)}
+          onChange={(e) => onPuesta(e.complete ? { ultimos: (e.value as { payment_method?: { card?: { last4?: string } } }).payment_method?.card?.last4 ?? null } : null)} options={{ wallets: { applePay: 'never', googlePay: 'never', link: 'never' } }} />
       </Elements>
     </div>
   );

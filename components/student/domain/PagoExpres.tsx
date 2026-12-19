@@ -25,8 +25,10 @@ export type CobroCreado =
 
 const centimos = (euros: number) => Math.round(euros * 100);
 
-export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible }: {
+export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra }: {
   publishableKey: string;
+  /** «Pago» de un bono o una cuota: el botón dice «comprar» y no «reservar». */
+  compra?: boolean;
   stripeAccountId: string;
   /** El total que la pantalla enseña, en euros. */
   importe: number;
@@ -55,13 +57,14 @@ export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabili
     >
       <BotonExpres
         importe={cts} deshabilitado={deshabilitado} crearCobro={crearCobro} onPagando={onPagando}
-        onPagado={onPagado} onTotalDistinto={onTotalDistinto} onFallo={onFallo} onDisponible={onDisponible}
+        onPagado={onPagado} onTotalDistinto={onTotalDistinto} onFallo={onFallo} onDisponible={onDisponible} compra={compra}
       />
     </Elements>
   );
 }
 
-function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible }: {
+function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, onTotalDistinto, onFallo, onDisponible, compra }: {
+  compra?: boolean;
   importe: number; deshabilitado?: boolean;
   crearCobro: () => Promise<CobroCreado>;
   onPagando: (activo: boolean) => void;
@@ -110,9 +113,9 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
     <div className="pago-expres" data-testid="pago-expres" hidden={!visible} aria-disabled={deshabilitado || undefined}>
       <ExpressCheckoutElement
         options={{
-          buttonType: { applePay: 'book', googlePay: 'book' },
+          buttonType: compra ? { applePay: 'buy', googlePay: 'buy' } : { applePay: 'book', googlePay: 'book' },
           buttonHeight: 50,
-          paymentMethods: { applePay: 'auto', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
+          paymentMethods: { applePay: 'always', googlePay: 'auto', link: 'never', paypal: 'never', amazonPay: 'never', klarna: 'never' },
           layout: { maxColumns: 1, maxRows: 1, overflow: 'never' },
         }}
         onReady={(e) => {
