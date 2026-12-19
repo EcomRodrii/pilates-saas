@@ -191,6 +191,28 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(apuntes[0]).toMatchObject({ sesionId: SESION_ID });
   });
 
+  // Si el botón aparte no llega a salir (pasó en un iPhone real), Apple Pay sigue estando en el formulario de Stripe.
+  // Si el botón aparte no llega a salir (pasó en un iPhone real), Apple Pay sigue estando en el formulario de Stripe.
+  // Con tarjeta (dispositivo sin Apple Pay) y con Apple Pay: dos pulsaciones seguidas son UN cobro y UNA confirmación.
+  for (const [metodo, rotulo] of [['card', 'Tarjeta añadida'], ['apple_pay', 'Apple Pay']] as const) {
+    test(`pago dentro del formulario (${metodo}): pulsar dos veces no cobra ni confirma dos veces`, async ({ page }) => {
+      await page.addInitScript((m) => { (window as unknown as { __TENTARE_PAGA_CON: string }).__TENTARE_PAGA_CON = m; }, metodo);
+      const c = await montar(page, { estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }) });
+      await abrirPago(page);
+      await expect(page.getByTestId('elegir-tarjeta')).toContainText(rotulo, { timeout: 30_000 });
+      expect(await page.evaluate(() => (window as unknown as { __TENTARE_PAYMENT_OPTS: { wallets: Record<string, string> } }).__TENTARE_PAYMENT_OPTS.wallets))
+        .toEqual({ applePay: 'auto', googlePay: 'auto', link: 'never' });
+      await expect(boton(page)).toBeEnabled();
+      // Los dos clics en el mismo turno, antes de que React llegue a desactivar el botón.
+      await boton(page).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
+      await adelantar(page, 2);
+      await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
+      expect(c.checkout).toHaveLength(1);
+      expect(await confirmLlamadas(page)).toBe(1);
+      expect(c.reservas).toBe(0);
+    });
+  }
+
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, {
@@ -200,6 +222,8 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await abrirPago(page);
     await aApplePay(page);
     await expect(page.getByTestId('pago-expres')).toBeVisible();
+    // Con su pestaña propia, el formulario de tarjeta no la ofrece otra vez.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __TENTARE_PAYMENT_OPTS: { wallets: Record<string, string> } }).__TENTARE_PAYMENT_OPTS.wallets.applePay)).toBe('never');
     await expect(boton(page), 'un solo botón: el del método elegido').toHaveCount(0);
     // El importe que vería en la hoja de Apple Pay: el de la opción elegida, en céntimos.
     const expres = await page.evaluate(() => (window as unknown as { __TENTARE_ELEMENTS_EXPRES: { amount: number; currency: string; mode: string }[] }).__TENTARE_ELEMENTS_EXPRES);
