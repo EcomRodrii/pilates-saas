@@ -415,3 +415,10 @@
 .gl main[data-pantalla='bandeja'] .gl-fila { border-bottom: 0; padding: 0; gap: 14px; }
 .gl main[data-pantalla='bandeja'] .gl-fila [data-avatar-estudio] { box-shadow: 0 0 0 1px var(--g-linea); }
 .gl main[data-pantalla='bandeja'] .gl-conv { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; border-bottom: 1px solid var(--g-linea); }
+
+/* «Recomendado»: los estudios que pagan Tentare. Sin icono (19-dic): una etiqueta de cristal sobre la
+   foto, en versalitas pequeñas, como las de una revista; en la fila sin foto, solo texto en el color de acento. */
+.gl .gl-recomendado { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 7px; background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); color: #1c1c22; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
+.gl .gl-portada > .gl-recomendado { position: absolute; top: 12px; left: 12px; }
+.gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
+@media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
