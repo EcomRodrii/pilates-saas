@@ -93,16 +93,14 @@ export function FirmaAcuerdos({ sesionId, onCerrar }: { sesionId: string | null;
     if (!v.ok) { setError(v.error); return; }
     setEnviando(true);
     const r = await enviarFirma(estudio.id, sesionId, estado.hash, v.trazo, estado.plantillaId ?? null);
+    setEnviando(false);
     if (r.ok) {
-      // Puede quedar otro documento obligatorio: se carga el siguiente; si no queda ninguno, el efecto de arriba cierra.
-      const siguiente = await getEstadoFirma(estudio.id, sesionId);
-      setEnviando(false);
-      if (!siguiente) { onCerrar(); return; }
-      setTrazo([]);
-      setEstado(siguiente);
+      // Puede quedar otro documento obligatorio: el servidor lo dice en la misma respuesta. Si no queda ninguno
+      // (o no se sabe), se cierra; el servidor sigue siendo quien cierra la puerta al reservar.
+      if (r.estado?.necesita) { setTrazo([]); setEstado(r.estado); return; }
+      onCerrar();
       return;
     }
-    setEnviando(false);
     setError(r.error);
     // El estudio cambió el texto mientras firmaba: se recarga para que lea el nuevo.
     if (r.textoCambiado) { setTrazo([]); setEstado(await getEstadoFirma(estudio.id, sesionId)); }
