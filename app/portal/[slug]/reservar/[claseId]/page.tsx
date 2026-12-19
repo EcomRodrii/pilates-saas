@@ -170,6 +170,20 @@ export default function FichaClasePage() {
   const aviso = clase ? avisoCancelacion(clase, estudio.politicaCancelacionHoras) : null;
   const favorita = favoritaLocal ?? (clase ? (data?.favoritos.has(clase.tipoClaseId) ?? false) : false);
 
+  const hoy = hoyISO();
+  // Sin nada que la cubra: cuál de los cuatro casos es (P01). Con la misma regla de «exigir plan» que el servidor.
+  // Sin plan, una recuperación paga la clase si hay plaza (`evaluar_reserva`, migr 20261020134420): ni «paga» ni
+  // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
+  const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
+  const pagaRecuperacion = !!clase && !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
+  const sinBono = !!clase && !bono && !pagaRecuperacion
+    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
+    : null;
+  // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
+  // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
+  // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
+  const huecos = clase ? huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id) : null;
+  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId;
   // Lo que pide la URL al llegar (`alLlegar`), UNA sola vez y con los datos ya cargados. Se quita de la URL al hacerlo:
   // recargar no lo repite (y el servidor rechazaría igual una segunda reserva de la misma clase).
   const llegadaHecha = useRef(false);
@@ -183,7 +197,11 @@ export default function FichaClasePage() {
     if (alLlegar === 'auto' && bono && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
       void hoja.confirmar(c.id, null, disp === 'completa' ? 'espera' : 'reservar');
     }
-  }, [alLlegar, data?.clase, bono, disp, yaNoSeReserva, hoja, router, href]);
+    // El atajo del horario (`?reservar=1`) va a la MISMA pantalla que el botón de aquí: sin nada con qué venir, a pagar.
+    if (alLlegar === 'abrir' && directoAPagar && !yaNoSeReserva && disp !== 'reservada' && disp !== 'lista-espera') {
+      queueMicrotask(() => { hoja.cerrar(); setPagar({ spotId: null }); });
+    }
+  }, [alLlegar, data?.clase, bono, disp, yaNoSeReserva, directoAPagar, hoja, router, href]);
 
   if (estado === 'loading') {
     return (
@@ -219,17 +237,7 @@ export default function FichaClasePage() {
     );
   }
 
-  const huecos = huecosDeClase(data?.spots, data?.aforoReservas, clase.salaId, clase.id);
-  const hoy = hoyISO();
   const notaInst = inst ? partesNota(inst.rating, inst.valoraciones) : null;
-  // Sin nada que la cubra: cuál de los cuatro casos es (P01). Con la misma regla de «exigir plan» que el servidor.
-  // Sin plan, una recuperación paga la clase si hay plaza (`evaluar_reserva`, migr 20261020134420): ni «paga» ni
-  // «necesitas un bono» para quien tiene recuperaciones. En la espera no pagan (promocionar volvería a pedir el plan).
-  const recuperacionesVivas = (data?.recuperaciones ?? []).filter((r) => r.estado === 'DISPONIBLE' && r.caducaEl >= hoy).length;
-  const pagaRecuperacion = !bono && recuperacionesVivas > 0 && (disp === 'disponible' || disp === 'pocas') && !yaNoSeReserva;
-  const sinBono = !bono && !pagaRecuperacion
-    ? sinBonoDeClase(clase, data?.planesTarifa, !!data?.stripeAccountId && !!clavePublicableStripe())
-    : null;
   const vienes = comoVienes({
     clase, bonos: data?.bonos ?? [], disp, reservas: data?.reservas ?? [], yaNoSeReserva,
     planesTarifa: data?.planesTarifa, nombresTipo: data?.nombresTipo ?? {}, hoy, sinBono: sinBono?.caso ?? null,
@@ -248,10 +256,6 @@ export default function FichaClasePage() {
   const noGastaSesion = vienes?.caso === 'clase-fija' || vienes?.caso === 'cuota' || vienes?.caso === 'ilimitado'
     || (!!bono && !Number.isFinite(bono.creditosTotales));
   const donde = textoDonde(estudio, clase.sala);
-  // Sin nada con qué venir y pagable aquí: directamente la «Reserva» de pagar (plaza → cobro → reserva), también con la
-  // clase llena (bono + lista de espera). Con sitio que elegir en la sala, o sin ficha en el estudio todavía, primero la
-  // hoja de siempre (elige el sitio / crea la ficha) y de ahí a pagar.
-  const directoAPagar = sinBono?.caso.caso === 'PAGA_AQUI' && !huecos && !!data?.socioId;
   const abrirReserva = () => { if (directoAPagar) { hoja.cerrar(); setPagar({ spotId: null }); } else hoja.abrir(); };
   // «Cómo llegar» abre Mapas con la MISMA búsqueda que la tarjeta de Inicio (`consultaMapa`). Sin dirección no se pinta.
   const comoLlegar = () => window.open(urlComoLlegar(consultaMapa(estudio.direccion, estudio.ciudad), estudio.nombre, navigator.userAgent), '_blank', 'noopener');
@@ -523,7 +527,8 @@ export default function FichaClasePage() {
         />
       )}
 
-      <HojaReserva
+      {/* Sin pasar ni un fotograma por la hoja cuando se va directa a pagar. */}
+      {!directoAPagar && <HojaReserva
         hoja={hoja}
         clase={clase}
         instructora={inst}
@@ -538,7 +543,7 @@ export default function FichaClasePage() {
         pagaRecuperacion={pagaRecuperacion}
         onFicha={refrescar}
         onVerOpciones={(spotId) => { hoja.cerrar(); setPagar({ spotId }); }}
-      />
+      />}
 
       {pagar && (
         <HojaPagarYReservar

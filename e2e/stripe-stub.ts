@@ -69,7 +69,11 @@ window.Stripe = function (pk, opcionesStripe) {
         var listo = tipo === 'expressCheckout'
           ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: false } : undefined }
           : el;
-        setTimeout(function () { (handlers['ready'] || []).forEach(function (f) { f(listo); }); }, 50);
+        setTimeout(function () {
+          (handlers['ready'] || []).forEach(function (f) { f(listo); });
+          // La pantalla «Reserva» no deja pagar hasta que la tarjeta está entera: aquí, nada más montarse.
+          if (tipo === 'payment') (handlers['change'] || []).forEach(function (f) { f({ elementType: 'payment', complete: window.__TENTARE_TARJETA !== 'incompleta', value: { type: 'card' } }); });
+        }, 50);
       },
       on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return el; },
       off: function () { return el; },
