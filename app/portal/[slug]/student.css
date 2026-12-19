@@ -1108,25 +1108,14 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .reserva__chips.opciones-pago .reserva__chip[data-elegida] { border-color: var(--accent); background: var(--accent-soft); }
 .student-app .reserva__grupo { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
 .student-app .reserva__rotulo { margin: 0 0 8px; font-size: 13px; color: var(--muted-foreground); }
-.student-app .reserva__fila-hoja { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 0 14px; border: 0; border-radius: 12px; background: var(--muted); color: inherit; font: inherit; text-align: left; }
-.student-app .reserva__fila-hoja span { flex: 1; }
 .student-app .reserva__plan-datos { display: flex; justify-content: space-between; align-items: flex-end; }
 .student-app .reserva__plan-datos > span { display: flex; flex-direction: column; }
 .student-app .reserva__plan-datos > span:last-child:not(:first-child) { align-items: flex-end; }
-.student-app .reserva__subhoja { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; justify-content: flex-end; visibility: hidden; pointer-events: none; transition: visibility 0s .25s; }
-.student-app .reserva__subhoja[data-abierta] { visibility: visible; pointer-events: auto; transition: none; }
-.student-app .reserva__subhoja-velo { position: absolute; inset: 0; border: 0; background: rgba(0,0,0,.3); opacity: 0; transition: opacity .25s; }
-.student-app .reserva__subhoja[data-abierta] .reserva__subhoja-velo { opacity: 1; }
-.student-app .reserva__subhoja-panel { position: relative; max-height: 88%; overflow-y: auto; padding: 14px 16px calc(20px + var(--safe-bottom, 0px)); border-radius: 24px 24px 0 0; background: var(--card); transform: translateY(100%); transition: transform .25s ease; }
-.student-app .reserva__subhoja[data-abierta] .reserva__subhoja-panel { transform: none; }
-.student-app .reserva__subhoja-cabeza { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.student-app .reserva__subhoja-cabeza h3 { flex: 1; margin: 0; text-align: center; font-size: 16px; font-weight: 600; }
 .student-app .reserva__redondo { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 99px; background: var(--muted); color: inherit; }
 .student-app .reserva__redondo--ok { background: var(--accent); color: #fff; }
 .student-app .reserva__redondo--ok:disabled { opacity: .4; }
 .student-app .reserva__tapando { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: var(--background); }
 .student-app .reserva__tapando h3 { margin: 0; font-size: 17px; font-weight: 500; }
-@media (prefers-reduced-motion: reduce) { .student-app .reserva__subhoja-panel, .student-app .reserva__subhoja-velo { transition: none; } }
 
 /* ── Pantalla completa (Sheet `completa`) y la «Reserva» de pagar y reservar una clase (referencia de dic-2026) ──
    Cabecera con ✕ y título centrado, el contenido en cajas blancas sobre el gris y una barra fija abajo con el precio y la

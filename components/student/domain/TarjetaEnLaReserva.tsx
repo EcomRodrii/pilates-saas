@@ -10,7 +10,7 @@ import { tokensDePago } from '@/lib/student/tokens-pago';
 // Elements sin intento («deferred»). El cobro lo crea el SERVIDOR al pulsar el botón de abajo, que vive fuera de este
 // Elements: por eso se le deja `stripe`/`elements` en `puenteRef`.
 //
-// Solo tarjeta: Apple/Google Pay van en su propio botón (`PagoExpres`) y lo que exige salir de la app no se ofrece (el
+// Tarjeta y, si el botón aparte (`PagoExpres`) no está, Apple/Google Pay. Lo que exige salir de la app no se ofrece (el
 // servidor crea el cobro con `allow_redirects: 'never'`).
 
 export type PuenteDeTarjeta = { stripe: Stripe; elements: StripeElements } | null;
@@ -28,8 +28,8 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
   guardaParaRenovar: boolean;
   puenteRef: MutableRefObject<PuenteDeTarjeta>;
   onListo: (listo: boolean) => void;
-  /** La tarjeta está entera (escrita o elegida), o `null`: hasta entonces no se puede pagar. */
-  onPuesta: (puesta: { ultimos: string | null; cartera?: string } | null) => void;
+  /** La tarjeta está entera (escrita o elegida) o se eligió Apple/Google Pay, o `null`: hasta entonces no se puede pagar. */
+  onPuesta: (puesta: { cartera?: string } | null) => void;
   /** Ya hay pestaña propia de Apple/Google Pay. */
   conCartera: boolean;
 }) {
@@ -88,10 +88,14 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
         <Puente puenteRef={puenteRef} />
         <PaymentElement
           onReady={() => onListo(true)}
-          onChange={(e) => onPuesta(e.complete ? { ultimos: (e.value as { payment_method?: { card?: { last4?: string } } }).payment_method?.card?.last4 ?? null, cartera: CARTERAS[e.value.type] } : null)}
+          onChange={(e) => onPuesta(e.complete ? { cartera: CARTERAS[e.value.type] } : null)}
           // Apple Pay y Google Pay los ofrece el propio formulario (así salían antes del rediseño). Solo se apagan aquí
           // cuando ya están como pestaña aparte, para no ofrecerlos dos veces.
-          options={{ wallets: { applePay: conCartera ? 'never' : 'auto', googlePay: conCartera ? 'never' : 'auto', link: 'never' } }} />
+          options={{
+            // Cerradas de entrada: se ven juntas «Tarjeta» y «Apple Pay» y se elige con un toque.
+            layout: { type: 'accordion', defaultCollapsed: true, radios: 'always', spacedAccordionItems: false },
+            wallets: { applePay: conCartera ? 'never' : 'auto', googlePay: conCartera ? 'never' : 'auto', link: 'never' },
+          }} />
       </Elements>
     </div>
   );

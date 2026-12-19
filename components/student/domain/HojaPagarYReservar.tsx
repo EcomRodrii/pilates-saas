@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { textoEsperaConBono } from '@/lib/student/texto-espera';
 import Link from 'next/link';
-import { ArrowRight, Check, ChevronRight, CreditCard, X } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Sello } from '@/components/student/ui/Sello';
@@ -101,9 +101,8 @@ export function HojaPagarYReservar({
   // Con tarjeta: desde que pulsa hasta que Stripe contesta. No se cierra ni se toca nada.
   const [pagandoTarjeta, setPagandoTarjeta] = useState(false);
   const [tarjetaLista, setTarjetaLista] = useState(false);
-  // La tarjeta se escribe (o se elige) en su propia hoja, como la referencia; hasta que esté entera no se puede pagar.
-  const [tarjetaPuesta, setTarjetaPuesta] = useState<{ ultimos: string | null; cartera?: string } | null>(null);
-  const [verTarjeta, setVerTarjeta] = useState(false);
+  // Lo elegido en el formulario de Stripe (la tarjeta entera, o Apple/Google Pay); hasta entonces no se puede pagar.
+  const [tarjetaPuesta, setTarjetaPuesta] = useState<{ cartera?: string } | null>(null);
   const tarjeta = useRef<PuenteDeTarjeta>(null);
   const pulsado = useRef(false);
   const [sesionTarjetas, setSesionTarjetas] = useState<string | null>(null);
@@ -379,7 +378,13 @@ export function HojaPagarYReservar({
       t.elements.update({ amount: centimos });
       // Antes de crear nada: si la tarjeta está incompleta, el propio formulario lo marca.
       const { error: alRecoger } = await t.elements.submit();
-      if (alRecoger) { setFallo(alRecoger.message ?? 'Revisa los datos de la tarjeta. No te hemos cobrado nada.'); return; }
+      if (alRecoger) {
+        // Con Apple/Google Pay esto es cerrar su hoja sin pagar: el texto de Stripe habla de una tarjeta que no hay.
+        setFallo(tarjetaPuesta?.cartera
+          ? `No se ha completado el pago con ${tarjetaPuesta.cartera}. No te hemos cobrado nada.`
+          : alRecoger.message ?? 'Revisa los datos de la tarjeta. No te hemos cobrado nada.');
+        return;
+      }
       const cobro = await crearCobro(op, opciones, espera);
       if (!viva.current) return;
       if (!cobro.ok) { setFallo(cobro.mensaje || null); cobro.luego?.(); return; }
@@ -557,14 +562,16 @@ export function HojaPagarYReservar({
                         ))}
                       </div>
                     )}
-                    {!enCartera && conCobro && (
-                      <div className="reserva__grupo">
-                        <p className="reserva__rotulo">Selecciona una tarjeta</p>
-                        <button type="button" className="reserva__fila-hoja" data-testid="elegir-tarjeta" disabled={ocupada} onClick={() => setVerTarjeta(true)}>
-                          <CreditCard aria-hidden size={18} />
-                          <span>{tarjetaPuesta ? (tarjetaPuesta.cartera ?? (tarjetaPuesta.ultimos ? `Tarjeta •••• ${tarjetaPuesta.ultimos}` : 'Tarjeta añadida')) : 'Añadir nueva tarjeta'}</span>
-                          <ChevronRight aria-hidden size={18} />
-                        </button>
+                    {/* A la vista, sin botón que la abra: «Tarjeta» y «Apple Pay» se eligen aquí mismo. Siempre montada
+                        mientras haya cobro (Stripe pierde lo escrito si se desmonta): con la otra pestaña, solo oculta. */}
+                    {conCobro && centimos >= 50 && (
+                      <div className="reserva__grupo" hidden={enCartera}>
+                        <TarjetaEnLaReserva
+                          publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
+                          capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
+                          guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
+                          puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera}
+                        />
                       </div>
                     )}
                     {admiteCodigo && (
@@ -610,26 +617,6 @@ export function HojaPagarYReservar({
           )}
         </div>
       </div>
-
-      {/* Siempre montada mientras haya cobro (Stripe pierde lo escrito si se desmonta): abierta o fuera de la pantalla. */}
-      {conCobro && centimos >= 50 && (
-        <div className="reserva__subhoja" data-abierta={verTarjeta ? '' : undefined} data-testid="hoja-tarjeta">
-          <button type="button" aria-label="Cerrar la tarjeta" className="reserva__subhoja-velo" onClick={() => setVerTarjeta(false)} />
-          <div className="reserva__subhoja-panel">
-            <div className="reserva__subhoja-cabeza">
-              <button type="button" className="reserva__redondo" aria-label="Volver" onClick={() => setVerTarjeta(false)}><X aria-hidden size={18} /></button>
-              <h3>Tarjeta</h3>
-              <button type="button" className="reserva__redondo reserva__redondo--ok" aria-label="Usar esta tarjeta" disabled={!tarjetaPuesta} onClick={() => setVerTarjeta(false)}><Check aria-hidden size={18} /></button>
-            </div>
-            <TarjetaEnLaReserva
-              publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
-              capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
-              guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
-              puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera}
-            />
-          </div>
-        </div>
-      )}
 
       {(pagandoTarjeta || expresEnCurso) && (
         <div role="status" className="reserva__tapando">
