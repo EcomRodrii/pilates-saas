@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
+import { bloqueoIaDatosDeSalud } from '@/lib/ai/ia-datos-de-salud';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { FICHA_CLINICA_CLASE_SYSTEM_PROMPT, buildFichaClinicaClaseUserPrompt } from '@/lib/ai/ficha-clinica-clase-prompt';
 import type { ResumenClaseSalud } from '@/lib/ficha-clinica';
@@ -22,6 +23,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const bloqueoIA = await bloqueoPorFeature(sesion.studioId, 'ia');
   if (bloqueoIA) return bloqueoIA;
+  // Datos de salud: no salen hacia la IA mientras no haya acuerdo con el proveedor.
+  const bloqueoSalud = bloqueoIaDatosDeSalud();
+  if (bloqueoSalud) return bloqueoSalud;
   try {
     // El cliente envía el agregado ANÓNIMO ya calculado (resumenSaludClase) y
     // la clase de la que sale. No llegan nombres — la IA solo redacta (§9).
