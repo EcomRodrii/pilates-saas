@@ -120,13 +120,20 @@ export const CONFIG_POR_DEFECTO: ConfigConstructor = {
 
 /** Letras, números, guiones y guiones bajos: cabe en una URL sin codificar. */
 export const ETIQUETA_VALIDA = /^[A-Za-z0-9_-]{1,40}$/;
+/**
+ * Una etiqueta propia de widget: válida y sin el prefijo `camp-`, que es de las
+ * Campañas (lib/crecimiento/campanas.ts). Si no, sus visitas se sumarían a una campaña.
+ */
+export function etiquetaDeWidgetValida(e: string): boolean {
+  return ETIQUETA_VALIDA.test(e) && !/^camp-/i.test(e);
+}
 const TIPOS_PLAN: readonly TipoPlan[] = ['MENSUAL', 'BONO', 'PUNTUAL'];
 const TEXTO_BOTON_MAX = 40;
 
 /** La etiqueta que se emite de verdad (`null` = ninguna). */
 export function etiquetaEfectiva(c: ConfigConstructor, w: WidgetDisponible): string | null {
   if (c.etiqueta === null) return `web-${w.id}`;
-  return c.etiqueta && ETIQUETA_VALIDA.test(c.etiqueta) ? c.etiqueta : null;
+  return c.etiqueta && etiquetaDeWidgetValida(c.etiqueta) ? c.etiqueta : null;
 }
 
 /**
@@ -225,7 +232,7 @@ export function leerConfig(raw: unknown): ConfigConstructor {
   // Sin el campo, apagado (ver `soloHorario`): lo pegado y lo publicado de antes no cambia.
   c.soloHorario = o.soloHorario === true;
 
-  c.etiqueta = typeof o.etiqueta === 'string' && (o.etiqueta === '' || ETIQUETA_VALIDA.test(o.etiqueta)) ? o.etiqueta : null;
+  c.etiqueta = typeof o.etiqueta === 'string' && (o.etiqueta === '' || etiquetaDeWidgetValida(o.etiqueta)) ? o.etiqueta : null;
   c.cargaDiferida = o.cargaDiferida !== false;
   return c;
 }
