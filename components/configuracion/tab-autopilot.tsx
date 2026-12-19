@@ -15,6 +15,7 @@ import { ShieldCheck } from 'lucide-react';
 import { useAutonomiaConfig } from '@/components/decision/use-autonomia-config';
 import { useDecisiones, type RecomendacionAPI, type ResultadoAccion } from '@/components/decision/use-decisiones';
 import { FilaSituacion } from '@/components/decision/fila-situacion';
+import { esPropuestaDeAutopilot } from '@/lib/crecimiento/autopilot-propuestas';
 import { DIAS_ENTRE_MENSAJES_MAX, DIAS_ENTRE_MENSAJES_MIN, type AutonomiaConfig, type TipoAccion } from '@/lib/decision/autonomia';
 import { cn } from '@/lib/utils';
 import { btnPrimary, btnSecondary, cardCls, inputCls } from '@/components/configuracion/estilos';
@@ -32,11 +33,6 @@ const PERMISO_TIPO: Partial<Record<TipoAccion, { titulo: string; detalle: string
   },
 };
 
-/** Lo que Autopilot propone: mensajes a una clienta concreta (no cobros ni avisos internos). */
-function esPropuesta(r: RecomendacionAPI): boolean {
-  return !!r.socioId && (r.accion.tipo === 'ENVIAR_EMAIL' || r.accion.tipo === 'CONTACTO_MANUAL');
-}
-
 const MAX_PROPUESTAS = 5;
 
 export function TabAutopilot({ showToast, onVerCampanas }: { showToast: MostrarToast; onVerCampanas: () => void }) {
@@ -48,7 +44,7 @@ export function TabAutopilot({ showToast, onVerCampanas }: { showToast: MostrarT
   const [procesando, setProcesando] = useState<Set<string>>(new Set());
 
   const propuestas = useMemo(
-    () => [...(data?.prioridades ?? []), ...(data?.masSituaciones ?? [])].filter(esPropuesta),
+    () => [...(data?.prioridades ?? []), ...(data?.masSituaciones ?? [])].filter(esPropuestaDeAutopilot),
     [data],
   );
 
