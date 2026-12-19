@@ -236,7 +236,7 @@ export function prepararClases(input: EntradaClases, c: CatalogoClases, ahoraMs:
     for (const a of r.avisos) avisos.add(a);
   }
   if (!primera) return no('Faltan los días y las horas. Pregunta cuáles.');
-  const base = primera.lineas.filter(l => l.etiqueta === 'Clase' || l.etiqueta === 'Sala' || l.etiqueta === 'Instructora' || l.etiqueta === 'Plazas');
+  const base = primera.lineas.filter(l => l.etiqueta === 'Clase' || l.etiqueta === 'Sala' || l.etiqueta === 'Instructor' || l.etiqueta === 'Plazas');
   const cuando = clases.map(p => `${diaCorto(p.inicio)} ${textoHora(p.inicio, p.fin)}`);
   return {
     ok: true, tipo: 'CREAR_CLASE', titulo: `Crear ${clases.length} clases`,

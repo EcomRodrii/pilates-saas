@@ -72,7 +72,7 @@ test.describe('Student PWA · Avisos', () => {
       await expect(page.getByRole('region', { name: grupo, exact: true })).toContainText(titulo);
     }
     // El cambio de profesora (aviso de sustituta) lleva el icono de instructoras.
-    await expect(page.locator('[data-testid="aviso"][data-evento="clase.sustituta"] [data-icono="instructores"]')).toHaveCount(1);
+    await expect(page.locator('[data-testid="aviso"][data-evento="clase.sustituta"] [data-icono="instructoras"]')).toHaveCount(1);
     // Sin leer: el punto, no un fondo.
     await expect(page.getByLabel('Sin leer', { exact: true })).toHaveCount(4);
 

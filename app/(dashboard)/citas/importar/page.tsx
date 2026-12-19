@@ -20,7 +20,7 @@ import { importarCitas, type ResultadoImportCitas } from '@/lib/api-client';
 
 type Paso = 1 | 2 | 3;
 
-const PLANTILLA_HEADERS = ['Email', 'Servicio', 'Fecha', 'Hora inicio', 'Duración', 'Instructora', 'Estado', 'Precio'];
+const PLANTILLA_HEADERS = ['Email', 'Servicio', 'Fecha', 'Hora inicio', 'Duración', 'Instructor', 'Estado', 'Precio'];
 const PLANTILLA_EJEMPLO = [
   ['ana@ejemplo.com', 'Clase privada', '22/07/2026', '10:00', '60', 'María Soler', 'Confirmada', '35'],
   ['lucia@ejemplo.com', 'Evaluación inicial', '23/07/2026', '17:30', '45', 'Julia Ramos', 'Completada', '40'],

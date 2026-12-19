@@ -900,7 +900,7 @@ export const CAMPOS_CLASE: CampoMetaClase[] = [
   { campo: 'dia_semana', etiqueta: 'Día de la semana (si es recurrente)', obligatorio: false },
   { campo: 'hora_fin', etiqueta: 'Hora de fin', obligatorio: false },
   { campo: 'duracion', etiqueta: 'Duración (min)', obligatorio: false },
-  { campo: 'instructor', etiqueta: 'Instructora', obligatorio: false },
+  { campo: 'instructor', etiqueta: 'Instructor', obligatorio: false },
   { campo: 'sala', etiqueta: 'Sala', obligatorio: false },
   { campo: 'aforo', etiqueta: 'Aforo / plazas', obligatorio: false },
 ];
@@ -1138,7 +1138,7 @@ export const CAMPOS_CITA: CampoMetaCita[] = [
   { campo: 'hora_inicio', etiqueta: 'Hora de inicio', obligatorio: true },
   { campo: 'servicio', etiqueta: 'Servicio / tipo de cita', obligatorio: false },
   { campo: 'duracion', etiqueta: 'Duración (min)', obligatorio: false },
-  { campo: 'instructor', etiqueta: 'Instructora', obligatorio: false },
+  { campo: 'instructor', etiqueta: 'Instructor', obligatorio: false },
   { campo: 'estado', etiqueta: 'Estado', obligatorio: false },
   { campo: 'precio', etiqueta: 'Precio', obligatorio: false },
 ];
