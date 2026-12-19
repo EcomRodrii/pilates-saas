@@ -4931,7 +4931,7 @@ export interface RowFirmasAcuerdos {
   firmado_en: string;
   ip_hmac: string | null;
   user_agent: string | null;
-  // migr 20261219120000.
+  // migr 20261219140000.
   plantilla_id: string | null;
 }
 
