@@ -3,11 +3,14 @@ import assert from 'node:assert/strict';
 import { codigoDeError, cuentaEnmascarada, diagnosticoPermitido, resumenMetodos } from './diagnostico-wallet.ts';
 
 test('apagado por defecto: sin lista, lista vacía u otro estudio, nadie lo ve', () => {
-  assert.equal(diagnosticoPermitido('estudio-1', undefined), false);
-  assert.equal(diagnosticoPermitido('estudio-1', ''), false);
-  assert.equal(diagnosticoPermitido('estudio-1', 'estudio-2, estudio-10'), false);
+  assert.equal(diagnosticoPermitido('estudio-a', undefined), false);
+  assert.equal(diagnosticoPermitido('estudio-a', ''), false);
+  assert.equal(diagnosticoPermitido('estudio-a', 'estudio-2, estudio-a0'), false);
   assert.equal(diagnosticoPermitido('', ''), false);
-  assert.equal(diagnosticoPermitido('estudio-1', 'estudio-2, estudio-1'), true);
+  // La única excepción fija y temporal: el estudio del fundador.
+  assert.equal(diagnosticoPermitido('studio-1', undefined), true);
+  assert.equal(diagnosticoPermitido('studio-10', undefined), false);
+  assert.equal(diagnosticoPermitido('estudio-a', 'estudio-2, estudio-a'), true);
 });
 
 test('nada en bruto: la cuenta enmascarada y los textos, fijos', () => {

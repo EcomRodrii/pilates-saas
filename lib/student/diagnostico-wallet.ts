@@ -2,8 +2,11 @@
 // NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS (ids separados por comas). Sin la variable, nadie lo ve.
 // Solo salen textos fijos de aquí: nada de lo que escriba Stripe llega a la pantalla.
 
+/** TEMPORAL (dic-2026, autorizado por el fundador): su estudio, Pilates Boutique, hasta saber por qué no sale Apple Pay. */
+const ESTUDIOS_DE_SOPORTE = ['studio-1'];
+
 export function diagnosticoPermitido(studioId: string, autorizados: string | undefined): boolean {
-  return !!studioId && (autorizados ?? '').split(',').map((s) => s.trim()).filter(Boolean).includes(studioId);
+  return !!studioId && [...ESTUDIOS_DE_SOPORTE, ...(autorizados ?? '').split(',').map((s) => s.trim())].includes(studioId);
 }
 
 export function cuentaEnmascarada(cuenta: string | null): string {
