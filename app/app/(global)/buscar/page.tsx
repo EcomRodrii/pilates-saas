@@ -29,6 +29,11 @@ function cuando(iso: string): string {
 
 const ficha = (slug: string) => `/app/buscar/${encodeURIComponent(slug)}`;
 
+/** Distintivo de los estudios que pagan Tentare. */
+function Recomendado() {
+  return <span className="gl-recomendado" data-recomendado>Recomendado</span>;
+}
+
 /** Con foto suya, tarjeta con sus próximas horas a un toque; sin ella, una fila. */
 function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resultado; km: number | null; eligiendo?: boolean }) {
   const distancia = km === null ? null : textoDistancia(km);
@@ -47,7 +52,7 @@ function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resu
     return (
       <Link href={ficha(e.slug)} className="gl-fila" data-resultado={e.slug}>
         {avatar}
-        <span><b>{e.nombre}</b><small>{[donde, clases[0] && cuando(clases[0].inicio)].filter(Boolean).join(' · ')}</small></span>
+        <span>{e.recomendado && <Recomendado />}<b>{e.nombre}</b><small>{[donde, clases[0] && cuando(clases[0].inicio)].filter(Boolean).join(' · ')}</small></span>
         <ChevronRight size={18} aria-hidden />
       </Link>
     );
@@ -55,7 +60,7 @@ function Estudio({ r: { estudio: e, clases }, km, eligiendo = false }: { r: Resu
   return (
     <div className="gl-tarjeta">
       <Link href={ficha(e.slug)} data-resultado={e.slug}>
-        <span className="gl-portada" style={fondo(e.foto)} />
+        <span className="gl-portada" style={fondo(e.foto)}>{e.recomendado && <Recomendado />}</span>
         <span className="gl-pie">{avatar}<span><b>{e.nombre}</b><small>{donde}</small></span></span>
       </Link>
       {clases.length > 0 && (

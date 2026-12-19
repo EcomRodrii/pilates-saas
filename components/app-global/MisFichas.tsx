@@ -12,10 +12,13 @@ import { fondo } from './foto';
 export type Ficha = { studioId: string; slug: string; estudio: string; apellidos: string; foto: string | null };
 type Mensaje = { tipo: 'ok' | 'error'; texto: string } | null;
 
-/** La foto de su ficha en un estudio: arriba de «Información personal», con su botón «Editar foto» como la referencia. */
-export function FotoFicha({ ficha, conEstudio }: { ficha: Ficha; conEstudio: boolean }) {
+/**
+ * Su foto: UNA, aunque esté en varios estudios. Vive en la ficha de cada uno, así que al cambiarla
+ * se guarda en todas (antes salía un círculo por estudio). Se enseña la primera que tenga.
+ */
+export function FotoFicha({ fichas }: { fichas: Ficha[] }) {
   const input = useRef<HTMLInputElement>(null);
-  const [foto, setFoto] = useState(ficha.foto);
+  const [foto, setFoto] = useState(fichas.find((f) => f.foto)?.foto ?? null);
   const [ocupada, setOcupada] = useState(false);
   const [mensaje, setMensaje] = useState<Mensaje>(null);
 
@@ -26,16 +29,25 @@ export function FotoFicha({ ficha, conEstudio }: { ficha: Ficha; conEstudio: boo
     setOcupada(false);
     setMensaje(r.ok ? { tipo: 'ok', texto: bien } : { tipo: 'error', texto: r.error ?? 'No se ha podido guardar. Inténtalo de nuevo.' });
   };
+  // Una a una: si falla en un estudio se dice, y lo ya guardado en los otros se queda.
+  const enTodas = async <R extends { ok: boolean; error?: string }>(accion: (studioId: string) => Promise<R>) => {
+    let ultimo: R | null = null;
+    for (const f of fichas) {
+      ultimo = await accion(f.studioId);
+      if (!ultimo.ok) return ultimo;
+    }
+    return ultimo ?? { ok: false, error: 'No se ha podido guardar. Inténtalo de nuevo.' };
+  };
   const elegir = (file: File | undefined) => {
     if (!file) return;
     void hacer(async () => {
-      const r = await subirFoto(ficha.studioId, file);
-      if (r.ok) setFoto(r.url);
+      const r = await enTodas((id) => subirFoto(id, file));
+      if (r.ok && 'url' in r) setFoto(r.url as string);
       return r;
     }, 'Foto guardada');
   };
   const quitar = () => void hacer(async () => {
-    const r = await quitarFoto(ficha.studioId);
+    const r = await enTodas((id) => quitarFoto(id));
     if (r.ok) setFoto(null);
     return r;
   }, 'Foto quitada');
@@ -49,7 +61,6 @@ export function FotoFicha({ ficha, conEstudio }: { ficha: Ficha; conEstudio: boo
       <button type="button" className="gl-editar-foto" disabled={ocupada} onClick={() => input.current?.click()} aria-hidden tabIndex={-1}>{foto ? 'Editar foto' : 'Añadir foto'}</button>
       {foto && <button type="button" className="gl-enlace gl-suave" disabled={ocupada} onClick={quitar}>Quitar la foto</button>}
       {mensaje && <p role={mensaje.tipo === 'error' ? 'alert' : 'status'} className={mensaje.tipo === 'error' ? 'gl-fallo' : 'gl-nota'}>{mensaje.texto}</p>}
-      {conEstudio && <span className="gl-foto-ficha__estudio">{ficha.estudio}</span>}
     </div>
   );
 }

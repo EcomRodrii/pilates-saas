@@ -145,6 +145,8 @@ export interface PayloadPublico {
     } | null;
     suscripciones: Suscripcion[];
     reservas: Reserva[];
+    /** Las clases ya terminadas de sus reservas (90 días): `getClasesConLasMias`. */
+    sesionesPasadas?: PayloadPublico['sesiones'];
     recibos: Recibo[];
     favoritos?: FavoritoClase[];
     plazasFijas?: PlazaFija[];

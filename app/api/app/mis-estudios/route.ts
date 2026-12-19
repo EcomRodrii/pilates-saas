@@ -88,7 +88,9 @@ export async function GET(req: NextRequest) {
     const proximas = await proximasClases(admin, (suyas.data ?? []).map((f) => f.id as string), new Map(studios.map((f) => [f.id, f.slug ?? ''])));
     // De los estudios a los que va y de los que sigue. Seguir no le da nada al estudio.
     const seguidos = await admin.from('estudios_seguidos').select('studio_id').eq('auth_user_id', userId).limit(200);
-    const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])]);
+    // Miembro de verdad: su ficha ya enlazada o su equipo (una ficha unida solo por el email aún no).
+    const miembroDe = [...new Set([...(suyas.data ?? []).map((f) => f.studio_id as string), ...comoInstructora])];
+    const novedades = await novedadesDe([...new Set([...ids, ...(seguidos.data ?? []).map((f) => f.studio_id as string)])], 20, miembroDe);
     const completadas = await clasesCompletadas(admin, (suyas.data ?? []).map((f) => f.id as string));
     // Solo para la Bandeja (`&mensajes=1`), y solo de las fichas que ya son suyas. Si falla, la
     // Bandeja se queda en la lista de estudios sin previsualización.

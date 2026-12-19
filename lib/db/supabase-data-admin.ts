@@ -1260,6 +1260,18 @@ export async function fetchPublicStudioData(
   const lecturaCobroOk = ctxCobro !== null;
   const cobrosDeSusRecibos = ctxCobro ? cobrosDeRecibosAlumna(recibosAlumna, ctxCobro) : {};
 
+  // Las clases ya terminadas de SUS reservas (90 días): el catálogo solo trae las que no han
+  // acabado, y sin estas el detalle de una reserva pasada —donde se valora la clase, al que lleva
+  // el aviso «¿Qué tal la clase?»— decía «No encontramos esta reserva». Solo las suyas.
+  const vigentes = new Set(sesionIdsVigentes);
+  const idsPasadas = [...new Set((resRes.data ?? []).map((r) => r.sesion_id as string).filter((id) => id && !vigentes.has(id)))];
+  const { data: pasadasData } = idsPasadas.length > 0
+    ? await admin.from('sesiones').select('id, studio_id, tipo_clase_id, sala_id, instructor_id, inicio, fin, aforo_maximo, cancelada, precio_puntual, google_event_id, serie_id, zoom_meeting_id')
+      .eq('studio_id', studioId).in('id', idsPasadas.slice(0, 500))
+      .gte('fin', new Date(Date.now() - 90 * 86_400_000).toISOString())
+    : { data: [] as never[] };
+  const pasadas = (pasadasData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null }));
+
   const misRecibos = (recRes.data ?? []).map(mapRecibo);
   const misReciboIds = misRecibos.map(r => r.id);
   // Facturas no tiene socio_id directo, pero SÍ recibo_id: antes se traía la
@@ -1283,6 +1295,7 @@ export async function fetchPublicStudioData(
       socio: socioPropio(mapSocio(socioRow as RowSocios)),
       suscripciones: (susRes.data ?? []).map(mapSuscripcion),
       reservas: (resRes.data ?? []).map(mapReserva),
+      sesionesPasadas: pasadas,
       recibos: misRecibos,
       // La renovación que no se va a cobrar sola (sin tarjeta guardada): su app le
       // ofrece pagarla. Se calcula aquí porque el mapeo de recibos no lleva ni

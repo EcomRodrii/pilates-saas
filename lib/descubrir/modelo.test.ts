@@ -73,3 +73,12 @@ test('busca palabra a palabra, en cualquier orden, juntando nombre, ciudad y cla
   }
   assert.equal(filtrar([indira], { texto: 'indira yoga' }, ahora).length, 0);
 });
+
+test('los que pagan Tentare («Recomendado») salen por delante, aunque otro tenga foto y clases', () => {
+  const ahora = new Date('2026-12-08T07:00:00Z');
+  const r = filtrar([
+    estudio('a-con-todo', { foto: 'x.jpg', clases: [clase('2026-12-09T17:00:00Z')] }),
+    estudio('b-recomendado', { recomendado: true }),
+  ], {}, ahora);
+  assert.deepEqual(r.map((x) => x.estudio.slug), ['b-recomendado', 'a-con-todo']);
+});
