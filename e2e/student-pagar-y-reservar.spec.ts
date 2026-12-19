@@ -230,17 +230,23 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     });
   }
 
-  test('diagnóstico oculto de Apple Pay: solo tras cinco toques en «Método de pago»', async ({ page }) => {
-    await montar(page);
-    await abrirPago(page);
-    const titulo = page.getByRole('heading', { name: 'Método de pago' });
-    await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
-    for (let i = 0; i < 4; i++) await titulo.click();
-    await expect(page.getByTestId('diagnostico-applepay')).toHaveCount(0);
-    await titulo.click();
-    await expect(page.getByTestId('diagnostico-applepay')).toContainText('Aviso «listo»: "ninguno"');
-    await expect(page.getByTestId('diagnostico-applepay')).toContainText('Cuenta de Stripe: acct_');
-  });
+  for (const autorizado of [false, true]) {
+    test(autorizado ? 'diagnóstico de Apple Pay en un estudio autorizado: textos fijos y cuenta enmascarada' : 'un cliente normal no ve el diagnóstico de Apple Pay, por mucho que toque', async ({ page }) => {
+      // Autorizado solo cuando el servidor arranca con la variable; en CI no está y se prueba lo que ve un cliente.
+      const conVariable = !!process.env.NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS?.split(',').includes(STUDIO_ID);
+      test.skip(autorizado !== conVariable, 'depende de NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS');
+      await montar(page);
+      await abrirPago(page);
+      await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
+      const titulo = page.getByRole('heading', { name: 'Método de pago' });
+      for (let i = 0; i < 8; i++) await titulo.click();
+      const cuadro = page.getByTestId('diagnostico-applepay');
+      if (!autorizado) return void (await expect(cuadro).toHaveCount(0));
+      await expect(cuadro).toContainText('Aviso «listo»: Apple Pay no · Google Pay no');
+      await expect(cuadro).toContainText('Cuenta de Stripe: acct_…');
+      await expect(cuadro).not.toContainText(/acct_[A-Za-z0-9]{5,}/);
+    });
+  }
 
   test('Apple Pay: si el servidor cobraría otro total, no se confirma nada y se enseña el suyo', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });

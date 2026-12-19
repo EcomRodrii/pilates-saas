@@ -1,5 +1,7 @@
 'use client';
 
+import { cuentaEnmascarada } from '@/lib/student/diagnostico-wallet';
+
 /** Lo que contesta Stripe sobre Apple Pay, para verlo en el propio iPhone (en la web de Stripe no se ve). */
 export type AvisosApplePay = Partial<Record<'carga' | 'listo' | 'cambio' | 'error', string>>;
 
@@ -10,17 +12,17 @@ function delDispositivo(): string {
     const s = (window as ConApplePay).ApplePaySession;
     if (!s) return 'no (este navegador no tiene Apple Pay)';
     return s.canMakePayments() ? 'sí' : 'no';
-  } catch (e) {
-    return e instanceof Error ? e.message : 'error';
+  } catch {
+    return 'no se puede preguntar en esta página';
   }
 }
 
-/** Sin claves ni datos de la alumna: el dominio y la cuenta de Stripe ya viajan a su navegador para poder cobrar. */
+/** Solo se pinta en estudios autorizados (`diagnosticoPermitido`). Textos fijos y la cuenta enmascarada. */
 export function DiagnosticoApplePay({ cuenta, clave, avisos }: { cuenta: string | null; clave: string | null; avisos: AvisosApplePay }) {
   const filas: [string, string][] = [
     ['Apple Pay en este dispositivo', delDispositivo()],
     ['Dominio', window.location.hostname],
-    ['Cuenta de Stripe', cuenta ?? 'ninguna'],
+    ['Cuenta de Stripe', cuentaEnmascarada(cuenta)],
     ['Modo', clave?.startsWith('pk_live_') ? 'real' : clave ? 'prueba' : 'sin clave'],
     ['Botón de Stripe', avisos.carga ?? 'sin respuesta'],
     ['Aviso «listo»', avisos.listo ?? 'no ha llegado'],

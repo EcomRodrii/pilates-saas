@@ -3,6 +3,7 @@
 import { useMemo, useState, useRef } from 'react';
 import { loadStripe, type StripeExpressCheckoutElementConfirmEvent } from '@stripe/stripe-js';
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from '@stripe/react-stripe-js';
+import { codigoDeError, resumenMetodos, SIN_STRIPE_JS } from '@/lib/student/diagnostico-wallet';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
 
 // Apple Pay / Google Pay con UN toque desde la pantalla «Reserva», como la referencia.
@@ -46,8 +47,8 @@ export function PagoExpres({ publishableKey, stripeAccountId, importe, deshabili
   onDisponible: (cartera: 'Apple Pay' | 'Google Pay' | null) => void;
 }) {
   const stripe = useMemo(
-    () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch((e: unknown) => {
-      onAviso?.('error', `Stripe.js no ha cargado: ${e instanceof Error ? e.message : ''}`);
+    () => loadStripe(publishableKey, { stripeAccount: stripeAccountId }).catch(() => {
+      onAviso?.('error', SIN_STRIPE_JS);
       return null;
     }),
     // `onAviso` queda fuera a propósito: cambiarlo no debe volver a cargar Stripe.
@@ -138,16 +139,16 @@ function BotonExpres({ importe, deshabilitado, crearCobro, onPagando, onPagado, 
         onReady={(e) => {
           const m = e.availablePaymentMethods;
           onAviso?.('carga', 'montado');
-          onAviso?.('listo', JSON.stringify(m ?? 'ninguno'));
+          onAviso?.('listo', resumenMetodos(m));
           if (!hayAvisoNuevo.current && m && Object.values(m).some(Boolean)) ofrecer(!!m.applePay, !!m.googlePay, true);
         }}
         onAvailablePaymentMethodsChange={(e) => {
           hayAvisoNuevo.current = true;
           const m = e.paymentMethods;
-          onAviso?.('cambio', JSON.stringify(m ?? 'ninguno'));
+          onAviso?.('cambio', resumenMetodos(m));
           ofrecer(!!m?.applePay?.available, !!m?.googlePay?.available);
         }}
-        onLoadError={(e) => onAviso?.('error', `${e.error.type ?? ''} ${e.error.message ?? ''}`.trim())}
+        onLoadError={(e) => onAviso?.('error', codigoDeError(e.error.type))}
         onClick={(e) => { if (deshabilitado) return; e.resolve(); }}
         onConfirm={(e) => void confirmar(e)}
       />

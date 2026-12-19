@@ -15,6 +15,7 @@ import { esperarCompraEntregada } from '@/lib/student/estado-compra';
 import { confirmarReserva } from '@/lib/student/reservar';
 import { PagoExpres, type CobroCreado } from '@/components/student/domain/PagoExpres';
 import { DiagnosticoApplePay, type AvisosApplePay } from '@/components/student/domain/DiagnosticoApplePay';
+import { diagnosticoPermitido } from '@/lib/student/diagnostico-wallet';
 import { TarjetaEnLaReserva, type PuenteDeTarjeta } from '@/components/student/domain/TarjetaEnLaReserva';
 import { TarjetaClase, type ClaseDeLaReserva } from '@/components/student/domain/ReservaKit';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -108,7 +109,8 @@ export function HojaPagarYReservar({
   const [sesionTarjetas, setSesionTarjetas] = useState<string | null>(null);
   // La cartera del dispositivo (la dice Stripe) y la pestaña elegida: «Tarjeta» de entrada, como la referencia.
   const [cartera, setCartera] = useState<'Apple Pay' | 'Google Pay' | null>(null);
-  // Diagnóstico de Apple Pay, oculto: cinco toques en «Método de pago».
+  // Diagnóstico de Apple Pay: solo en estudios autorizados, y aun así tras cinco toques en «Método de pago».
+  const conDiagnostico = diagnosticoPermitido(studioId, process.env.NEXT_PUBLIC_DIAGNOSTICO_WALLET_ESTUDIOS);
   const [toques, setToques] = useState(0);
   const [avisos, setAvisos] = useState<AvisosApplePay>({});
   const apuntarAviso = useCallback((cual: keyof AvisosApplePay, texto: string) => setAvisos((a) => (a[cual] === texto ? a : { ...a, [cual]: texto })), []);
@@ -435,7 +437,7 @@ export function HojaPagarYReservar({
               onPagado={(pi) => void (espera ? apuntar(pi) : confirmar(pi))}
               onTotalDistinto={(c) => setAjuste({ clave: claveAjuste, total: c.total, matricula: c.matricula, descuento: c.descuento })}
               onFallo={(m) => setFallo(m || null)}
-              onDisponible={setCartera} onAviso={apuntarAviso}
+              onDisponible={setCartera} onAviso={conDiagnostico ? apuntarAviso : undefined}
             />
           </div>
         )}
@@ -544,8 +546,8 @@ export function HojaPagarYReservar({
 
                 {!op?.gratis && (
                   <section className="reserva__caja">
-                    <h3 onClick={() => setToques((n) => n + 1)}>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
-                    {toques >= 5 && <DiagnosticoApplePay cuenta={stripeAccountId} clave={publishableKey} avisos={avisos} />}
+                    <h3 onClick={conDiagnostico ? () => setToques((n) => n + 1) : undefined}>Método de pago <span aria-hidden className="reserva__obligatorio">*</span></h3>
+                    {conDiagnostico && toques >= 5 && <DiagnosticoApplePay cuenta={stripeAccountId} clave={publishableKey} avisos={avisos} />}
                     {cartera && (
                       <div className="reserva__metodos" role="group" aria-label="Método de pago">
                         {(['tarjeta', 'cartera'] as const).map((m) => (
