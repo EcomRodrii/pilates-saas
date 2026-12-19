@@ -41,7 +41,7 @@ export function AvisoControlHorario({ pendientes, enLiquidaciones = false }: {
           </p>
           <p className="text-foreground" data-testid="aviso-control-horario-faltan">
             {enLiquidaciones ? 'Elige la relación en su tarjeta, aquí abajo. ' : ''}
-            Falta decirlo de {pendientes.length === 1 ? 'un instructor' : `${pendientes.length} instructoras`}: {nombres}.
+            Falta decirlo de {pendientes.length === 1 ? 'un instructor' : `${pendientes.length} instructores`}: {nombres}.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
             {!enLiquidaciones && (

@@ -350,7 +350,7 @@ export default function MigracionPage() {
         const avisosClases: string[] = [];
         if (r.instructorasCreadas?.length) {
           const n = r.instructorasCreadas.length;
-          avisosClases.push(`Se ${n === 1 ? 'dio de alta 1 instructor' : `dieron de alta ${n} instructoras`} que no estaban en tu estudio (${r.instructorasCreadas.slice(0, 6).join(', ')}${n > 6 ? '…' : ''}), sin email ni invitación. Complétalas en Equipo.`);
+          avisosClases.push(`Se ${n === 1 ? 'dio de alta 1 instructor' : `dieron de alta ${n} instructores`} que no estaban en tu estudio (${r.instructorasCreadas.slice(0, 6).join(', ')}${n > 6 ? '…' : ''}), sin email ni invitación. Complétalos en Equipo.`);
         }
         if (r.omitidasPorSolape) {
           avisosClases.push(`${r.omitidasPorSolape} ${r.omitidasPorSolape === 1 ? 'clase no se ha creado porque se pisaba' : 'clases no se han creado porque se pisaban'} con otra en la misma sala o con el mismo instructor. Abajo ves cuáles y con qué; corrígelas en el calendario o en tu archivo.`);
@@ -888,8 +888,8 @@ export default function MigracionPage() {
             </div>
             {deshecho && instructorasConservadas > 0 && (
               <p className="mt-3 text-[13px] text-foreground">
-                {instructorasConservadas === 1 ? 'Se ha conservado 1 instructor' : `Se han conservado ${instructorasConservadas} instructoras`} que
-                {' '}creó la importación: ya {instructorasConservadas === 1 ? 'la' : 'las'} habías completado (email, cuenta o rol) y borrarlas se llevaría su acceso. Si no las quieres, bórralas desde Equipo.
+                {instructorasConservadas === 1 ? 'Se ha conservado 1 instructor' : `Se han conservado ${instructorasConservadas} instructores`} que
+                {' '}creó la importación: ya {instructorasConservadas === 1 ? 'lo' : 'los'} habías completado (email, cuenta o rol) y borrarlos se llevaría su acceso. Si no los quieres, bórralos desde Equipo.
               </p>
             )}
             {!deshecho && resultados.flatMap(r => (r.avisos ?? []).map(a => ({ r, a }))).map(({ r, a }) => (
