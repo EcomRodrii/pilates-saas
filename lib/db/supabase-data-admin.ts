@@ -1269,7 +1269,7 @@ export async function fetchPublicStudioData(
       .eq('studio_id', studioId).in('id', idsPasadas.slice(0, 500))
       .gte('fin', new Date(Date.now() - 90 * 86_400_000).toISOString())
     : { data: [] as never[] };
-  const sesionesPasadas = (pasadasData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null }));
+  const pasadas = (pasadasData ?? []).map(r => mapSesion({ ...r, notas: null, incidencia_texto: null }));
 
   const misRecibos = (recRes.data ?? []).map(mapRecibo);
   const misReciboIds = misRecibos.map(r => r.id);
@@ -1294,7 +1294,7 @@ export async function fetchPublicStudioData(
       socio: socioPropio(mapSocio(socioRow as RowSocios)),
       suscripciones: (susRes.data ?? []).map(mapSuscripcion),
       reservas: (resRes.data ?? []).map(mapReserva),
-      sesionesPasadas,
+      sesionesPasadas: pasadas,
       recibos: misRecibos,
       // La renovación que no se va a cobrar sola (sin tarjeta guardada): su app le
       // ofrece pagarla. Se calcula aquí porque el mapeo de recibos no lleva ni
