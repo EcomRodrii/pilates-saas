@@ -153,11 +153,11 @@ export function PlantillasAcuerdos() {
             <legend className={labelCls}>Dónde se pide</legend>
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="radio" name={`${id}-a`} className="size-4 accent-[var(--brand)]" checked={editando.ambito === 'todas'}
-                onChange={() => setEditando(b => b && { ...b, ambito: 'todas' })} /> Todas las clases
+                onChange={() => { setError(null); setEditando(b => b && { ...b, ambito: 'todas' }); }} /> Todas las clases
             </label>
             <label className="flex min-h-11 items-center gap-3 text-sm">
               <input type="radio" name={`${id}-a`} className="size-4 accent-[var(--brand)]" checked={editando.ambito === 'tipos'}
-                onChange={() => setEditando(b => b && { ...b, ambito: 'tipos' })} /> Solo estos tipos de clase
+                onChange={() => { setError(null); setEditando(b => b && { ...b, ambito: 'tipos' }); }} /> Solo estos tipos de clase
             </label>
             {editando.ambito === 'tipos' && (
               <div className="ml-7 space-y-1">
@@ -165,7 +165,7 @@ export function PlantillasAcuerdos() {
                 {tiposClase.map(t => (
                   <label key={t.id} className="flex min-h-11 items-center gap-3 text-sm">
                     <input type="checkbox" className="size-4 accent-[var(--brand)]" checked={editando.tipos.includes(t.id)}
-                      onChange={e => { const on = e.target.checked; setEditando(b => b && { ...b, tipos: on ? [...b.tipos, t.id] : b.tipos.filter(x => x !== t.id) }); }} />
+                      onChange={e => { const on = e.target.checked; setError(null); setEditando(b => b && { ...b, tipos: on ? [...b.tipos, t.id] : b.tipos.filter(x => x !== t.id) }); }} />
                     {t.nombre}
                   </label>
                 ))}
