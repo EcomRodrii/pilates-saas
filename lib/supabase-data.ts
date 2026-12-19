@@ -3967,6 +3967,31 @@ export async function dbEmbudoWidgetPorOrigen(desde: string): Promise<{ origen: 
     .map((r) => ({ origen: r.origen ?? null, tipo: r.tipo, n: Number(r.n) }));
 }
 
+// Crecimiento F1: clientas nuevas por `socios.origen_lead` y lo que hicieron en
+// sus primeros 30 días (migr 20261219120000). `null` = no se pudo leer (no
+// «ninguna alta»). `conCompra`/`ingresos30Dias` llegan a `null` a quien no puede
+// ver finanzas: la base no le deja leer recibos y no se inventa un cero.
+export interface ClientasNuevasOrigen {
+  origen: string | null;
+  altas: number;
+  conReserva: number;
+  conCompra: number | null;
+  ingresos30Dias: number | null;
+}
+export async function dbClientasNuevasPorOrigen(desde: string): Promise<ClientasNuevasOrigen[] | null> {
+  const { data, error } = await supabase.rpc('clientas_nuevas_por_origen', { p_desde: desde });
+  if (error) { reportDbError('[dbClientasNuevasPorOrigen]', error); return null; }
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return ((data ?? []) as { origen: string | null; altas: number; con_reserva: number; con_compra: number | null; ingresos_30_dias: number | string | null }[])
+    .map((r) => ({
+      origen: r.origen ?? null,
+      altas: Number(r.altas),
+      conReserva: Number(r.con_reserva),
+      conCompra: num(r.con_compra),
+      ingresos30Dias: num(r.ingresos_30_dias),
+    }));
+}
+
 // Fase C del constructor de widgets: dónde se ha visto cada pieza pegada y con
 // qué versión (`widget_vistos()`, SECURITY INVOKER sobre la RLS de
 // `widget_eventos`). ⚠️ `null` en el fallo, NUNCA `[]`: `[]` es «aún no lo
