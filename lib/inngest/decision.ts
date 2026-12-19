@@ -24,7 +24,8 @@ import { ejecutarAnalisis } from '@/lib/decision/motor';
 import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision/redaccion';
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
-import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
+import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, porQueNoLeLlega, puedeEscribirle,
   recibosACobrar, recibosAprobadosFuera,
@@ -613,7 +614,16 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  const base = mensajeParaSocia(r.tipo, r.datosUsados, studio.nombre ?? '');
+  // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
+  // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
+  let datos = r.datosUsados;
+  if (r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA') {
+    const deuda = (await deudasVigentesDeSocias(r.studioId, [r.socioId]))?.get(r.socioId) ?? null;
+    if (deuda === null) return { ok: false, detalle: 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.' };
+    if (deuda <= 0) return { ok: false, detalle: 'Ya no tiene pagos pendientes: no se le ha enviado nada.' };
+    datos = { ...datos, total: deuda };
+  }
+  const base = mensajeParaSocia(r.tipo, datos, studio.nombre ?? '');
   if (!base) return { ok: true, detalle: 'Sin mensaje automático para este tipo — marcada como gestionada.' };
   if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada.' };
 
@@ -644,7 +654,11 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
-  const mensaje = await personalizarMensajeSocia(base, { nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: r.datosUsados, conIA });
+  const mensaje = await personalizarMensajeSocia(base, {
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
+    literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
+  });
   // LSSI: toda comunicación comercial lleva enlace de baja, también la de WhatsApp
   // (como el motor de marketing). Después de la IA, para que no lo toque.
   const baja = base.comercial ? enlaceBajaOfertas(r.studioId, r.socioId) : null;

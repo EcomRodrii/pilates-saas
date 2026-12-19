@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useMemo, useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ElementType, type MouseEvent, type ReactNode } from 'react';
 import { RefreshCw, ChevronRight } from 'lucide-react';
 import { cn, hoyEnEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/studio-context';
-import { mensajeParaSocia, enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
-import { useDecisiones, type RecomendacionAPI, type ResultadoAccion } from '@/components/decision/use-decisiones';
+import { mensajeParaSocia, enlaceWhatsApp, esDeudaPorComprobar, enlaceWhatsAppDeDeudaAlPulsar } from '@/lib/decision/mensajes-socia';
+import { leerDeudaVigente, useDecisiones, type RecomendacionAPI, type ResultadoAccion } from '@/components/decision/use-decisiones';
 import { useAutonomiaConfig } from '@/components/decision/use-autonomia-config';
 import { elegibleParaAutonomia } from '@/lib/decision/autonomia';
 import { sigueAbierta } from '@/lib/decision/efecto-aprobar';
@@ -274,7 +274,37 @@ export default function CentroDeControlPage() {
     // Una oferta a quien no ha aceptado recibirlas: el chat se abre SIN la oferta
     // escrita. La tarjeta dice «Tentare no le envía este mensaje» y redactárselo
     // para mandarlo en un toque sería lo mismo por otra puerta (LSSI art. 21).
-    return enlaceWhatsApp(socia?.telefono, r.sinPermisoOfertas ? '' : mensaje.cuerpo);
+    // Una deuda NO se redacta con lo que vino al cargar el panel: puede haber
+    // pagado después. Su enlace va sin texto (así también con clic central o
+    // «abrir en pestaña nueva») y el clic normal lo redacta tras comprobarla
+    // (`whatsappAlPulsar`).
+    const texto = esDeudaPorComprobar(r.tipo, r.datosUsados) ? '' : mensaje.cuerpo;
+    return enlaceWhatsApp(socia?.telefono, r.sinPermisoOfertas ? '' : texto);
+  }
+
+  // Al pulsar «WhatsApp» en un recordatorio de deuda: se pregunta al servidor lo
+  // que debe EN ESE MOMENTO y solo entonces se redacta (sin texto si ya pagó o
+  // no se ha podido comprobar). La pestaña se abre ya, dentro del clic —si no,
+  // el navegador la bloquea—, y se lleva al chat cuando se sabe qué decir.
+  // Si aun así el navegador la bloquea, el clic sigue su curso normal: abre el
+  // enlace del propio botón, que en una deuda va sin texto (`whatsappHref`).
+  // Probado en e2e/centro-control-botones.spec.ts.
+  function whatsappAlPulsar(r: RecomendacionAPI): ((e: MouseEvent<HTMLAnchorElement>) => void) | undefined {
+    if (!r.socioId || !esDeudaPorComprobar(r.tipo, r.datosUsados)) return undefined;
+    const telefono = socios.find(s => s.id === r.socioId)?.telefono;
+    return (e) => {
+      const ventana = window.open('', '_blank');
+      if (!ventana) return;
+      e.preventDefault();
+      ventana.opener = null;
+      void enlaceWhatsAppDeDeudaAlPulsar({
+        tipo: r.tipo, datos: r.datosUsados, telefono, estudio: studio?.nombre ?? '',
+        leerDeudaVigente: () => leerDeudaVigente(r.id),
+      }).then(enlace => {
+        if (enlace) ventana.location.href = enlace;
+        else ventana.close();
+      });
+    };
   }
 
   // Las cuatro acciones de una recomendación. Ninguna quita la tarjeta antes de
@@ -383,6 +413,7 @@ export default function CentroDeControlPage() {
         procesando={!!data.veredicto.recomendacion && procesando.has(data.veredicto.recomendacion.id)}
         tardando={!!data.veredicto.recomendacion && cobrosTardando.has(data.veredicto.recomendacion.id)}
         whatsappHref={data.veredicto.recomendacion ? whatsappHref(data.veredicto.recomendacion) : null}
+        onWhatsapp={data.veredicto.recomendacion ? whatsappAlPulsar(data.veredicto.recomendacion) : undefined}
         nAutonomasHoy={data.nAutonomasHoy ?? 0}
         nAutonomasFallidasHoy={data.nAutonomasFallidasHoy ?? 0}
         totalPendiente={totalPendiente}
@@ -440,6 +471,7 @@ export default function CentroDeControlPage() {
                     procesando={procesando.has(r.id)}
                     tardando={cobrosTardando.has(r.id)}
                     whatsappHref={whatsappHref(r)}
+                    onWhatsapp={whatsappAlPulsar(r)}
                   />
                 </AnclaSituacion>
               ))}
@@ -454,6 +486,7 @@ export default function CentroDeControlPage() {
                     procesando={procesando.has(r.id)}
                     tardando={cobrosTardando.has(r.id)}
                     whatsappHref={whatsappHref(r)}
+                    onWhatsapp={whatsappAlPulsar(r)}
                   />
                 </AnclaSituacion>
               ))}

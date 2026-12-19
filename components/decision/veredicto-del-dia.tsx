@@ -2,7 +2,7 @@
 
 import { ANCLA_LISTO } from '@/lib/opening/listo';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Card as CardBase, CardContent } from '@/components/ui/card';
 import { usePanelNuevo } from '@/lib/estudio/panel-nuevo-cliente';
 import { cn } from '@/lib/utils';
@@ -73,7 +73,7 @@ function EjemploDelUmbral() {
   );
 }
 
-export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, bandejaHoy, analisis = 'quieto' }: {
+export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, onWhatsapp, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, bandejaHoy, analisis = 'quieto' }: {
   veredicto: VeredictoAPI;
   /** «Analizar ahora», visto desde la pantalla (use-decisiones.ts): Tenti piensa mientras dura. */
   analisis?: EstadoAnalisis;
@@ -85,6 +85,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
   /** Su cobro aprobado agotó el tope de preguntar cómo ha ido (use-decisiones.ts). */
   tardando?: boolean;
   whatsappHref?: string | null;
+  onWhatsapp?: (e: MouseEvent<HTMLAnchorElement>) => void;
   /** Reorganización Centro de Control §2 (PR2): "Para hoy" (BandejaHoy) ya no
    * es su propia Card suelta detrás del desplegable — se pinta aquí, dentro
    * del mismo Card que el mensaje del día, para que lo operativo del estudio
@@ -289,6 +290,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
           procesando={procesando}
           tardando={tardando}
           whatsappHref={whatsappHref}
+          onWhatsapp={onWhatsapp}
           onAprobar={onAprobar}
           onYaContactada={onYaContactada}
           onYaLoSe={onYaLoSe}
