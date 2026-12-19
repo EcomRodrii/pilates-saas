@@ -40,6 +40,10 @@ export interface RecomendacionAPI {
   /** Qué hace el botón principal (lib/decision/efecto-aprobar.ts), según el
    * servidor. Opcional: una respuesta sin él se resuelve con `efectoDe`. */
   efecto?: EfectoAprobar;
+  /** Solo en un recordatorio de deuda: lo que debe AHORA según el servidor (0 = ya pagó,
+   * null = no se ha podido comprobar). El WhatsApp manual se redacta con esto, nunca con
+   * el importe guardado (`datosConDeudaComprobada`). */
+  deudaVigente?: number | null;
   /** Su mensaje es una oferta y la socia no ha aceptado recibirlas: por eso el
    * botón es «Hecho» y no «Enviarle el mensaje» (`CanalesSocia.sinPermisoOfertas`). */
   sinPermisoOfertas?: boolean;

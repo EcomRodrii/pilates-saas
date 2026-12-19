@@ -14,6 +14,8 @@ import { seleccionarPrioridadesHome } from '@/lib/decision/prioridad';
 import { fraseConfianza } from '@/lib/decision/copy';
 import { efectoAlAprobar } from '@/lib/decision/efecto-aprobar';
 import { canalesDeSocias } from '@/lib/decision/canales-socia';
+import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
+import { motivoDeCobro } from '@/lib/decision/mensajes-socia';
 import { MARKETING_MODULE_ENABLED } from '@/lib/feature-flags';
 import type { EspecialistaId, Impacto, Recomendacion } from '@/lib/decision/tipos';
 import type { ActividadReciente } from '@/lib/types';
@@ -100,10 +102,22 @@ export async function GET(req: NextRequest) {
   const canales = await canalesDeSocias(sesion.studioId, [
     ...(recomendacionGanadora ? [recomendacionGanadora] : []), ...pendientes,
   ]);
+  // Un recordatorio de deuda lleva lo que debe AHORA (`deudaVigente`): el
+  // WhatsApp que abre la propietaria se redacta con eso y no con el importe del
+  // día en que se generó; 0 = ya pagó, null = no se ha podido leer, y en los dos
+  // casos el chat se abre sin texto (`datosConDeudaComprobada`). Acotado al
+  // estudio de la sesión, como el envío al aprobar (lib/decision/deuda-vigente.ts).
+  const conDeuda = [...(recomendacionGanadora ? [recomendacionGanadora] : []), ...pendientes]
+    .filter(r => r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(r.datosUsados) === 'DEUDA' && r.socioId);
+  const deudas = conDeuda.length > 0
+    ? await deudasVigentesDeSocias(sesion.studioId, conDeuda.map(r => r.socioId as string), now)
+    : null;
+  const idsConDeuda = new Set(conDeuda.map(r => r.id));
+  const deudaDe = (r: Recomendacion) => idsConDeuda.has(r.id) ? { deudaVigente: deudas?.get(r.socioId as string) ?? null } : {};
   // Y si el «Hecho» es porque su mensaje es una oferta y ella no ha aceptado
   // recibirlas, la tarjeta lo dice: si no, parecería que falta su email.
   const conEfecto = (r: Recomendacion) => ({
-    ...r, efecto: efectoAlAprobar(r, canales(r)), sinPermisoOfertas: canales(r)?.sinPermisoOfertas === true,
+    ...r, efecto: efectoAlAprobar(r, canales(r)), sinPermisoOfertas: canales(r)?.sinPermisoOfertas === true, ...deudaDe(r),
   });
   // Callar porque la apertura ya habló no es «una semana tranquila».
   const semanaTranquila = mensajesRecientes.length >= 5

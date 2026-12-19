@@ -5,7 +5,7 @@ import { RefreshCw, ChevronRight } from 'lucide-react';
 import { cn, hoyEnEstudio, TZ_ESTUDIO } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useStudio } from '@/lib/studio-context';
-import { mensajeParaSocia, enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
+import { mensajeParaSocia, enlaceWhatsApp, datosConDeudaComprobada } from '@/lib/decision/mensajes-socia';
 import { useDecisiones, type RecomendacionAPI, type ResultadoAccion } from '@/components/decision/use-decisiones';
 import { useAutonomiaConfig } from '@/components/decision/use-autonomia-config';
 import { elegibleParaAutonomia } from '@/lib/decision/autonomia';
@@ -274,7 +274,11 @@ export default function CentroDeControlPage() {
     // Una oferta a quien no ha aceptado recibirlas: el chat se abre SIN la oferta
     // escrita. La tarjeta dice «Tentare no le envía este mensaje» y redactárselo
     // para mandarlo en un toque sería lo mismo por otra puerta (LSSI art. 21).
-    return enlaceWhatsApp(socia?.telefono, r.sinPermisoOfertas ? '' : mensaje.cuerpo);
+    // Una deuda, con lo que debe AHORA según el servidor; si ya pagó o no se ha
+    // podido comprobar, el chat se abre sin texto: ni deuda ni importe antiguo.
+    const datos = datosConDeudaComprobada(r.tipo, r.datosUsados, r.deudaVigente);
+    const texto = datos ? mensajeParaSocia(r.tipo, datos, studio?.nombre ?? '')?.cuerpo ?? '' : '';
+    return enlaceWhatsApp(socia?.telefono, r.sinPermisoOfertas ? '' : texto);
   }
 
   // Las cuatro acciones de una recomendación. Ninguna quita la tarjeta antes de

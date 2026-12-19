@@ -9,7 +9,7 @@ import { fetchAllRows } from '@/lib/supabase-data';
 import { enTandas } from '@/lib/en-tandas';
 import { tieneFeature, COLUMNAS_PLAN, planDeFila } from '@/lib/billing/entitlements';
 import { cobrarReciboOffSession } from '@/lib/billing/stripe-cobros';
-import { cobroManualDeRecibo, PREFIJO_RECIBO_PENALIZACION } from '@/lib/billing/penalizacion-aprobar-reglas';
+import { cobroManualDeRecibo } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
@@ -24,7 +24,8 @@ import { ejecutarAnalisis } from '@/lib/decision/motor';
 import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision/redaccion';
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
-import { mensajeParaSocia, motivoDeCobro, deudaAlEnviar } from '@/lib/decision/mensajes-socia';
+import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
   canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, porQueNoLeLlega, puedeEscribirle,
   recibosACobrar, recibosAprobadosFuera,
@@ -586,22 +587,6 @@ async function botonReservar(studioId: string, slug: string | null | undefined):
   return { url, texto: 'Reservar clase' };
 }
 
-/**
- * Lo que debe hoy una clienta en SU estudio (recibos PENDIENTE vencidos, sin
- * penalizaciones por aprobar), o null si no se ha podido leer: sin saberlo no
- * se le reclama nada.
- */
-async function deudaVigenteDeSocia(studioId: string, socioId: string): Promise<number | null> {
-  const { data, error } = await requireSupabaseAdmin().from('recibos')
-    .select('id, estado, importe, fecha_vencimiento')
-    .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'PENDIENTE');
-  if (error) { Sentry.captureException(error, { tags: { fn: 'deudaVigenteDeSocia' } }); return null; }
-  return deudaAlEnviar(
-    (data ?? []).map(x => ({ id: x.id, estado: x.estado, importe: Number(x.importe), fechaVencimiento: x.fecha_vencimiento })),
-    new Date(), PREFIJO_RECIBO_PENALIZACION,
-  );
-}
-
 /** El enlace de baja de las ofertas del estudio: el mismo de Automatizaciones y Campañas. */
 function enlaceBajaOfertas(studioId: string, socioId: string): string {
   return `${appUrl()}/api/marketing/baja?token=${firmarBajaMarketing(studioId, socioId)}`;
@@ -633,7 +618,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
   // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
   let datos = r.datosUsados;
   if (r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA') {
-    const deuda = await deudaVigenteDeSocia(r.studioId, r.socioId);
+    const deuda = (await deudasVigentesDeSocias(r.studioId, [r.socioId]))?.get(r.socioId) ?? null;
     if (deuda === null) return { ok: false, detalle: 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.' };
     if (deuda <= 0) return { ok: false, detalle: 'Ya no tiene pagos pendientes: no se le ha enviado nada.' };
     datos = { ...datos, total: deuda };

@@ -591,5 +591,6 @@ test('la pantalla pregunta cómo terminó un cobro con una ruta acotada a su est
 test('una oferta a quien no ha aceptado recibirlas: el WhatsApp manual se abre sin la oferta escrita', async () => {
   const { readFileSync } = await import('node:fs');
   const pagina = readFileSync(new URL('../../app/(dashboard)/centro-de-control/page.tsx', import.meta.url), 'utf8');
-  assert.match(pagina, /enlaceWhatsApp\(socia\?\.telefono, r\.sinPermisoOfertas \? '' : mensaje\.cuerpo\)/);
+  // `texto`: el mensaje para ella, con la deuda comprobada si es un recordatorio de deuda.
+  assert.match(pagina, /enlaceWhatsApp\(socia\?\.telefono, r\.sinPermisoOfertas \? '' : texto\)/);
 });

@@ -6,7 +6,8 @@ import type { Socio, Suscripcion, PlanTarifa, Recibo } from '@/lib/types';
 import type { SnapshotEstudio, Candidata } from './tipos.ts';
 import { finanzas } from './especialistas/finanzas.ts';
 import { ingresos } from './especialistas/ingresos.ts';
-import { mensajeParaSocia, motivoDeCobro, deudaAlEnviar } from './mensajes-socia.ts';
+import { mensajeParaSocia, motivoDeCobro, deudaAlEnviar, datosConDeudaComprobada, enlaceWhatsApp } from './mensajes-socia.ts';
+import { deudasPorSocia } from './deuda-vigente.ts';
 import { efectoAlAprobar } from './efecto-aprobar.ts';
 import { resolverNivelAutonomiaPorTipo } from './confianza.ts';
 
@@ -137,7 +138,69 @@ test('deudaAlEnviar: no cuenta lo que aún no ha vencido, lo anulado ni la penal
 test('el ejecutor comprueba la deuda antes de redactar y la reescritura conserva el importe', () => {
   const src = readFileSync(join(import.meta.dirname, '../inngest/decision.ts'), 'utf8');
   const fn = src.slice(src.indexOf('async function ejecutarContactoSocia('), src.indexOf('async function ejecutarContactoSocia(') + 6000);
-  assert.ok(fn.indexOf('deudaVigenteDeSocia(') > 0 && fn.indexOf('deudaVigenteDeSocia(') < fn.indexOf('mensajeParaSocia('));
+  assert.ok(fn.indexOf('deudasVigentesDeSocias(r.studioId, [r.socioId])') > 0 && fn.indexOf('deudasVigentesDeSocias(') < fn.indexOf('mensajeParaSocia('));
   assert.match(fn, /Ya no tiene pagos pendientes: no se le ha enviado nada/);
   assert.match(fn, /literalesObligatorios: r\.tipo === 'COBRAR_PENDIENTE'/);
+});
+
+// ── El WhatsApp que abre la propietaria desde el Centro de Control ──────────
+//
+// Mismo cálculo que `whatsappHref` de app/(dashboard)/centro-de-control/page.tsx:
+// la deuda que manda el servidor (`deudaVigente`) decide el texto.
+
+const TELEFONO_FICTICIO = '600 000 000';
+const textoDelWhatsApp = (c: Candidata, deudaVigente: number | null | undefined): string => {
+  const datos = datosConDeudaComprobada(c.tipo, c.datosUsados, deudaVigente);
+  const cuerpo = datos ? mensajeParaSocia(c.tipo, datos, 'Estudio Ficticio')?.cuerpo ?? '' : '';
+  const href = enlaceWhatsApp(TELEFONO_FICTICIO, cuerpo);
+  assert.ok(href);
+  return new URL(href).searchParams.get('text') ?? '';
+};
+
+test('WhatsApp manual, deuda vigente: el importe comprobado (el mismo que el guardado)', () => {
+  const c = deuda();
+  assert.equal(c.datosUsados.total, 95);
+  assert.match(textoDelWhatsApp(c, 95), /pago pendiente de 95€/);
+});
+
+test('WhatsApp manual, pagada en parte: lo que queda, nunca el importe guardado', () => {
+  const texto = textoDelWhatsApp(deuda(), 49.5);
+  assert.match(texto, /pago pendiente de 49\.5€/);
+  assert.doesNotMatch(texto, /95€/);
+});
+
+test('WhatsApp manual, ya pagada: el chat se abre sin texto', () => {
+  assert.equal(textoDelWhatsApp(deuda(), 0), '');
+});
+
+test('WhatsApp manual, sin poder comprobarla: sin texto, ni deuda ni importe antiguo', () => {
+  assert.equal(textoDelWhatsApp(deuda(), null), '');
+  // Una respuesta sin el campo (cliente viejo, error) cuenta como no comprobada.
+  assert.equal(textoDelWhatsApp(deuda(), undefined), '');
+});
+
+test('WhatsApp manual: la tarjeta que caduca no depende de ninguna deuda', () => {
+  assert.match(textoDelWhatsApp(tarjeta(7, 2026), undefined), /actualizarla/);
+});
+
+test('deudasPorSocia: cada clienta pedida con su cifra; sin recibos, 0; las demás no cuentan', () => {
+  const filas = [
+    { id: 'r1', socio_id: 'ana', estado: 'PENDIENTE', importe: '49.50', fecha_vencimiento: en(-20) },
+    { id: 'r2', socio_id: 'ana', estado: 'PENDIENTE', importe: 30, fecha_vencimiento: en(4) },
+    { id: 'r3', socio_id: 'otra', estado: 'PENDIENTE', importe: 99, fecha_vencimiento: en(-20) },
+  ];
+  assert.deepEqual([...deudasPorSocia(['ana', 'bea'], filas, NOW)], [['ana', 49.5], ['bea', 0]]);
+});
+
+test('el servidor manda la deuda de ahora, acotada al estudio de la sesión, y la página redacta con ella', () => {
+  const ruta = readFileSync(join(import.meta.dirname, '../../app/api/decisiones/route.ts'), 'utf8');
+  assert.match(ruta, /deudasVigentesDeSocias\(sesion\.studioId,/);
+  assert.match(ruta, /deudaVigente: deudas\?\.get\(r\.socioId as string\) \?\? null/);
+  const lectura = readFileSync(join(import.meta.dirname, 'deuda-vigente.ts'), 'utf8');
+  assert.match(lectura, /\.from\('recibos'\)[\s\S]*?\.eq\('studio_id', studioId\)/);
+  const pagina = readFileSync(join(import.meta.dirname, '../../app/(dashboard)/centro-de-control/page.tsx'), 'utf8');
+  const fn = pagina.slice(pagina.indexOf('function whatsappHref('), pagina.indexOf('function whatsappHref(') + 1600);
+  assert.match(fn, /datosConDeudaComprobada\(r\.tipo, r\.datosUsados, r\.deudaVigente\)/);
+  // El texto del enlace sale de esos datos, no del mensaje con los datos guardados.
+  assert.doesNotMatch(fn, /enlaceWhatsApp\([^)]*mensaje\.cuerpo/);
 });

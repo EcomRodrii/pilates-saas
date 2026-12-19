@@ -65,6 +65,21 @@ export function deudaAlEnviar(recibos: ReciboParaCobro[], ahora: Date, prefijoPe
 }
 
 /**
+ * Los datos con los que redactar el mensaje que la PROPIETARIA abre a mano (el
+ * WhatsApp del Centro de Control), con la deuda comprobada por el servidor
+ * (`deudaVigente`, de GET /api/decisiones):
+ * - una deuda vigente → el importe de ahora, no el de cuando se generó;
+ * - ya pagada (0) o sin poder comprobarla (null/ausente) → `null`: no se le
+ *   prepara ningún texto que hable de una deuda ni de un importe antiguo;
+ * - cualquier otro caso → los datos tal cual.
+ */
+export function datosConDeudaComprobada(tipo: string, datos: Datos, deudaVigente: number | null | undefined): Datos | null {
+  if (tipo !== 'COBRAR_PENDIENTE' || motivoDeCobro(datos) !== 'DEUDA') return datos;
+  if (typeof deudaVigente !== 'number' || !(deudaVigente > 0)) return null;
+  return { ...datos, total: deudaVigente };
+}
+
+/**
  * Devuelve el mensaje para la socia según el tipo de recomendación, o null si el
  * tipo no es de contacto directo a una socia (p.ej. avisos de horario).
  */
