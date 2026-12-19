@@ -32,7 +32,8 @@ export async function getEstadoFirma(studioId: string, sesionId: string | null):
   }
 }
 
-export type ResultadoFirmar = { ok: true } | { ok: false; error: string; textoCambiado?: boolean };
+/** `estado` = lo que queda por firmar tras esta firma (lo devuelve el servidor en la misma respuesta). */
+export type ResultadoFirmar = { ok: true; estado: EstadoFirmaRemoto | null } | { ok: false; error: string; textoCambiado?: boolean };
 
 export async function enviarFirma(studioId: string, sesionId: string | null, hash: string, trazo: Trazo, plantillaId: string | null = null): Promise<ResultadoFirmar> {
   try {
@@ -41,10 +42,10 @@ export async function enviarFirma(studioId: string, sesionId: string | null, has
       headers: { 'Content-Type': 'application/json', ...(await portalAuthHeader()) },
       body: JSON.stringify({ studioId, sesionId, hash, trazo, plantillaId }),
     });
-    const d = (await res.json().catch(() => null)) as { error?: string } | null;
+    const d = (await res.json().catch(() => null)) as (Partial<EstadoFirmaRemoto> & { error?: string }) | null;
     // ⚠️ Se mira `res.ok`: anunciar «firmado» con el servidor diciendo que no sería una prueba falsa.
     if (!res.ok) return { ok: false, error: d?.error ?? 'No hemos podido registrar tu firma. Inténtalo de nuevo.', textoCambiado: res.status === 409 };
-    return { ok: true };
+    return { ok: true, estado: d && typeof d.necesita === 'boolean' ? (d as EstadoFirmaRemoto) : null };
   } catch {
     return { ok: false, error: 'No hemos podido firmar. Comprueba tu conexión.' };
   }
