@@ -102,7 +102,7 @@ export function HojaPagarYReservar({
   const [pagandoTarjeta, setPagandoTarjeta] = useState(false);
   const [tarjetaLista, setTarjetaLista] = useState(false);
   // La tarjeta se escribe (o se elige) en su propia hoja, como la referencia; hasta que esté entera no se puede pagar.
-  const [tarjetaPuesta, setTarjetaPuesta] = useState<{ ultimos: string | null } | null>(null);
+  const [tarjetaPuesta, setTarjetaPuesta] = useState<{ ultimos: string | null; cartera?: string } | null>(null);
   const [verTarjeta, setVerTarjeta] = useState(false);
   const tarjeta = useRef<PuenteDeTarjeta>(null);
   const pulsado = useRef(false);
@@ -562,7 +562,7 @@ export function HojaPagarYReservar({
                         <p className="reserva__rotulo">Selecciona una tarjeta</p>
                         <button type="button" className="reserva__fila-hoja" data-testid="elegir-tarjeta" disabled={ocupada} onClick={() => setVerTarjeta(true)}>
                           <CreditCard aria-hidden size={18} />
-                          <span>{tarjetaPuesta ? (tarjetaPuesta.ultimos ? `Tarjeta •••• ${tarjetaPuesta.ultimos}` : 'Tarjeta añadida') : 'Añadir nueva tarjeta'}</span>
+                          <span>{tarjetaPuesta ? (tarjetaPuesta.cartera ?? (tarjetaPuesta.ultimos ? `Tarjeta •••• ${tarjetaPuesta.ultimos}` : 'Tarjeta añadida')) : 'Añadir nueva tarjeta'}</span>
                           <ChevronRight aria-hidden size={18} />
                         </button>
                       </div>
@@ -625,7 +625,7 @@ export function HojaPagarYReservar({
               publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
               capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
               guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
-              puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta}
+              puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera}
             />
           </div>
         </div>

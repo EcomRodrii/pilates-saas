@@ -52,7 +52,8 @@ window.Stripe = function (pk, opcionesStripe) {
   (window.__TENTARE_STRIPE_INIT = window.__TENTARE_STRIPE_INIT || []).push({
     pk: pk, stripeAccount: (opcionesStripe && opcionesStripe.stripeAccount) || null,
   });
-  var mkElement = function (tipo) {
+  var mkElement = function (tipo, opcionesDelElemento) {
+    if (tipo === 'payment') window.__TENTARE_PAYMENT_OPTS = opcionesDelElemento;
     var handlers = {};
     if (tipo === 'expressCheckout') {
       window.__TENTARE_EXPRESS_PAGAR = function () {
@@ -80,7 +81,7 @@ window.Stripe = function (pk, opcionesStripe) {
           // __TENTARE_EXPRESS_TARDE: el aviso ready no ofrece nada y Apple Pay llega después, por el aviso de cambio.
           if (tipo === 'expressCheckout' && window.__TENTARE_EXPRESS_TARDE) (handlers['availablepaymentmethodschange'] || []).forEach(function (f) { f({ elementType: 'expressCheckout', paymentMethods: { applePay: { available: true } } }); });
           // La pantalla «Reserva» no deja pagar hasta que la tarjeta está entera: aquí, nada más montarse.
-          if (tipo === 'payment') (handlers['change'] || []).forEach(function (f) { f({ elementType: 'payment', complete: window.__TENTARE_TARJETA !== 'incompleta', value: { type: 'card' } }); });
+          if (tipo === 'payment') (handlers['change'] || []).forEach(function (f) { f({ elementType: 'payment', complete: window.__TENTARE_TARJETA !== 'incompleta', value: { type: window.__TENTARE_PAGA_CON || 'card' } }); });
         }, 50);
       },
       on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return el; },

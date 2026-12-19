@@ -191,6 +191,17 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(apuntes[0]).toMatchObject({ sesionId: SESION_ID });
   });
 
+  // Si el botón aparte no llega a salir (pasó en un iPhone real), Apple Pay sigue estando en el formulario de Stripe.
+  test('Apple Pay se ofrece también dentro del formulario y se paga con el botón de siempre', async ({ page }) => {
+    await page.addInitScript(() => { (window as unknown as { __TENTARE_PAGA_CON: string }).__TENTARE_PAGA_CON = 'apple_pay'; });
+    await montar(page);
+    await abrirPago(page);
+    await expect(page.getByTestId('elegir-tarjeta')).toContainText('Apple Pay', { timeout: 30_000 });
+    expect(await page.evaluate(() => (window as unknown as { __TENTARE_PAYMENT_OPTS: { wallets: Record<string, string> } }).__TENTARE_PAYMENT_OPTS.wallets))
+      .toEqual({ applePay: 'auto', googlePay: 'auto', link: 'never' });
+    await expect(boton(page)).toBeEnabled();
+  });
+
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
     const c = await montar(page, {
