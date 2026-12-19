@@ -110,8 +110,8 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(c.opciones[0]).toMatchObject({ studioId: STUDIO_ID, sesionId: SESION_ID });
     // Las formas de venir con su precio; por defecto, la primera.
     await expect(page.getByRole('radio')).toHaveCount(2);
-    // UNA pantalla: la tarjeta está a la vista y no se ha creado ningún cobro.
-    await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
+    // UNA pantalla: el formulario de pago está a la vista y no se ha creado ningún cobro.
+    await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible({ timeout: 30_000 });
     await expect(precio(page)).toHaveText('15 €');
     expect(c.checkout).toHaveLength(0);
     await boton(page).click({ timeout: 30_000 });
@@ -192,16 +192,16 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
   });
 
   // Si el botón aparte no llega a salir (pasó en un iPhone real), Apple Pay sigue estando en el formulario de Stripe.
-  // Si el botón aparte no llega a salir (pasó en un iPhone real), Apple Pay sigue estando en el formulario de Stripe.
   // Con tarjeta (dispositivo sin Apple Pay) y con Apple Pay: dos pulsaciones seguidas son UN cobro y UNA confirmación.
-  for (const [metodo, rotulo] of [['card', 'Tarjeta añadida'], ['apple_pay', 'Apple Pay']] as const) {
+  for (const metodo of ['card', 'apple_pay'] as const) {
     test(`pago dentro del formulario (${metodo}): pulsar dos veces no cobra ni confirma dos veces`, async ({ page }) => {
       await page.addInitScript((m) => { (window as unknown as { __TENTARE_PAGA_CON: string }).__TENTARE_PAGA_CON = m; }, metodo);
       const c = await montar(page, { estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }) });
       await abrirPago(page);
-      await expect(page.getByTestId('elegir-tarjeta')).toContainText(rotulo, { timeout: 30_000 });
-      expect(await page.evaluate(() => (window as unknown as { __TENTARE_PAYMENT_OPTS: { wallets: Record<string, string> } }).__TENTARE_PAYMENT_OPTS.wallets))
-        .toEqual({ applePay: 'auto', googlePay: 'auto', link: 'never' });
+      await expect(boton(page)).toBeEnabled({ timeout: 30_000 });
+      // En la misma pantalla y con las dos cerradas: se elige sin abrir nada.
+      expect(await page.evaluate(() => (window as unknown as { __TENTARE_PAYMENT_OPTS: unknown }).__TENTARE_PAYMENT_OPTS))
+        .toMatchObject({ layout: { type: 'accordion', defaultCollapsed: true }, wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' } });
       await expect(boton(page)).toBeEnabled();
       // Los dos clics en el mismo turno, antes de que React llegue a desactivar el botón.
       await boton(page).evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
@@ -212,6 +212,25 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       expect(c.reservas).toBe(0);
     });
   }
+
+  test('Apple Pay del formulario cerrado sin pagar: lo dice, no crea ni confirma nada y se puede pagar con Tarjeta', async ({ page }) => {
+    await page.addInitScript(() => { Object.assign(window, { __TENTARE_PAGA_CON: 'apple_pay', __TENTARE_CARTERA_CANCELADA: true }); });
+    const c = await montar(page, { estado: () => ({ body: { estado: 'confirmada', clase: { nombre: 'Reformer', inicio: '2026-08-12T08:00:00Z' } } }) });
+    await abrirPago(page);
+    await boton(page).click({ timeout: 30_000 });
+    await expect(page.getByTestId('fallo-pago')).toHaveText('No se ha completado el pago con Apple Pay. No te hemos cobrado nada.', { timeout: 15_000 });
+    expect(c.checkout).toHaveLength(0);
+    expect(await confirmLlamadas(page)).toBe(0);
+    // Sigue en la misma pantalla: elige Tarjeta y paga, con un solo cobro.
+    await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible();
+    await page.evaluate(() => (window as unknown as { __TENTARE_ELEGIR: (t: string) => void }).__TENTARE_ELEGIR('card'));
+    await expect(boton(page)).toBeEnabled();
+    await boton(page).click();
+    await adelantar(page, 2);
+    await expect(page.getByTestId('reserva-pagada-confirmada')).toBeVisible({ timeout: 20_000 });
+    expect(c.checkout).toHaveLength(1);
+    expect(await confirmLlamadas(page)).toBe(1);
+  });
 
   test('Apple Pay: un toque desde la Reserva crea el cobro en el servidor y lo confirma con ESE importe', async ({ page }) => {
     await page.addInitScript(() => { (window as unknown as { __TENTARE_EXPRESS: boolean }).__TENTARE_EXPRESS = true; });
@@ -252,7 +271,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       await montar(page);
       await abrirPago(page);
       await page.waitForFunction(() => (window as unknown as { __TENTARE_EXPRESS_AVISADO?: boolean }).__TENTARE_EXPRESS_AVISADO);
-      await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
+      await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('button', { name: 'Apple Pay', exact: true })).toHaveCount(0);
       await expect(boton(page)).toBeVisible();
     });
@@ -265,7 +284,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       await montar(page, { estudio });
       // El id lo resuelve el SERVIDOR por el slug (`lib/studio-seo.ts`, solo en E2E).
       await abrirPago(page, autorizado ? base.replace(SLUG, 'tentare-soporte') : base);
-      await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida', { timeout: 30_000 });
+      await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible({ timeout: 30_000 });
       const titulo = page.getByRole('heading', { name: 'Método de pago' });
       for (let i = 0; i < 8; i++) await titulo.click();
       const cuadro = page.getByTestId('diagnostico-applepay');
@@ -435,7 +454,7 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     expect(await confirmLlamadas(page)).toBe(1);
     expect(c.estado).toHaveLength(0);
     // Sigue en la misma pantalla, con la tarjeta puesta, y puede reintentar.
-    await expect(page.getByTestId('elegir-tarjeta')).toContainText('Tarjeta añadida');
+    await expect(page.getByTestId('tarjeta-en-reserva')).toBeVisible();
     await expect(boton(page)).toBeEnabled();
   });
 
