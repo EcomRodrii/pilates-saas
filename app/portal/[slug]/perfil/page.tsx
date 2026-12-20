@@ -25,6 +25,7 @@ import { useAhoraMs } from '@/lib/student/use-ahora';
 import { mayuscula } from '@/lib/genero';
 
 import { useAuthStudent } from '@/lib/student/auth';
+import { TarjetaSocia } from '@/components/student/domain/TarjetaSocia';
 import { ProfileSection } from '@/components/student/domain/ProfileSection';
 import { ConfirmationDialog } from '@/components/student/ui/ConfirmationDialog';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
@@ -147,13 +148,13 @@ export default function PerfilPage() {
                 {amigas?.activo && amigas.miNombreUsuario && <span className="t-meta">@{amigas.miNombreUsuario}</span>}
               </span>
             </span>
-            {tarjeta && tarjeta.cifras.length > 0 && (
-              <span className="ficha-cuenta__cifras">
-                {tarjeta.cifras.map((c) => <span key={c.texto} className="t-meta"><strong className="t-num">{c.valor}</strong> {c.texto}</span>)}
-              </span>
-            )}
             <span className="t-meta ficha-cuenta__ver">Ver mi perfil</span>
           </Link>
+
+          {/* Lo suyo en el estudio (P14): hasta tres cifras, nunca un cero; sin ninguna, una frase que dice la verdad. */}
+          {(estado === 'loading' || tarjeta) && (
+            <TarjetaSocia cargando={estado === 'loading' && !data} cifras={tarjeta?.cifras ?? []} sinCifras={tarjeta?.sinCifras ?? null} />
+          )}
 
           {amigas?.activo !== false && (
             <ProfileSection items={[{
