@@ -174,3 +174,85 @@ test('contadores: manda el recuento de logs de BD y el de los lotes es el suelo'
   assert.deepEqual(combinarContadores({}, {}), {});
   assert.deepEqual(combinarContadores({ r1: 0 }, {}), {});
 });
+
+// ── Simulación del bucle de lotes (replica la forma de `procesarEstudioAutomatizaciones`) ──
+// `enviados` hace de `automation_logs` ENVIADO (dedup entre ejecuciones); `fallidos` no deduplica.
+type Cand = { clave: string };
+function simular(opts: {
+  total: number; enviados: Set<string>; envios: string[]; fallan?: Set<string>;
+  caeLote?: { n: number; trasProcesar: number }; // el paso del lote n muere tras procesar k candidatos (1.er intento)
+}) {
+  const { enviados, envios } = opts;
+  const todos: Cand[] = Array.from({ length: opts.total }, (_, i) => ({ clave: `c${i}` }));
+  const tratadas: string[] = [];
+  let pasosEjecutados = 0, candidatosEscaneados = 0, quedaTope = false;
+  let cayo = false;
+  for (let n = 0; n < MAX_LOTES; n++) {
+    const paso = (): { claves: string[]; quedan: boolean } => {
+      pasosEjecutados++;
+      const candidatos = todos.filter(c => !enviados.has(c.clave)); // dedup por logs ENVIADO
+      candidatosEscaneados += candidatos.length;
+      const { lote, quedan } = seleccionarLote(candidatos, tratadas, TAM_LOTE);
+      let hechos = 0;
+      for (const c of lote) {
+        if (opts.caeLote && !cayo && n === opts.caeLote.n && hechos === opts.caeLote.trasProcesar) {
+          cayo = true; throw new Error('caída del proceso');
+        }
+        if (opts.fallan?.has(c.clave)) { /* FALLIDO: sin log ENVIADO */ } else { envios.push(c.clave); enviados.add(c.clave); }
+        hechos++;
+      }
+      return { claves: lote.map(c => c.clave), quedan };
+    };
+    let r;
+    try { r = paso(); } catch { r = paso(); } // reintento del paso por Inngest (tratadas = estado previo al paso)
+    tratadas.push(...r.claves);
+    if (!r.quedan || r.claves.length === 0) { quedaTope = false; break; }
+    quedaTope = n === MAX_LOTES - 1;
+  }
+  return { tratadas, pasosEjecutados, candidatosEscaneados, quedaTope };
+}
+
+test('volumen > tope: se procesan TAM_LOTE×MAX_LOTES, el resto queda y la siguiente ejecución lo toma sin repetir ni perder', () => {
+  const enviados = new Set<string>(); const envios: string[] = [];
+  const r1 = simular({ total: 2600, enviados, envios });
+  assert.equal(r1.tratadas.length, TAM_LOTE * MAX_LOTES);
+  assert.equal(r1.quedaTope, true);
+  assert.equal(envios.length, 2500);
+  const r2 = simular({ total: 2600, enviados, envios });
+  assert.equal(r2.tratadas.length, 100);
+  assert.equal(envios.length, 2600);
+  assert.equal(new Set(envios).size, 2600, 'ningún candidato enviado dos veces');
+  assert.equal(r2.quedaTope, false);
+});
+
+test('caída del paso a mitad de lote: el reintento no reenvía lo ya enviado ni deja huecos', () => {
+  const enviados = new Set<string>(); const envios: string[] = [];
+  const r = simular({ total: 300, enviados, envios, caeLote: { n: 3, trasProcesar: 10 } });
+  assert.equal(envios.length, 300);
+  assert.equal(new Set(envios).size, 300, 'sin duplicados tras reintentar el lote caído');
+  // Los 10 enviados antes de la caída ya no son candidatos (dedup por logs): no pasan por `tratadas`.
+  assert.equal(r.tratadas.length, 290);
+});
+
+test('FALLIDO no deduplica: se intenta una vez por ejecución (sin bucle) y la siguiente ejecución lo reintenta', () => {
+  const enviados = new Set<string>(); const envios: string[] = [];
+  const fallan = new Set(['c1', 'c2']);
+  const r1 = simular({ total: 60, enviados, envios, fallan });
+  assert.equal(r1.tratadas.length, 60);
+  assert.equal(envios.length, 58);
+  fallan.clear();
+  simular({ total: 60, enviados, envios, fallan });
+  assert.equal(envios.length, 60);
+  assert.equal(new Set(envios).size, 60);
+});
+
+test('coste en volumen representativo: pasos y candidatos escaneados acotados, y rápido', () => {
+  const t0 = performance.now();
+  const r = simular({ total: 2500, enviados: new Set(), envios: [] });
+  const ms = performance.now() - t0;
+  assert.equal(r.pasosEjecutados, MAX_LOTES); // 1 lectura de estudio por lote (≤ MAX_LOTES)
+  // Cota: cada lote reescanea los candidatos aún no enviados (≈ n²/2/TAM_LOTE).
+  assert.ok(r.candidatosEscaneados <= 2500 * MAX_LOTES);
+  assert.ok(ms < 2000, `selección demasiado lenta: ${ms.toFixed(0)} ms`);
+  console.log(`# simulación 2500 candidatos: ${r.pasosEjecutados} pasos, ${r.candidatosEscaneados} candidatos escaneados, ${ms.toFixed(1)} ms`);
+});
