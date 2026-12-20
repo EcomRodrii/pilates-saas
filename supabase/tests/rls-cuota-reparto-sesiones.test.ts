@@ -30,7 +30,7 @@ async function meterSuscripcion(fila: Record<string, unknown>) {
 let contador = 0;
 const idUnico = (prefijo: string) => `${prefijo}-reparto-${process.pid}-${Date.now()}-${contador++}`;
 
-type Tipo = 'reformer' | 'yoga' | 'fuerza';
+type Tipo = 'reformer' | 'yoga' | 'fuerza' | 'red';
 type Grupo = { id: string; sesiones: number; tipos: Tipo[] };
 const MIX4: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['reformer'] }, { id: 'g2', sesiones: 2, tipos: ['yoga', 'fuerza'] }];
 const A_TIEMPO = 1;
@@ -60,7 +60,7 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
   try {
     const { error: eSt } = await admin.from('studios').update({ cancelacion_ventana_horas: ventanaHoras }).eq('id', studioId);
     assert.ok(!eSt, eSt?.message);
-    const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc') };
+    const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc'), red: idUnico('tc') };
     for (const [nombre, id] of Object.entries(tipos)) await meter('tipos_clase', { id, studio_id: studioId, nombre });
     const socio = await crearSocia(admin, studioId);
     let hora = 6;
@@ -261,6 +261,26 @@ test('ventana por tipo de clase (Reformer 8 h, el resto 2 h del estudio): decide
     await c.si('yoga', '2028-01-26');
     await c.cancelar(f, 1);
     await c.no('yoga', '2028-01-27');
+  });
+});
+
+test('ventana por tipo de clase también en Red Pilates (8 h): a 5 h gasta el crédito de su grupo, a 9 h lo devuelve', async () => {
+  await conEstudio(2, async c => {
+    const { error } = await admin.from('tipos_clase').update({ ventana_cancelacion_horas: 8 }).eq('id', c.tipoId('red'));
+    assert.ok(!error, error?.message);
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 2, tipos: ['red'] }, { id: 'g2', sesiones: 2, tipos: ['yoga'] }], gasta: true });
+    const r1 = await c.si('red', '2028-01-19');
+    const r2 = await c.si('red', '2028-01-20');
+    await c.cancelar(r1, 5);
+    await c.no('red', '2028-01-21');
+    await c.cancelar(r2, 9);
+    await c.si('red', '2028-01-22');
+    await c.no('red', '2028-01-23');
+    // El otro grupo (Yoga, ventana del estudio de 2 h) no se mezcla: a 5 h es a tiempo y devuelve.
+    const y = await c.si('yoga', '2028-01-24');
+    await c.si('yoga', '2028-01-25');
+    await c.cancelar(y, 5);
+    await c.si('yoga', '2028-01-26');
   });
 });
 
