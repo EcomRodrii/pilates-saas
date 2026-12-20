@@ -15,7 +15,7 @@ test('assignPlan de cortesía: la crea el servidor, no crea recibo de cuota, no 
   const fuente = readFileSync(new URL('../studio-context.tsx', import.meta.url), 'utf8');
   assert.match(fuente, /validarMotivoCortesia\(opciones\.sinCobro\.motivo\)/);
   assert.match(fuente, /const importeCuota = cortesia \? 0 : cicloAlta\?\.importe \?\? 0;/);
-  assert.match(fuente, /const primeraVez = !cortesia && !opciones\.sinMatricula && \(plan\?\.matricula \?\? 0\) > 0/);
+  assert.match(fuente, /const primeraVez = !cortesia && \(plan\?\.matricula \?\? 0\) > 0/);
   // La suscripción de cortesía no se inserta desde el navegador: permiso, motivo y auditoría van en el servidor.
   assert.match(fuente, /if \(nueva && cortesia\) \{\s*const r = await asignarCortesiaServidor\(/);
   assert.match(fuente, /sin cobrarlo \(cortesía: \$\{motivoCortesia\}\)/);

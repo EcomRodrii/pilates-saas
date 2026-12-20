@@ -46,6 +46,8 @@ export interface FilaCortesia {
   baja_al_vencer: boolean;
 }
 
+export interface SuscripcionLeida { socio_id: string; plan_id: string; es_cortesia: boolean; estado: string; fecha_inicio: string | null }
+
 export type ResultadoInsertar =
   | { ok: true }
   | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'ERROR'; mensaje: string };
@@ -56,10 +58,12 @@ export interface DepsCortesia {
   existeSocia(studioId: string, socioId: string): Promise<boolean | null>;
   leerPlan(studioId: string, planId: string): Promise<PlanCortesia | null | 'ERROR'>;
   insertarSuscripcion(fila: FilaCortesia): Promise<ResultadoInsertar>;
-  /** Para el reintento: la fila con ese id, si es suya. */
-  leerSuscripcion(studioId: string, id: string): Promise<{ socio_id: string; plan_id: string; es_cortesia: boolean } | null>;
-  /** Planes de pago que ya tuvo (`contarPlanesDePago`); `null` si no se sabe. */
-  planesDePago(studioId: string, socioId: string): Promise<number | null>;
+  /** La fila con ese id en el estudio (reintento de cortesía; alta que se exime). `undefined` si la lectura falla. */
+  leerSuscripcion(studioId: string, id: string): Promise<SuscripcionLeida | null | undefined>;
+  /** Planes de pago que tuvo (`contarPlanesDePago`), sin contar `excluirId`; `null` si no se sabe. */
+  planesDePago(studioId: string, socioId: string, excluirId?: string): Promise<number | null>;
+  /** ¿Ya consta la exención de la matrícula de esta suscripción? `null` si no se sabe. */
+  exencionAnotada(studioId: string, suscripcionId: string): Promise<boolean | null>;
   auditar(entrada: EntradaServidor): Promise<void>;
   /** Como `auditar`, pero dice si quedó escrito: para lo que SOLO existe en la auditoría (la exención). */
   auditarObligatorio(entrada: EntradaServidor): Promise<boolean>;
@@ -152,8 +156,12 @@ export async function asignarCortesia(deps: DepsCortesia, sesion: SesionCortesia
 }
 
 /**
- * Exime EXPRESAMENTE la matrícula del primer plan de pago. Solo deja constancia (y
- * comprueba que de verdad tocaba cobrarla): la asignación que sigue no la cobra.
+ * Exime EXPRESAMENTE la matrícula del primer plan de pago YA DADO DE ALTA. La
+ * exención no cambia ninguna fila: su único rastro es el apunte de auditoría, y
+ * solo se escribe ligado a una suscripción que existe. Si el alta falló, no hay
+ * suscripción y no se anota nada (antes se anotaba primero y el alta podía fallar
+ * después, dejando una exención sin alta). Quien llama, si esto no sale, cobra la
+ * matrícula: sin constancia no hay exención.
  */
 export async function eximirMatricula(deps: DepsCortesia, sesion: SesionCortesia, cuerpo: unknown): Promise<Respuesta> {
   const negado = await autorizar(deps, sesion);
@@ -162,17 +170,29 @@ export async function eximirMatricula(deps: DepsCortesia, sesion: SesionCortesia
   const c = (cuerpo ?? {}) as Record<string, unknown>;
   const socioId = texto(c.socioId);
   const planId = texto(c.planId);
-  if (!socioId || !planId) return { status: 400, body: { error: 'Petición no válida' } };
+  const suscripcionId = texto(c.suscripcionId);
+  if (!socioId || !planId || !ID_SUSCRIPCION.test(suscripcionId)) return { status: 400, body: { error: 'Petición no válida' } };
   const motivo = validarMotivoCortesia(c.motivo);
   if (!motivo.ok) return { status: 400, body: { error: motivo.error, codigo: 'MOTIVO_NO_VALIDO' } };
 
   const studioId = sesion.studioId;
-  const [socia, plan, previos] = await Promise.all([
-    deps.existeSocia(studioId, socioId), deps.leerPlan(studioId, planId), deps.planesDePago(studioId, socioId),
+  const errorLectura = { status: 500, body: { error: 'No se ha podido comprobar la matrícula. Inténtalo otra vez.' } };
+  const [socia, plan, alta] = await Promise.all([
+    deps.existeSocia(studioId, socioId), deps.leerPlan(studioId, planId), deps.leerSuscripcion(studioId, suscripcionId),
   ]);
-  if (socia === null || plan === 'ERROR') return { status: 500, body: { error: 'No se ha podido comprobar la matrícula. Inténtalo otra vez.' } };
+  if (socia === null || plan === 'ERROR' || alta === undefined) return errorLectura;
   if (!socia) return { status: 404, body: { error: 'Ese cliente no existe en tu estudio', codigo: 'SOCIA_NO_ENCONTRADA' } };
   if (!plan) return { status: 404, body: { error: 'Ese plan no existe en tu estudio', codigo: 'PLAN_NO_ENCONTRADO' } };
+  // Sin alta guardada no se exime nada: la exención es de ESTE plan recién dado de alta.
+  if (!alta || alta.socio_id !== socioId || alta.plan_id !== plan.id || alta.es_cortesia
+      || alta.estado !== 'ACTIVA' || alta.fecha_inicio !== deps.hoy()) {
+    return { status: 409, body: { error: 'No hay un alta de hoy de este plan que eximir: no se ha eximido la matrícula.', codigo: 'ALTA_NO_ENCONTRADA' } };
+  }
+  const yaAnotada = await deps.exencionAnotada(studioId, suscripcionId);
+  if (yaAnotada === null) return errorLectura;
+  if (yaAnotada) return { status: 200, body: { ok: true, yaHecho: true } };
+  // ¿Era su primer plan de pago? Sin contar el alta que se exime.
+  const previos = await deps.planesDePago(studioId, socioId, suscripcionId);
 
   const d = decidirMatricula({ matriculaCatalogo: plan.matricula, planesPrevios: previos, esCortesia: false, eximida: false });
   if (!d.cobrar) {
@@ -181,14 +201,13 @@ export async function eximirMatricula(deps: DepsCortesia, sesion: SesionCortesia
     return { status: 409, body: { error: 'A este cliente no le toca pagar matrícula con este plan', codigo: d.motivo } };
   }
 
-  // La exención no cambia ninguna fila: su único rastro es este apunte. Si no
-  // queda escrito, no se exime (falla cerrada) y la pantalla no asigna sin matrícula.
+  // Si no queda escrito, no se exime (falla cerrada): quien llama cobra la matrícula.
   const anotada = await deps.auditarObligatorio({
-    sesion, tabla: 'socios', filaId: socioId, operacion: 'UPDATE', socioId,
+    sesion, tabla: 'suscripciones', filaId: suscripcionId, operacion: 'UPDATE', socioId,
     antes: { matricula_a_cobrar: d.importeCatalogo },
     despues: { matricula_a_cobrar: 0 },
-    contexto: { accion: 'MATRICULA_EXIMIDA', plan_id: plan.id, plan: plan.nombre, importe: d.importeCatalogo, motivo_exencion: motivo.motivo },
+    contexto: { accion: 'MATRICULA_EXIMIDA', suscripcion_id: suscripcionId, plan_id: plan.id, plan: plan.nombre, importe: d.importeCatalogo, motivo_exencion: motivo.motivo },
   });
-  if (!anotada) return { status: 500, body: { error: 'No se ha podido dejar constancia de la exención: no se ha eximido. Inténtalo otra vez.' } };
-  return { status: 200, body: { ok: true, importeEximido: d.importeCatalogo } };
+  if (!anotada) return { status: 500, body: { error: 'No se ha podido dejar constancia de la exención: no se ha eximido.' } };
+  return { status: 200, body: { ok: true, yaHecho: false, importeEximido: d.importeCatalogo } };
 }

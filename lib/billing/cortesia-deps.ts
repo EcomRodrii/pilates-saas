@@ -5,7 +5,7 @@ import { registrarAuditoriaServidor, avisarAuditoria } from '@/lib/auditoria/reg
 import { filaDeAuditoriaServidor } from '@/lib/auditoria/entrada-servidor';
 import { contarPlanesDePago } from '@/lib/billing/primer-plan';
 import { hoyEnEstudio } from '@/lib/utils';
-import type { DepsCortesia, PlanCortesia } from '@/lib/billing/cortesia-servidor';
+import type { DepsCortesia, PlanCortesia, SuscripcionLeida } from '@/lib/billing/cortesia-servidor';
 import type { TipoPlan } from '@/lib/types';
 
 // Las dependencias REALES de `lib/billing/cortesia-servidor.ts`: lecturas y
@@ -48,11 +48,19 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       return { ok: false, codigo: 'ERROR', mensaje: error.message };
     },
     async leerSuscripcion(studioId, id) {
-      const { data } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia')
+      const { data, error } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia, estado, fecha_inicio')
         .eq('studio_id', studioId).eq('id', id).maybeSingle();
-      return (data as { socio_id: string; plan_id: string; es_cortesia: boolean } | null) ?? null;
+      if (error) { fallo('leer suscripción', error.message); return undefined; }
+      return (data as SuscripcionLeida | null) ?? null;
     },
-    planesDePago: (studioId, socioId) => contarPlanesDePago(admin, studioId, socioId),
+    planesDePago: (studioId, socioId, excluirId) => contarPlanesDePago(admin, studioId, socioId, excluirId),
+    async exencionAnotada(studioId, suscripcionId) {
+      const { count, error } = await admin.from('auditoria_estudio').select('id', { count: 'exact', head: true })
+        .eq('studio_id', studioId).eq('tabla', 'suscripciones').eq('fila_id', suscripcionId)
+        .eq('contexto->>accion', 'MATRICULA_EXIMIDA');
+      if (error || count == null) { if (error) fallo('exención anotada', error.message); return null; }
+      return count > 0;
+    },
     auditar: entrada => registrarAuditoriaServidor(admin, entrada),
     async auditarObligatorio(entrada) {
       const r = filaDeAuditoriaServidor(entrada);

@@ -17,7 +17,7 @@ import type { PlanTarifa } from '@/lib/types';
 import { diferenciaCambioPlan, prorrateoDeAlta, type DiferenciaCambioPlan } from '@/lib/billing/prorrateo';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
-import { anularClaseSueltaPorCuota, borrarContacto, eximirMatriculaServidor, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
+import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
 import { atajosDeRenovacion, puedeCambiarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
 import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas, puedeDarCortesia } from '@/lib/permisos';
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
@@ -361,7 +361,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [anulandoSuelta, setAnulandoSuelta] = useState(false);
   // El plan que se iba a dar de alta y las ventas del TPV que ya lo cobraron sin
   // clienta. `null` = no hay nada que avisar.
-  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number }; sinMatricula?: true } | null>(null);
+  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number }; sinMatricula?: { motivo: string } } | null>(null);
   // Tras asignar una cuota: el nombre del plan mientras se pregunta si le da
   // plaza fija, y el diálogo de plaza fija si dice que sí.
   const [ofrecerPlazaFija, setOfrecerPlazaFija] = useState<string | null>(null);
@@ -842,13 +842,13 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     if (!c.eximir) { await cambiarPlan(c.plan.id, c.plan.nombre); return; }
     const v = validarMotivoCortesia(c.motivo);
     if (!v.ok) { setConfirmMatricula({ ...c, error: v.error }); return; }
-    const r = await eximirMatriculaServidor({ socioId: id, planId: c.plan.id, motivo: v.motivo });
-    if (!r.ok) { setConfirmMatricula({ ...c, error: r.error }); return; }
-    await cambiarPlan(c.plan.id, c.plan.nombre, { sinMatricula: true });
+    // La exención se anota en el servidor DESPUÉS de guardar el alta (assignPlan): si el
+    // alta falla no queda ninguna exención, y si no se anota se cobra la matrícula.
+    await cambiarPlan(c.plan.id, c.plan.nombre, { sinMatricula: { motivo: v.motivo } });
   }
 
   async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
-    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string }; sinMatricula?: true;
+    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string }; sinMatricula?: { motivo: string };
   } = {}) {
     if (cambiandoPlan || cambiandoPlanRef.current) return;
     cambiandoPlanRef.current = true;
@@ -889,7 +889,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         ofrecerPlazaFijaSiCuota(planId, nombrePlan);
         return;
       }
-      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : opciones.sinMatricula ? { sinMatricula: true } : {});
+      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : opciones.sinMatricula ? { sinMatricula: opciones.sinMatricula } : {});
       setShowChangePlan(false);
       setVentaPorAsignar(null);
       setCortesia({ activa: false, motivo: '' });

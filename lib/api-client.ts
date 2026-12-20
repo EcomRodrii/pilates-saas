@@ -974,7 +974,8 @@ export function asignarCortesiaServidor(params: { socioId: string; planId: strin
 }
 
 /** Deja constancia de que se perdona la matrícula del primer plan de pago (antes de asignarlo). */
-export function eximirMatriculaServidor(params: { socioId: string; planId: string; motivo: string }) {
+/** Tras guardar el alta: deja constancia de la exención ligada a esa suscripción. Sin `ok`, se cobra la matrícula. */
+export function eximirMatriculaServidor(params: { socioId: string; planId: string; suscripcionId: string; motivo: string }) {
   return postCortesia('/api/suscripciones/eximir-matricula', params, 'No hemos podido confirmar la exención de la matrícula. Inténtalo otra vez.');
 }
 
