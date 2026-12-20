@@ -43,6 +43,9 @@ async function comoApp(page: Page, bundleId: string) {
  * la pide la primera pantalla que sí la necesita.
  */
 async function entraAMirarYElAltaSePide(page: Page, slug: string) {
+  // El servidor dice que en este estudio no hay ficha (y que tampoco es instructora): es lo que hace pedir el alta.
+  await page.route('**/api/public/session**', (r) => r.fulfill(json({ error: 'x' }, 404)));
+  await page.route('**/api/portal/instructora/sesion', (r) => r.fulfill(json({}, 404)));
   await expect(page).toHaveURL(new RegExp(`/portal/${slug}$`), { timeout: 60_000 });
   await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText('Algo se ha roto')).toHaveCount(0);
