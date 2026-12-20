@@ -71,3 +71,14 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.match(paso, /errFila\) throw/, 'una lectura fallida reintenta, no se anota como ficha inexistente');
   assert.match(paso, /is\('borrado_en', null\)/, 'no se envía a una socia borrada');
 });
+
+test('valoraciones: el paso pedir-* devuelve solo ids y booleanos; nombre, email, cuenta e instructora se releen dentro de sus pasos', () => {
+  const v = leer('./valoraciones.ts');
+  assert.match(v, /lista: lista\.map\(a => \(\{ socio_id: a\.socio_id, reserva_id: a\.reserva_id, conCuenta: a\.conCuenta, tieneEmail: !!a\.email, solicitudId: a\.solicitudId \}\)\)/);
+  assert.doesNotMatch(v, /instructorNombre: instructora/);
+  assert.doesNotMatch(v, /datos\.instructorNombre/);
+  assert.doesNotMatch(v, /to: a\.email/);
+  // La relectura de la ficha vive ahora en el módulo del envío (probado con admin falso en enviar-correo-alumna.test.ts).
+  assert.match(v, /enviarCorreoValoracionAlumna\(admin,/);
+  assert.match(leer('../valoraciones/enviar-correo-alumna.ts'), /select\('nombre, apellidos, email'\)/);
+});
