@@ -31,16 +31,14 @@ export const BACKUP_TABLES = [
 
 export type TipoBackup = 'DIARIO' | 'SEMANAL' | 'MENSUAL' | 'MANUAL';
 
-const RETENCION: Record<TipoBackup, number> = { DIARIO: 14, SEMANAL: 8, MENSUAL: 3, MANUAL: 100 };
+const RETENCION: Record<TipoBackup, number> = { DIARIO: 14, SEMANAL: 8, MENSUAL: 12, MANUAL: 100 };
 
 /**
  * ⚠️ LEGAL (plazo pendiente de validar). Una copia MANUAL con más de estos días
  * se borra aunque no se haya llegado al tope de 100. Solo con el tope por
  * número, un estudio que hace pocas copias manuales las guardaba para siempre —
  * y con ellas la ficha completa de socias ya suprimidas. Las diarias, semanales
- * y mensuales rotan solas por número: la más vieja es una mensual de ≈3 meses
- * (antes 12, ≈12 meses; bajado para no pasar de ≈90 días, decisión de 18-dic-2026).
- * ⚠️ Al desplegarlo, la siguiente poda borra las mensuales sobrantes.
+ * y mensuales ya rotan solas (la más vieja, una mensual de ≈12 meses).
  */
 export const RETENCION_MANUAL_DIAS = 90;
 
@@ -60,7 +58,7 @@ export function backupsAPodar(filas: FilaBackupPoda[], tipo: TipoBackup, ahora: 
 }
 
 // Evita que la tabla crezca sin límite: conserva solo los N backups más
-// recientes de cada tipo (14 diarios, 8 semanales, 3 mensuales, 100 manuales)
+// recientes de cada tipo (14 diarios, 8 semanales, 12 mensuales, 100 manuales)
 // y ninguna manual de más de RETENCION_MANUAL_DIAS.
 export async function podarBackupsAntiguos(admin: SupabaseClient, studioId: string, tipo: TipoBackup): Promise<void> {
   const { data } = await admin
