@@ -1,3 +1,4 @@
+import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS } from './client';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
@@ -142,7 +143,7 @@ export const procesarEnvioCampana = inngest.createFunction(
     const { socios, suscripciones, recibos, estadosPorSocio } = await step.run('fetch-destinatarias-con-estado', async () => {
       const d = await fetchAllStudioDataServidor(studioId);
       const estados = estadosDeClientas(d, now);
-      return { socios: d.socios, suscripciones: d.suscripciones, recibos: d.recibos, estadosPorSocio: Object.fromEntries(estados) };
+      return { socios: minimizarSocios(d.socios), suscripciones: d.suscripciones, recibos: d.recibos, estadosPorSocio: Object.fromEntries(estados) };
     });
 
     const base = resolverDestinatariasCampana(

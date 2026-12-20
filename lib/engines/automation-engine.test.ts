@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AutomationRule, AutomationLog, AutomationLogHistoricoIndice, Socio, Reserva, Sesion, TipoClase, Recibo, Suscripcion, PlanTarifa } from '@/lib/types';
+import { minimizarSocios } from '../socios/minimizar-socio.ts';
 import { computeAutomationCandidatos, loCobraElSistemaSolo, type AutomationEngineInput } from './automation-engine.ts';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
@@ -61,6 +62,23 @@ function input(over: Partial<AutomationEngineInput>): AutomationEngineInput {
     ...over,
   };
 }
+
+// Inngest solo guarda la ficha minimizada de la socia (lib/socios/minimizar-socio.ts): el motor debe dar EXACTAMENTE
+// los mismos candidatos con la ficha completa y con la minimizada.
+test('minimizar la ficha de la socia no cambia los candidatos del motor', () => {
+  const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
+  const completa = socio({
+    id: 'a', nif: '00000000T', direccion: 'Calle Falsa 1', camposExtra: { alergia: 'x' }, fotoUrl: 'f.png', avatar: 'a.png',
+    aceptacionContrato: { fecha: '2026-01-01', versionTexto: 't', registradoPor: 'u' } as Socio['aceptacionContrato'],
+    consentimientoSalud: { fecha: '2026-01-01', registradoPor: 'u' }, usuario: 'ana', origenLead: 'ig', objetivoClasesMes: 8,
+  });
+  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const conCompleta = computeAutomationCandidatos(input({ automationRules: [r], socios: [completa], reservas: [res] }), NOW);
+  const conMinima = computeAutomationCandidatos(input({ automationRules: [r], socios: minimizarSocios([completa]), reservas: [res] }), NOW);
+  assert.equal(conCompleta.length, 1);
+  const sinFicha = (cs: typeof conCompleta) => cs.map(({ socio, ...resto }) => ({ ...resto, socioId: socio?.id, nombre: socio?.nombre, email: socio?.email }));
+  assert.deepEqual(sinFicha(conMinima), sinFicha(conCompleta));
+});
 
 // ── AUSENCIA_DIAS ─────────────────────────────────────────────────────────────
 test('AUSENCIA_DIAS: cliente con última asistencia hace 10d → recordatorio (ENVIAR_EMAIL)', () => {
