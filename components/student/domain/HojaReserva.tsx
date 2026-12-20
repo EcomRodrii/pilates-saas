@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import type { Bono, BookingState, Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { HojaReservaControl, ModoHoja } from '@/lib/student/use-hoja-reserva';
-import { esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
+import { comoSePaga, esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
 import { euros, precioClaseTexto } from '@/lib/student/formato';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
@@ -195,6 +195,8 @@ export function HojaReserva({
                       <p className="t-small t-dim reserva__detalle">{como.detalle}</p>
                     </section>
                   )}
+                  {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
+                  {soloConPlan && <p role="status" className="note note--warn">{comoSePaga(clase, bono, bonoNoCubre).texto}</p>}
                   {!como && nota && !vaAPagar && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
                   {huecos && !enEspera && (
                     <section className="reserva__caja">

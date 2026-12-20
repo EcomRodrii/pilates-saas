@@ -45,13 +45,14 @@ test('los accesos de Inicio, en su orden, y cada uno lleva a su sitio', async ({
   expect(a.sinMockear()).toEqual([]);
 });
 
-test('Inicio no pide ni las conversaciones ni el tablón al cargar', async ({ page }) => {
+test('Inicio no pide las conversaciones, y el tablón solo para las pestañas de la cabecera', async ({ page }) => {
   const a = await sembrarSociaCompleta(page);
   await page.goto(INICIO);
   await expect(baldosas(page)).toHaveCount(6, { timeout: 60_000 });
   // Con el saludo ya pintado y los datos de Inicio cargados (los accesos salen con ellos).
   await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 30_000 });
   expect(a.llamadas()[CONVERSACIONES] ?? 0).toBe(0);
-  expect(a.llamadas()['/api/public/comunidad/posts'] ?? 0).toBe(0);
+  // La cabecera del estudio lo pide para saber si hay pestaña «Eventos»: como mucho una por cada quien la usa.
+  expect(a.llamadas()['/api/public/comunidad/posts'] ?? 0).toBeLessThanOrEqual(2);
   expect(a.sinMockear()).toEqual([]);
 });

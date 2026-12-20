@@ -184,6 +184,8 @@ function Verificar() {
       if (res.motivo === 'sin-firma') {
         const va = destinoTrasEntrar();
         if (abiertaSinFicha(va, href())) { r.replace(va); return; }
+        // A «Tus datos» y después a donde iba: `destinoTrasEntrar` ya lo ha borrado del `sessionStorage`.
+        try { sessionStorage.setItem(`st_next_${slug}`, va); } catch { /* modo privado: acaba en Inicio */ }
       }
       if (res.motivo === 'sin-firma') { r.replace(`${href('/acceso/registro')}?firma=1${viaCodigo ? '&via=codigo' : ''}`); return; }
       // ⚠️ Y si el servidor RECHAZA el alta, aquí no pasaba absolutamente
