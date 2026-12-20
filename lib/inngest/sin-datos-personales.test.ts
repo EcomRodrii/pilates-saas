@@ -19,7 +19,8 @@ test('automatizaciones: los pasos candidato-* y mkt-* devuelven solo el resultad
 test('campanas: el paso envio-* no devuelve el nombre ni errores sin enmascarar', () => {
   const s = leer('./campanas.ts');
   assert.doesNotMatch(s, /error: `\$\{socio\.nombre\}/);
-  assert.match(leer('../marketing/campana-seleccion.ts'), /return \{ ok: res\.ok, error: res\.meta && res\.error \? d\.limpiarTexto\(res\.error\) : undefined, meta: res\.meta \};/);
+  assert.match(leer('../marketing/campana-seleccion.ts'), /error: res\.meta && res\.error \? enmascarar\(d\.limpiarTexto, res\.error\) : undefined, meta: res\.meta/);
+  assert.match(leer('../marketing/campana-seleccion.ts'), /const detalle = res\.error \? enmascarar\(d\.limpiarTexto, res\.error\) : null;/, 'el detalle que se guarda va enmascarado');
 });
 
 test('decision: el detalle que devuelven los ejecutores no lleva email ni teléfono', () => {
@@ -64,8 +65,8 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.match(leer('../marketing/campana-seleccion.ts'), /return \{ destinatariasIds: destinatarias\.map\(x => x\.id\) \};/);
   assert.doesNotMatch(c, /step\.run\('fetch-destinatarias-con-estado'/);
   assert.doesNotMatch(c, /step\.run\('fetch-consentimientos'/);
-  const envio = c.indexOf('step.run(`envio-${i}-${socioId}`');
-  assert.ok(envio > 0);
+  const envio = c.indexOf('const enviarA = ');
+  assert.ok(envio > 0 && c.includes('step.run(`envio-${i}-${socioId}`, () => enviarA(socioId))'));
   const paso = c.slice(envio);
   assert.match(paso, /select\('nombre, email, telefono, consentimiento_marketing_texto'\)/);
   assert.match(paso, /from\('campana_envios'\)[\s\S]*?select\('estado'\)/, 'se consulta el rastro antes de enviar');
@@ -74,7 +75,7 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.match(paso, /consentimientoVigente: texto => tieneConsentimientoMarketingVigente\(texto \?\? undefined, textoVigente\)/, 'el consentimiento se recomprueba al enviar con el texto vigente');
   assert.match(paso, /\.eq\('campana_id', campanaId\)\.eq\('socio_id', socioId\)/, 'el rastro previo es el de esta campaña y esta socia');
   assert.match(paso, /\.eq\('id', socioId\)\.eq\('studio_id', studioId\)/, 'la ficha se lee acotada al estudio');
-  assert.match(c, /\.eq\('campana_id', campanaId\)\.eq\('estado', 'ENVIADO'\)/, 'la selección consulta lo ya enviado antes de anotar omitidas');
+  assert.match(c, /\.eq\('campana_id', campanaId\)\.in\('estado', \['ENVIADO', 'RESERVADO', 'INCIERTO'\]\)/, 'la selección consulta lo ya enviado o reservado antes de anotar omitidas');
   // La lógica (no repetir lo ENVIADO, ficha borrada → OMITIDO) vive en campana-seleccion.ts y se prueba con servicios simulados.
   assert.match(leer('../marketing/campana-seleccion.ts'), /previo\?\.estado === 'ENVIADO'/);
 });

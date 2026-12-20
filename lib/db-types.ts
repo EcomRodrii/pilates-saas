@@ -3692,6 +3692,14 @@ export interface RowCampanaEnvios {
   provider_id: string | null;
   detalle: string | null;
   creado_en: string;
+  // migr 20261220190000 (reserva atómica del envío).
+  clase_fallo: string | null;
+  intentos: number;
+  reservado_en: string | null;
+  reserva_token: string | null;
+  entrega: string | null;
+  entrega_en: string | null;
+  actualizado_en: string;
 }
 
 export interface RowAuditoriaEstudio {

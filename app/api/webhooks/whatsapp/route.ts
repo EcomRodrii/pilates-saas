@@ -26,7 +26,7 @@ interface CambioWhatsapp {
   field?: string;
   value?: {
     metadata?: { phone_number_id?: string };
-    statuses?: { id?: string; status?: string; timestamp?: string }[];
+    statuses?: { id?: string; status?: string; timestamp?: string; recipient_id?: string }[];
     messages?: MensajeEntrante[];
     contacts?: { wa_id?: string; profile?: { name?: string } }[];
   };
@@ -129,6 +129,27 @@ export async function POST(req: NextRequest) {
         const clave = claveWebhook('whatsapp', `${status.id}:${status.status}`);
         const reclamado = await reclamarWebhookEvent(admin, clave, `whatsapp_status_${status.status}`);
         if (!reclamado) continue;
+
+        // Conciliación de campañas (migración 20261220190000): si un envío quedó INCIERTO (timeout, proceso caído tras
+        // reservar) y Meta confirma ahora que lo entregó, se anota como ENVIADO sin reenviar; con 0 o varias
+        // coincidencias no se toca nada. Mejor esfuerzo: un fallo aquí no puede romper el 200 que espera Meta.
+        if (status.recipient_id) {
+          try {
+            const ts = Number(status.timestamp);
+            const { error } = await admin.rpc('conciliar_envio_campana_whatsapp', {
+              p_studio_id: studioId,
+              p_destino: status.recipient_id,
+              p_wamid: status.id,
+              p_estado: status.status,
+              p_ts: new Date((Number.isFinite(ts) && ts > 0 ? ts : Date.now() / 1000) * 1000).toISOString(),
+            });
+            if (error) throw new Error(error.message);
+          } catch (e) {
+            Sentry.captureMessage('[whatsapp webhook] no se pudo conciliar el envío de una campaña', {
+              level: 'warning', extra: { error: e instanceof Error ? e.message : String(e) },
+            });
+          }
+        }
 
         // `failed` es la única señal que de verdad importa para la salud: es
         // exactamente el caso que la tarjeta de Integraciones existe para

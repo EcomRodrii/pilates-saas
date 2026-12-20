@@ -54,12 +54,13 @@ test('⚠️ NUNCA lanza: un fallo se devuelve, no rompe un envío que ya salió
   assert.deepEqual(lanzando, { ok: false, error: 'red caída' });
 });
 
-test('AUT-B: el motor de campañas anota cada envío DENTRO de su step y registra las omitidas', () => {
+test('AUT-B: el motor de campañas reserva y registra cada envío DENTRO de su step y anota las omitidas', () => {
   const src = readFileSync(new URL('../inngest/campanas.ts', import.meta.url), 'utf8');
-  const step = src.indexOf('step.run(`envio-${i}-${socioId}`');
-  const anota = src.indexOf('anotar: fila => anotarEnviosCampana(admin, [fila])', step);
-  const finStep = src.indexOf('if (r.ok) enviados++;', step);
-  assert.ok(step > 0 && anota > step && anota < finStep, 'el rastro del envío se escribe dentro del step (memoizado)');
+  const fn = src.indexOf('const enviarA = ');
+  const reserva = src.indexOf('reservar: () => reservarEnvioCampana(', fn);
+  const registra = src.indexOf('registrar: r => registrarResultadoEnvio(', fn);
+  const usa = src.indexOf('step.run(`envio-${i}-${socioId}`, () => enviarA(socioId))', fn);
+  assert.ok(fn > 0 && reserva > fn && registra > reserva && usa > registra, 'reserva y resultado se escriben dentro del step (memoizado)');
   const mod = readFileSync(new URL('./campana-seleccion.ts', import.meta.url), 'utf8');
   assert.ok(src.includes("step.run('seleccion-destinatarias-ids'") && mod.includes("estado: 'OMITIDO'"), 'las omitidas (sin consentimiento, buzón roto) dejan rastro');
   assert.match(src, /providerId: r\.id/, 'el id de Resend se guarda');

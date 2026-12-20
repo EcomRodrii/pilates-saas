@@ -4,8 +4,9 @@ import * as Sentry from '@sentry/nextjs';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import { normalizarEmail } from '@/lib/emails/rebotes';
-import { anotarEnviosCampana } from '@/lib/marketing/campana-envios';
-import { enviarUnaDestinataria, seleccionarDestinatariasCampana, type ResultadoProveedor } from '@/lib/marketing/campana-seleccion';
+import { anotarOmitidasCampana, recuperarEnviosBloqueados, reiniciarIntentosCampana, registrarResultadoEnvio, reservarEnvioCampana } from '@/lib/marketing/campana-reserva';
+import { randomUUID } from 'node:crypto';
+import { enviarUnaDestinataria, seleccionarDestinatariasCampana, type ResultadoEnvioDestinataria, type ResultadoProveedor } from '@/lib/marketing/campana-seleccion';
 import { mapCampana } from '@/lib/supabase-data';
 import { fetchAllStudioDataServidor } from '@/lib/db/supabase-data-admin';
 import { resolverDestinatariasCampana } from '@/lib/marketing/segmentos';
@@ -173,7 +174,7 @@ export const procesarEnvioCampana = inngest.createFunction(
           const TAM = 1000;
           for (let desde = 0; ; desde += TAM) {
             const { data, error } = await admin.from('campana_envios').select('socio_id')
-              .eq('campana_id', campanaId).eq('estado', 'ENVIADO').order('socio_id').range(desde, desde + TAM - 1);
+              .eq('campana_id', campanaId).in('estado', ['ENVIADO', 'RESERVADO', 'INCIERTO']).order('socio_id').range(desde, desde + TAM - 1);
             if (error) throw new Error(`campana_envios: ${error.message}`);
             const lote = (data ?? []) as { socio_id: string }[];
             for (const r of lote) ids.add(r.socio_id);
@@ -186,7 +187,7 @@ export const procesarEnvioCampana = inngest.createFunction(
         normalizar: normalizarEmail,
         filtrarConsentimiento: (socias, consentimientos) => filtrarPorConsentimientoMarketing([...socias], consentimientos, textoVigente),
         // AUT-B: las que NO se intentan también dejan rastro, con su motivo y sin nombres ni correos.
-        anotar: filas => anotarEnviosCampana(admin, filas),
+        anotar: filas => anotarOmitidasCampana(admin, filas),
         avisarFalloAnotar: error => { Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de las omitidas', {
           level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error },
         }); },
@@ -230,17 +231,11 @@ export const procesarEnvioCampana = inngest.createFunction(
     // recordatorios — un acierto gana a los fallos de números mal escritos).
     const salud = acumuladorSalud();
 
-    let enviados = 0;
-    let omitidasAlEnviar = 0;
-    for (let i = 0; i < destinatariasIds.length; i++) {
-      const socioId = destinatariasIds[i];
-      // El step devuelve el resultado entero y no un booleano para que la salud
-      // de la integración se pueda acumular AQUÍ FUERA: un acumulador mutado
-      // dentro del step se perdería en un replay (Inngest memoiza el resultado,
-      // no vuelve a ejecutar el cuerpo).
-      const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean; omitida?: boolean }> => {
-        const admin = requireSupabaseAdmin();
-        return enviarUnaDestinataria({ campanaId, studioId, socioId, canal: canalCampana }, {
+    // Un envío a UNA destinataria. `token` identifica este intento: solo quien lo tiene puede anotar el resultado.
+    const enviarA = (socioId: string): Promise<ResultadoEnvioDestinataria> => {
+      const admin = requireSupabaseAdmin();
+      const token = randomUUID();
+      return enviarUnaDestinataria({ campanaId, studioId, socioId, canal: canalCampana }, {
           // Ya enviada en esta campaña (rastro `campana_envios`): no se repite. Protege a las campañas en curso durante
           // un despliegue, donde la selección se recalcula y el índice del paso puede no coincidir con el memoizado
           // (WhatsApp no tiene clave de idempotencia).
@@ -261,8 +256,12 @@ export const procesarEnvioCampana = inngest.createFunction(
             return { nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
           },
           consentimientoVigente: texto => tieneConsentimientoMarketingVigente(texto ?? undefined, textoVigente),
-          // AUT-B: rastro por destinataria, DENTRO del step y sin lanzar (ver lib/marketing/campana-envios.ts).
-          anotar: fila => anotarEnviosCampana(admin, [fila]),
+          // Reserva atómica en Postgres ANTES de llamar al proveedor (migración 20261220190000): solo quien recibe
+          // RESERVADO envía. Lanza si falla (sin reserva no hay envío; Inngest reintenta el paso).
+          reservar: () => reservarEnvioCampana(admin, { campanaId, studioId, socioId, canal: canalCampana, token }),
+          // Resultado con el token de la reserva; nunca lanza (el proveedor ya contestó).
+          registrar: r => registrarResultadoEnvio(admin, { campanaId, socioId, token, ...r }),
+          anotarOmitida: detalle => anotarOmitidasCampana(admin, [{ campanaId, studioId, socioId, canal: canalCampana, estado: 'OMITIDO', detalle }]),
           avisarFalloAnotar: error => { Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de un envío', {
             level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error },
           }); },
@@ -270,16 +269,22 @@ export const procesarEnvioCampana = inngest.createFunction(
           enviar: async (socio): Promise<ResultadoProveedor> => {
             if (campana.tipo === 'EMAIL') {
               // `resend` ya no puede ser null aquí (guard de arriba), pero el tipo sigue admitiéndolo.
-              if (!resend) return { ok: false, error: 'Resend no configurado' };
-              if (!socio.email) return { ok: false, error: 'La ficha de la socia no tiene email' };
-              const html = correoAutomatizacion({
-                socioNombre: socio.nombre,
-                titulo: campana.asunto,
-                mensaje: campana.contenido,
-                marca: marcaCorreo,
-                // LSSI: toda comunicación comercial lleva enlace de baja.
-                unsubscribeUrl: `${appUrl()}/api/marketing/baja?token=${firmarBajaMarketing(studioId, socio.id)}`,
-              });
+              if (!resend) return { ok: false, error: 'Resend no configurado', clase: 'DEFINITIVO' };
+              if (!socio.email) return { ok: false, error: 'La ficha de la socia no tiene email', clase: 'DEFINITIVO' };
+              let html: string;
+              try {
+                html = correoAutomatizacion({
+                  socioNombre: socio.nombre,
+                  titulo: campana.asunto,
+                  mensaje: campana.contenido,
+                  marca: marcaCorreo,
+                  // LSSI: toda comunicación comercial lleva enlace de baja.
+                  unsubscribeUrl: `${appUrl()}/api/marketing/baja?token=${firmarBajaMarketing(studioId, socio.id)}`,
+                });
+              } catch {
+                // Falló al construir el correo, antes de hablar con Resend: no salió nada y reintentar no lo arregla.
+                return { ok: false, error: 'No se pudo construir el correo', clase: 'DEFINITIVO' };
+              }
               const r = await resendEmailProvider(resend).enviar({
                 to: socio.email,
                 subject: campana.asunto,
@@ -288,22 +293,50 @@ export const procesarEnvioCampana = inngest.createFunction(
                 // Idempotencia campana+socia: si el step se reintenta tras enviar pero antes de memoizar, Resend no reenvía.
                 idempotencyKey: `campana-${campanaId}-${socio.id}`,
               });
-              return { ok: r.ok, error: r.error, providerId: r.id };
+              return { ok: r.ok, error: r.error, providerId: r.id, clase: r.ok ? undefined : 'RECUPERABLE' };
             }
-            if (!whatsapp) return { ok: false, error: 'WhatsApp Business no está conectado en este estudio' };
+            if (!whatsapp) return { ok: false, error: 'WhatsApp Business no está conectado en este estudio', clase: 'DEFINITIVO' };
             // Texto, no plantilla: el cuerpo lo escribe la propietaria y es distinto en cada campaña. Llega a quien
             // escribió al estudio en las últimas 24 h; al resto Meta responde 131047 (salud de la integración).
             const cuerpo = campana.asunto ? `${campana.asunto}\n\n${campana.contenido}` : campana.contenido;
             const env = await whatsappMetaProvider(whatsapp).enviar({ to: socio.telefono, cuerpo });
-            return { ok: env.ok, error: env.error, meta: true };
+            return { ok: env.ok, error: env.error, meta: true, clase: env.clase, providerId: env.ok ? env.id : undefined };
           },
         });
-      });
+    };
+
+    // Un reenvío (tras arreglar Resend o Meta) empieza con los intentos de los rechazos explícitos a cero. Solo devuelve un número.
+    await step.run('reiniciar-intentos', () => reiniciarIntentosCampana(requireSupabaseAdmin(), campanaId));
+
+    let enviados = 0;
+    let omitidasAlEnviar = 0;
+    let inciertas = 0;
+    // El step devuelve el resultado entero y no un booleano para que la salud de la integración se pueda acumular AQUÍ
+    // FUERA (un acumulador mutado dentro del step se perdería en un replay: Inngest memoiza el resultado).
+    const contabilizar = (r: ResultadoEnvioDestinataria) => {
       if (r.ok) enviados++;
       if (r.omitida) omitidasAlEnviar++;
-      // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un
-      // email fallido no dice nada sobre el token de WhatsApp.
+      if (r.incierta) inciertas++;
+      // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un email fallido no dice nada del token de WhatsApp.
       if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: r.error ?? 'Error al enviar por WhatsApp' });
+    };
+    let pendientes: string[] = [];
+    for (let i = 0; i < destinatariasIds.length; i++) {
+      const socioId = destinatariasIds[i];
+      const r = await step.run(`envio-${i}-${socioId}`, () => enviarA(socioId));
+      if (r.reintentable) pendientes.push(socioId); else contabilizar(r);
+    }
+    // Fallos recuperables (límite de ritmo de Meta, error 5xx de Resend, reserva de email abandonada): se reintentan en
+    // rondas con espera, sin abortar al resto de la campaña. La reserva en Postgres impone el tope de intentos
+    // (AGOTADO) y nunca deja reenviar un WhatsApp de resultado incierto.
+    for (let ronda = 1; ronda <= 2 && pendientes.length; ronda++) {
+      await step.sleep(`espera-reintento-${ronda}`, '2m');
+      const siguientes: string[] = [];
+      for (const socioId of pendientes) {
+        const r = await step.run(`reintento-${ronda}-${socioId}`, () => enviarA(socioId));
+        if (r.reintentable && ronda < 2) siguientes.push(socioId); else contabilizar(r);
+      }
+      pendientes = siguientes;
     }
 
     // `null` si no se intentó ningún envío por Meta: sin noticia nueva del
@@ -329,11 +362,21 @@ export const procesarEnvioCampana = inngest.createFunction(
     // propósito — y `alertarFalloTerminalInngest` lo sube a Sentry. Los envíos
     // ya hechos están memoizados en sus `step.run`, así que un reintento no
     // puede duplicar nada.
+    // Inciertas (pudieron salir) o en curso: se avisa para que alguien las revise; no se reenvían solas.
+    if (inciertas > 0) {
+      Sentry.captureMessage('[campanas-enviar] envíos con resultado incierto: no se reenvían automáticamente', {
+        level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, inciertas, enviados },
+      });
+    }
+    // Había destinatarias y no salió ni una confirmada (todas fallidas o inciertas): fallo visible, no «ENVIADA con 0».
     if (enviados === 0 && destinatariasIds.length - omitidasAlEnviar > 0) {
       throw new Error(
         `[campanas-enviar] campaña ${campanaId}: ${destinatariasIds.length} destinatarias y 0 envíos reales`,
       );
     }
+
+    // Reservas abandonadas de esta campaña → INCIERTO (nunca se reenvían). Solo devuelve un número.
+    await step.run('recuperar-bloqueados', () => recuperarEnviosBloqueados(requireSupabaseAdmin(), campanaId));
 
     await step.run('marcar-enviada', async () => {
       const { error } = await requireSupabaseAdmin()
