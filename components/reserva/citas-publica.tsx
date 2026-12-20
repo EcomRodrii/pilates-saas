@@ -253,7 +253,7 @@ export function CitasPublica({
             </p>
           )}
           {citasFuturas.map(c => (
-            <div key={c.id} className="p-4 flex items-center justify-between gap-3" style={{ background: 'var(--portal-surface)', border: '1px solid var(--portal-line)', borderRadius: radius.card }}>
+            <div key={c.id} className="p-4 flex items-center justify-between gap-3" style={{ background: 'var(--portal-surface)', border: '1px solid var(--portal-line)', borderRadius: 'var(--reservar-radio-tarjeta, ' + radius.card + 'px)' }}>
               <div className="min-w-0">
                 <p className="font-bold text-sm" style={{ color: 'var(--portal-ink)' }}>{c.servicioNombre}</p>
                 <p className="text-xs mt-0.5 capitalize" style={{ color: 'var(--portal-muted)' }}>{fmtDiaLargo(c.inicio)} · {fmtHora(c.inicio)}</p>
@@ -296,7 +296,7 @@ export function CitasPublica({
           </button>
           <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: '.12em', color: 'var(--portal-muted)', marginTop: 10 }}>PASO 1 DE 3</div>
 
-          <div style={{ marginTop: 14, padding: '14px 18px', borderRadius: radius.cardSmall, background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
+          <div style={{ marginTop: 14, padding: '14px 18px', borderRadius: 'var(--reservar-radio-tarjeta, ' + radius.cardSmall + 'px)', background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
             <h2 ref={tituloHuecosRef} tabIndex={-1} style={{ fontFamily: serif, fontSize: 19, fontWeight: 'inherit', color: 'var(--portal-ink)', margin: 0, outline: 'none' }}>{servicio.nombre}</h2>
             <p style={{ fontSize: 12.5, color: 'var(--portal-muted)', marginTop: 3 }}>
               {metaServicioCita(servicio)}
@@ -335,7 +335,7 @@ export function CitasPublica({
             {loadingHuecos ? (
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(78px, 1fr))', gap: 8 }} aria-busy="true">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} style={{ height: 42, borderRadius: radius.hour, background: 'linear-gradient(100deg, var(--portal-velo) 40%, var(--portal-line) 50%, var(--portal-velo) 60%)', backgroundSize: '200% 100%', animation: 'widget-skeleton-shimmer 1.1s linear infinite' }} />
+                  <div key={i} style={{ height: 42, borderRadius: 'var(--reservar-radio-boton, ' + radius.hour + 'px)', background: 'linear-gradient(100deg, var(--portal-velo) 40%, var(--portal-line) 50%, var(--portal-velo) 60%)', backgroundSize: '200% 100%', animation: 'widget-skeleton-shimmer 1.1s linear infinite' }} />
                 ))}
               </div>
             ) : errorHuecos ? (
@@ -347,7 +347,7 @@ export function CitasPublica({
                   return (
                     <button key={h.inicio} onClick={() => setBooking(h)}
                       style={{
-                        height: 42, borderRadius: radius.hour, border: '1.5px solid transparent',
+                        height: 42, borderRadius: 'var(--reservar-radio-boton, ' + radius.hour + 'px)', border: '1.5px solid transparent',
                         display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 700,
                         fontVariantNumeric: 'tabular-nums', cursor: 'pointer',
                         background: sel ? primary : 'var(--portal-surface)',
@@ -374,7 +374,7 @@ export function CitasPublica({
           <button
             type="button" disabled={!booking} onClick={() => { if (booking) { setResultado(null); setConfirmando(true); } }}
             style={{
-              width: '100%', height: 50, marginTop: 22, borderRadius: radius.pillBtnMd, border: 'none',
+              width: '100%', height: 50, marginTop: 22, borderRadius: 'var(--reservar-radio-boton, ' + radius.pillBtnMd + 'px)', border: 'none',
               fontFamily: sans, fontWeight: 700, fontSize: 14.5, letterSpacing: '.01em',
               background: primary, color: primaryFg,
               cursor: booking ? 'pointer' : 'not-allowed', opacity: booking ? 1 : 0.55,
@@ -467,7 +467,7 @@ function EstadoNoFeliz({ tono, titulo, cuerpo, ctaLabel, onCta, acciones, peligr
 }) {
   const err = tono === 'error';
   return (
-    <div style={{ background: 'var(--portal-surface)', border: '1px solid var(--portal-line)', borderRadius: radius.card, padding: '38px 24px', textAlign: 'center', boxShadow: shadow.card }} role={err ? 'alert' : undefined}>
+    <div className="kit-tarjeta" style={{ background: 'var(--portal-surface)', border: '1px solid var(--portal-line)', borderRadius: 'var(--reservar-radio-tarjeta, ' + radius.card + 'px)', padding: '38px 24px', textAlign: 'center', boxShadow: shadow.card }} role={err ? 'alert' : undefined}>
       <div style={{
         width: 52, height: 52, borderRadius: 999, margin: '0 auto', display: 'flex', alignItems: 'center', justifyContent: 'center',
         background: err ? semantic.danger.soft : 'var(--portal-velo)', color: err ? (peligro ?? semantic.danger.text) : 'var(--portal-muted)',

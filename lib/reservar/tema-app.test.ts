@@ -256,16 +256,14 @@ test('la marca como texto se mide contra la superficie que peor contrasta (en Lu
   for (const f of [luz.bg, luz.surface, luz.surface2]) assert.ok(r(texto, f) >= 4.5, `sobre ${f}`);
 });
 
-test('con el kit de la app: sus colores, letra y radios, ganando a lo elegido en Apariencia', () => {
-  const css = temaReservarCssText('#E11D48', { estilo: 'carbon', tipografia: 'editorial' }, null, ':root', true);
-  for (const trozo of ['--portal-bg: #f1f1f3;', '--portal-brand: #594bd6;', "--font-ui: 'Inter App'", '--reservar-radio-tarjeta: 16px;', 'body{background:#f1f1f3;}']) {
-    assert.ok(css.includes(trozo), trozo);
+test('con el kit de la app: cambian las formas, nunca el color, la letra ni el estilo de Apariencia', () => {
+  for (const apariencia of [null, { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }]) {
+    const sin = temaReservarCssText('#E11D48', apariencia, null);
+    const con = temaReservarCssText('#E11D48', apariencia, null, ':root', true);
+    const radios = '--reservar-radio-tarjeta: 16px; --reservar-radio-boton: 8px; ';
+    assert.ok(con.includes(radios));
+    // Quitando lo del kit (radios y su CSS de la página), es exactamente lo mismo.
+    assert.ok(con.replace(radios, '').startsWith(sin));
+    assert.deepEqual(temaAppParaReservar(apariencia, undefined, true), { ...temaAppParaReservar(apariencia), kit: true });
   }
-  assert.ok(!css.includes('color-scheme'), 'la app nueva no tiene modo oscuro');
-  const tema = temaAppParaReservar({ estilo: 'carbon' }, undefined, true);
-  assert.equal(tema.kit, true);
-  assert.equal(tema.oscuro, false);
-  // Sin el interruptor, lo de siempre.
-  assert.ok(!temaReservarCssText('#E11D48', null, null).includes('#594bd6'));
-  assert.equal(temaAppParaReservar(null).kit, undefined);
 });

@@ -436,7 +436,7 @@ export function PantallaReserva({
               la zona donde se paga se distingue de la zona donde se informa.
               En el móvil va JUSTO debajo de la foto (orden del DOM); en
               escritorio, en su columna de la derecha (áreas de la rejilla). */}
-          <div className="pantalla-reserva-tarjeta" style={{
+          <div className="pantalla-reserva-tarjeta kit-tarjeta" style={{
             background: 'var(--portal-surface)', border: '1px solid var(--portal-line)',
             borderRadius: `var(--reservar-radio-tarjeta, ${R.card}px)`, boxShadow: SH.card,
             padding: `calc(${cq(20, 2.6, 30)} * var(--reservar-densidad-esc, 1)) calc(${cq(18, 2.6, 30)} * var(--reservar-densidad-esc, 1))`,

@@ -21,7 +21,6 @@ import { TemaAppReservarProvider } from '@/components/reservar/tema-app-provider
 import { leerWidgetWeb } from '@/lib/reservar/estilo-web-tipos';
 import { baseEstiloWeb } from '@/lib/reservar/estilo-web';
 import { encendidaDeSerie } from '@/lib/app-nativa/capa-global';
-import '../../portal/[slug]/student-tokens.css';
 
 // Metadata server-rendered (I-9): título/descripción/Open Graph con el nombre y
 // la ciudad del estudio. Sirve para lo que la socia comparte por WhatsApp y

@@ -12,9 +12,6 @@
 // sus tests. Esto solo los traduce al vocabulario de /reservar (`--portal-*`,
 // `ModoTokens`).
 //
-// ⚠️ Con la capa nueva de la app encendida (20-dic-2026) manda el kit de la app (más abajo, `tokensKit`): lo de
-// Apariencia no se aplica, igual que en la app, y las tarjetas de clase son las suyas. Lo que sigue describe la capa apagada.
-//
 // Cuatro reglas, todas con su test (./tema-app.test.ts):
 //   · Sin nada elegido, /reservar se ve EXACTAMENTE como antes: Jakarta, la
 //     paleta de día y la marca del estudio tal cual. Ningún estudio cambia de
@@ -44,7 +41,6 @@ import {
 } from '../student/apariencia.ts';
 import { RESERVAR_PALETA, fuenteReservarCssVars, varsDeTokensReservar } from '../reservar-publico-tokens.ts';
 import { textoDeMarca, type TemaAppReservar } from './precedencia-tema.ts';
-import { APP } from '../student/tokens-pago.ts';
 
 // Vive en ./precedencia-tema.ts porque también la usa la página (cliente), para
 // la `marca=` del snippet. Se reexporta: el servidor la sigue pidiendo aquí.
@@ -113,48 +109,21 @@ export function tokensDeEstilo(e: Estilo): ModoTokens {
   };
 }
 
-// ── El kit de la app (capa nueva, `app/portal/[slug]/student-tokens.css`) ────
+// ── El kit de la app (capa nueva) ───────────────────────────────────────────
 //
-// Con la capa nueva encendida, la app de la alumna usa SU sistema (Inter, fondo
-// gris, tarjetas blancas, su acento) por encima de lo elegido en Apariencia. La
-// página de reservas va igual (petición del fundador, 20-dic-2026). El widget
-// (parámetros y «estilo de su web») sigue ganando, porque escribe en línea.
+// Con la capa nueva encendida, la reserva web toma las FORMAS de la app (tarjetas, radios, día elegido, pulsación). El
+// color del estudio, su letra y su estilo siguen saliendo de Apariencia, como sin la capa (fundador, 20-dic-2026).
 
 /** Los radios de la app: tarjeta, control e input. `?radio=`… del widget los pisa. */
 export const RADIOS_KIT = { tarjeta: 16, boton: 8, input: 8 } as const;
 
-const ACENTO_KIT = '#594bd6';
-const FUENTE_KIT = "'Inter App', system-ui, -apple-system, sans-serif";
-
-export function tokensKit(): ModoTokens {
-  return {
-    ...APP,
-    tabbar: rgba(APP.bg, 0.72), hero: APP.bg, heroLine: APP.line,
-    heroText: APP.ink, heroSub: APP.muted, heroAccent: APP.micro,
-  };
-}
-
-function declaracionesKit(): string[] {
-  return [
-    `--font-ui: ${FUENTE_KIT};`,
-    `--font-display: ${FUENTE_KIT};`,
-    `--portal-heading-font: ${FUENTE_KIT};`,
-    '--reservar-heading-weight: 600;',
-    // Las versalitas en la misma letra, como en la app.
-    `--font-plex-mono: ${FUENTE_KIT};`,
-    ...Object.entries(varsDeTokensReservar(tokensKit())).map(([k, v]) => `${k}: ${v};`),
-    `--portal-brand: ${ACENTO_KIT};`,
-    '--portal-brand-foreground: #ffffff;',
-    `--portal-brand-texto: ${ACENTO_KIT};`,
-    `--reservar-radio-tarjeta: ${RADIOS_KIT.tarjeta}px;`,
-    `--reservar-radio-boton: ${RADIOS_KIT.boton}px;`,
-  ];
-}
-
 // Lo que no se pinta con variables: los campos y botones de los pasos (clases de Tailwind) y el día elegido, que en la app
 // es una pastilla suave con el texto en el acento. `!important` porque van en línea.
 const DIA = '.reserva-day-chip[aria-selected="true"]';
-const CSS_KIT = `body{background:${APP.bg};}`
+const CSS_KIT = 'button:not(:disabled):active{transform:scale(.97);}'
+  + '.kit-tarjeta{box-shadow:none!important;animation:kit-sube .25s cubic-bezier(.32,.72,0,1) both;}'
+  + '@keyframes kit-sube{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}'
+  + '@media (prefers-reduced-motion:reduce){.kit-tarjeta{animation:none;}button:active{transform:none;}}'
   + 'input.rounded-xl,button.rounded-2xl{border-radius:var(--reservar-radio-input,var(--reservar-radio-boton,8px));}'
   + '.reserva-day-chip{border-radius:var(--reservar-radio-boton,8px)!important;box-shadow:none!important;transform:none!important;}'
   + `${DIA}{background:color-mix(in oklab,var(--portal-brand) 14%,var(--portal-surface))!important;}`
@@ -178,8 +147,7 @@ const CSS_KIT = `body{background:${APP.bg};}`
 export function temaAppParaReservar(crudo: unknown, web?: TemaAppReservar['web'], kit = false): TemaAppReservar {
   const e = estiloPorId(resolverApariencia(crudo).estilo);
   const conWeb = web ? { web } : {};
-  if (kit) return { tokens: tokensKit(), oscuro: false, kit: true, ...conWeb };
-  return { tokens: tokensDeEstilo(e), oscuro: e.oscuro === true, ...conWeb };
+  return { tokens: tokensDeEstilo(e), oscuro: e.oscuro === true, ...(kit ? { kit } : {}), ...conWeb };
 }
 
 /**
@@ -303,19 +271,19 @@ export function temaReservarCssText(
   const tokens = tokensDeEstilo(e);
   const decl: string[] = [];
 
-  if (kit) {
-    decl.push(...declaracionesKit());
-  } else if (tipo.id === 'moderna') {
+  if (kit) decl.push(`--reservar-radio-tarjeta: ${RADIOS_KIT.tarjeta}px;`, `--reservar-radio-boton: ${RADIOS_KIT.boton}px;`);
+
+  if (tipo.id === 'moderna') {
     decl.push(fuenteReservarCssVars());
   } else {
     for (const [k, v] of Object.entries(varsPareja(tipo.id))) decl.push(`${k}: ${v};`);
   }
 
-  if (!kit && e.id !== 'crema') {
+  if (e.id !== 'crema') {
     for (const [k, v] of Object.entries(varsDeTokensReservar(tokens))) decl.push(`${k}: ${v};`);
   }
 
-  if (!kit && reservarCambiaMarca(a)) {
+  if (reservarCambiaMarca(a)) {
     const acento = acentoDe(colorPrimario, a);
     decl.push(
       `--portal-brand: ${acento.accent};`,
@@ -335,8 +303,7 @@ export function temaReservarCssText(
     `--portal-brand-estudio-texto-noche: ${marcaEstudio ? textoDeMarca(marcaEstudio.brand, RESERVAR_PALETA.noche) : 'var(--portal-brand-estudio)'};`,
   );
 
-  const pagina = kit ? CSS_KIT
-    : e.id === 'crema' ? ''
+  const pagina = e.id === 'crema' ? ''
     : `body{background:${e.background};}` + (e.oscuro ? `${selector}{color-scheme:dark;}` : '');
-  return `${selector} { ${decl.join(' ')} }${pagina}`;
+  return `${selector} { ${decl.join(' ')} }${pagina}${kit ? CSS_KIT : ''}`;
 }
