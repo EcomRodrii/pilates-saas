@@ -124,10 +124,10 @@
 .student-app[data-capa='nueva'] .boton-comprar.btn--primary { background: var(--accent-soft); color: var(--accent-soft-foreground); }
 
 /* Fase 3: cabecera compacta del horario y filtros en filas. */
-.student-app .reservar-fijo__estudio { display: none; margin: 0; padding: calc(var(--safe-top, 0px) + 6px) 8px 4px; font-size: var(--t-body); font-weight: 600; align-items: center; justify-content: center; position: relative; }
+.student-app .reservar-fijo__estudio { display: none; margin: 0; box-sizing: border-box; min-height: calc(var(--safe-top, 0px) + 52px); padding: var(--safe-top, 0px) 8px 0; font-size: var(--t-body); font-weight: 600; align-items: center; justify-content: center; position: relative; }
 .student-app .reservar-fijo[data-pegado] .reservar-fijo__estudio { display: flex; }
 .student-app .reservar-fijo__nombre { margin: 0; max-width: 46%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.student-app .reservar-fijo__volver { position: absolute; left: 4px; bottom: 0; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px 0 6px; color: var(--accent); font-size: var(--t-small); font-weight: 600; text-decoration: none; }
+.student-app .reservar-fijo__volver { position: absolute; left: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 12px 0 6px; color: var(--accent); font-size: var(--t-small); font-weight: 600; text-decoration: none; }
 .student-app .fila-filtro { display: block; padding: 4px 0; }
 .student-app .fila-filtro summary { display: flex; align-items: center; justify-content: space-between; min-height: var(--h-fila, 64px); cursor: pointer; list-style: none; }
 .student-app .fila-filtro summary::-webkit-details-marker { display: none; }
