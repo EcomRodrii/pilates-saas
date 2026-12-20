@@ -63,8 +63,8 @@ test('lo que se elige llega a la app: el editor publica y la app lo pinta en ser
   assert.match(leer(EDITOR_NUEVO), /publicarThemeApi\(\{/);
   assert.match(leer(EDITOR_NUEVO), /appAlumna/);
   const layout = leer('app/portal/[slug]/layout.tsx');
-  assert.match(layout, /temaAppCssText\(estudio\.colorPrimario, estudio\.apariencia\)/,
-    'La app tiene que pintar lo elegido en SERVIDOR: en cliente se vería primero el tema de fábrica.');
+  assert.match(layout, /temaAppCssText\(estudio\.colorPrimario, estudio\.apariencia, '\.student-app', \{ aplicarEleccion: estudio\.aparienciaAplicada !== false \}\)/,
+    'La app tiene que pintar lo elegido en SERVIDOR, y solo si el estudio lo publicó con esta versión (aparienciaAplicada).');
 });
 
 test('la vista previa es la app de verdad, y el marco propio está permitido', () => {
