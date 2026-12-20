@@ -390,7 +390,7 @@ test('«Enviarle el mensaje»: tras haber mensaje para ella, todo «ok: true» v
   assert.equal(exitos.length, 2, 'un «ok: true» nuevo tras haber mensaje: tiene que venir de un envío');
   for (const e of exitos) {
     const antes = trasBase.slice(0, e.index ?? 0);
-    const deWhatsapp = /^return \{ ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO'/.test(e[0]) && /if \(rw\.ok\) $/.test(antes);
+    const deWhatsapp = /^return \{ ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO'/.test(e[0]) && /if \(wa === 'ENVIADO'\) $/.test(antes);
     const envio = antes.lastIndexOf('resend.emails.send(');
     const deEmail = /^return \{ ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO'/.test(e[0])
       && envio >= 0 && /if \(error\) return rechazoDelProveedor\(/.test(antes.slice(envio));

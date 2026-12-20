@@ -3,6 +3,7 @@
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
+import { randomUUID } from 'node:crypto';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
@@ -44,6 +45,7 @@ import {
   type ContadoresAnalisis, type ResultadoEnvio,
 } from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
+import { contactarWhatsAppUnaVez, almacenContactoSupabase, type ClienteContacto } from '@/lib/decision/reserva-contacto';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { ALGORITHM_VERSION } from '@/lib/decision/version';
@@ -711,9 +713,18 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
 
   if (canales.whatsapp && whatsapp) {
     const cuerpo = baja ? `${mensaje.cuerpo}\n\nPara dejar de recibir ofertas de ${studio.nombre || 'tu estudio'}: ${baja}` : mensaje.cuerpo;
-    const rw = await enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo);
-    if (rw.ok) return { ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO' };
-    // no-ok → sigue al respaldo por email, si lo hay
+    // A lo sumo UNA vez por recomendación (lib/decision/reserva-contacto.ts): un reintento del paso tras una caída o un
+    // timeout NO vuelve a llamar a Meta, que puede haber aceptado ya el mensaje. Tampoco se cambia de canal si no se
+    // sabe si salió: el mismo mensaje por email sería un duplicado.
+    const wa = await contactarWhatsAppUnaVez({
+      almacen: almacenContactoSupabase(requireSupabaseAdmin() as unknown as ClienteContacto, r.id, r.studioId),
+      token: randomUUID(),
+      enviar: () => enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo),
+      avisarFalloAnotar: estado => Sentry.captureMessage('[decision] no se pudo anotar el resultado del WhatsApp', { level: 'warning', tags: { area: 'decision', estado } }),
+    });
+    if (wa === 'ENVIADO') return { ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO' };
+    if (wa === 'INCIERTO') return { ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' };
+    // RECHAZADO → sigue al respaldo por email, si lo hay
     if (!canales.email) return { ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' };
   }
 

@@ -93,7 +93,7 @@ export type CodigoEnvio =
   | 'NO_LLEGA'
   | 'CONTACTO_SIN_CLIENTE' | 'CONTACTO_SIN_MENSAJE' | 'CONTACTO_SIN_FICHA'
   | 'CONTACTO_DEUDA_SIN_COMPROBAR' | 'CONTACTO_DEUDA_SALDADA'
-  | 'CONTACTO_WHATSAPP_ENVIADO' | 'CONTACTO_WHATSAPP_RECHAZADO' | 'CONTACTO_EMAIL_ENVIADO';
+  | 'CONTACTO_WHATSAPP_ENVIADO' | 'CONTACTO_WHATSAPP_RECHAZADO' | 'CONTACTO_WHATSAPP_INCIERTO' | 'CONTACTO_EMAIL_ENVIADO';
 
 /** Los booleanos de los que depende `porQueNoLeLlega`: con ellos se escribe la frase fuera del paso. */
 export interface NoLlega {
@@ -141,6 +141,7 @@ export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null
     case 'CONTACTO_DEUDA_SALDADA': return 'Ya no tiene pagos pendientes: no se le ha enviado nada.';
     case 'CONTACTO_WHATSAPP_ENVIADO': return 'WhatsApp enviado';
     case 'CONTACTO_WHATSAPP_RECHAZADO': return 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.';
+    case 'CONTACTO_WHATSAPP_INCIERTO': return 'No se sabe si el WhatsApp ha llegado y no se ha vuelto a enviar para no duplicarlo. Compruébalo en tu WhatsApp Business antes de contactarla de nuevo.';
     case 'CONTACTO_EMAIL_ENVIADO': return 'Mensaje enviado por email';
   }
 }
