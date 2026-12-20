@@ -125,6 +125,7 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   auditoria_estudio: { excluida: 'Libro interno de auditoría de los cambios de dinero hechos por el equipo (son datos de esas personas); los importes y recibos de ella salen en su sección de pagos.' },
   campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
   notification: { excluida: 'Copia de los avisos que ya recibió en su app; los hechos que los originan salen en sus secciones.' },
+  tarifa_altas_plazas: { excluida: 'La reserva técnica del alta de una compra online: tarifa, estado, referencia del cobro y fechas; lo que compró ya sale en sus cuotas y recibos.' },
   tarifa_espera: { excluida: 'Su sitio en la lista de espera de una cuota: solo la tarifa, el estado y fechas; no contiene nada aportado por ella.' },
   avisos_hueco: { excluida: 'Registro técnico de avisos de plaza libre; no contiene nada aportado por ella.' },
   intentos_reserva_fallidos: { excluida: 'Registro técnico de errores al reservar; no contiene nada aportado por ella.' },

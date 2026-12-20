@@ -154,6 +154,11 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     detalle: 'Solo el id de la ficha, la tarifa, el estado y fechas (sin nombre ni contacto). Una ficha de baja o anonimizada no recibe ofertas, y el barrido borra las filas cerradas a los 90 días.',
     documentadaEn: '20261218130000_mensualidades_espera_capacidad_preaviso.sql',
   },
+  tarifa_altas_plazas: {
+    accion: 'CONSERVAR',
+    detalle: 'Reserva del alta de una compra online: solo el id de la ficha (desde la migr. 20261220190000), la tarifa, el estado, la referencia del cobro y fechas (sin nombre ni contacto). Es el rastro contable de un cupo cobrado; una ficha anonimizada no compra.',
+    documentadaEn: '20261220190000_membresias_altas_y_bajas_en_servidor.sql',
+  },
   invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 
   // ── Operativa ──────────────────────────────────────────────────────────────
