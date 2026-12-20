@@ -39,7 +39,6 @@ test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia',
 test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
   assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
   assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
-  assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
 });
 
 test('los pasos de rebotes devuelven ids de socia, no emails', () => {
@@ -52,8 +51,3 @@ test('los pasos de rebotes devuelven ids de socia, no emails', () => {
   assert.doesNotMatch(c, /step\.run\('fetch-rebotes',/);
 });
 
-test('decision: pendientes y resueltas salen sin título, motivo ni nombres', () => {
-  const s = leer('./decision.ts');
-  assert.match(s, /pendientesActuales: minimizarRecomendaciones\(pendientesActuales\)/);
-  assert.match(s, /resueltas90d: minimizarRecomendaciones\(resueltas90d\)/);
-});

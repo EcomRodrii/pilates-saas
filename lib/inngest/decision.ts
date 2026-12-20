@@ -1,8 +1,6 @@
 // Pipeline Inngest del Decision OS (DECISION-OS-ARQUITECTURA.md §6). Clona el
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
-import { minimizarSocios } from '@/lib/socios/minimizar-socio';
-import { minimizarRecomendaciones } from '@/lib/decision/minimizar-recomendacion';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
@@ -41,6 +39,10 @@ import {
 import { importeIngresado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { personalizarMensajeSocia } from '@/lib/decision/personalizacion';
 import { generarCodigoReactivacion, caducidadCodigoReactivacion } from '@/lib/codigos-descuento';
+import {
+  cierreSeguro, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, intentoDeCobro, mensajeDePasoFallido,
+  type ContadoresAnalisis, type ResultadoEnvio,
+} from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
@@ -165,6 +167,127 @@ async function cerrarAnalisisInterrumpido(evento: unknown): Promise<void> {
   if (nowISO) await dbCerrarSesionInterrumpida(studioId, { iniciadoEn: nowISO }, motivo);
 }
 
+/**
+ * Ejecuta `fn` y, si lanza, manda el error de verdad a Sentry (que lo limpia) y
+ * lanza hacia Inngest uno de mensaje FIJO con ids: Inngest guarda los errores de
+ * los pasos, y el de una consulta o un proveedor puede llevar datos de clientas.
+ */
+async function conErrorSeguro<T>(paso: string, ids: Record<string, string>, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    Sentry.captureException(err, { tags: { area: 'decision-os', paso }, extra: ids });
+    throw new Error(mensajeDePasoFallido(paso, ids));
+  }
+}
+
+/**
+ * Las lecturas del análisis y el motor puro (`ejecutarAnalisis`). Todo vive y
+ * muere dentro del paso que la llama: el snapshot, la memoria y las recomendaciones
+ * llevan datos de clientas y no pueden salir de un `step.run` (Inngest los guardaría).
+ */
+async function leerYAnalizar(studioId: string, now: Date) {
+  const [snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA] = await Promise.all([
+    construirSnapshot(studioId, now),
+    dbListMemoriaRows(studioId),
+    dbListPendientes(studioId),
+    dbListResueltas90d(studioId, now),
+    nombrePropietarioDe(studioId),
+    dbListFeatureFlagRows(studioId),
+    dbListSociasExcluidasDePerfilado(studioId),
+    // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
+    dbRedaccionIaActiva(studioId),
+  ]);
+  const memoria = construirMapaMemoria(memoriaRows);
+  // DECISIONES es el kill-switch de estudio entero (ya filtrado en el dispatcher):
+  // el motor solo necesita los flags POR ESPECIALISTA.
+  const flagsEspecialistas = new Map(
+    flagsRows.filter(f => f.flag !== 'DECISIONES').map(f => [f.flag as EspecialistaId, f.activo]),
+  );
+  const resultado = ejecutarAnalisis({
+    snapshot, memoria, pendientesActuales, resueltas90d, nombrePropietario: propietario.nombrePropietario,
+    ventanaMientrasDormiasDesde: new Date(now.getTime() - 17 * 3600000), // ~21:00 del día anterior
+    now,
+    flagsEspecialistas,
+    sociasExcluidasDePerfilado,
+  });
+  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA };
+}
+
+/**
+ * El Umbral (0/decision_mensaje_dia): de todas las candidatas de hoy, como mucho
+ * UNA se convierte en el mensaje del día. Las que el piloto automático acaba de
+ * aprobar (`idsAutonomas`: ids de recomendaciones) no compiten; una que intentó y
+ * la RPC paró por el tope NO la hace nadie, así que sí compite. Las candidatas se
+ * recalculan aquí (el motor es puro y el snapshot va en caché) en vez de pasarlas
+ * de un paso a otro: llevan nombres y Inngest los guardaría. Todo lo que cruza por
+ * la base de datos va por id / dedupe_key, y el título y el motivo del aviso son los
+ * que quedaron persistidos (ya redactados).
+ */
+async function elegirYGuardarMensajeDelDia(studioId: string, now: Date, idsAutonomas: readonly string[]): Promise<void> {
+  const { snapshot, resultado } = await leerYAnalizar(studioId, now);
+  const admin = requireSupabaseAdmin();
+  // El día del mensaje en Madrid, el mismo con el que lo busca la pantalla.
+  const fecha = fechaDelMensaje(now);
+  // dedupe_key de las que el piloto aprobó: la fila conserva su id, no el `uid()` de la candidata.
+  const dedupeKeysAutoResueltas = new Set<string>();
+  if (idsAutonomas.length > 0) {
+    const { data, error } = await admin.from('recomendaciones').select('dedupe_key').in('id', [...idsAutonomas]).eq('studio_id', studioId);
+    if (error) throw new Error(`No se han podido leer las recomendaciones aprobadas del estudio ${studioId} (${error.code ?? 'sin código'})`);
+    for (const f of data ?? []) if (typeof f.dedupe_key === 'string') dedupeKeysAutoResueltas.add(f.dedupe_key);
+  }
+  const historialReciente = (await dbListMensajesRecientes(studioId, now, 5))
+    .map(m => ({ dedupeKey: m.dedupeKey, motivoMotor: m.motivoMotor }));
+  // Fase 2 del Umbral: calibra las puertas de urgencia/impacto por tipo con el
+  // historial real de seguimiento de ESTE estudio (90d).
+  const tasasPorTipo = new Map(
+    (await dbCalcularSeguimientoPorTipo(studioId, now)).map(t => [t.tipo, { total: t.total, seguidas: t.seguidas }])
+  );
+  // Fase 3 del Umbral (Pilar 3 de "Tentare 2030"): refina la puerta de impacto con
+  // € realmente medidos, cuando hay evidencia suficiente.
+  const impactoRealPorTipo = new Map<TipoRecomendacion, ImpactoRealCalibracion>(
+    (await dbCalcularImpactoRealPorTipo(studioId, now)).map(t => [
+      t.tipo, { nMedido: t.nMedido, promedioReal: t.promedioReal, promedioEstimadoOriginal: t.promedioEstimadoOriginal },
+    ])
+  );
+
+  const veredicto = elegirMensajeDelDia(
+    resultado.candidatasFinales, snapshot.contexto, historialReciente, dedupeKeysAutoResueltas, tasasPorTipo, impactoRealPorTipo,
+    // Si la lectura falla, habla el Umbral: mejor un push de más que dejar
+    // sin mensaje el cierre entero del análisis.
+    { aperturaAvisadaHoy: await aperturaAvisadaHoy(admin, studioId, now).catch(() => false) },
+  );
+
+  if (veredicto.tipo === 'SILENCIO') {
+    await dbUpsertMensajeDia({
+      studioId, fecha, tipo: 'SILENCIO', recomendacionId: null, dedupeKey: null,
+      motivoMotor: null, motivoSilencio: veredicto.motivo, enviadoEn: null,
+    });
+    return;
+  }
+
+  // El id de la FILA persistida (la pantalla encuentra por él la recomendación de
+  // su mensaje) y su texto YA REDACTADO, el mismo que ve la propietaria en la app.
+  // Sin fila (no se pudo escribir), el mensaje se guarda sin id y con el texto del motor.
+  const { data: fila, error: errFila } = await admin.from('recomendaciones').select('id, titulo, motivo')
+    .eq('studio_id', studioId).eq('dedupe_key', veredicto.candidata.dedupeKey).in('estado', ['PENDIENTE', 'APROBADA']).maybeSingle();
+  if (errFila) throw new Error(`No se ha podido leer la recomendación del mensaje del día del estudio ${studioId} (${errFila.code ?? 'sin código'})`);
+  const titulo = fila?.titulo ?? veredicto.candidata.tituloMotor;
+  const motivo = fila?.motivo ?? veredicto.candidata.motivoMotor;
+
+  await dbUpsertMensajeDia({
+    studioId, fecha, tipo: 'MENSAJE', recomendacionId: fila?.id ?? null,
+    dedupeKey: veredicto.candidata.dedupeKey, motivoMotor: veredicto.candidata.motivoMotor,
+    motivoSilencio: null, enviadoEn: now.toISOString(),
+  });
+  await emitirDecisionMensajeDia(admin, {
+    studioId, fecha, titulo, motivo,
+    // Identifica el ASUNTO, no el mensaje de hoy: si mañana vuelve a ganar
+    // lo mismo, la fila de hoy se archiva en vez de acumularse.
+    asuntoKey: veredicto.candidata.dedupeKey,
+  });
+}
+
 export const analizarEstudio = inngest.createFunction(
   {
     id: 'decision-analizar-estudio', triggers: [{ event: EVENTS.DECISION_ANALYZE }], concurrency: { limit: 3 }, retries: 3,
@@ -185,114 +308,80 @@ export const analizarEstudio = inngest.createFunction(
       return dbInsertDecisionSession({ studioId, disparadoPor, algorithmVersion: ALGORITHM_VERSION, iniciadoEn: nowISO });
     });
 
-    // Las siete lecturas van en UN step (antes siete): cada step es una ejecución
-    // de Inngest y estas solo leen, así que si falla una repetir las siete no
-    // tiene efectos. Siguen yendo en paralelo dentro del step. El snapshot ya era
-    // la salida grande: juntarlas apenas cambia el tamaño.
-    const lecturas = await step.run('lecturas-min', async () => {
-      const [snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA] = await Promise.all([
-        construirSnapshot(studioId, now),
-        dbListMemoriaRows(studioId),
-        dbListPendientes(studioId),
-        dbListResueltas90d(studioId, now),
-        nombrePropietarioDe(studioId),
-        dbListFeatureFlagRows(studioId),
-        // Art. 21 RGPD. Un array (no un Set): lo que devuelve un step pasa por
-        // JSON en el replay, mismo gotcha que flags/memoria. El Set lo arma el motor.
-        dbListSociasExcluidasDePerfilado(studioId),
-        // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
-        dbRedaccionIaActiva(studioId),
-      ]);
-      // Minimizado: Inngest guarda lo que devuelve el paso; ningún motor lee NIF, dirección, firma ni campos libres.
-      return { snapshot: { ...snapshot, socios: minimizarSocios(snapshot.socios) }, memoriaRows, pendientesActuales: minimizarRecomendaciones(pendientesActuales), resueltas90d: minimizarRecomendaciones(resueltas90d), propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
-    });
-    const { snapshot, memoriaRows, pendientesActuales, resueltas90d, flagsRows, sociasExcluidasDePerfilado } = lecturas;
-    // Una ejecución que empezó antes de este despliegue trae `lecturas` sin
-    // `conIA` desde el replay: entonces se comporta como hasta hoy.
-    const conIA = lecturas.conIA ?? true;
-    const { nombrePropietario, nombreEstudio } = lecturas.propietario;
-    // Se reconstruye FUERA del step: un Map no sobrevive la serialización a
-    // JSON que Inngest hace entre steps (ver lib/decision/db.ts) — igual que
-    // memoria, flagsRows llega como array de filas tras el replay.
-    const memoria = construirMapaMemoria(memoriaRows);
-    // DECISIONES es el kill-switch de estudio entero (ya filtrado antes de
-    // llegar aquí, ver decisionDispatcher) — el motor solo necesita los
-    // flags POR ESPECIALISTA.
-    const flagsEspecialistas = new Map(
-      flagsRows.filter(f => f.flag !== 'DECISIONES').map(f => [f.flag as EspecialistaId, f.activo]),
-    );
+    // Lecturas, motor, redacción, persistencia y expiraciones en UN paso, y de él
+    // solo salen contadores y el id del resumen. Inngest (EE. UU.) guarda lo que
+    // devuelve cada paso: el snapshot, las recomendaciones y los textos redactados
+    // llevan nombres de clientas y se quedan dentro. Id nuevo a propósito: los
+    // pasos de antes (`lecturas-min`, `redactar`, `persistir-recomendaciones-lote`,
+    // `expirar-lote`) devolvían esos datos, y una ejecución a medias durante el
+    // despliegue los recalcula. Reintentar no duplica nada: cada recomendación es
+    // un upsert por dedupeKey, la expiración solo mueve PENDIENTE, y el resumen y
+    // la memoria son upserts.
+    const analisis: ContadoresAnalisis = await step.run('analizar-y-persistir', () =>
+      conErrorSeguro('analizar-y-persistir', { studioId, sessionId }, async () => {
+        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA } = await leerYAnalizar(studioId, now);
 
-    // Puro y determinista: se recomputa igual en cada replay del handler.
-    const resultado = ejecutarAnalisis({
-      snapshot, memoria, pendientesActuales, resueltas90d, nombrePropietario,
-      ventanaMientrasDormiasDesde: new Date(now.getTime() - 17 * 3600000), // ~21:00 del día anterior
-      now,
-      flagsEspecialistas,
-      sociasExcluidasDePerfilado,
-    });
+        // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
+        // fuera del núcleo puro — Fase A no genera ids).
+        const nowISOStr = now.toISOString();
+        const recomendaciones: Recomendacion[] = resultado.candidatasFinales.map((c: CandidataPriorizada) =>
+          construirRecomendacion(c, {
+            id: uid(), studioId, decisionSessionId: sessionId, algorithmVersion: ALGORITHM_VERSION,
+            nivelAutonomia: resolverNivelAutonomiaPorTipo(c.tipo, c.confianza),
+            expiraEn: new Date(now.getTime() + c.expiraEnDias * MS_DIA).toISOString(),
+            creadoEn: nowISOStr,
+          })
+        );
 
-    // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
-    // fuera del núcleo puro — Fase A no genera ids).
-    const nowISOStr = now.toISOString();
-    const recomendaciones: Recomendacion[] = resultado.candidatasFinales.map((c: CandidataPriorizada) =>
-      construirRecomendacion(c, {
-        id: uid(), studioId, decisionSessionId: sessionId, algorithmVersion: ALGORITHM_VERSION,
-        nivelAutonomia: resolverNivelAutonomiaPorTipo(c.tipo, c.confianza),
-        expiraEn: new Date(now.getTime() + c.expiraEnDias * MS_DIA).toISOString(),
-        creadoEn: nowISOStr,
+        // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
+        const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
+        const paraRedactar: ItemARedactar[] = [...recomendaciones]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 10)
+          .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
+        const redaccion = await redactar({ nombrePropietario, nombreEstudio, saludoBase: resultado.resumenDiario.saludo, items: paraRedactar, conIA }, fallbackPorId);
+        const redaccionPorId = new Map(redaccion.items.map(it => [it.id, it]));
+        const recomendacionesRedactadas = recomendaciones.map(r => {
+          const texto = redaccionPorId.get(r.id);
+          return texto ? { ...r, titulo: texto.titulo, motivo: texto.motivo } : r;
+        });
+
+        // Persistencia: cada recomendación es idempotente por dedupeKey. En tandas:
+        // un `Promise.all` sin cota abría dos consultas por recomendación a la vez y,
+        // con varios estudios en paralelo, agotaba el pool de PostgREST
+        // (Sentry JAVASCRIPT-NEXTJS-4G/4H, PGRST003). Las siguientes etapas (mensaje
+        // del día, piloto automático) buscan la fila por su dedupe_key.
+        if (recomendacionesRedactadas.length > 0) {
+          await enTandas(recomendacionesRedactadas, 5, r => dbUpsertRecomendacion(r));
+        }
+
+        // Lote de expiraciones.
+        if (resultado.expiraciones.length > 0) {
+          await enTandas(resultado.expiraciones, 5, exp =>
+            dbTransicionarRecomendacion(exp.id, studioId, 'PENDIENTE', 'EXPIRADA')
+          );
+        }
+
+        // Memoria y resumen (upserts): el saludo redactado solo existe aquí, así que
+        // el resumen se escribe aquí; su id es lo que usa el cierre de la sesión.
+        if (resultado.nuevosHechosMemoria.length > 0) {
+          await Promise.all(resultado.nuevosHechosMemoria.map(h => dbUpsertHechoMemoria(h)));
+        }
+        const resumenDiarioId = await dbUpsertResumenDiario({ ...resultado.resumenDiario, studioId, saludo: redaccion.saludo });
+
+        return {
+          recomendaciones: recomendacionesRedactadas.length,
+          prioridades: resultado.prioridadesHome.length,
+          candidatasGeneradas: resultado.estadisticas.nCandidatasGeneradas,
+          candidatasDescartadas: resultado.estadisticas.nCandidatasDescartadas,
+          recomendacionesPersistidas: resultado.estadisticas.nRecomendacionesPersistidas,
+          socios: snapshot.socios.length,
+          sesiones: snapshot.sesiones.length,
+          recibosPendientes: snapshot.recibos.filter(r => r.estado === 'PENDIENTE').length,
+          resumenDiarioId,
+        };
       })
     );
-
-    // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
-    const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
-    const paraRedactar: ItemARedactar[] = [...recomendaciones]
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10)
-      .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
-
-    const redaccion = await step.run('redactar', () =>
-      redactar({ nombrePropietario, nombreEstudio, saludoBase: resultado.resumenDiario.saludo, items: paraRedactar, conIA }, fallbackPorId)
-    );
-    const redaccionPorId = new Map(redaccion.items.map(it => [it.id, it]));
-
-    const recomendacionesRedactadas = recomendaciones.map(r => {
-      const texto = redaccionPorId.get(r.id);
-      return texto ? { ...r, titulo: texto.titulo, motivo: texto.motivo } : r;
-    });
-
-    // Persistencia: lote único de recomendaciones (50+ recomendaciones × 200
-    // estudios = 10.000+ steps/día sin esto). Cada recomendación es idempotente
-    // por dedupeKey, así que un replay de esta operación no duplica nada.
-    //
-    // El step devuelve el id que quedó en la base de datos para cada una, en el
-    // mismo orden: al refrescar una que ya existía, la fila conserva SU id, no
-    // el `uid()` de arriba (que además cambia en cada replay del handler). Todo
-    // lo que después nombra una recomendación —el mensaje del día, la puerta 2
-    // del Umbral— usa este id. Un array de cadenas: sobrevive al JSON del replay.
-    // Una ejecución que empezó antes de este despliegue trae `[null, …]`
-    // memorizado (el step no devolvía nada): el mensaje se guarda sin id y la
-    // pantalla lo encuentra por su `dedupe_key`.
-    const idsPersistidos: (string | null)[] = recomendacionesRedactadas.length > 0
-      ? await step.run('persistir-recomendaciones-lote', () =>
-          // En tandas: un `Promise.all` sin cota abría dos consultas por recomendación a la vez y, con varios
-          // estudios en paralelo, agotaba el pool de PostgREST (Sentry JAVASCRIPT-NEXTJS-4G/4H, PGRST003).
-          enTandas(recomendacionesRedactadas, 5, r => dbUpsertRecomendacion(r))
-        )
-      : [];
-    const idPersistidoPorDedupe = new Map<string, string>();
-    recomendacionesRedactadas.forEach((r, i) => {
-      const id = idsPersistidos[i];
-      if (typeof id === 'string') idPersistidoPorDedupe.set(r.dedupeKey, id);
-    });
-
-    // Igual: lote de expiraciones
-    if (resultado.expiraciones.length > 0) {
-      await step.run('expirar-lote', () =>
-        enTandas(resultado.expiraciones, 5, exp =>
-          dbTransicionarRecomendacion(exp.id, studioId, 'PENDIENTE', 'EXPIRADA')
-        )
-      );
-    }
 
     // ── Piloto automático (0047) ──────────────────────────────────────────────
     // Si el estudio lo activó, las recomendaciones PENDIENTE de ALTA confianza +
@@ -351,105 +440,24 @@ export const analizarEstudio = inngest.createFunction(
       })));
     }
 
-    // ── El Umbral (0/decision_mensaje_dia) ────────────────────────────────────
-    // De todas las candidatas de hoy, como mucho UNA se convierte en el mensaje
-    // del día — el resto no se oculta, sigue viva para mañana (cooldown/
-    // expiración ya existentes). Las que el piloto automático acaba de aprobar
-    // (`autonomasAprobadas`, arriba) no compiten por el mensaje: si el sistema
-    // ya lo hace, no hace falta interrumpir para pedir permiso. Una que intentó
-    // y la RPC paró por el tope NO la hace nadie, así que sí compite.
-    //
-    // ⚠️ Esa puerta comparaba ids de la base de datos (los del piloto) con los
-    // `uid()` en memoria de las candidatas, que nunca coinciden con una fila ya
-    // existente: no excluía nada. Ahora cruza por el id persistido.
-    const elegirYGuardarMensajeDelDia = async () => {
-      // El día del mensaje en Madrid, el mismo con el que lo busca la pantalla.
-      const fecha = fechaDelMensaje(now);
-      const idsAutonomas = new Set(autonomasAprobadas);
-      const dedupeKeysAutoResueltas = new Set(
-        recomendacionesRedactadas
-          .filter(r => idsAutonomas.has(idPersistidoPorDedupe.get(r.dedupeKey) ?? r.id))
-          .map(r => r.dedupeKey)
-      );
-      const historialReciente = (await dbListMensajesRecientes(studioId, now, 5))
-        .map(m => ({ dedupeKey: m.dedupeKey, motivoMotor: m.motivoMotor }));
-      // Fase 2 del Umbral: calibra las puertas de urgencia/impacto por tipo
-      // con el historial real de seguimiento de ESTE estudio (90d). No es un
-      // Map devuelto por step.run — se construye aquí dentro, así que no
-      // aplica el gotcha de serialización de Maps en Inngest (ver flags/memoria).
-      const tasasPorTipo = new Map(
-        (await dbCalcularSeguimientoPorTipo(studioId, now)).map(t => [t.tipo, { total: t.total, seguidas: t.seguidas }])
-      );
-      // Fase 3 del Umbral (Pilar 3 de "Tentare 2030"): refina la puerta de
-      // impacto con € realmente medidos, cuando hay evidencia suficiente. Mismo
-      // motivo que tasasPorTipo para construirlo aquí dentro y no devolverlo de
-      // step.run: no aplica el gotcha de Maps serializándose a `{}` en el replay.
-      const impactoRealPorTipo = new Map<TipoRecomendacion, ImpactoRealCalibracion>(
-        (await dbCalcularImpactoRealPorTipo(studioId, now)).map(t => [
-          t.tipo, { nMedido: t.nMedido, promedioReal: t.promedioReal, promedioEstimadoOriginal: t.promedioEstimadoOriginal },
-        ])
-      );
-
-      const veredicto = elegirMensajeDelDia(
-        resultado.candidatasFinales, snapshot.contexto, historialReciente, dedupeKeysAutoResueltas, tasasPorTipo, impactoRealPorTipo,
-        // Si la lectura falla, habla el Umbral: mejor un push de más que dejar
-        // sin mensaje el cierre entero del análisis.
-        { aperturaAvisadaHoy: await aperturaAvisadaHoy(requireSupabaseAdmin(), studioId, now).catch(() => false) },
-      );
-
-      if (veredicto.tipo === 'SILENCIO') {
-        await dbUpsertMensajeDia({
-          studioId, fecha, tipo: 'SILENCIO', recomendacionId: null, dedupeKey: null,
-          motivoMotor: null, motivoSilencio: veredicto.motivo, enviadoEn: null,
+    // El cierre va en UN step: el mensaje del día es un upsert por estudio y
+    // fecha y su aviso deduplica por lo mismo, y finalizar reescribe la misma fila
+    // de la sesión, así que repetirlo no tiene efecto. Id nuevo (devuelve nada).
+    await step.run('cerrar-y-mensaje-del-dia', () =>
+      conErrorSeguro('cerrar-y-mensaje-del-dia', { studioId, sessionId }, async () => {
+        await elegirYGuardarMensajeDelDia(studioId, now, autonomasAprobadas);
+        await dbFinalizarDecisionSession(sessionId, {
+          finalizadoEn: new Date().toISOString(),
+          snapshotStats: { socios: analisis.socios, sesiones: analisis.sesiones, recibosPendientes: analisis.recibosPendientes },
+          nCandidatasGeneradas: analisis.candidatasGeneradas,
+          nCandidatasDescartadas: analisis.candidatasDescartadas,
+          nRecomendacionesPersistidas: analisis.recomendacionesPersistidas,
+          resumenDiarioId: analisis.resumenDiarioId, errores: null, estado: 'COMPLETADA',
         });
-        return;
-      }
+      })
+    );
 
-      // El mensaje usa el título/motivo YA REDACTADO (redaccionPorId) cuando lo
-      // hay — es el mismo texto pulido que ve la propietaria en la app, no el
-      // texto crudo del motor.
-      const ganadora = recomendacionesRedactadas.find(r => r.dedupeKey === veredicto.candidata.dedupeKey);
-      const titulo = ganadora?.titulo ?? veredicto.candidata.tituloMotor;
-      const motivo = ganadora?.motivo ?? veredicto.candidata.motivoMotor;
-
-      // El id de la FILA, no el de la candidata en memoria: con este, la pantalla
-      // encuentra la recomendación de su mensaje (GET /api/decisiones).
-      await dbUpsertMensajeDia({
-        studioId, fecha, tipo: 'MENSAJE', recomendacionId: idPersistidoPorDedupe.get(veredicto.candidata.dedupeKey) ?? null,
-        dedupeKey: veredicto.candidata.dedupeKey, motivoMotor: veredicto.candidata.motivoMotor,
-        motivoSilencio: null, enviadoEn: nowISOStr,
-      });
-      await emitirDecisionMensajeDia(requireSupabaseAdmin(), {
-        studioId, fecha, titulo, motivo,
-        // Identifica el ASUNTO, no el mensaje de hoy: si mañana vuelve a ganar
-        // lo mismo, la fila de hoy se archiva en vez de acumularse.
-        asuntoKey: veredicto.candidata.dedupeKey,
-      });
-    };
-
-    // El cierre va en UN step (antes hasta cuatro: umbral, memoria, resumen y
-    // finalizar), en el mismo orden. Todo lo de dentro se puede repetir sin
-    // efecto si el step se reintenta: el mensaje del día es un upsert por estudio y
-    // fecha y su aviso deduplica por lo mismo, la memoria y el resumen son upserts,
-    // y finalizar reescribe la misma fila de la sesión.
-    const resumenFinal = { ...resultado.resumenDiario, studioId, saludo: redaccion.saludo };
-    await step.run('cerrar-analisis', async () => {
-      await elegirYGuardarMensajeDelDia();
-      if (resultado.nuevosHechosMemoria.length > 0) {
-        await Promise.all(resultado.nuevosHechosMemoria.map(h => dbUpsertHechoMemoria(h)));
-      }
-      const resumenDiarioId = await dbUpsertResumenDiario(resumenFinal);
-      await dbFinalizarDecisionSession(sessionId, {
-        finalizadoEn: new Date().toISOString(),
-        snapshotStats: { socios: snapshot.socios.length, sesiones: snapshot.sesiones.length, recibosPendientes: snapshot.recibos.filter(r => r.estado === 'PENDIENTE').length },
-        nCandidatasGeneradas: resultado.estadisticas.nCandidatasGeneradas,
-        nCandidatasDescartadas: resultado.estadisticas.nCandidatasDescartadas,
-        nRecomendacionesPersistidas: resultado.estadisticas.nRecomendacionesPersistidas,
-        resumenDiarioId, errores: null, estado: 'COMPLETADA',
-      });
-    });
-
-    return { studioId, sessionId, recomendaciones: recomendacionesRedactadas.length, prioridades: resultado.prioridadesHome.length };
+    return { studioId, sessionId, recomendaciones: analisis.recomendaciones, prioridades: analisis.prioridades };
   }
 );
 
