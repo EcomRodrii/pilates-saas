@@ -30,6 +30,20 @@ export interface AlmacenContacto {
   marcar(token: string, estado: EstadoContacto): Promise<boolean>;
 }
 
+/**
+ * Corte del despliegue de esta reserva. Una recomendación APROBADA ANTES de este instante y sin marca de contacto pudo
+ * tener ya su WhatsApp enviado por el código anterior (que no dejaba rastro): si su paso se reintenta ahora, enviar de
+ * nuevo podría duplicarlo. Se trata como INCIERTO. Hay que fijarlo al instante del despliegue y retirarlo cuando ya no
+ * queden ejecuciones anteriores en vuelo (más que el máximo de reintentos de Inngest). Falsos INCIERTO, nunca duplicados.
+ */
+export const CORTE_RESERVA_CONTACTO = '2026-12-20T22:30:00.000Z';
+
+export function aprobadaAntesDelCorte(resueltoEn: string | null | undefined, corte: string = CORTE_RESERVA_CONTACTO): boolean {
+  const t = resueltoEn ? Date.parse(resueltoEn) : NaN;
+  // Sin fecha legible, lo prudente es no enviar.
+  return Number.isNaN(t) || t < Date.parse(corte);
+}
+
 export type ResultadoContacto = 'ENVIADO' | 'RECHAZADO' | 'INCIERTO';
 
 type RespuestaMeta = { ok: true } | { ok: false; clase?: ClaseFallo };
@@ -44,6 +58,8 @@ export async function contactarWhatsAppUnaVez(a: {
   almacen: AlmacenContacto;
   token: string;
   enviar: () => Promise<RespuestaMeta>;
+  /** Aprobada antes del corte y sin marca: pudo enviarse ya con el código anterior. No se envía; queda INCIERTO. */
+  sinMarcaEsIncierto?: boolean;
   /** Para que un fallo al anotar no pase en silencio (Sentry). */
   avisarFalloAnotar?: (estado: EstadoContacto) => void;
 }): Promise<ResultadoContacto> {
@@ -58,6 +74,8 @@ export async function contactarWhatsAppUnaVez(a: {
     try { if (!(await a.almacen.marcar(a.token, estado))) a.avisarFalloAnotar?.(estado); }
     catch { a.avisarFalloAnotar?.(estado); }
   };
+
+  if (a.sinMarcaEsIncierto) { await anotar('INCIERTO'); return 'INCIERTO'; }
 
   let r: RespuestaMeta;
   try { r = await a.enviar(); }

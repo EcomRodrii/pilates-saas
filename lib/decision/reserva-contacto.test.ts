@@ -3,7 +3,7 @@
 // Supabase (la prueba contra Postgres de verdad está en supabase/tests/decision-contacto-reserva.test.ts).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { contactarWhatsAppUnaVez, type AlmacenContacto, type ContactoWhatsApp, type EstadoContacto } from './reserva-contacto.ts';
+import { aprobadaAntesDelCorte, CORTE_RESERVA_CONTACTO, contactarWhatsAppUnaVez, type AlmacenContacto, type ContactoWhatsApp, type EstadoContacto } from './reserva-contacto.ts';
 
 function almacen(opts: { falla?: 'reservar' | 'marcar' } = {}) {
   let fila: ContactoWhatsApp | null = null;
@@ -90,4 +90,21 @@ test('si falla anotar tras aceptar Meta: devuelve ENVIADO, avisa, y un reintento
   assert.deepEqual(avisos, ['ENVIADO']);
   assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: 'b', enviar: m.enviar }), 'INCIERTO');
   assert.equal(m.llamadas(), 1);
+});
+
+test('aprobada antes del corte y sin marca: no se envía (pudo salir con el código anterior) y queda INCIERTO; los reintentos tampoco', async () => {
+  const { a, fila } = almacen(); const m = meta(async () => ({ ok: true }));
+  assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: 'a', enviar: m.enviar, sinMarcaEsIncierto: true }), 'INCIERTO');
+  assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: 'b', enviar: m.enviar }), 'INCIERTO');
+  assert.equal(m.llamadas(), 0);
+  assert.equal(fila()?.estado, 'INCIERTO');
+});
+
+test('aprobadaAntesDelCorte: antes → sí; después → no; sin fecha legible → sí (prudente)', () => {
+  assert.equal(aprobadaAntesDelCorte('2026-12-20T22:29:59.000Z'), true);
+  assert.equal(aprobadaAntesDelCorte('2026-12-20T22:30:01.000Z'), false);
+  assert.equal(aprobadaAntesDelCorte(null), true);
+  assert.equal(aprobadaAntesDelCorte('no es fecha'), true);
+  assert.equal(aprobadaAntesDelCorte('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), true);
+  assert.ok(!Number.isNaN(Date.parse(CORTE_RESERVA_CONTACTO)));
 });

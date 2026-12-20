@@ -45,7 +45,7 @@ import {
   type ContadoresAnalisis, type ResultadoEnvio,
 } from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
-import { contactarWhatsAppUnaVez, almacenContactoSupabase, type ClienteContacto } from '@/lib/decision/reserva-contacto';
+import { contactarWhatsAppUnaVez, almacenContactoSupabase, aprobadaAntesDelCorte, type ClienteContacto } from '@/lib/decision/reserva-contacto';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { ALGORITHM_VERSION } from '@/lib/decision/version';
@@ -720,10 +720,15 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> 
       almacen: almacenContactoSupabase(requireSupabaseAdmin() as unknown as ClienteContacto, r.id, r.studioId),
       token: randomUUID(),
       enviar: () => enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo),
+      sinMarcaEsIncierto: aprobadaAntesDelCorte(r.resueltoEn),
       avisarFalloAnotar: estado => Sentry.captureMessage('[decision] no se pudo anotar el resultado del WhatsApp', { level: 'warning', tags: { area: 'decision', estado } }),
     });
     if (wa === 'ENVIADO') return { ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO' };
-    if (wa === 'INCIERTO') return { ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' };
+    if (wa === 'INCIERTO') {
+      // Nadie lo vería si no: la propietaria solo lo lee en Actividad (revisión independiente, hallazgo 4).
+      Sentry.captureMessage('[decision] WhatsApp incierto: no se reenvía', { level: 'warning', tags: { area: 'decision', fn: 'contactar-socia' }, extra: { recomendacionId: r.id, studioId: r.studioId } });
+      return { ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' };
+    }
     // RECHAZADO → sigue al respaldo por email, si lo hay
     if (!canales.email) return { ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' };
   }
