@@ -342,7 +342,12 @@ export default function FichaClasePage() {
       <div className="ficha">
           <div data-bloque="a">
           <p className="ficha__antetitulo">Clase | Presencial</p>
-          <h1 className="ficha__titulo">{clase.nombre}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {clase.logoUrl && (
+              <span aria-hidden data-testid="logo-clase" style={{ flexShrink: 0, width: 32, height: 32, borderRadius: 9, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }} />
+            )}
+            <h1 className="ficha__titulo">{clase.nombre}</h1>
+          </div>
           <ul className="ficha__datos" data-testid="meta-ficha">
             <li data-fila="cuando"><Icono nombre="calendario" tamano={20} />{textoCuando(clase, hoy)}</li>
             <li><Icono nombre="reloj" tamano={20} />Duración: {clase.duracionMin} min</li>
