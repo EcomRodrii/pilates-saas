@@ -17,7 +17,7 @@ const ID_ESTILO_BORRADOR = 'apariencia-borrador';
 const MARGEN_IPHONE = 'html .student-app { --safe-top: 62px; --safe-bottom: 34px; }\n';
 
 /** Pinta el borrador dentro de la app del iframe. Mismo origen: se escribe en su `<head>`. */
-export function pintarBorrador(iframe: HTMLIFrameElement | null, css: string) {
+export function pintarBorrador(iframe: HTMLIFrameElement | null, css: string, app?: { estilo: string; tipografia: string }) {
   const doc = iframe?.contentDocument;
   if (!doc?.head) return;
   let el = doc.getElementById(ID_ESTILO_BORRADOR);
@@ -27,4 +27,8 @@ export function pintarBorrador(iframe: HTMLIFrameElement | null, css: string) {
     doc.head.appendChild(el);
   }
   el.textContent = MARGEN_IPHONE + css;
+  // La app tiene reglas propias por estilo y tipografía (`student-nuevo.css`), más específicas que el borrador: sin
+  // estos atributos, el marco seguiría pintando lo publicado.
+  const raiz = app && doc.querySelector('.student-app');
+  if (raiz) { raiz.setAttribute('data-estilo', app.estilo); raiz.setAttribute('data-tipografia', app.tipografia); }
 }

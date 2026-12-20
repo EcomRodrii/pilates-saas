@@ -231,13 +231,13 @@ function AvisoPaginaOculta() {
   );
 }
 
-function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = false }: {
-  slug: string; css: string; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
+function VistaPrevia({ slug, css, app, recarga, pantalla, onPantalla, paginaOculta = false }: {
+  slug: string; css: string; app?: { estilo: string; tipografia: string }; recarga: number; pantalla: PantallaId; onPantalla: (p: PantallaId) => void; paginaOculta?: boolean;
 }) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [cargando, setCargando] = useState(true);
   // El borrador se repinta en cada cambio; al cargar (o recargar) la app, en `onLoad`.
-  useEffect(() => { pintarBorrador(ref.current, css); }, [css]);
+  useEffect(() => { pintarBorrador(ref.current, css, app); }, [css, app]);
   // Cambiar de pantalla o recargar monta un iframe nuevo: se funde para que no
   // dé el salto de blanco → app.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -262,7 +262,7 @@ function VistaPrevia({ slug, css, recarga, pantalla, onPantalla, paginaOculta = 
           ref={ref}
           title="Vista previa de la app de tus clientes"
           src={`/portal/${encodeURIComponent(slug)}${ruta}`}
-          onLoad={() => { pintarBorrador(ref.current, css); setCargando(false); }}
+          onLoad={() => { pintarBorrador(ref.current, css, app); setCargando(false); }}
           className="bg-white transition-opacity duration-300"
           style={{ width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, border: 0, opacity: cargando ? 0.35 : 1 }}
         />
@@ -789,11 +789,11 @@ export function EditorAparienciaApp() {
               style={FONDO_VISTA_MOVIL}
             >
               {studio.slug
-                ? <VistaPrevia slug={studio.slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
+                ? <VistaPrevia slug={studio.slug} css={css} app={borrador.app} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
                 : <p className="max-w-xs rounded-2xl bg-card/90 p-4 text-[13px] text-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en «Mi app y mi web».</p>}
             </div>
           ) : (studio.slug
-            ? <VistaPrevia slug={studio.slug} css={css} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
+            ? <VistaPrevia slug={studio.slug} css={css} app={borrador.app} recarga={recarga} pantalla={pantalla} onPantalla={setPantalla} paginaOculta={paginaOculta} />
             : <p className="max-w-xs text-[13px] text-muted-foreground">Tu estudio aún no tiene dirección propia, así que no hay app que enseñar. Se la pones en «Mi app y mi web».</p>)}
         </div>
       </div>
