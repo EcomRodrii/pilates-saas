@@ -10,8 +10,12 @@
 // estudio (`whatsapp-meta.ts`); el de Twilio se retiró junto con el resto del
 // canal — ver WHATSAPP_AUDIT.md §0.
 
+import type { ClaseFallo } from '../clasificar-fallo.ts';
+
 export interface ResultadoEnvioProvider {
   ok: boolean;
+  /** Solo si `ok` es false: si se puede reintentar sin riesgo de duplicar (ver clasificar-fallo.ts). */
+  clase?: ClaseFallo;
   id?: string;
   // No configurado (faltan credenciales) — distinto de un fallo real del
   // proveedor, mismo matiz que ya distingue lib/emails/send-server.ts. Solo lo

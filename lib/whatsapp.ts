@@ -13,6 +13,7 @@
 
 import { fetchExterno } from './fetch-externo.ts';
 import { telefonoE164 } from './decision/mensajes-socia.ts';
+import { clasificarFalloWhatsApp, type ClaseFallo } from './marketing/clasificar-fallo.ts';
 
 const API_VERSION = process.env.WHATSAPP_API_VERSION ?? 'v21.0';
 
@@ -44,20 +45,27 @@ export async function enviarWhatsAppTexto(
   creds: WhatsAppCredenciales,
   to: string | null | undefined,
   texto: string,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string } | { ok: false; error: string; clase?: ClaseFallo }> {
   const destino = destinoWhatsApp(to);
-  if (!destino) return { ok: false, error: 'Número de destino inválido' };
+  if (!destino) return { ok: false, error: 'Número de destino inválido', clase: 'DEFINITIVO' };
   try {
     const res = await fetchExterno(`https://graph.facebook.com/${API_VERSION}/${creds.phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${creds.token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ messaging_product: 'whatsapp', to: destino, type: 'text', text: { body: texto } }),
     });
-    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string } } | null;
-    if (!res.ok) return { ok: false, error: data?.error?.message ?? `WhatsApp API ${res.status}` };
+    const data = (await res.json().catch(() => null)) as { messages?: { id: string }[]; error?: { message?: string; code?: number } } | null;
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: data?.error?.message ?? `WhatsApp API ${res.status}`,
+        clase: clasificarFalloWhatsApp({ status: res.status, codigoMeta: data?.error?.code }),
+      };
+    }
     return { ok: true, id: data?.messages?.[0]?.id ?? '' };
   } catch (e) {
-    return { ok: false, error: (e as Error).message };
+    // Sin respuesta (timeout, corte): la petición pudo llegar a Meta. La clase lo distingue de «no se pudo ni conectar».
+    return { ok: false, error: (e as Error).message, clase: clasificarFalloWhatsApp({ excepcion: e }) };
   }
 }
 
