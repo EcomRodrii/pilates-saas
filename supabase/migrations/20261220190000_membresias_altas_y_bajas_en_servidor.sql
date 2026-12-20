@@ -716,7 +716,9 @@ end $$;
 do $$
 declare
   v_def text;
-  c_antes constant text := E'  -- Candado sobre la cuota que se cambia: dos peticiones a la vez se serializan.\n';
+  -- El ancla es el SELECT que bloquea la cuota, no el comentario que lo precede: la función
+  -- viva en producción no lo conserva.
+  c_antes constant text := E'  select * into v_actual from public.suscripciones\n   where id = p_sus_actual_id and studio_id = p_studio_id\n   for update;\n';
   c_ahora constant text := E'  -- Candados en el mismo orden que `asignar_plan_completo`: la clienta, el estudio\n  -- (capacidad) y después la cuota y las tarifas.\n  perform 1 from public.socios where id = p_socio_id and studio_id = p_studio_id for update;\n  perform pg_advisory_xact_lock(hashtextextended(\'capacidad:\' || p_studio_id, 0));\n' || c_antes;
   v_veces int;
 begin
