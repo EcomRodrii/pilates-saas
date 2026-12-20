@@ -76,7 +76,7 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
     const ids = (subs ?? []).map(s => s.id as string);
     if (ids.length > 0) {
       const [{ data: recs }, { data: planes }] = await Promise.all([
-        admin.from('recibos').select('suscripcion_id, estado').eq('studio_id', e.studioId).in('suscripcion_id', ids),
+        admin.from('recibos').select('suscripcion_id, estado, fecha_vencimiento').eq('studio_id', e.studioId).in('suscripcion_id', ids),
         admin.from('planes_tarifa').select('id, tipo, periodicidad_meses').eq('studio_id', e.studioId)
           .in('id', [...new Set((subs ?? []).map(s => s.plan_id as string).filter(Boolean))]),
       ]);
@@ -85,7 +85,7 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
         suscripciones: (subs ?? []).map(s => ({
           id: s.id as string, socioId: s.socio_id as string | null, planId: s.plan_id as string | null, estado: s.estado as string, fechaFin: s.fecha_fin as string | null,
         })),
-        recibos: (recs ?? []).map(r => ({ suscripcionId: r.suscripcion_id as string, estado: r.estado as string })),
+        recibos: (recs ?? []).map(r => ({ suscripcionId: r.suscripcion_id as string, estado: r.estado as string, fechaVencimiento: r.fecha_vencimiento as string | null })),
         planes: (planes ?? []).map(p => ({ id: p.id as string, tipo: p.tipo as string, periodicidadMeses: p.periodicidad_meses as number | null })),
         hoyISO: hoy,
       });

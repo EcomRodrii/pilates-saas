@@ -349,3 +349,23 @@ test('con N=3: 30-abr (1 día) y 28-abr (3 días) aplazan; 27-abr (4) prorratea;
   assert.equal(prorrateoDeAlta(mensual(56), '2027-02-19', 10)!.modo, 'siguiente_mes'); // 10 días
   assert.equal(prorrateoDeAlta(mensual(56), '2027-02-18', 10)!.modo, 'proporcional'); // 11 días
 });
+
+test('el periodo lo cubre su ÚLTIMO recibo: un mes anterior cobrado no paga el actual anulado', () => {
+  // Renovó el 1-oct con el recibo de octubre PENDIENTE; septiembre COBRADO. Al cancelar, la
+  // política del estudio anula el de octubre: volver a darla de alta NO sale gratis.
+  const recibos = [
+    { suscripcionId: 's1', estado: 'COBRADO', fechaVencimiento: '2026-09-01' },
+    { suscripcionId: 's1', estado: 'ANULADO', fechaVencimiento: '2026-10-01' },
+  ];
+  assert.equal(periodoDeCuotaAnterior({ socioId: 'soc', suscripciones: [cancelada()], recibos, planes, hoyISO: '2026-10-20' }), null);
+  // Con el de octubre cobrado, sí está cubierto.
+  const cobrado = [recibos[0], { ...recibos[1], estado: 'COBRADO' }];
+  assert.equal(periodoDeCuotaAnterior({ socioId: 'soc', suscripciones: [cancelada()], recibos: cobrado, planes, hoyISO: '2026-10-20' })?.estado, 'pagado');
+});
+
+test('solo hereda el periodo el MISMO plan: cambiar a uno más caro no sale gratis hasta fin de mes', () => {
+  const recibos = [{ suscripcionId: 's1', estado: 'COBRADO', fechaVencimiento: '2026-10-01' }];
+  const base = { socioId: 'soc', suscripciones: [cancelada()], recibos, planes: [...planes, { id: 'p-caro', tipo: 'MENSUAL', periodicidadMeses: 1 }], hoyISO: '2026-10-20' };
+  assert.equal(periodoDeCuotaAnterior({ ...base, planId: 'p-caro' }), null);
+  assert.equal(periodoDeCuotaAnterior({ ...base, planId: 'p-mensual' })?.estado, 'pagado');
+});

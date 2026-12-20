@@ -248,7 +248,7 @@ test('alta: fechas, sesiones e ids se validan antes de escribir', async () => {
     { suscripcion: { ...SUS, fechaInicio: '2026-11-01' } }, { suscripcion: { ...SUS, fechaFin: '2026-12-01' } },
     { suscripcion: { ...SUS, fechaFin: 'mañana' } }, { suscripcion: { ...SUS, sesionesRestantes: -1 } },
     { suscripcion: { ...SUS, sesionesRestantes: 2.5 } }, { suscripcion: { ...SUS, id: 'x' } },
-    { matriculaReciboId: 'x' }, { cancelar: 'sus-viejo1234' }, { cancelar: ['malo'] },
+    { matriculaReciboId: 'x' }, { cancelar: 'sus-viejo1234' }, { cancelar: ['mal o'] }, { cancelar: [''] },
     { cancelar: ['sus-viejo1234', 'sus-viejo1234'] }, { cancelar: ['sus-abc12345'] },
     { cancelar: Array.from({ length: 51 }, (_, i) => `sus-viejo${1000 + i}`) }, { modo: 'OTRO' },
   ]) {
@@ -256,6 +256,20 @@ test('alta: fechas, sesiones e ids se validan antes de escribir', async () => {
     assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, ...cambio })).status, 400, JSON.stringify(cambio).slice(0, 80));
     assert.equal(x.peticiones.length, 0);
   }
+});
+
+test('alta: lo que se da de baja puede tener ids importados o encadenados (la base exige todas sus activas)', async () => {
+  for (const id of ['imp_12345', `sus-camb-${'sus-renov-'.repeat(8)}abc123`]) {
+    const x = deps();
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, cancelar: [id] })).status, 200, id);
+    assert.deepEqual(x.peticiones[0].cancelar, [id]);
+  }
+});
+
+test('alta: con una cuota pausada, la base no deja asignar otra mensual y se explica', async () => {
+  const r = await asignarPlan(deps({ tx: { ok: false, codigo: 'CUOTA_PAUSADA', mensaje: 'x' } }).d, sesion('PROPIETARIO'), NORMAL);
+  assert.equal(r.status, 409);
+  assert.match(String(r.body.error), /pausada/);
 });
 
 test('alta: el estudio del cuerpo se ignora; socia o plan de otro estudio → 404; plan desactivado → 409', async () => {

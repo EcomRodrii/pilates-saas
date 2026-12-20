@@ -26,7 +26,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       const fila = data as { cobro_proporcional_alta_activo?: boolean | null; cobro_proporcional_dias_minimos?: unknown };
       return { activo: fila.cobro_proporcional_alta_activo === true, diasMinimos: fila.cobro_proporcional_dias_minimos };
     },
-    async contextoProrrateo(studioId, socioId, cancelar, hoy) {
+    async contextoProrrateo(studioId, socioId, planId, cancelar, hoy) {
       // Las cuotas que se dan de baja y las CANCELADAS cuyo periodo llega a hoy: con
       // ellas se decide si es un cambio y si ya tenía este periodo cobrado.
       const [bajas, canceladas] = await Promise.all([
@@ -34,7 +34,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
           ? admin.from('suscripciones').select('id, plan_id').eq('studio_id', studioId).eq('socio_id', socioId).in('id', cancelar)
           : Promise.resolve({ data: [] as { id: string; plan_id: string | null }[], error: null }),
         admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_fin')
-          .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'CANCELADA').gte('fecha_fin', hoy),
+          .eq('studio_id', studioId).eq('socio_id', socioId).eq('plan_id', planId).eq('estado', 'CANCELADA').gte('fecha_fin', hoy),
       ]);
       if (bajas.error || canceladas.error) { fallo('contexto del prorrateo', (bajas.error ?? canceladas.error)!.message); return null; }
       const subs = (canceladas.data ?? []) as { id: string; socio_id: string; plan_id: string | null; estado: string; fecha_fin: string | null }[];
@@ -44,8 +44,8 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
           ? admin.from('planes_tarifa').select('id, tipo, periodicidad_meses').eq('studio_id', studioId).in('id', planIds)
           : Promise.resolve({ data: [] as { id: string; tipo: string; periodicidad_meses: number | null }[], error: null }),
         subs.length > 0
-          ? admin.from('recibos').select('suscripcion_id, estado').eq('studio_id', studioId).in('suscripcion_id', subs.map(x => x.id))
-          : Promise.resolve({ data: [] as { suscripcion_id: string | null; estado: string }[], error: null }),
+          ? admin.from('recibos').select('suscripcion_id, estado, fecha_vencimiento').eq('studio_id', studioId).in('suscripcion_id', subs.map(x => x.id))
+          : Promise.resolve({ data: [] as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[], error: null }),
       ]);
       if (planes.error || recibos.error) { fallo('contexto del prorrateo', (planes.error ?? recibos.error)!.message); return null; }
       const listaPlanes = ((planes.data ?? []) as { id: string; tipo: string; periodicidad_meses: number | null }[])
@@ -56,9 +56,11 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
         periodoAnterior: periodoDeCuotaAnterior({
           socioId,
           suscripciones: subs.map(x => ({ id: x.id, socioId: x.socio_id, planId: x.plan_id, estado: x.estado, fechaFin: x.fecha_fin })),
-          recibos: ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string }[]).map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado })),
+          recibos: ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[])
+            .map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento })),
           planes: listaPlanes,
           hoyISO: hoy,
+          planId,
         }),
       };
     },
@@ -100,7 +102,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       // La capacidad del estudio llena es, para quien asigna, lo mismo: no hay plaza.
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'CUOTA_STRIPE', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);
@@ -128,6 +130,6 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       return (data ?? []) as ReciboLeido[];
     },
     ahoraISO: () => new Date().toISOString(),
-    hoy: () => hoyEnEstudio(),
+    hoy: (ahoraISO) => hoyEnEstudio(ahoraISO ? new Date(ahoraISO) : undefined),
   };
 }

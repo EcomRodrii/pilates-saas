@@ -82,7 +82,7 @@ export interface PeticionTx {
 
 export type ResultadoTx =
   | { ok: true; importeMatricula: number; reciboMatriculaId: string | null }
-  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'CUOTA_STRIPE' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
+  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
 
 export interface SuscripcionLeida {
   socio_id: string; plan_id: string; es_cortesia: boolean;
@@ -101,7 +101,7 @@ export interface DepsCortesia {
    * cambio y no se prorratea) y el periodo que ya cubre una cuota anterior suya
    * (`periodoDeCuotaAnterior`). `null` si no se ha podido leer.
    */
-  contextoProrrateo(studioId: string, socioId: string, cancelar: string[], hoy: string): Promise<{
+  contextoProrrateo(studioId: string, socioId: string, planId: string, cancelar: string[], hoy: string): Promise<{
     sustituyeCuotaActiva: boolean;
     periodoAnterior: { fechaFin: string; estado: 'pagado' | 'pendiente' } | null;
   } | null>;
@@ -116,12 +116,16 @@ export interface DepsCortesia {
   /** Para el reintento: los recibos con esos ids. `null` si la lectura falla. */
   leerRecibos(studioId: string, ids: string[]): Promise<ReciboLeido[] | null>;
   ahoraISO(): string;
-  hoy(): string;
+  /** El día del estudio para ese instante (siempre el mismo instante que `ahoraISO`). */
+  hoy(ahoraISO?: string): string;
 }
 
 export interface Respuesta { status: number; body: Record<string, unknown> }
 
 const ID_SUSCRIPCION = /^sus-[A-Za-z0-9_-]{6,60}$/;
+// Las que se dan de baja son TODAS sus activas (lo exige la base): ids importados o
+// encadenados por cambios de cuota pueden no seguir el formato de las nuevas.
+const ID_EXISTENTE = /^[A-Za-z0-9_.:-]{1,200}$/;
 const ID_RECIBO = /^rec-[A-Za-z0-9_-]{4,120}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -133,6 +137,7 @@ const MENSAJES_TX: Record<string, [number, string]> = {
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],
   PLAN_NO_VALIDO: [409, 'Ese plan ya no está disponible.'],
+  CUOTA_PAUSADA: [409, 'Tiene una cuota mensual pausada: reanúdala o dala de baja antes de asignarle otra cuota.'],
   CUOTA_STRIPE: [409, 'Su cuota actual se cobra con Stripe: cancélala primero desde su suscripción de Stripe y luego asígnale el plan.'],
   SOCIA_NO_ENCONTRADA: [404, 'Ese cliente no existe en tu estudio'],
 };
@@ -182,7 +187,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   const matriculaReciboId = texto(c.matriculaReciboId);
   const cancelar = Array.isArray(c.cancelar) ? c.cancelar.map(texto) : null;
   if (!socioId || !planId || !ID_SUSCRIPCION.test(suscripcionId) || !ID_RECIBO.test(matriculaReciboId)
-      || !cancelar || cancelar.length > MAX_BAJAS || cancelar.some(id => !ID_SUSCRIPCION.test(id))
+      || !cancelar || cancelar.length > MAX_BAJAS || cancelar.some(id => !ID_EXISTENTE.test(id))
       || new Set(cancelar).size !== cancelar.length || cancelar.includes(suscripcionId)) {
     return { status: 400, body: { error: 'Petición no válida' } };
   }
@@ -194,7 +199,9 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   }
 
   const studioId = sesion.studioId;
-  const hoy = deps.hoy();
+  // Un solo instante para todo el alta: si no, cruzar la medianoche entre lecturas daría un 409 falso.
+  const ahora = deps.ahoraISO();
+  const hoy = deps.hoy(ahora);
   const [socia, plan] = await Promise.all([deps.existeSocia(studioId, socioId), deps.leerPlan(studioId, planId)]);
   if (socia === null || plan === 'ERROR') return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
   if (!socia) return { status: 404, body: { error: 'Ese cliente no existe en tu estudio', codigo: 'SOCIA_NO_ENCONTRADA' } };
@@ -209,7 +216,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   if (modo === 'CORTESIA') {
     const ciclo = cicloInicialDe(
       { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, periodicidadMeses: plan.periodicidadMeses ?? undefined },
-      deps.ahoraISO(),
+      ahora,
     );
     fila = {
       id: suscripcionId, studio_id: studioId, socio_id: socioId, plan_id: plan.id, estado: 'ACTIVA',
@@ -228,14 +235,14 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
     let sustituyeCuotaActiva = false;
     let periodoAnterior: { fechaFin: string; estado: 'pagado' | 'pendiente' } | null = null;
     if (ajuste.activo) {
-      const ctx = await deps.contextoProrrateo(studioId, socioId, cancelar, hoy);
+      const ctx = await deps.contextoProrrateo(studioId, socioId, plan.id, cancelar, hoy);
       if (ctx === null) return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
       sustituyeCuotaActiva = ctx.sustituyeCuotaActiva;
       periodoAnterior = sustituyeCuotaActiva ? null : ctx.periodoAnterior;
     }
     const esperado = cicloYCobroDeAlta(
       { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, precio: Number(plan.precio), periodicidadMeses: plan.periodicidadMeses ?? undefined },
-      deps.ahoraISO(), hoy, ajuste.activo && !sustituyeCuotaActiva, normalizarDiasMinimos(ajuste.diasMinimos), periodoAnterior,
+      ahora, hoy, ajuste.activo && !sustituyeCuotaActiva, normalizarDiasMinimos(ajuste.diasMinimos), periodoAnterior,
     );
     const fechaFin = s.fechaFin === null || s.fechaFin === undefined ? null : texto(s.fechaFin);
     const sesiones = s.sesionesRestantes === null || s.sesionesRestantes === undefined ? null : s.sesionesRestantes;

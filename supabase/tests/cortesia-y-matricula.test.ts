@@ -417,3 +417,24 @@ test('recepción (aunque el estudio le conceda dar cortesías) no crea planes ni
     await admin.auth.admin.deleteUser(recepcion.authUserId);
   });
 });
+
+test('asignar_plan_completo: con una cuota mensual PAUSADA no se asigna otra mensual (al reanudar serían dos)', async () => {
+  await conEstudio(async studio => {
+    const cuota = idUnico('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: cuota, studio_id: studio.studioId, nombre: 'Mensual', precio: 50, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const socio = await crearSocia(admin, studio.studioId);
+    const pausada = idUnico('sus');
+    assert.ok(!(await admin.from('suscripciones').insert({ id: pausada, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'PAUSADA', fecha_inicio: hoy(), fecha_fin: hoy() })).error);
+    const sus = idUnico('sus');
+    const r = await admin.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio,
+      p_suscripcion: { id: sus, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: hoy(), es_cortesia: false, baja_al_vencer: false },
+      p_recibo_cuota: { id: `rec-c-${sus}`, studio_id: studio.studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: hoy() },
+      p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [],
+      p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+    });
+    assert.match(r.error?.message ?? '', /CUOTA_PAUSADA/);
+    const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', sus);
+    assert.equal(count, 0);
+  });
+});

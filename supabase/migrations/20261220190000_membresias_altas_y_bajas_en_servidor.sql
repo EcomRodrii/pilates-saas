@@ -4,6 +4,7 @@
 -- funciones ya en vigor (20261220130000…180000 NO se editan: ya están aplicadas).
 --
 -- 1) `asignar_plan_completo`:
+--    · con una cuota mensual PAUSADA no se asigna otra mensual → CUOTA_PAUSADA;
 --    · lo que se da de baja tiene que ser EXACTAMENTE las suscripciones activas de
 --      la clienta que no conservan saldo (nunca dos cuotas activas por una ficha
 --      desfasada) → PLAN_ANTERIOR_CAMBIADO; una cuota cobrada por Stripe no se
@@ -121,6 +122,13 @@ begin
       left join public.planes_tarifa pt on pt.id = s.plan_id
      where s.studio_id = p_studio_id and s.socio_id = p_socio_id
        and (pt.id is null or (not pt.es_prueba and pt.tipo <> 'PUNTUAL' and not s.es_cortesia)));
+  -- Una cuota PAUSADA vuelve a estar activa al reanudarse: con otra mensual nueva
+  -- quedarían dos y la renovación cobraría las dos. Antes, se reanuda o se da de baja.
+  if v_plan.tipo = 'MENSUAL' and exists (
+       select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+        where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'PAUSADA' and pt.tipo = 'MENSUAL') then
+    raise exception 'CUOTA_PAUSADA' using errcode = 'P0001';
+  end if;
   if p_matricula = 'EXIMIR' and not (v_primera and coalesce(v_plan.matricula, 0) > 0) then
     raise exception 'NADA_QUE_EXIMIR' using errcode = 'P0001';
   end if;

@@ -3184,7 +3184,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const hoyAlta = hoyEnEstudio(new Date(ahoraAlta));
     // Cancelar y volver a apuntarla el mismo mes no cobra dos veces el mismo periodo.
     const periodoAnterior = plan && studio?.cobroProporcionalAltaActivo === true && !sustituyeCuotaActiva
-      ? periodoDeCuotaAnterior({ socioId, suscripciones, recibos, planes: planesTarifa, hoyISO: hoyAlta })
+      ? periodoDeCuotaAnterior({ socioId, suscripciones, recibos, planes: planesTarifa, hoyISO: hoyAlta, planId: plan.id })
       : null;
     const cicloAlta = plan
       ? cicloYCobroDeAlta(plan, ahoraAlta, hoyAlta, studio?.cobroProporcionalAltaActivo === true && !sustituyeCuotaActiva, studio?.cobroProporcionalDiasMinimos, periodoAnterior)
