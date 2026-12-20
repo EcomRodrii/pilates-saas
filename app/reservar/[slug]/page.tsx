@@ -66,6 +66,8 @@ import { serif, sans, cq, radius as R, eyebrow, containerRoot, pesoTitular, text
 import { cssDocumentoIncrustado, paletaEfectivaReservar, varsMarcaWidget, varsTipografiaWidget } from '@/lib/reservar/precedencia-tema';
 import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto as ContextoEstiloWeb } from '@/lib/reservar/estilo-web';
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
+import { RADIOS_KIT } from '@/lib/reservar/tema-app';
+import { TarjetaClaseKit } from '@/components/reservar/tarjeta-clase-kit';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -496,6 +498,7 @@ export default function ReservarPage() {
   // siempre eran los de por defecto, y los del servidor solo pintaban el primer
   // fotograma. Ignorarlos es como ya se veía.
   const temaApp = useTemaAppReservar();
+  const radiosBase = temaApp.kit ? RADIOS_KIT : { tarjeta: R.card, boton: R.pill, input: R.spot };
   const disenoPropio = embedMode && urlTraeDisenoPropio(searchParams);
   const contextoWeb: ContextoEstiloWeb = searchParams.get('ventana') === '1' ? 'ventana' : 'dentro';
   const estiloWeb = useMemo(() => {
@@ -2928,7 +2931,7 @@ export default function ReservarPage() {
   //
   // La forma del estudio (las esquinas del widget incrustado) llega a las
   // tarjetas por las mismas variables que ya leen la ficha y «Tus datos».
-  const radiosCuenta = radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot });
+  const radiosCuenta = radiosDe(apariencia, radiosBase);
   const varsRadiosCuenta: Record<string, string> = {
     '--reservar-radio-tarjeta': `${radiosCuenta.tarjeta}px`,
     '--reservar-radio-boton': `${radiosCuenta.boton}px`,
@@ -3719,6 +3722,7 @@ export default function ReservarPage() {
             {bookingSesionId === null && (
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
+                Tarjeta={temaApp.kit ? TarjetaClaseKit : undefined}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"
@@ -3727,7 +3731,7 @@ export default function ReservarPage() {
                 // `embed=1`, como el resto de `apariencia` — la página
                 // SUELTA no honra parámetros del snippet).
                 densidadEsc={escalaDensidad(apariencia)}
-                radiosEsc={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot })}
+                radiosEsc={radiosDe(apariencia, radiosBase)}
                 // `?diseno=ligero` (snippet, solo llega con embed=1) cambia a
                 // la rejilla compacta del bundle; el default sigue siendo la
                 // tira de 10 días.
@@ -4760,7 +4764,7 @@ export default function ReservarPage() {
                 // (la misma cifra que la línea de confianza del pago), y la
                 // forma y la densidad del widget incrustado mandan también aquí.
                 ventanaCancelacionHoras={bookingSesion.tipo?.ventanaCancelacionHoras ?? studio?.cancelacionVentanaHoras ?? 0}
-                radios={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: 14 })}
+                radios={radiosDe(apariencia, { ...radiosBase, input: temaApp.kit ? RADIOS_KIT.input : 14 })}
                 densidadEsc={escalaDensidad(apariencia)}
                 precio={datosPlan.precio}
                 matricula={Number(datosPlan.matricula) || 0}
@@ -4835,7 +4839,7 @@ export default function ReservarPage() {
                   // de la tarjeta (iframe de Stripe) redondeen igual que los
                   // inputs del paso 'datos'. Mismos defaults que
                   // `resolverTokensReservar`.
-                  radioInput: radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot }).input,
+                  radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja

@@ -48,3 +48,9 @@ export function usePortalHref(): (ruta?: string) => string {
   const { slug } = useEstudio();
   return (ruta = '') => `/portal/${encodeURIComponent(slug)}${ruta}`;
 }
+
+/** Para las piezas que también se pintan fuera de la app (la página de reservas), donde no hay rutas del portal. */
+export function usePortalHrefSiHay(): (ruta?: string) => string {
+  const slug = useContext(StudentContext)?.slug ?? '';
+  return (ruta = '') => `/portal/${encodeURIComponent(slug)}${ruta}`;
+}

@@ -20,6 +20,8 @@ import { temaReservarCssText, temaAppParaReservar, marcaEstudioDeVars } from '@/
 import { TemaAppReservarProvider } from '@/components/reservar/tema-app-provider';
 import { leerWidgetWeb } from '@/lib/reservar/estilo-web-tipos';
 import { baseEstiloWeb } from '@/lib/reservar/estilo-web';
+import { encendidaDeSerie } from '@/lib/app-nativa/capa-global';
+import '../../portal/[slug]/student-tokens.css';
 
 // Metadata server-rendered (I-9): título/descripción/Open Graph con el nombre y
 // la ciudad del estudio. Sirve para lo que la socia comparte por WhatsApp y
@@ -159,6 +161,8 @@ export default async function ReservarSlugLayout({ children, params }: { childre
   const temaPublicado = studio ? await getThemePublicado(studio.id) : null;
   const marcaEstudio = marcaEstudioDeVars(temaPublicado ? themeToCssVars(temaPublicado) : null);
   const aparienciaApp = studio?.aparienciaApp ?? null;
+  // El mismo interruptor que la app de la alumna.
+  const kit = encendidaDeSerie(process.env.NEXT_PUBLIC_APP_CAPA_GLOBAL);
   return (
     <StudioSlugGate slug={slug} initialStudioId={studio?.id ?? null} initialResuelto>
       {/* Negocio local, para que Google sepa que detrás de esta página de
@@ -199,7 +203,7 @@ export default async function ReservarSlugLayout({ children, params }: { childre
           venga escrito a mano puede cerrar el bloque. */}
       <style
         id="reservar-tema"
-        dangerouslySetInnerHTML={{ __html: temaReservarCssText(studio?.colorPrimario, aparienciaApp, marcaEstudio) }}
+        dangerouslySetInnerHTML={{ __html: temaReservarCssText(studio?.colorPrimario, aparienciaApp, marcaEstudio, ':root', kit) }}
       />
       <ThemePreviewListener />
       {/* Lo mismo para lo que no lee variables CSS (los colores por prop del
@@ -214,7 +218,7 @@ export default async function ReservarSlugLayout({ children, params }: { childre
       <TemaAppReservarProvider tema={temaAppParaReservar(aparienciaApp, {
         guardado: leerWidgetWeb(studio?.widgetWeb),
         base: baseEstiloWeb(studio?.colorPrimario, aparienciaApp),
-      })}>
+      }, kit)}>
         {children}
       </TemaAppReservarProvider>
     </StudioSlugGate>

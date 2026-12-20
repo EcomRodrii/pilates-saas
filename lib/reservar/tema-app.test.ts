@@ -255,3 +255,17 @@ test('la marca como texto se mide contra la superficie que peor contrasta (en Lu
   const texto = textoDeMarca(gris, luz);
   for (const f of [luz.bg, luz.surface, luz.surface2]) assert.ok(r(texto, f) >= 4.5, `sobre ${f}`);
 });
+
+test('con el kit de la app: sus colores, letra y radios, ganando a lo elegido en Apariencia', () => {
+  const css = temaReservarCssText('#E11D48', { estilo: 'carbon', tipografia: 'editorial' }, null, ':root', true);
+  for (const trozo of ['--portal-bg: #f1f1f3;', '--portal-brand: #594bd6;', "--font-ui: 'Inter App'", '--reservar-radio-tarjeta: 16px;', 'body{background:#f1f1f3;}']) {
+    assert.ok(css.includes(trozo), trozo);
+  }
+  assert.ok(!css.includes('color-scheme'), 'la app nueva no tiene modo oscuro');
+  const tema = temaAppParaReservar({ estilo: 'carbon' }, undefined, true);
+  assert.equal(tema.kit, true);
+  assert.equal(tema.oscuro, false);
+  // Sin el interruptor, lo de siempre.
+  assert.ok(!temaReservarCssText('#E11D48', null, null).includes('#594bd6'));
+  assert.equal(temaAppParaReservar(null).kit, undefined);
+});

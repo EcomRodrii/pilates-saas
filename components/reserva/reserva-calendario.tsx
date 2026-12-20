@@ -16,7 +16,7 @@
 // que le pasa la página (la BD sigue siendo autoritativa).
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useMemo, useState, useEffect, useId, useRef, memo, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, useEffect, useId, useRef, memo, type ComponentType, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft, ChevronLeft, ChevronRight, Clock, X,
@@ -132,6 +132,8 @@ export interface ReservaSlot {
 }
 
 export interface ReservaCalendarioProps {
+  /** La tarjeta de la lista. La página de reservas pasa la de la app de la alumna; el widget nativo, ninguna. */
+  Tarjeta?: ComponentType<PropsTarjetaClase>;
   /** Tema del portal (día/noche). Se pasa por prop para desacoplar de useModo. */
   t: ModoTokens;
   slots: ReservaSlot[];
@@ -563,6 +565,7 @@ function RoundPhoto({ nombre, color, fotoUrl, size, ring }: { nombre: string; co
 }
 
 export function ReservaCalendario({
+  Tarjeta = TarjetaClase,
   t, slots, onReservar, onCancelar, onAceptarOferta,
   variant = 'calendario', cancelacionVentanaHoras, ventanaPorTipo, vacio, error, fontFamily = FUENTE, densidadEsc = 1,
   radiosEsc = { tarjeta: radius.card, boton: radius.pill, input: radius.spot },
@@ -1110,7 +1113,7 @@ export function ReservaCalendario({
                           perder transparencia real sobre el coste, no solo
                           un paso de menos. */}
                       {g.items.map(slot => (
-                        <TarjetaClase key={slot.id} t={t} slot={slot} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} />
+                        <Tarjeta key={slot.id} t={t} slot={slot} onOpen={() => { if (saltarFichaSiInvitada && !slot.abreEl) void onReservar(slot, null); else abrirSlot(slot); }} ocultarPrecio={ocultarPrecio} origenTentare={origenTentare} />
                       ))}
                     </div>
                   </div>
@@ -1486,9 +1489,10 @@ const SlotRow = memo(SlotRowImpl);
 // mantener el patrón anterior. Mantiene el contrato de los e2e existentes:
 // className `reserva-slot-row`, role=button y el mismo aria-label que
 // `SlotRow`.
-function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '' }: {
+export interface PropsTarjetaClase {
   t: ModoTokens; slot: ReservaSlot; onOpen: () => void; ocultarPrecio: boolean; origenTentare?: string;
-}) {
+}
+function TarjetaClaseImpl({ t, slot, onOpen, ocultarPrecio, origenTentare = '' }: PropsTarjetaClase) {
   const libres = Math.max(0, slot.aforoMaximo - slot.ocupadas);
   const ratio = ratioOcupacion(slot.ocupadas, slot.aforoMaximo);
   const capColor = colorOcupacion(ratio);
