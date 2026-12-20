@@ -1213,6 +1213,7 @@ html[data-vt-volver]::view-transition-new(.alumna-otra-entra) { animation: alumn
 .student-app .pantalla-completa__pie > .reserva__pie,
 .student-app .pantalla-completa__pie > .reserva__pie-fila { flex: 1; min-width: 0; }
 .student-app .reserva__pie { display: flex; flex-direction: column; gap: 10px; }
+.student-app .reserva__cuota { margin: 0; text-align: center; }
 .student-app .reserva__pie-fila { position: relative; display: flex; align-items: center; gap: 12px; }
 .student-app .pago-expres { min-height: 50px; }
 .student-app .pago-expres[data-oculta] { visibility: hidden; pointer-events: none; }

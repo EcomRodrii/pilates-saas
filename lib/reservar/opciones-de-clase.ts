@@ -10,11 +10,10 @@
 // checkout `plan.precio` y la app `precioDeSesion`, tres reglas distintas.
 //
 // Fase A (decisión del fundador): se vende online la clase suelta AL PRECIO DE
-// SU TARIFA y los bonos que cubren la clase. Una clase con precio propio (un
-// taller, `sesiones.precio_puntual` distinto de la tarifa) NO se vende online:
-// se reserva en el estudio. Una cuota (MENSUAL) tampoco sale aquí: no es «venir
-// a esta clase», es otra decisión, y vive en la tienda. La clase de prueba
-// llega con P07.
+// SU TARIFA, los bonos que cubren la clase y (desde el 20-dic-2026, pedido por
+// el fundador) las cuotas que la cubren. Una clase con precio propio (un taller,
+// `sesiones.precio_puntual` distinto de la tarifa) NO se vende online: se
+// reserva en el estudio. La clase de prueba llega con P07.
 //
 // Puro y sin `@/` (lo prueba `node --test`).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -29,12 +28,14 @@ export const IMPORTE_MINIMO_EUR = 0.5;
 
 export interface OpcionDeClase {
   /** `prueba`: la clase de prueba de quien nunca ha venido (P07). Solo la añade el servidor (`opciones-clase`). */
-  tipo: 'suelta' | 'bono' | 'prueba';
+  tipo: 'suelta' | 'bono' | 'cuota' | 'prueba';
   planId: string;
   nombre: string;
   /** Lo que cuesta el plan (sin código ni matrícula: eso lo suma el servidor al cobrar). */
   importe: number;
-  /** Clases que trae. La suelta, 1. */
+  /** Solo la cuota: cada cuántos meses se cobra. Se renueva sola. */
+  meses?: number;
+  /** Clases que trae. La suelta, 1; la cuota, 0 (no se gastan sesiones). */
   sesiones: number;
   /** Importe / sesiones, a dos decimales. */
   precioPorClase: number;
@@ -75,7 +76,7 @@ export interface OpcionesDeClase {
   precioEspecial: boolean;
 }
 
-type PlanMin = Pick<PlanTarifa, 'id' | 'nombre' | 'tipo' | 'precio' | 'activo' | 'sesiones' | 'tiposClaseIds' | 'esPrueba' | 'validezDias'>;
+type PlanMin = Pick<PlanTarifa, 'id' | 'nombre' | 'tipo' | 'precio' | 'activo' | 'sesiones' | 'tiposClaseIds' | 'esPrueba' | 'validezDias' | 'periodicidadMeses'>;
 
 function redondear(n: number): number {
   return Math.round(n * 100) / 100;
@@ -94,10 +95,12 @@ export function tienePrecioEspecial(precioPuntualSesion: number | null | undefin
  * tarifa que la cubra) y los bonos que la cubren, de más barato a más caro.
  * Vacío con `precioEspecial`: esa clase se reserva en el estudio.
  */
-export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion }: {
+export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion, conCuotas = false }: {
   planes: readonly PlanMin[] | null | undefined;
   tipoClaseId: string | null;
   precioPuntualSesion?: number | null;
+  /** Las cuotas solo salen en la pantalla de Reserva (`opciones-clase`); la ficha y la tienda no cambian. */
+  conCuotas?: boolean;
 }): OpcionesDeClase {
   const lista = (planes ?? []) as PlanTarifa[];
   const suelta = planDeClaseSuelta(lista, tipoClaseId);
@@ -126,6 +129,19 @@ export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion }: {
       ...(ahorro ? { ahorroPct: ahorro } : {}),
       validezDias: b.validezDias ?? null,
       quedanTrasEsta: sesiones - 1,
+    });
+  }
+  const cuotas = (conCuotas ? lista : [])
+    .filter((p) => p.tipo === 'MENSUAL' && p.activo !== false && p.esPrueba !== true)
+    .filter((p) => Number(p.precio) > 0)
+    .filter((p) => planCubreTipoClase(p, tipoClaseId))
+    .sort((a, b) => Number(a.precio) - Number(b.precio) || (a.id < b.id ? -1 : 1));
+  for (const c of cuotas) {
+    const importe = redondear(Number(c.precio));
+    opciones.push({
+      tipo: 'cuota', planId: c.id, nombre: c.nombre, importe, sesiones: 0, precioPorClase: importe,
+      meses: Number(c.periodicidadMeses) > 1 ? Number(c.periodicidadMeses) : 1,
+      validezDias: null, quedanTrasEsta: 0,
     });
   }
   return {
