@@ -49,6 +49,7 @@ import { primeraVezConPlan, reservarMatricula, liberarCupoMatricula, liberarCupo
 import {
   asignarRefPlaza, claveStripe, esCupoAltasLleno, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado,
   recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa, type PlazaReservada,
+  esCuotaYaActiva, MENSAJE_CUOTA_YA_ACTIVA, recuperarReservasDeCuotaDeSocia,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
@@ -852,10 +853,14 @@ export async function POST(req: NextRequest) {
   try {
     await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, stripeAccount);
     await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, stripeAccount);
-    plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, idemKey);
+    if (socioId) await recuperarReservasDeCuotaDeSocia(admin, body.studioId, socioId);
+    plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, idemKey, new Date(), { socioId });
   } catch (err) {
     if (cupoMatriculaReservado && !pagoClaseRecreado) await soltarMatriculaPropia(cupoMatriculaReservado);
     await cerrarPagoClaseSinCobro();
+    if (esCuotaYaActiva(err)) {
+      return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_YA_ACTIVA, codigo: 'cuota-ya-activa' }, { status: 409 }));
+    }
     if (esEtapaAgotada(err)) {
       // `codigo` deja a la pantalla ofrecer «Avisarme cuando haya plaza» (solo si es la cuota completa).
       return conCorsWidget(req, NextResponse.json(

@@ -301,7 +301,7 @@ export function leerRespuestaPuedeReservar(x: unknown): RespuestaPuedeReservar {
 }
 
 const NO_PUEDE_AUN = 'Un cliente nuevo todavía no puede reservar desde tu app';
-const DONDE_SE_ABRE = 'Para abrirla, ve a Configuración > Mi app y mi web > Ocultar tu página.';
+const DONDE_SE_ABRE = 'Para abrirla, ve a Configuración > Mi web > «Quién ve tu página».';
 
 // `undefined`: con lo que ha llegado no se puede escribir una frase cierta (un
 // motivo nuevo, una fecha que falta) y manda el aviso de siempre. `null`: no hay

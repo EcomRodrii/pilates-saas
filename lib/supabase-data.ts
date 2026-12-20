@@ -5198,7 +5198,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   // Igual con los dominios del widget (migr 20260914011356): van por
   // /api/estudio/widget-dominios, que valida el formato y deja constancia.
   if ('widgetDominiosAutorizados' in changes) {
-    return { ok: false, error: 'Los dominios del widget se cambian desde Configuración → Mi app y mi web → Widgets para tu web.' };
+    return { ok: false, error: 'Los dominios del widget se cambian desde Configuración → Mi web → Tus widgets.' };
   }
   const db: Record<string, unknown> = {};
   if ('nombre' in changes) db.nombre = changes.nombre;

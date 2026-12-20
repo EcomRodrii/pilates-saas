@@ -987,6 +987,40 @@ async function postAsignarPlan(params: PeticionAsignarPlan): Promise<ResultadoAs
   }
 }
 
+/** Lo que costaría (o costó) reactivar una suscripción: lo decide la base. */
+export type ResultadoReactivacion =
+  | { ok: true; confirmado: boolean; caso: 'PERIODO_PAGADO' | 'RECIBO_PENDIENTE' | 'NUEVO_CICLO' | 'CORTESIA'; frase: string; importe: number;
+      reciboId: string | null; fechaFin: string | null; sesionesRestantes: number | null; recibo: ReciboAsignado | null }
+  | { ok: false; error: string; codigo?: string };
+
+/**
+ * Reactivar una suscripción cancelada por el servidor. Sin `confirmacion` solo
+ * consulta (no escribe nada); con él, la reactiva si el importe sigue siendo ese.
+ * No se reintenta solo: una respuesta perdida se comprueba releyendo la ficha. Nunca lanza.
+ */
+export async function reactivarSuscripcionServidor(suscripcionId: string, confirmacion?: { importe: number; caso: string }): Promise<ResultadoReactivacion> {
+  try {
+    const confirmar = confirmacion !== undefined;
+    const res = await fetch('/api/suscripciones/reactivar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ suscripcionId, confirmar, ...(confirmacion ? { importeEsperado: confirmacion.importe, casoEsperado: confirmacion.caso } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, confirmado: data.confirmado === true, caso: data.caso, frase: String(data.frase ?? ''), importe: Number(data.importe ?? 0),
+      reciboId: data.reciboId ?? null, fechaFin: data.fechaFin ?? null,
+      sesionesRestantes: data.sesionesRestantes == null ? null : Number(data.sesionesRestantes),
+      recibo: (data.recibo ?? null) as ReciboAsignado | null,
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar la reactivación. Mira la ficha antes de repetirla.' };
+  }
+}
+
 /**
  * Asigna un plan en el servidor, TODO O NADA (suscripción, recibos, matrícula, baja del
  * anterior y auditoría). Los ids los pone la pantalla: repetir la MISMA petición no

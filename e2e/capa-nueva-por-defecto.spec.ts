@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { SLUG } from './socia-completa';
 import { montarReferencia } from './referencia-datos';
+import { sembrarSociaCompleta } from './socia-completa';
 
 // El modo de SALIDA: lo que ve una alumna sin `?nueva` y sin nada en el móvil (localStorage vacío).
 //
@@ -41,4 +42,22 @@ test('control: ?nueva=0 sigue apagándola en ese móvil (el modo viejo es alcanz
   await page.goto(`/portal/${SLUG}?nueva=0`);
   await expect(page.locator('.student-app')).toBeVisible({ timeout: 90_000 });
   await expect(page.locator(".student-app[data-capa='nueva']")).toHaveCount(0);
+});
+
+// Un estudio que publicó su tema ANTES de que la app nueva pintara lo elegido en «Apariencia» (slug sembrado
+// `tentare-heredado`: tiene Carbón + Editorial y un color) no cambia de aspecto por el despliegue: la app sigue
+// sin leer nada de eso hasta que vuelva a publicar. El contrario, `tentare-carbon`, sí lo pinta.
+test('un estudio con un tema publicado antes del corte no cambia de aspecto', async ({ page }) => {
+  await sembrarSociaCompleta(page, { relojMadrid: true });
+  const variables = async (slug: string) => {
+    await page.goto(`/portal/${slug}`);
+    const app = page.locator(".student-app[data-capa='nueva']").first();
+    await expect(app).toBeVisible({ timeout: 90_000 });
+    return app.evaluate((el) => ['--studio-background', '--studio-accent', '--studio-font-sans', '--noche-texto']
+      .map((v) => getComputedStyle(el).getPropertyValue(v).trim()));
+  };
+  expect(await variables('tentare-heredado')).toEqual(['', '', '', '']);
+  const aplicado = await variables('tentare-carbon');
+  expect(aplicado[0]).not.toBe('');
+  expect(aplicado[3]).not.toBe('');
 });

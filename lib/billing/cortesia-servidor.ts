@@ -19,6 +19,7 @@
 
 import { puedeDarCortesia, puedeMoverDinero } from '../permisos-reglas.ts';
 import { cicloInicialDe } from '../bono-logic.ts';
+import { cicloYCobroDeAlta, normalizarDiasMinimos, PREFIJO_RECIBO_PRORRATEO } from './prorrateo.ts';
 import { validarMotivoCortesia } from './cortesia.ts';
 import type { EntradaServidor } from '../auditoria/entrada-servidor.ts';
 import type { Rol, TipoPlan } from '../types';
@@ -81,16 +82,29 @@ export interface PeticionTx {
 
 export type ResultadoTx =
   | { ok: true; importeMatricula: number; reciboMatriculaId: string | null }
-  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
+  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'PERIODO_CAMBIADO' | 'CUOTA_EN_CAJA' | 'CUOTA_EN_CURSO' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
 
-export interface SuscripcionLeida { socio_id: string; plan_id: string; es_cortesia: boolean }
+export interface SuscripcionLeida {
+  socio_id: string; plan_id: string; es_cortesia: boolean;
+  estado: string; fecha_inicio: string; fecha_fin: string | null; sesiones_restantes: number | null; baja_al_vencer: boolean;
+}
 export interface ReciboLeido { id: string; suscripcion_id: string | null; concepto: string; importe: number; fecha_vencimiento: string }
 
 export interface DepsCortesia {
   /** `null` si no se ha podido leer (→ 500, nunca «no concedido» por error). */
   ajusteRecepcion(studioId: string): Promise<boolean | null>;
-  /** ¿Cobra el estudio la parte proporcional del primer mes? `null` si no se ha podido leer. */
-  cobroProporcional(studioId: string): Promise<boolean | null>;
+  /** ¿Cobra el estudio la parte proporcional del primer mes, y con qué mínimo de días? `null` si no se ha podido leer. */
+  cobroProporcional(studioId: string): Promise<{ activo: boolean; diasMinimos: unknown } | null>;
+  /**
+   * Lo que cambia el cobro de un alta con prorrateo, leído de la base y no de la
+   * pantalla: si lo que se da de baja incluye una cuota mensual (entonces es un
+   * cambio y no se prorratea) y el periodo que ya cubre una cuota anterior suya
+   * (`periodoDeCuotaAnterior`). `null` si no se ha podido leer.
+   */
+  contextoProrrateo(studioId: string, socioId: string, planId: string, cancelar: string[], hoy: string): Promise<{
+    sustituyeCuotaActiva: boolean;
+    periodoAnterior: { fechaFin: string; estado: 'pagado' | 'pendiente' } | null;
+  } | null>;
   existeSocia(studioId: string, socioId: string): Promise<boolean | null>;
   leerPlan(studioId: string, planId: string): Promise<PlanCortesia | null | 'ERROR'>;
   /** Todo el alta en UNA transacción (`asignar_plan_completo`). */
@@ -102,12 +116,16 @@ export interface DepsCortesia {
   /** Para el reintento: los recibos con esos ids. `null` si la lectura falla. */
   leerRecibos(studioId: string, ids: string[]): Promise<ReciboLeido[] | null>;
   ahoraISO(): string;
-  hoy(): string;
+  /** El día del estudio para ese instante (siempre el mismo instante que `ahoraISO`). */
+  hoy(ahoraISO?: string): string;
 }
 
 export interface Respuesta { status: number; body: Record<string, unknown> }
 
 const ID_SUSCRIPCION = /^sus-[A-Za-z0-9_-]{6,60}$/;
+// Las que se dan de baja son TODAS sus activas (lo exige la base): ids importados o
+// encadenados por cambios de cuota pueden no seguir el formato de las nuevas.
+const ID_EXISTENTE = /^[A-Za-z0-9_.:-]{1,200}$/;
 const ID_RECIBO = /^rec-[A-Za-z0-9_-]{4,120}$/;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 const texto = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
@@ -119,11 +137,16 @@ const MENSAJES_TX: Record<string, [number, string]> = {
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],
   PLAN_NO_VALIDO: [409, 'Ese plan ya no está disponible.'],
+  CUOTA_EN_CURSO: [409, 'Está comprando una cuota mensual en la web ahora mismo: espera a que termine (o caduque) antes de asignarle otra, para no cobrarle dos.'],
+  CUOTA_EN_CAJA: [409, 'Tiene una cuota mensual vendida en la Caja que aún no se ha entregado: termina o anula esa venta antes de asignarle otra cuota.'],
+  PERIODO_CAMBIADO: [409, 'El periodo que ya tenía pagado ha cambiado mientras tanto. Recarga e inténtalo otra vez.'],
+  CUOTA_PAUSADA: [409, 'Tiene una cuota mensual pausada: reanúdala o dala de baja antes de asignarle otra cuota.'],
+  CUOTA_STRIPE: [409, 'Su cuota mensual se cobra con Stripe: para sustituirla por otra cuota, cancélala antes en Stripe. Un bono o una clase suelta sí se le pueden asignar sin tocarla.'],
   SOCIA_NO_ENCONTRADA: [404, 'Ese cliente no existe en tu estudio'],
 };
 
 /** ¿Puede esta sesión dar cortesías / eximir matrícula? Lee el ajuste del estudio en el servidor. */
-async function autorizarCortesia(deps: DepsCortesia, sesion: SesionCortesia): Promise<Respuesta | null> {
+export async function autorizarCortesia(deps: Pick<DepsCortesia, 'ajusteRecepcion'>, sesion: SesionCortesia): Promise<Respuesta | null> {
   const rol = sesion.rol as Rol;
   // Sin permiso posible por el rol: ni se lee el ajuste.
   if (!puedeDarCortesia(rol, true)) {
@@ -167,7 +190,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   const matriculaReciboId = texto(c.matriculaReciboId);
   const cancelar = Array.isArray(c.cancelar) ? c.cancelar.map(texto) : null;
   if (!socioId || !planId || !ID_SUSCRIPCION.test(suscripcionId) || !ID_RECIBO.test(matriculaReciboId)
-      || !cancelar || cancelar.length > MAX_BAJAS || cancelar.some(id => !ID_SUSCRIPCION.test(id))
+      || !cancelar || cancelar.length > MAX_BAJAS || cancelar.some(id => !ID_EXISTENTE.test(id))
       || new Set(cancelar).size !== cancelar.length || cancelar.includes(suscripcionId)) {
     return { status: 400, body: { error: 'Petición no válida' } };
   }
@@ -179,7 +202,9 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   }
 
   const studioId = sesion.studioId;
-  const hoy = deps.hoy();
+  // Un solo instante para todo el alta: si no, cruzar la medianoche entre lecturas daría un 409 falso.
+  const ahora = deps.ahoraISO();
+  const hoy = deps.hoy(ahora);
   const [socia, plan] = await Promise.all([deps.existeSocia(studioId, socioId), deps.leerPlan(studioId, planId)]);
   if (socia === null || plan === 'ERROR') return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
   if (!socia) return { status: 404, body: { error: 'Ese cliente no existe en tu estudio', codigo: 'SOCIA_NO_ENCONTRADA' } };
@@ -191,10 +216,12 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   // calcula la pantalla con las reglas del estudio (prorrateo); aquí se exige su forma.
   let fila: FilaSuscripcionNueva;
   let reciboCuota: FilaReciboCuota | null = null;
+  // Lo que la base vuelve a comprobar dentro de la transacción (`periodo_cuota_anterior`).
+  let comprobacionPeriodo: Record<string, unknown> = {};
   if (modo === 'CORTESIA') {
     const ciclo = cicloInicialDe(
       { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, periodicidadMeses: plan.periodicidadMeses ?? undefined },
-      deps.ahoraISO(),
+      ahora,
     );
     fila = {
       id: suscripcionId, studio_id: studioId, socio_id: socioId, plan_id: plan.id, estado: 'ACTIVA',
@@ -202,25 +229,38 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
       es_cortesia: true, baja_al_vencer: plan.tipo === 'MENSUAL',
     };
   } else {
-    // El ciclo de un alta de pago es `cicloInicialDe` (lo mismo que en una cortesía)
-    // salvo con «Cobrar la parte proporcional del primer mes», que lo ACORTA hasta fin
-    // de mes y cobra menos (`cicloYCobroDeAlta`). Nunca más sesiones, nunca un ciclo
-    // más largo ni más barato que eso: lo que no cuadra no se guarda.
-    const proporcional = await deps.cobroProporcional(studioId);
-    if (proporcional === null) return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
-    const base = cicloInicialDe(
-      { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, periodicidadMeses: plan.periodicidadMeses ?? undefined },
-      deps.ahoraISO(),
+    // El ciclo y el cobro de un alta de pago los calcula AQUÍ el servidor, con las
+    // mismas funciones que la pantalla (`cicloYCobroDeAlta`) y los datos de la base:
+    // el ajuste del estudio, si es un cambio de cuota y el periodo que ya tenía
+    // pagado. Lo que pide la pantalla tiene que coincidir EXACTAMENTE (fechas,
+    // sesiones, importe y si hay recibo); si no, no se guarda nada y se recarga. Así
+    // nadie da de alta un plan de pago gratis o más barato saltándose la pantalla.
+    const ajuste = await deps.cobroProporcional(studioId);
+    if (ajuste === null) return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
+    let sustituyeCuotaActiva = false;
+    let periodoAnterior: { fechaFin: string; estado: 'pagado' | 'pendiente' } | null = null;
+    if (ajuste.activo) {
+      const ctx = await deps.contextoProrrateo(studioId, socioId, plan.id, cancelar, hoy);
+      if (ctx === null) return { status: 500, body: { error: 'No se ha podido comprobar el plan. Inténtalo otra vez.' } };
+      sustituyeCuotaActiva = ctx.sustituyeCuotaActiva;
+      periodoAnterior = sustituyeCuotaActiva ? null : ctx.periodoAnterior;
+    }
+    comprobacionPeriodo = {
+      prorrateo_aplicable: ajuste.activo && !sustituyeCuotaActiva,
+      periodo_heredado: periodoAnterior ? { fecha_fin: periodoAnterior.fechaFin, estado: periodoAnterior.estado } : null,
+    };
+    const esperado = cicloYCobroDeAlta(
+      { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, precio: Number(plan.precio), periodicidadMeses: plan.periodicidadMeses ?? undefined },
+      ahora, hoy, ajuste.activo && !sustituyeCuotaActiva, normalizarDiasMinimos(ajuste.diasMinimos), periodoAnterior,
     );
     const fechaFin = s.fechaFin === null || s.fechaFin === undefined ? null : texto(s.fechaFin);
     const sesiones = s.sesionesRestantes === null || s.sesionesRestantes === undefined ? null : s.sesionesRestantes;
-    const cicloValido = texto(s.fechaInicio) === hoy && sesiones === base.sesionesRestantes && (
-      base.fechaFin === null
-        ? fechaFin === null
-        : fechaFin !== null && FECHA.test(fechaFin) && fechaFin >= hoy
-          && (proporcional ? fechaFin <= base.fechaFin : fechaFin === base.fechaFin));
-    if (!cicloValido) {
+    if (texto(s.fechaInicio) !== hoy || (fechaFin !== null && (!FECHA.test(fechaFin) || fechaFin < hoy))
+        || (sesiones !== null && !(Number.isInteger(sesiones) && (sesiones as number) >= 0))) {
       return { status: 400, body: { error: 'Las fechas o sesiones del alta no son válidas. Recarga e inténtalo otra vez.' } };
+    }
+    if (sesiones !== esperado.sesionesRestantes || fechaFin !== esperado.fechaFin) {
+      return { status: 409, body: { error: 'Las fechas o sesiones del alta han cambiado. Recarga e inténtalo otra vez.', codigo: 'ALTA_CAMBIADA' } };
     }
     fila = {
       id: suscripcionId, studio_id: studioId, socio_id: socioId, plan_id: plan.id, estado: 'ACTIVA',
@@ -228,17 +268,22 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
       es_cortesia: false, baja_al_vencer: false,
     };
     const r = c.reciboCuota as Record<string, unknown> | null | undefined;
-    // Sin el prorrateo activo, el alta de un plan con precio se cobra entera: ni sin
-    // recibo ni por menos (eso sería una cortesía, que tiene su permiso y su motivo).
-    if (!proporcional && Number(plan.precio) > 0
-        && (!r || typeof r.importe !== 'number' || centimos(r.importe) !== centimos(Number(plan.precio)))) {
-      return { status: 400, body: { error: 'El recibo del alta tiene que ser el precio del plan. Recarga e inténtalo otra vez.' } };
+    // Con importe, un recibo de ese importe; sin importe (plan gratis, por debajo del
+    // mínimo de días o periodo ya cobrado), ninguno. Un alta más barata o sin recibo
+    // es una cortesía, que tiene su permiso y su motivo.
+    const importeEsperado = centimos(esperado.importe);
+    if ((importeEsperado > 0) !== Boolean(r)
+        || (r && (typeof r.importe !== 'number' || centimos(r.importe) !== importeEsperado))) {
+      return { status: 409, body: { error: 'El importe del alta ha cambiado. Recarga e inténtalo otra vez.', codigo: 'ALTA_CAMBIADA' } };
     }
     if (r) {
-      const importe = typeof r.importe === 'number' ? centimos(r.importe) : NaN;
+      const importe = centimos(r.importe as number);
       const concepto = texto(r.concepto);
-      // Nunca más que el precio del plan (la parte proporcional es menos, no más).
-      if (!ID_RECIBO.test(texto(r.id)) || texto(r.id) === matriculaReciboId || !(importe > 0) || importe > Number(plan.precio)
+      const id = texto(r.id);
+      // El recibo PARCIAL, y solo él, lleva el prefijo del prorrateo (lo reconoce el
+      // aviso de «sube tu cuota» para no tomarlo por el precio de la cuota).
+      if (!ID_RECIBO.test(id) || id === matriculaReciboId
+          || id.startsWith(PREFIJO_RECIBO_PRORRATEO) !== (esperado.prefijoRecibo === PREFIJO_RECIBO_PRORRATEO)
           || !concepto || concepto.length > 200 || texto(r.fechaVencimiento) !== hoy) {
         return { status: 400, body: { error: 'El recibo de la cuota no es válido. Recarga e inténtalo otra vez.' } };
       }
@@ -255,7 +300,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
     ...(modo === 'EXIMIR' ? { antes: { matricula_a_cobrar: plan.matricula } } : {}),
     despues: { plan_id: plan.id, estado: 'ACTIVA', fecha_fin: fila.fecha_fin, es_cortesia: fila.es_cortesia },
     contexto: {
-      accion, suscripcion_id: suscripcionId, plan_id: plan.id, plan: plan.nombre,
+      accion, suscripcion_id: suscripcionId, plan_id: plan.id, plan: plan.nombre, ...comprobacionPeriodo,
       ...(modo === 'CORTESIA' ? { motivo_cortesia: motivo } : {}),
       ...(modo === 'EXIMIR' ? { importe: plan.matricula, motivo_exencion: motivo } : {}),
     },
@@ -284,6 +329,11 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
     // Todo se guardó junto: si la suscripción está, lo demás también. Se devuelve lo hecho.
     const [ya, accionGuardada] = await Promise.all([deps.leerSuscripcion(studioId, suscripcionId), deps.leerAccionAlta(studioId, suscripcionId)]);
     if (ya && ya.socio_id === socioId && ya.plan_id === plan.id && ya.es_cortesia === fila.es_cortesia && accionGuardada === accion) {
+      // Lo que quedó guardado (el primer intento pudo calcularse otro día), no lo pedido ahora.
+      const guardada = {
+        ...fila, estado: ya.estado, fecha_inicio: ya.fecha_inicio, fecha_fin: ya.fecha_fin,
+        sesiones_restantes: ya.sesiones_restantes, baja_al_vencer: ya.baja_al_vencer,
+      };
       const recibos = await deps.leerRecibos(studioId, [reciboCuota?.id, matriculaReciboId].filter((x): x is string => Boolean(x)));
       if (!recibos) return { status: 500, body: { error: 'El plan está asignado, pero no se han podido leer sus recibos. Recarga la ficha.' } };
       const cuota = recibos.find(r => r.id === reciboCuota?.id);
@@ -291,7 +341,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
       return {
         status: 200,
         body: {
-          ok: true, yaHecho: true, suscripcion: fila,
+          ok: true, yaHecho: true, suscripcion: guardada,
           reciboCuota: cuota ? reciboRespuesta(cuota) : null,
           reciboMatricula: matricula ? reciboRespuesta(matricula) : null,
           matriculaEximida: modo === 'EXIMIR', canceladas: cancelar,

@@ -111,7 +111,25 @@ export function acentoDeEstudio(colorPrimario: string | null | undefined): Acent
  * Se acota a `.student-app` igual que la hoja, para no filtrar el acento del
  * estudio al panel si alguna vez comparten pantalla.
  */
-export function acentoCssText(colorPrimario: string | null | undefined): string {
+/** El verde oliva de fábrica de Tentare: tenerlo es no haber elegido color. */
+const COLOR_DE_FABRICA = '#343825';
+
+export const haElegidoColor = (color: string | null | undefined): boolean =>
+  !!color && !!hexToHsl(color) && color.trim().toLowerCase() !== COLOR_DE_FABRICA;
+
+/** El acento tal y como lo lee la capa nueva (`student-tokens.css`). Solo con un color elegido de verdad. */
+export function acentoElegidoDecl(a: AcentoStudent): string[] {
+  return [
+    `--studio-accent:${a.accent}`, `--studio-accent-foreground:${a.accentForeground}`, `--studio-ring:${a.accent}`,
+    `--studio-accent-soft:${a.accentSoft}`, `--studio-accent-soft-foreground:${a.accentSoftForeground}`,
+    `--studio-primary:${a.accent}`, `--studio-primary-foreground:${a.accentForeground}`,
+    `--studio-primary-pulsado:color-mix(in srgb, ${a.accent} 82%, black)`,
+    `--studio-primary-apagado:color-mix(in srgb, ${a.accent} 32%, white)`,
+    `--studio-progreso-pendiente:color-mix(in srgb, ${a.accent} 55%, white)`,
+  ];
+}
+
+export function acentoCssText(colorPrimario: string | null | undefined, aplicarEleccion = true): string {
   const a = acentoDeEstudio(colorPrimario);
   return `.student-app{` +
     `--accent:${a.accent};` +
@@ -121,5 +139,6 @@ export function acentoCssText(colorPrimario: string | null | undefined): string 
     `--accent-deep:${a.accentDeep};` +
     `--accent-deep-foreground:${a.accentDeepForeground};` +
     `--accent-deep-muted:${a.accentDeepMuted};` +
+    (aplicarEleccion && haElegidoColor(colorPrimario) ? acentoElegidoDecl(a).join(';') + ';' : '') +
     `}`;
 }
