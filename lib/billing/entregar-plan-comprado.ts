@@ -446,7 +446,8 @@ export async function entregarPlanComprado(
     const { error: errRev } = await admin.from('recibos').insert({
       id: ids.reciboId, studio_id: compra.studioId, socio_id: socioId, suscripcion_id: null,
       concepto: `Alta web — ${plan.nombre} · REVISAR: ya tenía una cuota mensual (reembolsar o aplicar)`,
-      importe: importeReal, estado: 'COBRADO', fecha_vencimiento: hoy, fecha_cobro: hoy, fecha_devolucion: null,
+      // TODO lo cobrado, matrícula incluida (no se entrega nada: un solo recibo para revisar y reembolsar).
+      importe: compra.importeCobradoCentimos != null ? compra.importeCobradoCentimos / 100 : Number(plan.precio), estado: 'COBRADO', fecha_vencimiento: hoy, fecha_cobro: hoy, fecha_devolucion: null,
       intentos_reintento: 0, metodo_cobro: compra.metodoCobro ?? 'TARJETA',
       terminos_hash: compra.terminosHash ?? null, terminos_aceptados_en: compra.terminosAceptadosEn ?? null,
       stripe_payment_intent_id: compra.paymentIntentId,

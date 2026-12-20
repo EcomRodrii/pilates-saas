@@ -235,11 +235,12 @@ test('cobro que la base no puede entregar (ya tenía cuota): queda como recibo C
     assert.equal(!r2.ok && r2.motivo, 'cuota-duplicada', 'el reintento da lo mismo');
     const e = await estado(studio.studioId, socio);
     assert.equal(e.cuotas.length, 1, 'sin segunda cuota');
-    const rec = (await admin.from('recibos').select('estado, suscripcion_id, concepto').eq('studio_id', studio.studioId).eq('socio_id', socio)).data ?? [];
+    const rec = (await admin.from('recibos').select('estado, suscripcion_id, concepto, importe').eq('studio_id', studio.studioId).eq('socio_id', socio)).data ?? [];
     assert.equal(rec.length, 1, 'un solo recibo del cobro, aunque se reintente');
     assert.equal(rec[0].estado, 'COBRADO');
     assert.equal(rec[0].suscripcion_id, null);
     assert.match(rec[0].concepto as string, /REVISAR/);
+    assert.equal(Number(rec[0].importe), 60, 'todo lo cobrado');
     assert.deepEqual(e.plazas.map(z => z.estado), ['LIBERADA'], 'la plaza no queda como compra en curso');
     // La clienta no queda bloqueada: la Caja vende un bono y la ficha ve su cuota (y no «compra en curso»).
     const bono = await plan(studio.studioId, 'BONO');
