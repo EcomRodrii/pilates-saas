@@ -118,6 +118,9 @@ test.describe('Duplicar clase', () => {
     await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('10:50');
     await expect(cajon.getByRole('spinbutton', { name: /Plazas/i })).toHaveValue('12');
 
+    // Duplicar va directo a «Detalles», sin «Empezar»; las notas están en «Revisar».
+    await expect(cajon.getByTestId('empezar-con-tipo')).toHaveCount(0);
+    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     // La nota es de la instancia de origen, no de la plantilla — no se copia.
     await expect(cajon.getByLabel(/Notas/i)).toHaveValue('');
   });
@@ -126,6 +129,7 @@ test.describe('Duplicar clase', () => {
     await montar(page);
 
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
+    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     await cajon.getByRole('button', { name: 'Crear clase' }).click();
 
     await expect(page.getByText(/te llevo a esa semana/)).toBeVisible({ timeout: 30_000 });

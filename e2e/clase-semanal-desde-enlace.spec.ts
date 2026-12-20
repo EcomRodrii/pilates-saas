@@ -59,6 +59,9 @@ async function mockBackend(page: Page) {
 async function abrirRecurrentes(page: Page) {
   await page.goto('/calendario?recurrentes=1');
   await expect(page.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible({ timeout: 30_000 });
+  // «Empezar» llega con «Cada semana» elegido; se sigue con el primer tipo.
+  await expect(page.getByTestId('crear-clase-fija')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('empezar-con-tipo').first().click();
 }
 
 test('el enlace abre la clase semanal ya repitiéndose, con sus días y su vista previa', async ({ page }) => {
@@ -66,8 +69,8 @@ test('el enlace abre la clase semanal ya repitiéndose, con sus días y su vista
   await seedSesionDeDuena(page);
   await abrirRecurrentes(page);
   const cajon = page.getByRole('dialog', { name: 'Nueva clase semanal' });
-  // Sin interruptor: una clase semanal siempre se repite.
-  await expect(cajon.getByRole('switch', { name: 'Se repite' })).toHaveCount(0);
+  // Llega repitiéndose cada semana (y se puede pasar a una sola vez desde aquí).
+  await expect(cajon.getByRole('radio', { name: 'Cada semana' })).toHaveAttribute('aria-checked', 'true');
   await expect(cajon.getByRole('group', { name: 'Días de la semana' })).toBeVisible();
   await expect(cajon.getByRole('button', { name: '4 semanas' })).toHaveAttribute('aria-pressed', 'true');
   await expect(cajon.getByTestId('vista-previa-fechas')).toBeVisible();
@@ -97,7 +100,7 @@ test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
 
     await expect(page.getByText('Elige la hora de inicio y la de fin.')).toBeVisible();
     await expect(hora).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' }).getByRole('button', { name: /^Crear/ })).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' }).getByRole('button', { name: 'Siguiente' })).toBeDisabled();
     // Sigue la pantalla: si el render lanzara, «Nueva clase semanal» habría desaparecido.
     await expect(page.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
     expect(errores.filter(m => /invalid time value/i.test(m)), 'ningún RangeError de fecha inválida').toEqual([]);
@@ -114,6 +117,6 @@ test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
     await hora.fill('18:30');
 
     await expect(page.getByText('Elige la hora de inicio y la de fin.')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Crear \d+ clases/ })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeEnabled();
   });
 });

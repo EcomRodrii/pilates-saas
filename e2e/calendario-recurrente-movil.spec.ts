@@ -28,6 +28,7 @@ async function abrir(page: Page): Promise<Locator> {
   await ir(page, 'calendario');
   await page.getByRole('button', { name: 'Crear clase', exact: true }).click({ timeout: 60_000 });
   await page.getByTestId('crear-clase-fija').click();
+  await page.getByTestId('empezar-con-tipo').first().click();
   const dialogo = page.getByRole('dialog', { name: 'Nueva clase semanal' });
   await expect(dialogo.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
   // Entra escalando: se mide cuando ha llegado.
@@ -89,17 +90,17 @@ for (const vista of VISTAS) {
       await expect(martes).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('«Crear» y «Cancelar» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
+    test('«Siguiente» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
       const dialogo = await abrir(page);
-      const crear = dialogo.getByRole('button', { name: /^Crear/ });
-      const cancelar = dialogo.getByRole('button', { name: 'Cancelar' });
+      const crear = dialogo.getByRole('button', { name: 'Siguiente' });
+      const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
-      // Al fondo del formulario (las notas son el último campo).
-      await dialogo.getByLabel('Notas (opcional)').scrollIntoViewIfNeeded();
+      // Al fondo de «Detalles» (las plazas son lo último).
+      await dialogo.getByTestId('al-llenarse').scrollIntoViewIfNeeded();
       await expect(crear).toBeInViewport({ ratio: 1 });
       if (vista.tactil) {
-        expect((await crear.boundingBox())!.height, 'alto de «Crear»').toBeGreaterThanOrEqual(44);
+        expect((await crear.boundingBox())!.height, 'alto de «Siguiente»').toBeGreaterThanOrEqual(44);
       }
     });
 
