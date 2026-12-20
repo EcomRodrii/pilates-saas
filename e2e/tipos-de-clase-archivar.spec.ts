@@ -179,7 +179,7 @@ test.describe('Archivar un tipo de clase', () => {
     await dialogo.getByRole('button', { name: 'Archivar', exact: true }).click();
 
     await expect(dialogo.getByRole('alert')).toHaveText(
-      'No tienes permiso para cambiar los tipos de clase. Pídeselo a la propietaria o a la responsable de sede.',
+      'No tienes permiso para cambiar los tipos de clase. Pídeselo al propietario o a la responsable de sede.',
     );
     expect(patches.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     // No se ha anunciado nada y, al cerrar, sigue donde estaba.

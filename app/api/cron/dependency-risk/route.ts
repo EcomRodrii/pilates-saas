@@ -75,6 +75,6 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     Sentry.captureException(e);
     return errorInterno('cron:dependency-risk', e,
-      'No se ha podido ejecutar el cálculo de riesgo por instructora.');
+      'No se ha podido ejecutar el cálculo de riesgo por instructor.');
   }
 }

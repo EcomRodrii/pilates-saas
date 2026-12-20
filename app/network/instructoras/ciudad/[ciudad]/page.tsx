@@ -46,7 +46,7 @@ export async function generateMetadata({ params }: { params: Promise<{ ciudad: s
   const { ciudad } = await params;
   const nombre = ciudadDesdeParam(ciudad);
   // Una URL fabricada no describe ninguna página: ni título ni indexación.
-  if (!nombre) return { title: 'Instructoras de Pilates y Yoga', robots: { index: false, follow: false } };
+  if (!nombre) return { title: 'Instructores de Pilates y Yoga', robots: { index: false, follow: false } };
   const indexable = await hayResultadosReales(nombre);
   // Autorreferencia siempre, indexable o no (auditoría SEO 2026-09-10,
   // hallazgo 1): sin esto heredaba el canonical por defecto del layout raíz
@@ -56,8 +56,8 @@ export async function generateMetadata({ params }: { params: Promise<{ ciudad: s
   // home no lo es.
   const url = `${LEGAL.url}/network/instructoras/ciudad/${ciudad}`;
   return {
-    title: `Instructoras de Pilates y Yoga en ${nombre}`,
-    description: `Encuentra instructoras de Pilates y Yoga verificadas en ${nombre}. Filtra por especialidad y disponibilidad, contacta directamente.`,
+    title: `Instructores de Pilates y Yoga en ${nombre}`,
+    description: `Encuentra instructores de Pilates y Yoga verificados en ${nombre}. Filtra por especialidad y disponibilidad, contacta directamente.`,
     alternates: { canonical: url },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),
   };
@@ -72,7 +72,7 @@ export default async function MarketplacePorCiudadPage({ params }: { params: Pro
       filtro={{ ...FILTRO_BASE, ciudad: nombre }}
       tituloCiudad={nombre}
       migasPan={[
-        { name: 'Instructoras', item: `${LEGAL.url}/network/instructoras` },
+        { name: 'Instructores', item: `${LEGAL.url}/network/instructoras` },
         { name: nombre, item: `${LEGAL.url}/network/instructoras/ciudad/${ciudad}` },
       ]}
     />

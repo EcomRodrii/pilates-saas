@@ -35,7 +35,7 @@ export function ShellCentrado({ children }: { children: React.ReactNode }) {
         <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(26,26,26,.05), rgba(26,26,26,.35))' }} />
         <div className="absolute bottom-10 left-10 right-10">
           <p className="text-[22px] font-extrabold leading-tight text-white">
-            La red profesional de instructoras de Pilates y Yoga.
+            La red profesional de instructores de Pilates y Yoga.
           </p>
           <p className="mt-2 text-[14px] text-white/85">
             Publica tu perfil una vez. Los estudios te contactan a ti.

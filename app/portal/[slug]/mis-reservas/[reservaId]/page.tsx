@@ -7,7 +7,7 @@ import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
-import { getClases, getInstructoras, getReservas } from '@/lib/student/datos';
+import { getClasesConLasMias, getInstructoras, getReservas } from '@/lib/student/datos';
 import { fechaLarga, hoyISO } from '@/lib/student/formato';
 import { CajaQr, useBrilloAlMaximo, useQrAcceso } from '@/components/student/domain/QrAcceso';
 import { Badge } from '@/components/student/ui/Badge';
@@ -41,7 +41,7 @@ export default function DetalleReservaPage() {
   const cargar = useCallback(async () => {
     // `getGamificacion` sale del mismo payload: el premio de invitar no cuesta ninguna petición.
     const [reservas, clases, instructoras, gamificacion] = await Promise.all([
-      getReservas(estudio.slug), getClases(estudio.slug), getInstructoras(estudio.slug), getGamificacion(estudio.slug),
+      getReservas(estudio.slug), getClasesConLasMias(estudio.slug), getInstructoras(estudio.slug), getGamificacion(estudio.slug),
     ]);
     const res = reservas.find((x) => x.id === reservaId);
     const c = res ? clases.find((x) => x.id === res.claseId) : undefined;
@@ -150,7 +150,7 @@ export default function DetalleReservaPage() {
         )}
 
         <div className="card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 'var(--t-small)' }}>
-          <Fila k="Instructora" v={i?.nombre ?? '—'} />
+          <Fila k="Instructor" v={i?.nombre ?? '—'} />
           <Fila k="Sala" v={c.sala} />
           <Fila k="Dirección" v={estudio.direccion} />
         </div>

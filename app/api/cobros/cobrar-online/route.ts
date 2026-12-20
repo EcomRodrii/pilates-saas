@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => null) as { reciboId?: string; socioId?: string } | null;
   if (!body?.reciboId || !body.socioId) {
-    return NextResponse.json({ error: 'Falta el recibo o la socia' }, { status: 400 });
+    return NextResponse.json({ error: 'Falta el recibo o el cliente' }, { status: 400 });
   }
 
   const bloqueo = await bloqueoPorSuscripcion(sesion.studioId);

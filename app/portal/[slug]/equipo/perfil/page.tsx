@@ -101,7 +101,7 @@ export default function PerfilInstructoraPage() {
           <AvatarSocia nombre={instructora?.nombre} fotoUrl={instructora?.fotoUrl ?? null} size={56} />
           <div className="trunc">
             <p className="t-card-title trunc">{instructora?.nombre ?? 'Tu perfil'}</p>
-            <p className="t-meta" style={{ marginTop: 1 }}>Instructora en {estudio.nombre}</p>
+            <p className="t-meta" style={{ marginTop: 1 }}>Instructor en {estudio.nombre}</p>
           </div>
           <span aria-hidden className="push t-faint" style={{ display: 'flex' }}>
             <Icono nombre="chevron-derecha" tamano={18} />

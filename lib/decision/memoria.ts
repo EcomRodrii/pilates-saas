@@ -28,7 +28,7 @@ export function canalPreferido(memoria: MemoriaEstudio, socioId: string, now: Da
 }
 
 function degradarReactivacionAContacto(c: Candidata): Candidata {
-  const nombre = typeof c.datosUsados.nombre === 'string' ? c.datosUsados.nombre : 'la socia';
+  const nombre = typeof c.datosUsados.nombre === 'string' ? c.datosUsados.nombre : 'el cliente';
   return {
     ...c,
     tipo: 'RECUPERAR_SOCIA',

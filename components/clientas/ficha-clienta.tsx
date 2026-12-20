@@ -35,6 +35,7 @@ import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autoriz
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
 import { FichaMandatoSepa } from '@/components/socios/ficha-mandato-sepa';
 import { FichaDocumentos } from '@/components/socios/ficha-documentos';
+import { FichaAcuerdos } from '@/components/socios/ficha-acuerdos';
 import { NivelGlobal } from '@/components/clientas/nivel-global';
 import { DerechosRgpdFicha } from '@/components/socios/derechos-rgpd-ficha';
 import { BotonBajaRecuperacion } from '@/components/socios/boton-baja-recuperacion';
@@ -52,6 +53,8 @@ import { ERROR_GENERICO } from '@/lib/errores';
 import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
+import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
+import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
 import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
 import { dbRecibosPendientesDeCuota } from '@/lib/supabase-data';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -375,6 +378,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
   // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirCancelarSus`).
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
+  const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // ── AI instructor notes ────────────────────────────────────────────────────
@@ -629,7 +633,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   if (!socio) {
     return (
       <div className="text-center py-20">
-        <p className="font-medium text-muted-foreground">Cliente no encontrada.</p>
+        <p className="font-medium text-muted-foreground">Cliente no encontrado.</p>
         <Link href="/clientas" className="text-sm mt-3 inline-block font-semibold text-brand-secondary">
           ← Volver a clientes
         </Link>
@@ -776,7 +780,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
   // Cambiar el plan es cobrar. El toast «Plan "X" asignado» saltaba antes de que
   // el servidor hubiera contestado —y saltaba igual cuando contestaba que no—,
-  // así que una instructora sin permiso veía el mismo mensaje de éxito que la
+  // así que una instructor sin permiso veía el mismo mensaje de éxito que la
   // dueña y el plan reaparecía al recargar. Ahora el aviso dice lo que ha pasado.
   // Solo ASIGNA. Quitar el plan ya no pasa por aquí: `assignPlan(id, null)`
   // protege a propósito los bonos con saldo, así que como «cancelar» mentía.
@@ -867,6 +871,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // `cancelarSuscripcion` en studio-context.
   function abrirCancelarSus() {
     if (!suscripcion) return;
+    // Tarifa con preaviso: se calcula antes de confirmar (plazo, fecha efectiva, último cobro).
+    setVistaPreaviso(null);
+    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); });
     // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con
     // ellos según la política del estudio (`textoCobrosAlCancelar`).
     setPendientesCuota([]);
@@ -905,6 +912,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     try {
       const res = await programarBajaSuscripcion(suscripcion.id, programar);
       if (!res.ok) { setToastError(res.error); return; }
+      if (programar && vistaPreaviso?.aplica) { setToast(resumenBajaConfirmada(vistaPreaviso)); setConfirmarCancelarSus(null); return; }
       setToast(programar
         ? `Se dará de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`
         : 'Baja programada quitada: seguirá renovando');
@@ -1052,7 +1060,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       .filter(i => i.activo !== false && !!i.authUserId && (i.rol === 'PROPIETARIO' || i.rol === 'MANAGER' || i.rol === 'RECEPCION'))
       .map(i => ({ uid: i.authUserId as string, nombre: i.nombre })),
     ...(studio?.ownerAuthUserId && !instructores.some(i => i.authUserId === studio.ownerAuthUserId)
-      ? [{ uid: studio.ownerAuthUserId, nombre: 'La propietaria' }] : []),
+      ? [{ uid: studio.ownerAuthUserId, nombre: 'El propietario' }] : []),
   ];
   // Lo fijado sube a la cabecera: es lo primero que se lee antes de atenderla.
   const notasFijadas = puedeVerNotasInternas(rol)
@@ -2215,7 +2223,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                             <tr className="bg-muted border-b border-border">
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Fecha</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Clase</th>
-                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructora</th>
+                              <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden md:table-cell">Instructor</th>
                               <th className="text-left px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider hidden lg:table-cell">Sala</th>
                               <th className="hidden sm:table-cell text-right px-4 py-3 text-xs font-bold text-muted-foreground uppercase tracking-wider">Estado</th>
                             </tr>
@@ -2668,7 +2676,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
 
               {/* ═══ TAB: DOCUMENTOS ════════════════════════════════════════ */}
               {activeTab === 'documentos' && gestionaClientas && (
-                <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                <div className="space-y-4">
+                  <FichaAcuerdos socioId={id} />
+                  <div className="rounded-2xl border border-border bg-card shadow-xs p-4 sm:p-5"><FichaDocumentos socioId={id} onToast={setToast} /></div>
+                </div>
               )}
 
 
@@ -3411,11 +3422,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {' '}Puedes volver a activarla después desde esta misma tarjeta.
                 </p>
               )}
+              {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
+                <ul className="mt-3 space-y-1 text-left text-sm text-foreground" aria-label="Baja con preaviso">
+                  {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
+                </ul>
+              ) : null}
             </div>
             {suscripcion && confirmarCancelarSus === 'elegir' ? (
               <div className="flex flex-col gap-2 w-full">
                 <button onClick={() => handleProgramarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
+                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
                 </button>
                 <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
                   Cancelar ahora

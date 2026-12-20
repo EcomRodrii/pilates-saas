@@ -441,7 +441,7 @@ export function CompositorPost({
               <div className="min-w-0">
                 <p id={`${idFecha}-fuera`} className="text-[13px] font-semibold text-foreground">Que se vea también fuera</p>
                 <p id={`${idFecha}-fuera-que`} className="text-[12px] leading-relaxed text-muted-foreground">
-                  Saldrá en tu ficha de la app Tentare y a quien te siga, aunque no sea clienta. No pongas nombres ni caras sin permiso.
+                  Saldrá en tu ficha de la app Tentare y a quien te siga, aunque no sea cliente. No pongas nombres ni caras sin permiso.
                 </p>
               </div>
               <Interruptor on={fuera} onChange={setFuera} labelledBy={`${idFecha}-fuera`} describedBy={`${idFecha}-fuera-que`} />

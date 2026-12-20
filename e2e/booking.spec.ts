@@ -88,7 +88,7 @@ async function mockBackend(page: Page, opts: {
     route.fulfill({
       status: opts.sessionStatus ?? (opts.socia ? 200 : 404),
       contentType: 'application/json',
-      body: JSON.stringify(opts.socia ?? { error: 'No hay ninguna socia con este email en el estudio' }),
+      body: JSON.stringify(opts.socia ?? { error: 'No hay ningún cliente con este email en el estudio' }),
     }));
 
   for (const p of ['**/api/public/socio', '**/api/public/reserva']) {
@@ -162,8 +162,8 @@ test.describe('Reserva pública (registro · reserva · pago)', () => {
     }
   }
 
-  test('reserva (socia autenticada con contrato): slot → reservar → confirmada', async ({ page }) => {
-    const socia = { socioId: 'soc-e2e', nombre: 'Socia E2E', email: 'socia-e2e@test.com' };
+  test('reserva (cliente autenticado con contrato): slot → reservar → confirmada', async ({ page }) => {
+    const socia = { socioId: 'soc-e2e', nombre: 'Cliente E2E', email: 'socia-e2e@test.com' };
     await seedSession(page, socia.email);
     await mockBackend(page, { socia });
 

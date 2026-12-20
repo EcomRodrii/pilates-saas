@@ -14,7 +14,7 @@ test('BOM, punto y coma y horas en hora de Madrid', () => {
   const csv = csvJornadas([j({})], (id) => nombres[id]);
   assert.ok(csv.startsWith('﻿'));
   const [cab, fila] = lineas(csv);
-  assert.equal(cab, 'Instructora;Fecha;Entrada;Salida;Duración (h:mm);Horas;Estado;Corregida');
+  assert.equal(cab, 'Instructor;Fecha;Entrada;Salida;Duración (h:mm);Horas;Estado;Corregida');
   // 07:00 UTC en septiembre = 09:00 en Madrid.
   assert.equal(fila, 'Marta Ruiz;2026-09-15;09:00;13:30;4:30;4,50;Cerrada;No');
 });
@@ -33,7 +33,7 @@ test('abierta y por revisar: sin salida ni horas, y lo dice', () => {
   assert.equal(b, 'Marta Ruiz;2026-09-16;09:00;;;;Por revisar;Sí');
 });
 
-test('ordenado por instructora y luego por fecha', () => {
+test('ordenado por instructor y luego por fecha', () => {
   const filas = lineas(csvJornadas([
     j({ id: '1', instructorId: 'i1', checkInAt: '2026-09-16T07:00:00.000Z' }),
     j({ id: '2', instructorId: 'i2', checkInAt: '2026-09-17T07:00:00.000Z' }),

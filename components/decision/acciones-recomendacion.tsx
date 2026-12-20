@@ -1,5 +1,7 @@
 'use client';
 
+import type { MouseEvent } from 'react';
+
 import Link from 'next/link';
 import { Check, Clock3, Euro, Mail, MessageCircle, Send, UserCheck, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -23,7 +25,7 @@ const ICONO: Record<EfectoAprobar, typeof Check> = {
 // tenía un «Hecho» genérico que cobraba o escribía a la socia sin decirlo, y la
 // fila solo conocía dos tipos.
 export function AccionesRecomendacion({
-  recomendacion, procesando, tardando, whatsappHref, onAprobar, onYaContactada, onYaLoSe, onPosponer,
+  recomendacion, procesando, tardando, whatsappHref, onWhatsapp, onAprobar, onYaContactada, onYaLoSe, onPosponer,
 }: {
   recomendacion: RecomendacionAPI;
   /** Hay una petición en vuelo para ESTA recomendación: botones apagados hasta la respuesta. */
@@ -31,6 +33,8 @@ export function AccionesRecomendacion({
   /** Un cobro aprobado al que se le agotó el tope de preguntar cómo ha ido (use-decisiones.ts). */
   tardando?: boolean;
   whatsappHref?: string | null;
+  /** Al pulsar «WhatsApp»: si está, abre él el chat (p. ej. tras comprobar una deuda). */
+  onWhatsapp?: (e: MouseEvent<HTMLAnchorElement>) => void;
   onAprobar: () => void;
   onYaContactada: () => void;
   onYaLoSe: () => void;
@@ -83,7 +87,7 @@ export function AccionesRecomendacion({
         </Button>
       )}
       {whatsappHref && (
-        <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex">
+        <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className="inline-flex" onClick={onWhatsapp}>
           <Button size="sm" variant="outline" type="button" tabIndex={-1}>
             <MessageCircle size={14} /> WhatsApp
           </Button>

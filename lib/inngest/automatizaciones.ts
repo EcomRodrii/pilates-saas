@@ -210,7 +210,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
       // sin recordatorio hasta el mes siguiente.
       log = resultado === 'creado'
         ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
-            detalle: 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos de la alumna.' }
+            detalle: 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos del cliente.' }
         : resultado === 'ya-existia'
           ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
               detalle: 'Ya se le había avisado este mes: no se repite.' }
@@ -218,7 +218,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
             ? { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
                 detalle: `${c.socio.nombre} no tiene cuenta en la app: no se le puede avisar. Se volverá a intentar cuando la tenga.` }
             : { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
-                detalle: 'No se ha creado el aviso (error al crearlo, o la alumna lo tiene desactivado en sus preferencias). Se reintentará en la próxima pasada.' };
+                detalle: 'No se ha creado el aviso (error al crearlo, o el cliente lo tiene desactivado en sus preferencias). Se reintentará en la próxima pasada.' };
     }
   } else if (c.accion === 'COBRAR_RECIBO') {
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle: c.notaInterna ?? '', mensajeCliente: null };
@@ -283,7 +283,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
       detalle: `Acción sin camino de envío: ${c.accion}. No se ha enviado nada.`,
     };
   } else if (!c.socio) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Acción sin socia asociada', mensajeCliente: null };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Acción sin cliente asociado', mensajeCliente: null };
   } else if (dry) {
     const destino = c.accion === 'ENVIAR_WHATSAPP' ? c.socio.telefono : c.socio.email;
     log = { ...base, resultado: 'EJECUTADO' as ResultadoLog, detalle: `[DRY RUN] ${c.titulo} → ${destino}`, mensajeCliente: c.mensajeCliente ?? null };
@@ -314,7 +314,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
         : { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: r.error ?? 'Error al enviar por WhatsApp', mensajeCliente: c.mensajeCliente };
     }
   } else if (!c.socio.email) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'La socia no tiene email registrado', mensajeCliente: null };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'El cliente no tiene email registrado', mensajeCliente: null };
   } else if (esDominioReservado(c.socio.email)) {
     // Los dominios de ejemplo (RFC 2606) los rechaza Resend con "Invalid `to`
     // field. Please use our testing email address instead of domains like
@@ -485,7 +485,7 @@ export async function procesarCandidatoMkt(c: AutomatizacionMktCandidato, opts: 
         : { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: r.error ?? 'Error al enviar por WhatsApp' };
     }
   } else if (!c.socio.email) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'La socia no tiene email registrado' };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'El cliente no tiene email registrado' };
   } else if (esDominioReservado(c.socio.email)) {
     // Mismo corte que procesarCandidato (arriba) — sin él, este camino
     // (marketing) dejaba pasar el email a Resend y devolvía crudo su error
@@ -755,9 +755,13 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
       const c = candidatos[i];
       // id de step estable entre replays (índice + regla). Cada candidato es
       // un paso durable e independiente.
-      const log = await step.run(`candidato-${i}-${c.rule.id}`, () =>
-        procesarCandidato(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico })
-      );
+      // El valor devuelto se guarda en Inngest (EE. UU.). `procesarCandidato` ya
+      // persiste el log completo en BD (nombre, email, mensaje); aquí solo sale el
+      // resultado, que es lo único que lee este bucle.
+      const log = await step.run(`candidato-${i}-${c.rule.id}`, async () => {
+        const l = await procesarCandidato(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
+        return { resultado: l.resultado };
+      });
 
       if (c.accion === 'COBRAR_RECIBO') cobrosPropuestos++;
       else if (log.resultado === 'EJECUTADO') emailsEnviados++;
@@ -806,9 +810,11 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     const firedPorAuto = new Map<string, number>();
     for (let i = 0; i < mktCandidatos.length; i++) {
       const c = mktCandidatos[i];
-      const log = await step.run(`mkt-${i}-${c.automatizacion.id}-${c.socio.id}`, () =>
-        procesarCandidatoMkt(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt }),
-      );
+      // Solo el resultado sale hacia Inngest (el log completo ya está en BD).
+      const log = await step.run(`mkt-${i}-${c.automatizacion.id}-${c.socio.id}`, async () => {
+        const l = await procesarCandidatoMkt(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt });
+        return { resultado: l.resultado };
+      });
       if (log.resultado === 'EJECUTADO') mktEnviados++; else if (log.resultado === 'FALLIDO') mktFallidos++;
       // AU-12: solo lo realmente ejecutado (ver arriba).
       if (log.resultado === 'EJECUTADO') firedPorAuto.set(c.automatizacion.id, (firedPorAuto.get(c.automatizacion.id) ?? 0) + 1);

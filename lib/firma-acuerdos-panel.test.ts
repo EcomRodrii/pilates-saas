@@ -6,13 +6,16 @@ import { FIRMAS_POR_PAGINA, leerDetalleFirma, listarFirmas, trazoASvg } from './
 type Respuesta = { data: unknown; error: { code: string } | null };
 
 /** Cliente mínimo: contesta por tabla y apunta los filtros `eq` de cada consulta. */
-function falso(tablas: Record<string, Respuesta>) {
+function falso(tablas: Record<string, Respuesta | Respuesta[]>) {
   const filtros: Record<string, Record<string, unknown>> = {};
   const db = {
     from(tabla: string) {
       const eqs = (filtros[tabla] = {} as Record<string, unknown>);
       const q: Record<string, unknown> = {
-        then: (ok: (r: Respuesta) => unknown) => Promise.resolve(tablas[tabla]).then(ok),
+        then: (ok: (r: Respuesta) => unknown) => {
+          const t = tablas[tabla];
+          return Promise.resolve(Array.isArray(t) ? (t.length > 1 ? t.shift()! : t[0]) : t).then(ok);
+        },
         eq(col: string, v: unknown) { eqs[col] = v; return q; },
       };
       for (const m of ['select', 'order', 'range', 'in', 'maybeSingle']) q[m] = () => q;
@@ -64,6 +67,34 @@ test('sin migración aplicada degrada; otro fallo es error', async () => {
   assert.deepEqual(await listarFirmas(falso({ studios: mal('42703') }).db, 'e'), { estado: 'sin-migracion' });
   assert.deepEqual(await listarFirmas(falso({ studios: bien({}), firmas_acuerdos: mal('PGRST205') }).db, 'e'), { estado: 'sin-migracion' });
   assert.deepEqual(await listarFirmas(falso({ studios: bien({}), firmas_acuerdos: mal('57014') }).db, 'e'), { estado: 'error' });
+});
+
+test('firma de un documento: su nombre y vigente según el hash de ESE documento', async () => {
+  const { db, filtros } = falso({
+    studios: bien({ firma_acuerdos_hash: 'estudio' }),
+    firmas_acuerdos: bien([
+      { ...fila('1', 'estudio', null), plantilla_id: null },
+      { ...fila('2', 'p-nuevo', null), plantilla_id: 'p1' },
+      { ...fila('3', 'p-viejo', null), plantilla_id: 'p1' },
+      { ...fila('4', 'estudio', null), plantilla_id: 'p-borrada' },
+    ]),
+    plantillas_acuerdos: bien([{ id: 'p1', nombre: 'Reformer', hash: 'p-nuevo' }]),
+  });
+  const r = await listarFirmas(db, 'e');
+  assert.ok(r.estado === 'ok');
+  assert.deepEqual(r.firmas.map(f => [f.plantilla?.nombre ?? null, f.vigente]), [
+    [null, true], ['Reformer', true], ['Reformer', false], ['Documento', false],
+  ]);
+  assert.equal(filtros.plantillas_acuerdos.studio_id, 'e');
+});
+
+test('sin la columna plantilla_id se lee igual, como firmas del texto de siempre', async () => {
+  const { db } = falso({
+    studios: bien({ firma_acuerdos_hash: 'h' }),
+    firmas_acuerdos: [mal('42703'), bien([fila('1', 'h', null)])],
+  });
+  const r = await listarFirmas(db, 'e');
+  assert.ok(r.estado === 'ok' && r.firmas.length === 1 && r.firmas[0].plantilla === null && r.firmas[0].vigente);
 });
 
 test('detalle: texto de SU versión y trazo validado, dentro del estudio', async () => {

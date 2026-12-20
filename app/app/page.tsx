@@ -508,7 +508,7 @@ export default function EntradaApp() {
                         <span style={{ display: 'block', fontWeight: 800 }}>{e.nombre}</span>
                         {e.ciudad && <span className="t-meta" style={{ display: 'block' }}>{e.ciudad}</span>}
                         <span className="t-meta" style={{ display: 'block', fontSize: 12 }}>
-                          {e.como === 'instructora' ? 'Instructora' : e.como === 'las-dos' ? 'Cliente e instructora' : 'Cliente'}
+                          {e.como === 'instructora' ? 'Instructor' : e.como === 'las-dos' ? 'Cliente e instructor' : 'Cliente'}
                           {ultimo ? ' · la última que abriste' : ''}
                         </span>
                       </span>

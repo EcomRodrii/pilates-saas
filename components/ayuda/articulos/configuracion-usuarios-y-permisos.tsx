@@ -16,13 +16,13 @@ export default function Contenido() {
 
       <AyudaCaptura
         src="/help/configuracion/equipo-lista-roles.png"
-        alt="Pantalla de Equipo con la lista de miembros, filtro por rol (Propietaria, Responsable de sede, Recepción, Instructora) y botón Nuevo miembro"
+        alt="Pantalla de Equipo con la lista de miembros, filtro por rol (Propietario, Responsable de sede, Recepción, Instructor) y botón Nuevo miembro"
         caption="Equipo — cada persona con su rol, su disponibilidad de la semana y sus clases."
       />
 
       <p>
         Los cuatro roles y lo que puede hacer cada uno están detallados en{' '}
-        <Link href="/ayuda/instructores/permisos-por-rol" style={{ color: 'inherit', textDecoration: 'underline' }}>permisos por rol</Link> — se aplica igual a instructoras que a recepción o responsables de sede, no es exclusivo del equipo docente.
+        <Link href="/ayuda/instructores/permisos-por-rol" style={{ color: 'inherit', textDecoration: 'underline' }}>permisos por rol</Link> — se aplica igual a instructores que a recepción o responsables de sede, no es exclusivo del equipo docente.
       </p>
 
       <p>
@@ -32,7 +32,7 @@ export default function Contenido() {
       </p>
       <p>
         Si la persona quiere que sus datos personales desaparezcan de tu estudio (o tú lo prefieres),{' '}
-        <strong>solo la propietaria</strong> puede usar «Eliminar definitivamente» en el menú de alguien que <strong>ya está
+        <strong>solo el propietario</strong> puede usar «Eliminar definitivamente» en el menú de alguien que <strong>ya está
         de baja</strong>. Se borran su nombre, email, teléfono, foto y cuenta de acceso (si no la usa en otro sitio), su
         disponibilidad, sus ausencias y motivos de baja. Lo que la ley obliga a guardar —sus jornadas, las clases que dio y
         sus liquidaciones— se conserva <strong>sin su nombre</strong>, a nombre de «Persona eliminada». Antes tiene que no

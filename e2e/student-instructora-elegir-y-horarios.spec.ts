@@ -40,7 +40,7 @@ async function montar(page: Page, opciones: { pendiente: boolean; yaUnida: boole
   }, SLUG);
 
   // Registradas DESPUÉS de montarPortal: Playwright resuelve la última primero.
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => {
     contador.sesion++;
     return unida
@@ -74,8 +74,8 @@ async function montar(page: Page, opciones: { pendiente: boolean; yaUnida: boole
   return contador;
 }
 
-test.describe('Instructora dada de alta con su correo', () => {
-  test('al entrar elige; como instructora va a «Tus horarios» y no sale sin marcar una franja', async ({ page }) => {
+test.describe('Instructor dado de alta con su correo', () => {
+  test('al entrar elige; como instructor va a «Tus horarios» y no sale sin marcar una franja', async ({ page }) => {
     test.setTimeout(120_000);
     const contador = await montar(page, { pendiente: true, yaUnida: false, celdas: [] });
     await page.goto(`/portal/${SLUG}/acceso/verificar`);

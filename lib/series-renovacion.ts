@@ -175,9 +175,9 @@ export function textoTrasRenovar(r: ResultadoRenovarSerie): string {
   if (cerrado > 0) partes.push(`${plural(cerrado, 'fecha no se ha creado', 'fechas no se han creado')} porque el centro está cerrado`);
   if (yaEstaban > 0) partes.push(`${plural(yaEstaban, 'ya estaba', 'ya estaban')} en el calendario`);
   if (r.sinInstructora.length > 0) {
-    partes.push(`${plural(r.sinInstructora.length, 'queda', 'quedan')} sin instructora: asígnala en el calendario`);
+    partes.push(`${plural(r.sinInstructora.length, 'queda', 'quedan')} sin instructor: asígnala en el calendario`);
   } else if (r.instructoraInactiva) {
-    partes.push('sin instructora (la de antes ya no está en el equipo): asígnala en el calendario');
+    partes.push('sin instructor (la de antes ya no está en el equipo): asígnala en el calendario');
   }
   if (r.plazasFijas > 0) partes.push(`${plural(r.plazasFijas, 'clase fija sigue', 'clases fijas siguen')}`);
   return partes.join(' · ');

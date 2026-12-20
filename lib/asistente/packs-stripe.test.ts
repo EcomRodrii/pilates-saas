@@ -20,7 +20,7 @@ test('sin pagar todavía (SEPA en curso): se espera a async_payment_succeeded, s
   assert.deepEqual(decidirAcreditacion(sesion({ payment_status: 'no_payment_required' })), { accion: 'esperar' });
 });
 
-test('lo que no es un pack no se toca: la suscripción SaaS y los pagos de socias', () => {
+test('lo que no es un pack no se toca: la suscripción SaaS y los pagos de clientes', () => {
   assert.deepEqual(decidirAcreditacion(sesion({ metadata: { studioId: 'studio-x', plan: 'ESTUDIO' } })), { accion: 'no_es_pack' });
   assert.deepEqual(decidirAcreditacion(sesion({ metadata: { reciboId: 'r1', origen: 'recibo' } })), { accion: 'no_es_pack' });
   assert.deepEqual(decidirAcreditacion(sesion({ metadata: null })), { accion: 'no_es_pack' });

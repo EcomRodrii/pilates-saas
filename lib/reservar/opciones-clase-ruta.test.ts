@@ -16,13 +16,13 @@ const pos = (s: string) => {
   return i;
 };
 
-test('límite por IP primero, luego la sesión (con su segundo paso) y la socia de ESE estudio, luego su límite', () => {
+test('límite por IP primero, luego la sesión (con su segundo paso) y el cliente de ESE estudio, luego su límite', () => {
   assert.ok(pos("enforceRateLimit(req, 'opciones-clase'") < pos('usuarioSupabaseConPaso(req)'));
   assert.ok(pos('usuarioSupabaseConPaso(req)') < pos("r.paso === 'doble_factor'"));
   assert.ok(pos("r.paso === 'doble_factor'") < pos('socioAutenticado(r.usuario.userId, studioId)'));
   assert.ok(pos('socioAutenticado(r.usuario.userId, studioId)') < pos('`opciones-clase-socia:${socioId}`'));
   assert.ok(pos('`opciones-clase-socia:${socioId}`') < pos('paginaCerradaParaPeticion(req, studioId)'));
-  assert.doesNotMatch(f, /body\.socioId/, 'la socia sale del token, nunca del cuerpo');
+  assert.doesNotMatch(f, /body\.socioId/, 'el cliente sale del token, nunca del cuerpo');
 });
 
 test('lo que el cobro mira, aquí también: modo de Stripe, suscripción del estudio, preguntas, ventana y plaza', () => {
@@ -33,8 +33,18 @@ test('lo que el cobro mira, aquí también: modo de Stripe, suscripción del est
 });
 
 test('sin plaza, ninguna opción; sin pagos online, solo la prueba gratis', () => {
-  assert.match(f, /opciones: plaza\.ok \? \[\.\.\.opcionPrueba, \.\.\.\(pagosOnline \? opciones : \[\]\)\] : \[\]/);
+  assert.match(f, /const vendibles = plaza\.ok \? \(pagosOnline \? opciones\.filter\(.*\) : \[\]\) : paraLaEspera;/);
+  // Una cuota que ya tiene viva no se ofrece (el cobro la rechazaría).
+  assert.match(f, /!\(o\.tipo === 'cuota' && cuotasVivas\.has\(o\.planId\)\)/);
+  assert.match(f, /opciones: plaza\.ok \? \[\.\.\.opcionPrueba, \.\.\.vendibles\.map\(conSuMatricula\)\] : \[\]/);
   assert.match(f, /\(prueba\.gratis \|\| pagosOnline\)/);
+});
+
+test('llena con lista de espera: solo bonos pagables, solo con pagos online y sin precio especial (nunca la clase)', () => {
+  assert.match(f, /!plaza\.ok && plaza\.codigo === 'llena-con-espera' && pagosOnline && !precioEspecial/);
+  assert.match(f, /opciones\.filter\(\(o\) => o\.tipo === 'bono' && !o\.noPagable\)/);
+  // La matrícula se PREVÉ (solo lectura): ni se reserva la plaza de la promoción.
+  assert.doesNotMatch(f, /reservarMatricula|reservar_matricula/);
 });
 
 test('P07: la prueba sale del mismo dueño que el cobro y solo si cubre el tipo', () => {
@@ -48,7 +58,7 @@ test('solo lectura: ni Stripe, ni escrituras', () => {
   assert.doesNotMatch(f, /\.rpc\(/);
 });
 
-test('P07 · GET /api/public/prueba: límite, sesión con su segundo paso, la socia del token, y solo lectura', () => {
+test('P07 · GET /api/public/prueba: límite, sesión con su segundo paso, el cliente del token, y solo lectura', () => {
   const g = sinComentarios(readFileSync(join(raiz, 'app/api/public/prueba/route.ts'), 'utf8'));
   const p = (x: string) => {
     const i = g.indexOf(x);

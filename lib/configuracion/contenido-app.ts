@@ -30,7 +30,7 @@ export const PANTALLAS_APP = [
   { ruta: '/comprar', nombre: 'Comprar bonos y cuotas (la tienda)' },
   { ruta: '/bonos', nombre: 'Mi plan (su bono o su cuota)' },
   { ruta: '/mis-reservas', nombre: 'Mis clases (sus reservas)' },
-  { ruta: '/instructoras', nombre: 'Instructoras' },
+  { ruta: '/instructoras', nombre: 'Instructores' },
   { ruta: '/comunidad', nombre: 'Comunidad' },
   { ruta: '/mensajes', nombre: 'Mensajes (escribir al estudio)' },
   { ruta: '/logros', nombre: 'Logros y recompensas' },

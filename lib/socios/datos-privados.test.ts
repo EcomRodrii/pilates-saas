@@ -41,7 +41,7 @@ test('fusión: la RPC no puede pisar columnas públicas ni colar otras', () => {
   assert.deepEqual(fusionarDatosPrivados(filas, privadas), [{ id: 'a', nombre: 'Ana', email: 'ana@x.es', nif: '1A' }]);
 });
 
-test('fusión: una socia que la RPC no trae (o que llega tarde) no se inventa', () => {
+test('fusión: un cliente que la RPC no trae (o que llega tarde) no se inventa', () => {
   const filas = [{ id: 'a' }, { id: 'nueva' }];
   const r = fusionarDatosPrivados(filas, [{ id: 'a', nif: 'X' }]);
   assert.deepEqual(r, [{ id: 'a', nif: 'X' }, { id: 'nueva' }]);

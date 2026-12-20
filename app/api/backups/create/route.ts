@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede crear copias de seguridad' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede crear copias de seguridad' }, { status: 403 });
   }
 
   try {

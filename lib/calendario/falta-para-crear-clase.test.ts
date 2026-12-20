@@ -8,10 +8,10 @@ test('sin nada que falte, nada que decir', () => {
   assert.equal(faltaParaCrearClase(base), null);
 });
 
-test('sin instructoras en el estudio: lleva a Equipo, no a Configuración, y habla de «ella»', () => {
+test('sin instructores en el estudio: lleva a Equipo, no a Configuración, y habla de «ella»', () => {
   const r = faltaParaCrearClase({ ...base, instructorId: '', hayInstructoras: false })!;
-  assert.deepEqual(r.faltan, ['una instructora']);
-  assert.deepEqual(r.porCrear, [{ texto: 'Todavía no tienes ninguna instructora en tu equipo.', enlace: 'Añádela en Equipo', href: '/equipo?nuevo=1' }]);
+  assert.deepEqual(r.faltan, ['un instructor']);
+  assert.deepEqual(r.porCrear, [{ texto: 'Todavía no tienes ningún instructor en tu equipo.', enlace: 'Añádela en Equipo', href: '/equipo?nuevo=1' }]);
 });
 
 test('cada cosa sin crear, su sitio: tipo y sala en Configuración', () => {
@@ -22,11 +22,11 @@ test('cada cosa sin crear, su sitio: tipo y sala en Configuración', () => {
 
 test('si existen pero no se ha elegido: pide elegir, sin mandar a ningún sitio', () => {
   const r = faltaParaCrearClase({ ...base, instructorId: '', salaId: '' })!;
-  assert.deepEqual(r.faltan, ['elegir la sala', 'elegir la instructora']);
+  assert.deepEqual(r.faltan, ['elegir la sala', 'elegir el instructor']);
   assert.equal(r.porCrear.length, 0);
 });
 
-test('al editar no se exige instructora (el horario propuesto deja clases sin ella)', () => {
+test('al editar no se exige instructor (el horario propuesto deja clases sin ella)', () => {
   assert.equal(faltaParaCrearClase({ ...base, instructorId: '', hayInstructoras: false, exigeInstructora: false }), null);
 });
 

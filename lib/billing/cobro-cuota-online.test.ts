@@ -95,6 +95,26 @@ test('una invitada (sin sesión) no se busca por email: ni oráculo de emails ni
   assert.equal(r.tipo, 'prorrateo');
 });
 
+test('una cuota que ya está viva no se compra otra vez, con o sin prorrateo y con o sin clase', async () => {
+  const sub = (estado: string, fecha_fin: string | null) => ({ estado, fecha_fin });
+  for (const studios of [ACTIVO, null]) {
+    for (const viva of [sub('ACTIVA', '2026-10-31'), sub('ACTIVA', null), sub('PAUSADA', '2026-10-31')]) {
+      for (const conSesion of [false, true]) {
+        const r = await cobroCuotaOnline(fakeAdmin({ studios, suscripciones: [viva] }).admin, { ...BASE, conSesion });
+        assert.equal(r.tipo === 'rechazo' && r.codigo, 'cuota-ya-activa');
+      }
+    }
+  }
+  // Caducada, un bono, pagar un recibo que se debe o una invitada: se cobra como siempre.
+  const viva = sub('ACTIVA', '2026-10-31');
+  for (const [suscripciones, extra] of [
+    [[sub('ACTIVA', '2026-09-30')], {}], [[viva], { plan: { tipo: 'BONO', precio: 100 } }], [[viva], { conRecibo: true }], [[viva], { socioId: null }],
+  ] as const) {
+    const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [...suscripciones] }).admin, { ...BASE, ...extra });
+    assert.equal(r.tipo, 'normal');
+  }
+});
+
 // ── Idempotencia del cobro: otro importe o fin de ciclo es OTRO cobro; sin prorrateo, la clave de siempre ──
 const ahora = Date.UTC(2026, 9, 15, 10, 0, 0);
 const datosModoA = { studioId: 'st-1', planId: 'p-1', socioId: 'soc-1', socioEmail: null, codigoDescuentoId: null, metodos: ['card'] };
@@ -139,4 +159,16 @@ test('webhook (sesión y PaymentIntent) y conciliador pasan el ciclo prometido; 
   assert.match(w, /cicloFinISO: pi\.metadata\.cicloFin/);
   assert.match(leer('lib/inngest/conciliar-cobros.ts'), /cicloFinISO: sesion\?\.metadata\?\.cicloFin \?\? pi\?\.metadata\?\.cicloFin/);
   assert.doesNotMatch(leer('lib/billing/entregar-plan-comprado.ts').replace(/^\s*\/\/.*$/gm, ''), /prorrateoDeAlta|cobroCuotaOnline/);
+});
+
+test('las dos rutas: el rechazo (cuota ya activa) sale antes de crear nada en Stripe', () => {
+  for (const ruta of ['app/api/stripe/checkout/route.ts', 'app/api/public/checkout-embebido/route.ts']) {
+    const f = leer(ruta).replace(/^\s*\/\/.*$/gm, '');
+    const iRechazo = f.indexOf("cobroCuota.tipo === 'rechazo'");
+    assert.ok(iRechazo > 0, ruta);
+    for (const crea of ['stripe.customers.create(', 'stripe.paymentIntents.create(', 'stripe.checkout.sessions.create(', 'reservarMatricula(']) {
+      const i = f.indexOf(crea, f.indexOf('export async function POST'));
+      assert.ok(i < 0 || i > iRechazo, `${ruta}: ${crea} va antes del rechazo`);
+    }
+  }
 });

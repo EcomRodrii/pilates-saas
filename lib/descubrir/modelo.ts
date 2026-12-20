@@ -33,7 +33,7 @@ export function disciplinaDe(nombre: string | null | undefined): Disciplina | nu
 export function faltaParaSalir(e: { direccion: string | null | undefined; conEquipo: boolean; conClases: boolean }): string[] {
   return [
     !e.direccion?.trim() && 'la dirección',
-    !e.conEquipo && 'una instructora',
+    !e.conEquipo && 'un instructor',
     !e.conClases && 'clases programadas',
   ].filter((x): x is string => x !== false);
 }
@@ -65,6 +65,8 @@ export interface EstudioDescubrir {
   disciplinas: Disciplina[];
   /** Las de los próximos 7 días con plaza libre, por hora. */
   clases: ClaseProxima[];
+  /** Paga Tentare: sale con «Recomendado» y por delante. */
+  recomendado?: boolean;
 }
 
 // Otras formas de escribir una provincia, para quien no puso código postal.
@@ -158,7 +160,8 @@ export function filtrar(estudios: readonly EstudioDescubrir[], f: Filtros, ahora
     if (!delEstudio && !clases.length) continue;
     salida.push({ estudio, clases });
   }
-  const peso = (r: Resultado) => (ciudad && sinTildes(r.estudio.ciudad ?? '') === ciudad ? 4 : 0) + (r.clases.length ? 2 : 0) + (r.estudio.foto ? 1 : 0);
+  // Los que pagan, por delante de todo lo demás (la ciudad ya la filtra `estaEnLugar`).
+  const peso = (r: Resultado) => (r.estudio.recomendado ? 8 : 0) + (ciudad && sinTildes(r.estudio.ciudad ?? '') === ciudad ? 4 : 0) + (r.clases.length ? 2 : 0) + (r.estudio.foto ? 1 : 0);
   return salida.sort((a, b) => peso(b) - peso(a) || a.estudio.nombre.localeCompare(b.estudio.nombre, 'es'));
 }
 
@@ -208,6 +211,8 @@ export interface FichaEstudio {
     foto: string | null;
     /** Cuántas cuentas lo siguen; `null` si no se ha podido contar. */
     seguidores?: number | null;
+    /** Paga Tentare: «Recomendado» y más datos para buscadores (lib/seo/recomendados-jsonld.ts). */
+    recomendado?: boolean;
   };
   clases: ClaseFicha[];
   /** Las que ofrece su página de reservas. */

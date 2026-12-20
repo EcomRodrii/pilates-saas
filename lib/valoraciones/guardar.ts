@@ -25,7 +25,7 @@ export async function guardarValoracion(admin: Admin, p: {
     .from('sesiones').select('instructor_id, studio_id, tipo_clase_id')
     .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
   if (!ses) return { ok: false, status: 404, error: 'Clase no encontrada' };
-  if (!ses.instructor_id) return { ok: false, status: 409, error: 'Esta clase no tiene instructora asignada' };
+  if (!ses.instructor_id) return { ok: false, status: 409, error: 'Esta clase no tiene instructor asignado' };
 
   // Decisión + valoración + registro de la combinación, en UNA transacción de la base de datos
   // (`registrar_valoracion`, migración 20261218100000): una valoración por combinación (tipo de clase +

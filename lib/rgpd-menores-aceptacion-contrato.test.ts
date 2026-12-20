@@ -60,7 +60,7 @@ test('la ruta del cliente decide por edad ANTES de consentir; el panel exige tut
 
 // ─── Aceptación del contrato ────────────────────────────────────────────────
 
-test('aceptaciones_contrato_eventos: sin escritura del cliente, lectura solo propietaria', () => {
+test('aceptaciones_contrato_eventos: sin escritura del cliente, lectura solo propietario', () => {
   assert.match(ACEPTACION, /revoke all on table public\.aceptaciones_contrato_eventos from anon;/);
   assert.match(ACEPTACION, /revoke all on table public\.aceptaciones_contrato_eventos from authenticated;/);
   assert.match(ACEPTACION, /grant select on table public\.aceptaciones_contrato_eventos to authenticated;/);

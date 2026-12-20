@@ -68,8 +68,8 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
         const res = await asignarInstructoraASesiones(ids, accion === 'pasar' ? destino[instructorId] : null);
         if (!res.ok) { setAviso(p => ({ ...p, [instructorId]: res.error ?? 'No se ha podido guardar.' })); return; } // toast-no-es-error: aviso en línea, en rojo y con role="alert"
         onToast(accion === 'pasar'
-          ? `${ids.length} clase${ids.length === 1 ? '' : 's'} pasada${ids.length === 1 ? '' : 's'} a otra instructora`
-          : `${ids.length} clase${ids.length === 1 ? '' : 's'} sin instructora`);
+          ? `${ids.length} clase${ids.length === 1 ? '' : 's'} pasada${ids.length === 1 ? '' : 's'} a otro instructor`
+          : `${ids.length} clase${ids.length === 1 ? '' : 's'} sin instructor`);
       }
       setConfirmaCancelar(null);
       invalidarEstadoEstudio();
@@ -84,7 +84,7 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
       className="scroll-mt-20 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
       <div className="mb-1 flex items-center gap-2">
         <UserX className="size-4 text-muted-foreground" />
-        <p className="text-[13px] font-medium text-foreground">Clases de una instructora dada de baja</p>
+        <p className="text-[13px] font-medium text-foreground">Clases de un instructor dado de baja</p>
       </div>
       <p className="mb-3 text-[11px] text-muted-foreground">
         {ETIQUETA_INSTRUCTORA_NO_DISPONIBLE}. Ninguna se cancela sola ni se toca la reserva de nadie: decide qué hacer con las que marques.
@@ -116,10 +116,10 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
                 })}
               </ul>
               <div className="flex flex-col gap-2 xl:flex-row xl:items-center">
-                <select aria-label={`Instructora que se queda con las clases de ${g.nombre}`}
+                <select aria-label={`Instructor que se queda con las clases de ${g.nombre}`}
                   value={destino[g.instructorId] ?? ''} onChange={(e) => setDestino(p => ({ ...p, [g.instructorId]: e.target.value }))}
                   className="h-8 rounded-md border border-input bg-background px-2 text-[12px]">
-                  <option value="">Elegir instructora…</option>
+                  <option value="">Elegir instructor…</option>
                   {candidatas.map(i => <option key={i.id} value={i.id}>{i.nombre}</option>)}
                 </select>
                 <Button size="sm" disabled={ocupado || elegidas.length === 0 || !destino[g.instructorId]}
@@ -128,7 +128,7 @@ export function ClasesSinInstructora({ onToast }: { onToast: MostrarToast }) {
                 </Button>
                 <Button size="sm" variant="outline" disabled={ocupado || elegidas.length === 0}
                   onClick={() => void ejecutar(g.instructorId, 'sin')}>
-                  {enviando === g.instructorId + 'sin' ? 'Guardando…' : 'Mantener sin instructora'}
+                  {enviando === g.instructorId + 'sin' ? 'Guardando…' : 'Mantener sin instructor'}
                 </Button>
                 {confirmaCancelar === g.instructorId ? (
                   <Button size="sm" variant="destructive" disabled={ocupado || elegidas.length === 0}

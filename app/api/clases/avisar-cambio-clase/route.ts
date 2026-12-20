@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const destinatarias = await sociasDeSesion(admin, staff.studioId, clase.id);
   const conEmail = destinatarias
     .filter((d): d is typeof d & { email: string } => !!d.email)
-    .map(d => ({ email: d.email, nombre: d.nombre ?? 'Socia' }));
+    .map(d => ({ email: d.email, nombre: d.nombre ?? 'Cliente' }));
   const sinEmailPrevio = destinatarias.length - conEmail.length;
 
   // El email siempre dice quién da la clase AHORA, aunque solo se haya movido

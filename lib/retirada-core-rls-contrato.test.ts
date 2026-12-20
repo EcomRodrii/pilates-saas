@@ -37,11 +37,11 @@ function bloque(politica: string): string {
   return m![0];
 }
 
-test('existe la migración que cierra el panel a la instructora', () => {
+test('existe la migración que cierra el panel al instructor', () => {
   assert.ok(nombre, 'falta *_panel_sin_brazo_instructora.sql');
 });
 
-test('salud: las 17 políticas quedan solo para la propietaria, con consentimiento', () => {
+test('salud: las 17 políticas quedan solo para el propietario, con consentimiento', () => {
   for (const p of POLITICAS_SALUD) {
     const b = bloque(p);
     assert.doesNotMatch(b, /INSTRUCTOR|instructora_atiende_socia/, p);
@@ -61,7 +61,7 @@ test('clases y reservas: escribir es de quien gestiona el calendario', () => {
   }
 });
 
-test('fichas de socias y citas: la instructora no las lee; logros y retos: no los escribe', () => {
+test('fichas de clientes y citas: el instructor no las lee; logros y retos: no los escribe', () => {
   for (const p of ['socios_lectura', 'citas_lectura']) {
     assert.match(bloque(p), /current_rol\(\)\) is distinct from 'INSTRUCTOR'/, p);
   }

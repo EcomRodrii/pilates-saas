@@ -93,7 +93,7 @@ export function porQueSinCubrir(d: {
   motivoBaja: string | null;
   sustitucionAbierta: boolean;
 }): string | null {
-  const quien = d.instructora ?? 'Su instructora';
+  const quien = d.instructora ?? 'Su instructor';
   if (d.sustitucionAbierta) return `${quien} no puede darla${d.motivoBaja ? `: ${d.motivoBaja}` : ''}.`;
   if (d.ausencia) {
     const cuando = d.ausencia.tipo === 'OTRO' && d.ausencia.desde === d.ausencia.hasta ? 'ese día' : rangoDeFechas(d.ausencia.desde, d.ausencia.hasta);

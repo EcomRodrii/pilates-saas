@@ -50,17 +50,17 @@ export function DisponibilidadSemanal() {
 }
 
 const ROLES = [
-  { r: 'Propietaria', v: ['Todo, incluido dinero y facturación', 'Configura el estudio'] },
-  { r: 'Gerencia', v: ['Gestiona calendario, equipo y clientas', 'Fija tarifas'] },
+  { r: 'Propietario', v: ['Todo, incluido dinero y facturación', 'Configura el estudio'] },
+  { r: 'Gerencia', v: ['Gestiona calendario, equipo y clientes', 'Fija tarifas'] },
   { r: 'Recepción', v: ['Mostrador: reservas, cobros y altas', 'Sin acceso al detalle de salud'] },
-  { r: 'Instructora', v: ['Sus clases y su ficha', 'Lee su tarifa; nunca la escribe'] },
+  { r: 'Instructor', v: ['Sus clases y su ficha', 'Lee su tarifa; nunca la escribe'] },
 ];
 
 export function QuienVeQue() {
   return (
     <PanelClaro
       titulo="Cuatro roles, cuatro alcances"
-      nota="El límite real no es lo que se enseña en pantalla, sino lo que la base de datos deja leer y escribir a cada rol. Una instructora no puede sacar la tarifa de una compañera aunque supiera dónde mirar: su ficha salarial vive en una tabla aparte precisamente por eso."
+      nota="El límite real no es lo que se enseña en pantalla, sino lo que la base de datos deja leer y escribir a cada rol. Un instructor no puede sacar la tarifa de una compañera aunque supiera dónde mirar: su ficha salarial vive en una tabla aparte precisamente por eso."
     >
       <div style={{ display: 'grid', gap: 10 }}>
         {ROLES.map((r) => (

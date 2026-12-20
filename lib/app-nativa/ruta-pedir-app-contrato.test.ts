@@ -23,7 +23,7 @@ test('estudio: sesión → interruptor → sede → límite, antes de tocar la b
   assert.deepEqual([...orden].sort((a, b) => a - b), orden);
 });
 
-test('estudio: pedirla es solo de la propietaria, con el plan PAGADO, comprobado en el servidor', () => {
+test('estudio: pedirla es solo del propietario, con el plan PAGADO, comprobado en el servidor', () => {
   const post = estudio.slice(estudio.indexOf('export async function POST'));
   assert.match(post, /sesion\.rol !== 'PROPIETARIO'/);
   // Plan y pago los decide `bloqueoParaPedir` con el dueño de la app (la sede principal en una cadena).

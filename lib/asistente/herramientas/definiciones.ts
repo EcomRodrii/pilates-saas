@@ -121,7 +121,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'que_revisar_hoy',
     clase: 'lectura',
-    descripcion: 'Lo que espera el visto bueno de quien pregunta (sustituciones por decidir, reservas por aprobar, cobros fallidos, renovaciones que nadie cobrará solas, bajas por revisar, series por renovar…) y lo que Tentare tiene en marcha, con cuántas hay de cada cosa. Es la misma bandeja que la home del panel. Si la propietaria tiene el Centro de Control, incluye además el mensaje del día. Úsala para «¿qué debería revisar hoy?», «¿tengo algo pendiente?» o «¿qué hay por decidir?».',
+    descripcion: 'Lo que espera el visto bueno de quien pregunta (sustituciones por decidir, reservas por aprobar, cobros fallidos, renovaciones que nadie cobrará solas, bajas por revisar, series por renovar…) y lo que Tentare tiene en marcha, con cuántas hay de cada cosa. Es la misma bandeja que la home del panel. Si el propietario tiene el Centro de Control, incluye además el mensaje del día. Úsala para «¿qué debería revisar hoy?», «¿tengo algo pendiente?» o «¿qué hay por decidir?».',
     esquema: objeto({}),
     zod: sinEntrada,
     permitida: rol => delAsistente(rol),
@@ -148,7 +148,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'agenda_del_dia',
     clase: 'lectura',
-    descripcion: 'Las clases de un día con su ocupación: hora, tipo de clase, sala, instructora, plazas ocupadas sobre el aforo, lista de espera y si piden atención (sin instructora, huecos con gente esperando, falta pasar lista…). Incluye un resumen del día. Solo hasta 60 días antes o después de hoy. Úsala para «¿qué clases hay mañana?», «¿cómo va hoy?» o «¿qué tengo el jueves?».',
+    descripcion: 'Las clases de un día con su ocupación: hora, tipo de clase, sala, instructor, plazas ocupadas sobre el aforo, lista de espera y si piden atención (sin instructor, huecos con gente esperando, falta pasar lista…). Incluye un resumen del día. Solo hasta 60 días antes o después de hoy. Úsala para «¿qué clases hay mañana?», «¿cómo va hoy?» o «¿qué tengo el jueves?».',
     esquema: objeto({
       dia: enumerado(['hoy', 'manana', 'fecha'], 'hoy, mañana, o fecha para un día concreto (entonces rellena fecha).'),
       fecha: { type: 'string', description: "El día en formato AAAA-MM-DD si dia es 'fecha'; cadena vacía si no." },
@@ -243,7 +243,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'proponer_clase',
     clase: 'accion',
-    descripcion: 'Prepara (no crea) UNA clase suelta para que la propietaria la confirme. Nombres de tipo de clase y sala tal como los dice ella; instructora con su marca [EQUIPO_n] o "" si no dice ninguna; aforo solo si lo dice (si no, omítelo). Si falta tipo, sala, fecha u hora: pregunta, no llames. Errores: dilos y pregunta lo que falte.',
+    descripcion: 'Prepara (no crea) UNA clase suelta para que el propietario la confirme. Nombres de tipo de clase y sala tal como los dice ella; instructor con su marca [EQUIPO_n] o "" si no dice ninguna; aforo solo si lo dice (si no, omítelo). Si falta tipo, sala, fecha u hora: pregunta, no llames. Errores: dilos y pregunta lo que falte.',
     esquema: objeto({
       tipo_clase: { type: 'string', description: 'Nombre del tipo de clase.' },
       fecha: { type: 'string', description: 'AAAA-MM-DD.' },
@@ -259,7 +259,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'proponer_sala',
     clase: 'accion',
-    descripcion: 'Prepara (no crea) una sala nueva para que la propietaria la confirme.',
+    descripcion: 'Prepara (no crea) una sala nueva para que el propietario la confirme.',
     esquema: objeto({ nombre: { type: 'string', description: 'No vacío.' }, capacidad: { type: 'integer', description: 'Plazas (al menos 1) que dice la persona; si no las dijo, pregunta (no pongas 0).' } }),
     zod: zSala,
     permitida: rol => puedeEjecutarAccion(rol, 'CREAR_SALA'),
@@ -283,7 +283,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'proponer_cita',
     clase: 'accion',
-    descripcion: 'Prepara (no crea) una cita 1:1, sin precio ni cobro, para que la propietaria la confirme. cliente e instructora con su marca exacta ([ALUMNA_n], [EQUIPO_n]); duracion_min solo si la dice (si no, omítela: 60).',
+    descripcion: 'Prepara (no crea) una cita 1:1, sin precio ni cobro, para que el propietario la confirme. cliente e instructor con su marca exacta ([ALUMNA_n], [EQUIPO_n]); duracion_min solo si la dice (si no, omítela: 60).',
     esquema: objeto({
       alumna: { type: 'string', description: '[ALUMNA_n].' },
       instructora: { type: 'string', description: '[EQUIPO_n].' },
@@ -300,7 +300,7 @@ export const DEFINICIONES: readonly DefinicionHerramienta<unknown>[] = [
   def({
     nombre: 'proponer_clases',
     clase: 'accion',
-    descripcion: `Prepara (no crea) VARIAS clases del mismo tipo, sala e instructora en días y horas distintos (entre 2 y ${MAX_CLASES_LOTE}), para que la propietaria las confirme de una vez. Úsala para «todos los lunes de octubre a las 18:00»: tú calculas cada fecha con la lista de días de hoy. Una sola clase: proponer_clase. Todo o nada: si una no se puede, no propone ninguna y te dice cuál.`,
+    descripcion: `Prepara (no crea) VARIAS clases del mismo tipo, sala e instructor en días y horas distintos (entre 2 y ${MAX_CLASES_LOTE}), para que el propietario las confirme de una vez. Úsala para «todos los lunes de octubre a las 18:00»: tú calculas cada fecha con la lista de días de hoy. Una sola clase: proponer_clase. Todo o nada: si una no se puede, no propone ninguna y te dice cuál.`,
     esquema: objeto({
       tipo_clase: { type: 'string', description: 'Nombre del tipo de clase.' },
       sala: { type: 'string', description: 'Nombre de la sala.' },

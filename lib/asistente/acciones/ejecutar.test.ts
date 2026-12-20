@@ -98,7 +98,7 @@ test('solo la persona que la recibió, y solo de SU estudio: otra persona u otro
   assert.equal(creaciones(llamadas, 'sesiones'), 0);
 });
 
-test('permisos por rol: propietaria y gerencia sí; recepción e instructora no, ni de lejos', async () => {
+test('permisos por rol: propietario y gerencia sí; recepción e instructor no, ni de lejos', async () => {
   for (const tipo of ['CREAR_CLASE', 'CREAR_SALA', 'CREAR_EVENTO', 'CREAR_CITA'] as const) {
     assert.equal(puedeEjecutarAccion('PROPIETARIO', tipo), true, `PROPIETARIO ${tipo}`);
     assert.equal(puedeEjecutarAccion('MANAGER', tipo), true, `MANAGER ${tipo}`);

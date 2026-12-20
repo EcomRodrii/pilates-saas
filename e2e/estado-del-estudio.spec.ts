@@ -230,7 +230,7 @@ test.describe('Lo que se aprueba, dentro de la bandeja', () => {
       .getByRole('link', { name: /Una baja de última hora del equipo/ });
     await expect(linea).toHaveAttribute('href', '#decidir-bajas-equipo');
 
-    await tarjeta.getByLabel(/Nota para la instructora/).fill('Lo vemos el jueves');
+    await tarjeta.getByLabel(/Nota para el instructor/).fill('Lo vemos el jueves');
     await tarjeta.getByRole('button', { name: 'Lo hablamos', exact: true }).click();
 
     await expect(page.getByTestId('bajas-por-revisar')).toHaveCount(0, { timeout: 15_000 });
@@ -348,7 +348,7 @@ const CON_RESERVA = {
   decidir: [{ id: 'reservasPorAprobar', n: 1, texto: 'Una reserva espera tu aprobación', href: null }],
   enMarcha: [], resuelto: [],
 };
-const LIMITE_SEMANAL = 'La socia ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.';
+const LIMITE_SEMANAL = 'El cliente ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.';
 
 function mockResolver(respuesta: { status: number; body: unknown } | 'sin-red', retrasoMs = 0) {
   const intentos = { post: 0, cuerpos: [] as unknown[] };
@@ -473,7 +473,7 @@ test.describe('Menú reorganizado', () => {
 // pulsaba buscando cuál era.
 // ─────────────────────────────────────────────────────────────────────────────
 const PETICIONES = ['pfs-1', 'pfs-2', 'pfs-3'].map((id, i) => ({
-  id, tipo: 'CREAR', socioId: `soc-${i}`, socia: `Socia ${i + 1}`, franja: `lunes ${8 + i}:00`,
+  id, tipo: 'CREAR', socioId: `soc-${i}`, socia: `Cliente ${i + 1}`, franja: `lunes ${8 + i}:00`,
   superaLimite: false, desde: null, hasta: null, motivoSistema: null, creadaEn: '2026-09-22T09:00:00Z',
 }));
 
@@ -510,7 +510,7 @@ test.describe('Aviso de clase fija → su petición', () => {
   });
 
   const aviso = (id: string, deepLink: string) => ({
-    id, title: 'Clase fija por decidir', body: `Socia pide clase fija (${id}).`, deepLink,
+    id, title: 'Clase fija por decidir', body: `Cliente pide clase fija (${id}).`, deepLink,
     category: 'reservas', priority: 'MEDIA', eventType: 'plaza_fija.peticion',
     resourceType: 'socio', resourceId: 'soc-1', readAt: null, createdAt: '2026-09-23T09:00:00Z', studioId: STUDIO_ID,
   });
@@ -529,14 +529,14 @@ test.describe('Aviso de clase fija → su petición', () => {
     await expect(page.locator('[data-peticion="pfs-1"]')).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole('button', { name: 'Notificaciones' }).click();
-    await page.getByText('Socia pide clase fija (n-nuevo).').click();
+    await page.getByText('Cliente pide clase fija (n-nuevo).').click();
     await expect(page.locator('[data-peticion="pfs-2"]')).toHaveClass(/ring-primary/);
     await expect(page.locator('[data-peticion="pfs-2"]')).toBeInViewport();
 
     // Un aviso de antes de este cambio: no sabe qué fila, pero sí la tarjeta.
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.getByRole('button', { name: 'Notificaciones' }).click();
-    await page.getByText('Socia pide clase fija (n-viejo).').click();
+    await page.getByText('Cliente pide clase fija (n-viejo).').click();
     await expect(page.locator('#decidir-plazas-fijas')).toBeFocused();
     await expect.poll(() => intentos.n).toBeGreaterThan(0);
   });

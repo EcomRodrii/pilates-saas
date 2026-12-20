@@ -185,6 +185,10 @@ export type FormularioPlan = {
   matriculaGratisCupos: string;
   /** «Máximo de altas activas» de una cuota (Disponibilidad). Vacío = sin límite, como siempre. */
   maxAltasActivas: string;
+  /** Baja con preaviso (días antes del siguiente cobro). Vacío = apagado, como siempre. */
+  bajaPreavisoDias: string;
+  /** Cuota con reparto: solo se vende si cabe en las plazas reales del calendario junto al resto de cuotas. */
+  controlaCapacidad: boolean;
   /**
    * «Clase de prueba»: oferta de primera visita (lib/billing/clase-prueba.ts).
    * Solo clase suelta o bono, con caducidad y sin matrícula — lo mismo que
@@ -235,6 +239,8 @@ export function planVacio(): FormularioPlan {
     matriculaGratisHasta: '',
     matriculaGratisCupos: '',
     maxAltasActivas: '',
+    bajaPreavisoDias: '',
+    controlaCapacidad: false,
     esPrueba: false,
   };
 }
@@ -278,6 +284,8 @@ export function planAFormulario(p: PlanTarifa): FormularioPlan {
     matriculaGratisHasta: p.matriculaGratisHasta ?? '',
     matriculaGratisCupos: p.matriculaGratisCupos ? String(p.matriculaGratisCupos) : '',
     maxAltasActivas: p.maxAltasActivas ? String(p.maxAltasActivas) : '',
+    bajaPreavisoDias: p.bajaPreavisoDias ? String(p.bajaPreavisoDias) : '',
+    controlaCapacidad: p.controlaCapacidad === true,
     esPrueba: p.esPrueba === true,
   };
 }
@@ -369,6 +377,8 @@ export function formularioAPlan(f: FormularioPlan): DatosPlan {
     matriculaGratisCupos: enteroPositivo(f.matriculaGratisCupos),
     // Solo una cuota lleva máximo (lo exige la base). Siempre se emite: en la edición, `null` quita el límite.
     ...(f.tipo === 'MENSUAL' ? { maxAltasActivas: enteroPositivo(f.maxAltasActivas) } : {}),
+    // Preaviso y capacidad: solo cuotas (la base lo exige); la capacidad además pide reparto por actividad. Siempre se emiten.
+    ...(f.tipo === 'MENSUAL' ? { bajaPreavisoDias: enteroPositivo(f.bajaPreavisoDias), controlaCapacidad: reparto !== null && f.controlaCapacidad } : {}),
     // Una cuota nunca es prueba (se renovaría a precio de prueba). Siempre se
     // emite, como `ofertaHasta`: en la edición lo `undefined` no se escribe.
     esPrueba: f.tipo !== 'MENSUAL' && f.esPrueba,
@@ -398,7 +408,7 @@ function limitesDeTipos(f: FormularioPlan): { limitePorTipo?: Record<string, num
 }
 
 /** Los campos del formulario que pueden llevar un error propio. */
-export type CampoPlan = 'nombre' | 'precio' | 'sesiones' | 'validezDias' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'matricula' | 'esPrueba' | 'maxAltas';
+export type CampoPlan = 'nombre' | 'precio' | 'sesiones' | 'validezDias' | 'limiteSemanal' | 'limiteMensual' | 'reparto' | 'matricula' | 'esPrueba' | 'maxAltas' | 'preaviso';
 
 /**
  * Qué está mal, CAMPO A CAMPO.
@@ -441,6 +451,10 @@ export function erroresPlan(f: FormularioPlan): Partial<Record<CampoPlan, string
   if (f.tipo === 'MENSUAL' && f.maxAltasActivas.trim()) {
     const n = Number(f.maxAltasActivas.trim());
     if (!Number.isInteger(n) || n < 1 || n > 10_000) e.maxAltas = 'Tiene que ser un número entero entre 1 y 10.000, o déjalo vacío para no poner límite';
+  }
+  if (f.tipo === 'MENSUAL' && f.bajaPreavisoDias.trim()) {
+    const n = Number(f.bajaPreavisoDias.trim());
+    if (!Number.isInteger(n) || n < 1 || n > 60) e.preaviso = 'Tiene que ser un número entero de días entre 1 y 60, o déjalo vacío para no pedir preaviso';
   }
   if (f.validezDias.trim() && !enteroPositivo(f.validezDias)) {
     e.validezDias = 'Tiene que ser un número de días mayor que 0';
@@ -486,7 +500,7 @@ export function erroresPlan(f: FormularioPlan): Partial<Record<CampoPlan, string
  */
 export function motivoNoGuardable(f: FormularioPlan): string | null {
   const e = erroresPlan(f);
-  const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'limiteMensual', 'reparto', 'matricula', 'esPrueba', 'maxAltas'];
+  const orden: CampoPlan[] = ['nombre', 'precio', 'sesiones', 'validezDias', 'limiteSemanal', 'limiteMensual', 'reparto', 'matricula', 'esPrueba', 'maxAltas', 'preaviso'];
   for (const campo of orden) if (e[campo]) return e[campo]!;
   return null;
 }

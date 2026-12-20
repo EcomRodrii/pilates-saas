@@ -9,19 +9,19 @@ export default function Contenido() {
     <>
       <AyudaAntesDeEmpezar>
         Necesitas al menos una sala y un tipo de clase creados en tu estudio, y si quieres asignarla a alguien, una{' '}
-        <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>instructora dada de alta</Link>.
+        <Link href="/ayuda/instructores/dar-de-alta-una-instructora" style={{ color: 'inherit', textDecoration: 'underline' }}>instructor dado de alta</Link>.
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Abre el Calendario y crea una clase nueva">
         <p>Desde el panel, en Calendario, el botón &ldquo;Crear clase&rdquo; → &ldquo;Clase&rdquo; abre este formulario.</p>
         <AyudaCaptura
           src="/help/reservas/calendario-nueva-clase.png"
-          alt="Formulario de nueva clase: tipo, sala, instructora, fecha, horario, aforo máximo y repetición semanal"
+          alt="Formulario de nueva clase: tipo, sala, instructor, fecha, horario, aforo máximo y repetición semanal"
           caption="El formulario real de Calendario &gt; Nueva clase."
         />
       </AyudaPaso>
 
-      <AyudaPaso numero={2} titulo="Elige tipo de clase, sala e instructora">
+      <AyudaPaso numero={2} titulo="Elige tipo de clase, sala e instructor">
         <p style={{ margin: 0 }}>
           Las plazas son las del tipo de clase o, si no tiene, las de la sala; puedes bajarlas para una clase concreta
           (por ejemplo, si una máquina está averiada ese día). Debajo se lee qué pasa cuando se llena, con las reglas
@@ -36,14 +36,14 @@ export default function Contenido() {
       <AyudaPaso numero={3} titulo="Clase suelta o serie recurrente">
         <p>
           El interruptor &ldquo;Se repite&rdquo; convierte la clase en una serie: marcas los días de la semana y hasta
-          qué fecha, y te dice cuántas clases salen. Si alguna fecha choca con otra clase —la sala ocupada o la
-          instructora dando otra— o cae en un cierre del centro, te la enseña con el motivo, se la salta y crea las
+          qué fecha, y te dice cuántas clases salen. Si alguna fecha choca con otra clase —la sala ocupada o el
+          instructor dando otra— o cae en un cierre del centro, te la enseña con el motivo, se la salta y crea las
           demás. Al editar después una
           clase de la serie eliges si el cambio vale solo para esa clase o para esa y las siguientes, y en el
           &ldquo;⋯&rdquo; de la clase, &ldquo;Cancelar esta y las siguientes&rdquo; cancela esa clase y las que vienen detrás — ver <Link href="/ayuda/reservas/editar-o-cancelar-una-clase" style={{ color: 'inherit', textDecoration: 'underline' }}>editar o cancelar una clase</Link>.
           {' '}Una serie dura las semanas que elijas. Cuando le queda un mes aparece en Resumen para que la renueves (o
           digas que no), y también puedes renovarla cuando quieras desde la propia clase, en su &ldquo;⋯&rdquo; → &ldquo;Renovar serie&rdquo;:
-          se alarga la misma clase con su horario, sala, tipo, instructora, aforo y notas, las clases que ya están en
+          se alarga la misma clase con su horario, sala, tipo, instructor, aforo y notas, las clases que ya están en
           el calendario no se tocan, los días de cierre del centro se saltan y los clientes con clase fija siguen en su hueco. Si no la renuevas, te avisamos a
           las dos semanas y a la semana del final (y el último día, también por email). Y si prefieres no depender
           de acordarte, marca &ldquo;Renovar sola&rdquo; al renovarla: un mes antes del final se renueva con las mismas

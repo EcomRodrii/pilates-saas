@@ -46,7 +46,7 @@ export async function enviarEmailesCambioClase(
   const marcaCorreoEstudio = marcaCorreoDesde(marca, 'Tu estudio');
 
   // Asunto según qué cambió de verdad — mismo criterio que /api/emails/send.
-  const motivoAsunto = datos.cambioHora || datos.cambioSala ? 'Cambio de horario' : 'Cambio de instructora';
+  const motivoAsunto = datos.cambioHora || datos.cambioSala ? 'Cambio de horario' : 'Cambio de instructor';
 
   const resultados = await Promise.allSettled(validas.map(async d => {
     const varsPlantilla = { nombre: d.nombre, clase: datos.claseNombre };

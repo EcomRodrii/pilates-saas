@@ -175,7 +175,7 @@ test('I2: sin tarjeta guardada → sin candidata RECUPERAR_PAGOS', () => {
   assert.equal(candidatas.find(c => c.tipo === 'RECUPERAR_PAGOS'), undefined);
 });
 
-test('I3: impago SIN tarjeta, socia activa → COBRAR_PENDIENTE (gestión manual), una por socia', () => {
+test('I3: impago SIN tarjeta, cliente activo → COBRAR_PENDIENTE (gestión manual), una por cliente', () => {
   const socios = [socio({ id: 'a' })]; // sin stripeCustomerId/paymentMethodId
   const recibos = [
     recibo({ estado: 'PENDIENTE', socioId: 'a', importe: 90, fechaVencimiento: diasAntes(20) }),
@@ -199,7 +199,7 @@ test('I3: con tarjeta guardada → NO COBRAR_PENDIENTE (es trabajo de RECUPERAR_
   assert.equal(candidatas.find(c => c.tipo === 'COBRAR_PENDIENTE'), undefined);
 });
 
-test('I3: socia inactiva no genera COBRAR_PENDIENTE', () => {
+test('I3: cliente inactivo no genera COBRAR_PENDIENTE', () => {
   const socios = [socio({ id: 'a', activo: false })];
   const recibos = [recibo({ estado: 'PENDIENTE', socioId: 'a', importe: 90, fechaVencimiento: diasAntes(10) })];
   const snap = snapshot({ socios, recibos });

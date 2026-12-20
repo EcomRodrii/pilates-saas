@@ -42,6 +42,17 @@ export async function getClases(slug: string, fecha?: string): Promise<Clase[]> 
 }
 
 /**
+ * Como `getClases`, más las clases ya terminadas de SUS reservas: para «Mis clases» y el detalle de
+ * una reserva (donde se valora). El horario sigue con `getClases`: lo pasado no se reserva.
+ */
+export async function getClasesConLasMias(slug: string): Promise<Clase[]> {
+  const d = await catalogo(slug);
+  if (!d) return [];
+  const pasadas = d.socia?.sesionesPasadas ?? [];
+  return proyectarClases(pasadas.length ? { ...d, sesiones: [...(d.sesiones ?? []), ...pasadas] } : d);
+}
+
+/**
  * Como `getClases`, pero con el aforo recién leído de `/api/public/aforo`
  * (ligero, sin PII): para el horario y la hoja de clase, donde las plazas se
  * miran de verdad. El payload pesado sigue viniendo de la caché de 60 s.

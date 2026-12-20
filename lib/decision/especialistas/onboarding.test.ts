@@ -9,7 +9,7 @@ const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOStr
 
 let n = 0;
 const socio = (p: Partial<Socio> & Pick<Socio, 'id'>): Socio =>
-  ({ studioId: 'e1', nombre: 'Socia', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(10), activo: true, ...p });
+  ({ studioId: 'e1', nombre: 'Cliente', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(10), activo: true, ...p });
 const reserva = (p: Partial<Reserva> & Pick<Reserva, 'socioId' | 'sesionId' | 'creadoEn'>): Reserva =>
   ({ id: `res-${++n}`, studioId: 'e1', estado: 'ASISTIDA', spotId: null, posicionEspera: null, ofertaExpiraEn: null, checkInEn: null, ...p });
 
@@ -82,7 +82,7 @@ test('ONBOARDING: una veterana migrada con historial que compra aquí por primer
   assert.equal(c.length, 0);
 });
 
-test('ONBOARDING: socia de baja no genera candidata', () => {
+test('ONBOARDING: cliente de baja no genera candidata', () => {
   const c = detectar(snap([socio({ id: 's1', fechaAlta: diasAntes(25), activo: false })], [], [], [cuota('s1', 25)]));
   assert.equal(c.length, 0);
 });
@@ -109,7 +109,7 @@ test('O2: una interesada (aún sin plan) que intenta reservar y no puede tambié
   assert.equal(c[0]?.tipo, 'RIESGO_RESERVA_FALLIDA');
 });
 
-test('O2: socia nueva (día 5) con 2 intentos de reserva fallidos → RIESGO_RESERVA_FALLIDA', () => {
+test('O2: cliente nuevo (día 5) con 2 intentos de reserva fallidos → RIESGO_RESERVA_FALLIDA', () => {
   const s1 = socio({ id: 's1', fechaAlta: diasAntes(5) });
   const intentos: IntentoFallidoSnapshot[] = [
     { id: 'if-1', socioId: 's1', sesionId: null, tipoClaseId: null, motivo: 'SIN_PLAN', creadoEn: diasAntes(1) },

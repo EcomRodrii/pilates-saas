@@ -75,7 +75,7 @@ export function NavLandingClon() {
             </a>
           ))}
         </div>
-        <Link href="/network/instructoras" className="hidden sm:inline-flex shrink-0 text-[13.5px] font-bold whitespace-nowrap" style={{ color: 'rgba(250,249,245,.65)' }}>Buscar instructoras</Link>
+        <Link href="/network/instructoras" className="hidden sm:inline-flex shrink-0 text-[13.5px] font-bold whitespace-nowrap" style={{ color: 'rgba(250,249,245,.65)' }}>Buscar instructores</Link>
         <Link href="/network/acceso" className="hidden sm:inline-flex shrink-0 text-[13.5px] font-bold whitespace-nowrap" style={{ color: 'rgba(250,249,245,.65)' }}>Iniciar sesión</Link>
         <Link href="/network/crear-perfil" className="hidden sm:inline-flex shrink-0 px-[18px] py-2.5 rounded-full text-[13.5px] font-extrabold whitespace-nowrap" style={{ background: NW_PRODUCTO, color: PAPEL }}>Empieza</Link>
         <button
@@ -110,7 +110,7 @@ export function NavLandingClon() {
               style={{ color: 'rgba(250,249,245,.75)' }}
               onClick={() => setAbierto(false)}
             >
-              Buscar instructoras
+              Buscar instructores
             </Link>
             <Link
               href="/network/acceso"

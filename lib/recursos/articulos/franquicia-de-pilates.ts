@@ -46,7 +46,7 @@ const articulo: Articulo = {
             '**Inversión total.** Canon, obra del local, máquinas, decoración, software y lanzamiento. Suele multiplicar varias veces el canon.',
             '**Exclusividad territorial.** La zona en la que la marca se compromete a no abrir otro centro, escrita en el contrato con límites claros.',
             '**Duración.** Los años de contrato y cómo se renueva. Una de las fichas que revisamos fija 5 años prorrogables.',
-            '**Formación.** Pregunta qué formación inicial incluye, cuál es la continua y quién formará a tus futuras instructoras.',
+            '**Formación.** Pregunta qué formación inicial incluye, cuál es la continua y quién formará a tus futuras instructores.',
           ],
         },
       ],
@@ -99,7 +99,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Una franquicia compensa sobre todo si no vienes del sector o si la marca tiene tirón en tu zona. Si ya eres instructora y tienes alumnas, pagarías en parte por algo que ya tienes. En los dos casos la pregunta de fondo es cuánto te queda a final de mes. Lo explicamos en [rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates) y, si vas por libre, en [cómo abrir un estudio de pilates](/recursos/como-abrir-un-estudio-de-pilates).',
+            'Una franquicia compensa sobre todo si no vienes del sector o si la marca tiene tirón en tu zona. Si ya eres instructor y tienes clientes, pagarías en parte por algo que ya tienes. En los dos casos la pregunta de fondo es cuánto te queda a final de mes. Lo explicamos en [rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates) y, si vas por libre, en [cómo abrir un estudio de pilates](/recursos/como-abrir-un-estudio-de-pilates).',
         },
       ],
     },
@@ -171,7 +171,7 @@ const articulo: Articulo = {
             {
               titulo: '¿Qué estoy obligada a comprar y a usar?',
               texto:
-                'Máquinas, proveedores, reformas, uniformes y programa de reservas. Pregunta si el software va incluido o se paga aparte y si podrás llevarte los datos de tus alumnas si te vas.',
+                'Máquinas, proveedores, reformas, uniformes y programa de reservas. Pregunta si el software va incluido o se paga aparte y si podrás llevarte los datos de tus clientes si te vas.',
             },
             {
               titulo: '¿Cómo salgo?',
@@ -199,7 +199,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'En el software, Tentare cubre lo que en algunas franquicias pone la central: tus alumnas reservan y cancelan solas desde el móvil, vendes bonos y cuotas, cobras de forma recurrente con tarjeta a través de Stripe o por remesa SEPA en tu banco, la lista de espera funciona sola y gestionas las sustituciones de instructoras con tu visto bueno. Es gratis hasta 150 reservas al mes, sin permanencia, y si abres más sedes, el plan Cadena, de 249 €/mes con IVA, las reúne en [un solo acceso](/funcionalidades/multi-centro).',
+            'En el software, Tentare cubre lo que en algunas franquicias pone la central: tus clientes reservan y cancelan solas desde el móvil, vendes bonos y cuotas, cobras de forma recurrente con tarjeta a través de Stripe o por remesa SEPA en tu banco, la lista de espera funciona sola y gestionas las sustituciones de instructores con tu visto bueno. Es gratis hasta 150 reservas al mes, sin permanencia, y si abres más sedes, el plan Cadena, de 249 €/mes con IVA, las reúne en [un solo acceso](/funcionalidades/multi-centro).',
         },
       ],
     },
@@ -222,12 +222,12 @@ const articulo: Articulo = {
       a: 'Por escrito y al menos 20 días hábiles antes de firmar o pagar: sus datos, la acreditación de la marca, su experiencia, la estimación de inversión, la estructura de la red con las bajas de los dos últimos años y los elementos esenciales del contrato (Real Decreto 201/2010).',
     },
     {
-      q: '¿Hace falta ser instructora de pilates para abrir una franquicia?',
-      a: 'Depende de la marca: unas buscan perfiles inversores y otras, profesionales de la salud o del sector. En todos los casos necesitarás instructoras formadas en su método; pregunta quién las forma y quién paga esa formación.',
+      q: '¿Hace falta ser instructor de pilates para abrir una franquicia?',
+      a: 'Depende de la marca: unas buscan perfiles inversores y otras, profesionales de la salud o del sector. En todos los casos necesitarás instructores formados en su método; pregunta quién las forma y quién paga esa formación.',
     },
     {
       q: '¿Franquicia o estudio propio: qué es mejor?',
-      a: 'La franquicia te da marca, método y apoyo a cambio de canon y royalties; el estudio propio te da libertad y todo el margen, con más riesgo al empezar. Si ya tienes experiencia y alumnas, el estudio propio suele tener más sentido; si partes de cero, una red contrastada acorta el aprendizaje.',
+      a: 'La franquicia te da marca, método y apoyo a cambio de canon y royalties; el estudio propio te da libertad y todo el margen, con más riesgo al empezar. Si ya tienes experiencia y clientes, el estudio propio suele tener más sentido; si partes de cero, una red contrastada acorta el aprendizaje.',
     },
   ],
   fuentes: [

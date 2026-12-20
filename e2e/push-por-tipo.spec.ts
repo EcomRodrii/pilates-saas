@@ -90,10 +90,10 @@ test.describe('Cliente · push por tipo de aviso', () => {
   });
 });
 
-test.describe('Instructora · push por tipo de aviso', () => {
+test.describe('Instructor · push por tipo de aviso', () => {
   async function montar(page: Page) {
     await montarPortal(page, { conSesion: true, sinSocia: true });
-    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
     await page.route('**/api/portal/instructora/sesion', (route) =>
       json(route, { instructora: { instructorId: 'ins-1', nombre: 'Ana Ferrer', fotoUrl: null } }));
     return mockPreferencias(page, {

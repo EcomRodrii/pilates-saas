@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
 
   const instructorId = req.nextUrl.searchParams.get('instructorId') ?? '';
   if (!instructorId || !(await instructoraDeLaSede(a.admin, instructorId, a.sesion.studioId))) {
-    return NextResponse.json({ error: 'No encuentro a esa instructora en tu estudio' }, { status: 404 });
+    return NextResponse.json({ error: 'No encuentro a ese instructor en tu estudio' }, { status: 404 });
   }
 
   const celdas = await leerDisponibilidad(a.admin, instructorId);
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { instructorId?: unknown; celdas?: unknown } | null;
   const instructorId = typeof body?.instructorId === 'string' ? body.instructorId : '';
   if (!instructorId || !(await instructoraDeLaSede(a.admin, instructorId, a.sesion.studioId))) {
-    return NextResponse.json({ error: 'No encuentro a esa instructora en tu estudio' }, { status: 404 });
+    return NextResponse.json({ error: 'No encuentro a ese instructor en tu estudio' }, { status: 404 });
   }
 
   const r = await guardarDisponibilidad(a.admin, { studioId: a.sesion.studioId, instructorId, celdasRaw: body?.celdas });

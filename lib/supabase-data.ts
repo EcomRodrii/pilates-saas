@@ -1,8 +1,10 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
 import type { FilaCobrada } from '@/lib/billing/export-cobrado';
+import type { CampanaEnlace, DatosCampana } from '@/lib/crecimiento/campanas';
 import { paginarTodo } from '@/lib/paginar-todo';
 import { normalizarDiasMinimos } from '@/lib/billing/prorrateo';
 import { unaVez } from '@/lib/una-vez';
@@ -61,6 +63,7 @@ import type {
   RowAutomatizaciones,
   RowBackups,
   RowCampanas,
+  RowCampanasEnlace,
   RowPenalizaciones,
   RowChallengeDefinitions,
   RowChallengeHistory,
@@ -351,7 +354,9 @@ function esErrorDeRedCliente(error: unknown): boolean {
 }
 
 export function reportDbError(tag: string, error: unknown, opts?: { escrituraVisible?: boolean; recargaTrasSesion?: boolean }) {
-  console.error(tag, error);
+  // La consola alimenta las migas de Sentry y `details` de un error de Postgres
+  // puede traer la fila entera (fichas de salud incluidas): se registra sin valores.
+  console.error(tag, errorSinValoresDeFila(error));
   // A-3: sesión caducada. Antes esto seguía el camino normal (Sentry + toast
   // genérico) y la UI se quedaba con un `[]` — la propietaria con la pestaña
   // dormida veía su estudio VACÍO sin explicación. Ahora se avisa al
@@ -399,7 +404,9 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
   if (!esErrorDeRedCliente(error) && !esConflictoDeNegocioEsperado(error)) {
     try {
       capturarExcepcion(
-        error instanceof Error ? error : new Error(`${tag}: ${typeof error === 'string' ? error : JSON.stringify(error)}`),
+        // Copia sin los valores de la fila (el `details` de Postgres los trae). El error
+        // original sigue yendo al listener y al toast, que no salen del navegador.
+        errorParaReporte(error),
         { tags: { area: 'db', studioId: STUDIO_ID || 'desconocido' }, extra: { op: tag } },
       );
     } catch {
@@ -908,13 +915,15 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
     matriculaGratisHasta: r.matricula_gratis_hasta ?? null,
     matriculaGratisCupos: r.matricula_gratis_cupos ?? null,
     maxAltasActivas: r.max_altas_activas ?? null,
+    bajaPreavisoDias: r.baja_preaviso_dias ?? null,
+    controlaCapacidad: r.controla_capacidad === true,
     matriculaGratisUsados: r.matricula_gratis_usados ?? 0,
     esPrueba: r.es_prueba === true,
   } as PlanTarifa;
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -1668,6 +1677,8 @@ const COLUMNAS_PLAN = {
   matriculaGratisHasta: 'matricula_gratis_hasta',
   matriculaGratisCupos: 'matricula_gratis_cupos',
   maxAltasActivas: 'max_altas_activas',
+  bajaPreavisoDias: 'baja_preaviso_dias',
+  controlaCapacidad: 'controla_capacidad',
   esPrueba: 'es_prueba',
 } as const satisfies Partial<Record<keyof PlanTarifa, string>>;
 
@@ -2528,7 +2539,7 @@ async function sincronizarTiposDePlan(
   // Se cuentan filas en el UPDATE y el DELETE: si la RLS (`puede_mover_dinero()`)
   // los deja en cero, vuelven sin error y la tarifa diría que sí sin cambiar. La
   // tabla no tiene `id`: su clave es (plan_id, tipo_clase_id).
-  const SIN_PERMISO_COBERTURA = 'No tienes permiso para cambiar a qué clases se aplica una tarifa. Pídeselo a la propietaria o a recepción.';
+  const SIN_PERMISO_COBERTURA = 'No tienes permiso para cambiar a qué clases se aplica una tarifa. Pídeselo al propietario o a recepción.';
   for (const t of aActualizar) {
     const { data: tocadas, error } = await supabase.from('plan_tipos_clase')
       .update({ limite_semanal: limiteDe(t) })
@@ -2651,7 +2662,7 @@ export async function dbDeletePlanTarifa(id: string): Promise<ResultadoEscritura
 async function motivoSinEfecto(id: string, verbo: 'cambiar' | 'borrar'): Promise<string> {
   const { data } = await supabase.from('planes_tarifa').select('id').eq('id', id).maybeSingle();
   return data
-    ? `No tienes permiso para ${verbo} tarifas. Pídeselo a la propietaria o a recepción.`
+    ? `No tienes permiso para ${verbo} tarifas. Pídeselo al propietario o a recepción.`
     : 'Esa tarifa ya no existe. Recarga la página.';
 }
 
@@ -2703,7 +2714,7 @@ export async function dbDeleteServicioCita(id: string): Promise<ResultadoEscritu
   return ESCRITURA_OK;
 }
 
-const SIN_PERMISO_SERVICIOS_CITA = 'Solo la propietaria puede cambiar los servicios de citas y sus precios.';
+const SIN_PERMISO_SERVICIOS_CITA = 'Solo el propietario puede cambiar los servicios de citas y sus precios.';
 
 // ─── Citas: horario fino por instructora (0046) — reemplazo atómico de franjas ─
 // El editor guarda TODAS las franjas de una instructora a la vez: borramos las
@@ -2723,7 +2734,7 @@ export async function dbReplaceDisponibilidadCitas(
       const { data: quedan } = await supabase.from('citas_disponibilidad')
         .select('id').eq('studio_id', studioId).eq('instructor_id', instructorId).limit(1);
       if (quedan?.length) {
-        return { ok: false, error: 'No tienes permiso para cambiar el horario de citas. Pídeselo a la propietaria o a la responsable de sede.' };
+        return { ok: false, error: 'No tienes permiso para cambiar el horario de citas. Pídeselo al propietario o a la responsable de sede.' };
       }
     }
     return ESCRITURA_OK;
@@ -2978,7 +2989,7 @@ export async function dbCerrarBloqueoMaquina(id: string, hastaISO: string): Prom
   const { data: tocadas, error } = await supabase.from('bloqueos_maquina').update({ hasta: hastaISO }).eq('id', id).select('id');
   if (error) return falloEscritura('[dbCerrarBloqueoMaquina]', error);
   if (!tocadas?.length) {
-    return sinFilasTocadas('bloqueos_maquina', id, 'No tienes permiso para cambiar las averías. Pídeselo a la propietaria o a la responsable de sede.');
+    return sinFilasTocadas('bloqueos_maquina', id, 'No tienes permiso para cambiar las averías. Pídeselo al propietario o a la responsable de sede.');
   }
   return ESCRITURA_OK;
 }
@@ -3372,8 +3383,8 @@ export async function dbReasignarInstructora(
     reportDbError('[dbReasignarInstructora]', error);
     const m = error.message;
     if (m.includes('NO_AUTORIZADO')) return { ok: false, error: 'No tienes permiso para reasignar clases' };
-    if (m.includes('MISMA_INSTRUCTORA')) return { ok: false, error: 'Elige una instructora distinta de la actual' };
-    if (m.includes('DESTINO_INACTIVA')) return { ok: false, error: 'Esa instructora está dada de baja: sus clases se quedarían sin nadie' };
+    if (m.includes('MISMA_INSTRUCTORA')) return { ok: false, error: 'Elige un instructor distinta de la actual' };
+    if (m.includes('DESTINO_INACTIVA')) return { ok: false, error: 'Ese instructor está dado de baja: sus clases se quedarían sin nadie' };
     if (m.includes('RANGO_DEMASIADO_LARGO')) return { ok: false, error: 'El periodo no puede pasar de un año' };
     if (m.includes('RANGO_INVALIDO')) return { ok: false, error: 'La fecha de fin es anterior a la de inicio' };
     // 23P01: la destino ya tenía clase a esa hora y no se pidió saltarlas.
@@ -3963,6 +3974,79 @@ export async function dbEmbudoWidgetPorOrigen(desde: string): Promise<{ origen: 
     .map((r) => ({ origen: r.origen ?? null, tipo: r.tipo, n: Number(r.n) }));
 }
 
+// Crecimiento F1: clientas nuevas por `socios.origen_lead` y lo que hicieron en
+// sus primeros 30 días (migr 20261219015817). `null` = no se pudo leer (no
+// «ninguna alta»). `conCompra`/`ingresos30Dias` llegan a `null` a quien no puede
+// ver finanzas: la base no le deja leer recibos y no se inventa un cero.
+export interface ClientasNuevasOrigen {
+  origen: string | null;
+  altas: number;
+  conReserva: number;
+  conCompra: number | null;
+  ingresos30Dias: number | null;
+}
+export async function dbClientasNuevasPorOrigen(desde: string): Promise<ClientasNuevasOrigen[] | null> {
+  const { data, error } = await supabase.rpc('clientas_nuevas_por_origen', { p_desde: desde });
+  if (error) { reportDbError('[dbClientasNuevasPorOrigen]', error); return null; }
+  const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  return ((data ?? []) as { origen: string | null; altas: number; con_reserva: number; con_compra: number | null; ingresos_30_dias: number | string | null }[])
+    .map((r) => ({
+      origen: r.origen ?? null,
+      altas: Number(r.altas),
+      conReserva: Number(r.con_reserva),
+      conCompra: num(r.con_compra),
+      ingresos30Dias: num(r.ingresos_30_dias),
+    }));
+}
+
+// Crecimiento F2: campañas como enlaces y QR medidos (migr 20261219094103).
+// Sin filtro por studio_id: la RLS ya acota al estudio y a PROPIETARIO/MANAGER.
+// `null` = no se pudo leer (distinto de «ninguna campaña»).
+function mapCampanaEnlace(r: RowCampanasEnlace): CampanaEnlace {
+  return {
+    id: r.id,
+    nombre: r.nombre,
+    canal: r.canal as CampanaEnlace['canal'],
+    etiqueta: r.etiqueta,
+    inicio: r.inicio,
+    fin: r.fin,
+    gasto: r.gasto === null ? null : Number(r.gasto),
+    creadoEn: r.creado_en,
+  };
+}
+
+export async function dbCampanasEnlace(): Promise<CampanaEnlace[] | null> {
+  const { data, error } = await supabase
+    .from('campanas_enlace')
+    .select('id, studio_id, nombre, canal, etiqueta, inicio, fin, gasto, creado_en, actualizado_en')
+    .order('creado_en', { ascending: false }) as { data: RowCampanasEnlace[] | null; error: { message: string } | null };
+  if (error) { reportDbError('[dbCampanasEnlace]', error); return null; }
+  return (data ?? []).map(mapCampanaEnlace);
+}
+
+export async function dbCrearCampanaEnlace(studioId: string, etiqueta: string, datos: DatosCampana): Promise<{ ok: true; campana: CampanaEnlace } | { ok: false; error: string }> {
+  const { data, error } = await supabase.from('campanas_enlace')
+    .insert({ studio_id: studioId, etiqueta, ...datos })
+    .select('id, studio_id, nombre, canal, etiqueta, inicio, fin, gasto, creado_en, actualizado_en')
+    .single() as { data: RowCampanasEnlace | null; error: { message: string } | null };
+  if (error || !data) {
+    const r = falloEscritura('[dbCrearCampanaEnlace]', error ?? new Error('sin fila'));
+    return { ok: false, error: r.ok ? 'No se pudo crear la campaña.' : r.error };
+  }
+  return { ok: true, campana: mapCampanaEnlace(data) };
+}
+
+export async function dbActualizarCampanaEnlace(id: string, datos: DatosCampana): Promise<ResultadoEscritura> {
+  const { error } = await supabase.from('campanas_enlace')
+    .update({ ...datos, actualizado_en: new Date().toISOString() }).eq('id', id);
+  return error ? falloEscritura('[dbActualizarCampanaEnlace]', error) : ESCRITURA_OK;
+}
+
+export async function dbBorrarCampanaEnlace(id: string): Promise<ResultadoEscritura> {
+  const { error } = await supabase.from('campanas_enlace').delete().eq('id', id);
+  return error ? falloEscritura('[dbBorrarCampanaEnlace]', error) : ESCRITURA_OK;
+}
+
 // Fase C del constructor de widgets: dónde se ha visto cada pieza pegada y con
 // qué versión (`widget_vistos()`, SECURITY INVOKER sobre la RLS de
 // `widget_eventos`). ⚠️ `null` en el fallo, NUNCA `[]`: `[]` es «aún no lo
@@ -4375,7 +4459,7 @@ export async function dbDeleteNotaInterna(id: string): Promise<ResultadoEscritur
   // `.select('id')`: un DELETE que la RLS no deja pasar afecta a 0 filas sin error.
   const { data, error } = await supabase.from('notas_internas').delete().eq('id', id).select('id');
   if (error) return falloEscritura('[dbDeleteNotaInterna]', error);
-  if (!data || data.length === 0) return { ok: false, error: 'Esta nota no se puede borrar: solo la borra quien la escribió o la propietaria.' };
+  if (!data || data.length === 0) return { ok: false, error: 'Esta nota no se puede borrar: solo la borra quien la escribió o el propietario.' };
   return ESCRITURA_OK;
 }
 
@@ -4399,7 +4483,7 @@ export async function dbRegistrarLecturaFichaSalud(p: {
     leido_por_nombre: p.leidoPorNombre,
     leido_por_rol: p.leidoPorRol,
   });
-  if (error) console.error('[dbRegistrarLecturaFichaSalud]', error);
+  if (error) console.error('[dbRegistrarLecturaFichaSalud]', errorSinValoresDeFila(error));
 }
 
 export async function dbUpdateCondicion(id: string, changes: Partial<CondicionSalud>): Promise<ResultadoEscritura> {
@@ -4783,7 +4867,7 @@ export async function dbUpdateTipoClase(id: string, changes: Partial<TipoClase>)
   const { data: tocadas, error } = await sinTopeSiFaltaLaColumna(db, (f) => supabase.from('tipos_clase').update(f).eq('id', id).select('id'));
   if (error) return falloEscritura('[dbUpdateTipoClase]', error);
   if (!tocadas?.length) {
-    return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo a la propietaria o a la responsable de sede.');
+    return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo al propietario o a la responsable de sede.');
   }
   return ESCRITURA_OK;
 }
@@ -4806,7 +4890,7 @@ export async function dbListarCuposPlataformaTipo(tipoClaseId: string): Promise<
 
 /** `plazas = null` quita el límite (borra la fila). */
 export async function dbGuardarCupoPlataformaTipo(tipoClaseId: string, plataforma: Plataforma, plazas: number | null): Promise<ResultadoEscritura> {
-  const sinPermiso = 'No tienes permiso para cambiar las plazas que se ceden. Pídeselo a la propietaria o a la responsable de sede.';
+  const sinPermiso = 'No tienes permiso para cambiar las plazas que se ceden. Pídeselo al propietario o a la responsable de sede.';
   if (plazas == null) {
     const { error } = await supabase.from('plataforma_cupos').delete()
       .eq('tipo_clase_id', tipoClaseId).eq('plataforma', plataforma);
@@ -4851,14 +4935,14 @@ export async function dbGuardarLiberarHorasPlataforma(plataforma: Plataforma, ho
       { onConflict: 'studio_id,plataforma' })
     .select('plataforma');
   if (error) return falloEscritura('[dbGuardarLiberarHorasPlataforma]', error);
-  if (!data?.length) return sinFilasTocadas('plataforma_ajustes', plataforma, 'No tienes permiso para cambiar esto. Pídeselo a la propietaria o a la responsable de sede.');
+  if (!data?.length) return sinFilasTocadas('plataforma_ajustes', plataforma, 'No tienes permiso para cambiar esto. Pídeselo al propietario o a la responsable de sede.');
   return ESCRITURA_OK;
 }
 
 export async function dbDeleteTipoClase(id: string): Promise<ResultadoEscritura> {
   const { data: borradas, error } = await supabase.from('tipos_clase').delete().eq('id', id).select('id');
   if (!error) {
-    if (!borradas?.length) return sinFilasTocadas('tipos_clase', id, 'Solo la propietaria puede borrar un tipo de clase.');
+    if (!borradas?.length) return sinFilasTocadas('tipos_clase', id, 'Solo el propietario puede borrar un tipo de clase.');
     return ESCRITURA_OK;
   }
   // Mismo caso que dbDeleteSala: un 23503 en el DELETE no es "falta un dato" (el
@@ -4999,7 +5083,7 @@ export async function dbUpdateSala(id: string, changes: Partial<Sala>): Promise<
   return ESCRITURA_OK;
 }
 
-const SIN_PERMISO_SALAS = 'No tienes permiso para cambiar las salas. Pídeselo a la propietaria o a la responsable de sede.';
+const SIN_PERMISO_SALAS = 'No tienes permiso para cambiar las salas. Pídeselo al propietario o a la responsable de sede.';
 
 export async function dbDeleteSala(id: string): Promise<ResultadoEscritura> {
   const { data: borradas, error } = await supabase.from('salas').delete().eq('id', id).select('id');
@@ -6689,7 +6773,7 @@ export async function dbListarPenalizacionesPendientes(): Promise<PenalizacionPe
   const { data: socios } = await supabase.from('socios').select('id, nombre, apellidos').in('id', socioIds);
   const nombrePorId = new Map((socios ?? []).map(s => [s.id as string, `${s.nombre} ${s.apellidos}`.trim()]));
   return data.map(p => ({
-    id: p.id, socioId: p.socio_id, socioNombre: nombrePorId.get(p.socio_id) ?? 'Socia',
+    id: p.id, socioId: p.socio_id, socioNombre: nombrePorId.get(p.socio_id) ?? 'Cliente',
     importe: p.importe, tipo: p.tipo as 'CANCELACION_TARDIA' | 'NO_SHOW', detectadaEn: p.detectada_en,
   }));
 }
@@ -6722,7 +6806,7 @@ export async function dbListarReservasPorAprobar(): Promise<ReservaPorAprobar[]>
     : { data: [] as { id: string; nombre: string | null; apellidos: string | null }[] };
   const nombrePorId = new Map((socios ?? []).map(s =>
     [s.id as string, [s.nombre, s.apellidos].filter(Boolean).join(' ').trim()]));
-  return reservas.map(r => ({ ...r, socioNombre: (r.socioId && nombrePorId.get(r.socioId)) || 'Socia' }));
+  return reservas.map(r => ({ ...r, socioNombre: (r.socioId && nombrePorId.get(r.socioId)) || 'Cliente' }));
 }
 
 
@@ -6772,7 +6856,7 @@ export async function dbListarCanjesPendientes(): Promise<CanjePendiente[]> {
     id: c.id,
     // Una socia dada de baja no borra su canje: alguien pagó por él y puede
     // presentarse igual. Decirlo es mejor que enseñar una fila sin nombre.
-    socioNombre: (c.socio_id && nombrePorId.get(c.socio_id)) || 'Socia dada de baja',
+    socioNombre: (c.socio_id && nombrePorId.get(c.socio_id)) || 'Cliente dado de baja',
     recompensa: (c.catalog_item_id && recompensaPorId.get(c.catalog_item_id)) || c.recompensa_nombre || 'Recompensa retirada del catálogo',
     creditos: c.creditos_gastados,
     codigo: c.codigo ?? null,

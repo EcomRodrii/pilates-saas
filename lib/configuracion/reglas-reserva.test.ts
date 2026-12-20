@@ -157,7 +157,7 @@ test('el «Guardar» de un cajón manda SOLO las columnas de su tarjeta (#2027)'
   });
 });
 
-test('las tres decisiones de la propietaria (7-oct) nacen como siempre, se guardan por su tarjeta y se notan como cambio', () => {
+test('las tres decisiones del propietario (7-oct) nacen como siempre, se guardan por su tarjeta y se notan como cambio', () => {
   const guardado = reglasGuardadas(null);
   // De serie reproducen el comportamiento de antes: recuperación sí, plaza ofrecida no, pendientes no.
   assert.equal(guardado.cancelacionTardiaDevuelveRecuperacion, true);

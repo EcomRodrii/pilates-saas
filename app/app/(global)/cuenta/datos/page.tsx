@@ -21,8 +21,8 @@ export default function InformacionPersonal() {
   const [mensaje, setMensaje] = useState<{ tipo: 'ok' | 'error'; texto: string } | null>(null);
   const { fichas, reintentar } = useMisFichas();
   const lista = Array.isArray(fichas) ? fichas : [];
-  // Por estudio: lo tecleado y lo ya guardado.
-  const [apellidos, setApellidos] = useState<Record<string, string>>({});
+  // Unos apellidos para todos sus estudios (viven en la ficha de cada uno: se guardan en todas).
+  const [apellidos, setApellidos] = useState<string | null>(null);
   const [apellidosGuardados, setApellidosGuardados] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -39,7 +39,9 @@ export default function InformacionPersonal() {
   }, [r]);
 
   const previo = (id: string) => apellidosGuardados[id] ?? lista.find((f) => f.studioId === id)?.apellidos ?? '';
-  const porGuardar = lista.filter((f) => (apellidos[f.studioId] ?? previo(f.studioId)).trim() !== previo(f.studioId));
+  const apellidosActuales = apellidos ?? lista.map((f) => previo(f.studioId)).find((a) => a.trim()) ?? '';
+  // Cambia si lo escrito no es lo que ya tiene CADA estudio (así también se igualan los que estaban distintos).
+  const porGuardar = apellidos === null ? [] : lista.filter((f) => apellidos.trim() !== previo(f.studioId));
   const cambiaCuenta = nombre.trim() !== inicial.nombre || telefono.trim() !== inicial.telefono;
   const cambiado = cambiaCuenta || porGuardar.length > 0;
   const guardar = async () => {
@@ -54,11 +56,10 @@ export default function InformacionPersonal() {
       setInicial({ nombre: n, telefono: t }); setNombre(n); setTelefono(t);
     }
     for (const f of porGuardar) {
-      const a = (apellidos[f.studioId] ?? '').trim();
+      const a = (apellidos ?? '').trim();
       const res = await guardarDatos(f.studioId, f.slug, { apellidos: a });
       if (!res.ok) return fallar(res.error ?? 'No se ha podido guardar. Inténtalo de nuevo.');
       setApellidosGuardados((g) => ({ ...g, [f.studioId]: a }));
-      setApellidos((g) => ({ ...g, [f.studioId]: a }));
     }
     setGuardando(false);
     setMensaje({ tipo: 'ok', texto: 'Cambios guardados' });
@@ -68,18 +69,18 @@ export default function InformacionPersonal() {
     <Marco titulo="Información personal" volver="/app/cuenta" activa="cuenta" estado={listo ? 'listo' : 'cargando'} reintentar={() => r.refresh()}>
       {listo && (
         <>
-        {lista.length > 0 && <div className="gl-fotos">{lista.map((f) => <FotoFicha key={f.studioId} ficha={f} conEstudio={lista.length > 1} />)}</div>}
+        {lista.length > 0 && <div className="gl-fotos"><FotoFicha fichas={lista} /></div>}
         <form noValidate className="gl-datos" onSubmit={(e) => { e.preventDefault(); void guardar(); }}>
           <label className="gl-dato">
             <span>Nombre</span>
             <input autoComplete="name" value={nombre} onChange={(e) => { setNombre(e.target.value); setMensaje(null); }} />
           </label>
-          {lista.map((f) => (
-            <label key={f.studioId} className="gl-dato">
-              <span>{lista.length > 1 ? `Apellidos en ${f.estudio}` : 'Apellidos'}</span>
-              <input autoComplete="family-name" maxLength={120} value={apellidos[f.studioId] ?? previo(f.studioId)} onChange={(e) => { setApellidos((g) => ({ ...g, [f.studioId]: e.target.value })); setMensaje(null); }} />
+          {lista.length > 0 && (
+            <label className="gl-dato">
+              <span>Apellidos</span>
+              <input autoComplete="family-name" maxLength={120} value={apellidosActuales} onChange={(e) => { setApellidos(e.target.value); setMensaje(null); }} />
             </label>
-          ))}
+          )}
           <label className="gl-dato">
             <span>Email</span>
             <input value={email} disabled readOnly />

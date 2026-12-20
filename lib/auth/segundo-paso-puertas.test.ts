@@ -79,7 +79,7 @@ test('identificar SIN cortar por el segundo paso es una lista cerrada', () => {
   const arranque = usan('usuarioSupabaseConPaso');
   assert.deepEqual(arranque, [
     'app/api/app/mis-estudios/route.ts', 'app/api/public/checkout-embebido/route.ts', 'app/api/public/estado-pago/route.ts', 'app/api/public/opciones-clase/route.ts',
-    'app/api/public/prueba/route.ts', 'app/api/public/session/route.ts', 'app/api/public/studio-data/route.ts',
+    'app/api/public/prueba/route.ts', 'app/api/public/sesion-tarjetas/route.ts', 'app/api/public/session/route.ts', 'app/api/public/studio-data/route.ts',
   ]);
   for (const r of arranque) assert.match(readFileSync(join(RAIZ, r), 'utf8'), /paso\s*===\s*'doble_factor'/, `${r}: no mira el paso`);
 });

@@ -30,7 +30,7 @@ test('conserva el dueño y la fecha de creación, que el aforo anónimo no trae'
 
   const [out] = fusionarAforo([mia], ['ses-1'], [{ id: 'r-1', sesion_id: 'ses-1', estado: 'CONFIRMADA', spot_id: 'sp-9' }]);
 
-  assert.equal(out.socioId, 'soc-1', 'perder el socioId dejaría a la socia sin "mi reserva"');
+  assert.equal(out.socioId, 'soc-1', 'perder el socioId dejaría al cliente sin "mi reserva"');
   assert.equal(out.creadoEn, '2026-05-05T08:00:00Z');
   assert.equal(out.spotId, 'sp-9', 'la plaza SÍ se actualiza: es lo que el endpoint sabe');
 });

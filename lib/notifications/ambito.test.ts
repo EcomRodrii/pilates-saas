@@ -9,14 +9,14 @@ import { filtroDeAmbito, ambitoDeCompatibilidad, parsearAmbito } from './ambito.
 // cuenta veía en el portal los avisos de su panel, y al abrir la bandeja se los
 // marcaba leídos).
 
-test('ámbito socia: acota al estudio Y al rol SOCIA', () => {
+test('ámbito cliente: acota al estudio Y al rol CLIENTE', () => {
   const f = filtroDeAmbito('socia', 'studio-1');
   assert.equal(f.studioId, 'studio-1');
   assert.equal(f.rolIgual, 'SOCIA');
   assert.equal(f.rolDistinto, null);
 });
 
-test('ámbito staff: excluye SOCIA y NO acota por estudio', () => {
+test('ámbito staff: excluye CLIENTE y NO acota por estudio', () => {
   const f = filtroDeAmbito('staff', 'studio-1');
   // Aunque llegue un studioId, el lado staff lo ignora: los avisos de otra sede
   // de la cadena son suyos. Acotarlos escondería un pago fallido de la sede B

@@ -13,14 +13,14 @@ const opcion = (o: Record<string, unknown> = {}) => ({
   validezDias: null, quedanTrasEsta: 0, ...o,
 });
 
-test('opciones: solo con 200, pagos online y opciones pagables (máximo 3, nunca por debajo de 0,50 €)', () => {
+test('opciones: solo con 200, pagos online y opciones pagables (todas, nunca por debajo de 0,50 €)', () => {
   const r = leerOpcionesClase(200, {
     pagosOnline: true, plaza: { ok: true },
     opciones: [opcion(), opcion({ planId: 'p-0', importe: 0.3 }), opcion({ planId: 'b5', tipo: 'bono', importe: 80 }),
       opcion({ planId: 'b10', importe: 150 }), opcion({ planId: 'b20', importe: 280 }), opcion({ planId: 'np', noPagable: true })],
   });
   assert.equal(r.tipo, 'opciones');
-  if (r.tipo === 'opciones') assert.deepEqual(r.opciones.map((o) => o.planId), ['p-suelta', 'b5', 'b10']);
+  if (r.tipo === 'opciones') assert.deepEqual(r.opciones.map((o) => o.planId), ['p-suelta', 'b5', 'b10', 'b20']);
 });
 
 test('opciones: el rechazo del servidor manda, con su texto y su puesto', () => {
@@ -131,4 +131,26 @@ test('P07 gratis: confirmada solo con ok+CONFIRMADA; los rechazos de la prueba a
   const e = leerReservaPrueba(500, { error: 'stack', codigo: 'error' });
   assert.equal(e.tipo, 'error');
   assert.deepEqual(leerReservaPrueba(401, {}), { tipo: 'sesion' });
+});
+
+test('cobro: un código que el servidor no aplicó trae su motivo; sin código no hay motivo', () => {
+  const sinAplicar = leerInicioPagoClase(200, { clientSecret: 's', importe: 20, descuento: 0, motivoCodigo: 'ya ha caducado' });
+  assert.equal(sinAplicar.tipo === 'ok' && sinAplicar.motivoCodigo, 'ya ha caducado');
+  const sinCodigo = leerInicioPagoClase(200, { clientSecret: 's', importe: 20 });
+  assert.equal(sinCodigo.tipo === 'ok' && 'motivoCodigo' in sinCodigo, false);
+});
+
+test('opciones: llena con lista de espera → solo los bonos, con su puesto; sin pagos online, el rechazo de siempre', () => {
+  const bono = { tipo: 'bono', planId: 'b10', nombre: 'Bono 10', importe: 120, sesiones: 10, precioPorClase: 12, validezDias: 90, quedanTrasEsta: 9, matricula: 20 };
+  const suelta = { tipo: 'suelta', planId: 's', nombre: 'Suelta', importe: 15, sesiones: 1, precioPorClase: 15, validezDias: null, quedanTrasEsta: 0 };
+  const rechazo = { codigo: 'llena-con-espera', error: 'Esta clase se acaba de llenar. No te hemos cobrado nada.', posicionEspera: 3 };
+  assert.deepEqual(
+    leerOpcionesClase(200, { pagosOnline: true, rechazo, espera: { posicionEspera: 3, opciones: [suelta, bono] }, opciones: [] }),
+    { tipo: 'espera', opciones: [bono], posicionEspera: 3 },
+  );
+  assert.equal(leerOpcionesClase(200, { pagosOnline: false, rechazo, espera: { opciones: [bono] }, opciones: [] }).tipo, 'rechazo');
+  assert.equal(leerOpcionesClase(200, { pagosOnline: true, rechazo, espera: { opciones: [suelta] }, opciones: [] }).tipo, 'rechazo');
+  // Una matrícula que no es un número no se cuela en el total.
+  const raro = leerOpcionesClase(200, { pagosOnline: true, plaza: { ok: true }, opciones: [{ ...suelta, matricula: 'x' }] });
+  assert.ok(raro.tipo === 'opciones' && !('matricula' in raro.opciones[0]));
 });

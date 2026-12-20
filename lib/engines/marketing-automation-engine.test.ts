@@ -45,7 +45,7 @@ function run(input: Partial<Parameters<typeof computeAutomatizacionMktCandidatos
   }, NOW);
 }
 
-test('CUMPLEANOS: socia que cumple hoy dispara, con {nombre} personalizado', () => {
+test('CUMPLEANOS: cliente que cumple hoy dispara, con {nombre} personalizado', () => {
   const s = socio({ id: '1', nombre: 'Lucía', fechaNacimiento: '1990-07-13' });
   const c = run({ automatizaciones: [auto('CUMPLEANOS')], socios: [s] });
   assert.equal(c.length, 1);
@@ -110,7 +110,7 @@ test('BONO_QUEDA_1 y BONO_AGOTADO leen sesionesRestantes', () => {
   assert.equal(c0.length, 1);
 });
 
-test('dedup: no reenvía si ya hay log reciente de esa automatización+socia', () => {
+test('dedup: no reenvía si ya hay log reciente de esa automatización+cliente', () => {
   const s = socio({ id: '1', fechaNacimiento: '1990-07-13' });
   const c = run({ automatizaciones: [auto('CUMPLEANOS')], socios: [s], automationLogs: [log('auto-CUMPLEANOS', '1', diasAntes(10))] });
   assert.equal(c.length, 0);
@@ -162,7 +162,7 @@ test('solo dispara automatizaciones ACTIVAS; NOTIFICACION genera candidata de ca
   assert.equal(c[0].canal, 'NOTIFICACION');
 });
 
-test('canal WHATSAPP: emite con canal WHATSAPP solo si la socia tiene teléfono', () => {
+test('canal WHATSAPP: emite con canal WHATSAPP solo si el cliente tiene teléfono', () => {
   const sinTel = socio({ id: '1', fechaNacimiento: '1990-07-13', telefono: null });
   assert.equal(run({ automatizaciones: [auto('CUMPLEANOS', { accion: 'WHATSAPP' })], socios: [sinTel] }).length, 0);
 
@@ -221,7 +221,7 @@ test('consentimiento vigente (texto coincide) → EMAIL SÍ dispara', () => {
   assert.equal(c.length, 1);
 });
 
-test('sin consentimiento de marketing → NOTIFICACION (aviso interno) SÍ dispara, no toca a la socia', () => {
+test('sin consentimiento de marketing → NOTIFICACION (aviso interno) SÍ dispara, no toca al cliente', () => {
   const s = socio({ id: '1', fechaNacimiento: '1990-07-13' });
   const c = computeAutomatizacionMktCandidatos({
     automatizaciones: [auto('CUMPLEANOS', { accion: 'NOTIFICACION' })], automationLogs: [], automationLogsHistorico: [], socios: [s], suscripciones: [], reservas: [], citas: [],

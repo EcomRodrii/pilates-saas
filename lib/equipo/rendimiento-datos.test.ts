@@ -26,7 +26,7 @@ const AHORA = new Date('2026-10-14T10:00:00Z');
 const FALLO = { data: null, error: { message: 'connection terminated' } };
 const MARTA = { data: [{ id: 'ins-marta', nombre: 'Marta' }], error: null };
 
-test('si falla la lectura de instructoras, lanza en vez de devolver un equipo vacío', async () => {
+test('si falla la lectura de instructores, lanza en vez de devolver un equipo vacío', async () => {
   await assert.rejects(
     obtenerRendimientoInstructoras(adminFalso({ instructores: FALLO }), 'studio-1', AHORA),
     /instructores/,
@@ -40,19 +40,19 @@ test('si fallan las sesiones, lanza', async () => {
   );
 });
 
-test('si fallan las socias, lanza: sin ellas cada instructora saldría sin datos', async () => {
+test('si fallan los clientes, lanza: sin ellas cada instructor saldría sin datos', async () => {
   await assert.rejects(
     obtenerRendimientoInstructoras(adminFalso({ instructores: MARTA, socios: FALLO }), 'studio-1', AHORA),
     /socios/,
   );
 });
 
-test('sin instructoras de alta y sin errores, sí es un equipo vacío', async () => {
+test('sin instructores de alta y sin errores, sí es un equipo vacío', async () => {
   const items = await obtenerRendimientoInstructoras(adminFalso({}), 'studio-1', AHORA);
   assert.deepEqual(items, []);
 });
 
-test('con instructoras y sin errores, devuelve una fila por instructora', async () => {
+test('con instructores y sin errores, devuelve una fila por instructor', async () => {
   const items = await obtenerRendimientoInstructoras(adminFalso({ instructores: MARTA }), 'studio-1', AHORA);
   assert.equal(items.length, 1);
   assert.equal(items[0].nombre, 'Marta');

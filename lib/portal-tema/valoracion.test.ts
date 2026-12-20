@@ -51,7 +51,7 @@ test('valoracionEstudio: pondera por total, no promedia las medias a secas', () 
   assert.ok(v && Math.abs(v.media - 4.8) < 1e-9);
 });
 
-test('valoracionEstudio: sin ninguna instructora valorada, null', () => {
+test('valoracionEstudio: sin ningún instructor valorado, null', () => {
   assert.equal(valoracionEstudio([]), null);
   assert.equal(valoracionEstudio([{ valoracion: undefined }, { valoracion: null }]), null);
 });

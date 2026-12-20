@@ -33,7 +33,7 @@ async function hayResultadosReales(nombreCiudad: string, especialidad: Especiali
 export async function generateMetadata({ params }: { params: Promise<{ ciudad: string; especialidad: string }> }): Promise<Metadata> {
   const { ciudad, especialidad } = await params;
   const nombreCiudad = ciudadDesdeParam(ciudad);
-  if (!nombreCiudad || !esEspecialidadValida(especialidad)) return { title: 'Instructoras de Pilates y Yoga', robots: { index: false, follow: false } };
+  if (!nombreCiudad || !esEspecialidadValida(especialidad)) return { title: 'Instructores de Pilates y Yoga', robots: { index: false, follow: false } };
   const nombreEspecialidad = ESPECIALIDAD_LABEL[especialidad];
   const disciplina = DISCIPLINA_DE_ESPECIALIDAD[especialidad];
   const nombreDisciplina = disciplina ? DISCIPLINA_LABEL[disciplina] : 'Pilates y Yoga';
@@ -43,8 +43,8 @@ export async function generateMetadata({ params }: { params: Promise<{ ciudad: s
   // canonical por defecto del layout raíz.
   const url = `${LEGAL.url}/network/instructoras/ciudad/${ciudad}/${especialidad}`;
   return {
-    title: `Instructoras de ${nombreDisciplina} de ${nombreEspecialidad} en ${nombreCiudad}`,
-    description: `Instructoras de ${nombreDisciplina} especializadas en ${nombreEspecialidad} en ${nombreCiudad}, verificadas y disponibles.`,
+    title: `Instructores de ${nombreDisciplina} de ${nombreEspecialidad} en ${nombreCiudad}`,
+    description: `Instructores de ${nombreDisciplina} especializados en ${nombreEspecialidad} en ${nombreCiudad}, verificados y disponibles.`,
     alternates: { canonical: url },
     ...(indexable ? {} : { robots: { index: false, follow: false } }),
   };
@@ -66,7 +66,7 @@ export default async function MarketplacePorCiudadYEspecialidadPage({
       tituloCiudad={nombreCiudad}
       disciplinaFija={DISCIPLINA_DE_ESPECIALIDAD[especialidad]}
       migasPan={[
-        { name: 'Instructoras', item: `${LEGAL.url}/network/instructoras` },
+        { name: 'Instructores', item: `${LEGAL.url}/network/instructoras` },
         { name: nombreCiudad, item: `${LEGAL.url}/network/instructoras/ciudad/${ciudad}` },
         { name: nombreEspecialidad, item: `${LEGAL.url}/network/instructoras/ciudad/${ciudad}/${especialidad}` },
       ]}

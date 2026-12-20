@@ -112,7 +112,7 @@ function Remesa({ onCerrar, onOcupado }: { onCerrar: () => void; onOcupado: (o: 
     const setAviso = (texto: string, o: boolean | { variant: 'error' } = false) => setFase({ tipo: 'hecho', texto, ok: o === true });
     const nombreSocio = (id: string) => {
       const s = socios.find(x => x.id === id);
-      return s ? `${s.nombre} ${s.apellidos}` : 'Socia';
+      return s ? `${s.nombre} ${s.apellidos}` : 'Cliente';
     };
     const hoy = new Date();
     try {

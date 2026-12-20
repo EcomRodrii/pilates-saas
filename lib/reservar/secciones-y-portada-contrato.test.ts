@@ -18,11 +18,11 @@ test('studio-data trae el tema y los bloques también en modo liviano', () => {
   assert.match(admin, /Promise\.all\(\[getThemePublicado\(studioId\), getLayout\(studioId\)\]\)/);
 });
 
-test('la portada y la ficha para Google no usan la foto de perfil de la propietaria', () => {
+test('la portada y la ficha para Google no usan la foto de perfil del propietario', () => {
   const pagina = fuente('app/reservar/[slug]/page.tsx');
   const heroe = pagina.match(/const heroFoto = [^;]+;/)?.[0] ?? '';
   assert.ok(heroe, 'no se encuentra heroFoto');
-  assert.doesNotMatch(heroe, /fotoUrl/, '`studios.foto_url` es la foto de perfil de la propietaria, no la del estudio');
+  assert.doesNotMatch(heroe, /fotoUrl/, '`studios.foto_url` es la foto de perfil del propietario, no la del estudio');
   assert.match(heroe, /imagenBienvenidaUrl/);
   const layout = fuente('app/reservar/[slug]/layout.tsx');
   assert.doesNotMatch(layout, /imagenUrl:\s*studio\.fotoUrl/);

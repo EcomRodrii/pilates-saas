@@ -8,7 +8,7 @@ test('las vueltas de los enlaces del equipo', () => {
   }
 });
 
-test('las vueltas de los enlaces de la socia NO lo son', () => {
+test('las vueltas de los enlaces del cliente NO lo son', () => {
   // Si alguna de estas entrara en la lista, el cliente del portal dejaría de
   // recoger el enlace mágico de la socia en esa ruta, y el de staff empezaría a
   // hacerlo — el hallazgo #9 de la auditoría del 30-jul, al revés.

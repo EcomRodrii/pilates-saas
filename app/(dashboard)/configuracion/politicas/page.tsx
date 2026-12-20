@@ -50,7 +50,7 @@ export default function PoliticasPage() {
   const [libre, setLibre] = useState<Libre | null>(null);
 
   if (!studio || !dataLoaded || !textosLegalesPropios) return <><MenuConfiguracionFuera /><p role="status" className="p-6 text-sm text-muted-foreground">Cargando…</p></>;
-  if (rol !== 'PROPIETARIO') return <p className="p-6 text-sm text-muted-foreground">Esta parte la gestiona la propietaria.</p>;
+  if (rol !== 'PROPIETARIO') return <p className="p-6 text-sm text-muted-foreground">Esta parte la gestiona el propietario.</p>;
 
   const doc = TEXTOS.find(t => t.campo === abierta);
   const propio = abierta ? textosLegalesPropios[abierta] : false;

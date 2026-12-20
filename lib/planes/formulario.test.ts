@@ -452,7 +452,7 @@ const tar = (id: string, tipo: 'MENSUAL' | 'BONO' | 'PUNTUAL', precio: number, a
 test('precioSospechoso: 1010 € con bonos de 90 y 150 € → avisa con la más cara', () => {
   assert.deepEqual(precioSospechoso('1010', 'BONO', [tar('a', 'BONO', 90), tar('b', 'BONO', 150)]), { maxOtras: 150 });
 });
-test('precioSospechoso: un precio razonable, o poca referencia, o otro tipo, no avisa', () => {
+test('precioSospechoso: un precio razonable, o poca referencia, u otro tipo, no avisa', () => {
   assert.equal(precioSospechoso('260', 'BONO', [tar('a', 'BONO', 90), tar('b', 'BONO', 150)]), null);
   assert.equal(precioSospechoso('1010', 'BONO', [tar('a', 'BONO', 90)]), null);
   assert.equal(precioSospechoso('1010', 'BONO', [tar('a', 'MENSUAL', 90), tar('b', 'MENSUAL', 150)]), null);

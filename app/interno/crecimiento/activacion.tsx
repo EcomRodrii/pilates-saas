@@ -64,7 +64,7 @@ function ActivacionGeneral({ k }: { k: Kpis }) {
               : 'Ninguno: a los que aún no tienen reservas no les falta ningún paso.'} />
           <Tarjeta
             titulo="Altas (30 días)" valor={String(k.estudios.altasUltimos30d)}
-            pie={`${k.estudios.total} estudios en total · ${k.estudios.vacios} sin ninguna socia ni clase.`} />
+            pie={`${k.estudios.total} estudios en total · ${k.estudios.vacios} sin ningún cliente ni clase.`} />
         </div>
       </section>
 

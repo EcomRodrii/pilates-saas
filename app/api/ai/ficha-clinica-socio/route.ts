@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
+import { bloqueoIaDatosDeSalud } from '@/lib/ai/ia-datos-de-salud';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { FICHA_CLINICA_SOCIO_SYSTEM_PROMPT, buildFichaClinicaSocioUserPrompt } from '@/lib/ai/ficha-clinica-socio-prompt';
 import type { CondicionSalud } from '@/lib/types';
@@ -22,6 +23,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const bloqueoIA = await bloqueoPorFeature(sesion.studioId, 'ia');
   if (bloqueoIA) return bloqueoIA;
+  // Datos de salud: no salen hacia la IA mientras no haya acuerdo con el proveedor.
+  const bloqueoSalud = bloqueoIaDatosDeSalud();
+  if (bloqueoSalud) return bloqueoSalud;
   try {
     // El cliente envía las condiciones ACTIVAS ya cargadas bajo RLS. Nunca
     // llega el nombre de la socia — la IA solo redacta (§9).

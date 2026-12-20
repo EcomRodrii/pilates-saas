@@ -57,7 +57,7 @@ export const RECURSOS_INTERMEDIOS = {
     vive: { articulo: 'politica-de-cancelacion-de-clases', bloque: 'descarga', id: 'plantilla-politica-cancelacion' },
   },
   'plantilla-control-asistencia': {
-    texto: 'Para empezar sin programa hay una plantilla gratuita en Excel para llevar la asistencia y los bonos de tus alumnas.',
+    texto: 'Para empezar sin programa hay una plantilla gratuita en Excel para llevar la asistencia y los bonos de tus clientes.',
     enlace: 'Ver la plantilla de control de asistencia',
     href: '/recursos/plantilla-control-de-asistencia-pilates',
   },

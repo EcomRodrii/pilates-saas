@@ -25,7 +25,8 @@ export const MENSAJE_CUPO_ALTAS_LLENO = 'Esta cuota está completa de momento.';
 export function esCupoAltasLleno(e: unknown): boolean {
   if (e instanceof CupoAltasLlenoError) return true;
   const msg = (e as { message?: unknown } | null)?.message;
-  return typeof msg === 'string' && msg.includes('CUPO_ALTAS_LLENO');
+  // CAPACIDAD_LLENA: la capacidad compartida del estudio (mensualidades, migr. 20261218130000) se agota igual que el tope.
+  return typeof msg === 'string' && (msg.includes('CUPO_ALTAS_LLENO') || msg.includes('CAPACIDAD_LLENA'));
 }
 
 /** «Se agotó algo»: una plaza de etapa o el máximo de altas de la cuota. */
@@ -311,17 +312,9 @@ export async function recuperarPlazasCaducadas(
  * depende de él (sin ref, TPV anulado).
  */
 export async function recuperarPlazasDelEstudio(
-  admin: SupabaseClient, studioId: string, soloPlanes?: string[],
+  admin: SupabaseClient, studioId: string, soloPlanes?: string[], ahora = new Date(),
 ): Promise<number> {
-  const { data: etapas } = await admin.from('launch_stages').select('plan_id')
-    .eq('studio_id', studioId).eq('al_completar', 'CERRAR').not('limite_plazas', 'is', null);
-  const { data: conMaximo } = await admin.from('planes_tarifa').select('id')
-    .eq('studio_id', studioId).not('max_altas_activas', 'is', null);
-  let planes = [...new Set([
-    ...(etapas ?? []).map(e => e.plan_id as string),
-    ...(conMaximo ?? []).map(p => p.id as string),
-  ].filter(Boolean))];
-  if (soloPlanes) planes = planes.filter(p => soloPlanes.includes(p));
+  const planes = await planesConPlazasARecuperar(admin, studioId, soloPlanes, ahora);
   if (planes.length === 0) return 0;
 
   const { data: studio } = await admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle();
@@ -331,7 +324,59 @@ export async function recuperarPlazasDelEstudio(
   const cuenta = conStripe ? ((studio?.stripe_account_id as string | null) ?? null) : null;
 
   let n = 0;
-  for (const planId of planes) n += await recuperarPlazasCaducadas(admin, stripe, planId, studioId, cuenta);
+  for (const planId of planes) n += await recuperarPlazasCaducadas(admin, stripe, planId, studioId, cuenta, ahora);
+  return n;
+}
+
+/**
+ * Qué tarifas pueden tener plazas abandonadas que recuperar. Antes solo entraban las que tienen «máximo de altas»
+ * (o etapa de lanzamiento): una tarifa con CAPACIDAD COMPARTIDA y sin tope propio reservaba plaza al abrir el cobro y,
+ * si el checkout se abandonaba, esa plaza contaba como ocupada para TODAS las cuotas del calendario y nadie la soltaba.
+ * Ahora entran también (1) las tarifas con capacidad compartida, (2) cualquier tarifa con una reserva vencida sin entregar
+ * (por si el máximo se quitó después) y (3) si se pide un subconjunto y alguna de esas tarifas comparte capacidad, todas las
+ * que la comparten: la plaza vencida de OTRA cuota ocupa la misma capacidad que quien quiere comprar ahora.
+ */
+async function planesConPlazasARecuperar(
+  admin: SupabaseClient, studioId: string, soloPlanes: string[] | undefined, ahora: Date,
+): Promise<string[]> {
+  const { data: etapas } = await admin.from('launch_stages').select('plan_id')
+    .eq('studio_id', studioId).eq('al_completar', 'CERRAR').not('limite_plazas', 'is', null);
+  const { data: conMaximo } = await admin.from('planes_tarifa').select('id')
+    .eq('studio_id', studioId).not('max_altas_activas', 'is', null);
+  const { data: conCapacidad } = await admin.from('planes_tarifa').select('id')
+    .eq('studio_id', studioId).eq('controla_capacidad', true);
+  const { data: vencidas } = await admin.from('tarifa_altas_plazas').select('plan_id')
+    .eq('studio_id', studioId).eq('estado', 'RESERVADA').is('suscripcion_id', null).lt('expira_en', ahora.toISOString()).limit(200);
+  const compartidas = (conCapacidad ?? []).map(p => p.id as string);
+  let planes = [...new Set([
+    ...(etapas ?? []).map(e => e.plan_id as string),
+    ...(conMaximo ?? []).map(p => p.id as string),
+    ...compartidas,
+    ...(vencidas ?? []).map(p => p.plan_id as string),
+  ].filter(Boolean))];
+  if (soloPlanes) {
+    const pedidos = new Set(soloPlanes);
+    const comparte = compartidas.some(id => pedidos.has(id));
+    planes = planes.filter(p => pedidos.has(p) || (comparte && compartidas.includes(p)));
+  }
+  return planes;
+}
+
+/**
+ * Para quien está a punto de comprar una cuota con capacidad compartida: además de las plazas vencidas de SU tarifa
+ * (`recuperarPlazasCaducadas`), las de las demás cuotas que comparten el calendario. Mismas reglas: solo se suelta lo que
+ * Stripe confirma que ya no puede cobrarse; un intento vigente (plazo sin vencer) ni se mira.
+ */
+export async function recuperarPlazasDeCapacidadCompartida(
+  admin: SupabaseClient, stripe: Stripe, planId: string, studioId: string, stripeAccount: string | null, ahora = new Date(),
+): Promise<number> {
+  const { data: propio } = await admin.from('planes_tarifa').select('controla_capacidad')
+    .eq('id', planId).eq('studio_id', studioId).maybeSingle();
+  if (!propio?.controla_capacidad) return 0;
+  const { data: otros } = await admin.from('planes_tarifa').select('id')
+    .eq('studio_id', studioId).eq('controla_capacidad', true).neq('id', planId);
+  let n = 0;
+  for (const o of otros ?? []) n += await recuperarPlazasCaducadas(admin, stripe, o.id as string, studioId, stripeAccount, ahora);
   return n;
 }
 

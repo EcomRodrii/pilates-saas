@@ -109,7 +109,7 @@ test('restaurar: una tabla que la copia no trae ni se borra ni se vacía', () =>
   assert.equal(planModosRestauracion(fks(FK_PRODUCCION), sinDashboard).dashboard_charts, 'ausente');
 });
 
-test('restaurar: una socia suprimida después de la copia se vuelve a anonimizar', () => {
+test('restaurar: un cliente suprimido después de la copia se vuelve a anonimizar', () => {
   const ids = sociasAReanonimizar({
     sociasTrasRestaurar: [
       { id: 'activa', borrado_en: null },

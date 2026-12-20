@@ -35,7 +35,7 @@ export const SECCIONES_RESERVAR: SeccionReservar[] = [
   // La única cuyo contenido entero escribe el estudio. Si no ha escrito nada,
   // no se pinta — y por eso su ayuda dice qué hay que hacer para verla.
   { id: 'sobre', label: 'Sobre nosotros', ayuda: 'Lo que cuentas de tu estudio. Sin texto, no se ve.' },
-  { id: 'cifras', label: 'Cifras del estudio', ayuda: 'Clases por semana, instructoras.' },
+  { id: 'cifras', label: 'Cifras del estudio', ayuda: 'Clases por semana, instructores.' },
   { id: 'contacto', label: 'Contacto y pie', ayuda: 'Teléfono, email y enlaces legales.' },
 ];
 

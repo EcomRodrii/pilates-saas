@@ -290,7 +290,7 @@ async function montar(page: Page, rol = "PROPIETARIO", vista = "") {
                 id: "op_ficticia",
                 importe_centimos: 1000,
                 estado: "confirmada",
-                actor_nombre: "Propietaria ficticia",
+                actor_nombre: "Propietario ficticia",
                 creado_en: "2026-12-01",
               },
             ]
@@ -473,7 +473,7 @@ test("Recepción consulta finanzas pero no modifica la cuenta ni ejecuta pruebas
 }) => {
   await montar(page, "RECEPCION");
   await expect(
-    page.getByText("La propietaria puede activar o actualizar esta cuenta."),
+    page.getByText("El propietario puede activar o actualizar esta cuenta."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Probar un pago" }).click();
   await expect(

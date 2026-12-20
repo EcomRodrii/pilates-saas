@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { tipo?: unknown; id?: unknown } | null;
   const tipo = body?.tipo === 'estudio' || body?.tipo === 'instructora' ? body.tipo : null;
   const id = typeof body?.id === 'string' ? body.id : null;
-  if (!tipo || !id) return errorPeticion('Falta el estudio o la instructora.');
+  if (!tipo || !id) return errorPeticion('Falta el estudio o el instructor.');
 
   const columnaId = tipo === 'estudio' ? 'studio_id' : 'perfil_id';
 

@@ -97,11 +97,11 @@ test('reserva pedida: lo necesario para reservar, y ni email ni teléfono (no se
   assert.ok(!JSON.stringify(r.evento).includes('9415693005'));
 });
 
-test('reserva pedida: sin nombre, un genérico (la reserva lo exige); sin slot, gym o socia, no se entiende', () => {
+test('reserva pedida: sin nombre, un genérico (la reserva lo exige); sin slot, gym o cliente, no se entiende', () => {
   const sinNombre = structuredClone(RESERVA) as { event_data: { user: Record<string, unknown> } };
   delete sinNombre.event_data.user.name;
   const r = leerEventoWellhub(sinNombre);
-  assert.ok(r.ok && r.evento.tipo === 'reserva-pedida' && r.evento.nombre === 'Socia de Wellhub');
+  assert.ok(r.ok && r.evento.tipo === 'reserva-pedida' && r.evento.nombre === 'Cliente de Wellhub');
   for (const quitar of ['id', 'gym_id', 'booking_number'] as const) {
     const c = structuredClone(RESERVA) as { event_data: { slot: Record<string, unknown> } };
     delete c.event_data.slot[quitar];

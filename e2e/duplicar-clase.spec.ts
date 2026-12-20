@@ -112,7 +112,7 @@ test.describe('Duplicar clase', () => {
 
     await expect(cajon.getByRole('combobox', { name: 'Tipo de clase' })).toHaveValue('tc-1');
     await expect(cajon.getByRole('combobox', { name: 'Sala' })).toHaveValue('sala-1');
-    await expect(cajon.getByRole('combobox', { name: 'Instructora' })).toHaveValue('ins-1');
+    await expect(cajon.getByRole('combobox', { name: 'Instructor' })).toHaveValue('ins-1');
     await expect(cajon.locator('input[type="date"]')).toHaveValue(DUPLICADO_FECHA);
     await expect(cajon.getByRole('textbox', { name: 'Empieza' })).toHaveValue('10:00');
     await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('10:50');

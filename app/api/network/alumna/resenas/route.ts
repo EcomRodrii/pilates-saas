@@ -192,14 +192,14 @@ export async function POST(req: NextRequest) {
     ? await tieneClaseCompletadaInstructora(admin, sesion.userId, perfil.auth_user_id)
     : { ok: false, studioId: null, reservaId: null };
   if (!gate.ok || !gate.studioId || !gate.reservaId) {
-    return errorPeticion('Solo puedes reseñar a una instructora con la que ya hayas completado una clase.', 403);
+    return errorPeticion('Solo puedes reseñar a un instructor con la que ya hayas completado una clase.', 403);
   }
 
   // 35ª pasada de auditoría: mismo motivo que en la rama de estudio de arriba
   // — repite la comprobación del GET, que el POST nunca hacía.
   const { data: yaResenado } = await admin.from('red_resenas').select('id')
     .eq('perfil_id', perfilId).eq('autor', sesion.userId).not('reserva_id', 'is', null).maybeSingle();
-  if (yaResenado) return errorPeticion('Ya has reseñado a esta instructora.', 409);
+  if (yaResenado) return errorPeticion('Ya has reseñado a este instructor.', 409);
 
   const { error } = await admin.from('red_resenas').insert({
     id: `redresena-${uid()}`,
@@ -212,7 +212,7 @@ export async function POST(req: NextRequest) {
     comentario,
   });
   if (error) {
-    if (error.code === '23505') return errorPeticion('Ya hay una reseña registrada para esta instructora en este estudio.', 409);
+    if (error.code === '23505') return errorPeticion('Ya hay una reseña registrada para este instructor en este estudio.', 409);
     return errorInterno('network:alumna:resenas:POST', error, 'No se ha podido enviar la reseña.');
   }
 

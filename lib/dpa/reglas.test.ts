@@ -42,7 +42,7 @@ test('la constancia recoge la declaración marcada, el correo y el nivel de aute
   assert.match(constanciaAceptacion({ ...a, nivel_autenticacion: 'aal1', email_verificado: false }, v), /sin segundo factor \(aal1\)/);
 });
 
-test('rutas: propietaria, sin versión no hay aceptación, aceptación confirmada leyendo y descarga solo de lo aceptado', () => {
+test('rutas: propietario, sin versión no hay aceptación, aceptación confirmada leyendo y descarga solo de lo aceptado', () => {
   const r = leer('app/api/estudio/dpa/route.ts');
   assert.match(r, /sesion\.rol !== 'PROPIETARIO'/);
   const post = r.slice(r.indexOf('export async function POST'));

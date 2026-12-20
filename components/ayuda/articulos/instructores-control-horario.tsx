@@ -11,12 +11,12 @@ export default function Contenido() {
       <AyudaAntesDeEmpezar>
         Tentare sabe cuándo trabaja tu equipo de dos maneras: la <strong>jornada</strong> (entrada y salida, lo que
         exige la ley a quien tiene contrato) y cada <strong>clase</strong> (si la dio y a qué hora empezó). No es la
-        asistencia de los clientes: es el control horario de la instructora.
+        asistencia de los clientes: es el control horario del instructor.
       </AyudaAntesDeEmpezar>
 
       <h2 style={{ ...h2, marginTop: 4 }}>Primero, dile a Tentare cómo trabaja cada una</h2>
       <p>
-        En <strong>Equipo → Liquidaciones</strong>, en la tarjeta de cada instructora, elige su <strong>Relación</strong>:
+        En <strong>Equipo → Liquidaciones</strong>, en la tarjeta de cada instructor, elige su <strong>Relación</strong>:
       </p>
       <ul style={lista}>
         <li>
@@ -31,7 +31,7 @@ export default function Contenido() {
         <li><strong>Sin definir</strong> — como hasta ahora: puede fichar si quiere, y sus clases se controlan igual.</li>
       </ul>
 
-      <h2 style={h2}>Lo que hace la instructora</h2>
+      <h2 style={h2}>Lo que hace el instructor</h2>
       <ul style={lista}>
         <li>
           En su <strong>Hoy</strong>, desde 15 minutos antes, le aparece <strong>«Empezar clase»</strong>. Un toque y
@@ -49,7 +49,7 @@ export default function Contenido() {
 
       <h2 style={h2}>Lo que ves tú</h2>
       <p>
-        En <strong>Equipo → Tiempo trabajado</strong>, cada instructora tiene sus jornadas y sus clases del mes. Lo
+        En <strong>Equipo → Tiempo trabajado</strong>, cada instructor tiene sus jornadas y sus clases del mes. Lo
         que pide tu atención sale marcado:
       </p>
       <ul style={lista}>
@@ -78,7 +78,7 @@ export default function Contenido() {
         <li>
           Una clase que empezó tarde se paga <strong>por su horario entero</strong>, y el retraso solo se enseña. Si
           prefieres pagar lo que duró de verdad, en Liquidaciones cambia «Cada clase dada se paga por» a «lo que
-          duró». Lo cambia solo la propietaria.
+          duró». Lo cambia solo el propietario.
         </li>
         <li>Las clases que dijo no dar no se pagan.</li>
         <li>

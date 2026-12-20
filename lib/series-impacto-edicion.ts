@@ -237,7 +237,7 @@ export function lineasDeImpacto(i: ImpactoEdicionSerie): LineaImpacto[] {
     const cosas = enumerar([
       ...(i.cambian.hora > 0 ? ['hora'] : []),
       ...(i.cambian.sala > 0 ? ['sala'] : []),
-      ...(i.cambian.instructora > 0 ? ['instructora'] : []),
+      ...(i.cambian.instructora > 0 ? ['instructor'] : []),
     ]);
     out.push({
       tono: 'dato',
@@ -278,7 +278,7 @@ export function lineasDeImpacto(i: ImpactoEdicionSerie): LineaImpacto[] {
     out.push({
       tono: 'calma',
       texto: avisa
-        ? 'Ningún cliente está apuntada a estas clases: no se avisa a nadie.'
+        ? 'Ningún cliente está apuntado a estas clases: no se avisa a nadie.'
         : 'Este cambio no genera avisos a los clientes.',
     });
   } else if (!avisa) {

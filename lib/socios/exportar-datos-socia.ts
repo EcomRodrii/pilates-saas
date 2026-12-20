@@ -118,12 +118,14 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   tareas: { excluida: 'Tareas de trabajo del personal del estudio. Se entregan a petición, igual que las anotaciones internas.' },
   lecturas_ficha_salud: { excluida: 'Registro de quién del equipo abrió la ficha de salud: son datos de esas personas (nombre y rol). Se informa a petición.' },
   actividad_reciente: { excluida: 'Feed interno del panel redactado para el personal; repite hechos que ya salen en reservas y pagos.' },
-  automation_logs: { excluida: 'Registro técnico de las automatizaciones del estudio; lo que llegó a la socia consta en otros.comunicacionesRecibidas.' },
+  automation_logs: { excluida: 'Registro técnico de las automatizaciones del estudio; lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
   pagos_clase: { excluida: 'Registro interno de cada pago de una clase (estado, importes y cuándo se comprobó la plaza); lo que pagó sale en recibos, y lo que le dio, en reservas y suscripciones.' },
+  compras_plan_abiertas: { excluida: 'Ancla técnica de una compra de plan sin clase (importe, estado e id del cobro) para no cobrarla dos veces; lo que pagó sale en recibos, y lo que le dio, en suscripciones.' },
   movimientos_derecho: { excluida: 'Libro interno de auditoría de su saldo de sesiones (incluye la cuenta del equipo que hizo cada ajuste, que son datos de esas personas); el resultado, con sus sesiones restantes, reservas y recuperaciones, sale en sus secciones.' },
   auditoria_estudio: { excluida: 'Libro interno de auditoría de los cambios de dinero hechos por el equipo (son datos de esas personas); los importes y recibos de ella salen en su sección de pagos.' },
-  campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó a la socia consta en otros.comunicacionesRecibidas.' },
+  campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
   notification: { excluida: 'Copia de los avisos que ya recibió en su app; los hechos que los originan salen en sus secciones.' },
+  tarifa_espera: { excluida: 'Su sitio en la lista de espera de una cuota: solo la tarifa, el estado y fechas; no contiene nada aportado por ella.' },
   avisos_hueco: { excluida: 'Registro técnico de avisos de plaza libre; no contiene nada aportado por ella.' },
   intentos_reserva_fallidos: { excluida: 'Registro técnico de errores al reservar; no contiene nada aportado por ella.' },
   supresiones: { excluida: 'Registro de que sus datos se suprimieron (art. 17): solo existe cuando la ficha ya está anonimizada y no queda nada suyo que entregar.' },
@@ -332,8 +334,10 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     // Historial de su aceptación del contrato (migr 20260914015133). Sin `ip_hmac`,
     // `user_agent`, `introducida_por` ni `actor_uid`: son prueba técnica o datos del personal.
     tabla('aceptaciones_contrato_eventos', 'id, en, origen, texto_hash, texto_cliente_coincide', 'en'),
-    // Sus firmas de acuerdos al reservar (migr 20261215120000). Sin `ip_hmac` ni `user_agent`: prueba técnica.
-    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, trazo', 'firmado_en'),
+    // Sus firmas de acuerdos al reservar (migr 20261215120000). Con `plantilla_id` (qué documento) y `origen`
+    // (app o recepción; migr 20261219170000 y 20261219171500). Sin `ip_hmac` ni `user_agent`: prueba técnica,
+    // ni `registrada_por`: es la cuenta del personal.
+    tabla('firmas_acuerdos', 'id, firmado_en, texto_hash, sesion_id, plantilla_id, origen, trazo', 'firmado_en'),
     // Historial de su consentimiento de marketing (migr 20260922004313). Sin
     // `ip_hmac` ni `user_agent`: prueba técnica, no algo que necesite ver de sí misma.
     tabla('consentimientos_marketing_eventos', 'id, accion, en, origen, texto', 'en'),

@@ -188,7 +188,7 @@ const LINEAS: DefLinea[] = [
     uno: 'Una clase sin cubrir necesita que decidas', varios: n => `${n} clases sin cubrir necesitan que decidas` },
   // RES-8: hay alumnas apuntadas a clases que nadie va a dar. Se decide en su tarjeta.
   { id: 'clasesSinInstructora', bandeja: 'decidir', href: null,
-    uno: 'Una clase suya sin instructora: instructor/a no disponible', varios: n => `${n} clases sin instructora: instructor/a no disponible` },
+    uno: 'Una clase suya sin instructor: instructor/a no disponible', varios: n => `${n} clases sin instructor: instructor/a no disponible` },
   // Se aprueba o rechaza en su tarjeta de la bandeja; «Ver clase» sigue ahí
   // para quien quiera mirar la clase antes de decidir.
   { id: 'reservasPorAprobar', bandeja: 'decidir', href: null,
@@ -258,7 +258,7 @@ const LINEAS: DefLinea[] = [
     uno: 'Una jornada del equipo sin cerrar por revisar', varios: n => `${n} jornadas del equipo sin cerrar por revisar` },
   // No se le paga; hay que mirar quién la dio. Se revisa en Tiempo trabajado.
   { id: 'clasesNoDadasPorRevisar', bandeja: 'decidir', href: '/equipo/tiempo-trabajado',
-    uno: 'Una clase que una instructora dijo no dar', varios: n => `${n} clases que el equipo dijo no dar` },
+    uno: 'Una clase que un instructor dijo no dar', varios: n => `${n} clases que el equipo dijo no dar` },
   { id: 'bajasPorRevisar', bandeja: 'decidir', href: null,
     uno: 'Una baja de última hora del equipo por revisar', varios: n => `${n} bajas de última hora del equipo por revisar` },
 

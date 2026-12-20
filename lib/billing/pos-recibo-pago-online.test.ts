@@ -66,7 +66,7 @@ test('/api/pos/recibo: guardar la referencia exige la sesión que se leyó, o ni
   assert.ok(guarda > 0 && exige > guarda && select > exige);
 });
 
-test('roles: recepción y propietaria cobran en la Caja; gerencia e instructora no', () => {
+test('roles: recepción y propietario cobran en la Caja; gerencia e instructor no', () => {
   assert.equal(puedeMoverDinero('RECEPCION'), true);
   assert.equal(puedeMoverDinero('PROPIETARIO'), true);
   assert.equal(puedeMoverDinero('MANAGER'), false);

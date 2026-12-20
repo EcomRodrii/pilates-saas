@@ -46,7 +46,7 @@ test('FINANZAS: bono con 5 sesiones o plan MENSUAL → no dispara', () => {
 // P2-5: una socia con plan MENSUAL (reformer) Y un bono de mat sueltos a la vez
 // (posible desde planes_por_tipo_de_clase) — el índice de UNA sola suscripción
 // por socia solo veía la primera y el bono agotado quedaba invisible.
-test('FINANZAS: socia con MENSUAL + BONO simultáneos → el bono casi agotado SÍ se detecta', () => {
+test('FINANZAS: cliente con MENSUAL + BONO simultáneos → el bono casi agotado SÍ se detecta', () => {
   const s = snap({
     socios: [socio({ id: '1', nombre: 'Marta' })],
     planesTarifa: [plan({ id: 'm', tipo: 'MENSUAL', sesiones: null }), plan({ id: 'b', tipo: 'BONO' })],
@@ -85,10 +85,10 @@ test('FINANZAS: agotados TODOS sus bonos → sí se avisa, con el saldo real', (
   });
   const c = finanzas.detectar(s, M, NOW).filter(x => x.tipo === 'PROPONER_RENOVACION_BONO');
   assert.equal(c.length, 1);
-  assert.equal(c[0].datosUsados.sesionesRestantes, 1, 'el saldo de la socia, no el de la fila que disparó');
+  assert.equal(c[0].datosUsados.sesionesRestantes, 1, 'el saldo del cliente, no el de la fila que disparó');
 });
 
-test('FINANZAS: dos socias distintas con bonos casi agotados → una candidata por socia', () => {
+test('FINANZAS: dos clientes distintas con bonos casi agotados → una candidata por cliente', () => {
   const s = snap({
     socios: [socio({ id: '1', nombre: 'Marta' }), socio({ id: '2', nombre: 'Elena' })],
     planesTarifa: [plan({ id: 'b', tipo: 'BONO' })],
@@ -221,7 +221,7 @@ test('MARKETING: 5+ inactivas (asistieron y pararon 30d+) → PREPARAR_CAMPANA; 
   assert.equal(marketing.detectar(snap({ socios: inactivas.slice(0, 4), reservas: reservas.slice(0, 4) }), M, NOW).length, 0);
 });
 
-test('EQUIPO: instructora con clases recientes pero ninguna futura → REVISAR_CARGA_EQUIPO', () => {
+test('EQUIPO: instructor con clases recientes pero ninguna futura → REVISAR_CARGA_EQUIPO', () => {
   const s = snap({
     instructores: [instructor('i1'), instructor('i2')],
     // i1: daba clases (2 en el último mes), 0 futuras. i2: tiene futuras (el estudio sigue vivo).

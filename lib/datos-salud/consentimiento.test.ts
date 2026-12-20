@@ -19,7 +19,7 @@ test('revocar no borra la prueba: una revocación con fecha sigue siendo REVOCAD
   assert.notEqual(estadoConsentimientoSalud({ fecha: '2026-09-01', revocadoEn: '2026-09-02' }), 'NO_CONSTA');
 });
 
-test('respuesta de la RPC: OK cambia; repetir es idempotente; socia ajena 404; lo desconocido 500', () => {
+test('respuesta de la RPC: OK cambia; repetir es idempotente; cliente ajena 404; lo desconocido 500', () => {
   assert.deepEqual(respuestaCambioConsentimiento('OK'), { status: 200, ok: true, cambiado: true });
   assert.deepEqual(respuestaCambioConsentimiento('YA_CONSTABA'), { status: 200, ok: true, cambiado: false });
   assert.deepEqual(respuestaCambioConsentimiento('NO_CONSTABA'), { status: 200, ok: true, cambiado: false });

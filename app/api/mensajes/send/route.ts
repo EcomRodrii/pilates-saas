@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede enviar campañas' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede enviar campañas' }, { status: 403 });
   }
   // R7: WhatsApp es un canal premium (marketing). Lo transaccional va por email.
   const bloqueoMkt = await bloqueoPorFeature(sesion.studioId, 'marketing');
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const { data: socio } = await admin.from('socios')
     .select('id').eq('studio_id', sesion.studioId).eq('telefono', to).maybeSingle();
   if (!socio) {
-    return NextResponse.json({ error: 'El destinatario no es una socia de este estudio' }, { status: 403 });
+    return NextResponse.json({ error: 'El destinatario no es un cliente de este estudio' }, { status: 403 });
   }
 
   // WhatsApp es de CADA estudio, no de la plataforma: el 503 tiene que decir

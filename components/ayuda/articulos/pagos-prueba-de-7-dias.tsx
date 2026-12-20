@@ -31,8 +31,8 @@ export default function Contenido() {
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Cómo se cuentan</h2>
       <p>
         Se cuentan las reservas de clases de los últimos 30 días, no las del mes natural. Las canceladas, de la lista de
-        espera y pendientes de aprobación no cuentan; las de plaza fija sí. Si hay más de un estudio gratis de la misma
-        propietaria, se suman.
+        espera y pendientes de aprobación no cuentan; las de plaza fija sí. Si hay más de un estudio gratis del mismo
+        propietario, se suman.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Tus datos se quedan</h2>

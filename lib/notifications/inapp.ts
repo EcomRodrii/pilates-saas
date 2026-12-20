@@ -194,7 +194,10 @@ export interface NotificacionCreada {
 
 export interface ResultadoInApp {
   creadas: NotificacionCreada[];
+  /** No se creó nada porque no tocaba: sin plantilla, sin canal habilitado por la destinataria, o ya existía (dedup). */
   omitidas: number;
+  /** No se pudo crear por un error real de la base (≠ omitida: esto sí es reintentable). */
+  fallos: number;
 }
 
 // Crea la notificación in-app de cada destinatario del evento (y su delivery
@@ -202,7 +205,7 @@ export interface ResultadoInApp {
 // Devuelve, por notificación creada, qué canales externos habría que intentar.
 export async function crearInApp(admin: SupabaseClient, event: NotificationEvent): Promise<ResultadoInApp> {
   const regla = REGLAS[event.type];
-  if (!regla) return { creadas: [], omitidas: 0 };
+  if (!regla) return { creadas: [], omitidas: 0, fallos: 0 };
 
   const destinatarios = event.recipients ?? await resolverDestinatarios(admin, regla.audiencia, event);
   // Se calcula sobre la lista COMPLETA, antes del bucle: saber si una identidad
@@ -217,6 +220,7 @@ export async function crearInApp(admin: SupabaseClient, event: NotificationEvent
   const apagados = destinatarios.some(d => d.role === 'SOCIA') ? await avisosPushApagados(admin, event.studioId) : [];
   const creadas: NotificacionCreada[] = [];
   let omitidas = 0;
+  let fallos = 0;
 
   for (const dest of destinatarios) {
     const pl = plantillaDe(event.type, dest.role);
@@ -271,8 +275,10 @@ export async function crearInApp(admin: SupabaseClient, event: NotificationEvent
           level: 'error', tags: { area: 'notificaciones', tipo: 'crear-in-app-insert' },
           extra: { eventType: event.type, mensajeError: error.message },
         });
+        fallos++;
+      } else {
+        omitidas++;
       }
-      omitidas++;
       continue;
     }
 
@@ -327,5 +333,5 @@ export async function crearInApp(admin: SupabaseClient, event: NotificationEvent
     });
   }
 
-  return { creadas, omitidas };
+  return { creadas, omitidas, fallos };
 }

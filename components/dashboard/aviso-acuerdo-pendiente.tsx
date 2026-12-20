@@ -38,7 +38,7 @@ export function AvisoAcuerdoPendiente() {
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold">Tienes un acuerdo de encargo de datos pendiente de aceptar</p>
           <p className="text-[12px] text-muted-foreground mt-1 leading-snug">
-            Regula cómo trata Tentare los datos de tus clientas por tu cuenta. Léelo y acéptalo cuando puedas; no
+            Regula cómo trata Tentare los datos de tus clientes por tu cuenta. Léelo y acéptalo cuando puedas; no
             interrumpe el uso de Tentare.
           </p>
           <Link href="/configuracion/proteccion-datos" className="inline-flex items-center mt-2.5 text-[12px] font-semibold hover:underline">

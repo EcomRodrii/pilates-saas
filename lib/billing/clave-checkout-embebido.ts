@@ -177,11 +177,11 @@ export function claveCheckoutEmbebido(
     // Compra suelta de bono: repetirla SÍ puede ser legítimo (comprar dos
     // bonos), así que se conserva la ventana de un minuto.
     //
-    // PENDIENTE (no es un cambio de una línea, ver informe de auditoría):
-    // persistir el `payment_intent_id` abierto para reutilizarlo o cancelarlo,
-    // como ya hace app/api/stripe/checkout/route.ts con
-    // `recibos.checkout_session_id`. Mientras tanto, esta ventana sigue siendo
-    // una mitigación parcial para este caso concreto.
+    // RESUELTO (19-dic-2026) para quien se identifica (socio o email): la ruta
+    // ancla la compra en `compras_plan_abiertas` y usa `claveDeCompraPlan`
+    // (lib/billing/compra-plan-abierta.ts), no esta clave. Esta ventana solo
+    // queda para la compra anónima (`guest`), donde una fila por pagador
+    // colisionaría entre personas distintas.
     partes.push(String(Math.floor(ahoraMs / 60000)));
   }
   if (datos.prorrateo) partes.push(`p${datos.prorrateo.importeCentimos}-${datos.prorrateo.cicloFin}`);

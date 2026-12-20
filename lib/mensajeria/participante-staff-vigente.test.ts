@@ -44,7 +44,7 @@ test('es_participante_conversacion exige ficha activa en el estudio para una fil
   assert.match(cuerpo, /coalesce\(i\.activo,\s*true\)/, `${fichero}: una fila STAFF sin ficha activa no debe contar`);
   // Ni la de una INSTRUCTORA: su app va por el servidor, y por PostgREST vería el
   // bloqueo de la alumna y lo retirado (revisión de seguridad, 5-oct-2026).
-  assert.match(cuerpo, /i\.rol is distinct from 'INSTRUCTOR'/, `${fichero}: la instructora no entra por PostgREST`);
+  assert.match(cuerpo, /i\.rol is distinct from 'INSTRUCTOR'/, `${fichero}: el instructor no entra por PostgREST`);
   assert.match(cuerpo, /i\.studio_id\s*=\s*c\.studio_id/,
     `${fichero}: la ficha activa tiene que ser la del estudio de la conversación, no otra sede`);
   assert.match(cuerpo, /owner_auth_user_id\s*=\s*cp\.auth_user_id/, `${fichero}: la dueña no se queda fuera`);
@@ -89,14 +89,14 @@ function tablas(activa: boolean): Record<string, Fila[]> {
   };
 }
 
-test('la instructora activa recibe el aviso del mensaje de la socia', async () => {
+test('el instructor activo recibe el aviso del mensaje del cliente', async () => {
   assert.deepEqual(await authUserIdsParaNotificar(adminFalso(tablas(true)), conversacion, 'socia'), ['profe']);
 });
 
-test('la instructora dada de baja en este estudio no recibe el aviso, aunque siga activa en otra sede', async () => {
+test('el instructor dado de baja en este estudio no recibe el aviso, aunque siga activa en otra sede', async () => {
   assert.deepEqual(await authUserIdsParaNotificar(adminFalso(tablas(false)), conversacion, 'socia'), []);
 });
 
-test('la socia sigue recibiendo el aviso aunque la instructora esté de baja', async () => {
+test('el cliente sigue recibiendo el aviso aunque el instructor esté de baja', async () => {
   assert.deepEqual(await authUserIdsParaNotificar(adminFalso(tablas(false)), conversacion, 'profe'), ['socia']);
 });

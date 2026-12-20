@@ -68,7 +68,7 @@ export interface DatosCifras {
 const ETIQUETAS: Record<string, { una: string; varias: string }> = {
   socias: { una: 'Cliente', varias: 'Clientes' },
   clasesSemana: { una: 'Clase cada semana', varias: 'Clases cada semana' },
-  instructoras: { una: 'Instructora', varias: 'Instructoras' },
+  instructoras: { una: 'Instructor', varias: 'Instructores' },
   sedes: { una: 'Sede', varias: 'Sedes' },
 };
 

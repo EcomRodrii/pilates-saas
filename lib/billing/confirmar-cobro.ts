@@ -880,7 +880,7 @@ export async function consumirCodigoDescuentoSiAplica(
     // más abajo. Se distingue por el nombre del índice en el mensaje de
     // Postgres, igual que ya se hace con roturas conocidas en otros sitios.
     if (/codigos_descuento_consumos_codigo_socio_unq/i.test(errMarcarConsumo.message ?? '')) {
-      Sentry.captureMessage(`[${fuente}] descuento aplicado dos veces a la misma socia`, {
+      Sentry.captureMessage(`[${fuente}] descuento aplicado dos veces al mismo cliente`, {
         level: 'warning', tags: { area: 'cobros' },
         extra: { codigoDescuentoId, studioId, reciboId, socioId },
       });

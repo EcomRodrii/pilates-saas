@@ -123,7 +123,7 @@ test.describe('Clientes · borrar sus datos (RGPD)', () => {
     let intentos = 0;
     await page.route((u) => u.pathname === '/api/socios/eliminar', (r) => {
       intentos++;
-      return json(r, { error: 'Solo la propietaria del estudio puede borrar los datos de un cliente.' }, 403);
+      return json(r, { error: 'Solo el propietario del estudio puede borrar los datos de un cliente.' }, 403);
     });
 
     await abrirFichaDeLaura(page);
@@ -139,8 +139,8 @@ test.describe('Clientes · borrar sus datos (RGPD)', () => {
     await borrar.click();
 
     // Dentro de la ventana, y una sola vez (no también en el aviso global).
-    await expect(ventana.getByRole('alert')).toHaveText('Solo la propietaria del estudio puede borrar los datos de un cliente.');
-    await expect(page.getByText('Solo la propietaria del estudio puede borrar los datos de un cliente.')).toHaveCount(1);
+    await expect(ventana.getByRole('alert')).toHaveText('Solo el propietario del estudio puede borrar los datos de un cliente.');
+    await expect(page.getByText('Solo el propietario del estudio puede borrar los datos de un cliente.')).toHaveCount(1);
     expect(intentos).toBeGreaterThan(0);
   });
 

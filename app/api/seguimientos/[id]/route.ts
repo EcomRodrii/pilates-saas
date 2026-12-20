@@ -95,7 +95,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     const { data, error } = await q.select('id');
     if (error) return errorInterno('seguimientos:borrar', error, 'No se ha podido borrar el seguimiento.');
     if (!data || data.length === 0) {
-      return NextResponse.json({ error: 'Este seguimiento no existe o lo creó otra persona: solo lo puede borrar ella o la propietaria.' }, { status: 404 });
+      return NextResponse.json({ error: 'Este seguimiento no existe o lo creó otra persona: solo lo puede borrar ella o el propietario.' }, { status: 404 });
     }
     return NextResponse.json({ ok: true });
   } catch (e) {

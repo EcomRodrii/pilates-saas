@@ -41,7 +41,7 @@ export interface SiguientePaso {
  */
 const HECHO_EN_PASADO: Readonly<Record<string, string>> = {
   salas: 'Tus salas están listas.',
-  instructor: 'Tu primera instructora ya está en el equipo.',
+  instructor: 'Tu primer instructor ya está en el equipo.',
   clase: 'Tu primer tipo de clase está creado.',
   horario: 'Tus clases ya están en el calendario.',
   reservas: 'Tus reservas están abiertas.',

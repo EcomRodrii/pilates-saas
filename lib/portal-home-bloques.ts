@@ -694,7 +694,7 @@ export const CAMPOS_LISTADO_CLASES = [
     porDefecto: 'No hay clases este día.', maxLargo: 90,
   },
   {
-    tipo: 'texto', id: 'vacioMias', etiqueta: 'Cuando la socia no tiene reservas',
+    tipo: 'texto', id: 'vacioMias', etiqueta: 'Cuando el cliente no tiene reservas',
     porDefecto: 'Todavía no tienes ninguna clase reservada.', maxLargo: 90,
     ayuda: 'Es la primera frase que lee alguien que acaba de darse de alta.',
   },
@@ -821,7 +821,7 @@ export const REGISTRO_BLOQUES: Record<ClaveBloque, DefinicionBloque> = {
     id: 'testimonios', nombre: 'Testimonios', icono: 'Quote', origen: 'catalogo',
     categoria: 'texto', estilizable: true, campos: CAMPOS_TESTIMONIOS,
     completoSi: { campo: 'testimonios', minimo: 1 },
-    descripcion: 'Citas de socias, con autora y rol opcional.',
+    descripcion: 'Citas de clientes, con autora y rol opcional.',
   },
 
   // Los `sistema`: contenido funcional del producto. Sin `campos` (lo que
@@ -897,7 +897,7 @@ export const REGISTRO_BLOQUES: Record<ClaveBloque, DefinicionBloque> = {
   },
   reservarCifras: {
     id: 'sistema', sistemaId: 'reservarCifras', nombre: 'Cifras del estudio',
-    descripcion: 'Clases por semana, instructoras.',
+    descripcion: 'Clases por semana, instructores.',
     icono: 'BarChart3', origen: 'sistema', estilizable: false, campos: [],
   },
   reservarContacto: {

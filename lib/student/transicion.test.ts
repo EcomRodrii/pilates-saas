@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { pasoEntre } from './transicion.ts';
 
-describe('movimiento entre pantallas de la alumna', () => {
+describe('movimiento entre pantallas del cliente', () => {
   it('entrar es hacia delante y volver hacia atrás', () => {
     assert.equal(pasoEntre('/app/cuenta', '/app/cuenta/datos'), 'app-adelante');
     assert.equal(pasoEntre('/app/cuenta/datos', '/app/cuenta'), 'app-atras');

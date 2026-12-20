@@ -57,7 +57,7 @@ test.describe('Student PWA · dentro de la app de iOS', () => {
     await page.goto(`${base}/reservar`, { waitUntil: 'domcontentloaded' });
     // El buscador vive en la hoja de filtros (maqueta de oct-2026).
     await page.getByTestId('abrir-filtros').click({ timeout: 60_000 });
-    const buscador = page.getByRole('searchbox', { name: 'Buscar clases o instructoras' });
+    const buscador = page.getByRole('searchbox', { name: 'Buscar clases o instructores' });
     await expect(buscador).toBeVisible({ timeout: 60_000 });
 
     // Lo que pone `PuenteNativo` dentro de la carcasa de Capacitor.

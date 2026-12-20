@@ -60,8 +60,8 @@ a medias (`widget_viewed`, falta Modo A), 6 sin ningún caller
 ### 1.1 `lead_completed` — por qué no es un simple "añadir la llamada"
 
 No hay ningún punto del código donde, tras entrar por el magic link, se sepa qué
-`sessionId` (de `sessionStorage`, por diseño anónimo — ver el comentario de
-`eventos.ts:19-24`) pidió ese enlace. Tres opciones reales, ninguna trivial:
+`sessionId` (anónimo y solo en memoria desde dic-2026 — ver `sessionIdWidget`
+en `eventos.ts`; antes vivía en `sessionStorage`) pidió ese enlace. Tres opciones reales, ninguna trivial:
 
 - **(a) Propagar el `sessionId` en el propio magic link** (como query param, igual que
   ya se propaga `bookingSesionId` — comentario en `page.tsx:934-935`: "Propaga la clase

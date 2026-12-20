@@ -189,7 +189,7 @@ test.describe('Pedir mi app', () => {
     expect(n.peticiones).toHaveLength(0);
   });
 
-  test('quien no es la propietaria la ve, pero no la pide', async ({ page }) => {
+  test('quien no es el propietario la ve, pero no la pide', async ({ page }) => {
     const n = await preparar(page, { encendido: true, datos: { ...SIN_PEDIR, esPropietaria: false } });
     await abrir(page);
     await expect(page.getByTestId('mi-app-solo-propietaria')).toBeVisible({ timeout: 30_000 });

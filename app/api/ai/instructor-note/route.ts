@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorFeature } from '@/lib/billing/billing-guard';
+import { bloqueoIaDatosDeSalud } from '@/lib/ai/ia-datos-de-salud';
 import { parseJsonIA } from '@/lib/ai/parse-ia';
 import { errorInterno } from '@/lib/errores-servidor';
 import { enforceRateLimit } from '@/lib/rate-limit';
@@ -51,6 +52,9 @@ export async function POST(req: NextRequest) {
   if (limited) return limited;
   const bloqueoIA = await bloqueoPorFeature(sesion.studioId, 'ia');
   if (bloqueoIA) return bloqueoIA;
+  // Datos de salud: no salen hacia la IA mientras no haya acuerdo con el proveedor.
+  const bloqueoSalud = bloqueoIaDatosDeSalud();
+  if (bloqueoSalud) return bloqueoSalud;
   try {
     const body = await req.json();
     const { texto, socioId, instructorId, sesionId } = body as {
@@ -83,7 +87,7 @@ export async function POST(req: NextRequest) {
       admin.from('instructores').select('nombre').eq('studio_id', sesion.studioId).or('activo.is.null,activo.eq.true').order('id'),
     ]);
     if (eSocia || eEquipo || !socia) {
-      return errorInterno('ai/instructor-note:nombres', eSocia ?? eEquipo ?? new Error('sin socia'), 'No se ha podido preparar la nota.');
+      return errorInterno('ai/instructor-note:nombres', eSocia ?? eEquipo ?? new Error('sin cliente'), 'No se ha podido preparar la nota.');
     }
     const personas: PersonaASeudonimizar[] = [
       { marca: 'ALUMNA', nombre: socia.nombre as string | null, apellidos: socia.apellidos as string | null },

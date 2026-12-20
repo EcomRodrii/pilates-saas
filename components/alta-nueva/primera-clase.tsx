@@ -452,7 +452,7 @@ export function PrimeraClase({ studio, onAtras, onPublicada, saliendo = false, e
                   onBlur={() => tocar('nombrePropio')}
                   aria-invalid={!!ver('nombrePropio')}
                 />
-                <p className={ver('nombrePropio') ? CLASE_ERROR : CLASE_AYUDA}>{ver('nombrePropio') ?? 'Para tu ficha de instructora: así sale en tu app.'}</p>
+                <p className={ver('nombrePropio') ? CLASE_ERROR : CLASE_AYUDA}>{ver('nombrePropio') ?? 'Para tu ficha de instructor: así sale en tu app.'}</p>
               </div>
             )}
             {form.quien === 'otra' && (

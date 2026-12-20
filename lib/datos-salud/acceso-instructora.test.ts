@@ -19,14 +19,14 @@ test('la ventana son 30 días hacia atrás y hacia delante, extremos incluidos',
   assert.equal(dentroDeVentanaAlumna('no es fecha', AHORA), false);
 });
 
-test('instructora con una reserva de la socia en su clase dentro de la ventana: sí', () => {
+test('instructor con una reserva del cliente en su clase dentro de la ventana: sí', () => {
   assert.equal(instructoraAtiendeSocia([fila({})], 'ins-1', AHORA), true);
   // Una clase pasada a la que no vino sigue siendo su alumna.
   assert.equal(instructoraAtiendeSocia([fila({ inicio: dias(-10), estado: 'NO_ASISTIO' })], 'ins-1', AHORA), true);
   assert.equal(instructoraAtiendeSocia([fila({ estado: 'LISTA_ESPERA' })], 'ins-1', AHORA), true);
 });
 
-test('la clase o la cita de OTRA instructora no cuenta', () => {
+test('la clase o la cita de OTRO instructor no cuenta', () => {
   assert.equal(instructoraAtiendeSocia([fila({ instructorId: 'ins-2' })], 'ins-1', AHORA), false);
 });
 
@@ -37,7 +37,7 @@ test('reserva cancelada, sesión cancelada o fuera de ventana: no', () => {
   assert.equal(instructoraAtiendeSocia([fila({ inicio: dias(-31) })], 'ins-1', AHORA), false);
 });
 
-test('sin instructora resuelta o sin filas: no (falla cerrado)', () => {
+test('sin instructor resuelta o sin filas: no (falla cerrado)', () => {
   assert.equal(instructoraAtiendeSocia([fila({})], null, AHORA), false);
   assert.equal(instructoraAtiendeSocia([fila({})], undefined, AHORA), false);
   assert.equal(instructoraAtiendeSocia([], 'ins-1', AHORA), false);
