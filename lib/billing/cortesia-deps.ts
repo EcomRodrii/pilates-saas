@@ -4,6 +4,7 @@ import * as Sentry from '@sentry/nextjs';
 import { avisarAuditoria } from '@/lib/auditoria/registrar-servidor';
 import { filaDeAuditoriaServidor } from '@/lib/auditoria/entrada-servidor';
 import { hoyEnEstudio } from '@/lib/utils';
+import { periodoDeCuotaAnterior } from '@/lib/billing/prorrateo';
 import type { DepsCortesia, PlanCortesia, ReciboLeido, SuscripcionLeida } from '@/lib/billing/cortesia-servidor';
 import type { TipoPlan } from '@/lib/types';
 
@@ -19,9 +20,47 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       return (data as { recepcion_da_cortesias?: boolean | null }).recepcion_da_cortesias === true;
     },
     async cobroProporcional(studioId) {
-      const { data, error } = await admin.from('studios').select('cobro_proporcional_alta_activo').eq('id', studioId).maybeSingle();
+      const { data, error } = await admin.from('studios')
+        .select('cobro_proporcional_alta_activo, cobro_proporcional_dias_minimos').eq('id', studioId).maybeSingle();
       if (error || !data) { if (error) fallo('prorrateo', error.message); return null; }
-      return (data as { cobro_proporcional_alta_activo?: boolean | null }).cobro_proporcional_alta_activo === true;
+      const fila = data as { cobro_proporcional_alta_activo?: boolean | null; cobro_proporcional_dias_minimos?: unknown };
+      return { activo: fila.cobro_proporcional_alta_activo === true, diasMinimos: fila.cobro_proporcional_dias_minimos };
+    },
+    async contextoProrrateo(studioId, socioId, cancelar, hoy) {
+      // Las cuotas que se dan de baja y las CANCELADAS cuyo periodo llega a hoy: con
+      // ellas se decide si es un cambio y si ya tenía este periodo cobrado.
+      const [bajas, canceladas] = await Promise.all([
+        cancelar.length > 0
+          ? admin.from('suscripciones').select('id, plan_id').eq('studio_id', studioId).eq('socio_id', socioId).in('id', cancelar)
+          : Promise.resolve({ data: [] as { id: string; plan_id: string | null }[], error: null }),
+        admin.from('suscripciones').select('id, socio_id, plan_id, estado, fecha_fin')
+          .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'CANCELADA').gte('fecha_fin', hoy),
+      ]);
+      if (bajas.error || canceladas.error) { fallo('contexto del prorrateo', (bajas.error ?? canceladas.error)!.message); return null; }
+      const subs = (canceladas.data ?? []) as { id: string; socio_id: string; plan_id: string | null; estado: string; fecha_fin: string | null }[];
+      const planIds = [...new Set([...(bajas.data ?? []), ...subs].map(x => x.plan_id).filter((x): x is string => Boolean(x)))];
+      const [planes, recibos] = await Promise.all([
+        planIds.length > 0
+          ? admin.from('planes_tarifa').select('id, tipo, periodicidad_meses').eq('studio_id', studioId).in('id', planIds)
+          : Promise.resolve({ data: [] as { id: string; tipo: string; periodicidad_meses: number | null }[], error: null }),
+        subs.length > 0
+          ? admin.from('recibos').select('suscripcion_id, estado').eq('studio_id', studioId).in('suscripcion_id', subs.map(x => x.id))
+          : Promise.resolve({ data: [] as { suscripcion_id: string | null; estado: string }[], error: null }),
+      ]);
+      if (planes.error || recibos.error) { fallo('contexto del prorrateo', (planes.error ?? recibos.error)!.message); return null; }
+      const listaPlanes = ((planes.data ?? []) as { id: string; tipo: string; periodicidad_meses: number | null }[])
+        .map(p => ({ id: p.id, tipo: p.tipo, periodicidadMeses: p.periodicidad_meses }));
+      const tipoDe = (planId: string | null) => listaPlanes.find(p => p.id === planId)?.tipo;
+      return {
+        sustituyeCuotaActiva: ((bajas.data ?? []) as { plan_id: string | null }[]).some(b => tipoDe(b.plan_id) === 'MENSUAL'),
+        periodoAnterior: periodoDeCuotaAnterior({
+          socioId,
+          suscripciones: subs.map(x => ({ id: x.id, socioId: x.socio_id, planId: x.plan_id, estado: x.estado, fechaFin: x.fecha_fin })),
+          recibos: ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string }[]).map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado })),
+          planes: listaPlanes,
+          hoyISO: hoy,
+        }),
+      };
     },
     async existeSocia(studioId, socioId) {
       const { data, error } = await admin.from('socios').select('id').eq('studio_id', studioId).eq('id', socioId).maybeSingle();
@@ -61,20 +100,22 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       // La capacidad del estudio llena es, para quien asigna, lo mismo: no hay plaza.
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'CUOTA_STRIPE', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);
       return { ok: false, codigo: 'ERROR', mensaje: error.message };
     },
     async leerSuscripcion(studioId, id) {
-      const { data } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia')
+      const { data } = await admin.from('suscripciones')
+        .select('socio_id, plan_id, es_cortesia, estado, fecha_inicio, fecha_fin, sesiones_restantes, baja_al_vencer')
         .eq('studio_id', studioId).eq('id', id).maybeSingle();
       return (data as SuscripcionLeida | null) ?? null;
     },
     async leerAccionAlta(studioId, suscripcionId) {
       const { data, error } = await admin.from('auditoria_estudio').select('contexto')
-        .eq('studio_id', studioId).eq('tabla', 'suscripciones').eq('fila_id', suscripcionId).limit(1).maybeSingle();
+        .eq('studio_id', studioId).eq('tabla', 'suscripciones').eq('fila_id', suscripcionId).eq('operacion', 'INSERT')
+        .order('id', { ascending: true }).limit(1).maybeSingle();
       if (error) { fallo('leer auditoría del alta', error.message); return null; }
       const accion = (data as { contexto?: { accion?: unknown } } | null)?.contexto?.accion;
       return typeof accion === 'string' ? accion : null;
