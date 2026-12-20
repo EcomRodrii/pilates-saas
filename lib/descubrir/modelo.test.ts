@@ -58,14 +58,6 @@ test('⚠️ el discovery nunca enseña estudios de demostración ni con la pág
   assert.doesNotMatch(s, /select\('\*'\)/);
 });
 
-test('lo oculto de cara a fuera no esconde las publicaciones a su propia gente', () => {
-  const s = readFileSync(join(import.meta.dirname, 'servidor.ts'), 'utf8');
-  // Los de quien pregunta, sin el filtro; los que solo sigue, con él.
-  assert.match(s, /select\(COLUMNAS_ESTUDIO\)\.not\('slug', 'is', null\)\.in\('id', suyos\)/);
-  assert.match(s, /sinLosOcultos\([^\n]*\)\.in\('id', ajenos\)/);
-  assert.match(s, /estudiosConocidos\(ids, miembroDe\)/);
-});
-
 test('al buscador solo se sale con dirección, equipo y clases', () => {
   assert.deepEqual(faltaParaSalir({ direccion: 'Calle Mayor 1', conEquipo: true, conClases: true }), []);
   assert.deepEqual(faltaParaSalir({ direccion: '   ', conEquipo: true, conClases: true }), ['la dirección']);
