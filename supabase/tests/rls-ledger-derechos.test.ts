@@ -180,12 +180,13 @@ test('un cambio directo del saldo por el personal queda como AJUSTE_SIN_CONTEXTO
     const socio = await crearSocia(admin, studio.studioId);
     const sus = await montarSuscripcion(studio.studioId, socio, await montarPlan(studio.studioId, 'BONO', 10), 4);
 
-    const { error } = await studio.comoPropietaria.from('suscripciones').update({ sesiones_restantes: 7 }).eq('id', sus);
+    // A la baja (subirlo desde el panel lo impide la base desde 20261220190000).
+    const { error } = await studio.comoPropietaria.from('suscripciones').update({ sesiones_restantes: 2 }).eq('id', sus);
     assert.ok(!error, `la propietaria no pudo ajustar el saldo: ${error?.message}`);
 
     const ajuste = (await movimientos(sus)).filter(m => m.tipo === 'AJUSTE_SIN_CONTEXTO');
     assert.equal(ajuste.length, 1);
-    assert.deepEqual([ajuste[0].delta, ajuste[0].saldo_despues, ajuste[0].actor_tipo], [3, 7, 'staff']);
+    assert.deepEqual([ajuste[0].delta, ajuste[0].saldo_despues, ajuste[0].actor_tipo], [-2, 2, 'staff']);
     assert.deepEqual(await descuadres(studio.studioId), []);
   });
 });

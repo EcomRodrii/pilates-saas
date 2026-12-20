@@ -429,7 +429,12 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   assert.match(sql, /CORTESIA_NO_SE_RENUEVA/);
   assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado, plan_id, fecha_fin on public\.suscripciones/);
   // Ni se alarga ni se cambia de plan desde el navegador; y el personal no inserta suscripciones.
-  assert.match(sql, /or new\.plan_id is distinct from old\.plan_id\s+or new\.fecha_fin is distinct from old\.fecha_fin\) then/);
+  assert.match(sql, /or new\.plan_id is distinct from old\.plan_id\s+or \(new\.fecha_fin is distinct from old\.fecha_fin/);
+  // Y el panel no cambia de clienta/plan/Stripe ni regala sesiones o fechas a ninguna suscripción.
+  assert.match(sql, /create trigger trg_suscripciones_panel_limites\s+before update on public\.suscripciones/);
+  assert.match(sql, /raise exception 'CUOTA_DUPLICADA'/);
+  // La matrícula cuenta también una venta de la Caja aún sin entregar.
+  assert.match(sql, /l\.tipo = 'PLAN' and l\.suscripcion_id is null/);
   assert.match(sql, /drop policy if exists suscripciones_escritura_insert on public\.suscripciones;/);
   // El TPV, con el mismo candado sobre la clienta que el alta del panel.
   assert.match(sql, /PERFORM 1 FROM public\.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE/);

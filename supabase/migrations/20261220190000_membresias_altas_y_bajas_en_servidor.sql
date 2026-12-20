@@ -16,8 +16,12 @@
 -- 2) `cambiar_cuota_al_renovar`: mismo orden de candados, rechaza cortesías y
 --    comprueba la capacidad del estudio con la cuota nueva ya contada.
 -- 3) `cambiar_cuota_con_diferencia`: rechaza cortesías (parche con ancla exacta).
--- 4) Suscripciones: las altas solo las crea el servidor; una cortesía tampoco se
---    alarga ni cambia de plan desde el panel.
+-- 4) Suscripciones: las altas solo las crea el servidor. Desde el panel, una que ya
+--    existe no cambia de clienta, plan ni Stripe, no gana sesiones (salvo al
+--    reactivarla), su fecha queda en la ventana de la pantalla y no se reactiva una
+--    segunda cuota mensual. Una cortesía no se alarga (sí se puede acortar).
+--    `cambiar_cuota_con_diferencia` toma los candados en el mismo orden.
+-- 6) La matrícula del alta cuenta también una venta de la Caja aún sin entregar.
 -- 5) `registrar_venta_pos`: bloquea a la clienta antes de decidir la matrícula,
 --    con el mismo candado que el alta del panel (parche con ancla exacta).
 --
@@ -121,7 +125,18 @@ begin
     select 1 from public.suscripciones s
       left join public.planes_tarifa pt on pt.id = s.plan_id
      where s.studio_id = p_studio_id and s.socio_id = p_socio_id
-       and (pt.id is null or (not pt.es_prueba and pt.tipo <> 'PUNTUAL' and not s.es_cortesia)));
+       and (pt.id is null or (not pt.es_prueba and pt.tipo <> 'PUNTUAL' and not s.es_cortesia)))
+    -- Una venta de la Caja con un plan de pago aún sin entregar (cobrada o esperando el
+    -- cobro con tarjeta) ya decidió la matrícula: la suscripción llega después, en otra
+    -- transacción, y el alta del panel no debe cobrarla otra vez.
+    and not exists (
+    select 1 from public.ventas_pos v
+      join public.ventas_pos_lineas l on l.venta_id = v.id
+      join public.planes_tarifa pt on pt.id = l.referencia_id
+     where v.studio_id = p_studio_id and v.socio_id = p_socio_id
+       and v.estado in ('PAGADA', 'PENDIENTE_PAGO')
+       and l.tipo = 'PLAN' and l.suscripcion_id is null
+       and not pt.es_prueba and pt.tipo <> 'PUNTUAL');
   -- Una cuota PAUSADA vuelve a estar activa al reanudarse: con otra mensual nueva
   -- quedarían dos y la renovación cobraría las dos. Antes, se reanuda o se da de baja.
   if v_plan.tipo = 'MENSUAL' and exists (
@@ -401,6 +416,22 @@ begin
 end $$;
 
 
+do $$
+declare
+  v_def text;
+  c_antes constant text := E'  -- Candado sobre la cuota que se cambia: dos peticiones a la vez se serializan.\n';
+  c_ahora constant text := E'  -- Candados en el mismo orden que `asignar_plan_completo`: la clienta, el estudio\n  -- (capacidad) y después la cuota y las tarifas.\n  perform 1 from public.socios where id = p_socio_id and studio_id = p_studio_id for update;\n  perform pg_advisory_xact_lock(hashtextextended(\'capacidad:\' || p_studio_id, 0));\n' || c_antes;
+  v_veces int;
+begin
+  v_def := pg_get_functiondef('public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure);
+  if position('Candados en el mismo orden que `asignar_plan_completo`' in v_def) > 0 then return; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_antes, ''))) / length(c_antes);
+  if v_veces <> 1 then
+    raise exception 'parche de cambiar_cuota_con_diferencia (candados): se esperaba 1 coincidencia y hay %', v_veces;
+  end if;
+  execute replace(v_def, c_antes, c_ahora);
+end $$;
+
 -- ── 4) Suscripciones: altas solo por servidor; la cortesía, intocable ───────
 create or replace function public.suscripciones_cortesia_solo_servidor()
 returns trigger
@@ -425,7 +456,8 @@ begin
      and ((old.baja_al_vencer and not coalesce(new.baja_al_vencer, false))
           or (old.estado = 'CANCELADA' and new.estado is distinct from 'CANCELADA')
           or new.plan_id is distinct from old.plan_id
-          or new.fecha_fin is distinct from old.fecha_fin) then
+          or (new.fecha_fin is distinct from old.fecha_fin
+              and (new.fecha_fin is null or old.fecha_fin is null or new.fecha_fin > old.fecha_fin))) then
     raise exception 'CORTESIA_NO_SE_RENUEVA' using errcode = '42501';
   end if;
   return new;
@@ -446,6 +478,55 @@ create trigger trg_suscripciones_cortesia_solo_servidor
 -- una cortesía encubierta que además contaría como «plan de pago» para la matrícula.
 -- Las demás vías (TPV, checkout, importación, clase suelta) ya escriben con service_role.
 drop policy if exists suscripciones_escritura_insert on public.suscripciones;
+
+-- Desde el panel (JWT del personal) una suscripción que ya existe solo se cancela, se
+-- programa o quita su baja, se reactiva o se le mueve la fecha de renovación dentro de
+-- la ventana de la pantalla. No cambia de clienta, plan, estudio, inicio o Stripe, no
+-- gana sesiones (salvo al reactivarla, con las de su plan) y no queda una segunda cuota
+-- mensual activa. Lo demás lo hace el servidor (service_role) o las funciones de la base.
+create or replace function public.suscripciones_panel_limites()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_plan public.planes_tarifa%rowtype;
+  v_reactiva boolean;
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  if new.studio_id is distinct from old.studio_id or new.socio_id is distinct from old.socio_id
+     or new.plan_id is distinct from old.plan_id or new.fecha_inicio is distinct from old.fecha_inicio
+     or new.stripe_subscription_id is distinct from old.stripe_subscription_id then
+    raise exception 'SUSCRIPCION_SOLO_SERVIDOR' using errcode = '42501';
+  end if;
+  select * into v_plan from public.planes_tarifa where id = new.plan_id and studio_id = new.studio_id;
+  v_reactiva := old.estado = 'CANCELADA' and new.estado in ('ACTIVA', 'PAUSADA');
+  if coalesce(new.sesiones_restantes, 0) > coalesce(old.sesiones_restantes, 0)
+     and not (v_reactiva and new.sesiones_restantes <= coalesce(v_plan.sesiones, 1)) then
+    raise exception 'SUSCRIPCION_SOLO_SERVIDOR' using errcode = '42501';
+  end if;
+  if new.fecha_fin is distinct from old.fecha_fin and new.fecha_fin is not null
+     and (new.fecha_fin < public.hoy_estudio() or new.fecha_fin > public.hoy_estudio() + 400) then
+    raise exception 'FECHA_FUERA_DE_PLAZO' using errcode = '42501';
+  end if;
+  if v_reactiva and v_plan.tipo = 'MENSUAL' and exists (
+       select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+        where s.studio_id = new.studio_id and s.socio_id = new.socio_id and s.id <> new.id
+          and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL') then
+    raise exception 'CUOTA_DUPLICADA' using errcode = '42501';
+  end if;
+  return new;
+end
+$$;
+
+revoke all on function public.suscripciones_panel_limites() from public, anon, authenticated;
+
+drop trigger if exists trg_suscripciones_panel_limites on public.suscripciones;
+create trigger trg_suscripciones_panel_limites
+  before update on public.suscripciones
+  for each row execute function public.suscripciones_panel_limites();
 
 -- ── 5) TPV: candado sobre la clienta antes de decidir la matrícula ──────────
 do $$
@@ -489,6 +570,13 @@ begin
               and permissive = 'PERMISSIVE' and cmd in ('INSERT', 'ALL')
               and ('authenticated' = any(roles) or 'public' = any(roles))) then
     raise exception 'el personal todavía puede insertar suscripciones con su JWT';
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_panel_limites'
+                   and tgrelid = 'public.suscripciones'::regclass) then
+    raise exception 'falta el trigger de límites del panel sobre suscripciones';
+  end if;
+  if position('Candados en el mismo orden que `asignar_plan_completo`' in pg_get_functiondef(d)) = 0 then
+    raise exception 'cambiar_cuota_con_diferencia sin el orden de candados';
   end if;
   if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_cortesia_solo_servidor'
                    and tgrelid = 'public.suscripciones'::regclass) then

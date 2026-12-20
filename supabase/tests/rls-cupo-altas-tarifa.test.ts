@@ -268,7 +268,7 @@ test('el personal no inserta suscripciones con su JWT: el alta va por el servido
   await conCuota(null, async m => {
     const socio = await crearSocia(admin, m.studio.studioId);
     const { error } = await alta(m, socio, { cliente: m.studio.comoPropietaria });
-    assert.ok(error, 'el INSERT directo del personal debería rechazarse (RLS)');
+    assert.match(error?.message ?? '', /row-level security/, 'el INSERT directo del personal debería rechazarse (RLS)');
     const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('studio_id', m.studio.studioId).eq('socio_id', socio);
     assert.equal(count, 0);
   });
