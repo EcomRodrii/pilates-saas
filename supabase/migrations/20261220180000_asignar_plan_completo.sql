@@ -31,6 +31,16 @@
 -- REINTENTOS: si la suscripción ya existe (la respuesta del primer intento se perdió)
 -- se responde DUPLICADO (23505) ANTES de cualquier otra comprobación, para que el
 -- servidor devuelva lo hecho en lugar de un «ya no toca» que invitaría a repetir.
+--
+-- LO QUE SE DA DE BAJA lo decide la base, no la pantalla: bajo el candado, las ACTIVAS
+-- de la clienta que no conservan saldo (ni bono con sesiones ni clase suelta) tienen
+-- que ser EXACTAMENTE las que pide la petición. Con la ficha desfasada (otra pestaña,
+-- otra persona) no se guarda nada (PLAN_ANTERIOR_CAMBIADO): nunca dos cuotas activas.
+-- Una cuota cobrada por Stripe no se da de baja aquí (Stripe seguiría cobrando).
+--
+-- CANDADOS, siempre en este orden en las funciones de membresías: la clienta, el del
+-- estudio (capacidad) y, después, las suscripciones y la tarifa. Dar de baja dispara
+-- triggers que bloquean la tarifa antigua; con el del estudio ya cogido no se cruzan.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- La versión anterior (solo en esta rama, nunca aplicada en remoto) queda sustituida.
@@ -58,10 +68,10 @@ declare
   v_importe_matricula numeric := 0;
   v_canceladas int;
   v_cancelar text[] := coalesce(p_cancelar, '{}');
-  v_max integer;
-  v_ocupadas integer;
   v_anulados jsonb := '[]'::jsonb;
   v_pendientes text[];
+  v_estudio_existente text;
+  v_esperadas text[];
 begin
   if p_matricula is null or p_matricula not in ('COBRAR_SI_TOCA', 'EXIMIR', 'NO') then
     raise exception 'modo de matrícula no válido' using errcode = '22023';
@@ -93,16 +103,28 @@ begin
   if v_sus_id = any(v_cancelar) then
     raise exception 'no se puede dar de baja el plan que se asigna' using errcode = '22023';
   end if;
+  -- La matrícula 'NO' es la de una cortesía y solo la suya; y una cortesía no lleva recibo.
+  if (p_matricula = 'NO') is distinct from coalesce((p_suscripcion ->> 'es_cortesia')::boolean, false)
+     or (p_matricula = 'NO' and p_recibo_cuota is not null) then
+    raise exception 'modo de matrícula no válido' using errcode = '22023';
+  end if;
 
   -- Candado sobre la clienta: dos altas a la vez se serializan (la matrícula, una vez).
   perform 1 from public.socios where id = p_socio_id and studio_id = p_studio_id for update;
   if not found then
     raise exception 'SOCIA_NO_ENCONTRADA' using errcode = 'P0002';
   end if;
+  -- Y el del estudio, ANTES de tocar ninguna suscripción ni tarifa (ver cabecera).
+  perform pg_advisory_xact_lock(hashtextextended('capacidad:' || p_studio_id, 0));
 
-  -- Reintento de un alta ya guardada: DUPLICADO antes que nada (ver cabecera).
-  if exists (select 1 from public.suscripciones where id = v_sus_id) then
-    raise exception 'DUPLICADO' using errcode = '23505';
+  -- Reintento de un alta ya guardada: DUPLICADO antes que nada (ver cabecera). Un id
+  -- de otro estudio no es un reintento: no se dice que existe.
+  select s.studio_id into v_estudio_existente from public.suscripciones s where s.id = v_sus_id;
+  if found then
+    if v_estudio_existente = p_studio_id then
+      raise exception 'DUPLICADO' using errcode = '23505';
+    end if;
+    raise exception 'suscripción no válida' using errcode = '22023';
   end if;
 
   select * into v_plan from public.planes_tarifa
@@ -121,14 +143,26 @@ begin
     raise exception 'NADA_QUE_EXIMIR' using errcode = 'P0001';
   end if;
 
-  -- Lo que se da de baja: sigue ACTIVO, es de ella, y no es saldo ya pagado.
+  -- Lo que se da de baja: nunca saldo ya pagado (bono con sesiones, clase suelta)...
+  if exists (
+    select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+     where s.id = any(v_cancelar) and s.studio_id = p_studio_id and s.socio_id = p_socio_id
+       and (pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0))) then
+    raise exception 'SALDO_EN_PLAN_ANTERIOR' using errcode = 'P0001';
+  end if;
+  -- ...y EXACTAMENTE sus activas sin saldo (ver cabecera): ni una más ni una menos.
+  select coalesce(array_agg(s.id order by s.id), '{}') into v_esperadas
+    from public.suscripciones s left join public.planes_tarifa pt on pt.id = s.plan_id
+   where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
+     and not coalesce(pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0), false);
+  if v_esperadas is distinct from (select coalesce(array_agg(x order by x), '{}') from unnest(v_cancelar) as x) then
+    raise exception 'PLAN_ANTERIOR_CAMBIADO' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.suscripciones s
+              where s.id = any(v_cancelar) and s.studio_id = p_studio_id and s.stripe_subscription_id is not null) then
+    raise exception 'CUOTA_STRIPE' using errcode = 'P0001';
+  end if;
   if cardinality(v_cancelar) > 0 then
-    if exists (
-      select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
-       where s.id = any(v_cancelar) and s.studio_id = p_studio_id and s.socio_id = p_socio_id
-         and (pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0))) then
-      raise exception 'SALDO_EN_PLAN_ANTERIOR' using errcode = 'P0001';
-    end if;
     -- Los recibos pendientes de lo que se da de baja: la política del estudio puede
     -- anularlos (trigger al cancelar) y eso queda en la auditoría de este alta.
     select coalesce(array_agg(r.id), '{}') into v_pendientes from public.recibos r
@@ -143,21 +177,9 @@ begin
      where r.id = any(v_pendientes) and r.estado = 'ANULADO';
   end if;
 
-  -- Capacidad del estudio: el mismo candado y orden que los triggers (estudio antes que tarifa).
-  if coalesce(v_plan.controla_capacidad, false) then
-    perform pg_advisory_xact_lock(hashtextextended('capacidad:' || p_studio_id, 0));
-  end if;
-  -- Cupo de altas de la tarifa (lo de `tarifa_altas_trg_alta` con el JWT del personal).
-  if v_plan.max_altas_activas is not null then
-    select max_altas_activas into v_max from public.planes_tarifa
-     where id = v_plan.id and studio_id = p_studio_id for no key update;
-    if v_max is not null then
-      select o.vigentes + o.reservadas into v_ocupadas from public.tarifa_altas_ocupacion(v_plan.id, p_studio_id) as o;
-      if v_ocupadas >= v_max then
-        raise exception 'CUPO_ALTAS_LLENO' using errcode = 'P0001';
-      end if;
-    end if;
-  end if;
+  -- Cupo de altas de la tarifa (lo de `tarifa_altas_trg_alta` con el JWT del personal),
+  -- con el candado del estudio ya cogido arriba.
+  perform public.tarifa_altas_exigir(v_plan.id, p_studio_id);
 
   -- La suscripción (columnas que trae; las demás, su valor por defecto).
   select string_agg(quote_ident(t.k), ', ') into v_cols from jsonb_object_keys(p_suscripcion) as t(k);

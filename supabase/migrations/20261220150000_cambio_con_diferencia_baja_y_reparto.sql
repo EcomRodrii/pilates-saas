@@ -18,6 +18,9 @@
 -- ciclo y regalaba las sesiones ya gastadas. Mismo criterio que
 -- `cambiar_cuota_al_renovar`; para esas cuotas, «empezar un ciclo nuevo hoy».
 --
+-- Y no se cambia una CORTESÍA a una cuota de pago heredando su periodo: no pagaría
+-- la matrícula y seguiría contando como «sin plan de pago». Se le asigna un plan.
+--
 -- Parche sobre la función VIVA, como 20261217100000: ancla exacta o falla entera;
 -- si ya está aplicado, no hace nada. `create or replace` conserva los permisos (se
 -- vuelven a comprobar al final).
@@ -55,6 +58,22 @@ begin
   execute replace(v_def, c_antes, c_ahora);
 end $$;
 
+do $$
+declare
+  v_def text;
+  c_antes constant text := E'     or coalesce(v_plan.periodicidad_meses, 1) <> 1 then\n    raise exception \'plan nuevo no válido\' using errcode = \'P0001\';\n  end if;\n';
+  c_ahora constant text := c_antes || E'  -- Una cortesía no se cambia a una cuota de pago heredando su periodo.\n  if v_actual.es_cortesia then\n    raise exception \'la cuota es una cortesía\' using errcode = \'P0001\';\n  end if;\n';
+  v_veces int;
+begin
+  v_def := pg_get_functiondef('public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure);
+  if position('la cuota es una cortesía' in v_def) > 0 then return; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_antes, ''))) / length(c_antes);
+  if v_veces <> 1 then
+    raise exception 'parche de cambiar_cuota_con_diferencia (cortesía): se esperaba 1 coincidencia y hay %', v_veces;
+  end if;
+  execute replace(v_def, c_antes, c_ahora);
+end $$;
+
 do $verifica$
 declare
   f constant regprocedure := 'public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure;
@@ -65,6 +84,9 @@ begin
   end if;
   if position('cuota con sesiones repartidas' in v_def) = 0 then
     raise exception 'cambiar_cuota_con_diferencia sigue aceptando cuotas con sesiones repartidas';
+  end if;
+  if position('la cuota es una cortesía' in v_def) = 0 then
+    raise exception 'cambiar_cuota_con_diferencia sigue aceptando cortesías';
   end if;
   if position('tarifa_altas_exigir' in v_def) = 0 then
     raise exception 'cambiar_cuota_con_diferencia ha perdido la comprobación del cupo de altas';

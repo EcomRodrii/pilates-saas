@@ -31,6 +31,12 @@ begin
   select md5(regexp_replace(btrim(p.prosrc), '\s+', ' ', 'g')) into v_md5
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
    where n.nspname = 'public' and p.proname = 'registrar_venta_pos';
+  -- Ya aplicada (re-ejecución): la definición viva es la de abajo; se vuelve a escribir igual.
+  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+              where n.nspname = 'public' and p.proname = 'registrar_venta_pos'
+                and position('es_cortesia' in p.prosrc) > 0) then
+    return;
+  end if;
   if v_md5 is distinct from 'ccae47f7e7fedec12685cef641512b67' then
     raise exception 'registrar_venta_pos ha cambiado desde que se escribió esta migración (md5 normalizado %): rehazla partiendo de la definición viva', v_md5;
   end if;
@@ -71,9 +77,12 @@ begin
   -- vencer («Deshacer») o reactivarla haría que la renovación la cobrara sin
   -- matrícula y seguiría contando como «sin plan de pago». Para seguir, se le
   -- asigna un plan de pago (que es cuando se cobra la matrícula).
+  -- Tampoco se alarga ni se cambia de plan desde el navegador (seguiría sin cobrarse).
   if tg_op = 'UPDATE' and old.es_cortesia and current_user in ('authenticated', 'anon')
      and ((old.baja_al_vencer and not coalesce(new.baja_al_vencer, false))
-          or (old.estado = 'CANCELADA' and new.estado is distinct from 'CANCELADA')) then
+          or (old.estado = 'CANCELADA' and new.estado is distinct from 'CANCELADA')
+          or new.plan_id is distinct from old.plan_id
+          or new.fecha_fin is distinct from old.fecha_fin) then
     raise exception 'CORTESIA_NO_SE_RENUEVA' using errcode = '42501';
   end if;
   return new;
@@ -84,8 +93,16 @@ revoke all on function public.suscripciones_cortesia_solo_servidor() from public
 
 drop trigger if exists trg_suscripciones_cortesia_solo_servidor on public.suscripciones;
 create trigger trg_suscripciones_cortesia_solo_servidor
-  before insert or update of es_cortesia, baja_al_vencer, estado on public.suscripciones
+  before insert or update of es_cortesia, baja_al_vencer, estado, plan_id, fecha_fin on public.suscripciones
   for each row execute function public.suscripciones_cortesia_solo_servidor();
+
+-- El personal ya no da de alta suscripciones con su JWT: el panel las crea en el
+-- servidor (`asignar_plan_completo`, con recibo, matrícula, permiso de cortesía y
+-- auditoría). Con el INSERT abierto, cualquiera que mueva dinero (también recepción sin
+-- el permiso de cortesías) podía crear por la API un plan sin recibo ni auditoría:
+-- una cortesía encubierta que además contaría como «plan de pago» para la matrícula.
+-- Las demás vías (TPV, checkout, importación, clase suelta) ya escriben con service_role.
+drop policy if exists suscripciones_escritura_insert on public.suscripciones;
 
 -- ── 3) TPV: la cortesía no es «primer plan» ─────────────────────────────────
 -- Parte de la definición viva (guardia de arriba). Solo cambia la condición del
@@ -150,6 +167,9 @@ BEGIN
       END IF;
       IF NOT v_matricula_evaluada AND p_socio_id IS NOT NULL THEN
         v_matricula_evaluada := true;
+        -- El mismo candado sobre la clienta que `asignar_plan_completo`: una venta en la
+        -- Caja y un alta en el panel a la vez no ven las dos «primer plan».
+        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;
         IF COALESCE(v_matricula_catalogo, 0) > 0 AND NOT EXISTS (
           SELECT 1 FROM public.suscripciones s
           LEFT JOIN public.planes_tarifa pt ON pt.id = s.plan_id
@@ -311,6 +331,11 @@ begin
   if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_cortesia_solo_servidor'
                    and tgrelid = 'public.suscripciones'::regclass) then
     raise exception 'falta el trigger que reserva es_cortesia al servidor';
+  end if;
+  if exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'suscripciones'
+              and permissive = 'PERMISSIVE' and cmd in ('INSERT', 'ALL')
+              and ('authenticated' = any(roles) or 'public' = any(roles))) then
+    raise exception 'el personal todavía puede insertar suscripciones con su JWT';
   end if;
 end
 $permisos$;

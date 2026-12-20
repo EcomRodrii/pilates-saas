@@ -43,6 +43,11 @@ declare
   v_plan_actual public.planes_tarifa%rowtype;
   v_nueva_id text := 'sus-renov-' || p_sus_actual_id;
 begin
+  -- Candados en el mismo orden que `asignar_plan_completo`: la clienta, el estudio
+  -- (capacidad) y después la cuota y las tarifas. Así un alta y un cambio de la misma
+  -- clienta a la vez se esperan en vez de bloquearse entre sí.
+  perform 1 from public.socios where id = p_socio_id and studio_id = p_studio_id for update;
+  perform pg_advisory_xact_lock(hashtextextended('capacidad:' || p_studio_id, 0));
   -- Candado sobre la cuota que se cambia: dos peticiones a la vez se serializan.
   select * into v_actual from public.suscripciones
    where id = p_sus_actual_id and studio_id = p_studio_id
@@ -70,6 +75,11 @@ begin
   -- Una cuota gestionada por Stripe se cancelaría aquí sin avisar a Stripe.
   if v_actual.stripe_subscription_id is not null then
     raise exception 'cuota gestionada por Stripe' using errcode = 'P0001';
+  end if;
+  -- Una cortesía no se cambia a una cuota de pago heredando su periodo: no pagaría la
+  -- matrícula y seguiría contando como «sin plan de pago». Se le asigna un plan.
+  if v_actual.es_cortesia then
+    raise exception 'la cuota es una cortesía' using errcode = 'P0001';
   end if;
   if v_actual.plan_id = p_plan_nuevo_id then
     raise exception 'ya tiene ese plan' using errcode = 'P0001';
@@ -126,9 +136,11 @@ begin
   values
     (v_nueva_id, p_studio_id, p_socio_id, p_plan_nuevo_id, 'ACTIVA', p_hoy, v_actual.fecha_fin,
      null, null, coalesce(v_actual.baja_al_vencer, false));
-
+  -- Con service_role el trigger de capacidad no la frena: se comprueba aquí, con la
+  -- nueva ya contada y la antigua ya dada de baja. Si no cabe, se deshace todo.
   update public.suscripciones set estado = 'CANCELADA'
    where id = p_sus_actual_id and studio_id = p_studio_id;
+  perform public.capacidad_exigir(p_plan_nuevo_id, p_studio_id, null, false);
 
   return jsonb_build_object('ya_hecho', false, 'suscripcion_id', v_nueva_id);
 end;

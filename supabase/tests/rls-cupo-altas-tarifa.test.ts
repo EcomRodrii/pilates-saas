@@ -38,6 +38,22 @@ async function alta(m: Montaje, socio: string, opciones: { id?: string; estado?:
   });
 }
 
+// El alta desde la ficha del panel: desde el 20-dic va por el servidor, en una transacción
+// (`asignar_plan_completo`, service_role) que aplica ella misma el cupo. El personal ya no
+// inserta suscripciones con su JWT (sin política de INSERT): se comprueba abajo.
+async function altaPanel(m: Montaje, socio: string) {
+  const sus = id('sus');
+  return admin.rpc('asignar_plan_completo', {
+    p_studio_id: m.studio.studioId, p_socio_id: socio,
+    p_suscripcion: { id: sus, studio_id: m.studio.studioId, socio_id: socio, plan_id: m.plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
+    p_recibo_cuota: null, p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [],
+    p_auditoria: {
+      studio_id: m.studio.studioId, actor_uid: m.studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus,
+      operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'PLAN_ASIGNADO' }, antes: null, despues: null, motivo: null,
+    },
+  });
+}
+
 const reservar = (m: Montaje, clave: string, p: { expira?: string; idPlaza?: string } = {}) =>
   admin.rpc('tarifa_altas_reservar', {
     p_plan_id: m.plan, p_studio_id: m.studio.studioId, p_clave: clave, p_expira_en: p.expira ?? EN_31_MIN(),
@@ -248,11 +264,21 @@ test('rebajar el máximo por debajo de las altas no cancela a nadie: solo bloque
   });
 });
 
-test('asignar desde la ficha (JWT del personal) con la cuota llena: se rechaza y no se crea nada', async () => {
+test('el personal no inserta suscripciones con su JWT: el alta va por el servidor', async () => {
+  await conCuota(null, async m => {
+    const socio = await crearSocia(admin, m.studio.studioId);
+    const { error } = await alta(m, socio, { cliente: m.studio.comoPropietaria });
+    assert.ok(error, 'el INSERT directo del personal debería rechazarse (RLS)');
+    const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('studio_id', m.studio.studioId).eq('socio_id', socio);
+    assert.equal(count, 0);
+  });
+});
+
+test('asignar desde la ficha con la cuota llena: se rechaza y no se crea nada', async () => {
   await conCuota(1, async m => {
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error);
     const otra = await crearSocia(admin, m.studio.studioId);
-    const { error } = await alta(m, otra, { cliente: m.studio.comoPropietaria });
+    const { error } = await altaPanel(m, otra);
     assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), `debería parar con el cupo lleno: ${error?.message}`);
     const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('studio_id', m.studio.studioId).eq('socio_id', otra);
     assert.equal(count, 0);
@@ -263,10 +289,10 @@ test('asignar desde la ficha con sitio: entra; y apartar una plaza online la ocu
   await conCuota(1, async m => {
     const { data: plaza } = await reservar(m, id('cs'));
     assert.ok(plaza);
-    const { error } = await alta(m, await crearSocia(admin, m.studio.studioId), { cliente: m.studio.comoPropietaria });
+    const { error } = await altaPanel(m, await crearSocia(admin, m.studio.studioId));
     assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), 'una compra en camino aparta su plaza también frente al panel');
     await admin.rpc('tarifa_altas_liberar', { p_id: plaza });
-    const { error: e2 } = await alta(m, await crearSocia(admin, m.studio.studioId), { cliente: m.studio.comoPropietaria });
+    const { error: e2 } = await altaPanel(m, await crearSocia(admin, m.studio.studioId));
     assert.ok(!e2, e2?.message);
   });
 });
@@ -274,7 +300,7 @@ test('asignar desde la ficha con sitio: entra; y apartar una plaza online la ocu
 test('cupo 1: panel y compra online a la vez por la última plaza, solo uno', async () => {
   await conCuota(1, async m => {
     const socio = await crearSocia(admin, m.studio.studioId);
-    const [panel, online] = await Promise.all([alta(m, socio, { cliente: m.studio.comoPropietaria }), reservar(m, id('cs'))]);
+    const [panel, online] = await Promise.all([altaPanel(m, socio), reservar(m, id('cs'))]);
     const ganan = [!panel.error, !online.error].filter(Boolean).length;
     assert.equal(ganan, 1, JSON.stringify([panel.error, online.error]));
     const r = await resumen(m);
