@@ -24,22 +24,22 @@ export default function Contenido() {
   return (
     <>
       <p>
-        En Configuración &gt; Marca cada fila dice cómo lo tienes y, al tocarla, se abre para cambiarlo. «Logo y
-        favicon» es la única que se guarda al momento: el archivo se sube en cuanto lo eliges, así que no hay nada que
-        confirmar después. El favicon es tu icono: el de la pestaña, el que sale junto a tu nombre en la app de tus clientes y el de su móvil. El nombre de tu estudio está
+        Tu marca está en Configuración &gt; Mi app, en el apartado «Tu marca y tus textos»: cada fila dice cómo lo
+        tienes y, con su botón, lo cambias. «Tu logo y tu icono» («Subir» o «Cambiar») se guarda al momento: el
+        archivo se sube en cuanto lo eliges, así que no hay nada que confirmar después. El favicon es tu icono: el de la pestaña, el que sale junto a tu nombre en la app de tus clientes y el de su móvil. El nombre de tu estudio está
         en Configuración &gt; Mi estudio, en «Nombre y dirección».
       </p>
 
       <p>
-        El color está en «Apariencia de tu app», en esa misma sección, junto al estilo, la tipografía y la foto de
-        portada de la app de tus clientes. Lo pruebas en un móvil con tu app de verdad y lo dejas puesto con
+        El color está en la fila «Color y estilo»: «Editar» abre «Apariencia de tu app», con el estilo, la
+        tipografía y la foto de portada de la app de tus clientes. Lo pruebas en un móvil con tu app de verdad y lo dejas puesto con
         «Publicar». Tu color sale también en tu panel y en tu página de reservas.
       </p>
 
       <p>
-        Los textos que leen tus clientes están en dos filas: «Cómo te presentas» (tu descripción, tu lema, tu año de
-        apertura y las normas del centro) y «Textos de bienvenida» (las tres frases del inicio de su app). Lo que dejes
-        vacío no se muestra.
+        Los textos que leen tus clientes están en esas mismas filas: «Normas del centro y descripción» abre «Cómo te
+        presentas» (tu descripción, tu lema, tu año de apertura y las normas del centro) y «Tu frase, a mano» abre
+        «Textos de bienvenida» (las frases del inicio de su app). Lo que dejes vacío no se muestra.
       </p>
 
       <AyudaResultado>

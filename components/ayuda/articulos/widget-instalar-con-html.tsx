@@ -21,7 +21,7 @@ export default function Contenido() {
 
       {/* 15-sep-2026: sin captura; enseñaba la fila de pestañas de Configuración
           de antes de reorganizarla por preguntas. */}
-      <AyudaPaso numero={1} titulo="Ve a Configuración > Mi app y mi web > Widgets para tu web">
+      <AyudaPaso numero={1} titulo="Ve a Configuración > Mi web > «Tus widgets»">
         <p>La primera vez te pregunta con qué está hecha tu web (WordPress, Wix, Squarespace, Webflow, otra…). Luego eliges qué quieres poner (lo más habitual es tu horario) y dónde, y ves cómo queda: la vista previa es el widget real, en ordenador y en móvil, y se actualiza al momento.</p>
       </AyudaPaso>
 

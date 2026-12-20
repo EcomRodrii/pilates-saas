@@ -25,12 +25,12 @@ export default function Contenido() {
       <p>
         En el <strong>Calendario</strong>, botón <strong>«Crear clase»</strong>. Primero eliges{' '}
         <strong>«Cada semana»</strong> (la otra opción, «Una sola vez», es para un día concreto) y con qué tipo de
-        clase empiezas, o «Crear desde cero» si aún no lo tienes: le pones nombre y duración ahí mismo. Luego, en
-        «Detalles», la fecha de la primera clase y la hora, marcas los{' '}
+        clase empiezas, o «Crear desde cero» si aún no lo tienes: le pones nombre y duración ahí mismo. Luego, en una
+        sola página, la fecha de la primera clase y la hora, marcas los{' '}
         <strong>días de la semana</strong> y hasta cuándo (con un toque: 4 semanas, 3 meses, 6 meses o 1 año, o una
         fecha exacta), y luego la sala y el instructor. Ves las fechas que se van a crear; si alguna choca con otra
         clase de esa sala o de ese instructor, o cae en un cierre del centro, sale tachada, se salta y te dice por
-        qué. En «Revisar» tienes el resumen, cómo la reservan tus clientes y las notas, y ahí la creas.
+        qué. Debajo ves cómo la reservan tus clientes y las notas, y con «Crear clases» se crean todas.
       </p>
       <p>
         En las vistas de Día y Semana, las clases de una serie llevan el icono ↻ («Se repite cada semana»), y al

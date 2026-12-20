@@ -50,12 +50,13 @@ export default function Contenido() {
       <p>
         El enlace de la app funciona desde el primer día — puedes ponerlo en tu bio de Instagram, en tu WhatsApp
         Business o enviarlo directamente a un cliente nuevo. Lo encuentras en <strong>Configuración</strong> &gt;{' '}
-        <strong>«Mi app y mi web»</strong> &gt; <strong>«Dirección y enlaces»</strong>, en la fila{' '}
+        <strong>«Mi app»</strong>, en <strong>«Compártela con tus clientes»</strong> (botón «Compartir»), y también en{' '}
+        <strong>«Mi web»</strong> &gt; <strong>«Tu dirección y tus enlaces»</strong> → «Cambiar», en la fila{' '}
         <strong>«App de tus clientes»</strong>. Si prefieres que reserven dentro de tu propia web, la vía es la página de
         reservas con el widget.
       </p>
       <p>
-        Para quien pasa por delante del estudio, imprime su código QR. En esa misma pantalla, cada enlace —la app de tus
+        Para quien pasa por delante del estudio, imprime su código QR. En «Tu dirección y tus enlaces», cada enlace —la app de tus
         clientes, tu página de reservas y tu web, si la tienes en Contacto— lleva un botón <strong>«Código QR»</strong>.
         Ahí descargas un cartel en A4 con el nombre del estudio, listo para el escaparate (en PDF para imprimir o en
         PNG para redes), o solo el código, en PNG o SVG, para tus folletos o para quien te hace el diseño. Para el
