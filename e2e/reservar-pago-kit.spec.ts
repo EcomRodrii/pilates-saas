@@ -40,7 +40,7 @@ test('con el kit activo y tema propio, el formulario de pago se ve y conserva la
 
   await page.goto(`/reservar/${SLUG}?tab=clases`);
   await page.getByRole('button', { name: /Reformer a las 10:00/ }).click({ timeout: 90_000 });
-  await expect(page.getByRole('heading', { name: 'Tus datos' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Asegura tu plaza' })).toBeVisible({ timeout: 30_000 });
   await page.getByPlaceholder('Nombre y apellido').fill('Cliente Prueba');
   await page.getByPlaceholder('Email').fill('cliente@example.com');
   await page.getByPlaceholder('Móvil').fill('+34 600 000 000');

@@ -4738,6 +4738,7 @@ export default function ReservarPage() {
                 único que cambia es la presentación. */}
             {esPantallaReserva && bookingSesion && datosPlan && (
               <PantallaReserva
+                momence={temaApp.kit}
                 t={tokensCalendario}
                 onVolver={closeBooking}
                 estudioNombre={estudioNombre}
