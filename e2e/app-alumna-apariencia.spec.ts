@@ -315,7 +315,10 @@ test.describe('Apariencia de tu app', () => {
       };
     });
     await expect.poll(visto).toEqual({
-      fondo: '#FAF9F5', boton: '#1A1A1A', portada: '', editorial: false, jakarta: true,
+      // En la capa nueva el borrador Crema/Moderna/tinta se ve con SUS valores de serie (gris de serie, letra Inter y el
+      // botón en el color de la marca del borrador, `#666DCC` ya oscurecido para leerse; #3178), no con los PUBLICADOS:
+      // ni el fondo oscuro de Carbón, ni la letra Editorial, ni el botón rosa del publicado.
+      fondo: FONDO_DE_SERIE, boton: '#424894', portada: '', editorial: false, jakarta: false,
       body: 'rgb(250, 249, 245)', esquema: 'light',
     });
   });
