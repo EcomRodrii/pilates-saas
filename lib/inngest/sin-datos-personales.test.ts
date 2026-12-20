@@ -57,3 +57,12 @@ test('decision: pendientes y resueltas salen sin título, motivo ni nombres', ()
   assert.match(s, /pendientesActuales: minimizarRecomendaciones\(pendientesActuales\)/);
   assert.match(s, /resueltas90d: minimizarRecomendaciones\(resueltas90d\)/);
 });
+
+test('valoraciones: el paso pedir-* devuelve solo ids y booleanos; nombre, email, cuenta e instructora se releen dentro de sus pasos', () => {
+  const v = leer('./valoraciones.ts');
+  assert.match(v, /lista: lista\.map\(a => \(\{ socio_id: a\.socio_id, reserva_id: a\.reserva_id, conCuenta: a\.conCuenta, tieneEmail: !!a\.email, solicitudId: a\.solicitudId \}\)\)/);
+  assert.doesNotMatch(v, /instructorNombre: instructora/);
+  assert.doesNotMatch(v, /datos\.instructorNombre/);
+  assert.doesNotMatch(v, /to: a\.email/);
+  assert.match(v, /select\('nombre, apellidos, email'\)/);
+});

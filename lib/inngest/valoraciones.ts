@@ -186,9 +186,8 @@ export const procesarValoracionesEstudio = inngest.createFunction(
             }
             if (lista.length === 0) return { pedida: true, lista: [], datos: null, ajustes };
 
-            const [{ data: tipo }, { data: instructora }, estudio] = await Promise.all([
+            const [{ data: tipo }, estudio] = await Promise.all([
               admin.from('tipos_clase').select('nombre').eq('id', c.tipo_clase_id ?? '').maybeSingle(),
-              admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
               // Antes esto era un `select('nombre, color_primario, logo_url')` a
               // mano. La marca del correo la resuelve un solo sitio
               // (`resolverMarcaEstudio`) para que el pie, el lema y los canales del
@@ -196,11 +195,14 @@ export const procesarValoracionesEstudio = inngest.createFunction(
               resolverMarcaEstudio(studioId),
             ]);
 
+            // Inngest (EE. UU.) guarda lo que devuelve el paso: solo ids y booleanos. Nombre, email y cuenta de la
+            // alumna y el nombre de la instructora se releen dentro de los pasos que los usan.
             return {
-              pedida: true, lista, ajustes,
+              pedida: true,
+              lista: lista.map(a => ({ socio_id: a.socio_id, reserva_id: a.reserva_id, conCuenta: a.conCuenta, tieneEmail: !!a.email, solicitudId: a.solicitudId })),
+              ajustes,
               datos: {
                 claseNombre: tipo?.nombre ?? 'tu clase',
-                instructorNombre: instructora?.nombre ?? '',
                 marca: marcaCorreoDesde(estudio, 'Tu estudio'),
                 replyTo: estudio.replyTo,
               },
@@ -226,16 +228,24 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           // El estudio no pide valoraciones dentro de la app: ni bandeja ni push (y entonces el correo sale a todas).
           if (ajustesFila && !ajustesFila.pedirEnApp) return { creadas: 0, conAviso: [] as string[] };
           let creadas = 0;
+          // Nombre de la instructora y cuenta de cada alumna: se leen aquí dentro, no viajan en el resultado del paso anterior.
+          const { data: instr } = await admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle();
+          const instructorNombre = (instr?.nombre as string | null) ?? '';
+          const idsConCuenta = pedida.lista.filter(a => a.conCuenta).map(a => a.socio_id);
+          const { data: cuentas } = idsConCuenta.length
+            ? await admin.from('socios').select('id, auth_user_id').eq('studio_id', studioId).in('id', idsConCuenta)
+            : { data: [] as { id: string; auth_user_id: string | null }[] };
+          const authDe = new Map((cuentas ?? []).map(f => [f.id as string, (f.auth_user_id as string | null) ?? null]));
           for (const a of pedida.lista) {
             if (!a.conCuenta) continue;
             // Revalida: si ya la valoró o la descartó desde que se creó la petición, no se le avisa.
             const vigente = !a.solicitudId ? null : await solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id });
             if (a.solicitudId && vigente?.estado !== 'PENDIENTE') continue;
-            creadas += await emitirValorarClase(admin, { studioId, sesionId: c.id, socioId: a.socio_id, reservaId: a.reserva_id, instructora: datos.instructorNombre });
+            creadas += await emitirValorarClase(admin, { studioId, sesionId: c.id, socioId: a.socio_id, reservaId: a.reserva_id, instructora: instructorNombre });
           }
           // A quien le va a llegar al móvil no se le manda además el correo (cuota de correo).
           // Si algo no se puede leer, la lista queda vacía y el correo sale como siempre.
-          const userIds = pedida.lista.map(a => a.authUserId).filter((id): id is string => !!id);
+          const userIds = pedida.lista.map(a => authDe.get(a.socio_id) ?? null).filter((id): id is string => !!id);
           if (userIds.length === 0) return { creadas, conAviso: [] as string[] };
           const [subs, prefs, estudio] = await Promise.all([
             admin.from('push_subscription').select('user_id').eq('studio_id', studioId).in('user_id', userIds),
@@ -246,7 +256,7 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           return {
             creadas,
             conAviso: sociasQueYaRecibenElAviso({
-              destinatarias: pedida.lista,
+              destinatarias: pedida.lista.map(a => ({ socio_id: a.socio_id, authUserId: authDe.get(a.socio_id) ?? null })),
               conDispositivo: (subs.data ?? []).map(f => f.user_id as string),
               preferencias: (prefs.data ?? []) as { user_id: string; push: boolean; push_eventos: unknown }[],
               apagadosPorElEstudio: (estudio.data?.avisos_push_apagados as string[] | null) ?? [],
@@ -267,7 +277,9 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           return ajustesConfirmados(data, error)?.pedirPorEmail === true;
         });
         for (const a of pedida.lista) {
-          if (!pedirEmail || !a.email || conAviso.has(a.socio_id)) continue;
+          // `?? !!email`: una ejecución a medias puede traer el resultado antiguo del paso (con `email` y sin `tieneEmail`).
+          const conEmail = a.tieneEmail ?? !!(a as { email?: string | null }).email;
+          if (!pedirEmail || !conEmail || conAviso.has(a.socio_id)) continue;
           const enviado = await step.run(`valorar-${c.id}-${a.socio_id}`, async () => {
             const admin = getSupabaseAdmin();
             if (!admin) throw new Error('Service role no configurada');
@@ -286,15 +298,22 @@ export const procesarValoracionesEstudio = inngest.createFunction(
               if (!decision.enviar) return false;
               if (!(await reclamarEnvioCorreo(admin, a.solicitudId))) return false;
             }
+            // Datos de la alumna y de la instructora: se leen dentro del paso (no viajan en resultados de pasos anteriores).
+            const [{ data: alumna, error: errAlumna }, { data: instr }] = await Promise.all([
+              admin.from('socios').select('nombre, apellidos, email').eq('id', a.socio_id).eq('studio_id', studioId).is('borrado_en', null).maybeSingle(),
+              admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
+            ]);
+            if (errAlumna) throw new Error(`socios: ${errAlumna.message}`);
+            if (!alumna?.email) return false;
             const token = firmarTokenValoracion(studioId, a.socio_id, c.id);
             const r = await enviarEmailPedirValoracion({
-              to: a.email as string,
-              toName: a.nombre,
+              to: alumna.email as string,
+              toName: `${alumna.nombre as string} ${(alumna.apellidos as string | null) ?? ''}`.trim(),
               marca: datos.marca,
               replyTo: datos.replyTo,
               claseNombre: datos.claseNombre,
               cuando: cuandoTexto(c.inicio),
-              instructorNombre: datos.instructorNombre,
+              instructorNombre: (instr?.nombre as string | null) ?? '',
               url: `${appUrl()}/valorar/${token}`,
             });
             if ('ok' in r && r.ok) return true;
