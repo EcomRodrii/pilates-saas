@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 import { exportarDatosSocia, type LectorBd } from '../../lib/socios/exportar-datos-socia.ts';
 import { asignarRefPlaza, reservarPlazaEtapa } from '../../lib/opening/cupo.ts';
+import { claveCheckoutPlanModoA } from '../../lib/billing/clave-checkout-embebido.ts';
 
 const admin = clienteAdminLocal();
 
@@ -20,7 +21,9 @@ test('su reserva de alta sale en su exportación sin referencias técnicas y la 
       id: plan, studio_id: studio.studioId, activo: true, nombre: 'Mensual ficticia', precio: 60, tipo: 'MENSUAL', periodicidad_meses: 1, matricula: 0,
     })).error);
     const socio = await crearSocia(admin, studio.studioId);
-    const clave = `cs-rgpd-${Date.now()}`;
+    // La clave real del checkout (Modo A): lleva el id de la ficha.
+    const clave = claveCheckoutPlanModoA({ studioId: studio.studioId, planId: plan, socioId: socio, socioEmail: null, codigoDescuentoId: null, metodos: ['card'] })!;
+    assert.ok(clave.includes(socio));
     const plaza = await reservarPlazaEtapa(admin, plan, studio.studioId, clave, new Date(), { socioId: socio });
     assert.ok(plaza);
     const ref = `cs_test_rgpd_${Date.now()}`;
@@ -40,11 +43,26 @@ test('su reserva de alta sale en su exportación sin referencias técnicas y la 
     const texto = JSON.stringify(datos);
     for (const tecnico of [clave, ref, 'stripe_ref', 'intento']) assert.ok(!texto.includes(tecnico), `la exportación incluye ${tecnico}`);
 
-    // Supresión: la fila queda (cupo y conciliación con Stripe), sin apuntar a nadie.
+    // Otra reserva suya que no llegó a cobrarse (LIBERADA, sin cuota) y una de cuando compró sin sesión (la clave
+    // lleva la huella de su email y no tiene ficha).
+    const { data: email } = await admin.from('socios').select('email').eq('id', socio).single();
+    const claveInvitada = claveCheckoutPlanModoA({ studioId: studio.studioId, planId: plan, socioId: null, socioEmail: email!.email as string, codigoDescuentoId: null, metodos: ['card'] }, Date.now() - 3_600_000)!;
+    const sinCobro = crypto.randomUUID(), invitada = crypto.randomUUID();
+    assert.ok(!(await admin.from('tarifa_altas_plazas').insert([
+      { id: sinCobro, studio_id: studio.studioId, plan_id: plan, clave: `${clave}-x`, estado: 'LIBERADA', socio_id: socio },
+      { id: invitada, studio_id: studio.studioId, plan_id: plan, clave: claveInvitada, estado: 'CONFIRMADA', stripe_ref: `${ref}-inv` },
+    ])).error);
+
+    // Supresión: lo cobrado queda seudonimizado (cupo y conciliación con Stripe); lo no cobrado se borra.
     const sup = await admin.rpc('anonimizar_socio', { p_studio_id: studio.studioId, p_socio_id: socio, p_ejecutada_por: null, p_origen: 'panel' });
     assert.ok(!sup.error, sup.error?.message);
-    const { data: tras } = await admin.from('tarifa_altas_plazas').select('socio_id, stripe_ref, plan_id, estado').eq('id', plaza.id).single();
-    assert.deepEqual(tras, { socio_id: null, stripe_ref: ref, plan_id: plan, estado: 'RESERVADA' });
+    const { data: tras } = await admin.from('tarifa_altas_plazas').select('socio_id, stripe_ref, plan_id, estado, clave').eq('id', plaza.id).single();
+    assert.deepEqual(tras, { socio_id: null, stripe_ref: ref, plan_id: plan, estado: 'RESERVADA', clave: `suprimida-${plaza.id}` });
+    assert.equal((await admin.from('tarifa_altas_plazas').select('id').eq('id', sinCobro)).data?.length, 0, 'la no cobrada se borra');
+    const { data: inv } = await admin.from('tarifa_altas_plazas').select('clave, stripe_ref').eq('id', invitada).single();
+    assert.deepEqual(inv, { clave: `suprimida-${invitada}`, stripe_ref: `${ref}-inv` }, 'la de invitada (huella del email) también');
+    const restantes = (await admin.from('tarifa_altas_plazas').select('clave').eq('studio_id', studio.studioId)).data ?? [];
+    assert.ok(restantes.every(r => !String(r.clave).includes(socio)), 'ninguna clave apunta ya a su ficha');
     assert.equal((await admin.from('tarifa_altas_plazas').select('id').eq('socio_id', socio)).data?.length, 0);
     const { data: enCurso } = await admin.rpc('cuota_reserva_online', { p_studio_id: studio.studioId, p_socio_id: socio });
     assert.equal(enCurso, false, 'ya no cuenta como compra en curso de esa ficha');
@@ -52,7 +70,7 @@ test('su reserva de alta sale en su exportación sin referencias técnicas y la 
     assert.ok(!(await admin.rpc('anonimizar_socio', { p_studio_id: studio.studioId, p_socio_id: socio, p_ejecutada_por: null, p_origen: 'panel' })).error);
     const despues = await exportar();
     assert.equal((despues?.secciones as unknown as { otros: { reservasDeAltaOnline: unknown[] } }).otros.reservasDeAltaOnline.length, 0);
-    console.log('[evidencia] RGPD reserva de alta: exportada sin clave/ref/intento; supresión → socio_id NULL, fila conservada con su ref, sin bloqueo; idempotente');
+    console.log('[evidencia] RGPD reserva de alta: exportada sin clave/ref/intento; supresión → no cobrada borrada; cobradas (ficha y huella de email) seudonimizadas con clave neutra y su ref; sin bloqueo; idempotente');
   } finally {
     await admin.from('tarifa_altas_plazas').delete().eq('studio_id', studio.studioId);
     await admin.from('planes_tarifa').delete().eq('studio_id', studio.studioId);

@@ -104,7 +104,8 @@ grant execute on function public.periodo_cuota_anterior(text, text, text, date) 
 -- la Caja, ni reactivar, ni otra compra online le dan otra cuota mensual. El bono no
 -- entra: solo cuenta lo MENSUAL.
 -- RGPD: `socio_id` vincula la reserva a la clienta. Sale en su exportación (lib/socios/exportar-datos-socia.ts, sin
--- las referencias técnicas) y la supresión lo pone a NULL (20261220191000), conservando la fila para el cupo y Stripe.
+-- las referencias técnicas). La supresión (20261220191000) borra las que no se cobraron y SEUDONIMIZA el resto (sin
+-- ficha y con clave neutra; quedan para el cupo y Stripe). Plazo de conservación: pendiente de la asesoría.
 alter table public.tarifa_altas_plazas add column if not exists socio_id text;
 create index if not exists idx_tarifa_altas_plazas_socio_en_curso on public.tarifa_altas_plazas (socio_id)
   where socio_id is not null and estado in ('RESERVADA', 'CONFIRMADA');

@@ -1,10 +1,13 @@
 -- anonimizar_socio con las reservas de alta de la compra online (20261220190000, que va ANTES y añade
 -- `tarifa_altas_plazas.socio_id`).
 --
--- COPIA LITERAL de la de 20261216020145 con UNA sentencia nueva, junto a `ondemand_autorizadas`: pone a NULL
--- la ficha en sus reservas de alta. La fila se queda (tarifa, estado, referencia del cobro y suscripción) para
--- cuadrar el cupo de la tarifa y conciliar con Stripe, ya sin apuntar a nadie. La guarda md5 de abajo falla si
--- la vigente no es la de 20261216020145, en vez de pisarla.
+-- COPIA LITERAL de la de 20261216020145 con UN bloque nuevo, junto a `ondemand_autorizadas`, para sus reservas de
+-- alta (por la ficha o por la clave del intento, que lleva su id o la huella de su email):
+--   · las que no llegaron a cobrarse (LIBERADA y sin cuota) se BORRAN: nada que cuadrar ni conciliar;
+--   · las demás quedan SEUDONIMIZADAS, no anonimizadas: sin ficha y con una clave neutra, pero conservan la tarifa,
+--     el estado, la referencia del cobro (Stripe guarda los datos del pago) y la suscripción (seudónima, CONSERVAR),
+--     para cuadrar el cupo de la tarifa y conciliar con Stripe. ⚠️ Plazo pendiente de la asesoría.
+-- La guarda md5 de abajo falla si la vigente no es la de 20261216020145, en vez de pisarla.
 --
 -- La cabecera de 20261216020145:
 -- anonimizar_socio con las firmas de acuerdos al reservar (20261215120000).
@@ -90,7 +93,7 @@
 -- | ondemand_progreso              | BORRAR     | Lo que vio y guardó en las clases online
 -- | invitaciones_clase             | BORRAR     | Invitaciones a clase enviadas o recibidas
 -- | ondemand_autorizadas           | BORRAR     | Colecciones para las que se la autorizó
--- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): socio_id → NULL; quedan tarifa/estado/ref. del cobro/suscripción/fechas para el cupo y la conciliación con Stripe (20261220190000)
+-- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): sin cobro (LIBERADA, sin cuota) → BORRAR; el resto SEUDONIMIZADO: socio_id NULL y clave neutra; quedan tarifa/estado/ref. del cobro/suscripción/fechas (cupo y conciliación con Stripe; 20261220190000)
 -- | widget_eventos                 | ANONIMIZAR | socio_id → NULL
 -- | instructor_dependency_snapshots| ANONIMIZAR | detalle[socioId=ella].nombre → «Socia eliminada»
 -- | instructor_bajas_seguimiento   | ANONIMIZAR | alumnas_cautivas[socioId=ella].nombre → ídem
@@ -139,8 +142,8 @@ begin
        where oid = 'public.anonimizar_socio(text, text, uuid, text)'::regprocedure)
      not in ('664350840847c7fd1687cbc47c312bd0',  -- 20261216020145
              '29f9a11052d0d67653db14fb3ffcb7ba',  -- 20261216020145 sin líneas `--`
-             '6000ab1b0711c2f4c016bb8b31959eca',  -- este fichero
-             '584adc3b45c4feaceac10c9b3240a1d3')  -- este fichero sin líneas `--`
+             'b60fbe10e6bab68e09295c56141b2811',  -- este fichero
+             'b4f8bf5e92a9404b99a3d0ddc3c68c8c')  -- este fichero sin líneas `--`
   then
     raise exception 'anonimizar_socio ha cambiado desde 20261216020145: rehaz esta copia sobre la vigente';
   end if;
@@ -244,10 +247,21 @@ begin
   delete from public.invitaciones_clase t
    where t.studio_id = p_studio_id and (t.de_socio_id = p_socio_id or t.para_socio_id = p_socio_id);
   delete from public.ondemand_autorizadas t where t.studio_id = p_studio_id and t.socio_id = p_socio_id;
-  -- Reservas de alta de sus compras online (20261220190000): se DESVINCULA la ficha; la fila (tarifa, estado,
-  -- referencia del cobro, suscripción) se queda para cuadrar el cupo y conciliar con Stripe.
-  update public.tarifa_altas_plazas t set socio_id = null, updated_at = now()
-   where t.studio_id = p_studio_id and t.socio_id = p_socio_id;
+  -- Reservas de alta de sus compras online (20261220190000). Son suyas por la ficha o por la clave del intento,
+  -- que lleva su id o la huella de su email (lib/billing/clave-checkout-embebido.ts, `quienPaga`).
+  -- Las que no llegaron a cobrarse (LIBERADA y sin cuota): nada que cuadrar ni conciliar, se borran.
+  delete from public.tarifa_altas_plazas t
+   where t.studio_id = p_studio_id and t.estado = 'LIBERADA' and t.suscripcion_id is null
+     and (t.socio_id = p_socio_id or position('-' || p_socio_id || '-' in t.clave) > 0
+          or (v_email is not null
+              and position('-e' || left(encode(sha256(convert_to(btrim(v_email), 'UTF8')), 'hex'), 16) || '-' in t.clave) > 0));
+  -- Las demás quedan SEUDONIMIZADAS (cupo de la tarifa y conciliación con Stripe por la referencia del cobro): sin
+  -- ficha y con una clave neutra.
+  update public.tarifa_altas_plazas t set socio_id = null, clave = 'suprimida-' || t.id::text, updated_at = now()
+   where t.studio_id = p_studio_id
+     and (t.socio_id = p_socio_id or position('-' || p_socio_id || '-' in t.clave) > 0
+          or (v_email is not null
+              and position('-e' || left(encode(sha256(convert_to(btrim(v_email), 'UTF8')), 'hex'), 16) || '-' in t.clave) > 0));
   delete from public.avisos_hueco t where t.studio_id = p_studio_id and t.socio_id = p_socio_id;
 
   update public.automation_logs al
