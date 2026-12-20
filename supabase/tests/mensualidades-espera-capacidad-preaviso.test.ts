@@ -265,3 +265,20 @@ test('preaviso: la renovación real puede caer en otra fecha que la de SQL (día
     assert.deepEqual(f, { baja_al_vencer: false, baja_efectiva_en: null });
   });
 });
+
+// Alta prorrateada de una cuota de 69 € (Mix 4, cobro día 1) el 18/01/2027: 31,16 € por 18–31/01 y 69 € el 01/02
+// (`lib/cuotas/room58-aceptacion.test.ts`). El primer periodo NO empieza el día 1: el último cobro hecho es el del 18/01.
+test('preaviso de 7 días sobre el alta del 18/01/2027: en plazo hasta el 25/01 y el último cobro es el del 18/01; fuera de plazo, el del 01/02', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const a = await sus(s, p, await crearSocia(admin, s.studioId), '2027-01-18', '2027-01-31');
+    const dentro = await evaluar(s, a, '2027-01-25');
+    assert.deepEqual(
+      [dentro.en_plazo, dentro.fecha_limite, dentro.siguiente_cobro, dentro.fecha_efectiva, dentro.ultimo_cobro],
+      [true, '2027-01-25', '2027-02-01', '2027-01-31', '2027-01-18'],
+      'el último cobro de un alta a mitad de mes es el de la fecha del alta, no el día 1 del mes',
+    );
+    const fuera = await evaluar(s, a, '2027-01-26');
+    assert.deepEqual([fuera.en_plazo, fuera.fecha_efectiva, fuera.ultimo_cobro], [false, '2027-02-28', '2027-02-01']);
+  });
+});
