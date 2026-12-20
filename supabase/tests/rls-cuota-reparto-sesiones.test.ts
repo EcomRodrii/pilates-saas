@@ -3,10 +3,30 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
+  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
+
+// Desde la migr. 20261220190000 la base no deja ENTRAR en una segunda cuota mensual. Estos casos comprueban que las
+// reservas se defienden igual ante un dato HEREDADO de antes (dos cuotas solapadas): se inserta saltándose los
+// triggers solo en esta conexión local de pruebas.
+async function meterCuotaHeredada(fila: Record<string, unknown>) {
+  const sql = sqlLocal();
+  try {
+    await sql.begin(async tx => {
+      await tx`set local session_replication_role = replica`;
+      await tx`insert into public.suscripciones ${tx(fila)}`;
+    });
+  } finally {
+    await sql.end();
+  }
+}
+async function meterSuscripcion(fila: Record<string, unknown>) {
+  const { error } = await admin.from('suscripciones').insert(fila);
+  if (error && /CUOTA_YA_ACTIVA/.test(error.message)) return meterCuotaHeredada(fila);
+  assert.ok(!error, `suscripciones: ${error?.message}`);
+}
 let contador = 0;
 const idUnico = (prefijo: string) => `${prefijo}-reparto-${process.pid}-${Date.now()}-${contador++}`;
 
@@ -76,7 +96,7 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
           await meter('plan_tipos_clase', { studio_id: studioId, plan_id: plan, tipo_clase_id: tipoId });
         }
         const sus = idUnico('sus');
-        await meter('suscripciones', {
+        await meterSuscripcion({
           id: sus, studio_id: studioId, socio_id: quien, plan_id: plan, estado: 'ACTIVA',
           fecha_inicio: '2028-01-18', fecha_fin: '2028-02-18', sesiones_restantes: null,
         });
@@ -445,8 +465,7 @@ test('con dos cuotas repartidas, solo se enseña el saldo de la que paga', async
     const { data: fila, error: e1 } = await admin.from('suscripciones').select('*').eq('id', sus).single();
     assert.ok(!e1, e1?.message);
     const otra = `${sus}-b`;
-    const { error: e2 } = await admin.from('suscripciones').insert({ ...fila, id: otra, fecha_fin: dia(27) });
-    assert.ok(!e2, e2?.message);
+    await meterSuscripcion({ ...fila, id: otra, fecha_fin: dia(27) });
     const filas = async (id: string) => {
       const { data, error } = await admin.rpc('saldo_cuota_reparto', { p_studio_id: c.studioId, p_suscripcion_id: id });
       assert.ok(!error, error?.message);

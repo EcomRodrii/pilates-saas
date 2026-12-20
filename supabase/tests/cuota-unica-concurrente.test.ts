@@ -13,7 +13,7 @@
 // Datos ficticios.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
 import { asignarPlan } from '../../lib/billing/cortesia-servidor.ts';
 import { depsCortesiaSupabase } from '../../lib/billing/cortesia-deps.ts';
 import { cicloYCobroDeAlta } from '../../lib/billing/prorrateo.ts';
@@ -211,4 +211,71 @@ test('garantía final al confirmar: ni una escritura directa con service_role de
     assert.match(z.error?.message ?? '', /CUOTA_YA_ACTIVA/);
     assert.equal((await estado(studio.studioId, socio)).cuotas.length, 1);
   });
+});
+
+test('cobro que la base no puede entregar (ya tenía cuota): queda como recibo COBRADO para revisar, sin cuota extra, sin bucle de reintentos y sin bloquear a la clienta', async () => {
+  await conEstudio(async studio => {
+    const cuota = await plan(studio.studioId, 'MENSUAL');
+    const socio = await crearSocia(admin, studio.studioId);
+    const deps = depsCortesiaSupabase(admin);
+    // La compra se reservó y se pagó, y entre medias (p. ej. la app anterior, o una invitada cuyo email es de esta
+    // ficha) la clienta obtuvo otra cuota sin pasar por la reserva: aquí, una escritura directa.
+    const plaza = await reservar(studio, cuota, `cs-dup-${sufijo()}`, socio);
+    const ref = `cs_test_${n + 1}d${Date.now()}${process.pid}`; n++;
+    assert.equal(await asignarRefPlaza(admin, plaza!.id, ref), true);
+    await admin.from('tarifa_altas_plazas').update({ estado: 'LIBERADA' }).eq('id', plaza!.id); // la escritura directa no mira reservas
+    assert.ok(!(await admin.from('suscripciones').insert({ id: `sus-cu${sufijo()}`, studio_id: studio.studioId, socio_id: socio, plan_id: cuota,
+      estado: 'ACTIVA', fecha_inicio: hoyEnEstudio(), fecha_fin: hoyEnEstudio(new Date(Date.now() + 25 * 86_400_000)) })).error);
+    await admin.from('tarifa_altas_plazas').update({ estado: 'RESERVADA' }).eq('id', plaza!.id);
+
+    const r1 = await entregar(studio, cuota, socio, ref);
+    const r2 = await entregar(studio, cuota, socio, ref);
+    assert.equal(r1.ok, false);
+    assert.equal(!r1.ok && r1.motivo, 'cuota-duplicada', JSON.stringify(r1));
+    assert.equal(!r2.ok && r2.motivo, 'cuota-duplicada', 'el reintento da lo mismo');
+    const e = await estado(studio.studioId, socio);
+    assert.equal(e.cuotas.length, 1, 'sin segunda cuota');
+    const rec = (await admin.from('recibos').select('estado, suscripcion_id, concepto').eq('studio_id', studio.studioId).eq('socio_id', socio)).data ?? [];
+    assert.equal(rec.length, 1, 'un solo recibo del cobro, aunque se reintente');
+    assert.equal(rec[0].estado, 'COBRADO');
+    assert.equal(rec[0].suscripcion_id, null);
+    assert.match(rec[0].concepto as string, /REVISAR/);
+    assert.deepEqual(e.plazas.map(z => z.estado), ['LIBERADA'], 'la plaza no queda como compra en curso');
+    // La clienta no queda bloqueada: la Caja vende un bono y la ficha ve su cuota (y no «compra en curso»).
+    const bono = await plan(studio.studioId, 'BONO');
+    assert.equal((await asignarPlan(deps, sesion(studio), altaFicha(bono, 'BONO', socio))).status, 200);
+    console.log('[evidencia] cobro no entregable: motivo cuota-duplicada ×2, 1 cuota, 1 recibo COBRADO «REVISAR» sin suscripción, plaza LIBERADA');
+  });
+});
+
+test('cuotas duplicadas heredadas: renovar, pausar y reanudar siguen funcionando; solo se rechaza ENTRAR en una segunda', async () => {
+  const sql = sqlLocal();
+  try {
+    await conEstudio(async studio => {
+      const cuota = await plan(studio.studioId, 'MENSUAL');
+      const socio = await crearSocia(admin, studio.studioId);
+      const a = `sus-cu${sufijo()}`, b = `sus-cu${sufijo()}`, c = `sus-cu${sufijo()}`;
+      const fin = hoyEnEstudio(new Date(Date.now() + 25 * 86_400_000));
+      // Un dato heredado de antes de la garantía (se salta los triggers solo en esta conexión local).
+      await sql.begin(async tx => {
+        await tx`set local session_replication_role = replica`;
+        for (const id of [a, b]) {
+          await tx`insert into public.suscripciones (id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin)
+                   values (${id}, ${studio.studioId}, ${socio}, ${cuota}, 'ACTIVA', ${hoyEnEstudio()}, ${fin})`;
+        }
+      });
+      const renovar = await admin.from('suscripciones').update({ estado: 'ACTIVA', fecha_fin: hoyEnEstudio(new Date(Date.now() + 55 * 86_400_000)) }).eq('id', a);
+      assert.ok(!renovar.error, renovar.error?.message);
+      assert.ok(!(await admin.from('suscripciones').update({ estado: 'PAUSADA' }).eq('id', b)).error, 'pausar');
+      assert.ok(!(await admin.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', b)).error, 'reanudar');
+      const tercera = await admin.from('suscripciones').insert({ id: c, studio_id: studio.studioId, socio_id: socio, plan_id: cuota,
+        estado: 'ACTIVA', fecha_inicio: hoyEnEstudio(), fecha_fin: fin });
+      assert.match(tercera.error?.message ?? '', /CUOTA_YA_ACTIVA/);
+      assert.ok(!(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', b)).error);
+      const reactivarOtra = await admin.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', b);
+      assert.match(reactivarOtra.error?.message ?? '', /CUOTA_YA_ACTIVA/, 'volver a entrar con otra activa, no');
+    });
+  } finally {
+    await sql.end();
+  }
 });

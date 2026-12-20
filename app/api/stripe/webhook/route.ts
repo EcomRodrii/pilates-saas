@@ -863,7 +863,7 @@ async function procesarEvento(
           // 'sin-socia' no se arregla reintentando (no hay email al que entregar):
           // se responde 200 para no encolar reintentos eternos, pero queda en
           // Sentry como cobro pendiente de resolver a mano.
-          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
             return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
           }
           return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -1213,7 +1213,7 @@ async function procesarEvento(
         // 'sin-socia'/'plan-no-encontrado' no se arreglan reintentando: se
         // responde 200 para no encolar reintentos eternos, y queda en Sentry
         // como cobro pendiente de resolver a mano — mismo criterio que arriba.
-        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
           return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
         }
         return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });

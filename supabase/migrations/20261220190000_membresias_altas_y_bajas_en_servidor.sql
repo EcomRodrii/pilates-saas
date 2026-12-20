@@ -122,8 +122,29 @@ as $$
      where z.studio_id = p_studio_id and z.socio_id = p_socio_id
        and z.estado in ('RESERVADA', 'CONFIRMADA') and pt.tipo = 'MENSUAL'
        and (p_excluir_clave is null or z.clave <> p_excluir_clave)
-       and not exists (select 1 from public.suscripciones s where s.id = z.suscripcion_id))
+       and not exists (select 1 from public.suscripciones s where s.id = z.suscripcion_id)
+       -- Cobrada y a medio entregar: bloquea mientras Stripe reintenta la entrega (3 días); después es un
+       -- cobro para revisar a mano (aviso en Sentry), no un bloqueo eterno de la clienta.
+       and (z.suscripcion_id is null or z.updated_at > now() - interval '3 days'))
 $$;
+
+-- La entrega de un cobro que la base rechaza (la clienta ya tenía cuota) suelta su plaza: el cobro queda
+-- como recibo para revisar y la plaza no debe seguir contando como «compra en curso».
+create or replace function public.tarifa_altas_soltar_entrega_rechazada(p_ref text, p_suscripcion_id text)
+returns boolean
+language sql
+security definer
+set search_path = ''
+as $$
+  with u as (
+    update public.tarifa_altas_plazas z set estado = 'LIBERADA', updated_at = now()
+     where z.stripe_ref = p_ref and z.suscripcion_id = p_suscripcion_id and z.estado in ('RESERVADA', 'CONFIRMADA')
+       and not exists (select 1 from public.suscripciones s where s.id = p_suscripcion_id)
+    returning 1
+  ) select exists (select 1 from u)
+$$;
+revoke all on function public.tarifa_altas_soltar_entrega_rechazada(text, text) from public, anon, authenticated;
+grant execute on function public.tarifa_altas_soltar_entrega_rechazada(text, text) to service_role;
 revoke all on function public.cuota_reserva_online(text, text, text) from public, anon, authenticated;
 grant execute on function public.cuota_reserva_online(text, text, text) to service_role;
 
@@ -223,6 +244,12 @@ declare
   v_estado text;
   v_plan text;
 begin
+  -- Solo al ENTRAR en una cuota (alta, reactivar, cambio de plan o de clienta): renovar, pausar o reanudar
+  -- una cuota que ya lo era no se juzga aquí, para no romper cobros ya hechos si hubiera duplicados heredados.
+  if tg_op = 'UPDATE' and old.estado in ('ACTIVA', 'PAUSADA') and new.estado in ('ACTIVA', 'PAUSADA')
+     and old.plan_id is not distinct from new.plan_id and old.socio_id is not distinct from new.socio_id then
+    return null;
+  end if;
   select s.estado, s.plan_id into v_estado, v_plan from public.suscripciones s where s.id = new.id;
   if v_estado is null or v_estado not in ('ACTIVA', 'PAUSADA') then return null; end if;
   if not exists (select 1 from public.planes_tarifa pt where pt.id = v_plan and pt.studio_id = new.studio_id and pt.tipo = 'MENSUAL') then
@@ -240,6 +267,31 @@ begin
 end
 $$;
 revoke all on function public.suscripciones_una_cuota_trg() from public, anon, authenticated;
+
+-- El candado de la clienta ANTES que el de capacidad (`trg_suscripciones_cap_0_candado`, que va después por
+-- orden alfabético) también para quien escribe la suscripción sin haberla bloqueado (la entrega de lo cobrado):
+-- el mismo orden que la reserva, la ficha, la Caja y reactivar, sin interbloqueos.
+create or replace function public.suscripciones_candado_socia_trg()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.estado in ('ACTIVA', 'PAUSADA')
+     and (tg_op = 'INSERT' or old.estado not in ('ACTIVA', 'PAUSADA')
+          or old.plan_id is distinct from new.plan_id or old.socio_id is distinct from new.socio_id)
+     and exists (select 1 from public.planes_tarifa pt where pt.id = new.plan_id and pt.studio_id = new.studio_id and pt.tipo = 'MENSUAL') then
+    perform 1 from public.socios where id = new.socio_id and studio_id = new.studio_id for no key update;
+  end if;
+  return new;
+end
+$$;
+revoke all on function public.suscripciones_candado_socia_trg() from public, anon, authenticated;
+drop trigger if exists trg_suscripciones_a_candado_socia on public.suscripciones;
+create trigger trg_suscripciones_a_candado_socia
+  before insert or update of estado, plan_id, socio_id on public.suscripciones
+  for each row execute function public.suscripciones_candado_socia_trg();
 drop trigger if exists trg_suscripciones_una_cuota on public.suscripciones;
 create constraint trigger trg_suscripciones_una_cuota
   after insert or update of estado, plan_id, socio_id on public.suscripciones
@@ -1087,6 +1139,9 @@ begin
   if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_una_cuota'
                    and tgrelid = 'public.suscripciones'::regclass and tgdeferrable and tginitdeferred) then
     raise exception 'falta la garantía diferida de una sola cuota mensual';
+  end if;
+  if has_function_privilege('authenticated', 'public.tarifa_altas_soltar_entrega_rechazada(text, text)'::regprocedure, 'EXECUTE') then
+    raise exception 'soltar entrega rechazada ejecutable desde el cliente';
   end if;
   if position('cuota_reserva_online' in pg_get_functiondef(r)) = 0 then
     raise exception 'registrar_venta_pos no respeta la compra online en curso';
