@@ -105,7 +105,7 @@ El menú del panel, de arriba abajo:
 - Equipo › Sustituciones: las clases que se han quedado sin instructor y la búsqueda de sustituta.
 - Negocio › Cobros: lo que he cobrado, lo que me deben («Sin cobrar»), cobrar a mano, reintentar un cobro, devoluciones, remesas SEPA y facturas.
 - Negocio › Caja: vender en el mostrador (bonos, productos, clases sueltas), con el datáfono si lo tienes, y cuadrar la caja.
-- Negocio › Paquetes: los planes que vendes: cuotas mensuales, bonos de sesiones, clases sueltas y sus precios. Una tarifa solo sale en la Caja y en tu web si está «a la venta»; las que crea el alta vienen como borrador (precio 0, sin vender) hasta que les pones precio y las pones a la venta. Ahí mismo está la «Tarjeta regalo» (saldo en euros para regalar; viene apagada y la activas tú).
+- Negocio › Membresías: los planes que vendes: cuotas mensuales, bonos de sesiones, clases sueltas y sus precios. Una tarifa solo sale en la Caja y en tu web si está «a la venta»; las que crea el alta vienen como borrador (precio 0, sin vender) hasta que les pones precio y las pones a la venta. Ahí mismo está la «Tarjeta regalo» (saldo en euros para regalar; viene apagada y la activas tú).
 - Negocio › Informes: arriba un titular con los tres hechos que más importan, y los bloques Dinero, Clases y Clientes, por semana, mes, trimestre o año, comparados con el periodo anterior.
 - Negocio › Cierre de año: lo facturado y el IVA del año para la gestoría.
 - Estudio › Configuración: todos los ajustes (abajo, sus apartados).

@@ -1,6 +1,6 @@
 // Ensayo de extremo a extremo de #3198 contra una base real: el CÓDIGO DEL SERVIDOR de
 // verdad (`asignarPlan` y `reactivarSuscripcionServidor` con sus deps de Supabase, la
-// entrega real de la Caja) sobre la migración 20261220200000. Lo que se comprueba es lo
+// entrega real de la Caja) sobre la migración 20261220203152. Lo que se comprueba es lo
 // que queda escrito en la base, no lo que devuelve la función:
 //  · alta con prorrateo: importe calculado por el servidor, una fila y un recibo; un
 //    importe manipulado no escribe nada; el reintento no duplica;

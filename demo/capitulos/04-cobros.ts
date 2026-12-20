@@ -104,6 +104,6 @@ export const cobros: Capitulo = {
     });
     await volverDeHerramienta(g, 'Cobros y facturas');
 
-    await g.dice('Al final de la pantalla hay dos filas que llevan a otras pantallas: Paquetes, donde están tus planes, bonos y precios, y Cobros, donde ves quién te debe, lo cobrado y tus facturas. Se configuran allí porque es donde se usan.');
+    await g.dice('Al final de la pantalla hay dos filas que llevan a otras pantallas: Membresías, donde están tus planes, bonos y precios, y Cobros, donde ves quién te debe, lo cobrado y tus facturas. Se configuran allí porque es donde se usan.');
   },
 };

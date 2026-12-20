@@ -102,7 +102,7 @@ test('frasesImpactoArchivar: con cifras, fecha en hora de Madrid y en singular/p
   assert.equal(f[0], 'Tiene 3 clases programadas, la última el 20 de octubre, con 1 cliente apuntado. Se quedan como están y se pueden seguir reservando.');
   assert.match(f[1], /^Sus 2 clases que se repiten dejan de renovarse/);
   assert.match(f[2], /^«Bono Mat» solo sirve para este tipo/);
-  assert.match(f[2], /desactívalo en Paquetes\.$/);
+  assert.match(f[2], /desactívalo en Membresías\.$/);
 
   const una = frasesImpactoArchivar({ clasesFuturas: 1, ultimaClase: '2026-10-02T18:00:00+02:00', alumnas: 0, series: 1, planesSoloDeEste: ['A', 'B'] });
   assert.match(una[0], /^Tiene 1 clase programada, el 2 de octubre, sin clientes apuntados todavía\./);

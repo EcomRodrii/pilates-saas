@@ -38,7 +38,7 @@ export default function Contenido() {
           del horario de tu estudio ese día o en un cierre del centro te lo avisa, aunque puedes crearla igual. En
           &ldquo;Cómo se reserva esta clase&rdquo; ves qué pasa cuando se llena, cuándo se abre y se cierra la
           reserva, qué bonos o planes la incluyen y hasta cuándo se cancela sin perder la sesión; si ninguno la
-          incluye, te lo dice para que la añadas en Paquetes &gt; Tarifas. Las notas son para tu equipo. Abajo lees
+          incluye, te lo dice para que la añadas en Membresías &gt; Catálogo. Las notas son para tu equipo. Abajo lees
           lo que vas a crear y pulsas &ldquo;Crear clase&rdquo;.
         </p>
       </AyudaPaso>

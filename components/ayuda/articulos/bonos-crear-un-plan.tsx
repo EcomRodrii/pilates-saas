@@ -8,13 +8,13 @@ import { AyudaPlataformas } from '@/components/ayuda/AyudaPlataformas';
 export default function Contenido() {
   return (
     <>
-      <AyudaPaso numero={1} titulo="Ve a Paquetes">
+      <AyudaPaso numero={1} titulo="Ve a Membresías">
         <AyudaPlataformas
-          escritorio={<p>En el menú de la izquierda, <strong>Paquetes</strong>.</p>}
-          movil={<p>Pulsa el botón de menú de la barra de abajo (<strong>Abrir el menú</strong>) y elige <strong>Paquetes</strong>.</p>}
+          escritorio={<p>En el menú de la izquierda, <strong>Membresías</strong>.</p>}
+          movil={<p>Pulsa el botón de menú de la barra de abajo (<strong>Abrir el menú</strong>) y elige <strong>Membresías</strong>.</p>}
         />
         <p style={{ marginTop: 10 }}>
-          Se abre en <strong>Tarifas</strong> (debajo, en el menú, según tu permiso, también salen Tarjeta regalo y Productos de la caja), con tus tarifas separadas en Cuotas, Bonos y Clases sueltas, y el botón <strong>Crear</strong> para una nueva.
+          Se abre en <strong>Catálogo</strong> (debajo, en el menú, según tu permiso, también salen Contratadas, Tarjeta regalo y Productos de la caja), con tus tarifas separadas en Cuotas, Bonos y Clases sueltas, y el botón <strong>Crear</strong> para una nueva.
         </p>
       </AyudaPaso>
 

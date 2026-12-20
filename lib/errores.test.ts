@@ -214,7 +214,7 @@ test('una etapa de lanzamiento llena se explica en cristiano, con qué hacer', (
 test('una cuota completa (máximo de altas) se explica, con dónde subir el máximo', () => {
   const m = mensajeDeFalloAlGuardar({ code: 'P0001', message: 'CUPO_ALTAS_LLENO' });
   assert.match(m, /cuota está completa/);
-  assert.match(m, /Paquetes → Editar tarifa → Disponibilidad/);
+  assert.match(m, /Membresías → Editar tarifa → Disponibilidad/);
 });
 
 test('las reglas mínimas de clases y salas dicen cuál se ha incumplido', () => {

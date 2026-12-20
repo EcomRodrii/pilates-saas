@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
     if (planesNuevos.length) {
       const { error } = await admin.from('planes_tarifa').insert(planesNuevos);
       if (error) return errorInterno('onboarding:configurar:planes', error,
-        'No se han podido crear tus bonos. Puedes crearlos en Paquetes.');
+        'No se han podido crear tus bonos. Puedes crearlos en Membresías.');
     }
 
     // Su propia ficha de instructora, si ha dicho que da clases.

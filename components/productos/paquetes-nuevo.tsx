@@ -1,7 +1,7 @@
 'use client';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paquetes en el panel nuevo (interruptor `panelNuevo`, 14-oct-2026), con las
+// Membresías en el panel nuevo (interruptor `panelNuevo`, 14-oct-2026), con las
 // piezas de la home nueva (`components/dashboard/vivo.tsx`):
 //   · cuatro cifras de color arriba, que llevan a su tipo de tarifa;
 //   · cada tarifa en su tarjeta teñida del color de su tipo, con el precio en
@@ -25,6 +25,7 @@ import { cn, formatFechaLarga, hoyEnEstudio } from '@/lib/utils';
 import { nombrePeriodo } from '@/lib/bono-logic';
 import { EXPLICACION_TIPO_PLAN, NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
 import { cifrasPaquetes, datosDeTarjeta, precioCorto } from '@/lib/planes/cifras-paquetes';
+import { esCuotaMixta } from '@/lib/membresias/contratadas';
 import { CifraPrivada } from '@/components/ui/cifra-privada';
 import { formatoEuros } from '@/components/dashboard/ingresos-nuevo';
 import {
@@ -33,7 +34,7 @@ import {
 
 /** El color de cada tipo de tarifa: el mismo en su pestaña, su tarjeta y su elección. */
 export const TONO_TIPO: Record<TipoPlan, Tono> = { MENSUAL: 'azul', BONO: 'magenta', PUNTUAL: 'verde' };
-const ICONO_TIPO: Record<TipoPlan, ElementType> = { MENSUAL: Repeat, BONO: Zap, PUNTUAL: Tag };
+export const ICONO_TIPO: Record<TipoPlan, ElementType> = { MENSUAL: Repeat, BONO: Zap, PUNTUAL: Tag };
 const TIPOS: TipoPlan[] = ['MENSUAL', 'BONO', 'PUNTUAL'];
 
 // ─── Cifras ───────────────────────────────────────────────────────────────────
@@ -150,7 +151,7 @@ export function SelectorTipo({ valor, onCambio, cuantas, etiquetas }: {
 
 // ─── Tarjeta de una tarifa ────────────────────────────────────────────────────
 
-export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEditar, onBorrar, onPonerALaVenta }: {
+export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEditar, onBorrar, onPonerALaVenta, onVerContratadas }: {
   plan: PlanTarifa;
   /** Personas distintas con ella en vigor (`clientasPorPlan`). */
   clientas: number;
@@ -160,6 +161,8 @@ export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEdi
   onEditar: () => void;
   onBorrar: () => void;
   onPonerALaVenta: () => void;
+  /** Abre «Contratadas» filtrada por esta tarifa. Sin él, la cifra no es enlace. */
+  onVerContratadas?: () => void;
 }) {
   const tono = TONO_TIPO[plan.tipo];
   const c = TONOS[tono];
@@ -171,7 +174,7 @@ export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEdi
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-[15px] font-semibold leading-tight text-foreground">{plan.nombre}</h3>
           <p className="mt-0.5 text-[12px] font-semibold" style={{ color: c }}>
-            {NOMBRE_TIPO_PLAN[plan.tipo]}{plan.esPrueba ? ' · clase de prueba' : ''}
+            {NOMBRE_TIPO_PLAN[plan.tipo]}{esCuotaMixta(plan) ? ' · mixta' : ''}{plan.esPrueba ? ' · clase de prueba' : ''}
           </p>
         </div>
         {/* Las tarifas son dinero: la RLS de `planes_tarifa` exige `puede_mover_dinero()`.
@@ -201,7 +204,13 @@ export function TarjetaPlanNueva({ plan, clientas, cobertura, mueveDinero, onEdi
         <li className="flex items-center gap-2"><CalendarClock size={14} aria-hidden className="shrink-0" style={{ color: c }} />{d.caducidad}</li>
         <li className="flex items-center gap-2">
           <Users size={14} aria-hidden className="shrink-0" style={{ color: c }} />
-          <span><b className="font-semibold tabular-nums">{clientas}</b> {clientas === 1 ? 'cliente la tiene' : 'clientes la tienen'} ahora</span>
+          {onVerContratadas && clientas > 0 ? (
+            <button type="button" data-testid="ver-contratadas" onClick={onVerContratadas} className="text-left underline decoration-border underline-offset-2 hover:decoration-current">
+              <b className="font-semibold tabular-nums">{clientas}</b> {clientas === 1 ? 'cliente la tiene' : 'clientes la tienen'} ahora
+            </button>
+          ) : (
+            <span><b className="font-semibold tabular-nums">{clientas}</b> {clientas === 1 ? 'cliente la tiene' : 'clientes la tienen'} ahora</span>
+          )}
         </li>
       </ul>
 
@@ -296,13 +305,14 @@ function EstadoVenta({ plan }: { plan: PlanTarifa }) {
   );
 }
 
-function AccionesPlan({ plan, onEditar, onBorrar, onPonerALaVenta }: { plan: PlanTarifa; onEditar: () => void; onBorrar: () => void; onPonerALaVenta: () => void }) {
+function AccionesPlan({ plan, onEditar, onBorrar, onPonerALaVenta, onVerContratadas }: { plan: PlanTarifa; onEditar: () => void; onBorrar: () => void; onPonerALaVenta: () => void; onVerContratadas?: () => void }) {
   return (
     <MenuAcciones
       etiqueta={`Acciones de ${plan.nombre}`}
       titulo={plan.nombre}
       acciones={[
         { texto: 'Editar', icono: Pencil, onClick: onEditar },
+        ...(onVerContratadas ? [{ texto: 'Ver quién la tiene', icono: Users, onClick: onVerContratadas }] : []),
         ...(!plan.activo && plan.precio > 0 ? [{ texto: 'Ponerla a la venta', icono: ShoppingBag, nota: 'Sale en la Caja y en la web', onClick: onPonerALaVenta }] : []),
         { texto: 'Eliminar', icono: Trash2, onClick: onBorrar, peligro: true, separar: true },
       ]}
@@ -310,12 +320,14 @@ function AccionesPlan({ plan, onEditar, onBorrar, onPonerALaVenta }: { plan: Pla
   );
 }
 
-export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPonerALaVenta }: {
+export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPonerALaVenta, onVerContratadas }: {
   filas: FilaPlan[];
   mueveDinero: boolean;
   onEditar: (p: PlanTarifa) => void;
   onBorrar: (p: PlanTarifa) => void;
   onPonerALaVenta: (p: PlanTarifa) => void;
+  /** Abre «Contratadas» filtrada por la tarifa. */
+  onVerContratadas?: (p: PlanTarifa) => void;
 }) {
   return (
     <div className="overflow-hidden rounded-t-card border border-border bg-card shadow-t-card">
@@ -344,7 +356,7 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
                     <span className="min-w-0">
                       <span className="block truncate text-[14px] font-semibold text-foreground">{plan.nombre}</span>
                       <span className="block text-[12px] font-semibold" style={{ color: TONOS[tono] }}>
-                        {NOMBRE_TIPO_PLAN[plan.tipo]}{plan.esPrueba ? ' · clase de prueba' : ''}
+                        {NOMBRE_TIPO_PLAN[plan.tipo]}{esCuotaMixta(plan) ? ' · mixta' : ''}{plan.esPrueba ? ' · clase de prueba' : ''}
                       </span>
                     </span>
                   </button>
@@ -359,11 +371,15 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
                   {plan.tipo === 'MENSUAL' && <span className="text-[12px] text-muted-foreground"> / {nombrePeriodo(plan)}</span>}
                   {d.porSesion !== null && <span className="block text-[11.5px] text-muted-foreground tabular-nums">{precioCorto(d.porSesion)} la sesión</span>}
                 </td>
-                <td className="px-3 py-3 text-right text-[14px] font-semibold tabular-nums text-foreground">{clientas}</td>
+                <td className="px-3 py-3 text-right text-[14px] font-semibold tabular-nums text-foreground">
+                  {onVerContratadas && clientas > 0 ? (
+                    <button type="button" data-testid="ver-contratadas" onClick={() => onVerContratadas(plan)} aria-label={`Ver quién tiene ${plan.nombre}`} className="underline decoration-border underline-offset-2 hover:decoration-current">{clientas}</button>
+                  ) : clientas}
+                </td>
                 <td className="px-3 py-3"><EstadoVenta plan={plan} /></td>
                 {mueveDinero && (
                   <td className="px-3 py-3 text-right">
-                    <AccionesPlan plan={plan} onEditar={() => onEditar(plan)} onBorrar={() => onBorrar(plan)} onPonerALaVenta={() => onPonerALaVenta(plan)} />
+                    <AccionesPlan plan={plan} onEditar={() => onEditar(plan)} onBorrar={() => onBorrar(plan)} onPonerALaVenta={() => onPonerALaVenta(plan)} onVerContratadas={onVerContratadas && (() => onVerContratadas(plan))} />
                   </td>
                 )}
               </tr>
@@ -389,7 +405,7 @@ export function ListaPlanesNueva({ filas, mueveDinero, onEditar, onBorrar, onPon
                 <span className="block text-[15px] font-bold tabular-nums text-foreground">{precioCorto(plan.precio)}</span>
                 {plan.tipo === 'MENSUAL' && <span className="block text-[11.5px] text-muted-foreground">/ {nombrePeriodo(plan)}</span>}
               </span>
-              {mueveDinero && <AccionesPlan plan={plan} onEditar={() => onEditar(plan)} onBorrar={() => onBorrar(plan)} onPonerALaVenta={() => onPonerALaVenta(plan)} />}
+              {mueveDinero && <AccionesPlan plan={plan} onEditar={() => onEditar(plan)} onBorrar={() => onBorrar(plan)} onPonerALaVenta={() => onPonerALaVenta(plan)} onVerContratadas={onVerContratadas && (() => onVerContratadas(plan))} />}
             </li>
           );
         })}
@@ -449,7 +465,7 @@ const VACIO_TIPO: Record<TipoPlan, { titulo: string; texto: string; ejemplos: { 
 };
 
 /**
- * El vacío de Paquetes: sin ninguna tarifa (`tipo` sin dar), o sin ninguna de un
+ * El vacío de Membresías: sin ninguna tarifa (`tipo` sin dar), o sin ninguna de un
  * tipo. Quien no puede crear tarifas lo lee igual, sin el botón.
  */
 export function VacioPaquetes({ tipo, puedeCrear, onCrear }: { tipo?: TipoPlan; puedeCrear: boolean; onCrear: () => void }) {

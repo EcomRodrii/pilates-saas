@@ -4994,7 +4994,7 @@ export interface RowTarifaAltasPlazas {
   periodo_desde: string | null;
   // migr 20261218130000.
   periodo_hasta: string | null;
-  // migr 20261220200000.
+  // migr 20261220203152.
   socio_id: string | null;
 }
 

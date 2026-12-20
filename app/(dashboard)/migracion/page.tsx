@@ -819,7 +819,7 @@ export default function MigracionPage() {
 
               {planesTarifa.length === 0 && (
                 <p className="mt-3 text-[12px] text-muted-foreground">
-                  Todavía no tienes tarifas creadas. Créalas en Paquetes y
+                  Todavía no tienes tarifas creadas. Créalas en Membresías y
                   vuelve aquí: podrás emparejarlas sin volver a subir los archivos.
                 </p>
               )}

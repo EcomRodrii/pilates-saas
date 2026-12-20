@@ -138,7 +138,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // «Máximo de altas activas» de una cuota (migr 20261217100000): el trigger de suscripciones rechaza el alta (o la
   // reactivación) de la ficha con la cuota llena. No se ha creado nada.
   if (/CUPO_ALTAS_LLENO/.test(msg)) {
-    return 'Esa cuota está completa: ya tiene todas las plazas ocupadas o reservadas. Si quieres darle una plaza a más gente, sube el máximo en Paquetes → Editar tarifa → Disponibilidad.';
+    return 'Esa cuota está completa: ya tiene todas las plazas ocupadas o reservadas. Si quieres darle una plaza a más gente, sube el máximo en Membresías → Editar tarifa → Disponibilidad.';
   }
   if (/ETAPA_AGOTADA/.test(msg)) {
     return 'Las plazas de esa oferta se han agotado. Si quieres vender más, amplía el cupo de la etapa en Resumen.';

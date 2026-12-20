@@ -32,6 +32,16 @@ test('según el rol: el instructor no ve lo de gestión', () => {
   assert.ok(ayudaQueToca({ ...base, rol: 'INSTRUCTOR' }));
 });
 
+test('«Contratadas» tiene su ayuda, solo para quien ve finanzas', () => {
+  const en = { ...base, pathname: '/productos', tab: 'contratadas' };
+  assert.equal(ayudaQueToca({ ...en, rol: 'PROPIETARIO' })?.ayuda.clave, 'productos.contratadas');
+  assert.equal(ayudaQueToca({ ...en, rol: 'RECEPCION' })?.ayuda.clave, 'productos.contratadas');
+  assert.equal(ayudaQueToca({ ...en, rol: 'MANAGER' }), null);
+  assert.equal(ayudaQueToca({ ...en, rol: 'INSTRUCTOR' }), null);
+  // El catálogo sigue con la suya.
+  assert.equal(ayudaQueToca({ ...base, pathname: '/productos', tab: 'planes' })?.ayuda.clave, 'productos.bonos');
+});
+
 test('no se enseña lo que ya se usa bien', () => {
   assert.equal(ayudaQueToca({ ...base, uso: { clases: true } }), null);
   assert.ok(ayudaQueToca({ ...base, uso: { paquetes: true } }));

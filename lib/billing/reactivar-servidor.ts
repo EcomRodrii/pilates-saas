@@ -1,6 +1,6 @@
 // Reactivar una suscripción CANCELADA desde el panel, por el servidor.
 //
-// Lo que se cobra lo decide la base (`reactivar_suscripcion`, migr 20261220200000) con
+// Lo que se cobra lo decide la base (`reactivar_suscripcion`, migr 20261220203152) con
 // los candados cogidos: periodo pagado y vigente → sin cobro; recibo pendiente del
 // periodo → ese mismo recibo; vencido o sin pagar → ciclo nuevo con su recibo;
 // cortesía → sin cobro y solo con permiso de cortesías; Stripe → no se toca. Aquí se

@@ -3879,7 +3879,7 @@ export async function crearReservaMostrador(params: {
     const plan = planDeClaseSuelta(cartera.planes, cartera.tipoClaseId);
     const importe = importeDeClaseSuelta(ses.precio_puntual as number | null, plan);
     if (!plan || importe == null) {
-      return { ok: false, status: 409, error: 'Esta clase no tiene una tarifa de clase suelta que le valga. Créala, o añádele este tipo de clase, en Paquetes.' };
+      return { ok: false, status: 409, error: 'Esta clase no tiene una tarifa de clase suelta que le valga. Créala, o añádele este tipo de clase, en Membresías.' };
     }
     if (Math.round(importe * 100) !== Math.round(params.claseSuelta.importeEsperado * 100)) {
       return { ok: false, status: 409, error: `El precio de esta clase ha cambiado: ahora son ${importe.toFixed(2).replace('.', ',')} €. Vuelve a abrirla para cobrar el de ahora.` };
