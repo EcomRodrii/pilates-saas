@@ -1,5 +1,7 @@
 # ROOM 58 · Mix 4 · 31,16 € → 2+2 créditos → día 1 a 69 € → sin arrastre (Stripe modo test)
 
+> **Sustituido por `room58-matriz-cierre-operativo.md`** (20-dic-2026): esa es la matriz vigente; este texto queda como detalle.
+
 **Estado: ejecutada el 18-dic-2026** en local, con Stripe en modo test (ver las notas de la ejecución, al final). Para repetirla, usa un entorno aislado como el de #3132 (Cupos).
 Este documento no monta ningún Stripe propio.
 

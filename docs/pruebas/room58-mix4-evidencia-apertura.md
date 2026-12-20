@@ -1,5 +1,7 @@
 # ROOM 58 · Mix 4 · evidencia reutilizable para la apertura (solo pruebas ficticias ya existentes)
 
+> **Sustituido por `room58-matriz-cierre-operativo.md`** (20-dic-2026): esa es la matriz vigente; este texto queda como detalle.
+
 Alcance: mapa de lo que YA prueban los tests del repo (datos ficticios, sin Stripe, sin cobros, sin tarifas publicadas) y
 el caso exacto que falta. No reabre el cupo de #3137 ni cambia código. Nada de esto se ha ejecutado en local: los tests
 corren en la CI de GitHub (job «Tests unitarios» y job «RLS — base de datos real», verdes en `09832a5ec`, #3149).

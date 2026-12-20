@@ -46,7 +46,8 @@ interface Ctx {
   reservar: (sesion: string, socio?: string) => Promise<{ id: string; error: string | null }>;
   si: (t: Tipo, dia: string) => Promise<string>;
   no: (t: Tipo, dia: string) => Promise<void>;
-  cancelar: (reservaId: string) => Promise<void>;
+  /** `horasAntes`: a cuántas horas de la clase se cancela (por defecto 48). */
+  cancelar: (reservaId: string, horasAntes?: number) => Promise<void>;
 }
 
 async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void>) {
@@ -118,12 +119,12 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
         const r = await reservar(await clase(t, dia));
         assert.match(r.error ?? 'entró', /LIMITE_MENSUAL/, `${t} el ${dia} tenía que rechazarse`);
       },
-      cancelar: async reservaId => {
+      cancelar: async (reservaId, horasAntes = 48) => {
         // La ventana máxima del estudio son 720 h: para cancelar «tarde» la clase se acerca un momento y luego vuelve.
         const { data, error: e0 } = await admin.from('reservas').select('sesion_id, sesiones!inner(inicio, fin)').eq('id', reservaId).single();
         assert.ok(!e0, e0?.message);
         const fila = data as unknown as { sesion_id: string; sesiones: { inicio: string; fin: string } };
-        const cerca = new Date(Date.now() + 48 * 3600_000);
+        const cerca = new Date(Date.now() + horasAntes * 3600_000);
         const mover = async (inicio: string, fin: string) => {
           const { error } = await admin.from('sesiones').update({ inicio, fin }).eq('id', fila.sesion_id);
           assert.ok(!error, error?.message);
@@ -237,6 +238,45 @@ test('cancelar tarde sin la regla: la sesión vuelve', async () => {
     await c.cancelar(await c.si('reformer', '2028-01-19'));
     await c.si('reformer', '2028-01-20');
     await c.si('reformer', '2028-01-21');
+  });
+});
+
+test('ventana por tipo de clase (Reformer 8 h, el resto 2 h del estudio): decide qué cancelación devuelve el crédito a su grupo', async () => {
+  await conEstudio(2, async c => {
+    const { error } = await admin.from('tipos_clase').update({ ventana_cancelacion_horas: 8 }).eq('id', c.tipoId('reformer'));
+    assert.ok(!error, error?.message);
+    await c.cuota({ grupos: MIX4, gasta: true });
+    // Reformer: a 5 h es tarde (ventana 8) y gasta el crédito de su grupo; a 9 h es a tiempo y lo devuelve.
+    const r1 = await c.si('reformer', '2028-01-19');
+    const r2 = await c.si('reformer', '2028-01-20');
+    await c.cancelar(r1, 5);
+    await c.no('reformer', '2028-01-21');
+    await c.cancelar(r2, 9);
+    await c.si('reformer', '2028-01-22');
+    await c.no('reformer', '2028-01-23');
+    // Yoga y Fuerza (ventana del estudio, 2 h): a 5 h es a tiempo y devuelve; a 1 h es tarde y gasta.
+    const y = await c.si('yoga', '2028-01-24');
+    const f = await c.si('fuerza', '2028-01-25');
+    await c.cancelar(y, 5);
+    await c.si('yoga', '2028-01-26');
+    await c.cancelar(f, 1);
+    await c.no('yoga', '2028-01-27');
+  });
+});
+
+test('elegibilidad por tarifa: una cuota de solo Reformer no reserva Yoga ni Fuerza; Mix 4 sí reserva Yoga y Fuerza', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 4, tipos: ['reformer'] }] });
+    const r = await c.reservar(await c.clase('yoga', '2028-01-19'));
+    assert.ok(r.error, 'Yoga no está en ningún grupo de la tarifa: no tenía que entrar');
+    const f = await c.reservar(await c.clase('fuerza', '2028-01-20'));
+    assert.ok(f.error, 'Fuerza tampoco');
+    await c.si('reformer', '2028-01-21');
+  });
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('yoga', '2028-01-19');
+    await c.si('fuerza', '2028-01-20');
   });
 });
 
