@@ -49,6 +49,25 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
           : Promise.resolve({ data: [] as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[], error: null }),
       ]);
       if (planes.error || recibos.error) { fallo('contexto del prorrateo', (planes.error ?? recibos.error)!.message); return null; }
+      // Una cuota vendida en la Caja no tiene recibo propio: su pago es la venta (la misma
+      // regla que `periodo_cuota_anterior` en la base, que lo vuelve a comprobar).
+      const listaRecibos = ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[])
+        .map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento }));
+      const sinRecibo = subs.map(x => x.id).filter(id => !listaRecibos.some(r => r.suscripcionId === id));
+      if (sinRecibo.length > 0) {
+        const lineas = await admin.from('ventas_pos_lineas').select('suscripcion_id, venta_id').in('suscripcion_id', sinRecibo);
+        if (lineas.error) { fallo('contexto del prorrateo', lineas.error.message); return null; }
+        const filas = (lineas.data ?? []) as { suscripcion_id: string; venta_id: string }[];
+        if (filas.length > 0) {
+          const ventas = await admin.from('ventas_pos').select('id, estado').eq('studio_id', studioId).in('id', filas.map(f => f.venta_id));
+          if (ventas.error) { fallo('contexto del prorrateo', ventas.error.message); return null; }
+          for (const f of filas) {
+            const v = ((ventas.data ?? []) as { id: string; estado: string }[]).find(x => x.id === f.venta_id);
+            const estado = v?.estado === 'PAGADA' ? 'COBRADO' : v?.estado === 'PENDIENTE_PAGO' ? 'PENDIENTE' : null;
+            if (estado) listaRecibos.push({ suscripcionId: f.suscripcion_id, estado, fechaVencimiento: null });
+          }
+        }
+      }
       const listaPlanes = ((planes.data ?? []) as { id: string; tipo: string; periodicidad_meses: number | null }[])
         .map(p => ({ id: p.id, tipo: p.tipo, periodicidadMeses: p.periodicidad_meses }));
       const tipoDe = (planId: string | null) => listaPlanes.find(p => p.id === planId)?.tipo;
@@ -57,8 +76,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
         periodoAnterior: periodoDeCuotaAnterior({
           socioId,
           suscripciones: subs.map(x => ({ id: x.id, socioId: x.socio_id, planId: x.plan_id, estado: x.estado, fechaFin: x.fecha_fin })),
-          recibos: ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[])
-            .map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento })),
+          recibos: listaRecibos,
           planes: listaPlanes,
           hoyISO: hoy,
           planId,
@@ -103,7 +121,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       // La capacidad del estudio llena es, para quien asigna, lo mismo: no hay plaza.
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_EN_CAJA', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);
@@ -169,7 +187,7 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
       }
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
       const codigos: Exclude<CodigoReactivar, 'ERROR'>[] = ['SUSCRIPCION_NO_ENCONTRADA', 'NO_CANCELADA', 'CUOTA_PAUSADA', 'CUOTA_STRIPE',
-        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO'];
+        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO'];
       for (const codigo of codigos) if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       Sentry.captureMessage('[reactivar] transacción', { level: 'error', extra: { error: error.message } });
       return { ok: false, codigo: 'ERROR', mensaje: error.message };

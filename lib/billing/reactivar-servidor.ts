@@ -36,7 +36,7 @@ export type ResultadoReactivarTx =
 
 export type CodigoReactivar =
   | 'SUSCRIPCION_NO_ENCONTRADA' | 'NO_CANCELADA' | 'CUOTA_PAUSADA' | 'CUOTA_STRIPE' | 'CUOTA_DUPLICADA' | 'PLAN_NO_VALIDO'
-  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'ERROR';
+  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'REVISAR_PAGO' | 'ERROR';
 
 export interface DepsReactivar extends Pick<DepsCortesia, 'ajusteRecepcion' | 'cobroProporcional' | 'leerPlan' | 'ahoraISO' | 'hoy'> {
   /** La suscripción (de este estudio) que se quiere reactivar; `'ERROR'` si no se pudo leer. */
@@ -59,12 +59,13 @@ const MENSAJES: Record<Exclude<CodigoReactivar, 'ERROR'>, [number, string]> = {
   SIN_PERMISO_CORTESIA: [403, 'Es una cortesía: reactivarla necesita el permiso de dar cortesías.'],
   REACTIVACION_CAMBIADA: [409, 'El importe ha cambiado mientras tanto. Revísalo y confirma otra vez.'],
   CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento: no queda plaza para reactivarla.'],
+  REVISAR_PAGO: [409, 'No consta cómo se pagó su periodo actual (no tiene recibo propio ni venta cobrada). Revisa sus recibos antes: no se le cobra otra vez ni se reactiva gratis.'],
 };
 
 export const FRASE_CASO: Record<CasoReactivacion, string> = {
   PERIODO_PAGADO: 'Tiene el periodo pagado y vigente: se reactiva sin cobrar.',
-  RECIBO_PENDIENTE: 'Tiene un recibo pendiente de este periodo: se reactiva con ese recibo, sin crear otro.',
-  NUEVO_CICLO: 'Su periodo ha vencido: empieza un ciclo nuevo hoy y se crea su recibo.',
+  RECIBO_PENDIENTE: 'Tiene un recibo de este periodo sin cobrar: se reactiva con ese recibo (no se crea otro), que sigue pendiente de cobro en Pagos.',
+  NUEVO_CICLO: 'Su periodo ha vencido o no está pagado: empieza un ciclo nuevo hoy.',
   CORTESIA: 'Es una cortesía: se reactiva sin cobrar y queda registrada.',
 };
 
@@ -119,7 +120,8 @@ export async function reactivarSuscripcionServidor(deps: DepsReactivar, sesion: 
   return {
     status: 200,
     body: {
-      ok: true, confirmado: confirmar, caso: r.caso, frase: FRASE_CASO[r.caso], importe: r.importe,
+      ok: true, confirmado: confirmar, caso: r.caso, importe: r.importe,
+      frase: r.caso === 'NUEVO_CICLO' ? `${FRASE_CASO.NUEVO_CICLO} ${r.importe > 0 ? 'Se crea su recibo.' : 'Este primer tramo no se cobra (lo dice el ajuste de cobro proporcional del estudio).'}` : FRASE_CASO[r.caso],
       reciboId: r.reciboId, fechaFin: r.fechaFin, sesionesRestantes: r.sesionesRestantes, cicloNuevo: r.cicloNuevo,
       ...(confirmar && r.caso === 'NUEVO_CICLO' && r.reciboId
         ? { recibo: { id: r.reciboId, suscripcionId, concepto: plan.nombre, importe: r.importe, fechaVencimiento: hoy } }

@@ -12,6 +12,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture } from '../../lib/db/rls-test-helpers.ts';
+import { leerPresupuesto } from '../../lib/pos/total-esperado.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
@@ -141,7 +142,7 @@ test('reactivar: un recibo anulado o devuelto no cubre el periodo → ciclo nuev
   });
 });
 
-test('reactivar: una pausada se reanuda (no se reactiva), Stripe no se toca, y nunca dos cuotas mensuales', async () => {
+test('reactivar: una pausada no se reactiva (se reanuda con «Reanudar»), Stripe no se toca, y nunca dos cuotas mensuales', async () => {
   await conEstudio(async studio => {
     const socio = await crearSocia(admin, studio.studioId);
     const cuota = await nuevoPlan(studio.studioId, 'MENSUAL');
@@ -260,7 +261,93 @@ test('Caja: las mismas reglas de cuota que el panel (ni segunda cuota mensual ni
     // Con otra cuota mensual activa (también de Stripe): no.
     await sus(studio.studioId, socio, otraCuota, { estado: 'ACTIVA', stripe_subscription_id: 'sub_ficticia_caja' });
     assert.match((await vender(cuota)).error?.message ?? '', /CUOTA_YA_ACTIVA/);
-    // Un bono convive con la cuota: el presupuesto sale (sin error de cuota).
-    assert.doesNotMatch((await vender(bono)).error?.message ?? '', /CUOTA_YA_ACTIVA|PERIODO_YA_PAGADO/);
+    // Un bono convive con la cuota: sale el presupuesto (la RPC lo devuelve en su excepción).
+    const pres = await vender(bono);
+    assert.ok(leerPresupuesto(pres.error?.message ?? ''), pres.error?.message);
+  });
+});
+
+test('reactivar lo vendido en la Caja: con la venta cobrada, sin cobrar otra vez; sin recibo ni venta cobrada, se revisa (ni doble cobro ni gratis)', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const bono = await nuevoPlan(studio.studioId, 'BONO', 80);
+    const pres = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: idUnico('vpos'), p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: bono, cantidad: 1 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+      p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
+      p_estado_inicial: 'PAGADA', p_notas: null, p_solo_calcular: true,
+    });
+    const total = leerPresupuesto(pres.error?.message ?? '')?.total;
+    assert.ok(total, pres.error?.message);
+    const venta = idUnico('vpos');
+    const v = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: venta, p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: bono, cantidad: 1 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+      p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
+      p_estado_inicial: 'PENDIENTE_PAGO', p_notas: null, p_total_esperado: total, p_solo_calcular: false,
+    });
+    try {
+      assert.ok(!v.error, v.error?.message);
+      const s = await sus(studio.studioId, socio, bono, { sesiones_restantes: 6, fecha_fin: dia(60) });
+      assert.ok(!(await admin.from('ventas_pos_lineas').update({ suscripcion_id: s }).eq('venta_id', venta)).error);
+      // Venta aún por cobrar y sin recibo propio: que lo revisen.
+      assert.match((await reactivar(studio, s)).error?.message ?? '', /REVISAR_PAGO/);
+      // Cobrada: es su pago; se reactiva sin cobrar y con sus 6 sesiones.
+      assert.ok(!(await admin.from('ventas_pos').update({ estado: 'PAGADA' }).eq('id', venta)).error);
+      const c = await reactivar(studio, s);
+      assert.deepEqual([c.data?.caso, Number(c.data?.importe)], ['PERIODO_PAGADO', 0], c.error?.message);
+      assert.ok(!(await reactivar(studio, s, { confirmar: true, importe: 0 })).error);
+      const tras = await leer(s);
+      assert.deepEqual([tras?.estado, tras?.sesiones_restantes], ['ACTIVA', 6]);
+      assert.equal((await recibosDe(s)).length, 0);
+    } finally {
+      await admin.from('ventas_pos_lineas').delete().eq('venta_id', venta);
+      await admin.from('ventas_pos').delete().eq('id', venta);
+    }
+  });
+});
+
+test('reactivar: vigente sin recibo propio ni venta (periodo heredado o importado) → se revisa, no se cobra a ciegas', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const s = await sus(studio.studioId, socio, await nuevoPlan(studio.studioId, 'MENSUAL'));
+    assert.match((await reactivar(studio, s)).error?.message ?? '', /REVISAR_PAGO/);
+    assert.equal((await recibosDe(s)).length, 0);
+  });
+});
+
+test('alta: una cuota vendida en la Caja y aún sin entregar cuenta como cuota (no se asigna otra)', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const cuota = await nuevoPlan(studio.studioId, 'MENSUAL');
+    const venta = idUnico('vpos');
+    const pres = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: idUnico('vpos'), p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: cuota, cantidad: 1 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+      p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
+      p_estado_inicial: 'PAGADA', p_notas: null, p_solo_calcular: true,
+    });
+    const total = leerPresupuesto(pres.error?.message ?? '')?.total;
+    assert.ok(total, pres.error?.message);
+    const v = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: venta, p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: cuota, cantidad: 1 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+      p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
+      p_estado_inicial: 'PENDIENTE_PAGO', p_notas: null, p_total_esperado: total, p_solo_calcular: false,
+    });
+    try {
+      assert.ok(!v.error, v.error?.message);
+      const susId = idUnico('sus');
+      const r = await admin.rpc('asignar_plan_completo', {
+        p_studio_id: studio.studioId, p_socio_id: socio,
+        p_suscripcion: { id: susId, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: HOY, es_cortesia: false, baja_al_vencer: false },
+        p_recibo_cuota: null, p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${susId}`, p_cancelar: [],
+        p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: susId, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+      });
+      assert.match(r.error?.message ?? '', /CUOTA_EN_CAJA/);
+    } finally {
+      await admin.from('ventas_pos_lineas').delete().eq('venta_id', venta);
+      await admin.from('ventas_pos').delete().eq('id', venta);
+    }
   });
 });

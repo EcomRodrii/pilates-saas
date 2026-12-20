@@ -71,6 +71,15 @@ begin
      order by rc.fecha_vencimiento desc nulls last, (rc.estado = 'COBRADO') desc, rc.id
      limit 1
      for share;
+    if not found then
+      -- Vendida en la Caja: su pago es la venta (sin recibo propio).
+      select case v.estado when 'PAGADA' then 'COBRADO' when 'PENDIENTE_PAGO' then 'PENDIENTE' end into v_estado
+        from public.ventas_pos_lineas l join public.ventas_pos v on v.id = l.venta_id
+       where v.studio_id = p_studio_id and l.suscripcion_id = r.id
+       order by v.id desc
+       limit 1
+       for share of v;
+    end if;
     v_estado := case when v_estado = 'COBRADO' then 'pagado'
                      when v_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then 'pendiente' end;
     if v_estado is not null and (v_mejor is null or r.fecha_fin > (v_mejor ->> 'fecha_fin')::date) then
@@ -195,6 +204,16 @@ begin
        select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
         where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'PAUSADA' and pt.tipo = 'MENSUAL') then
     raise exception 'CUOTA_PAUSADA' using errcode = 'P0001';
+  end if;
+  -- Una cuota vendida en la Caja y aún sin entregar es una cuota: al entregarse quedarían dos.
+  if v_plan.tipo = 'MENSUAL' and exists (
+       select 1 from public.ventas_pos v
+         join public.ventas_pos_lineas l on l.venta_id = v.id
+         join public.planes_tarifa pt on pt.id = l.referencia_id
+        where v.studio_id = p_studio_id and v.socio_id = p_socio_id
+          and v.estado in ('PAGADA', 'PENDIENTE_PAGO') and l.tipo = 'PLAN'
+          and l.suscripcion_id is null and pt.tipo = 'MENSUAL') then
+    raise exception 'CUOTA_EN_CAJA' using errcode = 'P0001';
   end if;
   if p_matricula = 'EXIMIR' and not (v_primera and coalesce(v_plan.matricula, 0) > 0) then
     raise exception 'NADA_QUE_EXIMIR' using errcode = 'P0001';
@@ -621,6 +640,7 @@ declare
   v_vigente boolean;
   v_caso text;
   v_ciclo_nuevo boolean := false;
+  v_venta text;
   v_importe numeric := 0;
   v_recibo_id text;
   v_fecha_fin date;
@@ -668,6 +688,15 @@ begin
    order by r.fecha_vencimiento desc nulls last, (r.estado = 'COBRADO') desc, r.id
    limit 1
    for update;
+  if v_ultimo.id is null then
+    -- Sin recibo propio: si se vendió en la Caja, su pago es la venta.
+    select v.estado into v_venta
+      from public.ventas_pos_lineas l join public.ventas_pos v on v.id = l.venta_id
+     where v.studio_id = p_studio_id and l.suscripcion_id = v_sus.id
+     order by v.id desc
+     limit 1
+     for share of v;
+  end if;
 
   if coalesce(v_sus.es_cortesia, false) then
     if not coalesce(p_cortesia_autorizada, false) then
@@ -683,6 +712,12 @@ begin
     v_recibo_id := v_ultimo.id;
   elsif v_vigente and coalesce(v_plan.precio, 0) = 0 then
     v_caso := 'PERIODO_PAGADO';
+  elsif v_vigente and v_ultimo.id is null and v_venta = 'PAGADA' then
+    v_caso := 'PERIODO_PAGADO';
+  elsif v_vigente and v_ultimo.id is null then
+    -- Vigente y sin recibo ni venta cobrada (periodo heredado de otra cuota, importada o
+    -- venta aún por cobrar): no se cobra otra vez a ciegas ni se regala; que lo revisen.
+    raise exception 'REVISAR_PAGO' using errcode = 'P0001';
   else
     v_caso := 'NUEVO_CICLO';
     v_ciclo_nuevo := true;
@@ -825,7 +860,7 @@ begin
   if position('CUOTA_YA_ACTIVA' in pg_get_functiondef(r)) = 0 or position('PERIODO_YA_PAGADO' in pg_get_functiondef(r)) = 0 then
     raise exception 'registrar_venta_pos sin las reglas de cuota del panel';
   end if;
-  if position('FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE' in pg_get_functiondef(r)) = 0 then
+  if position('una venta en la' in pg_get_functiondef(r)) = 0 then
     raise exception 'registrar_venta_pos sin candado sobre la clienta';
   end if;
   if has_function_privilege('anon', r, 'EXECUTE') or has_function_privilege('authenticated', r, 'EXECUTE')

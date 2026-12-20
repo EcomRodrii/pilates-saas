@@ -103,7 +103,7 @@ export function promocionMatriculaVigente(
  * regla que `asignar_plan_completo` y `registrar_venta_pos` (migr 20261220190000).
  * `null` si alguna lectura falla.
  */
-export async function ventaCajaConPlanSinEntregar(db: SupabaseClient, studioId: string, socioId: string): Promise<boolean | null> {
+export async function ventaCajaConPlanSinEntregar(db: SupabaseClient, studioId: string, socioId: string, o: { soloMensual?: boolean } = {}): Promise<boolean | null> {
   const ventas = await db.from('ventas_pos').select('id')
     .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['PAGADA', 'PENDIENTE_PAGO']);
   if (ventas.error) return null;
@@ -116,5 +116,5 @@ export async function ventaCajaConPlanSinEntregar(db: SupabaseClient, studioId: 
   if (planes.length === 0) return false;
   const tipos = await db.from('planes_tarifa').select('id, tipo, es_prueba').eq('studio_id', studioId).in('id', planes);
   if (tipos.error) return null;
-  return (tipos.data ?? []).some(p => p.es_prueba !== true && p.tipo !== 'PUNTUAL');
+  return (tipos.data ?? []).some(p => (o.soloMensual ? p.tipo === 'MENSUAL' : p.es_prueba !== true && p.tipo !== 'PUNTUAL'));
 }

@@ -19,6 +19,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { hoyEnEstudio } from '../utils.ts';
 import { normalizarDiasMinimos, periodoDeCuotaAnterior, prorrateoDeAlta, type ProrrateoAlta } from './prorrateo.ts';
+import { ventaCajaConPlanSinEntregar } from './primer-plan.ts';
 
 export type CobroCuotaOnline =
   | { tipo: 'normal' }
@@ -55,7 +56,8 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
     if (vigentes.some(s => s.plan_id === e.planId)) {
       return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
     }
-    const otros = [...new Set(vigentes.map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
+    // De OTRO plan cuenta cualquier activa o pausada (también una en renovación), como el panel y la Caja.
+    const otros = [...new Set((vivas ?? []).filter(s => s.plan_id !== e.planId).map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
     if (otros.length > 0) {
       const { data: tipos, error: errTipos } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', e.studioId).in('id', otros);
       if (errTipos) {
@@ -64,6 +66,14 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
       if ((tipos ?? []).some(t => otros.includes(t.id as string) && t.tipo === 'MENSUAL')) {
         return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes otra cuota mensual activa. Para cambiarla, habla con el estudio: no te hemos cobrado nada.' };
       }
+    }
+    // Una cuota comprada en el estudio (Caja) y aún sin entregar también cuenta.
+    const enCaja = await ventaCajaConPlanSinEntregar(admin, e.studioId, e.socioId, { soloMensual: true });
+    if (enCaja === null) {
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+    }
+    if (enCaja) {
+      return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes una cuota comprada en el estudio pendiente de activar. Habla con el estudio: no te hemos cobrado nada.' };
     }
   }
   if (e.conSesion) return { tipo: 'normal' };
