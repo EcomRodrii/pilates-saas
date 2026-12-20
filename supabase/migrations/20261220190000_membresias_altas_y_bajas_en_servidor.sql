@@ -5,6 +5,8 @@
 --
 -- 1) `asignar_plan_completo`:
 --    · con una cuota mensual PAUSADA no se asigna otra mensual → CUOTA_PAUSADA;
+--    · un bono o una clase suelta CONVIVEN con la cuota mensual (manual o de Stripe): no
+--      la dan de baja ni tocan su renovación; solo otra cuota mensual la sustituye;
 --    · lo que se da de baja tiene que ser EXACTAMENTE las suscripciones activas de
 --      la clienta que no conservan saldo (nunca dos cuotas activas por una ficha
 --      desfasada) → PLAN_ANTERIOR_CAMBIADO. Una cuota cobrada por Stripe no se
@@ -68,7 +70,8 @@ begin
     v_estado := null;
     select rc.estado into v_estado from public.recibos rc
      where rc.studio_id = p_studio_id and rc.suscripcion_id = r.id
-     order by rc.fecha_vencimiento desc nulls last, (rc.estado = 'COBRADO') desc, rc.id
+     order by rc.fecha_vencimiento desc nulls last,
+              case when rc.estado = 'COBRADO' then 0 when rc.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then 1 else 2 end, rc.id
      limit 1
      for share;
     if not found then
@@ -231,9 +234,11 @@ begin
     from public.suscripciones s left join public.planes_tarifa pt on pt.id = s.plan_id
    where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
      and not coalesce(pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0), false)
-     -- Una cuota que cobra Stripe convive con un bono o una clase suelta (no la
-     -- duplican): solo otra cuota mensual la sustituye, y eso exige antes cancelarla en Stripe.
-     and not (s.stripe_subscription_id is not null and v_plan.tipo <> 'MENSUAL');
+     -- Un bono o una clase suelta CONVIVEN con la cuota mensual, manual o de Stripe (decisión
+     -- de producto, 20-dic): no la cancelan ni tocan su renovación ni su próximo cobro. Solo
+     -- otra cuota mensual la sustituye (acción explícita; si es de Stripe, antes en Stripe).
+     -- La misma regla que `suscripcionesQueDaDeBajaElAlta` (lib/billing/alta-bajas.ts).
+     and not (v_plan.tipo <> 'MENSUAL' and (coalesce(pt.tipo = 'MENSUAL', false) or s.stripe_subscription_id is not null));
   if v_esperadas is distinct from (select coalesce(array_agg(x order by x), '{}') from unnest(v_cancelar) as x) then
     raise exception 'PLAN_ANTERIOR_CAMBIADO' using errcode = 'P0001';
   end if;
@@ -677,15 +682,24 @@ begin
   if v_plan.tipo = 'MENSUAL' and exists (
        select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
         where s.studio_id = p_studio_id and s.socio_id = v_socio and s.id <> v_sus.id
-          and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL') then
+          and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL')
+     or exists (
+       select 1 from public.ventas_pos v
+         join public.ventas_pos_lineas l on l.venta_id = v.id
+         join public.planes_tarifa pt on pt.id = l.referencia_id
+        where v.studio_id = p_studio_id and v.socio_id = v_socio
+          and v.estado in ('PAGADA', 'PENDIENTE_PAGO') and l.tipo = 'PLAN'
+          and l.suscripcion_id is null and pt.tipo = 'MENSUAL') then
     raise exception 'CUOTA_DUPLICADA' using errcode = 'P0001';
   end if;
 
   v_vigente := case when v_plan.tipo = 'MENSUAL' then coalesce(v_sus.fecha_fin >= p_hoy, false)
                     else (v_sus.fecha_fin is null or v_sus.fecha_fin >= p_hoy) and coalesce(v_sus.sesiones_restantes, 0) > 0 end;
-  select r.id, r.estado, r.importe into v_ultimo from public.recibos r
+  -- El «último recibo», con el mismo desempate que `periodo_cuota_anterior` y el servidor.
+  select r.id, r.estado, r.importe, r.fecha_vencimiento into v_ultimo from public.recibos r
    where r.studio_id = p_studio_id and r.suscripcion_id = v_sus.id
-   order by r.fecha_vencimiento desc nulls last, (r.estado = 'COBRADO') desc, r.id
+   order by r.fecha_vencimiento desc nulls last,
+            case when r.estado = 'COBRADO' then 0 when r.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then 1 else 2 end, r.id
    limit 1
    for update;
   if v_ultimo.id is null then
@@ -704,9 +718,24 @@ begin
     end if;
     v_caso := 'CORTESIA';
     v_ciclo_nuevo := not v_vigente;
+  elsif v_ultimo.estado = 'FALLIDO' and (v_vigente or v_ultimo.fecha_vencimiento >= v_sus.fecha_fin) then
+    -- Impagado tras los reintentos: ningún proceso lo vuelve a cobrar solo. Se cobra (o
+    -- se anula) en Pagos antes de reactivar: ni acceso con la deuda olvidada ni otro recibo.
+    raise exception 'RECIBO_IMPAGADO' using errcode = 'P0001';
   elsif v_vigente and v_ultimo.estado = 'COBRADO' then
     v_caso := 'PERIODO_PAGADO';
-  elsif v_vigente and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then
+  elsif v_vigente and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO') then
+    v_caso := 'RECIBO_PENDIENTE';
+    v_importe := round(v_ultimo.importe, 2);
+    v_recibo_id := v_ultimo.id;
+  elsif v_plan.tipo = 'MENSUAL' and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO')
+        and v_ultimo.fecha_vencimiento >= v_sus.fecha_fin then
+    -- Vencida con su recibo de RENOVACIÓN aún por cobrar (la renovación alarga la cuota al
+    -- cobrarlo): es el recibo de este periodo; se reutiliza, no se crea otro. Si ese periodo
+    -- también pasó, es una deuda antigua: que la revisen.
+    if p_hoy >= (v_sus.fecha_fin + make_interval(months => greatest(coalesce(v_plan.periodicidad_meses, 1), 1)))::date then
+      raise exception 'REVISAR_PAGO' using errcode = 'P0001';
+    end if;
     v_caso := 'RECIBO_PENDIENTE';
     v_importe := round(v_ultimo.importe, 2);
     v_recibo_id := v_ultimo.id;
@@ -745,7 +774,8 @@ begin
     return jsonb_build_object('caso', v_caso, 'importe', v_importe, 'recibo_id', v_recibo_id,
       'fecha_fin', v_fecha_fin, 'sesiones_restantes', v_sesiones, 'ciclo_nuevo', v_ciclo_nuevo);
   end if;
-  if p_importe_esperado is null or round(p_importe_esperado, 2) <> v_importe then
+  if p_importe_esperado is null or round(p_importe_esperado, 2) <> v_importe
+     or (p_ciclo ->> 'caso_esperado') is distinct from v_caso then
     raise exception 'REACTIVACION_CAMBIADA' using errcode = 'P0001';
   end if;
 
@@ -838,7 +868,7 @@ declare
   f constant regprocedure := 'public.registrar_venta_pos(text,text,text,jsonb,text,numeric,text,text,text,uuid,text,numeric,text,text,text,numeric,boolean)'::regprocedure;
   v_def text;
   c_cuota constant text := E'      IF p_socio_id IS NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        RAISE EXCEPTION \'CUOTA_SIN_CLIENTA:%\', v_nombre;\n      END IF;\n';
-  c_cuota_nuevo constant text := c_cuota || E'      IF p_socio_id IS NOT NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;\n        IF EXISTS (SELECT 1 FROM public.suscripciones s JOIN public.planes_tarifa pt ON pt.id = s.plan_id\n                    WHERE s.studio_id = p_studio_id AND s.socio_id = p_socio_id\n                      AND s.estado IN (\'ACTIVA\', \'PAUSADA\') AND pt.tipo = \'MENSUAL\')\n           OR EXISTS (SELECT 1 FROM public.ventas_pos v\n                        JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n                        JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n                       WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n                         AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\'\n                         AND l.suscripcion_id IS NULL AND pt.tipo = \'MENSUAL\') THEN\n          RAISE EXCEPTION \'CUOTA_YA_ACTIVA:%\', v_nombre;\n        END IF;\n        IF public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_ref, public.hoy_estudio()) IS NOT NULL THEN\n          RAISE EXCEPTION \'PERIODO_YA_PAGADO:%\', v_nombre;\n        END IF;\n      END IF;\n';
+  c_cuota_nuevo constant text := c_cuota || E'      IF p_socio_id IS NOT NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;\n        IF EXISTS (SELECT 1 FROM public.suscripciones s JOIN public.planes_tarifa pt ON pt.id = s.plan_id\n                    WHERE s.studio_id = p_studio_id AND s.socio_id = p_socio_id\n                      AND s.estado IN (\'ACTIVA\', \'PAUSADA\') AND pt.tipo = \'MENSUAL\')\n           OR EXISTS (SELECT 1 FROM public.ventas_pos v\n                        JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n                        JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n                       WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n                         AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\'\n                         AND l.suscripcion_id IS NULL AND pt.tipo = \'MENSUAL\')\n           OR (SELECT coalesce(sum(greatest(coalesce((e->>\'cantidad\')::int, 1), 1)), 0) FROM jsonb_array_elements(p_lineas) e\n                 JOIN public.planes_tarifa pt ON pt.id = e->>\'referenciaId\' AND pt.studio_id = p_studio_id\n                WHERE e->>\'tipo\' = \'PLAN\' AND pt.tipo = \'MENSUAL\') > 1 THEN\n          RAISE EXCEPTION \'CUOTA_YA_ACTIVA:%\', v_nombre;\n        END IF;\n        IF public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_ref, public.hoy_estudio()) IS NOT NULL THEN\n          RAISE EXCEPTION \'PERIODO_YA_PAGADO:%\', v_nombre;\n        END IF;\n      END IF;\n';
   c_mat constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) THEN\n';
   c_mat_nuevo constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) AND NOT EXISTS (\n          -- Otra venta con un plan de pago aún sin entregar ya decidió la matrícula.\n          SELECT 1 FROM public.ventas_pos v\n            JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n            JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n           WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n             AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\' AND l.suscripcion_id IS NULL\n             AND NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\'\n        ) THEN\n';
   v_veces int;

@@ -10,6 +10,7 @@ import { Toast, useToast } from '@/components/ui/toast';
 import { supabase } from '@/lib/db/supabase';
 import { debeReleerAlVolver } from '@/lib/panel-refresco';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
+import { suscripcionesQueDaDeBajaElAlta } from '@/lib/billing/alta-bajas';
 import type { RespuestaBaja, MotivoBaja } from '@/lib/socios/baja';
 import type { RowInstructores } from '@/lib/db-types';
 import type { ColorEtiqueta, Etiqueta } from '@/lib/etiquetas/etiquetas';
@@ -512,7 +513,7 @@ interface StudioContextValue {
   /** Lo que costaría reactivarla (lo decide la base): se enseña antes de confirmar. No escribe nada. */
   consultarReactivacion: (susId: string) => Promise<ResultadoReactivacion>;
   /** Reactivarla por el servidor con el importe que se enseñó (si cambió, no hace nada). */
-  reactivarSuscripcion: (susId: string, importeEsperado: number) => Promise<ResultadoEscritura>;
+  reactivarSuscripcion: (susId: string, confirmacion: { importe: number; caso: string }) => Promise<ResultadoEscritura>;
   cancelarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
   /** Baja a fin de periodo (true) o quitarla (false). Ver migr 20260913215533. */
   programarBajaSuscripcion: (susId: string, programar: boolean) => Promise<ResultadoEscritura>;
@@ -3170,17 +3171,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // cancelar a tiempo; gastada, puede ser la de una clase que aún no ha
     // llegado, y si la cancela a tiempo la sesión vuelve a ella — a una
     // cancelada no le serviría de nada. Una gastada no da derecho a reservar.
-    const conservaSaldo = (s: Suscripcion) => {
-      const tipo = planesTarifa.find(p => p.id === s.planId)?.tipo;
-      return tipo === 'PUNTUAL' || (tipo === 'BONO' && (s.sesionesRestantes ?? 0) > 0);
-    };
     const plan = planId ? planesTarifa.find(p => p.id === planId) : null;
-    // Una cuota que cobra Stripe convive con un bono o una clase suelta: solo otra cuota
-    // mensual la sustituye, y eso exige cancelarla antes en Stripe (lo explica el servidor).
-    const aDesactivar = suscripciones.filter(
-      s => s.socioId === socioId && s.estado === 'ACTIVA' && !conservaSaldo(s)
-        && !(s.stripeSubscriptionId && plan?.tipo !== 'MENSUAL'),
-    );
+    // Un bono o una clase suelta conviven con la cuota mensual (manual o de Stripe): solo
+    // otra cuota mensual la sustituye. La misma regla que exige la base.
+    const aDesactivar = suscripcionesQueDaDeBajaElAlta({ socioId, tipoPlanNuevo: plan?.tipo, suscripciones, planes: planesTarifa });
     const ahoraAlta = new Date().toISOString();
     // La parte proporcional es de un ALTA de cuota. Si esta clienta tiene una cuota
     // activa que se sustituye, esto es un CAMBIO (ya pagó su mes con la antigua):
@@ -3418,8 +3412,8 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return reactivarSuscripcionServidor(susId);
   }
 
-  async function reactivarSuscripcion(susId: string, importeEsperado: number): Promise<ResultadoEscritura> {
-    const r = await reactivarSuscripcionServidor(susId, importeEsperado);
+  async function reactivarSuscripcion(susId: string, confirmacion: { importe: number; caso: string }): Promise<ResultadoEscritura> {
+    const r = await reactivarSuscripcionServidor(susId, confirmacion);
     if (!r.ok) {
       // Si la respuesta se perdió, se relee: lo que se pinta es lo guardado.
       const releida = (await dbReleerSuscripciones([susId]))?.find(x => x.id === susId);

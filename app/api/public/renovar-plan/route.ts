@@ -8,6 +8,7 @@ import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
+import { ventaCajaConPlanSinEntregar } from '@/lib/billing/primer-plan';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import {
   bloqueoRenovacionCuota, CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
@@ -129,6 +130,12 @@ export async function POST(req: NextRequest) {
       filas.map(f => ({ id: f.id, estado: f.estado, tipo: tipos.find(x => x.id === f.plan_id)?.tipo })),
     );
     if (!bloqueo.ok) return NextResponse.json({ error: bloqueo.error, codigo: bloqueo.codigo }, { status: 409 });
+    // Una cuota comprada en el estudio (Caja) y aún sin entregar también cuenta como cuota.
+    if (plan.tipo === 'MENSUAL' && sus.estado === 'CANCELADA') {
+      const enCaja = await ventaCajaConPlanSinEntregar(admin, body.studioId, socioId, { soloMensual: true });
+      if (enCaja === null) throw new Error('No se pudo comprobar la Caja');
+      if (enCaja) return NextResponse.json({ error: 'Ya tienes una cuota comprada en el estudio pendiente de activar. Habla con el estudio: no te hemos cobrado nada.', codigo: 'cuota-ya-activa' }, { status: 409 });
+    }
 
     // Si ya hay un recibo DE RENOVACIÓN en juego, se reutiliza (el portal lo
     // paga): puede venir del cron, del panel o de un toque anterior. Solo uno de

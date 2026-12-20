@@ -462,7 +462,7 @@ test('alta con prorrateo: el periodo heredado que usó el servidor viaja a la ba
   assert.match(sql, /for share;/);
   assert.match(sql, /raise exception 'PERIODO_CAMBIADO'/);
   // Stripe: solo otra cuota mensual la sustituye.
-  assert.match(sql, /and not \(s\.stripe_subscription_id is not null and v_plan\.tipo <> 'MENSUAL'\)/);
+  assert.match(sql, /and not \(v_plan\.tipo <> 'MENSUAL' and \(coalesce\(pt\.tipo = 'MENSUAL', false\) or s\.stripe_subscription_id is not null\)\)/);
   // La diferencia respeta el cupo y la capacidad.
   assert.match(sql, /Cupo y capacidad como el alta/);
 });

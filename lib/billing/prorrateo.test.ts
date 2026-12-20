@@ -369,3 +369,14 @@ test('solo hereda el periodo el MISMO plan: cambiar a uno más caro no sale grat
   assert.equal(periodoDeCuotaAnterior({ ...base, planId: 'p-caro' }), null);
   assert.equal(periodoDeCuotaAnterior({ ...base, planId: 'p-mensual' })?.estado, 'pagado');
 });
+
+test('periodoDeCuotaAnterior: a igual vencimiento desempata como la base (cobrado > por cobrar > resto, y después el id)', () => {
+  const base = { socioId: 's', planes: [{ id: 'p', tipo: 'MENSUAL', periodicidadMeses: 1 }], hoyISO: '2026-12-20', planId: 'p',
+    suscripciones: [{ id: 'x', socioId: 's', planId: 'p', estado: 'CANCELADA', fechaFin: '2026-12-31' }] };
+  const r = (recibos: { id: string; estado: string }[]) =>
+    periodoDeCuotaAnterior({ ...base, recibos: recibos.map(x => ({ ...x, suscripcionId: 'x', fechaVencimiento: '2026-12-01' })) });
+  // El orden en que lleguen no importa: un anulado no tapa al pendiente.
+  assert.equal(r([{ id: 'a', estado: 'ANULADO' }, { id: 'b', estado: 'PENDIENTE' }])?.estado, 'pendiente');
+  assert.equal(r([{ id: 'b', estado: 'PENDIENTE' }, { id: 'a', estado: 'ANULADO' }])?.estado, 'pendiente');
+  assert.equal(r([{ id: 'z', estado: 'PENDIENTE' }, { id: 'y', estado: 'COBRADO' }])?.estado, 'pagado');
+});

@@ -293,7 +293,7 @@ export interface CicloYCobroDeAlta {
 export function periodoDeCuotaAnterior(e: {
   socioId: string;
   suscripciones: ReadonlyArray<{ id: string; socioId: string | null; planId: string | null; estado: string; fechaFin?: string | null }>;
-  recibos: ReadonlyArray<{ suscripcionId?: string | null; estado: string; fechaVencimiento?: string | null }>;
+  recibos: ReadonlyArray<{ id?: string; suscripcionId?: string | null; estado: string; fechaVencimiento?: string | null }>;
   planes: ReadonlyArray<{ id: string; tipo: string; periodicidadMeses?: number | null }>;
   hoyISO: string;
   /** Solo hereda el periodo una cuota de ESTE plan (la misma regla que la compra online). */
@@ -310,11 +310,19 @@ export function periodoDeCuotaAnterior(e: {
     // Lo que cubre ESTE periodo es su ÚLTIMO recibo (la renovación alarga la misma
     // suscripción: un mes anterior cobrado no paga el actual). Si ese recibo se anuló o
     // se devolvió, el periodo no está cubierto.
-    let ultimo: { estado: string; fechaVencimiento?: string | null } | null = null;
+    // Mismo orden que la base (`periodo_cuota_anterior`): vencimiento más reciente (sin
+    // fecha, al final); a igualdad, cobrado > por cobrar > resto; después, el id menor.
+    const rango = (estado: string) => estado === 'COBRADO' ? 0 : (estado === 'PENDIENTE' || estado === 'EN_CURSO' || estado === 'FALLIDO') ? 1 : 2;
+    const antes = (a: { id?: string; estado: string; fechaVencimiento?: string | null }, b: typeof a) => {
+      const fa = a.fechaVencimiento ?? null, fb = b.fechaVencimiento ?? null;
+      if (fa !== fb) return fb === null ? true : fa === null ? false : fa > fb;
+      if (rango(a.estado) !== rango(b.estado)) return rango(a.estado) < rango(b.estado);
+      return (a.id ?? '') < (b.id ?? '');
+    };
+    let ultimo: { id?: string; estado: string; fechaVencimiento?: string | null } | null = null;
     for (const r of e.recibos) {
       if (r.suscripcionId !== s.id) continue;
-      if (!ultimo || (r.fechaVencimiento ?? '') > (ultimo.fechaVencimiento ?? '')
-          || ((r.fechaVencimiento ?? '') === (ultimo.fechaVencimiento ?? '') && r.estado === 'COBRADO')) ultimo = r;
+      if (!ultimo || antes(r, ultimo)) ultimo = r;
     }
     const estado = ultimo?.estado === 'COBRADO' ? 'pagado'
       : ultimo && (ultimo.estado === 'PENDIENTE' || ultimo.estado === 'EN_CURSO' || ultimo.estado === 'FALLIDO') ? 'pendiente' : null;

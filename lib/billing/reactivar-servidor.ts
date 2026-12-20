@@ -22,7 +22,7 @@ export interface PeticionReactivarTx {
   studioId: string;
   suscripcionId: string;
   hoy: string;
-  ciclo: { fecha_fin: string | null; sesiones_restantes: number | null; importe: number; concepto: string };
+  ciclo: { fecha_fin: string | null; sesiones_restantes: number | null; importe: number; concepto: string; caso_esperado?: CasoReactivacion };
   reciboId: string;
   cortesiaAutorizada: boolean;
   confirmar: boolean;
@@ -36,7 +36,7 @@ export type ResultadoReactivarTx =
 
 export type CodigoReactivar =
   | 'SUSCRIPCION_NO_ENCONTRADA' | 'NO_CANCELADA' | 'CUOTA_PAUSADA' | 'CUOTA_STRIPE' | 'CUOTA_DUPLICADA' | 'PLAN_NO_VALIDO'
-  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'REVISAR_PAGO' | 'ERROR';
+  | 'SIN_PERMISO_CORTESIA' | 'REACTIVACION_CAMBIADA' | 'CUPO_ALTAS_LLENO' | 'REVISAR_PAGO' | 'RECIBO_IMPAGADO' | 'ERROR';
 
 export interface DepsReactivar extends Pick<DepsCortesia, 'ajusteRecepcion' | 'cobroProporcional' | 'leerPlan' | 'ahoraISO' | 'hoy'> {
   /** La suscripción (de este estudio) que se quiere reactivar; `'ERROR'` si no se pudo leer. */
@@ -59,6 +59,7 @@ const MENSAJES: Record<Exclude<CodigoReactivar, 'ERROR'>, [number, string]> = {
   SIN_PERMISO_CORTESIA: [403, 'Es una cortesía: reactivarla necesita el permiso de dar cortesías.'],
   REACTIVACION_CAMBIADA: [409, 'El importe ha cambiado mientras tanto. Revísalo y confirma otra vez.'],
   CUPO_ALTAS_LLENO: [409, 'Ese plan está completo de momento: no queda plaza para reactivarla.'],
+  RECIBO_IMPAGADO: [409, 'Tiene un recibo impagado de esta suscripción (fallaron los reintentos de cobro). Cóbralo o anúlalo en Pagos antes de reactivarla.'],
   REVISAR_PAGO: [409, 'No consta cómo se pagó su periodo actual (no tiene recibo propio ni venta cobrada). Revisa sus recibos antes: no se le cobra otra vez ni se reactiva gratis.'],
 };
 
@@ -77,8 +78,11 @@ export async function reactivarSuscripcionServidor(deps: DepsReactivar, sesion: 
   const suscripcionId = texto(c.suscripcionId);
   const confirmar = c.confirmar === true;
   const importeEsperado = c.importeEsperado;
+  const casoEsperado = c.casoEsperado;
+  // Al confirmar se exige lo que recepción vio: el importe y el caso.
   if (!ID_EXISTENTE.test(suscripcionId) || (c.confirmar !== undefined && typeof c.confirmar !== 'boolean')
-      || (confirmar && (typeof importeEsperado !== 'number' || !Number.isFinite(importeEsperado) || importeEsperado < 0))) {
+      || (confirmar && (typeof importeEsperado !== 'number' || !Number.isFinite(importeEsperado) || importeEsperado < 0))
+      || (confirmar && (typeof casoEsperado !== 'string' || !(casoEsperado in FRASE_CASO)))) {
     return { status: 400, body: { error: 'Petición no válida' } };
   }
   const studioId = sesion.studioId;
@@ -108,7 +112,8 @@ export async function reactivarSuscripcionServidor(deps: DepsReactivar, sesion: 
   };
   const r = await deps.reactivarTx({
     studioId, suscripcionId, hoy,
-    ciclo: { fecha_fin: ciclo.fechaFin, sesiones_restantes: ciclo.sesionesRestantes, importe: Math.round(ciclo.importe * 100) / 100, concepto: plan.nombre },
+    ciclo: { fecha_fin: ciclo.fechaFin, sesiones_restantes: ciclo.sesionesRestantes, importe: Math.round(ciclo.importe * 100) / 100, concepto: plan.nombre,
+      ...(confirmar ? { caso_esperado: casoEsperado as CasoReactivacion } : {}) },
     reciboId: `${ciclo.prefijoRecibo}react-${deps.nuevoId()}`,
     cortesiaAutorizada, confirmar, importeEsperado: confirmar ? (importeEsperado as number) : null, auditoria,
   });

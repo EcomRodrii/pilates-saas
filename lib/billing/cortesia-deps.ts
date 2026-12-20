@@ -45,14 +45,14 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
           ? admin.from('planes_tarifa').select('id, tipo, periodicidad_meses').eq('studio_id', studioId).in('id', planIds)
           : Promise.resolve({ data: [] as { id: string; tipo: string; periodicidad_meses: number | null }[], error: null }),
         subs.length > 0
-          ? admin.from('recibos').select('suscripcion_id, estado, fecha_vencimiento').eq('studio_id', studioId).in('suscripcion_id', subs.map(x => x.id))
+          ? admin.from('recibos').select('id, suscripcion_id, estado, fecha_vencimiento').eq('studio_id', studioId).in('suscripcion_id', subs.map(x => x.id))
           : Promise.resolve({ data: [] as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[], error: null }),
       ]);
       if (planes.error || recibos.error) { fallo('contexto del prorrateo', (planes.error ?? recibos.error)!.message); return null; }
       // Una cuota vendida en la Caja no tiene recibo propio: su pago es la venta (la misma
       // regla que `periodo_cuota_anterior` en la base, que lo vuelve a comprobar).
-      const listaRecibos = ((recibos.data ?? []) as { suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[])
-        .map(r => ({ suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento }));
+      const listaRecibos: { id?: string; suscripcionId: string | null; estado: string; fechaVencimiento: string | null }[] = ((recibos.data ?? []) as { id: string; suscripcion_id: string | null; estado: string; fecha_vencimiento: string | null }[])
+        .map(r => ({ id: r.id, suscripcionId: r.suscripcion_id, estado: r.estado, fechaVencimiento: r.fecha_vencimiento }));
       const sinRecibo = subs.map(x => x.id).filter(id => !listaRecibos.some(r => r.suscripcionId === id));
       if (sinRecibo.length > 0) {
         const lineas = await admin.from('ventas_pos_lineas').select('suscripcion_id, venta_id').in('suscripcion_id', sinRecibo);
@@ -187,7 +187,7 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
       }
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
       const codigos: Exclude<CodigoReactivar, 'ERROR'>[] = ['SUSCRIPCION_NO_ENCONTRADA', 'NO_CANCELADA', 'CUOTA_PAUSADA', 'CUOTA_STRIPE',
-        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO'];
+        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO', 'RECIBO_IMPAGADO'];
       for (const codigo of codigos) if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       Sentry.captureMessage('[reactivar] transacción', { level: 'error', extra: { error: error.message } });
       return { ok: false, codigo: 'ERROR', mensaje: error.message };

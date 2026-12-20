@@ -149,12 +149,12 @@ test('ensayo · reactivar un bono vendido y cobrado en la Caja: sin cobrar otra 
     const c = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: sus });
     assert.equal(c.status, 200, JSON.stringify(c.body));
     assert.deepEqual([c.body.caso, c.body.importe], ['PERIODO_PAGADO', 0]);
-    const r = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: sus, confirmar: true, importeEsperado: 0 });
+    const r = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: sus, confirmar: true, importeEsperado: 0, casoEsperado: 'PERIODO_PAGADO' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
     const tras = await filas(studio.studioId, socio);
     assert.deepEqual([tras.subs[0].estado, tras.subs[0].sesiones_restantes], ['ACTIVA', 7]);
     assert.equal(tras.recibos.length, antes.recibos.length, 'ningún recibo nuevo');
-    const otra = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: sus, confirmar: true, importeEsperado: 0 });
+    const otra = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: sus, confirmar: true, importeEsperado: 0, casoEsperado: 'PERIODO_PAGADO' });
     assert.equal(otra.status, 409, 'reintento: ya está activa');
     assert.equal((await filas(studio.studioId, socio)).recibos.length, antes.recibos.length);
     console.log(`[evidencia] reactivar venta de Caja cobrada: caso=PERIODO_PAGADO importe=0, recibos ${antes.recibos.length}→${tras.recibos.length}, reintento 409`);
@@ -175,9 +175,9 @@ test('ensayo · reactivar con un recibo pendiente: ese recibo y ninguno más; el
     const deps = depsReactivarSupabase(admin);
     const c = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: a.id });
     assert.deepEqual([c.body.caso, c.body.importe, c.body.reciboId], ['RECIBO_PENDIENTE', 90, pendiente!.id]);
-    const r = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: a.id, confirmar: true, importeEsperado: 90 });
+    const r = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: a.id, confirmar: true, importeEsperado: 90, casoEsperado: 'RECIBO_PENDIENTE' });
     assert.equal(r.status, 200, JSON.stringify(r.body));
-    const r2 = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: a.id, confirmar: true, importeEsperado: 90 });
+    const r2 = await reactivarSuscripcionServidor(deps, sesion(studio), { suscripcionId: a.id, confirmar: true, importeEsperado: 90, casoEsperado: 'RECIBO_PENDIENTE' });
     assert.equal(r2.status, 409);
     const tras = await filas(studio.studioId, socio);
     assert.deepEqual(tras.recibos.map(x => x.id).sort(), antes.recibos.map(x => x.id).sort(), 'ni un recibo más');
@@ -210,7 +210,7 @@ test('ensayo · cuota de Stripe: un bono convive sin tocarla; otra cuota mensual
     assert.equal(despues.subs.find(x => x.id === stripe)?.estado, 'ACTIVA');
 
     assert.ok(!(await admin.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', stripe)).error);
-    const re = await reactivarSuscripcionServidor(depsReactivarSupabase(admin), sesion(studio), { suscripcionId: stripe, confirmar: true, importeEsperado: 60 });
+    const re = await reactivarSuscripcionServidor(depsReactivarSupabase(admin), sesion(studio), { suscripcionId: stripe, confirmar: true, importeEsperado: 60, casoEsperado: 'NUEVO_CICLO' });
     assert.equal(re.body.codigo, 'CUOTA_STRIPE');
     assert.equal((await filas(studio.studioId, socio)).recibos.filter(x => x.suscripcion_id === stripe).length, 0);
     console.log('[evidencia] Stripe: bono 200 con la cuota intacta; otra cuota 409 CUOTA_STRIPE sin escrituras; reactivar 409 sin recibo local');
@@ -273,11 +273,79 @@ test('ensayo · cupo de la tarifa al límite: rechazo sin escrituras parciales (
     const cancelada = susId();
     assert.ok(!(await admin.from('suscripciones').insert({ id: cancelada, studio_id: studio.studioId, socio_id: await crearSocia(admin, studio.studioId), plan_id: llena,
       estado: 'CANCELADA', fecha_inicio: hoyEnEstudio(), fecha_fin: hoyEnEstudio(new Date(Date.now() - 5 * 86_400_000)) })).error);
-    const re = await reactivarSuscripcionServidor(depsReactivarSupabase(admin), sesion(studio), { suscripcionId: cancelada, confirmar: true, importeEsperado: 60 });
+    const re = await reactivarSuscripcionServidor(depsReactivarSupabase(admin), sesion(studio), { suscripcionId: cancelada, confirmar: true, importeEsperado: 60, casoEsperado: 'NUEVO_CICLO' });
     assert.equal(re.body.codigo, 'CUPO_ALTAS_LLENO', JSON.stringify(re.body));
     const { data: sigue } = await admin.from('suscripciones').select('estado').eq('id', cancelada).single();
     assert.equal(sigue?.estado, 'CANCELADA');
     assert.equal(((await admin.from('recibos').select('id').eq('suscripcion_id', cancelada)).data ?? []).length, 0);
     console.log('[evidencia] cupo lleno: alta 409 CUPO_ALTAS_LLENO sin cambios; reactivar 409 sin recibo y sigue CANCELADA');
+  });
+});
+
+/** Lo que define la renovación y el próximo cobro de una cuota. */
+async function huellaCuota(susId: string) {
+  const s = (await admin.from('suscripciones').select('estado, fecha_inicio, fecha_fin, baja_al_vencer, plan_id, stripe_subscription_id').eq('id', susId).single()).data;
+  const r = ((await admin.from('recibos').select('id, estado, importe, fecha_vencimiento').eq('suscripcion_id', susId).order('id')).data ?? []);
+  return { s, r };
+}
+
+test('ensayo · un bono convive con la cuota manual y con la de Stripe (ficha y Caja): la cuota, su renovación y su próximo cobro no cambian', async () => {
+  await conEstudio(async studio => {
+    const cuota = await cuotaPlan(studio.studioId, { matricula: 0 });
+    const bono = await bonoPlan(studio.studioId, { matricula: 0 });
+    const deps = depsCortesiaSupabase(admin);
+    const { suscripcionesQueDaDeBajaElAlta } = await import('../../lib/billing/alta-bajas.ts');
+    const planes = [{ id: cuota, tipo: 'MENSUAL' }, { id: bono, tipo: 'BONO' }];
+    /** Lo que manda la ficha: las bajas las decide la regla única. */
+    const cancelarDeLaFicha = async (socio: string, tipo: string) => {
+      const filas = ((await admin.from('suscripciones').select('id, socio_id, plan_id, estado, sesiones_restantes, stripe_subscription_id').eq('studio_id', studio.studioId).eq('socio_id', socio)).data ?? [])
+        .map(x => ({ id: x.id as string, socioId: x.socio_id as string, planId: x.plan_id as string, estado: x.estado as string, sesionesRestantes: x.sesiones_restantes as number | null, stripeSubscriptionId: x.stripe_subscription_id as string | null }));
+      return suscripcionesQueDaDeBajaElAlta({ socioId: socio, tipoPlanNuevo: tipo, suscripciones: filas, planes }).map(x => x.id);
+    };
+
+    // Cuota manual con su recibo del mes.
+    const manual = await crearSocia(admin, studio.studioId);
+    const alta = cuerpoAlta({ id: cuota, tipo: 'MENSUAL', precio: 60 }, manual);
+    assert.equal((await asignarPlan(deps, sesion(studio), alta.cuerpo)).status, 200);
+    // Cuota de Stripe (ficticia: nada llega a Stripe).
+    const conStripe = await crearSocia(admin, studio.studioId);
+    const stripe = susId();
+    assert.ok(!(await admin.from('suscripciones').insert({ id: stripe, studio_id: studio.studioId, socio_id: conStripe, plan_id: cuota, estado: 'ACTIVA',
+      fecha_inicio: hoyEnEstudio(), fecha_fin: hoyEnEstudio(new Date(Date.now() + 20 * 86_400_000)), stripe_subscription_id: 'sub_ficticia_convive' })).error);
+
+    for (const [socio, cuotaId] of [[manual, alta.id], [conStripe, stripe]] as const) {
+      const antes = await huellaCuota(cuotaId);
+      // Ficha: un bono no la da de baja.
+      const cancelar = await cancelarDeLaFicha(socio, 'BONO');
+      assert.deepEqual(cancelar, [], 'la ficha no manda dar de baja la cuota');
+      const b = await asignarPlan(deps, sesion(studio), cuerpoAlta({ id: bono, tipo: 'BONO', precio: 90, sesiones: 10, validezDias: 90 }, socio, { cancelar }).cuerpo);
+      assert.equal(b.status, 200, JSON.stringify(b.body));
+      // Una pantalla desfasada que pida darla de baja con un bono tampoco puede.
+      const forzada = await asignarPlan(deps, sesion(studio), cuerpoAlta({ id: bono, tipo: 'BONO', precio: 90, sesiones: 10, validezDias: 90 }, socio, { cancelar: [cuotaId] }).cuerpo);
+      assert.equal(forzada.status, 409);
+      // Caja: vender y entregar un bono, tampoco.
+      const v = await ventaCaja(studio, socio, bono, 'PAGADA');
+      assert.ok(v.ventaId, v.error?.message);
+      assert.equal((await entregarVentaPOS(admin, { studioId: studio.studioId, ventaId: v.ventaId! })).suscripcionesCreadas, 1);
+      assert.deepEqual(await huellaCuota(cuotaId), antes, 'misma cuota: estado, fechas, renovación y recibos');
+      const bonos = ((await admin.from('suscripciones').select('id').eq('socio_id', socio).eq('plan_id', bono).eq('estado', 'ACTIVA')).data ?? []).length;
+      assert.equal(bonos, 2, 'los dos bonos (ficha y Caja) conviven con la cuota');
+    }
+
+    // Sustituir es explícito: otra cuota mensual da de baja la manual (una sola cuota activa)...
+    const cambio = await cancelarDeLaFicha(manual, 'MENSUAL');
+    assert.deepEqual(cambio, [alta.id]);
+    const cuota2 = await cuotaPlan(studio.studioId, { nombre: 'Mensual 2', matricula: 0 });
+    planes.push({ id: cuota2, tipo: 'MENSUAL' });
+    const r = await asignarPlan(deps, sesion(studio), cuerpoAlta({ id: cuota2, tipo: 'MENSUAL', precio: 60 }, manual, { cancelar: cambio }).cuerpo);
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal((await huellaCuota(alta.id)).s?.estado, 'CANCELADA');
+    const mensuales = ((await admin.from('suscripciones').select('id, plan_id').eq('socio_id', manual).eq('estado', 'ACTIVA')).data ?? []).filter(x => x.plan_id !== bono);
+    assert.equal(mensuales.length, 1, 'una sola cuota mensual activa');
+    // ...y la de Stripe no se toca desde aquí: antes, en Stripe.
+    const s2 = await asignarPlan(deps, sesion(studio), cuerpoAlta({ id: cuota2, tipo: 'MENSUAL', precio: 60 }, conStripe, { cancelar: await cancelarDeLaFicha(conStripe, 'MENSUAL') }).cuerpo);
+    assert.equal(s2.body.codigo, 'CUOTA_STRIPE');
+    assert.equal((await huellaCuota(stripe)).s?.estado, 'ACTIVA');
+    console.log('[evidencia] bono convive: cuota manual y Stripe intactas tras bono de ficha y de Caja; cambio de cuota explícito deja 1 mensual; Stripe 409 CUOTA_STRIPE');
   });
 });

@@ -62,10 +62,18 @@ async function recibo(studioId: string, socio: string, susId: string, estado: st
   return id;
 }
 
-function reactivar(studio: StudioFixture, susId: string, o: { confirmar?: boolean; importe?: number; cortesia?: boolean; ciclo?: Record<string, unknown> } = {}) {
+type OpcionesReactivar = { confirmar?: boolean; importe?: number; cortesia?: boolean; ciclo?: Record<string, unknown>; caso?: string };
+/** Como la pantalla: al confirmar manda el caso que vio en la consulta (salvo que se fuerce otro). */
+async function reactivar(studio: StudioFixture, susId: string, o: OpcionesReactivar = {}) {
+  let caso = o.caso;
+  if (o.confirmar && caso === undefined) caso = (await reactivarRpc(studio, susId, { ...o, confirmar: false })).data?.caso;
+  return reactivarRpc(studio, susId, { ...o, caso });
+}
+function reactivarRpc(studio: StudioFixture, susId: string, o: OpcionesReactivar) {
+  const ciclo = o.ciclo ?? { fecha_fin: dia(30), sesiones_restantes: null, importe: 50, concepto: 'Mensual' };
   return admin.rpc('reactivar_suscripcion', {
     p_studio_id: studio.studioId, p_suscripcion_id: susId, p_hoy: HOY,
-    p_ciclo: o.ciclo ?? { fecha_fin: dia(30), sesiones_restantes: null, importe: 50, concepto: 'Mensual' },
+    p_ciclo: o.confirmar ? { ...ciclo, caso_esperado: o.caso ?? null } : ciclo,
     p_recibo_id: `rec-react-${idUnico('x').replace(/[^A-Za-z0-9_-]/g, '')}`,
     p_cortesia_autorizada: o.cortesia ?? false, p_confirmar: o.confirmar ?? false, p_importe_esperado: o.importe ?? null,
     p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: susId, operacion: 'UPDATE', contexto: { accion: 'SUSCRIPCION_REACTIVADA' } },
@@ -351,5 +359,63 @@ test('alta: una cuota vendida en la Caja y aún sin entregar cuenta como cuota (
       await admin.from('ventas_pos_lineas').delete().eq('venta_id', venta);
       await admin.from('ventas_pos').delete().eq('id', venta);
     }
+  });
+});
+
+test('reactivar: cuota vencida con su recibo de RENOVACIÓN por cobrar → ese recibo (ningún otro); periodo también pasado → se revisa', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const plan = await nuevoPlan(studio.studioId, 'MENSUAL');
+    // Venció hace 3 días; el cron creó el recibo de renovación con vencimiento ese día.
+    const s = await sus(studio.studioId, socio, plan, { fecha_inicio: dia(-33), fecha_fin: dia(-3) });
+    await recibo(studio.studioId, socio, s, 'COBRADO');
+    const renovacion = `rec-${idUnico('ren')}`;
+    assert.ok(!(await admin.from('recibos').insert({ id: renovacion, studio_id: studio.studioId, socio_id: socio, suscripcion_id: s, concepto: 'Cuota', importe: 50,
+      estado: 'PENDIENTE', fecha_vencimiento: dia(-3), intentos_reintento: 0 })).error);
+    const c = await reactivar(studio, s);
+    assert.deepEqual([c.data?.caso, Number(c.data?.importe), c.data?.recibo_id], ['RECIBO_PENDIENTE', 50, renovacion], c.error?.message);
+    assert.ok(!(await reactivar(studio, s, { confirmar: true, importe: 50 })).error);
+    assert.equal((await recibosDe(s)).length, 2, 'ningún recibo nuevo: el cobro de la renovación alarga la cuota');
+
+    const vieja = await sus(studio.studioId, await crearSocia(admin, studio.studioId), plan, { fecha_inicio: dia(-80), fecha_fin: dia(-50) });
+    assert.ok(!(await admin.from('recibos').insert({ id: `rec-${idUnico('ren')}`, studio_id: studio.studioId, socio_id: (await admin.from('suscripciones').select('socio_id').eq('id', vieja).single()).data?.socio_id,
+      suscripcion_id: vieja, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: dia(-50), intentos_reintento: 0 })).error);
+    assert.match((await reactivar(studio, vieja)).error?.message ?? '', /REVISAR_PAGO/);
+  });
+});
+
+test('reactivar: con un recibo FALLIDO (reintentos agotados) no se reactiva: se cobra o anula antes en Pagos', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const s = await sus(studio.studioId, socio, await nuevoPlan(studio.studioId, 'MENSUAL'));
+    await recibo(studio.studioId, socio, s, 'FALLIDO');
+    assert.match((await reactivar(studio, s)).error?.message ?? '', /RECIBO_IMPAGADO/);
+    assert.equal((await leer(s))?.estado, 'CANCELADA');
+    assert.equal((await recibosDe(s)).length, 1);
+  });
+});
+
+test('reactivar: si el caso cambió entre la consulta y la confirmación (aunque el importe coincida), no se confirma', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const s = await sus(studio.studioId, socio, await nuevoPlan(studio.studioId, 'MENSUAL'));
+    await recibo(studio.studioId, socio, s, 'PENDIENTE');
+    assert.match((await reactivar(studio, s, { confirmar: true, importe: 50, caso: 'NUEVO_CICLO' })).error?.message ?? '', /REACTIVACION_CAMBIADA/);
+    assert.match((await reactivar(studio, s, { confirmar: true, importe: 50, caso: null as unknown as string })).error?.message ?? '', /REACTIVACION_CAMBIADA/);
+    assert.equal((await leer(s))?.estado, 'CANCELADA');
+  });
+});
+
+test('Caja: dos cuotas mensuales en la MISMA venta tampoco', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const cuota = await nuevoPlan(studio.studioId, 'MENSUAL');
+    const r = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: idUnico('vpos'), p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: cuota, cantidad: 2 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
+      p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
+      p_estado_inicial: 'PAGADA', p_notas: null, p_solo_calcular: true,
+    });
+    assert.match(r.error?.message ?? '', /CUOTA_YA_ACTIVA|CANTIDAD/);
   });
 });

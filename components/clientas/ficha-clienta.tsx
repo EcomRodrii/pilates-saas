@@ -374,19 +374,19 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [asignandoVenta, setAsignandoVenta] = useState(false);
   const [reactivando, setReactivando] = useState(false);
   // Lo que costaría reactivar (lo decide el servidor): se enseña antes de confirmar.
-  const [reactivacion, setReactivacion] = useState<{ susId: string; importe: number; frase: string } | null>(null);
+  const [reactivacion, setReactivacion] = useState<{ susId: string; importe: number; caso: string; frase: string } | null>(null);
   async function pedirReactivacion(susId: string) {
     setReactivando(true);
     try {
       const r = await consultarReactivacion(susId);
-      if (r.ok) setReactivacion({ susId, importe: r.importe, frase: r.frase }); else setToastError(r.error);
+      if (r.ok) setReactivacion({ susId, importe: r.importe, caso: r.caso, frase: r.frase }); else setToastError(r.error);
     } finally { setReactivando(false); }
   }
   async function confirmarReactivacion() {
     if (!reactivacion) return;
     setReactivando(true);
     try {
-      const res = await reactivarSuscripcion(reactivacion.susId, reactivacion.importe);
+      const res = await reactivarSuscripcion(reactivacion.susId, { importe: reactivacion.importe, caso: reactivacion.caso });
       setReactivacion(null);
       if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
     } finally { setReactivando(false); }
@@ -3272,6 +3272,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {(p.matricula ?? 0) > 0 && (
                     <p className="text-xs font-medium text-muted-foreground">
                       + {p.matricula} € de matrícula si es su primer plan
+                    </p>
+                  )}
+                  {p.tipo !== 'MENSUAL' && suscripcion?.estado === 'ACTIVA' && plan?.tipo === 'MENSUAL' && (
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Se suma a su cuota mensual: la cuota y su próximo cobro siguen igual.
                     </p>
                   )}
                   {/* Cobro proporcional al alta: la alumna paga hoy SOLO los días que

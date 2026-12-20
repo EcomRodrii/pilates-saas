@@ -49,11 +49,15 @@ test('reactivar: consultar no confirma; confirmar exige el importe que se vio', 
   assert.equal(peticiones[0].importeEsperado, null);
   assert.equal(c.body.importe, 69);
   assert.equal((await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true })).status, 400, 'sin importe');
-  assert.equal((await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: -1 })).status, 400);
-  const ok = await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69 });
+  assert.equal((await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: -1, casoEsperado: 'NUEVO_CICLO' })).status, 400);
+  assert.equal((await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69 })).status, 400, 'sin el caso que vio');
+  assert.equal((await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69, casoEsperado: 'OTRO' })).status, 400);
+  assert.equal(peticiones.length, 1, 'nada de eso llega a la base');
+  const ok = await reactivarSuscripcionServidor(d, sesion('RECEPCION'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69, casoEsperado: 'NUEVO_CICLO' });
   assert.equal(ok.status, 200);
   assert.equal(peticiones[1].confirmar, true);
   assert.equal(peticiones[1].importeEsperado, 69);
+  assert.equal(peticiones[1].ciclo.caso_esperado, 'NUEVO_CICLO', 'la base compara el caso que vio recepción');
   assert.deepEqual(ok.body.recibo, { id: 'rec-react-abcdef123456', suscripcionId: 'sus-x', concepto: 'Mensual', importe: 69, fechaVencimiento: '2026-12-19' });
 });
 
@@ -78,9 +82,10 @@ test('reactivar: los rechazos de la base llegan con su mensaje (Stripe sin recib
   for (const [codigo, status, texto] of [
     ['CUOTA_STRIPE', 409, /Stripe/], ['CUOTA_PAUSADA', 409, /Reanudar/], ['CUOTA_DUPLICADA', 409, /otra cuota/],
     ['REACTIVACION_CAMBIADA', 409, /importe ha cambiado/], ['SIN_PERMISO_CORTESIA', 403, /cortesía/],
+    ['RECIBO_IMPAGADO', 409, /impagado/], ['REVISAR_PAGO', 409, /Revisa/],
   ] as const) {
     const { d } = deps({ tx: { ok: false, codigo, mensaje: codigo } });
-    const r = await reactivarSuscripcionServidor(d, sesion('PROPIETARIO'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69 });
+    const r = await reactivarSuscripcionServidor(d, sesion('PROPIETARIO'), { suscripcionId: 'sus-x', confirmar: true, importeEsperado: 69, casoEsperado: 'NUEVO_CICLO' });
     assert.equal(r.status, status, codigo);
     assert.match(String(r.body.error), texto, codigo);
     assert.equal(r.body.codigo, codigo);

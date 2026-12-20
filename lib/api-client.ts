@@ -994,17 +994,17 @@ export type ResultadoReactivacion =
   | { ok: false; error: string; codigo?: string };
 
 /**
- * Reactivar una suscripción cancelada por el servidor. Sin `importeEsperado` solo
+ * Reactivar una suscripción cancelada por el servidor. Sin `confirmacion` solo
  * consulta (no escribe nada); con él, la reactiva si el importe sigue siendo ese.
  * No se reintenta solo: una respuesta perdida se comprueba releyendo la ficha. Nunca lanza.
  */
-export async function reactivarSuscripcionServidor(suscripcionId: string, importeEsperado?: number): Promise<ResultadoReactivacion> {
+export async function reactivarSuscripcionServidor(suscripcionId: string, confirmacion?: { importe: number; caso: string }): Promise<ResultadoReactivacion> {
   try {
-    const confirmar = importeEsperado !== undefined;
+    const confirmar = confirmacion !== undefined;
     const res = await fetch('/api/suscripciones/reactivar', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-      body: JSON.stringify({ suscripcionId, confirmar, ...(confirmar ? { importeEsperado } : {}) }),
+      body: JSON.stringify({ suscripcionId, confirmar, ...(confirmacion ? { importeEsperado: confirmacion.importe, casoEsperado: confirmacion.caso } : {}) }),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
