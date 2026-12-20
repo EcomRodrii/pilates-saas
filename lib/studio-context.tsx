@@ -3276,7 +3276,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     } else {
       setSuscripciones(prev => [
         ...prev.map(x => (canceladas.has(x.id) ? { ...x, estado: 'CANCELADA' as const } : x)),
-        cortesia ? { ...nueva, bajaAlVencer: plan.tipo === 'MENSUAL' } : nueva,
+        cortesia ? { ...nueva, bajaAlVencer: plan.tipo === 'MENSUAL', esCortesia: true } : nueva,
       ]);
     }
     const aRecibo = (x: ReciboAsignado): Recibo => ({

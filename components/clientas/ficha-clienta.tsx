@@ -49,7 +49,7 @@ import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { ERROR_GENERICO } from '@/lib/errores';
-import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
+import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
 import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
@@ -1064,7 +1064,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // "Caduca en N días"/"Próxima renovación en N días" — mismo cálculo puro
   // reutilizado por la tabla de Clientas y por el portal de la socia.
   const estadoSus = calcularEstadoSuscripcion(suscripcion ?? null, plan ?? null);
-  const textoCaducidadSus = textoCaducidad(estadoSus);
+  const textoCaducidadSus = textoCaducidadDe(estadoSus, suscripcion);
   const colorCaducidadSus =
     estadoSus.kind === 'bono' ? (estadoSus.caducado ? 'var(--destructive)' : estadoSus.urgente ? 'var(--warning)' : 'var(--muted-foreground)') :
     estadoSus.kind === 'recurrente' ? (estadoSus.urgente ? 'var(--warning)' : 'var(--muted-foreground)') :
@@ -1420,7 +1420,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const planNuevo = plan && suscripcion ? {
     nombre: `${plan.nombre}${suscripcion.estado === 'CANCELADA' ? ' · cancelado' : suscripcion.estado === 'PAUSADA' ? ' · pausado' : ''}`,
     lineas: [
-      <>{[lineaPlan, verFinanzas ? `${formatEuro(plan.precio)}${plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}` : null].filter(Boolean).join(' · ')}{usoSemana !== null && ` · esta semana, ${usoSemana.n} de ${usoSemana.tope}`}</>,
+      <>{[lineaPlan, verFinanzas ? (suscripcion.esCortesia ? 'Cortesía · sin cobro' : `${formatEuro(plan.precio)}${plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}`) : null].filter(Boolean).join(' · ')}{usoSemana !== null && ` · esta semana, ${usoSemana.n} de ${usoSemana.tope}`}</>,
       ...(sesionesTotales !== null && sesionesRestantes !== null ? [sesionesRestantes === 0 ? 'Bono agotado' : `Quedan ${sesionesRestantes} de ${sesionesTotales} ${sesionesTotales === 1 ? 'sesión' : 'sesiones'}`] : []),
       ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
         ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
@@ -1509,8 +1509,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         >
           {suscripcion?.bajaAlVencer && suscripcion.estado === 'ACTIVA' && (
             <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] md:text-[12px]">
-              Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota
-              {puedeCobrar && (
+              {suscripcion.esCortesia
+                ? <>Cortesía hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se renueva ni se cobra</>
+                : <>Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota</>}
+              {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
+              {puedeCobrar && !suscripcion.esCortesia && (
                 <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="zona-tactil font-semibold underline underline-offset-2 disabled:opacity-50">Deshacer</button>
               )}
             </p>
@@ -1905,7 +1908,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                             </p>
                           )}
                         </div>
-                        {verFinanzas && (
+                        {verFinanzas && suscripcion.esCortesia && (
+                          <p className="shrink-0 text-right text-[12.5px] font-medium text-muted-foreground">Cortesía · sin cobro</p>
+                        )}
+                        {verFinanzas && !suscripcion.esCortesia && (
                           <p className="shrink-0 text-right">
                             <span className="text-[22px] font-semibold tabular-nums text-foreground">{formatEuro(plan.precio).replace(',00', '')}</span>
                             <span className="text-[12.5px] text-muted-foreground">{plan.tipo === 'MENSUAL' ? `/${nombrePeriodo(plan)}` : ''}</span>
@@ -1941,9 +1947,12 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-warning/10 px-3 py-2 text-[12.5px] font-medium text-warning">
                           <span className="inline-flex items-center gap-1">
                             <Calendar size={12} aria-hidden />
-                            Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota
+                            {suscripcion.esCortesia
+                              ? <>Cortesía hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se renueva ni se cobra</>
+                              : <>Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota</>}
                           </span>
-                          {puedeCobrar && (
+                          {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
+                          {puedeCobrar && !suscripcion.esCortesia && (
                             <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
                               Deshacer
                             </button>
@@ -3329,7 +3338,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   disabled={cambiandoPlan || (confirmMatricula.eximir && confirmMatricula.motivo.trim().length < 3)}
                   onClick={() => void confirmarMatricula()}
                 >
-                  {confirmMatricula.eximir ? 'Asignar sin matrícula' : `Asignar y cobrar ${formatEuro(confirmMatricula.plan.matricula ?? 0)}`}
+                  {confirmMatricula.eximir ? 'Asignar sin matrícula' : `Asignar con matrícula de ${formatEuro(confirmMatricula.plan.matricula ?? 0)}`}
                 </button>
               </div>
             </div>

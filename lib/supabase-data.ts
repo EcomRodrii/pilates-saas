@@ -929,6 +929,7 @@ export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' |
     sesionesRestantes: r.sesiones_restantes ?? null,
     stripeSubscriptionId: r.stripe_subscription_id ?? null,
     bajaAlVencer: (r as { baja_al_vencer?: boolean | null }).baja_al_vencer === true,
+    esCortesia: (r as { es_cortesia?: boolean | null }).es_cortesia === true,
   } as Suscripcion;
 }
 
@@ -5952,7 +5953,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     // Paginadas como sus hermanas: sin `fetchAllRows`, PostgREST corta en 1.000
     // filas sin avisar, y el estado de cada clienta (lib/clientas/estado.ts) se
     // calcula con TODAS sus suscripciones — una cortada es un estado falso.
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
     db.from('salas').select('*').eq('studio_id', sid),
     db.from('spots').select('*').eq('studio_id', sid),
     db.from('tipos_clase').select('*').eq('studio_id', sid),
@@ -6190,7 +6191,7 @@ export async function fetchCriticalStudioData(studioId?: string) {
 // listas escritas a mano acaban leyendo cosas distintas del mismo recibo.
 const COLUMNAS_RECIBO_PANEL = 'id, studio_id, socio_id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, intentos_reintento, metodo_cobro, sepa_estado, disputa_estado, disputa_stripe_id, stripe_payment_intent_id, entrega_sesiones_despues, reembolso_solicitado_en, reembolso_stripe_id, reembolso_fallido_en, reembolso_fallo_motivo, tras_cancelar_cuota, importe_devuelto, proximo_reintento, es_renovacion, conciliado_por, factura_pendiente_sellar, checkout_session_id, cobro_mostrador_pi, cobrado_en, enviado_al_banco_en, cargo_pedido_para' as const;
 const COLUMNAS_FACTURA_PANEL = 'id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto' as const;
-const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer' as const;
+const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia' as const;
 
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
@@ -6238,7 +6239,7 @@ export async function fetchTarifasYSuscripciones(studioId?: string) {
   const db = supabase;
   const [planesRes, suscripcionesRes, planTiposClaseRes] = await Promise.all([
     db.from('planes_tarifa').select('*').eq('studio_id', sid),
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
     // Los tipos que cubre cada plan (0111), como en la carga del panel. Sin
     // ellos, al volver a la pestaña todo plan «cubría» cualquier clase: el
     // mostrador daba por incluida una clase que el bono no cubre, y no ofrecía

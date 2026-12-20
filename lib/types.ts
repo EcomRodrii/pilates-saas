@@ -896,6 +896,8 @@ export interface Suscripcion {
   // `fechaFin` y el cron la cancela en vez de renovarla. Opcional: filas leídas
   // sin la columna cuentan como `false`.
   bajaAlVencer?: boolean;
+  /** Dada sin cobrar (cortesía): ni recibo ni renovación. Solo la marca el servidor. */
+  esCortesia?: boolean;
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza

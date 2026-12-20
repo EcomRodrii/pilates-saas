@@ -10,6 +10,7 @@ import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { ETIQUETA_GENERO, GENEROS, generoDe, type Genero } from '@/lib/genero';
 import { normalizarNombre } from '@/lib/etiquetas/etiquetas';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
+import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
 import { emiteFacturas } from '@/lib/factura-automatica';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
 import type { CampoPersonalizado, MetodoCobro, PlanTarifa, Studio } from '@/lib/types';
@@ -229,7 +230,15 @@ export function NuevoCliente({
                   <FilaAbrir
                     icono={<CirclePlus />}
                     titulo={elegido ? `${elegido.nombre} — ${formatEuro(elegido.precio)}` : 'Asignar plan o bono'}
-                    detalle={elegido ? (datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro') : undefined}
+                    detalle={elegido ? [
+                      datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro',
+                      // Es su primer plan por definición: la matrícula se anuncia ANTES de crear la ficha (recibo aparte, una sola vez).
+                      (elegido.matricula ?? 0) > 0
+                        ? (promocionMatriculaVigente(elegido, hoyEnEstudio())
+                          ? `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula (gratis si queda plaza en la promoción)`
+                          : `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula, una sola vez`)
+                        : null,
+                    ].filter(Boolean).join(' · ') : undefined}
                     onClick={() => setPlan({ planId: datos.planId, cobroPagado: datos.cobroPagado, cobroMetodo: datos.cobroMetodo })}
                   />
                 </div>
