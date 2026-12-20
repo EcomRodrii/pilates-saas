@@ -30,6 +30,7 @@ import { FilaHorario } from '@/components/student/domain/FilaHorario';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Icono } from '@/components/student/ui/Icono';
+import { TRANSICION_ATRAS } from '@/lib/student/transiciones';
 import { tiposDeLasClases } from '@/lib/student/mapeo';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
@@ -247,7 +248,17 @@ export default function HorarioPage() {
           por debajo, como en una app (fondo opaco, sin desenfoque: el blur sobre una lista con fotos cuesta en iPhone). */}
       <div className="reservar-fijo" ref={fijo}>
         {/* Al pegarse arriba, de qué estudio es el horario (la cabecera ya se ha ido). */}
-        {nueva && <p className="reservar-fijo__estudio">{estudio.nombre}</p>}
+        {/* ⚠️ Con el horario ya desplazado, la cabecera con las secciones se ha ido y abajo no hay barra: lo único fijo era el pie
+            (Hoy, Filtrar). Una salida SIEMPRE a la vista —un enlace, no el gesto de iOS— a Inicio del estudio, que existe aunque el
+            horario se abriera por un enlace directo o sin historial. No toca ninguna reserva. */}
+        {nueva && (
+          <div className="reservar-fijo__estudio">
+            <Link href={href('')} transitionTypes={TRANSICION_ATRAS} className="reservar-fijo__volver tap" data-testid="horario-volver-estudio">
+              <Icono nombre="chevron-izquierda" tamano={18} />Volver al estudio
+            </Link>
+            <p className="reservar-fijo__nombre">{estudio.nombre}</p>
+          </div>
+        )}
       {!nueva && (
       <header className="px cabecera-pantalla">
         <button type="button" onClick={volver} aria-label="Volver" className="tap tap--icono cabecera-pantalla__boton">
