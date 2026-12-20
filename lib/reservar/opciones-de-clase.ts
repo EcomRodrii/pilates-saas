@@ -95,10 +95,12 @@ export function tienePrecioEspecial(precioPuntualSesion: number | null | undefin
  * tarifa que la cubra) y los bonos que la cubren, de más barato a más caro.
  * Vacío con `precioEspecial`: esa clase se reserva en el estudio.
  */
-export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion }: {
+export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion, conCuotas = false }: {
   planes: readonly PlanMin[] | null | undefined;
   tipoClaseId: string | null;
   precioPuntualSesion?: number | null;
+  /** Las cuotas solo salen en la pantalla de Reserva (`opciones-clase`); la ficha y la tienda no cambian. */
+  conCuotas?: boolean;
 }): OpcionesDeClase {
   const lista = (planes ?? []) as PlanTarifa[];
   const suelta = planDeClaseSuelta(lista, tipoClaseId);
@@ -129,7 +131,7 @@ export function opcionesDeClase({ planes, tipoClaseId, precioPuntualSesion }: {
       quedanTrasEsta: sesiones - 1,
     });
   }
-  const cuotas = lista
+  const cuotas = (conCuotas ? lista : [])
     .filter((p) => p.tipo === 'MENSUAL' && p.activo !== false && p.esPrueba !== true)
     .filter((p) => Number(p.precio) > 0)
     .filter((p) => planCubreTipoClase(p, tipoClaseId))

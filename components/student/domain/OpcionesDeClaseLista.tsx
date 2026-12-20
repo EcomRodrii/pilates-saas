@@ -10,7 +10,7 @@ import { euros } from '@/lib/student/formato';
  * matrícula, si los hay, se suman al pagar y se enseñan en el desglose.
  */
 export function OpcionesDeClaseLista({ opciones }: { opciones: readonly OpcionDeClase[] }) {
-  const visibles = opciones.filter((o) => !o.noPagable);
+  const visibles = opciones.filter((o) => !o.noPagable).slice(0, 3);
   if (visibles.length === 0) return null;
   return (
     <ul className="card" data-testid="opciones-de-clase" aria-label="Cómo venir a esta clase" style={{ listStyle: 'none', margin: 0, padding: '4px 14px' }}>
@@ -25,9 +25,7 @@ export function OpcionesDeClaseLista({ opciones }: { opciones: readonly OpcionDe
             <p className="t-meta" style={{ margin: '1px 0 0' }}>
               {o.tipo === 'suelta'
                 ? 'Solo esta clase'
-                : o.tipo === 'cuota'
-                  ? `Cuota: se renueva ${(o.meses ?? 1) > 1 ? `cada ${o.meses} meses` : 'cada mes'}`
-                  : `${o.sesiones} clases · ${euros(o.precioPorClase)}/clase${o.ahorroPct ? ` · ahorras un ${o.ahorroPct} %` : ''}`}
+                : `${o.sesiones} clases · ${euros(o.precioPorClase)}/clase${o.ahorroPct ? ` · ahorras un ${o.ahorroPct} %` : ''}`}
             </p>
           </div>
           <span className="t-num no-shrink" style={{ fontWeight: 800 }}>{euros(o.importe)}</span>

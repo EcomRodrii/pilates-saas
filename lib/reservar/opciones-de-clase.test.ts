@@ -15,7 +15,7 @@ const MENSUAL = plan({ id: 'mes', nombre: 'Mensual', tipo: 'MENSUAL', sesiones: 
 const PRUEBA = plan({ id: 'prueba', nombre: 'Prueba', tipo: 'PUNTUAL', sesiones: 1, precio: 5, esPrueba: true });
 
 test('la suelta al precio de su tarifa y los bonos y cuotas que cubren la clase; la prueba no', () => {
-  const r = opcionesDeClase({ planes: [MENSUAL, BONO8, SUELTA, BONO_MAT, PRUEBA], tipoClaseId: 'tc-r' });
+  const r = opcionesDeClase({ planes: [MENSUAL, BONO8, SUELTA, BONO_MAT, PRUEBA], tipoClaseId: 'tc-r', conCuotas: true });
   assert.equal(r.precioEspecial, false);
   assert.deepEqual(r.opciones.map((o) => o.planId), ['suelta', 'bono8', 'mes']);
   assert.deepEqual(r.opciones[2], { tipo: 'cuota', planId: 'mes', nombre: 'Mensual', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 });
@@ -26,6 +26,11 @@ test('la suelta al precio de su tarifa y los bonos y cuotas que cubren la clase;
   assert.equal(b.ahorroPct, 20);
   assert.equal(b.quedanTrasEsta, 7);
   assert.equal(b.validezDias, 60);
+});
+
+test('sin pedirlas no salen cuotas: la ficha de la clase y la tienda siguen como estaban', () => {
+  const r = opcionesDeClase({ planes: [MENSUAL, BONO8, SUELTA], tipoClaseId: 'tc-r' });
+  assert.ok(r.opciones.length > 0 && r.opciones.every((o) => o.tipo !== 'cuota'));
 });
 
 test('un bono acotado a otro tipo de clase no se ofrece; al suyo, sí', () => {

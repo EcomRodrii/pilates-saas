@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
     const { data: planRows } = await admin.from('planes_tarifa').select('*').eq('studio_id', studioId);
     const planes = await hidratarTiposDePlanes(admin as never, studioId, ((planRows ?? []) as RowPlanesTarifa[]).map(mapPlanTarifa));
     const { opciones, precioEspecial } = opcionesDeClase({
-      planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null,
+      planes, tipoClaseId, precioPuntualSesion: (ses.precio_puntual as number | null) ?? null, conCuotas: true,
     });
 
     // P07: la clase de prueba, PRIMERA, solo si el servidor la considera nueva (`pruebaParaSocia`, el mismo dueño que
