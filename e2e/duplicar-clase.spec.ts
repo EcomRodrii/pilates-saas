@@ -118,6 +118,8 @@ test.describe('Duplicar clase', () => {
     await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('10:50');
     await expect(cajon.getByRole('spinbutton', { name: /Plazas/i })).toHaveValue('12');
 
+    // Duplicar va directo al formulario, sin «Empezar».
+    await expect(cajon.getByTestId('empezar-con-tipo')).toHaveCount(0);
     // La nota es de la instancia de origen, no de la plantilla — no se copia.
     await expect(cajon.getByLabel(/Notas/i)).toHaveValue('');
   });

@@ -103,6 +103,9 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // Opt-in del estudio «no admitir menores» (trigger `socios_bloquear_menores`): el motivo es de negocio, no un fallo.
   if (/EDAD_NO_DECLARADA/.test(msg)) return 'Este estudio no admite menores: confirma que la persona tiene 18 años o más para darla de alta.';
   if (/MENOR_DE_EDAD/.test(msg)) return 'Este estudio no admite altas de menores de 18 años.';
+  // Cortesías (migr 20261220140000): reglas de negocio, no fallos.
+  if (/CORTESIA_NO_SE_RENUEVA/.test(msg)) return 'Es una cortesía: no se renueva ni se reactiva. Para que siga, asígnale un plan de pago (con su matrícula si es el primero).';
+  if (/CORTESIA_SOLO_SERVIDOR/.test(msg)) return 'Las cortesías solo se dan desde «Asignar plan» → «Dárselo sin cobrar».';
 
   // El ÚNICO caso en el que "revisa tu conexión" es verdad.
   if (e.name === 'AbortError' || /load failed|failed to fetch|networkerror|network request failed|the operation was aborted/i.test(msg)) {

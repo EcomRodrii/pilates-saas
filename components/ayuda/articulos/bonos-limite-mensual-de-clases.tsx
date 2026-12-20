@@ -12,7 +12,7 @@ export default function Contenido() {
 
       <AyudaPaso numero={1} titulo="Abre o crea una cuota mensual">
         <p>
-          En el panel, ve a <strong>Paquetes → Suscripciones</strong> y crea una cuota o edita una existente. El
+          En el panel, ve a <strong>Paquetes → Tarifas</strong>, pestaña <strong>Cuotas</strong>, y crea una cuota o edita una existente. El
           máximo mensual solo aparece en planes de tipo <strong>Cuota</strong> con renovación mensual.
         </p>
       </AyudaPaso>

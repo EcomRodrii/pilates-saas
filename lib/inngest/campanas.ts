@@ -3,7 +3,7 @@ import { inngest, EVENTS } from './client';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { rebotesDeEmails } from '@/lib/emails/rebotes-consulta';
+import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { anotarEnviosCampana, type EnvioCampana } from '@/lib/marketing/campana-envios';
 import { mapCampana } from '@/lib/supabase-data';
@@ -203,12 +203,9 @@ export const procesarEnvioCampana = inngest.createFunction(
     // estudios). Se excluyen COMO las sin consentimiento: no cuentan ni como
     // enviadas ni como fallidas. Lista y no Map: el resultado de un step se
     // serializa.
+    // El paso devuelve IDs de socia, no direcciones (Inngest guarda lo que devuelve); id de paso nuevo a propósito.
     const emailsRotos = campana.tipo === 'EMAIL'
-      ? new Set(await step.run('fetch-rebotes', async () => {
-        const dirs = porCanal.map(s => s.email);
-        if (!dirs.length) return [] as string[];
-        return [...(await rebotesDeEmails(requireSupabaseAdmin(), dirs)).keys()];
-      }))
+      ? emailsDeIds(porCanal, await step.run('fetch-rebotes-ids', () => idsConEmailRoto(porCanal)))
       : new Set<string>();
     const sinRotos = campana.tipo === 'EMAIL'
       ? porCanal.filter(s => !emailsRotos.has(normalizarEmail(s.email as string)))

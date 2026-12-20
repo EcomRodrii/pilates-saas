@@ -156,15 +156,19 @@ export async function listarTodasLasClaves(prefijo: string): Promise<string[]> {
   const b = principal();
   const claves: string[] = [];
   let token: string | null = null;
+  const vistos = new Set<string>();
   do {
     const url: string = `${b.base}?list-type=2&max-keys=1000&prefix=${encodeURIComponent(prefijo)}${token ? `&continuation-token=${encodeURIComponent(token)}` : ''}`;
     const res = await client().fetch(url, { method: 'GET', signal: AbortSignal.timeout(TIMEOUT_TRANSFERENCIA_MS) });
     if (!res.ok) throw new Error(`R2 LIST falló (${res.status})`);
     const xml = await res.text();
     for (const m of xml.matchAll(/<Key>([^<]+)<\/Key>/g)) claves.push(m[1].replace(/&amp;/g, '&'));
-    token = /<IsTruncated>true<\/IsTruncated>/.test(xml)
-      ? (xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1].replace(/&amp;/g, '&') ?? null)
-      : null;
+    if (!/<IsTruncated>true<\/IsTruncated>/.test(xml)) break;
+    // Truncada pero sin por dónde seguir (o volviendo atrás): la lista estaría incompleta o no acabaría nunca.
+    token = xml.match(/<NextContinuationToken>([^<]+)<\/NextContinuationToken>/)?.[1].replace(/&amp;/g, '&').trim() || null;
+    if (!token) throw new Error('R2 LIST incompleto: respuesta truncada sin token de continuación');
+    if (vistos.has(token)) throw new Error('R2 LIST incompleto: token de continuación repetido');
+    vistos.add(token);
   } while (token);
   return claves;
 }

@@ -58,7 +58,7 @@ export const PASOS_TUTORIAL: { readonly [R in RutaConTutorial]: TutorialPasos } 
       { selector: 'calendario-vistas', titulo: 'Día, Semana u Horario', texto: 'En «Horario» ves las clases que se repiten: hasta cuándo van y quién tiene clase fija.' },
       // En «Semana» se arrastra a OTRO DÍA a la misma hora; la hora se cambia en «Día» (semana-franjas.tsx).
       { selector: 'calendario-vista', titulo: 'Muévela arrastrando', texto: 'En «Día» la llevas a otra hora; en «Semana», a otro día. Con los avisos activados, sus clientes se enteran.', soloEscritorio: true },
-      { selector: 'calendario-nueva-clase', titulo: 'Programa tu semana de una vez', texto: 'Pulsa «Crear clase» y elige «Clase semanal»: Reformer lunes y miércoles a las 10:00, y se crean todas.' },
+      { selector: 'calendario-nueva-clase', titulo: 'Programa tu semana de una vez', texto: 'Pulsa «Crear clase», elige «Cada semana» y tu tipo de clase: Reformer lunes y miércoles a las 10:00, y se crean todas.' },
     ],
   },
   '/configuracion?tab=clases&abrir=tipos-de-clase': {

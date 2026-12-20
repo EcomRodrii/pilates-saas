@@ -83,6 +83,7 @@ async function montar(page: Page, opts: { sinInstructoras?: boolean } = {}) {
 async function crearClaseEl(page: Page, fecha: string) {
   await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
   await page.getByTestId('crear-clase-suelta').click();
+  await page.getByTestId('empezar-con-tipo').first().click();
   // El campo se busca DENTRO del cajón: el modal de clases recurrentes tiene sus
   // propios input[type=date] y `.first()` cogía el que no era.
   const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
@@ -142,6 +143,7 @@ test.describe('El cajón de «Nueva clase» cabe en la ventana', () => {
 
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
     await page.getByTestId('crear-clase-suelta').click();
+    await page.getByTestId('empezar-con-tipo').first().click();
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(cajon).toBeVisible();
 
@@ -160,6 +162,7 @@ test.describe('Crear clase sin ningún instructor', () => {
     await expect(page.getByTestId('selector-fecha')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
     await page.getByTestId('crear-clase-suelta').click();
+    await page.getByTestId('empezar-con-tipo').first().click();
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(cajon.getByRole('combobox', { name: 'Instructor' })).toContainText('Sin instructor');
     await expect(cajon.getByTestId('falta-crear')).toHaveCount(0);

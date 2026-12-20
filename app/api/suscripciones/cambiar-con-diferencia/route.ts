@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { data: cuota, error: errCuota } = await admin.from('suscripciones')
-    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id')
+    .select('id, socio_id, estado, fecha_fin, plan_id, stripe_subscription_id, es_cortesia')
     .eq('id', suscripcionActualId).eq('studio_id', studioId).maybeSingle();
   if (errCuota) {
     Sentry.captureException(new Error(`[cambiar-con-diferencia] cuota: ${errCuota.message}`), { tags: { area: 'cobros' } });
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
 
   const idsPlanes = [planNuevoId, ...(cuota?.plan_id ? [cuota.plan_id as string] : [])];
   const [{ data: planes, error: errPlanes }, { data: sinCobrar, error: errRecibos }] = await Promise.all([
-    admin.from('planes_tarifa').select('id, nombre, tipo, precio, activo, periodicidad_meses')
+    admin.from('planes_tarifa').select('id, nombre, tipo, precio, activo, periodicidad_meses, reparto_sesiones')
       .eq('studio_id', studioId).in('id', idsPlanes),
     admin.from('recibos').select('id')
       .eq('studio_id', studioId).eq('suscripcion_id', suscripcionActualId)
@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
     return p ? {
       id: p.id as string, nombre: p.nombre as string, tipo: p.tipo as string, precio: Number(p.precio),
       activo: Boolean(p.activo), periodicidadMeses: (p.periodicidad_meses as number | null) ?? null,
+      conReparto: p.reparto_sesiones != null,
     } : null;
   };
 
@@ -95,6 +96,7 @@ export async function POST(req: NextRequest) {
       id: cuota.id as string, socioId: (cuota.socio_id as string | null) ?? null, estado: cuota.estado as string,
       fechaFin: (cuota.fecha_fin as string | null) ?? null, planId: (cuota.plan_id as string | null) ?? null,
       stripeSubscriptionId: (cuota.stripe_subscription_id as string | null) ?? null,
+      esCortesia: (cuota.es_cortesia as boolean | null) ?? null,
     } : null,
     planActual: plan(cuota?.plan_id as string | null),
     planNuevo: plan(planNuevoId),

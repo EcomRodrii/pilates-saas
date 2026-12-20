@@ -147,3 +147,33 @@ test('la columna del ajuste: aditiva, apagada de serie y escribible por el naveg
   assert.match(leer('lib/supabase-data.ts'), /cobroProporcionalAltaActivo: r\.cobro_proporcional_alta_activo \?\? false/);
   assert.match(leer('lib/supabase-data.ts'), /db\.cobro_proporcional_dias_minimos = changes\.cobroProporcionalDiasMinimos/);
 });
+
+test('una cuota de cortesía no se cambia cobrando la diferencia: su ciclo no se pagó y la matrícula se saltaría', () => {
+  const b = base();
+  const r = planificarCambioConDiferencia({ ...b, cuota: { ...b.cuota, esCortesia: true } });
+  assert.equal(r.ok, false);
+  assert.equal(!r.ok && r.codigo, 'CUOTA_DE_CORTESIA');
+});
+
+test('cambiar cobrando la diferencia hereda la baja con preaviso (migr 20261220150000)', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220150000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
+  assert.match(sql, /coalesce\(v_actual\.baja_al_vencer, false\), v_actual\.baja_efectiva_en, v_actual\.baja_solicitada_en\);/);
+  // El ancla es la definición de 20261021175730, tal cual.
+  const original = readFileSync(new URL('../../supabase/migrations/20261021175730_cambiar_cuota_con_diferencia.sql', import.meta.url), 'utf8');
+  assert.ok(original.includes("     null, null, coalesce(v_actual.baja_al_vencer, false));"));
+});
+
+test('con sesiones repartidas (la cuota actual o la nueva) no se cobra solo la diferencia: el saldo se reiniciaría', () => {
+  for (const [actual, nuevo] of [[true, false], [false, true], [true, true]] as const) {
+    const b = base();
+    const r = planificarCambioConDiferencia({
+      ...b, planActual: { ...b.planActual, conReparto: actual }, planNuevo: { ...b.planNuevo, conReparto: nuevo },
+    });
+    assert.equal(r.ok, false);
+    assert.equal(!r.ok && r.codigo, 'CUOTA_CON_REPARTO', `actual=${actual} nuevo=${nuevo}`);
+  }
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220150000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
+  assert.match(sql, /raise exception \\'cuota con sesiones repartidas\\'/);
+  const ruta = readFileSync(new URL('../../app/api/suscripciones/cambiar-con-diferencia/route.ts', import.meta.url), 'utf8');
+  assert.match(ruta, /conReparto: p\.reparto_sesiones != null/);
+});

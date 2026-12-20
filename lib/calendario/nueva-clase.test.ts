@@ -1,8 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, fraseAlLlenarse,
+  MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano, fraseAlLlenarse,
   instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
+  PLAZOS_REPETICION, hastaConPlazo, plazoDe, vistaPreviaFechas, finAlMoverInicio,
+  detalleDeTipo, filtrarTipos, problemaTipoNuevo,
 } from './nueva-clase.ts';
 import type { SlotSesion } from '../calendar-logic.ts';
 import type { DiaHorario, Studio } from '../types.ts';
@@ -230,4 +232,90 @@ test('los planes a la venta que la incluyen, por nombre; los inactivos no', () =
   assert.deepEqual(planesQueLaIncluyen(planes, 'tc-1'), ['Bono 10']);
   assert.deepEqual(planesQueLaIncluyen(planes, 'tc-mat'), ['Bono 10', 'Bono Mat']);
   assert.deepEqual(planesQueLaIncluyen([], 'tc-1'), []);
+});
+
+// ── Rediseño 20-dic-2026: plazos, vista previa, mover inicio al editar ──────
+
+test('un plazo de N semanas acaba el día anterior a la semana N+1', () => {
+  assert.equal(hastaConPlazo('2026-01-05', 4), '2026-02-01');
+  assert.equal(hastaConPlazo('2026-01-05', 1), '2026-01-11');
+});
+
+test('el plazo de un año no pasa del máximo de repetición', () => {
+  const unAnio = PLAZOS_REPETICION.find(p => p.id === '1a')!;
+  assert.equal(hastaConPlazo('2026-01-05', unAnio.semanas), '2027-01-03');
+  assert.equal(hastaConPlazo('2026-01-05', 60), '2027-01-04'); // tope: +364 días
+});
+
+test('se reconoce el plazo elegido, y una fecha a mano no es ninguno', () => {
+  assert.equal(plazoDe('2026-01-05', '2026-02-01'), '4s');
+  assert.equal(plazoDe('2026-01-05', hastaConPlazo('2026-01-05', 13)), '3m');
+  assert.equal(plazoDe('2026-01-05', '2026-02-02'), null);
+  assert.equal(plazoDe('', '2026-02-01'), null);
+});
+
+test('la vista previa mezcla creadas y saltadas en orden y resume el resto', () => {
+  const f = (fecha: string) => ({ fecha, inicio: '', fin: '' });
+  const v = vistaPreviaFechas({
+    crear: [f('2026-01-05'), f('2026-01-19'), f('2026-01-26')],
+    saltadas: [f('2026-01-12')],
+  }, 3);
+  assert.deepEqual(v.fechas.map(x => [x.fecha, x.saltada]), [
+    ['2026-01-05', false], ['2026-01-12', true], ['2026-01-19', false],
+  ]);
+  assert.equal(v.fechas[0].texto, 'lun 5 ene');
+  assert.equal(v.resto, 1);
+});
+
+test('la vista previa vacía no inventa fechas', () => {
+  assert.deepEqual(vistaPreviaFechas({ crear: [], saltadas: [] }), { fechas: [], resto: 0 });
+});
+
+test('mover el inicio al editar conserva la duración de ESA clase, no la del tipo', () => {
+  assert.equal(finAlMoverInicio('09:00', '09:50', '10:30'), '11:20');
+  assert.equal(finAlMoverInicio('18:00', '19:15', '08:00'), '09:15');
+});
+
+test('si la duración no se puede leer o pasaría de medianoche, no se propone fin', () => {
+  assert.equal(finAlMoverInicio('09:00', '', '10:00'), null);
+  assert.equal(finAlMoverInicio('10:00', '09:00', '11:00'), null);
+  assert.equal(finAlMoverInicio('09:00', '10:00', '23:30'), null);
+  assert.equal(finAlMoverInicio('09:00', '10:00', ''), null);
+});
+
+test('finEscritoAMano: sin tipo (o sin duración), la hora de fin por defecto no es una decisión', () => {
+  assert.equal(finEscritoAMano('09:00', '10:00', null), false);
+  assert.equal(finEscritoAMano('09:00', '10:00', 0), false);
+});
+
+test('finEscritoAMano: igual a la del tipo → automática; distinta → escrita a mano', () => {
+  assert.equal(finEscritoAMano('09:00', '09:50', 50), false);
+  assert.equal(finEscritoAMano('09:00', '09:45', 50), true);
+});
+
+// ── Empezar: tipo de clase o desde cero ─────────────────────────────────────
+
+
+test('el buscador de tipos no distingue acentos ni mayúsculas y conserva el orden', () => {
+  const tipos = [{ nombre: 'Reformer Iniciación' }, { nombre: 'Mat' }, { nombre: 'Reformer avanzado' }];
+  assert.deepEqual(filtrarTipos(tipos, 'reformer').map(t => t.nombre), ['Reformer Iniciación', 'Reformer avanzado']);
+  assert.deepEqual(filtrarTipos(tipos, 'INICIACION').map(t => t.nombre), ['Reformer Iniciación']);
+  assert.equal(filtrarTipos(tipos, '   ').length, 3);
+  assert.equal(filtrarTipos(tipos, 'yoga').length, 0);
+});
+
+test('el detalle de un tipo dice duración, plazas y nivel; sin plazas propias, las de la sala', () => {
+  assert.equal(detalleDeTipo({ duracionMinutos: 50, aforoPorDefecto: 8, nivel: 'PRINCIPIANTE' }), '50 min · 8 plazas · Principiante');
+  assert.equal(detalleDeTipo({ duracionMinutos: 60, aforoPorDefecto: null, nivel: 'TODOS' }), '60 min · plazas de la sala');
+  assert.equal(detalleDeTipo({ duracionMinutos: 45, aforoPorDefecto: 1, nivel: 'TODOS', esOnline: true }), '45 min · 1 plaza · Online');
+});
+
+test('una clase desde cero necesita nombre, no repetir uno que ya existe y una duración razonable', () => {
+  const existentes = [{ nombre: 'Reformer Iniciación' }];
+  assert.equal(problemaTipoNuevo({ nombre: '  ', duracionMinutos: 50 }, existentes), 'Ponle un nombre a la clase.');
+  assert.match(problemaTipoNuevo({ nombre: 'reformer iniciacion', duracionMinutos: 50 }, existentes) ?? '', /^Ya tienes «reformer iniciacion»/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 0 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 601 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 52.5 }, existentes) ?? '', /entre 5 y 600/);
+  assert.equal(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 55 }, existentes), null);
 });

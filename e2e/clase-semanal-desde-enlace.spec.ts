@@ -1,21 +1,14 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// «Se come el segundo dígito al escribir rápido.»
+// «Nueva clase semanal» desde un enlace (`/calendario?recurrentes=1`: tareas y
+// guía) y con la hora vacía.
 //
-// El clamp vive en el onChange: `Math.max(15, Number(e.target.value))`. Al
-// teclear "50", el "5" intermedio se reescribe a 15 y React repinta el value,
-// así que el segundo dígito ya no se suma al primero.
-//
-// No es un caso raro: TODA duración real de pilates —30, 45, 50, 60, 90—
-// empieza por un dígito menor que 15. El campo está roto para lo único que
-// alguien va a escribir en él.
-//
-// Es el MISMO bug que ya se cazó y se documentó en el campo de «repetir N
-// semanas» de este mismo formulario, con el mismo clamp `Math.max(2, ...)`.
-// Aquí se aplica la misma solución: limitar solo por arriba y tratar el mínimo
-// como estado inválido que bloquea el botón, en vez de corregir el número por
-// debajo de quien escribe.
+// Hasta el 20-dic-2026 era otra ventana con un campo «Duración (min)» que se
+// comía el segundo dígito (clamp en el onChange) y una hora vacía que tumbaba la
+// pantalla (Sentry JAVASCRIPT-NEXTJS-30). Ahora es el formulario de «Nueva clase»
+// repitiéndose: la duración sale de «Empieza»/«Termina», así que aquí se fija que
+// el enlace lo abre y que una hora borrada se avisa sin romper nada.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AUTH_UID = 'auth-e2e-duena';
@@ -65,75 +58,25 @@ async function mockBackend(page: Page) {
 
 async function abrirRecurrentes(page: Page) {
   await page.goto('/calendario?recurrentes=1');
-  await expect(page.getByText('Nueva clase semanal')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible({ timeout: 30_000 });
+  // «Empezar» llega con «Cada semana» elegido; se sigue con el primer tipo.
+  await expect(page.getByTestId('crear-clase-fija')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('empezar-con-tipo').first().click();
 }
 
-// Teclear de verdad, dígito a dígito: `fill()` mete el valor de golpe y no
-// reproduce nada — el bug está en el estado INTERMEDIO tras la primera tecla.
-async function teclear(page: Page, campo: ReturnType<Page['getByRole']>, texto: string) {
-  await campo.click();
-  await page.keyboard.press('ControlOrMeta+a');
-  await page.keyboard.press('Backspace');
-  for (const c of texto) await page.keyboard.press(c);
-}
-
-test.describe('Duración de una clase recurrente', () => {
-  for (const duracion of ['50', '45', '60', '90', '30']) {
-    test(`se puede escribir ${duracion} minutos`, async ({ page }) => {
-      await mockBackend(page);
-      await seedSesionDeDuena(page);
-      await abrirRecurrentes(page);
-
-      const campo = page.getByRole('spinbutton', { name: /Duración/i });
-      await teclear(page, campo, duracion);
-      await expect(campo, `escribir "${duracion}" tiene que dejar ${duracion}`).toHaveValue(duracion);
-    });
-  }
-});
-
-test.describe('Por debajo del mínimo se avisa, no se corrige', () => {
-  test('una duración de 5 minutos bloquea el botón en vez de convertirse en 15', async ({ page }) => {
-    // La diferencia importa: corrigiendo, el campo enseña 15 y se crean 20
-    // clases de 15 minutos que nadie pidió. Bloqueando, no se crea nada y se
-    // dice por qué.
-    await mockBackend(page);
-    await seedSesionDeDuena(page);
-    await abrirRecurrentes(page);
-
-    const campo = page.getByRole('spinbutton', { name: /Duración/i });
-    await teclear(page, campo, '5');
-
-    await expect(campo, 'lo escrito se respeta').toHaveValue('5');
-    await expect(page.getByText('Mínimo 15 minutos.')).toBeVisible();
-    await expect(campo).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('button', { name: /^Crear/ })).toBeDisabled();
-  });
-
-  test('el campo puede quedarse vacío mientras se escribe', async ({ page }) => {
-    // Con un número siempre pintado, borrar daba `Number('') = 0`, React
-    // repintaba un "0" y el siguiente dígito se le pegaba detrás ("050").
-    await mockBackend(page);
-    await seedSesionDeDuena(page);
-    await abrirRecurrentes(page);
-
-    const campo = page.getByRole('spinbutton', { name: /Duración/i });
-    await campo.click();
-    await page.keyboard.press('ControlOrMeta+a');
-    await page.keyboard.press('Backspace');
-
-    await expect(campo, 'vacío es vacío, no "0"').toHaveValue('');
-    await expect(page.getByRole('button', { name: /^Crear/ })).toBeDisabled();
-  });
-
-  test('una duración válida desbloquea el botón', async ({ page }) => {
-    await mockBackend(page);
-    await seedSesionDeDuena(page);
-    await abrirRecurrentes(page);
-
-    const campo = page.getByRole('spinbutton', { name: /Duración/i });
-    await teclear(page, campo, '50');
-    await expect(page.getByText('Mínimo 15 minutos.')).toHaveCount(0);
-  });
+test('el enlace abre la clase semanal ya repitiéndose, con sus días y su vista previa', async ({ page }) => {
+  await mockBackend(page);
+  await seedSesionDeDuena(page);
+  await abrirRecurrentes(page);
+  const cajon = page.getByRole('dialog', { name: 'Nueva clase semanal' });
+  // Llega repitiéndose cada semana (y se puede pasar a una sola vez desde aquí).
+  await expect(cajon.getByRole('radio', { name: 'Cada semana' })).toHaveAttribute('aria-checked', 'true');
+  await expect(cajon.getByRole('group', { name: 'Días de la semana' })).toBeVisible();
+  await expect(cajon.getByRole('button', { name: '4 semanas' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cajon.getByTestId('vista-previa-fechas')).toBeVisible();
+  await cajon.getByRole('button', { name: '3 meses' }).click();
+  await expect(cajon.getByRole('button', { name: '3 meses' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(cajon.getByTestId('clases-repeticion')).toHaveText('· 13 clases');
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -145,7 +88,7 @@ test.describe('Por debajo del mínimo se avisa, no se corrige', () => {
 // entera al error boundary — con el diálogo abierto, sin poder ni cerrarlo.
 // ─────────────────────────────────────────────────────────────────────────────
 test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
-  test('borrar la hora deja el diálogo en pie y bloquea el botón', async ({ page }) => {
+  test('borrar la hora deja el formulario en pie y bloquea el botón', async ({ page }) => {
     await mockBackend(page);
     await seedSesionDeDuena(page);
     await abrirRecurrentes(page);
@@ -155,11 +98,11 @@ test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
     const hora = page.locator('input[type="time"]').first();
     await hora.fill('');
 
-    await expect(page.getByText('Elige la hora de inicio.')).toBeVisible();
+    await expect(page.getByText('Elige la hora de inicio y la de fin.')).toBeVisible();
     await expect(hora).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('button', { name: /^Crear/ })).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' }).getByRole('button', { name: /^Crear( \d+)? clases?$/ })).toBeDisabled();
     // Sigue la pantalla: si el render lanzara, «Nueva clase semanal» habría desaparecido.
-    await expect(page.getByText('Nueva clase semanal')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
     expect(errores.filter(m => /invalid time value/i.test(m)), 'ningún RangeError de fecha inválida').toEqual([]);
   });
 
@@ -170,10 +113,10 @@ test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
 
     const hora = page.locator('input[type="time"]').first();
     await hora.fill('');
-    await expect(page.getByText('Elige la hora de inicio.')).toBeVisible();
+    await expect(page.getByText('Elige la hora de inicio y la de fin.')).toBeVisible();
     await hora.fill('18:30');
 
-    await expect(page.getByText('Elige la hora de inicio.')).toHaveCount(0);
+    await expect(page.getByText('Elige la hora de inicio y la de fin.')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Crear \d+ clases/ })).toBeEnabled();
   });
 });

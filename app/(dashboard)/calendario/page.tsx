@@ -1,9 +1,8 @@
 'use client';
 
-import { salaHabitualDelTipo } from '@/lib/calendario/sala-habitual';
 import { ETIQUETA_INSTRUCTORA_NO_DISPONIBLE, nombreInstructoraDeClase } from '@/lib/equipo/clases-sin-instructora';
 import * as Sentry from '@sentry/nextjs';
-import { useState, useMemo, useEffect, useRef, useCallback, useId, useSyncExternalStore } from 'react';
+import { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore } from 'react';
 import { useAuth } from '@/lib/auth-context';
 import { capturarMensaje } from '@/lib/sentry-cliente';
 import { useStudio } from '@/lib/studio-context';
@@ -15,27 +14,26 @@ import { queImparten } from '@/lib/equipo';
 import { useRol, puedeVer, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeGestionarClientas, puedeMoverDinero, puedeCrearClasesPropias, puedeGestionarCalendario } from '@/lib/permisos';
 import { semaforo, alertaPreClase, adaptacionPreClase, resumenSaludClase, RESPUESTAS_ORDEN, RESPUESTA_META, SEMAFORO_META } from '@/lib/ficha-clinica';
 import { authHeader } from '@/lib/api-client';
-import type { ReservaEnriquecida, Sesion, Studio, TipoClase } from '@/lib/types';
+import type { ReservaEnriquecida, Sesion } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
-  ChevronRight, X, AlertTriangle, RefreshCw, CalendarDays, Clock3, ArrowRight,
-  UserCheck, Pencil, Trash2, Copy, Ban, Wrench, PictureInPicture2, TrendingDown, Plus,
+  ChevronRight, RefreshCw, CalendarDays, Clock3, ArrowRight,
+  UserCheck, Pencil, Trash2, Copy, Ban, Wrench, PictureInPicture2, TrendingDown,
 } from 'lucide-react';
 import Link from 'next/link';
 import { faltaParaCrearClase } from '@/lib/calendario/falta-para-crear-clase';
 import { avisoTrasCancelar } from '@/lib/calendario/aviso-tras-cancelar';
 import { cn, cuandoEstudio, fechaLargaEstudio, formatEuro, franjaLocalDe, horaEstudio, capitalizarPrimera, hoyEnEstudio, masDias, TZ_ESTUDIO } from '@/lib/utils';
-import { horaParedAInstante, fechaLocalDe, esHoraHHMM } from '@/lib/citas/slots';
-import { opcionVigente } from '@/lib/calendario/opcion-vigente';
+import { horaParedAInstante, fechaLocalDe } from '@/lib/citas/slots';
 import { calcularImpactoEdicionSerie, cambiosPorClase, type EdicionDeSerie, type ImpactoEdicionSerie } from '@/lib/series-impacto-edicion';
 import { DialogoImpactoEdicion, type CambioVisible } from '@/components/series/dialogo-impacto-edicion';
 import { enviarEmailCancelacionClase, avisarCambioClaseServidor, avisarCambioSerieServidor, avisarClaseCancelada, listarAusencias, decidirReservaPendiente, type AusenciaInstructora } from '@/lib/api-client';
 import { resultadoDecisionReserva } from '@/lib/reservas-por-aprobar';
 import { invalidarEstadoEstudio } from '@/lib/estado-estudio-cliente';
 import type { CambioClaseSerie } from '@/lib/avisos-serie';
-import { ausenciaEnFecha, sufijoAusencia } from '@/lib/ausencias';
-import { detectarConflictos, elegirLibre, hayConflicto, plazasSobrantesTrasAforo, type SlotSesion } from '@/lib/calendar-logic';
+import { ausenciaEnFecha } from '@/lib/ausencias';
+import { detectarConflictos, elegirLibre, hayConflicto, plazasSobrantesTrasAforo } from '@/lib/calendar-logic';
 import { decidirReservaNueva } from '@/lib/booking-logic';
 import { aforoPorDefectoDeSesion } from '@/lib/aforo-logic';
 import { sesionEncajaEnPlaza, claveFranjaDeSesion, type SesionSlot } from '@/lib/plazas-fijas-slot';
@@ -45,9 +43,11 @@ import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { marcaReserva, textoTrasQuitar } from '@/lib/plazas-fijas-cancelacion';
 import { usePlataformasActivas } from '@/components/configuracion/plataformas-externas';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
-import { AvisoAforoSala, DIA_PILLS, DiaPill, FormField, inputCls, selectCls } from '@/components/calendario/campos-clase';
 import { FormularioNuevaClase, type InicialNuevaClase, type SesionNueva, type SlotConTipo } from '@/components/calendario/formulario-nueva-clase';
-import { finConDuracion, fraseAlLlenarse } from '@/lib/calendario/nueva-clase';
+import { inputCls } from '@/components/calendario/campos-clase';
+import { salaHabitualDelTipo } from '@/lib/calendario/sala-habitual';
+import { FormularioEditarClase, plazasDeEdicionInvalidas, type DatosEdicionClase } from '@/components/calendario/formulario-editar-clase';
+import { finConDuracion } from '@/lib/calendario/nueva-clase';
 import { dbListCierres } from '@/lib/supabase-data';
 import type { CierreGuardado } from '@/lib/cierres/quitar-cierre';
 import type { ResultadoEscritura } from '@/lib/errores';
@@ -141,7 +141,7 @@ import { ElegirClienta } from '@/components/calendario/elegir-clienta';
 import { pedirHorario } from '@/lib/horario-fijo-cliente';
 import { textoRepeticion, type HorarioFijo, type TarjetaHorario } from '@/lib/horario-fijo';
 import { nombreSerie } from '@/lib/series-renovacion';
-import { estaArchivado, tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
+import { tiposParaProgramar } from '@/lib/tipos-clase/orden-y-archivo';
 
 // ─── Utility helpers ──────────────────────────────────────────────────────────
 
@@ -262,35 +262,8 @@ interface SesionEnr {
 
 // ─── FormData ─────────────────────────────────────────────────────────────────
 
-type FormData = {
-  tipoClaseId: string;
-  salaId: string;
-  instructorId: string;
-  fecha: string;
-  horaInicio: string;
-  horaFin: string;
-  aforoMaximo: number;
-  aforoTocado?: boolean;
-  notas: string;
-};
-
-// ─── RecurringFormData ────────────────────────────────────────────────────────
-
-type RecurringFormData = {
-  tipoClaseId: string;
-  instructorId: string;
-  salaId: string;
-  horaInicio: string;
-  duracion: number;
-  diasSemana: number[];
-  fechaInicio: string;
-  fechaFin: string;
-  aforoMaximo: number;
-  aforoTocado?: boolean;
-  /** Igual que `aforoTocado`: si la propietaria ya escribió una duración a
-   *  mano, cambiar de tipo de clase no se la pisa. */
-  duracionTocada?: boolean;
-};
+// Lo que edita «Editar clase» (components/calendario/formulario-editar-clase.tsx).
+type FormData = DatosEdicionClase;
 
 const BOTON_VENTANA = 'flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 
@@ -310,304 +283,6 @@ function rangoCorto(desde: Date, hasta: Date): string {
   return desde.getMonth() === hasta.getMonth()
     ? `${desde.getDate()} – ${hasta.getDate()} ${mes(hasta)}`
     : `${desde.getDate()} ${mes(desde)} – ${hasta.getDate()} ${mes(hasta)}`;
-}
-
-// ─── ModalClasesRecurrentes ───────────────────────────────────────────────────
-
-function ModalClasesRecurrentes({
-  open, onClose, tiposClase, instructores, salas, onCrear, sesionesExistentes, ausencias = [], initial, studio,
-}: {
-  open: boolean;
-  onClose: () => void;
-  tiposClase: TipoClase[];
-  /** Para decir qué pasa al llenarse con la lista de espera que se aplica de verdad. */
-  studio: Studio | null;
-  instructores: { id: string; nombre: string }[];
-  ausencias?: AusenciaInstructora[];
-  salas: { id: string; nombre: string; capacidad: number }[];
-  onCrear: (sesiones: Omit<Sesion, 'id' | 'studioId'>[]) => void;
-  sesionesExistentes: (SlotSesion & { tipoClaseId?: string | null })[];
-  /** "Duplicar serie": arranca con los valores derivados de la serie de
-   *  origen en vez de los defaults en blanco. Sigue siendo editable — es
-   *  solo el punto de partida, no un valor fijo. */
-  initial?: RecurringFormData;
-}) {
-  const uid = useId();
-  // Solo se programa con tipos activos (un archivado lo rechaza la base de datos).
-  const programables = tiposParaProgramar(tiposClase);
-
-  // Las dos fechas por defecto se calculan DENTRO de emptyForm(), no en el
-  // cuerpo del componente: así solo se leen cuando el formulario se crea o se
-  // reinicia (al abrir el diálogo), en vez de en cada render. Antes, además de
-  // ser impuro, significaba que el diálogo abierto a las 23:59 proponía el día
-  // de ayer si el usuario tardaba un minuto en pulsar.
-  const emptyForm = (): RecurringFormData => initial ?? {
-    tipoClaseId: programables[0]?.id ?? '',
-    instructorId: instructores[0]?.id ?? '',
-    salaId: salaHabitualDelTipo(sesionesExistentes, programables[0]?.id ?? '', salas),
-    horaInicio: '10:00',
-    // La duración del TIPO de clase, no un 60 fijo. El aforo ya se heredaba de
-    // la sala y de `aforoPorDefecto`; la duración era la única que se ignoraba,
-    // así que un estudio con clases de 50 min programaba el trimestre entero a
-    // 60 y se le solapaban las salas.
-    duracion: programables[0]?.duracionMinutos ?? 60,
-    diasSemana: [1, 3],
-    // Día del ESTUDIO, no de UTC: entre las 00:00 y las 02:00 de Madrid,
-    // `toISOString()` proponía el día anterior.
-    fechaInicio: hoyEnEstudio(),
-    fechaFin: masDias(hoyEnEstudio(), 30),
-    aforoMaximo: aforoPorDefectoDeSesion(programables[0]?.aforoPorDefecto, salas[0]?.capacidad),
-  };
-
-  const [formBruto, setForm] = useState<RecurringFormData>(emptyForm);
-  // Un <select> controlado cuyo valor ya no está entre sus opciones ENSEÑA la
-  // primera, pero el estado conserva el id viejo (o ''): la usuaria veía una
-  // instructora y la serie salía con otra que la base de datos rechazaba (FK
-  // `sesiones_instructor_id_fkey`, Sentry JAVASCRIPT-NEXTJS-4F). Lo que se
-  // pinta y lo que se envía es siempre una opción que existe ahora.
-  const form = useMemo<RecurringFormData>(() => ({
-    ...formBruto,
-    instructorId: opcionVigente(formBruto.instructorId, instructores),
-    salaId: opcionVigente(formBruto.salaId, salas),
-  }), [formBruto, instructores, salas]);
-  const faltaInstructoraOSala = !form.instructorId || !form.salaId;
-  // «Duplicar serie» de un tipo archivado: se enseña lo que trae, sin dejar crearla.
-  const tipoArchivado = estaArchivado(tiposClase.find(t => t.id === form.tipoClaseId));
-  const duracionInvalida = !form.duracion || form.duracion < 15;
-  // Un <input type="time"> que se borra da '': sin esto el generador de abajo
-  // pedía `.toISOString()` de una fecha inválida DURANTE EL RENDER y la pantalla
-  // entera caía (Sentry JAVASCRIPT-NEXTJS-30).
-  const horaInvalida = !esHoraHHMM(form.horaInicio);
-
-  // Al abrir, el formulario vuelve a estar vacío. Ajuste en render, no efecto:
-  // con efecto el diálogo aparecía un frame con lo que se escribió la vez
-  // anterior y se limpiaba después.
-  const [abiertoPrevio, setAbiertoPrevio] = useState(open);
-  if (open !== abiertoPrevio) {
-    setAbiertoPrevio(open);
-    if (open) setForm(emptyForm());
-  }
-
-  function toggleDia(day: number) {
-    setForm(f => ({
-      ...f,
-      diasSemana: f.diasSemana.includes(day)
-        ? f.diasSemana.filter(d => d !== day)
-        : [...f.diasSemana, day],
-    }));
-  }
-
-  const sesionesGeneradas = useMemo<Omit<Sesion, 'id' | 'studioId'>[]>(() => {
-    if (!form.fechaInicio || !form.fechaFin || form.diasSemana.length === 0 || horaInvalida) return [];
-    const start = new Date(form.fechaInicio + 'T00:00:00');
-    const end = new Date(form.fechaFin + 'T00:00:00');
-    if (start > end) return [];
-    const out: Omit<Sesion, 'id' | 'studioId'>[] = [];
-    const cursor = new Date(start);
-    while (cursor <= end) {
-      if (form.diasSemana.includes(cursor.getDay())) {
-        const dateStr = localDate(cursor);
-        // R-3: mismo bug que crearSesion — anclar a la hora de Madrid, no a
-        // la del navegador. `fin` no necesita el mismo tratamiento: es
-        // `inicio` + una duración fija en ms, ajena a la zona.
-        const inicio = horaParedAInstante(dateStr, form.horaInicio, TZ_ESTUDIO);
-        const fin = new Date(inicio.getTime() + form.duracion * 60000);
-        out.push({
-          tipoClaseId: form.tipoClaseId,
-          instructorId: form.instructorId,
-          salaId: form.salaId,
-          inicio: inicio.toISOString(),
-          fin: fin.toISOString(),
-          aforoMaximo: form.aforoMaximo,
-          cancelada: false,
-          notas: null,
-          precioPuntual: null,
-        });
-      }
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    return out;
-  }, [form, horaInvalida]);
-
-  const estimatedCount = sesionesGeneradas.length;
-
-  const conflictosCount = useMemo(() =>
-    sesionesGeneradas.filter(s => hayConflicto(detectarConflictos(
-      { salaId: s.salaId, instructorId: s.instructorId, inicio: s.inicio, fin: s.fin },
-      sesionesExistentes,
-    ))).length,
-    [sesionesGeneradas, sesionesExistentes]
-  );
-
-  function handleSubmit() {
-    if (sesionesGeneradas.length === 0) return;
-    onCrear(sesionesGeneradas);
-  }
-
-  // Con el dedo los campos van a 16 px: por debajo, iOS amplía la página al
-  // enfocarlos. Con ratón, los 14 px de siempre. `min-w-0` porque en Safari un
-  // `<input type="date">` puede medir su ancho natural aunque lleve `w-full`.
-  const f2 = 'w-full min-w-0 border border-border rounded-xl px-3.5 py-2.5 text-base pointer-fine:text-sm focus:border-foreground focus:outline-none text-foreground';
-  const s2 = 'w-full min-w-0 border border-border rounded-xl px-3.5 py-2.5 text-base pointer-fine:text-sm focus:border-foreground focus:outline-none text-foreground bg-card appearance-none';
-
-  return (
-    <Dialog open={open} onOpenChange={o => !o && onClose()}>
-      {/* En el móvil este diálogo iba de borde a borde de la pantalla: su
-          `max-w-lg` pisaba el `max-w` del DialogContent base, que es el que deja
-          1rem de margen a cada lado. `sm:max-w-lg` lo aplica solo donde cabe.
-          Y «Crear» estaba al final del formulario, a dos pantallas de scroll:
-          ahora la cabecera y los botones se quedan quietos y lo que se desplaza
-          es el formulario. */}
-      <DialogContent className="sm:max-w-lg max-h-[calc(100dvh-2rem)] sm:max-h-[90vh] flex flex-col gap-0 overflow-hidden p-0">
-        <DialogHeader className="shrink-0 px-5 pt-5 pb-3 pr-12">
-          <DialogTitle className="text-lg font-semibold text-foreground">Nueva clase semanal</DialogTitle>
-          <p className="text-sm text-muted-foreground mt-0.5 text-pretty">
-            Se crea en tu horario cada semana, los días y a la hora que elijas. Tus clientes pueden tenerla como clase
-            fija: se la das tú o la activan desde su app.
-          </p>
-        </DialogHeader>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-1 pb-4 space-y-4">
-          <FormField
-            label="Tipo de clase"
-            description={tipoArchivado ? 'Este tipo está archivado: ya no se programan clases nuevas suyas. Elige otro, o recupéralo en Configuración.' : undefined}
-          >
-            <select className={s2} value={form.tipoClaseId} onChange={e => {
-              const tipoClaseId = e.target.value;
-              const tc = tiposClase.find(x => x.id === tipoClaseId);
-              setForm(f => {
-                // La sala sigue al tipo solo si no la había elegido a propósito:
-                // si era la propuesta del tipo anterior, pasa a la del nuevo.
-                const salaId = f.salaId === salaHabitualDelTipo(sesionesExistentes, f.tipoClaseId, salas)
-                  ? salaHabitualDelTipo(sesionesExistentes, tipoClaseId, salas)
-                  : f.salaId;
-                const cap = salas.find(x => x.id === salaId)?.capacidad;
-                return {
-                ...f,
-                tipoClaseId,
-                salaId,
-                // Mismo criterio que el cambio de sala de abajo: si ya tocó el
-                // aforo a mano, se respeta.
-                aforoMaximo: f.aforoTocado
-                  ? f.aforoMaximo
-                  : aforoPorDefectoDeSesion(tc?.aforoPorDefecto, cap, f.aforoMaximo),
-                duracion: f.duracionTocada ? f.duracion : (tc?.duracionMinutos ?? f.duracion),
-                };
-              });
-            }}>
-              {tiposParaProgramar(tiposClase, form.tipoClaseId).map(t => (
-                <option key={t.id} value={t.id} disabled={estaArchivado(t)}>{t.nombre}{estaArchivado(t) ? ' · archivado' : ''}</option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Instructor">
-            <select className={s2} value={form.instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
-              {instructores.map(i => { const au = ausenciaEnFecha(ausencias, i.id, form.fechaInicio || new Date()); return <option key={i.id} value={i.id}>{i.nombre}{sufijoAusencia(au)}</option>; })}
-            </select>
-          </FormField>
-          <FormField label="Sala">
-            <select className={s2} value={form.salaId} onChange={e => {
-              const salaId = e.target.value;
-              const cap = salas.find(x => x.id === salaId)?.capacidad;
-              setForm(f => ({
-                ...f,
-                salaId,
-                aforoMaximo: f.aforoTocado
-                  ? f.aforoMaximo
-                  : aforoPorDefectoDeSesion(tiposClase.find(x => x.id === f.tipoClaseId)?.aforoPorDefecto, cap, f.aforoMaximo),
-              }));
-            }}>
-              {salas.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-            </select>
-          </FormField>
-          {/* P2 (auditoría de producto): las 4 rejillas de 2 columnas de este
-              fichero eran `grid-cols-2` fijo sin `sm:` — este modal es
-              `max-w-lg` y el panel lateral de crear/editar clase es `w-full`
-              por debajo de `lg` (components/ui/dashboard-drawer.tsx), así que
-              a 375px cramaba dos campos de formulario en ~170px cada uno. */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="Hora inicio">
-              <input type="time" className={f2} aria-invalid={horaInvalida} value={form.horaInicio} onChange={e => setForm(f => ({ ...f, horaInicio: e.target.value }))} />
-            </FormField>
-            <FormField label="Duración (min)">
-              <input type="number" min={15} max={300} step={5} className={f2}
-                aria-invalid={duracionInvalida}
-                value={form.duracion || ''}
-                onChange={e => {
-                  const bruto = e.target.value;
-                  if (bruto === '') { setForm(f => ({ ...f, duracion: 0, duracionTocada: true })); return; }
-                  const n = Number(bruto);
-                  setForm(f => ({ ...f, duracion: Number.isNaN(n) ? f.duracion : Math.min(300, n), duracionTocada: true }));
-                }} />
-            </FormField>
-            {horaInvalida && (
-              <p className="sm:col-span-2 -mt-2 text-xs text-amber-700">Elige la hora de inicio.</p>
-            )}
-            {duracionInvalida && (
-              // `sm:` y no a secas: en el móvil la rejilla tiene UNA columna, y un
-              // `col-span-2` le añadía una segunda implícita.
-              <p className="sm:col-span-2 -mt-2 text-xs text-amber-700">Mínimo 15 minutos.</p>
-            )}
-          </div>
-          <div className="space-y-1.5">
-            <span id={`${uid}-dias`} className="text-xs font-bold text-foreground uppercase tracking-wider">Días de la semana</span>
-            <p className="text-xs leading-relaxed text-muted-foreground text-balance">
-              Se creará una clase cada semana en estos días, desde la fecha de inicio hasta la de fin.
-            </p>
-            {/* Con el dedo, los siete en una fila que reparte el ancho (a 320 px
-                siguen cabiendo en una); con ratón, los círculos de siempre. */}
-            <div role="group" aria-labelledby={`${uid}-dias`} className="grid max-w-sm grid-cols-7 gap-1.5 pointer-fine:flex pointer-fine:items-center pointer-fine:gap-2">
-              {DIA_PILLS.map(({ label, nombre, day }) => (
-                <DiaPill key={day} label={label} nombre={nombre} active={form.diasSemana.includes(day)} onClick={() => toggleDia(day)} />
-              ))}
-            </div>
-            {form.diasSemana.length === 0 && <p className="text-xs text-destructive">Selecciona al menos un día</p>}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <FormField label="Fecha inicio">
-              <input type="date" className={f2} value={form.fechaInicio} onChange={e => setForm(f => ({ ...f, fechaInicio: e.target.value }))} />
-            </FormField>
-            <FormField label="Fecha fin">
-              <input type="date" className={f2} value={form.fechaFin} onChange={e => setForm(f => ({ ...f, fechaFin: e.target.value }))} />
-            </FormField>
-          </div>
-          <FormField label="Aforo máximo" description={fraseAlLlenarse(studio, tiposClase.find(t => t.id === form.tipoClaseId))}>
-            <input type="number" min={1} max={300} className={f2} value={form.aforoMaximo}
-              onChange={e => setForm(f => ({ ...f, aforoMaximo: Number(e.target.value), aforoTocado: true }))} />
-          </FormField>
-          <AvisoAforoSala salas={salas} salaId={form.salaId} aforo={form.aforoMaximo} />
-          {estimatedCount > 0 && (
-            <div className="rounded-xl bg-muted px-4 py-3 flex items-center gap-2">
-              <CalendarDays size={15} className="text-muted-foreground shrink-0" />
-              <p className="text-sm font-semibold text-foreground">Se crearán <span className="font-bold">{estimatedCount}</span> clases</p>
-            </div>
-          )}
-          {faltaInstructoraOSala && (
-            <p className="text-xs text-destructive">
-              {!form.instructorId ? 'No hay ningún instructor activo que pueda dar clase: añádela en Equipo.' : 'No hay ninguna sala: crea una en Configuración.'}
-            </p>
-          )}
-          {conflictosCount > 0 && (
-            <div className="rounded-xl bg-warning/10 border border-warning/30 px-4 py-3 flex items-center gap-2">
-              <AlertTriangle size={15} className="text-warning shrink-0" />
-              <p className="text-sm font-semibold text-warning">
-                {conflictosCount} de estas clases se solapan con la sala o el instructor ya programados.
-              </p>
-            </div>
-          )}
-        </div>
-        <div className="shrink-0 flex gap-3 border-t border-border px-5 py-3">
-          <button onClick={onClose} className="flex-1 min-h-11 py-2.5 rounded-xl text-sm font-bold border border-border text-muted-foreground hover:bg-muted transition-colors">Cancelar</button>
-          <button
-            onClick={handleSubmit}
-            disabled={form.diasSemana.length === 0 || estimatedCount === 0 || duracionInvalida || horaInvalida || tipoArchivado || faltaInstructoraOSala}
-            className="flex-1 min-h-11 py-2.5 rounded-xl text-sm font-bold bg-brand text-brand-foreground hover:brightness-95 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {estimatedCount > 0 ? `Crear ${estimatedCount} clases` : 'Crear clases'}
-          </button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
 }
 
 // ─── Datos por rango, desde /api/calendario ──────────────────────────────────
@@ -654,7 +329,7 @@ export default function Calendario() {
   const {
     sesiones, reservas, socios, spots, tiposClase, salas, instructores,
     suscripciones, planesTarifa, studio, plazasFijas, recuperaciones,
-    addSesion, updateSesion, deleteSesion, addSesionesSerie, editarSerieDesde,
+    addSesion, updateSesion, deleteSesion, addSesionesSerie, editarSerieDesde, addTipoClase,
     cancelarReservasDeSesiones, cancelarSerieDesde,
     addReserva, cancelarReserva, checkin,
     deshacerCheckin, marcarNoShow, revertirNoShow, liberarSpot, asignarSpot,
@@ -801,15 +476,18 @@ export default function Calendario() {
   // Cierres del centro, para que el formulario avise (y una clase que se repite
   // se los salte, como `renovar_serie`). Se piden al abrirlo, no con la página.
   const [cierres, setCierres] = useState<CierreGuardado[] | null>(null);
-  // «Nueva clase semanal» (la ventana de la clase que se repite): la abren «Clase
-  // fija» en «Crear clase», «Duplicar serie», Horario y `?recurrentes=1`.
-  const [showRecurrentes, setShowRecurrentes] = useState(false);
-  // «Crear clase» pregunta primero qué: una clase de un día o una clase fija. Eran
-  // dos botones («Nueva clase» y «Clase recurrente») y los estudios no sabían
-  // cuál era la clase fija (quejas del 23-sep). El rediseño del 1-oct lo quitó
-  // («un solo Crear clase» directo al formulario) y el fundador lo pidió de vuelta
-  // el 2-oct: la pregunta se queda.
-  const [elegirQueCrear, setElegirQueCrear] = useState(false);
+  // «Nueva clase semanal» es el MISMO formulario que «Nueva clase», que arranca
+  // repitiéndose (20-dic-2026). La abren «Clase semanal» en «Crear clase»,
+  // «Duplicar serie», Horario y `?recurrentes=1`. Antes era otra ventana con sus
+  // propias reglas (`ModalClasesRecurrentes`), que mandaba series con fechas que
+  // chocaban y la base de datos las rechazaba enteras.
+  const [varianteNueva, setVarianteNueva] = useState<'clase' | 'semanal'>('clase');
+  const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string } | undefined>(undefined);
+  // «Crear clase» pregunta primero cómo (una vez o cada semana): era un diálogo
+  // aparte («¿Qué quieres crear?», fundador 2-oct). Desde el 20-dic-2026 es el
+  // paso «Empezar» del mismo cajón, con el tipo de clase o «desde cero», como
+  // Momence. Duplicar va directo a los detalles.
+  const [empezarEligiendo, setEmpezarEligiendo] = useState(false);
   // Cuántas clases acaba de crear A MANO quien no tenía ninguna. Su página
   // pública ya tiene algo que enseñar, y ese es el momento de decírselo y de
   // ofrecerle el enlace — antes solo lo veía quien pasaba por la propuesta de
@@ -819,7 +497,9 @@ export default function Calendario() {
   const [primeraAbierta, setPrimeraAbierta] = useState(false);
   // `?nueva=1` (Accesos rápidos, avisos): pendiente de saber si va con el alta nueva.
   const [nuevaPedida, setNuevaPedida] = useState(false);
-  const [initialRecurrente, setInitialRecurrente] = useState<RecurringFormData | undefined>(undefined);
+  // `?recurrentes=1` (tareas, guía): «Nueva clase semanal» en cuanto hay datos —
+  // el formulario toma sus valores de partida (tipo, sala, plazas) al abrirse.
+  const [pedidaSemanal, setPedidaSemanal] = useState(false);
   // «Buscar sustituta» del ⋯ en una clase CON instructora: enseña la caja de
   // sustituta en su ficha aunque no esté sin cubrir (su instructora no puede).
   const [sustitutaPara, setSustitutaPara] = useState<string | null>(null);
@@ -893,15 +573,13 @@ export default function Calendario() {
     else openNueva();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nuevaPedida, altaNueva, dataLoaded, studio, primeraEnVezDeNueva]);
-
-  const finSegunDuracion = useCallback((horaInicio: string, tipoClaseId: string): string => {
-    const dur = tiposClase.find(t => t.id === tipoClaseId)?.duracionMinutos;
-    const [h, m] = horaInicio.split(':').map(Number);
-    if (!dur || Number.isNaN(h) || Number.isNaN(m)) return horaInicio;
-    const total = h * 60 + m + dur;
-    if (total >= 24 * 60) return '23:59';
-    return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
-  }, [tiposClase]);
+  useEffect(() => {
+    if (!pedidaSemanal || !dataLoaded || !studio) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- se abre al llegar los datos.
+    setPedidaSemanal(false);
+    openSemanal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidaSemanal, dataLoaded, studio]);
 
   const emptyForm = useCallback((): FormData => ({
     tipoClaseId: tiposProgramables[0]?.id ?? '',
@@ -1147,8 +825,7 @@ export default function Calendario() {
       setNuevaPedida(true);
       window.history.replaceState({}, '', '/calendario');
     } else if (params.get('recurrentes') === '1') {
-      setInitialRecurrente(undefined);
-      setShowRecurrentes(true);
+      setPedidaSemanal(true);
       window.history.replaceState({}, '', '/calendario');
     } else if (params.get('primera') === '1') {
       // «Crear mi primera clase» del correo del alta nueva. Si este estudio no la
@@ -1165,7 +842,13 @@ export default function Calendario() {
 
   // Abre «Nueva clase» con este punto de partida. La clave nueva reinicia el
   // formulario (su estado es suyo), y los cierres se piden la primera vez.
-  function abrirNueva(inicial: InicialNuevaClase) {
+  function abrirNueva(
+    inicial: InicialNuevaClase,
+    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string }; elegir?: boolean } = {},
+  ) {
+    setVarianteNueva(opciones.variante ?? 'clase');
+    setEmpezarEligiendo(!!opciones.elegir);
+    setRepeticionNueva(opciones.repeticion);
     setInicialNueva(inicial);
     setClaveNueva(k => k + 1);
     setShowForm('nueva');
@@ -1175,7 +858,7 @@ export default function Calendario() {
     }
   }
 
-  function openNueva(prefillFecha?: string, prefillHoraInicio?: string, prefillSalaId?: string) {
+  function openNueva(prefillFecha?: string, prefillHoraInicio?: string, prefillSalaId?: string, variante: 'clase' | 'semanal' = 'clase') {
     const base = emptyForm();
     // Hoy en hora del ESTUDIO y con el reloj de este momento: abierta al montar
     // (`?nueva=1`), `now` todavía era la fecha fija de hidratación.
@@ -1185,7 +868,11 @@ export default function Calendario() {
     const horaFin = finConDuracion(horaInicio, tiposClase.find(t => t.id === base.tipoClaseId)?.duracionMinutos || 60) ?? base.horaFin;
     const inicio = toISO(fecha, horaInicio);
     const fin = toISO(fecha, horaFin);
-    const salaId = prefillSalaId ?? elegirLibre(salas.map(s => s.id), 'salaId', inicio, fin, existentesSlot);
+    // La sala donde suele darse ese tipo de clase va primero, si está libre
+    // (lo hacía la ventana de la clase semanal; ahora vale para las dos).
+    const habitual = salaHabitualDelTipo(existentesSlot, base.tipoClaseId, salas);
+    const ordenSalas = [habitual, ...salas.map(s => s.id).filter(id => id !== habitual)].filter(Boolean);
+    const salaId = prefillSalaId ?? elegirLibre(ordenSalas, 'salaId', inicio, fin, existentesSlot);
     abrirNueva({
       tipoClaseId: base.tipoClaseId,
       fecha,
@@ -1201,7 +888,12 @@ export default function Calendario() {
         base.aforoMaximo,
       ),
       notas: '',
-    });
+    }, { variante, elegir: true });
+  }
+
+  /** «Clase semanal»: el formulario de siempre, repitiéndose desde hoy. */
+  function openSemanal() {
+    openNueva(undefined, undefined, undefined, 'semanal');
   }
 
   function openEdit() {
@@ -1266,22 +958,22 @@ export default function Calendario() {
 
     const ini = new Date(origen.inicio);
     const fin = new Date(origen.fin);
-    setInitialRecurrente({
+    // El formulario de nueva clase, ya relleno y repitiéndose: mismas reglas que
+    // una serie nueva (salta choques y cierres, y dice cuáles).
+    abrirNueva({
       tipoClaseId: origen.tipoClaseId,
-      instructorId: origen.instructorId,
       salaId: origen.salaId,
+      instructorId: origen.instructorId,
       // R-3: mismo motivo que openEdit — extraer en zona de Madrid.
+      fecha: fechaLocalDe(inicioCopia),
       horaInicio: horaEstudio(ini),
-      duracion: Math.round((fin.getTime() - ini.getTime()) / 60_000),
-      diasSemana,
-      fechaInicio: fechaLocalDe(inicioCopia),
-      fechaFin: fechaLocalDe(finCopia),
+      horaFin: horaEstudio(fin),
       aforoMaximo: origen.aforoMaximo,
-    });
-    setShowRecurrentes(true);
+      notas: '',
+    }, { variante: 'semanal', repeticion: { dias: diasSemana, hasta: fechaLocalDe(finCopia) } });
   }
 
-  // Compartido por crearSesion() y crearClasesRecurrentes(): invalida el
+  // Compartido por las altas de clases (sueltas y series): invalida el
   // caché de TODAS las semanas que toque una serie (no solo la primera —
   // una serie de varias semanas dejaba el resto con datos obsoletos si ya
   // se habían visitado antes) y navega a la semana de la primera clase si
@@ -1348,7 +1040,9 @@ export default function Calendario() {
     if (!otraSemana) void refrescarVista();
     setDiaSeleccionado(new Date(`${diaEnEstudio(nuevas[0].inicio)}T12:00:00`));
 
-    const cuantas = nuevas.length > 1 ? `Serie creada · ${nuevas.length} clases` : 'Clase creada';
+    const cuantas = nuevas.length > 1
+      ? `${varianteNueva === 'semanal' ? 'Clase semanal creada' : 'Serie creada'} · ${nuevas.length} clases`
+      : 'Clase creada';
     const saltos = saltadas.length === 0 ? ''
       : ` · ${saltadas.length === 1 ? 'se ha saltado el' : 'se han saltado:'} ${saltadas.slice(0, 3).join(', ')}${saltadas.length > 3 ? ` y ${saltadas.length - 3} más` : ''}`;
     const texto = `${cuantas}${saltos}${otraSemana ? ' — te llevo a esa semana' : ''}`;
@@ -1534,7 +1228,7 @@ export default function Calendario() {
   }
 
   async function editarSesion() {
-    if (!sesionId || horaInvalida || horaVacia || guardandoSesion) return;
+    if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     if (sesionActual && sesionYaEmpezada(sesionActual.inicio)) {
       showToastError(MENSAJE_CLASE_YA_EMPEZADA);
       return;
@@ -1629,7 +1323,7 @@ export default function Calendario() {
   }
 
   function pedirConfirmacionSerie() {
-    if (!sesionId || horaInvalida || horaVacia || guardandoSesion) return;
+    if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     const base = sesionesEnriquecidas.find(x => x.id === sesionId);
     if (!base) return;
     if (serieAlPasado()) { showToastError(MENSAJE_HORA_PASADA); return; }
@@ -1651,7 +1345,7 @@ export default function Calendario() {
   }
 
   async function editarSerie() {
-    if (!sesionId || horaInvalida || horaVacia || guardandoSesion) return;
+    if (!sesionId || horaInvalida || horaVacia || guardandoSesion || plazasDeEdicionInvalidas(form.aforoMaximo)) return;
     // Otra vez al confirmar: entre pedir la confirmación y darle pueden pasar minutos.
     if (serieAlPasado()) { showToastError(MENSAJE_HORA_PASADA); return; }
     setGuardandoSesion(true);
@@ -1854,21 +1548,6 @@ export default function Calendario() {
     });
     (aviso.error ? showToastError : showToast)(aviso.texto);
     void refrescarVista();
-  }
-
-  async function crearClasesRecurrentes(sesionesFields: Omit<Sesion, 'id' | 'studioId'>[]) {
-    const eraLaPrimera = sinNingunaClase;
-    const res = await addSesionesSerie(sesionesFields);
-    if (!res.ok) { showToastError(`No se ha creado la serie. ${res.error}`); return; }
-    if (eraLaPrimera && studio?.slug) setPrimeraClaseCreada(sesionesFields.length);
-    invalidarHorario();
-    setShowRecurrentes(false);
-    const { navego: otraSemana } = invalidarCacheSerieYNavegarSiHaceFalta(sesionesFields.map(s => new Date(s.inicio)));
-    if (!otraSemana) void refrescarVista();
-    const cuantas = otraSemana
-      ? `Clase semanal creada · ${sesionesFields.length} clases — te llevo a esa semana`
-      : `Clase semanal creada · ${sesionesFields.length} clases`;
-    showToast(cuantas);
   }
 
   function anadirOPreguntarEspera(sesionId: string, socioId: string) {
@@ -3822,9 +3501,9 @@ export default function Calendario() {
           hrefImportar={gestionaClientas ? '/calendario/importar' : null}
           repetirMes={repetirOk ? { texto: `Repetir ${nombreMes(mesVisible)}`, onAbrir: () => setRepetirAbierto(mesVisible) } : null}
           seleccion={gestionaClientas && vista !== 'horario' ? { activa: modoSeleccion, onAlternar: () => (modoSeleccion ? salirDeSeleccion() : setModoSeleccion(true)) } : null}
-          // Quien gestiona el estudio elige primero qué crea; la instructora que
-          // crea sus clases va directa a la suya (no tiene clases fijas).
-          onCrear={primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas ? () => setElegirQueCrear(true) : creaClasesPropias ? () => openNueva() : null}
+          // Quien gestiona el estudio empieza eligiendo cómo y con qué tipo
+          // («Empezar»); la instructora que crea sus clases va directa a la suya.
+          onCrear={primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas || creaClasesPropias ? () => openNueva() : null}
           navegacion={vista === 'horario' ? null : {
             onAnterior: () => (vista === 'semana' ? cambiarSemana(-1) : cambiarDia(-1)),
             onSiguiente: () => (vista === 'semana' ? cambiarSemana(1) : cambiarDia(1)),
@@ -3908,7 +3587,7 @@ export default function Calendario() {
             onRenovar={t => setRenovarSerieDe({ serieId: t.serieId, nombre: nombreSerie(t, nombreTipoDe, nombreSalaDe) })}
             onAnadirPlaza={setPlazaFijaEnTarjeta}
             onVerClase={verProximaClase}
-            onCrearRecurrente={gestionaClientas ? () => { setInitialRecurrente(undefined); setShowRecurrentes(true); } : undefined}
+            onCrearRecurrente={gestionaClientas ? openSemanal : undefined}
             alumnasPidenPlaza={gestionaClientas ? studio?.plazaFijaSolicitarDesdeApp === true : undefined}
             plazasSeApruebanSolas={studio?.plazaFijaAprobacion === 'AUTOMATICA'}
             hrefAjustePeticiones={gestionaClientas && puedeAbrirEnConfiguracion(rolActual, HREF_PETICIONES_PLAZA_FIJA) ? HREF_PETICIONES_PLAZA_FIJA : null}
@@ -3934,11 +3613,12 @@ export default function Calendario() {
           <CalendarioSinClases
             puedeCrear={gestionaClientas}
             hayTiposDeClase={tiposProgramables.length > 0}
-            // El mismo camino que el botón de la cabecera: quien gestiona elige
-            // entre «Clase» y «Clase fija» (no se salta esa pregunta).
+            puedeCrearTipos={puedeAbrirEnConfiguracion(rolActual, '/configuracion?tab=clases&abrir=tipos-de-clase')}
+            // El mismo camino que el botón de la cabecera: «Empezar» (una vez o
+            // cada semana, con un tipo o desde cero).
             // Con el alta nueva, la propietaria crea la primera con su clase y su
             // precio a la vez («Tu primera clase»), no solo la clase.
-            onCrearClase={primeraClaseNueva ? () => setPrimeraAbierta(true) : gestionaClientas ? () => setElegirQueCrear(true) : () => openNueva()}
+            onCrearClase={primeraClaseNueva ? () => setPrimeraAbierta(true) : () => openNueva()}
             altaNueva={primeraClaseNueva ? { apertura: studio?.horaApertura, cierre: studio?.horaCierre } : null}
           />
         ) : enMovil ? (
@@ -4175,7 +3855,14 @@ export default function Calendario() {
       />
 
       {/* ── Panel lateral crear / editar ────────────────────────────────────────── */}
-      <DashboardDrawer open={!!showForm} onClose={() => setShowForm(null)} label={modoCajon === 'nueva' ? 'Nueva clase' : 'Editar clase'}>
+      <DashboardDrawer
+        open={!!showForm}
+        onClose={() => setShowForm(null)}
+        label={modoCajon === 'editar' ? 'Editar clase' : varianteNueva === 'semanal' && !esInstructorTop ? 'Nueva clase semanal' : 'Nueva clase'}
+        // En ordenador, más ancho que el cajón de 420 px de siempre: Momence crea la
+        // clase en una página entera; aquí se sigue viendo la semana al lado.
+        sheetClassName="relative w-full lg:w-[600px] bg-card h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]"
+      >
         {modoCajon === 'nueva' ? (
           inicialNueva && (
             <FormularioNuevaClase
@@ -4191,225 +3878,42 @@ export default function Calendario() {
               cierres={cierres ?? SIN_CIERRES}
               rol={rolActual}
               esInstructora={esInstructorTop}
+              variante={varianteNueva}
+              repeticion={repeticionNueva}
+              empezarEligiendo={empezarEligiendo}
+              onCrearTipo={addTipoClase}
+              onVariante={setVarianteNueva}
               onCrear={crearClases}
               onCerrar={() => setShowForm(null)}
             />
           )
         ) : (
-        <>
-            <div className="px-6 py-5 flex items-center justify-between border-b border-border shrink-0">
-              <h2 className="text-lg font-extrabold text-foreground tracking-tight">Editar clase</h2>
-              <button onClick={() => setShowForm(null)} aria-label="Cerrar" className="w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
-                <X size={16} className="text-foreground" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Tipo de clase">
-                  <select
-                    className={selectCls}
-                    value={form.tipoClaseId}
-                    onChange={e => {
-                      const tipoClaseId = e.target.value;
-                      const tc = tiposClase.find(x => x.id === tipoClaseId);
-                      setForm(f => ({
-                        ...f,
-                        tipoClaseId,
-                        horaFin: finSegunDuracion(f.horaInicio, tipoClaseId),
-                        aforoMaximo: f.aforoTocado
-                          ? f.aforoMaximo
-                          : aforoPorDefectoDeSesion(tc?.aforoPorDefecto, salas.find(x => x.id === f.salaId)?.capacidad, f.aforoMaximo),
-                      }));
-                    }}
-                  >
-                    {!form.tipoClaseId && (
-                      <option value="">{tiposClase.length ? 'Elige un tipo de clase' : 'Todavía no tienes tipos de clase'}</option>
-                    )}
-                    {/* Los activos y el que la clase ya tiene: se puede editar una
-                        clase de un tipo archivado sin cambiárselo. */}
-                    {tiposParaProgramar(tiposClase, sesionActual?.tipoClaseId).map(t => (
-                      <option key={t.id} value={t.id}>{t.nombre}{estaArchivado(t) ? ' · archivado' : ''}</option>
-                    ))}
-                  </select>
-                </FormField>
-                <FormField label="Sala">
-                  <select className={selectCls} value={form.salaId} onChange={e => {
-                    const salaId = e.target.value;
-                    const cap = salas.find(x => x.id === salaId)?.capacidad;
-                    setForm(f => ({
-                      ...f,
-                      salaId,
-                      aforoMaximo: f.aforoTocado
-                        ? f.aforoMaximo
-                        : aforoPorDefectoDeSesion(tiposClase.find(x => x.id === f.tipoClaseId)?.aforoPorDefecto, cap, f.aforoMaximo),
-                    }));
-                  }}>
-                    {!form.salaId && (
-                      <option value="">{salas.length ? 'Elige una sala' : 'Todavía no tienes salas'}</option>
-                    )}
-                    {salas.map(s => <option key={s.id} value={s.id}>{s.nombre}</option>)}
-                  </select>
-                </FormField>
-              </div>
-              {/* Una instructora crea y edita solo su PROPIA clase: no se le
-                  ofrece elegir instructora (la RLS 20260730109000/
-                  20260731100000 rechazaría el UPDATE/INSERT si lo intentara).
-                  Aplica también al EDITAR, no solo al alta — antes solo se
-                  ocultaba en 'nueva', así que al editar su propia clase veía
-                  el desplegable completo, podía tocarlo sin querer y recibía
-                  un error crudo de la BD al guardar en vez de no ver la
-                  opción siquiera. */}
-              {!esInstructorTop && (
-              <FormField label="Instructor">
-                <select className={selectCls} value={form.instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
-                  {!form.instructorId && (
-                    <option value="">{!instructoresForm.length ? 'Todavía no tienes instructores' : 'Sin instructor'}</option>
-                  )}
-                  {instructoresForm.map(i => { const au = ausenciaEnFecha(ausencias, i.id, form.fecha || new Date()); return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>; })}
-                </select>
-              </FormField>
-              )}
-              <FormField label="Fecha">
-                <input type="date" className={inputCls} value={form.fecha} onChange={e => setForm(f => ({ ...f, fecha: e.target.value }))} />
-              </FormField>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <FormField label="Hora inicio">
-                  <input
-                    type="time"
-                    className={inputCls}
-                    value={form.horaInicio}
-                    onChange={e => setForm(f => ({
-                      ...f,
-                      horaInicio: e.target.value,
-                      horaFin: finSegunDuracion(e.target.value, f.tipoClaseId),
-                    }))}
-                  />
-                </FormField>
-                <FormField label="Hora fin">
-                  <input type="time" className={inputCls} value={form.horaFin} onChange={e => setForm(f => ({ ...f, horaFin: e.target.value }))} />
-                </FormField>
-              </div>
-              <FormField label="Aforo máximo" description={fraseAlLlenarse(studio, tiposClase.find(t => t.id === form.tipoClaseId))}>
-                <input type="number" min={1} max={300} className={inputCls} value={form.aforoMaximo}
-                  onChange={e => setForm(f => ({ ...f, aforoMaximo: Number(e.target.value), aforoTocado: true }))} />
-              </FormField>
-              <AvisoAforoSala salas={salas} salaId={form.salaId} aforo={form.aforoMaximo} />
-              <FormField label="Notas (opcional)">
-                <textarea
-                  className={inputCls + ' resize-none h-20'}
-                  value={form.notas}
-                  onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
-                  placeholder="Indicaciones especiales, material necesario..."
-                />
-              </FormField>
-            </div>
-
-            {faltaConfigurar && (
-              <div className="px-6 pb-1 shrink-0">
-                <div className="rounded-xl px-3.5 py-2.5 text-xs bg-warning/10 border border-warning/30 text-amber-900 flex gap-2">
-                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" />
-                  <div>
-                    <p>Para crear la clase falta {faltaConfigurar.faltan.join(', ')}.</p>
-                    {faltaConfigurar.porCrear.map(x => (
-                      <p key={x.href} className="mt-1" data-testid="falta-crear">
-                        {x.texto}{' '}
-                        <Link href={x.href} className="underline font-semibold">{x.enlace}</Link>{' '}
-                        y vuelve aquí.
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {horaInvalida && !faltaConfigurar && (
-              <div className="px-6 pb-1 shrink-0">
-                <div className="rounded-xl px-3.5 py-2.5 text-xs bg-destructive/10 border border-destructive/30 text-destructive flex gap-2">
-                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-destructive" />
-                  <p>La hora de fin debe ser posterior a la hora de inicio.</p>
-                </div>
-              </div>
-            )}
-            {horaVacia && !faltaConfigurar && (
-              <div className="px-6 pb-1 shrink-0">
-                <div className="rounded-xl px-3.5 py-2.5 text-xs bg-destructive/10 border border-destructive/30 text-destructive flex gap-2">
-                  <AlertTriangle size={14} className="shrink-0 mt-0.5 text-destructive" />
-                  <p>Elige la hora de inicio y la de fin.</p>
-                </div>
-              </div>
-            )}
-
-            {/* Conflicto de sala/instructora (I-1): BLOQUEA el guardado — la BD lo
-                rechazaría igualmente (sesiones_sala_sin_solape, 0071, y
-                sesiones_instructor_sin_solape, 0048); con escrituras optimistas
-                dejarlo pasar significaría un fallo silencioso. Aforo (I-2) solo informa. */}
-            {(conflictosForm || aforoSobrante > 0 || ausenciaInstructorForm) && (
-              <div className="px-6 pb-1 shrink-0 space-y-2">
-                {ausenciaInstructorForm && (
-                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-warning/10 border border-warning/30 text-warning flex gap-2">
-                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" />
-                    <p><span className="font-bold">{nombreInstructor(form.instructorId)}</span>{sufijoAusencia(ausenciaInstructorForm) ? sufijoAusencia(ausenciaInstructorForm).replace(' · ', ' está ') : ' está ausente'} ese día. Comprueba que sea una sustitución deliberada antes de guardar.</p>
-                  </div>
-                )}
-                {conflictosForm && (
-                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-destructive/10 border border-destructive/30 text-destructive flex gap-2">
-                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-destructive" />
-                    <div className="space-y-0.5">
-                      {conflictosForm.sala.length > 0 && (
-                        <p><span className="font-bold">{nombreSala(form.salaId)}</span> ya está ocupada: {conflictosForm.sala.map(c => `${formatHora(c.inicio)}–${formatHora(c.fin)}`).join(', ')}</p>
-                      )}
-                      {conflictosForm.instructor.length > 0 && (
-                        <p><span className="font-bold">{nombreInstructor(form.instructorId)}</span> ya tiene clase: {conflictosForm.instructor.map(c => `${formatHora(c.inicio)}–${formatHora(c.fin)}`).join(', ')}</p>
-                      )}
-                      <p>Cambia la hora, la sala o el instructor para poder guardar.</p>
-                    </div>
-                  </div>
-                )}
-                {aforoSobrante > 0 && (
-                  <div className="rounded-xl px-3.5 py-2.5 text-xs bg-warning/10 border border-warning/30 text-warning flex gap-2">
-                    <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" />
-                    <p>Hay <span className="font-bold">{sesionActual?.confirmadas} confirmada{(sesionActual?.confirmadas ?? 0) !== 1 ? 's' : ''}</span> y bajas el aforo a {form.aforoMaximo}: {aforoSobrante} quedaría{aforoSobrante !== 1 ? 'n' : ''} por encima del cupo. No se moverán a lista de espera automáticamente.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {showForm === 'editar' && sesionActual?.serieId ? (
-              <div className="px-6 py-5 border-t border-border flex flex-col gap-2 shrink-0">
-                <button
-                  onClick={editarSesion}
-                  disabled={horaInvalida || horaVacia || !!faltaConfigurar || !!conflictosForm}
-                  className="w-full py-3 rounded-2xl text-sm font-extrabold text-brand-foreground transition-opacity hover:opacity-90 bg-brand disabled:opacity-50 disabled:pointer-events-none"
-                >
-                  Guardar solo esta clase
-                </button>
-                <button
-                  onClick={pedirConfirmacionSerie}
-                  disabled={horaInvalida || horaVacia || !!faltaConfigurar || !!conflictosForm}
-                  className="w-full py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
-                >
-                  Guardar esta y las siguientes
-                </button>
-              </div>
-            ) : (
-              <div className="px-6 py-5 border-t border-border shrink-0">
-                <div className="flex gap-3">
-                  <button onClick={() => setShowForm(null)} disabled={guardandoSesion} className="flex-1 py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50">
-                    Cancelar
-                  </button>
-                  <button
-                    onClick={editarSesion}
-                    disabled={horaInvalida || horaVacia || !!faltaConfigurar || !!conflictosForm || guardandoSesion}
-                    className="flex-[2] py-3 rounded-2xl text-sm font-extrabold text-brand-foreground transition-opacity hover:opacity-90 bg-brand disabled:opacity-50 disabled:pointer-events-none"
-                  >
-                    {guardandoSesion
-                      ? 'Guardando…'
-                      : 'Guardar cambios'}
-                  </button>
-                </div>
-              </div>
-            )}
-        </>
+          <FormularioEditarClase
+            form={form}
+            setForm={setForm}
+            tiposClase={tiposClase}
+            salas={salas}
+            instructores={instructoresForm}
+            ausencias={ausencias}
+            studio={studio}
+            esInstructora={esInstructorTop}
+            tipoActualId={sesionActual?.tipoClaseId}
+            enSerie={showForm === 'editar' && !!sesionActual?.serieId}
+            avisos={{
+              faltaConfigurar, horaInvalida, horaVacia,
+              conflictos: conflictosForm,
+              aforoSobrante,
+              confirmadas: sesionActual?.confirmadas ?? 0,
+              ausencia: ausenciaInstructorForm,
+            }}
+            nombreSala={nombreSala}
+            nombreInstructor={nombreInstructor}
+            formatHora={formatHora}
+            guardando={guardandoSesion}
+            onGuardar={() => void editarSesion()}
+            onGuardarSerie={pedirConfirmacionSerie}
+            onCerrar={() => setShowForm(null)}
+          />
         )}
       </DashboardDrawer>
 
@@ -4430,57 +3934,6 @@ export default function Calendario() {
         />
       )}
 
-      <Dialog open={elegirQueCrear} onOpenChange={setElegirQueCrear}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Qué quieres crear?</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-2.5">
-            <button
-              type="button"
-              onClick={() => { setElegirQueCrear(false); openNueva(); }}
-              data-testid="crear-clase-suelta"
-              className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted transition-colors"
-            >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"><Plus size={17} aria-hidden /></span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-foreground">Clase</span>
-                <span className="block text-xs text-muted-foreground text-pretty">
-                  Un día concreto, o varios si la repites: una clase suelta, un taller o una clase extra. Tus clientes la reservan.
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setElegirQueCrear(false); setInitialRecurrente(undefined); setShowRecurrentes(true); }}
-              data-testid="crear-clase-fija"
-              className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted transition-colors"
-            >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"><RefreshCw size={17} aria-hidden /></span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-foreground">Clase semanal</span>
-                <span className="block text-xs text-muted-foreground text-pretty">
-                  Se repite cada semana a la misma hora. Tus clientes pueden tenerla como clase fija y no tienen que
-                  reservarla cada semana.
-                </span>
-              </span>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <ModalClasesRecurrentes
-        ausencias={ausencias}
-        open={showRecurrentes}
-        onClose={() => { setShowRecurrentes(false); setInitialRecurrente(undefined); }}
-        tiposClase={tiposClase}
-        instructores={instructoresActivos}
-        salas={salas}
-        onCrear={crearClasesRecurrentes}
-        sesionesExistentes={existentesSlot}
-        initial={initialRecurrente}
-        studio={studio}
-      />
 
       {repetirAbierto && (
         <DialogoRepetirMes

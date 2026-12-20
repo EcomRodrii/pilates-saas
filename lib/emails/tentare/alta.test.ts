@@ -83,7 +83,7 @@ test('correo 4: asunto, vista previa y cuerpo de la maqueta, con el QR en PNG y 
   assert.doesNotMatch(html, /\/reservar\/|qr-reservas|página de reservas/, 'la página de reservas es para su web: no se reparte');
   assert.match(html, /<b>Tu QR\.<\/b> Imprímelo y ponlo en recepción: al escanearlo, se abre la app de tus clientes\./);
   assert.match(html, /Pégalo en tu Instagram o en el grupo de WhatsApp de tus clientes\. Entran con su email, sin descargarse nada\./);
-  assert.match(html, /Si quieres que reserven desde tu propia web, lo preparas en Configuración › Mi app y mi web\./);
+  assert.match(html, /Si quieres que reserven desde tu propia web, lo preparas en Configuración › Mi web, en «Tus widgets»\./);
   assert.match(html, /Abrir mi app<\/a>/);
   assert.equal((html.match(/mso-padding-alt/g) ?? []).length, 1, 'un correo, una llamada a la acción');
   assert.match(html, /te responde una persona/);

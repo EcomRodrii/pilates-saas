@@ -916,6 +916,89 @@ export async function cambiarCuotaConDiferencia(params: {
   }
 }
 
+// «Cambiar plan» de una cuota a otra manteniendo la fecha de renovación: el periodo
+// pagado no se cobra otra vez y el precio nuevo llega al renovar. Todo o nada en la
+// base de datos y sin duplicar al repetir. NUNCA lanza.
+export type ResultadoCambioAlRenovar =
+  | { ok: true; suscripcionId: string; fechaRenovacion: string | null; yaHecho: boolean }
+  | { ok: false; error: string; codigo?: string };
+
+export async function cambiarCuotaAlRenovar(params: {
+  socioId: string; suscripcionActualId: string; planNuevoId: string;
+}): Promise<ResultadoCambioAlRenovar> {
+  try {
+    const res = await fetch('/api/suscripciones/cambiar-al-renovar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, suscripcionId: String(data.suscripcionId ?? ''),
+      fechaRenovacion: typeof data.fechaRenovacion === 'string' ? data.fechaRenovacion : null, yaHecho: Boolean(data.yaHecho),
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar el cambio. Mira la ficha antes de repetirlo: puede haberse hecho.' };
+  }
+}
+
+// Cortesía (plan sin cobro) y exención de matrícula: quién puede, el motivo y la
+// auditoría los decide el servidor (lib/billing/cortesia-servidor.ts). NUNCA lanzan.
+/** Un recibo tal como lo devuelve `/api/suscripciones/asignar`. */
+export interface ReciboAsignado { id: string; suscripcionId: string | null; concepto: string; importe: number; fechaVencimiento: string }
+
+export type ResultadoAsignarPlanServidor =
+  | { ok: true; yaHecho: boolean; reciboCuota: ReciboAsignado | null; reciboMatricula: ReciboAsignado | null; matriculaEximida: boolean }
+  | { ok: false; error: string; codigo?: string };
+
+export interface PeticionAsignarPlan {
+  socioId: string;
+  planId: string;
+  modo: 'NORMAL' | 'CORTESIA' | 'EXIMIR';
+  motivo?: string;
+  suscripcion: { id: string; fechaInicio: string; fechaFin: string | null; sesionesRestantes: number | null };
+  reciboCuota: { id: string; concepto: string; importe: number; fechaVencimiento: string } | null;
+  matriculaReciboId: string;
+  cancelar: string[];
+}
+
+async function postAsignarPlan(params: PeticionAsignarPlan): Promise<ResultadoAsignarPlanServidor> {
+  try {
+    const res = await fetch('/api/suscripciones/asignar', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)), codigo: typeof data.codigo === 'string' ? data.codigo : undefined };
+    }
+    return {
+      ok: true, yaHecho: Boolean(data.yaHecho),
+      reciboCuota: (data.reciboCuota ?? null) as ReciboAsignado | null,
+      reciboMatricula: (data.reciboMatricula ?? null) as ReciboAsignado | null,
+      matriculaEximida: data.matriculaEximida === true,
+    };
+  } catch {
+    return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar el alta. Mira la ficha antes de repetirla.' };
+  }
+}
+
+/**
+ * Asigna un plan en el servidor, TODO O NADA (suscripción, recibos, matrícula, baja del
+ * anterior y auditoría). Los ids los pone la pantalla: repetir la MISMA petición no
+ * duplica nada y devuelve lo hecho. Si la respuesta se pierde, se repite una vez.
+ * Nunca lanza.
+ */
+export async function asignarPlanServidor(params: PeticionAsignarPlan): Promise<ResultadoAsignarPlanServidor> {
+  const r = await postAsignarPlan(params);
+  if (!r.ok && r.codigo === CODIGO_RESPUESTA_PERDIDA) return postAsignarPlan(params);
+  return r;
+}
+
 /** `errorCode` de un cobro/devolución cuya respuesta no llegó: el servidor puede haberlo hecho. La pantalla relee el estado. */
 export const CODIGO_RESPUESTA_PERDIDA = 'RESPUESTA_PERDIDA';
 

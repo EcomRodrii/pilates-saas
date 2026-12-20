@@ -10,6 +10,7 @@ import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { ETIQUETA_GENERO, GENEROS, generoDe, type Genero } from '@/lib/genero';
 import { normalizarNombre } from '@/lib/etiquetas/etiquetas';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
+import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
 import { emiteFacturas } from '@/lib/factura-automatica';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
 import type { CampoPersonalizado, MetodoCobro, PlanTarifa, Studio } from '@/lib/types';
@@ -229,7 +230,15 @@ export function NuevoCliente({
                   <FilaAbrir
                     icono={<CirclePlus />}
                     titulo={elegido ? `${elegido.nombre} — ${formatEuro(elegido.precio)}` : 'Asignar plan o bono'}
-                    detalle={elegido ? (datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro') : undefined}
+                    detalle={elegido ? [
+                      datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro',
+                      // Es su primer plan por definición: la matrícula se anuncia ANTES de crear la ficha (recibo aparte, una sola vez).
+                      (elegido.matricula ?? 0) > 0
+                        ? (promocionMatriculaVigente(elegido, hoyEnEstudio())
+                          ? `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula (gratis si queda plaza en la promoción)`
+                          : `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula, una sola vez`)
+                        : null,
+                    ].filter(Boolean).join(' · ') : undefined}
                     onClick={() => setPlan({ planId: datos.planId, cobroPagado: datos.cobroPagado, cobroMetodo: datos.cobroMetodo })}
                   />
                 </div>
@@ -261,6 +270,15 @@ export function NuevoCliente({
                   <input type="checkbox" checked={aceptado} onChange={e => onAceptado(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
                   He leído y acepto la política de privacidad y las condiciones del servicio del estudio
                 </label>
+                {/* La casilla la marca el equipo, no el cliente: sin su firma la aceptación NO se guarda
+                    (ver `aceptacionContrato` en clientas/page.tsx). Se dice aquí, donde se marca. */}
+                {aceptado && !firma.trim() && (
+                  <p role="status" data-testid="aceptacion-pendiente" className="rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] leading-snug md:text-[11.5px]">
+                    {veDatosPrivados
+                      ? 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar. Si está delante, que firme abajo y queda aceptada ya.'
+                      : 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar.'}
+                  </p>
+                )}
                 {exigeMayorDeEdad && (
                   <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[14px] leading-snug md:min-h-0 md:text-[12px]">
                     <input type="checkbox" checked={edadConfirmada} onChange={e => onEdadConfirmada?.(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
@@ -276,7 +294,7 @@ export function NuevoCliente({
                     <p className={ayudaCl}>
                       {firma.trim()
                         ? `Se guardará como firmado por ${firma.trim()}, recogido presencialmente en el estudio.`
-                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente y se le pedirá la primera vez que entre a reservar.'}
+                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente.'}
                     </p>
                   </div>
                 )}
