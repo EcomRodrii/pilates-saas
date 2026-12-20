@@ -114,6 +114,24 @@ test.describe('Apariencia de tu app', () => {
     });
   });
 
+  test('elegir Carbón y «Publicar»: la vista previa lee los colores oscuros y el tema viaja', async ({ page }) => {
+    const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
+    await ir(page, 'configuracion/apariencia');
+    await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+
+    await page.getByRole('radio', { name: /Carbón/ }).click();
+    await expect.poll(() => fondoDeLaApp(page)).toBe('#17181B');
+    const texto = await page.frameLocator(VISTA_PREVIA).locator('.student-app').first()
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--noche-texto').trim().toUpperCase());
+    expect(texto).toBe('#F2F3F5');
+
+    await page.getByRole('button', { name: 'Publicar' }).click();
+    await expect(page.getByText('Publicado. Tus clientes ya ven tu app así.')).toBeVisible({ timeout: 30_000 });
+    expect(envios.length).toBe(1);
+    expect((envios[0].campos.appAlumna as { estilo: string }).estilo).toBe('carbon');
+  });
+
   test('«Instalar en el móvil»: enseña el nombre, el enlace del estudio y su QR, y «Copiar» copia de verdad', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));

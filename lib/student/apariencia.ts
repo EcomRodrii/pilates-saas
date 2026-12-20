@@ -222,6 +222,18 @@ export const tipografiaPorId = (id: TipografiaId): Tipografia => TIPOGRAFIAS.fin
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
+/** Las piezas que la capa nueva pinta con colores fijos claros (`student-tokens.css`), para un estilo oscuro. */
+const NOCHE = ['texto', 'texto-suave', 'fondo', 'superficie', 'superficie-2', 'borde', 'velo', 'peligro', 'peligro-fondo', 'exito', 'exito-fondo', 'apagado'] as const;
+
+function nocheDecl(e: Estilo): string[] {
+  const valores: Record<(typeof NOCHE)[number], string> = {
+    texto: e.foreground, 'texto-suave': e.mutedForeground, fondo: e.background, superficie: e.card, 'superficie-2': e.muted,
+    borde: e.border, velo: velo(e.card), peligro: '#ff9db0', 'peligro-fondo': '#3b1e26', exito: '#8fd6a0', 'exito-fondo': '#1d3324',
+    apagado: '.65',
+  };
+  return NOCHE.map((n) => `--noche-${n}:${valores[n]}`);
+}
+
 /** El fondo de un estilo, translúcido, para las barras que flotan sobre el contenido. */
 // Casi opaco y SIN desenfoque detrás (20-oct-2026): el `backdrop-filter` de la barra y la cabecera se recalculaba en cada
 // fotograma de scroll y en iPhone era lo que daba los tirones. Al .97 lo de debajo ya no se lee, así que no hace falta.
@@ -390,11 +402,15 @@ export function temaAppCssText(
   if (t.id !== 'moderna') {
     apunta([`--studio-font-sans:${t.texto}`, `--studio-font-heading:${t.titulos}`, `--studio-heading-weight:${t.pesoTitulo}`, `--studio-heading-tracking:${t.trackingTitulo}`]);
   }
+  // La capa nueva pinta algunas piezas con grises y blancos propios de la versión clara. En un estilo oscuro cada una
+  // lee su `--noche-*`; en los claros no existen y queda exactamente el valor de antes.
+  if (e.oscuro) apunta(nocheDecl(e));
   const anulables = completo
     ? ['accent', 'accent-foreground', 'ring', 'accent-soft', 'accent-soft-foreground', 'primary', 'primary-foreground', 'primary-pulsado',
       'primary-apagado', 'progreso-pendiente', 'velo', 'background', 'foreground', 'card', 'muted', 'muted-foreground', 'subtle-foreground',
       'border', 'border-strong', 'radius-card', 'radius-hero', 'radius-sheet', 'font-sans', 'font-heading', 'heading-weight', 'heading-tracking']
       .filter((n) => !elegido.has(`--studio-${n}`)).map((n) => `--studio-${n}:initial`)
+      .concat(e.oscuro ? [] : NOCHE.map((n) => `--noche-${n}:initial`))
     : [];
   decl.push(...[...elegido].map(([k, v]) => `${k}:${v}`), ...anulables);
   // ⚠️ El `body` es de la hoja del PANEL, no de la app, así que se queda con su
