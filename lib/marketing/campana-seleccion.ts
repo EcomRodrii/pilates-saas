@@ -10,6 +10,8 @@ export interface DepsSeleccion<S extends SocioCampana> {
   base: readonly S[];
   /** Lee los consentimientos vigentes {socioId → texto}; lanza si falla. */
   leerConsentimientos: () => Promise<Map<string, string>>;
+  /** Socias que YA constan como ENVIADO en esta campaña (reanudación): su rastro no se degrada a OMITIDO. */
+  yaEnviadas: () => Promise<Set<string>>;
   /** Emails (normalizados) con buzón roto, solo EMAIL. */
   emailsRotos: (porCanal: readonly S[]) => Promise<Set<string>>;
   normalizar: (email: string) => string;
@@ -32,8 +34,10 @@ export async function seleccionarDestinatariasCampana<S extends SocioCampana>(
   const destinatarias = d.filtrarConsentimiento(sinRotos, consentimientos);
   const ids = new Set(destinatarias.map(x => x.id));
   const omitidas: EnvioCampana[] = [];
+  const enviadas = await d.yaEnviadas();
   for (const socio of porCanal) {
-    if (ids.has(socio.id)) continue;
+    // Reanudación: una socia ya ENVIADA que ahora no pasa el filtro (baja posterior) conserva su rastro y su provider_id.
+    if (ids.has(socio.id) || enviadas.has(socio.id)) continue;
     const roto = p.tipo === 'EMAIL' && rotos.has(d.normalizar(socio.email as string));
     omitidas.push({
       campanaId: p.campanaId, studioId: p.studioId, socioId: socio.id, canal, estado: 'OMITIDO',
@@ -66,19 +70,24 @@ export interface DepsEnvio {
 export async function enviarUnaDestinataria(
   p: { campanaId: string; studioId: string; socioId: string; canal: 'EMAIL' | 'WHATSAPP' },
   d: DepsEnvio,
-): Promise<{ ok: boolean; error?: string; meta?: boolean }> {
+): Promise<{ ok: boolean; error?: string; meta?: boolean; omitida?: boolean }> {
   const previo = await d.leerPrevio();
   if (previo?.estado === 'ENVIADO') return { ok: true };
   const fila = await d.leerFicha();
   if (!fila) {
     await d.anotar({ campanaId: p.campanaId, studioId: p.studioId, socioId: p.socioId, canal: p.canal, estado: 'OMITIDO', detalle: 'La ficha de la socia ya no existe o está borrada' });
-    return { ok: false };
+    return { ok: false, omitida: true };
   }
   // El consentimiento puede haberse retirado (baja) o cambiado entre la selección y este envío: se vuelve a comprobar
   // con el valor de AHORA, no con el de la selección.
   if (!d.consentimientoVigente(fila.consentimientoTexto)) {
     await d.anotar({ campanaId: p.campanaId, studioId: p.studioId, socioId: p.socioId, canal: p.canal, estado: 'OMITIDO', detalle: 'Sin consentimiento de marketing vigente (retirado o cambiado antes del envío)' });
-    return { ok: false };
+    return { ok: false, omitida: true };
+  }
+  // El teléfono se revalida como en la selección: sin él no se llama a Meta (quedaría FALLIDO por una causa que ya se conoce).
+  if (p.canal === 'WHATSAPP' && !fila.telefono?.trim()) {
+    await d.anotar({ campanaId: p.campanaId, studioId: p.studioId, socioId: p.socioId, canal: p.canal, estado: 'OMITIDO', detalle: 'La ficha de la socia ya no tiene teléfono' });
+    return { ok: false, omitida: true };
   }
   const res = await d.enviar({ id: p.socioId, nombre: fila.nombre ?? '', email: fila.email ?? null, telefono: fila.telefono ?? '' });
   // Rastro por destinataria sin lanzar: si el proveedor ya aceptó, un error al anotar NO debe reintentar el paso.

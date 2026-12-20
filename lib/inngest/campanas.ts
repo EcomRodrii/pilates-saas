@@ -168,6 +168,19 @@ export const procesarEnvioCampana = inngest.createFunction(
           }
           return consentimientos;
         },
+        yaEnviadas: async () => {
+          const ids = new Set<string>();
+          const TAM = 1000;
+          for (let desde = 0; ; desde += TAM) {
+            const { data, error } = await admin.from('campana_envios').select('socio_id')
+              .eq('campana_id', campanaId).eq('estado', 'ENVIADO').order('socio_id').range(desde, desde + TAM - 1);
+            if (error) throw new Error(`campana_envios: ${error.message}`);
+            const lote = (data ?? []) as { socio_id: string }[];
+            for (const r of lote) ids.add(r.socio_id);
+            if (lote.length < TAM) break;
+          }
+          return ids;
+        },
         // AUT-4: no se escribe a un buzón que `email_rebotes` tiene como roto; se excluye como a las sin consentimiento.
         emailsRotos: async porCanal => { const l = [...porCanal]; return emailsDeIds(l, await idsConEmailRoto(l)); },
         normalizar: normalizarEmail,
@@ -218,13 +231,14 @@ export const procesarEnvioCampana = inngest.createFunction(
     const salud = acumuladorSalud();
 
     let enviados = 0;
+    let omitidasAlEnviar = 0;
     for (let i = 0; i < destinatariasIds.length; i++) {
       const socioId = destinatariasIds[i];
       // El step devuelve el resultado entero y no un booleano para que la salud
       // de la integración se pueda acumular AQUÍ FUERA: un acumulador mutado
       // dentro del step se perdería en un replay (Inngest memoiza el resultado,
       // no vuelve a ejecutar el cuerpo).
-      const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean }> => {
+      const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean; omitida?: boolean }> => {
         const admin = requireSupabaseAdmin();
         return enviarUnaDestinataria({ campanaId, studioId, socioId, canal: canalCampana }, {
           // Ya enviada en esta campaña (rastro `campana_envios`): no se repite. Protege a las campañas en curso durante
@@ -286,6 +300,7 @@ export const procesarEnvioCampana = inngest.createFunction(
         });
       });
       if (r.ok) enviados++;
+      if (r.omitida) omitidasAlEnviar++;
       // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un
       // email fallido no dice nada sobre el token de WhatsApp.
       if (r.meta) salud.anota(r.ok ? { ok: true } : { ok: false, error: r.error ?? 'Error al enviar por WhatsApp' });
@@ -314,7 +329,7 @@ export const procesarEnvioCampana = inngest.createFunction(
     // propósito — y `alertarFalloTerminalInngest` lo sube a Sentry. Los envíos
     // ya hechos están memoizados en sus `step.run`, así que un reintento no
     // puede duplicar nada.
-    if (enviados === 0 && destinatariasIds.length > 0) {
+    if (enviados === 0 && destinatariasIds.length - omitidasAlEnviar > 0) {
       throw new Error(
         `[campanas-enviar] campaña ${campanaId}: ${destinatariasIds.length} destinatarias y 0 envíos reales`,
       );

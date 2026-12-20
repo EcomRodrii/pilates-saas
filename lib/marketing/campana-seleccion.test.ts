@@ -22,6 +22,7 @@ function depsSel(over: Partial<DepsSeleccion<SocioCampana>> = {}) {
   const d: DepsSeleccion<SocioCampana> = {
     base: socias,
     leerConsentimientos: async () => new Map([['a', 'texto-vigente'], ['c', 'texto-vigente'], ['b', 'texto-antiguo']]),
+    yaEnviadas: async () => new Set<string>(),
     emailsRotos: async () => new Set(['c@example.test']),
     normalizar: e => e.toLowerCase(),
     filtrarConsentimiento: (ss, cons) => ss.filter(s => cons.get(s.id) === 'texto-vigente'),
@@ -116,7 +117,7 @@ test('lectura del rastro o de la ficha fallida: lanza SIN enviar (el reintento d
 
 test('ficha borrada o inexistente: no se envía y queda OMITIDO sin datos personales', async () => {
   const { d, log } = depsEnv({ leerFicha: async () => null });
-  assert.deepEqual(await enviarUnaDestinataria(E, d), { ok: false });
+  assert.deepEqual(await enviarUnaDestinataria(E, d), { ok: false, omitida: true });
   assert.equal(log.enviados.length, 0);
   assert.deepEqual(log.anotadas.map(a => [a.estado, a.detalle]), [['OMITIDO', 'La ficha de la socia ya no existe o está borrada']]);
 });
@@ -149,7 +150,7 @@ test('consentimiento retirado o cambiado entre la selección y el envío: no se 
   for (const consentimientoTexto of [null, 'texto-antiguo']) {
     for (const canal of ['EMAIL', 'WHATSAPP'] as const) {
       const { d, log } = depsEnv({ leerFicha: async () => ({ nombre: 'Ana', email: 'ana@example.test', telefono: '600000001', consentimientoTexto }) });
-      assert.deepEqual(await enviarUnaDestinataria({ ...E, canal }, d), { ok: false });
+      assert.deepEqual(await enviarUnaDestinataria({ ...E, canal }, d), { ok: false, omitida: true });
       assert.equal(log.enviados.length, 0);
       assert.deepEqual(log.anotadas.map(a => [a.canal, a.estado]), [[canal, 'OMITIDO']]);
       assert.match(log.anotadas[0].detalle ?? '', /retirado o cambiado antes del envío/);
@@ -209,3 +210,21 @@ for (const canal of ['EMAIL', 'WHATSAPP'] as const) {
     assert.equal(a.rastro.get('b'), 'ENVIADO');
   });
 }
+
+test('la selección de una reanudación no degrada a OMITIDO a quien ya consta ENVIADO (conserva su rastro)', async () => {
+  // a ya recibió; luego retiró el consentimiento. La selección recalculada la deja fuera, pero NO reescribe su fila.
+  const { d, anotadas } = depsSel({
+    yaEnviadas: async () => new Set(['a']),
+    leerConsentimientos: async () => new Map([['a', null as never], ['b', 'texto-antiguo']]),
+  });
+  const r = await seleccionarDestinatariasCampana({ ...P, tipo: 'EMAIL' }, d);
+  assert.deepEqual(r.destinatariasIds, []);
+  assert.deepEqual(anotadas.map(x => x.socioId).sort(), ['b', 'c'], 'a no se anota; b y c sí');
+});
+
+test('WhatsApp: si la ficha ya no tiene teléfono no se llama a Meta y queda OMITIDO', async () => {
+  const { d, log } = depsEnv({ leerFicha: async () => ({ nombre: 'Ana', email: null, telefono: '  ', consentimientoTexto: 'texto-vigente' }) });
+  assert.deepEqual(await enviarUnaDestinataria(E, d), { ok: false, omitida: true });
+  assert.equal(log.enviados.length, 0);
+  assert.equal(log.anotadas[0].estado, 'OMITIDO');
+});

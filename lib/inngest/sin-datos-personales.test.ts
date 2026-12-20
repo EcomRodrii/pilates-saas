@@ -71,6 +71,10 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.match(paso, /from\('campana_envios'\)[\s\S]*?select\('estado'\)/, 'se consulta el rastro antes de enviar');
   assert.match(paso, /campana_envios: \$\{error\.message\}/, 'una lectura fallida reintenta');
   assert.match(paso, /is\('borrado_en', null\)/, 'no se envía a una socia borrada');
+  assert.match(paso, /consentimientoVigente: texto => tieneConsentimientoMarketingVigente\(texto \?\? undefined, textoVigente\)/, 'el consentimiento se recomprueba al enviar con el texto vigente');
+  assert.match(paso, /\.eq\('campana_id', campanaId\)\.eq\('socio_id', socioId\)/, 'el rastro previo es el de esta campaña y esta socia');
+  assert.match(paso, /\.eq\('id', socioId\)\.eq\('studio_id', studioId\)/, 'la ficha se lee acotada al estudio');
+  assert.match(c, /\.eq\('campana_id', campanaId\)\.eq\('estado', 'ENVIADO'\)/, 'la selección consulta lo ya enviado antes de anotar omitidas');
   // La lógica (no repetir lo ENVIADO, ficha borrada → OMITIDO) vive en campana-seleccion.ts y se prueba con servicios simulados.
   assert.match(leer('../marketing/campana-seleccion.ts'), /previo\?\.estado === 'ENVIADO'/);
 });
