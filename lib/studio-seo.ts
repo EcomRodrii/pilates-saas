@@ -2,7 +2,8 @@ import { cache } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { huellaClave } from '@/lib/publico/acceso-pagina';
-import { getThemePublicado } from '@/lib/theme-data';
+import { getFechaPublicacionTheme, getThemePublicado } from '@/lib/theme-data';
+import { aparienciaAplicada } from '@/lib/student/apariencia';
 import { colorMarcaDelEstudio } from '@/lib/emails/color-marca';
 import { WIDGET_WEB_NEUTRO } from '@/lib/reservar/estilo-web-tipos';
 
@@ -69,6 +70,9 @@ export interface StudioSeo {
   /** Lo que el estudio eligió en «Apariencia de tu app», crudo del tema publicado.
    *  Se valida al leerlo (`resolverApariencia`): aquí puede venir cualquier cosa. */
   aparienciaApp: unknown;
+  /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio publicó desde `APARIENCIA_APLICADA_DESDE`.
+   *  Ausente = sí (siembras de prueba). */
+  aparienciaAplicada?: boolean;
   /** El estilo de sus widgets dentro de su web (Fase B del constructor), crudo
    *  del tema publicado. Mismo trato que `aparienciaApp`: se valida al leerlo
    *  (`leerWidgetWeb`, lib/reservar/estilo-web-tipos.ts). `null` = nada elegido. */
@@ -213,8 +217,10 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
       // de la alumna en el SERVIDOR y `page.route` no llega hasta ahí. Sin
       // esto todas las specs corren con la apariencia por defecto y el camino
       // nuevo no lo mira nadie (e2e/reservar-tema-de-la-app.spec.ts).
+      // Un estudio que publicó su tema ANTES del corte: tiene Carbón elegido pero su app no cambia (e2e/apariencia-heredada.spec.ts).
+      aparienciaAplicada: slug !== 'tentare-heredado',
       aparienciaApp: process.env.E2E_APARIENCIA_APP ? JSON.parse(process.env.E2E_APARIENCIA_APP)
-        : slug === 'tentare-carbon' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
+        : slug === 'tentare-carbon' || slug === 'tentare-heredado' ? { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }
         : null,
       // La misma palanca por SLUG para el estilo de sus widgets en su web:
       // también se resuelve en el servidor (el layout lo pasa por el
@@ -370,6 +376,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     direccion: data.direccion ?? '',
     colorPrimario: colorMarcaDelEstudio(temaPublicado.primary, null, data.color_primario) ?? '#1A1A1A',
     aparienciaApp: temaPublicado.appAlumna ?? null,
+    aparienciaAplicada: aparienciaAplicada(await getFechaPublicacionTheme(data.id)),
     widgetWeb: temaPublicado.widgetWeb ?? null,
     logoUrl: data.logo_url ?? null,
     faviconUrl: temaPublicado.faviconUrl ?? null,

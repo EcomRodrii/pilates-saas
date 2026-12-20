@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, acentoFiel, colorCorregido, resolverApariencia, temaAppCssText,
+  APARIENCIA_POR_DEFECTO, ESTILOS, TIPOGRAFIAS, acentoDe, aparienciaAplicada, acentoFiel, colorCorregido, resolverApariencia, temaAppCssText,
 } from './apariencia.ts';
 import { acentoCssText } from './tema.ts';
 import { ratioContraste } from '../wcag-contrast.ts';
@@ -244,4 +244,26 @@ test('cada --studio-* que se emite lo lee la hoja de la capa nueva', () => {
   const emitidas = new Set(temaAppCssText('#B0306A', { estilo: 'carbon', tipografia: 'romantica' }).match(/--studio-[a-z-]+(?=:)/g));
   assert.ok(emitidas.size > 15);
   for (const v of emitidas) assert.ok(hoja.includes(`var(${v},`), v);
+});
+
+test('un estudio que publicó antes del corte (o nunca) conserva EXACTAMENTE su CSS de antes, aunque tenga lo elegido', () => {
+  const eleccion = { estilo: 'carbon', tipografia: 'romantica', marca: 'fiel' };
+  for (const color of ['#B0306A', '#1A1A1A', null]) {
+    const css = temaAppCssText(color, eleccion, '.student-app', { aplicarEleccion: false });
+    assert.doesNotMatch(css, /--studio-|--noche-/);
+    // Y con el diseño de serie, igual que sin nada elegido.
+    assert.equal(temaAppCssText(color, undefined, '.student-app', { aplicarEleccion: false }), acentoCssText(color, false));
+  }
+  assert.doesNotMatch(acentoCssText('#B0306A', false), /--studio-/);
+  // Con lo elegido aplicado, sí se emite.
+  assert.match(temaAppCssText('#B0306A', { estilo: 'carbon' }), /--studio-background:#.*--noche-texto:#/s);
+});
+
+test('lo elegido solo se aplica a quien publica desde el corte', () => {
+  assert.equal(aparienciaAplicada(null), false);
+  assert.equal(aparienciaAplicada(undefined), false);
+  assert.equal(aparienciaAplicada('no es una fecha'), false);
+  assert.equal(aparienciaAplicada('2026-12-16T14:16:52.516+00:00'), false); // el último que publicó antes
+  assert.equal(aparienciaAplicada('2026-12-21T00:00:00Z'), true);
+  assert.equal(aparienciaAplicada('2027-01-05T10:00:00+00:00'), true);
 });

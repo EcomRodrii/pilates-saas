@@ -73,17 +73,28 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
 }
 
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
+const leerPublicado = cache(async (studioId: string) => {
+  const admin = getSupabaseAdmin();
+  if (!admin || !studioId) return null;
+  const { data } = await admin
+    .from('studio_theme')
+    .select('config_published, publicado_en')
+    .eq('studio_id', studioId)
+    .maybeSingle();
+  return data;
+});
+
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
-  const { data } = await admin
-    .from('studio_theme')
-    .select('config_published')
-    .eq('studio_id', studioId)
-    .maybeSingle();
+  const data = await leerPublicado(studioId);
   if (data?.config_published) return sanearFavicon(resolveTheme(data.config_published), studioId);
   return themeDesdePreset(admin, studioId);
 });
+
+/** Cuándo publicó el estudio su tema (misma lectura que `getThemePublicado`, sin consulta de más). */
+export const getFechaPublicacionTheme = async (studioId: string): Promise<string | null> =>
+  (await leerPublicado(studioId))?.publicado_en ?? null;
 
 /** Tema BORRADOR de un estudio (editor/preview). Fallback: publicado → preset → default. */
 export const getThemeBorrador = cache(async (studioId: string): Promise<ThemeConfig> => {

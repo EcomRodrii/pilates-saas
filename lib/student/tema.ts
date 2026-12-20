@@ -129,7 +129,7 @@ export function acentoElegidoDecl(a: AcentoStudent): string[] {
   ];
 }
 
-export function acentoCssText(colorPrimario: string | null | undefined): string {
+export function acentoCssText(colorPrimario: string | null | undefined, aplicarEleccion = true): string {
   const a = acentoDeEstudio(colorPrimario);
   return `.student-app{` +
     `--accent:${a.accent};` +
@@ -139,6 +139,6 @@ export function acentoCssText(colorPrimario: string | null | undefined): string 
     `--accent-deep:${a.accentDeep};` +
     `--accent-deep-foreground:${a.accentDeepForeground};` +
     `--accent-deep-muted:${a.accentDeepMuted};` +
-    (haElegidoColor(colorPrimario) ? acentoElegidoDecl(a).join(';') + ';' : '') +
+    (aplicarEleccion && haElegidoColor(colorPrimario) ? acentoElegidoDecl(a).join(';') + ';' : '') +
     `}`;
 }
