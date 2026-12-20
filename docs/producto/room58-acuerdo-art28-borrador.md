@@ -97,6 +97,21 @@ subencargados ulteriores, retención y transferencia).
 - Anthropic: **no autorizado** hasta verificar DPA, retención, uso de datos y transferencia; funciones de IA con datos de salud apagadas.
 - Otros (PostHog, Ahrefs, OpenStreetMap, Google, Meta, conectores opcionales): clasificar uno a uno; no son subencargados por aparecer en el código.
 
+## DPAs públicos localizados (leídos el 20-dic-2026; solo lo que dice cada página)
+
+Esto prueba que el texto existe y qué dice de sí mismo; **no** prueba que cubra la cuenta de Tentare (plan, aceptación, entidad contratante). Anotar
+por cuenta: fecha, usuario, evidencia de aceptación y copia del texto.
+
+| Proveedor | Página pública | Lo que la página dice | Por comprobar |
+|---|---|---|---|
+| Supabase | supabase.com/legal/customer-resources/data-processing-addendum | Forma parte de los Términos de servicio; efectivo con el acuerdo; remite a una lista de subencargados y a cláusulas tipo (SCCs) «incorporadas al firmar las partes» | Si las SCCs requieren firma o solicitud en la cuenta |
+| Vercel | vercel.com/legal/dpa | Actualizado 17-mar-2026, vigente 31-mar-2026; incorporado por referencia; SCCs | Plan y entidad contratante |
+| Stripe | stripe.com/legal/dpa | Actualizado 28-sep-2026; incorporado por referencia; Data Privacy Framework | Separar rol de encargado y de responsable propio |
+| Cloudflare (R2) | www.cloudflare.com/cloudflare-customer-dpa/ | Efectivo al firmarse o aceptarse; se puede firmar desde el panel; versión anterior 2025-06-20 | Que la cuenta de R2 lo tenga aceptado en el panel |
+| Resend | resend.com/legal/dpa | SCCs incorporadas; Data Privacy Framework | Aceptación en la cuenta |
+| Sentry | sentry.io/legal/dpa/ | SCCs; Data Privacy Framework | Plan y aceptación en la cuenta |
+| Inngest | no localizado (`/legal/dpa` devuelve 404) | — | Sigue fuera de la autorización para datos personales |
+
 ## Pendiente (no depende del código)
 
 1. Visto bueno expreso del abogado al texto final y al anexo III.
