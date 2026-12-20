@@ -73,3 +73,29 @@ test('con el kit activo y tema propio, el formulario de pago se ve y conserva la
   const enRgb = await page.evaluate((c) => { const i = document.createElement('i'); i.style.color = c; document.body.appendChild(i); const v = getComputedStyle(i).color; i.remove(); return v; }, stripe);
   expect(enRgb).toBe(m.marca);
 });
+
+// Escritorio: los dos botones de compra, con la forma del kit. Solo se miran; no se pulsa ninguno.
+test('en escritorio, «Contratar» y «Reservar cita» salen con el radio del kit (captura)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.clock.install({ time: new Date('2026-08-12T08:00:00+02:00') });
+  await page.route('**/api/**', (r) => r.fulfill(json({})));
+  await page.route('**/rest/v1/**', (r) => r.fulfill(json({ id: S })));
+  await page.route('**/auth/v1/**', (r) => r.fulfill(json({})));
+  await page.route('**/api/public/session', (r) => r.fulfill(json({ error: 'sin sesión' }, 401)));
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({
+    ...datos,
+    citasServicios: [{ id: 'serv-1', studioId: S, nombre: 'Sesión privada', tipo: 'PRIVADA', duracionMin: 50, precio: 45, autoReservable: true, color: '#7C6A52', descripcion: 'Uno a uno.', activo: true, orden: 0, creadoEn: '2026-01-01T00:00:00Z' }],
+    citasDisponibilidad: [{ id: 'disp-1', studioId: S, instructorId: 'ins-1', diaSemana: 3, horaInicio: '09:00', horaFin: '18:00', creadoEn: '2026-01-01T00:00:00Z' }],
+    citas: [],
+  })));
+
+  await page.goto(`/reservar/${SLUG}?tab=citas`);
+  const cita = page.getByRole('button', { name: 'Reservar cita' });
+  const contratar = page.getByRole('button', { name: 'Contratar' }).first();
+  await expect(cita).toBeVisible({ timeout: 90_000 });
+  await expect(contratar).toBeVisible();
+  // La captura antes de las comprobaciones de forma: si fallan, queda la imagen para verlo.
+  await page.screenshot({ path: 'capturas-kit/reservar-escritorio.png', fullPage: true, animations: 'disabled' });
+  await expect(cita).toHaveCSS('border-top-left-radius', '8px');
+  await expect(contratar).toHaveCSS('border-top-left-radius', '8px');
+});
