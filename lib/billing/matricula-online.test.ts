@@ -4,9 +4,17 @@ import { primeraVezConPlan, liberarCupoMatricula, liberarCupoMatriculaUnaVez, es
 
 type Fila = Record<string, unknown>;
 
-function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number; countPruebas?: number; countSueltas?: number; countCortesias?: number; errorSocios?: boolean; errorSuscripciones?: boolean } = {}) {
+function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number; countPruebas?: number; countSueltas?: number; countCortesias?: number; errorSocios?: boolean; errorSuscripciones?: boolean; ventaSinEntregar?: boolean } = {}) {
+  const cadena = (data: unknown) => {
+    const c: Record<string, unknown> = { select: () => c, eq: () => c, in: () => c, is: () => c,
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok) };
+    return c;
+  };
   return {
     from(tabla: string) {
+      if (tabla === 'ventas_pos') return cadena(opts.ventaSinEntregar ? [{ id: 'v-1' }] : []);
+      if (tabla === 'ventas_pos_lineas') return cadena([{ referencia_id: 'p-bono' }]);
+      if (tabla === 'planes_tarifa') return cadena([{ id: 'p-bono', tipo: 'BONO', es_prueba: false }]);
       if (tabla === 'socios') {
         return {
           select: () => ({
@@ -52,6 +60,11 @@ function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number;
 test('con socioId conocido: sin suscripciones previas → primera vez', async () => {
   const r = await primeraVezConPlan(fakeAdmin({ countSuscripciones: 0 }), 'studio-1', 'soc-1', null);
   assert.equal(r, true);
+});
+
+test('con una venta de la Caja con plan aún sin entregar → no es primera vez (esa venta ya decidió la matrícula)', async () => {
+  const r = await primeraVezConPlan(fakeAdmin({ countSuscripciones: 0, ventaSinEntregar: true }), 'studio-1', 'soc-1', null);
+  assert.equal(r, false);
 });
 
 test('con socioId conocido: YA tiene una suscripción → no es primera vez', async () => {

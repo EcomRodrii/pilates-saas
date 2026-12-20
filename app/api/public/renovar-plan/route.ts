@@ -8,9 +8,10 @@ import { verificarUsuarioSupabase } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { esReciboCobrable } from '@/lib/billing/deuda-recibo';
+import { ventaCajaConPlanSinEntregar } from '@/lib/billing/primer-plan';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
 import {
-  CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
+  bloqueoRenovacionCuota, CODIGO_RENOVACION_COBRANDOSE, elegirSuscripcionARenovar, MENSAJE_RENOVACION_COBRANDOSE, planSeRenueva,
   reciboPrevioDeRenovacion, renovacionPorLaAlumna, renovacionQuePagaElla,
 } from '@/lib/billing/renovar-plan-reglas';
 
@@ -51,7 +52,7 @@ export async function POST(req: NextRequest) {
     // Suscripción de la socia: la ACTIVA, o la más reciente si ninguna lo está.
     const { data: susRows, error: susErr } = await admin
       .from('suscripciones')
-      .select('id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, es_cortesia')
+      .select('id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, es_cortesia, stripe_subscription_id')
       .eq('studio_id', body.studioId)
       .eq('socio_id', socioId)
       .order('fecha_inicio', { ascending: false });
@@ -113,6 +114,28 @@ export async function POST(req: NextRequest) {
     // Un plan que el estudio ya no vende no se le vuelve a vender a quien ya lo dejó.
     const seRenueva = planSeRenueva(sus.estado, plan as { activo?: boolean | null });
     if (!seRenueva.ok) return NextResponse.json({ error: seRenueva.error, codigo: seRenueva.codigo }, { status: 409 });
+
+    // Mismas reglas de cuota que el panel y la Caja: ni Stripe ni dos cuotas mensuales.
+    const filas = (susRows ?? []) as Array<{ id: string; estado: string | null; plan_id: string | null; stripe_subscription_id?: string | null }>;
+    const otrosPlanes = [...new Set(filas.filter(f => f.id !== sus.id && (f.estado === 'ACTIVA' || f.estado === 'PAUSADA')).map(f => f.plan_id).filter((x): x is string => Boolean(x)))];
+    let tipos: Array<{ id: string; tipo: string | null }> = [];
+    if (plan.tipo === 'MENSUAL' && sus.estado === 'CANCELADA' && otrosPlanes.length > 0) {
+      const { data: t, error: tErr } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', body.studioId).in('id', otrosPlanes);
+      if (tErr) throw new Error(tErr.message);
+      tipos = (t ?? []) as typeof tipos;
+    }
+    const bloqueo = bloqueoRenovacionCuota(
+      { id: sus.id as string, estado: sus.estado as string | null, stripe_subscription_id: filas.find(f => f.id === sus.id)?.stripe_subscription_id ?? null },
+      plan.tipo as string,
+      filas.map(f => ({ id: f.id, estado: f.estado, tipo: tipos.find(x => x.id === f.plan_id)?.tipo })),
+    );
+    if (!bloqueo.ok) return NextResponse.json({ error: bloqueo.error, codigo: bloqueo.codigo }, { status: 409 });
+    // Una cuota comprada en el estudio (Caja) y aún sin entregar también cuenta como cuota.
+    if (plan.tipo === 'MENSUAL' && sus.estado === 'CANCELADA') {
+      const enCaja = await ventaCajaConPlanSinEntregar(admin, body.studioId, socioId, { soloMensual: true });
+      if (enCaja === null) throw new Error('No se pudo comprobar la Caja');
+      if (enCaja) return NextResponse.json({ error: 'Ya tienes una cuota comprada en el estudio pendiente de activar. Habla con el estudio: no te hemos cobrado nada.', codigo: 'cuota-ya-activa' }, { status: 409 });
+    }
 
     // Si ya hay un recibo DE RENOVACIÓN en juego, se reutiliza (el portal lo
     // paga): puede venir del cron, del panel o de un toque anterior. Solo uno de

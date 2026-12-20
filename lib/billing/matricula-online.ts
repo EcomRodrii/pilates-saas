@@ -1,7 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { escaparLike } from '../escapar-like.ts';
-import { contarPlanesDePago } from './primer-plan.ts';
+import { contarPlanesDePago, ventaCajaConPlanSinEntregar } from './primer-plan.ts';
 
 // P-1 (auditoría 26ª pasada). La matrícula se cobra la PRIMERA vez que una
 // socia contrata un plan en un estudio — mismo criterio ya resuelto en el
@@ -43,7 +43,9 @@ export async function primeraVezConPlan(
   // cortesía: la matrícula se cobra en el primer plan DE PAGO
   // (lib/billing/primer-plan.ts, el mismo cálculo que el mostrador).
   const n = await contarPlanesDePago(admin, studioId, id);
-  return n === 0;
+  if (n !== 0) return false;
+  // Una venta de la Caja aún sin entregar ya llevó (o decidió) su matrícula.
+  return (await ventaCajaConPlanSinEntregar(admin, studioId, id)) === false;
 }
 
 /**

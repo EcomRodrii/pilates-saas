@@ -111,6 +111,10 @@ export async function POST(req: NextRequest) {
     if (errRpc.message.includes('CUPO_ALTAS_LLENO')) {
       return NextResponse.json({ error: 'Esa cuota está completa de momento. Elige otra o libera una plaza.', codigo: 'CUPO_ALTAS_LLENO' }, { status: 409 });
     }
+    // El aforo del estudio no admite a una más con esa cuota (no es que la cuota haya cambiado).
+    if (errRpc.message.includes('CAPACIDAD_LLENA')) {
+      return NextResponse.json({ error: 'No queda sitio en el estudio para esa cuota. Elige otra o libera una plaza.', codigo: 'CAPACIDAD_LLENA' }, { status: 409 });
+    }
     // P0001/P0002: una regla dice que no (la cuota cambió entre medias). Nada se escribió.
     const regla = errRpc.code === 'P0001' || errRpc.code === 'P0002';
     if (!regla) Sentry.captureException(new Error(`[cambiar-al-renovar] ${errRpc.message}`), { tags: { area: 'cobros' }, extra: { studioId, suscripcionActualId } });
