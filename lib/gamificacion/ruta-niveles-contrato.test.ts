@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 const ruta = sinComentarios(readFileSync(new URL('../../app/api/estudio/niveles/route.ts', import.meta.url), 'utf8'));
 
-test('la puerta: sesión → solo propietaria → interruptor → plan, antes de leer o escribir nada', () => {
+test('la puerta: sesión → solo propietario → interruptor → plan, antes de leer o escribir nada', () => {
   const pos = (s: string) => { const i = ruta.indexOf(s); assert.ok(i > 0, `falta «${s}»`); return i; };
   const orden = [pos('verificarSesionStaff(req)'), pos("sesion.rol !== 'PROPIETARIO'"), pos('nivelesConRitmoEncendido(sesion.studioId)'), pos("bloqueoPorFeature(sesion.studioId, 'gamificacion')")];
   assert.deepEqual([...orden].sort((a, b) => a - b), orden);

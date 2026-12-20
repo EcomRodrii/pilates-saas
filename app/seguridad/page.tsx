@@ -81,7 +81,7 @@ export default function SeguridadPage() {
         <div className="sec-cab-in">
           <p className="sec-antetitulo"><Shield size={16} aria-hidden /> Seguridad y privacidad</p>
           <h1 className="sec-h1">Tus datos y los de tus<br />clientes, protegidos.</h1>
-          <p className="sec-entrada">Tentare gestiona información sensible de tu negocio y de tus socias. Está construido desde el primer día para que esos datos estén aislados, alojados en Europa y bajo tu control.</p>
+          <p className="sec-entrada">Tentare gestiona información sensible de tu negocio y de tus clientes. Está construido desde el primer día para que esos datos estén aislados, alojados en Europa y bajo tu control.</p>
           <ul className="sec-sellos">
             {['Base de datos en la UE', 'Diseñado con el RGPD en mente', 'Cifrado en tránsito', 'Sin permanencia'].map((t) => <li key={t}>{t}</li>)}
           </ul>
@@ -104,7 +104,7 @@ export default function SeguridadPage() {
             <Reveal className="sec-tarjeta">
               <Icon><Lock size={22} /></Icon>
               <h2 className="sec-tarjeta-h">Acceso protegido</h2>
-              <p className="sec-tarjeta-p">Inicio de sesión seguro con tu cuenta o con Google, permisos por rol para tu equipo, límites anti-abuso en las peticiones y monitorización continua de errores. Cada instructora ve solo lo que le corresponde.</p>
+              <p className="sec-tarjeta-p">Inicio de sesión seguro con tu cuenta o con Google, permisos por rol para tu equipo, límites anti-abuso en las peticiones y monitorización continua de errores. Cada instructor ve solo lo que le corresponde.</p>
             </Reveal>
             <Reveal delay={90} className="sec-tarjeta">
               <Icon><Download size={22} /></Icon>

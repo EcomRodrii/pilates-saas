@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EVENTOS, REGLAS, plantillaDe, render } from './catalog.ts';
 
-test('sustitucion.ofrecida va solo por PUSH y a la instructora del evento', () => {
+test('sustitucion.ofrecida va solo por PUSH y al instructor del evento', () => {
   const r = REGLAS[EVENTOS.SUSTITUCION_OFRECIDA];
   assert.deepEqual(r.canales, ['PUSH'], 'el email con el enlace ya lo manda contactarCandidata');
   assert.equal(r.audiencia, 'instructora-del-evento');

@@ -477,7 +477,7 @@ export function ConversacionesTab({ conversacionPedida = null }: { conversacionP
                   compacto
                   icono={Eye}
                   titulo="Tu equipo aún no ha escrito a ningún cliente"
-                  descripcion="Cuando una instructora escriba a un cliente desde la app, lo verás aquí en solo lectura."
+                  descripcion="Cuando un instructor escriba a un cliente desde la app, lo verás aquí en solo lectura."
                 />
               ) : (
                 <BandejaVacia onNueva={() => setMostrarNueva(true)} />

@@ -84,7 +84,7 @@ function fakeAdminSocios() {
   return { admin: admin as never, updates };
 }
 
-test('un método que Stripe ya no reconoce (resource_missing) se limpia de la socia', async () => {
+test('un método que Stripe ya no reconoce (resource_missing) se limpia del cliente', async () => {
   const { admin, updates } = fakeAdminSocios();
   const stripe = {
     paymentMethods: {

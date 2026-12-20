@@ -27,7 +27,7 @@ async function montar(page: Page, opciones: { entradaFalla?: boolean; abiertaHac
     : null;
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [], bajas: [] }));
   await page.route('**/api/portal/instructora/fichaje', async (route) => {
@@ -58,7 +58,7 @@ async function montar(page: Page, opciones: { entradaFalla?: boolean; abiertaHac
 
 const URL_FICHAR = `/portal/${SLUG}/equipo/fichaje`;
 
-test.describe('Fichaje de la instructora', () => {
+test.describe('Fichaje del instructor', () => {
   test('sin jornada: entrada → abierta con hora y cronómetro → recargar sigue abierta → salida → cerrada', async ({ page }) => {
     const c = await montar(page);
     await page.goto(URL_FICHAR);
@@ -119,7 +119,7 @@ test.describe('Fichaje de la instructora', () => {
     expect(c.salida).toBe(1);
   });
 
-  test('la petición solo lleva el estudio y la acción: nunca ids de instructora ni de jornada', async ({ page }) => {
+  test('la petición solo lleva el estudio y la acción: nunca ids de instructor ni de jornada', async ({ page }) => {
     const c = await montar(page, { abiertaHaceMin: 30 });
     await page.goto(URL_FICHAR);
     await page.getByRole('button', { name: 'Fichar salida', exact: true }).click();

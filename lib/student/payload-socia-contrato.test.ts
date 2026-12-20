@@ -97,6 +97,6 @@ test('los campos de gamificación de los que depende el tope por cliente siguen 
   // «ya la has canjeado» sin que nada falle.
   for (const campo of ['memberCredits', 'rewardRedemptions']) {
     assert.ok(declarados.includes(campo), `PayloadMin.socia ya no declara ${campo}`);
-    assert.ok(emitidos.includes(campo), `el servidor ya no manda socia.${campo}`);
+    assert.ok(emitidos.includes(campo), `el servidor ya no manda cliente.${campo}`);
   }
 });

@@ -60,7 +60,7 @@ export const PUSH_POR_TIPO: Record<RolConPushPorTipo, GrupoPush[]> = {
       tipos: [
         { evento: EVENTOS.CLASE_CANCELADA, titulo: 'Clase cancelada' },
         { evento: EVENTOS.CLASE_MODIFICADA, titulo: 'Cambio de hora o sala' },
-        { evento: EVENTOS.CLASE_SUSTITUTA, titulo: 'Otra instructora da tu clase' },
+        { evento: EVENTOS.CLASE_SUSTITUTA, titulo: 'Otro instructor da tu clase' },
       ],
     },
     {

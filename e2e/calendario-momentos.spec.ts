@@ -169,7 +169,7 @@ test.describe('Momentos del calendario', () => {
     await expect(fin).toHaveValue('19:25');
   });
 
-  test('al cambiar solo la instructora, pregunta antes de avisar', async ({ page }) => {
+  test('al cambiar solo el instructor, pregunta antes de avisar', async ({ page }) => {
     const hoy = new Date().toISOString().slice(0, 10);
     const { inicio, fin } = sesionFutura();
     const { avisos } = await montarCalendario(page, {
@@ -188,7 +188,7 @@ test.describe('Momentos del calendario', () => {
     await abrirEditar(page);
 
     // Marta → Laura, sin tocar hora ni sala.
-    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructora').selectOption({ label: 'Laura' });
+    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructor').selectOption({ label: 'Laura' });
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
     // Pregunta, y nombra a quién afecta y quién da ahora la clase. (El panel de
@@ -206,7 +206,7 @@ test.describe('Momentos del calendario', () => {
     expect(avisos).toHaveLength(0);
   });
 
-  test('el aviso de cambio de instructora avisa a quien reservó fuera del snapshot del panel', async ({ page }) => {
+  test('el aviso de cambio de instructor avisa a quien reservó fuera del snapshot del panel', async ({ page }) => {
     // El panel solo ve 1 reserva en su snapshot (lo que abre el diálogo con
     // "¿Aviso a la alumna?"), pero para cuando la dueña confirma, el servidor
     // resuelve 3 socias reales contra la BD — p.ej. dos reservaron desde el
@@ -230,7 +230,7 @@ test.describe('Momentos del calendario', () => {
 
     await page.getByRole('button', { name: /Reformer/ }).first().click({ timeout: 30_000 });
     await abrirEditar(page);
-    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructora').selectOption({ label: 'Laura' });
+    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructor').selectOption({ label: 'Laura' });
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
     const dialogo = page.getByRole('dialog').filter({ hasText: '¿Aviso a' });
@@ -246,7 +246,7 @@ test.describe('Momentos del calendario', () => {
     await expect(page.getByText('Avisadas 3 clientes por email · 1 sin email guardado')).toBeVisible();
   });
 
-  test('cambiar solo la instructora pregunta aunque el panel no vea NINGUNA apuntada', async ({ page }) => {
+  test('cambiar solo el instructor pregunta aunque el panel no vea NINGUNA apuntada', async ({ page }) => {
     // Antes, el diálogo solo se abría si `cuantasApuntadas() > 0` en el snapshot
     // del panel. Si una socia reservaba desde el portal justo después de cargar
     // el calendario, el panel veía 0, el diálogo ni se abría, y el email de
@@ -266,7 +266,7 @@ test.describe('Momentos del calendario', () => {
 
     await page.getByRole('button', { name: /Reformer/ }).first().click({ timeout: 30_000 });
     await abrirEditar(page);
-    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructora').selectOption({ label: 'Laura' });
+    await page.getByRole('dialog', { name: 'Editar clase' }).getByLabel('Instructor').selectOption({ label: 'Laura' });
     await page.getByRole('button', { name: 'Guardar cambios' }).click();
 
     // El diálogo se abre igualmente, con texto genérico (no "las 0 alumnas").

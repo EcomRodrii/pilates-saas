@@ -9,7 +9,7 @@ const BIEN = {
   email: 'lucia@example.com', ahoraMs: AHORA,
 };
 
-test('se manda a la propietaria de un estudio recién creado por el alta nueva', () => {
+test('se manda al propietario de un estudio recién creado por el alta nueva', () => {
   assert.deepEqual(decidirCuentaActiva(BIEN), { enviar: true });
   assert.deepEqual(decidirCuentaActiva({ ...BIEN, version: 'v2_prueba' }), { enviar: true });
 });

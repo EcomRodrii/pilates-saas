@@ -186,7 +186,7 @@ test('una clase que ya ha empezado no se cancela ni se borra: solo quedan las qu
   assert.deepEqual(sinEmpezar([], ahora), []);
 });
 
-test('una clase con su instructora de vacaciones sale sin instructora hasta que termina', () => {
+test('una clase con su instructor de vacaciones sale sin instructor hasta que termina', () => {
   const antes = new Date('2026-07-13T07:00:00.000Z');
   const durante = new Date('2026-07-13T08:30:00.000Z');
   const despues = new Date('2026-07-13T09:30:00.000Z');

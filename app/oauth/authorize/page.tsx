@@ -125,7 +125,7 @@ function OAuthAuthorizeContenido() {
             {/* Lo que la app pide y tu rol no puede dar: se dice, y no se le da. */}
             {estado.fuera.length > 0 && (
               <p className="text-[12px] text-muted-foreground text-pretty">
-                No incluye, porque solo puede darlo la propietaria del estudio: {estado.fuera.map(s => s.descripcion.toLowerCase()).join('; ')}.
+                No incluye, porque solo puede darlo el propietario del estudio: {estado.fuera.map(s => s.descripcion.toLowerCase()).join('; ')}.
               </p>
             )}
             {/* Lo que la app pide y Tentare no le deja pedir, sea quien sea quien autorice. */}
@@ -159,7 +159,7 @@ function OAuthAuthorizeContenido() {
 
 function mensajeError(codigo: string | undefined, detalle: string | undefined): string {
   switch (codigo) {
-    case 'access_denied': return detalle ?? 'Solo la propietaria o un manager pueden conectar aplicaciones.';
+    case 'access_denied': return detalle ?? 'Solo el propietario o un manager pueden conectar aplicaciones.';
     case 'invalid_client': return 'Esta aplicación no está registrada.';
     case 'invalid_scope': return 'Esta aplicación pide permisos que no reconocemos.';
     case 'login_required': return 'Inicia sesión primero.';

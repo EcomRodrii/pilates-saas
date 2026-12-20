@@ -21,7 +21,7 @@ test('sin socioId (invitada sin ficha todavía): set vacío, sin consultar nada'
   assert.deepEqual(r, new Set());
 });
 
-test('devuelve los ids de código que esta socia ya ha usado', async () => {
+test('devuelve los ids de código que este cliente ya ha usado', async () => {
   const r = await codigosYaUsadosPorSocia(fakeAdmin({ filas: [{ codigo_id: 'c-1' }, { codigo_id: 'c-2' }] }), 'soc-1');
   assert.deepEqual(r, new Set(['c-1', 'c-2']));
 });

@@ -91,9 +91,9 @@ function fechaHoraCorta(iso: string): string {
 // se queda con los ≤5 más urgentes. Determinista (desempate por id).
 export function construirBandeja(e: EntradaBandeja): ItemBandeja[] {
   const nombreSocia = (id: string | null): string => {
-    if (!id) return 'una socia';
+    if (!id) return 'un cliente';
     const s = e.socios.find(x => x.id === id);
-    return s ? `${s.nombre} ${s.apellidos}`.trim() : 'una socia';
+    return s ? `${s.nombre} ${s.apellidos}`.trim() : 'un cliente';
   };
   const nombreSala = (id: string): string => e.salas.find(x => x.id === id)?.nombre ?? 'la sala';
 
@@ -130,7 +130,7 @@ function recuperacionesPorVencer(e: EntradaBandeja, nombreSocia: (id: string | n
       detalle: `${nombreSocia(r.socioId)} tiene una clase pendiente de recuperar${r.motivo ? ` · ${r.motivo}` : ''}.`,
       socioId: r.socioId,
       href: `/clientas/${r.socioId}`,
-      cta: 'Ver socia',
+      cta: 'Ver cliente',
     });
   }
   return out;
@@ -273,7 +273,7 @@ function plazasSinClase(
       detalle: 'Tiene clase fija pero no se le ha asignado clase las próximas semanas (¿aforo lleno?).',
       socioId: p.socioId,
       href: `/clientas/${p.socioId}`,
-      cta: 'Ver socia',
+      cta: 'Ver cliente',
     });
   }
   return out;

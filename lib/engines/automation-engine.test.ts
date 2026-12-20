@@ -4,6 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { AutomationRule, AutomationLog, AutomationLogHistoricoIndice, Socio, Reserva, Sesion, TipoClase, Recibo, Suscripcion, PlanTarifa } from '@/lib/types';
+import { minimizarSocios } from '../socios/minimizar-socio.ts';
 import { computeAutomationCandidatos, loCobraElSistemaSolo, type AutomationEngineInput } from './automation-engine.ts';
 
 const NOW = new Date('2026-07-10T12:00:00.000Z');
@@ -62,8 +63,25 @@ function input(over: Partial<AutomationEngineInput>): AutomationEngineInput {
   };
 }
 
+// Inngest solo guarda la ficha minimizada de la socia (lib/socios/minimizar-socio.ts): el motor debe dar EXACTAMENTE
+// los mismos candidatos con la ficha completa y con la minimizada.
+test('minimizar la ficha de la socia no cambia los candidatos del motor', () => {
+  const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
+  const completa = socio({
+    id: 'a', nif: '00000000T', direccion: 'Calle Falsa 1', camposExtra: { alergia: 'x' }, fotoUrl: 'f.png', avatar: 'a.png',
+    aceptacionContrato: { fecha: '2026-01-01', versionTexto: 't', registradoPor: 'u' } as Socio['aceptacionContrato'],
+    consentimientoSalud: { fecha: '2026-01-01', registradoPor: 'u' }, usuario: 'ana', origenLead: 'ig', objetivoClasesMes: 8,
+  });
+  const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
+  const conCompleta = computeAutomationCandidatos(input({ automationRules: [r], socios: [completa], reservas: [res] }), NOW);
+  const conMinima = computeAutomationCandidatos(input({ automationRules: [r], socios: minimizarSocios([completa]), reservas: [res] }), NOW);
+  assert.equal(conCompleta.length, 1);
+  const sinFicha = (cs: typeof conCompleta) => cs.map(({ socio, ...resto }) => ({ ...resto, socioId: socio?.id, nombre: socio?.nombre, email: socio?.email }));
+  assert.deepEqual(sinFicha(conMinima), sinFicha(conCompleta));
+});
+
 // ── AUSENCIA_DIAS ─────────────────────────────────────────────────────────────
-test('AUSENCIA_DIAS: socia con última asistencia hace 10d → recordatorio (ENVIAR_EMAIL)', () => {
+test('AUSENCIA_DIAS: cliente con última asistencia hace 10d → recordatorio (ENVIAR_EMAIL)', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
   const s = socio({ id: 'a' });
   const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
@@ -82,7 +100,7 @@ test('AUSENCIA_DIAS: socia con última asistencia hace 10d → recordatorio (ENV
 // consentimiento vigente no debe generarse candidato en absoluto (ni
 // intentarlo ni loguear un fallo), igual criterio que ya aplica el motor de
 // marketing (marketing-automation-engine.ts).
-test('AUSENCIA_DIAS: socia sin consentimiento de marketing vigente → sin candidato', () => {
+test('AUSENCIA_DIAS: cliente sin consentimiento de marketing vigente → sin candidato', () => {
   const r = rule({ trigger: 'AUSENCIA_DIAS', condicion: { dias: 7, diasCritico: 21 } });
   const s = socio({ id: 'a' });
   const res = reserva({ socioId: 'a', sesionId: 'x', estado: 'ASISTIDA', creadoEn: diasAntes(10) });
@@ -301,7 +319,7 @@ function mananaSlot(): Sesion {
   return sesion({ id: 'ses-manana', inicio: d.toISOString() });
 }
 
-test('CLASE_MANANA: socia con teléfono → ENVIAR_WHATSAPP', () => {
+test('CLASE_MANANA: cliente con teléfono → ENVIAR_WHATSAPP', () => {
   const r = rule({ trigger: 'CLASE_MANANA', condicion: {} });
   const s = socio({ id: 'a', telefono: '+34600000000' });
   const se = mananaSlot();
@@ -311,7 +329,7 @@ test('CLASE_MANANA: socia con teléfono → ENVIAR_WHATSAPP', () => {
   assert.equal(c[0].accion, 'ENVIAR_WHATSAPP');
 });
 
-test('CLASE_MANANA: socia sin teléfono → ENVIAR_EMAIL', () => {
+test('CLASE_MANANA: cliente sin teléfono → ENVIAR_EMAIL', () => {
   const r = rule({ trigger: 'CLASE_MANANA', condicion: {} });
   const s = socio({ id: 'a', telefono: null });
   const se = mananaSlot();
@@ -613,7 +631,7 @@ test('PAGO_MENSUAL_DIA_10: antes del día 10 no avisa', () => {
   assert.equal(escenarioCuota({ ahora: new Date('2026-07-09T12:00:00.000Z') }).length, 0);
 });
 
-test('PAGO_MENSUAL_DIA_10: una vez al mes por alumna, y un FALLIDO no cuenta como avisada', () => {
+test('PAGO_MENSUAL_DIA_10: una vez al mes por cliente, y un FALLIDO no cuenta como avisada', () => {
   const avisada = log({ ruleId: 'rule-PAGO_MENSUAL_DIA_10', socioId: 'm1', accion: 'ENVIAR_PUSH', resultado: 'EJECUTADO', ejecutadoEn: '2026-07-10T08:00:00.000Z' });
   assert.equal(escenarioCuota({ logs: [avisada] }).length, 0);
   assert.equal(escenarioCuota({ logs: [{ ...avisada, resultado: 'FALLIDO' }] }).length, 1);

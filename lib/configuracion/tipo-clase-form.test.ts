@@ -197,7 +197,7 @@ test('en la ficha de la clase, un aforo heredado no dice nada en vez de mentir',
 // basta un redondeo, o que otra pestaña las haya cambiado, para que salte. Lo
 // que se fija aquí es que NO VIAJAN.
 
-test('la propietaria manda las tres reglas de dinero, al crear y al editar', () => {
+test('el propietario manda las tres reglas de dinero, al crear y al editar', () => {
   const f = form({ penalizacionImporteEur: '5', ventanaCancelacionHoras: '3', reservaExigirPlan: 'no' });
   const nueva = camposParaGuardar(f, { modo: 'nueva', reglasDeDinero: true });
   assert.equal(nueva.penalizacionImporteEur, 5);

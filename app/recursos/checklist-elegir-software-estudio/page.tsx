@@ -45,8 +45,8 @@ const CRITERIOS: [string, string, string][] = [
   ['Bonos y cuotas', 'Casi todos los estudios venden bonos, cuotas y clases sueltas a la vez.', '¿Caducidad, pausas y planes limitados a un tipo de clase, todo en el mismo sitio?'],
   ['Cobros', 'Lo que se cobra a mano se olvida; lo que falla, se reintenta.', '¿Tarjeta y domiciliación SEPA? ¿Qué pasa con un pago que falla?'],
   ['Facturas', 'En España hacen falta facturas con numeración legal, no solo recibos.', '¿Numeración correlativa? ¿Cómo lo resuelven con Veri*Factu?'],
-  ['App y reserva online', 'La alumna reserva desde el móvil y tu web no debería mandarla a otra página.', '¿App con tu marca? ¿Widget para incrustar en tu web?'],
-  ['Equipo', 'Con varias instructoras, una baja de última hora es el mayor dolor de cabeza.', '¿Ayuda a encontrar sustituta o lo haces tú con llamadas?'],
+  ['App y reserva online', 'El cliente reserva desde el móvil y tu web no debería mandarlo a otra página.', '¿App con tu marca? ¿Widget para incrustar en tu web?'],
+  ['Equipo', 'Con varios instructores, una baja de última hora es el mayor dolor de cabeza.', '¿Ayuda a encontrar sustituta o lo haces tú con llamadas?'],
   ['Tus datos', 'Es lo que más cuesta recuperar si te vas.', '¿Exportas todo cuando quieras? ¿Te ayudan a traer tus datos actuales?'],
   ['Precio y contrato', 'El precio base importa menos que las comisiones, las subidas y la permanencia.', '¿Precio publicado? ¿Permanencia? ¿Comisión sobre tus cobros?'],
   ['Prueba real', 'Una demo grabada no es una prueba con tu horario.', '¿Cuántos días de prueba, con tu estudio y sin tarjeta?'],
@@ -93,7 +93,7 @@ export default function ChecklistSoftwarePage() {
         toc={TOC}
       >
         <p style={{ fontSize: 19, lineHeight: 1.6, color: '#1A1A1A' }}>
-          Elegir el software de tu estudio no es como elegir una app de notas: tus reservas, tus cobros y el historial de tus alumnas van a vivir ahí, normalmente durante años. Antes de pedir una demo, merece la pena leer lo que miles de propietarias ya han escrito sobre sus propios errores.
+          Elegir el software de tu estudio no es como elegir una app de notas: tus reservas, tus cobros y el historial de tus clientes van a vivir ahí, normalmente durante años. Antes de pedir una demo, merece la pena leer lo que miles de propietarios ya han escrito sobre sus propios errores.
         </p>
 
         <h2 id="s1">Por qué esta decisión pesa más de lo que parece</h2>
@@ -105,7 +105,7 @@ export default function ChecklistSoftwarePage() {
         <p>
           Cruzando reseñas públicas en Capterra y G2, los temas que más se repiten en 2026 no son sobre funcionalidades que faltan — son sobre el contrato: presión para firmar anual, subidas de precio sin nueva funcionalidad, y fricción para cancelar, según recoge un análisis de reseñas de{' '}
           <a href="https://vibefam.com/capterra-vs-g2-vs-software-advice-for-boutique-studios-2026/" target="_blank" rel="noopener noreferrer nofollow">Vibefam</a>
-          . Varias propietarias de estudios de yoga citan concretamente contratos con permanencia de 1.200$ al año y procesos de venta agresivos como su principal queja.
+          . Varios propietarios de estudios de yoga citan concretamente contratos con permanencia de 1.200$ al año y procesos de venta agresivos como su principal queja.
         </p>
         <p>
           En cuanto a las plataformas, según el mismo análisis: <strong>Mindbody</strong> domina en volumen de reseñas (cerca de 3.000 en Capterra) pero arrastra una nota de relación calidad-precio de solo 3,6/5 en Software Advice, la más baja de la comparativa. <strong>Glofox</strong> y <strong>WellnessLiving</strong> rondan 4,4-4,5/5 tanto en Capterra como en G2. Los usuarios de <strong>Arketa</strong> señalan de forma recurrente bugs y regresiones en funciones del día a día. Puedes consultar las reseñas originales directamente en{' '}
@@ -114,7 +114,7 @@ export default function ChecklistSoftwarePage() {
         </p>
 
         <StatBlock
-          eyebrow="Lo que ya han descubierto otras propietarias · Capterra / G2 2026"
+          eyebrow="Lo que ya han descubierto otros propietarios · Capterra / G2 2026"
           stats={[
             { value: '3,6/5', label: 'nota de relación calidad-precio del software más grande del sector' },
             { value: '4,4-4,5/5', label: 'nota de las alternativas boutique mejor valoradas' },
@@ -124,7 +124,7 @@ export default function ChecklistSoftwarePage() {
         />
 
         <Callout title="La idea clave">
-          El problema número uno que reportan las propietarias reales no es &quot;le falta una función&quot;. Es el contrato: cuánto tarda en subir el precio, y qué tan difícil es salir. Pregunta eso ANTES de preguntar por funcionalidades — casi todas las plataformas grandes ya las tienen todas.
+          El problema número uno que reportan los propietarios reales no es &quot;le falta una función&quot;. Es el contrato: cuánto tarda en subir el precio, y qué tan difícil es salir. Pregunta eso ANTES de preguntar por funcionalidades — casi todas las plataformas grandes ya las tienen todas.
         </Callout>
 
         <h2 id="criterios">10 criterios para elegir software para un estudio de yoga o pilates</h2>
@@ -203,7 +203,7 @@ export default function ChecklistSoftwarePage() {
             { href: '/recursos/mejor-software-para-estudios-de-pilates', category: 'Elegir software', categoryColor: '#6E7650', title: 'Mejor software para estudios de pilates: 13 comparados' },
             { href: '/precios', category: 'Precios', categoryColor: '#6E7650', title: 'Planes y precios, con Founding Studio gratis' },
             { href: '/soluciones/cambiar-de-software', category: 'Cambiarte de software', categoryColor: '#4E9E7F', title: 'Cambiarte a Tentare sin perder nada' },
-            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#3E7C86', title: 'Cómo cubrir una baja de instructora sin hacer una llamada' },
+            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#3E7C86', title: 'Cómo cubrir una baja de instructor sin hacer una llamada' },
           ]}
         />
       </ArticleShell>

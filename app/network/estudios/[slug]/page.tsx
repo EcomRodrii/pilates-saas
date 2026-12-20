@@ -81,7 +81,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Instructoras', item: `${LEGAL.url}/network/instructoras` },
+      { '@type': 'ListItem', position: 2, name: 'Instructores', item: `${LEGAL.url}/network/instructoras` },
       { '@type': 'ListItem', position: 3, name: estudio.nombre, item: url },
     ],
   };
@@ -94,7 +94,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
 
       <div className="max-w-[1240px] mx-auto px-6 pt-8 pb-24">
         <Link href="/network/instructoras" className="inline-flex items-center gap-1.5 text-[13px] font-semibold mb-6" style={{ color: NW_MUTED }}>
-          <ArrowLeft size={14} /> Volver a instructoras
+          <ArrowLeft size={14} /> Volver a instructores
         </Link>
 
         <div className="grid lg:grid-cols-[420px_1fr] gap-10">
@@ -158,7 +158,7 @@ export default async function FichaEstudioPage({ params }: { params: Promise<{ s
 
         {instructorasDestacadas.length > 0 && (
           <div className="mt-14">
-            <h2 className="text-[22px] font-extrabold">Instructoras destacadas</h2>
+            <h2 className="text-[22px] font-extrabold">Instructores destacados</h2>
             <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-5">
               {instructorasDestacadas.map((i, idx) => {
                 const contenido = (

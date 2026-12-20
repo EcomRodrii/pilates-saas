@@ -62,7 +62,7 @@ test('lo manda Stripe: si la suscripción no es de Founding (o no se entiende), 
   assert.equal(itemsParaPasarAEstudio([{ id: 'a', priceId: 'price_base' }, { id: 'b', priceId: 'price_base' }], 'price_estudio', mapa), null);
 });
 
-test('la ruta: solo la propietaria, guardia de modo, cerrojo, decide con Stripe y guarda lo que Stripe tiene', () => {
+test('la ruta: solo el propietario, guardia de modo, cerrojo, decide con Stripe y guarda lo que Stripe tiene', () => {
   const ruta = readFileSync(join(import.meta.dirname, '..', '..', 'app/api/billing/cambiar-plan/route.ts'), 'utf8');
   assert.match(ruta, /sesion\.rol !== 'PROPIETARIO'/);
   assert.match(ruta, /comprobarModoStripe\(\)/);

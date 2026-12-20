@@ -225,11 +225,11 @@ test('la chapa del plan la decide `tieneFeature`: con el plan que lo incluye, ni
   await expect(page.getByTestId('chapa-plan')).toHaveCount(0);
 });
 
-test('la gerencia ve los módulos pero no los interruptores: guardar es cosa de la propietaria', async ({ page }) => {
+test('la gerencia ve los módulos pero no los interruptores: guardar es cosa del propietario', async ({ page }) => {
   const cuenta = await abrir(page, { rol: 'MANAGER' });
   await expect(tarjeta(page, '/citas').getByTestId('chapa-modulo')).toHaveText('Activo');
   await expect(page.getByTestId('modulos-nuevo').getByRole('switch')).toHaveCount(0);
-  await expect(page.getByText('Activar u ocultar un módulo es cosa de la propietaria del estudio.')).toBeVisible();
+  await expect(page.getByText('Activar u ocultar un módulo es cosa del propietario del estudio.')).toBeVisible();
   expect(cuenta.puts).toHaveLength(0);
 });
 

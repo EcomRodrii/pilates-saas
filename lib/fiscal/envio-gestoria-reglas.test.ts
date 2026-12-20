@@ -6,7 +6,7 @@ const GUARDADO = 'gestoria@asesoria.es';
 const OTRO = 'buzon@externo.com';
 const ROLES = ['PROPIETARIO', 'MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const;
 
-test('instructora y manager no envían el cierre, pidan el email que pidan', () => {
+test('instructor y manager no envían el cierre, pidan el email que pidan', () => {
   for (const rol of ['INSTRUCTOR', 'MANAGER'] as const) {
     for (const emailPedido of [GUARDADO, OTRO, '', null]) {
       assert.deepEqual(
@@ -18,7 +18,7 @@ test('instructora y manager no envían el cierre, pidan el email que pidan', () 
   }
 });
 
-test('la propietaria envía a cualquier email y lo deja guardado si es distinto', () => {
+test('el propietario envía a cualquier email y lo deja guardado si es distinto', () => {
   assert.deepEqual(
     decidirEnvioGestoria({ rol: 'PROPIETARIO', emailPedido: OTRO, emailGuardado: GUARDADO }),
     { ok: true, destinatario: OTRO, cambiaGuardado: true },
@@ -29,14 +29,14 @@ test('la propietaria envía a cualquier email y lo deja guardado si es distinto'
   );
 });
 
-test('la propietaria reenviando al mismo email (espacios o mayúsculas) no cuenta como cambio', () => {
+test('el propietario reenviando al mismo email (espacios o mayúsculas) no cuenta como cambio', () => {
   assert.deepEqual(
     decidirEnvioGestoria({ rol: 'PROPIETARIO', emailPedido: '  Gestoria@Asesoria.es ', emailGuardado: GUARDADO }),
     { ok: true, destinatario: 'Gestoria@Asesoria.es', cambiaGuardado: false },
   );
 });
 
-test('la propietaria con un email mal escrito recibe 400', () => {
+test('el propietario con un email mal escrito recibe 400', () => {
   for (const emailPedido of ['', 'no-es-email', null]) {
     assert.deepEqual(
       decidirEnvioGestoria({ rol: 'PROPIETARIO', emailPedido, emailGuardado: GUARDADO }),
@@ -74,7 +74,7 @@ test('recepción sin email guardado no puede estrenarlo', () => {
   }
 });
 
-test('matriz rol × email: solo la propietaria puede cambiar el guardado o elegir destino', () => {
+test('matriz rol × email: solo el propietario puede cambiar el guardado o elegir destino', () => {
   for (const rol of ROLES) {
     for (const emailGuardado of [GUARDADO, null]) {
       for (const emailPedido of [GUARDADO, OTRO, '', 'roto']) {

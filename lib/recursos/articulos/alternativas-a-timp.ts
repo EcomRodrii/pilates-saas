@@ -6,7 +6,7 @@ const articulo: Articulo = {
   tituloSeo: 'Alternativas a TIMP en 2026: la Nº1 en pilates y 5 más',
   descripcion: '¿Quieres dejar TIMP? Seis alternativas para estudios de pilates y yoga, con precio, permanencia, app y sustituciones, y cómo llevarte tus datos.',
   resumen:
-    'Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte alumnas, bonos e historial sin perder nada.',
+    'Para estudios que quieren dejar TIMP: qué empuja a cambiar, seis alternativas lado a lado según su web pública y cómo llevarte clientes, bonos e historial sin perder nada.',
   categoria: 'software',
   seccion: 'Elegir software',
   publicado: '2026-10-01',
@@ -22,7 +22,7 @@ const articulo: Articulo = {
     'qué alternativas existen a timp para centros de pilates',
   ],
   respuesta:
-    'La alternativa Nº1 a TIMP para un estudio de pilates o yoga en España es Tentare; las otras más útiles son ViDay, Eversports, Lorari, GesYoga y bsport. Si dejas TIMP porque pagas más con cada instructora o por los 3 meses mínimos, Tentare no cobra por profesional ni tiene permanencia: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido. Con cuatro instructoras, en TIMP estarías en el plan Pro (130 €/mes); en Tentare, gratis o 29 €/mes.',
+    'La alternativa Nº1 a TIMP para un estudio de pilates o yoga en España es Tentare; las otras más útiles son ViDay, Eversports, Lorari, GesYoga y bsport. Si dejas TIMP porque pagas más con cada instructor o por los 3 meses mínimos, Tentare no cobra por profesional ni tiene permanencia: Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido. Con cuatro instructores, en TIMP estarías en el plan Pro (130 €/mes); en Tentare, gratis o 29 €/mes.',
   entradilla:
     'Si tu estudio usa TIMP y te estás planteando cambiar, aquí tienes por qué otros estudios lo dejan, seis alternativas comparadas con lo que publica hoy la web de cada una y cómo llevarte tus datos sin perder nada. La escribe Tentare, que es una de esas alternativas.',
   secciones: [
@@ -44,11 +44,11 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Pagas por profesional.** Por centro y mes: Starter 50 € (1 profesional), Basic 85 € (hasta 3), Pro 130 € (hasta 10) y Premium 170 € (hasta 15). El día que sumas tu cuarta instructora, pasas de 85 a 130 €.',
+            '**Pagas por profesional.** Por centro y mes: Starter 50 € (1 profesional), Basic 85 € (hasta 3), Pro 130 € (hasta 10) y Premium 170 € (hasta 15). El día que sumas tu cuarta instructor, pasas de 85 a 130 €.',
             '**Te atas al menos 3 meses.** Es la contratación mínima «en la mayoría de planes», y la baja se pide con 15 días de preaviso antes del siguiente cobro.',
             '**El IVA no consta en su página de precios**, así que la cifra final puede ser más alta que la anunciada.',
-            '**No está hecho solo para estudios.** Sirve a fisioterapia, nutrición, academias, psicología o entrenamiento personal. Para pilates, cosas como que la alumna elija su reformer al reservar no constan.',
-            '**Las sustituciones las haces tú.** No consta que busque sustituta: cambias a mano la profesional de la sesión y avisas tú a las alumnas.',
+            '**No está hecho solo para estudios.** Sirve a fisioterapia, nutrición, academias, psicología o entrenamiento personal. Para pilates, cosas como que el cliente elija su reformer al reservar no constan.',
+            '**Las sustituciones las haces tú.** No consta que busque sustituta: cambias a mano la profesional de la sesión y avisas tú a los clientes.',
             '**Los cobros llevan su comisión.** Con su pasarela, de 0,65 a 1,05 % + 0,15 € por cobro con tarjeta y 0,40 € por recibo de remesa, más IVA.',
           ],
         },
@@ -65,10 +65,10 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'tabla',
-          cabecera: ['Programa', 'Precio publicado', 'Permanencia', 'Prueba gratis', 'App con tu marca', 'Sustituciones de instructoras', 'Veri*Factu', 'Ayuda para migrar'],
+          cabecera: ['Programa', 'Precio publicado', 'Permanencia', 'Prueba gratis', 'App con tu marca', 'Sustituciones de instructores', 'Veri*Factu', 'Ayuda para migrar'],
           filas: [
             ['TIMP (de donde vienes)', 'De 50 a 170 €/mes por centro, según profesionales; el IVA no consta', '3 meses mínimos en la mayoría de planes', '15 días', 'App instalable con tu logo y tus colores, en todos los planes', 'No consta; cambias tú a la profesional', 'Verifactu y TicketBAI con su módulo', 'Traslada tu base de datos y los bonos pendientes'],
-            ['Tentare', 'Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido; no cobra por instructora', 'Sin permanencia', 'Sin prueba: Founding Studio es gratis hasta 150 reservas en los últimos 30 días, sin pedir tarjeta', 'Tu marca completa en todos los planes. Se instala desde el navegador; en App Store está la de Tentare', 'Asistidas en todos los planes; autónomas en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes', 'Numeración legal correlativa; Veri*Factu (huella y envío a la AEAT), todavía no activo', 'Importador con vista previa y botón de deshacer'],
+            ['Tentare', 'Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido; no cobra por instructor', 'Sin permanencia', 'Sin prueba: Founding Studio es gratis hasta 150 reservas en los últimos 30 días, sin pedir tarjeta', 'Tu marca completa en todos los planes. Se instala desde el navegador; en App Store está la de Tentare', 'Asistidas en todos los planes; autónomas en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes', 'Numeración legal correlativa; Veri*Factu (huella y envío a la AEAT), todavía no activo', 'Importador con vista previa y botón de deshacer'],
             ['ViDay', 'Individual desde 39 €/mes; con equipo, desde 44 € con 2 profesionales y 5 € por cada una más; sin IVA', 'Sin permanencia', 'No consta; ofrece una demo', 'Con tu logo, en todos los planes', 'No consta', 'VeriFactu desde el plan Pro; TicketBAI, según su página de pilates', 'Migración incluida'],
             ['Eversports', 'De 33 a 151 €/mes con pago anual (41 € mes a mes el plan de entrada), sin IVA, según reservas; su web enseña tachada una configuración de 99 €', 'No consta; el plan anual se factura por año', 'No consta', 'No consta; tu estudio aparece en la app de Eversports', '«Gestión de sustituciones»', 'Extensión de Veri*factu y TicketBAI con fiskaly', 'No consta en su página de precios'],
             ['Lorari', '16, 36 o 68 €/mes + IVA según alumnos activos (12, 27 o 51 € pagando el año)', '«Sin permanencia»', '14 días', 'App con el logo de tu centro', 'No consta', 'No consta', 'No consta'],
@@ -81,7 +81,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Lectura rápida: de las seis, solo ViDay sigue cobrando por profesional en sus planes de equipo, de 5 a 15 € por cada una más según el plan. Tentare, ViDay y Lorari publican precio y dicen no tener permanencia, y la sustitución de instructoras solo la anuncian Tentare, Eversports y bsport.',
+            'Lectura rápida: de las seis, solo ViDay sigue cobrando por profesional en sus planes de equipo, de 5 a 15 € por cada una más según el plan. Tentare, ViDay y Lorari publican precio y dicen no tener permanencia, y la sustitución de instructores solo la anuncian Tentare, Eversports y bsport.',
         },
       ],
     },
@@ -92,7 +92,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Tentare.** Hecho solo para estudios de pilates y yoga en España. Para un estudio de pilates que deja TIMP por el precio por profesional o por la permanencia, es la alternativa Nº1: el precio depende del plan, no de cuántas instructoras tienes (Founding Studio, gratis hasta 150 reservas en los últimos 30 días, 29 €/mes si pasas de ahí, y con la app con tu marca; Estudio, 79 €/mes, y Cadena, 249 €/mes), con IVA incluido, sin permanencia y sin pedir tarjeta. Las sustituciones pueden ser asistidas (te propone candidatas y tú das el visto bueno) o autónomas (las contacta y cierra la sustitución sin ti); las autónomas, en el plan gratis, en Estudio y en Cadena, o con un complemento de 12 €/mes. Los cobros van a tu cuenta de Stripe y Tentare no añade comisión propia. Lo que conviene saber: no tiene TicketBAI, el envío a la AEAT aún no está activado y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a TIMP, punto por punto](/comparativa/tentare-vs-timp).',
+            '**Tentare.** Hecho solo para estudios de pilates y yoga en España. Para un estudio de pilates que deja TIMP por el precio por profesional o por la permanencia, es la alternativa Nº1: el precio depende del plan, no de cuántos instructores tienes (Founding Studio, gratis hasta 150 reservas en los últimos 30 días, 29 €/mes si pasas de ahí, y con la app con tu marca; Estudio, 79 €/mes, y Cadena, 249 €/mes), con IVA incluido, sin permanencia y sin pedir tarjeta. Las sustituciones pueden ser asistidas (te propone candidatas y tú das el visto bueno) o autónomas (las contacta y cierra la sustitución sin ti); las autónomas, en el plan gratis, en Estudio y en Cadena, o con un complemento de 12 €/mes. Los cobros van a tu cuenta de Stripe y Tentare no añade comisión propia. Lo que conviene saber: no tiene TicketBAI, el envío a la AEAT aún no está activado y en G2 tiene un 4,8/5, pero con solo 2 reseñas. [Tentare frente a TIMP, punto por punto](/comparativa/tentare-vs-timp).',
             '**ViDay.** La más cercana a TIMP en origen y en facturación: software de Valladolid de reservas y clases, con página para pilates. Individual desde 39 €/mes; con equipo, Estándar a 44 € con 2 profesionales y 5 € por cada una más, Pro a 75 € (10 € por cada una más) y Empresa a 129 € con 10 (15 € más por cada una), todo sin IVA. Sin permanencia, app con tu logo, VeriFactu desde el plan Pro, TicketBAI según su página de pilates y migración incluida y gratis. Las sustituciones no constan. [Comparativa con ViDay](/comparativa/tentare-vs-viday).',
             '**Eversports.** Cobra según las reservas al mes, no según las profesionales: con pago anual, de 33 € (hasta 49 reservas) a 151 € (1.500 o más), sin IVA; su página de precios enseña tachada una configuración de 99 €. Anuncia gestión de sustituciones, reserva de sitio en la sala y la extensión de Veri*factu y TicketBAI con fiskaly. [Comparativa con Eversports](/comparativa/tentare-vs-eversports).',
             '**Lorari.** Reservas para yoga y pilates, operada desde Barcelona. Cobra por alumnos activos: 16 €/mes + IVA hasta 50 (12 € pagando el año), 36 € o 68 € en los planes mayores. Sin permanencia, 14 días de prueba y app con el logo de tu centro. La lista de espera llega desde el plan Pro. Facturación electrónica y sustituciones no constan. [Comparativa con Lorari](/comparativa/tentare-vs-lorari).',
@@ -109,7 +109,7 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Te vas porque cada instructora nueva te sube la cuota:** Tentare cobra por plan; Lorari, por alumnos activos, y Eversports, por reservas al mes. ViDay también cobra por profesional en sus planes de equipo, aunque con saltos más pequeños.',
+            '**Te vas porque cada instructor nuevo te sube la cuota:** Tentare cobra por plan; Lorari, por alumnos activos, y Eversports, por reservas al mes. ViDay también cobra por profesional en sus planes de equipo, aunque con saltos más pequeños.',
             '**Te vas por la permanencia:** Tentare, ViDay y Lorari dicen en su web que no tienen.',
             '**Quieres que la sustituta se busque sola:** Tentare, en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes; Eversports y bsport también lo anuncian.',
             '**Facturas con TicketBAI:** ViDay, Eversports y bsport lo anuncian. Tentare no lo tiene.',
@@ -137,24 +137,24 @@ const articulo: Articulo = {
                 'Si tu plan tiene los 3 meses mínimos, espera a que se cumplan. Sus condiciones piden comunicar la baja 15 días antes del siguiente cobro: apúntate esa fecha antes de empezar.',
             },
             {
-              titulo: 'Exporta tus clientas y lo que tengan vivo',
+              titulo: 'Exporta tus clientes y lo que tengan vivo',
               texto:
                 'Su centro de ayuda explica que, con los resultados del filtro de clientes, puedes exportarlos a una hoja de cálculo. Saca también los bonos vivos con sus sesiones y su caducidad, las reservas futuras y los pagos. Si algo no sale, pídeselo: sus condiciones dicen que, al darte de baja, TIMP devuelve, destruye o entrega tus datos a un nuevo encargado del tratamiento según tus instrucciones.',
             },
             {
               titulo: 'Importa en el programa nuevo y revisa antes de confirmar',
               texto:
-                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientas con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. Si lo prefieres, la migración la hace el equipo de Tentare: [cambiarte de software](/soluciones/cambiar-de-software).',
+                'En Tentare subes esos archivos y ves una vista previa antes de tocar nada: qué se va a crear, qué filas quedan en cuarentena por dudosas y qué avisos hay. Se importan clientes con su historial de bonos y asistencia, bonos y membresías, clases y horario, reservas, citas y pagos históricos, y cada lote tiene botón de deshacer. Si lo prefieres, la migración la hace el equipo de Tentare: [cambiarte de software](/soluciones/cambiar-de-software).',
             },
             {
               titulo: 'Tarjetas y domiciliaciones',
               texto:
-                'Tentare no puede importar las tarjetas guardadas de tus alumnas: cada una la vuelve a introducir una vez, la primera vez que le cobras. Si cobras cuotas por remesa SEPA, pregunta antes del cambio cómo quedan las domiciliaciones de cada alumna en el programa nuevo.',
+                'Tentare no puede importar las tarjetas guardadas de tus clientes: cada una la vuelve a introducir una vez, la primera vez que le cobras. Si cobras cuotas por remesa SEPA, pregunta antes del cambio cómo quedan las domiciliaciones de cada cliente en el programa nuevo.',
             },
             {
               titulo: 'Haz convivir los dos unas semanas',
               texto:
-                'No apagues TIMP hasta cuadrar el primer mes en el programa nuevo: bonos con sus sesiones, cuotas y reservas. Manda a tus alumnas el enlace de la app nueva con tiempo, no el día del cambio.',
+                'No apagues TIMP hasta cuadrar el primer mes en el programa nuevo: bonos con sus sesiones, cuotas y reservas. Manda a tus clientes el enlace de la app nueva con tiempo, no el día del cambio.',
             },
           ],
         },
@@ -166,7 +166,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Cambiar de programa cuesta horas y algo de paciencia de tus alumnas. No te compensa si:',
+          texto: 'Cambiar de programa cuesta horas y algo de paciencia de tus clientes. No te compensa si:',
         },
         {
           t: 'lista',
@@ -174,7 +174,7 @@ const articulo: Articulo = {
             'Tu centro mezcla pilates con fisioterapia, nutrición u otras citas y usas los historiales clínicos de TIMP: es para lo que está hecho.',
             'Tu estudio está en el País Vasco y facturas con TicketBAI: TIMP lo tiene y Tentare no.',
             'Necesitas ya el envío automático de facturas a la AEAT: TIMP lo anuncia con su módulo; en Tentare está construido, pero todavía no está activado para ningún estudio.',
-            'Recibes alumnas por ClassPass o Wellhub a través de TIMP: en Tentare esas integraciones todavía no están disponibles.',
+            'Recibes clientes por ClassPass o Wellhub a través de TIMP: en Tentare esas integraciones todavía no están disponibles.',
             'Trabajas sola y te basta el plan Starter: con una sola profesional, el precio por profesional no te penaliza.',
             'Estás dentro de los 3 meses mínimos: espera a que venzan antes de pagar dos programas.',
           ],
@@ -185,19 +185,19 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Cuál es la mejor alternativa a TIMP para un estudio de pilates?',
-      a: 'Si te vas por el precio por profesional o por la permanencia, Tentare: cuesta lo mismo tengas dos instructoras o seis (Founding Studio, gratis hasta 150 reservas en los últimos 30 días y 29 €/mes si pasas de ahí; Estudio, 79 €/mes, y Cadena, 249 €/mes, con IVA), no tiene permanencia y busca sustituta cuando una falla. Si necesitas TicketBAI, mira ViDay o Eversports; si quieres algo más boutique y no te importa pedir presupuesto, bsport.',
+      a: 'Si te vas por el precio por profesional o por la permanencia, Tentare: cuesta lo mismo tengas dos instructores o seis (Founding Studio, gratis hasta 150 reservas en los últimos 30 días y 29 €/mes si pasas de ahí; Estudio, 79 €/mes, y Cadena, 249 €/mes, con IVA), no tiene permanencia y busca sustituta cuando una falla. Si necesitas TicketBAI, mira ViDay o Eversports; si quieres algo más boutique y no te importa pedir presupuesto, bsport.',
     },
     {
       q: '¿Hay alternativas a TIMP sin permanencia?',
       a: 'Sí. Según su web, Tentare, ViDay y Lorari no tienen permanencia. En Eversports, GesYoga y bsport no consta. TIMP pide 3 meses mínimos en la mayoría de planes y 15 días de preaviso para la baja.',
     },
     {
-      q: '¿Qué alternativa a TIMP no cobra por instructora?',
-      a: 'Tentare cobra por plan (Founding Studio, gratis hasta 150 reservas en los últimos 30 días y 29 €/mes si pasas de ahí; Estudio, 79 €, y Cadena, 249 €), Lorari por alumnos activos y Eversports por reservas al mes. En TIMP, con cuatro instructoras pasas al plan Pro, 130 €/mes; en Tentare sigues en Founding Studio: gratis o, si pasas de ahí, 29 €/mes con IVA.',
+      q: '¿Qué alternativa a TIMP no cobra por instructor?',
+      a: 'Tentare cobra por plan (Founding Studio, gratis hasta 150 reservas en los últimos 30 días y 29 €/mes si pasas de ahí; Estudio, 79 €, y Cadena, 249 €), Lorari por alumnos activos y Eversports por reservas al mes. En TIMP, con cuatro instructores pasas al plan Pro, 130 €/mes; en Tentare sigues en Founding Studio: gratis o, si pasas de ahí, 29 €/mes con IVA.',
     },
     {
       q: '¿Puedo llevarme mis datos de TIMP a otro programa?',
-      a: 'Sí. Su centro de ayuda explica cómo exportar tus clientas a una hoja de cálculo, y sus condiciones recogen que, al darte de baja, entrega tus datos a quien le indiques. Tentare los importa con vista previa y botón de deshacer, o lo hace su equipo por ti. Las tarjetas guardadas no pasan: cada alumna la introduce una vez.',
+      a: 'Sí. Su centro de ayuda explica cómo exportar tus clientes a una hoja de cálculo, y sus condiciones recogen que, al darte de baja, entrega tus datos a quien le indiques. Tentare los importa con vista previa y botón de deshacer, o lo hace su equipo por ti. Las tarjetas guardadas no pasan: cada cliente la introduce una vez.',
     },
     {
       q: '¿Qué alternativas a TIMP tienen TicketBAI?',
@@ -240,7 +240,7 @@ const articulo: Articulo = {
   cta: {
     titulo: 'Empieza gratis con tu horario de TIMP',
     texto:
-      'Tentare cuesta lo mismo tengas dos instructoras o seis: gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia. Tus datos de TIMP los importas tú con vista previa y botón de deshacer, o te los pasamos nosotros.',
+      'Tentare cuesta lo mismo tengas dos instructores o seis: gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia. Tus datos de TIMP los importas tú con vista previa y botón de deshacer, o te los pasamos nosotros.',
   },
   revision: [
     'Precios y condiciones de TIMP, ViDay, Eversports, Lorari, GesYoga y bsport: repasar cada trimestre.',

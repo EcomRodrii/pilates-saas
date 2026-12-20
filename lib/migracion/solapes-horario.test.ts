@@ -21,7 +21,7 @@ test('dos clases en la misma sala a la vez: la segunda del archivo es la que se 
   assert.deepEqual(r.conflictos[0], { fila: 2, clase: 'Reformer', inicio: h('08:30'), recurso: 'sala', recursoId: 's1', contra: { tipo: 'fila', fila: 1 } });
 });
 
-test('la misma instructora en dos salas a la vez también se pisa', () => {
+test('el mismo instructor en dos salas a la vez también se pisa', () => {
   const r = detectarSolapes([p(1, '08:00', '08:55', 's1', 'i1'), p(2, '08:00', '08:55', 's2', 'i1')], []);
   assert.equal(r.validas.length, 1);
   assert.equal(r.conflictos[0].recurso, 'instructora');
@@ -43,12 +43,12 @@ test('una clase existente CANCELADA no bloquea', () => {
   assert.equal(r.validas.length, 1);
 });
 
-test('sin sala o sin instructora no hay con qué chocar', () => {
+test('sin sala o sin instructor no hay con qué chocar', () => {
   const r = detectarSolapes([p(1, '08:00', '08:55', null, null), p(2, '08:00', '08:55', null, null)], []);
   assert.equal(r.validas.length, 2);
 });
 
-test('una fila que se pisa en sala E instructora genera dos avisos pero una sola omisión', () => {
+test('una fila que se pisa en sala E instructor genera dos avisos pero una sola omisión', () => {
   const r = detectarSolapes([p(1, '08:00', '08:55', 's1', 'i1'), p(2, '08:00', '08:55', 's1', 'i1')], []);
   assert.equal(r.validas.length, 1);
   assert.equal(r.conflictos.length, 2);

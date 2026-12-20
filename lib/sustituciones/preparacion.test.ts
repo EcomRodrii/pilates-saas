@@ -16,14 +16,14 @@ test('nadie tiene disponibilidad → se dice sin rodeos que no puede funcionar',
   const d = { total: 3, sinDisponibilidad: [ins('Ana'), ins('Berta'), ins('Carla')] };
   const msg = avisoEquipoIncompleto(d)!;
   assert.match(msg, /no puedo proponerte a nadie/);
-  assert.match(msg, /ninguna de tus 3 instructoras/);
+  assert.match(msg, /ninguna de tus 3 instructores/);
 });
 
 test('una sola sin configurar → mensaje en singular y con su nombre', () => {
   const d = { total: 4, sinDisponibilidad: [ins('Meri')] };
   const msg = avisoEquipoIncompleto(d)!;
   assert.match(msg, /Meri no tiene/);
-  assert.doesNotMatch(msg, /instructoras no tienen/);
+  assert.doesNotMatch(msg, /instructores no tienen/);
 });
 
 test('caso real del estudio: 6 de 7 sin disponibilidad', () => {
@@ -32,7 +32,7 @@ test('caso real del estudio: 6 de 7 sin disponibilidad', () => {
     sinDisponibilidad: ['María Soler', 'Julia Ramos', 'maria', 'Elena', 'Lucía', 'Marta'].map(ins),
   };
   const msg = avisoEquipoIncompleto(d)!;
-  assert.match(msg, /6 de tus 7 instructoras/);
+  assert.match(msg, /6 de tus 7 instructores/);
   assert.match(msg, /María Soler, Julia Ramos, maria y 3 más/);
 });
 
@@ -51,8 +51,8 @@ test('sin candidatas y con el equipo configurado → mensaje de siempre, sin cul
 });
 
 test('sin candidatas Y con gente sin configurar → se dice que ni se las consideró', () => {
-  assert.match(motivoSinCandidatas(1), /1 instructora sin disponibilidad/);
+  assert.match(motivoSinCandidatas(1), /1 instructor sin disponibilidad/);
   assert.match(motivoSinCandidatas(1), /ni considerarla/);
-  assert.match(motivoSinCandidatas(5), /5 instructoras sin disponibilidad/);
+  assert.match(motivoSinCandidatas(5), /5 instructores sin disponibilidad/);
   assert.match(motivoSinCandidatas(5), /ni considerarlas/);
 });

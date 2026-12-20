@@ -166,7 +166,7 @@ test.describe('Clases del mes en Tiempo trabajado', () => {
     expect(descarga.suggestedFilename()).toMatch(/^clases-impartidas-\d{4}-\d{2}\.csv$/);
     const texto = (await import('node:fs')).readFileSync((await descarga.path())!, 'utf8').replace(/^﻿/, '');
     const lineas = texto.trimEnd().split('\r\n');
-    expect(lineas[0]).toBe('Instructora;Fecha;Clase;Horario;Estado;Empezó;Terminó;Retraso (min);Cómo se supo');
+    expect(lineas[0]).toBe('Instructor;Fecha;Clase;Horario;Estado;Empezó;Terminó;Retraso (min);Cómo se supo');
     expect(lineas).toContain('Marta Ruiz;2026-09-23;Mat Pilates;18:00-18:55;Dada;18:12;18:55;12;Empezada en la app');
     expect(lineas).toContain('Marta Ruiz;2026-09-26;Mat Pilates;18:00-18:55;Sin confirmar;;;;');
   });
@@ -222,7 +222,7 @@ test.describe('Clases en la liquidación', () => {
     await expect(page.getByRole('button', { name: 'Confirmar' })).toBeEnabled();
   });
 
-  test('la propietaria elige pagar lo que duró cada clase, tras un aviso', async ({ page }) => {
+  test('el propietario elige pagar lo que duró cada clase, tras un aviso', async ({ page }) => {
     const { puts } = await abrirLiquidaciones(page, LIQ);
     const sel = page.getByLabel('Pagar cada clase por');
     await expect(sel).toHaveValue('horario', { timeout: 30_000 });
@@ -248,9 +248,9 @@ test.describe('Control horario explicado desde el minuto 1', () => {
     await page.route((u) => u.pathname === '/api/equipo/tarifas', (r) => json(r, { items: [] }));
     await ir(page, 'equipo');
     const aviso = page.getByTestId('aviso-control-horario');
-    await expect(aviso).toContainText('Control horario: dinos cómo trabaja cada instructora', { timeout: 30_000 });
-    await expect(page.getByTestId('aviso-control-horario-faltan')).toHaveText('Falta decirlo de una instructora: Marta Ruiz.');
-    await expect(aviso.getByRole('link', { name: 'Elegir contratada o autónoma' })).toHaveAttribute('href', '/equipo/liquidaciones');
+    await expect(aviso).toContainText('Control horario: dinos cómo trabaja cada instructor', { timeout: 30_000 });
+    await expect(page.getByTestId('aviso-control-horario-faltan')).toHaveText('Falta decirlo de un instructor: Marta Ruiz.');
+    await expect(aviso.getByRole('link', { name: 'Elegir contratado o autónomo' })).toHaveAttribute('href', '/equipo/liquidaciones');
     await expect(aviso.getByRole('link', { name: 'Cómo funciona' })).toHaveAttribute('href', '/ayuda/instructores/control-horario');
   });
 
@@ -294,7 +294,7 @@ test.describe('Control horario explicado desde el minuto 1', () => {
     await expect(page.getByTestId('tiempo-vacio')).toContainText('«Empezar clase»');
   });
 
-  test('la tarjeta de cada instructora dice si es contratada o autónoma', async ({ page }) => {
+  test('la tarjeta de cada instructor dice si es contratado o autónomo', async ({ page }) => {
     const M = (o: Record<string, unknown>) => ({ avatar: null, fotoUrl: null, activo: true, conAcceso: true, esYo: false, email: null, telefono: null, enClaseAhora: false, claseHoyLabel: null, proximaClaseIso: null, ultimaClaseIso: null, clasesUltimos90Dias: 10, semana: [1, 0, 0, 0, 0, 0, 0], horasDia: ['10:00', null, null, null, null, null, null], ocupacionPct: 80, valoracion: null, horasMes: 4, costeMes: null, coincideContigo: null, disponibilidadActualizadaEn: null, ...o });
     await montar(page);
     await page.route((u) => u.pathname === '/api/equipo/tarjetas', (r) => json(r, { items: [

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { Clock, ChevronDown, AlertTriangle } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { AccionesRecomendacion } from './acciones-recomendacion';
@@ -43,6 +43,7 @@ type Props =
       /** Su cobro aprobado agotó el tope de preguntar cómo ha ido (use-decisiones.ts). */
       tardando?: boolean;
       whatsappHref?: string | null;
+      onWhatsapp?: (e: MouseEvent<HTMLAnchorElement>) => void;
     }
   | {
       variante: 'seguimiento';
@@ -71,7 +72,7 @@ export function FilaSituacion(props: Props) {
     );
   }
 
-  const { onAprobar, onYaContactada, onRechazar, procesando, tardando, whatsappHref } = props;
+  const { onAprobar, onYaContactada, onRechazar, procesando, tardando, whatsappHref, onWhatsapp } = props;
   const impacto = formatearImpacto(r.impacto, r.riesgo, r.tipo);
   const esCritica = r.prioridad === 'CRITICA';
   const nivelSev = severidad(r.prioridad, r.riesgo, r.confianza.nivel);
@@ -144,6 +145,7 @@ export function FilaSituacion(props: Props) {
           procesando={procesando}
           tardando={tardando}
           whatsappHref={whatsappHref}
+          onWhatsapp={onWhatsapp}
           onAprobar={onAprobar}
           onYaContactada={onYaContactada}
           onYaLoSe={onRechazar}

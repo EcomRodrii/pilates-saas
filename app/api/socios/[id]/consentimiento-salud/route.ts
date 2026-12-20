@@ -33,7 +33,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeVerFichaClinica(sesion.rol)) {
-    return NextResponse.json({ error: 'Solo la dirección o una instructora pueden registrar este consentimiento.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo la dirección o un instructor pueden registrar este consentimiento.' }, { status: 403 });
   }
   // Opt-in del estudio: sin consentimientos nuevos de salud (revocar vive en /revocar y sigue abierto).
   if ((await leerPoliticaEstudio(sesion.studioId)).saludDesactivada) return NextResponse.json({ error: MENSAJE_SALUD_DESACTIVADA, codigo: 'SALUD_DESACTIVADA' }, { status: 403 });

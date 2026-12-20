@@ -13,7 +13,7 @@ const diaLocal = (d: Date): string =>
 
 export const METRICAS_GRAFICO: { metric: MetricaGraficoDashboard; nombre: string }[] = [
   { metric: 'INGRESOS_COBRADOS', nombre: 'Ingresos cobrados' },
-  { metric: 'NUEVAS_SOCIAS', nombre: 'Nuevas socias' },
+  { metric: 'NUEVAS_SOCIAS', nombre: 'Nuevos clientes' },
   { metric: 'RESERVAS', nombre: 'Reservas' },
   { metric: 'CLASES_ASISTIDAS', nombre: 'Clases asistidas (check-in)' },
   { metric: 'CREDITOS_OTORGADOS', nombre: 'Créditos otorgados' },

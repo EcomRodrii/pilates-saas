@@ -66,9 +66,9 @@ export const AYUDA_POR_PANTALLA = {
 
   '/calendario': {
     titulo: 'Calendario',
-    valor: 'Tu semana entera: cada clase con su instructora, su sala y los clientes que han reservado.',
+    valor: 'Tu semana entera: cada clase con su instructor, su sala y los clientes que han reservado.',
     resumen:
-      'Tu semana entera: cada clase con su instructora, su sala y los clientes que han reservado. Creas una clase, la repites cada semana si quieres, y cualquier cambio les llega a ellas sin que avises una por una.',
+      'Tu semana entera: cada clase con su instructor, su sala y los clientes que han reservado. Creas una clase, la repites cada semana si quieres, y cualquier cambio les llega a ellas sin que avises una por una.',
     ahorra: 'El cuadrante en papel y el «¿quién viene hoy?» de cada mañana.',
     destino: { categoria: 'reservas', slug: 'crear-una-clase' },
     tutorial: { version: 1 },
@@ -141,18 +141,18 @@ export const AYUDA_POR_PANTALLA = {
 
   '/equipo': {
     titulo: 'Equipo',
-    valor: 'Tus instructoras y tu recepción: qué ve cada una, cuándo puede, cuánto cobra la hora y las horas que ha fichado.',
+    valor: 'Tus instructores y tu recepción: qué ve cada una, cuándo puede, cuánto cobra la hora y las horas que ha fichado.',
     resumen:
-      'Tus instructoras y quien esté en el mostrador: a quién das de alta, qué puede ver cada una, cuándo está disponible y cuánto cobra la hora. En Tiempo trabajado, las jornadas que fichan y las clases que dio cada una, con su hora real.',
+      'Tus instructores y quien esté en el mostrador: a quién das de alta, qué puede ver cada una, cuándo está disponible y cuánto cobra la hora. En Tiempo trabajado, las jornadas que fichan y las clases que dio cada una, con su hora real.',
     ahorra: 'Dar acceso a todo el mundo a todo, y cuadrar horas a mano para pagar.',
     destino: { categoria: 'instructores', slug: 'dar-de-alta-una-instructora' },
   },
 
   '/sustituciones': {
     titulo: 'Sustituciones',
-    valor: 'Si una instructora no puede dar su clase, Tentare busca quién la cubre y se lo pide por orden; de serie, con tu visto bueno.',
+    valor: 'Si un instructor no puede dar su clase, Tentare busca quién la cubre y se lo pide por orden; de serie, con tu visto bueno.',
     resumen:
-      'Una instructora avisa desde la app (o lo marcas tú) de que no puede dar su clase y Tentare busca por orden a las que encajan hasta que una dice que sí. Si no queda nadie, te lo dice para que decidas tú.',
+      'Un instructor avisa desde la app (o lo marcas tú) de que no puede dar su clase y Tentare busca por orden a las que encajan hasta que una dice que sí. Si no queda nadie, te lo dice para que decidas tú.',
     ahorra: 'La cadena de WhatsApps a las once de la noche buscando quién cubre mañana.',
     destino: { categoria: 'instructores', slug: 'sustituciones' },
   },
@@ -196,7 +196,7 @@ export const AYUDA_POR_PANTALLA = {
   '/apps/api': {
     titulo: 'API de desarrollador',
     resumen:
-      'La API deja que tu programa de contabilidad, tu web u otra herramienta lea tus clientes, reservas, cobros y planes, y cree clientes, reservas, notas y tareas, según el permiso de cada clave. El dinero nunca se mueve desde fuera. Solo la propietaria crea y quita claves.',
+      'La API deja que tu programa de contabilidad, tu web u otra herramienta lea tus clientes, reservas, cobros y planes, y cree clientes, reservas, notas y tareas, según el permiso de cada clave. El dinero nunca se mueve desde fuera. Solo el propietario crea y quita claves.',
     ahorra: 'Pedirle a alguien que te explique qué datos puede leer tu programa de contabilidad y cómo.',
     destino: { categoria: 'integraciones', slug: 'integraciones-disponibles' },
   },

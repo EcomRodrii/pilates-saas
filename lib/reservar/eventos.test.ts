@@ -1,5 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   TIPOS_EVENTO_WIDGET, camposDePegado, esTipoEventoValido, fijarPegadoWidget, sessionIdWidget, silenciarEventosWidget, trackEventoWidget,
   visitaYaContada,
@@ -22,8 +24,8 @@ test('esTipoEventoValido rechaza texto arbitrario del cliente', () => {
   assert.equal(esTipoEventoValido('widget_loaded_extra'), false);
 });
 
-// Sin DOM en node --test: confirma el fallback fail-soft, no el camino con
-// sessionStorage real (eso solo se puede ver en un navegador de verdad).
+// Sin DOM en node --test: confirma el fallback fail-soft, no el id en
+// memoria de un navegador de verdad.
 test('sessionIdWidget() sin window no revienta — cadena vacía', () => {
   assert.equal(sessionIdWidget(), '');
 });
@@ -166,4 +168,12 @@ test('⚠️ visitaYaContada: con `embed=1` no es la redirección de la nativa (
   assert.equal(visitaYaContada(p('directo=1&embed=1')), false);
   // `embed` con otro valor no es el modo incrustado: la redirección sigue siendo ella.
   assert.equal(visitaYaContada(p('sesion=s1&directo=1&embed=0&ref=web-horario')), true);
+});
+
+// RGPD: el id del embudo es medición; sin consentimiento no se guarda en el
+// dispositivo. Vive en memoria (`idDeVisita`) mientras la página siga abierta.
+test('el id de la visita no se guarda en el dispositivo', () => {
+  const s = readFileSync(join(import.meta.dirname, 'eventos.ts'), 'utf8')
+    .replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, '');
+  assert.doesNotMatch(s, /sessionStorage|localStorage|document\.cookie/);
 });

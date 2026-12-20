@@ -23,7 +23,7 @@ import { normalizarDiasMinimos, periodoDeCuotaAnterior, prorrateoDeAlta, type Pr
 export type CobroCuotaOnline =
   | { tipo: 'normal' }
   | { tipo: 'prorrateo'; pr: ProrrateoAlta; importe: number }
-  | { tipo: 'rechazo'; status: 409; codigo: string; error: string };
+  | { tipo: 'rechazo'; status: 409 | 503; codigo: string; error: string };
 
 export interface EntradaCobroCuotaOnline {
   studioId: string;
@@ -38,8 +38,22 @@ export interface EntradaCobroCuotaOnline {
 }
 
 export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuotaOnline): Promise<CobroCuotaOnline> {
-  if (e.conSesion || e.conRecibo) return { tipo: 'normal' };
+  if (e.conRecibo) return { tipo: 'normal' };
   const hoy = e.hoyISO ?? hoyEnEstudio();
+
+  // Una cuota que ya tiene VIVA no se vuelve a comprar (19-dic-2026: se pagó dos veces, en la app y en la web).
+  // Siempre, con o sin prorrateo y con o sin clase. Solo con la clienta identificada por su sesión (ver abajo).
+  if (e.plan.tipo === 'MENSUAL' && e.socioId) {
+    const { data: vivas, error } = await admin.from('suscripciones')
+      .select('estado, fecha_fin').eq('studio_id', e.studioId).eq('socio_id', e.socioId).eq('plan_id', e.planId).in('estado', ['ACTIVA', 'PAUSADA']);
+    if (error) {
+      return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+    }
+    if ((vivas ?? []).some(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy))) {
+      return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
+    }
+  }
+  if (e.conSesion) return { tipo: 'normal' };
 
   const { data: ajuste, error: errAjuste } = await admin.from('studios')
     .select('cobro_proporcional_alta_activo, cobro_proporcional_dias_minimos').eq('id', e.studioId).maybeSingle();

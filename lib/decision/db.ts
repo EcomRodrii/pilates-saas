@@ -17,6 +17,7 @@ import type { NuevoHechoMemoria } from './memoria.ts';
 import type { ResultadoEjecucion } from './resultado-ejecucion.ts';
 import type { CandidataPriorizada } from './prioridad.ts';
 import { type AutonomiaConfig, AUTONOMIA_CONFIG_DEFAULT, sanitizarConfig } from './autonomia.ts';
+import { CAMPANA_AUTOPILOT } from '@/lib/crecimiento/campanas';
 import { FLAG_REDACCION_IA, redaccionIaActiva } from './redaccion-ia.ts';
 
 // Decision OS escribe con el cliente service-role (salta RLS). Con el cliente
@@ -965,6 +966,8 @@ export async function dbCalcularImpactoRealPorTipo(
 interface RowAutonomiaConfig {
   studio_id: string; activa: boolean; tipos_permitidos: string[]; max_diario: number;
   actualizado_en: string | null; actualizado_por: string | null;
+  // migr 20261219105210 (Autopilot).
+  dias_entre_mensajes: number | null; descuentos_automaticos: boolean | null;
 }
 
 // Config del piloto automático del estudio; saneada (nunca devuelve tipos fuera
@@ -978,17 +981,43 @@ export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaC
     activa: row.activa,
     tiposPermitidos: row.tipos_permitidos as AutonomiaConfig['tiposPermitidos'],
     maxDiario: row.max_diario,
+    // migr 20261219105210 (Autopilot); null antes de aplicarla → valores por defecto.
+    diasEntreMensajes: row.dias_entre_mensajes ?? undefined,
+    descuentosAutomaticos: row.descuentos_automaticos ?? undefined,
   });
 }
 
-export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig> {
+/** La config guardada, o `null` si no se ha podido guardar (la API responde 500: nunca un 200 con algo que no quedó). */
+export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig | null> {
   const c = sanitizarConfig(config);
   const { error } = await db().from('decision_autonomia_config').upsert({
     studio_id: studioId, activa: c.activa, tipos_permitidos: c.tiposPermitidos, max_diario: c.maxDiario,
+    dias_entre_mensajes: c.diasEntreMensajes, descuentos_automaticos: c.descuentosAutomaticos,
     actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
   }, { onConflict: 'studio_id' });
-  if (error) reportError('[dbSetAutonomiaConfig]', error);
+  if (error) { reportError('[dbSetAutonomiaConfig]', error); return null; }
   return c;
+}
+
+/**
+ * La campaña con la que se mide Autopilot (Crecimiento F2/F3): si no existe, se
+ * crea; si existe (la creó ella con ese nombre, o ya estaba), no se toca.
+ */
+export async function dbAsegurarCampanaAutopilot(studioId: string): Promise<void> {
+  const { error } = await db().from('campanas_enlace').upsert(
+    { studio_id: studioId, ...CAMPANA_AUTOPILOT },
+    { onConflict: 'studio_id,etiqueta', ignoreDuplicates: true },
+  );
+  // Sin la campaña, Autopilot funciona igual: solo no se mide en Campañas.
+  if (error) reportError('[dbAsegurarCampanaAutopilot]', error);
+}
+
+/** ¿Sigue existiendo la campaña de Autopilot? Sin ella, los correos no llevan su etiqueta. */
+export async function dbHayCampanaAutopilot(studioId: string): Promise<boolean> {
+  const { data, error } = await db().from('campanas_enlace').select('id')
+    .eq('studio_id', studioId).eq('etiqueta', CAMPANA_AUTOPILOT.etiqueta).maybeSingle();
+  if (error) { reportError('[dbHayCampanaAutopilot]', error); return false; }
+  return !!data;
 }
 
 // Lo que el piloto automático cerró HOY con este estado, en el día de Madrid:
@@ -1050,12 +1079,15 @@ export async function dbCountCupoAutonomasHoy(studioId: string, now: Date): Prom
  * ninguna puede colarse por encima del tope real.
  */
 export async function dbAprobarAutonoma(
-  id: string, studioId: string, maxDiario: number,
-): Promise<{ ok: boolean; motivo?: 'TOPE' | 'YA_RESUELTA' }> {
+  id: string, studioId: string, maxDiario: number, diasEntreMensajes: number,
+): Promise<{ ok: boolean; motivo?: 'TOPE' | 'FRECUENCIA' | 'YA_RESUELTA' }> {
+  // Autopilot (migr 20261219105210): la sobrecarga de 4 parámetros comprueba
+  // también, bajo el mismo lock, que a esa clienta no se le haya escrito en los
+  // últimos `diasEntreMensajes` días.
   const { data, error } = await db().rpc('aprobar_recomendacion_autonoma', {
-    p_id: id, p_studio_id: studioId, p_max_diario: maxDiario,
+    p_id: id, p_studio_id: studioId, p_max_diario: maxDiario, p_dias_entre_mensajes: diasEntreMensajes,
   });
   if (error) { reportError('[dbAprobarAutonoma]', error); return { ok: false }; }
   if (data === 'APROBADA') return { ok: true };
-  return { ok: false, motivo: data as 'TOPE' | 'YA_RESUELTA' };
+  return { ok: false, motivo: data as 'TOPE' | 'FRECUENCIA' | 'YA_RESUELTA' };
 }

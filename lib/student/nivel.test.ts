@@ -23,7 +23,7 @@ test('no se puede equipar lo que no se ha desbloqueado', () => {
   assert.equal(desbloqueado(COLORES, 'no-existe', 50), null);
 });
 
-test('el estudio solo lee la identidad global con permiso de rol y de la alumna', async () => {
+test('el estudio solo lee la identidad global con permiso de rol y del cliente', async () => {
   const { readFileSync } = await import('node:fs');
   const ruta = readFileSync(new URL('../../app/api/socios/[id]/perfil-global/route.ts', import.meta.url), 'utf8');
   assert.match(ruta, /puedeGestionarClientas\(sesion\.rol\)/);

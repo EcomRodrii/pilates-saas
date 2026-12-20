@@ -83,7 +83,7 @@ export function BarraPublicarEnMiWeb({ s, barra }: { s: ConstructorWidgets; barr
 
         <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
           {!propietaria ? (
-            conCambios && <p className="text-[12.5px] text-muted-foreground">Solo la propietaria publica en tu web.</p>
+            conCambios && <p className="text-[12.5px] text-muted-foreground">Solo el propietario publica en tu web.</p>
           ) : (
             <>
               {estiloWeb.relectura === 'fallo' && (

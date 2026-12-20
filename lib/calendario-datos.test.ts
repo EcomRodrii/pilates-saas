@@ -125,7 +125,7 @@ const completar = (rol: 'PROPIETARIO' | 'MANAGER' | 'RECEPCION') => completarSes
   { rol, bloqueos: BLOQUEO, ausencias: VACACIONES, instructorasInactivas: new Set(['ana']), flojas: new Map([['s2', FLOJA]]) },
 );
 
-test('completarSesiones: la ausencia y la instructora dada de baja llegan a su clase', () => {
+test('completarSesiones: la ausencia y el instructor dado de baja llegan a su clase', () => {
   const [s1, s2] = completar('PROPIETARIO');
   assert.deepEqual(s1.ausencia, { tipo: 'BAJA_MEDICA', desde: '2026-07-10', hasta: '2026-07-20' });
   assert.equal(s1.instructoraInactiva, false);

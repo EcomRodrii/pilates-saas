@@ -23,7 +23,7 @@ const STUDIO_ID = 'studio-test';
 const STORAGE_KEY = 'sb-example-auth-token';
 
 const REGLA_QUE_ESCRIBE = {
-  id: 'rule-1', studio_id: STUDIO_ID, nombre: 'Socia ausente',
+  id: 'rule-1', studio_id: STUDIO_ID, nombre: 'Cliente ausente',
   descripcion: 'Recuerda a los clientes que llevan días sin venir y ofrece una vuelta con descuento',
   icono: '👤', trigger: 'AUSENCIA_DIAS', condicion: { dias: 7 }, pasos: [],
   activa: false, ejecutada_veces: 0, ultima_ejecucion: null, creada_en: '2026-01-01T00:00:00Z',
@@ -92,7 +92,7 @@ test.describe('Activar una automatización que escribe a los clientes', () => {
     // No se enciende sin decir qué implica y a cuánta gente alcanza.
     const dialogo = page.getByRole('dialog');
     await expect(dialogo).toContainText('Esto va a escribir a tus clientes');
-    await expect(dialogo).toContainText('Socia ausente');
+    await expect(dialogo).toContainText('Cliente ausente');
     await expect(dialogo).toContainText('2 clientes');
 
     // Decir que no la deja como estaba.

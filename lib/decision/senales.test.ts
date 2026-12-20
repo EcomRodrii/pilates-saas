@@ -79,14 +79,14 @@ test('diasSinVenir: null si nunca ha asistido', () => {
   assert.equal(diasSinVenir('a', idx, NOW), null);
 });
 
-test('umbralAnomalo: socia de ~3x/semana → 14 días (formula del mockup)', () => {
+test('umbralAnomalo: cliente de ~3x/semana → 14 días (formula del mockup)', () => {
   // 24 asistencias en 8 semanas = 3/semana.
   const reservas = Array.from({ length: 24 }, (_, i) => reserva({ socioId: 'a', estado: 'ASISTIDA', creadoEn: diasAntes(i * 2) }));
   const idx = construirIndices(snapshot({ reservas }));
   assert.equal(Math.round(umbralAnomalo('a', idx)), 14);
 });
 
-test('umbralAnomalo: socia de 1x/semana → 21 días', () => {
+test('umbralAnomalo: cliente de 1x/semana → 21 días', () => {
   const reservas = Array.from({ length: 8 }, (_, i) => reserva({ socioId: 'a', estado: 'ASISTIDA', creadoEn: diasAntes(i * 7) }));
   const idx = construirIndices(snapshot({ reservas }));
   assert.equal(Math.round(umbralAnomalo('a', idx)), 21);
@@ -329,7 +329,7 @@ test('agruparFranjasRecurrentes: una clase semanal a caballo del cambio de hora 
   assert.equal([...grupos.values()][0].sesionesOrdenadas.length, 3);
 });
 
-test('demandaInsatisfecha: media de socias en lista de espera en las ultimas N ocurrencias', () => {
+test('demandaInsatisfecha: media de clientes en lista de espera en las ultimas N ocurrencias', () => {
   const sesiones = [slot(7), slot(14)];
   const reservas = [
     reserva({ socioId: 'x1', estado: 'LISTA_ESPERA', sesionId: sesiones[0].id }),

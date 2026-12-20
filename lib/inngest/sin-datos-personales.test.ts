@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+// Inngest (EE. UU.) guarda el valor que devuelve cada `step.run`. Estos pasos
+// devolvían nombre, email, teléfono o el log completo de una socia; ahora solo
+// devuelven lo que el bucle de fuera lee. Guarda estática sobre el código fuente:
+// el valor devuelto por un step no puede volver a llevar esos datos.
+const leer = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
+
+test('automatizaciones: los pasos candidato-* y mkt-* devuelven solo el resultado', () => {
+  const s = leer('./automatizaciones.ts');
+  assert.match(s, /step\.run\(`candidato-\$\{i\}-\$\{c\.rule\.id\}`, async \(\) => \{[\s\S]*?return \{ resultado: l\.resultado \};/);
+  assert.match(s, /step\.run\(`mkt-\$\{i\}-\$\{c\.automatizacion\.id\}-\$\{c\.socio\.id\}`, async \(\) => \{[\s\S]*?return \{ resultado: l\.resultado \};/);
+  assert.doesNotMatch(s, /step\.run\(`candidato-[^`]*`, \(\) =>\s*procesarCandidato\(/);
+  assert.doesNotMatch(s, /step\.run\(`mkt-[^`]*`, \(\) =>\s*procesarCandidatoMkt\(/);
+});
+
+test('campanas: el paso envio-* no devuelve el nombre ni errores sin enmascarar', () => {
+  const s = leer('./campanas.ts');
+  assert.doesNotMatch(s, /error: `\$\{socio\.nombre\}/);
+  assert.match(s, /return \{ ok: res\.ok, error: res\.meta && res\.error \? limpiarTexto\(res\.error\) : undefined, meta: res\.meta \};/);
+});
+
+test('decision: el detalle que devuelven los ejecutores no lleva email ni teléfono', () => {
+  const s = leer('./decision.ts');
+  assert.doesNotMatch(s, /detalle: `[^`]*\$\{socio\.(email|telefono)\}/);
+  assert.doesNotMatch(s, /`Email enviado a \$\{socio\.email\}`/);
+  assert.doesNotMatch(s, /detalle: error\.message/);
+});
+
+test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia', () => {
+  const s = leer('./confirmacion-riesgo.ts');
+  assert.doesNotMatch(s, /return \{ liberada: (true|false), datos/);
+  assert.match(s, /return \{ liberada: true \};/);
+  assert.match(s, /avisar-liberada-\$\{p\.id\}`, async \(\) => \{\s*const datos = await datosParaEmail\(/);
+});
+
+test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
+  assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
+});

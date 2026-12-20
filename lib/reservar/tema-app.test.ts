@@ -255,3 +255,15 @@ test('la marca como texto se mide contra la superficie que peor contrasta (en Lu
   const texto = textoDeMarca(gris, luz);
   for (const f of [luz.bg, luz.surface, luz.surface2]) assert.ok(r(texto, f) >= 4.5, `sobre ${f}`);
 });
+
+test('con el kit de la app: cambian las formas, nunca el color, la letra ni el estilo de Apariencia', () => {
+  for (const apariencia of [null, { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }]) {
+    const sin = temaReservarCssText('#E11D48', apariencia, null);
+    const con = temaReservarCssText('#E11D48', apariencia, null, ':root', true);
+    const radios = '--reservar-radio-tarjeta: 16px; --reservar-radio-boton: 8px; --reservar-ancho: 720px; ';
+    assert.ok(con.includes(radios));
+    // Quitando lo del kit (radios y su CSS de la página), es exactamente lo mismo.
+    assert.ok(con.replace(radios, '').startsWith(sin));
+    assert.deepEqual(temaAppParaReservar(apariencia, undefined, true), { ...temaAppParaReservar(apariencia), kit: true });
+  }
+});

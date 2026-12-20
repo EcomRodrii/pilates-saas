@@ -350,7 +350,7 @@ export function RellenarHuecoPanel({
             </>
           ) : (
             <p className="text-[11px] text-muted-foreground">
-              El aviso automático solo lo puede lanzar la propietaria. Puedes escribir
+              El aviso automático solo lo puede lanzar el propietario. Puedes escribir
               a cada una desde el icono de WhatsApp de su fila.
             </p>
           )}

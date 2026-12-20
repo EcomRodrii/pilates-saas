@@ -36,11 +36,11 @@ function margenDe(sesiones: readonly SesionDelInforme[], margenes: ReadonlyMap<s
 
 function CeldaMargen({ sesiones, margenes }: { sesiones: readonly SesionDelInforme[]; margenes: ReadonlyMap<string, MargenSesion> }) {
   const m = margenDe(sesiones, margenes);
-  if (!m) return <span className="text-muted-foreground" title="Sin tarifa de instructora: no se inventa un coste">—</span>;
+  if (!m) return <span className="text-muted-foreground" title="Sin tarifa de instructor: no se inventa un coste">—</span>;
   return (
     <span
       className={cn('font-semibold tabular-nums', m.total < 0 ? 'text-destructive' : 'text-foreground')}
-      title={m.sinTarifa > 0 ? `${m.sinTarifa} ${m.sinTarifa === 1 ? 'clase no cuenta' : 'clases no cuentan'}: su instructora no tiene tarifa` : undefined}
+      title={m.sinTarifa > 0 ? `${m.sinTarifa} ${m.sinTarifa === 1 ? 'clase no cuenta' : 'clases no cuentan'}: su instructor no tiene tarifa` : undefined}
     >
       <Euros n={m.total} />{m.sinTarifa > 0 && '*'}
     </span>
@@ -83,7 +83,7 @@ export function BloqueClases({ clases, anterior, comparacion, margenes, nombres 
                 <th className="pb-2 text-right font-medium">Plazas</th>
                 <th className="pb-2 text-right font-medium">Ocupación</th>
                 <th className="pb-2 text-right font-medium" title={comparacion ? frenteA(comparacion) : undefined}>Antes</th>
-                <th className="pb-2 text-right font-medium" title="Sobre el coste de instructora; no incluye la sala">Margen</th>
+                <th className="pb-2 text-right font-medium" title="Sobre el coste de instructor; no incluye la sala">Margen</th>
               </tr>
             </thead>
             <tbody>
@@ -102,9 +102,9 @@ export function BloqueClases({ clases, anterior, comparacion, margenes, nombres 
 
       <p className="text-[12px] text-muted-foreground text-pretty">
         «Antes»: cuántos puntos sube o baja la ocupación {frenteA(comparacion ?? 'el periodo anterior')}.
-        {' '}Margen: lo que dejaron sus asistentes menos el coste de la instructora (sin la sala). Para el margen, asistentes son
+        {' '}Margen: lo que dejaron sus asistentes menos el coste del instructor (sin la sala). Para el margen, asistentes son
         las que vinieron y las que tenían plaza sin pasar lista; las que no se presentaron no cuentan.
-        {hayMargenSinTarifa && ' Las clases de una instructora sin tarifa no tienen margen: no se inventa un coste (*).'}
+        {hayMargenSinTarifa && ' Las clases de un instructor sin tarifa no tienen margen: no se inventa un coste (*).'}
       </p>
     </section>
   );
@@ -176,7 +176,7 @@ function DetalleSesiones({ sesiones, margenes, nombres }: { sesiones: SesionDelI
       <thead>
         <tr className="text-left text-[11.5px] text-muted-foreground">
           <th className="py-1 font-medium">Fecha</th>
-          <th className="py-1 font-medium">Instructora</th>
+          <th className="py-1 font-medium">Instructor</th>
           <th className="py-1 text-right font-medium" title="Vinieron y plazas sin pasar lista">Asistentes</th>
           <th className="py-1 text-right font-medium">Ingreso</th>
           <th className="py-1 text-right font-medium">Coste</th>

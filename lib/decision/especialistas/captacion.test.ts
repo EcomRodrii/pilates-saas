@@ -9,7 +9,7 @@ const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOStr
 
 let n = 0;
 const socio = (p: Partial<Socio> & Pick<Socio, 'id'>): Socio =>
-  ({ studioId: 'e1', nombre: 'Socia', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(10), activo: true, ...p });
+  ({ studioId: 'e1', nombre: 'Cliente', apellidos: 'B', email: 'a@b.c', telefono: null, nif: null, fechaAlta: diasAntes(10), activo: true, ...p });
 const suscripcion = (socioId: string): Suscripcion =>
   ({ id: `sus-${++n}`, studioId: 'e1', socioId, planId: 'p', estado: 'ACTIVA', fechaInicio: diasAntes(5), fechaFin: null, sesionesRestantes: null, stripeSubscriptionId: null });
 

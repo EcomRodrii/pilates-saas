@@ -18,7 +18,7 @@ export async function POST(req: NextRequest) {
   // miembro del personal podía disparar pruebas contra la cuenta de Meta del
   // estudio.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede probar las integraciones' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede probar las integraciones' }, { status: 403 });
   }
 
   const intg = await dbGetIntegracionConfig(sesion.studioId, 'WHATSAPP');

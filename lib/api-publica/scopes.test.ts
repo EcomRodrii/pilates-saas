@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SCOPES_VALIDOS } from './catalogo-scopes.ts';
 
-test('la propietaria puede dar todo el catálogo', () => {
+test('el propietario puede dar todo el catálogo', () => {
   assert.deepEqual(scopesQuePuedeConceder('PROPIETARIO'), [...SCOPES_VALIDOS]);
 });
 

@@ -94,7 +94,7 @@ export default function TiempoTrabajadoPage() {
 
   async function darPorDadas(instructorId: string, pendientes: ClaseEquipo[]) {
     const motivo = window.prompt(
-      `Vas a dar por dadas, a su hora, ${pendientes.length === 1 ? 'la clase sin confirmar' : `las ${pendientes.length} clases sin confirmar`} de ${nombre.get(instructorId) ?? 'esta instructora'}. Motivo (queda en el historial):`,
+      `Vas a dar por dadas, a su hora, ${pendientes.length === 1 ? 'la clase sin confirmar' : `las ${pendientes.length} clases sin confirmar`} de ${nombre.get(instructorId) ?? 'este instructor'}. Motivo (queda en el historial):`,
       'Las dio a su hora',
     );
     if (motivo === null) return;
@@ -135,14 +135,14 @@ export default function TiempoTrabajadoPage() {
     <div className="space-y-5">
       <PageHeader
         title="Tiempo trabajado"
-        description="Las jornadas que fichan tus instructoras y las clases que dan, desde la app del estudio. Corregir algo deja constancia del motivo."
+        description="Las jornadas que fichan tus instructores y las clases que dan, desde la app del estudio. Corregir algo deja constancia del motivo."
         back={{ href: '/equipo', label: 'Volver a Equipo' }}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <SelectorMes anio={anio} mes={mes} onCambiar={(a, m) => { setAnio(a); setMes(m); }} />
             <button
               onClick={() => datos && descargarBlob(
-                new Blob([csvJornadas(datos.jornadas, (id) => nombre.get(id) ?? 'Instructora')], { type: 'text/csv;charset=utf-8' }),
+                new Blob([csvJornadas(datos.jornadas, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
                 nombreCsvJornadas(anio, mes),
               )}
               disabled={!datos || datos.jornadas.length === 0}
@@ -153,7 +153,7 @@ export default function TiempoTrabajadoPage() {
             </button>
             <button
               onClick={() => clases && descargarBlob(
-                new Blob([csvClases(clases.clases, (id) => nombre.get(id) ?? 'Instructora')], { type: 'text/csv;charset=utf-8' }),
+                new Blob([csvClases(clases.clases, (id) => nombre.get(id) ?? 'Instructor')], { type: 'text/csv;charset=utf-8' }),
                 nombreCsvClases(anio, mes),
               )}
               disabled={!clases || clases.clases.length === 0}
@@ -174,7 +174,7 @@ export default function TiempoTrabajadoPage() {
       ) : !datos ? (
         <div className="space-y-3">{[0, 1, 2].map((k) => <div key={k} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />)}</div>
       ) : filas.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Todavía no hay instructoras de alta.</p>
+        <p className="text-sm text-muted-foreground">Todavía no hay instructores de alta.</p>
       ) : (
         <div className="space-y-4" data-testid="tiempo-trabajado">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" data-testid="resumen-tiempo">
@@ -193,7 +193,7 @@ export default function TiempoTrabajadoPage() {
               <p className="font-semibold text-foreground">Todavía no hay nada de {MESES[mes - 1]}.</p>
               <p className="mt-1 text-muted-foreground">
                 Aquí verás dos cosas, las dos desde la app del estudio: las <strong>jornadas</strong> que fichan tus
-                instructoras contratadas (entrada al llegar, salida al irse) y las <strong>clases</strong> que da cada una,
+                instructores contratados (entrada al llegar, salida al irse) y las <strong>clases</strong> que da cada una,
                 que empiezan con «Empezar clase» o al pasar lista.
               </p>
             </div>
@@ -212,9 +212,9 @@ export default function TiempoTrabajadoPage() {
               <article key={id} className="rounded-2xl border border-border bg-card" data-testid="tiempo-instructora">
                 <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex min-w-0 items-center gap-3">
-                    <ProfileAvatar avatarId={ficha?.avatar ?? null} fotoUrl={ficha?.fotoUrl ?? null} nombre={nombre.get(id) ?? 'Instructora'} color={ficha?.color ?? '#999'} size="md" />
+                    <ProfileAvatar avatarId={ficha?.avatar ?? null} fotoUrl={ficha?.fotoUrl ?? null} nombre={nombre.get(id) ?? 'Instructor'} color={ficha?.color ?? '#999'} size="md" />
                     <div className="min-w-0">
-                      <h2 className="truncate text-[15px] font-semibold text-foreground">{nombre.get(id) ?? 'Instructora'}</h2>
+                      <h2 className="truncate text-[15px] font-semibold text-foreground">{nombre.get(id) ?? 'Instructor'}</h2>
                       <div className="mt-1 flex flex-wrap gap-1.5">
                         {relacion && <Etiqueta tono="neutro">{relacion === 'AUTONOMA' ? 'Autónoma' : 'Contratada'}</Etiqueta>}
                         {/* «Ahora» solo si la abierta es de verdad actual: una olvidada hace
@@ -326,10 +326,10 @@ export default function TiempoTrabajadoPage() {
           <details className="rounded-2xl border border-border bg-card px-5 py-3 text-[13px]" data-testid="tiempo-como-funciona">
             <summary className="cursor-pointer font-semibold text-foreground">¿Cómo funciona?</summary>
             <ul className="mt-2 mb-1 list-disc space-y-1.5 pl-5 text-muted-foreground">
-              <li>Cada instructora ficha desde la app del estudio (Hoy → Fichaje): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
+              <li>Cada instructor ficha desde la app del estudio (Hoy → Fichaje): la entrada al llegar y la salida al irse. Si trabaja mañana y tarde, son dos jornadas.</li>
               <li>Las horas de una jornada solo cuentan cuando se cierra. Cada jornada cuenta en el mes en que empezó.</li>
               <li><strong>Por revisar</strong>: lleva abierta más horas de las normales, casi siempre porque olvidó fichar la salida. Corrígela con la hora real; el motivo es obligatorio y queda en el historial, con quién lo cambió.</li>
-              <li><strong>Clases</strong>: la instructora empieza cada clase en la app («Empezar clase») o pasa lista. Termina sola a su hora. Si se le olvida, la app le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
+              <li><strong>Clases</strong>: el instructor empieza cada clase en la app («Empezar clase») o pasa lista. Termina sola a su hora. Si se le olvida, la app le pregunta después si la dio. Las contratadas que la dan dentro de su jornada no tienen que hacer nada.</li>
               <li><strong>Sin confirmar</strong>: terminó sin saberse si la dio. Se paga por su horario, pero no se puede confirmar su liquidación hasta que ella lo diga o la des por dada aquí.</li>
               <li><strong>Dijo no darla</strong>: no se paga. Mira quién la dio y márcala como revisada; si sí la dio, corrígela.</li>
               <li><strong>Fuera de jornada</strong>: una contratada dio la clase sin tener la jornada abierta. Corrige su jornada para que el registro cuadre.</li>

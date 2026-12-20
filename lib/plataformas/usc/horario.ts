@@ -237,7 +237,7 @@ export function planificarHorarioUsc(p: {
 /** Nombre de la instructora partido como lo pide USC (nombre obligatorio). */
 export function nombreTrainerUsc(nombre: string): { firstName: string; lastName?: string } {
   const partes = nombre.trim().split(/\s+/).filter(Boolean);
-  if (partes.length === 0) return { firstName: 'Instructora' };
+  if (partes.length === 0) return { firstName: 'Instructor' };
   if (partes.length === 1) return { firstName: partes[0] };
   return { firstName: partes[0], lastName: partes.slice(1).join(' ') };
 }

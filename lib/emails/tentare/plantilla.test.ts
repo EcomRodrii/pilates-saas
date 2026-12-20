@@ -17,7 +17,7 @@ const BASICO = {
   boton: { href: 'https://app.example.com/suscripcion', texto: 'Actualizar la tarjeta' },
   enlace: { href: 'https://app.example.com/exportar', texto: 'Descargar los datos' },
   nota: 'También desde tu panel.',
-  motivo: 'Te escribimos porque eres la propietaria.',
+  motivo: 'Te escribimos porque eres el propietario.',
 };
 
 test('Outlook recibe 620 px fijos y Arial forzado, no Times New Roman', () => {

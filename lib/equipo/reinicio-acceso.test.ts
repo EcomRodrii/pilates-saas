@@ -38,7 +38,7 @@ test('sin cuenta no hay nada que soltar', () => {
   assert.equal(reiniciaAccesoAlCambiarEmail({ ...base, tieneCuenta: false }), false);
 });
 
-test('ni la propia ficha ni la de una propietaria', () => {
+test('ni la propia ficha ni la de un propietario', () => {
   assert.equal(reiniciaAccesoAlCambiarEmail({ ...base, esPropia: true }), false);
   assert.equal(reiniciaAccesoAlCambiarEmail({ ...base, rol: 'PROPIETARIO' }), false);
 });

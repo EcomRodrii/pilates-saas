@@ -355,8 +355,8 @@ export default function HorarioPage() {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar clases, instructoras…"
-            aria-label="Buscar clases o instructoras"
+            placeholder="Buscar clases, instructores…"
+            aria-label="Buscar clases o instructores"
             style={{ width: '100%', height: 44, paddingLeft: 40, paddingRight: q ? 40 : 14, border: '1px solid var(--border)', borderRadius: 999, background: 'var(--card)', fontSize: 'max(16px, var(--t-body))', fontFamily: 'inherit', color: 'var(--foreground)' }}
           />
           {q && (

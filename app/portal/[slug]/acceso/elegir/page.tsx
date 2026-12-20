@@ -100,7 +100,7 @@ export default function ElegirComoEntrar() {
       <Opcion
         testId="entrar-como-instructora"
         icono="instructoras"
-        titulo="Como instructora"
+        titulo="Como instructor"
         texto="Tu agenda, tus clientes y cuándo puedes dar clase."
         ocupada={enviando === 'instructora'}
         bloqueada={enviando !== null}
@@ -117,7 +117,7 @@ export default function ElegirComoEntrar() {
       />
 
       <p className="t-meta" style={{ margin: 0, lineHeight: 1.5 }}>
-        Si entras como cliente, tu parte de instructora te sigue esperando: entra con el enlace del correo que te mandó el estudio.
+        Si entras como cliente, tu parte de instructor te sigue esperando: entra con el enlace del correo que te mandó el estudio.
       </p>
 
       <button

@@ -41,13 +41,13 @@ test('el premio NO depende de la nota: la función no lee la puntuación ni el c
   assert.doesNotMatch(FUNCION, /puntuacion|comentario/i);
 });
 
-test('el premio exige haber valorado y ser alumna del estudio (no basta con llamar a la función)', () => {
+test('el premio exige haber valorado y ser cliente del estudio (no basta con llamar a la función)', () => {
   assert.match(FUNCION, /from public\.valoraciones/);
   assert.match(FUNCION, /from public\.socios/);
   assert.match(FUNCION, /borrado_en is null/);
 });
 
-test('una sola vez por alumna y estudio: id determinista, candado y uso único', () => {
+test('una sola vez por cliente y estudio: id determinista, candado y uso único', () => {
   assert.match(FUNCION, /md5\(p_studio_id \|\| ':' \|\| p_socio_id\)/);
   assert.match(FUNCION, /pg_advisory_xact_lock/);
   assert.match(FUNCION, /usos_max[\s\S]*?\b0, 1,/, 'el código es de un solo uso');
@@ -99,7 +99,7 @@ test('el estudio solo cambia estas cuatro columnas, y por el servidor', () => {
   const update = ruta.slice(ruta.indexOf('.update({'), ruta.indexOf('}).eq(', ruta.indexOf('.update({')));
   const columnas = [...update.matchAll(/(\w+):/g)].map((m) => m[1]).sort();
   assert.deepEqual(columnas, ['resena_enlace', 'resena_premio_dias', 'resena_premio_tipo', 'resena_premio_valor']);
-  assert.match(ruta, /sesion\.rol !== 'PROPIETARIO'/, 'solo la propietaria cambia esto (como el resto de «Cómo me comunico»)');
+  assert.match(ruta, /sesion\.rol !== 'PROPIETARIO'/, 'solo el propietario cambia esto (como el resto de «Cómo me comunico»)');
   assert.match(ruta, /\.eq\('id', g\.sesion\.studioId\)/, 'el estudio sale de la sesión, nunca del body');
 });
 

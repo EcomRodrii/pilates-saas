@@ -141,7 +141,7 @@ export const GUIAS: Guia[] = [
     lectura: 9,
     publicado: '2026-08-06',
     portada: portada('clase-grupo-pilates-estudios-que-crecen', '02-estudios-pilates-crecen.jpg',
-      'Escena ilustrativa: una clase de grupo de Pilates en esterilla, con las alumnas en la postura del guerrero en una sala luminosa',
+      'Escena ilustrativa: una clase de grupo de Pilates en esterilla, con los clientes en la postura del guerrero en una sala luminosa',
       501, 251, [0, 0, 4, 3]),
   },
   {
@@ -161,10 +161,10 @@ export const GUIAS: Guia[] = [
   },
   {
     slug: 'reservas-en-tu-web',
-    titulo: 'Por qué mandar a la alumna a otra web te cuesta reservas',
+    titulo: 'Por qué mandar al cliente a otra web te cuesta reservas',
     tituloSeo: 'Reservas en tu web: widget, plugin o API | Tentare',
-    descripcionSeo: 'Cuando la alumna sale de tu web para reservar, casi siempre no vuelve. Qué pierdes con la redirección y qué opciones hay: widget, plugin de WordPress o API.',
-    resumen: 'La alumna que sale de tu web para reservar, casi siempre no vuelve. Qué se pierde y qué opciones tienes: widget, plugin o API.',
+    descripcionSeo: 'Cuando el cliente sale de tu web para reservar, casi siempre no vuelve. Qué pierdes con la redirección y qué opciones hay: widget, plugin de WordPress o API.',
+    resumen: 'El cliente que sale de tu web para reservar, casi siempre no vuelve. Qué se pierde y qué opciones tienes: widget, plugin o API.',
     categoria: 'software',
     seccion: 'Software y web',
     lectura: 9,
@@ -215,7 +215,7 @@ export const TARJETAS_SIN_GUIA: TarjetaSinGuia[] = [
     // Es una comparativa (/comparativa), no una guía: sin portada y con su meta propia.
     clave: 'tentare-vs-glofox',
     titulo: 'Glofox vs. Tentare: cuál conviene a tu estudio de Pilates',
-    resumen: 'Precio publicado (en dólares), permanencia, gestión por reformer individual y sustitución de instructoras — sin folletos de marketing.',
+    resumen: 'Precio publicado (en dólares), permanencia, gestión por reformer individual y sustitución de instructores — sin folletos de marketing.',
     categoria: 'software',
     href: '/comparativa/tentare-vs-glofox',
     meta: 'Comparativa · oct 2026',

@@ -45,28 +45,28 @@ test('clase: no inventa tipos ni salas: dice cuáles hay, y un tipo archivado no
   assert.match((prepararClase({ ...clase, sala: 'sala' }, cat(), AHORA, HOY) as { error: string }).error, /varias salas/);
 });
 
-test('clase: aforo mayor que la sala, sala ocupada, instructora ocupada, ausente y cierre del centro', () => {
+test('clase: aforo mayor que la sala, sala ocupada, instructor ocupado, ausente y cierre del centro', () => {
   assert.match((prepararClase({ ...clase, sala: 'Sala Pequeña', aforo: 9 }, cat(), AHORA, HOY) as { error: string }).error, /6 plazas/);
   const ocupa = { id: 'x', salaId: 's1', instructorId: 'i9', inicio: '2026-10-07T15:30:00.000Z', fin: '2026-10-07T16:30:00.000Z' };
   assert.match((prepararClase(clase, cat({ existentes: [ocupa] }), AHORA, HOY) as { error: string }).error, /Sala Grande ya está ocupada de 17:30–18:30/);
   const suya = { ...ocupa, salaId: 's2', instructorId: 'i1' };
-  assert.match((prepararClase(clase, cat({ existentes: [suya] }), AHORA, HOY) as { error: string }).error, /instructora ya da clase/);
+  assert.match((prepararClase(clase, cat({ existentes: [suya] }), AHORA, HOY) as { error: string }).error, /instructor ya da clase/);
   assert.match((prepararClase(clase, cat({ bloqueosInstructora: [{ horaInicio: null, horaFin: null }] }), AHORA, HOY) as { error: string }).error, /no está disponible/);
   assert.ok(prepararClase(clase, cat({ bloqueosInstructora: [{ horaInicio: '09:00:00', horaFin: '12:00:00' }] }), AHORA, HOY).ok);
   assert.match((prepararClase(clase, cat({ cierres: [{ id: 'c', desde: '2026-10-07', hasta: '2026-10-09', motivo: 'Vacaciones' }] }), AHORA, HOY) as { error: string }).error, /cerrado ese día \(Vacaciones\)/);
 });
 
-test('clase: una clase cancelada no choca; sin instructora se avisa; fuera de horario avisa sin impedir', () => {
+test('clase: una clase cancelada no choca; sin instructor se avisa; fuera de horario avisa sin impedir', () => {
   const cancelada = { id: 'x', salaId: 's1', instructorId: 'i1', inicio: '2026-10-07T16:00:00.000Z', fin: '2026-10-07T17:00:00.000Z', cancelada: true };
   assert.ok(prepararClase(clase, cat({ existentes: [cancelada] }), AHORA, HOY).ok);
   const sin = prepararClase({ ...clase, instructora: '' }, cat({ instructora: null }), AHORA, HOY);
-  assert.ok(sin.ok && sin.payload.instructorId === null && sin.avisos.some(a => /sin instructora/i.test(a)));
+  assert.ok(sin.ok && sin.payload.instructorId === null && sin.avisos.some(a => /sin instructor/i.test(a)));
   const fuera = prepararClase(clase, cat({ horario: { apertura: '09:00', cierre: '14:00' } }), AHORA, HOY);
   assert.ok(fuera.ok && fuera.avisos.some(a => /cierra a las 14:00/.test(a)));
 });
 
 test('clase: una marca que no es una persona concreta se pregunta', () => {
-  assert.match((prepararClase({ ...clase, instructora: '[PERSONA_1]' }, cat({ instructora: 'ambigua' }), AHORA, HOY) as { error: string }).error, /No sé a qué instructora/);
+  assert.match((prepararClase({ ...clase, instructora: '[PERSONA_1]' }, cat({ instructora: 'ambigua' }), AHORA, HOY) as { error: string }).error, /No sé a qué instructor/);
   assert.match((prepararClase(clase, cat({ instructora: { id: 'i1', activa: false } }), AHORA, HOY) as { error: string }).error, /no está activa/);
 });
 
@@ -111,10 +111,10 @@ test('cita: caso feliz sin precio; el modelo solo ve marcas; la persona es un id
   assert.match(r.avisos.join(' '), /sin precio ni cobro/);
 });
 
-test('cita: cliente ambigua o desconocida, instructora ocupada o ausente', () => {
+test('cita: cliente ambigua o desconocida, instructor ocupado o ausente', () => {
   assert.match((prepararCita(cita, citaCat({ socia: 'ambigua' }), AHORA, HOY) as { error: string }).error, /varias/);
   assert.match((prepararCita(cita, citaCat({ socia: null }), AHORA, HOY) as { error: string }).error, /No encuentro/);
-  assert.match((prepararCita(cita, citaCat({ instructora: null }), AHORA, HOY) as { error: string }).error, /Falta la instructora/);
+  assert.match((prepararCita(cita, citaCat({ instructora: null }), AHORA, HOY) as { error: string }).error, /Falta el instructor/);
   assert.match((prepararCita(cita, citaCat({ ocupada: [{ inicio: '2026-10-08T08:30:00.000Z', fin: '2026-10-08T09:30:00.000Z' }] }), AHORA, HOY) as { error: string }).error, /ya tiene algo de 10:30–11:30/);
   assert.match((prepararCita(cita, citaCat({ bloqueosInstructora: [{ horaInicio: null, horaFin: null }] }), AHORA, HOY) as { error: string }).error, /no está disponible/);
   assert.equal(zCita.safeParse({ ...cita, tipo: 'gratis' }).success, false);

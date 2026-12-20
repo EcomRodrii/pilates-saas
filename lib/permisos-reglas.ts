@@ -548,9 +548,9 @@ export function nombreAppPorRol(rol: Rol): 'Tentare' | 'Tentare Manager' {
 // MANAGER (crash real al abrir "Mi perfil" con ese rol) y con el mismo rol
 // llamado "Gerencia" en un sitio y "Responsable de sede" en otro.
 export const ETIQUETA_ROL: Record<Rol, { label: string; bg: string; text: string }> = {
-  PROPIETARIO: { label: 'Propietaria', bg: '#F1F2EA', text: '#343825' },
+  PROPIETARIO: { label: 'Propietario', bg: '#F1F2EA', text: '#343825' },
   MANAGER: { label: 'Responsable de sede', bg: '#EFF3FF', text: '#2E3A5C' },
-  INSTRUCTOR: { label: 'Instructora', bg: '#FFF2F7', text: '#5A6142' },
+  INSTRUCTOR: { label: 'Instructor', bg: '#FFF2F7', text: '#5A6142' },
   RECEPCION: { label: 'Recepción', bg: '#EAF6FF', text: '#3F5A7A' },
 };
 

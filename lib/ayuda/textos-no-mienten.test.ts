@@ -43,7 +43,7 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   // panel: «Inicio» suelto sigue siendo legítimo en la app de la alumna, que
   // conserva ese nombre.
   { patron: /\b(?:en|En|de|desde|Desde|a) Inicio\b/, ahora: 'la pantalla del panel se llama Resumen (la del cliente sigue siendo Inicio)' },
-  { patron: /Tentare Core/, ahora: 'la instructora trabaja en la app del estudio' },
+  { patron: /Tentare Core/, ahora: 'el instructor trabaja en la app del estudio' },
   { patron: new RegExp(`Configuración${FLECHA}Suscripción`), ahora: 'Suscripción es su propia entrada del menú, no una pestaña' },
   // Configuración se reorganizó por preguntas el 15-sep: las pestañas de antes
   // («Logros y motivación», «Estudio», «API»…) ya no existen.

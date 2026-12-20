@@ -33,14 +33,14 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
   const { id } = await params;
   try {
     const e = await estadoDobleFactorSocia(r.admin, r.sesion.studioId, id);
-    if (!e.encontrada) return NextResponse.json({ error: 'Cliente no encontrada' }, { status: 404 });
+    if (!e.encontrada) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
     const sePuedeQuitar = e.activa && e.motivo === null;
     const tienePermiso = puedeQuitarVerificacionClienta(r.sesion.rol);
     return NextResponse.json({
       activa: e.activa,
       sePuedeQuitar: sePuedeQuitar && tienePermiso,
       motivo: e.activa && !sePuedeQuitar && e.motivo ? MENSAJE_NO_QUITAR[e.motivo]
-        : sePuedeQuitar && !tienePermiso ? 'Solo la propietaria o la gerencia del estudio pueden quitársela. Pídeselo a ellas.'
+        : sePuedeQuitar && !tienePermiso ? 'Solo el propietario o la gerencia del estudio pueden quitársela. Pídeselo a ellas.'
           : null,
     });
   } catch (e) {
@@ -52,7 +52,7 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
   const r = await sesionConPermiso(req);
   if ('error' in r) return r.error;
   if (!puedeQuitarVerificacionClienta(r.sesion.rol)) {
-    return NextResponse.json({ error: 'Solo la propietaria o la gerencia del estudio pueden quitar la verificación.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario o la gerencia del estudio pueden quitar la verificación.' }, { status: 403 });
   }
   const limited = await enforceRateLimit(req, 'socios-doble-factor-quitar', { max: 10, windowSeconds: 3600 }, r.sesion.studioId);
   if (limited) return limited;
@@ -62,10 +62,10 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
       studioId: r.sesion.studioId,
       socioId: id,
       // Mismo criterio que el resto de Actividad: la propietaria no tiene nombre propio en la sesión.
-      actorNombre: r.sesion.rol === 'PROPIETARIO' ? 'Propietaria' : (r.sesion.nombre || null),
+      actorNombre: r.sesion.rol === 'PROPIETARIO' ? 'Propietario' : (r.sesion.nombre || null),
     });
     if (!res.ok) {
-      if (res.motivo === 'no_encontrada') return NextResponse.json({ error: 'Cliente no encontrada' }, { status: 404 });
+      if (res.motivo === 'no_encontrada') return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
       return NextResponse.json({ error: MENSAJE_NO_QUITAR[res.motivo] }, { status: 409 });
     }
     return NextResponse.json({ ok: true, avisada: res.avisada });

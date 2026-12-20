@@ -26,7 +26,7 @@ const PANTALLAS = [
 export function PantallasDelPortal() {
   return (
     <PanelClaro
-      titulo="Lo que tiene tu alumna en su móvil"
+      titulo="Lo que tiene tu cliente en su móvil"
       nota="Ocho pantallas, no un formulario de reserva. La diferencia práctica es que deja de escribirte para preguntar cuántas sesiones le quedan."
     >
       <div className="app-rejilla" style={{ display: 'grid', gap: 10 }}>
@@ -100,13 +100,13 @@ export function InstalableVsNativa() {
     ['Avisos al móvil', 'Sí (en iPhone, con la app instalada)', 'Sí'],
     ['Sale en las tiendas con tu nombre', 'No', 'Sí'],
     ['Tiempo hasta estar disponible', 'Inmediato', 'Semanas de revisión'],
-    ['Actualizaciones', 'Solas, al abrirla', 'La alumna tiene que actualizar'],
+    ['Actualizaciones', 'Solas, al abrirla', 'El cliente tiene que actualizar'],
     ['Coste de publicación', 'Ninguno', 'Cuentas de desarrollador'],
   ];
   return (
     <PanelClaro
       titulo="Instalable desde el navegador vs. app de tienda"
-      nota="Lo decimos así de claro porque el sector vende «app propia» sin matizar. La diferencia que sí notarás: en la tienda no sale con tu nombre. En iPhone, tus alumnas tienen además la app de Tentare en App Store."
+      nota="Lo decimos así de claro porque el sector vende «app propia» sin matizar. La diferencia que sí notarás: en la tienda no sale con tu nombre. En iPhone, tus clientes tienen además la app de Tentare en App Store."
     >
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 540, borderCollapse: 'separate', borderSpacing: 0, fontSize: 13.5 }}>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { esConflictoDeNegocioEsperado } from './conflicto-esperado.ts';
 
 test('un 409 de nuestras rutas es un «no» de negocio', () => {
-  assert.equal(esConflictoDeNegocioEsperado({ error: 'dejarías el estudio sin propietaria', status: 409 }), true);
+  assert.equal(esConflictoDeNegocioEsperado({ error: 'dejarías el estudio sin propietario', status: 409 }), true);
 });
 
 test('el solape de horario de Postgres (23P01) también', () => {

@@ -29,7 +29,7 @@ const FAQ = [
     a: 'Por defecto, aprobación manual: la penalización aparece en tu panel y se cobra solo si le das al botón. Puedes ponerla en automático, pero es una decisión que tienes que tomar tú, no el valor por defecto.',
   },
   {
-    q: '¿Y si una alumna aceptó las condiciones antes de que yo activara esto?',
+    q: '¿Y si un cliente aceptó las condiciones antes de que yo activara esto?',
     a: 'Entonces no se le cobra. El consentimiento se guarda con el texto legal completo que aceptó, no con un número de versión: en cuanto añades la cláusula de penalización, quien firmó el texto anterior deja de tener consentimiento vigente para esto — automáticamente, sin que tengas que revisar a nadie.',
   },
   {
@@ -58,7 +58,7 @@ export default function CancelacionesPage() {
     >
       <Seccion id="problema" titulo="Cancelar tarde no es lo mismo que cancelar">
         <Entradilla>
-          Una alumna que avisa el día antes te deja tiempo para llenar el hueco. Una que avisa veinte minutos antes te
+          Un cliente que avisa el día antes te deja tiempo para llenar el hueco. Una que avisa veinte minutos antes te
           deja una plaza vacía y una clase que ya no puede crecer.
         </Entradilla>
         <p>
@@ -98,7 +98,7 @@ export default function CancelacionesPage() {
         </p>
         <p>
           La segunda: cuando se cae una clase entera —la cancelas tú, no llega al mínimo de asistentes o cierras el
-          centro—, el bono <strong>vuelve por defecto</strong>. No lo ha decidido la alumna. Si prefieres otra cosa, es
+          centro—, el bono <strong>vuelve por defecto</strong>. No lo ha decidido el cliente. Si prefieres otra cosa, es
           un solo ajuste para los tres casos.
         </p>
         <Limite titulo="Una plaza fija no devuelve bono, devuelve recuperación">
@@ -111,7 +111,7 @@ export default function CancelacionesPage() {
       <Seccion id="penalizacion" titulo="Y si quieres, cobrar por la plaza perdida">
         <p>
           Esto es opcional y viene apagado. Puedes fijar un importe por cancelación tardía y por no presentarse, con la
-          tarjeta que la socia ya tiene guardada. Antes de que se cobre nada, el sistema comprueba tres cosas.
+          tarjeta que el cliente ya tiene guardada. Antes de que se cobre nada, el sistema comprueba tres cosas.
         </p>
         <Rejilla
           columnas={3}
@@ -124,8 +124,8 @@ export default function CancelacionesPage() {
         <CicloDeLaPenalizacion />
         <p>
           El guard de consentimiento merece un párrafo. No se guarda «versión 3 de los términos»: se guarda{' '}
-          <strong>el texto completo que la socia aceptó</strong>. Así, en cuanto activas la penalización y la cláusula
-          entra en tus condiciones, todas tus alumnas actuales dejan de tener consentimiento vigente para esto —
+          <strong>el texto completo que el cliente aceptó</strong>. Así, en cuanto activas la penalización y la cláusula
+          entra en tus condiciones, todas tus clientes actuales dejan de tener consentimiento vigente para esto —
           automáticamente, sin que tengas que revisar una lista— y vuelven a tenerlo cuando aceptan el texto nuevo. Es la
           diferencia entre poder demostrar qué aceptó cada una y suponerlo.
         </p>
@@ -139,7 +139,7 @@ export default function CancelacionesPage() {
       <Seccion id="minimo" titulo="El problema contrario: la clase que sale con dos">
         <p>
           Cancelar tarde no es el único agujero. También está la clase que se sostiene con tres personas y a la que le
-          pagas la hora completa a una instructora. Puedes fijar un <strong>mínimo de asistentes</strong>: si dos horas
+          pagas la hora completa a un instructor. Puedes fijar un <strong>mínimo de asistentes</strong>: si dos horas
           antes no se alcanza, la sesión se cancela sola, se avisa a quien había reservado y se le devuelve su sesión.
         </p>
         <p>
@@ -158,12 +158,12 @@ export default function CancelacionesPage() {
       <Seccion id="autorizadas" titulo="Y las clases a las que no debería apuntarse cualquiera">
         <p>
           Hay clases con requisitos: un avanzado, un grupo reducido con máquina, algo que pide una valoración previa. Puedes
-          marcarlas como <strong>solo para alumnas autorizadas</strong> y decidir tú, una por una, quién entra.
+          marcarlas como <strong>solo para clientes autorizados</strong> y decidir tú, una por una, quién entra.
         </p>
         <p>
           No se hace con un «nivel» del 1 al 3 en la ficha, y es a propósito: eso da por hecho que tus clases se ordenan de
           menor a mayor, y en un estudio conviven Máquina, Suelo, Gyrotonic y Yoga además de gentil, intermedio y avanzado.
-          «Autorizada a Gyrotonic» no es un escalón por encima de «autorizada a Suelo». Con una lista por alumna autorizas
+          «Autorizada a Gyrotonic» no es un escalón por encima de «autorizada a Suelo». Con una lista por cliente autorizas
           exactamente lo que quieres.
         </p>
         <Rejilla

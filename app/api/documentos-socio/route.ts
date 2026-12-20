@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeGestionarClientas(sesion.rol)) {
-    return NextResponse.json({ error: 'No tienes permiso para subir documentos a una socia.' }, { status: 403 });
+    return NextResponse.json({ error: 'No tienes permiso para subir documentos a un cliente.' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as {
@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
   if (!path.startsWith(`${sesion.studioId}/`)) return errorPeticion('El documento no es válido.');
 
   if (!(await socioDeEsteEstudio(admin, socioId, sesion.studioId))) {
-    return errorPeticion('Esa socia no pertenece a tu estudio.', 404);
+    return errorPeticion('Ese cliente no pertenece a tu estudio.', 404);
   }
 
   const id = `docsocio-${uid()}`;
@@ -109,12 +109,12 @@ export async function GET(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeGestionarClientas(sesion.rol)) {
-    return NextResponse.json({ error: 'No tienes permiso para ver los documentos de esta socia.' }, { status: 403 });
+    return NextResponse.json({ error: 'No tienes permiso para ver los documentos de este cliente.' }, { status: 403 });
   }
 
   const { searchParams } = new URL(req.url);
   const socioId = searchParams.get('socioId');
-  if (!socioId) return errorPeticion('Falta la socia.');
+  if (!socioId) return errorPeticion('Falta el cliente.');
 
   const { data, error } = await admin
     .from('documentos_socio')
@@ -142,7 +142,7 @@ export async function DELETE(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeGestionarClientas(sesion.rol)) {
-    return NextResponse.json({ error: 'No tienes permiso para borrar documentos de una socia.' }, { status: 403 });
+    return NextResponse.json({ error: 'No tienes permiso para borrar documentos de un cliente.' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as { id?: unknown } | null;

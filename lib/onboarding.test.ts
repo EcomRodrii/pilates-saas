@@ -20,7 +20,7 @@ test('legacy: son exactamente los 7 pasos, en ese orden', () => {
   const labels = calcularPasosOnboarding(VACIO).map(p => p.label);
   assert.deepEqual(labels, [
     'Configura tu estudio',
-    'Añade tu primera instructora',
+    'Añade tu primer instructor',
     'Crea tu primer tipo de clase',
     'Configura tus horarios',
     'Añade tus primeras clientes',

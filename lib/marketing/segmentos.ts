@@ -31,7 +31,7 @@ export const SEGMENTOS_AUDIENCIA: {
   { id: 'TODAS', etiqueta: 'Todas', descripcion: 'Cualquier cliente de tu ficha, esté activa o no' },
   // Las cuatro siguientes cuentan con el ESTADO de cada clienta (el mismo que
   // enseña Clientas): «activas» son sus «Activa», no «las que no están de baja».
-  { id: 'ACTIVAS', etiqueta: 'Solo socias activas', descripcion: 'Las que pueden reservar con su plan o han venido en el último mes' },
+  { id: 'ACTIVAS', etiqueta: 'Solo clientes activos', descripcion: 'Las que pueden reservar con su plan o han venido en el último mes' },
   { id: 'INACTIVAS', etiqueta: 'Las que se enfriaron', descripcion: 'Sin renovar, inactivas o dadas de baja' },
   { id: 'SIN_PLAN', etiqueta: 'Sin plan ni bono', descripcion: 'No tienen ningún plan ni bono con el que reservar ahora mismo' },
   { id: 'BONO', etiqueta: 'Con plan o bono', descripcion: 'Pueden reservar ahora mismo con un plan o bono' },

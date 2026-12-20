@@ -60,7 +60,7 @@ function useAltaAlReservar(onFicha?: () => unknown): Alta {
     if (!falta) return true;
     const firma = cuenta?.nombre || nombre.trim();
     if (!firma) { setError('Escribe tu nombre'); return false; }
-    if (!acepto) { setError(`Acepta las condiciones de ${estudio.nombre} para reservar`); return false; }
+    if (!acepto) { setError(`Acepta las condiciones de ${estudio.nombre} para continuar`); return false; }
     if (!legal) { setError('Estamos cargando las condiciones. Inténtalo en un segundo.'); return false; }
     setError('');
     setCreando(true);

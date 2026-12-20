@@ -85,6 +85,8 @@ test('sin sesión: el email y el código la meten, y la saluda con sus estudios'
   await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });
   expect(intentos).toEqual(['111111', '482913']);
   expect(n.pedidas).toBeGreaterThan(0);
+  await expect(page.locator('[data-estudio]')).toHaveCount(2);
+  await expect(page.getByText('Cliente e instructor')).toBeVisible();
 });
 
 test('con la verificación en dos pasos sin pasar: pide el código, no la manda a entrar otra vez', async ({ page }) => {

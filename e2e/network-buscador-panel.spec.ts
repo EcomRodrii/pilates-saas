@@ -29,7 +29,7 @@ const PERFIL = {
   id: 'red-perfil-1', slug: 'ana-gil', destacado: false,
   resumenResenas: { promedio: 4.8, total: 3 },
   nombre: 'Ana Gil', fotoUrl: null, ciudad: 'Barcelona', zona: null, radioKm: null,
-  descripcion: 'Instructora certificada.',
+  descripcion: 'Instructor certificada.',
   especialidades: ['reformer'], aniosExperiencia: 5, tarifaRango: '25_35',
   experienciaVerificada: true,
   disponibilidadEstado: 'disponible', disponibilidadHorarios: ['manana'], tipoTrabajo: ['fijo'],

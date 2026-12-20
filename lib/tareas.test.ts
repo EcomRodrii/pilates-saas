@@ -27,7 +27,7 @@ test('encuentra por el término de la competencia, no solo por el nuestro', () =
 test('los acentos no importan en ningún sentido', () => {
   assert.ok(ids('anadir').includes('nuevo-instructor'));
   assert.ok(ids('añadir').includes('nuevo-instructor'));
-  assert.equal(normalizar('Añadir Instructora'), 'anadir instructora');
+  assert.equal(normalizar('Añadir Instructor'), 'anadir instructor');
 });
 
 test('encuentra aunque las palabras vayan en otro orden', () => {

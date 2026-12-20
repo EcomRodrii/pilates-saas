@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { useEstudio } from '@/components/student/contexto';
+import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import {
   bloquearChatAlumna, denunciarMensajeAlumna, fetchConversaciones, fetchMensajes, enviarMensaje,
   marcarConversacionLeida, useMiAuthUserId, type ConversacionPortal,
@@ -18,6 +18,7 @@ import { invalidarNoLeidas } from '@/lib/student/no-leidas';
 export default function HiloMensajesPage() {
   const { id } = useParams<{ id: string }>();
   const { estudio } = useEstudio();
+  const href = usePortalHref();
   const miId = useMiAuthUserId();
   const [conv, setConv] = useState<ConversacionPortal | null>(null);
 
@@ -55,6 +56,8 @@ export default function HiloMensajesPage() {
       denunciar={denunciar}
       bloquear={conv?.tipo === 'ALUMNA_INSTRUCTORA' ? bloquear : null}
       nombreOtraParte={conv?.interlocutor?.nombre ?? null}
+      // «Ir al perfil» (menú «⋯», diseño nuevo): el del estudio, en su hilo con él.
+      hrefIrAlPerfil={conv && conv.tipo !== 'ALUMNA_INSTRUCTORA' ? href('') : null}
     />
   );
 }

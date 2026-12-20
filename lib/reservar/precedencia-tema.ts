@@ -54,6 +54,8 @@ export type ColoresWidget = Pick<AparienciaWidget, 'fondo' | 'texto' | 'superfic
  * se lo pasa ya resuelto (components/reservar/tema-app-provider.tsx).
  */
 export interface TemaAppReservar {
+  /** La página va con el kit de la app (capa nueva): tarjetas y radios de la app. */
+  kit?: boolean;
   /**
    * Los neutros del estilo como `ModoTokens`, para el canal de color por PROP
    * (`t=`). Siempre hex reales, nunca `var(--…)`: el pago se los pasa tal cual

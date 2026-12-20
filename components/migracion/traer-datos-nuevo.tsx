@@ -88,7 +88,7 @@ export function PasosMigracion({ esPropietaria }: { esPropietaria: boolean }) {
       tono: 'magenta', Icono: Undo2, titulo: 'Se puede deshacer',
       texto: esPropietaria
         ? 'Si algo no cuadra, un clic borra exactamente lo que creó la importación, y nada más.'
-        : 'Si algo no cuadra, la propietaria lo deshace con un clic: se borra lo que creó la importación, y nada más.',
+        : 'Si algo no cuadra, el propietario lo deshace con un clic: se borra lo que creó la importación, y nada más.',
     },
   ];
   return (
@@ -116,9 +116,9 @@ export function PasosMigracion({ esPropietaria }: { esPropietaria: boolean }) {
 const QUE_TRAE: Record<EntidadMigracion, { tono: Tono; Icono: ElementType; texto: string }> = {
   socias: { tono: 'magenta', Icono: Users, texto: 'Con su email, teléfono, NIF, dirección y fecha de alta.' },
   membresias: { tono: 'verde', Icono: Ticket, texto: 'La tarifa de cada una, las sesiones que le quedan y sus fechas, emparejadas con tus tarifas.' },
-  clases: { tono: 'azul', Icono: CalendarDays, texto: 'Tu horario, semanal o por fechas, con instructora, sala y aforo.' },
+  clases: { tono: 'azul', Icono: CalendarDays, texto: 'Tu horario, semanal o por fechas, con instructor, sala y aforo.' },
   reservas: { tono: 'indigo', Icono: CalendarCheck, texto: 'Quién va a cada clase, y si asistió o canceló.' },
-  citas: { tono: 'indigo', Icono: Clock, texto: 'Las sesiones de una en una, con su servicio, su instructora y su precio.' },
+  citas: { tono: 'indigo', Icono: Clock, texto: 'Las sesiones de una en una, con su servicio, su instructor y su precio.' },
   pagos: { tono: 'verde', Icono: Receipt, texto: 'Lo que cada cliente te pagó antes: queda en su ficha, aparte de lo que cobres aquí.' },
   recuperaciones: { tono: 'magenta', Icono: RotateCcw, texto: 'Las clases que le debes a cada una, con su caducidad.' },
 };

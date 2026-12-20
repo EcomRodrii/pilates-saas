@@ -107,10 +107,10 @@ test('el texto final dice lo que pasó, también a medias', () => {
   assert.match(textoTrasRepetir(res({ creadas: 0, pedidas: 4 }), '2026-12'), /^No se ha creado ninguna clase en diciembre/);
 });
 
-test('el texto final avisa de las clases que quedan sin instructora', () => {
+test('el texto final avisa de las clases que quedan sin instructor', () => {
   assert.equal(textoTrasRepetir(res({ creadas: 4, pedidas: 4, sinInstructora: 2 }), '2026-12'),
-    '4 clases creadas en diciembre · 2 quedan sin instructora: asígnalas en el calendario');
-  assert.match(textoTrasRepetir(res({ creadas: 4, pedidas: 4, sinInstructora: 1 }), '2026-12'), /1 queda sin instructora: asígnala/);
+    '4 clases creadas en diciembre · 2 quedan sin instructor: asígnalas en el calendario');
+  assert.match(textoTrasRepetir(res({ creadas: 4, pedidas: 4, sinInstructora: 1 }), '2026-12'), /1 queda sin instructor: asígnala/);
 });
 
 test('«terminó antes de acabar el mes» no confunde un festivo o un día cerrado con un final', () => {

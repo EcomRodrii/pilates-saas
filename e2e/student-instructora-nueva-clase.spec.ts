@@ -30,7 +30,7 @@ async function montar(page: Page, opciones: { puedeCrear?: boolean; crearRespond
   const contador = { crear: 0, cuerpo: null as null | Record<string, unknown> };
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [], bajas: [], puedeCrearClases: puedeCrear }));
   await page.route('**/api/portal/instructora/clases', (route) => {
@@ -58,7 +58,7 @@ async function rellenar(page: Page, fecha: string) {
   await page.getByLabel('Hora', { exact: true }).fill('10:00');
 }
 
-test.describe('La instructora crea sus clases desde la app', () => {
+test.describe('El instructor crea sus clases desde la app', () => {
   test('desde la agenda crea una clase: solo tipo, sala, día y hora, y vuelve a la agenda', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/agenda`);

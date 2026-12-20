@@ -7,7 +7,7 @@ const apagadas = ['reservas', 'clases', 'pagos', 'mensajeria', 'sistema', 'red',
 
 test('dispositivo autorizado con todos los tipos silenciados no significa que recibirá avisos', () => {
   assert.equal(hayPushElegido(apagadas), false);
-  assert.equal(hayPushElegido(apagadas.map((p) => p.category === 'red' ? { ...p, push: true } : p)), false, 'Network no es un aviso de la app alumna');
+  assert.equal(hayPushElegido(apagadas.map((p) => p.category === 'red' ? { ...p, push: true } : p)), false, 'Network no es un aviso de la app cliente');
 });
 test('una excepción encendida sí permite recibir ese aviso aunque la categoría esté apagada', () => {
   const prefs = apagadas.map((p) => p.category === 'mensajeria' ? { ...p, pushEventos: { 'evento.que.no.existe': true } } : p);

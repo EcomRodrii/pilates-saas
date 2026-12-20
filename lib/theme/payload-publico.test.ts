@@ -65,7 +65,7 @@ test('camposTema emite todos los ejes de tema/nav que consume el portal', () => 
   assert.deepEqual(
     ausentes, [],
     'Estos ejes se pueden configurar y publicar, pero NO viajan en el payload público: ' +
-    `cambian el PREVIEW y no el portal de las socias → ${ausentes.join(', ')}`,
+    `cambian el PREVIEW y no el portal de los clientes → ${ausentes.join(', ')}`,
   );
 });
 

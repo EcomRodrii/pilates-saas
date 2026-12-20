@@ -8,7 +8,7 @@ import { clasificarArchivoDeterminista, CTX_VACIO, pareceReservaDeClase } from '
 
 const csv = (cab: string[], filas: string[][]) => [cab.join(','), ...filas.map(f => f.join(','))].join('\n');
 
-test('reservas de clase con instructora y sala: son RESERVAS, no citas', () => {
+test('reservas de clase con instructor y sala: son RESERVAS, no citas', () => {
   const contenido = csv(
     ['Email cliente', 'Clase', 'Fecha', 'Hora inicio', 'Instructora', 'Sala'],
     [

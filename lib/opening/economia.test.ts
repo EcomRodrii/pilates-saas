@@ -28,7 +28,7 @@ test('equipo: autónoma por las horas del horario; contratada por sus horas de c
   assert.equal(r.hayContratadas, true);
 });
 
-test('una instructora con clases y sin tarifa no se cuenta como 0 €: se marca', () => {
+test('un instructor con clases y sin tarifa no se cuenta como 0 €: se marca', () => {
   const r = simularEconomia(base({ instructoras: [
     { id: 'x', tarifaHora: null, baseMensual: null, relacion: null, horasSemanalesContrato: null, horasSemanaHorario: 6 },
   ] }));

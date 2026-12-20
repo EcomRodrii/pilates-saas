@@ -201,11 +201,11 @@ export function HorarioDesdeImagen({ onVolver }: { onVolver: () => void }) {
         <div className="flex flex-col gap-0.5 text-[12.5px] text-muted-foreground">
           {r.omitidas > 0 && <p>{r.omitidas} ya existían y no se han duplicado</p>}
           {(r.saltadasPorCierre ?? 0) > 0 && <p>{r.saltadasPorCierre} caían en un cierre del centro y no se han creado</p>}
-          {(r.omitidasPorSolape ?? 0) > 0 && <p>{r.omitidasPorSolape} no se han creado porque se pisaban con otra clase en la misma sala o con la misma instructora</p>}
+          {(r.omitidasPorSolape ?? 0) > 0 && <p>{r.omitidasPorSolape} no se han creado porque se pisaban con otra clase en la misma sala o con el mismo instructor</p>}
           {(r.instructorasCreadas?.length ?? 0) > 0 && (
             <p>Se dieron de alta en tu equipo, sin email ni invitación: {r.instructorasCreadas!.slice(0, 6).join(', ')}{r.instructorasCreadas!.length > 6 ? '…' : ''}. Complétalas en Equipo.</p>
           )}
-          {r.sinInstructor > 0 && <p>{r.sinInstructor} sin instructora: no se encontró ese nombre en tu equipo</p>}
+          {r.sinInstructor > 0 && <p>{r.sinInstructor} sin instructor: no se encontró ese nombre en tu equipo</p>}
           {r.sinSala > 0 && <p>{r.sinSala} sin sala: no se encontró ese nombre</p>}
           {r.errores.slice(0, 4).map((e, i) => <p key={i}>{e.motivo}</p>)}
         </div>
@@ -231,7 +231,7 @@ export function HorarioDesdeImagen({ onVolver }: { onVolver: () => void }) {
         <p className="mt-1 text-[12.5px] text-muted-foreground">
           Cambia lo que no esté bien.
           {filas.some((f) => f.dudosa) && ' Las marcadas en ámbar con ⚠ no las hemos leído seguras: míralas y pulsa «Está bien».'}
-          {' '}Las instructoras marcadas como «nueva» no están en tu equipo y se darán de alta, sin acceso: si alguna no es una instructora, bórrala.
+          {' '}Los instructores marcados como «nueva» no están en tu equipo y se darán de alta, sin acceso: si alguna no es un instructor, bórrala.
           {' '}Sin aforo, se usa el de la sala (o {AFORO_POR_DEFECTO} si no tiene).
         </p>
         {(lectura.avisos.length > 0 || lectura.descartadas > 0) && (
@@ -251,7 +251,7 @@ export function HorarioDesdeImagen({ onVolver }: { onVolver: () => void }) {
               <th className="px-3 py-2 font-semibold">Empieza</th>
               <th className="px-3 py-2 font-semibold">Acaba</th>
               <th className="px-3 py-2 font-semibold">Clase</th>
-              <th className="px-3 py-2 font-semibold">Instructora</th>
+              <th className="px-3 py-2 font-semibold">Instructor</th>
               <th className="px-3 py-2 font-semibold">Sala</th>
               <th className="px-3 py-2 font-semibold">Aforo</th>
             </tr>
@@ -287,7 +287,7 @@ export function HorarioDesdeImagen({ onVolver }: { onVolver: () => void }) {
                   <td className="px-2 py-1.5"><input aria-label={`Clase de la fila ${n}`} aria-invalid={mal.has('clase')} className={`${celda} min-w-[9rem]`} value={f.clase} onChange={(e) => cambiar(i, { clase: e.target.value })} /></td>
                   <td className="px-2 py-1.5">
                     <div className="flex items-center gap-1.5">
-                      <input aria-label={`Instructora de la fila ${n}`} className={`${celda} min-w-[9rem]`} value={f.instructora ?? ''} onChange={(e) => cambiar(i, { instructora: e.target.value || null })} />
+                      <input aria-label={`Instructor de la fila ${n}`} className={`${celda} min-w-[9rem]`} value={f.instructora ?? ''} onChange={(e) => cambiar(i, { instructora: e.target.value || null })} />
                       {instructoraNueva(f.instructora, equipo) && (
                         <span className="shrink-0 rounded-md bg-warning/15 px-1.5 py-0.5 text-[11px] font-semibold text-warning" title="No está en tu equipo: se dará de alta, sin acceso">nueva</span>
                       )}

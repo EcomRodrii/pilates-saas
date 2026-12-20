@@ -36,10 +36,10 @@ export function puedeBorrarNota(nota: NotaParaPermisos, rol: Rol, uid: string | 
 }
 
 const ROL_EN_PALABRAS: Record<Rol, string> = {
-  PROPIETARIO: 'propietaria',
+  PROPIETARIO: 'propietario',
   MANAGER: 'gerencia',
   RECEPCION: 'recepción',
-  INSTRUCTOR: 'instructora',
+  INSTRUCTOR: 'instructor',
 };
 
 /**
@@ -55,12 +55,12 @@ export function nombreAutora(
   if (ctx.uid && autorUid === ctx.uid) return 'Tú';
   const ficha = ctx.equipo.find(p => p.authUserId === autorUid);
   if (ficha) return `${ficha.nombre.split(' ')[0]} · ${ROL_EN_PALABRAS[autorUid === ctx.ownerUid ? 'PROPIETARIO' : ficha.rol]}`;
-  if (ctx.ownerUid && autorUid === ctx.ownerUid) return 'La propietaria';
+  if (ctx.ownerUid && autorUid === ctx.ownerUid) return 'El propietario';
   return 'Alguien que ya no está en el equipo';
 }
 
 /** Para quién es, en palabras de quien la escribe. Sin mentir: la propietaria también lee las privadas. */
 export function textoVisibilidad(v: VisibilidadNota, rol: Rol): string {
   if (v === 'EQUIPO') return 'Todo el equipo';
-  return rol === 'PROPIETARIO' ? 'Solo propietarias' : 'Solo tú y la propietaria';
+  return rol === 'PROPIETARIO' ? 'Solo propietarios' : 'Solo tú y el propietario';
 }

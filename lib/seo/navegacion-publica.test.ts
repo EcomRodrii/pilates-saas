@@ -46,7 +46,7 @@ test('«Producto» lleva las 17 funcionalidades, cada una una sola vez, en las c
   assert.deepEqual([...enMenu].sort(), funcionalidades);
   assert.equal(funcionalidades.length, 17);
   assert.deepEqual(MENU_PRODUCTO.map((g) => g.titulo), [
-    'Reservas y horario', 'Cobros, bonos y cuotas', 'Alumnas y app', 'Equipo y sustituciones', 'Informes y control',
+    'Reservas y horario', 'Cobros, bonos y cuotas', 'Clientes y app', 'Equipo y sustituciones', 'Informes y control',
   ]);
 });
 

@@ -20,7 +20,7 @@ const sinComentarios = (s: string) => s.replace(/--.*$/gm, '').replace(/\/\/.*$/
 const DESDE = '20260914175000';
 const MIGRACIONES = readdirSync(join(RAIZ, 'supabase/migrations')).filter(f => f.endsWith('.sql')).sort();
 
-test('el historial tiene índice único por socia y logro', () => {
+test('el historial tiene índice único por cliente y logro', () => {
   const sql = sinComentarios(leer(`supabase/migrations/${DESDE}_achievement_history_escritura_acotada.sql`));
   assert.match(sql, /create\s+unique\s+index[^;]*on\s+public\.achievement_history\s*\(\s*socio_id\s*,\s*achievement_id\s*\)/i);
 });
@@ -40,7 +40,7 @@ test('ninguna migración desde el cierre vuelve a abrir la escritura amplia del 
   }
 });
 
-test('los dos escritores del historial son idempotentes por socia y logro', () => {
+test('los dos escritores del historial son idempotentes por cliente y logro', () => {
   const panel = sinComentarios(leer('lib/supabase-data.ts'));
   const servidor = sinComentarios(leer('lib/db/supabase-data-admin.ts'));
   for (const [nombre, src] of [['panel', panel], ['servidor', servidor]] as const) {

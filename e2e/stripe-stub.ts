@@ -35,6 +35,12 @@
 //       · 'card_error' (rechazo del banco, con `decline_code`) · 'throw'
 //       · 'reject' · 'pending' (NUNCA resuelve).
 //   · `__TENTARE_CONFIRM_MENSAJE` — el texto del rechazo en 'card_error'.
+//   · `__TENTARE_EXPRESS = true` — hay Apple Pay en el «dispositivo»: el botón exprés se enseña (sin él, como un
+//       navegador sin cartera, no sale). `__TENTARE_EXPRESS_PAGAR()` simula el «sí» de Apple Pay: dispara su
+//       `confirm` y devuelve `false` si no había botón. `__TENTARE_EXPRESS_FALLOS` cuenta los `paymentFailed`.
+//       `__TENTARE_ELEMENTS_EXPRES` guarda las opciones de cada Elements sin intento (el importe que vería).
+//   · `__TENTARE_CARTERA_CANCELADA = true` — se cierra la hoja de Apple Pay del formulario sin pagar: con Apple Pay
+//       elegido, `submit()` devuelve error. `__TENTARE_ELEGIR(tipo)` simula elegir otra forma en el formulario.
 //   · `__TENTARE_EMBEDDED_COMPLETE()` — simula que la alumna termina de pagar
 //       dentro del Checkout incrustado: llama al `onComplete` que pasó la app.
 //       Devuelve `false` si no había ninguno montado (el test lo debe exigir).
@@ -48,18 +54,48 @@ window.Stripe = function (pk, opcionesStripe) {
   (window.__TENTARE_STRIPE_INIT = window.__TENTARE_STRIPE_INIT || []).push({
     pk: pk, stripeAccount: (opcionesStripe && opcionesStripe.stripeAccount) || null,
   });
-  var mkElement = function () {
+  var mkElement = function (tipo, opcionesDelElemento) {
+    if (tipo === 'payment') window.__TENTARE_PAYMENT_OPTS = opcionesDelElemento;
     var handlers = {};
+    if (tipo === 'expressCheckout') {
+      window.__TENTARE_EXPRESS_PAGAR = function () {
+        var fs = handlers['confirm'] || [];
+        if (!fs.length) return false;
+        fs.forEach(function (f) { f({ expressPaymentType: 'apple_pay', paymentFailed: function () { window.__TENTARE_EXPRESS_FALLOS = (window.__TENTARE_EXPRESS_FALLOS || 0) + 1; } }); });
+        return true;
+      };
+    }
     var el = {
       mount: function (target) {
         var node = typeof target === 'string' ? document.querySelector(target) : target;
         if (node) node.textContent = 'stripe-stub';
-        setTimeout(function () { (handlers['ready'] || []).forEach(function (f) { f(el); }); }, 50);
+        var listo = tipo === 'expressCheckout'
+          ? { elementType: 'expressCheckout', availablePaymentMethods: window.__TENTARE_EXPRESS ? { applePay: true, googlePay: false } : undefined }
+          : el;
+        setTimeout(function () {
+          // __TENTARE_EXPRESS_QUITADO: Stripe retira Apple Pay por el aviso de cambio, «antes» o «despues» de un ready que aún lo ofrece.
+          var quitado = tipo === 'expressCheckout' && window.__TENTARE_EXPRESS_QUITADO;
+          var quitar = function () { (handlers['availablepaymentmethodschange'] || []).forEach(function (f) { f({ elementType: 'expressCheckout', paymentMethods: undefined }); }); };
+          if (quitado === 'antes') quitar();
+          (handlers['ready'] || []).forEach(function (f) { f(listo); });
+          if (quitado === 'despues') quitar();
+          if (quitado) window.__TENTARE_EXPRESS_AVISADO = true;
+          // __TENTARE_EXPRESS_TARDE: el aviso ready no ofrece nada y Apple Pay llega después, por el aviso de cambio.
+          if (tipo === 'expressCheckout' && window.__TENTARE_EXPRESS_TARDE) (handlers['availablepaymentmethodschange'] || []).forEach(function (f) { f({ elementType: 'expressCheckout', paymentMethods: { applePay: { available: true } } }); });
+          // La pantalla «Reserva» no deja pagar hasta que la tarjeta está entera: aquí, nada más montarse.
+          if (tipo === 'payment') {
+            window.__TENTARE_ELEGIR = function (elegido) {
+              window.__TENTARE_ELEGIDO = elegido;
+              (handlers['change'] || []).forEach(function (f) { f({ elementType: 'payment', complete: window.__TENTARE_TARJETA !== 'incompleta', value: { type: elegido } }); });
+            };
+            window.__TENTARE_ELEGIR(window.__TENTARE_PAGA_CON || 'card');
+          }
+        }, 50);
       },
       on: function (ev, fn) { (handlers[ev] = handlers[ev] || []).push(fn); return el; },
       off: function () { return el; },
       once: function (ev, fn) { return el.on(ev, fn); },
-      update: function () { return el; },
+      update: function (o) { if (tipo === 'payment') window.__TENTARE_PAYMENT_OPTS = Object.assign({}, window.__TENTARE_PAYMENT_OPTS, o); return el; },
       destroy: function () {}, unmount: function () {},
       blur: function () {}, clear: function () {}, focus: function () {}, collapse: function () {},
     };
@@ -67,21 +103,33 @@ window.Stripe = function (pk, opcionesStripe) {
   };
   return {
     elements: function (opciones) {
-      (window.__TENTARE_STRIPE_ELEMENTS = window.__TENTARE_STRIPE_ELEMENTS || []).push(opciones || null);
+      // Los de Apple Pay (sin intento: llevan \`mode\`) aparte: los tests de siempre miran el del formulario de pago.
+      if (opciones && opciones.mode) (window.__TENTARE_ELEMENTS_EXPRES = window.__TENTARE_ELEMENTS_EXPRES || []).push(opciones);
+      else (window.__TENTARE_STRIPE_ELEMENTS = window.__TENTARE_STRIPE_ELEMENTS || []).push(opciones || null);
       return {
         create: mkElement,
         getElement: function () { return null; },
         update: function () {},
         fetchUpdates: function () { return Promise.resolve({}); },
-        submit: function () { return Promise.resolve({}); },
+        submit: function () {
+          if (window.__TENTARE_CARTERA_CANCELADA && window.__TENTARE_ELEGIDO === 'apple_pay') {
+            return Promise.resolve({ error: { type: 'validation_error', message: 'Introduce los datos de tu tarjeta.' } });
+          }
+          return Promise.resolve({});
+        },
         on: function () {},
       };
     },
     createToken: function () { return Promise.resolve({}); },
+    // Cómo quedó un cobro ya creado: por defecto, sin pagar; __TENTARE_PI_ESTADO elige otro.
+    retrievePaymentIntent: function () {
+      return Promise.resolve({ paymentIntent: { id: 'pi_stub', status: window.__TENTARE_PI_ESTADO || 'requires_payment_method' } });
+    },
     createPaymentMethod: function () { return Promise.resolve({}); },
     confirmCardPayment: function () { return Promise.resolve({}); },
-    confirmPayment: function () {
+    confirmPayment: function (o) {
       window.__TENTARE_CONFIRM_LLAMADAS = (window.__TENTARE_CONFIRM_LLAMADAS || 0) + 1;
+      (window.__TENTARE_CONFIRM_SECRETOS = window.__TENTARE_CONFIRM_SECRETOS || []).push((o && o.clientSecret) || null);
       // El comportamiento lo elige cada test con window.__TENTARE_CONFIRM.
       var modo = window.__TENTARE_CONFIRM || 'succeeded';
       if (modo === 'throw') { throw new Error('IntegrationError simulado'); }

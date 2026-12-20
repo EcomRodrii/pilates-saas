@@ -1,3 +1,4 @@
+import { nombreFacturacion, sincronizarClienteFacturacion, RECOGIDA_DATOS_FACTURA_CHECKOUT } from '@/lib/billing/datos-facturacion-cliente';
 import { NextRequest, NextResponse } from 'next/server';
 import Stripe from 'stripe';
 import { verificarSesionStaff } from '@/lib/auth-server';
@@ -45,7 +46,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede gestionar la suscripción' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede gestionar la suscripción' }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null) as { plan?: string; intervalo?: unknown; incrustado?: unknown } | null;
@@ -80,7 +81,7 @@ export async function POST(req: NextRequest) {
   const regimenAddons = complementosALaVenta(intervalo);
 
   const { data: studio } = await admin
-    .from('studios').select('id, nombre, email, cadena_id, stripe_customer_id, subscription_id, subscription_status')
+    .from('studios').select('id, nombre, razon_social, nif, email, cadena_id, stripe_customer_id, subscription_id, subscription_status')
     .eq('id', sesion.studioId).single();
   if (!studio) return NextResponse.json({ error: 'Estudio no encontrado' }, { status: 404 });
 
@@ -243,7 +244,7 @@ export async function POST(req: NextRequest) {
       if (!customerId) {
         const customer = await stripe.customers.create({
           email: studio.email ?? undefined,
-          name: studio.nombre ?? undefined,
+          name: nombreFacturacion(studio),
           metadata: { cadenaId: cadena.id },
         });
         customerId = customer.id;
@@ -357,12 +358,18 @@ export async function POST(req: NextRequest) {
     if (!customerId) {
       const customer = await stripe.customers.create({
         email: studio.email ?? undefined,
-        name: studio.nombre ?? undefined,
+        name: nombreFacturacion(studio),
         metadata: { studioId: studio.id },
       });
       customerId = customer.id;
       await admin.from('studios').update({ stripe_customer_id: customerId }).eq('id', studio.id);
     }
+
+    // La factura de Stripe sale con el nombre y NIF del cliente: se ponen los de
+    // Configuración → Datos fiscales (antes, solo el nombre comercial). Mejor
+    // esfuerzo: si Stripe lo rechaza se registra y el pago sigue adelante.
+    const sync = await sincronizarClienteFacturacion(stripe, customerId, studio);
+    if (sync.errores.length) console.error('billing/checkout: datos de facturación no sincronizados', sync.errores);
 
     const yaHay = await checkoutPrevio(customerId);
     if (yaHay) return yaHay;
@@ -391,7 +398,8 @@ export async function POST(req: NextRequest) {
         // Solo tarjeta (con ella van Apple Pay y Google Pay): la pantalla copia la de Shopify, sin lista de métodos.
         // En la página de Stripe siguen todos los de la cuenta.
         ? { ui_mode: 'elements' as const, payment_method_types: ['card' as const], return_url: `${appUrl}/suscripcion?suscripcion=ok` }
-        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel` }),
+        // En la página de Stripe, quien paga puede indicar empresa y NIF, y se guardan en el cliente.
+        : { success_url: `${appUrl}/suscripcion?suscripcion=ok`, cancel_url: `${appUrl}/suscripcion?suscripcion=cancel`, ...RECOGIDA_DATOS_FACTURA_CHECKOUT }),
       locale: 'es',
       // La pantalla incrustada no tiene casilla de código: se canjea en la página de Stripe.
       ...(discounts ? { discounts } : incrustado ? {} : { allow_promotion_codes: true }),

@@ -131,7 +131,7 @@ function Clase({ clase, seleccionada, marcada, atenuada, marca, onSeleccionar }:
   const confirmadas = reservasSesion.filter((r) => r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA').length;
   const enEspera = reservasSesion.filter((r) => r.estado === 'LISTA_ESPERA').length;
   const ratio = ratioOcupacion(confirmadas, sesion.aforoMaximo);
-  const donde = [clase.salaNombre, instructor?.nombre ?? 'Sin instructora'].filter(Boolean).join(' · ');
+  const donde = [clase.salaNombre, instructor?.nombre ?? 'Sin instructor'].filter(Boolean).join(' · ');
 
   return (
     <li

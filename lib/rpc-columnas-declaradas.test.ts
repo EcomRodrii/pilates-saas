@@ -111,6 +111,6 @@ test('otorgar_credito_disparador devuelve accion_id (reward_history.action_id lo
   assert.ok(
     columnasDeclaradas('otorgar_credito_disparador')?.includes('accion_id'),
     'Sin accion_id el panel no puede escribir reward_history (FK reward_history_action_id_fkey) ' +
-    'y el libro de movimientos de la socia queda vacío para lo concedido desde el panel.',
+    'y el libro de movimientos del cliente queda vacío para lo concedido desde el panel.',
   );
 });

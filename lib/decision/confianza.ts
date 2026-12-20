@@ -101,7 +101,7 @@ export function confianzaCobrarPendienteManual(c: {
   vencidoSignificativo: boolean; // vencido bastante (no un simple desfase de ciclo)
 }): Confianza | null {
   const criterios: Criterio[] = [
-    { valor: c.socioActivo, etiqueta: 'socia activa' },
+    { valor: c.socioActivo, etiqueta: 'cliente activo' },
     { valor: c.vencidoSignificativo, etiqueta: 'recibo vencido hace 15 días o más' },
   ];
   const { socioActivo: a, vencidoSignificativo: b } = c;
@@ -154,7 +154,7 @@ export function confianzaRevisarPrecio(c: {
   claramenteInfravalorado: boolean; // precio/sesión muy por debajo de la media del estudio
 }): Confianza | null {
   const criterios: Criterio[] = [
-    { valor: c.suficientesHolders, etiqueta: 'varias socias activas en el mismo plan' },
+    { valor: c.suficientesHolders, etiqueta: 'varios clientes activos en el mismo plan' },
     { valor: c.claramenteInfravalorado, etiqueta: 'precio por sesión muy por debajo de la media del estudio' },
   ];
   const { suficientesHolders: a, claramenteInfravalorado: b } = c;
@@ -288,7 +288,7 @@ export function confianzaRenovarBono(c: {
 }): Confianza | null {
   const criterios: Criterio[] = [
     { valor: c.bonoCasiAgotado, etiqueta: 'bono con 1 o 0 sesiones restantes' },
-    { valor: c.socioActivo, etiqueta: 'socia activa' },
+    { valor: c.socioActivo, etiqueta: 'cliente activo' },
   ];
   const { bonoCasiAgotado: a, socioActivo: b } = c;
   return evaluarNivel(criterios, a && b, a, b);
@@ -323,7 +323,7 @@ export function confianzaPrepararCampana(c: {
   sinCampanaReciente: boolean;
 }): Confianza | null {
   const criterios: Criterio[] = [
-    { valor: c.volumenSuficiente, etiqueta: 'volumen suficiente de socias a reactivar/convertir' },
+    { valor: c.volumenSuficiente, etiqueta: 'volumen suficiente de clientes a reactivar/convertir' },
     { valor: c.sinCampanaReciente, etiqueta: 'sin campaña reciente a ese público' },
   ];
   const { volumenSuficiente: a, sinCampanaReciente: b } = c;
@@ -333,7 +333,7 @@ export function confianzaPrepararCampana(c: {
 // REVISAR_CARGA_EQUIPO (Equipo E1) — una instructora que daba clases se ha
 // quedado sin ninguna asignada próximamente. Criterio único → MEDIA.
 export function confianzaCargaEquipo(c: { huecoClaro: boolean }): Confianza | null {
-  const criterios: Criterio[] = [{ valor: c.huecoClaro, etiqueta: 'instructora activa sin clases próximas pese a haber dado clases hace poco' }];
+  const criterios: Criterio[] = [{ valor: c.huecoClaro, etiqueta: 'instructor activo sin clases próximas pese a haber dado clases hace poco' }];
   return evaluarNivel(criterios, false, c.huecoClaro, false);
 }
 
@@ -368,7 +368,7 @@ export function confianzaRecuperarPagos(c: {
   const criterios: Criterio[] = [
     { valor: c.tarjetaValida, etiqueta: 'tarjeta guardada válida' },
     { valor: c.vencidoMenos30d, etiqueta: 'recibo vencido hace menos de 30 días' },
-    { valor: c.socioActivo, etiqueta: 'socia activa' },
+    { valor: c.socioActivo, etiqueta: 'cliente activo' },
   ];
   const { tarjetaValida: a, vencidoMenos30d: b, socioActivo: cc } = c;
   return evaluarNivel(criterios, a && b && cc, a && b, a);
@@ -417,7 +417,7 @@ export function confianzaLlenarPlazas(c: {
 }): Confianza | null {
   const criterios: Criterio[] = [
     { valor: c.porDetrasDeLoHabitual, etiqueta: 'va por detrás de lo que esta franja suele llevar a estos días vista' },
-    { valor: c.hayCandidatasCompatibles, etiqueta: 'hay socias compatibles con plan en vigor a las que ofrecer la plaza' },
+    { valor: c.hayCandidatasCompatibles, etiqueta: 'hay clientes compatibles con plan en vigor a las que ofrecer la plaza' },
     { valor: c.curvaFiable, etiqueta: 'la franja tiene bastantes ocurrencias pasadas con las que comparar' },
   ];
   const { porDetrasDeLoHabitual: a, hayCandidatasCompatibles: b, curvaFiable: cc } = c;
@@ -441,7 +441,7 @@ export function confianzaLlenarPlazas(c: {
  */
 export function confianzaCubrirClaseEnRiesgo(c: { choqueConfirmado: boolean }): Confianza | null {
   const criterios: Criterio[] = [
-    { valor: c.choqueConfirmado, etiqueta: 'la instructora tiene una ausencia grabada o otra clase a esa misma hora' },
+    { valor: c.choqueConfirmado, etiqueta: 'el instructor tiene una ausencia grabada u otra clase a esa misma hora' },
   ];
   return evaluarNivel(criterios, c.choqueConfirmado, false, false);
 }

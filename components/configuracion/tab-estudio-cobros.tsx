@@ -499,7 +499,7 @@ export function FormCongelacion({ onGuardado }: PropsFormularioCajon) {
           {!form.permitida
             ? 'Nadie del equipo podrá congelar una cuota o un bono mientras esté apagado.'
             : form.tope
-              ? `Si un cliente está congelada 40 días, su cuota o bono se alarga como máximo ${form.dias}.`
+              ? `Si un cliente está congelado 40 días, su cuota o bono se alarga como máximo ${form.dias}.`
               : 'Cada día congelado alarga su cuota o bono, sin límite: como hasta ahora.'}
         </p>
       </div>

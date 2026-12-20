@@ -671,7 +671,7 @@ test('dentro del MISMO intento la clave no cambia (doble toque, reintento de red
 });
 
 
-test('lo que la socia debe se ve y se cobra desde el TPV, con el ticket VACÍO', async ({ page }) => {
+test('lo que el cliente debe se ve y se cobra desde el TPV, con el ticket VACÍO', async ({ page }) => {
   // «Vengo a pagar la cuota» es de lo más normal del mostrador, y obligaba a
   // salir a /cobros — donde además ese efectivo no se apuntaba en la caja, así
   // que el arqueo del día salía sobrado sin explicación.

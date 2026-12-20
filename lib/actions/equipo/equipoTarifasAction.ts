@@ -153,7 +153,7 @@ async function patchTarifa(
 
   const { data: ficha } = await admin
     .from('instructores').select('id, rol').eq('id', instructorId).eq('studio_id', sesion.studioId).maybeSingle();
-  if (!ficha) throw new ErrorAccion('Instructora no encontrada', 404);
+  if (!ficha) throw new ErrorAccion('Instructor no encontrado', 404);
 
   if (sesion.rol === 'MANAGER' && !puedeGestionarFichaDe(sesion.rol, ficha.rol as Rol)) {
     throw new ErrorAccion('No puedes fijar la tarifa de esta persona.', 403);

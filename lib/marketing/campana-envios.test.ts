@@ -25,7 +25,7 @@ const E = (i: number, extra: Partial<EnvioCampana> = {}): EnvioCampana => ({
   campanaId: 'camp-1', studioId: 'st-1', socioId: `s-${i}`, canal: 'EMAIL', estado: 'ENVIADO', ...extra,
 });
 
-test('anota el rastro con la clave (campana, socia): un reintento actualiza, no duplica', async () => {
+test('anota el rastro con la clave (campana, cliente): un reintento actualiza, no duplica', async () => {
   const { admin, lotes } = adminFalso();
   const r = await anotarEnviosCampana(admin, [E(1, { providerId: 're_1' })]);
   assert.deepEqual(r, { ok: true });

@@ -48,8 +48,8 @@ const FAQ = [
     a: 'Directamente no, pero indirectamente sí: indica que el pilates boutique es un negocio con retornos lo bastante predecibles como para atraer capital serio. Eso valida el sector — no es una moda pasajera — y explica por qué cada vez hay más competencia. La ventaja de un estudio independiente frente a una cadena grande sigue siendo el trato y la comunidad, no el precio.',
   },
   {
-    q: '¿Qué es más importante para retener socias: el precio o la experiencia?',
-    a: 'Los benchmarks del sector apuntan a la experiencia y a la comunicación constante, no al descuento. Una socia que recibe recordatorios claros, encuentra hueco cuando lo necesita y nota que el estudio "se acuerda" de ella se queda más tiempo que otra a la que solo se le ofrece un precio más bajo.',
+    q: '¿Qué es más importante para retener clientes: el precio o la experiencia?',
+    a: 'Los benchmarks del sector apuntan a la experiencia y a la comunicación constante, no al descuento. Un cliente que recibe recordatorios claros, encuentra hueco cuando lo necesita y nota que el estudio "se acuerda" de ella se queda más tiempo que otra a la que solo se le ofrece un precio más bajo.',
   },
 ];
 
@@ -71,7 +71,7 @@ export default function EstudiosPilatesExitoPage() {
         toc={TOC}
       >
         <p style={{ fontSize: 19, lineHeight: 1.6, color: '#1A1A1A' }}>
-          El pilates ha dejado de ser el hobby discreto de unas pocas alumnas fieles. Se ha convertido en un negocio que atrae inversión, se consolida como cualquier sector maduro y compite por las mismas socias con presupuestos muy distintos. Esta guía reúne datos públicos de las cadenas más grandes del mundo y del mercado español para sacar lecciones que sirven igual a un estudio de dos salas que a una franquicia de setecientas.
+          El pilates ha dejado de ser el hobby discreto de unos pocos clientes fieles. Se ha convertido en un negocio que atrae inversión, se consolida como cualquier sector maduro y compite por los mismos clientes con presupuestos muy distintos. Esta guía reúne datos públicos de las cadenas más grandes del mundo y del mercado español para sacar lecciones que sirven igual a un estudio de dos salas que a una franquicia de setecientas.
         </p>
 
         <h2 id="s1">Un sector que atrae capital de verdad</h2>
@@ -119,7 +119,7 @@ export default function EstudiosPilatesExitoPage() {
           Que fondos de inversión compren cadenas de pilates dice algo importante: el negocio tiene márgenes y retención lo bastante predecibles como para interesar a capital serio, no solo a emprendedoras vocacionales. Eso es una buena noticia para cualquier estudio independiente — confirma que estás en un sector con recorrido — pero también sube el nivel de la competencia: las cadenas respaldadas por capital llegan con presupuesto de marketing y procesos ya pulidos.
         </p>
         <p>
-          La ventaja de un estudio pequeño frente a una cadena grande casi nunca es el precio. Es la cercanía: que la propietaria sepa el nombre de cada socia, que una instructora recuerde su lesión de hombro, que una baja de última hora se resuelva sin que la alumna se entere. Esa cercanía se puede perder fácilmente por mala gestión operativa — es justo lo que hay que proteger a propósito.
+          La ventaja de un estudio pequeño frente a una cadena grande casi nunca es el precio. Es la cercanía: que el propietario sepa el nombre de cada cliente, que un instructor recuerde su lesión de hombro, que una baja de última hora se resuelva sin que el cliente se entere. Esa cercanía se puede perder fácilmente por mala gestión operativa — es justo lo que hay que proteger a propósito.
         </p>
 
         <h2 id="s4">Lección 3 — la retención se gana cada semana, no con un descuento</h2>
@@ -129,24 +129,24 @@ export default function EstudiosPilatesExitoPage() {
           . La referencia operativa que usan los mejores gestores es la baja mensual: un 3-4% mensual se considera un estudio bien llevado, y por debajo del 3% ya es un nivel de élite.
         </p>
         <p>
-          Ningún informe del sector atribuye esa retención al descuento agresivo. La atribuyen a la experiencia y a la comunicación: avisos claros, huecos que se llenan solos con listas de espera, y que una baja de instructora no se traduzca en una clase cancelada sin previo aviso.
+          Ningún informe del sector atribuye esa retención al descuento agresivo. La atribuyen a la experiencia y a la comunicación: avisos claros, huecos que se llenan solos con listas de espera, y que una baja de instructor no se traduzca en una clase cancelada sin previo aviso.
         </p>
 
         <Checklist
-          eyebrow="Señales de que estás perdiendo socias por gestión, no por precio"
+          eyebrow="Señales de que estás perdiendo clientes por gestión, no por precio"
           items={[
-            <><strong>Clases que se caen sin avisar</strong> cuando una instructora falta, en vez de resolverse con una sustituta.</>,
-            <><strong>Recordatorios que no llegan</strong> o llegan tarde, por email cuando la socia solo mira WhatsApp.</>,
+            <><strong>Clases que se caen sin avisar</strong> cuando un instructor falta, en vez de resolverse con una sustituta.</>,
+            <><strong>Recordatorios que no llegan</strong> o llegan tarde, por email cuando el cliente solo mira WhatsApp.</>,
             <><strong>Huecos que se quedan vacíos</strong> en vez de llenarse con lista de espera automática.</>,
-            <><strong>Bonos que caducan sin aviso</strong>, y la socia se entera al intentar reservar.</>,
+            <><strong>Bonos que caducan sin aviso</strong>, y el cliente se entera al intentar reservar.</>,
           ]}
         />
 
-        <h2 id="s5">Lección 4 — reservar tiene que ser instantáneo, o la socia se va a otro sitio</h2>
+        <h2 id="s5">Lección 4 — reservar tiene que ser instantáneo, o el cliente se va a otro sitio</h2>
         <p>
           Los estudios que combinan un software de reservas propio con canales de descubrimiento como ClassPass vieron sus reservas crecer un 9,9% interanual en enero de 2025, frente a una caída del 1,6% en los estudios sin esa combinación, según datos recogidos por{' '}
           <a href="https://athletechnews.com/is-classpass-good-for-fitness-studios/" target="_blank" rel="noopener noreferrer nofollow">Athletech News</a>
-          . El dato no dice &quot;usa ClassPass&quot; — dice algo más simple: la fricción para reservar es hoy la diferencia entre crecer y quedarte plano. Una alumna que no encuentra hueco en 30 segundos prueba con el estudio de al lado.
+          . El dato no dice &quot;usa ClassPass&quot; — dice algo más simple: la fricción para reservar es hoy la diferencia entre crecer y quedarte plano. Un cliente que no encuentra hueco en 30 segundos prueba con el estudio de al lado.
         </p>
 
         <h2 id="s6">Qué puedes aplicar mañana si eres un estudio pequeño</h2>
@@ -157,7 +157,7 @@ export default function EstudiosPilatesExitoPage() {
             <>Si tienes reformers infrautilizados, revisa horarios: los datos del sector dicen que deberían ser tu clase más llena, no la más floja.</>,
             <>Pon un límite claro de baja mensual objetivo (3-4%) y mide de dónde viene cada baja real, no solo la percepción.</>,
             <>Antes de bajar precios para retener, revisa si el problema es realmente el precio o son clases que se caen sin avisar.</>,
-            <>Haz que reservar y avisar de un cambio sea instantáneo por el canal que tus alumnas ya usan (WhatsApp, no solo email).</>,
+            <>Haz que reservar y avisar de un cambio sea instantáneo por el canal que tus clientes ya usan (WhatsApp, no solo email).</>,
           ]}
         />
 
@@ -166,12 +166,12 @@ export default function EstudiosPilatesExitoPage() {
 
         <CtaBlock
           title="La gestión que protege tu retención, sin el presupuesto de una cadena"
-          body="Tentare cubre reservas, cobros y equipo — y busca quién cubre una baja de instructora sin que tengas que hacer una sola llamada."
+          body="Tentare cubre reservas, cobros y equipo — y busca quién cubre una baja de instructor sin que tengas que hacer una sola llamada."
         />
 
         <RelatedLinks
           items={[
-            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#4E9E7F', title: 'Cómo cubrir una baja de instructora sin hacer una llamada' },
+            { href: '/recursos/cubrir-baja-instructora', category: 'Sustituciones y equipo', categoryColor: '#4E9E7F', title: 'Cómo cubrir una baja de instructor sin hacer una llamada' },
             { href: '/recursos/precios-reformer-mat', category: 'Rentabilidad', categoryColor: '#3E7C86', title: 'Reformer vs. mat: cómo poner precio a cada clase' },
           ]}
         />

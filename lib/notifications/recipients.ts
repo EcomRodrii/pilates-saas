@@ -44,7 +44,7 @@ async function propietaria(admin: SupabaseClient, studioId: string): Promise<Rec
   const ownerId = data.owner_auth_user_id as string;
   return [{
     role: 'PROPIETARIO', userId: ownerId,
-    nombre: (data.nombre as string | null) ?? 'Propietaria',
+    nombre: (data.nombre as string | null) ?? 'Propietario',
     email: await emailDeLaPropietaria(admin, ownerId, data.email),
     telefono: (data.telefono as string | null) ?? null,
   }];
@@ -122,7 +122,7 @@ async function staffPorAuthUserId(admin: SupabaseClient, studioId: string, authU
   if (studio?.owner_auth_user_id === authUserId) {
     return [{
       role: 'PROPIETARIO', userId: authUserId,
-      nombre: (studio.nombre as string | null) ?? 'Propietaria',
+      nombre: (studio.nombre as string | null) ?? 'Propietario',
       email: await emailDeLaPropietaria(admin, authUserId, studio.email),
       telefono: (studio.telefono as string | null) ?? null,
     }];
@@ -143,7 +143,7 @@ async function sociaPorId(admin: SupabaseClient, studioId: string, socioId: stri
   if (!data) return null;
   return {
     role: 'SOCIA', userId: (data.auth_user_id as string | null) ?? null, socioId: data.id as string,
-    nombre: `${data.nombre ?? ''} ${data.apellidos ?? ''}`.trim() || 'Socia',
+    nombre: `${data.nombre ?? ''} ${data.apellidos ?? ''}`.trim() || 'Cliente',
     email: (data.email as string | null) ?? null, telefono: (data.telefono as string | null) ?? null,
   };
 }
@@ -191,7 +191,7 @@ async function sociasPorLista(admin: SupabaseClient, studioId: string, socioIds:
     .eq('studio_id', studioId).in('id', socioIds);
   return (data ?? []).map(r => ({
     role: 'SOCIA' as const, userId: (r.auth_user_id as string | null) ?? null, socioId: r.id as string,
-    nombre: `${r.nombre ?? ''} ${r.apellidos ?? ''}`.trim() || 'Socia',
+    nombre: `${r.nombre ?? ''} ${r.apellidos ?? ''}`.trim() || 'Cliente',
     email: (r.email as string | null) ?? null, telefono: (r.telefono as string | null) ?? null,
   }));
 }
@@ -203,7 +203,7 @@ async function instructoraPorId(admin: SupabaseClient, studioId: string, instruc
   if (!data) return null;
   return {
     role: 'INSTRUCTOR', userId: (data.auth_user_id as string | null) ?? null, instructorId: data.id as string,
-    nombre: (data.nombre as string | null) ?? 'Instructora', email: (data.email as string | null) ?? null,
+    nombre: (data.nombre as string | null) ?? 'Instructor', email: (data.email as string | null) ?? null,
   };
 }
 
@@ -261,7 +261,7 @@ async function participanteConversacionPorAuthUserId(
   if (socio) {
     return {
       role: 'SOCIA', userId: authUserId, socioId: socio.id as string,
-      nombre: `${socio.nombre ?? ''} ${socio.apellidos ?? ''}`.trim() || 'Socia',
+      nombre: `${socio.nombre ?? ''} ${socio.apellidos ?? ''}`.trim() || 'Cliente',
       email: (socio.email as string | null) ?? null, telefono: (socio.telefono as string | null) ?? null,
     };
   }
@@ -279,7 +279,7 @@ async function participanteConversacionPorAuthUserId(
   if (studio?.owner_auth_user_id === authUserId) {
     return {
       role: 'PROPIETARIO', userId: authUserId,
-      nombre: (studio.nombre as string | null) ?? 'Propietaria',
+      nombre: (studio.nombre as string | null) ?? 'Propietario',
       email: (studio.email as string | null) ?? null, telefono: (studio.telefono as string | null) ?? null,
     };
   }

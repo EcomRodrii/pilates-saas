@@ -14,6 +14,7 @@ on:
       - 'supabase/tests/mensualidades-*'
       - 'lib/opening/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
+      - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
   workflow_dispatch:
 
 permissions:
@@ -59,12 +60,12 @@ jobs:
             $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
           mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
 
-      - name: Apartar SOLO 130000 (única pendiente en producción)
+      - name: Apartar 130000 (y las posteriores que redefinen sus funciones)
         run: |
           set -e
           APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
-          for v in 20261218130000; do
+          for v in 20261218130000 20261220110000; do
             f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
           done
           ls $MIG | awk '$0>="20261218"'
@@ -147,6 +148,14 @@ jobs:
           for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
             echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
           done
+
+      # 20261220110000 redefine una función de 130000: en B va después, o 130000 la pisaría con la versión vieja.
+      # Se aplica tras comparar la huella y las líneas INV/TRG con la foto de producción del 18-dic.
+      - name: Aplicar las posteriores a 130000 (20261220110000)
+        run: |
+          set -e
+          mv "$APARTE"/20261220110000_*.sql $MIG/
+          supabase migration up --include-all
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"

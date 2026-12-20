@@ -44,7 +44,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       incluirSalud: puedeVerFichaClinica(sesion.rol), saludSoloConConsentimiento: true,
       puerta: { estudio: sesion.rol }, ahora,
     });
-    if (!datos) return NextResponse.json({ error: 'Socia no encontrada' }, { status: 404 });
+    if (!datos) return NextResponse.json({ error: 'Cliente no encontrado' }, { status: 404 });
 
     if (datos.secciones.salud) {
       const { error: eLectura } = await admin.from('lecturas_ficha_salud').insert({
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     // La exportación incluye sus mandatos SEPA (solo los 4 últimos dígitos del IBAN): queda constancia del acceso.
     await registrarAccesoBancarioSinBloquear(admin, {
       studioId: sesion.studioId, userId: sesion.userId, rol: sesion.rol, operacion: 'EXPORTACION', objeto: 'MANDATO_SEPA', objetoId: socioId,
-      finalidad: 'atender el derecho de acceso y portabilidad de la clienta (IBAN enmascarado)', origen: 'api/socios/[id]/exportar',
+      finalidad: 'atender el derecho de acceso y portabilidad del cliente (IBAN enmascarado)', origen: 'api/socios/[id]/exportar',
     });
     const etiqueta = `datos-${datos.socia.nombre ?? ''}-${datos.socia.apellidos ?? ''}`;
     return new NextResponse(JSON.stringify(datos, null, 2), {

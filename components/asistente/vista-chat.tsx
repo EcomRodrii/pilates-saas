@@ -527,7 +527,7 @@ function Compositor({ estado, saldo, grande = false, col = false }: { estado: Es
           {saldoTexto}
           {bajo && (<> · {saldo?.puedeComprar
             ? <Link href="/suscripcion#consultas" className="font-medium text-foreground underline underline-offset-2" data-testid="saldo-bajo">Comprar más</Link>
-            : <span className="font-medium text-foreground" data-testid="saldo-bajo">Pídele más a la propietaria</span>}</>)}
+            : <span className="font-medium text-foreground" data-testid="saldo-bajo">Pídele más al propietario</span>}</>)}
         </p>
       </form>
     );
@@ -578,7 +578,7 @@ function Compositor({ estado, saldo, grande = false, col = false }: { estado: Es
         {bajo ? (
           saldo?.puedeComprar
             ? <Link href="/suscripcion#consultas" className="font-medium text-foreground underline underline-offset-2" data-testid="saldo-bajo">Comprar más</Link>
-            : <span className="font-medium text-foreground" data-testid="saldo-bajo">Pídele más a la propietaria</span>
+            : <span className="font-medium text-foreground" data-testid="saldo-bajo">Pídele más al propietario</span>
         ) : (
           /* En el móvil, una sola línea bajo el campo: el saldo. */
           <span className={saldoTexto ? 'hidden sm:inline' : undefined}>Tentare consulta tus datos y crea clases, salas, eventos y citas si tú confirmas.</span>

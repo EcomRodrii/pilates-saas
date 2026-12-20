@@ -17,7 +17,7 @@ test('si falla el horario, los bonos y membresías SÍ se intentan; las reservas
   assert.deepEqual(bloqueadaPor('pagos', fallidas), []);
 });
 
-test('si fallan las socias, todo lo que cuelga de ellas queda bloqueado', () => {
+test('si fallan los clientes, todo lo que cuelga de ellas queda bloqueado', () => {
   const fallidas = new Set<EntidadMigracion>(['socias']);
   for (const e of ['membresias', 'reservas', 'citas', 'pagos', 'recuperaciones'] as EntidadMigracion[]) {
     assert.ok(bloqueadaPor(e, fallidas).includes('socias'), e);

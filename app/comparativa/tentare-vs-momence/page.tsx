@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 // comprobado (contratos, comisiones, dónde aloja los datos): eso no vuelve a entrar.
 const ROWS: ComparativaRow[] = [
   { feature: 'Precio público en la web', tentare: ['yes', 'Gratis hasta 150 reservas al mes; si pasas de ahí, 29 €/mes con IVA'], them: ['no', 'No publica cifras: pide hablar con ellos'] },
-  { feature: 'Sustitución de instructoras', tentare: ['yes', 'Propone candidatas y contacta con tu visto bueno; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['yes', '«Automate instructor substitutions», según su web'] },
+  { feature: 'Sustitución de instructores', tentare: ['yes', 'Propone candidatas y contacta con tu visto bueno; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['yes', '«Automate instructor substitutions», según su web'] },
   { feature: 'Elegir reformer al reservar', tentare: ['yes', 'Plaza por reformer si la sala tiene sus puestos definidos'], them: ['yes', '«Spot scheduling», según su web'] },
   { feature: 'Marketplace de consumidores', tentare: ['yes', 'Sin marketplace'], them: ['yes', 'Sin marketplace: «strictly a booking app», según su web'] },
   { feature: 'Reglas de cancelación por tipo de clase', tentare: ['yes', 'La antelación para cancelar puede ser distinta por tipo de clase (p. ej. reformer vs. mat)'], them: ['yes', 'Política de cancelación con «override» por plantilla de clase, según su centro de ayuda'] },
@@ -75,7 +75,7 @@ const ANALISIS: SeccionAnalisis[] = [
     cuerpo: (
       <>
         <p>Según su centro de ayuda, el panel corporativo de Momence es para franquicias: pide un documento de franquicia firmado y un mínimo de seis sedes. Un estudio que abre su segundo o tercer local en España no suele ser una franquicia ni tener seis sedes.</p>
-        <p>En Tentare, el plan Cadena reúne todas tus sedes con un solo acceso y una sola suscripción, sin mínimo de centros. Cada sede tiene sus datos separados, y una instructora puede trabajar en dos con un rol y una tarifa distintos en cada una. <Link href="/funcionalidades/multi-centro">Cómo funciona con varias sedes</Link>.</p>
+        <p>En Tentare, el plan Cadena reúne todas tus sedes con un solo acceso y una sola suscripción, sin mínimo de centros. Cada sede tiene sus datos separados, y un instructor puede trabajar en dos con un rol y una tarifa distintos en cada una. <Link href="/funcionalidades/multi-centro">Cómo funciona con varias sedes</Link>.</p>
       </>
     ),
   },

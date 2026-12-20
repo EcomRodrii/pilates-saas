@@ -25,7 +25,7 @@ async function montar(page: Page, opciones: { guardarFalla?: { error: string; ca
   const contador = { leer: 0, guardar: 0, cuerpoGuardar: null as null | Record<string, unknown> };
 
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/perfil/datos', (route) => {
     const peticion = route.request();
@@ -43,7 +43,7 @@ async function montar(page: Page, opciones: { guardarFalla?: { error: string; ca
   return contador;
 }
 
-test.describe('La instructora cambia sus datos desde la app', () => {
+test.describe('El instructor cambia sus datos desde la app', () => {
   test('ve su ficha rellena y guarda nombre, descripción y teléfono sin mandar ningún id', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/perfil/datos`);

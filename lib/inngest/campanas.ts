@@ -1,3 +1,4 @@
+import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS } from './client';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
@@ -22,6 +23,7 @@ import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import type { RowCampanas } from '@/lib/db-types';
+import { limpiarTexto } from '@/lib/sentry-scrub';
 
 // Envío server-side de una campaña — reemplaza el mapLimit(8) que orquestaba
 // el envío destinataria a destinataria desde el navegador (P0-24). Un evento
@@ -141,7 +143,7 @@ export const procesarEnvioCampana = inngest.createFunction(
     const { socios, suscripciones, recibos, estadosPorSocio } = await step.run('fetch-destinatarias-con-estado', async () => {
       const d = await fetchAllStudioDataServidor(studioId);
       const estados = estadosDeClientas(d, now);
-      return { socios: d.socios, suscripciones: d.suscripciones, recibos: d.recibos, estadosPorSocio: Object.fromEntries(estados) };
+      return { socios: minimizarSocios(d.socios), suscripciones: d.suscripciones, recibos: d.recibos, estadosPorSocio: Object.fromEntries(estados) };
     });
 
     const base = resolverDestinatariasCampana(
@@ -287,7 +289,7 @@ export const procesarEnvioCampana = inngest.createFunction(
           // antes salía como `{ ok: false }` mudo y no quedaba escrito en
           // ninguna parte por qué esa socia no recibió la campaña.
           if (!resend) return { ok: false, error: 'Resend no configurado' };
-          if (!socio.email) return { ok: false, error: `${socio.nombre} no tiene email en su ficha` };
+          if (!socio.email) return { ok: false, error: 'La ficha de la socia no tiene email' };
           const html = correoAutomatizacion({
             socioNombre: socio.nombre,
             titulo: campana.asunto,
@@ -330,7 +332,10 @@ export const procesarEnvioCampana = inngest.createFunction(
         if (!anotado.ok) Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de un envío', {
           level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error: anotado.error },
         });
-        return { ok: res.ok, error: res.error, meta: res.meta };
+        // Lo que se devuelve se guarda en Inngest (EE. UU.): solo el error de Meta, que es
+        // lo único que se lee fuera (salud de la integración), y con teléfonos y correos
+        // enmascarados. El detalle completo ya quedó en `campana_envios` dentro del step.
+        return { ok: res.ok, error: res.meta && res.error ? limpiarTexto(res.error) : undefined, meta: res.meta };
       });
       if (r.ok) enviados++;
       // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un

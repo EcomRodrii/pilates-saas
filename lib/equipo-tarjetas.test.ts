@@ -94,19 +94,19 @@ test('semanasSinClase: cuenta semanas completas desde la última clase pasada', 
 
 // ── estado(): vista de compañeras vs vista de quien gestiona ───────────────
 
-test('instructora mirando a una compañera solo ve "hoy" y con quién coincide', () => {
+test('instructor mirando a una compañera solo ve "hoy" y con quién coincide', () => {
   const e = estado(m({ claseHoyLabel: 'Mat · 10:00', coincideContigo: 'sábado' }), 'INSTRUCTOR', AHORA);
   assert.equal(e.etiqueta, 'Hoy');
   assert.equal(e.titulo, 'Mat · 10:00');
   assert.match(e.pie, /Coincidís: sábado/);
 });
 
-test('instructora mirando su propia ficha SÍ ve el detalle de gestión (tu cuenta)', () => {
+test('instructor mirando su propia ficha SÍ ve el detalle de gestión (tu cuenta)', () => {
   const e = estado(m({ esYo: true }), 'INSTRUCTOR', AHORA);
   assert.equal(e.etiqueta, 'Tu cuenta');
 });
 
-test('propietaria ve el detalle real de una compañera con ocupación baja', () => {
+test('propietario ve el detalle real de una compañera con ocupación baja', () => {
   const e = estado(m({ ocupacionPct: 55 }), 'PROPIETARIO', AHORA);
   assert.equal(e.etiqueta, 'Atención');
   assert.match(e.pie, /55%/);
@@ -114,7 +114,7 @@ test('propietaria ve el detalle real de una compañera con ocupación baja', () 
 
 // ── cifras(): el contrato de permisos ───────────────────────────────────────
 
-test('propietaria ve coste en euros', () => {
+test('propietario ve coste en euros', () => {
   const c = cifras(m({ costeMes: 742 }), 'PROPIETARIO', AHORA);
   assert.equal(c.segundaEtiqueta, 'Coste del mes');
   assert.equal(c.segundaValor, '742,00 €');
@@ -126,7 +126,7 @@ test('responsable de sede ve horas, nunca euros — aunque el dato llegue rellen
   assert.equal(c.segundaValor, '18,5 h');
 });
 
-test('propietaria sobre alguien sin tarifa: horas con coma decimal, como los euros', () => {
+test('propietario sobre alguien sin tarifa: horas con coma decimal, como los euros', () => {
   const c = cifras(m({ costeMes: null, horasMes: 14.2 }), 'PROPIETARIO', AHORA);
   assert.equal(c.segundaEtiqueta, 'Horas del mes');
   assert.equal(c.segundaValor, '14,2 h');
@@ -137,13 +137,13 @@ test('responsable de sede: el texto de horas no contiene el símbolo de euro', (
   assert.ok(!c.segundaValor.includes('€'));
 });
 
-test('instructora mirando a una compañera no ve cifras ni barras', () => {
+test('instructor mirando a una compañera no ve cifras ni barras', () => {
   const c = cifras(m(), 'INSTRUCTOR', AHORA);
   assert.equal(c.verCifras, false);
   assert.equal(c.verBarras, false);
 });
 
-test('instructora mirando SU PROPIA ficha sí ve sus cifras', () => {
+test('instructor mirando SU PROPIA ficha sí ve sus cifras', () => {
   const c = cifras(m({ esYo: true }), 'INSTRUCTOR', AHORA);
   assert.equal(c.verCifras, true);
 });
@@ -229,19 +229,19 @@ test('la propia ficha siempre ofrece "Ver mis avisos"', () => {
   assert.equal(accion(m({ esYo: true, ocupacionPct: 10 }), 'PROPIETARIO', { pedido: false }).tipo, 'avisos');
 });
 
-test('instructora sobre una compañera: siempre "Escribirle"', () => {
+test('instructor sobre una compañera: siempre "Escribirle"', () => {
   assert.equal(accion(m(), 'INSTRUCTOR', { pedido: false }).tipo, 'mensaje');
 });
 
-test('propietaria sobre recepción: "Escribirle" (no se le pide disponibilidad de clases)', () => {
+test('propietario sobre recepción: "Escribirle" (no se le pide disponibilidad de clases)', () => {
   assert.equal(accion(m({ rol: 'RECEPCION' }), 'PROPIETARIO', { pedido: false }).tipo, 'mensaje');
 });
 
-test('propietaria sobre instructora con ocupación baja: "Revisar sus horas"', () => {
+test('propietario sobre instructor con ocupación baja: "Revisar sus horas"', () => {
   assert.equal(accion(m({ ocupacionPct: 40 }), 'PROPIETARIO', { pedido: false }).tipo, 'horas');
 });
 
-test('propietaria sobre instructora normal: "Pedirle disponibilidad"', () => {
+test('propietario sobre instructor normal: "Pedirle disponibilidad"', () => {
   assert.equal(accion(m({ ocupacionPct: 90 }), 'PROPIETARIO', { pedido: false }).tipo, 'pedir');
 });
 
