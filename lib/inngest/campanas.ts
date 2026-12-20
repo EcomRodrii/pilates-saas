@@ -4,12 +4,13 @@ import * as Sentry from '@sentry/nextjs';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import { normalizarEmail } from '@/lib/emails/rebotes';
-import { anotarEnviosCampana, type EnvioCampana } from '@/lib/marketing/campana-envios';
+import { anotarEnviosCampana } from '@/lib/marketing/campana-envios';
+import { enviarUnaDestinataria, seleccionarDestinatariasCampana, type ResultadoProveedor } from '@/lib/marketing/campana-seleccion';
 import { mapCampana } from '@/lib/supabase-data';
 import { fetchAllStudioDataServidor } from '@/lib/db/supabase-data-admin';
 import { resolverDestinatariasCampana } from '@/lib/marketing/segmentos';
 import { estadosDeClientas } from '@/lib/clientas/estado';
-import { filtrarPorConsentimientoMarketing } from '@/lib/marketing/consentimiento';
+import { filtrarPorConsentimientoMarketing, tieneConsentimientoMarketingVigente } from '@/lib/marketing/consentimiento';
 import { firmarBajaMarketing } from '@/lib/marketing/unsubscribe-token';
 import { resendEmailProvider } from '@/lib/marketing/providers/email-resend';
 import { whatsappMetaProvider } from '@/lib/marketing/providers/whatsapp-meta';
@@ -148,52 +149,35 @@ export const procesarEnvioCampana = inngest.createFunction(
         { socios: d.socios, suscripciones: d.suscripciones, recibos: d.recibos, estados },
         now,
       );
-      const porCanal = campana.tipo === 'EMAIL'
-        ? base.filter(s => s.email && s.email.includes('@'))
-        : base.filter(s => s.telefono && s.telefono.trim());
-
-      // Guard de consentimiento (art. 7.4 RGPD): select TARGETED con el texto completo, paginado a mano
-      // (PostgREST corta en 1.000 filas en silencio; `fetchAllRows` vive en el módulo del navegador).
-      const consentimientos = new Map<string, string>();
-      const TAM = 1000;
-      for (let desde = 0; ; desde += TAM) {
-        const { data, error } = await admin.from('socios')
-          .select('id, consentimiento_marketing_texto').eq('studio_id', studioId)
-          .order('id').range(desde, desde + TAM - 1);
-        // El error NO se traga: lanzar deja que Inngest reintente el paso.
-        if (error) throw new Error(`consentimientos: ${error.message}`);
-        const lote = (data ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
-        for (const row of lote) if (row.consentimiento_marketing_texto) consentimientos.set(row.id, row.consentimiento_marketing_texto);
-        if (lote.length < TAM) break;
-      }
-
-      // AUT-4: no se escribe a un buzón que `email_rebotes` tiene como roto; se excluye como a las sin consentimiento.
-      const emailsRotos = campana.tipo === 'EMAIL'
-        ? emailsDeIds(porCanal, await idsConEmailRoto(porCanal))
-        : new Set<string>();
-      const sinRotos = campana.tipo === 'EMAIL'
-        ? porCanal.filter(s => !emailsRotos.has(normalizarEmail(s.email as string)))
-        : porCanal;
-      const destinatarias = filtrarPorConsentimientoMarketing(sinRotos, consentimientos, textoVigente);
-
-      // AUT-B: las que NO se intentan también dejan rastro, con su motivo y sin nombres ni correos.
-      const idsDestinatarias = new Set(destinatarias.map(x => x.id));
-      const omitidas: EnvioCampana[] = [];
-      for (const socio of porCanal) {
-        if (idsDestinatarias.has(socio.id)) continue;
-        const roto = campana.tipo === 'EMAIL' && emailsRotos.has(normalizarEmail(socio.email as string));
-        omitidas.push({
-          campanaId, studioId, socioId: socio.id, canal: canalCampana, estado: 'OMITIDO',
-          detalle: roto ? 'Correo marcado como roto (rebote, queja o baja del proveedor)' : 'Sin consentimiento de marketing vigente',
-        });
-      }
-      if (omitidas.length) {
-        const r = await anotarEnviosCampana(admin, omitidas);
-        if (!r.ok) Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de las omitidas', {
-          level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error: r.error },
-        });
-      }
-      return { destinatariasIds: destinatarias.map(x => x.id) };
+      return seleccionarDestinatariasCampana({ campanaId, studioId, tipo: campana.tipo === 'EMAIL' ? 'EMAIL' : 'WHATSAPP' }, {
+        base,
+        // Guard de consentimiento (art. 7.4 RGPD): select TARGETED con el texto completo, paginado a mano
+        // (PostgREST corta en 1.000 filas en silencio; `fetchAllRows` vive en el módulo del navegador).
+        leerConsentimientos: async () => {
+          const consentimientos = new Map<string, string>();
+          const TAM = 1000;
+          for (let desde = 0; ; desde += TAM) {
+            const { data, error } = await admin.from('socios')
+              .select('id, consentimiento_marketing_texto').eq('studio_id', studioId)
+              .order('id').range(desde, desde + TAM - 1);
+            // El error NO se traga: lanzar deja que Inngest reintente el paso.
+            if (error) throw new Error(`consentimientos: ${error.message}`);
+            const lote = (data ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
+            for (const row of lote) if (row.consentimiento_marketing_texto) consentimientos.set(row.id, row.consentimiento_marketing_texto);
+            if (lote.length < TAM) break;
+          }
+          return consentimientos;
+        },
+        // AUT-4: no se escribe a un buzón que `email_rebotes` tiene como roto; se excluye como a las sin consentimiento.
+        emailsRotos: async porCanal => { const l = [...porCanal]; return emailsDeIds(l, await idsConEmailRoto(l)); },
+        normalizar: normalizarEmail,
+        filtrarConsentimiento: (socias, consentimientos) => filtrarPorConsentimientoMarketing([...socias], consentimientos, textoVigente),
+        // AUT-B: las que NO se intentan también dejan rastro, con su motivo y sin nombres ni correos.
+        anotar: filas => anotarEnviosCampana(admin, filas),
+        avisarFalloAnotar: error => { Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de las omitidas', {
+          level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error },
+        }); },
+      });
     });
     const destinatariasIds = seleccion.destinatariasIds;
 
@@ -242,77 +226,64 @@ export const procesarEnvioCampana = inngest.createFunction(
       // no vuelve a ejecutar el cuerpo).
       const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean }> => {
         const admin = requireSupabaseAdmin();
-        // Ya enviada en esta campaña (rastro `campana_envios`): no se repite. Protege a las campañas en curso durante
-        // un despliegue, donde la selección se recalcula y el índice del paso puede no coincidir con el memoizado
-        // (WhatsApp no tiene clave de idempotencia).
-        const { data: previo, error: errPrevio } = await admin.from('campana_envios').select('estado')
-          .eq('campana_id', campanaId).eq('socio_id', socioId).maybeSingle();
-        if (errPrevio) throw new Error(`campana_envios: ${errPrevio.message}`);
-        if (previo?.estado === 'ENVIADO') return { ok: true };
-        // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso. Una lectura fallida
-        // lanza (Inngest reintenta el paso); no se confunde con «la ficha ya no existe».
-        const { data: fila, error: errFila } = await admin.from('socios')
-          .select('nombre, email, telefono').eq('id', socioId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
-        if (errFila) throw new Error(`socios: ${errFila.message}`);
-        if (!fila) {
-          await anotarEnviosCampana(admin, [{ campanaId, studioId, socioId, canal: canalCampana, estado: 'OMITIDO', detalle: 'La ficha de la socia ya no existe o está borrada' }]);
-          return { ok: false };
-        }
-        const socio = { id: socioId, nombre: (fila.nombre as string | null) ?? '', email: (fila.email as string | null) ?? null, telefono: (fila.telefono as string | null) ?? '' };
-        const enviarUna = async (): Promise<{ ok: boolean; error?: string; meta?: boolean; providerId?: string }> => {
-        if (campana.tipo === 'EMAIL') {
-          // `resend` ya no puede ser null aquí (guard de arriba), pero el tipo
-          // sigue admitiéndolo. Lo que sí pasa de verdad es la ficha sin email:
-          // antes salía como `{ ok: false }` mudo y no quedaba escrito en
-          // ninguna parte por qué esa socia no recibió la campaña.
-          if (!resend) return { ok: false, error: 'Resend no configurado' };
-          if (!socio.email) return { ok: false, error: 'La ficha de la socia no tiene email' };
-          const html = correoAutomatizacion({
-            socioNombre: socio.nombre,
-            titulo: campana.asunto,
-            mensaje: campana.contenido,
-            marca: marcaCorreo,
-            // LSSI: toda comunicación comercial lleva enlace de baja.
-            unsubscribeUrl: `${appUrl()}/api/marketing/baja?token=${firmarBajaMarketing(studioId, socio.id)}`,
-          });
-          const r = await resendEmailProvider(resend).enviar({
-            to: socio.email,
-            subject: campana.asunto,
-            html,
-            studioNombre,
-            // Idempotencia campana+socia: si el step se reintenta tras enviar
-            // pero antes de memoizar, Resend reconoce la clave y no reenvía.
-            idempotencyKey: `campana-${campanaId}-${socio.id}`,
-          });
-          return { ok: r.ok, error: r.error, providerId: r.id };
-        }
-        if (!whatsapp) return { ok: false, error: 'WhatsApp Business no está conectado en este estudio' };
-        // Texto, no plantilla, y no por falta de ganas: el cuerpo lo escribe la
-        // propietaria y es distinto en cada campaña, así que no hay plantilla
-        // que Meta pueda tener aprobada de antemano — y un parámetro de
-        // plantilla ni siquiera admite el salto de línea que separa asunto de
-        // contenido. Llega a quien escribió al estudio en las últimas 24 h; al
-        // resto Meta responde 131047, que queda en la salud de la integración.
-        const cuerpo = campana.asunto ? `${campana.asunto}\n\n${campana.contenido}` : campana.contenido;
-        const env = await whatsappMetaProvider(whatsapp).enviar({ to: socio.telefono, cuerpo });
-        return { ok: env.ok, error: env.error, meta: true };
-        };
-        const res = await enviarUna();
-        // AUT-B: rastro por destinataria, DENTRO del step (memoizado: no se repite
-        // en un replay) y sin lanzar (ver lib/marketing/campana-envios.ts).
-        const anotado = await anotarEnviosCampana(requireSupabaseAdmin(), [{
-          campanaId, studioId, socioId: socio.id, canal: canalCampana,
-          estado: res.ok ? 'ENVIADO' : 'FALLIDO',
-          providerId: res.providerId ?? null,
-          detalle: res.ok ? null : (res.error ?? null),
-        }]);
-        if (!anotado.ok) Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de un envío', {
-          level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error: anotado.error },
+        return enviarUnaDestinataria({ campanaId, studioId, socioId, canal: canalCampana }, {
+          // Ya enviada en esta campaña (rastro `campana_envios`): no se repite. Protege a las campañas en curso durante
+          // un despliegue, donde la selección se recalcula y el índice del paso puede no coincidir con el memoizado
+          // (WhatsApp no tiene clave de idempotencia).
+          leerPrevio: async () => {
+            const { data, error } = await admin.from('campana_envios').select('estado')
+              .eq('campana_id', campanaId).eq('socio_id', socioId).maybeSingle();
+            if (error) throw new Error(`campana_envios: ${error.message}`);
+            return data as { estado: string } | null;
+          },
+          // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso. Una lectura fallida
+          // lanza (Inngest reintenta el paso); no se confunde con «la ficha ya no existe».
+          leerFicha: async () => {
+            const { data, error } = await admin.from('socios')
+              .select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', socioId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
+            if (error) throw new Error(`socios: ${error.message}`);
+            if (!data) return null;
+            const f = data as { nombre: string | null; email: string | null; telefono: string | null; consentimiento_marketing_texto: string | null };
+            return { nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
+          },
+          consentimientoVigente: texto => tieneConsentimientoMarketingVigente(texto ?? undefined, textoVigente),
+          // AUT-B: rastro por destinataria, DENTRO del step y sin lanzar (ver lib/marketing/campana-envios.ts).
+          anotar: fila => anotarEnviosCampana(admin, [fila]),
+          avisarFalloAnotar: error => { Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de un envío', {
+            level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error },
+          }); },
+          limpiarTexto,
+          enviar: async (socio): Promise<ResultadoProveedor> => {
+            if (campana.tipo === 'EMAIL') {
+              // `resend` ya no puede ser null aquí (guard de arriba), pero el tipo sigue admitiéndolo.
+              if (!resend) return { ok: false, error: 'Resend no configurado' };
+              if (!socio.email) return { ok: false, error: 'La ficha de la socia no tiene email' };
+              const html = correoAutomatizacion({
+                socioNombre: socio.nombre,
+                titulo: campana.asunto,
+                mensaje: campana.contenido,
+                marca: marcaCorreo,
+                // LSSI: toda comunicación comercial lleva enlace de baja.
+                unsubscribeUrl: `${appUrl()}/api/marketing/baja?token=${firmarBajaMarketing(studioId, socio.id)}`,
+              });
+              const r = await resendEmailProvider(resend).enviar({
+                to: socio.email,
+                subject: campana.asunto,
+                html,
+                studioNombre,
+                // Idempotencia campana+socia: si el step se reintenta tras enviar pero antes de memoizar, Resend no reenvía.
+                idempotencyKey: `campana-${campanaId}-${socio.id}`,
+              });
+              return { ok: r.ok, error: r.error, providerId: r.id };
+            }
+            if (!whatsapp) return { ok: false, error: 'WhatsApp Business no está conectado en este estudio' };
+            // Texto, no plantilla: el cuerpo lo escribe la propietaria y es distinto en cada campaña. Llega a quien
+            // escribió al estudio en las últimas 24 h; al resto Meta responde 131047 (salud de la integración).
+            const cuerpo = campana.asunto ? `${campana.asunto}\n\n${campana.contenido}` : campana.contenido;
+            const env = await whatsappMetaProvider(whatsapp).enviar({ to: socio.telefono, cuerpo });
+            return { ok: env.ok, error: env.error, meta: true };
+          },
         });
-        // Lo que se devuelve se guarda en Inngest (EE. UU.): solo el error de Meta, que es
-        // lo único que se lee fuera (salud de la integración), y con teléfonos y correos
-        // enmascarados. El detalle completo ya quedó en `campana_envios` dentro del step.
-        return { ok: res.ok, error: res.meta && res.error ? limpiarTexto(res.error) : undefined, meta: res.meta };
       });
       if (r.ok) enviados++;
       // Solo cuenta como noticia de Meta lo que de verdad habló con Meta: un

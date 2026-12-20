@@ -19,7 +19,7 @@ test('automatizaciones: los pasos candidato-* y mkt-* devuelven solo el resultad
 test('campanas: el paso envio-* no devuelve el nombre ni errores sin enmascarar', () => {
   const s = leer('./campanas.ts');
   assert.doesNotMatch(s, /error: `\$\{socio\.nombre\}/);
-  assert.match(s, /return \{ ok: res\.ok, error: res\.meta && res\.error \? limpiarTexto\(res\.error\) : undefined, meta: res\.meta \};/);
+  assert.match(leer('../marketing/campana-seleccion.ts'), /return \{ ok: res\.ok, error: res\.meta && res\.error \? d\.limpiarTexto\(res\.error\) : undefined, meta: res\.meta \};/);
 });
 
 test('decision: el detalle que devuelven los ejecutores no lleva email ni teléfono', () => {
@@ -48,7 +48,7 @@ test('los pasos de rebotes devuelven ids de socia, no emails', () => {
   assert.match(a, /step\.run\('fetch-rebotes-mkt-ids', \(\) => idsConEmailRoto\(/);
   assert.doesNotMatch(a, /step\.run\('fetch-rebotes(-mkt)?',/);
   const c = leer('./campanas.ts');
-  assert.match(c, /idsConEmailRoto\(porCanal\)/);
+  assert.match(c, /idsConEmailRoto\(l\)/);
   assert.doesNotMatch(c, /step\.run\('fetch-rebotes/);
 });
 
@@ -60,16 +60,19 @@ test('decision: pendientes y resueltas salen sin título, motivo ni nombres', ()
 
 test('campanas: la selección de destinatarias devuelve solo ids y cada envío relee a su destinataria dentro del paso', () => {
   const c = leer('./campanas.ts');
-  assert.match(c, /step\.run\('seleccion-destinatarias-ids'[\s\S]*?return \{ destinatariasIds: destinatarias\.map\(x => x\.id\) \};/);
+  assert.match(c, /step\.run\('seleccion-destinatarias-ids'[\s\S]*?return seleccionarDestinatariasCampana\(/);
+  assert.match(leer('../marketing/campana-seleccion.ts'), /return \{ destinatariasIds: destinatarias\.map\(x => x\.id\) \};/);
   assert.doesNotMatch(c, /step\.run\('fetch-destinatarias-con-estado'/);
   assert.doesNotMatch(c, /step\.run\('fetch-consentimientos'/);
   const envio = c.indexOf('step.run(`envio-${i}-${socioId}`');
   assert.ok(envio > 0);
-  assert.match(c.slice(envio, envio + 2200), /from\('socios'\)[\s\S]*?select\('nombre, email, telefono'\)/);
-  const paso = c.slice(envio, envio + 2200);
-  assert.match(paso, /from\('campana_envios'\)[\s\S]*?previo\?\.estado === 'ENVIADO'/, 'no se repite un envío ya anotado');
-  assert.match(paso, /errFila\) throw/, 'una lectura fallida reintenta, no se anota como ficha inexistente');
+  const paso = c.slice(envio);
+  assert.match(paso, /select\('nombre, email, telefono, consentimiento_marketing_texto'\)/);
+  assert.match(paso, /from\('campana_envios'\)[\s\S]*?select\('estado'\)/, 'se consulta el rastro antes de enviar');
+  assert.match(paso, /campana_envios: \$\{error\.message\}/, 'una lectura fallida reintenta');
   assert.match(paso, /is\('borrado_en', null\)/, 'no se envía a una socia borrada');
+  // La lógica (no repetir lo ENVIADO, ficha borrada → OMITIDO) vive en campana-seleccion.ts y se prueba con servicios simulados.
+  assert.match(leer('../marketing/campana-seleccion.ts'), /previo\?\.estado === 'ENVIADO'/);
 });
 
 test('valoraciones: el paso pedir-* devuelve solo ids y booleanos; nombre, email, cuenta e instructora se releen dentro de sus pasos', () => {

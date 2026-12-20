@@ -44,8 +44,11 @@ test('AUT-4: el aviso de servicio NO se corta por un rebote', () => {
 });
 
 test('AUT-4: las campañas por email excluyen los buzones rotos como a las sin consentimiento', () => {
-  assert.ok(CAMPANAS.includes("step.run('seleccion-destinatarias-ids'") && CAMPANAS.includes('idsConEmailRoto(porCanal)'));
-  assert.match(CAMPANAS, /filtrarPorConsentimientoMarketing\(sinRotos,/);
+  assert.ok(CAMPANAS.includes("step.run('seleccion-destinatarias-ids'") && CAMPANAS.includes('idsConEmailRoto(l)'));
+  assert.match(CAMPANAS, /filtrarPorConsentimientoMarketing\(\[\.\.\.socias\], consentimientos, textoVigente\)/);
+  // El orden (rotos fuera ANTES del consentimiento) lo fija el módulo, y lo prueba campana-seleccion.test.ts.
+  const m = readFileSync(new URL('../marketing/campana-seleccion.ts', import.meta.url), 'utf8');
+  assert.ok(m.indexOf('porCanal.filter(s => !rotos.has') < m.indexOf('d.filtrarConsentimiento(sinRotos'));
 });
 
 test('AUT-6: el id de Resend se guarda en el log de los dos motores', () => {
