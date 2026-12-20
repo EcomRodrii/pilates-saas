@@ -100,11 +100,11 @@ test('cada tabla queda con lectura del estudio y escritura por rol, sin ningún 
   }
 });
 
-test('tipos_clase: la migración no toca el borrado (sigue siendo de la propietaria)', () => {
+test('tipos_clase: la migración no toca el borrado (sigue siendo del propietario)', () => {
   assert.doesNotMatch(SQL, /(create|drop|alter)\s+policy\s+(if\s+exists\s+)?tipos_clase_delete\b/i);
 });
 
-test('puede_gestionar_sede(): propietaria y gerencia, definer con search_path fijo', () => {
+test('puede_gestionar_sede(): propietario y gerencia, definer con search_path fijo', () => {
   assert.match(SQL,
     /create or replace function public\.puede_gestionar_sede\(\) returns boolean\s+language sql stable security definer\s+set search_path = public/i);
   assert.match(SQL, /select public\.current_rol\(\) in \('PROPIETARIO', 'MANAGER'\);/);
@@ -124,7 +124,7 @@ test('la UI reparte igual que la función SQL', () => {
   }
 });
 
-test('tipos_clase: las reglas de dinero solo las fija la propietaria (trigger, 42501)', () => {
+test('tipos_clase: las reglas de dinero solo las fija el propietario (trigger, 42501)', () => {
   const m = /create or replace function public\.tipos_clase_dinero_solo_propietaria\(\)([\s\S]*?)\$\$([\s\S]*?)\$\$/i.exec(SQL);
   assert.ok(m, 'falta public.tipos_clase_dinero_solo_propietaria()');
   const [, cabecera, cuerpo] = m!;
@@ -148,7 +148,7 @@ test('tipos_clase: las reglas de dinero solo las fija la propietaria (trigger, 4
 
 // ─── Rutas de servidor ───────────────────────────────────────────────────────
 
-test('R1: registrar dominios de wallet en Stripe es solo de la propietaria', () => {
+test('R1: registrar dominios de wallet en Stripe es solo del propietario', () => {
   const ruta = sinLineasComentadasTs(readFileSync(join(RAIZ, 'app/api/widget/dominios-wallet/route.ts'), 'utf8'));
   assert.match(ruta, /if \(sesion\.rol !== 'PROPIETARIO'\)/);
   assert.doesNotMatch(ruta, /puedeVer\(/, 'Configuración la ve también la gerencia: no vale como permiso de dinero');

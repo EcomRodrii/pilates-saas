@@ -159,7 +159,7 @@ export function FormularioAccesoNetwork() {
 
           <div className="mt-8 space-y-4">
             <div className="bg-white rounded-2xl p-6" style={{ border: `1px solid ${NW_BORDE}` }}>
-              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: NW_MUTED }}>Soy instructora</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: NW_MUTED }}>Soy instructor</p>
               <p className="mt-1.5 text-[15px] font-bold" style={{ color: NW_TINTA }}>Quiero que los estudios me encuentren</p>
               <Link
                 href="/network/crear-perfil"
@@ -175,7 +175,7 @@ export function FormularioAccesoNetwork() {
             </div>
 
             <div className="rounded-2xl p-6" style={{ background: NW_VERDE_OSCURO }}>
-              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,.6)' }}>Soy propietaria</p>
+              <p className="text-[11px] font-bold uppercase tracking-wide" style={{ color: 'rgba(255,255,255,.6)' }}>Soy propietario</p>
               <p className="mt-1.5 text-[15px] font-bold text-white">Gestiono un estudio con Tentare</p>
               {/* Enlace al OTRO producto, no un login compartido aquí: Tentare
                   Network y Tentare Software son dos cuentas independientes —

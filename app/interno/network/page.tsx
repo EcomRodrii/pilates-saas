@@ -447,7 +447,7 @@ function ColaResolucion<T extends FilaResolucion>({
                     <textarea
                       value={motivo}
                       onChange={e => setMotivo(e.target.value)}
-                      placeholder="Motivo del rechazo (obligatorio) — la instructora podrá volver a subirlo"
+                      placeholder="Motivo del rechazo (obligatorio) — el instructor podrá volver a subirlo"
                       rows={2}
                       className="w-full rounded-lg border border-border bg-background px-2 py-1.5 text-[12px] text-foreground"
                     />

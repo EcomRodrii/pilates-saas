@@ -8,10 +8,10 @@ import { PanelClaro, PanelOscuro } from './comunes';
 // definitivo. Si esa cadencia cambia, este dibujo hay que cambiarlo.
 
 const PASOS = [
-  { d: 'Día 1', t: 'Se cobra con la tarjeta guardada', estado: 'ok' as const, aviso: 'Si falla, la socia recibe un aviso informativo' },
+  { d: 'Día 1', t: 'Se cobra con la tarjeta guardada', estado: 'ok' as const, aviso: 'Si falla, el cliente recibe un aviso informativo' },
   { d: 'Día 3', t: 'Primer reintento', estado: 'retry' as const, aviso: 'Sin aviso — para no hacer ruido con algo que suele arreglarse solo' },
   { d: 'Día 7', t: 'Segundo y último reintento', estado: 'retry' as const, aviso: 'Sin aviso' },
-  { d: 'Después', t: 'El recibo queda como fallido', estado: 'fail' as const, aviso: 'Aviso a la socia y aviso al estudio: aquí ya hace falta una persona' },
+  { d: 'Después', t: 'El recibo queda como fallido', estado: 'fail' as const, aviso: 'Aviso al cliente y aviso al estudio: aquí ya hace falta una persona' },
 ];
 
 const COLOR = { ok: '#4E9E7F', retry: '#C79A2E', fail: '#C2503A' };
@@ -20,7 +20,7 @@ export function CadenciaDeReintentos() {
   return (
     <PanelClaro
       titulo="Qué pasa cuando una tarjeta falla"
-      nota="Los avisos van solo en el primer fallo y en el definitivo. Los intermedios se callan a propósito: la mayoría de pagos que fallan se recuperan en el segundo o el tercer intento, y avisar cuatro veces por algo que se arregló solo desgasta la relación con la socia."
+      nota="Los avisos van solo en el primer fallo y en el definitivo. Los intermedios se callan a propósito: la mayoría de pagos que fallan se recuperan en el segundo o el tercer intento, y avisar cuatro veces por algo que se arregló solo desgasta la relación con el cliente."
     >
       <div style={{ display: 'grid', gap: 0 }}>
         {PASOS.map((p, i) => (
@@ -42,8 +42,8 @@ export function CadenciaDeReintentos() {
 }
 
 const VIAS = [
-  { t: 'Tarjeta guardada', d: 'Cobro automático el primer día del nuevo periodo, sin que la socia tenga que hacer nada.', pie: 'Vía Stripe, con la cuenta del estudio' },
-  { t: 'Pago en el momento', d: 'La socia compra su bono o su plan desde el portal y paga ahí mismo.', pie: 'Tarjeta' },
+  { t: 'Tarjeta guardada', d: 'Cobro automático el primer día del nuevo periodo, sin que el cliente tenga que hacer nada.', pie: 'Vía Stripe, con la cuenta del estudio' },
+  { t: 'Pago en el momento', d: 'El cliente compra su bono o su plan desde el portal y paga ahí mismo.', pie: 'Tarjeta' },
   { t: 'Remesa SEPA 19.14', d: 'Se genera el fichero de adeudos para presentarlo en tu banco de siempre.', pie: 'Sin pasarela de por medio' },
   { t: 'Cobro de mostrador', d: 'Lo que se paga en efectivo o por Bizum queda registrado igual que el resto.', pie: 'Registro manual' },
 ];

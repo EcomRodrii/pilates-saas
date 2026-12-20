@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { identidadDemostradaEnCompra } from './identidad-compra.ts';
 
-test('socia autenticada: el socioId venía validado contra el JWT', () => {
+test('cliente autenticado: el socioId venía validado contra el JWT', () => {
   assert.equal(
     identidadDemostradaEnCompra({ socioIdVerificado: 'soc-1', fichaCreada: false }),
     true,

@@ -126,7 +126,7 @@ export const LO_PROPIO: Record<string, (d: DatosAlOcultar) => Propio> = {
     sigue: ['Las campañas que ya estén en marcha siguen su curso.'],
   }),
   '/ondemand': () => ({
-    enLaApp: 'Tus alumnas dejan de ver el apartado On Demand en su app; los vídeos y colecciones se quedan guardados.',
+    enLaApp: 'Tus clientes dejan de ver el apartado On Demand en su app; los vídeos y colecciones se quedan guardados.',
     sigue: ['Tus colecciones y vídeos se quedan como están.'],
   }),
   '/festivos': () => ({

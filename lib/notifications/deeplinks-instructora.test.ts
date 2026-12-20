@@ -8,7 +8,7 @@ import { EVENTOS, REGLAS, ROLES_POR_AUDIENCIA, plantillaDe } from './catalog.ts'
 
 const DATOS = { slug: 'pilates-centro', sesionId: 's-1', conversacionId: 'c-1', tipo: 'EQUIPO', socioId: 'so-1' };
 
-test('todo aviso a una instructora abre la app del estudio o Network, nunca el panel', () => {
+test('todo aviso a un instructor abre la app del estudio o Network, nunca el panel', () => {
   const alPanel: string[] = [];
   for (const tipo of Object.values(EVENTOS)) {
     const regla = REGLAS[tipo];
@@ -20,7 +20,7 @@ test('todo aviso a una instructora abre la app del estudio o Network, nunca el p
   assert.deepEqual(alPanel, []);
 });
 
-test('sin slug ningún aviso a una instructora genera un `/portal//…` roto', () => {
+test('sin slug ningún aviso a un instructor genera un `/portal//…` roto', () => {
   const rotos: string[] = [];
   for (const tipo of Object.values(EVENTOS)) {
     const regla = REGLAS[tipo];

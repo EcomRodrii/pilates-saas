@@ -44,7 +44,7 @@ async function abrir(page: Page, opts: { modo?: string; puedeCambiar?: boolean; 
 const selector = (page: Page) => page.getByLabel('Calcular la parte variable por');
 
 test.describe('Liquidar por horas fichadas', () => {
-  test('la propietaria lo cambia tras un aviso, y se guarda solo lo que confirma el servidor', async ({ page }) => {
+  test('el propietario lo cambia tras un aviso, y se guarda solo lo que confirma el servidor', async ({ page }) => {
     const { puts } = await abrir(page, { liq: null });
     await expect(selector(page)).toHaveValue('CLASES', { timeout: 30_000 });
 
@@ -71,7 +71,7 @@ test.describe('Liquidar por horas fichadas', () => {
     expect(puts.length).toBeGreaterThan(0);
   });
 
-  test('quien no es la propietaria ve el criterio pero no lo puede cambiar', async ({ page }) => {
+  test('quien no es el propietario ve el criterio pero no lo puede cambiar', async ({ page }) => {
     await abrir(page, { modo: 'HORAS_FICHADAS', puedeCambiar: false, liq: null });
     await expect(page.getByTestId('criterio-liquidacion')).toContainText('horas fichadas', { timeout: 30_000 });
     await expect(selector(page)).toHaveCount(0);

@@ -195,8 +195,8 @@ async function makeRequestEquipo(
   return { ...response, requestCount };
 }
 
-test.describe('POST /api/equipo (crear instructora)', () => {
-  test('happy path: crear instructora con datos válidos → 200', async ({
+test.describe('POST /api/equipo (crear instructor)', () => {
+  test('happy path: crear instructor con datos válidos → 200', async ({
     page,
   }) => {
     await mockBackendEquipo(page, { rol: 'PROPIETARIO' });
@@ -205,7 +205,7 @@ test.describe('POST /api/equipo (crear instructora)', () => {
 
     const result = await makeRequestEquipo(page, 'POST', '', {
       method: 'POST',
-      nombre: 'Nueva Instructora',
+      nombre: 'Nuevo Instructor',
       email: 'nueva@test.com',
       rol: 'INSTRUCTOR',
     });
@@ -222,7 +222,7 @@ test.describe('POST /api/equipo (crear instructora)', () => {
 
     const result = await makeRequestEquipo(page, 'POST', '', {
       method: 'POST',
-      nombre: 'Nueva Instructora',
+      nombre: 'Nuevo Instructor',
       email: 'nueva@test.com',
       rol: 'INSTRUCTOR',
     });
@@ -265,7 +265,7 @@ test.describe('POST /api/equipo (crear instructora)', () => {
   });
 });
 
-test.describe('PATCH /api/equipo (editar instructora)', () => {
+test.describe('PATCH /api/equipo (editar instructor)', () => {
   test('happy path: editar nombre → 200', async ({ page }) => {
     await mockBackendEquipo(page, { rol: 'PROPIETARIO' });
     await seedAuth(page, PROPIETARIA_ID, 'maria@test.com');
@@ -324,7 +324,7 @@ test.describe('PATCH /api/equipo (editar instructora)', () => {
     expect(result.data).toHaveProperty('error');
   });
 
-  test('última propietaria: intentar desactivar → 409', async ({ page }) => {
+  test('último propietario: intentar desactivar → 409', async ({ page }) => {
     await mockBackendEquipo(page, { rol: 'PROPIETARIO' });
     await seedAuth(page, PROPIETARIA_ID, 'maria@test.com');
     await page.goto('/dashboard');
@@ -341,8 +341,8 @@ test.describe('PATCH /api/equipo (editar instructora)', () => {
   });
 });
 
-test.describe('DELETE /api/equipo (baja instructora)', () => {
-  test('happy path: baja de instructora → 200', async ({ page }) => {
+test.describe('DELETE /api/equipo (baja instructor)', () => {
+  test('happy path: baja de instructor → 200', async ({ page }) => {
     await mockBackendEquipo(page, { rol: 'PROPIETARIO' });
     await seedAuth(page, PROPIETARIA_ID, 'maria@test.com');
     await page.goto('/dashboard');
@@ -372,7 +372,7 @@ test.describe('DELETE /api/equipo (baja instructora)', () => {
     expect(result.data).toHaveProperty('error');
   });
 
-  test('última propietaria: intentar baja → 409', async ({ page }) => {
+  test('último propietario: intentar baja → 409', async ({ page }) => {
     await mockBackendEquipo(page, { rol: 'PROPIETARIO' });
     await seedAuth(page, PROPIETARIA_ID, 'maria@test.com');
     await page.goto('/dashboard');

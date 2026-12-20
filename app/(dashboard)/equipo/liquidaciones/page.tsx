@@ -180,8 +180,8 @@ export default function LiquidacionesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Liquidaciones de instructoras"
-        description="Lo que le corresponde a cada instructora este mes, desglosado. El pago lo haces tú, fuera de Tentare; aquí queda anotado."
+        title="Liquidaciones de instructores"
+        description="Lo que le corresponde a cada instructor este mes, desglosado. El pago lo haces tú, fuera de Tentare; aquí queda anotado."
         back={{ href: '/equipo', label: 'Volver a Equipo' }}
         actions={
           <SelectorMes anio={anio} mes={mes} onCambiar={(a, m) => { setAnio(a); setMes(m); }} />
@@ -249,7 +249,7 @@ export default function LiquidacionesPage() {
         <div className="space-y-3">{[0, 1, 2].map(k => <div key={k} className="h-24 animate-pulse rounded-2xl border border-border bg-card" />)}</div>
       ) : activos.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border bg-card p-6 text-center text-sm text-muted-foreground">
-          Todavía no hay instructoras de alta. <Link href="/equipo?nuevo=1" className="font-semibold text-foreground underline">Añade la primera en Equipo</Link>.
+          Todavía no hay instructores de alta. <Link href="/equipo?nuevo=1" className="font-semibold text-foreground underline">Añade la primera en Equipo</Link>.
         </div>
       ) : (
         <div className="space-y-3">

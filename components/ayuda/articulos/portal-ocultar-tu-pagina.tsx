@@ -21,7 +21,7 @@ export default function Contenido() {
       <h2 style={{ ...h2, marginTop: 4 }}>Dónde se activa</h2>
       <p>
         En <strong>Configuración</strong> &gt; <strong>«Mi app y mi web»</strong> &gt;{' '}
-        <strong>«Ocultar tu página»</strong>. Es un ajuste que <strong>solo cambia la propietaria</strong>: ni la
+        <strong>«Ocultar tu página»</strong>. Es un ajuste que <strong>solo cambia el propietario</strong>: ni la
         gerencia ni recepción pueden tocarlo, porque apaga la entrada de dinero del estudio.
       </p>
       <p>

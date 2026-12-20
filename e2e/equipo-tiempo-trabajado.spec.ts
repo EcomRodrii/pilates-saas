@@ -67,7 +67,7 @@ async function abrir(page: Page, opts: { patchResponde?: { status: number; body:
 const tarjeta = (page: Page) => page.getByTestId('tiempo-instructora').filter({ hasText: 'Marta Ruiz' });
 
 test.describe('Tiempo trabajado del equipo', () => {
-  test('horas, jornadas y coste por instructora, con lo que está por revisar', async ({ page }) => {
+  test('horas, jornadas y coste por instructor, con lo que está por revisar', async ({ page }) => {
     const { lecturas } = await abrir(page);
     const t = tarjeta(page);
     await expect(t).toBeVisible({ timeout: 30_000 });
@@ -148,7 +148,7 @@ test.describe('Tiempo trabajado del equipo', () => {
     const ruta = await descarga.path();
     const texto = (await import('node:fs')).readFileSync(ruta!, 'utf8').replace(/^\uFEFF/, '');
     const lineas = texto.trimEnd().split('\r\n');
-    expect(lineas[0]).toBe('Instructora;Fecha;Entrada;Salida;Duración (h:mm);Horas;Estado;Corregida');
+    expect(lineas[0]).toBe('Instructor;Fecha;Entrada;Salida;Duración (h:mm);Horas;Estado;Corregida');
     expect(lineas).toContain('Marta Ruiz;2026-09-15;09:00;13:00;4:00;4,00;Cerrada;Sí');
     expect(lineas).toContain('Marta Ruiz;2026-09-16;09:00;;;;Por revisar;No');
   });
@@ -163,7 +163,7 @@ test.describe('Tiempo trabajado del equipo', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 
-  test('en Liquidaciones cada instructora enseña lo fichado del mes; si no se puede leer, no inventa un 0', async ({ page }) => {
+  test('en Liquidaciones cada instructor enseña lo fichado del mes; si no se puede leer, no inventa un 0', async ({ page }) => {
     await abrir(page);
     await page.route((u) => u.pathname === '/api/equipo/liquidaciones', (r) => json(r, { items: [] }));
     await ir(page, 'equipo/liquidaciones');
@@ -174,7 +174,7 @@ test.describe('Tiempo trabajado del equipo', () => {
 
     await page.route((u) => u.pathname === '/api/equipo/jornadas', (r) => json(r, { error: 'caído' }, 500));
     await ir(page, 'equipo/liquidaciones');
-    await expect(page.getByText('Liquidaciones de instructoras')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Liquidaciones de instructores')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText('Generar liquidación', { exact: false }).first()).toBeVisible();
     await expect(page.getByTestId('fichado-mes')).toHaveCount(0);
   });

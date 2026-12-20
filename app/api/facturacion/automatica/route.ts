@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria decide si las facturas salen solas.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario decide si las facturas salen solas.' }, { status: 403 });
   }
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor sin service-role configurada' }, { status: 503 });

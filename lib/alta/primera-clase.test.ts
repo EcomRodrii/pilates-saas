@@ -197,7 +197,7 @@ test('el resumen y la vista previa dicen lo que se crea y cómo se paga', () => 
   assert.deepEqual(lineas, [
     'El tipo de clase «Reformer», de 55 minutos',
     'La sala «Sala 1», con 8 plazas',
-    'Tu ficha de instructora (Lucía)',
+    'Tu ficha de instructor (Lucía)',
     'La clase del lunes 26 a las 18:30, cada semana',
     'La tarifa «Clase suelta» a 20,00 €, activa',
   ]);
@@ -242,7 +242,7 @@ test('lo que dice si la RPC rechaza: el solape dice si es la sala o quien la da,
   const ins = errorDePublicar({ code: '23P01', message: 'conflicting key value violates exclusion constraint "sesiones_instructor_sin_solape"' });
   assert.match(ins.error, /^A esa hora quien la da ya tiene otra clase\./);
   // Sin el nombre de la restricción, el texto de siempre de lib/errores.
-  assert.match(errorDePublicar({ code: '23P01', message: 'x' }).error, /^Esa sala o instructora ya tiene una clase a esa hora\./);
+  assert.match(errorDePublicar({ code: '23P01', message: 'x' }).error, /^Esa sala o instructor ya tiene una clase a esa hora\./);
   assert.deepEqual(errorDePublicar({ code: 'P0001', message: 'FECHA_PASADA' }), {
     status: 422, error: 'Esa hora ya ha pasado. Elige otra hora u otro día. No se ha creado nada.', campo: 'hora',
   });

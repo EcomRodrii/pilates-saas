@@ -56,7 +56,7 @@ async function montarInstructora(page: Page, opciones: { tambienAlumna: boolean;
 
   // Registradas DESPUÉS de montarPortal: Playwright resuelve la última primero.
   if (!opciones.tambienAlumna) {
-    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   }
   await page.route('**/api/portal/instructora/sesion', (route) => {
     contador.instructora++;
@@ -75,7 +75,7 @@ async function montarInstructora(page: Page, opciones: { tambienAlumna: boolean;
   return contador;
 }
 
-test.describe('La instructora entra en la app del estudio', () => {
+test.describe('El instructor entra en la app del estudio', () => {
   test('sin ficha de cliente, entra directa a «Hoy» con su próxima clase y sus bajas', async ({ page }) => {
     const contador = await montarInstructora(page, { tambienAlumna: false });
     await page.goto(`/portal/${SLUG}`);
@@ -107,7 +107,7 @@ test.describe('La instructora entra en la app del estudio', () => {
     expect(contador.altaAlumna).toBe(0);
   });
 
-  test('un cliente que abre la parte de instructora vuelve a su inicio', async ({ page }) => {
+  test('un cliente que abre la parte de instructor vuelve a su inicio', async ({ page }) => {
     const contador = await montarInstructora(page, { tambienAlumna: true, esInstructora: false });
     await page.goto(`/portal/${SLUG}/equipo`);
 
@@ -149,9 +149,9 @@ test.describe('La instructora entra en la app del estudio', () => {
   // pregunta con `forzar=true` en cada pantalla, cada cambio de pestaña era
   // otra oportunidad de perderla. Con contador de intentos: "no la expulsó" no
   // puede ser verdad solo porque no llegó a preguntar nada.
-  test('un fallo de red al preguntar si es instructora no la expulsa a la app de cliente', async ({ page }) => {
+  test('un fallo de red al preguntar si es instructor no la expulsa a la app de cliente', async ({ page }) => {
     await montarPortal(page, { conSesion: true, sinSocia: true });
-    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+    await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
     let llamadas = 0;
     await page.route('**/api/portal/instructora/sesion', (route) => {
       llamadas++;

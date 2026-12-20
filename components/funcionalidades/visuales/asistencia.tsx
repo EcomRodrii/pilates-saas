@@ -29,7 +29,7 @@ const VIAS = [
     c: '#214E36',
   },
   {
-    n: 'La instructora pasa lista',
+    n: 'El instructor pasa lista',
     d: 'Desde la app del estudio, en su clase: marca quién ha venido en el móvil.',
     pie: 'Solo en sus clases',
     c: '#3E7C86',

@@ -1,4 +1,4 @@
-// Cortesías y matrícula (migr 20261219180000), contra una base de datos real:
+// Cortesías y matrícula (migr 20261220140000), contra una base de datos real:
 //  · `suscripciones.es_cortesia` solo lo marca el servidor: el navegador (propietaria) no puede ni al crear ni al cambiar;
 //  · el TPV (`registrar_venta_pos`) no trata una cortesía como «primer plan»: el primer bono de pago lleva matrícula;
 //  · con un plan de pago previo, no (nada cambia para quien ya pagó);

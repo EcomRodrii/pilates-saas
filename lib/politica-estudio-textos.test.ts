@@ -21,7 +21,7 @@ test('de fábrica: lo que hace hoy un estudio que no ha tocado nada', () => {
     'Si cancela con menos de 12 h, no recupera la sesión.',
     'Si se cancela una clase entera —la cancelas tú, por el mínimo o por un cierre—, devuelve la sesión.',
     'Si se libera una plaza, se la da al momento a la primera de la lista de espera.',
-    'Si una clase cambia de instructora, se mueve o se cancela en Sustituciones, avisa a sus clientes por email y en su app.',
+    'Si una clase cambia de instructor, se mueve o se cancela en Sustituciones, avisa a sus clientes por email y en su app.',
   ]);
 });
 

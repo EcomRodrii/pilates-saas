@@ -213,7 +213,7 @@ export function AccionesEstudio({ id, plan, suspendido, motivo, reviewBoost, api
           <p className="text-[12px] text-muted-foreground mb-2">
             {apiPublica.activa
               ? `Activa (la tienen todos los estudios) · ${apiPublica.clavesActivas} ${apiPublica.clavesActivas === 1 ? 'clave activa' : 'claves activas'}. Es el interruptor de apagado de este estudio: desactivarla REVOCA sus claves (también las de toda su cadena, si la tiene) y desactiva sus webhooks al momento; si se vuelve a activar, tendrá que crear claves nuevas y reactivar sus webhooks. Zapier no depende de esto.`
-              : 'Desactivada a mano para este estudio: no puede crear claves ni webhooks y las que tenía están revocadas. Volver a activarla no resucita nada: la propietaria crea claves nuevas en Configuración → Integraciones.'}
+              : 'Desactivada a mano para este estudio: no puede crear claves ni webhooks y las que tenía están revocadas. Volver a activarla no resucita nada: el propietario crea claves nuevas en Configuración → Integraciones.'}
           </p>
           <button type="button" disabled={ocupado}
             onClick={() => ejecutar(

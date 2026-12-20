@@ -71,7 +71,7 @@ test('ficha dada de baja o de recepción NO es asignable: se sigue el camino de 
   assert.equal(estadoCoberturaNetwork({ ...base, solicitudes: [], instructor: ficha({ rol: 'RECEPCION' }) }).tipo, 'sin-solicitud');
 });
 
-test('la instructora que da la baja no puede cubrirse a sí misma', () => {
+test('el instructor que da la baja no puede cubrirse a sí misma', () => {
   assert.deepEqual(
     estadoCoberturaNetwork({ ...base, solicitudes: [], instructor: ficha({ id: 'inst-laura' }) }),
     { tipo: 'titular' },

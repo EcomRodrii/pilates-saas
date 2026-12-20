@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FRASES_FELICIDADES, fraseDeFelicidades, tocaFelicitar } from './felicidades.ts';
 
-test('felicita una sola vez, a la propietaria y solo con el margen en marcha', () => {
+test('felicita una sola vez, al propietario y solo con el margen en marcha', () => {
   const base = { fase: 'MARGEN', esPropietaria: true, cierraEl: '2026-12-03', yaVista: false };
   assert.equal(tocaFelicitar(base), true);
   assert.equal(tocaFelicitar({ ...base, yaVista: true }), false);

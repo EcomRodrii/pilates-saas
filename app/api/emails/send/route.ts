@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
     html = correoCambioClase({ socioNombre: toName, intro: introCustom, ...d, marca: marcaCorreoDesde(marca, d.estudioNombre ?? nombreEstudio ?? 'Tu estudio') });
     // Asunto según qué cambió de verdad — antes siempre decía "instructora"
     // aunque el motivo fuera mover la clase de hora/sala.
-    const motivoAsunto = d.cambioHora || d.cambioSala ? 'Cambio de horario' : 'Cambio de instructora';
+    const motivoAsunto = d.cambioHora || d.cambioSala ? 'Cambio de horario' : 'Cambio de instructor';
     subject = asuntoCustom ?? `${motivoAsunto} — ${d.claseNombre}`;
   } else {
     const d = datos as DatosClase;

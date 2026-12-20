@@ -31,7 +31,7 @@ test('la reserva del pago CANCELADA no cuenta: si saltó YA_RESERVADA, es por ot
   assert.equal(estadoDeReservaDelPago(fila(null), p), null);
 });
 
-test('una fila que no es de esta socia o de esta clase nunca se toma por la del pago', () => {
+test('una fila que no es de este cliente o de esta clase nunca se toma por la del pago', () => {
   assert.equal(estadoDeReservaDelPago(fila('CONFIRMADA', { socio_id: 'otra' }), p), null);
   assert.equal(estadoDeReservaDelPago(fila('CONFIRMADA', { sesion_id: 'otra' }), p), null);
 });

@@ -9,7 +9,7 @@
 //
 // Un único cálculo para el panel (`dbSocioTieneAlgunPlan`) y los checkouts
 // (`primeraVezConPlan`). El TPV lo repite en SQL (`registrar_venta_pos`, migr
-// 20261219180000) con la misma condición.
+// 20261220140000) con la misma condición.
 //
 // Sin alias `@/`: se prueba con `node --test`.
 

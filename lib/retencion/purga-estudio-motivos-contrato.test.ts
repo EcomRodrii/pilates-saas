@@ -48,18 +48,18 @@ const DESTINO: Record<string, { destino: Destino; motivo: string }> = {
   instructora_disponibilidad: { destino: 'borrar', motivo: 'horario de una persona concreta' },
   instructora_disponibilidad_excepciones: { destino: 'borrar', motivo: 'bloqueos de agenda de una persona' },
   citas_disponibilidad: { destino: 'borrar', motivo: 'horario de citas de una persona' },
-  instructor_dependency_snapshots: { destino: 'borrar', motivo: 'analítica sobre la instructora' },
+  instructor_dependency_snapshots: { destino: 'borrar', motivo: 'analítica sobre el instructor' },
   sustitucion_contactos: { destino: 'borrar', motivo: 'a quién se avisó y por qué canal' },
   mensajes_equipo: { destino: 'borrar', motivo: 'mensajería' },
-  notas_progreso: { destino: 'borrar', motivo: 'notas de salud de la socia' },
+  notas_progreso: { destino: 'borrar', motivo: 'notas de salud del cliente' },
   preferencias_socio: { destino: 'borrar', motivo: 'preferencias personales' },
-  valoraciones: { destino: 'borrar', motivo: 'opiniones sobre la instructora' },
+  valoraciones: { destino: 'borrar', motivo: 'opiniones sobre el instructor' },
   valoraciones_solicitudes: { destino: 'fuera', motivo: 'solo ids, estado y fechas de la petición de valorar: sin texto libre y cae en cascada con el estudio' },
   sesiones: { destino: 'vaciar', motivo: 'la clase se conserva; notas e incidencia son texto libre' },
   citas: { destino: 'vaciar', motivo: 'la cita se conserva; la nota es texto libre' },
   sustituciones: { destino: 'vaciar', motivo: 'se conserva quién cubrió; motivo, ranking (copia nombres) y network, no' },
   instructor_enlaces_vigentes: { destino: 'revocar', motivo: 'sin fila el enlace firmado se da por vigente: centinela, nunca delete' },
-  liquidaciones_instructoras: { destino: 'fiscal', motivo: 'pagos a la instructora' },
+  liquidaciones_instructoras: { destino: 'fiscal', motivo: 'pagos al instructor' },
   instructor_tarifas: { destino: 'fiscal', motivo: 'base de las liquidaciones' },
   instructor_work_sessions: { destino: 'fiscal', motivo: 'registro de jornada del personal: hay que conservarlo; sin la ficha (anonimizada) no identifica a nadie' },
   clases_impartidas: { destino: 'fiscal', motivo: 'qué clase se dio y cuándo (base de lo pagado): se conserva, sin quién la tocó' },
@@ -140,7 +140,7 @@ test('la purga vacía el texto libre de las filas que conserva', () => {
     `${ultima.nombre}: c_vaciar ya no se aplica en el modo real`);
 });
 
-test('los enlaces de la instructora se revocan en todos sus scopes, nunca con delete', () => {
+test('los enlaces del instructor se revocan en todos sus scopes, nunca con delete', () => {
   const checks = migraciones.flatMap(({ sql }) =>
     [...sql.matchAll(/instructor_enlaces_vigentes_scope_check\s+check\s*\(\s*scope\s+in\s*\(([^)]*)\)/g)].map((m) => m[1]));
   const scopesPermitidos = [...(checks.at(-1) ?? '').matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
@@ -177,7 +177,7 @@ test('ninguna tabla que se conserva guarda un motivo o nota libre sin vaciar', (
       if (!columnasVaciadas.has(`${tabla}.${columna}`)) quedan.push(`${tabla}.${columna}`);
     }
   }
-  assert.deepEqual(quedan, [], 'texto libre sobre la instructora o la clase que sobrevive a la purga');
+  assert.deepEqual(quedan, [], 'texto libre sobre el instructor o la clase que sobrevive a la purga');
 });
 
 test('el nombre y el id de quien reservó desde otra plataforma no sobreviven a la purga', () => {

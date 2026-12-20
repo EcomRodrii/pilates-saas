@@ -130,7 +130,7 @@ export function TarjetaSinConsultas({ puedeComprar }: { puedeComprar: boolean })
         </>
       ) : (
         <p className="mt-1 text-[13.5px] text-muted-foreground text-pretty">
-          Pídeselo a la propietaria: puede comprar un pack de consultas desde Suscripción, y sirve para todo el equipo que usa Tentare.
+          Pídeselo al propietario: puede comprar un pack de consultas desde Suscripción, y sirve para todo el equipo que usa Tentare.
         </p>
       )}
     </div>
@@ -268,7 +268,7 @@ export function ConsultasDeTentare({ className }: { className?: string }) {
             <PacksEnVenta desde="suscripcion" claseBoton="bg-brand text-brand-foreground hover:brightness-110" />
           ) : (
             <p className="rounded-xl bg-muted px-4 py-3 text-[13.5px] text-muted-foreground">
-              Solo la propietaria puede comprar packs de consultas. Pídeselo a ella.
+              Solo el propietario puede comprar packs de consultas. Pídeselo a ella.
             </p>
           )}
         </div>

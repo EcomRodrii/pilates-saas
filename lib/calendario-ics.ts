@@ -52,7 +52,7 @@ export function eventoIcs(e: EventoCalendario, ahora: Date): string {
   // UID y DTSTAMP son OBLIGATORIOS en RFC 5545: sin ellos Outlook puede
   // rechazar el evento sin decir por qué.
   const detalle = [
-    e.instructora ? `Instructora: ${e.instructora}` : '',
+    e.instructora ? `Instructor: ${e.instructora}` : '',
     e.sala ? `Sala: ${e.sala}` : '',
   ].filter(Boolean).join(' · ');
 
@@ -99,7 +99,7 @@ export function eventoIcs(e: EventoCalendario, ahora: Date): string {
  */
 export function urlGoogleCalendar(e: EventoCalendario): string {
   const detalle = [
-    e.instructora ? `Instructora: ${e.instructora}` : '',
+    e.instructora ? `Instructor: ${e.instructora}` : '',
     e.sala ? `Sala: ${e.sala}` : '',
   ].filter(Boolean).join(' · ');
 

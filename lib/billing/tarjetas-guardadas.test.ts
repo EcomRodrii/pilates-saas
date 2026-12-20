@@ -18,7 +18,7 @@ import { metodoReutilizableDe } from './metodo-reutilizable.ts';
 
 const APP = 'https://app.tentare.example';
 
-test('la sesión de tarjetas: solo socia del token, con Customer, y desde la app (nunca la web de un estudio)', () => {
+test('la sesión de tarjetas: solo cliente del token, con Customer, y desde la app (nunca la web de un estudio)', () => {
   const base = { socioPorToken: true, customerId: 'cus_1', origin: null as string | null, appUrl: APP };
   assert.equal(debeCrearSesionDeTarjetas(base), true, 'sin Origin (misma navegación)');
   assert.equal(debeCrearSesionDeTarjetas({ ...base, origin: APP }), true, 'Origin de la app');
@@ -60,7 +60,7 @@ test('quitar: solo un id con forma de Stripe, y solo si es de SU Customer', () =
   for (const x of ['pm_', 'pm_1;drop', 'card_1', '', null, 3]) assert.equal(idDeTarjetaValido(x), false, String(x));
   assert.equal(tarjetaEsSuya('cus_1', 'cus_1'), true);
   assert.equal(tarjetaEsSuya({ id: 'cus_1' }, 'cus_1'), true);
-  assert.equal(tarjetaEsSuya('cus_2', 'cus_1'), false, 'la de otra socia: 403');
+  assert.equal(tarjetaEsSuya('cus_2', 'cus_1'), false, 'la de otro cliente: 403');
   assert.equal(tarjetaEsSuya(null, 'cus_1'), false);
   assert.equal(tarjetaEsSuya('cus_1', null), false);
 });
@@ -90,7 +90,7 @@ test('Checkout hospedado: guarda la tarjeta solo para la cuota (y una renovació
   assert.deepEqual(usoFuturoCheckoutHospedado({ tipoPlan: 'BONO', esReciboDeRenovacion: false, tieneSuscripcion: true }), { usoFuturo: undefined, avisar: false });
 });
 
-test('la ruta de tarjetas: socia del token, y quitar una guardada mira que sea SUYA antes de soltarla en Stripe', async () => {
+test('la ruta de tarjetas: cliente del token, y quitar una guardada mira que sea SUYA antes de soltarla en Stripe', async () => {
   const { readFileSync } = await import('node:fs');
   const { join } = await import('node:path');
   const f = readFileSync(join(import.meta.dirname, '..', '..', 'app/api/public/tarjeta/route.ts'), 'utf8');

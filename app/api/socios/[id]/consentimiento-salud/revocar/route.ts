@@ -20,7 +20,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (!puedeVerFichaClinica(sesion.rol)) {
-    return NextResponse.json({ error: 'Solo la dirección o una instructora pueden retirar este consentimiento.' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo la dirección o un instructor pueden retirar este consentimiento.' }, { status: 403 });
   }
   const limited = await enforceRateLimit(req, 'socios-consentimiento-salud-revocar', { max: 20, windowSeconds: 60 }, sesion.studioId);
   if (limited) return limited;

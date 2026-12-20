@@ -189,7 +189,7 @@ test.describe('Apariencia de tu app', () => {
     await expect(marco.getByRole('heading', { name: SALUDO_ALUMNA })).toHaveCount(0);
   });
 
-  test('la vista previa cambia entre Inicio y Entrada, sin que la propietaria sea cliente', async ({ page }) => {
+  test('la vista previa cambia entre Inicio y Entrada, sin que el propietario sea cliente', async ({ page }) => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     // Lo que pida la app del iframe a `/api/public/*`: el catálogo sí, y SIN token.
     // Enseñar Inicio no puede hacerse pasar por nadie.

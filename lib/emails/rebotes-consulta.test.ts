@@ -44,7 +44,7 @@ test('sin correos que preguntar NO va a la base de datos', async () => {
   assert.equal(rotos.size, 0);
 });
 
-test('deduplica: dos socias con el mismo correo se preguntan una vez', async () => {
+test('deduplica: dos clientes con el mismo correo se preguntan una vez', async () => {
   const { admin, visto } = fakeAdmin([]);
   await rebotesDeEmails(admin, ['a@b.com', 'A@B.com', 'a@b.com']);
 

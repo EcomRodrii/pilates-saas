@@ -315,7 +315,7 @@ test('matrícula: se cobra con el primer plan de pago, una vez; se omite si ya p
 });
 
 test('matrícula: el TPV descuenta las cortesías con la misma regla', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261219180000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220140000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
   assert.match(sql, /NOT pt\.es_prueba AND pt\.tipo <> 'PUNTUAL' AND NOT s\.es_cortesia/);
   assert.match(sql, /CORTESIA_SOLO_SERVIDOR/);
 });
@@ -333,7 +333,7 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   const ruta = readFileSync(new URL('../../app/api/public/renovar-plan/route.ts', import.meta.url), 'utf8');
   assert.match(ruta, /if \(sus\.es_cortesia === true\)/);
   assert.ok(ruta.indexOf('sus.es_cortesia === true') < ruta.indexOf('renovacionPorLaAlumna('), 'se rechaza antes de ofrecer el cobro');
-  const sql = readFileSync(new URL('../../supabase/migrations/20261219180000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220140000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
   assert.match(sql, /CORTESIA_NO_SE_RENUEVA/);
   assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado on public\.suscripciones/);
 });

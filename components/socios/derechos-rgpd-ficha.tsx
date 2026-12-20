@@ -133,7 +133,7 @@ export function DerechosRgpdFicha({ socioId, nombreSocia, onToast }: {
             {s.tipo === 'supresion' ? (
               borraDatos
                 ? <button onClick={() => abrir('suprimir', s)} className={`${btn} text-destructive`}>Ejecutar supresión</button>
-                : <span className="text-[12px] text-muted-foreground">La supresión la ejecuta la propietaria del estudio.</span>
+                : <span className="text-[12px] text-muted-foreground">La supresión la ejecuta el propietario del estudio.</span>
             ) : (
               <button onClick={() => abrir('resolver', s)} className={btn}>Marcar como atendida</button>
             )}

@@ -23,7 +23,7 @@ test('ausenciaVisiblePara: con detalle, la ausencia tal cual', () => {
   assert.deepEqual(ausenciaVisiblePara(BAJA, true), BAJA);
 });
 
-test('recepción sigue viendo que la instructora no está ese día (para no asignarle la clase)', () => {
+test('recepción sigue viendo que el instructor no está ese día (para no asignarle la clase)', () => {
   const recortadas = [ausenciaVisiblePara(BAJA, false)];
   const au = ausenciaEnFecha(recortadas, 'ins-1', '2026-09-15T10:00:00');
   assert.ok(au, 'la ausencia sigue cubriendo la fecha');

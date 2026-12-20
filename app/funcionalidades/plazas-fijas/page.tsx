@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Qué es una plaza fija?',
-    a: 'Es el sitio de una alumna en una clase que se repite todas las semanas: mismo día, misma hora y misma sala. Tentare le reserva esa clase sola cada semana, sin que ella tenga que entrar a reservar ni tú apuntarla a mano.',
+    a: 'Es el sitio de un cliente en una clase que se repite todas las semanas: mismo día, misma hora y misma sala. Tentare le reserva esa clase sola cada semana, sin que ella tenga que entrar a reservar ni tú apuntarla a mano.',
   },
   {
     q: '¿Hace falta que tenga cuota?',
@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: 'Durante la pausa, ¿su sitio se queda vacío?',
-    a: 'Tú decides. De serie conserva su sitio, que es lo que espera casi todo el mundo. Si prefieres aprovecharlo, puedes activar que las pausas largas lo liberen para otra alumna: entonces, una semana antes de que acabe, Tentare le devuelve la plaza si su sitio sigue libre, y si no te lo pregunta a ti.',
+    a: 'Tú decides. De serie conserva su sitio, que es lo que espera casi todo el mundo. Si prefieres aprovecharlo, puedes activar que las pausas largas lo liberen para otro cliente: entonces, una semana antes de que acabe, Tentare le devuelve la plaza si su sitio sigue libre, y si no te lo pregunta a ti.',
   },
   {
     q: 'Si se queda sin cuota, ¿pierde las clases que ya tenía reservadas?',
@@ -38,7 +38,7 @@ const FAQ = [
   },
   {
     q: '¿Pueden pedirla ellas desde la app?',
-    a: 'Solo si lo activas. Con ese ajuste encendido, una alumna pide la plaza fija desde una clase que se repite, o pide una pausa de la suya, y tú lo apruebas o lo rechazas desde Resumen. Hasta que decides, su plaza no cambia.',
+    a: 'Solo si lo activas. Con ese ajuste encendido, un cliente pide la plaza fija desde una clase que se repite, o pide una pausa de la suya, y tú lo apruebas o lo rechazas desde Resumen. Hasta que decides, su plaza no cambia.',
   },
   {
     q: '¿Puede tener dos plazas fijas?',
@@ -50,9 +50,9 @@ export default function PlazasFijasPage() {
   return (
     <FeatureShell
       path={PATH}
-      busqueda="Plazas fijas para las alumnas de tu estudio de Pilates"
+      busqueda="Plazas fijas para los clientes de tu estudio de Pilates"
       h1={<>Su sitio de los martes, reservado sin que nadie lo pida.</>}
-      intro={<>La alumna que viene siempre a la misma clase no debería tener que reservarla cada semana. Le das su plaza una vez y Tentare se la reserva, la pausa cuando se va de vacaciones y la suelta si deja de tener cuota.</>}
+      intro={<>El cliente que viene siempre a la misma clase no debería tener que reservarla cada semana. Le das su plaza una vez y Tentare se la reserva, la pausa cuando se va de vacaciones y la suelta si deja de tener cuota.</>}
       chips={['Reserva automática cada semana', 'Pausa con fechas', 'Reglas que eliges tú']}
       visual={
         <PanelClaro titulo="La semana de una plaza fija" nota="Seis semanas por delante, siempre">
@@ -65,7 +65,7 @@ export default function PlazasFijasPage() {
         </PanelClaro>
       }
     >
-      <Seccion id="problema" titulo="La alumna de siempre compitiendo por su propia plaza">
+      <Seccion id="problema" titulo="El cliente de siempre compitiendo por su propia plaza">
         <Entradilla>
           En casi todos los estudios hay un grupo que no cambia: las mismas seis personas, el mismo día, la misma hora,
           desde hace dos años. Y cada semana tienen que entrar a reservar como si fueran nuevas.
@@ -83,7 +83,7 @@ export default function PlazasFijasPage() {
 
       <Seccion id="como" titulo="Cómo se da una plaza fija">
         <p>
-          Desde la ficha de la alumna o desde el calendario, <strong>eligiendo la clase</strong> en la que quieres que
+          Desde la ficha del cliente o desde el calendario, <strong>eligiendo la clase</strong> en la que quieres que
           entre. El día, la hora y la sala se sacan de esa clase: no se escriben a mano, así que no hay forma de crear una
           plaza en un hueco donde no hay clase.
         </p>
@@ -108,7 +108,7 @@ export default function PlazasFijasPage() {
           ]}
         />
         <p>
-          Al asignar una cuota a una clienta, Tentare te pregunta si quieres darle también plaza fija. Es el momento en que
+          Al asignar una cuota a un cliente, Tentare te pregunta si quieres darle también plaza fija. Es el momento en que
           se decide de verdad, y hasta ahora había que acordarse aparte.
         </p>
       </Seccion>
@@ -121,7 +121,7 @@ export default function PlazasFijasPage() {
         <Tabla
           cabeceras={['', 'Conserva su sitio (de serie)', 'Su sitio queda libre']}
           filas={[
-            ['Durante la pausa', 'Nadie ocupa su sitio', 'Otra alumna puede tener esa plaza'],
+            ['Durante la pausa', 'Nadie ocupa su sitio', 'Otro cliente puede tener esa plaza'],
             ['Cuándo se suelta', '—', 'Al empezar la pausa, si dura más de una semana'],
             ['Al terminar', 'Vuelve sola', 'Vuelve si su sitio sigue libre; si no, te lo pregunta'],
             ['Quién decide', 'Tú, en Configuración', 'Tú, en Configuración'],
@@ -155,7 +155,7 @@ export default function PlazasFijasPage() {
 
       <Seccion id="autoservicio" titulo="Que la pidan ellas, si tú quieres">
         <p>
-          De serie, las plazas fijas se dan en recepción. Si lo activas, tus alumnas pueden <strong>pedirlas</strong> desde
+          De serie, las plazas fijas se dan en recepción. Si lo activas, tus clientes pueden <strong>pedirlas</strong> desde
           su app: la plaza, desde una clase que se repite, o una pausa de la que ya tienen.
         </p>
         <PanelClaro titulo="Una petición, paso a paso">
@@ -194,10 +194,10 @@ export default function PlazasFijasPage() {
         </Limite>
         <Limite titulo="La plaza está anclada al día y la hora, no a la serie">
           Si mueves una clase suelta a otra hora, la plaza fija no se mueve con ella: sigue anclada a su franja de siempre.
-          Para cambiarle el horario a una alumna, se edita su plaza fija.
+          Para cambiarle el horario a un cliente, se edita su plaza fija.
         </Limite>
         <p>
-          Y una regla que no se puede saltar: una alumna no puede tener dos plazas fijas en la misma franja. Lo impide la
+          Y una regla que no se puede saltar: un cliente no puede tener dos plazas fijas en la misma franja. Lo impide la
           base de datos, así que no depende de que la pantalla lo compruebe bien.
         </p>
       </Seccion>

@@ -143,7 +143,7 @@ test('«cobrado sin persistir»: no hay entrada, pero el aviso lleva quién lo l
   assert.equal(avisos[0][1].origen, 'COBRAR_ONLINE');
 });
 
-test('el socio de la entrada es el del RECIBO, no el que llegó en el cuerpo; y sin valor anterior se dice', async () => {
+test('el cliente de la entrada es el del RECIBO, no el que llegó en el cuerpo; y sin valor anterior se dice', async () => {
   const { admin } = adminConLecturas([COBRADO]);
   const r = registrador();
   await anotarCobroManual(admin, { ...base, socioId: 'soc-del-cuerpo', antes: null, resultado: { ok: true, status: 'succeeded' } }, r.registrar, () => {});

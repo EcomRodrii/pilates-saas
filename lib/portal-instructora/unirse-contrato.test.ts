@@ -83,7 +83,7 @@ test('va con límite de peticiones', () => {
   assert.match(unirse, /enforceRateLimit\(req, 'portal-instructora-unirse'/);
 });
 
-test('la ficha pendiente por correo solo es de INSTRUCTORA activa, sin cuenta y de esa sede', () => {
+test('la ficha pendiente por correo solo es de INSTRUCTOR activo, sin cuenta y de esa sede', () => {
   const inicio = auth.indexOf('export async function fichaInstructoraPendiente');
   assert.ok(inicio >= 0);
   const cuerpo = auth.slice(inicio, auth.indexOf('\n}\n', inicio));
@@ -94,7 +94,7 @@ test('la ficha pendiente por correo solo es de INSTRUCTORA activa, sin cuenta y 
   assert.doesNotMatch(cuerpo, /\.(update|insert|upsert|delete)\(/, 'buscar la ficha no puede escribir nada');
 });
 
-test('el alta de cliente no se hace sola si el estudio la tiene como instructora', () => {
+test('el alta de cliente no se hace sola si el estudio la tiene como instructor', () => {
   assert.match(socio, /fichaInstructoraPendiente\(adminGuardia, user\.email, body\.studioId\)/);
   assert.match(socio, /code: 'INVITACION_INSTRUCTORA'/);
 });

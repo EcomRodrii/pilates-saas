@@ -89,7 +89,7 @@ async function crearInstructora(
 
   const rol = ROLES_VALIDOS.has(String(body?.rol)) ? String(body?.rol) : 'INSTRUCTOR';
   if (!rolesQuePuedeAsignar(sesion.rol).includes(rol as never)) {
-    throw new ErrorAccion('No puedes dar ese nivel de acceso. Pídeselo a la propietaria.', 403);
+    throw new ErrorAccion('No puedes dar ese nivel de acceso. Pídeselo al propietario.', 403);
   }
 
   const email = body?.email == null || body?.email === '' ? null : String(body.email).trim();
@@ -206,7 +206,7 @@ async function editarInstructora(
 
   if (!esPropietario && 'rol' in update
       && !rolesQuePuedeAsignar(sesion.rol).includes(update.rol as never)) {
-    throw new ErrorAccion('No puedes dar ese nivel de acceso. Pídeselo a la propietaria.', 403);
+    throw new ErrorAccion('No puedes dar ese nivel de acceso. Pídeselo al propietario.', 403);
   }
 
   // Cambiar el rol de una ficha SIN cuenta es preparar un alta (un manager
@@ -216,7 +216,7 @@ async function editarInstructora(
   // `instructores_rol_dinero_exige_permiso`.
   if ('rol' in update && ficha.auth_user_id && update.rol !== ficha.rol
       && !puedeActivarAccesoDelRol(sesion.rol, update.rol as Rol)) {
-    throw new ErrorAccion('Esa persona ya tiene acceso al panel: darle un rol que cobra lo decide la propietaria.', 403);
+    throw new ErrorAccion('Esa persona ya tiene acceso al panel: darle un rol que cobra lo decide el propietario.', 403);
   }
 
   if ('nombre' in update && !String(update.nombre).trim()) {
@@ -230,7 +230,7 @@ async function editarInstructora(
   const dejaDeSerPropietariaActiva = ficha.rol === 'PROPIETARIO'
     && ((update.rol !== undefined && update.rol !== 'PROPIETARIO') || update.activo === false);
   if (dejaDeSerPropietariaActiva && await quedariaSinPropietaria(admin, sesion.studioId, ficha.id)) {
-    throw new ErrorAccion('No puedes hacer esto: dejarías el estudio sin ninguna propietaria activa. Da de alta a otra propietaria antes.', 409);
+    throw new ErrorAccion('No puedes hacer esto: dejarías el estudio sin ningún propietario activo. Da de alta a otro propietario antes.', 409);
   }
 
   const pasaAInactiva = ficha.activo === true && update.activo === false;
@@ -320,7 +320,7 @@ async function bajaInstructora(
   }
 
   if (victima?.rol === 'PROPIETARIO' && await quedariaSinPropietaria(admin, sesion.studioId, id)) {
-    throw new ErrorAccion('No puedes hacer esto: dejarías el estudio sin ninguna propietaria activa.', 409);
+    throw new ErrorAccion('No puedes hacer esto: dejarías el estudio sin ningún propietario activo.', 409);
   }
 
   const snapshotBaja = victima?.nombre

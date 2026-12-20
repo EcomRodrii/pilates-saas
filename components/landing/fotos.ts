@@ -107,7 +107,7 @@ export const FOTOS = {
     // 20-oct-2026: la elige el fundador para el héroe (en lugar de la de Unsplash).
     id: 'alumna-sonriente-caja-reformer-estudio-pilates-heroe',
     original: 'heroe-alumna-caja-reformer-aportada-fundador.jpg',
-    alt: 'Alumna sonriente sentada en la caja de un reformer, en un estudio de Pilates crema con espejos dorados y luz cálida',
+    alt: 'Cliente sonriente sentado en la caja de un reformer, en un estudio de Pilates crema con espejos dorados y luz cálida',
     ancho: 1512,
     alto: 2016,
     recortes: {

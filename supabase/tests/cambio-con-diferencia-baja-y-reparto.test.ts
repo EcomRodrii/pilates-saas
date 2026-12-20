@@ -1,4 +1,4 @@
-// `cambiar_cuota_con_diferencia` (migr 20261219190000): hereda la baja con preaviso y rechaza las cuotas con
+// `cambiar_cuota_con_diferencia` (migr 20261220150000): hereda la baja con preaviso y rechaza las cuotas con
 // sesiones repartidas (su saldo se reiniciaría). Datos ficticios.
 // Se llama con `admin` (service_role), como la ruta /api/suscripciones/cambiar-con-diferencia.
 import { test } from 'node:test';

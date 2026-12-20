@@ -21,7 +21,7 @@ export function esPublicacionDeGrupo(audiencia: string | null | undefined): bool
  */
 export function nombreEnElTablon(p: { nombre: string | null; apellidos: string | null }): { nombre: string; inicial: string } {
   const [nombre] = nombresParaLista([p]);
-  const limpio = nombre === 'Sin nombre' ? 'Clienta' : nombre;
+  const limpio = nombre === 'Sin nombre' ? 'Cliente' : nombre;
   // La del avatar: la del nombre y la del primer apellido («LM»), como la migración.
   const primera = (p.nombre ?? '').trim().charAt(0);
   const deApellido = ((p.apellidos ?? '').trim().split(/\s+/)[0] ?? '').charAt(0);

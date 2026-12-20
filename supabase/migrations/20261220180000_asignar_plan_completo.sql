@@ -111,7 +111,7 @@ begin
     raise exception 'PLAN_NO_VALIDO' using errcode = 'P0001';
   end if;
 
-  -- ¿Primer plan de pago? Misma condición que `registrar_venta_pos` (20261219180000).
+  -- ¿Primer plan de pago? Misma condición que `registrar_venta_pos` (20261220140000).
   v_primera := not exists (
     select 1 from public.suscripciones s
       left join public.planes_tarifa pt on pt.id = s.plan_id

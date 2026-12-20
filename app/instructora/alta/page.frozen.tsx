@@ -1,7 +1,7 @@
 'use client';
 
 // Alta pública de cuenta FREELANCE (feature #9, ficha Lorari-vs-Tentare):
-// instructora sin estudio detrás, publica su horario en /i/[slug] y recibe
+// instructor sin estudio detrás, publica su horario en /i/[slug] y recibe
 // reservas directamente. Decisión de diseño (tentare-arquitecto): "flujo A"
 // — ruta nueva, propia, SOLO para freelance. No reactiva el alta pública de
 // estudios completos (/crear-estudio sigue en lista de espera) ni reabre esa
@@ -69,7 +69,7 @@ export default function AltaInstructoraFreelancePage() {
       <div className="w-full max-w-sm">
         <div className="flex flex-col items-center mb-8">
           <LogoTentare formato="vertical" alto={76} className="mb-2" />
-          <p className="text-[14px] text-[#8E8E86] mt-1">Para instructoras sin estudio</p>
+          <p className="text-[14px] text-[#8E8E86] mt-1">Para instructores sin estudio</p>
         </div>
 
         <div className="bg-white rounded-2xl p-6" style={{ border: '1px solid #E7E7E0', boxShadow: '0 30px 60px -30px rgba(26,26,26,.18)' }}>

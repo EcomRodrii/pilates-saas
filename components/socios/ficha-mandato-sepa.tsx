@@ -85,7 +85,7 @@ export function FichaMandatoSepa({ socioId }: { socioId: string }) {
       ) : editando ? (
         <div className="space-y-3 mt-3">
           <div>
-            <label className={labelCls}>IBAN de la socia</label>
+            <label className={labelCls}>IBAN del cliente</label>
             <input
               className={inputCls} value={iban} onChange={e => setIban(e.target.value)} autoComplete="off"
               placeholder={mandato ? `El guardado acaba en ${mandato.ibanUltimos4}: déjalo vacío para conservarlo` : 'ES00 0000 0000 0000 0000 0000'}

@@ -29,7 +29,7 @@ const Iniciales = ({ t }: { t: string }) => <span className="hx-ini">{t}</span>;
 /** Reservas y horario: una clase llena y la plaza que se libera, ofrecida a la primera de la lista. */
 export function EscenaReservas() {
   return (
-    <Escena descripcion="Ejemplo en Tentare: una clase de Reformer a las 19:00 a la que se le libera una plaza, ofrecida a la primera alumna de la lista de espera, y una reserva confirmada.">
+    <Escena descripcion="Ejemplo en Tentare: una clase de Reformer a las 19:00 a la que se le libera una plaza, ofrecida al primer cliente de la lista de espera, y una reserva confirmada.">
       <div className="hx-c hx-c--a">
         <div className="hx-c-cab"><b>Reformer Avanzado · 19:00</b><Pastilla tono="aviso">Se liberó 1 plaza</Pastilla></div>
         <p className="hx-c-sub">Sala Norte · Con Ana</p>
@@ -74,7 +74,7 @@ export function EscenaCobros() {
 /** Alumnas y app: la app real de la alumna, un aviso y su ficha con la salud solo para quien debe verla. */
 export function EscenaAlumnas() {
   return (
-    <Escena descripcion="La app de la alumna con la marca del estudio (captura real, estudio de muestra), un aviso de bono por caducar y una ficha de alumna con su adaptación de salud, visible solo para quien debe verla.">
+    <Escena descripcion="La app del cliente con la marca del estudio (captura real, estudio de muestra), un aviso de bono por caducar y una ficha de cliente con su adaptación de salud, visible solo para quien debe verla.">
       <div className="hx-movil"><AppAlumna captura="miPlan" escala={0.5} /></div>
       <div className="hx-c hx-c--aviso">
         <span className="hx-c-icono hx-c-icono--caja"><BellRing size={16} strokeWidth={1.7} /></span>
@@ -92,7 +92,7 @@ export function EscenaAlumnas() {
 /** Equipo: una baja con las candidatas ordenadas por encaje, esperando el visto bueno (el modo de serie). */
 export function EscenaEquipo() {
   return (
-    <Escena descripcion="Ejemplo de una sustitución en Tentare: una instructora no puede dar su clase de las 19:00 y se proponen candidatas ordenadas por encaje, a la espera de tu visto bueno.">
+    <Escena descripcion="Ejemplo de una sustitución en Tentare: un instructor no puede dar su clase de las 19:00 y se proponen candidatas ordenadas por encaje, a la espera de tu visto bueno.">
       <div className="hx-c hx-c--ancha">
         <div className="hx-c-cab"><span className="hx-fi-cuerpo"><b>Reformer Avanzado · 19:00</b><span>Marta no puede darla</span></span><Pastilla tono="aviso">Esperando tu visto bueno</Pastilla></div>
         <p className="hx-c-etiqueta">Encaje con esta clase</p>
@@ -136,10 +136,10 @@ export function EscenaInformes() {
 /** Cambiarse de programa: lo que se revisa antes de tocar nada (para la tarjeta de /soluciones que no tiene foto). */
 export function EscenaCambio() {
   return (
-    <Escena descripcion="Ejemplo de la importación al cambiarte a Tentare: clientas, bonos, clases y reservas y pagos históricos, revisados antes de aplicar nada.">
+    <Escena descripcion="Ejemplo de la importación al cambiarte a Tentare: clientes, bonos, clases y reservas y pagos históricos, revisados antes de aplicar nada.">
       <div className="hx-c hx-c--ancha">
         <div className="hx-c-cab"><b>Tu importación</b><Pastilla tono="ok">Revisada</Pastilla></div>
-        {['Clientas y fichas', 'Bonos con sus sesiones', 'Clases y reservas', 'Pagos históricos'].map(t => (
+        {['Clientes y fichas', 'Bonos con sus sesiones', 'Clases y reservas', 'Pagos históricos'].map(t => (
           <div className="hx-fi hx-fi--check" key={t}><span className="hx-check"><Check size={14} strokeWidth={2.2} /></span><span className="hx-fi-cuerpo"><b>{t}</b></span></div>
         ))}
         <p className="hx-c-sub hx-c-sub--pie">Se revisa antes de tocar nada</p>

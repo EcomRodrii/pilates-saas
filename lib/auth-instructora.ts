@@ -60,7 +60,7 @@ export async function instructoraActivaEnEstudio(
   if (error) throw error;
   if (!data) return null;
   const fila = data as { id: string; nombre: string | null; foto_url: string | null };
-  return { instructorId: fila.id, nombre: fila.nombre || 'Instructora', fotoUrl: fila.foto_url ?? null };
+  return { instructorId: fila.id, nombre: fila.nombre || 'Instructor', fotoUrl: fila.foto_url ?? null };
 }
 
 /**
@@ -96,7 +96,7 @@ export async function fichaInstructoraPendiente(
     .limit(1);
   if (error) throw error;
   const fila = (data ?? [])[0] as { id: string; nombre: string | null } | undefined;
-  return fila ? { instructorId: fila.id, nombre: fila.nombre || 'Instructora' } : null;
+  return fila ? { instructorId: fila.id, nombre: fila.nombre || 'Instructor' } : null;
 }
 
 /**

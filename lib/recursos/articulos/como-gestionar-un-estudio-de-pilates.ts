@@ -25,9 +25,9 @@ const articulo: Articulo = {
     'qué hay que controlar en un estudio de pilates',
   ],
   respuesta:
-    'Gestionar un estudio de Pilates es mantener cinco sistemas en marcha a la vez: el horario y el aforo de cada clase, las reservas con su política de cancelación y su lista de espera, la venta y el cobro de bonos y cuotas, el equipo de instructoras con un plan para las bajas, y unos pocos números que miras cada semana: ocupación, cobros pendientes y margen por clase. Lo que se repite cada día conviene automatizarlo; tu criterio, para lo que no se repite.',
+    'Gestionar un estudio de Pilates es mantener cinco sistemas en marcha a la vez: el horario y el aforo de cada clase, las reservas con su política de cancelación y su lista de espera, la venta y el cobro de bonos y cuotas, el equipo de instructores con un plan para las bajas, y unos pocos números que miras cada semana: ocupación, cobros pendientes y margen por clase. Lo que se repite cada día conviene automatizarlo; tu criterio, para lo que no se repite.',
   entradilla:
-    'Un estudio de Pilates rara vez se complica por las clases. Se complica por todo lo que pasa alrededor: el mensaje de las once de la noche para cambiar una reserva, el bono que caducó sin que nadie avisara, la instructora que se pone mala a primera hora o el recibo que no entró. Aquí tienes la gestión ordenada en cinco sistemas y una rutina semanal, con cifras de estudios españoles.',
+    'Un estudio de Pilates rara vez se complica por las clases. Se complica por todo lo que pasa alrededor: el mensaje de las once de la noche para cambiar una reserva, el bono que caducó sin que nadie avisara, el instructor que se pone mala a primera hora o el recibo que no entró. Aquí tienes la gestión ordenada en cinco sistemas y una rutina semanal, con cifras de estudios españoles.',
   secciones: [
     {
       id: 'cinco-sistemas',
@@ -44,7 +44,7 @@ const articulo: Articulo = {
             { titulo: 'Reservas y cancelaciones', texto: '¿Quién viene a cada clase, hasta cuándo puede cancelar sin perder la sesión y qué pasa con la plaza que se libera?' },
             { titulo: 'Bonos, cuotas y cobros', texto: '¿Qué vendes, cuánto cuesta cada sesión, cuándo caduca y cómo entra el dinero sin perseguir a nadie?' },
             { titulo: 'Equipo', texto: '¿Quién puede dar cada clase, cuánto te cuesta y qué haces cuando alguien no puede venir?' },
-            { titulo: 'Números', texto: '¿Qué clases se llenan, cuáles no, qué te deben y cuánto deja cada clase después de pagar a la instructora?' },
+            { titulo: 'Números', texto: '¿Qué clases se llenan, cuáles no, qué te deben y cuánto deja cada clase después de pagar al instructor?' },
           ],
         },
       ],
@@ -78,21 +78,21 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'La reserva es el momento en que la alumna se compromete, y la cancelación es donde se pierden plazas. Una plaza cancelada a última hora es peor que una que nunca se reservó: ya no hay tiempo de dársela a otra. Tres decisiones lo resuelven casi todo:',
+          texto: 'La reserva es el momento en que el cliente se compromete, y la cancelación es donde se pierden plazas. Una plaza cancelada a última hora es peor que una que nunca se reservó: ya no hay tiempo de dársela a otra. Tres decisiones lo resuelven casi todo:',
         },
         {
           t: 'tabla',
           cabecera: ['Decisión', 'Qué fijar', 'Referencia'],
           filas: [
             ['Ventana de cancelación', 'Con cuántas horas se cancela sin perder la sesión', 'Entre 2 y 24 horas en los estudios españoles revisados'],
-            ['Lista de espera', 'Si la plaza se da sola a la siguiente y con qué plazo para aceptarla', 'Sin plazo, la plaza se confirma sola; con plazo, la alumna la acepta (corto si la clase empieza pronto)'],
+            ['Lista de espera', 'Si la plaza se da sola a la siguiente y con qué plazo para aceptarla', 'Sin plazo, la plaza se confirma sola; con plazo, el cliente la acepta (corto si la clase empieza pronto)'],
             ['Faltas sin avisar', 'Si se pierde la sesión y si cobras algo más', 'Perder la sesión es lo habitual; una penalización tiene que ser moderada'],
           ],
           nota: 'Ventanas publicadas por seis estudios de pilates y yoga, consultadas el 25-sep-2026: ver nuestra guía de la política de cancelación de clases.',
         },
         {
           t: 'p',
-          texto: 'La política tiene que estar por escrito y aceptarla la alumna antes de pagar: lo que dice la ley y una plantilla, en [política de cancelación de clases](/recursos/politica-de-cancelacion-de-clases). Y para que se cancele menos, en [cómo reducir las cancelaciones y los plantones](/recursos/reducir-cancelaciones-ultima-hora).',
+          texto: 'La política tiene que estar por escrito y aceptarla el cliente antes de pagar: lo que dice la ley y una plantilla, en [política de cancelación de clases](/recursos/politica-de-cancelacion-de-clases). Y para que se cancele menos, en [cómo reducir las cancelaciones y los plantones](/recursos/reducir-cancelaciones-ultima-hora).',
         },
       ],
     },
@@ -128,7 +128,7 @@ const articulo: Articulo = {
         },
         {
           t: 'llamada',
-          texto: 'Con Stripe conectado, Tentare cobra las cuotas solas con la tarjeta guardada, reintenta lo que falla y te avisa de lo que queda pendiente; si cobras por domiciliación, te prepara la remesa SEPA para tu banco; los bonos los compra la alumna desde su app.',
+          texto: 'Con Stripe conectado, Tentare cobra las cuotas solas con la tarjeta guardada, reintenta lo que falla y te avisa de lo que queda pendiente; si cobras por domiciliación, te prepara la remesa SEPA para tu banco; los bonos los compra el cliente desde su app.',
         },
       ],
     },
@@ -143,15 +143,15 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            '**Ten la disponibilidad de cada instructora por escrito**, con sus vacaciones y bajas marcadas, antes de montar el horario.',
-            '**Cuidado con depender de una sola persona.** Si una instructora da la mitad de tus clases, su baja te deja media semana en el aire.',
+            '**Ten la disponibilidad de cada instructor por escrito**, con sus vacaciones y bajas marcadas, antes de montar el horario.',
+            '**Cuidado con depender de una sola persona.** Si un instructor da la mitad de tus clases, su baja te deja media semana en el aire.',
             '**Decide el orden de sustitutas antes de necesitarlo**: quién sabe dar esa clase, quién suele estar libre a esa hora, a quién se avisa primero.',
             '**Paga por lo que se da**: lleva las horas de cada una por clase dada, no de memoria a fin de mes.',
           ],
         },
         {
           t: 'p',
-          texto: 'Los números completos, en [cuánto cobra una instructora de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates), y el protocolo para una baja, en [cómo cubrir la baja de una instructora](/recursos/cubrir-baja-instructora).',
+          texto: 'Los números completos, en [cuánto cobra un instructor de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates), y el protocolo para una baja, en [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
         },
       ],
     },
@@ -169,9 +169,9 @@ const articulo: Articulo = {
           filas: [
             ['Ocupación', 'Plazas reservadas entre plazas ofrecidas, por clase y por franja', 'Qué horario sobra y qué clase pide otra igual'],
             ['Cobros pendientes', 'Recibos sin cobrar y su antigüedad', 'A quién hay que escribir antes de que sea una baja'],
-            ['Altas y bajas', 'Alumnas que empiezan y que dejan de venir en el mes', 'Si el estudio crece o solo rota'],
+            ['Altas y bajas', 'Clientes que empiezan y que dejan de venir en el mes', 'Si el estudio crece o solo rota'],
             ['Cancelaciones tardías y faltas', 'Las que llegan fuera de plazo y las que no avisan', 'Si tu política funciona o hay que tocarla'],
-            ['Margen por clase', 'Lo que pagaron sus asistentes menos lo que cuesta la instructora', 'Qué clases sostienen el estudio y cuáles no'],
+            ['Margen por clase', 'Lo que pagaron sus asistentes menos lo que cuesta el instructor', 'Qué clases sostienen el estudio y cuáles no'],
           ],
         },
         {
@@ -192,8 +192,8 @@ const articulo: Articulo = {
           t: 'pasos',
           items: [
             { titulo: 'Lunes: la semana que empieza', texto: 'Clases con poca ocupación, bajas previstas del equipo y avisos que haya que mandar. Si una clase va casi vacía, decide hoy si la mueves, la anuncias o la juntas con otra.' },
-            { titulo: 'Miércoles: el dinero', texto: 'Recibos que han fallado, bonos que caducan este mes y alumnas a las que les queda una sesión. Es el mejor momento para ofrecer la renovación.' },
-            { titulo: 'Viernes: la semana que viene', texto: 'Lista de espera de las clases llenas, horario de la semana siguiente y cualquier cambio de instructora ya cerrado y avisado.' },
+            { titulo: 'Miércoles: el dinero', texto: 'Recibos que han fallado, bonos que caducan este mes y clientes a las que les queda una sesión. Es el mejor momento para ofrecer la renovación.' },
+            { titulo: 'Viernes: la semana que viene', texto: 'Lista de espera de las clases llenas, horario de la semana siguiente y cualquier cambio de instructor ya cerrado y avisado.' },
             { titulo: 'Fin de mes: el cierre', texto: 'Ingresos, altas y bajas, ocupación por franja y margen por clase. Las facturas, a tu gestoría. Y una sola decisión para el mes siguiente.' },
           ],
         },
@@ -215,14 +215,14 @@ const articulo: Articulo = {
             ['Reservar y cancelar con tus reglas', 'El horario y los precios'],
             ['Dar la plaza libre a la lista de espera', 'Las excepciones a tu política'],
             ['Recordar la clase del día siguiente', 'Quién entra en tu equipo'],
-            ['Cobrar y reintentar lo que falla', 'Cómo hablas con una alumna que deja de venir'],
+            ['Cobrar y reintentar lo que falla', 'Cómo hablas con un cliente que deja de venir'],
             ['Avisar del bono que se acaba', 'Qué clase abres o cierras'],
           ],
         },
         {
           t: 'producto',
           titulo: 'Tentare lleva los cinco sistemas en un solo panel',
-          texto: 'El horario con aforo por sala y por reformer, las reservas con lista de espera, las cuotas con cobro automático y los bonos que la alumna compra desde su app, el equipo con sus sustituciones y los informes de ocupación y margen por clase. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
+          texto: 'El horario con aforo por sala y por reformer, las reservas con lista de espera, las cuotas con cobro automático y los bonos que el cliente compra desde su app, el equipo con sus sustituciones y los informes de ocupación y margen por clase. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
         },
       ],
     },
@@ -230,7 +230,7 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué tiene que hacer el programa con el que llevas el estudio?',
-      a: 'Uno que reserve con el aforo de cada clase o de cada máquina, que cobre bonos y cuotas solo (con tarjeta o domiciliación), que dé a tus alumnas una app para reservar y cancelar, y que lleve el horario de tu equipo. Comprueba también que publique su precio y si tiene permanencia; los programas comparados, en la guía del mejor software para estudios de pilates.',
+      a: 'Uno que reserve con el aforo de cada clase o de cada máquina, que cobre bonos y cuotas solo (con tarjeta o domiciliación), que dé a tus clientes una app para reservar y cancelar, y que lleve el horario de tu equipo. Comprueba también que publique su precio y si tiene permanencia; los programas comparados, en la guía del mejor software para estudios de pilates.',
     },
     {
       q: '¿A partir de qué ocupación es rentable un estudio de Pilates?',
@@ -238,10 +238,10 @@ const articulo: Articulo = {
     },
     {
       q: '¿Con cuántas horas se puede cancelar una clase?',
-      a: 'Lo decide cada estudio. En los estudios españoles que revisamos, la ventana va de 2 a 24 horas, a veces más larga para las clases individuales. Lo importante es que esté por escrito y que la alumna la acepte antes de pagar.',
+      a: 'Lo decide cada estudio. En los estudios españoles que revisamos, la ventana va de 2 a 24 horas, a veces más larga para las clases individuales. Lo importante es que esté por escrito y que el cliente la acepte antes de pagar.',
     },
     {
-      q: '¿Cuánto cuesta una instructora de Pilates?',
+      q: '¿Cuánto cuesta un instructor de Pilates?',
       a: 'Contratada, el mínimo del convenio estatal de gimnasios para una monitora de una disciplina era de 16.279,89 € brutos al año en 2025, y en 2026 manda el salario mínimo, 17.094 €; al estudio, con las cotizaciones, le cuesta unos 22.846 € al año. Por horas, las ofertas de septiembre de 2026 iban de 8 a 30 €, con 20 € como cifra más repetida.',
     },
     {
@@ -268,7 +268,7 @@ const articulo: Articulo = {
   ],
   cta: {
     titulo: 'Los cinco sistemas, en un solo sitio.',
-    texto: 'Horario, reservas, cobros, equipo y números en un panel, con una app con tu marca para tus alumnas. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
+    texto: 'Horario, reservas, cobros, equipo y números en un panel, con una app con tu marca para tus clientes. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
   },
   revision: [
     'Cifras de precios y bonos: de los artículos de precio y bonos (25-sep-2026); si se actualizan, cambiar aquí.',

@@ -1,4 +1,5 @@
 'use client';
+import { textoListaEspera } from '@/lib/student/texto-espera';
 import { referidorDeAlta } from '@/lib/student/referido';
 import { guardarReferidor, leerReferidor, olvidarReferidor } from '@/lib/student/referido-sesion';
 import { origenDeVisita } from '@/lib/reservar/origen-sesion';
@@ -65,6 +66,8 @@ import { serif, sans, cq, radius as R, eyebrow, containerRoot, pesoTitular, text
 import { cssDocumentoIncrustado, paletaEfectivaReservar, varsMarcaWidget, varsTipografiaWidget } from '@/lib/reservar/precedencia-tema';
 import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto as ContextoEstiloWeb } from '@/lib/reservar/estilo-web';
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
+import { RADIOS_KIT } from '@/lib/reservar/tema-app';
+import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -188,7 +191,7 @@ function makeGoogleCalUrl(s: SesionRich, estudioNombre: string, estudioDireccion
     action: 'TEMPLATE',
     text: s.tipo?.nombre ?? 'Clase Pilates',
     dates: `${aFechaCal(s.inicio)}/${aFechaCal(s.fin)}`,
-    details: `Instructora: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
+    details: `Instructor: ${s.instructor?.nombre ?? ''} · Sala: ${s.sala?.nombre ?? ''}`,
     location: `${estudioNombre} · ${estudioDireccion}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
@@ -495,6 +498,7 @@ export default function ReservarPage() {
   // siempre eran los de por defecto, y los del servidor solo pintaban el primer
   // fotograma. Ignorarlos es como ya se veía.
   const temaApp = useTemaAppReservar();
+  const radiosBase = temaApp.kit ? RADIOS_KIT : { tarjeta: R.card, boton: R.pill, input: R.spot };
   const disenoPropio = embedMode && urlTraeDisenoPropio(searchParams);
   const contextoWeb: ContextoEstiloWeb = searchParams.get('ventana') === '1' ? 'ventana' : 'dentro';
   const estiloWeb = useMemo(() => {
@@ -2501,7 +2505,7 @@ export default function ReservarPage() {
           planId: plan.id,
           socioId: socia?.socioId ?? null,
           socioEmail: socia?.email ?? null,
-          socioNombre: socia?.nombre ?? 'Socia',
+          socioNombre: socia?.nombre ?? 'Cliente',
           // P1 auditoría Momence: lead-id del widget, viaja en la metadata de
           // Stripe hasta entregarPlanComprado (ver origenLead ahí). Se pide a
           // `origenDeVisita` aquí mismo, no a la variable `refCode` de arriba:
@@ -2927,7 +2931,7 @@ export default function ReservarPage() {
   //
   // La forma del estudio (las esquinas del widget incrustado) llega a las
   // tarjetas por las mismas variables que ya leen la ficha y «Tus datos».
-  const radiosCuenta = radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot });
+  const radiosCuenta = radiosDe(apariencia, radiosBase);
   const varsRadiosCuenta: Record<string, string> = {
     '--reservar-radio-tarjeta': `${radiosCuenta.tarjeta}px`,
     '--reservar-radio-boton': `${radiosCuenta.boton}px`,
@@ -3718,6 +3722,7 @@ export default function ReservarPage() {
             {bookingSesionId === null && (
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
+                Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"
@@ -3726,7 +3731,7 @@ export default function ReservarPage() {
                 // `embed=1`, como el resto de `apariencia` — la página
                 // SUELTA no honra parámetros del snippet).
                 densidadEsc={escalaDensidad(apariencia)}
-                radiosEsc={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot })}
+                radiosEsc={radiosDe(apariencia, radiosBase)}
                 // `?diseno=ligero` (snippet, solo llega con embed=1) cambia a
                 // la rejilla compacta del bundle; el default sigue siendo la
                 // tira de 10 días.
@@ -4733,6 +4738,7 @@ export default function ReservarPage() {
                 único que cambia es la presentación. */}
             {esPantallaReserva && bookingSesion && datosPlan && (
               <PantallaReserva
+                momence={temaApp.kit}
                 t={tokensCalendario}
                 onVolver={closeBooking}
                 estudioNombre={estudioNombre}
@@ -4759,7 +4765,7 @@ export default function ReservarPage() {
                 // (la misma cifra que la línea de confianza del pago), y la
                 // forma y la densidad del widget incrustado mandan también aquí.
                 ventanaCancelacionHoras={bookingSesion.tipo?.ventanaCancelacionHoras ?? studio?.cancelacionVentanaHoras ?? 0}
-                radios={radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: 14 })}
+                radios={radiosDe(apariencia, { ...radiosBase, input: temaApp.kit ? RADIOS_KIT.input : 14 })}
                 densidadEsc={escalaDensidad(apariencia)}
                 precio={datosPlan.precio}
                 matricula={Number(datosPlan.matricula) || 0}
@@ -4834,7 +4840,7 @@ export default function ReservarPage() {
                   // de la tarjeta (iframe de Stripe) redondeen igual que los
                   // inputs del paso 'datos'. Mismos defaults que
                   // `resolverTokensReservar`.
-                  radioInput: radiosDe(apariencia, { tarjeta: R.card, boton: R.pill, input: R.spot }).input,
+                  radioInput: radiosDe(apariencia, radiosBase).input,
                   onExito: handlePagoExitoso,
                   onVolverADatos: () => setLoginStep('datos'),
                   // Cuota (mensual, trimestral, anual): sin Bizum, que no deja
@@ -4970,7 +4976,7 @@ export default function ReservarPage() {
                 <div className="flex flex-col gap-2 mb-4">
                   {bookingSesion.ocupadas >= bookingSesion.aforoMaximo && (
                     <p className="text-warning text-xs font-medium">
-                      Clase llena — te apuntaremos en lista de espera
+                      Clase llena — lista de espera. {textoListaEspera(bookingSesion.tipo?.listaEsperaPlazoAceptacionMinutos ?? studio?.listaEsperaPlazoAceptacionMinutos)}
                     </p>
                   )}
                   {(() => {

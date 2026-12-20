@@ -47,7 +47,7 @@ test('Festivos, para todos: en el menú (Estudio), esencial, con su ficha; recep
   assert.match(readFileSync(new URL('./seo/no-indexables.ts', import.meta.url), 'utf-8'), /'\/festivos'/);
 });
 
-test('Módulos: con el panel nuevo, en el menú (Estudio), para quien gestiona; la instructora no tiene panel', () => {
+test('Módulos: con el panel nuevo, en el menú (Estudio), para quien gestiona; el instructor no tiene panel', () => {
   const estudio = seccionesDelMenu(true).find((s) => s.label === 'Estudio')!;
   const modulos = estudio.items.find((i) => i.href === '/explorar-funciones');
   assert.equal(modulos?.label, 'Módulos');

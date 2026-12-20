@@ -68,7 +68,7 @@ test.describe('Próximas clases', () => {
     // 7 de 10 → tres huecos; la de las 17:00 se quedó sin instructora.
     await expect(tarjetas.nth(0)).toContainText('7/10');
     await expect(tarjetas.nth(0)).toContainText('3 huecos');
-    await expect(tarjetas.nth(1)).toContainText('Sin instructora');
+    await expect(tarjetas.nth(1)).toContainText('Sin instructor');
 
     await expect(s.getByRole('link', { name: 'Ver todas' })).toHaveAttribute('href', '/calendario');
   });

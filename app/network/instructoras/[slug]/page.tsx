@@ -169,7 +169,7 @@ export default async function PerfilInstructoraPage({ params }: { params: Promis
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'Inicio', item: LEGAL.url },
-      { '@type': 'ListItem', position: 2, name: 'Instructoras', item: `${LEGAL.url}/network/instructoras` },
+      { '@type': 'ListItem', position: 2, name: 'Instructores', item: `${LEGAL.url}/network/instructoras` },
       { '@type': 'ListItem', position: 3, name: perfil.nombre, item: url },
     ],
   };
@@ -194,7 +194,7 @@ export default async function PerfilInstructoraPage({ params }: { params: Promis
 
       <div className="max-w-[1240px] mx-auto px-6 pt-8 pb-24">
         <Link href="/network/instructoras" className="inline-flex items-center gap-1.5 text-[13px] font-semibold mb-6" style={{ color: NW_MUTED }}>
-          <ArrowLeft size={14} /> Volver a instructoras
+          <ArrowLeft size={14} /> Volver a instructores
         </Link>
 
         {/* HERO */}

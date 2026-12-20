@@ -31,6 +31,77 @@ export interface MensajeParaSocia extends MensajeSocia {
 type Datos = Record<string, string | number | boolean>;
 
 /**
+ * Por qué hay un COBRAR_PENDIENTE: el tipo lo comparten tres reglas que no son
+ * lo mismo, y se distinguen por los datos que guarda cada una:
+ * - DEUDA (Ingresos I3): recibos vencidos sin tarjeta → `total`, `nRecibos`.
+ * - TARJETA_CADUCA (Finanzas F4): la tarjeta no llega al próximo cobro → `caducidad`.
+ * - RIESGO_COBRO (Finanzas F5): una ESTIMACIÓN de que el próximo cobro falle →
+ *   `probabilidadFalloPct`. No hay deuda ni nada que pedirle a la clienta.
+ * Por los datos y no por un campo nuevo, para que valga también con las
+ * recomendaciones que ya están guardadas. `null` si no encaja en ninguno.
+ */
+export type MotivoCobro = 'DEUDA' | 'TARJETA_CADUCA' | 'RIESGO_COBRO';
+export function motivoDeCobro(datos: Datos): MotivoCobro | null {
+  if (typeof datos.probabilidadFalloPct === 'number') return 'RIESGO_COBRO';
+  if (typeof datos.caducidad === 'string') return 'TARJETA_CADUCA';
+  if (typeof datos.total === 'number' || typeof datos.nRecibos === 'number') return 'DEUDA';
+  return null;
+}
+
+/** Un recibo, con lo justo para saber si sigue debiéndose. */
+export interface ReciboParaCobro { id: string; estado: string; importe: number; fechaVencimiento: string }
+
+/**
+ * Lo que debe DE VERDAD en el momento de enviar (no lo que debía cuando se
+ * generó la recomendación): recibos PENDIENTE ya vencidos, sin las
+ * penalizaciones que esperan el visto bueno del estudio, como en
+ * `impagosManualesPorSocio`. 0 = ya no debe nada y no se le escribe.
+ */
+export function deudaAlEnviar(recibos: ReciboParaCobro[], ahora: Date, prefijoPenalizacion: string): number {
+  const total = recibos
+    .filter(r => r.estado === 'PENDIENTE' && !r.id.startsWith(prefijoPenalizacion) && new Date(r.fechaVencimiento).getTime() <= ahora.getTime())
+    .reduce((acc, r) => acc + r.importe, 0);
+  return Math.round(total * 100) / 100;
+}
+
+/** Un recordatorio de DEUDA: su importe hay que comprobarlo antes de escribirle. */
+export function esDeudaPorComprobar(tipo: string, datos: Datos): boolean {
+  return tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA';
+}
+
+/**
+ * Los datos con los que redactar el mensaje que la PROPIETARIA abre a mano (el
+ * WhatsApp del Centro de Control), con la deuda comprobada por el servidor al
+ * pulsar (`deudaVigente`, de GET /api/decisiones/[id]/deuda):
+ * - una deuda vigente → el importe de ahora, no el de cuando se generó;
+ * - ya pagada (0) o sin poder comprobarla (null/ausente) → `null`: no se le
+ *   prepara ningún texto que hable de una deuda ni de un importe antiguo;
+ * - cualquier otro caso → los datos tal cual.
+ */
+export function datosConDeudaComprobada(tipo: string, datos: Datos, deudaVigente: number | null | undefined): Datos | null {
+  if (!esDeudaPorComprobar(tipo, datos)) return datos;
+  if (typeof deudaVigente !== 'number' || !(deudaVigente > 0)) return null;
+  return { ...datos, total: deudaVigente };
+}
+
+/**
+ * El enlace de WhatsApp de un recordatorio de deuda, construido AL PULSAR: lee
+ * lo que debe en ese momento (`leerDeudaVigente`, la ruta de arriba) y solo
+ * entonces redacta. Lo que vino al cargar el panel puede estar viejo: si pagó
+ * después, o si la lectura falla o lanza, el chat se abre sin texto.
+ */
+export async function enlaceWhatsAppDeDeudaAlPulsar(p: {
+  tipo: string; datos: Datos; telefono: string | null | undefined; estudio: string;
+  leerDeudaVigente: () => Promise<number | null>;
+}): Promise<string | null> {
+  let deuda: number | null = null;
+  try { deuda = await p.leerDeudaVigente(); } catch { deuda = null; }
+  const datos = datosConDeudaComprobada(p.tipo, p.datos, deuda);
+  const texto = datos ? mensajeParaSocia(p.tipo, datos, p.estudio)?.cuerpo ?? '' : '';
+  return enlaceWhatsApp(p.telefono, texto);
+}
+
+/**
  * Devuelve el mensaje para la socia según el tipo de recomendación, o null si el
  * tipo no es de contacto directo a una socia (p.ej. avisos de horario).
  */
@@ -121,13 +192,35 @@ export function mensajeParaSocia(tipo: string, datos: Datos, estudioNombre: stri
         asunto: `¿Te viene bien una pausa, ${nombre}?`,
         cuerpo: `¡Hola ${nombre}! Hemos notado que llevas un tiempo sin poder venir a ${estudio}. Si ahora te va mal, podemos congelarte la cuota una temporada — así no pagas de más y retomas cuando quieras, sin perder tu sitio. ¿Te lo preparo?`,
       };
+    // Tres casos distintos comparten el tipo, y solo uno es una deuda (ver
+    // `motivoDeCobro`). Decirle «te quedó un pago pendiente» a quien no debe nada
+    // es acusarla de algo que no ha pasado.
     case 'COBRAR_PENDIENTE': {
-      const total = typeof datos.total === 'number' ? datos.total : null;
-      return {
-        comercial: false,
-        asunto: `Un recordatorio de ${estudio}`,
-        cuerpo: `¡Hola ${nombre}! Un recordatorio suave: te quedó un pago pendiente${total ? ` de ${total}€` : ''} en ${estudio}. ¿Lo dejamos resuelto? Si necesitas cualquier cosa, aquí estoy.`,
-      };
+      const motivo = motivoDeCobro(datos);
+      if (motivo === 'DEUDA') {
+        const total = typeof datos.total === 'number' && datos.total > 0 ? datos.total : null;
+        return {
+          comercial: false,
+          asunto: `Un recordatorio de ${estudio}`,
+          cuerpo: `¡Hola ${nombre}! Un recordatorio suave: te quedó un pago pendiente${total ? ` de ${total}€` : ''} en ${estudio}. ¿Lo dejamos resuelto? Si necesitas cualquier cosa, aquí estoy.`,
+        };
+      }
+      if (motivo === 'TARJETA_CADUCA') {
+        const tarjeta = typeof datos.tarjeta === 'string' && datos.tarjeta !== 'sin identificar' ? `tu ${datos.tarjeta}` : 'tu tarjeta';
+        const caducidad = typeof datos.caducidad === 'string' ? datos.caducidad : null;
+        const cuando = datos.yaCaducada === true
+          ? `${tarjeta} ha caducado${caducidad ? ` (${caducidad})` : ''}`
+          : `${tarjeta} caduca${caducidad ? ` en ${caducidad}` : ' pronto'}, antes de tu próximo cobro`;
+        return {
+          comercial: false,
+          asunto: `Actualiza tu tarjeta en ${estudio}`,
+          cuerpo: `¡Hola ${nombre}! Te escribimos de ${estudio}: ${cuando}. Para que tu cuota siga sin cortes, ¿puedes actualizarla desde tu perfil, en «Pago»? Si prefieres pagar de otra forma, dínoslo y lo vemos.`,
+        };
+      }
+      // RIESGO_COBRO es una estimación: se queda en el Centro de Control para la
+      // propietaria y no se le escribe nada a la clienta. Sin motivo reconocible,
+      // tampoco: mejor no escribir que afirmar una deuda que no consta.
+      return null;
     }
     default:
       return null;

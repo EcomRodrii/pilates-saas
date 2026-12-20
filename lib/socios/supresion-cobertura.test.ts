@@ -36,7 +36,7 @@ function tablasDeDbTypes(): Map<string, Set<string>> {
 
 const escapar = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-test('el parser de db-types ve las tablas con socia (no verde por vacío)', () => {
+test('el parser de db-types ve las tablas con cliente (no verde por vacío)', () => {
   const tablas = tablasDeDbTypes();
   assert.ok(tablas.size > 100, `solo ${tablas.size} tablas leídas de db-types`);
   for (const t of ['reservas', 'recibos', 'notas_internas', 'socio_companeras', 'notification']) {
@@ -44,14 +44,14 @@ test('el parser de db-types ve las tablas con socia (no verde por vacío)', () =
   }
 });
 
-test('toda tabla de db-types con una columna que apunta a una socia está clasificada', () => {
+test('toda tabla de db-types con una columna que apunta a un cliente está clasificado', () => {
   const sinClasificar: string[] = [];
   for (const [tabla, columnas] of tablasDeDbTypes()) {
     const apunta = COLUMNAS_QUE_APUNTAN_A_SOCIA.some(c => columnas.has(c));
     if (apunta && !(tabla in CLASIFICACION_SUPRESION)) sinClasificar.push(tabla);
   }
   assert.deepEqual(sinClasificar, [],
-    `Tablas con datos de una socia sin decidir qué pasa al suprimirla: ${sinClasificar.join(', ')}. `
+    `Tablas con datos de un cliente sin decidir qué pasa al suprimirla: ${sinClasificar.join(', ')}. `
     + 'Añádelas a lib/socios/supresion-clasificacion.ts y, si no son CONSERVAR, a anonimizar_socio.');
 });
 

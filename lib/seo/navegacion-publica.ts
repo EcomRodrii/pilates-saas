@@ -84,10 +84,10 @@ export const MENU_PRODUCTO: GrupoMenu[] = [
     ],
   },
   {
-    titulo: 'Alumnas y app',
+    titulo: 'Clientes y app',
     enlaces: [
       { href: '/funcionalidades/app-para-alumnas', label: 'App con tu marca' },
-      { href: '/funcionalidades/ficha-de-clienta', label: 'Ficha de alumna' },
+      { href: '/funcionalidades/ficha-de-clienta', label: 'Ficha de cliente' },
       { href: '/funcionalidades/control-de-asistencia', label: 'Control de asistencia' },
       { href: '/funcionalidades/automatizaciones-y-avisos', label: 'Automatizaciones y avisos' },
     ],
@@ -95,7 +95,7 @@ export const MENU_PRODUCTO: GrupoMenu[] = [
   {
     titulo: 'Equipo y sustituciones',
     enlaces: [
-      { href: '/funcionalidades/gestion-de-instructoras', label: 'Gestión de instructoras' },
+      { href: '/funcionalidades/gestion-de-instructoras', label: 'Gestión de instructores' },
       { href: '/funcionalidades/sustituciones', label: 'Sustituciones' },
     ],
   },
@@ -146,7 +146,7 @@ export const PIE_PUBLICO: GrupoMenu[] = [
       { href: '/funcionalidades/bonos-y-membresias', label: 'Bonos y cuotas' },
       { href: '/funcionalidades/cobros-recurrentes', label: 'Cobros automáticos' },
       { href: '/funcionalidades/app-para-alumnas', label: 'App con tu marca' },
-      { href: '/funcionalidades/gestion-de-instructoras', label: 'Instructoras' },
+      { href: '/funcionalidades/gestion-de-instructoras', label: 'Instructores' },
       { href: '/funcionalidades/sustituciones', label: 'Sustituciones' },
       { href: '/funcionalidades/informes-y-rentabilidad', label: 'Informes' },
       { href: '/funcionalidades', label: 'Todas las funcionalidades' },

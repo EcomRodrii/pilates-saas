@@ -9,7 +9,7 @@ test('el enlace lleva a «Hoy» de la app de su estudio', () => {
   assert.equal(urlAppInstructora('con espacio'), '/portal/con%20espacio/equipo');
 });
 
-test('una instructora confirmada, sin otra sede que gestione, va directa a la app', () => {
+test('un instructor confirmado, sin otra sede que gestione, va directa a la app', () => {
   assert.equal(destinoInstructoraEnPanel([INSTRUCTORA_AQUI], 'sede-a'), 'app');
   // Instructora en dos sedes: en ninguna gestiona, así que tampoco hay nada que elegir.
   assert.equal(destinoInstructoraEnPanel([INSTRUCTORA_AQUI, { id: 'sede-b', rol: 'INSTRUCTOR' }], 'sede-a'), 'app');

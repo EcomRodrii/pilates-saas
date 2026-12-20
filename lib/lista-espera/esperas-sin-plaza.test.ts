@@ -9,14 +9,14 @@ import { idsDe } from '../billing/entregar-plan-comprado.ts';
 const compra = (p: Partial<CompraDeLaEspera> = {}): CompraDeLaEspera =>
   ({ tipoPlan: 'BONO', sesionesRestantes: 10, estadoSuscripcion: 'ACTIVA', ...p });
 
-test('clase suelta: se avisa a la socia Y al estudio', () => {
+test('clase suelta: se avisa al cliente Y al estudio', () => {
   // El caso delicado: lo que le queda no es "un crédito", es el importe entero
   // de lo que pagó por una clase a la que no entró. Alguien tiene que decidir.
   const r = decidirCierreDeEspera(compra({ tipoPlan: 'PUNTUAL', sesionesRestantes: 1 }));
   assert.deepEqual(r, { avisarSocia: true, avisarEstudio: true, sesionesRestantes: 1 });
 });
 
-test('bono de varias sesiones: solo aviso informativo a la socia', () => {
+test('bono de varias sesiones: solo aviso informativo al cliente', () => {
   const r = decidirCierreDeEspera(compra({ sesionesRestantes: 9 }));
   assert.equal(r.avisarSocia, true);
   assert.equal(r.avisarEstudio, false, 'un bono con saldo no es trabajo para el mostrador');
@@ -30,7 +30,7 @@ test('mensualidad: silencio absoluto', () => {
   assert.deepEqual(r, { avisarSocia: false, avisarEstudio: false, sesionesRestantes: 0 });
 });
 
-test('sin crédito real: ni socia ni estudio', () => {
+test('sin crédito real: ni cliente ni estudio', () => {
   // Bolsa ya gastada (usó la sesión en otra clase antes del barrido).
   assert.equal(decidirCierreDeEspera(compra({ sesionesRestantes: 0 })).avisarSocia, false);
   // Suscripción caducada/cancelada: no queda crédito del que hablar.

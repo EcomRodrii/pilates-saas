@@ -106,6 +106,9 @@
 .student-app .barra-interior h1 { grid-column: 2; margin: 0; max-width: 60vw; font-size: calc(17px * var(--escala-texto, 1)); font-weight: 600; color: var(--foreground); }
 .student-app .barra-interior__accion { grid-column: 3; justify-self: end; min-width: 0; }
 .student-app .barra-interior__accion :is(.btn, button, a) { min-height: 44px; padding: 0 8px; border: 0; background: none; box-shadow: none; color: var(--accent); font-size: var(--t-small); font-weight: 600; white-space: nowrap; }
+/* El «⋯» del hilo de mensajes: un icono como la flecha de volver, no un enlace de texto. */
+.student-app .barra-interior__accion :is(button[data-testid='menu-hilo'], a[aria-label='Ajustes']) { width: 44px; padding: 0; display: grid; place-items: center; color: var(--foreground); }
+.student-app .barra-interior__accion button[data-testid='menu-hilo'] svg { transform: rotate(90deg); stroke-width: 3; }
 
 /* El botón de la ficha de clase va en un pie sólido, no flotando sobre el texto. */
 .student-app[data-capa='nueva'] .cta-flotante { bottom: 0 !important; padding-bottom: calc(12px + var(--safe-bottom)) !important; background: var(--card) !important; border-top: 1px solid var(--border); }

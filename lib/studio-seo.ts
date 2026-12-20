@@ -197,7 +197,9 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     // `global-error` (e2e/student-error-al-cargar-estudio.spec.ts).
     if (slug === 'tentare-no-disponible') return { estudio: null, causa: 'no-disponible' };
     return { estudio: {
-      id: 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
+      // `tentare-soporte`: el estudio autorizado al diagnóstico de Apple Pay (`lib/student/diagnostico-wallet.ts`);
+      // se quita con esa excepción.
+      id: slug === 'tentare-soporte' ? 'studio-1' : 'studio-test', nombre: 'Tentare', ciudad: 'Málaga', direccion: 'Calle Test 1',
       // Configurable por el mismo motivo que `E2E_LOGO_URL` y
       // `E2E_PAGINA_OCULTA` de más abajo: el acento del estudio se inyecta en
       // SERVIDOR (`app/portal/[slug]/layout.tsx` → `acentoCssText`), así que

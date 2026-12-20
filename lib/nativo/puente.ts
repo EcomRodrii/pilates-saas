@@ -61,6 +61,18 @@ export function bundleIdDeLaApp(): Promise<string | null> {
   return bundleIdCache;
 }
 
+/** Versión y compilación de la app instalada (Asistencia, para soporte); `null` en la web o si no se puede leer. */
+export async function versionDeLaApp(): Promise<{ version: string; build: string } | null> {
+  if (!esAppNativa()) return null;
+  try {
+    const { App } = await import('@capacitor/app');
+    const info = await App.getInfo();
+    return info.version ? { version: info.version, build: info.build } : null;
+  } catch {
+    return null;
+  }
+}
+
 // ─── Pantalla de carga ────────────────────────────────────────────────────
 
 /**

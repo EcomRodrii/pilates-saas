@@ -108,7 +108,7 @@ export async function crearAusencia(
   // La instructora debe ser de SU estudio.
   const { data: instr } = await admin.from('instructores')
     .select('id, nombre').eq('id', instructorId).eq('studio_id', studioId).maybeSingle();
-  if (!instr) return { ok: false, status: 404, error: 'Instructora no encontrada' };
+  if (!instr) return { ok: false, status: 404, error: 'Instructor no encontrado' };
 
   const fechas = dias(desde, hasta);
   if (fechas.length > MAX_DIAS) {
@@ -166,7 +166,7 @@ export async function crearAusencia(
       });
       return {
         ok: false, status: 500,
-        error: 'La ausencia se ha guardado, pero NO hemos podido bloquear esas fechas: bórrala y vuelve a crearla, o el motor de sustituciones seguirá proponiendo a esta instructora.',
+        error: 'La ausencia se ha guardado, pero NO hemos podido bloquear esas fechas: bórrala y vuelve a crearla, o el motor de sustituciones seguirá proponiendo a este instructor.',
       };
     }
     return {
@@ -196,7 +196,7 @@ export async function crearAusencia(
   const { emitirInstructoraAusencia } = await import('@/lib/notifications/emit');
   await emitirInstructoraAusencia(admin, {
     studioId, ausenciaId: id,
-    instructora: (instr.nombre as string | null) ?? 'Una instructora',
+    instructora: (instr.nombre as string | null) ?? 'Un instructor',
     desde, hasta, clasesAfectadas,
   });
 

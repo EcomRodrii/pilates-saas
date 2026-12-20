@@ -774,7 +774,7 @@ function FormAjustes({ datos, onCerrar, onGuardado }: { datos: Datos; onCerrar: 
           <label htmlFor="rg-a-terminos" className={etiqueta}>Condiciones que verá quien compra (opcional)</label>
           <textarea id="rg-a-terminos" className={`${campo} h-auto min-h-24 py-2.5 resize-y`} rows={3} maxLength={4000} value={terminos} disabled={!editable} onChange={ev => setTerminos(ev.target.value)} />
         </div>
-        {!editable && <p className="text-[13px] text-muted-foreground">Solo la propietaria cambia estos ajustes.</p>}
+        {!editable && <p className="text-[13px] text-muted-foreground">Solo el propietario cambia estos ajustes.</p>}
         {error && <ErrorLinea id="rg-a-srv">{error}</ErrorLinea>}
       </div>
       <div className={PIE}>

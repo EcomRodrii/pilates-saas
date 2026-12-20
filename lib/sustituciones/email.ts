@@ -56,7 +56,7 @@ export async function enviarEmailAlertaPropietaria(params: Marca & {
   const sinSustituta = tipo === 'sin_sustituta';
   const html = correoAlertaPropietaria({ estudioNombre, claseNombre, cuando, tipo, candidataNombre, urlPanel, yaContactando, nNetwork });
   const asunto = baja
-    ? `${candidataNombre ?? 'Una instructora'} no puede dar ${claseNombre} — ya estamos en ello`
+    ? `${candidataNombre ?? 'Un instructor'} no puede dar ${claseNombre} — ya estamos en ello`
     : agotada
       ? `⚠️ Sin sustituta para ${claseNombre} — necesita tu decisión`
       : sinSustituta

@@ -49,7 +49,7 @@ test('la salud solo sale de quien tiene el consentimiento vigente', () => {
   assert.ok(t.rows.some(r => r[4] === 'lesion: Rodilla (izquierda)' && /Restricciones: saltos/.test(r[5])));
 });
 
-test('las notas de progreso siguen la misma regla, con el nombre de la instructora y nada más suyo', () => {
+test('las notas de progreso siguen la misma regla, con el nombre del instructor y nada más suyo', () => {
   const t = tablaNotasProgreso({
     socias,
     notas: [

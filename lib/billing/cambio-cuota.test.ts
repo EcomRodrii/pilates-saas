@@ -155,8 +155,8 @@ test('una cuota de cortesía no se cambia cobrando la diferencia: su ciclo no se
   assert.equal(!r.ok && r.codigo, 'CUOTA_DE_CORTESIA');
 });
 
-test('cambiar cobrando la diferencia hereda la baja con preaviso (migr 20261219190000)', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261219190000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
+test('cambiar cobrando la diferencia hereda la baja con preaviso (migr 20261220150000)', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220150000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
   assert.match(sql, /coalesce\(v_actual\.baja_al_vencer, false\), v_actual\.baja_efectiva_en, v_actual\.baja_solicitada_en\);/);
   // El ancla es la definición de 20261021175730, tal cual.
   const original = readFileSync(new URL('../../supabase/migrations/20261021175730_cambiar_cuota_con_diferencia.sql', import.meta.url), 'utf8');
@@ -172,7 +172,7 @@ test('con sesiones repartidas (la cuota actual o la nueva) no se cobra solo la d
     assert.equal(r.ok, false);
     assert.equal(!r.ok && r.codigo, 'CUOTA_CON_REPARTO', `actual=${actual} nuevo=${nuevo}`);
   }
-  const sql = readFileSync(new URL('../../supabase/migrations/20261219190000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220150000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
   assert.match(sql, /raise exception \\'cuota con sesiones repartidas\\'/);
   const ruta = readFileSync(new URL('../../app/api/suscripciones/cambiar-con-diferencia/route.ts', import.meta.url), 'utf8');
   assert.match(ruta, /conReparto: p\.reparto_sesiones != null/);

@@ -70,7 +70,7 @@ test('config: gym numérico y producto; en manual no publica pero conserva los i
   assert.equal(wellhubPublicaPorApi({ modo: 'manual', gymId: '1', productId: 2 }), false);
 });
 
-test('cuerpo del slot: lo que pide su API, sin sala si es demasiado corta y sin instructora si no hay', () => {
+test('cuerpo del slot: lo que pide su API, sin sala si es demasiado corta y sin instructor si no hay', () => {
   const c = cuerpoSlotWellhub(sesion('s1', { ocupadas: 2, ocupadasWellhub: 1 }), CFG);
   assert.deepEqual(c, {
     occur_date: '2026-10-08T10:00:00+02:00', room: 'Sala 1', status: 1, length_in_minutes: 55,
@@ -110,7 +110,7 @@ test('ya publicada y sin cambios: nada; solo cambia la ocupación: PATCH de afor
   assert.deepEqual(ops, [{ tipo: 'aforo-slot', sesionId: 's1', claseId: 'cl-1', slotId: 'sl-1', total_capacity: 3, total_booked: 2 }]);
 });
 
-test('cambia la hora o la instructora: se edita el slot entero (Wellhub deja mover la hora)', () => {
+test('cambia la hora o el instructor: se edita el slot entero (Wellhub deja mover la hora)', () => {
   const s = sesion('s1');
   const { clase, slot } = guardados(s);
   const movida = { ...s, inicio: '2026-10-08T09:00:00Z', fin: '2026-10-08T09:55:00Z' };
@@ -160,7 +160,7 @@ test('una clase de Wellhub por tipo aunque haya varias sesiones; y lo que quita 
   assert.deepEqual(ops.map(o => o.tipo), ['borrar-slot', 'crear-clase', 'crear-slot', 'crear-slot']);
 });
 
-test('⚠️ deja de ceder plazas con socias de Wellhub ya apuntadas: no se borra (cancelaría sus reservas), se deja de vender', () => {
+test('⚠️ deja de ceder plazas con clientes de Wellhub ya apuntadas: no se borra (cancelaría sus reservas), se deja de vender', () => {
   const s = sesion('s1');
   const { clase, slot } = guardados(s);
   const conDos = { ...s, cupo: null, ocupadas: 4, ocupadasWellhub: 2 };
@@ -178,14 +178,14 @@ test('⚠️ deja de ceder plazas con socias de Wellhub ya apuntadas: no se borr
   assert.equal(plan({ sesiones: [{ ...s, ocupadasWellhub: 2 }], clases: [clase], slots: [parado] })[0].tipo, 'editar-slot');
 });
 
-test('⚠️ clase cancelada en Tentare: su slot se borra aunque tenga socias de Wellhub (la clase no se da)', () => {
+test('⚠️ clase cancelada en Tentare: su slot se borra aunque tenga clientes de Wellhub (la clase no se da)', () => {
   const s = sesion('s1');
   const { clase, slot } = guardados(s);
   const ops = plan({ sesiones: [{ ...s, cancelada: true, ocupadasWellhub: 2 }], clases: [clase], slots: [slot] });
   assert.equal(ops[0].tipo, 'borrar-slot');
 });
 
-test('⚠️ cambia de tipo con socias de Wellhub ya apuntadas: el slot no se mueve (moverlo cancelaría sus reservas) y deja de vender', () => {
+test('⚠️ cambia de tipo con clientes de Wellhub ya apuntadas: el slot no se mueve (moverlo cancelaría sus reservas) y deja de vender', () => {
   const s = sesion('s1');
   const { clase, slot } = guardados(s);
   const claseMat: ClaseWellhubGuardada = { tipoClaseId: 'tc-mat', gymId: CFG.gymId, claseId: 'cl-2', visible: true, huella: null };
@@ -202,7 +202,7 @@ test('⚠️ cambia de tipo con socias de Wellhub ya apuntadas: el slot no se mu
   assert.equal(plan({ sesiones: [movida], clases: [clase, claseMat], slots: [parado] }).some(o => o.tipo === 'aforo-slot'), false);
 });
 
-test('el estudio deja de vender en Wellhub: se retira todo con las mismas reglas (lo que tiene socias, se deja de vender)', () => {
+test('el estudio deja de vender en Wellhub: se retira todo con las mismas reglas (lo que tiene clientes, se deja de vender)', () => {
   const s1 = sesion('s1');
   const { clase, slot } = guardados(s1);
   const s2 = sesion('s2', { inicio: '2026-10-09T08:00:00Z', fin: '2026-10-09T08:55:00Z', ocupadasWellhub: 1 });
@@ -223,7 +223,7 @@ test('cambió de gym: lo publicado en el gym viejo se retira y se publica en el 
   assert.deepEqual(ops.map(o => o.tipo), ['borrar-slot', 'ocultar-clase', 'crear-clase', 'crear-slot']);
 });
 
-test('⚠️ cambió de gym con socias de Wellhub en un slot del gym viejo: deja de vender allí y su clase no se oculta', () => {
+test('⚠️ cambió de gym con clientes de Wellhub en un slot del gym viejo: deja de vender allí y su clase no se oculta', () => {
   const s = sesion('s1', { ocupadasWellhub: 2 });
   const { clase, slot } = guardados(s);
   const viejo = { ...clase, gymId: '999' };

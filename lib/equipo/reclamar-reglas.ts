@@ -155,9 +155,9 @@ export function estadoHttpDelRechazo(motivo: MotivoRechazo): 403 | 404 | 409 {
 
 export const MENSAJE_RECHAZO: Record<MotivoRechazo, string> = {
   ROL_NO_AUTORECLAMABLE:
-    'Este acceso lo tiene que activar la propietaria desde Equipo. Escríbele y te lo da en un momento.',
+    'Este acceso lo tiene que activar el propietario desde Equipo. Escríbele y te lo da en un momento.',
   ROL_POR_ENCIMA_DE_QUIEN_INVITA:
-    'Esta invitación la tiene que enviar la propietaria. Pídeselo y te llegará un enlace nuevo.',
+    'Esta invitación la tiene que enviar el propietario. Pídeselo y te llegará un enlace nuevo.',
   FICHA_INACTIVA: 'Esta invitación ya no está disponible. Pídele a tu estudio que te la envíe de nuevo.',
   YA_ES_DE_OTRA_CUENTA: 'Esa ficha ya está vinculada a otra cuenta. Pídele a tu estudio que lo revise.',
   ENLACE_DESFASADO:

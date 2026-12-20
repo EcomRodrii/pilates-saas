@@ -24,7 +24,7 @@ test('el login, el registro y todas las rutas del panel se sirven en admin', () 
   }
 });
 
-test('conserva la landing, las rutas de alumnas y los hosts de preview', () => {
+test('conserva la landing, las rutas de clientes y los hosts de preview', () => {
   for (const [host, path] of [
     ['tentare.app', '/'], ['tentare.app', '/precios'], ['app.tentare.app', '/portal/estudio/acceso'],
     ['app.tentare.app', '/network'], ['app.tentare.app', '/network/instructoras'],

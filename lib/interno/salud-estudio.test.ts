@@ -26,8 +26,8 @@ test('la dueña sin entrar: atención a la semana, riesgo a las dos, y nunca es 
 test('sin clases próximas, sin reservas o con cobros fallidos: atención, con el motivo', () => {
   const s = evaluarSalud({ ...sano, clasesProximas7d: 0, reservas7d: 0, cobrosFallidos30d: 2 }, AHORA);
   assert.equal(s.nivel, 'atencion');
-  assert.deepEqual(s.avisos, ['Sin clases en los próximos 7 días', 'Ninguna reserva en los últimos 7 días', '2 cobros fallidos a sus alumnas (30 días)']);
-  assert.equal(evaluarSalud({ ...sano, cobrosFallidos30d: 1 }, AHORA).avisos[0], '1 cobro fallido a sus alumnas (30 días)');
+  assert.deepEqual(s.avisos, ['Sin clases en los próximos 7 días', 'Ninguna reserva en los últimos 7 días', '2 cobros fallidos a sus clientes (30 días)']);
+  assert.equal(evaluarSalud({ ...sano, cobrosFallidos30d: 1 }, AHORA).avisos[0], '1 cobro fallido a sus clientes (30 días)');
 });
 
 test('una consulta que falla no se lee como cero', () => {

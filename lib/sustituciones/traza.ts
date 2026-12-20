@@ -65,7 +65,7 @@ export function construirTraza(
     // El acortado solo se aplica a nombres reales: el genérico ya viene listo
     // (si no, "la instructora" se quedaría en "la").
     const nombre = nombres[c.instructor_id];
-    const quien = nombre ? primerNombre(nombre) : 'la instructora';
+    const quien = nombre ? primerNombre(nombre) : 'el instructor';
     const canal = ETIQUETA_CANAL[c.canal] ?? 'Aviso';
 
     // 1) El envío. 'fallido' se cuenta como envío fallido, no se oculta: si el

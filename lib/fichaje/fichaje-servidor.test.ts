@@ -110,7 +110,7 @@ test('carrera: otra petición abre justo entre la lectura y el insert (23505) �
   assert.equal(tablas.instructor_work_sessions.length, 1);
 });
 
-test('dos instructoras (y dos estudios) pueden tener cada una su jornada abierta', async () => {
+test('dos instructores (y dos estudios) pueden tener cada una su jornada abierta', async () => {
   const { admin, tablas } = crearAdmin();
   await registrarEntrada(admin, A, T0);
   await registrarEntrada(admin, { ...A, instructorId: 'i2', userId: 'u2' }, T0);
@@ -154,7 +154,7 @@ test('salida no cruza estudios: una jornada abierta con el mismo instructor_id e
   assert.equal(tablas.instructor_work_sessions[0].status, 'OPEN');
 });
 
-test('todas las consultas sobre jornadas van acotadas a estudio (y a instructora salvo la edición)', async () => {
+test('todas las consultas sobre jornadas van acotadas a estudio (y a instructor salvo la edición)', async () => {
   const { admin, ops } = crearAdmin();
   await registrarEntrada(admin, A, T0);
   await registrarSalida(admin, A, new Date(T0.getTime() + 60_000));

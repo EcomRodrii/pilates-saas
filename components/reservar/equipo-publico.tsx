@@ -177,14 +177,14 @@ export function EquipoPublico({ instructores, sesiones, tiposClase, cabecera, et
             {/* aria-disabled y no `disabled`: al llegar al borde el foco se
                 queda en el botón en vez de saltar al principio de la página. */}
             <button
-              type="button" className="equipo-publico-flecha" aria-label="Ver instructoras anteriores" aria-controls={idLista}
+              type="button" className="equipo-publico-flecha" aria-label="Ver instructores anteriores" aria-controls={idLista}
               aria-disabled={!bordes.antes} onClick={() => bordes.antes && desplazar(-1)}
               style={{ ...flecha, opacity: bordes.antes ? 1 : 0.4, cursor: bordes.antes ? 'pointer' : 'default' }}
             >
               <ChevronLeft size={18} strokeWidth={2} aria-hidden="true" />
             </button>
             <button
-              type="button" className="equipo-publico-flecha" aria-label="Ver más instructoras" aria-controls={idLista}
+              type="button" className="equipo-publico-flecha" aria-label="Ver más instructores" aria-controls={idLista}
               aria-disabled={!bordes.despues} onClick={() => bordes.despues && desplazar(1)}
               style={{ ...flecha, opacity: bordes.despues ? 1 : 0.4, cursor: bordes.despues ? 'pointer' : 'default' }}
             >

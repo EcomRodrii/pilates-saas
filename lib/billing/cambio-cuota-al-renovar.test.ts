@@ -74,7 +74,7 @@ test('la ruta exige mover dinero, toma el estudio de la sesión y anota la audit
 });
 
 test('la función de base de datos: solo servidor, candado, revalida y no crea recibos', () => {
-  const sql = leer('supabase/migrations/20261219170000_cambiar_cuota_al_renovar.sql');
+  const sql = leer('supabase/migrations/20261220130000_cambiar_cuota_al_renovar.sql');
   assert.match(sql, /for update;/);
   assert.match(sql, /revoke execute on function public\.cambiar_cuota_al_renovar[^;]*from anon;/);
   assert.match(sql, /revoke execute on function public\.cambiar_cuota_al_renovar[^;]*from authenticated;/);

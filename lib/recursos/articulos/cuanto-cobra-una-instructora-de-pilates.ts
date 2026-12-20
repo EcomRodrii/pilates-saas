@@ -2,27 +2,27 @@ import type { Articulo } from './tipos.ts';
 
 const articulo: Articulo = {
   slug: 'cuanto-cobra-una-instructora-de-pilates',
-  titulo: 'Cuánto cobra una instructora de pilates en España: convenio, precio por hora y coste real',
-  tituloSeo: 'Cuánto cobra una instructora de pilates en 2026',
+  titulo: 'Cuánto cobra un instructor de pilates en España: convenio, precio por hora y coste real',
+  tituloSeo: 'Cuánto cobra un instructor de pilates en 2026',
   descripcion:
     'Sueldo de convenio, SMI de 2026 y lo que pagan de verdad las ofertas por hora, con lo que le cuesta a tu estudio contratarla o pagarle como autónoma.',
   resumen:
-    'Lo que cobra una instructora de pilates contratada por convenio o como autónoma por horas: tablas del BOE, ofertas reales de 2026 y el coste real para tu estudio.',
+    'Lo que cobra un instructor de pilates contratado por convenio o como autónoma por horas: tablas del BOE, ofertas reales de 2026 y el coste real para tu estudio.',
   categoria: 'sustituciones',
   seccion: 'Sustituciones y equipo',
   publicado: '2026-09-25',
   actualizado: '2026-10-15',
-  consultaPrincipal: 'cuánto cobra una instructora de pilates',
+  consultaPrincipal: 'cuánto cobra un instructor de pilates',
   consultas: [
     'cuánto gana un profesor de pilates en España',
     'cuánto gana un profesor de pilates por hora',
-    'sueldo de instructora de pilates',
+    'sueldo de instructor de pilates',
     'salario convenio gimnasios',
   ],
   respuesta:
-    'Contratada, una instructora de pilates cobra como mínimo lo que marca el convenio estatal de instalaciones deportivas y gimnasios: 16.279,89 € brutos al año una monitora de una sola disciplina, según las tablas de 2025. En 2026 manda el salario mínimo, 17.094 € al año a jornada completa, porque es más alto. Por horas, las ofertas activas que revisamos en septiembre de 2026 pagaban de 8 a 30 € la hora; la cifra más repetida era 20 €, y las de reformer pagaban más.',
+    'Contratada, un instructor de pilates cobra como mínimo lo que marca el convenio estatal de instalaciones deportivas y gimnasios: 16.279,89 € brutos al año una monitora de una sola disciplina, según las tablas de 2025. En 2026 manda el salario mínimo, 17.094 € al año a jornada completa, porque es más alto. Por horas, las ofertas activas que revisamos en septiembre de 2026 pagaban de 8 a 30 € la hora; la cifra más repetida era 20 €, y las de reformer pagaban más.',
   entradilla:
-    'Cuánto cobra una instructora de pilates depende de cómo le pagues, y cada forma tiene su mínimo: el convenio y el salario mínimo si la contratas, y el mercado si te factura por horas. Aquí tienes las cifras oficiales, lo que se está pagando de verdad y cuánto le cuesta a tu estudio cada opción.',
+    'Cuánto cobra un instructor de pilates depende de cómo le pagues, y cada forma tiene su mínimo: el convenio y el salario mínimo si la contratas, y el mercado si te factura por horas. Aquí tienes las cifras oficiales, lo que se está pagando de verdad y cuánto le cuesta a tu estudio cada opción.',
   secciones: [
     {
       id: 'contratada-o-autonoma',
@@ -31,24 +31,24 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Contratada, la instructora cobra una nómina con su salario base, dos pagas extra y los pluses del convenio, y tu estudio cotiza por ella a la Seguridad Social. Autónoma, te emite una factura por las clases que da, con IVA, y es ella quien paga su cuota, sus impuestos y sus días sin clases.',
+            'Contratada, el instructor cobra una nómina con su salario base, dos pagas extra y los pluses del convenio, y tu estudio cotiza por ella a la Seguridad Social. Autónoma, te emite una factura por las clases que da, con IVA, y es ella quien paga su cuota, sus impuestos y sus días sin clases.',
         },
         {
           t: 'p',
           texto:
-            'La diferencia no es solo de papeleo. Con una nómina pagas también las vacaciones y las cotizaciones, pero tienes a alguien disponible en los horarios que organizas. Con una factura pagas solo las horas de clase, y a cambio la agenda de la instructora es suya, no tuya.',
+            'La diferencia no es solo de papeleo. Con una nómina pagas también las vacaciones y las cotizaciones, pero tienes a alguien disponible en los horarios que organizas. Con una factura pagas solo las horas de clase, y a cambio la agenda del instructor es suya, no tuya.',
         },
         {
           t: 'nota',
           titulo: 'Ojo con el falso autónomo',
           texto:
-            'La ley presume que hay contrato de trabajo cuando alguien presta un servicio por cuenta y dentro del ámbito de organización y dirección de otro a cambio de una retribución (Estatuto de los Trabajadores, artículos 1.1 y 8.1). Si la instructora da tus clases, en tu horario, en tu local y con tus normas, esa relación se parece más a una nómina que a una factura. Antes de elegir, háblalo con tu gestoría.',
+            'La ley presume que hay contrato de trabajo cuando alguien presta un servicio por cuenta y dentro del ámbito de organización y dirección de otro a cambio de una retribución (Estatuto de los Trabajadores, artículos 1.1 y 8.1). Si el instructor da tus clases, en tu horario, en tu local y con tus normas, esa relación se parece más a una nómina que a una factura. Antes de elegir, háblalo con tu gestoría.',
         },
       ],
     },
     {
       id: 'salario-convenio-gimnasios',
-      titulo: 'Salario del convenio de gimnasios para una instructora de pilates',
+      titulo: 'Salario del convenio de gimnasios para un instructor de pilates',
       bloques: [
         {
           t: 'p',
@@ -58,7 +58,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'El convenio no tiene una categoría de «instructora de pilates»: la encaja por funciones. Si da una sola disciplina es **monitora unidisciplinar** (grupo 4, nivel I); si da varias, por ejemplo pilates y barre, **monitora multidisciplinar** (grupo 3, nivel II); si coordina las clases colectivas, grupo 3, nivel I. Las fisioterapeutas van en el grupo 2, nivel II.',
+            'El convenio no tiene una categoría de «instructor de pilates»: la encaja por funciones. Si da una sola disciplina es **monitora unidisciplinar** (grupo 4, nivel I); si da varias, por ejemplo pilates y barre, **monitora multidisciplinar** (grupo 3, nivel II); si coordina las clases colectivas, grupo 3, nivel I. Las fisioterapeutas van en el grupo 2, nivel II.',
         },
         {
           t: 'tabla',
@@ -101,7 +101,7 @@ const articulo: Articulo = {
             ['Pilates sin especificar tipo', '10–25 €', 'Madrid, Getafe y Arroyomolinos'],
             ['Monitora de fitness y pilates', '8–12 €', 'Madrid'],
             ['Monitora de pilates, curso 2026-2027', '12,32 €', 'Madrid'],
-            ['Instructora de pilates a jornada completa', '8,20–10 €', 'Estepa (Sevilla)'],
+            ['Instructor de pilates a jornada completa', '8,20–10 €', 'Estepa (Sevilla)'],
           ],
           nota: '16 ofertas con precio por hora activas el 25-sep-2026: 14 en JobToday, 1 en Talent.com y 1 en Indeed (enlaces en las fuentes). Son importes anunciados, no salarios pagados; casi ninguna aclara si es bruto o neto, y las ofertas caducan.',
         },
@@ -153,17 +153,17 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'La cuenta que de verdad importa es cuánto te deja cada clase después de pagar a quien la da: la misma hora de instructora no pesa igual en una clase llena que en una a medias. Lo desarrollamos en [rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates) y en [precio de una clase de pilates](/recursos/precio-clase-de-pilates). En Tentare, el [informe de rentabilidad por clase](/funcionalidades/informes-y-rentabilidad) resta a lo que ingresa cada clase lo que cuesta su instructora.',
+            'La cuenta que de verdad importa es cuánto te deja cada clase después de pagar a quien la da: la misma hora de instructor no pesa igual en una clase llena que en una a medias. Lo desarrollamos en [rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates) y en [precio de una clase de pilates](/recursos/precio-clase-de-pilates). En Tentare, el [informe de rentabilidad por clase](/funcionalidades/informes-y-rentabilidad) resta a lo que ingresa cada clase lo que cuesta su instructor.',
         },
         {
           t: 'llamada',
-          texto: 'Si quieres ver lo que ingresa cada clase menos lo que cuesta su instructora, Tentare lo calcula por ti.',
+          texto: 'Si quieres ver lo que ingresa cada clase menos lo que cuesta su instructor, Tentare lo calcula por ti.',
         },
       ],
     },
     {
       id: 'que-hace-que-cobre-mas',
-      titulo: 'Qué hace que una instructora de pilates cobre más',
+      titulo: 'Qué hace que un instructor de pilates cobre más',
       bloques: [
         {
           t: 'lista',
@@ -179,13 +179,13 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Hay algo que no sale en ninguna tabla: una instructora con un grupo fiel vale más que su tarifa, porque si se va puede arrastrar alumnas. Tener a otras preparadas para cubrirla reduce ese riesgo; lo contamos en [cómo cubrir la baja de una instructora](/recursos/cubrir-baja-instructora).',
+            'Hay algo que no sale en ninguna tabla: un instructor con un grupo fiel vale más que su tarifa, porque si se va puede arrastrar clientes. Tener a otras preparadas para cubrirla reduce ese riesgo; lo contamos en [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
         },
       ],
     },
     {
       id: 'como-fijar-lo-que-pagas',
-      titulo: 'Cómo fijar lo que pagas a tus instructoras',
+      titulo: 'Cómo fijar lo que pagas a tus instructores',
       bloques: [
         {
           t: 'pasos',
@@ -203,12 +203,12 @@ const articulo: Articulo = {
             {
               titulo: 'Calcula el coste por clase',
               texto:
-                'Divide lo que te cuesta la hora, nómina con cotizaciones o factura, entre las alumnas que suele tener esa clase. Así sabes qué clases pagan su instructora y cuáles no.',
+                'Divide lo que te cuesta la hora, nómina con cotizaciones o factura, entre los clientes que suele tener esa clase. Así sabes qué clases pagan su instructor y cuáles no.',
             },
             {
               titulo: 'Pacta las sustituciones por escrito',
               texto:
-                'Quién cubre una baja, con cuánto aviso y a qué tarifa. Con Tentare lanzas la búsqueda de sustituta y das tú el visto bueno o, en el plan gratis, Estudio y Cadena (o con un complemento de 12 €/mes), dejas que se resuelva sola; y si nadie acepta te avisa en vez de cancelar la clase. Más en [sustituciones](/funcionalidades/sustituciones) y en [gestión de instructoras](/funcionalidades/gestion-de-instructoras).',
+                'Quién cubre una baja, con cuánto aviso y a qué tarifa. Con Tentare lanzas la búsqueda de sustituta y das tú el visto bueno o, en el plan gratis, Estudio y Cadena (o con un complemento de 12 €/mes), dejas que se resuelva sola; y si nadie acepta te avisa en vez de cancelar la clase. Más en [sustituciones](/funcionalidades/sustituciones) y en [gestión de instructores](/funcionalidades/gestion-de-instructoras).',
             },
           ],
         },
@@ -225,11 +225,11 @@ const articulo: Articulo = {
       a: 'En las 16 ofertas con precio por hora que revisamos el 25 de septiembre de 2026, de 8 a 30 €; la cifra más repetida era 20 €. Las de reformer y máquinas pagaban más que las de suelo.',
     },
     {
-      q: '¿Qué convenio se aplica a una instructora de pilates?',
+      q: '¿Qué convenio se aplica a un instructor de pilates?',
       a: 'En general, el V Convenio colectivo estatal de instalaciones deportivas y gimnasios, que cubre a las empresas de servicios de ejercicio físico. Galicia tiene un convenio autonómico propio. Confirma con tu gestoría cuál te corresponde.',
     },
     {
-      q: '¿Puedo pagar a una instructora de pilates como autónoma?',
+      q: '¿Puedo pagar a un instructor de pilates como autónoma?',
       a: 'Sí, si de verdad trabaja por su cuenta. Si da tus clases en tu horario, en tu local y bajo tu organización, la ley presume que hay contrato de trabajo. Como autónoma te factura con un 21 % de IVA y, si es profesional, le retienes un 15 % de IRPF, o un 7 % en sus primeros años.',
     },
     {
@@ -308,7 +308,7 @@ const articulo: Articulo = {
       consultada: '2026-09-25',
     },
     {
-      titulo: 'Consulta vinculante DGT V2661-14: epígrafe del IAE de una profesora de pilates',
+      titulo: 'Consulta vinculante DGT V2661-14: epígrafe del IAE de un instructor de pilates',
       url: 'https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V2661-14',
       consultada: '2026-09-25',
     },
@@ -338,7 +338,7 @@ const articulo: Articulo = {
   cta: {
     titulo: 'Sabe cuánto te cuesta cada clase y organiza las bajas con tu visto bueno',
     texto:
-      'Con Tentare ves la rentabilidad de cada clase, lo que ingresa menos lo que cuesta su instructora, y gestionas las sustituciones sin perder el control. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
+      'Con Tentare ves la rentabilidad de cada clase, lo que ingresa menos lo que cuesta su instructor, y gestionas las sustituciones sin perder el control. Gratis hasta 150 reservas al mes, sin tarjeta y sin permanencia.',
   },
   revision: [
     'Comprobar si se han publicado en el BOE las tablas salariales de 2026 o el VI Convenio estatal de instalaciones deportivas y gimnasios: a 25-sep-2026 no constaban, y UGT informaba en mayo de 2026 de que no había acuerdo.',

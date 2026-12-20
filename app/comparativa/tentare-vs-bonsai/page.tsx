@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     siteName: 'Tentare',
     type: 'website',
     title: 'Tentare vs Bonsai',
-    description: 'Precio, permanencia, comisiones y sustitución de instructoras — comparados con lo que consta en la web pública de Bonsai.',
+    description: 'Precio, permanencia, comisiones y sustitución de instructores — comparados con lo que consta en la web pública de Bonsai.',
     url: urlDe(PATH),
   },
 };
@@ -29,9 +29,9 @@ const ROWS: ComparativaRow[] = [
   { feature: 'Sin permanencia', tentare: ['yes', 'Sí, mes a mes'], them: ['partial', 'Mensual sin compromiso; el plan anual se paga por adelantado'] },
   { feature: 'Comisión de la plataforma por cobro', tentare: ['yes', 'Ninguna de Tentare (solo la de Stripe)'], them: ['partial', '3 % extra en el plan gratis; ninguna en los de pago'] },
   { feature: 'Datos alojados en la UE', tentare: ['yes', 'Base de datos en la UE; algunos proveedores, fuera (ver privacidad)'], them: ['yes', 'Servidores en la UE, según sus condiciones'] },
-  { feature: 'Sustitución de instructoras', tentare: ['yes', 'Propone candidatas y contacta con tu visto bueno; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['partial', 'No consta en su web pública'] },
+  { feature: 'Sustitución de instructores', tentare: ['yes', 'Propone candidatas y contacta con tu visto bueno; autónoma en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'], them: ['partial', 'No consta en su web pública'] },
   // Nuevos ejes (mybonsai.app/precios y mybonsai.app/faqs, revisados el 29-sep-2026):
-  { feature: 'Reglas de reserva/cancelación por tipo de clase', tentare: ['yes', 'Antelación, cancelación, bono exigido y lista de espera se fijan por tipo de clase; lo que no se toca hereda del estudio'], them: ['partial', 'Permite fijar cuántos cambios o recuperaciones puede hacer cada alumna y activar lista de espera automática; no consta que la antelación de reserva se configure por tipo de clase'] },
+  { feature: 'Reglas de reserva/cancelación por tipo de clase', tentare: ['yes', 'Antelación, cancelación, bono exigido y lista de espera se fijan por tipo de clase; lo que no se toca hereda del estudio'], them: ['partial', 'Permite fijar cuántos cambios o recuperaciones puede hacer cada cliente y activar lista de espera automática; no consta que la antelación de reserva se configure por tipo de clase'] },
   { feature: 'App instalable con la marca del estudio', tentare: ['yes', 'Instalable desde el navegador con el nombre, el icono y los colores del estudio. En App Store está la app de Tentare, con la marca del estudio dentro'], them: ['partial', 'App nativa con tu marca solo en Premium (precio a medida); los demás planes traen una app «personalizable»'] },
   { feature: 'Empezar gratis, sin tarjeta', tentare: ['yes', 'Sí: Founding Studio es gratis hasta 150 reservas al mes, sin pedir tarjeta'], them: ['yes', '«No necesitas tarjeta de crédito para empezar tu prueba gratuita», según su web'] },
   { feature: 'Varias sedes en un panel único', tentare: ['yes', 'Una sola suscripción y un solo acceso, con datos aislados por sede (plan Cadena)'], them: ['partial', 'Según su FAQ, con el plan Premium «puedes gestionar múltiples ubicaciones desde una única cuenta»; no confirma si es una sola suscripción o si hay coste adicional por sede'] },
@@ -77,15 +77,15 @@ const ANALISIS: SeccionAnalisis[] = [
     titulo: 'La app con tu marca, desde el primer plan',
     cuerpo: (
       <>
-        <p>Según su web, la app nativa con la marca del estudio va solo en el plan Premium, con precio a medida; los demás planes traen una app «personalizable». En Tentare, todas las alumnas instalan desde el navegador una app con tu nombre, tu icono y tus colores, en todos los planes; y en iPhone tienen además la app de Tentare en App Store. <Link href="/funcionalidades/app-para-alumnas">Cómo es la app</Link>.</p>
-        <p>Y cuando falla una instructora, Tentare busca quién la cubre y avisa a las alumnas: algo que la web de Bonsai no menciona. <Link href="/funcionalidades/sustituciones">Sustituciones</Link>.</p>
+        <p>Según su web, la app nativa con la marca del estudio va solo en el plan Premium, con precio a medida; los demás planes traen una app «personalizable». En Tentare, todos los clientes instalan desde el navegador una app con tu nombre, tu icono y tus colores, en todos los planes; y en iPhone tienen además la app de Tentare en App Store. <Link href="/funcionalidades/app-para-alumnas">Cómo es la app</Link>.</p>
+        <p>Y cuando falla un instructor, Tentare busca quién la cubre y avisa a los clientes: algo que la web de Bonsai no menciona. <Link href="/funcionalidades/sustituciones">Sustituciones</Link>.</p>
       </>
     ),
   },
   {
     titulo: 'Cómo cambiarte de Bonsai a Tentare',
     cuerpo: (
-      <p>Exporta tus alumnas y bonos de Bonsai en Excel o CSV y súbelos al importador de Tentare: te enseña un acta antes de guardar y lo puedes deshacer con un botón. <Link href="/soluciones/cambiar-de-software">Cómo es el cambio</Link>.</p>
+      <p>Exporta tus clientes y bonos de Bonsai en Excel o CSV y súbelos al importador de Tentare: te enseña un acta antes de guardar y lo puedes deshacer con un botón. <Link href="/soluciones/cambiar-de-software">Cómo es el cambio</Link>.</p>
     ),
   },
 ];
@@ -100,7 +100,7 @@ export default function TentareVsBonsaiPage() {
       resumen={RESUMEN}
       rows={ROWS}
       analisis={ANALISIS}
-      veredicto={<>Tentare es la mejor opción para tu estudio de Pilates: sustituciones de instructoras, plazas fijas y cobros que se reintentan solos, con precio público y sin que la plataforma se quede nada de tus cobros. Empieza gratis, sin tarjeta.</>}
+      veredicto={<>Tentare es la mejor opción para tu estudio de Pilates: sustituciones de instructores, plazas fijas y cobros que se reintentan solos, con precio público y sin que la plataforma se quede nada de tus cobros. Empieza gratis, sin tarjeta.</>}
       footnote="Basado en la información pública de Bonsai (mybonsai.app) a 7 de octubre de 2026. «No consta» significa que su web pública no lo indica, no que no exista. Las funciones y precios cambian con el tiempo; verifica siempre con la fuente actual. Bonsai es marca de su respectivo propietario; esta comparación es orientativa y sin ánimo de menoscabo."
       faq={FAQ}
     />

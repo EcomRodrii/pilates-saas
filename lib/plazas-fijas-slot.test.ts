@@ -29,7 +29,7 @@ const pf = (o: Partial<PlazaFija> & { id: string }): PlazaFija => ({
   estado: 'ACTIVA', creadaEn: '2026-01-01T00:00:00Z', ...o,
 } as PlazaFija);
 
-test('el aforo cuenta clientas, no filas de plaza fija compatibles por tipo', () => {
+test('el aforo cuenta clientes, no filas de plaza fija compatibles por tipo', () => {
   assert.equal(numeroDeClientasFijas([
     pf({ id: 'a', socioId: 'socia-1', tipoClaseId: 'tc-1' }),
     pf({ id: 'b', socioId: 'socia-1', tipoClaseId: 'tc-2' }),
@@ -107,7 +107,7 @@ test('la clase se movió de sala: huérfana; una plaza en la sala nueva no lo es
   assert.deepEqual(res.map(p => p.id), ['vieja']);
 });
 
-test('una sesión CANCELADA en el slot cuenta como "la clase existe" (ese caso ya lo avisa el cron a la socia)', () => {
+test('una sesión CANCELADA en el slot cuenta como "la clase existe" (ese caso ya lo avisa el cron al cliente)', () => {
   const canceladas = serieSemanal(8, { cancelada: true });
   // Hace falta alguna sesión no cancelada para que exista "horario programado".
   const otra = ses({ id: 'otra', inicio: '2026-10-10T10:00:00Z', salaId: 'sala-9' });

@@ -506,7 +506,7 @@ export function FichaSalud({ socioId, now, onToast }: { socioId: string; now: Da
     dbRegistrarLecturaFichaSalud({
       studioId, socioId,
       leidoPorUserId: user.id,
-      leidoPorNombre: yo?.nombre ?? 'Propietaria',
+      leidoPorNombre: yo?.nombre ?? 'Propietario',
       leidoPorRol: rol,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps

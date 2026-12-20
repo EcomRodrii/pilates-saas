@@ -111,7 +111,7 @@ test('invitada: tocar la clase lleva a sus pasos, como la tarjeta, y Atrás vuel
   await expect(tarjetaReformer(page)).toHaveCount(0);
 });
 
-test('socia: tocar la clase abre la ficha de siempre, con el foco en ella', async ({ page }) => {
+test('cliente: tocar la clase abre la ficha de siempre, con el foco en ella', async ({ page }) => {
   await page.setViewportSize({ width: 1100, height: 900 });
   await sembrarSociaLista(page, { relojMadrid: true });
   await page.goto(`/reservar/${SLUG_SOCIA}?tab=clases&presentacion=semana`);

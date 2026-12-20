@@ -69,7 +69,7 @@ test('lo que depende del plan: Centro de Control, en Estudio o como complemento 
   for (const h of NO_OCULTABLES) assert.equal(FEATURE_DE_MODULO[h], undefined, h);
 });
 
-test('«Configurar» lleva a un ajuste que existe y que la propietaria puede abrir', () => {
+test('«Configurar» lleva a un ajuste que existe y que el propietario puede abrir', () => {
   for (const [h, destino] of Object.entries(CONFIGURAR)) {
     assert.ok(MODULOS.some(m => m.href === h), h);
     assert.ok(resolverHref(destino!).tab, `${destino} no resuelve`);

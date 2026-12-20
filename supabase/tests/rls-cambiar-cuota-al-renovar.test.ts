@@ -1,4 +1,4 @@
-// `cambiar_cuota_al_renovar` (migr 20261219170000): cambiar de cuota heredando la fecha de renovación, sin recibo.
+// `cambiar_cuota_al_renovar` (migr 20261220130000): cambiar de cuota heredando la fecha de renovación, sin recibo.
 // Se llama con `admin` (service_role) como la ruta; el navegador (propietaria) NO puede ejecutarla.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

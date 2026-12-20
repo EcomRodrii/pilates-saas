@@ -23,15 +23,15 @@ const articulo: Articulo = {
   consultaPrincipal: 'reducir cancelaciones de última hora',
   consultas: [
     'cómo reducir los no-shows en clases',
-    'alumnas que reservan y no vienen',
+    'clientes que reservan y no vienen',
     'recordatorio de clase reduce ausencias',
     'plantones en clases de pilates',
     'cuántos recordatorios mandar antes de una clase',
   ],
   respuesta:
-    'Para perder menos plazas por cancelaciones de última hora y plantones hacen falta tres cosas: dos recordatorios (uno la víspera y otro poco antes), cancelar desde el móvil sin tener que escribir a nadie y una lista de espera que ocupe la plaza liberada. En citas médicas, la revisión Cochrane de 2013 midió que un recordatorio por SMS sube la asistencia del 67,8 % al 78,6 %. Una consecuencia clara, como perder la sesión, ayuda si la alumna la conoce antes de reservar.',
+    'Para perder menos plazas por cancelaciones de última hora y plantones hacen falta tres cosas: dos recordatorios (uno la víspera y otro poco antes), cancelar desde el móvil sin tener que escribir a nadie y una lista de espera que ocupe la plaza liberada. En citas médicas, la revisión Cochrane de 2013 midió que un recordatorio por SMS sube la asistencia del 67,8 % al 78,6 %. Una consecuencia clara, como perder la sesión, ayuda si el cliente la conoce antes de reservar.',
   entradilla:
-    'Una alumna que avisa a las nueve de la noche de que mañana a las nueve no viene no es el problema. El problema es la que no avisa, y la plaza que nadie llega a ocupar. Esto es lo que se sabe de por qué se falta, lo que funciona para que se falte menos y cómo medirlo en tu estudio.',
+    'Un cliente que avisa a las nueve de la noche de que mañana a las nueve no viene no es el problema. El problema es la que no avisa, y la plaza que nadie llega a ocupar. Esto es lo que se sabe de por qué se falta, lo que funciona para que se falte menos y cómo medirlo en tu estudio.',
   secciones: [
     {
       id: 'por-que-cuesta',
@@ -39,7 +39,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Una plaza que nunca se reservó estuvo a la venta toda la semana. Una cancelada a última hora estuvo ocupada justo cuando alguien la habría querido, y vuelve a estar libre cuando ya no da tiempo a ofrecérsela a nadie. En las clases con lista de espera, cada cancelación tardía es una alumna que se quedó fuera.',
+          texto: 'Una plaza que nunca se reservó estuvo a la venta toda la semana. Una cancelada a última hora estuvo ocupada justo cuando alguien la habría querido, y vuelve a estar libre cuando ya no da tiempo a ofrecérsela a nadie. En las clases con lista de espera, cada cancelación tardía es un cliente que se quedó fuera.',
         },
         {
           t: 'p',
@@ -55,7 +55,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'Hay un matiz que se olvida al hacer cuentas: si la alumna paga una cuota o un bono y no viene, ya pagó. Lo que pierdes no es su dinero, es la plaza que otra habría pagado y, a la larga, a ella: quien falla mucho suele acabar dejando de venir. Por eso la cuenta importa sobre todo en las franjas que se llenan.',
+          texto: 'Hay un matiz que se olvida al hacer cuentas: si el cliente paga una cuota o un bono y no viene, ya pagó. Lo que pierdes no es su dinero, es la plaza que otra habría pagado y, a la larga, a ella: quien falla mucho suele acabar dejando de venir. Por eso la cuenta importa sobre todo en las franjas que se llenan.',
         },
       ],
     },
@@ -144,11 +144,11 @@ const articulo: Articulo = {
             },
             {
               titulo: 'Una consecuencia clara y proporcional',
-              texto: 'Lo habitual es dar la sesión por usada. Un cargo aparte solo tiene sentido si las plazas se pierden a menudo, y exige que la alumna lo haya aceptado antes de pagar.',
+              texto: 'Lo habitual es dar la sesión por usada. Un cargo aparte solo tiene sentido si las plazas se pierden a menudo, y exige que el cliente lo haya aceptado antes de pagar.',
             },
             {
               titulo: 'Mirar los números cada mes',
-              texto: 'Casi nunca es un problema de todo el estudio: suele ser una franja, un día o un grupo de alumnas. Sin datos, endureces la regla para todas por culpa de unas pocas.',
+              texto: 'Casi nunca es un problema de todo el estudio: suele ser una franja, un día o un grupo de clientes. Sin datos, endureces la regla para todas por culpa de unas pocas.',
             },
           ],
         },
@@ -165,7 +165,7 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'Bastan dos cifras, calculadas cada mes y por franja: cuántas reservas se cancelan fuera de plazo y cuántas alumnas no aparecen sin cancelar. Un ejemplo con un mes de 400 reservas:',
+          texto: 'Bastan dos cifras, calculadas cada mes y por franja: cuántas reservas se cancelan fuera de plazo y cuántos clientes no aparecen sin cancelar. Un ejemplo con un mes de 400 reservas:',
         },
         {
           t: 'tabla',
@@ -173,7 +173,7 @@ const articulo: Articulo = {
           filas: [
             ['Cancelaciones tardías', 'Canceladas fuera de plazo ÷ reservas', '24 ÷ 400 = 6 %'],
             ['Plantones', 'No presentadas sin cancelar ÷ reservas', '16 ÷ 400 = 4 %'],
-            ['Plazas recolocadas', 'Plazas liberadas que acabó ocupando otra alumna', '9 de 24'],
+            ['Plazas recolocadas', 'Plazas liberadas que acabó ocupando otro cliente', '9 de 24'],
             ['Plazas perdidas', 'Tardías no recolocadas + plantones', '15 + 16 = 31'],
           ],
           nota: 'Cifras de ejemplo para explicar la cuenta; pon las de tu estudio.',
@@ -184,7 +184,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: 'Mira también quién acumula los plantones. Si son siempre las mismas cuatro alumnas, una conversación arregla más que cambiar la regla para las doscientas restantes.',
+          texto: 'Mira también quién acumula los plantones. Si son siempre las mismas cuatro clientes, una conversación arregla más que cambiar la regla para las doscientas restantes.',
         },
       ],
     },
@@ -194,11 +194,11 @@ const articulo: Articulo = {
       bloques: [
         {
           t: 'p',
-          texto: 'En Tentare el recordatorio de clase viene puesto desde el primer día y son dos: el largo, con aviso en la app de la alumna, correo y WhatsApp si conectas la cuenta de Meta de tu estudio, y el corto, con aviso en la app. Tú eliges la antelación de cada uno: el largo, medio día, un día o dos días antes; el corto, 30, 60 o 120 minutos antes.',
+          texto: 'En Tentare el recordatorio de clase viene puesto desde el primer día y son dos: el largo, con aviso en la app del cliente, correo y WhatsApp si conectas la cuenta de Meta de tu estudio, y el corto, con aviso en la app. Tú eliges la antelación de cada uno: el largo, medio día, un día o dos días antes; el corto, 30, 60 o 120 minutos antes.',
         },
         {
           t: 'p',
-          texto: 'La alumna cancela desde su app con la ventana que fijas para cada tipo de clase, y la plaza pasa a la primera de la [lista de espera](/funcionalidades/lista-de-espera), al momento o con un plazo para aceptarla. Si quieres, puedes activar una penalización por cancelar tarde o no venir: viene apagada; cuando la enciendes, se cobra a la tarjeta guardada de la alumna, solo si aceptó esa cláusula y solo cuando la apruebas, salvo que elijas el cobro automático. Lo explica [cancelaciones y políticas](/funcionalidades/cancelaciones-y-politicas).',
+          texto: 'El cliente cancela desde su app con la ventana que fijas para cada tipo de clase, y la plaza pasa a la primera de la [lista de espera](/funcionalidades/lista-de-espera), al momento o con un plazo para aceptarla. Si quieres, puedes activar una penalización por cancelar tarde o no venir: viene apagada; cuando la enciendes, se cobra a la tarjeta guardada del cliente, solo si aceptó esa cláusula y solo cuando la apruebas, salvo que elijas el cobro automático. Lo explica [cancelaciones y políticas](/funcionalidades/cancelaciones-y-politicas).',
         },
         {
           t: 'producto',
@@ -223,15 +223,15 @@ const articulo: Articulo = {
     },
     {
       q: '¿Cobrar por no venir reduce los plantones?',
-      a: 'Las cadenas que lo hacen lo tienen como norma desde siempre, pero no hay estudios publicados que comparen con y sin cargo en clases. Lo que sí está claro es que la alumna tiene que conocerlo antes de pagar y que el importe tiene que ser proporcional.',
+      a: 'Las cadenas que lo hacen lo tienen como norma desde siempre, pero no hay estudios publicados que comparen con y sin cargo en clases. Lo que sí está claro es que el cliente tiene que conocerlo antes de pagar y que el importe tiene que ser proporcional.',
     },
     {
-      q: '¿Qué hago con una alumna que siempre falla?',
+      q: '¿Qué hago con un cliente que siempre falla?',
       a: 'Habla con ella antes de cambiar la regla para todas. A veces es un horario que ya no le encaja y prefiere otra franja; otras, simplemente no sabía cómo cancelar. Si sigue igual, aplícale la política como a cualquiera.',
     },
     {
       q: '¿Sirve de algo la lista de espera si cancelan a última hora?',
-      a: 'Sí, si se mueve sola y avisa por un canal que se lee al momento. Con menos de una hora, conviene que la alumna confirme la plaza antes de dársela; si no, el plantón solo cambia de persona.',
+      a: 'Sí, si se mueve sola y avisa por un canal que se lee al momento. Con menos de una hora, conviene que el cliente confirme la plaza antes de dársela; si no, el plantón solo cambia de persona.',
     },
   ],
   fuentes: [

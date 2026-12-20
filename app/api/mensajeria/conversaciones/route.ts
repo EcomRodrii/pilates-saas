@@ -52,13 +52,13 @@ export async function POST(req: NextRequest) {
     return errorPeticion('Tipo de conversación no válido.');
   }
   const tipo = body.tipo as TipoAbrible;
-  if (!body.socioId) return errorPeticion('Falta la socia.');
+  if (!body.socioId) return errorPeticion('Falta el cliente.');
 
   let instructorId: string | null = null;
 
   if (tipo === 'ALUMNA_INSTRUCTORA') {
     if (puedeGestionarCalendario(sesion.rol)) {
-      if (!body.instructorId) return errorPeticion('Falta la instructora.');
+      if (!body.instructorId) return errorPeticion('Falta el instructor.');
       instructorId = body.instructorId;
     } else {
       return NextResponse.json({ error: 'No autorizado' }, { status: 403 });
@@ -81,10 +81,10 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     if (error.message.includes('SIN_RELACION_VALIDA')) {
-      return errorPeticion('Esta socia no tiene ninguna clase con esa instructora, no se puede abrir la conversación.');
+      return errorPeticion('Este cliente no tiene ninguna clase con ese instructor, no se puede abrir la conversación.');
     }
     if (error.message.includes('PARTICIPANTE_SIN_CUENTA')) {
-      return errorPeticion('La socia o la instructora todavía no tienen cuenta vinculada.');
+      return errorPeticion('El cliente o el instructor todavía no tienen cuenta vinculada.');
     }
     if (error.message.includes('PARAMETROS_INCOMPLETOS') || error.message.includes('TIPO_INVALIDO')) {
       return errorPeticion('Faltan datos para abrir la conversación.');

@@ -416,7 +416,7 @@ export function TarjetaAnadir({ texto, onClick }: { texto: string; onClick: () =
 
 // ─── Vacíos que enseñan ───────────────────────────────────────────────────────
 
-const SIN_PERMISO = 'Crearlas es cosa de la propietaria o de recepción.';
+const SIN_PERMISO = 'Crearlas es cosa del propietario o de recepción.';
 
 const VACIO_TIPO: Record<TipoPlan, { titulo: string; texto: string; ejemplos: { accion: string; cuando: string }[]; accion: string }> = {
   MENSUAL: {

@@ -28,7 +28,7 @@ interface AdminItem {
   deliveries: { channel: string; status: string; error: string | null; detalle?: string | null; entregadaEn?: string | null }[];
 }
 
-const ROL_ETIQUETA: Record<string, string> = { PROPIETARIO: 'Propietaria', INSTRUCTOR: 'Instructora', SOCIA: 'Socia' };
+const ROL_ETIQUETA: Record<string, string> = { PROPIETARIO: 'Propietario', INSTRUCTOR: 'Instructor', SOCIA: 'Cliente' };
 const PRIO_COLOR: Record<string, string> = {
   CRITICA: 'text-destructive bg-red-500/10', ALTA: 'text-warning bg-amber-500/10',
   MEDIA: 'text-brand-medio bg-brand/10', BAJA: 'text-muted-foreground bg-muted', SILENCIOSA: 'text-muted-foreground bg-muted',

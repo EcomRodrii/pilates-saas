@@ -17,7 +17,7 @@ function recibo(p: Partial<Recibo> & Pick<Recibo, 'socioId' | 'estado'>): Recibo
   return { id: `rec-${p.socioId}`, studioId: 'e1', suscripcionId: null, concepto: 'Mensualidad', importe: 50, fechaVencimiento: '2026-08-01', fechaCobro: null, fechaDevolucion: null, intentosReintento: 0, ...p };
 }
 
-test('TODAS: devuelve todas las socias sin filtrar', () => {
+test('TODAS: devuelve todos los clientes sin filtrar', () => {
   const socios = [socio({ id: '1' }), socio({ id: '2', activo: false })];
   const r = resolverDestinatariasCampana('TODAS', { socios, suscripciones: [] });
   assert.equal(r.length, 2);
@@ -63,7 +63,7 @@ test('ETAPA:<estado> filtra por estado, y una etapa antigua se traduce (LEAD →
   assert.deepEqual(resolverDestinatariasCampana('ETAPA:LEAD', { socios, suscripciones: [], estados }).map(s => s.id), ['1']);
 });
 
-test('VIP: solo socias con el tag VIP', () => {
+test('VIP: solo clientes con el tag VIP', () => {
   const socios = [socio({ id: '1', tags: ['VIP'] }), socio({ id: '2', tags: ['otro'] }), socio({ id: '3' })];
   assert.deepEqual(resolverDestinatariasCampana('VIP', { socios, suscripciones: [] }).map(s => s.id), ['1']);
 });
@@ -96,7 +96,7 @@ test('BONO_CADUCA_PRONTO: ya caducado no cuenta — no hay nada que salvar', () 
   assert.equal(r.length, 0);
 });
 
-test('PAGO_FALLIDO: solo socias con algún recibo en estado FALLIDO', () => {
+test('PAGO_FALLIDO: solo clientes con algún recibo en estado FALLIDO', () => {
   const socios = [socio({ id: '1' }), socio({ id: '2' })];
   const recibos = [recibo({ socioId: '1', estado: 'FALLIDO' }), recibo({ socioId: '2', estado: 'COBRADO' })];
   const r = resolverDestinatariasCampana('PAGO_FALLIDO', { socios, suscripciones: [], recibos }, NOW);

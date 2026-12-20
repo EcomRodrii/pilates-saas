@@ -13,7 +13,7 @@ import { PanelClaro, PanelOscuro } from './comunes';
 const ETAPAS = [
   { t: 'Se cobra', d: 'Tarjeta, remesa SEPA o cobro de mostrador. El recibo pasa a COBRADO.', c: '#3E7C86' },
   { t: 'Se reserva el número', d: 'Correlativo, con bloqueo por estudio: dos cobros a la vez no pueden partir la serie.', c: '#3E6B52' },
-  { t: 'Sale la factura', d: 'Para la clienta y para tu gestoría, sin que la emitas a mano.', c: '#4E9E7F' },
+  { t: 'Sale la factura', d: 'Para el cliente y para tu gestoría, sin que la emitas a mano.', c: '#4E9E7F' },
 ];
 
 export function DelCobroALaFactura() {

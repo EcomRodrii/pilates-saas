@@ -2,11 +2,13 @@
 
 // «Asistencia» dentro de la app, como la referencia: preguntas frecuentes plegables y cómo escribirnos.
 // Lo que dice es lo mismo que /soporte (la URL pública que pide el App Store).
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Copy } from 'lucide-react';
 import { Marco } from '@/components/app-global/Marco';
 import { useCuentaGlobal } from '@/components/app-global/useCuentaGlobal';
 import { LEGAL } from '@/lib/legal-info';
+import { esAppNativa, versionDeLaApp } from '@/lib/nativo/puente';
 
 const PREGUNTAS: [string, string][] = [
   ['¿Quién gestiona mis reservas y pagos?', 'Tus reservas, bonos, cuotas y pagos los gestiona tu estudio. Para cambiar una reserva, pedir una devolución o consultar una clase, escríbele desde su pantalla con «Mensaje».'],
@@ -19,6 +21,20 @@ export default function Asistencia() {
   const { cuenta } = useCuentaGlobal();
   const estudios = cuenta && cuenta !== 'error' ? cuenta.estudios : [];
   const flecha = <ChevronDown size={18} aria-hidden />;
+  // «Versión de la aplicación», como la referencia: lo que soporte necesita saber. En la app, la versión instalada; en
+  // la web no hay nada que instalar. Sin «Buscar actualizaciones»: la app no tiene un actualizador propio.
+  const [version, setVersion] = useState<{ version: string; build: string } | null | 'web'>(null);
+  const [copiada, setCopiada] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    void versionDeLaApp().then((v) => { if (vivo) setVersion(v ?? (esAppNativa() ? null : 'web')); });
+    return () => { vivo = false; };
+  }, []);
+  const textoVersion = version && version !== 'web' ? `Tentare ${version.version} (${version.build})` : null;
+  const copiar = async () => {
+    if (!textoVersion) return;
+    try { await navigator.clipboard.writeText(textoVersion); setCopiada(true); } catch { /* sin portapapeles: se lee en pantalla */ }
+  };
   return (
     <Marco titulo="Asistencia" volver="/app/cuenta" activa="cuenta" estado="listo" reintentar={() => {}}>
       <p className="gl-intro">Queremos acompañarte durante todo el proceso y ayudarte en cada paso.</p>
@@ -44,6 +60,21 @@ export default function Asistencia() {
           {cuenta === 'error' && <p>No hemos podido cargar tus estudios. Entra en tu estudio y abre Perfil, «Privacidad y datos».</p>}
         </details>
       </div>
+      <section className="gl-version" aria-label="Versión de la aplicación" data-testid="version-app">
+        <h3>Versión de la aplicación</h3>
+        {version === 'web'
+          ? <p>Estás en la versión web: siempre es la más reciente.</p>
+          : textoVersion
+            ? (
+              <div className="gl-version__fila">
+                <p>Versión actual: {textoVersion}</p>
+                <button type="button" onClick={() => void copiar()} aria-label={copiada ? 'Versión copiada' : 'Copiar la versión'}>
+                  <Copy size={18} aria-hidden />
+                </button>
+              </div>
+            )
+            : <p>No hemos podido leer la versión de la app.</p>}
+      </section>
       <a className="gl-boton" href={`mailto:${LEGAL.email}`}>Escribir a soporte</a>
     </Marco>
   );

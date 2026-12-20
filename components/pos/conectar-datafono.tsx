@@ -369,7 +369,7 @@ export function ConectarDatafono({
                 <div className="flex gap-3">
                   <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-foreground"><Lock size={19} aria-hidden /></span>
                   <p className="text-[14px] text-foreground text-pretty">
-                    La cuenta de SumUp la conecta la propietaria, una vez, desde aquí o desde Configuración. Después podrás
+                    La cuenta de SumUp la conecta el propietario, una vez, desde aquí o desde Configuración. Después podrás
                     conectar el Solo y cobrar con él.
                   </p>
                 </div>

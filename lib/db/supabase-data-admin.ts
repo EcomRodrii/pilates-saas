@@ -491,6 +491,8 @@ function studioPublico(r: RowStudios) {
     reservaAntelacionMaximaDias: r.reserva_antelacion_maxima_dias ?? null,
     reservaAntelacionHora: horaHHMM(r.reserva_antelacion_hora),
     permiteListaEspera: r.permite_lista_espera ?? true,
+    // Sin él la app no puede decir, al apuntarse, que la plaza liberada hay que aceptarla a tiempo.
+    listaEsperaPlazoAceptacionMinutos: r.lista_espera_plazo_aceptacion_minutos ?? 0,
     // El estudio aprueba cada reserva (migr 20260730192445). Solo decide si la fila del horario de la alumna ENSEÑA el
     // atajo de «Reservar»: quien decide es `crearReservaPublica` con `heredaOverride`. Sin esta línea llegaría
     // `undefined` y la fila ofrecería el atajo en un estudio que aprueba a mano.
@@ -784,7 +786,7 @@ export async function fetchPublicStudioData(
     // fallida (Supabase saturado, un 504, una RLS cambiada) dejaba su parte
     // vacía y se servía —y se cacheaba un minuto para todo el estudio— un
     // catálogo mutilado: horario sin clases, «Solo con bono» sin planes,
-    // instructora sin nota. Se lanza: la ruta responde 5xx y la app enseña
+    // instructor sin nota. Se lanza: la ruta responde 5xx y la app enseña
     // error con reintento, que es lo honesto. `conCacheCatalogo` no guarda si
     // se lanza. Lo accesorio se degrada en vez de lanzar (ver más abajo).
     {
@@ -1243,7 +1245,7 @@ export async function fetchPublicStudioData(
   // nada» se añade a esta lista.
   const lecturaIncompleta = [susRes, resRes, plazasRes, recupRes, citasRes].some((r) => r.error);
   if (lecturaIncompleta) {
-    reportDbError('[fetchPublicStudioData] lectura de la socia incompleta', [susRes, resRes, plazasRes, recupRes, citasRes].find((r) => r.error)?.error);
+    reportDbError('[fetchPublicStudioData] lectura del cliente incompleta', [susRes, resRes, plazasRes, recupRes, citasRes].find((r) => r.error)?.error);
   }
 
   // Quién cobra cada recibo que debe (Recibos de la app, 6-oct-2026; `lib/billing/cobro-recibo-alumna.ts`). Lo que hace
@@ -1704,7 +1706,7 @@ async function notificarPromocionEspera(
   const datos = await datosClaseParaEmail(admin, studioId, sesionId);
   if (!datos) return;
   await enviarEmailTransaccional({
-    tipo: 'promocion', to: socia.email, toName: socia.nombre ?? 'Socia',
+    tipo: 'promocion', to: socia.email, toName: socia.nombre ?? 'Cliente',
     data: { ...datos, bonoConsumido },
     studioId,
     // Una socia solo se promociona una vez por sesión: la clave la identifica.
@@ -2099,7 +2101,7 @@ export async function generarRecordatoriosRevision(studioId: string, nowISO: str
   const { EVENTOS } = await import('@/lib/notifications/catalog');
   const mes = nowISO.slice(0, 7);
   for (const r of recordatorios) {
-    const nombre = nombrePorSocio.get(r.condicion.socioId) ?? 'Una socia';
+    const nombre = nombrePorSocio.get(r.condicion.socioId) ?? 'Un cliente';
     await publish({
       type: EVENTOS.SALUD_REVISION, studioId: r.condicion.studioId,
       data: { mensaje: textoRecordatorioRevision(nombre, r), socia: nombre, socioId: r.condicion.socioId, condId: r.condicion.id },
@@ -2513,7 +2515,7 @@ async function avisarEsperaSinPlaza(
     const r = await enviarEmailTransaccional({
       tipo: 'espera-sin-plaza',
       to: socia.email as string,
-      toName: (socia.nombre as string | null) ?? 'Socia',
+      toName: (socia.nombre as string | null) ?? 'Cliente',
       data: {
         ...datos,
         sesionesRestantes: cierre.sesionesRestantes,
@@ -4164,26 +4166,26 @@ export async function resolverReservaPendiente(params: {
     // pendiente de aprobación — el mensaje se lo dice a quien aprueba para que
     // decida, en vez de dejarle un error críptico.
     if (esCodigoReserva(error.message, 'LIMITE_MENSUAL')) {
-      return { error: 'La socia ya alcanzó el máximo de clases del mes de su cuota (una recuperación no lo paga). La reserva sigue pendiente: libera una clase de ese mes o recházala.' };
+      return { error: 'El cliente ya alcanzó el máximo de clases del mes de su cuota (una recuperación no lo paga). La reserva sigue pendiente: libera una clase de ese mes o recházala.' };
     }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL_ACTIVIDAD')) {
-      return { error: 'La socia ya hizo todas las clases de esa actividad que incluye su cuota esta semana, y no tiene recuperaciones. La reserva sigue pendiente: libera una de esa actividad o recházala.' };
+      return { error: 'El cliente ya hizo todas las clases de esa actividad que incluye su cuota esta semana, y no tiene recuperaciones. La reserva sigue pendiente: libera una de esa actividad o recházala.' };
     }
     if (esCodigoReserva(error.message, 'LIMITE_SEMANAL')) {
-      return { error: 'La socia ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.' };
+      return { error: 'El cliente ya alcanzó el límite semanal de su plan y no tiene recuperaciones disponibles. La reserva sigue pendiente: libera una clase de esa semana o recházala.' };
     }
     // D-2 (auditoría 22-sep): entre que se pidió la reserva y se aprueba puede
     // pasar de todo — bono agotado en otra clase, plan dado de baja. La RPC
     // revalida al confirmar y revierte si ya no cubre la clase: la reserva
     // SIGUE pendiente, mismo criterio que LIMITE_SEMANAL de arriba.
     if (esCodigoReserva(error.message, 'SIN_ENTITLEMENT')) {
-      return { error: 'La socia ya no tiene un plan o bono activo que cubra esta clase. La reserva sigue pendiente: recházala o pídele que renueve antes de aprobarla.' };
+      return { error: 'El cliente ya no tiene un plan o bono activo que cubra esta clase. La reserva sigue pendiente: recházala o pídele que renueve antes de aprobarla.' };
     }
     // R-1 (auditoría 22-sep): mientras la reserva esperaba aprobación pudo
     // apuntarse a otra clase o pedir una cita en el mismo hueco — la RPC
     // ahora lo comprueba también aquí (ya lo hacía en lista de espera).
     if (esCodigoReserva(error.message, 'CONFLICTO_HORARIO')) {
-      return { error: 'La socia ya tiene otra clase o cita a esa misma hora. La reserva sigue pendiente: recházala o resuélvelo con ella.' };
+      return { error: 'El cliente ya tiene otra clase o cita a esa misma hora. La reserva sigue pendiente: recházala o resuélvelo con ella.' };
     }
     // RES-2 (auditoría 2026-09-16): la RPC ahora respeta `fecha_en_cierre`
     // (antes no lo hacía, aunque la cabecera de la migración decía que sí).
@@ -4659,7 +4661,7 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
     for (const s of socias ?? []) {
       if (!s.email) continue;
       await enviarEmailTransaccional({
-        tipo: 'cancelacion', to: s.email as string, toName: (s.nombre as string) ?? 'Socia',
+        tipo: 'cancelacion', to: s.email as string, toName: (s.nombre as string) ?? 'Cliente',
         data: { ...datos, bonoDevuelto: devueltoPorSocia.get(s.id as string) === true },
         studioId: params.studioId,
         // ⚠️ El prefijo del caso original se conserva LETRA POR LETRA
@@ -5150,7 +5152,7 @@ export async function validarPlazaFijaDesdeSesion(
       .eq('id', datos.sesionId).eq('studio_id', studioId).maybeSingle(),
     admin.from('socios').select('id').eq('id', socioId).eq('studio_id', studioId).maybeSingle(),
   ]);
-  if (!socio) return { ok: false as const, error: 'Cliente no encontrada' };
+  if (!socio) return { ok: false as const, error: 'Cliente no encontrado' };
   if (!ses) return { ok: false as const, error: 'Clase no encontrada' };
   if (ses.cancelada) return { ok: false as const, error: 'Esta clase está cancelada: elige otra del horario.' };
   const tipoClaseId = (ses.tipo_clase_id as string | null) ?? null;
@@ -6637,7 +6639,7 @@ export async function crearCitaPublica(params: {
   // La instructora debe existir en el estudio y estar activa.
   const { data: instr } = await admin.from('instructores').select('id, activo')
     .eq('id', params.instructorId).eq('studio_id', params.studioId).maybeSingle();
-  if (!instr || !instr.activo) return { error: 'Instructora no disponible' as const };
+  if (!instr || !instr.activo) return { error: 'Instructor no disponible' as const };
 
   // Guardia de disponibilidad: el hueco debe caer dentro del horario fino de la
   // instructora (autoritativo en servidor; la UI solo ofrece huecos válidos).
@@ -7542,7 +7544,7 @@ export async function canjearRecompensaPublica(params: {
   const { emitirCanjeSolicitado } = await import('@/lib/notifications/emit');
   await emitirCanjeSolicitado({
     studioId: params.studioId, socioId: params.socioId,
-    socia: (socia.nombre as string | null) ?? 'Una socia',
+    socia: (socia.nombre as string | null) ?? 'Un cliente',
     recompensa: item.nombre, creditos: item.costeCreditos, redemptionId,
   });
 
@@ -8724,7 +8726,7 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
 // `server-only`.
 
 // Fase A1 (Decision OS): sustituciones sin resolver, para que el especialista
-// EQUIPO pueda ver "instructora sin contestar". Fuera de fetchAllStudioData
+// EQUIPO pueda ver "instructor sin contestar". Fuera de fetchAllStudioData
 // a propósito — nadie más lo necesita hoy y no vale la pena cargarlo en cada
 // pantalla del panel. Mismo patrón service-role-cuando-existe que
 // fetchCriticalStudioData (Decision OS/crons corren sin sesión de usuario,

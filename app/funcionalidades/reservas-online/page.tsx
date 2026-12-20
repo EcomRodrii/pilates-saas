@@ -18,15 +18,15 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: '¿Cómo pagan mis alumnas al reservar?',
-    a: 'Con tarjeta a través de tu cuenta de Stripe. Si a una alumna le falta bono, lo compra en la propia página y reserva sin salir; Bizum también vale para bonos y pagos sueltos. Las cuotas mensuales se cobran con la tarjeta guardada o por domiciliación, con la remesa SEPA que presentas en tu banco, y el efectivo se registra como cobro de mostrador.',
+    q: '¿Cómo pagan mis clientes al reservar?',
+    a: 'Con tarjeta a través de tu cuenta de Stripe. Si a un cliente le falta bono, lo compra en la propia página y reserva sin salir; Bizum también vale para bonos y pagos sueltos. Las cuotas mensuales se cobran con la tarjeta guardada o por domiciliación, con la remesa SEPA que presentas en tu banco, y el efectivo se registra como cobro de mostrador.',
   },
   {
     q: '¿Cuánto cuesta un software de reservas y pagos para un estudio de Pilates?',
     a: 'Tentare es gratis hasta 150 reservas al mes, y sin permanencia. Las reservas y los cobros están en los tres planes, y Tentare no añade comisión sobre lo que cobras: solo pagas la de Stripe por procesar cada pago con tarjeta. Los planes y límites exactos están en la página de precios.',
   },
   {
-    q: '¿Mis alumnas tienen que instalarse una app?',
+    q: '¿Mis clientes tienen que instalarse una app?',
     a: 'No. Reservan desde el navegador del móvil con el enlace de tu estudio. Si quieren, pueden añadirlo a su pantalla de inicio y se comporta como una app, con notificaciones incluidas — pero no es un requisito para reservar.',
   },
   {
@@ -38,7 +38,7 @@ const FAQ = [
     a: 'Depende de cómo lo configures. Puedes exigir bono o plan activo en general y dejar una excepción para la clase de prueba, o al revés. La regla se aplica al reservar, no al llegar a la sala.',
   },
   {
-    q: '¿Qué pasa si dos alumnas reservan la última plaza a la vez?',
+    q: '¿Qué pasa si dos clientes reservan la última plaza a la vez?',
     a: 'Entra una sola. La comprobación de aforo y la ocupación de la plaza se hacen en la misma operación en base de datos, con bloqueo, así que no hay ventana entre comprobar y reservar. La segunda ve que ya no hay hueco.',
   },
   {
@@ -53,18 +53,18 @@ export default function ReservasPage() {
       path={PATH}
       busqueda="Software de reservas y pagos para estudios de Pilates"
       h1={<>Reservan solas, a las siete de la mañana.</>}
-      intro={<>Tus alumnas reservan y cancelan desde el móvil sin escribirte. Y las reglas de tu estudio —qué se puede reservar, cuándo y con qué— se aplican solas, clase por clase.</>}
+      intro={<>Tus clientes reservan y cancelan desde el móvil sin escribirte. Y las reglas de tu estudio —qué se puede reservar, cuándo y con qué— se aplican solas, clase por clase.</>}
       chips={['Sin instalar nada', 'Reglas por tipo de clase', 'Aforo a prueba de carreras']}
-      pieza={{ descripcion: 'Reservar en la app de una alumna, en un iPhone: las clases de mañana con su hora, su sala, su instructora y las plazas que quedan.', contenido: <AppAlumna captura="reservar" />, movil: true }}
+      pieza={{ descripcion: 'Reservar en la app de un cliente, en un iPhone: las clases de mañana con su hora, su sala, su instructor y las plazas que quedan.', contenido: <AppAlumna captura="reservar" />, movil: true }}
     >
       <Seccion id="problema" titulo="El coste real de reservar por WhatsApp">
         <Entradilla>
-          Un estudio de sesenta alumnas genera unos cuantos mensajes al día solo para reservar y cancelar. Ninguno es
+          Un estudio de sesenta clientes genera unos cuantos mensajes al día solo para reservar y cancelar. Ninguno es
           difícil. Todos interrumpen.
         </Entradilla>
         <p>
           Y lo caro no son los mensajes: es que la información vive en una conversación. Nadie sabe cuántas plazas quedan sin
-          contar cabezas hacia atrás, dos personas pueden quedarse con la misma plaza, y si una alumna cancela a las once de
+          contar cabezas hacia atrás, dos personas pueden quedarse con la misma plaza, y si un cliente cancela a las once de
           la noche esa plaza no se recupera hasta que alguien lo lee por la mañana.
         </p>
         <p>
@@ -87,12 +87,12 @@ export default function ReservasPage() {
         </p>
       </Seccion>
 
-      <Seccion id="pagina" titulo="La página que ven tus alumnas">
+      <Seccion id="pagina" titulo="La página que ven tus clientes">
         <Rejilla
           columnas={2}
           items={[
             { titulo: 'Lista, semana o día', body: 'Tres vistas de la misma agenda. En el móvil casi todo el mundo usa la de semana.' },
-            { titulo: 'Filtros que se usan', body: 'Por tipo de clase e instructora.' },
+            { titulo: 'Filtros que se usan', body: 'Por tipo de clase e instructor.' },
             { titulo: 'Tu marca, no la nuestra', body: 'Colores, tipografía, logo y hasta el icono del navegador son de tu estudio.' },
             { titulo: 'Compra si le falta bono', body: 'Si no tiene sesiones, puede comprar ahí mismo y reservar sin salir.' },
           ]}
@@ -111,12 +111,12 @@ export default function ReservasPage() {
 
       <Seccion id="pagos" titulo="Reservar y pagar en el mismo paso">
         <Entradilla>
-          Un software de reservas y pagos deja que la alumna vea el horario, reserve plaza y pague —con bono, clase suelta
+          Un software de reservas y pagos deja que el cliente vea el horario, reserve plaza y pague —con bono, clase suelta
           o cuota— sin pasar por WhatsApp, y que tú veas quién ha reservado, cuántas plazas quedan y qué se ha cobrado.
         </Entradilla>
         <p>
           En Tentare la reserva comprueba el aforo y las reglas de la clase en la misma operación. El cobro con tarjeta
-          va a través de tu cuenta de Stripe, de modo que el dinero va de tu alumna a tu cuenta y Tentare no añade
+          va a través de tu cuenta de Stripe, de modo que el dinero va de tu cliente a tu cuenta y Tentare no añade
           comisión; lo único aparte es la de Stripe. Si cobras por domiciliación, Tentare te prepara la remesa SEPA para tu
           banco. Las facturas se emiten automáticamente, con numeración legal. Gratis hasta 150 reservas al mes, y sin permanencia: los{' '}
           <Link href="/precios">planes y límites</Link> están en la página de precios.

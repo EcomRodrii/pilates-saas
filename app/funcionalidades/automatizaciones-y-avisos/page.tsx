@@ -18,19 +18,19 @@ export const metadata: Metadata = {
 
 const FAQ = [
   {
-    q: '¿Puede el sistema escribir a mis clientas sin que yo lo apruebe?',
+    q: '¿Puede el sistema escribir a mis clientes sin que yo lo apruebe?',
     a: 'Solo si tú enciendes una regla que lo haga, y encenderla pide una confirmación explícita precisamente por eso. Todas nacen apagadas. Las que proponen algo delicado —un descuento, un cobro— dejan la acción esperando tu visto bueno en vez de ejecutarla.',
   },
   {
     q: '¿Necesito WhatsApp Business para los recordatorios?',
-    a: 'Para enviar por WhatsApp, sí: conectas tu propio número y tu propia app de Meta desde configuración, no hay una cuenta compartida. Sin ella los avisos siguen saliendo por email y por notificación en la app. El recordatorio llega igual aunque hayan pasado días desde el último mensaje de tu clienta.',
+    a: 'Para enviar por WhatsApp, sí: conectas tu propio número y tu propia app de Meta desde configuración, no hay una cuenta compartida. Sin ella los avisos siguen saliendo por email y por notificación en la app. El recordatorio llega igual aunque hayan pasado días desde el último mensaje de tu cliente.',
   },
   {
     q: '¿Puedo cambiar el texto de lo que se envía?',
     a: 'Sí. Las plantillas de correo se editan desde el panel y escribes tú el cuerpo entero, no solo un hueco. La voz del estudio es tuya.',
   },
   {
-    q: '¿Y si una clienta no quiere recibir avisos?',
+    q: '¿Y si un cliente no quiere recibir avisos?',
     a: 'Cada persona ajusta sus preferencias por categoría desde su portal. El motor las respeta: la preferencia puede quitar canales, nunca añadirlos.',
   },
   {
@@ -51,7 +51,7 @@ export default function AutomatizacionesPage() {
     >
       <Seccion id="problema" titulo="Lo que se pierde por no escribir a tiempo">
         <Entradilla>
-          Ninguna alumna se va de un estudio por un mal email. Se va porque dejó de venir tres semanas y nadie se dio cuenta.
+          Ningún cliente se va de un estudio por un mal email. Se va porque dejó de venir tres semanas y nadie se dio cuenta.
         </Entradilla>
         <p>
           El seguimiento es de esas cosas que todo el mundo sabe que hay que hacer y casi nadie sostiene, porque compite con
@@ -71,7 +71,7 @@ export default function AutomatizacionesPage() {
         </p>
         <TablaDeReglas />
         <p>
-          Fíjate en la última columna. Cuatro reglas escriben directamente a la clienta; dos solo te avisan a ti. Esa
+          Fíjate en la última columna. Cuatro reglas escriben directamente al cliente; dos solo te avisan a ti. Esa
           distinción no es cosmética: encender una regla que escribe en nombre de tu estudio, cada mañana y sin volver a
           preguntar, es dar un permiso serio, y el producto te lo pide de forma explícita en vez de darlo por hecho.
         </p>
@@ -80,19 +80,19 @@ export default function AutomatizacionesPage() {
       <Seccion id="avisos" titulo="Los avisos: quién se entera de qué, y por dónde">
         <p>
           Aparte de las reglas que tú enciendes, hay una capa que funciona siempre: cuando pasa algo en el estudio —una
-          reserva, una plaza que se libera, un pago que falla, una instructora que da de baja su clase— se publica un evento
+          reserva, una plaza que se libera, un pago que falla, un instructor que da de baja su clase— se publica un evento
           y el motor decide a quién le importa y por qué vía llega.
         </p>
         <Tabla
           cabeceras={['Qué pasa', 'Quién se entera', 'Por dónde']}
           filas={[
-            ['Se libera una plaza que esperabas', 'La socia de la lista de espera', 'App + push'],
-            ['Un pago falla', 'Mostrador y la socia', 'App + push'],
-            ['Una instructora da de baja su clase', 'La propietaria', 'App + push'],
-            ['Cambia quién da tu clase', 'Las socias apuntadas', 'App + push'],
+            ['Se libera una plaza que esperabas', 'El cliente de la lista de espera', 'App + push'],
+            ['Un pago falla', 'Mostrador y el cliente', 'App + push'],
+            ['Un instructor da de baja su clase', 'El propietario', 'App + push'],
+            ['Cambia quién da tu clase', 'Los clientes apuntados', 'App + push'],
             ['Se pierde una disputa de pago', 'Mostrador', 'App + push + email'],
-            ['Stripe se desconecta', 'La propietaria', 'App + push + email'],
-            ['Una clase se queda casi llena', 'La propietaria', 'Solo en la app'],
+            ['Stripe se desconecta', 'El propietario', 'App + push + email'],
+            ['Una clase se queda casi llena', 'El propietario', 'Solo en la app'],
           ]}
         />
         <p>
@@ -115,7 +115,7 @@ export default function AutomatizacionesPage() {
           columnas={3}
           items={[
             { titulo: 'Primero, quien ya esperaba', body: 'La lista de espera va antes que nadie y por orden: se le ofrece a la primera y, si no acepta a tiempo, pasa a la siguiente.' },
-            { titulo: 'No avisa a toda la lista', body: 'Solo a socias con bono o plan en vigor para ESA clase — pueden reservar de verdad —, que ya han venido antes y aceptaron recibir comunicaciones.' },
+            { titulo: 'No avisa a toda la lista', body: 'Solo a clientes con bono o plan en vigor para ESA clase — pueden reservar de verdad —, que ya han venido antes y aceptaron recibir comunicaciones.' },
             { titulo: 'Lo lanzas tú, viendo a quién', body: 'Ves los nombres y el porqué de cada una antes de escribir. Marcas a quién quieres y sale por WhatsApp si lo tienes conectado, y si no por email.' },
           ]}
         />
@@ -143,13 +143,13 @@ export default function AutomatizacionesPage() {
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
           Los datos con los que trabajan estas reglas —asistencia, bonos, ausencias— viven en la{' '}
-          <Link href="/funcionalidades/ficha-de-clienta">ficha de cada alumna</Link>.
+          <Link href="/funcionalidades/ficha-de-clienta">ficha de cada cliente</Link>.
         </p>
       </Seccion>
 
       <CierreCta
         titulo="Enciende dos reglas y olvídate"
-        body="El recordatorio de clase ya va de serie. De las reglas, la de clienta ausente y la de pago pendiente son las que más se notan. El resto, cuando quieras."
+        body="El recordatorio de clase ya va de serie. De las reglas, la de cliente ausente y la de pago pendiente son las que más se notan. El resto, cuando quieras."
       />
     </FeatureShell>
   );

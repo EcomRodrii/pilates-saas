@@ -458,7 +458,7 @@ export default function CrecimientoInterno() {
             esperan que les migremos los datos. */}
         <div className="grid gap-3 sm:grid-cols-3">
           <Reparto titulo="De qué software vienen" datos={vista.perfil.software} />
-          <Reparto titulo="Cuántas alumnas traen" datos={vista.perfil.tamano} />
+          <Reparto titulo="Cuántos clientes traen" datos={vista.perfil.tamano} />
           <Reparto titulo="Cuántos centros tienen" datos={vista.perfil.centros} />
         </div>
         {vista.perfil.quierenImportar > 0 && (
@@ -468,7 +468,7 @@ export default function CrecimientoInterno() {
               <strong>{vista.perfil.quierenImportar}</strong>
               {vista.perfil.quierenImportar === 1 ? ' estudio ha pedido' : ' estudios han pedido'} que
               le migremos sus datos. Es una lista de trabajo, no una estadística: cada uno es
-              alguien esperando a que alguien le importe sus alumnas.
+              alguien esperando a que alguien le importe sus clientes.
             </span>
           </p>
         )}

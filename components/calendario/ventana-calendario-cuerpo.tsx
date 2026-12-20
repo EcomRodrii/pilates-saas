@@ -496,7 +496,7 @@ export default function VentanaCalendarioCuerpo({ estado, saliendo, alSalir }: {
                           </span>
                         </span>
                         <span className="block truncate text-[11.5px] text-muted-foreground">
-                          {c.estado === 'SIN_INSTRUCTORA' || !instructora ? 'Sin instructora' : instructora.nombre}
+                          {c.estado === 'SIN_INSTRUCTORA' || !instructora ? 'Sin instructor' : instructora.nombre}
                         </span>
                         {c.estado !== 'CANCELADA' && <BarraPlazas ocupadas={c.ocupadas} aforo={c.aforo} />}
                       </span>
@@ -627,7 +627,7 @@ function SemanaEnVentana({
                           {tipo?.nombre ?? 'Clase'}
                         </span>
                         <span className="block truncate text-[10.5px] text-muted-foreground">
-                          {c.estado === 'SIN_INSTRUCTORA' || !instructora ? 'Sin instructora' : instructora.nombre}
+                          {c.estado === 'SIN_INSTRUCTORA' || !instructora ? 'Sin instructor' : instructora.nombre}
                         </span>
                         {ESTADOS_CON_ETIQUETA.has(c.estado) && (
                           <span
