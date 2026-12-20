@@ -730,6 +730,11 @@ begin
     v_importe := round(v_ultimo.importe, 2);
     v_recibo_id := v_ultimo.id;
   elsif v_plan.tipo = 'MENSUAL' and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO')
+        and not coalesce(v_ultimo.es_renovacion, false) and v_ultimo.fecha_vencimiento >= v_sus.fecha_fin then
+    -- Vencida con un recibo MANUAL por cobrar de este periodo: cobrarlo no alarga la cuota y
+    -- un ciclo nuevo sería un segundo cobro del mismo periodo. Que lo revisen.
+    raise exception 'REVISAR_PAGO' using errcode = 'P0001';
+  elsif v_plan.tipo = 'MENSUAL' and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO')
         and coalesce(v_ultimo.es_renovacion, false) and v_ultimo.fecha_vencimiento >= v_sus.fecha_fin then
     -- Vencida con su recibo de RENOVACIÓN aún por cobrar (la renovación alarga la cuota al
     -- cobrarlo): es el recibo de este periodo; se reutiliza, no se crea otro. Si ese periodo

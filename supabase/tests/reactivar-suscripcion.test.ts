@@ -378,12 +378,14 @@ test('reactivar: cuota vencida con su recibo de RENOVACIÓN por cobrar → ese r
     assert.equal((await recibosDe(s)).length, 2, 'ningún recibo nuevo: el cobro de la renovación alarga la cuota');
     assert.deepEqual([(await leer(s))?.estado, (await leer(s))?.fecha_fin], ['ACTIVA', dia(-3)], 'sigue con su fecha: la alarga el cobro de la renovación');
 
-    // Un recibo MANUAL por cobrar (no de renovación) no es el de este periodo: ciclo nuevo.
+    // Un recibo MANUAL por cobrar de este periodo: ni se reutiliza (no alarga la cuota) ni se
+    // crea otro (segundo cobro del mismo periodo): que lo revisen.
     const otraSocia = await crearSocia(admin, studio.studioId);
     const manual = await sus(studio.studioId, otraSocia, plan, { fecha_inicio: dia(-33), fecha_fin: dia(-3) });
     assert.ok(!(await admin.from('recibos').insert({ id: `rec-${idUnico('man')}`, studio_id: studio.studioId, socio_id: otraSocia, suscripcion_id: manual, concepto: 'Cuota', importe: 50,
       estado: 'PENDIENTE', fecha_vencimiento: dia(-3), intentos_reintento: 0 })).error);
-    assert.equal((await reactivar(studio, manual)).data?.caso, 'NUEVO_CICLO');
+    assert.match((await reactivar(studio, manual)).error?.message ?? '', /REVISAR_PAGO/);
+    assert.equal((await recibosDe(manual)).length, 1);
 
     const vieja = await sus(studio.studioId, await crearSocia(admin, studio.studioId), plan, { fecha_inicio: dia(-80), fecha_fin: dia(-50) });
     assert.ok(!(await admin.from('recibos').insert({ id: `rec-${idUnico('ren')}`, studio_id: studio.studioId, socio_id: (await admin.from('suscripciones').select('socio_id').eq('id', vieja).single()).data?.socio_id,
