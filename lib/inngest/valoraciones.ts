@@ -6,29 +6,19 @@
 import { inngest, EVENTS, enviarFanOutEnLotes } from '@/lib/inngest/client';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
-import { firmarTokenValoracion } from '@/lib/valoraciones/token';
 import { destinatariasValoracion } from '@/lib/valoraciones/destinatarias';
 import { marcarYPreparar, retomable } from '@/lib/valoraciones/flujo';
-import { ajustesConfirmados, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
+import { ajustesConfirmados, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
 import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
 import { enviarCorreoValoracionAlumna } from '@/lib/valoraciones/enviar-correo-alumna';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { emitirValorarClase } from '@/lib/notifications/emit';
-import { fechaLargaEstudio, horaEstudio } from '@/lib/utils';
-import { appUrl } from '@/lib/app-url';
 import { limitesDeBarrido } from '@/lib/valoraciones/momento';
 import { sociasQueYaRecibenElAviso } from '@/lib/valoraciones/sin-correo';
 import { EVENTOS } from '@/lib/notifications/eventos';
 import { estudiosConValoracionesPendientes } from '@/lib/valoraciones/estudios-pendientes';
-
-function cuandoTexto(inicio: string): string {
-  const d = new Date(inicio);
-  const fecha = fechaLargaEstudio(d);
-  const hora = horaEstudio(d);
-  return `${fecha.charAt(0).toUpperCase()}${fecha.slice(1)} · ${hora}`;
-}
 
 // Dispatcher: cada 12 h, ahora solo RED DE SEGURIDAD. La petición normal sale unos
 // 20-30 min tras la clase por `/api/cron/valoraciones` (pg_cron cada 10 min, migración
