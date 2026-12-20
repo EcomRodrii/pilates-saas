@@ -473,11 +473,14 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await captura(page, 'feed');
 
   await page.locator('[data-novedad] a').click();
-  const seguir = page.getByRole('button', { name: 'Seguir' });
-  await expect(page.getByText('recibirá tu nombre, tu correo')).toBeVisible({ timeout: 60_000 });
+  // El botón y el aviso dicen ANTES de pulsar que seguir es también darse de alta y compartir sus datos.
+  const seguir = page.getByRole('button', { name: 'Seguir y darme de alta' });
+  await expect(page.getByText('te das de alta como cliente: Alba recibirá tu nombre, tu correo')).toBeVisible({ timeout: 60_000 });
   expect(altas).toEqual([]);
   await seguir.click({ timeout: 60_000 });
-  await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
+  // Falla el SEGUNDO paso: la ficha ya está creada, y se dice.
+  await expect(page.getByText('Ya estás de alta, pero no se ha podido seguir. Vuelve a pulsar.')).toBeVisible();
+  expect(altas).toHaveLength(1);
   await expect(seguir).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('127 seguidores')).toBeVisible();
   falla = false;
@@ -485,7 +488,9 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await expect(page.getByText('128 seguidores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
-  expect(altas[0]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba' });
+  // El reintento vuelve a pedir el alta; que no salga otra ficha lo cubre lib/student/unirse-sin-duplicar.test.ts.
+  expect(altas).toHaveLength(2);
+  expect(altas[1]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba' });
   await expect(page.getByText('recibirá tu nombre, tu correo')).toBeHidden();
   await captura(page, 'ficha-siguiendo');
 });

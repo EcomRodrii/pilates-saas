@@ -113,7 +113,7 @@ export function AvisoAlSeguir({ estudio }: { estudio: Estudio }) {
   return (
     <>
       <p className="gl-acepto">
-        Al seguirlo, {estudio.nombre} recibirá tu nombre, tu correo y tu móvil si lo has puesto, y aceptas{' '}
+        Al seguirlo te das de alta como cliente: {estudio.nombre} recibirá tu nombre, tu correo y tu móvil si lo has puesto, y aceptas{' '}
         <button type="button" onClick={() => void abrir()}>sus condiciones y su política de privacidad</button>.
       </p>
       {leer && (
