@@ -37,7 +37,10 @@ test('20 intentos simultáneos con conexiones reales: Meta (simulado) se llama u
       almacen: m.almacen(), token: `t${i}`, enviar: async () => { llamadas++; return { ok: true as const }; },
     })));
     assert.equal(llamadas, 1);
-    assert.equal(rs.filter(r => r === 'ENVIADO').length, 1);
+    // Quien reservó devuelve ENVIADO; el resto, INCIERTO (si leyó la fila antes de anotar) o ENVIADO (si ya estaba
+    // anotada): lo que importa es que ninguno vuelve a llamar a Meta y ninguno devuelve RECHAZADO.
+    assert.ok(rs.every(r => r === 'ENVIADO' || r === 'INCIERTO'));
+    assert.ok(rs.includes('ENVIADO'));
     assert.equal((await m.fila())?.contacto?.estado, 'ENVIADO');
   } finally { await limpiarFixtures(admin, [m.f]); }
 });
