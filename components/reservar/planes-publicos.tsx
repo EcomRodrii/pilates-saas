@@ -74,7 +74,7 @@ export function PlanesPublicos({ planes, destacadoId, precioClaseSuelta, cargand
 
   if (maqueta === 'lista') {
     return (
-      <div className="kit-tarjeta" style={{ maxWidth: 640, marginInline: 'auto', marginTop: 18, borderRadius: 'var(--reservar-radio-tarjeta, 22px)', overflow: 'hidden', background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
+      <div className="kit-tarjeta" style={{ maxWidth: 'var(--reservar-ancho, 640px)', marginInline: 'auto', marginTop: 18, borderRadius: 'var(--reservar-radio-tarjeta, 22px)', overflow: 'hidden', background: 'var(--portal-surface)', border: '1px solid var(--portal-line)' }}>
         {fotoCabecera && (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={fotoCabecera} alt="" loading="lazy" decoding="async" style={{ display: 'block', width: '100%', height: 150, objectFit: 'cover' }} />

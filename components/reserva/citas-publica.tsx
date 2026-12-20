@@ -290,7 +290,7 @@ export function CitasPublica({
 
       {/* Paso 2 — instructora / día / hora */}
       {paso === 'huecos' && servicio && (
-        <div style={{ maxWidth: 560, marginInline: 'auto' }}>
+        <div style={{ maxWidth: 'var(--reservar-ancho, 560px)', marginInline: 'auto' }}>
           <button onClick={volverAServicios} style={{ display: 'flex', alignItems: 'center', gap: 6, background: 'none', border: 'none', color: 'var(--portal-muted)', fontSize: 12.5, fontWeight: 700, cursor: 'pointer', padding: 0 }}>
             <ChevronLeft size={14} /> Servicios
           </button>

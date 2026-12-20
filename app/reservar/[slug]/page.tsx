@@ -67,7 +67,7 @@ import { cssDocumentoIncrustado, paletaEfectivaReservar, varsMarcaWidget, varsTi
 import { leerBorradorWeb, resolverEstiloWeb, urlTraeDisenoPropio, type Contexto as ContextoEstiloWeb } from '@/lib/reservar/estilo-web';
 import { useTemaAppReservar } from '@/components/reservar/tema-app-provider';
 import { RADIOS_KIT } from '@/lib/reservar/tema-app';
-import { TarjetaClaseKit } from '@/components/reservar/tarjeta-clase-kit';
+import { TarjetaClaseLista } from '@/components/reservar/tarjeta-clase-lista';
 import { CabeceraReservar, MARGEN_PAGINA } from '@/components/reservar/cabecera-reservar';
 import { PortadaReservar } from '@/components/reservar/portada-reservar';
 import { ANCHO_PAGINA, COLUMNA_HORARIO, FONDO_SIN_FOTO } from '@/lib/reservar/portada';
@@ -3722,7 +3722,7 @@ export default function ReservarPage() {
             {bookingSesionId === null && (
             <div style={{ marginTop: fichaCalendarioAbierta ? 0 : 20, display: verCalendarioSemanal ? 'none' : undefined }}>
               <ReservaCalendario
-                Tarjeta={temaApp.kit ? TarjetaClaseKit : undefined}
+                Tarjeta={temaApp.kit ? TarjetaClaseLista : undefined}
                 t={tokensCalendario}
                 slots={slots}
                 variant="calendario"

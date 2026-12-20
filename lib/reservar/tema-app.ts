@@ -271,7 +271,7 @@ export function temaReservarCssText(
   const tokens = tokensDeEstilo(e);
   const decl: string[] = [];
 
-  if (kit) decl.push(`--reservar-radio-tarjeta: ${RADIOS_KIT.tarjeta}px;`, `--reservar-radio-boton: ${RADIOS_KIT.boton}px;`);
+  if (kit) decl.push(`--reservar-radio-tarjeta: ${RADIOS_KIT.tarjeta}px;`, `--reservar-radio-boton: ${RADIOS_KIT.boton}px;`, '--reservar-ancho: 720px;');
 
   if (tipo.id === 'moderna') {
     decl.push(fuenteReservarCssVars());

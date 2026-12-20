@@ -4,7 +4,7 @@ import { esUrlImagenValida } from '@/lib/imagen-url';
 import { Icono } from '@/components/student/ui/Icono';
 
 /** El círculo con su foto, o sus iniciales si no la ha subido. */
-export function CaraInstructora({ i, lado }: { i: Pick<Instructora, 'fotoUrl' | 'iniciales'>; lado: number }) {
+export function CaraInstructora({ i, lado }: { i: Instructora; lado: number }) {
   // ⚠️ La URL la teclea el staff y acaba DENTRO de un `url(...)` de CSS. Se
   // valida con el mismo `esUrlImagenValida` que ya usa «Descubre» —donde el
   // dato viene por la misma puerta— y se escapa lo único que puede salirse de

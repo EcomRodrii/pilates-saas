@@ -762,6 +762,9 @@ export function ReservaCalendario({
     alCambiarFicha?.(hayFichaAbierta, openSlotId);
   }, [hayFichaAbierta, openSlotId, alCambiarFicha]);
 
+  // Con tarjeta propia (la lista de la página de reservas) el día se rotula en gris, sin partirlo en mañana/tarde.
+  const enLista = Tarjeta !== TarjetaClase;
+
   const microLabel: CSSProperties = {
     fontSize: 11, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: t.muted,
   };
@@ -1074,7 +1077,7 @@ export function ReservaCalendario({
                 tarjeta con borde (esa caja era una lectura mía anterior,
                 no lo que trae el .dc.html). */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10, marginBottom: 9 }}>
-              <span style={{ fontSize: 13.5, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{dayLabel}</span>
+              <span style={enLista ? { ...microLabel, fontWeight: 700, letterSpacing: '.06em' } : { fontSize: 13.5, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{dayLabel}</span>
               <span style={{ fontFamily: mono, fontSize: 9.5, letterSpacing: '.14em', textTransform: 'uppercase', color: MARCA_TEXTO }}>{countLabel}</span>
             </div>
             {error ? (
@@ -1098,8 +1101,8 @@ export function ReservaCalendario({
                 )}
                 {gruposFranja.map(g => (
                   <div key={g.label}>
-                    <p style={{ margin: `${densidadCss(10)} 0 8px`, fontSize: 13, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{g.label}</p>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: densidadCss(10) }}>
+                    {!enLista && <p style={{ margin: `${densidadCss(10)} 0 8px`, fontSize: 13, fontWeight: 800, letterSpacing: '-.01em', color: t.ink }}>{g.label}</p>}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: densidadCss(enLista ? 16 : 10), marginTop: enLista ? densidadCss(6) : 0 }}>
                       {/* Petición explícita del fundador (2026-08-30): "no
                           quiero que se coma 3 pantallas seguidas". SOLO para
                           invitadas (`saltarFichaSiInvitada`, ver docblock del

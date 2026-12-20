@@ -260,7 +260,7 @@ test('con el kit de la app: cambian las formas, nunca el color, la letra ni el e
   for (const apariencia of [null, { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel' }]) {
     const sin = temaReservarCssText('#E11D48', apariencia, null);
     const con = temaReservarCssText('#E11D48', apariencia, null, ':root', true);
-    const radios = '--reservar-radio-tarjeta: 16px; --reservar-radio-boton: 8px; ';
+    const radios = '--reservar-radio-tarjeta: 16px; --reservar-radio-boton: 8px; --reservar-ancho: 720px; ';
     assert.ok(con.includes(radios));
     // Quitando lo del kit (radios y su CSS de la página), es exactamente lo mismo.
     assert.ok(con.replace(radios, '').startsWith(sin));
