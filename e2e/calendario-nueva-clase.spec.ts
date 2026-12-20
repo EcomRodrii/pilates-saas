@@ -12,6 +12,10 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 //  · El texto de las plazas decía «entran en lista de espera» también donde no
 //    la hay.
 //  · La hora de fin sigue la duración del tipo HASTA que se toca a mano.
+//  · Método de Momence (20-dic-2026): «Empezar» (una vez o cada semana, con un
+//    tipo o desde cero) → una página y «Crear». «Desde cero» guarda el tipo
+//    ANTES que la clase y la clase lleva su id; si el tipo no se guarda, no se
+//    intenta la clase.
 //
 // Horas con zona en los datos y escritas a mano en las aserciones: el
 // navegador pinta en hora del estudio (Europe/Madrid) sea cual sea la zona de
@@ -50,6 +54,10 @@ interface Opciones {
   horario?: { dia_semana: number; abierto: boolean; hora_apertura: string | null; hora_cierre: string | null }[];
   /** Cómo contesta la base de datos al crear. */
   insert?: { status: number; body: unknown };
+  /** Cómo contesta al guardar un tipo «desde cero». */
+  insertTipo?: { status: number; body: unknown };
+  /** Se queda en «Empezar», sin elegir tipo. */
+  sinEmpezar?: boolean;
   tipos?: Record<string, unknown>[];
 }
 
@@ -82,7 +90,15 @@ async function montar(page: Page, o: Opciones = {}) {
     await page.route('**/rest/v1/studio_horario**', route => json(route, horario.map(h => ({ studio_id: STUDIO_ID, ...h }))));
   }
   await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
-  await page.route('**/rest/v1/tipos_clase**', route => json(route, o.tipos ?? TIPOS));
+  const tiposInsertados: Record<string, unknown>[] = [];
+  const orden: string[] = [];
+  await page.route('**/rest/v1/tipos_clase**', route => {
+    if (route.request().method() === 'GET') return json(route, o.tipos ?? TIPOS);
+    tiposInsertados.push(route.request().postDataJSON());
+    orden.push('tipo');
+    const r = o.insertTipo ?? { status: 201, body: [] };
+    return json(route, r.body, r.status);
+  });
   await page.route('**/rest/v1/salas**', route => json(route, SALAS));
   await page.route('**/rest/v1/instructores**', route => json(route, INSTRUCTORES));
 
@@ -90,6 +106,7 @@ async function montar(page: Page, o: Opciones = {}) {
   await page.route('**/rest/v1/sesiones**', route => {
     if (route.request().method() === 'GET') return json(route, [OCUPADA]);
     inserts.push(route.request().postDataJSON());
+    orden.push('sesion');
     const r = o.insert ?? { status: 201, body: [] };
     return json(route, r.body, r.status);
   });
@@ -102,18 +119,18 @@ async function montar(page: Page, o: Opciones = {}) {
 
   await page.goto('/calendario');
   await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
-  // «Crear clase» pregunta primero qué: una clase de un día.
-  await page.getByTestId('crear-clase-suelta').click();
   const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
   await expect(cajon).toBeVisible();
-  return { cajon, inserts };
+  // «Empezar»: una sola vez, con el primer tipo de clase.
+  if (!o.sinEmpezar) await cajon.getByTestId('empezar-con-tipo').first().click();
+  return { cajon, inserts, tiposInsertados, orden };
 }
 
 test.describe('Nueva clase: se repite', () => {
   test('un solape en una semana posterior se lista con fecha y motivo, se salta, y el resto se crea en un insert', async ({ page }) => {
     const { cajon, inserts } = await montar(page);
 
-    await cajon.getByRole('switch', { name: 'Se repite' }).click();
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
     // Arranca con el día de la fecha (miércoles) y cuatro semanas: 5, 12, 19 y 26.
     await expect(cajon.getByRole('button', { name: 'Miércoles' })).toHaveAttribute('aria-pressed', 'true');
     await expect(cajon.getByTestId('clases-repeticion')).toHaveText('· 4 clases');
@@ -123,9 +140,10 @@ test.describe('Nueva clase: se repite', () => {
     await expect(saltos).toContainText('mié 19 ago · Sala 1 ocupada 09:00–10:00 (Mat)');
     await expect(saltos).toContainText('Se crearán las otras 3 y te diremos cuáles se han saltado.');
 
+    await expect(cajon.getByTestId('resumen-clase')).toContainText('Reformer · 3 clases desde el mié 5 ago');
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
-    await expect(page.getByText('Serie creada · 3 clases · se ha saltado el mié 19 ago')).toBeVisible();
+    await expect(page.getByText('Clase semanal creada · 3 clases · se ha saltado el mié 19 ago')).toBeVisible();
     // UN insert, con las tres fechas libres y sin la que choca.
     expect(inserts).toHaveLength(1);
     const filas = inserts[0] as { inicio: string; serie_id: string | null }[];
@@ -139,13 +157,13 @@ test.describe('Nueva clase: se repite', () => {
       insert: { status: 409, body: { code: '23P01', message: 'conflicting key value violates exclusion constraint "sesiones_sala_sin_solape"', details: null, hint: null } },
     });
 
-    await cajon.getByRole('switch', { name: 'Se repite' }).click();
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
     await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' }))
       .toHaveText('No se ha creado ninguna. Esa sala o instructor ya tiene una clase a esa hora. Elige otro hueco.');
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
-    await expect(page.getByText(/Serie creada/)).toHaveCount(0);
+    await expect(page.getByText(/creada/)).toHaveCount(0);
     // Sigue abierto con lo que había, para cambiarlo y volver a intentarlo.
     await expect(cajon.getByRole('button', { name: 'Crear 3 clases' })).toBeEnabled();
   });
@@ -153,7 +171,7 @@ test.describe('Nueva clase: se repite', () => {
   test('si todas las fechas chocan, no deja crear', async ({ page }) => {
     const { cajon, inserts } = await montar(page);
 
-    await cajon.getByRole('switch', { name: 'Se repite' }).click();
+    await cajon.getByRole('radio', { name: 'Cada semana' }).click();
     await cajon.getByLabel('Fecha', { exact: true }).fill('2026-08-19');
     await cajon.getByLabel('Hasta el').fill('2026-08-19');
 
@@ -257,5 +275,85 @@ test.describe('Nueva clase: tipos archivados', () => {
     expect(inserts.length, 'tiene que haberlo intentado').toBeGreaterThan(0);
     await expect(page.getByText('Clase creada')).toHaveCount(0);
     await expect(cajon.getByRole('button', { name: 'Crear clase', exact: true })).toBeEnabled();
+  });
+});
+
+test.describe('Nueva clase: empezar como en Momence', () => {
+  test('«Empezar» ofrece los tipos con lo que traen, y cambiar a «Cada semana» se lleva al paso siguiente', async ({ page }) => {
+    const { cajon } = await montar(page, { sinEmpezar: true });
+
+    await expect(cajon.getByTestId('empezar-con-tipo')).toHaveText(['Reformer45 min · 8 plazas', 'Mat60 min · plazas de la sala']);
+    await expect(cajon.getByRole('button', { name: /^Crear clase/ }), 'en «Empezar» se avanza eligiendo').toHaveCount(0);
+
+    await cajon.getByTestId('crear-clase-fija').click();
+    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' })).toBeVisible();
+    await cajon.getByTestId('empezar-con-tipo').filter({ hasText: 'Mat' }).click();
+
+    await expect(cajon.getByRole('combobox', { name: 'Tipo de clase' })).toHaveValue('tc-2');
+    await expect(cajon.getByRole('radio', { name: 'Cada semana' })).toHaveAttribute('aria-checked', 'true');
+    await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('10:00');
+
+    // «Atrás» vuelve a «Empezar» sin perder lo elegido.
+    await cajon.getByRole('button', { name: 'Atrás' }).click();
+    await expect(cajon.getByTestId('crear-clase-fija')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  test('desde cero: guarda el tipo nuevo antes que la clase, y la clase lleva su id', async ({ page }) => {
+    const { cajon, inserts, tiposInsertados, orden } = await montar(page, { sinEmpezar: true });
+
+    await cajon.getByTestId('crear-desde-cero').click();
+    const crear = cajon.getByRole('button', { name: 'Crear clase', exact: true });
+    await expect(crear, 'sin nombre no se puede seguir').toBeDisabled();
+
+    await cajon.getByLabel('Nombre de la clase').fill('mat');
+    await expect(cajon.getByRole('alert').filter({ hasText: 'Ya tienes' })).toBeVisible();
+    await expect(crear).toBeDisabled();
+
+    await cajon.getByLabel('Nombre de la clase').fill('Barre');
+    await cajon.getByRole('button', { name: '50 min', exact: true }).click();
+    await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('09:50');
+    // Sin plazas propias, las de la sala.
+    await expect(cajon.getByRole('spinbutton', { name: 'Plazas' })).toHaveValue('10');
+
+    await expect(cajon.getByTestId('resumen-clase')).toContainText('Barre · mié 5 ago · 09:00–09:50');
+    await crear.click();
+
+    await expect(page.getByText('Clase creada')).toBeVisible();
+    expect(orden).toEqual(['tipo', 'sesion']);
+    const tipo = tiposInsertados[0] as { id: string; nombre: string; duracion_minutos: number; aforo_por_defecto: number | null; ventana_cancelacion_horas: number | null };
+    expect(tipo).toMatchObject({ nombre: 'Barre', duracion_minutos: 50, aforo_por_defecto: null, ventana_cancelacion_horas: null });
+    const filas = ([] as { tipo_clase_id: string }[]).concat(inserts[0] as never);
+    expect(filas[0].tipo_clase_id).toBe(tipo.id);
+  });
+
+  test('junto al tipo, 👁 enseña lo que trae y + empieza uno nuevo sin salir', async ({ page }) => {
+    const { cajon } = await montar(page);
+
+    // Como Momence: una sola página, «Crear clase» directo.
+    await expect(cajon.getByRole('button', { name: 'Crear clase', exact: true })).toBeEnabled();
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toHaveCount(0);
+    await cajon.getByRole('button', { name: 'Ver lo que trae este tipo de clase' }).click();
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toContainText('Reformer · 45 min · 8 plazas');
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toContainText('Sigue las reglas de reserva de tu estudio.');
+
+    await cajon.getByRole('button', { name: 'Crear un tipo de clase nuevo' }).click();
+    await expect(cajon.getByLabel('Nombre de la clase')).toBeFocused();
+    await cajon.getByRole('button', { name: 'Usar uno que ya tengo' }).click();
+    await expect(cajon.getByTestId('crear-clase-suelta'), 'vuelve a «Empezar»').toBeVisible();
+  });
+
+  test('desde cero: si el tipo no se guarda, no se intenta la clase y lo dice', async ({ page }) => {
+    const { cajon, inserts } = await montar(page, {
+      sinEmpezar: true,
+      insertTipo: { status: 403, body: { code: '42501', message: 'new row violates row-level security policy', details: null, hint: null } },
+    });
+
+    await cajon.getByTestId('crear-desde-cero').click();
+    await cajon.getByLabel('Nombre de la clase').fill('Barre');
+    await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
+
+    await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' })).toBeVisible();
+    expect(inserts).toHaveLength(0);
+    await expect(page.getByText('Clase creada')).toHaveCount(0);
   });
 });

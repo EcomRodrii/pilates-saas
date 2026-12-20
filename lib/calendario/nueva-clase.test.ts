@@ -4,6 +4,7 @@ import {
   MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano, fraseAlLlenarse,
   instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
   PLAZOS_REPETICION, hastaConPlazo, plazoDe, vistaPreviaFechas, finAlMoverInicio,
+  detalleDeTipo, filtrarTipos, problemaTipoNuevo,
 } from './nueva-clase.ts';
 import type { SlotSesion } from '../calendar-logic.ts';
 import type { DiaHorario, Studio } from '../types.ts';
@@ -290,4 +291,31 @@ test('finEscritoAMano: sin tipo (o sin duración), la hora de fin por defecto no
 test('finEscritoAMano: igual a la del tipo → automática; distinta → escrita a mano', () => {
   assert.equal(finEscritoAMano('09:00', '09:50', 50), false);
   assert.equal(finEscritoAMano('09:00', '09:45', 50), true);
+});
+
+// ── Empezar: tipo de clase o desde cero ─────────────────────────────────────
+
+
+test('el buscador de tipos no distingue acentos ni mayúsculas y conserva el orden', () => {
+  const tipos = [{ nombre: 'Reformer Iniciación' }, { nombre: 'Mat' }, { nombre: 'Reformer avanzado' }];
+  assert.deepEqual(filtrarTipos(tipos, 'reformer').map(t => t.nombre), ['Reformer Iniciación', 'Reformer avanzado']);
+  assert.deepEqual(filtrarTipos(tipos, 'INICIACION').map(t => t.nombre), ['Reformer Iniciación']);
+  assert.equal(filtrarTipos(tipos, '   ').length, 3);
+  assert.equal(filtrarTipos(tipos, 'yoga').length, 0);
+});
+
+test('el detalle de un tipo dice duración, plazas y nivel; sin plazas propias, las de la sala', () => {
+  assert.equal(detalleDeTipo({ duracionMinutos: 50, aforoPorDefecto: 8, nivel: 'PRINCIPIANTE' }), '50 min · 8 plazas · Principiante');
+  assert.equal(detalleDeTipo({ duracionMinutos: 60, aforoPorDefecto: null, nivel: 'TODOS' }), '60 min · plazas de la sala');
+  assert.equal(detalleDeTipo({ duracionMinutos: 45, aforoPorDefecto: 1, nivel: 'TODOS', esOnline: true }), '45 min · 1 plaza · Online');
+});
+
+test('una clase desde cero necesita nombre, no repetir uno que ya existe y una duración razonable', () => {
+  const existentes = [{ nombre: 'Reformer Iniciación' }];
+  assert.equal(problemaTipoNuevo({ nombre: '  ', duracionMinutos: 50 }, existentes), 'Ponle un nombre a la clase.');
+  assert.match(problemaTipoNuevo({ nombre: 'reformer iniciacion', duracionMinutos: 50 }, existentes) ?? '', /^Ya tienes «reformer iniciacion»/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 0 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 601 }, existentes) ?? '', /entre 5 y 600/);
+  assert.match(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 52.5 }, existentes) ?? '', /entre 5 y 600/);
+  assert.equal(problemaTipoNuevo({ nombre: 'Mat', duracionMinutos: 55 }, existentes), null);
 });

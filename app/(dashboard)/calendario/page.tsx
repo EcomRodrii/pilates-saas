@@ -19,7 +19,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import {
   ChevronRight, RefreshCw, CalendarDays, Clock3, ArrowRight,
-  UserCheck, Pencil, Trash2, Copy, Ban, Wrench, PictureInPicture2, TrendingDown, Plus,
+  UserCheck, Pencil, Trash2, Copy, Ban, Wrench, PictureInPicture2, TrendingDown,
 } from 'lucide-react';
 import Link from 'next/link';
 import { faltaParaCrearClase } from '@/lib/calendario/falta-para-crear-clase';
@@ -329,7 +329,7 @@ export default function Calendario() {
   const {
     sesiones, reservas, socios, spots, tiposClase, salas, instructores,
     suscripciones, planesTarifa, studio, plazasFijas, recuperaciones,
-    addSesion, updateSesion, deleteSesion, addSesionesSerie, editarSerieDesde,
+    addSesion, updateSesion, deleteSesion, addSesionesSerie, editarSerieDesde, addTipoClase,
     cancelarReservasDeSesiones, cancelarSerieDesde,
     addReserva, cancelarReserva, checkin,
     deshacerCheckin, marcarNoShow, revertirNoShow, liberarSpot, asignarSpot,
@@ -483,12 +483,11 @@ export default function Calendario() {
   // chocaban y la base de datos las rechazaba enteras.
   const [varianteNueva, setVarianteNueva] = useState<'clase' | 'semanal'>('clase');
   const [repeticionNueva, setRepeticionNueva] = useState<{ dias: number[]; hasta: string } | undefined>(undefined);
-  // «Crear clase» pregunta primero qué: una clase de un día o una clase fija. Eran
-  // dos botones («Nueva clase» y «Clase recurrente») y los estudios no sabían
-  // cuál era la clase fija (quejas del 23-sep). El rediseño del 1-oct lo quitó
-  // («un solo Crear clase» directo al formulario) y el fundador lo pidió de vuelta
-  // el 2-oct: la pregunta se queda.
-  const [elegirQueCrear, setElegirQueCrear] = useState(false);
+  // «Crear clase» pregunta primero cómo (una vez o cada semana): era un diálogo
+  // aparte («¿Qué quieres crear?», fundador 2-oct). Desde el 20-dic-2026 es el
+  // paso «Empezar» del mismo cajón, con el tipo de clase o «desde cero», como
+  // Momence. Duplicar va directo a los detalles.
+  const [empezarEligiendo, setEmpezarEligiendo] = useState(false);
   // Cuántas clases acaba de crear A MANO quien no tenía ninguna. Su página
   // pública ya tiene algo que enseñar, y ese es el momento de decírselo y de
   // ofrecerle el enlace — antes solo lo veía quien pasaba por la propuesta de
@@ -845,9 +844,10 @@ export default function Calendario() {
   // formulario (su estado es suyo), y los cierres se piden la primera vez.
   function abrirNueva(
     inicial: InicialNuevaClase,
-    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string } } = {},
+    opciones: { variante?: 'clase' | 'semanal'; repeticion?: { dias: number[]; hasta: string }; elegir?: boolean } = {},
   ) {
     setVarianteNueva(opciones.variante ?? 'clase');
+    setEmpezarEligiendo(!!opciones.elegir);
     setRepeticionNueva(opciones.repeticion);
     setInicialNueva(inicial);
     setClaveNueva(k => k + 1);
@@ -888,7 +888,7 @@ export default function Calendario() {
         base.aforoMaximo,
       ),
       notas: '',
-    }, { variante });
+    }, { variante, elegir: true });
   }
 
   /** «Clase semanal»: el formulario de siempre, repitiéndose desde hoy. */
@@ -3501,9 +3501,9 @@ export default function Calendario() {
           hrefImportar={gestionaClientas ? '/calendario/importar' : null}
           repetirMes={repetirOk ? { texto: `Repetir ${nombreMes(mesVisible)}`, onAbrir: () => setRepetirAbierto(mesVisible) } : null}
           seleccion={gestionaClientas && vista !== 'horario' ? { activa: modoSeleccion, onAlternar: () => (modoSeleccion ? salirDeSeleccion() : setModoSeleccion(true)) } : null}
-          // Quien gestiona el estudio elige primero qué crea; la instructora que
-          // crea sus clases va directa a la suya (no tiene clases fijas).
-          onCrear={primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas ? () => setElegirQueCrear(true) : creaClasesPropias ? () => openNueva() : null}
+          // Quien gestiona el estudio empieza eligiendo cómo y con qué tipo
+          // («Empezar»); la instructora que crea sus clases va directa a la suya.
+          onCrear={primeraEnVezDeNueva ? () => setPrimeraAbierta(true) : gestionaClientas || creaClasesPropias ? () => openNueva() : null}
           navegacion={vista === 'horario' ? null : {
             onAnterior: () => (vista === 'semana' ? cambiarSemana(-1) : cambiarDia(-1)),
             onSiguiente: () => (vista === 'semana' ? cambiarSemana(1) : cambiarDia(1)),
@@ -3613,11 +3613,12 @@ export default function Calendario() {
           <CalendarioSinClases
             puedeCrear={gestionaClientas}
             hayTiposDeClase={tiposProgramables.length > 0}
-            // El mismo camino que el botón de la cabecera: quien gestiona elige
-            // entre «Clase» y «Clase fija» (no se salta esa pregunta).
+            puedeCrearTipos={puedeAbrirEnConfiguracion(rolActual, '/configuracion?tab=clases&abrir=tipos-de-clase')}
+            // El mismo camino que el botón de la cabecera: «Empezar» (una vez o
+            // cada semana, con un tipo o desde cero).
             // Con el alta nueva, la propietaria crea la primera con su clase y su
             // precio a la vez («Tu primera clase»), no solo la clase.
-            onCrearClase={primeraClaseNueva ? () => setPrimeraAbierta(true) : gestionaClientas ? () => setElegirQueCrear(true) : () => openNueva()}
+            onCrearClase={primeraClaseNueva ? () => setPrimeraAbierta(true) : () => openNueva()}
             altaNueva={primeraClaseNueva ? { apertura: studio?.horaApertura, cierre: studio?.horaCierre } : null}
           />
         ) : enMovil ? (
@@ -3858,6 +3859,9 @@ export default function Calendario() {
         open={!!showForm}
         onClose={() => setShowForm(null)}
         label={modoCajon === 'editar' ? 'Editar clase' : varianteNueva === 'semanal' && !esInstructorTop ? 'Nueva clase semanal' : 'Nueva clase'}
+        // En ordenador, más ancho que el cajón de 420 px de siempre: Momence crea la
+        // clase en una página entera; aquí se sigue viendo la semana al lado.
+        sheetClassName="relative w-full lg:w-[600px] bg-card h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]"
       >
         {modoCajon === 'nueva' ? (
           inicialNueva && (
@@ -3876,6 +3880,9 @@ export default function Calendario() {
               esInstructora={esInstructorTop}
               variante={varianteNueva}
               repeticion={repeticionNueva}
+              empezarEligiendo={empezarEligiendo}
+              onCrearTipo={addTipoClase}
+              onVariante={setVarianteNueva}
               onCrear={crearClases}
               onCerrar={() => setShowForm(null)}
             />
@@ -3927,44 +3934,6 @@ export default function Calendario() {
         />
       )}
 
-      <Dialog open={elegirQueCrear} onOpenChange={setElegirQueCrear}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Qué quieres crear?</DialogTitle>
-          </DialogHeader>
-          <div className="flex flex-col gap-2.5">
-            <button
-              type="button"
-              onClick={() => { setElegirQueCrear(false); openNueva(); }}
-              data-testid="crear-clase-suelta"
-              className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted transition-colors"
-            >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"><Plus size={17} aria-hidden /></span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-foreground">Clase</span>
-                <span className="block text-xs text-muted-foreground text-pretty">
-                  Un día concreto, o varios si la repites: una clase suelta, un taller o una clase extra. Tus clientes la reservan.
-                </span>
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => { setElegirQueCrear(false); openSemanal(); }}
-              data-testid="crear-clase-fija"
-              className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 text-left hover:bg-muted transition-colors"
-            >
-              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground"><RefreshCw size={17} aria-hidden /></span>
-              <span className="min-w-0">
-                <span className="block text-sm font-bold text-foreground">Clase semanal</span>
-                <span className="block text-xs text-muted-foreground text-pretty">
-                  Se repite cada semana a la misma hora. Tus clientes pueden tenerla como clase fija y no tienen que
-                  reservarla cada semana.
-                </span>
-              </span>
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
 
       {repetirAbierto && (
         <DialogoRepetirMes

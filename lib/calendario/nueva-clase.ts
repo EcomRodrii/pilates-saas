@@ -323,3 +323,50 @@ export function finAlMoverInicio(inicioAntes: string, finAntes: string, inicioNu
   const total = minutosDe(inicioNuevo) + dur;
   return total >= 24 * 60 ? null : hhmmDe(total);
 }
+
+// ── Empezar: con un tipo de clase o desde cero (método de Momence, 20-dic-2026) ──
+//
+// Momence abre «Crear clase» preguntando cómo (una vez o recurrente) y desde
+// dónde: una plantilla, con buscador, o «Crear desde cero». Aquí la plantilla es
+// el tipo de clase, y «desde cero» crea el tipo con la clase, sin mandar a
+// Configuración a mitad de camino.
+
+/** Quita acentos y mayúsculas: «Pilátes» encuentra «pilates». */
+const plano = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+/** Los tipos cuyo nombre contiene lo buscado, en el mismo orden. */
+export function filtrarTipos<T extends { nombre: string }>(tipos: readonly T[], busqueda: string): T[] {
+  const q = plano(busqueda);
+  return q ? tipos.filter(t => plano(t.nombre).includes(q)) : [...tipos];
+}
+
+const NIVELES: Record<string, string> = { PRINCIPIANTE: 'Principiante', MEDIO: 'Medio', AVANZADO: 'Avanzado' };
+
+/** «50 min · 8 plazas · Principiante»: lo que trae el tipo, para elegir sin abrirlo. */
+export function detalleDeTipo(t: { duracionMinutos?: number | null; aforoPorDefecto?: number | null; nivel?: string | null; esOnline?: boolean }): string {
+  return [
+    t.duracionMinutos ? `${t.duracionMinutos} min` : null,
+    t.aforoPorDefecto != null ? `${t.aforoPorDefecto} ${t.aforoPorDefecto === 1 ? 'plaza' : 'plazas'}` : 'plazas de la sala',
+    t.nivel ? NIVELES[t.nivel] ?? null : null,
+    t.esOnline ? 'Online' : null,
+  ].filter(Boolean).join(' · ');
+}
+
+export const DURACION_MINIMA_TIPO = 5;
+export const DURACION_MAXIMA_TIPO = 600;
+
+/** Qué le falta a una clase creada desde cero para poder guardarse, o null. */
+export function problemaTipoNuevo(
+  nuevo: { nombre: string; duracionMinutos: number },
+  existentes: readonly { nombre: string }[],
+): string | null {
+  const nombre = nuevo.nombre.trim();
+  if (!nombre) return 'Ponle un nombre a la clase.';
+  if (existentes.some(t => plano(t.nombre) === plano(nombre))) {
+    return `Ya tienes «${nombre}»: elígela en la lista en vez de crearla otra vez.`;
+  }
+  if (!Number.isInteger(nuevo.duracionMinutos) || nuevo.duracionMinutos < DURACION_MINIMA_TIPO || nuevo.duracionMinutos > DURACION_MAXIMA_TIPO) {
+    return `La duración tiene que estar entre ${DURACION_MINIMA_TIPO} y ${DURACION_MAXIMA_TIPO} minutos.`;
+  }
+  return null;
+}

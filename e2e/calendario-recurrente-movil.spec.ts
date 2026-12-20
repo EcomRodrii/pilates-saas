@@ -28,6 +28,7 @@ async function abrir(page: Page): Promise<Locator> {
   await ir(page, 'calendario');
   await page.getByRole('button', { name: 'Crear clase', exact: true }).click({ timeout: 60_000 });
   await page.getByTestId('crear-clase-fija').click();
+  await page.getByTestId('empezar-con-tipo').first().click();
   const dialogo = page.getByRole('dialog', { name: 'Nueva clase semanal' });
   await expect(dialogo.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
   // Entra escalando: se mide cuando ha llegado.
@@ -89,10 +90,10 @@ for (const vista of VISTAS) {
       await expect(martes).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('«Crear» y «Cancelar» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
+    test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
       const dialogo = await abrir(page);
-      const crear = dialogo.getByRole('button', { name: /^Crear/ });
-      const cancelar = dialogo.getByRole('button', { name: 'Cancelar' });
+      const crear = dialogo.getByRole('button', { name: /^Crear( \d+)? clases?$/ });
+      const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
       // Al fondo del formulario (las notas son el último campo).

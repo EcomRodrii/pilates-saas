@@ -25,10 +25,12 @@ import { FaltanParaProgramar } from '@/components/guia/ayuda-del-paso';
 /** 'HH:MM:SS' o 'HH:MM' → 'HH:MM'; lo que no lo sea, `null`. */
 const hora = (t: string | null | undefined) => (t && /^\d{2}:\d{2}/.test(t) ? t.slice(0, 5) : null);
 
-export function CalendarioSinClases({ puedeCrear, hayTiposDeClase, onCrearClase, altaNueva }: {
+export function CalendarioSinClases({ puedeCrear, hayTiposDeClase, puedeCrearTipos = false, onCrearClase, altaNueva }: {
   puedeCrear: boolean;
   /** Sin tipos de clase no se puede programar nada: primero se crean. */
   hayTiposDeClase: boolean;
+  /** Sin tipos, quien puede crearlos empieza igual: «Crear desde cero» lo crea con la clase. */
+  puedeCrearTipos?: boolean;
   onCrearClase: () => void;
   /** El vacío del alta nueva, con la franja de su horario (`studios.hora_apertura/hora_cierre`). */
   altaNueva?: { apertura: string | null | undefined; cierre: string | null | undefined } | null;
@@ -85,7 +87,7 @@ export function CalendarioSinClases({ puedeCrear, hayTiposDeClase, onCrearClase,
       {puedeCrear && <FaltanParaProgramar />}
       {puedeCrear && (
         <div className="flex flex-wrap items-center justify-center gap-3">
-          {hayTiposDeClase ? (
+          {hayTiposDeClase || puedeCrearTipos ? (
             <button
               type="button"
               onClick={onCrearClase}
