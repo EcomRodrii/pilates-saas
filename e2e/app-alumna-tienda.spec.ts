@@ -58,7 +58,7 @@ test.describe('App del cliente · tienda', () => {
     await expect(titulo).toBeVisible();
     expect(await titulo.evaluate((h) => h.scrollWidth <= h.clientWidth && getComputedStyle(h).textOverflow !== 'ellipsis')).toBe(true);
 
-    await expect(bono.getByTestId('precio-por-clase')).toHaveText('13,60 €/clase');
+    await expect(bono.getByTestId('precio-por-clase')).toHaveText('13,60 €/clase · ahorras un 32 %');
     // 13,60 € frente a los 20 € de la suelta del estudio: un 32 %, hacia abajo.
     await expect(bono.getByTestId('ahorro')).toHaveText(' · ahorras un 32 %');
     // 12 de agosto + 150 días, el mismo día que escribe el cobro.
