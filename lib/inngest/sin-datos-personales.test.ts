@@ -38,7 +38,7 @@ test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia',
 
 test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
   assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
-  assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
+  // campanas: la selección ocurre dentro de un paso que devuelve solo ids (ver test siguiente).
   assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
 });
 
@@ -48,12 +48,22 @@ test('los pasos de rebotes devuelven ids de socia, no emails', () => {
   assert.match(a, /step\.run\('fetch-rebotes-mkt-ids', \(\) => idsConEmailRoto\(/);
   assert.doesNotMatch(a, /step\.run\('fetch-rebotes(-mkt)?',/);
   const c = leer('./campanas.ts');
-  assert.match(c, /step\.run\('fetch-rebotes-ids', \(\) => idsConEmailRoto\(/);
-  assert.doesNotMatch(c, /step\.run\('fetch-rebotes',/);
+  assert.match(c, /idsConEmailRoto\(porCanal\)/);
+  assert.doesNotMatch(c, /step\.run\('fetch-rebotes/);
 });
 
 test('decision: pendientes y resueltas salen sin título, motivo ni nombres', () => {
   const s = leer('./decision.ts');
   assert.match(s, /pendientesActuales: minimizarRecomendaciones\(pendientesActuales\)/);
   assert.match(s, /resueltas90d: minimizarRecomendaciones\(resueltas90d\)/);
+});
+
+test('campanas: la selección de destinatarias devuelve solo ids y cada envío relee a su destinataria dentro del paso', () => {
+  const c = leer('./campanas.ts');
+  assert.match(c, /step\.run\('seleccion-destinatarias-ids'[\s\S]*?return \{ destinatariasIds: destinatarias\.map\(x => x\.id\) \};/);
+  assert.doesNotMatch(c, /step\.run\('fetch-destinatarias-con-estado'/);
+  assert.doesNotMatch(c, /step\.run\('fetch-consentimientos'/);
+  const envio = c.indexOf('step.run(`envio-${i}-${socioId}`');
+  assert.ok(envio > 0);
+  assert.match(c.slice(envio, envio + 700), /from\('socios'\)[\s\S]*?select\('nombre, email, telefono'\)/);
 });

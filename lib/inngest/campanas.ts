@@ -1,4 +1,3 @@
-import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS } from './client';
 import { Resend } from 'resend';
 import * as Sentry from '@sentry/nextjs';
@@ -131,109 +130,72 @@ export const procesarEnvioCampana = inngest.createFunction(
       studioNombre,
     );
 
-    // El recorte va DENTRO del step (mismo criterio que procesarEstudioAutomatizaciones):
-    // solo se devuelve lo que hace falta, aunque fetchAllStudioData consulte
-    // el arranque completo del panel por dentro.
-    // Con el ESTADO de cada clienta (lib/clientas/estado.ts), el mismo que ve la
-    // propietaria en Clientas: «activas» son sus «Activa», no «las que no están
-    // de baja». Se calcula DENTRO del paso, con los datos completos, y viaja
-    // como Record (un Map se serializa como {} en el replay de Inngest). Paso
-    // con id nuevo a propósito: un envío que empezó antes de este cambio no
-    // reutiliza un resultado memorizado sin estados.
-    const { socios, suscripciones, recibos, estadosPorSocio } = await step.run('fetch-destinatarias-con-estado', async () => {
+    const canalCampana: 'EMAIL' | 'WHATSAPP' = campana.tipo === 'EMAIL' ? 'EMAIL' : 'WHATSAPP';
+    const textoVigente = textoConsentimientoMarketing({ nombre: studioNombre });
+
+    // Inngest (EE. UU.) guarda lo que devuelve cada step. Toda la selección de destinatarias (datos de las
+    // socias, consentimiento, buzones rotos y rastro de omitidas) ocurre DENTRO de este paso, que devuelve
+    // solo ids de socia. Cada envío vuelve a leer a su destinataria dentro de su propio paso. Id nuevo a
+    // propósito: una campaña que empezó con la forma antigua recalcula la selección; los envíos ya hechos
+    // no se repiten (clave de idempotencia campana+socia y rastro en `campana_envios`).
+    const seleccion = await step.run('seleccion-destinatarias-ids', async () => {
+      const admin = requireSupabaseAdmin();
+      // Con el ESTADO de cada clienta (lib/clientas/estado.ts), el mismo que ve la propietaria en Clientas.
       const d = await fetchAllStudioDataServidor(studioId);
       const estados = estadosDeClientas(d, now);
-      return { socios: minimizarSocios(d.socios), suscripciones: d.suscripciones, recibos: d.recibos, estadosPorSocio: Object.fromEntries(estados) };
-    });
+      const base = resolverDestinatariasCampana(
+        campana.destinatarios,
+        { socios: d.socios, suscripciones: d.suscripciones, recibos: d.recibos, estados },
+        now,
+      );
+      const porCanal = campana.tipo === 'EMAIL'
+        ? base.filter(s => s.email && s.email.includes('@'))
+        : base.filter(s => s.telefono && s.telefono.trim());
 
-    const base = resolverDestinatariasCampana(
-      campana.destinatarios,
-      { socios, suscripciones, recibos, estados: new Map(Object.entries(estadosPorSocio)) },
-      now,
-    );
-    const porCanal = campana.tipo === 'EMAIL'
-      ? base.filter(s => s.email && s.email.includes('@'))
-      : base.filter(s => s.telefono && s.telefono.trim());
-
-    // Guard de consentimiento (art. 7.4 RGPD, docs/marketing-integrations-arquitectura.md
-    // §7): select TARGETED con el texto completo (fetchAllStudioData/mapSocio
-    // lo excluye a propósito del arranque del panel, ver FilaSocioPanel) — mismo
-    // criterio que ya usa lib/inngest/penalizaciones.ts para AceptacionContrato.
-    const textoVigente = textoConsentimientoMarketing({ nombre: studioNombre });
-    // Filas crudas, NO un Map: lo que devuelve un step.run se serializa como
-    // estado de Inngest, y un Map se reconstruye como {} en el replay (mismo
-    // gotcha ya documentado para dbGetFeatureFlags en lib/inngest/decision.ts).
-    // El Map se construye SIEMPRE fuera del step.
-    const filasConsentimiento = await step.run('fetch-consentimientos', async () => {
-      // ⚠️ Auditoría 2026-09-22 (AU-2): esto iba sin paginar. PostgREST corta en
-      // 1.000 filas EN SILENCIO (lo documenta lib/supabase-data.ts:207), y las
-      // destinatarias SÍ vienen paginadas: a partir de la socia 1.001 el Map no
-      // tenía su entrada, `tieneConsentimientoMarketingVigente(undefined, …)`
-      // devolvía false y se la descartaba. Falla cerrado (no escribe a quien no
-      // debe), pero la campaña se marcaba ENVIADA con un `enviados` menor y ni
-      // un error en ninguna parte. Se pagina a mano y no con `fetchAllRows`
-      // porque ese helper vive en el módulo del cliente de navegador.
-      const admin = requireSupabaseAdmin();
-      const filas: { id: string; consentimiento_marketing_texto: string | null }[] = [];
+      // Guard de consentimiento (art. 7.4 RGPD): select TARGETED con el texto completo, paginado a mano
+      // (PostgREST corta en 1.000 filas en silencio; `fetchAllRows` vive en el módulo del navegador).
+      const consentimientos = new Map<string, string>();
       const TAM = 1000;
       for (let desde = 0; ; desde += TAM) {
         const { data, error } = await admin.from('socios')
           .select('id, consentimiento_marketing_texto').eq('studio_id', studioId)
           .order('id').range(desde, desde + TAM - 1);
-        // El error NO se traga: `data` null daría un lote vacío, saldría del
-        // bucle y seguiría con los consentimientos truncados — el mismo fallo
-        // silencioso que esta paginación viene a cerrar, solo que por otra
-        // causa. Lanzar aquí deja que Inngest reintente el step.
+        // El error NO se traga: lanzar deja que Inngest reintente el paso.
         if (error) throw new Error(`consentimientos: ${error.message}`);
         const lote = (data ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
-        filas.push(...lote);
+        for (const row of lote) if (row.consentimiento_marketing_texto) consentimientos.set(row.id, row.consentimiento_marketing_texto);
         if (lote.length < TAM) break;
       }
-      return filas;
-    });
-    const consentimientos = new Map<string, string>();
-    for (const row of filasConsentimiento) {
-      if (row.consentimiento_marketing_texto) consentimientos.set(row.id, row.consentimiento_marketing_texto);
-    }
-    // ⚠️ AUT-4: una campaña por email no escribe a un buzón que `email_rebotes`
-    // ya tiene como roto (rebote definitivo, queja o supresión). Resend acepta
-    // el envío a una dirección suprimida con 200 + id y lo descarta, así que se
-    // contaba como «enviado» un correo que nunca salió, y el remitente compartido
-    // seguía escribiendo a un buzón que ya rebotó (reputación de todos los
-    // estudios). Se excluyen COMO las sin consentimiento: no cuentan ni como
-    // enviadas ni como fallidas. Lista y no Map: el resultado de un step se
-    // serializa.
-    // El paso devuelve IDs de socia, no direcciones (Inngest guarda lo que devuelve); id de paso nuevo a propósito.
-    const emailsRotos = campana.tipo === 'EMAIL'
-      ? emailsDeIds(porCanal, await step.run('fetch-rebotes-ids', () => idsConEmailRoto(porCanal)))
-      : new Set<string>();
-    const sinRotos = campana.tipo === 'EMAIL'
-      ? porCanal.filter(s => !emailsRotos.has(normalizarEmail(s.email as string)))
-      : porCanal;
-    const destinatarias = filtrarPorConsentimientoMarketing(sinRotos, consentimientos, textoVigente);
 
-    // AUT-B: las que NO se intentan también dejan rastro, con su motivo: es lo que
-    // permite contestar «¿por qué no le llegó?». Un solo paso durable (upsert
-    // idempotente) y sin nombres ni correos en el motivo.
-    const canalCampana: 'EMAIL' | 'WHATSAPP' = campana.tipo === 'EMAIL' ? 'EMAIL' : 'WHATSAPP';
-    const idsDestinatarias = new Set(destinatarias.map(d => d.id));
-    const omitidas: EnvioCampana[] = [];
-    for (const socio of porCanal) {
-      if (idsDestinatarias.has(socio.id)) continue;
-      const roto = campana.tipo === 'EMAIL' && emailsRotos.has(normalizarEmail(socio.email as string));
-      omitidas.push({
-        campanaId, studioId, socioId: socio.id, canal: canalCampana, estado: 'OMITIDO',
-        detalle: roto ? 'Correo marcado como roto (rebote, queja o baja del proveedor)' : 'Sin consentimiento de marketing vigente',
-      });
-    }
-    if (omitidas.length) {
-      await step.run('registrar-omitidas', async () => {
-        const r = await anotarEnviosCampana(requireSupabaseAdmin(), omitidas);
+      // AUT-4: no se escribe a un buzón que `email_rebotes` tiene como roto; se excluye como a las sin consentimiento.
+      const emailsRotos = campana.tipo === 'EMAIL'
+        ? emailsDeIds(porCanal, await idsConEmailRoto(porCanal))
+        : new Set<string>();
+      const sinRotos = campana.tipo === 'EMAIL'
+        ? porCanal.filter(s => !emailsRotos.has(normalizarEmail(s.email as string)))
+        : porCanal;
+      const destinatarias = filtrarPorConsentimientoMarketing(sinRotos, consentimientos, textoVigente);
+
+      // AUT-B: las que NO se intentan también dejan rastro, con su motivo y sin nombres ni correos.
+      const idsDestinatarias = new Set(destinatarias.map(x => x.id));
+      const omitidas: EnvioCampana[] = [];
+      for (const socio of porCanal) {
+        if (idsDestinatarias.has(socio.id)) continue;
+        const roto = campana.tipo === 'EMAIL' && emailsRotos.has(normalizarEmail(socio.email as string));
+        omitidas.push({
+          campanaId, studioId, socioId: socio.id, canal: canalCampana, estado: 'OMITIDO',
+          detalle: roto ? 'Correo marcado como roto (rebote, queja o baja del proveedor)' : 'Sin consentimiento de marketing vigente',
+        });
+      }
+      if (omitidas.length) {
+        const r = await anotarEnviosCampana(admin, omitidas);
         if (!r.ok) Sentry.captureMessage('[campanas-enviar] no se pudo anotar el rastro de las omitidas', {
           level: 'warning', tags: { cron: 'campanas-enviar' }, extra: { campanaId, error: r.error },
         });
-      });
-    }
+      }
+      return { destinatariasIds: destinatarias.map(x => x.id) };
+    });
+    const destinatariasIds = seleccion.destinatariasIds;
 
     const apiKey = process.env.RESEND_API_KEY;
     const resend = apiKey && !apiKey.startsWith('re_XXXX') ? new Resend(apiKey) : null;
@@ -272,13 +234,21 @@ export const procesarEnvioCampana = inngest.createFunction(
     const salud = acumuladorSalud();
 
     let enviados = 0;
-    for (let i = 0; i < destinatarias.length; i++) {
-      const socio = destinatarias[i];
+    for (let i = 0; i < destinatariasIds.length; i++) {
+      const socioId = destinatariasIds[i];
       // El step devuelve el resultado entero y no un booleano para que la salud
       // de la integración se pueda acumular AQUÍ FUERA: un acumulador mutado
       // dentro del step se perdería en un replay (Inngest memoiza el resultado,
       // no vuelve a ejecutar el cuerpo).
-      const r = await step.run(`envio-${i}-${socio.id}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean }> => {
+      const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean }> => {
+        // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso.
+        const { data: fila } = await requireSupabaseAdmin().from('socios')
+          .select('nombre, email, telefono').eq('id', socioId).eq('studio_id', studioId).maybeSingle();
+        const socio = { id: socioId, nombre: (fila?.nombre as string | null) ?? '', email: (fila?.email as string | null) ?? null, telefono: (fila?.telefono as string | null) ?? '' };
+        if (!fila) {
+          await anotarEnviosCampana(requireSupabaseAdmin(), [{ campanaId, studioId, socioId, canal: canalCampana, estado: 'FALLIDO', providerId: null, detalle: 'La ficha de la socia ya no existe' }]);
+          return { ok: false };
+        }
         const enviarUna = async (): Promise<{ ok: boolean; error?: string; meta?: boolean; providerId?: string }> => {
         if (campana.tipo === 'EMAIL') {
           // `resend` ya no puede ser null aquí (guard de arriba), pero el tipo
@@ -363,9 +333,9 @@ export const procesarEnvioCampana = inngest.createFunction(
     // propósito — y `alertarFalloTerminalInngest` lo sube a Sentry. Los envíos
     // ya hechos están memoizados en sus `step.run`, así que un reintento no
     // puede duplicar nada.
-    if (enviados === 0 && destinatarias.length > 0) {
+    if (enviados === 0 && destinatariasIds.length > 0) {
       throw new Error(
-        `[campanas-enviar] campaña ${campanaId}: ${destinatarias.length} destinatarias y 0 envíos reales`,
+        `[campanas-enviar] campaña ${campanaId}: ${destinatariasIds.length} destinatarias y 0 envíos reales`,
       );
     }
 
@@ -377,6 +347,6 @@ export const procesarEnvioCampana = inngest.createFunction(
       if (error) throw new Error(error.message);
     });
 
-    return { campanaId, enviados, total: destinatarias.length };
+    return { campanaId, enviados, total: destinatariasIds.length };
   }
 );
