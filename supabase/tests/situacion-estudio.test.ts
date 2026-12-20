@@ -308,8 +308,9 @@ test('punto de partida de la marca del panel: solo el equipo activo de ESE estud
 
     const marca = async (studioId: string) => (await sql<{ panel_dia: string; panel_origen: string }[]>`
       select panel_dia::text as panel_dia, panel_origen from public.estudio_marcas_uso where studio_id = ${studioId}`)[0];
-    await sql`select public.registrar_situacion_diaria('2099-01-02'::date)`;
-    assert.deepEqual({ ...(await marca(p.studioId)) }, { panel_dia: '2026-04-01', panel_origen: 'sesiones_iniciales' });
+    // El resumen del informe va en el mensaje: si la siembra se pierde, dice si fue un error (`errores`) y no una carrera.
+    const [{ r0 }] = await sql<{ r0: unknown }[]>`select public.registrar_situacion_diaria('2099-01-02'::date) as r0`;
+    assert.deepEqual({ ...(await marca(p.studioId)) }, { panel_dia: '2026-04-01', panel_origen: 'sesiones_iniciales' }, `informe: ${JSON.stringify(r0)}`);
     assert.deepEqual({ ...(await marca(otro.studioId)) }, { panel_dia: '2026-06-01', panel_origen: 'sesiones_iniciales' });
     const [fila] = await sql<{ avisos: string[] }[]>`
       select avisos from public.estudio_situacion_diaria where studio_id = ${p.studioId} and dia = '2099-01-02'::date`;

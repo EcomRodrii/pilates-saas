@@ -122,13 +122,15 @@ test('esta semana de una cuota con tope cuenta su reserva confirmada, como el to
     const socio = await crearSocia(admin, studio.studioId);
     const plan = await montarPlan(studio.studioId, 'MENSUAL', null, 2);
     const sus = await montarSuscripcion(studio.studioId, socio, plan, null);
-    // Una clase dentro de ESTA semana: dentro de una hora (salvo la última hora del domingo, en la que el test no corre).
-    const sesion = await montarSesion(studio.studioId, new Date(Date.now() + 60 * 60_000));
+    // Una clase dentro de una hora, y «esta semana» es la de ESA clase (`ahora: inicio`): así el test no depende de
+    // que corra en la última hora del domingo, cuando «dentro de una hora» cae ya en la semana siguiente.
+    const inicio = new Date(Date.now() + 60 * 60_000);
+    const sesion = await montarSesion(studio.studioId, inicio);
     const { error } = await reservar(studio.studioId, sesion, socio, idUnico('res'), null);
     assert.ok(!error, `no pudo reservar: ${error?.message}`);
 
     const suyas = await suscripcionesSuyas(admin, { studioId: studio.studioId, socioId: socio, ids: [sus] });
-    const semana = await leerSemanaCuota(admin, { studioId: studio.studioId, socioId: socio, suscripcion: suyas.get(sus)! });
+    const semana = await leerSemanaCuota(admin, { studioId: studio.studioId, socioId: socio, suscripcion: suyas.get(sus)!, ahora: inicio });
     assert.ok(semana);
     assert.equal(semana.limite, 2);
     assert.equal(semana.cuentan, 1);
