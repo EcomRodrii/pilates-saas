@@ -62,16 +62,19 @@ jobs:
             $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
           mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
 
-      # La reserva atómica de envíos de campaña (#3199) ya está aplicada en producción con el prefijo
-      # 20261220190000 y aún no está en main: se trae del commit exacto para probarla JUNTO a las de membresías.
+      # La reserva atómica de envíos de campaña (#3199) consta en producción como 20261220192943 y aún no está en
+      # main: se trae del commit exacto, se comprueba que es el SQL registrado (huella sin comentarios, espacios ni «;»,
+      # leída en supabase_migrations.schema_migrations el 20-dic) y se aplica en su orden, antes que las de membresías.
       - name: Traer la migración de campañas ya aplicada en producción
         run: |
           set -e
-          F=$MIG/20261220190000_campana_envios_reserva_atomica.sql
+          F=$MIG/20261220192943_campana_envios_reserva_atomica.sql
           if [ ! -f "$F" ]; then
-            git fetch --depth 1 origin 61c3ea9641e72102e24fe9cb84e02e5d856e4a61
+            git fetch --depth 1 origin b11a8dd46daa3493a0a43e46196c20b43a1a2903
             git show FETCH_HEAD:"$F" > "$F"
           fi
+          h=$(python3 -c 'import re,hashlib,sys;s=open(sys.argv[1],encoding="utf-8").read();print(hashlib.md5(re.sub(r"[\s;]","",re.sub(r"--[^\n]*","",s)).encode()).hexdigest())' "$F")
+          echo "huella de campañas: $h"; test "$h" = 0300f59d91c27c6c89dcabac0e5adcb4
           test -z "$(ls $MIG | grep -E '^202612(19|2)' | cut -d_ -f1 | uniq -d)"
 
       - name: Apartar 130000 (y las posteriores que redefinen sus funciones)
@@ -176,8 +179,8 @@ jobs:
           mv "$APARTE"/*.sql $MIG/
           supabase migration up --include-all
           eval "$(supabase status -o env)"
-          n=$(psql "$DB_URL" -Atc "select count(*) from supabase_migrations.schema_migrations where version in ('20261220190000','20261220200000','20261220201000')")
-          echo "campañas + membresías aplicadas: $n"; test "$n" = 3
+          orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version >= '20261220180000'")
+          echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220200000 20261220201000"
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"

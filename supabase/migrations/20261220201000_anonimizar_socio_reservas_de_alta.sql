@@ -143,7 +143,7 @@ begin
      not in ('664350840847c7fd1687cbc47c312bd0',  -- 20261216020145
              '29f9a11052d0d67653db14fb3ffcb7ba',  -- 20261216020145 sin líneas `--`
              '380d93db8ea6d1b7277224b661f1288b',  -- este fichero
-             'b60fbe10e6bab68e09295c56141b2811',  -- este fichero antes de renumerar (solo cambia un comentario)
+             '380d93db8ea6d1b7277224b661f1288b',  -- este fichero antes de renumerar (solo cambia un comentario)
              'b4f8bf5e92a9404b99a3d0ddc3c68c8c')  -- este fichero sin líneas `--`
   then
     raise exception 'anonimizar_socio ha cambiado desde 20261216020145: rehaz esta copia sobre la vigente';
