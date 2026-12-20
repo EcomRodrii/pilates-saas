@@ -8,12 +8,51 @@ import { readFileSync } from 'node:fs';
 // el valor devuelto por un step no puede volver a llevar esos datos.
 const leer = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
-test('automatizaciones: los pasos candidato-* y mkt-* devuelven solo el resultado', () => {
+test('automatizaciones: ningún paso devuelve datos del estudio; el cálculo vive dentro de procesar-lote', () => {
   const s = leer('./automatizaciones.ts');
-  assert.match(s, /step\.run\(`candidato-\$\{i\}-\$\{c\.rule\.id\}`, async \(\) => \{[\s\S]*?return \{ resultado: l\.resultado \};/);
-  assert.match(s, /step\.run\(`mkt-\$\{i\}-\$\{c\.automatizacion\.id\}-\$\{c\.socio\.id\}`, async \(\) => \{[\s\S]*?return \{ resultado: l\.resultado \};/);
-  assert.doesNotMatch(s, /step\.run\(`candidato-[^`]*`, \(\) =>\s*procesarCandidato\(/);
-  assert.doesNotMatch(s, /step\.run\(`mkt-[^`]*`, \(\) =>\s*procesarCandidatoMkt\(/);
+  // Formas antiguas que sacaban el estudio entero o el candidato completo.
+  assert.doesNotMatch(s, /step\.run\('fetch-data'/);
+  assert.doesNotMatch(s, /step\.run\('fetch-consentimientos'/);
+  assert.doesNotMatch(s, /step\.run\('fetch-rebotes/);
+  assert.doesNotMatch(s, /step\.run\('actualizar-reglas'|step\.run\('actualizar-automatizaciones'/);
+  assert.doesNotMatch(s, /candidato-\$\{i\}/);
+  assert.doesNotMatch(s, /`mkt-\$\{i\}/);
+  // Los motores puros se llaman solo dentro de la función que corre dentro del paso.
+  const handler = s.slice(s.indexOf('export const procesarEstudioAutomatizaciones'));
+  assert.doesNotMatch(handler, /computeAutomationCandidatos\(|computeAutomatizacionMktCandidatos\(|fetchAllStudioDataServidor\(/);
+  assert.match(s, /async function procesarLoteEstudio\(a: ArgsLote\): Promise<ResultadoLote>/);
+  // El paso por lotes devuelve exactamente lo que devuelve procesarLoteEstudio (ids y contadores).
+  assert.match(s, /step\.run\(`procesar-lote-\$\{n\}`, async \(\) => \{\s*try \{\s*return await procesarLoteEstudio\(/);
+});
+
+test('automatizaciones: ResultadoLote solo tiene ids, contadores y un booleano', () => {
+  const l = leer('./lotes-automatizaciones.ts');
+  const cuerpo = l.slice(l.indexOf('export interface ResultadoLote'), l.indexOf('export function resultadoLoteVacio'));
+  assert.match(cuerpo, /claves: string\[\];/);
+  assert.match(cuerpo, /firedPorRegla: Record<string, number>;/);
+  assert.match(cuerpo, /firedPorAuto: Record<string, number>;/);
+  assert.match(cuerpo, /quedan: boolean;/);
+  assert.doesNotMatch(cuerpo, /nombre|email|telefono|mensaje|nota|detalle|AutomationLog|Socio|Recibo/i);
+  // El módulo no importa nada de servidor ni de tipos de ficha: no puede arrastrar datos de socias.
+  assert.doesNotMatch(l, /^import /m);
+});
+
+test('automatizaciones: lo que se lanza dentro de procesar-lote no lleva datos (mensaje fijo, causa a Sentry)', () => {
+  const s = leer('./automatizaciones.ts');
+  assert.match(s, /Sentry\.captureException\(e, \{ tags: \{ area: 'automatizaciones', fn: 'procesar-lote' \}/);
+  assert.match(s, /throw new Error\(`automatizaciones: fallo procesando el lote \$\{n\} \(detalle en Sentry\)`\)/);
+  // Ningún `throw new Error` de este fichero interpola nombre, email, teléfono ni mensaje.
+  for (const m of s.matchAll(/throw new Error\(([^\n]*)\)/g)) {
+    assert.doesNotMatch(m[1], /\.(nombre|apellidos|email|telefono|mensaje|detalle)\b/, `throw con datos personales: ${m[0]}`);
+  }
+});
+
+test('automatizaciones: los contadores se leen en un paso que devuelve solo ids → número', () => {
+  const s = leer('./automatizaciones.ts');
+  assert.match(s, /step\.run\('leer-contadores', async \(\) => \{/);
+  assert.match(s, /step\.run\('actualizar-contadores-reglas'/);
+  assert.match(s, /step\.run\('actualizar-contadores-automatizaciones'/);
+  assert.match(s, /return \{ reglas, automatizaciones \};/);
 });
 
 test('campanas: el paso envio-* no devuelve el nombre ni errores sin enmascarar', () => {
@@ -37,16 +76,18 @@ test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia',
 });
 
 test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
-  assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
+  // automatizaciones: ya no devuelve fichas desde ningún paso; los motores reciben la ficha minimizada dentro del lote.
+  assert.match(leer('./automatizaciones.ts'), /const socios = minimizarSocios\(d\.socios\);/);
   assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
   assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
 });
 
 test('los pasos de rebotes devuelven ids de socia, no emails', () => {
   const a = leer('./automatizaciones.ts');
-  assert.match(a, /step\.run\('fetch-rebotes-ids', \(\) => idsConEmailRoto\(/);
-  assert.match(a, /step\.run\('fetch-rebotes-mkt-ids', \(\) => idsConEmailRoto\(/);
-  assert.doesNotMatch(a, /step\.run\('fetch-rebotes(-mkt)?',/);
+  // Automatizaciones: el cálculo de rotos ocurre dentro del paso por lotes; no hay paso suelto con direcciones.
+  assert.match(a, /idsConEmailRoto\(sociasComerciales\)/);
+  assert.match(a, /idsConEmailRoto\(sociasEmailMkt\)/);
+  assert.doesNotMatch(a, /step\.run\('fetch-rebotes/);
   const c = leer('./campanas.ts');
   assert.match(c, /step\.run\('fetch-rebotes-ids', \(\) => idsConEmailRoto\(/);
   assert.doesNotMatch(c, /step\.run\('fetch-rebotes',/);
