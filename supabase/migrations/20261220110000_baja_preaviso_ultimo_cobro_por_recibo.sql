@@ -70,3 +70,6 @@ begin
     (s.baja_efectiva_en is not null or s.baja_al_vencer);
 end;
 $function$;
+
+revoke all on function public.baja_preaviso_evaluar(text,text,date) from public, anon, authenticated;
+grant execute on function public.baja_preaviso_evaluar(text,text,date) to service_role;
