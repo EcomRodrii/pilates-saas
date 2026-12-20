@@ -2,6 +2,7 @@
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
 import { minimizarSocios } from '@/lib/socios/minimizar-socio';
+import { minimizarRecomendaciones } from '@/lib/decision/minimizar-recomendacion';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
@@ -188,7 +189,7 @@ export const analizarEstudio = inngest.createFunction(
     // de Inngest y estas solo leen, así que si falla una repetir las siete no
     // tiene efectos. Siguen yendo en paralelo dentro del step. El snapshot ya era
     // la salida grande: juntarlas apenas cambia el tamaño.
-    const lecturas = await step.run('lecturas', async () => {
+    const lecturas = await step.run('lecturas-min', async () => {
       const [snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA] = await Promise.all([
         construirSnapshot(studioId, now),
         dbListMemoriaRows(studioId),
@@ -203,7 +204,7 @@ export const analizarEstudio = inngest.createFunction(
         dbRedaccionIaActiva(studioId),
       ]);
       // Minimizado: Inngest guarda lo que devuelve el paso; ningún motor lee NIF, dirección, firma ni campos libres.
-      return { snapshot: { ...snapshot, socios: minimizarSocios(snapshot.socios) }, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
+      return { snapshot: { ...snapshot, socios: minimizarSocios(snapshot.socios) }, memoriaRows, pendientesActuales: minimizarRecomendaciones(pendientesActuales), resueltas90d: minimizarRecomendaciones(resueltas90d), propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
     });
     const { snapshot, memoriaRows, pendientesActuales, resueltas90d, flagsRows, sociasExcluidasDePerfilado } = lecturas;
     // Una ejecución que empezó antes de este despliegue trae `lecturas` sin

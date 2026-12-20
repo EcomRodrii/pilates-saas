@@ -20,7 +20,7 @@ import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
-import { rebotesDeEmails } from '@/lib/emails/rebotes-consulta';
+import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -743,12 +743,11 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
 
     // AUT-4: qué direcciones de estas candidatas están rotas. Lista (no Map):
     // lo que devuelve un step.run se serializa y un Map llegaría vacío en el replay.
-    const rotosClasico = await step.run('fetch-rebotes', async () => {
-      const dirs = candidatos.filter(c => c.comercial).map(c => c.socio?.email);
-      if (!dirs.length) return [] as string[];
-      return [...(await rebotesDeEmails(requireSupabaseAdmin(), dirs)).keys()];
-    });
-    const emailsRotosClasico = new Set(rotosClasico);
+    // El paso devuelve IDs de socia, no direcciones (Inngest guarda lo que devuelve). Id de paso nuevo a propósito:
+    // una ejecución que empezó antes guardó emails con el id antiguo y no se debe leer como si fueran ids.
+    const sociasComercialesClasico = candidatos.filter(c => c.comercial && c.socio).flatMap(c => c.socio ? [c.socio] : []);
+    const idsRotosClasico = await step.run('fetch-rebotes-ids', () => idsConEmailRoto(sociasComercialesClasico));
+    const emailsRotosClasico = emailsDeIds(sociasComercialesClasico, idsRotosClasico);
 
     let emailsEnviados = 0, fallidos = 0, cobrosPropuestos = 0;
     const firedPorRegla = new Map<string, number>();
@@ -802,12 +801,9 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
       },
       now,
     );
-    const rotosMkt = await step.run('fetch-rebotes-mkt', async () => {
-      const dirs = mktCandidatos.filter(c => c.canal === 'EMAIL').map(c => c.socio.email);
-      if (!dirs.length) return [] as string[];
-      return [...(await rebotesDeEmails(requireSupabaseAdmin(), dirs)).keys()];
-    });
-    const emailsRotosMkt = new Set(rotosMkt);
+    const sociasEmailMkt = mktCandidatos.filter(c => c.canal === 'EMAIL').map(c => c.socio);
+    const idsRotosMkt = await step.run('fetch-rebotes-mkt-ids', () => idsConEmailRoto(sociasEmailMkt));
+    const emailsRotosMkt = emailsDeIds(sociasEmailMkt, idsRotosMkt);
     let mktEnviados = 0, mktFallidos = 0;
     const firedPorAuto = new Map<string, number>();
     for (let i = 0; i < mktCandidatos.length; i++) {
