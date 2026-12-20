@@ -137,7 +137,7 @@ export const procesarEnvioCampana = inngest.createFunction(
     // socias, consentimiento, buzones rotos y rastro de omitidas) ocurre DENTRO de este paso, que devuelve
     // solo ids de socia. Cada envío vuelve a leer a su destinataria dentro de su propio paso. Id nuevo a
     // propósito: una campaña que empezó con la forma antigua recalcula la selección; los envíos ya hechos
-    // no se repiten (clave de idempotencia campana+socia y rastro en `campana_envios`).
+    // no se repiten (el paso consulta `campana_envios` antes de enviar y el correo lleva clave de idempotencia).
     const seleccion = await step.run('seleccion-destinatarias-ids', async () => {
       const admin = requireSupabaseAdmin();
       // Con el ESTADO de cada clienta (lib/clientas/estado.ts), el mismo que ve la propietaria en Clientas.
@@ -241,14 +241,24 @@ export const procesarEnvioCampana = inngest.createFunction(
       // dentro del step se perdería en un replay (Inngest memoiza el resultado,
       // no vuelve a ejecutar el cuerpo).
       const r = await step.run(`envio-${i}-${socioId}`, async (): Promise<{ ok: boolean; error?: string; meta?: boolean }> => {
-        // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso.
-        const { data: fila } = await requireSupabaseAdmin().from('socios')
-          .select('nombre, email, telefono').eq('id', socioId).eq('studio_id', studioId).maybeSingle();
-        const socio = { id: socioId, nombre: (fila?.nombre as string | null) ?? '', email: (fila?.email as string | null) ?? null, telefono: (fila?.telefono as string | null) ?? '' };
+        const admin = requireSupabaseAdmin();
+        // Ya enviada en esta campaña (rastro `campana_envios`): no se repite. Protege a las campañas en curso durante
+        // un despliegue, donde la selección se recalcula y el índice del paso puede no coincidir con el memoizado
+        // (WhatsApp no tiene clave de idempotencia).
+        const { data: previo, error: errPrevio } = await admin.from('campana_envios').select('estado')
+          .eq('campana_id', campanaId).eq('socio_id', socioId).maybeSingle();
+        if (errPrevio) throw new Error(`campana_envios: ${errPrevio.message}`);
+        if (previo?.estado === 'ENVIADO') return { ok: true };
+        // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso. Una lectura fallida
+        // lanza (Inngest reintenta el paso); no se confunde con «la ficha ya no existe».
+        const { data: fila, error: errFila } = await admin.from('socios')
+          .select('nombre, email, telefono').eq('id', socioId).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
+        if (errFila) throw new Error(`socios: ${errFila.message}`);
         if (!fila) {
-          await anotarEnviosCampana(requireSupabaseAdmin(), [{ campanaId, studioId, socioId, canal: canalCampana, estado: 'FALLIDO', providerId: null, detalle: 'La ficha de la socia ya no existe' }]);
+          await anotarEnviosCampana(admin, [{ campanaId, studioId, socioId, canal: canalCampana, estado: 'OMITIDO', detalle: 'La ficha de la socia ya no existe o está borrada' }]);
           return { ok: false };
         }
+        const socio = { id: socioId, nombre: (fila.nombre as string | null) ?? '', email: (fila.email as string | null) ?? null, telefono: (fila.telefono as string | null) ?? '' };
         const enviarUna = async (): Promise<{ ok: boolean; error?: string; meta?: boolean; providerId?: string }> => {
         if (campana.tipo === 'EMAIL') {
           // `resend` ya no puede ser null aquí (guard de arriba), pero el tipo

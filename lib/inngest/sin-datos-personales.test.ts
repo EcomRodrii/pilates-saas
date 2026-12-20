@@ -65,5 +65,9 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.doesNotMatch(c, /step\.run\('fetch-consentimientos'/);
   const envio = c.indexOf('step.run(`envio-${i}-${socioId}`');
   assert.ok(envio > 0);
-  assert.match(c.slice(envio, envio + 700), /from\('socios'\)[\s\S]*?select\('nombre, email, telefono'\)/);
+  assert.match(c.slice(envio, envio + 2200), /from\('socios'\)[\s\S]*?select\('nombre, email, telefono'\)/);
+  const paso = c.slice(envio, envio + 2200);
+  assert.match(paso, /from\('campana_envios'\)[\s\S]*?previo\?\.estado === 'ENVIADO'/, 'no se repite un envío ya anotado');
+  assert.match(paso, /errFila\) throw/, 'una lectura fallida reintenta, no se anota como ficha inexistente');
+  assert.match(paso, /is\('borrado_en', null\)/, 'no se envía a una socia borrada');
 });
