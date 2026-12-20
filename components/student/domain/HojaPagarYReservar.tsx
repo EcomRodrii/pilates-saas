@@ -431,6 +431,12 @@ export function HojaPagarYReservar({
           <span>Acepto las condiciones y la política de privacidad del estudio.</span>
         </label>
       )}
+      {/* Pegado al botón: lo que se cobra hoy y lo que se cobrará después, sin tener que buscarlo. */}
+      {op.tipo === 'cuota' && (
+        <p className="t-small reserva__cuota" data-testid="cuota-condiciones">
+          {`Hoy pagas ${euros(totalVisto)}${importeDesglose === op.importe ? ', la cuota completa' : ''}. Se renueva y se cobra ${euros(op.importe)} ${cadaCuanto(op.meses)}.`}
+        </p>
+      )}
       <div className="reserva__pie-fila">
         <span className="reserva__precio t-num">{op.gratis ? 'Gratis' : euros(totalVisto)}</span>
         {conCobro && !esCuota && (

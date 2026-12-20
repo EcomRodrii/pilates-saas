@@ -225,6 +225,9 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
     await expect(page.getByTestId('opciones-de-clase')).toContainText('Cuota: se renueva cada mes');
     await expect(page.getByText('Cuota: se renueva y se cobra cada mes.')).toBeVisible();
     await expect(precio(page)).toHaveText('89 €');
+    // Antes de confirmar, junto al botón: lo de hoy (entero, aunque la tienda prorratee) y la renovación.
+    await expect(page.getByTestId('cuota-condiciones')).toHaveText('Hoy pagas 89 €, la cuota completa. Se renueva y se cobra 89 € cada mes.');
+    expect(c.checkout).toHaveLength(0);
     await page.getByRole('button', { name: /^Comprar ahora/ }).click({ timeout: 30_000 });
     await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
     expect(c.checkout).toHaveLength(1);
