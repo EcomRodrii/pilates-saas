@@ -234,19 +234,6 @@ function nocheDecl(e: Estilo): string[] {
   return NOCHE.map((n) => `--noche-${n}:${valores[n]}`);
 }
 
-/**
- * Desde cuándo lo que el estudio eligió en «Apariencia» se pinta en la app nueva. Hasta entonces la capa nueva fijaba su
- * propio diseño y esa elección no se veía. Para no cambiar el aspecto de ningún estudio por un despliegue, solo la
- * aplican los que PUBLICAN su tema desde esta fecha (`studio_theme.publicado_en`); los demás siguen como están hasta
- * que vuelvan a publicar. Sin fecha de publicación, tampoco.
- */
-export const APARIENCIA_APLICADA_DESDE = '2026-12-21T00:00:00Z';
-
-export function aparienciaAplicada(publicadoEn: string | null | undefined): boolean {
-  const t = publicadoEn ? Date.parse(publicadoEn) : NaN;
-  return Number.isFinite(t) && t >= Date.parse(APARIENCIA_APLICADA_DESDE);
-}
-
 /** El fondo de un estilo, translúcido, para las barras que flotan sobre el contenido. */
 // Casi opaco y SIN desenfoque detrás (20-oct-2026): el `backdrop-filter` de la barra y la cabecera se recalculaba en cada
 // fotograma de scroll y en iPhone era lo que daba los tirones. Al .97 lo de debajo ya no se lee, así que no hace falta.

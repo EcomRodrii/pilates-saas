@@ -64,14 +64,16 @@ export function siguienteVersionTheme(anterior: string | null, ahora: number = D
 }
 
 /**
- * `publicado_en` es CUÁNDO PUBLICÓ EL ESTUDIO SU APARIENCIA: de ahí sale si la app nueva pinta lo que eligió
- * (`aparienciaAplicada`). Solo lo mueve publicar el borrador entero o publicar `appAlumna`; aplicar el estilo de
- * los widgets o cambiar solo el color de Marca dejan la fecha como estaba, para que no activen el diseño por la puerta de atrás.
+ * Marca de servidor que activa la apariencia elegida en la app nueva (`appAlumnaServidor`). Solo la pone la acción
+ * explícita de publicar la apariencia: publicar el borrador entero, o `appAlumna` suelto. Marca (color) y el estilo
+ * de los widgets no la ponen ni la quitan.
  */
-export function fechaDePublicacion(anterior: string | null, esAparienciaDeLaApp: boolean, ahora: Date = new Date()): { publicado_en?: string } {
-  if (esAparienciaDeLaApp) return { publicado_en: ahora.toISOString() };
-  return anterior ? { publicado_en: anterior } : {};
+export function conSenalDeApariencia<T extends object>(cambios: T, publicaApariencia: boolean): T & { appAlumnaServidor?: 1 } {
+  return publicaApariencia ? { ...cambios, appAlumnaServidor: 1 } : cambios;
 }
+
+/** ¿Pinta la app nueva lo que el estudio eligió en «Apariencia»? Solo si lo publicó con esta versión. */
+export const aparienciaAplicada = (tema: { appAlumnaServidor?: unknown }): boolean => tema.appAlumnaServidor === 1;
 
 /**
  * ¿Es el favicon subido al path de BORRADOR de este estudio

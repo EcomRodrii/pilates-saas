@@ -32,7 +32,7 @@ import {
   siguienteVersionTheme,
   soloLoEnviado,
   type CamposPublicables,
-  fechaDePublicacion,
+  conSenalDeApariencia,
 } from '@/lib/theme-publicar-campos';
 import { esFaviconDelEstudio } from '@/lib/theme-favicon';
 import { mismoWidgetWeb, type WidgetWeb } from '@/lib/reservar/estilo-web-tipos';
@@ -74,28 +74,17 @@ function sanearFavicon(theme: ThemeConfig, studioId: string): ThemeConfig {
 }
 
 /** Tema PUBLICADO de un estudio (runtime). Fallback: preset viejo → default. */
-const leerPublicado = cache(async (studioId: string) => {
-  const admin = getSupabaseAdmin();
-  if (!admin || !studioId) return null;
-  const { data } = await admin
-    .from('studio_theme')
-    .select('config_published, publicado_en')
-    .eq('studio_id', studioId)
-    .maybeSingle();
-  return data;
-});
-
 export const getThemePublicado = cache(async (studioId: string): Promise<ThemeConfig> => {
   const admin = getSupabaseAdmin();
   if (!admin || !studioId) return DEFAULT_THEME;
-  const data = await leerPublicado(studioId);
+  const { data } = await admin
+    .from('studio_theme')
+    .select('config_published')
+    .eq('studio_id', studioId)
+    .maybeSingle();
   if (data?.config_published) return sanearFavicon(resolveTheme(data.config_published), studioId);
   return themeDesdePreset(admin, studioId);
 });
-
-/** Cuándo publicó el estudio su tema (misma lectura que `getThemePublicado`, sin consulta de más). */
-export const getFechaPublicacionTheme = async (studioId: string): Promise<string | null> =>
-  (await leerPublicado(studioId))?.publicado_en ?? null;
 
 /** Tema BORRADOR de un estudio (editor/preview). Fallback: publicado → preset → default. */
 export const getThemeBorrador = cache(async (studioId: string): Promise<ThemeConfig> => {
@@ -134,12 +123,12 @@ export class ConflictoTheme extends Error {
   }
 }
 
-type FilaTheme = { config_draft: unknown; config_published: unknown; actualizado_en: string | null; publicado_en: string | null };
+type FilaTheme = { config_draft: unknown; config_published: unknown; actualizado_en: string | null };
 
 async function leerFila(admin: Admin, studioId: string): Promise<FilaTheme | null> {
   const { data, error } = await admin
     .from('studio_theme')
-    .select('config_draft, config_published, actualizado_en, publicado_en')
+    .select('config_draft, config_published, actualizado_en')
     .eq('studio_id', studioId)
     .maybeSingle();
   // Antes un fallo de lectura se tomaba por «no hay fila» y se escribía encima
@@ -290,7 +279,7 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
     const contraste = validarContrasteTheme(borrador);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
 
-    const publicado: ThemeConfig = { ...borrador, faviconUrl: await favicon(borrador.faviconUrl) };
+    const publicado: ThemeConfig = conSenalDeApariencia({ ...borrador, faviconUrl: await favicon(borrador.faviconUrl) }, true);
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: publicado,
       config_published: publicado,
@@ -333,14 +322,14 @@ export async function publicarCamposTheme(studioId: string, campos: CamposPublic
     const contraste = validarContrasteTheme(fusionarCampos(publicadoActual, borradorActual, campos).publicado);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
 
-    const cambios: Partial<ThemeConfig> = { ...campos };
+    const cambios: Partial<ThemeConfig> = conSenalDeApariencia({ ...campos }, campos.appAlumna !== undefined);
     if (campos.faviconUrl !== undefined) cambios.faviconUrl = await favicon(campos.faviconUrl);
     const { publicado, borrador } = fusionarCampos(publicadoActual, borradorActual, cambios);
 
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: borrador,
       config_published: publicado,
-      ...fechaDePublicacion(fila?.publicado_en ?? null, campos.appAlumna !== undefined),
+      publicado_en: new Date().toISOString(),
     });
     if (!escrito) continue;
     if (campos.faviconUrl === null) await retirarFaviconPublicado(admin, studioId);
@@ -406,7 +395,7 @@ export async function aplicarEstiloWebTheme(studioId: string, pedido: PedidoEsti
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: borrador,
       config_published: publicado,
-      ...fechaDePublicacion(fila?.publicado_en ?? null, false),
+      publicado_en: new Date().toISOString(),
     });
     if (!escrito) continue;
     invalidarCatalogoPublico(studioId);

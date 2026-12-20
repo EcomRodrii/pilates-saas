@@ -2,8 +2,8 @@ import { cache } from 'react';
 import * as Sentry from '@sentry/nextjs';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { huellaClave } from '@/lib/publico/acceso-pagina';
-import { getFechaPublicacionTheme, getThemePublicado } from '@/lib/theme-data';
-import { aparienciaAplicada } from '@/lib/student/apariencia';
+import { getThemePublicado } from '@/lib/theme-data';
+import { aparienciaAplicada } from '@/lib/theme-publicar-campos';
 import { colorMarcaDelEstudio } from '@/lib/emails/color-marca';
 import { WIDGET_WEB_NEUTRO } from '@/lib/reservar/estilo-web-tipos';
 
@@ -70,7 +70,7 @@ export interface StudioSeo {
   /** Lo que el estudio eligió en «Apariencia de tu app», crudo del tema publicado.
    *  Se valida al leerlo (`resolverApariencia`): aquí puede venir cualquier cosa. */
   aparienciaApp: unknown;
-  /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio publicó desde `APARIENCIA_APLICADA_DESDE`.
+  /** ¿Se pinta en la app nueva lo elegido en «Apariencia»? Solo si el estudio lo publicó con esta versión (`appAlumnaServidor`).
    *  Ausente = sí (siembras de prueba). */
   aparienciaAplicada?: boolean;
   /** El estilo de sus widgets dentro de su web (Fase B del constructor), crudo
@@ -376,7 +376,7 @@ export const getStudioSeoResultado = cache(async (slug: string): Promise<Resulta
     direccion: data.direccion ?? '',
     colorPrimario: colorMarcaDelEstudio(temaPublicado.primary, null, data.color_primario) ?? '#1A1A1A',
     aparienciaApp: temaPublicado.appAlumna ?? null,
-    aparienciaAplicada: aparienciaAplicada(await getFechaPublicacionTheme(data.id)),
+    aparienciaAplicada: aparienciaAplicada(temaPublicado),
     widgetWeb: temaPublicado.widgetWeb ?? null,
     logoUrl: data.logo_url ?? null,
     faviconUrl: temaPublicado.faviconUrl ?? null,

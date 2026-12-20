@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAMPOS_PUBLICABLES, esFaviconDeBorrador, fechaDePublicacion, fusionarCampos, siguienteVersionTheme, soloLoEnviado } from './theme-publicar-campos.ts';
+import { CAMPOS_PUBLICABLES, aparienciaAplicada, conSenalDeApariencia, esFaviconDeBorrador, fusionarCampos, siguienteVersionTheme, soloLoEnviado } from './theme-publicar-campos.ts';
 import { themeDraftSchema } from './theme-schema.ts';
 
 // Publicar el color o el favicon desde Configuración › Marca. Lo que se fija:
@@ -72,11 +72,35 @@ test('se publica suelto el color, el favicon y la apariencia de la app', () => {
   assert.deepEqual([...CAMPOS_PUBLICABLES], ['primary', 'secondary', 'faviconUrl', 'appAlumna']);
 });
 
-test('solo publicar la apariencia de la app mueve la fecha desde la que la app la pinta', () => {
-  const ahora = new Date('2027-01-10T09:00:00Z');
-  const antes = '2026-12-16T14:16:52.516+00:00';
-  assert.deepEqual(fechaDePublicacion(antes, true, ahora), { publicado_en: '2027-01-10T09:00:00.000Z' });
-  // El color de Marca o el estilo de los widgets no la mueven: queda la de antes, o ninguna.
-  assert.deepEqual(fechaDePublicacion(antes, false, ahora), { publicado_en: antes });
-  assert.deepEqual(fechaDePublicacion(null, false, ahora), {});
+// La app nueva solo pinta lo elegido en «Apariencia» si lo PUBLICÓ esta versión del servidor: un corte por fecha dejaba
+// pasar una publicación de la versión anterior hecha después de la hora y antes del despliegue.
+const TEMA_ANTIGUO = { primary: '#343825', appAlumna: { estilo: 'carbon' } }; // lo que escribe la versión anterior: sin señal
+
+test('publicar la apariencia (borrador entero o appAlumna) escribe la señal; Marca y widgets no', () => {
+  assert.equal(conSenalDeApariencia({ a: 1 }, true).appAlumnaServidor, 1);
+  assert.equal('appAlumnaServidor' in conSenalDeApariencia({ primary: '#fff' }, false), false);
+  assert.equal(aparienciaAplicada(conSenalDeApariencia({ ...TEMA_ANTIGUO }, true)), true);
+});
+
+test('una publicación de la versión anterior, a la hora que sea, no activa la apariencia', () => {
+  assert.equal(aparienciaAplicada(TEMA_ANTIGUO), false);
+  assert.equal(aparienciaAplicada({}), false);
+  assert.equal(aparienciaAplicada({ appAlumnaServidor: true }), false);
+  assert.equal(aparienciaAplicada({ appAlumnaServidor: '1' }), false);
+});
+
+test('Marca y widgets conservan lo que había: sin señal sigue sin señal, con señal sigue con señal', () => {
+  const sin = fusionarCampos(TEMA_ANTIGUO, TEMA_ANTIGUO, conSenalDeApariencia({ primary: '#112233' }, false));
+  assert.equal(aparienciaAplicada(sin.publicado), false);
+  const con = { ...TEMA_ANTIGUO, appAlumnaServidor: 1 as const };
+  assert.equal(aparienciaAplicada(fusionarCampos(con, con, conSenalDeApariencia({ primary: '#112233' }, false)).publicado), true);
+  // Publicar la apariencia sobre un tema sin señal la activa.
+  assert.equal(aparienciaAplicada(fusionarCampos(TEMA_ANTIGUO, TEMA_ANTIGUO, conSenalDeApariencia({ appAlumna: { estilo: 'luz' } }, true)).publicado), true);
+});
+
+test('la versión anterior descarta la señal al releer el tema: su siguiente publicación la deja sin ella', async () => {
+  const { resolveTheme } = await import('./theme-schema.ts');
+  assert.equal(resolveTheme({ appAlumnaServidor: 1 }).appAlumnaServidor, 1);
+  assert.equal('appAlumnaServidor' in resolveTheme({ appAlumnaServidor: 2 }), false);
+  assert.equal('appAlumnaServidor' in resolveTheme({}), false);
 });
