@@ -302,7 +302,7 @@ export const CAPITULOS: CapituloGuia[] = [
     apartados: [
       {
         titulo: 'Créalas en serie, no una a una',
-        texto: 'Un estudio de Pilates repite su horario cada semana. En el calendario, «Crear clase» → «Clase semanal» te deja decir «los martes y jueves a las 10:00, durante doce semanas» y las crea todas de golpe. Meter cuarenta clases a mano es la razón más común de abandonar a medias.',
+        texto: 'Un estudio de Pilates repite su horario cada semana. En el calendario, «Crear clase» → «Cada semana» te deja decir «los martes y jueves a las 10:00, durante doce semanas» y las crea todas de golpe. Meter cuarenta clases a mano es la razón más común de abandonar a medias.',
       },
       {
         titulo: 'Cambiar una serie sin romperla',
@@ -581,7 +581,7 @@ export const CAPITULOS: CapituloGuia[] = [
         // ninguna pantalla de su app enseña ninguno de los dos (sí las tarjetas). Y
         // «tablón» es el de Comunidad, que es otra cosa y ese sí se ve.
         titulo: 'Tus tarjetas de «Descubre»',
-        texto: 'En «Contenido de tu app» (Configuración → Mi app y mi web) publicas las tarjetas con foto que ven al entrar en su app. Cada tarjeta nace oculta: no se publica hasta que tú lo dices.',
+        texto: 'En «Contenido de tu app» (Configuración → Mi app → «Lo que enseña el inicio») publicas las tarjetas con foto que ven al entrar en su app. Cada tarjeta nace oculta: no se publica hasta que tú lo dices.',
       },
       {
         titulo: 'El editor de marca completo, ahora mismo',

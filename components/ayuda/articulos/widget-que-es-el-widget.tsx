@@ -11,7 +11,7 @@ export default function Contenido() {
   return (
     <>
       <p>
-        Desde Configuración &gt; Mi app y mi web &gt; Widgets para tu web eliges qué parte de Tentare quieres en tu
+        Desde Configuración &gt; Mi web &gt; «Tus widgets» eliges qué parte de Tentare quieres en tu
         propia web y dónde, ves cómo queda con el resultado real y copias el código. Tu web sigue siendo tuya: Tentare no la
         cambia, solo le pone piezas que funcionan de verdad: desde ella se reserva, se paga y se entra a la cuenta.
       </p>

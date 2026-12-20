@@ -216,3 +216,21 @@ test('una cuota completa (máximo de altas) se explica, con dónde subir el máx
   assert.match(m, /cuota está completa/);
   assert.match(m, /Paquetes → Editar tarifa → Disponibilidad/);
 });
+
+test('las reglas mínimas de clases y salas dicen cuál se ha incumplido', () => {
+  const choque = (restriccion: string, tabla: string) => ({
+    code: '23514',
+    message: `new row for relation "${tabla}" violates check constraint "${restriccion}"`,
+  });
+  assert.equal(
+    mensajeDeFalloAlGuardar(choque('sesiones_fin_despues_de_inicio', 'sesiones')),
+    'La hora de fin de la clase tiene que ser posterior a la de inicio.',
+  );
+  assert.equal(mensajeDeFalloAlGuardar(choque('sesiones_aforo_minimo_uno', 'sesiones')), 'Una clase necesita al menos 1 plaza.');
+  assert.equal(mensajeDeFalloAlGuardar(choque('salas_capacidad_minima_uno', 'salas')), 'En una sala tiene que caber al menos 1 persona.');
+  // Cualquier otro CHECK sigue con el texto general.
+  assert.equal(
+    mensajeDeFalloAlGuardar(choque('otra_regla', 'sesiones')),
+    'Alguno de los datos no es válido. Revísalo y vuelve a intentarlo.',
+  );
+});

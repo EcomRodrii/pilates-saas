@@ -108,7 +108,7 @@ export const SECCIONES = [
       { id: 'contacto', titulo: 'Contacto', frase: 'Dónde te escriben o te llaman tus clientes, y tu web.', guardado: 'barra', palabras: ['teléfono', 'email', 'web'] },
       { id: 'horario', titulo: 'Horario', frase: 'Cuándo abres cada día: la agenda distingue un día cerrado de uno sin clases.', guardado: 'barra', roles: SEDE, palabras: ['apertura', 'abrir', 'días'] },
       { id: 'cerrar-el-centro', titulo: 'Cerrar el centro', frase: 'Vacaciones, un puente o una reforma: se cancelan sus clases, y aquí ves y quitas los cierres que pusiste.', guardado: 'barra', roles: SEDE, palabras: ['vacaciones', 'festivos', 'cierre'] },
-      { id: 'salas', titulo: 'Salas', frase: 'Tus salas y cuántas personas caben: esa cifra es el tope de plazas de cada clase.', guardado: 'catalogo', ancho: 'amplio', herramienta: 'salas', roles: SEDE, palabras: ['aforo', 'capacidad', 'plazas', 'averías', 'máquinas'] },
+      { id: 'salas', titulo: 'Salas', frase: 'Tus salas y cuántas personas caben: esa cifra propone las plazas de las clases nuevas.', guardado: 'catalogo', ancho: 'amplio', herramienta: 'salas', roles: SEDE, palabras: ['aforo', 'capacidad', 'plazas', 'averías', 'máquinas'] },
       { id: 'sedes', titulo: 'Sedes', frase: 'Tus otras sedes: cámbiate a una o añade otra.', guardado: 'accion', condicion: 'multiSede', palabras: ['cambiar de sede', 'centros', 'cadena'] },
       { id: 'certificado', titulo: 'Certificado Tentare Verified Studio', frase: 'Un certificado oficial y verificable de que tu estudio está al día con Tentare: para imprimir o compartir.', guardado: 'accion', palabras: ['certificación', 'verificado', 'diploma', 'sello'] },
     ],
@@ -292,6 +292,8 @@ export const SECCIONES = [
       // «siempre pueden editar las suyas» dejó de ser verdad al retirarse Tentare
       // Core (14-sep): la instructora solo trabaja en la app, y allí no edita clases.
       { id: 'ajuste-instructoras-crean-clases', titulo: 'Los profesionales crean sus clases', frase: 'Si pueden crear clases suyas desde su app o solo dan las que tú les asignas.', guardado: 'al-pulsar', palabras: ['profesoras', 'nueva clase'] },
+      // Cortesías (19-dic-2026): la propietaria siempre puede; esto es solo si recepción también.
+      { id: 'ajuste-recepcion-da-cortesias', titulo: 'Recepción da cortesías', frase: 'Si recepción puede dar un plan sin cobrarlo o perdonar la matrícula. Tú siempre puedes.', guardado: 'al-pulsar', palabras: ['cortesía', 'gratis', 'sin cobro', 'matrícula', 'recepción'] },
       { id: 'app-de-tus-instructoras', titulo: 'La app de tu equipo', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructores', 'profesoras', 'enlace'] },
     ],
   },

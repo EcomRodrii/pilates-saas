@@ -91,6 +91,10 @@ test('cuota agotada → compra rechazada como "completa" → alta en la lista (i
     const a3 = await apuntarseEnEspera(admin, { studioId: q, planId, socioId: u3 });
     assert.deepEqual([a1.posicion, a1.nueva, a2.posicion, a2.nueva, a3.posicion], [1, true, 1, false, 2]);
     assert.equal((await admin.from('tarifa_espera').select('id').eq('plan_id', planId)).data?.length, 2);
+    // La lista de la cuota va aparte de las clases: apuntarse no crea ninguna reserva ni entrada en la espera de una clase.
+    const reservas = await admin.from('reservas').select('id').eq('studio_id', q);
+    assert.ok(!reservas.error);
+    assert.equal(reservas.data.length, 0);
     // Quien ya tiene la cuota no entra.
     await assert.rejects(apuntarseEnEspera(admin, { studioId: q, planId, socioId: u1 }), e => motivoDeApuntar(e) === 'YA_TIENE_LA_TARIFA');
 

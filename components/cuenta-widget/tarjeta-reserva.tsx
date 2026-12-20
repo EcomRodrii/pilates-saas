@@ -133,7 +133,7 @@ export function TarjetaReserva({ t, cuando, estado, nombre, detalle, apagada = f
     animation: `reserva-card-in .35s cubic-bezier(.16,1,.3,1) ${Math.min(orden, 5) * 40}ms both`,
   };
   return (
-    <article style={{
+    <article className="kit-tarjeta" style={{
       ...entrada,
       padding: '14px 16px', minWidth: 0,
       background: t.surface, border: `1px solid ${t.line}`,

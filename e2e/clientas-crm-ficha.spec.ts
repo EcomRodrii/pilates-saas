@@ -356,11 +356,10 @@ test.describe('Ficha · quitar la verificación en dos pasos', () => {
 test('ficha · cambiar el plan cuando el servidor dice que no: aviso en ROJO, nunca «asignado»', async ({ page }) => {
   await montar(page);
   let altas = 0;
-  await page.route('**/rest/v1/suscripciones**', (r) => {
-    // Las lecturas, las del andamiaje: solo el alta del plan nuevo falla.
-    if (r.request().method() !== 'POST') return r.fallback();
+  // El alta del plan va por el servidor (una transacción); aquí la rechaza por el rol, con su motivo.
+  await page.route('**/api/suscripciones/asignar', (r) => {
     altas++;
-    return json(r, { message: 'new row violates row-level security policy for table "suscripciones"', code: '42501' }, 403);
+    return json(r, { error: 'Tu rol no puede asignar planes', codigo: 'SIN_PERMISO' }, 403);
   });
   await abrirFicha(page);
   await (await menu(page)).getByRole('menuitem', { name: /Cambiar su plan|Asignarle un plan/ }).click();
@@ -368,8 +367,8 @@ test('ficha · cambiar el plan cuando el servidor dice que no: aviso en ROJO, nu
   await dialogoPlan.getByRole('button', { name: /Mensual ilimitado/ }).click();
 
   await expect.poll(() => altas, { timeout: 15_000 }).toBeGreaterThan(0);
-  // El toast de ERROR (`components/ui/toast.tsx`, `alert` + `assertive`) con el motivo de un 403 de permisos.
+  // El toast de ERROR (`components/ui/toast.tsx`, `alert` + `assertive`) con el motivo del 403 del servidor.
   // Filtrado por texto: el anunciador de rutas de Next también es `alert` + `assertive`.
-  await expect(page.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: 'No tienes permiso' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator('[role="alert"][aria-live="assertive"]').filter({ hasText: 'Tu rol no puede asignar planes' })).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText('Plan "Mensual ilimitado" asignado')).toHaveCount(0);
 });

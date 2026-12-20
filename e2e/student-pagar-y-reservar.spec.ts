@@ -38,7 +38,7 @@ async function montar(page: Page, o: {
   await sembrarSociaLista(page);
   const f = fixtureSociaLista() as unknown as Record<string, Record<string, unknown> | unknown[]>;
   Object.assign(f.studio as Record<string, unknown>, { reservaExigirPlan: true, stripeAccountId: 'acct_test_123' });
-  f.planesTarifa = [SUELTA, BONO];
+  f.planesTarifa = [SUELTA, BONO, { ...BONO, id: 'plan-mes', nombre: 'Mensual ilimitado', tipo: 'MENSUAL', sesiones: null, precio: 89 }];
   // Los page.route propios, SIEMPRE después del andamiaje (gana el último registrado).
   // El portal resuelve el id del estudio por su slug contra `rest/v1`: con otro estudio, también aquí.
   if (o.estudio) { const id = o.estudio; await page.route('**/rest/v1/**', (r) => r.fulfill({ ...json({ id }), headers: { 'access-control-allow-origin': '*' } })); }
@@ -212,6 +212,25 @@ test.describe('Student PWA · pagar y reservar una clase (P06)', () => {
       expect(c.reservas).toBe(0);
     });
   }
+
+  test('cuota mensual: se ofrece, dice que se renueva y el cobro va con ella', async ({ page }) => {
+    const cuota = { tipo: 'cuota', planId: 'plan-mes', nombre: 'Mensual ilimitado', importe: 89, sesiones: 0, precioPorClase: 89, meses: 1, validezDias: null, quedanTrasEsta: 0 };
+    const c = await montar(page, {
+      opciones: () => ({ body: { ...OK_OPCIONES, opciones: [...OPCIONES, cuota] } }),
+      checkout: () => ({ body: { clientSecret: `${PI}_secret_x`, importe: 89, descuento: 0, matricula: 0, total: 89 } }),
+    });
+    await abrirPago(page);
+    await page.locator('.opciones-pago [data-plan="plan-mes"]').click({ timeout: 30_000 });
+    await expect(page.getByText('Cuota: se renueva y se cobra cada mes.')).toBeVisible();
+    await expect(precio(page)).toHaveText('89 €');
+    // Antes de confirmar, junto al botón: lo de hoy (entero, aunque la tienda prorratee) y la renovación.
+    await expect(page.getByTestId('cuota-condiciones')).toHaveText('Hoy pagas 89 €, la cuota completa. Se renueva y se cobra 89 € cada mes.');
+    expect(c.checkout).toHaveLength(0);
+    await page.getByRole('button', { name: /^Comprar ahora/ }).click({ timeout: 30_000 });
+    await expect(page.getByText('Pago hecho. Confirmando tu plaza…')).toBeVisible({ timeout: 15_000 });
+    expect(c.checkout).toHaveLength(1);
+    expect(c.checkout[0]).toMatchObject({ planId: 'plan-mes', sesionId: SESION_ID });
+  });
 
   test('Apple Pay del formulario cerrado sin pagar: lo dice, no crea ni confirma nada y se puede pagar con Tarjeta', async ({ page }) => {
     await page.addInitScript(() => { Object.assign(window, { __TENTARE_PAGA_CON: 'apple_pay', __TENTARE_CARTERA_CANCELADA: true }); });

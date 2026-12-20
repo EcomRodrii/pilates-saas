@@ -481,11 +481,26 @@ test.describe('Darle la cuota al añadirla a la clase', () => {
     await page.route('**/rest/v1/suscripciones**', route => {
       const req = route.request();
       if (req.method() !== 'POST') return json(route, [...SUSCRIPCIONES, ...(opts.suyas ?? [])]);
-      calendario.orden.push('cuota');
-      const cuerpo = req.postDataJSON() as Record<string, unknown> | Record<string, unknown>[];
-      altas.push(...(Array.isArray(cuerpo) ? cuerpo : [cuerpo]));
-      if (opts.altaStatus) return json(route, { message: 'permission denied for table suscripciones', code: '42501' }, opts.altaStatus);
+      // El navegador ya no inserta suscripciones: si lo intenta, se ve en `orden`.
+      calendario.orden.push('cuota-desde-el-navegador');
       return route.fulfill({ status: 201, contentType: 'application/json', body: '' });
+    });
+    // La cuota va por el servidor (20-dic): una transacción crea la suscripción y su recibo
+    // PENDIENTE. Aquí se imita y se apunta lo que habría escrito, con las columnas de la BD.
+    await page.route('**/api/suscripciones/asignar', route => {
+      const cuerpo = route.request().postDataJSON() as {
+        socioId: string; planId: string; suscripcion: { id: string };
+        reciboCuota: { id: string; concepto: string; importe: number; fechaVencimiento: string } | null;
+      };
+      calendario.orden.push('cuota');
+      altas.push({ id: cuerpo.suscripcion.id, socio_id: cuerpo.socioId, plan_id: cuerpo.planId, estado: 'ACTIVA' });
+      if (opts.altaStatus) return json(route, { error: 'Tu rol no puede asignar planes', codigo: 'SIN_PERMISO' }, opts.altaStatus);
+      const cuota = cuerpo.reciboCuota ? { ...cuerpo.reciboCuota, suscripcionId: cuerpo.suscripcion.id } : null;
+      if (cuota) {
+        calendario.orden.push('recibo');
+        calendario.recibos.push({ id: cuota.id, socio_id: cuerpo.socioId, suscripcion_id: cuota.suscripcionId, importe: cuota.importe, estado: 'PENDIENTE' });
+      }
+      return json(route, { yaHecho: false, reciboCuota: cuota, reciboMatricula: null, matriculaEximida: false });
     });
     if (opts.tiposDePlan) await page.route('**/rest/v1/plan_tipos_clase**', route => json(route, opts.tiposDePlan));
     await page.route('**/api/pos/ventas/por-asignar**', route => {

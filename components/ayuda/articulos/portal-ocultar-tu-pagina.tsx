@@ -20,8 +20,8 @@ export default function Contenido() {
 
       <h2 style={{ ...h2, marginTop: 4 }}>Dónde se activa</h2>
       <p>
-        En <strong>Configuración</strong> &gt; <strong>«Mi app y mi web»</strong> &gt;{' '}
-        <strong>«Ocultar tu página»</strong>. Es un ajuste que <strong>solo cambia el propietario</strong>: ni la
+        En <strong>Configuración</strong> &gt; <strong>«Mi web»</strong>, en el apartado{' '}
+        <strong>«Quién ve tu página»</strong>, botón <strong>«Cambiar»</strong>: se abre «Ocultar tu página». Es un ajuste que <strong>solo cambia el propietario</strong>: ni la
         gerencia ni recepción pueden tocarlo, porque apaga la entrada de dinero del estudio.
       </p>
       <p>

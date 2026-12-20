@@ -22,6 +22,7 @@ async function conEstudio<T>(fn: (s: StudioFixture) => Promise<T>): Promise<T> {
     return await fn(s);
   } finally {
     const q = s.studioId;
+    await admin.from('recibos').delete().eq('studio_id', q);
     await admin.from('tarifa_espera').delete().eq('studio_id', q);
     await admin.from('tarifa_altas_plazas').delete().eq('studio_id', q);
     await admin.from('suscripciones').delete().eq('studio_id', q);
@@ -263,5 +264,70 @@ test('preaviso: la renovación real puede caer en otra fecha que la de SQL (día
     await admin.from('suscripciones').update({ fecha_fin: '2027-04-03', baja_al_vencer: false }).eq('id', b);
     f = (await admin.from('suscripciones').select('baja_al_vencer, baja_efectiva_en').eq('id', b).single()).data;
     assert.deepEqual(f, { baja_al_vencer: false, baja_efectiva_en: null });
+  });
+});
+
+// Alta prorrateada de una cuota de 69 € (Mix 4, cobro día 1) el 18/01/2027: 31,16 € por 18–31/01 y 69 € el 01/02
+// (`lib/cuotas/room58-aceptacion.test.ts`). El primer periodo NO empieza el día 1: el último cobro hecho es el del 18/01.
+test('preaviso de 7 días sobre el alta del 18/01/2027: en plazo hasta el 25/01 y el último cobro es el del 18/01; fuera de plazo, el del 01/02', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const a = await sus(s, p, await crearSocia(admin, s.studioId), '2027-01-18', '2027-01-31');
+    const dentro = await evaluar(s, a, '2027-01-25');
+    assert.deepEqual(
+      [dentro.en_plazo, dentro.fecha_limite, dentro.siguiente_cobro, dentro.fecha_efectiva, dentro.ultimo_cobro],
+      [true, '2027-01-25', '2027-02-01', '2027-01-31', '2027-01-18'],
+      'el último cobro de un alta a mitad de mes es el de la fecha del alta, no el día 1 del mes',
+    );
+    const fuera = await evaluar(s, a, '2027-01-26');
+    assert.deepEqual([fuera.en_plazo, fuera.fecha_efectiva, fuera.ultimo_cobro], [false, '2027-02-28', '2027-02-01']);
+  });
+});
+
+// El último cobro sale de la evidencia de cobro del periodo (recibo COBRADO), no del día 1 del mes.
+async function cobro(s: StudioFixture, socio: string, susId: string, prefijo: string, importe: number, fecha: string, estado = 'COBRADO') {
+  const { error } = await admin.from('recibos').insert({
+    id: id(prefijo), studio_id: s.studioId, socio_id: socio, suscripcion_id: susId, concepto: 'Cuota ficticia', importe,
+    estado, fecha_vencimiento: fecha, fecha_cobro: estado === 'COBRADO' ? fecha : null,
+  });
+  assert.ok(!error, error?.message);
+}
+const resumen = (r: Record<string, unknown>) => [r.en_plazo, r.fecha_efectiva, r.ultimo_cobro];
+
+test('apertura (alta 18/01/2027, prorrata 31,16 €): con recibo cobrado el 18/01, en plazo el último cobro es el 18/01; fuera de plazo, el 01/02', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const socio = await crearSocia(admin, s.studioId);
+    const a = await sus(s, p, socio, '2027-01-18', '2027-01-31');
+    await cobro(s, socio, a, 'rec-prorrateo', 31.16, '2027-01-18');
+    assert.deepEqual(resumen(await evaluar(s, a, '2027-01-25')), [true, '2027-01-31', '2027-01-18']);
+    assert.deepEqual(resumen(await evaluar(s, a, '2027-01-26')), [false, '2027-02-28', '2027-02-01']);
+  });
+});
+
+test('mensualidad normal (01/01–31/01, 69 €): el último cobro es el del 01/01 en plazo y el del 01/02 fuera de plazo; un cobro tardío (03/01) manda sobre el día 1', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const socio = await crearSocia(admin, s.studioId);
+    const a = await sus(s, p, socio, '2027-01-01', '2027-01-31');
+    await cobro(s, socio, a, 'rec-cuota', 69, '2027-01-01');
+    assert.deepEqual(resumen(await evaluar(s, a, '2027-01-25')), [true, '2027-01-31', '2027-01-01']);
+    assert.deepEqual(resumen(await evaluar(s, a, '2027-01-26')), [false, '2027-02-28', '2027-02-01']);
+    const socio2 = await crearSocia(admin, s.studioId);
+    const b = await sus(s, p, socio2, '2027-01-01', '2027-01-31');
+    await cobro(s, socio2, b, 'rec-cuota', 69, '2027-01-03');
+    assert.equal((await evaluar(s, b, '2027-01-25')).ultimo_cobro, '2027-01-03');
+  });
+});
+
+test('el último cobro ignora penalizaciones y recibos no cobrados de la misma suscripción', async () => {
+  await conEstudio(async s => {
+    const p = await plan(s, { baja_preaviso_dias: 7 });
+    const socio = await crearSocia(admin, s.studioId);
+    const a = await sus(s, p, socio, '2027-01-18', '2027-01-31');
+    await cobro(s, socio, a, 'rec-prorrateo', 31.16, '2027-01-18');
+    await cobro(s, socio, a, 'rec-penaliz', 5, '2027-01-24');
+    await cobro(s, socio, a, 'rec-cuota', 69, '2027-01-28', 'PENDIENTE');
+    assert.equal((await evaluar(s, a, '2027-01-25')).ultimo_cobro, '2027-01-18');
   });
 });

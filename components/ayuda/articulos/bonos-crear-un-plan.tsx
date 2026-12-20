@@ -14,7 +14,7 @@ export default function Contenido() {
           movil={<p>Pulsa el botón de menú de la barra de abajo (<strong>Abrir el menú</strong>) y elige <strong>Paquetes</strong>.</p>}
         />
         <p style={{ marginTop: 10 }}>
-          Ahí tienes tus tarifas separadas en Suscripciones, Bonos y Bajo demanda, y el botón <strong>Crear</strong> para una nueva.
+          Se abre en <strong>Tarifas</strong> (debajo, en el menú, según tu permiso, también salen Tarjeta regalo y Productos de la caja), con tus tarifas separadas en Cuotas, Bonos y Clases sueltas, y el botón <strong>Crear</strong> para una nueva.
         </p>
       </AyudaPaso>
 

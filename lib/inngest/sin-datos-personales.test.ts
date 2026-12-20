@@ -35,3 +35,36 @@ test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia',
   assert.match(s, /return \{ liberada: true \};/);
   assert.match(s, /avisar-liberada-\$\{p\.id\}`, async \(\) => \{\s*const datos = await datosParaEmail\(/);
 });
+
+test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
+  assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
+});
+
+test('los pasos de rebotes devuelven ids de socia, no emails', () => {
+  const a = leer('./automatizaciones.ts');
+  assert.match(a, /step\.run\('fetch-rebotes-ids', \(\) => idsConEmailRoto\(/);
+  assert.match(a, /step\.run\('fetch-rebotes-mkt-ids', \(\) => idsConEmailRoto\(/);
+  assert.doesNotMatch(a, /step\.run\('fetch-rebotes(-mkt)?',/);
+  const c = leer('./campanas.ts');
+  assert.match(c, /step\.run\('fetch-rebotes-ids', \(\) => idsConEmailRoto\(/);
+  assert.doesNotMatch(c, /step\.run\('fetch-rebotes',/);
+});
+
+test('decision: pendientes y resueltas salen sin título, motivo ni nombres', () => {
+  const s = leer('./decision.ts');
+  assert.match(s, /pendientesActuales: minimizarRecomendaciones\(pendientesActuales\)/);
+  assert.match(s, /resueltas90d: minimizarRecomendaciones\(resueltas90d\)/);
+});
+
+test('valoraciones: el paso pedir-* devuelve solo ids y booleanos; nombre, email, cuenta e instructora se releen dentro de sus pasos', () => {
+  const v = leer('./valoraciones.ts');
+  assert.match(v, /lista: lista\.map\(a => \(\{ socio_id: a\.socio_id, reserva_id: a\.reserva_id, conCuenta: a\.conCuenta, tieneEmail: !!a\.email, solicitudId: a\.solicitudId \}\)\)/);
+  assert.doesNotMatch(v, /instructorNombre: instructora/);
+  assert.doesNotMatch(v, /datos\.instructorNombre/);
+  assert.doesNotMatch(v, /to: a\.email/);
+  // La relectura de la ficha vive ahora en el módulo del envío (probado con admin falso en enviar-correo-alumna.test.ts).
+  assert.match(v, /enviarCorreoValoracionAlumna\(admin,/);
+  assert.match(leer('../valoraciones/enviar-correo-alumna.ts'), /select\('nombre, apellidos, email'\)/);
+});

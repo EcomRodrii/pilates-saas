@@ -181,7 +181,7 @@ export function SelectorCita({ servicios, inicial, foto, enfocar = false, onCont
             className="cita-selector__boton"
             onClick={() => { if (marcado) onContinuar(marcado); }}
             style={{
-              width: '100%', minHeight: 50, padding: '0 22px', borderRadius: radius.pill, border: 0,
+              width: '100%', minHeight: 50, padding: '0 22px', borderRadius: 'var(--reservar-radio-boton, ' + radius.pill + 'px)', border: 0,
               background: 'var(--portal-brand)', color: 'var(--portal-brand-foreground)',
               fontFamily: sans, fontSize: 15, fontWeight: 700, letterSpacing: '.01em', cursor: 'pointer',
               display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8,

@@ -109,7 +109,7 @@ El menú del panel, de arriba abajo:
 - Negocio › Informes: arriba un titular con los tres hechos que más importan, y los bloques Dinero, Clases y Clientes, por semana, mes, trimestre o año, comparados con el periodo anterior.
 - Negocio › Cierre de año: lo facturado y el IVA del año para la gestoría.
 - Estudio › Configuración: todos los ajustes (abajo, sus apartados).
-- Negocio › Clases online: tus vídeos de YouTube en colecciones o programas dentro de la app de los clientes. Se pega el enlace, se elige quién los ve (cuota activa, ciertos planes o bonos, todas o personas concretas) y se publica; viene apagado hasta encender «Mostrar On Demand en la app». Con un bono activo y compatible se ven sin gastar sesiones.
+- Negocio › Clases online: tus vídeos de YouTube en colecciones o programas dentro de la app de los clientes. Se pega el enlace, se elige quién los ve (cuota activa, ciertos planes o bonos, todas o personas concretas) y se publica; viene apagado hasta encender «Mostrar «On Demand» en la app de tus clientes». Con un bono activo y compatible se ven sin gastar sesiones.
 - Estudio › Festivos: los festivos del estudio. Los oficiales de su comunidad ya están (del boletín, según la dirección); las fiestas locales las busca la IA y el propietario elige cuáles añadir, y también se añade un día a mano. «Comprobar clases» dice qué festivos tienen clases para abrir igualmente o cerrar ese día.
 - Estudio › Traer mis datos: importar clientes, planes y reservas desde otro programa o un Excel.
 - Estudio › Apps e integraciones: la Tienda de apps (complementos con su precio, módulos y lo que viene), las integraciones de terceros —Stripe, Zoom, Google Calendar, Kisi, Klaviyo, Mailchimp, Zapier y las plataformas que venden tus clases— y la API de desarrollador con tus claves.
@@ -124,15 +124,14 @@ Configuración, por apartados:
 - Alta de clientes: contrato y privacidad, compra desde tu enlace, datos extra de la ficha, valoración inicial y cuestionario de salud.
 - Cómo me comunico: correos automáticos, avisos en el móvil de tus clientes, nombre y respuesta de tus correos.
 - Motivación: créditos, recompensas, logros, niveles, retos y códigos de descuento.
-- Marca: logo, apariencia de la app de tus clientes (color, tipografía, portada) y sus textos.
-- Mi app y mi web: el enlace de tu página de reservas y de la app de tus clientes con su QR, ocultar tu página, el contenido de su app y los widgets para tu web (horario, precios).
+- Mi app: la app de tus clientes. Su logo y su icono, color y estilo (se abre «Apariencia de tu app»: color, tipografía, portada), lo que enseña el inicio, su frase a mano, las normas del centro y la descripción, y «Compártela con tus clientes»: su enlace y su QR.
+- Mi web: tu página de reservas. Su dirección y sus enlaces (con el QR de cada uno), cómo te presentas, tus widgets para tu web (horario, precios, contacto…), quién ve tu página (ocultarla) y salir en el buscador de la app.
 - Mi equipo: si los instructores crean sus clases y el enlace a la app de tus instructores.
 - Integraciones: cobro con tarjeta (Stripe), datáfono, WhatsApp, ClassPass, Urban Sports Club y Wellhub (apuntar sus reservas en la clase para no vender dos veces el mismo hueco, y cuántas plazas pones a la venta en cada tipo de clase), Google Calendar, Zoom, Klaviyo, Mailchimp, Zapier y la API para tu contabilidad.
 - Datos y seguridad: exportar tus datos, verificación en dos pasos para el equipo, redactar con IA.
 - Mis avisos y Tu panel: qué avisos te llegan, tu menú, tu Resumen, claro u oscuro.
-- Demo: un vídeo que configura Tentare entero, sección por sección, con un estudio de ejemplo.
 
-La app de tus clientes: reservan, cancelan, compran bonos, ven sus clases y te escriben desde el móvil. Su enlace y su QR están en Configuración › Mi app y mi web; su aspecto, en Configuración › Marca.
+La app de tus clientes: reservan, cancelan, compran bonos, ven sus clases y te escriben desde el móvil. Su enlace y su QR están en Configuración › Mi app, en «Compártela con tus clientes»; su aspecto, en esa misma sección, en «Color y estilo».
 
 # Glosario del estudio
 

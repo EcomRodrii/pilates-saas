@@ -5,13 +5,14 @@ import { loadStripe, type Stripe, type StripeElements } from '@stripe/stripe-js'
 import { Elements, PaymentElement, useElements, useStripe } from '@stripe/react-stripe-js';
 import { fuenteDelPago } from '@/lib/widget/fuentes-nativa';
 import { tokensDePago } from '@/lib/student/tokens-pago';
+import { opcionesDeCobro } from '@/lib/billing/opciones-elements';
 
 // La tarjeta DENTRO de la pantalla «Reserva» (una sola pantalla, como la referencia), sin crear antes ningún cobro:
 // Elements sin intento («deferred»). El cobro lo crea el SERVIDOR al pulsar el botón de abajo, que vive fuera de este
 // Elements: por eso se le deja `stripe`/`elements` en `puenteRef`.
 //
-// Tarjeta y, si el botón aparte (`PagoExpres`) no está, Apple/Google Pay. Lo que exige salir de la app no se ofrece (el
-// servidor crea el cobro con `allow_redirects: 'never'`).
+// Los métodos los decide la cuenta de Stripe del estudio, igual que en el cobro (`opciones-elements.ts`). El servidor lo
+// crea con `allow_redirects: 'never'`: uno que exija salir de la app se rechazaría al confirmar, sin cobrar.
 
 export type PuenteDeTarjeta = { stripe: Stripe; elements: StripeElements } | null;
 
@@ -71,13 +72,7 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
   });
 
   const opciones = useMemo(() => ({
-    mode: 'payment' as const,
-    amount: importeCentimos,
-    currency: 'eur',
-    locale: 'es' as const,
-    allowedPaymentMethodTypes: ['card'],
-    ...(guardaParaRenovar ? { setupFutureUsage: 'off_session' as const } : {}),
-    ...(sesionTarjetas && !guardaParaRenovar ? { customerSessionClientSecret: sesionTarjetas } : {}),
+    ...opcionesDeCobro({ importeCentimos, guardaParaRenovar, sesionTarjetas }),
     ...aspecto,
   }), [importeCentimos, guardaParaRenovar, sesionTarjetas, aspecto]);
 

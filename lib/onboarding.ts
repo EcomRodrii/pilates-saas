@@ -277,7 +277,7 @@ export function calcularOnboarding(d: DatosOnboarding): {
     { id: 'clase', label: 'Crea tu primer tipo de clase', descripcion: 'El tipo de clase (Reformer, Mat...) es la base de tu horario.', minutos: 2, done: d.numTiposClase > 0, href: '/configuracion?tab=clases&abrir=tipos-de-clase' },
     // El paso donde se pierde más de la mitad de los estudios (4 de 10 lo
     // superan). Ya no hay horario propuesto (se quitó el 8-oct): las clases se
-    // crean en el calendario, con «Crear clase» → «Clase» o «Clase semanal».
+    // crean en el calendario, con «Crear clase» → «Una sola vez» o «Cada semana».
     { id: 'horario', label: 'Programa tus clases', descripcion: 'Sin clases en el calendario, la app de tus clientes no tiene nada que enseñar. Créalas en el calendario con «Crear clase»: una suelta o una clase semanal.', minutos: 2, done: d.numSesiones > 0, href: '/calendario' },
     { id: 'clientes', label: 'Añade tus primeras clientes', descripcion: 'Empieza con las que ya tienes — el resto se apuntará sola desde la app de tus clientes.', minutos: 3, done: d.numSocios > 0, href: '/clientas?nuevo=1', labelSecundario: '¿Vienes de otro software? Importa tus datos', hrefSecundario: '/migracion' },
     { id: 'bonos', label: 'Configura tus bonos y membresías', descripcion: 'Planes de pago recurrente o por sesiones — sin esto, cada cliente paga clase a clase.', minutos: 4, done: d.numPlanesTarifa > 0, href: '/productos' },

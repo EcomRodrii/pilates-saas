@@ -156,8 +156,9 @@ test.describe('Momentos del calendario', () => {
     await montarCalendario(page);
 
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
-    // «Crear clase» pregunta primero qué: una clase de un día.
+    // «Crear clase» empieza por cómo y con qué tipo: una clase de un día, con el primero.
     await page.getByTestId('crear-clase-suelta').click();
+    await page.getByTestId('empezar-con-tipo').first().click();
 
     // El formulario abre ya con la duración del tipo aplicada, no con 09:00–09:00.
     const fin = page.locator('input[type="time"]').nth(1);

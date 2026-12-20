@@ -83,13 +83,16 @@ test('el alta de cliente con cobro crea recibos pendientes y los cobra por el se
   const ctx = sinComentarios(leer('lib/studio-context.tsx'));
   const alta = cuerpoDe(ctx, 'async function addSocio(');
   assert.match(alta, /estado: 'PENDIENTE'/);
-  assert.match(alta, /recibosACobrar\.push\(reciboMatricula\.id\)/, 'la matrícula tiene que cobrarse con el alta');
+  // Los recibos (cuota y matrícula) los crea el servidor en la transacción del alta y se cobran los dos.
+  assert.match(alta, /\[r\.reciboCuota, r\.reciboMatricula\]/, 'la matrícula tiene que cobrarse con el alta');
+  assert.match(alta, /const recibosACobrar = creados\.map\(x => x\.id\)/);
   // Con el cobro proporcional puede no haber nada que cobrar en el alta: la condición añade `recibosACobrar.length > 0`.
   assert.match(alta, /if \(cobrado(?: && recibosACobrar\.length > 0)?\) \{[\s\S]*cobrarEnServidor\(recibosACobrar, cobroAlta\.metodo\)/);
   // Lo que antes hacía el navegador a mano: factura local + sellado. Ahora lo sella `confirmarCobro`.
   assert.doesNotMatch(alta, /buildFactura|sellarFacturaYActualizar/, 'el alta sigue sellando facturas desde el navegador');
   // El recibo existe ANTES de cobrarlo, y si el servidor no lo confirma se AVISA (no se da por cobrado).
-  assert.ok(alta.indexOf('dbInsertRecibo(reciboAlta)') < alta.indexOf('cobrarEnServidor(recibosACobrar'));
+  assert.ok(alta.indexOf('await asignarPlanServidor(') > -1);
+  assert.ok(alta.indexOf('await asignarPlanServidor(') < alta.indexOf('cobrarEnServidor(recibosACobrar'));
   assert.match(alta, /esCobroConfirmado\(d\)[\s\S]{0,600}avisos\.push/);
   // Cobrado pero con la factura sin sellar: antes lo avisaba `sellarFacturaYActualizar`, ahora hay que decirlo.
   assert.match(alta, /d\.resultado === 'aplicada' && !d\.selladoOk[\s\S]{0,300}avisos\.push/);

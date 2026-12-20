@@ -436,7 +436,6 @@ Archivos de implementación: 22
 - `calendario/marca-clase.ts`
 - `calendario/mostrador.ts`
 - `calendario/nueva-clase.ts`
-- `calendario/opcion-vigente.ts`
 - `calendario/plazas-libres-cliente.ts`
 - `calendario/plazas-libres-servidor.ts`
 - `calendario/plazas-libres.ts`
