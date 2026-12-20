@@ -134,7 +134,7 @@ function MiPlan() {
   return (
     // Copia de la maqueta (fundador, 19-oct-2026): sin la barra del estudio, «Mi plan» grande y el engranaje a sus
     // preferencias. La tarjeta del bono es la de siempre (lo único que el fundador dejó fuera de la copia).
-    <StudentShell sinCabecera={!nueva}>
+    <StudentShell>
       <TirarParaActualizar onRefrescar={actualizar} />
       <PageHeader
           titulo="Mis membresías" back

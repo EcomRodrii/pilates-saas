@@ -147,7 +147,7 @@ function Comprar() {
       const plan = (data?.planes ?? []).find((x) => x.id === p.id) ?? null;
       // ⚠️ Sin ficha, `/acceso/verificar` la devolvía a Inicio y la compra se perdía sin decir nada (19-dic-2026).
       if (!socia?.socioId) {
-        if (nueva && sinFicha) setPendiente(plan);
+        if (sinFicha) setPendiente(plan);
         else router.push(href('/acceso/verificar'));
         return;
       }

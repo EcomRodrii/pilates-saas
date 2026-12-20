@@ -1,5 +1,8 @@
 // La capa global de la app Tentare: entrar, Inicio, Buscar, Cuenta. Es el único diseño de la app de la alumna.
 
+/** El interruptor de la capa nueva ya solo lo mira `/reservar` (web pública); en la app de la alumna no hay otro diseño. */
+export const encendidaDeSerie = (interruptor: string | undefined): boolean => interruptor?.trim() !== 'off';
+
 /** Dijo «No tengo estudio»: no se le vuelve a preguntar el código en este móvil. */
 export const CLAVE_SIN_ESTUDIO = 'tentare:sin-estudio';
 
