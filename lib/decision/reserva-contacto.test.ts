@@ -120,3 +120,35 @@ test('un WhatsApp incierto queda marcado al cerrar y la migración lo cuenta par
   assert.match(mig, /grant execute on function public\.aprobar_recomendacion_autonoma\(text, text, integer, integer\) to service_role;/);
   assert.doesNotMatch(mig, /\bdrop\b|\bdelete\b|\btruncate\b/i, 'solo redefine la función: nada destructivo');
 });
+
+// Escenario de cierre de #3203: Meta (SIMULADO) ACEPTA el envío y después se pierde la respuesta o el proceso se
+// interrumpe ANTES de guardar el resultado. Reanudar el job (otro intento con otro token) no vuelve a enviarlo.
+function metaSimulado(modo: 'respuesta-perdida' | 'proceso-interrumpido') {
+  const aceptados: string[] = [];
+  const enviar = async () => {
+    aceptados.push(`wamid.${aceptados.length + 1}`); // Meta ya lo aceptó y lo entregará
+    if (modo === 'respuesta-perdida') throw new Error('ECONNRESET: se perdió la respuesta de Meta');
+    return await new Promise<{ ok: true }>(() => { /* el proceso muere aquí: nunca vuelve ni guarda nada */ });
+  };
+  return { enviar, aceptados };
+}
+
+test('Meta acepta y se pierde la respuesta: reanudar el job (5 veces, en serie y a la vez) no reenvía', async () => {
+  const { a, fila } = almacen(); const m = metaSimulado('respuesta-perdida');
+  assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: 't0', enviar: m.enviar }), 'INCIERTO');
+  for (let i = 1; i <= 5; i++) assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: `t${i}`, enviar: m.enviar }), 'INCIERTO');
+  const aLaVez = await Promise.all([6, 7, 8, 9, 10].map(i => contactarWhatsAppUnaVez({ almacen: a, token: `t${i}`, enviar: m.enviar })));
+  assert.deepEqual(aLaVez, Array(5).fill('INCIERTO'));
+  assert.equal(m.aceptados.length, 1, 'Meta aceptó UN solo mensaje');
+  assert.equal(fila()?.estado, 'INCIERTO');
+});
+
+test('Meta acepta y el proceso se interrumpe antes de guardar: el job reanudado no reenvía', async () => {
+  const { a, fila } = almacen(); const m = metaSimulado('proceso-interrumpido');
+  void contactarWhatsAppUnaVez({ almacen: a, token: 'muerto', enviar: m.enviar }); // intento abandonado: nunca termina
+  await new Promise(r => setImmediate(r)); await new Promise(r => setImmediate(r)); // deja que reserve y llame a Meta
+  assert.equal(m.aceptados.length, 1, 'Meta ya había aceptado el mensaje');
+  assert.equal(fila()?.estado, 'RESERVADO', 'no llegó a guardarse ningún resultado');
+  for (let i = 0; i < 5; i++) assert.equal(await contactarWhatsAppUnaVez({ almacen: a, token: `r${i}`, enviar: m.enviar }), 'INCIERTO');
+  assert.equal(m.aceptados.length, 1, 'el job reanudado no vuelve a llamar a Meta');
+});

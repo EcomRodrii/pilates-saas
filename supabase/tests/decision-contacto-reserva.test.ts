@@ -85,3 +85,28 @@ test('solo quien tiene el token anota; otro estudio no puede reservar ni anotar;
     assert.equal(await cerrada.fila(), null);
   } finally { await limpiarFixtures(admin, [m.f, otro, cerrada.f]); }
 });
+
+// Escenario de cierre de #3203 contra Postgres real: Meta (SIMULADO) ACEPTA el envío y el proceso muere o pierde la
+// respuesta antes de guardar. Reanudar el job (otro token, otra conexión) no vuelve a enviarlo.
+test('Meta acepta y el proceso se interrumpe o pierde la respuesta antes de guardar: el job reanudado no reenvía', async () => {
+  for (const modo of ['proceso-interrumpido', 'respuesta-perdida'] as const) {
+    const m = await montar();
+    try {
+      const aceptados: string[] = [];
+      const enviar = async () => {
+        aceptados.push('wamid.1');
+        if (modo === 'respuesta-perdida') throw new Error('ECONNRESET');
+        return await new Promise<{ ok: true }>(() => { /* el proceso muere: no vuelve */ });
+      };
+      const primero = contactarWhatsAppUnaVez({ almacen: m.almacen(), token: 'a', enviar });
+      if (modo === 'respuesta-perdida') assert.equal(await primero, 'INCIERTO');
+      else { void primero; await new Promise(r => setTimeout(r, 300)); }
+      assert.equal(aceptados.length, 1, `${modo}: Meta ya había aceptado`);
+      const antes = (await m.fila())?.contacto?.estado;
+      assert.equal(antes, modo === 'respuesta-perdida' ? 'INCIERTO' : 'RESERVADO', `${modo}: nada guardado como ENVIADO`);
+      const reanudados = await Promise.all([1, 2, 3, 4, 5].map(i => contactarWhatsAppUnaVez({ almacen: m.almacen(), token: `r${i}`, enviar })));
+      assert.deepEqual(reanudados, Array(5).fill('INCIERTO'));
+      assert.equal(aceptados.length, 1, `${modo}: reanudar no vuelve a enviar`);
+    } finally { await limpiarFixtures(admin, [m.f]); }
+  }
+});
