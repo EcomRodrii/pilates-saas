@@ -19,21 +19,34 @@
 //
 // Lo que NO cambia: se crea con los mismos `addSesion`/`addSesionesSerie` del
 // contexto (escriben primero y pintan solo lo que la base de datos aceptó), y una
-// clase que se repite es UNA serie —el mismo modelo que «Nueva clase fija», que ya
-// crea series de varios días—, así que «esta y las siguientes» sigue igual.
+// clase que se repite es UNA serie, así que «esta y las siguientes» sigue igual.
+//
+// Rediseño del 20-dic-2026 (auditoría frente a Momence):
+//  · UN formulario para «Clase» y «Clase semanal» (`variante`). La clase semanal
+//    era otra ventana (`ModalClasesRecurrentes`) con otras reglas: no saltaba los
+//    cierres, contaba los días con la zona del navegador, exigía instructora y,
+//    si una fecha chocaba, mandaba igual el lote y la base de datos lo rechazaba
+//    entero. «Duplicar serie» también entra por aquí (`repeticion`).
+//  · Secciones con una pregunta cada una (qué, cuándo, dónde y con quién,
+//    cuántas plazas), como las tarjetas de Polaris.
+//  · Plazos rápidos («4 semanas», «3 meses»…) y la vista previa de las fechas,
+//    con las que se saltan tachadas. Momence la tiene plegada y sin motivos.
 
 import { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CalendarClock, ChevronDown, Info, Repeat, X } from 'lucide-react';
 import { Interruptor } from '@/components/ui/interruptor';
 import { Badge } from '@/components/ui/badge';
-import { AvisoAforoSala, DIA_PILLS, DiaPill, FormField, inputCls, selectCls } from '@/components/calendario/campos-clase';
+import {
+  AvisoAforoSala, DIA_PILLS, DiaPill, FormField, SeccionFormulario, etiquetaCls, inputCls, selectCls,
+} from '@/components/calendario/campos-clase';
 import { aforoPorDefectoDeSesion } from '@/lib/aforo-logic';
 import { ausenciaEnFecha, sufijoAusencia } from '@/lib/ausencias';
 import { faltaParaCrearClase } from '@/lib/calendario/falta-para-crear-clase';
 import {
-  MAX_DIAS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, fraseAlLlenarse,
-  instantesDe, minutosEntre, motivoSalto, planDeFechas, planesQueLaIncluyen, textoDuracion, tituloSaltos,
+  MAX_DIAS_REPETICION, PLAZOS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano,
+  fraseAlLlenarse, hastaConPlazo, instantesDe, minutosEntre, motivoSalto, planDeFechas,
+  planesQueLaIncluyen, plazoDe, textoDuracion, tituloSaltos, vistaPreviaFechas,
 } from '@/lib/calendario/nueva-clase';
 import { diaSemanaLocal, esHoraHHMM } from '@/lib/citas/slots';
 import { TARJETAS_REGLAS, queCambiaElTipo, reglasGuardadas } from '@/lib/configuracion/reglas-reserva';
@@ -76,7 +89,7 @@ const mediodia = (fecha: string) => `${fecha}T12:00:00`;
 
 export function FormularioNuevaClase({
   inicial, tiposClase, salas, instructores, ausencias, existentes, studio, planes, cierres, rol, esInstructora,
-  onCrear, onCerrar,
+  variante = 'clase', repeticion, onCrear, onCerrar,
 }: {
   inicial: InicialNuevaClase;
   tiposClase: TipoClase[];
@@ -92,6 +105,10 @@ export function FormularioNuevaClase({
   rol: string;
   /** Una instructora crea SU clase: sin elegir instructora, con las plazas fijadas y sin repetir. */
   esInstructora: boolean;
+  /** «Clase semanal»: se repite siempre (no hay interruptor) y lo explica. */
+  variante?: 'clase' | 'semanal';
+  /** Días y fecha final de partida («Duplicar serie»). */
+  repeticion?: { dias: number[]; hasta: string };
   onCrear: (sesiones: SesionNueva[], saltadas: string[]) => Promise<ResultadoEscritura>;
   onCerrar: () => void;
 }) {
@@ -103,13 +120,17 @@ export function FormularioNuevaClase({
     ...inicial,
     aforoTocado: false,
     // Si llega con otra duración (duplicar una clase de 50 min de un tipo de
-    // 55), esa hora de fin ya es una decisión: no se recalcula.
-    finTocado: finConDuracion(inicial.horaInicio, duracionDe(inicial.tipoClaseId)) !== inicial.horaFin,
+    // 55), esa hora de fin ya es una decisión: no se recalcula. Sin tipo
+    // elegido, la de por defecto no lo es: elegir tipo la ajusta.
+    finTocado: finEscritoAMano(inicial.horaInicio, inicial.horaFin, duracionDe(inicial.tipoClaseId)),
   }));
-  const [repetir, setRepetir] = useState(false);
-  const [dias, setDias] = useState<number[]>(() => [diaSemanaLocal(inicial.fecha)]);
-  const [hasta, setHasta] = useState(() => masDias(inicial.fecha, DIAS_POR_DEFECTO));
-  const [hastaTocado, setHastaTocado] = useState(false);
+  // Sin duración de tipo, mover el inicio conserva la última duración válida
+  // (también tras borrar la hora: con el inicio vacío ya no se puede medir).
+  const duracionPrevia = useRef(minutosEntre(inicial.horaInicio, inicial.horaFin) ?? 60);
+  const [repetir, setRepetir] = useState(() => variante === 'semanal' || !!repeticion);
+  const [dias, setDias] = useState<number[]>(() => repeticion?.dias.length ? repeticion.dias : [diaSemanaLocal(inicial.fecha)]);
+  const [hasta, setHasta] = useState(() => repeticion?.hasta ?? masDias(inicial.fecha, DIAS_POR_DEFECTO));
+  const [hastaTocado, setHastaTocado] = useState(() => !!repeticion);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Corta el doble toque antes de que React repinte el botón apagado.
@@ -153,11 +174,14 @@ export function FormularioNuevaClase({
   }
 
   function cambiarInicio(horaInicio: string) {
+    const actual = minutosEntre(form.horaInicio, form.horaFin);
+    if (actual) duracionPrevia.current = actual;
+    const duracion = duracionDe(form.tipoClaseId) ?? duracionPrevia.current;
     setForm(f => ({
       ...f,
       horaInicio,
       // La de fin escrita a mano se respeta: solo se recalcula la automática.
-      horaFin: f.finTocado ? f.horaFin : (finConDuracion(horaInicio, duracionDe(f.tipoClaseId)) ?? f.horaFin),
+      horaFin: f.finTocado ? f.horaFin : (finConDuracion(horaInicio, duracion) ?? f.horaFin),
     }));
   }
 
@@ -186,7 +210,9 @@ export function FormularioNuevaClase({
   const duracionTipo = tipo?.duracionMinutos ?? null;
 
   const puedeRepetir = !esInstructora;
-  const repite = puedeRepetir && repetir;
+  // En la clase semanal no hay interruptor: siempre se repite.
+  const esSemanal = variante === 'semanal' && puedeRepetir;
+  const repite = puedeRepetir && (esSemanal || repetir);
   const hastaMaximo = fecha ? masDias(fecha, MAX_DIAS_REPETICION) : '';
   const problemaRepeticion = !repite ? null
     : dias.length === 0 ? 'Elige al menos un día.'
@@ -216,6 +242,14 @@ export function FormularioNuevaClase({
   // salta esa fecha y se crean las demás.
   const choqueUnico = !repite && !horaVacia && !horaInvalida ? plan.saltadas[0] ?? null : null;
   const aCrear = plan.crear.length;
+  const vistaPrevia = vistaPreviaFechas(plan);
+  const plazoActual = plazoDe(fecha, hasta);
+
+  function elegirPlazo(semanas: number) {
+    if (!fecha) return;
+    setHasta(hastaConPlazo(fecha, semanas));
+    setHastaTocado(true);
+  }
 
   const nombreSala = (id: string) => salas.find(s => s.id === id)?.nombre ?? 'La sala';
   const nombreInstructora = (id: string) => instructores.find(i => i.id === id)?.nombre ?? 'El instructor';
@@ -289,6 +323,13 @@ export function FormularioNuevaClase({
     `${aforoMaximo} plazas`,
   ].join(' · ');
 
+  const tituloCajon = esSemanal ? 'Nueva clase semanal' : 'Nueva clase';
+  const entradilla = esSemanal
+    ? 'Se crea cada semana, los días y a la hora que elijas. Tus clientes pueden tenerla como clase fija y no tienen que reservarla cada semana.'
+    : esInstructora
+      ? 'Una clase tuya en un día concreto.'
+      : 'Una clase en un día concreto. Si la repites, se crea una serie que luego editas entera («esta y las siguientes»).';
+
   const textoBoton = guardando ? 'Guardando…'
     : !repite ? 'Crear clase'
     : aCrear > 0 ? `Crear ${aCrear} ${aCrear === 1 ? 'clase' : 'clases'}`
@@ -298,242 +339,313 @@ export function FormularioNuevaClase({
 
   return (
     <>
-      <div className="px-6 py-5 flex items-center justify-between border-b border-border shrink-0">
-        <h2 className="text-lg font-extrabold text-foreground tracking-tight">Nueva clase</h2>
-        <button onClick={onCerrar} aria-label="Cerrar" className="w-8 h-8 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
+      <div className="px-6 py-5 flex items-start justify-between gap-3 border-b border-border shrink-0">
+        <div className="min-w-0 space-y-1">
+          <h2 className="text-lg font-extrabold text-foreground tracking-tight">{tituloCajon}</h2>
+          <p className="text-xs leading-relaxed text-muted-foreground text-pretty">{entradilla}</p>
+        </div>
+        <button onClick={onCerrar} aria-label="Cerrar" className="w-8 h-8 shrink-0 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
           <X size={16} className="text-foreground" />
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
-        <FormField
-          label="Tipo de clase"
-          description={tipoArchivado ? 'Este tipo está archivado: ya no se programan clases nuevas suyas. Elige otro, o recupéralo en Configuración.' : undefined}
+      <div className="flex-1 overflow-y-auto overscroll-contain bg-[var(--pn-superficie-2,var(--muted))]/40 px-4 py-4 space-y-3 sm:px-5">
+        <SeccionFormulario
+          titulo="Qué clase"
+          descripcion="El tipo trae la duración, las plazas y las reglas de reserva. Lo que cambies aquí vale solo para esta clase."
+          accion={hrefTipos ? <Link href={hrefTipos} className="shrink-0 text-xs font-semibold text-foreground underline underline-offset-2">Tipos de clase</Link> : undefined}
         >
-          <select className={selectCls} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
-            {!tipoClaseId && (
-              <option value="">{programables.length ? 'Elige un tipo de clase' : tiposClase.length ? 'Todos tus tipos de clase están archivados' : 'Primero crea un tipo de clase'}</option>
-            )}
-            {opcionesTipo.map(t => (
-              <option key={t.id} value={t.id} disabled={estaArchivado(t)}>
-                {[t.nombre, t.duracionMinutos ? `${t.duracionMinutos} min` : null, t.aforoPorDefecto != null ? `${t.aforoPorDefecto} plazas` : null, estaArchivado(t) ? 'archivado' : null]
-                  .filter(Boolean).join(' · ')}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        <p className="pt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Dónde y con quién</p>
-        <div className={cn('grid gap-4', !esInstructora && 'grid-cols-1 sm:grid-cols-2')}>
-          <FormField label="Sala">
-            <select className={selectCls} value={salaId} onChange={e => cambiarSala(e.target.value)}>
-              {!salaId && <option value="">{salas.length ? 'Elige una sala' : 'Primero crea una sala'}</option>}
-              {salas.map(s => <option key={s.id} value={s.id}>{s.nombre} · {s.capacidad}</option>)}
+          <FormField
+            label="Tipo de clase"
+            description={tipoArchivado ? 'Este tipo está archivado: ya no se programan clases nuevas suyas. Elige otro, o recupéralo en Configuración.' : undefined}
+          >
+            <select className={selectCls} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
+              {!tipoClaseId && (
+                <option value="">{programables.length ? 'Elige un tipo de clase' : tiposClase.length ? 'Todos tus tipos de clase están archivados' : 'Primero crea un tipo de clase'}</option>
+              )}
+              {opcionesTipo.map(t => (
+                <option key={t.id} value={t.id} disabled={estaArchivado(t)}>
+                  {[t.nombre, t.duracionMinutos ? `${t.duracionMinutos} min` : null, t.aforoPorDefecto != null ? `${t.aforoPorDefecto} plazas` : null, estaArchivado(t) ? 'archivado' : null]
+                    .filter(Boolean).join(' · ')}
+                </option>
+              ))}
             </select>
           </FormField>
-          {/* Una instructora crea SU clase: no se le ofrece elegir (la RLS
-              rechazaría el INSERT de una clase de otra). */}
-          {!esInstructora && (
-            <FormField label="Instructor">
-              <select className={selectCls} value={instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
-                {/* Opcional: una clase sin instructora es un estado que el producto ya admite
-                    (instructor_id nulo); se asigna después desde la clase. */}
-                <option value="">Sin instructor (la asignas después)</option>
-                {opcionesInstructora.map(i => {
-                  const au = fecha ? ausenciaEnFecha(ausencias, i.id, mediodia(fecha)) : null;
-                  return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
-                })}
-              </select>
-            </FormField>
-          )}
-        </div>
+        </SeccionFormulario>
 
-        <p className="pt-1 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Cuándo</p>
-        <FormField label="Fecha">
-          <input type="date" className={inputCls} value={fecha} onChange={e => cambiarFecha(e.target.value)} />
-        </FormField>
-
-        <div className="grid grid-cols-2 gap-4">
-          <FormField label="Empieza">
-            <input type="time" className={inputCls} value={horaInicio} onChange={e => cambiarInicio(e.target.value)} />
+        <SeccionFormulario titulo="Cuándo" testId="seccion-cuando">
+          <FormField label="Fecha" description={repite ? 'La de la primera clase.' : undefined}>
+            <input type="date" className={inputCls} value={fecha} onChange={e => cambiarFecha(e.target.value)} />
           </FormField>
-          {/* La duración junto a la etiqueta y no dentro del campo (a 390 px la
-              hora no cabía al lado), y fuera del flujo: con cualquier otra
-              maqueta el campo quedaba a otra altura que «Empieza». */}
-          <div className="relative">
-            <FormField label="Termina">
-              <input
-                type="time"
-                className={inputCls}
-                value={horaFin}
-                aria-describedby={duracion != null ? ids.duracion : undefined}
-                onChange={e => setForm(f => ({ ...f, horaFin: e.target.value, finTocado: true }))}
-              />
+
+          <div className="grid grid-cols-2 gap-3">
+            <FormField label="Empieza">
+              <input type="time" className={inputCls} value={horaInicio} aria-invalid={!esHoraHHMM(horaInicio) || undefined} onChange={e => cambiarInicio(e.target.value)} />
             </FormField>
-            {duracion != null && (
-              <span id={ids.duracion} data-testid="duracion-clase" className="absolute right-0 top-0 text-xs text-muted-foreground">
-                ({textoDuracion(duracion)})
-              </span>
-            )}
-          </div>
-        </div>
-        {form.finTocado && duracionTipo && duracion !== duracionTipo && !horaVacia && (
-          <button type="button" onClick={volverAFinAutomatico} className="-mt-2 text-xs font-semibold text-foreground underline underline-offset-2">
-            Volver a la duración del tipo ({textoDuracion(duracionTipo)})
-          </button>
-        )}
-
-        {(avisosHorario.length > 0 || cierreUnico) && (
-          <div data-testid="aviso-horario" className="flex items-start gap-2 rounded-xl bg-warning/15 px-3.5 py-2.5 text-xs text-foreground">
-            <CalendarClock size={14} className="mt-0.5 shrink-0" aria-hidden />
-            <p className="text-pretty">
-              {cierreUnico && <>Ese día el centro está cerrado{cierreUnico.motivo ? ` (${cierreUnico.motivo})` : ''}: nadie podrá reservarla. </>}
-              {avisosHorario.join(' ')}
-              {' '}{repite ? 'Puedes crearlas igual.' : 'Puedes crearla igual.'}
-            </p>
-          </div>
-        )}
-
-        {ausenteEn.length > 0 && (
-          <div className={cn(avisoCaja, 'bg-warning/10 border border-warning/30 text-foreground')}>
-            <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" aria-hidden />
-            <p>
-              <span className="font-bold">{nombreInstructora(instructorId)}</span>
-              {ausenteEn.length === 1
-                ? `${sufijoAusencia(ausenteEn[0].a).replace(' · ', ' está ') || ' está ausente'}${repite ? ` el ${fechaCorta(ausenteEn[0].f)}` : ' ese día'}.`
-                : ` está ausente en ${ausenteEn.length} de estas fechas (${ausenteEn.slice(0, 3).map(x => fechaCorta(x.f)).join(', ')}${ausenteEn.length > 3 ? '…' : ''}).`}
-              {' '}Comprueba que sea una sustitución deliberada.
-            </p>
-          </div>
-        )}
-
-        <div className="space-y-1.5">
-          <label htmlFor={ids.plazas} className="text-xs font-bold text-foreground uppercase tracking-wider">Plazas</label>
-          <div className="flex items-center gap-3">
-            <input
-              id={ids.plazas}
-              type="number" min={1} max={300}
-              className={cn(inputCls, 'w-24', esInstructora && 'opacity-60')}
-              value={aforoMaximo}
-              disabled={esInstructora}
-              readOnly={esInstructora}
-              aria-describedby={ids.alLlenarse}
-              aria-invalid={plazasInvalidas || undefined}
-              onChange={e => setForm(f => ({ ...f, aforoMaximo: Number(e.target.value), aforoTocado: true }))}
-            />
-            <span className="text-xs text-muted-foreground text-pretty">
-              {sala ? `La sala tiene ${sala.capacidad} sitios` : 'Elige una sala'} · {origenPlazas}
-            </span>
-          </div>
-          {plazasInvalidas && <p role="alert" className="text-xs text-destructive">Pon al menos 1 plaza.</p>}
-          <p id={ids.alLlenarse} data-testid="al-llenarse" className="text-xs leading-relaxed text-muted-foreground text-pretty">
-            {alLlenarse}
-          </p>
-          <AvisoAforoSala salas={salas} salaId={salaId} aforo={aforoMaximo} />
-        </div>
-
-        {puedeRepetir && (
-          <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <Repeat size={15} aria-hidden />Se repite
-              </span>
-              <Interruptor on={repetir} onChange={setRepetir} ariaLabel="Se repite" />
+            {/* La duración junto a la etiqueta y no dentro del campo (a 390 px la
+                hora no cabía al lado), y fuera del flujo: con cualquier otra
+                maqueta el campo quedaba a otra altura que «Empieza». */}
+            <div className="relative">
+              <FormField label="Termina">
+                <input
+                  type="time"
+                  className={inputCls}
+                  value={horaFin}
+                  aria-invalid={(!horaVacia && horaInvalida) || !esHoraHHMM(horaFin) || undefined}
+                  aria-describedby={duracion != null ? ids.duracion : undefined}
+                  onChange={e => setForm(f => ({ ...f, horaFin: e.target.value, finTocado: true }))}
+                />
+              </FormField>
+              {duracion != null && (
+                <span id={ids.duracion} data-testid="duracion-clase" className="absolute right-0 top-0 text-xs text-muted-foreground">
+                  ({textoDuracion(duracion)})
+                </span>
+              )}
             </div>
+          </div>
+          {form.finTocado && duracionTipo && duracion !== duracionTipo && !horaVacia && (
+            <button type="button" onClick={volverAFinAutomatico} className="-mt-1 text-xs font-semibold text-foreground underline underline-offset-2">
+              Volver a la duración del tipo ({textoDuracion(duracionTipo)})
+            </button>
+          )}
 
-            {repite && (
-              <>
-                <div role="group" aria-label="Días de la semana" className="grid max-w-sm grid-cols-7 gap-1.5 pointer-fine:flex pointer-fine:items-center pointer-fine:gap-2">
-                  {DIA_PILLS.map(({ label, nombre, day }) => (
-                    <DiaPill key={day} label={label} nombre={nombre} active={dias.includes(day)} onClick={() => alternarDia(day)} />
-                  ))}
+          {puedeRepetir && (
+            <div className="space-y-3 rounded-xl border border-border bg-[var(--pn-superficie-2,var(--muted))]/60 p-3.5">
+              {esSemanal ? (
+                <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Repeat size={15} aria-hidden />Se repite cada semana
+                </p>
+              ) : (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Repeat size={15} aria-hidden />Se repite
+                  </span>
+                  <Interruptor on={repetir} onChange={setRepetir} ariaLabel="Se repite" />
                 </div>
-                <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
-                  <label htmlFor={ids.hasta}>Hasta el</label>
-                  <input
-                    id={ids.hasta}
-                    type="date"
-                    className={cn(inputCls, 'w-auto')}
-                    value={hasta}
-                    min={fecha || undefined}
-                    max={hastaMaximo || undefined}
-                    aria-invalid={!!problemaRepeticion}
-                    onChange={e => { setHasta(e.target.value); setHastaTocado(true); }}
-                  />
-                  {!problemaRepeticion && (
-                    <span data-testid="clases-repeticion" className="text-muted-foreground">
-                      · {fechas.length} {fechas.length === 1 ? 'clase' : 'clases'}
-                    </span>
-                  )}
-                </div>
-                {problemaRepeticion && <p role="alert" className="text-xs text-destructive">{problemaRepeticion}</p>}
+              )}
 
-                {!problemaRepeticion && plan.saltadas.length > 0 && (
-                  <div data-testid="fechas-saltadas" className="rounded-xl border border-warning/40 bg-card px-3 py-2.5">
-                    <p className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
-                      <AlertTriangle size={14} className="text-warning" aria-hidden />{tituloSaltos(plan.saltadas)}
-                    </p>
-                    <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                      {plan.saltadas.slice(0, SALTADAS_VISIBLES).map(s => <li key={s.fecha}>{motivoSalto(s, nombres)}</li>)}
-                      {plan.saltadas.length > SALTADAS_VISIBLES && <li>y {plan.saltadas.length - SALTADAS_VISIBLES} más</li>}
-                    </ul>
-                    <p className={cn('mt-1.5 text-xs', aCrear === 0 ? 'text-destructive' : 'text-foreground')}>
-                      {aCrear === 0
-                        ? 'No queda ninguna fecha libre: cambia la hora, la sala o el instructor.'
-                        : `Se ${aCrear === 1 ? 'creará la otra' : `crearán las otras ${aCrear}`} y te diremos cuáles se han saltado.`}
+              {repite && (
+                <>
+                  <div className="space-y-1.5">
+                    <span id={`${uid}-dias`} className={etiquetaCls}>Días de la semana</span>
+                    <div role="group" aria-label="Días de la semana" className="grid max-w-sm grid-cols-7 gap-1.5 pointer-fine:flex pointer-fine:items-center pointer-fine:gap-2">
+                      {DIA_PILLS.map(({ label, nombre, day }) => (
+                        <DiaPill key={day} label={label} nombre={nombre} active={dias.includes(day)} onClick={() => alternarDia(day)} />
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-foreground">
+                      <label htmlFor={ids.hasta} className={etiquetaCls}>Hasta el</label>
+                      <input
+                        id={ids.hasta}
+                        type="date"
+                        className={cn(inputCls, 'w-auto')}
+                        value={hasta}
+                        min={fecha || undefined}
+                        max={hastaMaximo || undefined}
+                        aria-invalid={!!problemaRepeticion}
+                        onChange={e => { setHasta(e.target.value); setHastaTocado(true); }}
+                      />
+                      {!problemaRepeticion && (
+                        <span data-testid="clases-repeticion" className="text-muted-foreground">
+                          · {fechas.length} {fechas.length === 1 ? 'clase' : 'clases'}
+                        </span>
+                      )}
+                    </div>
+                    <div role="group" aria-label="Plazos rápidos" className="flex flex-wrap gap-1.5">
+                      {PLAZOS_REPETICION.map(p => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          aria-pressed={plazoActual === p.id}
+                          onClick={() => elegirPlazo(p.semanas)}
+                          className={cn(
+                            'min-h-9 rounded-full border px-3 text-xs font-semibold transition-colors pointer-fine:min-h-7',
+                            plazoActual === p.id ? 'border-foreground bg-foreground text-background' : 'border-border bg-card text-foreground hover:bg-muted',
+                          )}
+                        >
+                          {p.etiqueta}
+                        </button>
+                      ))}
+                    </div>
+                    <p className="text-xs leading-relaxed text-muted-foreground text-pretty">
+                      Cuando se acerque el final te avisamos y la alargas desde Horario, sin perder las clases fijas de tus clientes.
                     </p>
                   </div>
-                )}
-              </>
-            )}
-          </div>
-        )}
+                  {problemaRepeticion && <p role="alert" className="text-xs text-destructive">{problemaRepeticion}</p>}
 
-        {tipo && (
-          <details className="group rounded-xl border border-border">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2"><Info size={15} aria-hidden />Cómo se reserva esta clase</span>
-              <span className="flex items-center gap-2">
-                {propias && (
-                  <Badge variant="outline" className="h-auto whitespace-normal text-left">Reglas propias de {tipo.nombre}</Badge>
-                )}
-                <ChevronDown size={15} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
-              </span>
-            </summary>
-            <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-              {inicioPrimera && <p>Así lo vive tu cliente en la clase del {instante(new Date(inicioPrimera))}:</p>}
-              <ol className="space-y-1.5">
-                {pasosReserva.map(p => (
-                  <li key={p.id} className="text-pretty">
-                    <span className="block font-semibold text-foreground">
-                      {p.que} <span className="font-normal text-muted-foreground">· {p.cuando}</span>
-                    </span>
-                    <span className="block">{p.detalle}</span>
-                  </li>
-                ))}
-              </ol>
-              {reglasDeLaClase.reservaExigirPlan && (
-                <p className="text-pretty">
-                  {incluyen.length > 0
-                    ? `Bonos y planes que la incluyen: ${incluyen.slice(0, 3).join(', ')}${incluyen.length > 3 ? ` y ${incluyen.length - 3} más` : ''}.`
-                    : 'Ninguno de los bonos y planes que vendes la incluye.'}
-                </p>
-              )}
-              {hrefTipos && (
-                <Link href={hrefTipos} className="inline-block pt-1 font-semibold text-foreground underline underline-offset-2">Cambiar en el tipo de clase</Link>
+                  {!problemaRepeticion && vistaPrevia.fechas.length > 0 && (
+                    <div data-testid="vista-previa-fechas" className="space-y-1.5">
+                      <span className={etiquetaCls}>Fechas</span>
+                      <ul className="flex flex-wrap gap-1.5" aria-label="Fechas que se van a crear">
+                        {vistaPrevia.fechas.map(f => (
+                          <li
+                            key={f.fecha}
+                            className={cn(
+                              'rounded-md px-2 py-1 text-xs tabular-nums',
+                              f.saltada ? 'bg-warning/10 text-muted-foreground line-through' : 'bg-card text-foreground border border-border',
+                            )}
+                          >
+                            {f.texto}{f.saltada && <span className="sr-only"> (se salta)</span>}
+                          </li>
+                        ))}
+                        {vistaPrevia.resto > 0 && <li className="px-1 py-1 text-xs text-muted-foreground">y {vistaPrevia.resto} más</li>}
+                      </ul>
+                    </div>
+                  )}
+
+                  {!problemaRepeticion && plan.saltadas.length > 0 && (
+                    <div data-testid="fechas-saltadas" className="rounded-xl border border-warning/40 bg-card px-3 py-2.5">
+                      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-foreground">
+                        <AlertTriangle size={14} className="text-warning" aria-hidden />{tituloSaltos(plan.saltadas)}
+                      </p>
+                      <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                        {plan.saltadas.slice(0, SALTADAS_VISIBLES).map(s => <li key={s.fecha}>{motivoSalto(s, nombres)}</li>)}
+                        {plan.saltadas.length > SALTADAS_VISIBLES && <li>y {plan.saltadas.length - SALTADAS_VISIBLES} más</li>}
+                      </ul>
+                      <p className={cn('mt-1.5 text-xs', aCrear === 0 ? 'text-destructive' : 'text-foreground')}>
+                        {aCrear === 0
+                          ? 'No queda ninguna fecha libre: cambia la hora, la sala o el instructor.'
+                          : `Se ${aCrear === 1 ? 'creará la otra' : `crearán las otras ${aCrear}`} y te diremos cuáles se han saltado.`}
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </div>
-          </details>
-        )}
+          )}
 
-        <FormField label="Notas (opcional)">
-          <textarea
-            className={inputCls + ' resize-none h-20'}
-            value={form.notas}
-            onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
-            placeholder="Indicaciones especiales, material necesario..."
-          />
-        </FormField>
+          {(avisosHorario.length > 0 || cierreUnico) && (
+            <div data-testid="aviso-horario" className="flex items-start gap-2 rounded-xl bg-warning/15 px-3.5 py-2.5 text-xs text-foreground">
+              <CalendarClock size={14} className="mt-0.5 shrink-0" aria-hidden />
+              <p className="text-pretty">
+                {cierreUnico && <>Ese día el centro está cerrado{cierreUnico.motivo ? ` (${cierreUnico.motivo})` : ''}: nadie podrá reservarla. </>}
+                {avisosHorario.join(' ')}
+                {' '}{repite ? 'Puedes crearlas igual.' : 'Puedes crearla igual.'}
+              </p>
+            </div>
+          )}
+        </SeccionFormulario>
+
+        <SeccionFormulario
+          titulo={esInstructora ? 'Dónde' : 'Dónde y con quién'}
+          descripcion={esInstructora ? undefined : 'Si la sala o el instructor ya están ocupados a esa hora, te lo decimos antes de crearla.'}
+        >
+          <div className={cn('grid gap-3', !esInstructora && 'grid-cols-1 sm:grid-cols-2')}>
+            <FormField label="Sala">
+              <select className={selectCls} value={salaId} onChange={e => cambiarSala(e.target.value)}>
+                {!salaId && <option value="">{salas.length ? 'Elige una sala' : 'Primero crea una sala'}</option>}
+                {salas.map(s => <option key={s.id} value={s.id}>{s.nombre} · {s.capacidad}</option>)}
+              </select>
+            </FormField>
+            {/* Una instructora crea SU clase: no se le ofrece elegir (la RLS
+                rechazaría el INSERT de una clase de otra). */}
+            {!esInstructora && (
+              <FormField label="Instructor">
+                <select className={selectCls} value={instructorId} onChange={e => setForm(f => ({ ...f, instructorId: e.target.value }))}>
+                  {/* Opcional: una clase sin instructora es un estado que el producto ya admite
+                      (instructor_id nulo); se asigna después desde la clase. */}
+                  <option value="">Sin instructor (la asignas después)</option>
+                  {opcionesInstructora.map(i => {
+                    const au = fecha ? ausenciaEnFecha(ausencias, i.id, mediodia(fecha)) : null;
+                    return <option key={i.id} value={i.id}>{i.nombre}{i.activo ? '' : ' · ya no está en el equipo'}{sufijoAusencia(au)}</option>;
+                  })}
+                </select>
+              </FormField>
+            )}
+          </div>
+
+          {ausenteEn.length > 0 && (
+            <div className={cn(avisoCaja, 'bg-warning/10 border border-warning/30 text-foreground')}>
+              <AlertTriangle size={14} className="shrink-0 mt-0.5 text-warning" aria-hidden />
+              <p>
+                <span className="font-bold">{nombreInstructora(instructorId)}</span>
+                {ausenteEn.length === 1
+                  ? `${sufijoAusencia(ausenteEn[0].a).replace(' · ', ' está ') || ' está ausente'}${repite ? ` el ${fechaCorta(ausenteEn[0].f)}` : ' ese día'}.`
+                  : ` está ausente en ${ausenteEn.length} de estas fechas (${ausenteEn.slice(0, 3).map(x => fechaCorta(x.f)).join(', ')}${ausenteEn.length > 3 ? '…' : ''}).`}
+                {' '}Comprueba que sea una sustitución deliberada.
+              </p>
+            </div>
+          )}
+        </SeccionFormulario>
+
+        <SeccionFormulario titulo="Plazas">
+          <div className="space-y-1.5">
+            <label htmlFor={ids.plazas} className={etiquetaCls}>Plazas</label>
+            <div className="flex items-center gap-3">
+              <input
+                id={ids.plazas}
+                type="number" min={1} max={300}
+                className={cn(inputCls, 'w-24', esInstructora && 'opacity-60')}
+                value={aforoMaximo}
+                disabled={esInstructora}
+                readOnly={esInstructora}
+                aria-describedby={ids.alLlenarse}
+                aria-invalid={plazasInvalidas || undefined}
+                onChange={e => setForm(f => ({ ...f, aforoMaximo: Number(e.target.value), aforoTocado: true }))}
+              />
+              <span className="text-xs text-muted-foreground text-pretty">
+                {sala ? `La sala tiene ${sala.capacidad} sitios` : 'Elige una sala'} · {origenPlazas}
+              </span>
+            </div>
+            {plazasInvalidas && <p role="alert" className="text-xs text-destructive">Pon al menos 1 plaza.</p>}
+            <p id={ids.alLlenarse} data-testid="al-llenarse" className="text-xs leading-relaxed text-muted-foreground text-pretty">
+              {alLlenarse}
+            </p>
+            <AvisoAforoSala salas={salas} salaId={salaId} aforo={aforoMaximo} />
+          </div>
+
+          {tipo && (
+            <details className="group rounded-xl border border-border">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center gap-2"><Info size={15} aria-hidden />Cómo se reserva esta clase</span>
+                <span className="flex items-center gap-2">
+                  {propias && (
+                    <Badge variant="outline" className="h-auto whitespace-normal text-left">Reglas propias de {tipo.nombre}</Badge>
+                  )}
+                  <ChevronDown size={15} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                </span>
+              </summary>
+              <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                {inicioPrimera && <p>Así lo vive tu cliente en la clase del {instante(new Date(inicioPrimera))}:</p>}
+                <ol className="space-y-1.5">
+                  {pasosReserva.map(p => (
+                    <li key={p.id} className="text-pretty">
+                      <span className="block font-semibold text-foreground">
+                        {p.que} <span className="font-normal text-muted-foreground">· {p.cuando}</span>
+                      </span>
+                      <span className="block">{p.detalle}</span>
+                    </li>
+                  ))}
+                </ol>
+                {reglasDeLaClase.reservaExigirPlan && (
+                  <p className="text-pretty">
+                    {incluyen.length > 0
+                      ? `Bonos y planes que la incluyen: ${incluyen.slice(0, 3).join(', ')}${incluyen.length > 3 ? ` y ${incluyen.length - 3} más` : ''}.`
+                      : 'Ninguno de los bonos y planes que vendes la incluye.'}
+                  </p>
+                )}
+                {hrefTipos && (
+                  <Link href={hrefTipos} className="inline-block pt-1 font-semibold text-foreground underline underline-offset-2">Cambiar en el tipo de clase</Link>
+                )}
+              </div>
+            </details>
+          )}
+        </SeccionFormulario>
+
+        {/* Un solo campo: tarjeta sin título propio, para no nombrarlo dos veces. */}
+        <div className="rounded-2xl border border-border bg-card p-4">
+          <FormField label="Notas (opcional)" description="Para tu equipo: material, cambios, cualquier aviso.">
+            <textarea
+              className={inputCls + ' resize-none h-20'}
+              value={form.notas}
+              onChange={e => setForm(f => ({ ...f, notas: e.target.value }))}
+              placeholder="Indicaciones especiales, material necesario..."
+            />
+          </FormField>
+        </div>
       </div>
 
       {faltaConfigurar && (

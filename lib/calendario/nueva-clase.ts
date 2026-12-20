@@ -46,6 +46,17 @@ export function finConDuracion(horaInicio: string, minutos: number | null | unde
   return total >= 24 * 60 ? '23:59' : hhmmDe(total);
 }
 
+/**
+ * ¿La hora de fin con la que llega el formulario es una decisión de alguien?
+ * Solo si difiere de la que saldría con la duración del tipo. Sin tipo (o sin
+ * duración) no hay nada con qué compararla: es la de por defecto y se puede
+ * recalcular al elegir tipo o mover el inicio.
+ */
+export function finEscritoAMano(horaInicio: string, horaFin: string, duracionTipo: number | null | undefined): boolean {
+  const automatica = finConDuracion(horaInicio, duracionTipo);
+  return automatica != null && automatica !== horaFin;
+}
+
 /** Minutos de clase entre dos horas del mismo día. `null` si falta alguna o el fin no va después. */
 export function minutosEntre(horaInicio: string, horaFin: string): number | null {
   if (!esHoraHHMM(horaInicio) || !esHoraHHMM(horaFin)) return null;
@@ -248,4 +259,67 @@ export function planesQueLaIncluyen(
   tipoClaseId: string | null | undefined,
 ): string[] {
   return planes.filter(p => p.activo && planCubreTipoClase(p as PlanTarifa, tipoClaseId)).map(p => p.nombre);
+}
+
+// ── Hasta cuándo se repite (rediseño de clases, 20-dic-2026) ────────────────
+//
+// Momence pide «número de clases a mostrar por adelantado» y deja la fecha final
+// vacía = indefinido; obliga a pensar en cifras abstractas. Aquí se elige un plazo
+// en lenguaje del estudio («3 meses») y la fecha exacta sigue siendo editable.
+// La serie se renueva luego desde Horario (`renovar_serie`), así que un plazo
+// corto no deja a nadie sin clase.
+
+export interface PlazoRepeticion { id: string; etiqueta: string; semanas: number }
+
+export const PLAZOS_REPETICION: readonly PlazoRepeticion[] = [
+  { id: '4s', etiqueta: '4 semanas', semanas: 4 },
+  { id: '3m', etiqueta: '3 meses', semanas: 13 },
+  { id: '6m', etiqueta: '6 meses', semanas: 26 },
+  { id: '1a', etiqueta: '1 año', semanas: 52 },
+];
+
+/** Último día de un plazo de N semanas que empieza en `fecha` (incluida): 4 semanas = +27 días. */
+export function hastaConPlazo(fecha: string, semanas: number): string {
+  return masDias(fecha, Math.min(semanas * 7 - 1, MAX_DIAS_REPETICION));
+}
+
+/** El plazo rápido que coincide con esas fechas, si alguno; para marcarlo como elegido. */
+export function plazoDe(fecha: string, hasta: string): string | null {
+  if (!fecha || !hasta) return null;
+  return PLAZOS_REPETICION.find(p => hastaConPlazo(fecha, p.semanas) === hasta)?.id ?? null;
+}
+
+export interface FechaEnVistaPrevia { fecha: string; texto: string; saltada: boolean }
+
+/**
+ * Las fechas que verá la propietaria antes de crear, en orden: las que se crean y
+ * las que se saltan (tachadas), como mucho `max`. Momence enseña una «vista previa
+ * de las fechas programadas» plegada; aquí se ve siempre y dice cuáles se saltan.
+ */
+export function vistaPreviaFechas(
+  plan: { crear: readonly FechaACrear[]; saltadas: readonly FechaACrear[] },
+  max = 8,
+): { fechas: FechaEnVistaPrevia[]; resto: number } {
+  const todas = [
+    ...plan.crear.map(x => ({ fecha: x.fecha, saltada: false })),
+    ...plan.saltadas.map(x => ({ fecha: x.fecha, saltada: true })),
+  ].sort((a, b) => a.fecha.localeCompare(b.fecha));
+  return {
+    fechas: todas.slice(0, Math.max(0, max)).map(x => ({ ...x, texto: fechaCorta(x.fecha) })),
+    resto: Math.max(0, todas.length - Math.max(0, max)),
+  };
+}
+
+/**
+ * Al EDITAR una clase, mover la hora de inicio mueve la de fin con ella: la clase
+ * conserva su duración. Antes la de fin se recalculaba con la duración del TIPO y
+ * pisaba una clase de 50 min de un tipo de 60 (o la hora escrita a mano). Si la
+ * duración de antes no se puede leer, o se pasaría de medianoche, `null`: se deja
+ * la de fin como está y el formulario avisa si queda antes del inicio.
+ */
+export function finAlMoverInicio(inicioAntes: string, finAntes: string, inicioNuevo: string): string | null {
+  const dur = minutosEntre(inicioAntes, finAntes);
+  if (dur == null || !esHoraHHMM(inicioNuevo)) return null;
+  const total = minutosDe(inicioNuevo) + dur;
+  return total >= 24 * 60 ? null : hhmmDe(total);
 }
