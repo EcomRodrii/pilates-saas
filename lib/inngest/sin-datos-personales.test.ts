@@ -69,7 +69,7 @@ test('campanas: la selección de destinatarias devuelve solo ids y cada envío r
   assert.ok(envio > 0 && c.includes('step.run(`envio-${i}-${socioId}`, () => enviarA(socioId))'));
   const paso = c.slice(envio);
   assert.match(paso, /select\('nombre, email, telefono, consentimiento_marketing_texto'\)/);
-  assert.match(paso, /from\('campana_envios'\)[\s\S]*?select\('estado'\)/, 'se consulta el rastro antes de enviar');
+  assert.match(paso, /from\('campana_envios'\)[\s\S]*?select\('estado, canal'\)/, 'se consulta el rastro antes de enviar');
   assert.match(paso, /campana_envios: \$\{error\.message\}/, 'una lectura fallida reintenta');
   assert.match(paso, /is\('borrado_en', null\)/, 'no se envía a una socia borrada');
   assert.match(paso, /consentimientoVigente: texto => tieneConsentimientoMarketingVigente\(texto \?\? undefined, textoVigente\)/, 'el consentimiento se recomprueba al enviar con el texto vigente');

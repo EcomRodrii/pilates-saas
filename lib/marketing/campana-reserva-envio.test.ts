@@ -74,7 +74,7 @@ function deps(a: Almacen, socioId: string, canal: 'EMAIL' | 'WHATSAPP', enviar: 
   const token = `tok-${++contador}`;
   const avisos: string[] = [];
   const d: DepsEnvio = {
-    leerPrevio: async () => { const f = a.filas.get(socioId); return f ? { estado: f.estado } : null; },
+    leerPrevio: async () => { const f = a.filas.get(socioId); return f ? { estado: f.estado, canal: f.canal } : null; },
     leerFicha: async () => FICHA,
     reservar: async () => a.reservar(socioId, canal, token),
     registrar: async r => ({ ok: true as const, aplicado: a.registrar(socioId, token, r) }),
@@ -344,4 +344,21 @@ test('un 200 sin id legible se guarda sin provider_id (no una cadena vacía)', a
   const a = new Almacen();
   await intento(a, 'WHATSAPP', async () => ({ ok: true, providerId: '', meta: true }));
   assert.equal(a.filas.get('s1')?.providerId, null);
+});
+
+test('campaña que cambia de canal tras intentarse (EMAIL → WHATSAPP): no se reserva ni se envía, en ningún estado de la fila', async () => {
+  for (const estado of ['RESERVADO', 'INCIERTO', 'FALLIDO', 'OMITIDO'] as const) {
+    const a = new Almacen();
+    a.filas.set('s1', { estado, clase: estado === 'FALLIDO' ? 'RECUPERABLE' : null, intentos: 1, reservadoEn: a.ahora - 30 * MIN, token: 'viejo', canal: 'EMAIL', providerId: null, detalle: null });
+    let llamadas = 0;
+    const r = await intento(a, 'WHATSAPP', async () => { llamadas++; return ok(); });
+    assert.equal(r.incierta, true, estado);
+    assert.equal(llamadas, 0, estado);
+    assert.equal(a.filas.get('s1')?.canal, 'EMAIL');
+    assert.equal(a.filas.get('s1')?.intentos, 1, 'no consume ni reinicia intentos');
+  }
+  // y si ya salió por el otro canal, cuenta como enviada
+  const b = new Almacen();
+  b.filas.set('s1', { estado: 'ENVIADO', clase: null, intentos: 1, reservadoEn: 0, token: 'v', canal: 'EMAIL', providerId: 're_1', detalle: null });
+  assert.deepEqual(await intento(b, 'WHATSAPP', async () => ok()), { ok: true });
 });

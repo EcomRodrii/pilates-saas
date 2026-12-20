@@ -24,9 +24,10 @@ export function clasificarFalloWhatsApp(p: {
     if (codigo && ERRORES_SIN_CONEXION.has(codigo)) return 'RECUPERABLE';
     return 'INCIERTO'; // timeout (TimeoutError/AbortError), reset, corte a mitad: la petición pudo llegar
   }
+  // Un 5xx o un 408 es siempre incierto, aunque traiga un código de ritmo: el servidor pudo procesar el mensaje.
+  if (p.status >= 500 || p.status === 408) return 'INCIERTO';
   if (p.codigoMeta !== undefined && CODIGOS_META_RECUPERABLES.has(p.codigoMeta)) return 'RECUPERABLE';
   if (p.status === 429) return 'RECUPERABLE';
-  if (p.status >= 500 || p.status === 408) return 'INCIERTO'; // 408: el servidor agotó la espera, pudo procesarlo
   if (p.status >= 400) return 'DEFINITIVO';
   return 'INCIERTO'; // 3xx u otra respuesta inesperada
 }

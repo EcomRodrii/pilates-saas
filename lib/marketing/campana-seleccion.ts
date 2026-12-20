@@ -58,7 +58,7 @@ export interface ResultadoProveedor { ok: boolean; error?: string; providerId?: 
 
 export interface DepsEnvio {
   /** Rastro previo de esta destinataria en la campaña; lanza si la lectura falla. */
-  leerPrevio: () => Promise<{ estado: string } | null>;
+  leerPrevio: () => Promise<{ estado: string; canal?: string | null } | null>;
   /** Ficha no borrada del estudio; `null` si no existe; lanza si la lectura falla. */
   leerFicha: () => Promise<FichaDestinataria | null>;
   /** Reserva atómica (RPC): solo quien recibe RESERVADO puede llamar al proveedor. Lanza si falla. */
@@ -96,6 +96,10 @@ export async function enviarUnaDestinataria(
   // Camino rápido: ya enviada (reanudación, o paso con otro índice tras un despliegue).
   const previo = await d.leerPrevio();
   if (previo?.estado === 'ENVIADO') return { ok: true };
+  // La campaña cambió de canal (EMAIL ↔ WHATSAPP) después de intentarse: las reglas de retoma de la reserva dependen del
+  // canal guardado en la fila (Resend deduplica, Meta no), así que con otro canal NO se reserva ni se envía. Se pierde
+  // ese mensaje, nunca se duplica.
+  if (previo?.canal && previo.canal !== p.canal) return { ok: false, incierta: true };
 
   const fila = await d.leerFicha();
   const omitir = async (detalle: string): Promise<ResultadoEnvioDestinataria> => {

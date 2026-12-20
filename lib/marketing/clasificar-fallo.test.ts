@@ -30,3 +30,7 @@ test('otros 4xx (número inválido, fuera de ventana, token revocado) → DEFINI
     assert.equal(clasificarFalloWhatsApp({ status, codigoMeta }), 'DEFINITIVO', `${status}/${codigoMeta}`);
   }
 });
+
+test('un 5xx o 408 con código de ritmo de Meta sigue siendo INCIERTO (el servidor pudo procesarlo)', () => {
+  for (const status of [408, 500, 503]) assert.equal(clasificarFalloWhatsApp({ status, codigoMeta: 131048 }), 'INCIERTO', String(status));
+});

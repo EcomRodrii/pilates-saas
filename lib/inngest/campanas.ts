@@ -240,10 +240,10 @@ export const procesarEnvioCampana = inngest.createFunction(
           // un despliegue, donde la selección se recalcula y el índice del paso puede no coincidir con el memoizado
           // (WhatsApp no tiene clave de idempotencia).
           leerPrevio: async () => {
-            const { data, error } = await admin.from('campana_envios').select('estado')
+            const { data, error } = await admin.from('campana_envios').select('estado, canal')
               .eq('campana_id', campanaId).eq('socio_id', socioId).maybeSingle();
             if (error) throw new Error(`campana_envios: ${error.message}`);
-            return data as { estado: string } | null;
+            return data as { estado: string; canal: string | null } | null;
           },
           // La destinataria se lee aquí dentro: su nombre, correo y teléfono no salen del paso. Una lectura fallida
           // lanza (Inngest reintenta el paso); no se confunde con «la ficha ya no existe».
