@@ -10,7 +10,13 @@ test.skip(!process.env.CAPTURAS, 'Solo para generar capturas (CAPTURAS=<carpeta>
 test.use({ serviceWorkers: 'block', viewport: { width: 390, height: 844 } });
 test.describe.configure({ timeout: 180_000 });
 
-const TEMAS = [{ id: 'crema', slug: SLUG }, { id: 'carbon', slug: 'tentare-carbon' }] as const;
+// `heredado` = un estudio con Carbón + Editorial elegidos que publicó ANTES del corte: su app se ve como hoy (ANTES);
+// `carbon` = el mismo tema ya publicado desde el corte (DESPUÉS).
+const TEMAS = [
+  { id: 'crema', slug: SLUG, estilo: 'crema', archivo: 'crema' },
+  { id: 'heredado', slug: 'tentare-heredado', estilo: 'carbon', archivo: 'antes-heredado' },
+  { id: 'carbon', slug: 'tentare-carbon', estilo: 'carbon', archivo: 'despues-carbon' },
+] as const;
 const PANTALLAS = [['inicio', ''], ['reserva', '/reservar'], ['mi-cuenta', '/perfil']] as const;
 
 /** Lo que tiene que leerse en cada pantalla y su contraste mínimo (4,5 texto; 3 iconos y días apagados). */
@@ -53,11 +59,11 @@ for (const tema of TEMAS) {
       await page.goto(`/portal/${tema.slug}${ruta}`);
       const app = page.locator(".student-app[data-capa='nueva']").first();
       await expect(app).toBeVisible({ timeout: 90_000 });
-      await expect(app).toHaveAttribute('data-estilo', tema.id);
+      await expect(app).toHaveAttribute('data-estilo', tema.estilo);
       await expect(page.locator('main')).toBeVisible({ timeout: 60_000 });
       await page.waitForLoadState('networkidle').catch(() => {});
       await page.clock.runFor(3000);
-      await page.screenshot({ path: `${process.env.CAPTURAS}/${tema.id}-${nombre}.png`, fullPage: true });
+      await page.screenshot({ path: `${process.env.CAPTURAS}/${tema.archivo}-${nombre}.png`, fullPage: true });
 
       if (tema.id !== 'carbon') return;
       const flojos: string[] = [];

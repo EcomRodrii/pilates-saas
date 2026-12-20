@@ -64,6 +64,16 @@ export function siguienteVersionTheme(anterior: string | null, ahora: number = D
 }
 
 /**
+ * `publicado_en` es CUÁNDO PUBLICÓ EL ESTUDIO SU APARIENCIA: de ahí sale si la app nueva pinta lo que eligió
+ * (`aparienciaAplicada`). Solo lo mueve publicar el borrador entero o publicar `appAlumna`; aplicar el estilo de
+ * los widgets o cambiar solo el color de Marca dejan la fecha como estaba, para que no activen el diseño por la puerta de atrás.
+ */
+export function fechaDePublicacion(anterior: string | null, esAparienciaDeLaApp: boolean, ahora: Date = new Date()): { publicado_en?: string } {
+  if (esAparienciaDeLaApp) return { publicado_en: ahora.toISOString() };
+  return anterior ? { publicado_en: anterior } : {};
+}
+
+/**
  * ¿Es el favicon subido al path de BORRADOR de este estudio
  * (`favicon-borrador-<studioId>`)? Solo entonces hay que copiar el archivo al
  * path publicado. Un enlace pegado, o el favicon ya publicado, se publica tal

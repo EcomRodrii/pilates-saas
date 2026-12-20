@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CAMPOS_PUBLICABLES, esFaviconDeBorrador, fusionarCampos, siguienteVersionTheme, soloLoEnviado } from './theme-publicar-campos.ts';
+import { CAMPOS_PUBLICABLES, esFaviconDeBorrador, fechaDePublicacion, fusionarCampos, siguienteVersionTheme, soloLoEnviado } from './theme-publicar-campos.ts';
 import { themeDraftSchema } from './theme-schema.ts';
 
 // Publicar el color o el favicon desde Configuración › Marca. Lo que se fija:
@@ -70,4 +70,13 @@ test('la versión que se escribe supera siempre a la leída, aunque el reloj vay
 
 test('se publica suelto el color, el favicon y la apariencia de la app', () => {
   assert.deepEqual([...CAMPOS_PUBLICABLES], ['primary', 'secondary', 'faviconUrl', 'appAlumna']);
+});
+
+test('solo publicar la apariencia de la app mueve la fecha desde la que la app la pinta', () => {
+  const ahora = new Date('2027-01-10T09:00:00Z');
+  const antes = '2026-12-16T14:16:52.516+00:00';
+  assert.deepEqual(fechaDePublicacion(antes, true, ahora), { publicado_en: '2027-01-10T09:00:00.000Z' });
+  // El color de Marca o el estilo de los widgets no la mueven: queda la de antes, o ninguna.
+  assert.deepEqual(fechaDePublicacion(antes, false, ahora), { publicado_en: antes });
+  assert.deepEqual(fechaDePublicacion(null, false, ahora), {});
 });

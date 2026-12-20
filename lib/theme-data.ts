@@ -32,6 +32,7 @@ import {
   siguienteVersionTheme,
   soloLoEnviado,
   type CamposPublicables,
+  fechaDePublicacion,
 } from '@/lib/theme-publicar-campos';
 import { esFaviconDelEstudio } from '@/lib/theme-favicon';
 import { mismoWidgetWeb, type WidgetWeb } from '@/lib/reservar/estilo-web-tipos';
@@ -133,12 +134,12 @@ export class ConflictoTheme extends Error {
   }
 }
 
-type FilaTheme = { config_draft: unknown; config_published: unknown; actualizado_en: string | null };
+type FilaTheme = { config_draft: unknown; config_published: unknown; actualizado_en: string | null; publicado_en: string | null };
 
 async function leerFila(admin: Admin, studioId: string): Promise<FilaTheme | null> {
   const { data, error } = await admin
     .from('studio_theme')
-    .select('config_draft, config_published, actualizado_en')
+    .select('config_draft, config_published, actualizado_en, publicado_en')
     .eq('studio_id', studioId)
     .maybeSingle();
   // Antes un fallo de lectura se tomaba por «no hay fila» y se escribía encima
@@ -339,7 +340,7 @@ export async function publicarCamposTheme(studioId: string, campos: CamposPublic
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: borrador,
       config_published: publicado,
-      publicado_en: new Date().toISOString(),
+      ...fechaDePublicacion(fila?.publicado_en ?? null, campos.appAlumna !== undefined),
     });
     if (!escrito) continue;
     if (campos.faviconUrl === null) await retirarFaviconPublicado(admin, studioId);
@@ -405,7 +406,7 @@ export async function aplicarEstiloWebTheme(studioId: string, pedido: PedidoEsti
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: borrador,
       config_published: publicado,
-      publicado_en: new Date().toISOString(),
+      ...fechaDePublicacion(fila?.publicado_en ?? null, false),
     });
     if (!escrito) continue;
     invalidarCatalogoPublico(studioId);
