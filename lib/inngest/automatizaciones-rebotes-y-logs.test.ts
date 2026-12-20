@@ -44,7 +44,7 @@ test('AUT-4: el aviso de servicio NO se corta por un rebote', () => {
 });
 
 test('AUT-4: las campañas por email excluyen los buzones rotos como a las sin consentimiento', () => {
-  assert.ok(CAMPANAS.includes("step.run('fetch-rebotes'"));
+  assert.ok(CAMPANAS.includes("step.run('fetch-rebotes-ids'"));
   assert.match(CAMPANAS, /filtrarPorConsentimientoMarketing\(sinRotos,/);
 });
 
