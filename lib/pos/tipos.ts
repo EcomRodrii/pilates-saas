@@ -162,7 +162,7 @@ export function mensajeErrorVenta(codigo: string): string {
     // Lo que la RPC sí lanza desde la 60ª pasada, y solo para las cuotas:
     // mismo criterio y misma frase que `cuotaSinClienta` en /api/pos/venta.
     case 'CUOTA_SIN_CLIENTA':        return MENSAJE_CUOTA_SIN_CLIENTA;
-    // Mismas reglas que el panel (migr 20261220190000): nunca dos cuotas mensuales, y el
+    // Mismas reglas que el panel (migr 20261220200000): nunca dos cuotas mensuales, y el
     // periodo que ya pagó con una cuota cancelada no se cobra otra vez.
     case 'CUOTA_YA_ACTIVA':          return `Ya tiene una cuota mensual (activa, pausada, de Stripe o vendida sin entregar). Para cambiarla, hazlo desde su ficha.`;
     case 'PERIODO_YA_PAGADO':        return `Tiene «${a}» cancelada con el periodo ya pagado o pendiente: reactívala desde su ficha en lugar de venderla otra vez.`;

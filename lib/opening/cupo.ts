@@ -96,7 +96,7 @@ export async function reservarPlazaEtapa(
 async function reservarPlazaDeTarifa(
   admin: SupabaseClient, planId: string, studioId: string, clave: string, expira: string, idEtapa?: string, socioId?: string | null,
 ): Promise<PlazaReservada | null> {
-  // Con la clienta, una cuota mensual aparta su alta en la base ANTES de cobrar (migr. 20261220190000): la única
+  // Con la clienta, una cuota mensual aparta su alta en la base ANTES de cobrar (migr. 20261220200000): la única
   // garantía de una sola cuota que respetan también la ficha, la Caja y reactivar.
   const { data, error } = await admin.rpc('tarifa_altas_reservar', {
     p_plan_id: planId, p_studio_id: studioId, p_clave: clave, p_expira_en: expira, ...(idEtapa ? { p_id: idEtapa } : {}),

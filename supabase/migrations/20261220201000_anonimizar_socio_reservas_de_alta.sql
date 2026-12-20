@@ -1,4 +1,4 @@
--- anonimizar_socio con las reservas de alta de la compra online (20261220190000, que va ANTES y añade
+-- anonimizar_socio con las reservas de alta de la compra online (20261220200000, que va ANTES y añade
 -- `tarifa_altas_plazas.socio_id`).
 --
 -- COPIA LITERAL de la de 20261216020145 con UN bloque nuevo, junto a `ondemand_autorizadas`, para sus reservas de
@@ -93,7 +93,7 @@
 -- | ondemand_progreso              | BORRAR     | Lo que vio y guardó en las clases online
 -- | invitaciones_clase             | BORRAR     | Invitaciones a clase enviadas o recibidas
 -- | ondemand_autorizadas           | BORRAR     | Colecciones para las que se la autorizó
--- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): sin cobro (LIBERADA, sin cuota) → BORRAR; el resto SEUDONIMIZADO: socio_id NULL y clave neutra; quedan tarifa/estado/ref. del cobro/suscripción/fechas (cupo y conciliación con Stripe; 20261220190000)
+-- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): sin cobro (LIBERADA, sin cuota) → BORRAR; el resto SEUDONIMIZADO: socio_id NULL y clave neutra; quedan tarifa/estado/ref. del cobro/suscripción/fechas (cupo y conciliación con Stripe; 20261220200000)
 -- | widget_eventos                 | ANONIMIZAR | socio_id → NULL
 -- | instructor_dependency_snapshots| ANONIMIZAR | detalle[socioId=ella].nombre → «Socia eliminada»
 -- | instructor_bajas_seguimiento   | ANONIMIZAR | alumnas_cautivas[socioId=ella].nombre → ídem
@@ -247,7 +247,7 @@ begin
   delete from public.invitaciones_clase t
    where t.studio_id = p_studio_id and (t.de_socio_id = p_socio_id or t.para_socio_id = p_socio_id);
   delete from public.ondemand_autorizadas t where t.studio_id = p_studio_id and t.socio_id = p_socio_id;
-  -- Reservas de alta de sus compras online (20261220190000). Son suyas por la ficha o por la clave del intento,
+  -- Reservas de alta de sus compras online (20261220200000). Son suyas por la ficha o por la clave del intento,
   -- que lleva su id o la huella de su email (lib/billing/clave-checkout-embebido.ts, `quienPaga`).
   -- Las que no llegaron a cobrarse (LIBERADA y sin cuota): nada que cuadrar ni conciliar, se borran.
   delete from public.tarifa_altas_plazas t

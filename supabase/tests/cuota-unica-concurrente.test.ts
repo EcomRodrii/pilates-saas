@@ -1,5 +1,5 @@
 // Una única garantía de alta mensual entre la compra online, la Caja y la ficha
-// (migr. 20261220190000), contra una base real y con Stripe SIMULADO (ninguna llamada
+// (migr. 20261220200000), contra una base real y con Stripe SIMULADO (ninguna llamada
 // sale a Stripe: la «sesión» es una referencia ficticia y el pago lo confirma el test
 // llamando a la entrega real, como haría el webhook).
 //  · Carrera de cuatro vías (dos compras online, una venta de Caja y un alta de la ficha

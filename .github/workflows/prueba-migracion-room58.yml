@@ -15,8 +15,8 @@ on:
       - 'lib/opening/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
       - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
-      - 'supabase/migrations/20261220190000_membresias_altas_y_bajas_en_servidor.sql'
-      - 'supabase/migrations/20261220191000_anonimizar_socio_reservas_de_alta.sql'
+      - 'supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql'
+      - 'supabase/migrations/20261220201000_anonimizar_socio_reservas_de_alta.sql'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +62,18 @@ jobs:
             $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
           mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
 
+      # La reserva atómica de envíos de campaña (#3199) ya está aplicada en producción con el prefijo
+      # 20261220190000 y aún no está en main: se trae del commit exacto para probarla JUNTO a las de membresías.
+      - name: Traer la migración de campañas ya aplicada en producción
+        run: |
+          set -e
+          F=$MIG/20261220190000_campana_envios_reserva_atomica.sql
+          if [ ! -f "$F" ]; then
+            git fetch --depth 1 origin 61c3ea9641e72102e24fe9cb84e02e5d856e4a61
+            git show FETCH_HEAD:"$F" > "$F"
+          fi
+          test -z "$(ls $MIG | grep -E '^202612(19|2)' | cut -d_ -f1 | uniq -d)"
+
       - name: Apartar 130000 (y las posteriores que redefinen sus funciones)
         run: |
           set -e
@@ -69,7 +81,7 @@ jobs:
           mkdir -p "$APARTE"
           # 130000 va la última. Y todo lo posterior a la foto de producción del 18-dic (versión 20261218222503) se
           # aparta hasta después de comparar con esa foto: si no, sus objetos (p. ej. el trigger de cortesías de #3192 o
-          # la reserva de 20261220190000) aparecerían como diferencia con producción sin serlo.
+          # la reserva de 20261220200000) aparecerían como diferencia con producción sin serlo.
           for f in $MIG/20261218130000_*.sql $(ls $MIG/*.sql | awk -F/ '$NF>"20261218222503"'); do
             echo "aparto $f"; mv "$f" "$APARTE/"
           done
@@ -163,6 +175,9 @@ jobs:
           ls "$APARTE"
           mv "$APARTE"/*.sql $MIG/
           supabase migration up --include-all
+          eval "$(supabase status -o env)"
+          n=$(psql "$DB_URL" -Atc "select count(*) from supabase_migrations.schema_migrations where version in ('20261220190000','20261220200000','20261220201000')")
+          echo "campañas + membresías aplicadas: $n"; test "$n" = 3
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"

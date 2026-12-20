@@ -180,7 +180,7 @@ test('un cambio directo del saldo por el personal queda como AJUSTE_SIN_CONTEXTO
     const socio = await crearSocia(admin, studio.studioId);
     const sus = await montarSuscripcion(studio.studioId, socio, await montarPlan(studio.studioId, 'BONO', 10), 4);
 
-    // A la baja (subirlo desde el panel lo impide la base desde 20261220190000).
+    // A la baja (subirlo desde el panel lo impide la base desde 20261220200000).
     const { error } = await studio.comoPropietaria.from('suscripciones').update({ sesiones_restantes: 2 }).eq('id', sus);
     assert.ok(!error, `la propietaria no pudo ajustar el saldo: ${error?.message}`);
 
