@@ -21,3 +21,9 @@ test('la cuota guarda la tarjeta en los dos lados; una compra suelta, en ninguno
   assert.equal(opcionesDeCobro({ importeCentimos: 1500, guardaParaRenovar: true }).setupFutureUsage, cuota.setup_future_usage);
   assert.equal(opcionesDeCobro({ importeCentimos: 1500, guardaParaRenovar: false }).setupFutureUsage, parametrosPaymentIntentEmbebido(DATOS).setup_future_usage);
 });
+
+test('no se ofrecen métodos que sacan de la app (el cobro los rechazaría), y la tarjeta nunca se excluye', () => {
+  const { excludedPaymentMethodTypes: fuera } = opcionesDeCobro({ importeCentimos: 1500, guardaParaRenovar: false });
+  for (const m of ['klarna', 'ideal', 'bancontact', 'eps', 'bizum']) assert.ok(fuera.includes(m), m);
+  for (const m of ['card', 'apple_pay', 'google_pay']) assert.ok(!fuera.includes(m), m);
+});
