@@ -154,7 +154,7 @@ export function renovacionQuePagaElla(cobro: CobroDeReciboAlumna | null): Renova
 }
 
 /**
- * Las reglas de cuota del panel y la Caja (migr 20261220200000), también al renovar desde
+ * Las reglas de cuota del panel y la Caja (migr 20261220203152), también al renovar desde
  * la app: una cuota que cobra Stripe no se renueva aquí (sería un recibo local además del
  * cobro de Stripe), y una cuota mensual CANCELADA no vuelve si ya tiene otra mensual
  * activa o pausada (serían dos cuotas).

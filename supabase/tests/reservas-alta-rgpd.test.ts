@@ -1,5 +1,5 @@
-// RGPD de las reservas de alta de la compra online (`tarifa_altas_plazas.socio_id`, migr. 20261220200000 y
-// 20261220201000), contra una base real y con datos ficticios:
+// RGPD de las reservas de alta de la compra online (`tarifa_altas_plazas.socio_id`, migr. 20261220203152 y
+// 20261220212209), contra una base real y con datos ficticios:
 //  · acceso (art. 15): su reserva sale en su exportación con tarifa, estado, fechas y la cuota que dio, SIN las
 //    referencias técnicas del cobro (clave de idempotencia, intento, referencia de Stripe);
 //  · supresión: `anonimizar_socio` desvincula la ficha (socio_id → NULL) y conserva la fila para cuadrar el cupo y

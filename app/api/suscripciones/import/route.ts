@@ -197,7 +197,7 @@ export async function POST(req: NextRequest) {
       if (batchId && importadas > 0) {
         await registrarIdsBatch(admin, { studioId: sesion.studioId, batchId, entidad: 'suscripciones', ids: paraInsertar.slice(0, importadas).map(r => r.id as string) });
       }
-      // Una sola cuota mensual activa por cliente (migr. 20261220200000): el archivo traía dos para alguien.
+      // Una sola cuota mensual activa por cliente (migr. 20261220203152): el archivo traía dos para alguien.
       const motivo = error.message.includes('CUOTA_YA_ACTIVA')
         ? 'Algún cliente tendría dos cuotas mensuales activas a la vez (en el archivo o con la que ya tiene): deja solo una y vuelve a subirlo.'
         : 'Comprueba que los clientes y los planes del archivo existan ya en tu cuenta, y vuelve a subirlo.';

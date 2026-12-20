@@ -351,7 +351,7 @@ test('las acciones existen en la pantalla de auditoría', () => {
 // ── La transacción (SQL) y su enchufe ───────────────────────────────────────
 
 test('transacción: una sola función guarda alta, recibos, matrícula, bajas y auditoría; solo el servidor la llama', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   for (const parte of [
     /insert into public\.suscripciones/, /insert into public\.recibos/, /insert into public\.auditoria_estudio/,
     /update public\.suscripciones set estado = 'CANCELADA'/, /public\.reservar_matricula\(v_plan\.id, p_studio_id\)/,
@@ -429,7 +429,7 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   const ruta = readFileSync(new URL('../../app/api/public/renovar-plan/route.ts', import.meta.url), 'utf8');
   assert.match(ruta, /if \(sus\.es_cortesia === true\)/);
   assert.ok(ruta.indexOf('sus.es_cortesia === true') < ruta.indexOf('renovacionPorLaAlumna('), 'se rechaza antes de ofrecer el cobro');
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   assert.match(sql, /CORTESIA_NO_SE_RENUEVA/);
   assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado, plan_id, fecha_fin on public\.suscripciones/);
   // Ni se alarga ni se cambia de plan desde el navegador; y el personal no inserta suscripciones.
@@ -461,7 +461,7 @@ test('alta con prorrateo: el periodo heredado que usó el servidor viaja a la ba
   await asignarPlan(d2, sesion('PROPIETARIO'), NORMAL);
   assert.equal(p2[0].auditoria.contexto.prorrateo_aplicable, false, 'sin prorrateo la base no lo recalcula');
 
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   assert.match(sql, /create or replace function public\.periodo_cuota_anterior\(/);
   assert.match(sql, /for share;/);
   assert.match(sql, /raise exception 'PERIODO_CAMBIADO'/);

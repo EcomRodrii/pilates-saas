@@ -1,4 +1,4 @@
--- anonimizar_socio con las reservas de alta de la compra online (20261220200000, que va ANTES y añade
+-- anonimizar_socio con las reservas de alta de la compra online (20261220203152, que va ANTES y añade
 -- `tarifa_altas_plazas.socio_id`).
 --
 -- COPIA LITERAL de la de 20261216020145 con UN bloque nuevo, junto a `ondemand_autorizadas`, para sus reservas de
@@ -93,7 +93,7 @@
 -- | ondemand_progreso              | BORRAR     | Lo que vio y guardó en las clases online
 -- | invitaciones_clase             | BORRAR     | Invitaciones a clase enviadas o recibidas
 -- | ondemand_autorizadas           | BORRAR     | Colecciones para las que se la autorizó
--- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): sin cobro (LIBERADA, sin cuota) → BORRAR; el resto SEUDONIMIZADO: socio_id NULL y clave neutra; quedan tarifa/estado/ref. del cobro/suscripción/fechas (cupo y conciliación con Stripe; 20261220200000)
+-- | tarifa_altas_plazas            | ANONIMIZAR | ⚠️ REVISIÓN LEGAL (plazo): sin cobro (LIBERADA, sin cuota) → BORRAR; el resto SEUDONIMIZADO: socio_id NULL y clave neutra; quedan tarifa/estado/ref. del cobro/suscripción/fechas (cupo y conciliación con Stripe; 20261220203152)
 -- | widget_eventos                 | ANONIMIZAR | socio_id → NULL
 -- | instructor_dependency_snapshots| ANONIMIZAR | detalle[socioId=ella].nombre → «Socia eliminada»
 -- | instructor_bajas_seguimiento   | ANONIMIZAR | alumnas_cautivas[socioId=ella].nombre → ídem

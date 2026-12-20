@@ -15,8 +15,8 @@ on:
       - 'lib/opening/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
       - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
-      - 'supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql'
-      - 'supabase/migrations/20261220201000_anonimizar_socio_reservas_de_alta.sql'
+      - 'supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql'
+      - 'supabase/migrations/20261220212209_anonimizar_socio_reservas_de_alta.sql'
   workflow_dispatch:
 
 permissions:
@@ -84,7 +84,7 @@ jobs:
           mkdir -p "$APARTE"
           # 130000 va la última. Y todo lo posterior a la foto de producción del 18-dic (versión 20261218222503) se
           # aparta hasta después de comparar con esa foto: si no, sus objetos (p. ej. el trigger de cortesías de #3192 o
-          # la reserva de 20261220200000) aparecerían como diferencia con producción sin serlo.
+          # la reserva de 20261220203152) aparecerían como diferencia con producción sin serlo.
           for f in $MIG/20261218130000_*.sql $(ls $MIG/*.sql | awk -F/ '$NF>"20261218222503"'); do
             echo "aparto $f"; mv "$f" "$APARTE/"
           done
@@ -180,7 +180,7 @@ jobs:
           supabase migration up --include-all
           eval "$(supabase status -o env)"
           orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version >= '20261220180000'")
-          echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220200000 20261220201000"
+          echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220203152 20261220212209"
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
