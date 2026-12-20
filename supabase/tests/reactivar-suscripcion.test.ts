@@ -371,15 +371,23 @@ test('reactivar: cuota vencida con su recibo de RENOVACIÓN por cobrar → ese r
     await recibo(studio.studioId, socio, s, 'COBRADO');
     const renovacion = `rec-${idUnico('ren')}`;
     assert.ok(!(await admin.from('recibos').insert({ id: renovacion, studio_id: studio.studioId, socio_id: socio, suscripcion_id: s, concepto: 'Cuota', importe: 50,
-      estado: 'PENDIENTE', fecha_vencimiento: dia(-3), intentos_reintento: 0 })).error);
+      estado: 'PENDIENTE', fecha_vencimiento: dia(-3), intentos_reintento: 0, es_renovacion: true })).error);
     const c = await reactivar(studio, s);
     assert.deepEqual([c.data?.caso, Number(c.data?.importe), c.data?.recibo_id], ['RECIBO_PENDIENTE', 50, renovacion], c.error?.message);
     assert.ok(!(await reactivar(studio, s, { confirmar: true, importe: 50 })).error);
     assert.equal((await recibosDe(s)).length, 2, 'ningún recibo nuevo: el cobro de la renovación alarga la cuota');
+    assert.deepEqual([(await leer(s))?.estado, (await leer(s))?.fecha_fin], ['ACTIVA', dia(-3)], 'sigue con su fecha: la alarga el cobro de la renovación');
+
+    // Un recibo MANUAL por cobrar (no de renovación) no es el de este periodo: ciclo nuevo.
+    const otraSocia = await crearSocia(admin, studio.studioId);
+    const manual = await sus(studio.studioId, otraSocia, plan, { fecha_inicio: dia(-33), fecha_fin: dia(-3) });
+    assert.ok(!(await admin.from('recibos').insert({ id: `rec-${idUnico('man')}`, studio_id: studio.studioId, socio_id: otraSocia, suscripcion_id: manual, concepto: 'Cuota', importe: 50,
+      estado: 'PENDIENTE', fecha_vencimiento: dia(-3), intentos_reintento: 0 })).error);
+    assert.equal((await reactivar(studio, manual)).data?.caso, 'NUEVO_CICLO');
 
     const vieja = await sus(studio.studioId, await crearSocia(admin, studio.studioId), plan, { fecha_inicio: dia(-80), fecha_fin: dia(-50) });
     assert.ok(!(await admin.from('recibos').insert({ id: `rec-${idUnico('ren')}`, studio_id: studio.studioId, socio_id: (await admin.from('suscripciones').select('socio_id').eq('id', vieja).single()).data?.socio_id,
-      suscripcion_id: vieja, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: dia(-50), intentos_reintento: 0 })).error);
+      suscripcion_id: vieja, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: dia(-50), intentos_reintento: 0, es_renovacion: true })).error);
     assert.match((await reactivar(studio, vieja)).error?.message ?? '', /REVISAR_PAGO/);
   });
 });
@@ -387,6 +395,10 @@ test('reactivar: cuota vencida con su recibo de RENOVACIÓN por cobrar → ese r
 test('reactivar: con un recibo FALLIDO (reintentos agotados) no se reactiva: se cobra o anula antes en Pagos', async () => {
   await conEstudio(async studio => {
     const socio = await crearSocia(admin, studio.studioId);
+    // Vencida y con el FALLIDO de un periodo anterior: tampoco se olvida esa deuda.
+    const vieja = await sus(studio.studioId, socio, await nuevoPlan(studio.studioId, 'MENSUAL'), { fecha_inicio: dia(-70), fecha_fin: dia(-10) });
+    await recibo(studio.studioId, socio, vieja, 'FALLIDO');
+    assert.match((await reactivar(studio, vieja)).error?.message ?? '', /RECIBO_IMPAGADO/);
     const s = await sus(studio.studioId, socio, await nuevoPlan(studio.studioId, 'MENSUAL'));
     await recibo(studio.studioId, socio, s, 'FALLIDO');
     assert.match((await reactivar(studio, s)).error?.message ?? '', /RECIBO_IMPAGADO/);
@@ -411,11 +423,11 @@ test('Caja: dos cuotas mensuales en la MISMA venta tampoco', async () => {
     const socio = await crearSocia(admin, studio.studioId);
     const cuota = await nuevoPlan(studio.studioId, 'MENSUAL');
     const r = await admin.rpc('registrar_venta_pos', {
-      p_venta_id: idUnico('vpos'), p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: cuota, cantidad: 2 }],
+      p_venta_id: idUnico('vpos'), p_studio_id: studio.studioId, p_socio_id: socio, p_lineas: [{ tipo: 'PLAN', referenciaId: cuota, cantidad: 1 }, { tipo: 'PLAN', referenciaId: await nuevoPlan(studio.studioId, 'MENSUAL'), cantidad: 1 }],
       p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null, p_metodo_pago: 'TARJETA', p_caja_id: null,
       p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba', p_efectivo_recibido: null, p_idempotencia_clave: null,
       p_estado_inicial: 'PAGADA', p_notas: null, p_solo_calcular: true,
     });
-    assert.match(r.error?.message ?? '', /CUOTA_YA_ACTIVA|CANTIDAD/);
+    assert.match(r.error?.message ?? '', /CUOTA_YA_ACTIVA/);
   });
 });

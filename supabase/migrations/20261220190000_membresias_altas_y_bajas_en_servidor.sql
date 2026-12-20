@@ -696,7 +696,7 @@ begin
   v_vigente := case when v_plan.tipo = 'MENSUAL' then coalesce(v_sus.fecha_fin >= p_hoy, false)
                     else (v_sus.fecha_fin is null or v_sus.fecha_fin >= p_hoy) and coalesce(v_sus.sesiones_restantes, 0) > 0 end;
   -- El «último recibo», con el mismo desempate que `periodo_cuota_anterior` y el servidor.
-  select r.id, r.estado, r.importe, r.fecha_vencimiento into v_ultimo from public.recibos r
+  select r.id, r.estado, r.importe, r.fecha_vencimiento, r.es_renovacion into v_ultimo from public.recibos r
    where r.studio_id = p_studio_id and r.suscripcion_id = v_sus.id
    order by r.fecha_vencimiento desc nulls last,
             case when r.estado = 'COBRADO' then 0 when r.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then 1 else 2 end, r.id
@@ -718,7 +718,8 @@ begin
     end if;
     v_caso := 'CORTESIA';
     v_ciclo_nuevo := not v_vigente;
-  elsif v_ultimo.estado = 'FALLIDO' and (v_vigente or v_ultimo.fecha_vencimiento >= v_sus.fecha_fin) then
+  elsif exists (select 1 from public.recibos r
+                 where r.studio_id = p_studio_id and r.suscripcion_id = v_sus.id and r.estado = 'FALLIDO') then
     -- Impagado tras los reintentos: ningún proceso lo vuelve a cobrar solo. Se cobra (o
     -- se anula) en Pagos antes de reactivar: ni acceso con la deuda olvidada ni otro recibo.
     raise exception 'RECIBO_IMPAGADO' using errcode = 'P0001';
@@ -729,7 +730,7 @@ begin
     v_importe := round(v_ultimo.importe, 2);
     v_recibo_id := v_ultimo.id;
   elsif v_plan.tipo = 'MENSUAL' and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO')
-        and v_ultimo.fecha_vencimiento >= v_sus.fecha_fin then
+        and coalesce(v_ultimo.es_renovacion, false) and v_ultimo.fecha_vencimiento >= v_sus.fecha_fin then
     -- Vencida con su recibo de RENOVACIÓN aún por cobrar (la renovación alarga la cuota al
     -- cobrarlo): es el recibo de este periodo; se reutiliza, no se crea otro. Si ese periodo
     -- también pasó, es una deuda antigua: que la revisen.
