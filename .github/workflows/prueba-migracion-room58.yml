@@ -16,6 +16,7 @@ on:
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
       - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
       - 'supabase/migrations/20261220190000_membresias_altas_y_bajas_en_servidor.sql'
+      - 'supabase/migrations/20261220191000_anonimizar_socio_reservas_de_alta.sql'
   workflow_dispatch:
 
 permissions:
@@ -66,9 +67,9 @@ jobs:
           set -e
           APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
-          # 20261220190000 cambia la firma de `tarifa_altas_reservar` que 130000 envuelve: es posterior a ROOM 58 y
+          # 20261220190000 (y 191000, que usa su columna) cambia la firma de `tarifa_altas_reservar` que 130000 envuelve: es posterior a ROOM 58 y
           # se ensaya aparte (supabase/tests/cuota-unica-concurrente.test.ts y el ensayo de membresías).
-          for v in 20261218130000 20261220110000 20261220190000; do
+          for v in 20261218130000 20261220110000 20261220190000 20261220191000; do
             f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
           done
           ls $MIG | awk '$0>="20261218"'
@@ -154,10 +155,10 @@ jobs:
 
       # 20261220110000 redefine una función de 130000: en B va después, o 130000 la pisaría con la versión vieja.
       # Se aplica tras comparar la huella y las líneas INV/TRG con la foto de producción del 18-dic.
-      - name: Aplicar las posteriores a 130000 (20261220110000 y 20261220190000)
+      - name: Aplicar las posteriores a 130000 (20261220110000, 20261220190000 y 20261220191000)
         run: |
           set -e
-          mv "$APARTE"/20261220110000_*.sql "$APARTE"/20261220190000_*.sql $MIG/
+          mv "$APARTE"/20261220110000_*.sql "$APARTE"/20261220190000_*.sql "$APARTE"/20261220191000_*.sql $MIG/
           supabase migration up --include-all
 
       - name: Volcar esquema B (orden de producción)

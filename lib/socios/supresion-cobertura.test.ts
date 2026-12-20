@@ -106,8 +106,7 @@ test('una tabla documentada en su propia migración es CONSERVAR y esa migració
     if (!c.documentadaEn) continue;
     assert.equal(c.accion, 'CONSERVAR', `${t}: solo una tabla que la supresión no toca puede documentarse fuera de anonimizar_socio`);
     const texto = readFileSync(new URL(c.documentadaEn, DIR_MIGRACIONES), 'utf8');
-    // La migración que crea la tabla, o la que le añade la columna que apunta a la clienta.
-    assert.match(texto, new RegExp(`(create table if not exists|alter table) public\\.${escapar(t)}\\b`), `${c.documentadaEn} no crea ${t} ni le añade la columna`);
+    assert.match(texto, new RegExp(`create table if not exists public\\.${escapar(t)}\\b`), `${c.documentadaEn} no crea ${t}`);
     assert.match(texto, /Supresión \(RGPD\): CONSERVAR/, `${c.documentadaEn} no documenta qué hace la supresión con ${t}`);
     assert.doesNotMatch(cuerpoFuncion, new RegExp(`public\\.${escapar(t)}\\b`), `anonimizar_socio toca ${t}, que dice CONSERVAR`);
   }

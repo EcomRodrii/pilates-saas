@@ -155,9 +155,8 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261218130000_mensualidades_espera_capacidad_preaviso.sql',
   },
   tarifa_altas_plazas: {
-    accion: 'CONSERVAR',
-    detalle: 'Reserva del alta de una compra online: solo el id de la ficha (desde la migr. 20261220190000), la tarifa, el estado, la referencia del cobro y fechas (sin nombre ni contacto). Es el rastro contable de un cupo cobrado; una ficha anonimizada no compra.',
-    documentadaEn: '20261220190000_membresias_altas_y_bajas_en_servidor.sql',
+    accion: 'ANONIMIZAR',
+    detalle: 'Reserva del alta de una compra online. `socio_id` (migr. 20261220190000) a NULL: la ficha se desvincula y la fila (tarifa, estado, referencia del cobro, suscripción y fechas) se queda para cuadrar el cupo de la tarifa y conciliar con Stripe sin apuntar a nadie. ⚠️ Pendiente de la asesoría: plazo de conservación de esas filas ya desvinculadas.',
   },
   invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 
