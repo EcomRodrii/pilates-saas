@@ -27,7 +27,7 @@ import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
 import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
 import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
-  canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, porQueNoLeLlega, puedeEscribirle,
+  canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
   recibosACobrar, recibosAprobadosFuera,
 } from '@/lib/decision/efecto-aprobar';
 import { canalesDeSocias, esComercial, permisoComercial } from '@/lib/decision/canales-socia';
@@ -100,7 +100,7 @@ export const decisionDispatcher = inngest.createFunction(
         (from, to) => requireSupabaseAdmin().from('studios')
           .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
       );
-      if (error) throw new Error(error.message);
+      if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
       const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
       // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
       // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
@@ -500,8 +500,8 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
 // SIEMPRE se manda el mensaje orientado a ella (mensajeParaSocia), reescrito con
 // IA para que suene personal (falla-suave al determinista).
-async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: false, detalle: 'Sin cliente asociado' };
+async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
+  if (!r.socioId) return { ok: false, codigo: 'EMAIL_SIN_CLIENTE' };
   // La marca sale de `resolverMarcaEstudio`, no de un `select` a mano: el color
   // de `studios.color_primario` es un índigo de alta (lib/emails/color-marca.ts)
   // y de paso trae el Reply-To del estudio.
@@ -512,18 +512,18 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada' };
-  if (!socio.email) return { ok: false, detalle: 'El cliente no tiene email registrado' };
+  if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
+  if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
 
   // Sin mensaje para la socia NO se envía nada: antes caía al texto del
   // propietario, que es justo lo que no debe recibir.
   const previo = mensajeParaSocia(r.tipo, r.datosUsados, estudioNombre);
-  if (!previo) return { ok: false, detalle: 'Sin mensaje para el cliente para este tipo de recomendación' };
+  if (!previo) return { ok: false, codigo: 'EMAIL_SIN_MENSAJE' };
 
   const apiKey = process.env.RESEND_API_KEY;
-  if (!emailConfigurado(apiKey)) return { ok: false, detalle: 'Resend no configurado (RESEND_API_KEY)' };
+  if (!emailConfigurado(apiKey)) return { ok: false, codigo: 'EMAIL_NO_CONFIGURADO' };
 
   // Una oferta solo a quien ha aceptado recibirlas, y nunca a un correo roto
   // (`canalesSocia`, lo mismo que dijo el botón y que mira el piloto antes de
@@ -538,7 +538,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     comercial: previo.comercial, consentimientoVigente: permiso?.consentimientoVigente ?? false, correoRoto,
   });
   if (!canales.email) {
-    return { ok: false, detalle: `No se le ha enviado nada: ${porQueNoLeLlega(canales, { tieneEmail: true, porWhatsapp: false, correoRoto })}.` };
+    return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: true, porWhatsapp: false, correoRoto } };
   }
 
   // Next-best-offer: si la recomendación lleva descuento, se crea el código real
@@ -571,15 +571,23 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: limpiarTexto(error.message) };
-  // El código va en el detalle para que quede visible en el feed "Actividad" del
-  // Centro de Control: el propietario tiene que poder ver qué se prometió.
-  return {
-    ok: true,
-    detalle: codigoDescuento
-      ? `Email enviado · código ${codigoDescuento}`
-      : 'Email enviado',
-  };
+  if (error) return rechazoDelProveedor(r, error);
+  // El código va en el detalle (`detalleDeEnvio`) para que quede visible en el feed
+  // "Actividad" del Centro de Control: el propietario tiene que poder ver qué se
+  // prometió. Se reconstruye con el id de la recomendación (es determinista).
+  return { ok: true, codigo: 'EMAIL_ENVIADO', conCodigoDescuento: !!codigoDescuento };
+}
+
+/**
+ * Resend no ha aceptado el envío. El mensaje del proveedor puede llevar la dirección
+ * de la clienta: va a Sentry (limpio) y lo que sale del paso es solo el código.
+ */
+function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string }): ResultadoEnvio {
+  Sentry.captureMessage('[decision] el proveedor de correo no ha aceptado el envío', {
+    level: 'warning', tags: { area: 'decision-os' },
+    extra: { recomendacionId: r.id, studioId: r.studioId, proveedor: error.name, detalle: limpiarTexto(error.message ?? '') },
+  });
+  return { ok: false, codigo: 'EMAIL_RECHAZADO' };
 }
 
 /**
@@ -599,9 +607,9 @@ async function botonReservar(studioId: string, slug: string | null | undefined):
   return { url, texto: 'Reservar clase' };
 }
 
-// El `detalle` que devuelven los ejecutores pasa por Inngest (EE. UU.) antes de guardarse
-// en la recomendación: no lleva el email ni el teléfono de la socia (la ficha ya dice a
-// quién iba) y los mensajes de error del proveedor van con correos y teléfonos enmascarados.
+// Lo que devuelven los ejecutores a su paso es un CÓDIGO (`ResultadoEnvio`), no una frase: lo que
+// devuelve un `step.run` lo guarda Inngest (EE. UU.). La frase (`detalleDeEnvio`) se escribe fuera,
+// sin email ni teléfono de la socia, y el mensaje de error del proveedor va a Sentry, no al paso.
 
 /** El enlace de baja de las ofertas del estudio: el mismo de Automatizaciones y Campañas. */
 function enlaceBajaOfertas(studioId: string, socioId: string): string {
@@ -622,8 +630,8 @@ function enlaceBajaOfertas(studioId: string, socioId: string): string {
 // dónde; aquí se vuelven a mirar porque pueden cambiar entre el clic y el envío.
 // Un mensaje comercial, además, solo si ha aceptado recibir ofertas y siempre con
 // el enlace de baja, también en el WhatsApp.
-async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin cliente — marcada como gestionada.' };
+async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> {
+  if (!r.socioId) return { ok: true, codigo: 'CONTACTO_SIN_CLIENTE' };
   const [{ data: socio }, studio, conIA] = await Promise.all([
     // Acotada a SU estudio, como en `ejecutarEnvioEmail`.
     requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
@@ -635,13 +643,13 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
   let datos = r.datosUsados;
   if (r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA') {
     const deuda = (await deudasVigentesDeSocias(r.studioId, [r.socioId]))?.get(r.socioId) ?? null;
-    if (deuda === null) return { ok: false, detalle: 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.' };
-    if (deuda <= 0) return { ok: false, detalle: 'Ya no tiene pagos pendientes: no se le ha enviado nada.' };
+    if (deuda === null) return { ok: false, codigo: 'CONTACTO_DEUDA_SIN_COMPROBAR' };
+    if (deuda <= 0) return { ok: false, codigo: 'CONTACTO_DEUDA_SALDADA' };
     datos = { ...datos, total: deuda };
   }
   const base = mensajeParaSocia(r.tipo, datos, studio.nombre ?? '');
-  if (!base) return { ok: true, detalle: 'Sin mensaje automático para este tipo — marcada como gestionada.' };
-  if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada.' };
+  if (!base) return { ok: true, codigo: 'CONTACTO_SIN_MENSAJE' };
+  if (!socio) return { ok: false, codigo: 'CONTACTO_SIN_FICHA' };
 
   // WhatsApp de VERDAD (Meta Cloud API, no Twilio — se retiró: en producción no
   // existía ninguna variable TWILIO_*) si la recomendación es de ese canal y el
@@ -665,7 +673,7 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     comercial: base.comercial, consentimientoVigente: permiso?.consentimientoVigente ?? false, correoRoto,
   });
   if (!puedeEscribirle(canales)) {
-    return { ok: false, detalle: `No se le ha enviado nada: ${porQueNoLeLlega(canales, { tieneEmail: !!socio.email, porWhatsapp, correoRoto })}.` };
+    return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: !!socio.email, porWhatsapp, correoRoto } };
   }
 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
@@ -682,9 +690,9 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
   if (canales.whatsapp && whatsapp) {
     const cuerpo = baja ? `${mensaje.cuerpo}\n\nPara dejar de recibir ofertas de ${studio.nombre || 'tu estudio'}: ${baja}` : mensaje.cuerpo;
     const rw = await enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo);
-    if (rw.ok) return { ok: true, detalle: 'WhatsApp enviado' };
+    if (rw.ok) return { ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO' };
     // no-ok → sigue al respaldo por email, si lo hay
-    if (!canales.email) return { ok: false, detalle: 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.' };
+    if (!canales.email) return { ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' };
   }
 
   const resend = new Resend(apiKey);
@@ -702,8 +710,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: limpiarTexto(error.message) };
-  return { ok: true, detalle: 'Mensaje enviado por email' };
+  if (error) return rechazoDelProveedor(r, error);
+  return { ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO' };
 }
 
 /**
@@ -744,13 +752,38 @@ async function cerrarEjecucionInterrumpida(evento: unknown): Promise<void> {
   });
   if (!t.ok) {
     if (t.noEstaba) return; // otra vía la cerró entre la lectura y aquí
-    throw new Error(`[onFailure] no se ha podido cerrar la recomendación ${recomendacionId}: ${t.motivo ?? 'error desconocido'}`);
+    throw new Error(`[onFailure] no se ha podido cerrar la recomendación ${recomendacionId}`);
   }
   const nombreSocia = typeof r.datosUsados.nombre === 'string' ? r.datosUsados.nombre : null;
   await dbLogActividadReciente({
     studioId: r.studioId, tipo: 'DECISION_GESTIONADA',
     texto: lineaActividad({ titulo: r.titulo, nombreSocia, ok: false, resultado: loQuePaso }),
     socioId: r.socioId, origen: r.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO',
+  });
+}
+
+/** Relee la recomendación por id DENTRO de un paso (nunca sale de él). Sin poder leerla, lanza: Inngest reintenta. */
+async function leerRecomendacion(recomendacionId: string): Promise<Recomendacion> {
+  const r = await dbGetRecomendacion(recomendacionId);
+  if (!r) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
+  return r;
+}
+
+/**
+ * La línea de Actividad de una recomendación ejecutada. El título y el nombre de la
+ * clienta se leen aquí, dentro del paso que la escribe: no salen hacia Inngest.
+ */
+async function registrarActividadDeEjecucion(p: {
+  recomendacionId: string; studioId: string; socioId: string | null; origen: 'EQUIPO' | 'TENTARE';
+  ok: boolean; resultado: ResultadoEjecucion;
+}): Promise<void> {
+  const r = await dbGetRecomendacion(p.recomendacionId);
+  if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${p.recomendacionId}`);
+  const nombreSocia = typeof r?.datosUsados.nombre === 'string' ? r.datosUsados.nombre : null;
+  await dbLogActividadReciente({
+    studioId: p.studioId, tipo: 'DECISION_GESTIONADA',
+    texto: lineaActividad({ titulo: r?.titulo ?? 'Recomendación gestionada', nombreSocia, ok: p.ok, resultado: p.resultado }),
+    socioId: p.socioId, origen: p.origen,
   });
 }
 
@@ -772,38 +805,51 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const { recomendacionId, efecto, reciboIds: reciboIdsAprobados } = event.data as { recomendacionId: string; efecto?: unknown; reciboIds?: unknown };
     const efectoAprobado = esEfectoAprobar(efecto) ? efecto : null;
 
-    const recomendacion = await step.run('fetch', async () => {
+    // Lo que devuelve un paso lo guarda Inngest (EE. UU.): de la recomendación solo
+    // salen ids y enums (`controlEjecucionDe`); su título, su motivo y los datos de la
+    // clienta se releen por id DENTRO de cada paso que los necesita. Id nuevo a
+    // propósito: el `fetch` de antes devolvía la recomendación entera.
+    const control = await step.run('leer-recomendacion-control', async () => {
       const r = await dbGetRecomendacion(recomendacionId);
       // Un fallo de la base de datos no es «no existe»: antes salía de aquí sin
       // hacer nada y la recomendación se quedaba APROBADA para siempre. Lanzar
       // hace que Inngest lo reintente; agotados los reintentos, `onFailure`.
       if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
-      return r;
+      return r ? controlEjecucionDe(r) : null;
     });
-    if (!recomendacion) return { ok: false, motivo: 'Recomendación no encontrada' };
-    if (recomendacion.estado !== 'APROBADA') return { ok: false, motivo: `Estado inesperado: ${recomendacion.estado}` };
+    if (!control) return { ok: false, motivo: 'Recomendación no encontrada' };
+    if (control.estado !== 'APROBADA') return { ok: false, motivo: `Estado inesperado: ${control.estado}` };
 
     let resultado: { ok: boolean; detalle: string; cobro?: ResumenCobro };
+    // Lo que devuelven los pasos de envío es un código: la frase se escribe aquí fuera.
+    const deEnvio = (e: ResultadoEnvio) => ({
+      ok: e.ok,
+      detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
+    });
 
     if (efectoAprobado === 'MARCAR') {
       // El botón decía «Hecho»: aprobar no manda nada ni cobra nada, aunque la
       // recomendación sea de contacto (sin mensaje para ella, o sin por dónde
       // enviárselo cuando se aprobó). Nunca se hace más de lo que dijo el botón.
       resultado = { ok: true, detalle: 'Marcada como gestionada.' };
-    } else if (recomendacion.accion.tipo === 'ENVIAR_EMAIL') {
-      resultado = await step.run('enviar-email', () => ejecutarEnvioEmail(recomendacion));
-    } else if (recomendacion.accion.tipo === 'COBRAR_RECIBOS') {
+    } else if (control.accionTipo === 'ENVIAR_EMAIL') {
+      resultado = deEnvio(await step.run('enviar-email-codigo', () =>
+        conErrorSeguro('enviar-email', { recomendacionId }, async () => ejecutarEnvioEmail(await leerRecomendacion(recomendacionId)))
+      ));
+    } else if (control.accionTipo === 'COBRAR_RECIBOS') {
       // Solo los recibos que enseñó la tarjeta (`recibosACobrar`): la fila de
       // RECUPERAR_PAGOS es una por estudio y cada análisis la refresca en el sitio.
-      const reciboIds = recibosACobrar(recomendacion.accion.reciboIds, reciboIdsAprobados);
+      const reciboIds = recibosACobrar(control.reciboIds, reciboIdsAprobados);
+      // Solo ids (recibo y clienta).
       const recibosInfo = await step.run('recibos-info', async () => {
         // Acotada al estudio: la cobranza ya filtra por él, esto es no leer
         // siquiera un recibo ajeno (los ids vienen de la fila, que no es de fiar sola).
-        const { data, error } = await requireSupabaseAdmin().from('recibos').select('id, socio_id').in('id', reciboIds).eq('studio_id', recomendacion.studioId);
+        const { data, error } = await requireSupabaseAdmin().from('recibos').select('id, socio_id').in('id', reciboIds).eq('studio_id', control.studioId);
         // Un fallo de la base de datos no es «recibo no encontrado»: los daba
         // todos por no encontrados y la cerraba FALLIDA con un motivo falso.
-        // Lanzar lo reintenta (aún no se ha cobrado nada).
-        if (error) throw new Error(`No se han podido leer los recibos: ${error.message}`);
+        // Lanzar lo reintenta (aún no se ha cobrado nada). Mensaje fijo: el de la
+        // base de datos no viaja a Inngest.
+        if (error) throw new Error(`No se han podido leer los recibos de la recomendación ${recomendacionId} (${error.code ?? 'sin código'})`);
         return (data ?? []) as Array<{ id: string; socio_id: string | null }>;
       });
       // Lo de cada recibo, tal cual lo dice la cobranza: con eso se escribe el
@@ -811,7 +857,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // director, en vez de dar por cobrado todo lo que la tarjeta proponía.
       // Los que aprobó y ya no están en la recomendación (un análisis la
       // refrescó entre comprobar y aprobar) no se cobran, pero se dicen.
-      const intentos: IntentoCobro[] = recibosAprobadosFuera(recomendacion.accion.reciboIds, reciboIdsAprobados)
+      const intentos: IntentoCobro[] = recibosAprobadosFuera(control.reciboIds, reciboIdsAprobados)
         .map(() => ({ ok: false, errorCode: 'NO_PENDIENTE', error: FUERA_DE_LA_RECOMENDACION }));
       const encontrados = new Set(recibosInfo.map(i => i.id));
       for (const id of reciboIds) {
@@ -825,26 +871,33 @@ export const ejecutarRecomendacion = inngest.createFunction(
         // o una penalización que cambió de estado entre proponer y aprobar.
         // Step PROPIO, nuevo (no se muta `cobrar-*`, que cambiaría su id en los
         // replays), y solo para esos recibos: el resto no gasta un step más. Lo que
-        // devuelve es `null` o un objeto plano, que se serializa sin perder nada.
+        // devuelve es `null` o `{ mensaje }` (una frase fija del catálogo de cobros).
         if (!cobroManualDeRecibo(info.id).ok) {
-          const bloqueo = await step.run(`guardia-penalizacion-${info.id}`, () =>
-            bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: recomendacion.studioId, reciboId: info.id })
-          );
+          const bloqueo = await step.run(`guardia-penalizacion-${info.id}`, async () => {
+            const b = await bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id });
+            return b ? { mensaje: b.mensaje } : null;
+          });
           if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }
         }
         // A-10: sin idempotencyKey explícita — cobrarReciboOffSession la deriva del
         // reciboId, de modo que este ejecutor y la aprobación manual comparten la
-        // misma clave y Stripe no duplica el cargo del mismo recibo.
+        // misma clave y Stripe no duplica el cargo del mismo recibo. El paso conserva
+        // su id (un cobro memorizado en un replay no se repite) y devuelve solo los
+        // campos que lee `resumirCobro`.
         const r = await step.run(`cobrar-${info.id}`, () =>
-          cobrarReciboOffSession({ reciboId: info.id, socioId: info.socio_id!, studioId: recomendacion.studioId })
+          conErrorSeguro('cobrar', { recomendacionId, reciboId: info.id }, async () =>
+            intentoDeCobro(await cobrarReciboOffSession({ reciboId: info.id, socioId: info.socio_id!, studioId: control.studioId }))
+          )
         );
         intentos.push(r);
       }
       const cobro = resumirCobro(intentos);
       resultado = { ok: cobroEjecutado(cobro), detalle: detalleCobro(cobro), cobro };
-    } else if (recomendacion.accion.tipo === 'CONTACTO_MANUAL') {
+    } else if (control.accionTipo === 'CONTACTO_MANUAL') {
       // Aprobar una recomendación de contacto → enviar el mensaje a la socia.
-      resultado = await step.run('contactar-socia', () => ejecutarContactoSocia(recomendacion));
+      resultado = deEnvio(await step.run('contactar-socia-codigo', () =>
+        conErrorSeguro('contactar-socia', { recomendacionId }, async () => ejecutarContactoSocia(await leerRecomendacion(recomendacionId)))
+      ));
     } else {
       // MARCAR_GESTIONADO (avisos de horario, etc.): informativo, sin efecto externo.
       resultado = { ok: true, detalle: 'Marcada como gestionada.' };
@@ -858,24 +911,28 @@ export const ejecutarRecomendacion = inngest.createFunction(
     // resuelto_por='AUTONOMIA' (aprobar_recomendacion_autonoma) y eso lo hizo
     // Tentare solo. Si la aprobó la propietaria, la decisión es suya y Tentare
     // solo la ejecuta: es actividad del equipo.
-    const origenActividad = recomendacion.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO';
+    const origenActividad = control.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO';
     // Traza visible en el feed "Actividad" del Centro (antes aprobar no dejaba
     // rastro alguno). Un cobro dice lo que se cobró y lo que no —antes era
     // «Gestionada: Se quedaron 2 pagos sin completar», sin un solo euro—, y sin
-    // «No se pudo completar» delante de uno que pudo entrar (lineaActividad).
-    const nombreSocia = typeof recomendacion.datosUsados.nombre === 'string' ? recomendacion.datosUsados.nombre : null;
-    const textoAct = lineaActividad({ titulo: recomendacion.titulo, nombreSocia, ok: resultado.ok, resultado: loQuePaso });
+    // «No se pudo completar» delante de uno que pudo entrar (lineaActividad). El
+    // texto (título y nombre de la clienta) se arma DENTRO del paso, releyendo por id.
+    const registrarActividad = (ok: boolean) => () =>
+      conErrorSeguro('log-actividad', { recomendacionId }, () =>
+        registrarActividadDeEjecucion({ recomendacionId, studioId: control.studioId, socioId: control.socioId, origen: origenActividad, ok, resultado: loQuePaso })
+      );
 
     // Cerrarla (APROBADA → EJECUTADA o FALLIDA, con lo que pasó). Un fallo de la
     // base de datos la dejaba APROBADA para siempre: «Cobro en marcha» sin fin y
     // el motor sin poder volver a proponerla. Lanzar dentro del paso hace que
     // Inngest reintente SOLO este paso —lo de antes, cobros incluidos, está
     // memorizado y no se repite—, y si se agotan los reintentos, `onFailure`.
-    // `noEstaba` no es un fallo: otra vía la movió (abajo).
+    // `noEstaba` no es un fallo: otra vía la movió (abajo). Devuelve solo
+    // `{ ok, noEstaba }`: el `motivo` de la base de datos no viaja a Inngest.
     const cerrar = (hacia: 'EJECUTADA' | 'FALLIDA') => async () => {
-      const t = await dbTransicionarRecomendacion(recomendacionId, recomendacion.studioId, 'APROBADA', hacia, { resueltoEn, resultado: loQuePaso });
-      if (!t.ok && !t.noEstaba) throw new Error(`No se ha podido cerrar la recomendación como ${hacia}: ${t.motivo ?? 'error desconocido'}`);
-      return t;
+      const t = await dbTransicionarRecomendacion(recomendacionId, control.studioId, 'APROBADA', hacia, { resueltoEn, resultado: loQuePaso });
+      if (!t.ok && !t.noEstaba) throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId} como ${hacia}`);
+      return cierreSeguro(t);
     };
 
     // A-17: el insert del outcome y la programación de la medición van GATEADOS
@@ -890,19 +947,19 @@ export const ejecutarRecomendacion = inngest.createFunction(
       : await step.run('marcar-fallida', cerrar('FALLIDA'));
     if (trans.ok && resultado.ok) {
       await step.run('outcome-ejecutada', () => dbInsertOutcome({
-        studioId: recomendacion.studioId, recomendacionId, evento: 'EJECUTADA', outcome: 'PENDIENTE',
-        senalObservada: null, ventanaDias: ventanaDiasDe(recomendacion.tipo), medidoEn: null,
+        studioId: control.studioId, recomendacionId, evento: 'EJECUTADA', outcome: 'PENDIENTE',
+        senalObservada: null, ventanaDias: ventanaDiasDe(control.tipo), medidoEn: null,
         impactoReal: null, confianzaMedicion: null, // aún no medido — lo rellena medirOutcomeFn
       }));
       // ID único por recomendación para evitar deduplicación erróneaó del mismo evento
       await step.sendEvent(`medicion-${recomendacionId}`, { name: EVENTS.DECISION_MEASURE, data: { recomendacionId } });
-      await step.run('log-actividad', () => dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad }));
+      await step.run('log-actividad', registrarActividad(resultado.ok));
     } else if (trans.ok) {
-      await step.run('log-actividad-fallo', () => dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad }));
+      await step.run('log-actividad-fallo', registrarActividad(resultado.ok));
     } else if (!trans.noEstaba) {
       // Solo con un cierre memorizado por el código de antes, que no lanzaba: la
       // función falla y `onFailure` la cierra, en vez de dejarla APROBADA.
-      throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId}: ${trans.motivo ?? 'error desconocido'}`);
+      throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId}`);
     } else if (resultado.cobro && pudoMoverDinero(resultado.cobro)) {
       // Ya no estaba APROBADA al ir a cerrarla, y este run ha movido dinero. Pasa
       // si /aprobar la devolvió a PENDIENTE (el envío del evento dio error con el
@@ -911,15 +968,16 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // —`cobrarReciboOffSession` lo comprueba—, pero lo cobrado no puede
       // quedarse sin rastro: su línea en Actividad, y Sentry para mirarlo.
       await step.run('cobro-sin-cerrar', async () => {
-        await dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad });
+        await registrarActividad(resultado.ok)();
         Sentry.captureMessage('[decision] cobro hecho sobre una recomendación que ya no estaba APROBADA: revisar la tarjeta y el recibo', {
           level: 'error', tags: { area: 'decision-os' },
-          extra: { recomendacionId, studioId: recomendacion.studioId, detalle: resultado.detalle },
+          extra: { recomendacionId, studioId: control.studioId, detalle: resultado.detalle },
         });
       });
     }
 
-    return resultado;
+    // Solo el desenlace: el detalle y el desglose del cobro ya están en la fila.
+    return { ok: resultado.ok };
   }
 );
 
@@ -1046,23 +1104,30 @@ export const medirOutcomeFn = inngest.createFunction(
   async ({ event, step }) => {
     const { recomendacionId } = event.data as { recomendacionId: string };
 
-    const recomendacion = await step.run('fetch', async () => {
+    // Solo salen el tipo y la fecha de resolución (`controlMedicionDe`): la recomendación
+    // se relee por id dentro del paso que mide. Id nuevo: el `fetch` de antes devolvía
+    // la recomendación entera, con su título, su motivo y los datos de la clienta.
+    const control = await step.run('leer-recomendacion-medicion', async () => {
       const r = await dbGetRecomendacion(recomendacionId);
       // Un fallo de la base de datos no es «no ejecutada»: se reintenta, en vez
       // de perder la medición para siempre.
       if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
-      return r;
+      return r ? controlMedicionDe(r) : null;
     });
-    if (!recomendacion || recomendacion.estado !== 'EJECUTADA' || !recomendacion.resueltoEn) {
+    if (!control) {
       return { ok: false, motivo: 'No ejecutada o sin fecha de resolución' };
     }
 
-    const ventanaDias = ventanaDiasDe(recomendacion.tipo);
-    const fechaMedicion = new Date(new Date(recomendacion.resueltoEn).getTime() + ventanaDias * MS_DIA);
+    const ventanaDias = ventanaDiasDe(control.tipo);
+    const fechaMedicion = new Date(new Date(control.resueltoEn).getTime() + ventanaDias * MS_DIA);
     await step.sleepUntil('esperar-ventana', fechaMedicion);
 
-    const senal = await step.run('construir-senal', () => construirSenalMedicion(recomendacion));
-    const { outcome, senalObservada, impactoReal, confianzaMedicion } = medirOutcome(recomendacion.tipo, senal);
+    // La señal son booleanos y contadores. Se relee la recomendación tras la espera
+    // (ya EJECUTADA: ni su socia, ni sus recibos, ni su sesión cambian). Id nuevo.
+    const senal = await step.run('medir-senal', () =>
+      conErrorSeguro('medir-senal', { recomendacionId }, async () => construirSenalMedicion(await leerRecomendacion(recomendacionId)))
+    );
+    const { outcome, senalObservada, impactoReal, confianzaMedicion } = medirOutcome(control.tipo, senal);
 
     await step.run('actualizar-outcome', async () => {
       const outcomeRow = await dbGetOutcomePorRecomendacion(recomendacionId, 'EJECUTADA');
