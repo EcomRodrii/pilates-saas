@@ -19,6 +19,10 @@ corren en la CI de GitHub (job «Tests unitarios» y job «RLS — base de datos
 
 ## 2 · El caso exacto que falta
 
+> **Actualización 20-dic-2026:** corregido en `20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql` y probado en
+> `mensualidades-espera-capacidad-preaviso.test.ts`. Lo que sigue describe el fallo original. La migración **no está
+> aplicada en producción**.
+
 **Baja con 7 días de preaviso sobre el alta prorrateada del 18/01/2027 (Mix 4, 31,16 €, `fecha_fin` 31/01).**
 
 Ningún test lo recorre: todos los de preaviso crean la suscripción el día 1 (`'2027-01-01'`→`'2027-01-31'`) y los de Mix 4 con
