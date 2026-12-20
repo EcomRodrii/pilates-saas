@@ -1,7 +1,7 @@
-# Auditoría: clases, salas, recurrencias, clases fijas y membresías — Momence frente a Tentare
+# Momence frente a Tentare: clases, salas, recurrencias, clases fijas y membresías
 
-20-dic-2026. Momence auditado en la cuenta del fundador (dashboard 306502, plan Basic, cuenta de tipo «negocio
-anfitrión», no «estudio») y en su centro de ayuda. **No se guardó nada en Momence**: se abrieron formularios y se
+20-dic-2026. Comparativa de producto: Momence revisado en una cuenta propia, desde dentro del panel, y en su centro
+de ayuda. **No se guardó nada en Momence**: se abrieron formularios y se
 leyeron, sin pulsar «Crear» ni «Guardar».
 
 Leyenda: **[V]** verificado en pantalla o en el código; **[A]** según la ayuda oficial de Momence; **[I]** inferido.
