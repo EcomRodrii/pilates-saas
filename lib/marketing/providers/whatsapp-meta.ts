@@ -19,7 +19,7 @@ export function whatsappMetaProvider(creds: WhatsAppCredenciales): WhatsAppProvi
   return {
     async enviar({ to, cuerpo }) {
       const r = await enviarWhatsAppTexto(creds, to, cuerpo);
-      return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.error };
+      return r.ok ? { ok: true, id: r.id } : { ok: false, error: r.error, clase: r.clase };
     },
   };
 }
