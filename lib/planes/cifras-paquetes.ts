@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// Las cifras de Paquetes en el panel nuevo (14-oct-2026) y lo que enseña cada
+// Las cifras de Membresías en el panel nuevo (14-oct-2026) y lo que enseña cada
 // tarjeta de tarifa.
 //
 // «Vigente» = ACTIVA y sin fecha de fin pasada: el mismo criterio que el

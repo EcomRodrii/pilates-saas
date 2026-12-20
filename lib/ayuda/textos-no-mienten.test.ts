@@ -34,8 +34,8 @@ const FLECHA = String.raw`\s*(?:&gt;|>|→|›)\s*`;
 // Cada entrada: qué no puede aparecer y dónde está ahora, para que el fallo
 // diga cómo arreglarlo y no solo que algo va mal.
 const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
-  { patron: /Planes y tarifas/, ahora: 'las tarifas están en Paquetes (/productos)' },
-  { patron: new RegExp(`Configuración${FLECHA}Planes`), ahora: 'las tarifas están en Paquetes (/productos)' },
+  { patron: /Planes y tarifas/, ahora: 'las tarifas están en Membresías (/productos)' },
+  { patron: new RegExp(`Configuración${FLECHA}Planes`), ahora: 'las tarifas están en Membresías (/productos)' },
   { patron: /Transacciones/, ahora: 'es Cobros (Quién me debe · Lo que he cobrado · Facturas)' },
   { patron: /\bDashboard\b/, ahora: 'la entrada del menú se llama Resumen' },
   // 23-sep: «Inicio» pasó a «Resumen». Solo se caza precedido de preposición
@@ -123,10 +123,15 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
     patron: /Crear clase(?:»|&rdquo;)\s*→\s*(?:«|&ldquo;)(?:Clase|Clase semanal|Clase fija)(?:»|&rdquo;)|En «Revisar» tienes|Repetir semanalmente/,
     ahora: '«Crear clase» empieza por «Una sola vez» o «Cada semana» y el tipo de clase (o «Crear desde cero»), y se crea desde una sola página',
   },
-  // Paquetes › Tarifas: las pestañas son Cuotas, Bonos y Clases sueltas (app/(dashboard)/productos/page.tsx).
+  // Membresías › Catálogo: las pestañas son Cuotas, Bonos y Clases sueltas (app/(dashboard)/productos/page.tsx).
   {
-    patron: /Paquetes\s*(?:→|>|&gt;|›)\s*Suscripciones|Suscripciones, Bonos y Bajo demanda/,
-    ahora: 'Paquetes > Tarifas, con las pestañas Cuotas, Bonos y Clases sueltas',
+    patron: /(?:Paquetes|Membresías)\s*(?:→|>|&gt;|›)\s*Suscripciones|Suscripciones, Bonos y Bajo demanda/,
+    ahora: 'Membresías > Catálogo, con las pestañas Cuotas, Bonos y Clases sueltas',
+  },
+  // 20-dic-2026: «Paquetes» vuelve a llamarse «Membresías» (Catálogo y Contratadas). La pestaña «Tarifas» es «Catálogo».
+  {
+    patron: /(?:en|a|desde|de) Paquetes\b|«Paquetes»|<strong>Paquetes<\/strong>|(?:Paquetes|Membresías)\s*(?:→|>|&gt;|›)\s*Tarifas/,
+    ahora: 'la sección se llama «Membresías» y la pestaña de las tarifas, «Catálogo»',
   },
 ];
 

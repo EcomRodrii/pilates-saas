@@ -101,6 +101,13 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: '/network/unirse', destination: '/network', permanent: true },
+      // «Paquetes» vuelve a llamarse «Membresías» (dic-2026), pero la ruta sigue
+      // siendo /productos para no romper enlaces guardados, widgets ni ayudas.
+      // Quien escriba /membresias llega a la misma pantalla; la query pasa tal cual
+      // (?tab=contratadas). Temporal (307): si un día la ruta cambia, no queda
+      // cacheada en ningún navegador.
+      { source: '/membresias', destination: '/productos', permanent: false },
+      { source: '/membresias/contratadas', destination: '/productos?tab=contratadas', permanent: false },
     ];
   },
   async rewrites() {

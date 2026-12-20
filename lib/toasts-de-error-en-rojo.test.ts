@@ -13,7 +13,7 @@
 // pudieron…») y que NO dicen `variant: 'error'`. Con el AST: una llamada en
 // varias líneas cuenta, un comentario no. El tope de cada fichero solo puede BAJAR, y un fichero que
 // no está en la lista tiene tope 0. Las cinco pantallas de P0.3 (Calendario,
-// la ficha de la clienta, Paquetes, Tipos de clase y Clientas) ya están a 0.
+// la ficha de la clienta, Membresías, Tipos de clase y Clientas) ya están a 0.
 //
 // ── Si esto falla ────────────────────────────────────────────────────────────
 // · Has añadido un error en verde: usa `showError` / `showToastError`, o pasa
@@ -49,12 +49,14 @@ const A_CERO = [
   'app/(dashboard)/automatizaciones/page.tsx',
   'app/(dashboard)/cierre/page.tsx',
   'components/clientas/ficha-clienta.tsx',
+  'components/membresias/gestion-membresia.tsx',
+  'components/membresias/contratadas.tsx',
   'app/(dashboard)/productos/page.tsx',
   'app/(dashboard)/clientas/page.tsx',
 ];
 
 // Quién avisa: los toasts y los callbacks con los que una pantalla se los pasa a
-// sus piezas (`onHecho`, `onAviso`, el `setAviso` de Paquetes…).
+// sus piezas (`onHecho`, `onAviso`, el `setAviso` de Membresías…).
 const AVISADORES = new Set(['showToast', 'onToast', 'setToast', 'toast', 'setAviso', 'onHecho', 'onAviso']);
 const ES_ERROR = /\.error\b|No (se ha|se han|hemos) podido|no se ha podido|no se han podido|no se pudo|no se pudieron/;
 

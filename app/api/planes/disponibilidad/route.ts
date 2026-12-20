@@ -7,9 +7,9 @@ import { errorInterno } from '@/lib/errores-servidor';
 
 export const dynamic = 'force-dynamic';
 
-// Paquetes → tarifa → Disponibilidad: por qué está (o no) completa, la lista de espera y la oferta real del calendario por
+// Membresías → tarifa → Disponibilidad: por qué está (o no) completa, la lista de espera y la oferta real del calendario por
 // actividad en cada periodo (la cuenta que decide: se puede comprobar a mano).
-// SOLO LECTURA, de verdad: abrir o refrescar Paquetes no escribe en la base ni toca Stripe. Aquí NO se recuperan plazas
+// SOLO LECTURA, de verdad: abrir o refrescar Membresías no escribe en la base ni toca Stripe. Aquí NO se recuperan plazas
 // caducadas (eso puede expirar sesiones o cancelar intentos de cobro en Stripe): lo hace el barrido horario autorizado
 // (`recuperarPlazasDeCuotas`, cron `notif-trial`) y el TPV antes de reservar. Hasta entonces una reserva vencida sigue
 // contando como ocupada, que es el lado seguro: nunca enseña más plazas de las que hay.

@@ -56,7 +56,7 @@ function leerImporte(texto: string): number {
   return Math.round(Number(t.replace(',', '.')) * 100) / 100;
 }
 
-// Pestaña «Tarjeta regalo» de Paquetes. Nada optimista: cada acción espera la respuesta del
+// Pestaña «Tarjeta regalo» de Membresías. Nada optimista: cada acción espera la respuesta del
 // servidor y vuelve a leer la lista. El saldo que se enseña es el del libro, no uno calculado aquí.
 export function PanelRegalo() {
   const rol = useRol();
@@ -74,7 +74,7 @@ export function PanelRegalo() {
 
   const cargar = useCallback(async () => {
     const r = await llamar('/api/regalo', 'GET');
-    // La forma se comprueba antes de pintar: un 200 con otra forma tumbaba Paquetes entera
+    // La forma se comprueba antes de pintar: un 200 con otra forma tumbaba Membresías entera
     // (lib/regalo/panel-datos.ts). Un 500, sin red o una forma rara: lo mismo, «no se han podido
     // cargar» y «Reintentar»; si ya había una lista, se queda la de antes.
     const leidos = r.ok ? leerDatosPanelRegalo(r.json) : null;

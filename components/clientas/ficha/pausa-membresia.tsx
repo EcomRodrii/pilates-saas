@@ -40,7 +40,7 @@ export function usePausas(socioId: string, activo: boolean) {
   return { datos, abierta, anteriores, fallo, recargar };
 }
 
-type Pausas = ReturnType<typeof usePausas>;
+export type Pausas = ReturnType<typeof usePausas>;
 
 const corta = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 

@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir } from './panel-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Paquetes en el panel nuevo (interruptor `panelNuevo`), como «Cuotas» de
+// Membresías en el panel nuevo (interruptor `panelNuevo`), como «Cuotas» de
 // Bonsai: de serie, una lista con una fila por tarifa (qué es, sesiones, para
 // qué sirve, precio, cuántas la tienen, si está a la venta) y sus acciones en un
 // ⋮. Las tarjetas siguen a un toque, y la elección se recuerda.

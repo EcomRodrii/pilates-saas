@@ -443,7 +443,7 @@ export interface FilaAOtraPantalla {
 }
 
 export const FILAS_A_OTRA_PANTALLA = [
-  { id: 'fila-paquetes', seccion: 'cobros', titulo: 'Paquetes', resumen: 'Tus planes, bonos y precios', href: '/productos' },
+  { id: 'fila-paquetes', seccion: 'cobros', titulo: 'Membresías', resumen: 'Tus planes, bonos y precios', href: '/productos' },
   { id: 'fila-cobros', seccion: 'cobros', titulo: 'Cobros', resumen: 'Quién te debe, lo cobrado y tus facturas', href: '/cobros' },
   { id: 'fila-automatizaciones', seccion: 'comunicacion', titulo: 'Automatizaciones', resumen: 'Lo que Tentare hace solo y las reglas que enciendes tú', href: '/automatizaciones' },
   // El modo de autonomía y la tarifa se cambian en su pantalla: su único

@@ -292,9 +292,13 @@ test('transacción: una sola función guarda alta, recibos, matrícula, bajas y 
 });
 
 test('panel: la ficha no exime aparte y solo anuncia «eximida» si lo confirmó el servidor', () => {
+  // El alta vive en el hook compartido por la ficha y «Contratadas» (Membresías).
   const ficha = readFileSync(new URL('../../components/clientas/ficha-clienta.tsx', import.meta.url), 'utf8');
+  const gestion = readFileSync(new URL('../../components/membresias/gestion-membresia.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(ficha, /eximirMatriculaServidor|asignarCortesiaServidor/);
-  assert.match(ficha, /asignado\.matriculaEximida \?/);
+  assert.doesNotMatch(gestion, /eximirMatriculaServidor|asignarCortesiaServidor/);
+  assert.match(ficha, /useGestionMembresia\(/);
+  assert.match(gestion, /asignado\.matriculaEximida \?/);
 });
 
 // ── Reglas de matrícula ────────────────────────────────────────────────────

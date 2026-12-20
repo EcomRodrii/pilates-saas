@@ -77,7 +77,7 @@ export function AnadirAClase({
   coberturaDe: (socioId: string) => LineaCobertura;
   /** La clase suelta de esta clase; null si desde aquí no se puede vender. */
   precio: number | null;
-  /** Por qué no se puede cobrar (sin tarifa, tarifa que no vale para la clase, clase gratuita) y si se arregla en Paquetes. */
+  /** Por qué no se puede cobrar (sin tarifa, tarifa que no vale para la clase, clase gratuita) y si se arregla en Membresías. */
   sinPrecio: { texto: string; aPaquetes: boolean };
   /** Viene con su bono o su cuota (o va a la lista de espera). */
   onAnadir: (socioId: string) => void;
@@ -361,7 +361,7 @@ export function AnadirAClase({
                         <p className="text-[12.5px] text-muted-foreground">
                           {sinPrecio.texto}
                           {sinPrecio.aPaquetes && (
-                            <>{' '}<Link href="/productos" className="font-semibold text-brand-medio hover:underline">en Paquetes</Link>.</>
+                            <>{' '}<Link href="/productos" className="font-semibold text-brand-medio hover:underline">en Membresías</Link>.</>
                           )}
                         </p>
                       )}

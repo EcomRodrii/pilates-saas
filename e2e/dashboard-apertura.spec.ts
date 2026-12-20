@@ -251,9 +251,9 @@ test.describe('Etapas de lanzamiento', () => {
     await expect(page.getByText(/solo lo puede elegir quien gestiona los cobros/)).toBeVisible();
   });
 
-  test('sin planes, manda a crear el plan en Paquetes', async ({ page }) => {
+  test('sin planes, manda a crear el plan en Membresías', async ({ page }) => {
     await montar(page, { inicial: CON_FECHA });
-    await expect(page.getByText(/Crea primero el plan que quieres vender/).getByRole('link', { name: 'Paquetes' })).toHaveAttribute('href', '/productos', { timeout: ARRANQUE_MS });
+    await expect(page.getByText(/Crea primero el plan que quieres vender/).getByRole('link', { name: 'Membresías' })).toHaveAttribute('href', '/productos', { timeout: ARRANQUE_MS });
     await expect(page.getByRole('button', { name: 'Añadir etapa' })).toHaveCount(0);
   });
 
