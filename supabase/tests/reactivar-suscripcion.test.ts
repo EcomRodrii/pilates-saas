@@ -56,6 +56,7 @@ async function recibo(studioId: string, socio: string, susId: string, estado: st
   const { error } = await admin.from('recibos').insert({
     id, studio_id: studioId, socio_id: socio, suscripcion_id: susId, concepto: 'Cuota', importe, estado,
     fecha_vencimiento: dia(-20), fecha_cobro: estado === 'COBRADO' ? dia(-20) : null, intentos_reintento: 0,
+    anulado_en: estado === 'ANULADO' ? new Date().toISOString() : null,
   });
   assert.ok(!error, error?.message);
   return id;
@@ -199,7 +200,8 @@ test('alta: con una cuota de Stripe activa se puede asignar un bono (no la toca)
     const stripe = await sus(studio.studioId, socio, cuota, { estado: 'ACTIVA', stripe_subscription_id: 'sub_ficticia_alta' });
     const alta = (planId: string, cancelar: string[], susId = idUnico('sus')) => admin.rpc('asignar_plan_completo', {
       p_studio_id: studio.studioId, p_socio_id: socio,
-      p_suscripcion: { id: susId, studio_id: studio.studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA', fecha_inicio: HOY, es_cortesia: false, baja_al_vencer: false },
+      p_suscripcion: { id: susId, studio_id: studio.studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA', fecha_inicio: HOY, es_cortesia: false, baja_al_vencer: false,
+        ...(planId === bono ? { sesiones_restantes: 10, fecha_fin: dia(90) } : { fecha_fin: dia(30) }) },
       p_recibo_cuota: { id: `rec-c-${susId}`, studio_id: studio.studioId, socio_id: socio, suscripcion_id: susId, concepto: 'Plan', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: HOY },
       p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${susId}`, p_cancelar: cancelar,
       p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: susId, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
@@ -230,12 +232,12 @@ test('alta: el periodo ya pagado se comprueba DENTRO de la transacción (si el r
       }).then(r => ({ ...r, susId }));
     };
     // El servidor leyó «pagado», pero el recibo se anuló entre medias: no se regala el periodo.
-    await admin.from('recibos').update({ estado: 'ANULADO' }).eq('id', cobrado);
+    assert.ok(!(await admin.from('recibos').update({ estado: 'ANULADO', anulado_en: new Date().toISOString() }).eq('id', cobrado)).error);
     const r1 = await alta({ fecha_fin: dia(10), estado: 'pagado' });
     assert.match(r1.error?.message ?? '', /PERIODO_CAMBIADO/);
     assert.equal((await admin.from('suscripciones').select('id').eq('id', r1.susId)).data?.length, 0);
     // Con lo que hay de verdad (nada que heredar), sí.
-    await admin.from('recibos').update({ estado: 'COBRADO' }).eq('id', cobrado);
+    assert.ok(!(await admin.from('recibos').update({ estado: 'COBRADO', anulado_en: null }).eq('id', cobrado)).error);
     const r2 = await alta({ fecha_fin: dia(10), estado: 'pagado' });
     assert.ok(!r2.error, r2.error?.message);
   });
@@ -293,7 +295,7 @@ test('reactivar lo vendido en la Caja: con la venta cobrada, sin cobrar otra vez
       // Venta aún por cobrar y sin recibo propio: que lo revisen.
       assert.match((await reactivar(studio, s)).error?.message ?? '', /REVISAR_PAGO/);
       // Cobrada: es su pago; se reactiva sin cobrar y con sus 6 sesiones.
-      assert.ok(!(await admin.from('ventas_pos').update({ estado: 'PAGADA' }).eq('id', venta)).error);
+      assert.ok(!(await admin.from('ventas_pos').update({ estado: 'PAGADA', pago_estado: 'PAGADO' }).eq('id', venta)).error);
       const c = await reactivar(studio, s);
       assert.deepEqual([c.data?.caso, Number(c.data?.importe)], ['PERIODO_PAGADO', 0], c.error?.message);
       assert.ok(!(await reactivar(studio, s, { confirmar: true, importe: 0 })).error);
