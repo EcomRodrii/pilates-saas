@@ -186,6 +186,16 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   if (code === '23502' || /null value in column/i.test(msg)) {
     return 'Falta algún campo obligatorio.';
   }
+  // Reglas mínimas de clases y salas (migr 20261220120000): se dice cuál, no «revisa los datos».
+  if (/sesiones_fin_despues_de_inicio/.test(msg)) {
+    return 'La hora de fin de la clase tiene que ser posterior a la de inicio.';
+  }
+  if (/sesiones_aforo_minimo_uno/.test(msg)) {
+    return 'Una clase necesita al menos 1 plaza.';
+  }
+  if (/salas_capacidad_minima_uno/.test(msg)) {
+    return 'En una sala tiene que caber al menos 1 persona.';
+  }
   if (code === '23514' || /violates check constraint/i.test(msg)) {
     return 'Alguno de los datos no es válido. Revísalo y vuelve a intentarlo.';
   }
