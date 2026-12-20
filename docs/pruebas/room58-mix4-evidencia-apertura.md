@@ -25,25 +25,18 @@ corren en la CI de GitHub (job «Tests unitarios» y job «RLS — base de datos
 
 **Baja con 7 días de preaviso sobre el alta prorrateada del 18/01/2027 (Mix 4, 31,16 €, `fecha_fin` 31/01).**
 
-Ningún test lo recorre: todos los de preaviso crean la suscripción el día 1 (`'2027-01-01'`→`'2027-01-31'`) y los de Mix 4 con
-periodo parcial no existen. Por la lectura del código (`baja_preaviso_evaluar`, migración `mensualidades_espera_capacidad_preaviso`)
-hay una discrepancia probable, **no ejecutada**:
+**Resultado: el fallo existía y está corregido en el repo (no en producción).**
 
-- En plazo (hasta el 25/01/2027) el campo `ultimo_cobro` sale de `inicio_periodo_de_cuota(fecha_fin)` = `date_trunc('month', 31/01)` = **01/01/2027**.
-- El último cobro real de esa alta fue el del **18/01/2027 (31,16 €)**, no un cobro del 01/01 (la cuota no existía).
-- El texto de la alumna diría «El último cobro es el del 1 de enero, ya hecho», que es falso para esa alta.
-- Fuera de plazo (26/01) no hay problema: `ultimo_cobro` = 01/02 (el cobro de 69 € que ya no se evita), la baja es efectiva el 28/02.
-
-Qué probar (con fixtures ficticios, en el job RLS, sin Stripe ni cobros), en un solo escenario:
-1. Cuota Mix 4 con cobro día 1; suscripción `fecha_inicio` 2027-01-18, `fecha_fin` 2027-01-31.
-2. Reservar las 4 sesiones del periodo (2 Reformer + 2 Yoga/Fuerza) y comprobar que la 5.ª se rechaza.
-3. `baja_preaviso_evaluar` el 2027-01-25: esperado `en_plazo` true, `fecha_efectiva` 2027-01-31, `ultimo_cobro` **2027-01-18**.
-4. `baja_preaviso_evaluar` el 2027-01-26: `en_plazo` false, `fecha_efectiva` 2027-02-28, `ultimo_cobro` 2027-02-01.
-5. Renovación a 28/02 sin arrastre: 2+2 de nuevo (no 3 de Reformer).
-
-Si el paso 3 devuelve 2027-01-01, hace falta una migración nueva (no se toca la ya aplicada) que use
-`greatest(inicio_periodo_de_cuota(fecha_fin), fecha_inicio)` cuando el primer periodo es parcial. Cambiarla es decisión aparte:
-toca producción y exige autorización explícita.
+- Confirmado en el job RLS de CI (commit `b408e4a91`): en plazo (25/01/2027) `ultimo_cobro` devolvía `2027-01-01` en lugar de `2027-01-18`.
+- Corrección: migración nueva `20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql` (la 130000 no se toca). En plazo, `ultimo_cobro` = último recibo
+  `COBRADO` de la suscripción con `fecha_cobro` en `[inicio del periodo − 7, fecha_fin]` (se excluyen `rec-penaliz-`, `rec-suelta-`, `rec-pos-`, `rec-cita-`);
+  sin recibo, `greatest(inicio_periodo_de_cuota(fecha_fin), fecha_inicio)`. Fuera de plazo no cambia (siguiente cobro).
+- Demostración con datos ficticios (`supabase/tests/mensualidades-espera-capacidad-preaviso.test.ts`, job RLS verde en `986b51626`):
+  - apertura: alta 18/01, recibo `rec-prorrateo-` 31,16 € cobrado el 18/01 → en plazo 18/01 (efectiva 31/01); fuera de plazo 01/02 (efectiva 28/02);
+  - sin recibo: 18/01 por el fallback `fecha_inicio`;
+  - mensualidad normal 01/01–31/01, 69 € → 01/01 en plazo, 01/02 fuera; un cobro tardío del 03/01 manda sobre el día 1;
+  - una penalización cobrada o un recibo PENDIENTE no cuentan.
+- **La migración NO está aplicada en producción**: hasta que Marcos la autorice, producción sigue devolviendo 01/01 en ese caso.
 
 ## 3 · Lo que sigue sin probarse
 - Cobros reales en Stripe (modo test): preparado en `room58-mix4-stripe-test.md`, no ejecutado.
