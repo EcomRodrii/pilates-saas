@@ -11,6 +11,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import postgres from 'postgres';
+import { anotarEnviosCampana } from '../../lib/marketing/campana-envios.ts';
 import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
@@ -181,6 +182,32 @@ test('compatibilidad: filas anteriores (ENVIADO, FALLIDO sin clase) siguen siend
     assert.equal(await m.reservar(env), 'YA_ENVIADO');
     assert.equal(await m.reservar(fal), 'DEFINITIVO', 'un FALLIDO antiguo de WhatsApp no se reenvía: pudo salir');
     assert.equal((await m.fila(env)).intentos, 0);
+  } finally { await limpiarFixtures(admin, [m.f]); }
+});
+
+test('compatibilidad con el código ANTERIOR: su upsert (ENVIADO/FALLIDO/OMITIDO, sin columnas nuevas) y su lectura de `estado` siguen funcionando sobre el esquema nuevo', async () => {
+  const m = await montar(['600000001', '600000002', '600000003']);
+  try {
+    const [env, fal, omi] = m.socios;
+    const base = { campanaId: m.campana, studioId: m.f.studioId, canal: 'WHATSAPP' as const };
+    // Misma llamada que hacía el código anterior a esta migración.
+    assert.deepEqual(await anotarEnviosCampana(admin, [
+      { ...base, socioId: env, estado: 'ENVIADO', providerId: 'wamid.old' },
+      { ...base, socioId: fal, estado: 'FALLIDO', detalle: 'timeout' },
+      { ...base, socioId: omi, estado: 'OMITIDO', detalle: 'Sin consentimiento de marketing vigente' },
+    ]), { ok: true });
+    // Reintento del step del código anterior: actualiza la fila, no duplica ni viola ningún CHECK.
+    assert.deepEqual(await anotarEnviosCampana(admin, [{ ...base, socioId: fal, estado: 'ENVIADO', providerId: 'wamid.old2' }]), { ok: true });
+    // Lectura de rastro previo del código anterior (`select estado … maybeSingle`).
+    const { data } = await admin.from('campana_envios').select('estado').eq('campana_id', m.campana).eq('socio_id', env).maybeSingle();
+    assert.equal((data as { estado: string }).estado, 'ENVIADO');
+    const f = await m.fila(fal);
+    assert.equal(f.estado, 'ENVIADO');
+    assert.equal(f.intentos, 0, 'defaults de las columnas nuevas');
+    assert.equal(f.clase_fallo, null);
+    // y el código nuevo respeta lo que escribió el anterior
+    assert.equal(await m.reservar(env), 'YA_ENVIADO');
+    assert.equal(await m.reservar(omi), 'RESERVADO');
   } finally { await limpiarFixtures(admin, [m.f]); }
 });
 
