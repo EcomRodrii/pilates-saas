@@ -3859,6 +3859,9 @@ export default function Calendario() {
         open={!!showForm}
         onClose={() => setShowForm(null)}
         label={modoCajon === 'editar' ? 'Editar clase' : varianteNueva === 'semanal' && !esInstructorTop ? 'Nueva clase semanal' : 'Nueva clase'}
+        // En ordenador, más ancho que el cajón de 420 px de siempre: Momence crea la
+        // clase en una página entera; aquí se sigue viendo la semana al lado.
+        sheetClassName="relative w-full lg:w-[600px] bg-card h-full flex flex-col shadow-[-20px_0_60px_-20px_rgba(0,0,0,0.3)]"
       >
         {modoCajon === 'nueva' ? (
           inicialNueva && (

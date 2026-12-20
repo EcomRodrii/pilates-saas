@@ -13,7 +13,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 //    la hay.
 //  · La hora de fin sigue la duración del tipo HASTA que se toca a mano.
 //  · Método de Momence (20-dic-2026): «Empezar» (una vez o cada semana, con un
-//    tipo o desde cero) → «Detalles» → «Revisar». «Desde cero» guarda el tipo
+//    tipo o desde cero) → una página y «Crear». «Desde cero» guarda el tipo
 //    ANTES que la clase y la clase lleva su id; si el tipo no se guarda, no se
 //    intenta la clase.
 //
@@ -140,9 +140,7 @@ test.describe('Nueva clase: se repite', () => {
     await expect(saltos).toContainText('mié 19 ago · Sala 1 ocupada 09:00–10:00 (Mat)');
     await expect(saltos).toContainText('Se crearán las otras 3 y te diremos cuáles se han saltado.');
 
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
-    await expect(cajon.getByTestId('resumen-clase')).toContainText('3 clases, miércoles · del mié 5 ago al mié 26 ago');
-    await expect(cajon.getByTestId('resumen-clase')).toContainText('mié 19 ago');
+    await expect(cajon.getByTestId('resumen-clase')).toContainText('Reformer · 3 clases desde el mié 5 ago');
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
     await expect(page.getByText('Clase semanal creada · 3 clases · se ha saltado el mié 19 ago')).toBeVisible();
@@ -160,7 +158,6 @@ test.describe('Nueva clase: se repite', () => {
     });
 
     await cajon.getByRole('radio', { name: 'Cada semana' }).click();
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     await cajon.getByRole('button', { name: 'Crear 3 clases' }).click();
 
     await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' }))
@@ -179,7 +176,7 @@ test.describe('Nueva clase: se repite', () => {
     await cajon.getByLabel('Hasta el').fill('2026-08-19');
 
     await expect(cajon.getByTestId('fechas-saltadas')).toContainText('No queda ninguna fecha libre');
-    await expect(cajon.getByRole('button', { name: 'Siguiente' }), 'no deja ni pasar a «Revisar»').toBeDisabled();
+    await expect(cajon.getByRole('button', { name: 'Crear clases' })).toBeDisabled();
     expect(inserts).toHaveLength(0);
   });
 });
@@ -196,16 +193,16 @@ test.describe('Nueva clase: lo que se lee es lo que pasa', () => {
     await expect(cajon.getByText('La sala tiene 10 sitios · plazas por defecto de este tipo de clase')).toBeVisible();
   });
 
-  test('un tipo sin lista de espera lo dice él, y sus reglas propias se ven al revisar', async ({ page }) => {
+  test('un tipo sin lista de espera lo dice él, y sus reglas propias se ven en el plegable', async ({ page }) => {
     const { cajon } = await montar(page);
 
     await expect(cajon.getByTestId('al-llenarse')).toContainText('entran en lista de espera');
     await cajon.getByRole('combobox', { name: 'Tipo de clase' }).selectOption('tc-2');
     await expect(cajon.getByTestId('al-llenarse')).toHaveText('Al llenarse, tus clientes ya no pueden reservarla: «Mat» no tiene lista de espera.');
 
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
-    const reglas = cajon.getByRole('region', { name: 'Cómo se reserva esta clase' });
+    const reglas = cajon.locator('details').filter({ hasText: 'Cómo se reserva esta clase' });
     await expect(reglas).toContainText('Reglas propias de Mat');
+    await reglas.getByText('Cómo se reserva esta clase').click();
     await expect(reglas).toContainText('Con la clase llena, nadie más puede apuntarse a la lista de espera.');
   });
 
@@ -244,7 +241,7 @@ test.describe('Nueva clase: lo que se lee es lo que pasa', () => {
     const { cajon } = await montar(page, { horario });
 
     await expect(cajon.getByTestId('aviso-horario')).toHaveText('Tu estudio abre a las 09:30 los miércoles. Puedes crearla igual.');
-    await expect(cajon.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
+    await expect(cajon.getByRole('button', { name: 'Crear clase' })).toBeEnabled();
 
     await cajon.getByRole('textbox', { name: 'Empieza' }).fill('10:00');
     await expect(cajon.getByTestId('aviso-horario')).toHaveCount(0);
@@ -270,7 +267,6 @@ test.describe('Nueva clase: tipos archivados', () => {
       insert: { status: 400, body: { code: 'P0001', message: 'TIPO_ARCHIVADO', details: null, hint: null } },
     });
 
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
 
     await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' })).toHaveText(
@@ -286,9 +282,8 @@ test.describe('Nueva clase: empezar como en Momence', () => {
   test('«Empezar» ofrece los tipos con lo que traen, y cambiar a «Cada semana» se lleva al paso siguiente', async ({ page }) => {
     const { cajon } = await montar(page, { sinEmpezar: true });
 
-    await expect(cajon.getByRole('list', { name: 'Pasos' })).toContainText('Empezar');
     await expect(cajon.getByTestId('empezar-con-tipo')).toHaveText(['Reformer45 min · 8 plazas', 'Mat60 min · plazas de la sala']);
-    await expect(cajon.getByRole('button', { name: 'Siguiente' }), 'en «Empezar» se avanza eligiendo').toHaveCount(0);
+    await expect(cajon.getByRole('button', { name: /^Crear clase/ }), 'en «Empezar» se avanza eligiendo').toHaveCount(0);
 
     await cajon.getByTestId('crear-clase-fija').click();
     await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' })).toBeVisible();
@@ -307,12 +302,12 @@ test.describe('Nueva clase: empezar como en Momence', () => {
     const { cajon, inserts, tiposInsertados, orden } = await montar(page, { sinEmpezar: true });
 
     await cajon.getByTestId('crear-desde-cero').click();
-    const siguiente = cajon.getByRole('button', { name: 'Siguiente' });
-    await expect(siguiente, 'sin nombre no se puede seguir').toBeDisabled();
+    const crear = cajon.getByRole('button', { name: 'Crear clase', exact: true });
+    await expect(crear, 'sin nombre no se puede seguir').toBeDisabled();
 
     await cajon.getByLabel('Nombre de la clase').fill('mat');
     await expect(cajon.getByRole('alert').filter({ hasText: 'Ya tienes' })).toBeVisible();
-    await expect(siguiente).toBeDisabled();
+    await expect(crear).toBeDisabled();
 
     await cajon.getByLabel('Nombre de la clase').fill('Barre');
     await cajon.getByRole('button', { name: '50 min', exact: true }).click();
@@ -320,10 +315,8 @@ test.describe('Nueva clase: empezar como en Momence', () => {
     // Sin plazas propias, las de la sala.
     await expect(cajon.getByRole('spinbutton', { name: 'Plazas' })).toHaveValue('10');
 
-    await siguiente.click();
-    await expect(cajon.getByTestId('resumen-clase')).toContainText('Barre');
-    await expect(cajon.getByText('Tipo de clase nuevo: se guarda al crear')).toBeVisible();
-    await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
+    await expect(cajon.getByTestId('resumen-clase')).toContainText('Barre · mié 5 ago · 09:00–09:50');
+    await crear.click();
 
     await expect(page.getByText('Clase creada')).toBeVisible();
     expect(orden).toEqual(['tipo', 'sesion']);
@@ -331,6 +324,22 @@ test.describe('Nueva clase: empezar como en Momence', () => {
     expect(tipo).toMatchObject({ nombre: 'Barre', duracion_minutos: 50, aforo_por_defecto: null, ventana_cancelacion_horas: null });
     const filas = ([] as { tipo_clase_id: string }[]).concat(inserts[0] as never);
     expect(filas[0].tipo_clase_id).toBe(tipo.id);
+  });
+
+  test('junto al tipo, 👁 enseña lo que trae y + empieza uno nuevo sin salir', async ({ page }) => {
+    const { cajon } = await montar(page);
+
+    // Como Momence: una sola página, «Crear clase» directo.
+    await expect(cajon.getByRole('button', { name: 'Crear clase', exact: true })).toBeEnabled();
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toHaveCount(0);
+    await cajon.getByRole('button', { name: 'Ver lo que trae este tipo de clase' }).click();
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toContainText('Reformer · 45 min · 8 plazas');
+    await expect(cajon.getByTestId('lo-que-trae-el-tipo')).toContainText('Sigue las reglas de reserva de tu estudio.');
+
+    await cajon.getByRole('button', { name: 'Crear un tipo de clase nuevo' }).click();
+    await expect(cajon.getByLabel('Nombre de la clase')).toBeFocused();
+    await cajon.getByRole('button', { name: 'Usar uno que ya tengo' }).click();
+    await expect(cajon.getByTestId('crear-clase-suelta'), 'vuelve a «Empezar»').toBeVisible();
   });
 
   test('desde cero: si el tipo no se guarda, no se intenta la clase y lo dice', async ({ page }) => {
@@ -341,7 +350,6 @@ test.describe('Nueva clase: empezar como en Momence', () => {
 
     await cajon.getByTestId('crear-desde-cero').click();
     await cajon.getByLabel('Nombre de la clase').fill('Barre');
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     await cajon.getByRole('button', { name: 'Crear clase', exact: true }).click();
 
     await expect(cajon.getByRole('alert').filter({ hasText: 'No se ha creado' })).toBeVisible();

@@ -88,7 +88,6 @@ async function crearClaseEl(page: Page, fecha: string) {
   // propios input[type=date] y `.first()` cogía el que no era.
   const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
   await cajon.locator('input[type="date"]').first().fill(fecha);
-  await cajon.getByRole('button', { name: 'Siguiente' }).click();
   await cajon.getByRole('button', { name: 'Crear clase' }).click();
 }
 
@@ -148,7 +147,7 @@ test.describe('El cajón de «Nueva clase» cabe en la ventana', () => {
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(cajon).toBeVisible();
 
-    await expect(cajon.getByRole('button', { name: 'Siguiente' })).toBeInViewport({ ratio: 1 });
+    await expect(cajon.getByRole('button', { name: 'Crear clase' })).toBeInViewport({ ratio: 1 });
   });
 });
 
@@ -167,7 +166,6 @@ test.describe('Crear clase sin ningún instructor', () => {
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(cajon.getByRole('combobox', { name: 'Instructor' })).toContainText('Sin instructor');
     await expect(cajon.getByTestId('falta-crear')).toHaveCount(0);
-    await cajon.getByRole('button', { name: 'Siguiente' }).click();
     await expect(cajon.getByTestId('resumen-clase')).toContainText('sin instructor');
     await expect(cajon.getByRole('button', { name: 'Crear clase' })).toBeEnabled();
   });

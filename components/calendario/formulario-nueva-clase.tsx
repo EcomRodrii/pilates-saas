@@ -37,13 +37,14 @@
 //    un tipo de clase o desde cero. «Desde cero» crea el tipo con la clase, sin
 //    mandar a Configuración a mitad de camino; el tipo se guarda justo antes que
 //    la clase, al pulsar «Crear».
-//  · Luego dos pasos, «Detalles» y «Revisar», con el resumen, cómo se reserva y
-//    las notas al final, como el asistente de Momence. Un paso no deja seguir si
-//    la clase no se puede crear (choques, horas, plazas).
+//  · Luego UNA página y «Crear» directo, como Momence cuando se parte de una
+//    plantilla (su asistente de tres pasos es solo para «desde cero»; aquí
+//    «desde cero» va en la misma página: nombre y duración arriba). Junto al
+//    tipo, 👁 (lo que trae) y + (uno nuevo), como su selector de plantilla.
 
 import { useId, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CalendarClock, CalendarDays, Repeat, X } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarDays, ChevronDown, Eye, Info, Plus, Repeat, X } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { EmpezarNuevaClase, type ModoNuevaClase } from '@/components/calendario/empezar-nueva-clase';
 import { colorSalaPorDefecto } from '@/components/configuracion/tab-salas';
@@ -56,7 +57,7 @@ import { faltaParaCrearClase } from '@/lib/calendario/falta-para-crear-clase';
 import {
   MAX_DIAS_REPETICION, PLAZOS_REPETICION, avisoHorario, cierreDeFecha, fechaCorta, fechasDeRepeticion, finConDuracion, finEscritoAMano,
   fraseAlLlenarse, hastaConPlazo, instantesDe, minutosEntre, motivoSalto, planDeFechas,
-  planesQueLaIncluyen, plazoDe, problemaTipoNuevo, textoDuracion, tituloSaltos, vistaPreviaFechas,
+  detalleDeTipo, planesQueLaIncluyen, plazoDe, problemaTipoNuevo, textoDuracion, tituloSaltos, vistaPreviaFechas,
 } from '@/lib/calendario/nueva-clase';
 import { DURACIONES_HABITUALES, camposParaGuardar, emptyClaseForm } from '@/lib/configuracion/tipo-clase-form';
 import { diaSemanaLocal, esHoraHHMM } from '@/lib/citas/slots';
@@ -89,7 +90,7 @@ export type SesionNueva = Omit<Sesion, 'id' | 'studioId'>;
 
 export type CamposTipoNuevo = Omit<TipoClase, 'id' | 'studioId'>;
 
-type Paso = 'empezar' | 'detalles' | 'revisar';
+type Paso = 'empezar' | 'detalles';
 
 /** Dónde se cambian las reglas de un tipo de clase. */
 const HREF_TIPOS_DE_CLASE = '/configuracion?tab=clases&abrir=tipos-de-clase';
@@ -153,6 +154,8 @@ export function FormularioNuevaClase({
   const [repetir, setRepetirEstado] = useState(() => variante === 'semanal' || !!repeticion);
   const [paso, setPaso] = useState<Paso>(() => (empezarEligiendo && !esInstructora ? 'empezar' : 'detalles'));
   const empezoEligiendo = empezarEligiendo && !esInstructora;
+  // 👁 junto al tipo: lo que trae, sin salir del formulario.
+  const [verTipo, setVerTipo] = useState(false);
   const [dias, setDias] = useState<number[]>(() => repeticion?.dias.length ? repeticion.dias : [diaSemanaLocal(inicial.fecha)]);
   const [hasta, setHasta] = useState(() => repeticion?.hasta ?? masDias(inicial.fecha, DIAS_POR_DEFECTO));
   const [hastaTocado, setHastaTocado] = useState(() => !!repeticion);
@@ -401,20 +404,12 @@ export function FormularioNuevaClase({
 
   const tituloCajon = repite ? 'Nueva clase semanal' : 'Nueva clase';
   const entradilla = paso === 'empezar'
-    ? 'Elige si se repite y con qué tipo de clase empiezas. Todo se puede cambiar en el paso siguiente.'
-    : paso === 'revisar'
-      ? 'Comprueba lo que se va a crear y cómo la reservan tus clientes.'
-      : repite
-        ? 'Se crea cada semana, los días y a la hora que elijas. Tus clientes pueden tenerla como clase fija y no tienen que reservarla cada semana.'
-        : esInstructora
-          ? 'Una clase tuya en un día concreto.'
-          : 'Una clase en un día concreto.';
-  const pasos: { id: Paso; nombre: string }[] = [
-    ...(empezoEligiendo ? [{ id: 'empezar' as const, nombre: 'Empezar' }] : []),
-    { id: 'detalles', nombre: 'Detalles' },
-    { id: 'revisar', nombre: 'Revisar' },
-  ];
-  const indicePaso = pasos.findIndex(p => p.id === paso);
+    ? 'Elige si se repite y con qué tipo de clase empiezas.'
+    : repite
+      ? 'Se crea cada semana, los días y a la hora que elijas. Tus clientes pueden tenerla como clase fija y no tienen que reservarla cada semana.'
+      : esInstructora
+        ? 'Una clase tuya en un día concreto.'
+        : 'Una clase en un día concreto.';
 
   const textoBoton = guardando ? 'Guardando…'
     : !repite ? 'Crear clase'
@@ -423,26 +418,19 @@ export function FormularioNuevaClase({
 
   const avisoCaja = 'rounded-xl px-3.5 py-2.5 text-xs flex gap-2';
 
-  // «Revisar»: lo que se va a crear, fila a fila.
-  const diasElegidos = DIA_PILLS.filter(d => dias.includes(d.day)).map(d => d.nombre);
-  const primera = plan.crear[0]?.fecha ?? fecha;
-  const ultima = plan.crear[plan.crear.length - 1]?.fecha ?? fecha;
-  const filasResumen: [string, string][] = [
-    ['Clase', tipo?.nombre || 'Clase nueva'],
-    ['Cuándo', !repite
-      ? (fecha ? fechaCorta(fecha) : '—')
-      : `${aCrear} ${aCrear === 1 ? 'clase' : 'clases'}, ${diasElegidos.join(', ').toLowerCase()} · del ${fechaCorta(primera)} al ${fechaCorta(ultima)}`],
-    ['Hora', horaVacia || horaInvalida || duracion == null ? '—' : `${horaInicio}–${horaFin} (${textoDuracion(duracion)})`],
-    ['Sala', sala?.nombre ?? '—'],
-    ...(esInstructora ? [] : [['Instructor', instructorId ? nombreInstructora(instructorId) : 'sin instructor'] as [string, string]]),
-    ['Plazas', `${aforoMaximo}`],
-    ...(repite && plan.saltadas.length > 0 ? [['Se saltan', plan.saltadas.map(x => fechaCorta(x.fecha)).slice(0, SALTADAS_VISIBLES).join(', ') + (plan.saltadas.length > SALTADAS_VISIBLES ? ` y ${plan.saltadas.length - SALTADAS_VISIBLES} más` : '')] as [string, string]] : []),
-  ];
+  // Lo que se va a crear, en una frase, para no tener que releer el formulario.
+  const resumen = !tipo || !sala || !fecha || horaVacia || horaInvalida ? null : [
+    tipo.nombre || 'Clase nueva',
+    repite ? `${aCrear} ${aCrear === 1 ? 'clase' : 'clases'} desde el ${fechaCorta(fecha)}` : fechaCorta(fecha),
+    `${horaInicio}–${horaFin}`,
+    sala.nombre,
+    instructorId ? nombreInstructora(instructorId) : 'sin instructor',
+    `${aforoMaximo} plazas`,
+  ].join(' · ');
 
   return (
     <>
-      <div className="px-6 pt-5 pb-4 border-b border-border shrink-0 space-y-3">
-        <div className="flex items-start justify-between gap-3">
+      <div className="px-6 py-5 flex items-start justify-between gap-3 border-b border-border shrink-0">
           <div className="min-w-0 space-y-1">
             <h2 className="text-lg font-extrabold text-foreground tracking-tight">{tituloCajon}</h2>
             <p className="text-xs leading-relaxed text-muted-foreground text-pretty">{entradilla}</p>
@@ -450,19 +438,6 @@ export function FormularioNuevaClase({
           <button onClick={onCerrar} aria-label="Cerrar" className="w-8 h-8 shrink-0 rounded-full bg-muted flex items-center justify-center hover:bg-border transition-colors">
             <X size={16} className="text-foreground" />
           </button>
-        </div>
-        <ol aria-label="Pasos" data-testid="pasos-nueva-clase" className="flex items-center gap-1.5 text-xs">
-          {pasos.map((p, i) => (
-            <li key={p.id} aria-current={p.id === paso ? 'step' : undefined} className="flex items-center gap-1.5">
-              {i > 0 && <span aria-hidden className="h-px w-4 bg-border" />}
-              <span className={cn(
-                'flex size-5 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums',
-                i < indicePaso ? 'bg-foreground text-background' : i === indicePaso ? 'border border-foreground text-foreground' : 'border border-border text-muted-foreground',
-              )}>{i + 1}</span>
-              <span className={cn(i === indicePaso ? 'font-semibold text-foreground' : 'text-muted-foreground')}>{p.nombre}</span>
-            </li>
-          ))}
-        </ol>
       </div>
 
       <div key={paso} className="flex-1 overflow-y-auto overscroll-contain bg-[var(--pn-superficie-2,var(--muted))]/40 px-4 py-4 space-y-3 sm:px-5">
@@ -493,7 +468,7 @@ export function FormularioNuevaClase({
                 >
                   Usar uno que ya tengo
                 </button>
-              ) : hrefTipos ? <Link href={hrefTipos} className="shrink-0 text-xs font-semibold text-foreground underline underline-offset-2">Tipos de clase</Link> : undefined}
+              ) : undefined}
             >
               {desdeCero ? (
                 <>
@@ -534,7 +509,8 @@ export function FormularioNuevaClase({
                   label="Tipo de clase"
                   description={tipoArchivado ? 'Este tipo está archivado: ya no se programan clases nuevas suyas. Elige otro, o recupéralo en Configuración.' : undefined}
                 >
-                  <select className={selectCls} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
+                  <div className="flex items-center gap-2">
+                  <select className={cn(selectCls, 'min-w-0 flex-1')} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
                     {!tipoClaseId && (
                       <option value="">{programables.length ? 'Elige un tipo de clase' : tiposClase.length ? 'Todos tus tipos de clase están archivados' : 'Primero crea un tipo de clase'}</option>
                     )}
@@ -545,7 +521,39 @@ export function FormularioNuevaClase({
                       </option>
                     ))}
                   </select>
+                  {tipo && (
+                    <button
+                      type="button"
+                      aria-label="Ver lo que trae este tipo de clase"
+                      title="Ver lo que trae este tipo de clase"
+                      aria-expanded={verTipo}
+                      onClick={() => setVerTipo(v => !v)}
+                      className={cn('flex size-9 shrink-0 items-center justify-center rounded-lg border border-border transition-colors hover:bg-muted', verTipo ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground')}
+                    >
+                      <Eye size={16} aria-hidden />
+                    </button>
+                  )}
+                  {puedeCrearDesdeCero && (
+                    <button
+                      type="button"
+                      aria-label="Crear un tipo de clase nuevo"
+                      title="Crear un tipo de clase nuevo"
+                      onClick={empezarDesdeCero}
+                      className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <Plus size={16} aria-hidden />
+                    </button>
+                  )}
+                  </div>
                 </FormField>
+              )}
+              {!desdeCero && verTipo && tipo && (
+                <div data-testid="lo-que-trae-el-tipo" className="space-y-1 rounded-xl bg-[var(--pn-superficie-2,var(--muted))]/60 px-3.5 py-2.5 text-xs text-muted-foreground">
+                  <p className="font-semibold text-foreground">{tipo.nombre} · {detalleDeTipo(tipo)}</p>
+                  {tipo.descripcion && <p className="text-pretty">{tipo.descripcion}</p>}
+                  <p>{propias ? 'Tiene reglas de reserva propias.' : 'Sigue las reglas de reserva de tu estudio.'}</p>
+                  {hrefTipos && <Link href={hrefTipos} className="inline-block font-semibold text-foreground underline underline-offset-2">Editar en Tipos de clase</Link>}
+                </div>
               )}
             </SeccionFormulario>
 
@@ -765,56 +773,46 @@ export function FormularioNuevaClase({
                 <AvisoAforoSala salas={salas} salaId={salaId} aforo={aforoMaximo} />
               </div>
 
-            </SeccionFormulario>
-          </>
-        )}
-
-        {paso === 'revisar' && (
-          <>
-            <SeccionFormulario titulo="Vas a crear">
-              <dl data-testid="resumen-clase" className="divide-y divide-border text-sm">
-                {filasResumen.map(([etiqueta, valor]) => (
-                  <div key={etiqueta} className="flex items-baseline justify-between gap-4 py-2 first:pt-0 last:pb-0">
-                    <dt className="shrink-0 text-muted-foreground">{etiqueta}</dt>
-                    <dd className="min-w-0 text-right font-medium text-foreground text-pretty">{valor}</dd>
+              {tipo && (
+                <details className="group rounded-xl border border-border">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-2"><Info size={15} aria-hidden />Cómo se reserva esta clase</span>
+                    <span className="flex items-center gap-2">
+                      {propias && (
+                        <Badge variant="outline" className="h-auto whitespace-normal text-left">Reglas propias de {tipo.nombre}</Badge>
+                      )}
+                      <ChevronDown size={15} aria-hidden className="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+                    </span>
+                  </summary>
+                  <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
+                    {inicioPrimera && <p>Así lo vive tu cliente en la clase del {instante(new Date(inicioPrimera))}:</p>}
+                    <ol className="space-y-1.5">
+                      {pasosReserva.map(p => (
+                        <li key={p.id} className="text-pretty">
+                          <span className="block font-semibold text-foreground">
+                            {p.que} <span className="font-normal text-muted-foreground">· {p.cuando}</span>
+                          </span>
+                          <span className="block">{p.detalle}</span>
+                        </li>
+                      ))}
+                    </ol>
+                    {reglasDeLaClase.reservaExigirPlan && (
+                      <p className="text-pretty">
+                        {incluyen.length > 0
+                          ? `Bonos y planes que la incluyen: ${incluyen.slice(0, 3).join(', ')}${incluyen.length > 3 ? ` y ${incluyen.length - 3} más` : ''}.`
+                          : desdeCero
+                            ? 'Es un tipo nuevo: ningún bono ni plan lo incluye todavía. Añádelo a los que quieras en Tarifas.'
+                            : 'Ninguno de los bonos y planes que vendes la incluye.'}
+                      </p>
+                    )}
+                    {hrefTipos && !desdeCero && (
+                      <Link href={hrefTipos} className="inline-block pt-1 font-semibold text-foreground underline underline-offset-2">Cambiar en el tipo de clase</Link>
+                    )}
                   </div>
-                ))}
-              </dl>
-              {desdeCero && <Badge variant="outline">Tipo de clase nuevo: se guarda al crear</Badge>}
+                </details>
+              )}
             </SeccionFormulario>
 
-            {tipo && (
-              <SeccionFormulario
-                titulo="Cómo se reserva esta clase"
-                descripcion={inicioPrimera ? `Así lo vive tu cliente en la clase del ${instante(new Date(inicioPrimera))}.` : undefined}
-                accion={propias ? <Badge variant="outline" className="h-auto whitespace-normal text-left">Reglas propias de {tipo.nombre}</Badge> : undefined}
-              >
-                <div className="space-y-2 text-xs text-muted-foreground">
-                  <ol className="space-y-1.5">
-                    {pasosReserva.map(p => (
-                      <li key={p.id} className="text-pretty">
-                        <span className="block font-semibold text-foreground">
-                          {p.que} <span className="font-normal text-muted-foreground">· {p.cuando}</span>
-                        </span>
-                        <span className="block">{p.detalle}</span>
-                      </li>
-                    ))}
-                  </ol>
-                  {reglasDeLaClase.reservaExigirPlan && (
-                    <p className="text-pretty">
-                      {incluyen.length > 0
-                        ? `Bonos y planes que la incluyen: ${incluyen.slice(0, 3).join(', ')}${incluyen.length > 3 ? ` y ${incluyen.length - 3} más` : ''}.`
-                        : desdeCero
-                          ? 'Es un tipo nuevo: ningún bono ni plan lo incluye todavía. Añádelo a los que quieras en Tarifas.'
-                          : 'Ninguno de los bonos y planes que vendes la incluye.'}
-                    </p>
-                  )}
-                  {hrefTipos && !desdeCero && (
-                    <Link href={hrefTipos} className="inline-block pt-1 font-semibold text-foreground underline underline-offset-2">Cambiar en el tipo de clase</Link>
-                  )}
-                </div>
-              </SeccionFormulario>
-            )}
 
             {/* Un solo campo: tarjeta sin título propio, para no nombrarlo dos veces. */}
             <div className="rounded-2xl border border-border bg-card p-4">
@@ -881,7 +879,12 @@ export function FormularioNuevaClase({
       )}
 
       <div className="px-6 py-5 border-t border-border shrink-0">
-        {error && paso === 'revisar' && (
+        {resumen && !bloqueado && paso === 'detalles' && (
+          <p data-testid="resumen-clase" className="mb-3 text-[13px] text-foreground text-pretty">
+            <span className="font-semibold">Vas a crear:</span> {resumen}
+          </p>
+        )}
+        {error && paso === 'detalles' && (
           <p role="alert" className="mb-3 text-[13px] text-destructive">
             No se ha creado{repite && aCrear > 1 ? ' ninguna' : ''}. {error}
           </p>
@@ -889,23 +892,13 @@ export function FormularioNuevaClase({
         <div className="flex gap-3">
           <button
             type="button"
-            onClick={paso === 'revisar' ? () => setPaso('detalles') : paso === 'detalles' && empezoEligiendo ? () => setPaso('empezar') : onCerrar}
+            onClick={paso === 'detalles' && empezoEligiendo ? () => setPaso('empezar') : onCerrar}
             disabled={guardando}
             className="flex-1 py-3 rounded-2xl text-sm font-bold border border-border text-foreground hover:bg-muted transition-colors disabled:opacity-50"
           >
-            {paso === 'empezar' || (paso === 'detalles' && !empezoEligiendo) ? 'Cancelar' : 'Atrás'}
+            {paso === 'detalles' && empezoEligiendo ? 'Atrás' : 'Cancelar'}
           </button>
           {paso === 'detalles' && (
-            <button
-              type="button"
-              onClick={() => setPaso('revisar')}
-              disabled={noSePuedeCrear}
-              className="flex-[2] py-3 rounded-2xl text-sm font-extrabold bg-foreground text-background transition-opacity hover:opacity-90 disabled:opacity-50 disabled:pointer-events-none"
-            >
-              Siguiente
-            </button>
-          )}
-          {paso === 'revisar' && (
             <button
               type="button"
               onClick={() => void crear()}

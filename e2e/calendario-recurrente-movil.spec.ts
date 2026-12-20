@@ -90,17 +90,17 @@ for (const vista of VISTAS) {
       await expect(martes).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('«Siguiente» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
+    test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
       const dialogo = await abrir(page);
-      const crear = dialogo.getByRole('button', { name: 'Siguiente' });
+      const crear = dialogo.getByRole('button', { name: /^Crear/ });
       const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
-      // Al fondo de «Detalles» (las plazas son lo último).
-      await dialogo.getByTestId('al-llenarse').scrollIntoViewIfNeeded();
+      // Al fondo del formulario (las notas son el último campo).
+      await dialogo.getByLabel('Notas (opcional)').scrollIntoViewIfNeeded();
       await expect(crear).toBeInViewport({ ratio: 1 });
       if (vista.tactil) {
-        expect((await crear.boundingBox())!.height, 'alto de «Siguiente»').toBeGreaterThanOrEqual(44);
+        expect((await crear.boundingBox())!.height, 'alto de «Crear»').toBeGreaterThanOrEqual(44);
       }
     });
 

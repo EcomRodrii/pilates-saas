@@ -158,6 +158,6 @@ test.describe('El aforo sabe cuántas plazas tiene la sala', () => {
       .toContainText('4 más de las que caben');
 
     // Y no bloquea: hay estudios que meten una colchoneta extra a propósito.
-    await expect(page.getByRole('button', { name: 'Siguiente', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Crear clase', exact: true }).last()).toBeEnabled();
   });
 });
