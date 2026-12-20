@@ -270,6 +270,15 @@ export function NuevoCliente({
                   <input type="checkbox" checked={aceptado} onChange={e => onAceptado(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
                   He leído y acepto la política de privacidad y las condiciones del servicio del estudio
                 </label>
+                {/* La casilla la marca el equipo, no el cliente: sin su firma la aceptación NO se guarda
+                    (ver `aceptacionContrato` en clientas/page.tsx). Se dice aquí, donde se marca. */}
+                {aceptado && !firma.trim() && (
+                  <p role="status" data-testid="aceptacion-pendiente" className="rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] leading-snug md:text-[11.5px]">
+                    {veDatosPrivados
+                      ? 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar. Si está delante, que firme abajo y queda aceptada ya.'
+                      : 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar.'}
+                  </p>
+                )}
                 {exigeMayorDeEdad && (
                   <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[14px] leading-snug md:min-h-0 md:text-[12px]">
                     <input type="checkbox" checked={edadConfirmada} onChange={e => onEdadConfirmada?.(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
@@ -285,7 +294,7 @@ export function NuevoCliente({
                     <p className={ayudaCl}>
                       {firma.trim()
                         ? `Se guardará como firmado por ${firma.trim()}, recogido presencialmente en el estudio.`
-                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente y se le pedirá la primera vez que entre a reservar.'}
+                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente.'}
                     </p>
                   </div>
                 )}
