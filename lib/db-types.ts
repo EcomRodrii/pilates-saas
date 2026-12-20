@@ -4980,6 +4980,8 @@ export interface RowTarifaAltasPlazas {
   periodo_desde: string | null;
   // migr 20261218130000.
   periodo_hasta: string | null;
+  // migr 20261220190000.
+  socio_id: string | null;
 }
 
 export interface RowValoracionesSolicitudes {
@@ -13972,6 +13974,7 @@ export type TarifaAltasPlazasInsert = {
   updated_at?: string | null;
   periodo_desde?: string | null | null;
   periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type TarifaAltasPlazasUpdate = {
@@ -13988,6 +13991,7 @@ export type TarifaAltasPlazasUpdate = {
   updated_at?: string | null;
   periodo_desde?: string | null | null;
   periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type ValoracionesSolicitudesInsert = {
