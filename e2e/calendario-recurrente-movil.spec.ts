@@ -92,7 +92,7 @@ for (const vista of VISTAS) {
 
     test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
       const dialogo = await abrir(page);
-      const crear = dialogo.getByRole('button', { name: /^Crear/ });
+      const crear = dialogo.getByRole('button', { name: /^Crear( \d+)? clases?$/ });
       const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });

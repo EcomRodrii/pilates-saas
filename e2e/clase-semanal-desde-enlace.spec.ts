@@ -100,7 +100,7 @@ test.describe('La hora de inicio vacía se avisa, no rompe la pantalla', () => {
 
     await expect(page.getByText('Elige la hora de inicio y la de fin.')).toBeVisible();
     await expect(hora).toHaveAttribute('aria-invalid', 'true');
-    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' }).getByRole('button', { name: /^Crear/ })).toBeDisabled();
+    await expect(page.getByRole('dialog', { name: 'Nueva clase semanal' }).getByRole('button', { name: /^Crear( \d+)? clases?$/ })).toBeDisabled();
     // Sigue la pantalla: si el render lanzara, «Nueva clase semanal» habría desaparecido.
     await expect(page.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
     expect(errores.filter(m => /invalid time value/i.test(m)), 'ningún RangeError de fecha inválida').toEqual([]);
