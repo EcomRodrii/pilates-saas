@@ -23,9 +23,7 @@ import {
   dbFetchPlantillasEmail, dbUpsertPlantillaEmail,
   dbFetchDependencySnapshots,
   dbInsertPlanTarifa, dbUpdatePlanTarifa, dbDeletePlanTarifa, type ResultadoTarifa,
-  dbInsertSuscripcion, dbUpdateSuscripcion, dbReleerSuscripciones, dbCongelarSuscripcion, dbDescongelarSuscripcion,
-  dbSocioTieneAlgunPlan,
-  dbReservarMatricula,
+  dbUpdateSuscripcion, dbReleerSuscripciones, dbCongelarSuscripcion, dbDescongelarSuscripcion,
   dbInsertBloqueoMaquina, dbCerrarBloqueoMaquina,
   dbListPlazasFijas,
   dbCrearRecuperacion, dbListRecuperaciones, dbAnularRecuperacion, dbAmpliarCaducidades,
@@ -234,7 +232,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
-import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarCortesiaServidor, altaConMatriculaEximidaServidor } from '@/lib/api-client';
+import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, type ReciboAsignado } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -279,14 +277,13 @@ export interface OpcionesAsignarPlan {
   alRenovar?: { suscripcionActualId: string };
   /**
    * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). Lo crea el SERVIDOR
-   * (`/api/suscripciones/cortesia`: permiso, motivo y auditoría). En una cuota regala UN ciclo y no
+   * (`/api/suscripciones/asignar`: permiso, motivo y auditoría). En una cuota regala UN ciclo y no
    * se renueva sola. No cuenta como primer plan: la matrícula llega con el primer plan de pago.
    */
   sinCobro?: { motivo: string };
   /**
-   * Eximir la matrícula de este primer plan de pago. El alta la hace entonces el SERVIDOR
-   * (`altaConMatriculaEximidaServidor`): comprueba permiso, motivo y que toca matrícula antes de
-   * escribir, y guarda el alta y la exención en una sola transacción. O las dos, o nada.
+   * Eximir la matrícula de este primer plan de pago (con permiso y motivo). El servidor lo
+   * comprueba y guarda el alta y la exención en la misma transacción: o las dos, o nada.
    */
   sinMatricula?: { motivo: string };
 }
@@ -2710,78 +2707,53 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
           intentosReintento: 0,
         };
 
-        // Suscripción y recibo, en orden y esperados. La socia ya existe, así
-        // que la FK está garantizada.
-        const resSus = await dbInsertSuscripcion(sus);
-        if (!resSus.ok) return resSus;
-        setSuscripciones(prev => [...prev, sus]);
-
+        // Suscripción, recibo del alta y matrícula: TODO O NADA en el servidor, en una
+        // transacción con la auditoría del alta (`/api/suscripciones/asignar`). Antes
+        // eran escrituras sueltas desde aquí y un fallo a medias dejaba un plan sin
+        // recibo o una matrícula sin anotar.
+        //
         // Una parte proporcional por debajo del mínimo (0,50 €) no se cobra: sin
         // recibo de 0 € a la vista en «Quién me debe». Solo pasa con el ajuste activo.
-        const sinCuotaQueCobrar = cicloAlta.prorrateo !== null && cicloAlta.importe <= 0;
+        //
+        // MATRÍCULA: recibo APARTE, y no sumada al importe del plan (el cron de
+        // renovaciones emite el ciclo siguiente con `plan.precio` tal cual: metida
+        // dentro se cobraría cada mes). La decide la base: una socia recién creada no
+        // tiene ningún plan, así que toca si el plan la lleva; el IMPORTE lo pone
+        // `reservar_matricula`, que gasta la plaza de su promoción bajo candado.
         if (cicloAlta.aviso) avisos.push(cicloAlta.aviso);
-        const recibosACobrar: string[] = [];
-        if (!sinCuotaQueCobrar) {
-          const resRec = await dbInsertRecibo(reciboAlta);
-          if (!resRec.ok) return resRec;
-          setRecibos(prev => [...prev, reciboAlta]);
-          // Lo que se cobra al final, por el servidor: el alta y, si la hay, su matrícula.
-          recibosACobrar.push(reciboAlta.id);
-        }
-
-        // ── Matrícula ───────────────────────────────────────────────────────
-        //
-        // Cuota de alta: se cobra la PRIMERA vez que una socia contrata un
-        // plan, y aquí eso es siempre — esta ficha acaba de nacer, no puede
-        // tener nada anterior.
-        //
-        // RECIBO APARTE, y no sumada al importe del plan, por una razón que no
-        // es de presentación: el cron de renovaciones emite el recibo del ciclo
-        // siguiente con `plan.precio` tal cual. Metida dentro, la matrícula se
-        // cobraría cada mes. Aparte es imposible por construcción, y además
-        // deja la caja legible («¿cuánto entró de matrículas este trimestre?»).
-        //
-        // El IMPORTE ya no sale del catálogo: lo decide `reservar_matricula` en
-        // la BD, que además gasta la plaza de la promoción («gratis para las 4
-        // primeras») bajo un `for update`. Una socia que se da de alta AQUÍ es
-        // primera vez por definición, así que no hace falta preguntarlo.
-        const matricula = (plan.matricula ?? 0) > 0
-          ? await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0)
-          : 0;
-        if (matricula > 0) {
-          const reciboMatricula: Recibo = {
-            id: `rec-${uid()}`,
-            studioId: getCurrentStudioId(),
-            socioId: nuevaSocia.id,
-            // Sin `suscripcionId`: la matrícula no es de ningún ciclo. Si
-            // colgara de la suscripción, cancelarla la arrastraría, y una
-            // matrícula ya cobrada es una venta cerrada.
-            suscripcionId: null,
-            concepto: `Matrícula — ${plan.nombre}`,
-            importe: matricula,
-            estado: 'PENDIENTE',
-            fechaVencimiento: hoy,
-            fechaCobro: null,
-            fechaDevolucion: null,
-            intentosReintento: 0,
-          };
-          const resMat = await dbInsertRecibo(reciboMatricula);
-          if (resMat.ok) {
-            setRecibos(prev => [...prev, reciboMatricula]);
-            // Su propia factura, con su propio número, la sella el servidor al
-            // cobrarla: son dos ventas distintas (una cuota y un alta) y Hacienda
-            // las quiere así.
-            recibosACobrar.push(reciboMatricula.id);
+        const r = await asignarPlanServidor({
+          socioId: nuevaSocia.id, planId: plan.id, modo: 'NORMAL',
+          suscripcion: { id: susId, fechaInicio: hoy, fechaFin: sus.fechaFin, sesionesRestantes: sus.sesionesRestantes },
+          reciboCuota: reciboAlta.importe > 0
+            ? { id: reciboAlta.id, concepto: reciboAlta.concepto, importe: reciboAlta.importe, fechaVencimiento: hoy }
+            : null,
+          matriculaReciboId: `rec-${uid()}`,
+          cancelar: [],
+        });
+        // La socia ya existe y se queda (repetir el formulario la duplicaría): si el plan
+        // no ha entrado, no ha entrado NADA de él, y se dice qué hacer.
+        if (!r.ok) {
+          // Antes de decir «no se ha guardado nada», se comprueba (la respuesta pudo perderse).
+          const guardada = (await dbReleerSuscripciones([susId]))?.find(x => x.id === susId);
+          if (guardada) {
+            setSuscripciones(prev => [...prev, guardada]);
+            avisos.push(`El plan de ${nuevaSocia.nombre} ha quedado asignado, pero no se ha podido confirmar: recarga la página para ver sus recibos${cobroAlta?.pagado === true ? ' y márcalos cobrados desde Cobros' : ''}.`);
           } else {
-            // El alta ya está hecha y no se deshace por esto: se avisa de que
-            // falta anotar la matrícula, que es lo único que se puede hacer.
-            // La marca de tiempo del alta y no `Date.now()`: es igual de
-            // única para este aviso, y el compilador de React da la llamada
-            // impura por error aquí dentro (el resto del fichero la usa desde
-            // sitios que sí analiza).
-            avisos.push(`La matrícula de ${matricula} € no ha quedado anotada: añádela a mano en Cobros.`);
+            avisos.push(`${nuevaSocia.nombre} se ha dado de alta, pero el plan no se ha podido asignar (${r.error}). No se ha guardado nada de él: asígnaselo desde su ficha.`);
           }
+          return { ...resSocia, id: nuevaSocia.id, avisos };
         }
+        setSuscripciones(prev => [...prev, sus]);
+        const aRecibo = (x: ReciboAsignado): Recibo => ({
+          id: x.id, studioId: getCurrentStudioId(), socioId: nuevaSocia.id, suscripcionId: x.suscripcionId,
+          concepto: x.concepto, importe: x.importe, estado: 'PENDIENTE', fechaVencimiento: x.fechaVencimiento,
+          fechaCobro: null, fechaDevolucion: null, intentosReintento: 0,
+        });
+        // Lo que se cobra al final, por el servidor: el alta y, si la hay, su matrícula
+        // (cada una con su factura: son dos ventas distintas).
+        const creados = [r.reciboCuota, r.reciboMatricula].filter((x): x is ReciboAsignado => x !== null).map(aRecibo);
+        if (creados.length > 0) setRecibos(prev => [...prev, ...creados]);
+        const recibosACobrar = creados.map(x => x.id);
 
         // El cobro, DESPUÉS de que existan los recibos y por el servidor. Si no se
         // confirma, el alta ya está hecha y no se deshace: los recibos se quedan
@@ -3233,177 +3205,107 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       stripeSubscriptionId: null,
     } : null;
 
-    // Asignar un plan mueve dinero, así que aquí NO se escribe en pantalla y se
-    // reza: se espera a cada respuesta del servidor y solo se refleja lo que ha
-    // quedado guardado de verdad. Antes esta función no era ni `async` — pintaba
-    // el plan nuevo, lanzaba tres escrituras sin mirarlas y el detalle de la
-    // clienta llegaba a decir «Plan "X" asignado» sin que se hubiera guardado
-    // nada. Una instructora, que no tiene permiso, veía exactamente lo mismo que
-    // la dueña: éxito.
-    //
-    // El ORDEN es deliberado: primero se le DA lo que ha pagado, después se le
-    // quita lo viejo. Sin transacción desde el navegador, un fallo a medias es
-    // posible; que la clienta se quede de más y no de menos es la mitad buena.
-    const fallos: string[] = [];
+    if (!plan || !nueva || !cicloAlta) throw new Error('Elige un plan para asignar.');
 
-    // ¿Es el PRIMER plan que contrata en este estudio? Decide si se le cobra
-    // matrícula, y hay que preguntarlo ANTES de insertar el plan nuevo — un
-    // segundo después la respuesta ya sería «no» siempre.
+    // Asignar un plan mueve dinero: lo hace el SERVIDOR, TODO O NADA, en una sola
+    // transacción (`/api/suscripciones/asignar` → `asignar_plan_completo`): la
+    // suscripción, el recibo de la cuota, la matrícula, la baja de lo que sustituye y
+    // la auditoría del alta. Antes eran escrituras sueltas desde aquí y un fallo a
+    // medias dejaba un plan sin recibo, dos cuotas activas o una exención sin alta.
+    // La pantalla solo pinta lo que el servidor confirma.
     //
-    // Se pregunta al servidor y no a `suscripciones` en memoria: esa carga no
-    // pagina y se corta a 1000 filas, así que en un estudio grande la
-    // suscripción de hace tres años de una socia que vuelve puede no estar
-    // cargada, y cobrarle otra vez el alta es una devolución. `null` (no se ha
-    // podido saber) cuenta como «ya tenía»: ante la duda no se cobra.
-    //
-    // Y si toca cobrarla, CUÁNTO lo decide la BD: la promoción de matrícula
-    // («gratis para las N primeras, hasta tal fecha») gasta su plaza ahí, para
-    // que el mostrador y los dos checkouts online no repartan el mismo cupo
-    // cada uno por su cuenta.
-    // Una cortesía no cobra matrícula ni gasta una plaza de su promoción.
-    const primeraVez = !cortesia && (plan?.matricula ?? 0) > 0
-      && (await dbSocioTieneAlgunPlan(socioId, getCurrentStudioId())) === false;
-    // Con la matrícula eximida no se cobra ni se gasta una plaza de su promoción.
-    const pideExencion = primeraVez && opciones.sinMatricula !== undefined;
-    const importeMatricula = primeraVez && plan && !pideExencion
-      ? await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0)
-      : 0;
-    const cobraMatricula = importeMatricula > 0;
-
-    // 1) El plan nuevo. Si esto falla no se ha tocado nada: se corta aquí.
-    //    La cortesía y el alta con la matrícula eximida las crea el SERVIDOR, con su
-    //    auditoría en la MISMA transacción (quién puede y el motivo se deciden allí):
-    //    o se guardan el alta y su constancia, o nada. La pantalla pinta lo guardado.
-    //    Si la respuesta no llega, se relee: transacción única, así que si el alta
-    //    está, su auditoría también.
-    let nuevaGuardada = nueva;
-    if (nueva && (cortesia || pideExencion)) {
-      const r = cortesia
-        ? await asignarCortesiaServidor({ socioId, planId: nueva.planId, suscripcionId: nueva.id, motivo: motivoCortesia })
-        : await altaConMatriculaEximidaServidor({
-          socioId, planId: nueva.planId, motivo: opciones.sinMatricula?.motivo ?? '',
-          suscripcion: { id: nueva.id, fechaInicio: nueva.fechaInicio, fechaFin: nueva.fechaFin, sesionesRestantes: nueva.sesionesRestantes },
-        });
-      const releidas = await dbReleerSuscripciones([nueva.id]);
-      const guardada = releidas?.find(x => x.id === nueva.id);
-      if (!r.ok && !guardada) throw new Error(r.error);
-      nuevaGuardada = guardada ?? (cortesia ? { ...nueva, bajaAlVencer: plan?.tipo === 'MENSUAL' } : nueva);
-    } else if (nueva) {
-      const res = await dbInsertSuscripcion(nueva);
-      if (!res.ok) throw new Error(res.error);
-    }
-
-    // Asignar un plan es una VENTA, y hasta ahora no dejaba rastro de dinero:
-    // sólo el alta de socia (addSocio) generaba recibo, y el bono que se vende
-    // en recepción semanas después se asigna desde aquí. Resultado: suscripción
-    // creada, 0 recibos, 0 facturas — el importe no aparecía ni como cobrado ni
-    // como pendiente, y a fin de mes faltaba de la caja sin que nada avisara.
-    //
-    // Se crea PENDIENTE, no COBRADO como en el alta: aquí no sabemos si ya ha
-    // pagado, y dar por cobrado lo que no lo está es el mismo error contable al
-    // revés. Pendiente aparece en "Quién me debe", donde marcarCobrado ya emite
-    // la factura. Un plan de 0 € (invitación, prueba) no genera recibo.
-    //
-    // 2) Si el recibo falla, el plan YA está asignado: fingir que no ha pasado
-    //    nada sería otra mentira. Se sigue adelante y se avisa de qué falta.
-    let reciboPlan: Recibo | null = null;
+    // La MATRÍCULA la decide la base bajo candado (primer plan de pago, la misma regla
+    // que el TPV; el importe, `reservar_matricula` con su promoción). Si se pidió
+    // eximirla, se pide SIEMPRE así y decide la base: no se pregunta aquí antes, porque
+    // una lectura fallida o una regla un poco distinta acabarían cobrando una matrícula
+    // que se pidió perdonar. Si no había nada que perdonar (NADA_QUE_EXIMIR, que
+    // deshace todo), se repite tal cual sin exención: con la misma regla y bajo el
+    // mismo candado, esa alta no cobra matrícula.
+    const pideExencion = !cortesia && opciones.sinMatricula !== undefined && (plan.matricula ?? 0) > 0;
     // `cicloAlta.importe`: el precio de siempre, o la parte proporcional del mes en
     // curso si el estudio lo activó (0 = por debajo del mínimo: sin recibo).
-    // De cortesía no hay recibo: no se le debe nada.
-    const importeCuota = cortesia ? 0 : cicloAlta?.importe ?? 0;
-    if (nueva && plan && importeCuota > 0) {
-      const rec: Recibo = {
-        // Marca de origen solo en un alta: un cambio de cuota no lo es.
-        id: plan.tipo === 'MENSUAL' && !sustituyeCuotaActiva && (cicloAlta?.prefijoRecibo ?? 'rec-') === 'rec-'
-          ? idReciboDeAlta(nueva.id) : `${cicloAlta?.prefijoRecibo ?? 'rec-'}${uid()}`,
-        studioId: getCurrentStudioId(),
-        socioId,
-        suscripcionId: nueva.id,
-        concepto: cicloAlta?.prorrateo && !cicloAlta.prorrateo.mesCompleto
-          ? `${plan.nombre} · ${cicloAlta.prorrateo.texto}` : plan.nombre,
-        importe: importeCuota,
-        estado: 'PENDIENTE',
-        fechaVencimiento: nueva.fechaInicio,
-        fechaCobro: null,
-        fechaDevolucion: null,
-        intentosReintento: 0,
-      };
-      const res = await dbInsertRecibo(rec);
-      if (res.ok) reciboPlan = rec;
-      else fallos.push(`El plan se ha asignado, pero el cobro de ${importeCuota} € no ha quedado anotado en "Quién me debe": añádelo a mano.`);
-    }
+    // De cortesía no hay recibo: no se le debe nada. Se crea PENDIENTE: aquí no se
+    // sabe si ya ha pagado; «Quién me debe» lo cobra y emite la factura.
+    const importeCuota = cortesia ? 0 : cicloAlta.importe;
+    const reciboCuota = importeCuota > 0 ? {
+      // Marca de origen solo en un alta: un cambio de cuota no lo es.
+      id: plan.tipo === 'MENSUAL' && !sustituyeCuotaActiva && cicloAlta.prefijoRecibo === 'rec-'
+        ? idReciboDeAlta(nueva.id) : `${cicloAlta.prefijoRecibo}${uid()}`,
+      concepto: cicloAlta.prorrateo && !cicloAlta.prorrateo.mesCompleto
+        ? `${plan.nombre} · ${cicloAlta.prorrateo.texto}` : plan.nombre,
+      importe: importeCuota,
+      fechaVencimiento: nueva.fechaInicio,
+    } : null;
 
-    // 2b) La matrícula, si es su primer plan aquí. Recibo APARTE del de la
-    //     cuota —nunca sumada a `plan.precio`— porque el cron de renovaciones
-    //     emite el recibo del ciclo siguiente con ese precio tal cual: metida
-    //     dentro se cobraría cada ciclo. Y sin `suscripcionId`, porque no
-    //     pertenece a ningún ciclo: cancelar el plan no anula un alta cobrada.
-    let reciboMatricula: Recibo | null = null;
-    if (nueva && plan && cobraMatricula) {
-      const rec: Recibo = {
-        id: `rec-${uid()}`,
-        studioId: getCurrentStudioId(),
-        socioId,
-        suscripcionId: null,
-        concepto: `Matrícula — ${plan.nombre}`,
-        // Lo que decidió la BD, no el precio de catálogo. Hoy coinciden cuando
-        // se cobra, pero leerlo del catálogo es cómo divergen las cosas: si
-        // mañana la promoción rebaja en vez de perdonar, el recibo mentiría.
-        importe: importeMatricula,
-        estado: 'PENDIENTE',
-        fechaVencimiento: nueva.fechaInicio,
-        fechaCobro: null,
-        fechaDevolucion: null,
-        intentosReintento: 0,
-      };
-      const res = await dbInsertRecibo(rec);
-      if (res.ok) reciboMatricula = rec;
-      else fallos.push(`La matrícula de ${plan.matricula} € no ha quedado anotada en "Quién me debe": añádela a mano.`);
-    }
-
-    // 3) Y por último, retirar lo viejo. Lo que no se consiga dar de baja sigue
-    //    activo en el servidor, así que tampoco se tacha en pantalla.
-    const desactivadas = new Set<string>();
-    for (const s of aDesactivar) {
-      const res = await dbUpdateSuscripcion(s.id, { estado: 'CANCELADA' });
-      if (res.ok) desactivadas.add(s.id);
-    }
-    const sinDarDeBaja = aDesactivar.length - desactivadas.size;
-    if (sinDarDeBaja > 0) {
-      fallos.push(sinDarDeBaja === 1
-        ? 'El plan anterior no se ha podido dar de baja y sigue activo: revísalo antes de que se vuelva a cobrar.'
-        : `${sinDarDeBaja} planes anteriores no se han podido dar de baja y siguen activos: revísalos antes de que se vuelvan a cobrar.`);
+    const peticion = {
+      socioId, planId: plan.id,
+      suscripcion: { id: nueva.id, fechaInicio: nueva.fechaInicio, fechaFin: nueva.fechaFin, sesionesRestantes: nueva.sesionesRestantes },
+      reciboCuota,
+      // La matrícula, si toca, es un recibo APARTE y sin suscripción: metida en el
+      // precio se cobraría cada ciclo, y cancelar el plan no anula un alta cobrada.
+      matriculaReciboId: `rec-${uid()}`,
+      cancelar: aDesactivar.map(s => s.id),
+    };
+    let r = await asignarPlanServidor({
+      ...peticion,
+      modo: cortesia ? 'CORTESIA' : pideExencion ? 'EXIMIR' : 'NORMAL',
+      motivo: cortesia ? motivoCortesia : pideExencion ? opciones.sinMatricula?.motivo : undefined,
+    });
+    if (!r.ok && pideExencion && r.codigo === 'NADA_QUE_EXIMIR') r = await asignarPlanServidor({ ...peticion, modo: 'NORMAL' });
+    if (!r.ok) {
+      // Sin confirmación no se pinta nada, pero se comprueba si quedó guardado (la
+      // respuesta pudo perderse dos veces): así nadie lo repite creyendo que no entró.
+      const guardada = (await dbReleerSuscripciones([nueva.id]))?.find(x => x.id === nueva.id);
+      if (guardada) {
+        const releidas = await dbReleerSuscripciones([nueva.id, ...peticion.cancelar]);
+        if (releidas) {
+          const porId = new Map(releidas.map(x => [x.id, x]));
+          setSuscripciones(prev => [...prev.filter(x => !porId.has(x.id)), ...releidas]);
+        }
+        throw new Error('El plan ha quedado asignado, pero no se ha podido confirmar. Recarga la página para ver sus recibos antes de hacer nada más.');
+      }
+      throw new Error(r.error);
     }
 
     // La pantalla, ahora sí, con lo que hay guardado y nada más.
-    setSuscripciones(prev => {
-      const bajas = prev.map(s =>
-        desactivadas.has(s.id) ? { ...s, estado: 'CANCELADA' as const } : s
-      );
-      return nuevaGuardada ? [...bajas, nuevaGuardada] : bajas;
+    const canceladas = new Set(aDesactivar.map(s => s.id));
+    const releidas = await dbReleerSuscripciones([nueva.id, ...canceladas]);
+    if (releidas) {
+      const porId = new Map(releidas.map(x => [x.id, x]));
+      setSuscripciones(prev => [...prev.filter(x => !porId.has(x.id)), ...releidas]);
+    } else {
+      setSuscripciones(prev => [
+        ...prev.map(x => (canceladas.has(x.id) ? { ...x, estado: 'CANCELADA' as const } : x)),
+        cortesia ? { ...nueva, bajaAlVencer: plan.tipo === 'MENSUAL' } : nueva,
+      ]);
+    }
+    const aRecibo = (x: ReciboAsignado): Recibo => ({
+      id: x.id, studioId: getCurrentStudioId(), socioId, suscripcionId: x.suscripcionId, concepto: x.concepto,
+      importe: x.importe, estado: 'PENDIENTE', fechaVencimiento: x.fechaVencimiento,
+      fechaCobro: null, fechaDevolucion: null, intentosReintento: 0,
     });
-    const nuevosRecibos = [reciboPlan, reciboMatricula].filter((r): r is Recibo => r !== null);
-    if (nuevosRecibos.length > 0) setRecibos(prev => [...prev, ...nuevosRecibos]);
-    // Cambiar la cuota por un bono (o quitar el plan) deja su plaza fija sin
-    // cuota: fuera las clases que ya tenía reservadas. Si el plan nuevo también
-    // cubre, la BD no suelta nada.
-    if (desactivadas.size > 0) await soltarClasesPlazaFijaSinCuota(socioId);
+    const nuevosRecibos = [r.reciboCuota, r.reciboMatricula].filter((x): x is ReciboAsignado => x !== null).map(aRecibo);
+    if (nuevosRecibos.length > 0) {
+      const ids = new Set(nuevosRecibos.map(x => x.id));
+      setRecibos(prev => [...prev.filter(x => !ids.has(x.id)), ...nuevosRecibos]);
+    }
+    // Cambiar la cuota por un bono deja su plaza fija sin cuota: fuera las clases que
+    // ya tenía reservadas. Si el plan nuevo también cubre, la BD no suelta nada.
+    if (canceladas.size > 0) await soltarClasesPlazaFijaSinCuota(socioId);
 
     const socio = socios.find(s => s.id === socioId);
     addActividadReciente(
       'PLAN_ASIGNADO',
-      `${actorNombre ?? 'Alguien'} ${plan ? `asignó el plan "${plan.nombre}"` : 'quitó el plan'} a ${socio?.nombre ?? 'una socia'}${plan && cortesia ? ` sin cobrarlo (cortesía: ${motivoCortesia})` : ''}`,
+      `${actorNombre ?? 'Alguien'} asignó el plan "${plan.nombre}" a ${socio?.nombre ?? 'una socia'}${cortesia ? ` sin cobrarlo (cortesía: ${motivoCortesia})` : r.matriculaEximida ? ' sin matrícula (eximida)' : ''}`,
       socioId,
       `/socios/${socioId}`
     );
 
-    // Lo que sí ha quedado guardado ya está en pantalla; lo que no, se cuenta.
-    if (fallos.length > 0) throw new Error(fallos.join(' '));
     return {
-      reciboCuotaId: reciboPlan?.id ?? null, importeCuota: reciboPlan?.importe ?? 0,
+      reciboCuotaId: r.reciboCuota?.id ?? null, importeCuota: r.reciboCuota?.importe ?? 0,
       // El aviso habla del cobro de la cuota: en una cortesía no hay cobro de este periodo.
-      avisoCuota: cortesia ? null : cicloAlta?.aviso ?? null,
-      matriculaEximida: pideExencion,
+      avisoCuota: cortesia ? null : cicloAlta.aviso ?? null,
+      matriculaEximida: r.matriculaEximida,
     };
   }
 

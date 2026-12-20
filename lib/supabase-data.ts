@@ -1691,20 +1691,6 @@ function planTarifaToDb(plan: PlanTarifa) {
   return db;
 }
 
-function suscripcionToDb(sus: Suscripcion) {
-  return {
-    id: sus.id,
-    studio_id: sus.studioId ?? STUDIO_ID,
-    socio_id: sus.socioId,
-    plan_id: sus.planId,
-    estado: sus.estado,
-    fecha_inicio: sus.fechaInicio,
-    fecha_fin: sus.fechaFin ?? null,
-    sesiones_restantes: sus.sesionesRestantes ?? null,
-    stripe_subscription_id: sus.stripeSubscriptionId ?? null,
-  };
-}
-
 function sesionToDb(ses: Sesion) {
   return {
     id: ses.id,
@@ -2843,16 +2829,6 @@ async function conReintentoFK<T extends { error: { code: string; message: string
  * Ante un fallo se devuelve la matrícula completa: cobrar de más se devuelve,
  * regalar plazas que no existen no.
  */
-export async function dbReservarMatricula(
-  planId: string, studioId: string, matriculaCatalogo: number,
-): Promise<number> {
-  const { data, error } = await supabase.rpc('reservar_matricula', {
-    p_plan_id: planId, p_studio_id: studioId,
-  });
-  if (error) { reportDbError('[dbReservarMatricula]', error); return matriculaCatalogo; }
-  return Number(data ?? matriculaCatalogo);
-}
-
 export async function dbSocioTieneAlgunPlan(socioId: string, studioId: string): Promise<boolean | null> {
   // Ni la «clase de prueba», ni una clase suelta (PUNTUAL), ni una cortesía cuentan
   // como plan: la matrícula se cobra en el primer bono o cuota de pago. El cálculo
@@ -2861,13 +2837,6 @@ export async function dbSocioTieneAlgunPlan(socioId: string, studioId: string): 
   const n = await contarPlanesDePago(supabase, studioId, socioId);
   if (n === null) { console.error('[dbSocioTieneAlgunPlan] no se ha podido contar'); return null; }
   return n > 0;
-}
-
-export async function dbInsertSuscripcion(sus: Suscripcion): Promise<ResultadoEscritura> {
-  const { error } = await conReintentoFK('suscripciones_socio_id_fkey', () =>
-    supabase.from('suscripciones').insert(suscripcionToDb(sus)),
-  );
-  return error ? falloEscritura('[dbInsertSuscripcion]', error) : ESCRITURA_OK;
 }
 
 export async function dbUpdateSuscripcion(id: string, changes: Partial<Suscripcion>): Promise<ResultadoEscritura> {
@@ -3487,10 +3456,9 @@ export async function dbInsertRecibo(rec: ReciboNuevo): Promise<ResultadoEscritu
   if (rec.estado === 'COBRADO' || rec.estado === 'DEVUELTO') {
     return falloEscritura('[dbInsertRecibo]', new Error('Un recibo no se crea cobrado ni devuelto desde el navegador: se crea pendiente y lo cierra el servidor.'));
   }
-  // assignPlan() encadena dbInsertSuscripcion + dbInsertRecibo con la suscripción
-  // recién creada: mismo commit-race que socio_id (Sentry NEXTJS-W), pero antes
-  // solo se reintentaba para socio_id — la FK de suscripcion_id fallaba a la primera.
-  // También lo sufre la renovación por bono agotado (consumirSesionBono), que
+  // Un recibo que referencia una suscripción recién creada sufre el mismo
+  // commit-race que socio_id (Sentry NEXTJS-W): la FK de suscripcion_id fallaba a
+  // la primera. Lo sufre la renovación por bono agotado (consumirSesionBono), que
   // referencia una suscripción con la misma carrera de visibilidad (Sentry
   // dbInsertRecibo 23503, recibos_suscripcion_id_fkey, visto en producción).
   const { error } = await conReintentoFK(['recibos_socio_id_fkey', 'recibos_suscripcion_id_fkey'], () =>

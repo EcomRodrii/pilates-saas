@@ -21,6 +21,7 @@ async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
   try {
     await prueba(studio);
   } finally {
+    await admin.from('recibos').delete().eq('studio_id', studio.studioId);
     await admin.from('suscripciones').delete().eq('studio_id', studio.studioId);
     await admin.from('planes_tarifa').delete().eq('studio_id', studio.studioId);
     await admin.from('socios').delete().eq('studio_id', studio.studioId);
@@ -146,43 +147,135 @@ test('una cortesía no pasa a ser de pago desde el navegador: ni «Deshacer» su
   });
 });
 
-// Migr 20261219200000: alta y auditoría en UNA transacción (o las dos, o ninguna).
-test('insertar_suscripcion_con_auditoria: guarda alta y auditoría juntas; si la auditoría no encaja, no guarda el alta', async () => {
+// Migr 20261220180000: asignar un plan es TODO O NADA (alta, recibos, matrícula, bajas y auditoría).
+test('asignar_plan_completo: guarda todo junto, cobra la matrícula una vez y, si algo falla, no deja nada', async () => {
   await conEstudio(async studio => {
     const plan = idUnico('plan');
     const { error: ep } = await admin.from('planes_tarifa').insert({ id: plan, studio_id: studio.studioId, nombre: 'Bono 5', precio: 60, tipo: 'BONO', activo: true, sesiones: 5, matricula: 15 });
     assert.ok(!ep, ep?.message);
     const socio = await crearSocia(admin, studio.studioId);
     const fila = (id: string) => ({ id, studio_id: studio.studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: null, sesiones_restantes: 5, es_cortesia: false, baja_al_vencer: false });
-    const auditoria = (filaId: string) => ({
+    const recibo = (id: string, sus: string) => ({ id, studio_id: studio.studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Bono 5', importe: 60, estado: 'PENDIENTE', fecha_vencimiento: hoy(), fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 });
+    const auditoria = (filaId: string, accion = 'PLAN_ASIGNADO') => ({
       studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: filaId,
-      operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'MATRICULA_EXIMIDA', motivo_exencion: 'Prueba ficticia' }, antes: null, despues: null, motivo: null,
+      operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion }, antes: null, despues: null, motivo: null,
     });
+    const asignar = (sus: string, extra: Record<string, unknown> = {}) => admin.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio, p_suscripcion: fila(sus), p_recibo_cuota: recibo(`rec-c-${sus}`, sus),
+      p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [], p_auditoria: auditoria(sus), ...extra,
+    });
+    const cuenta = async (tabla: string, col: string, val: string) =>
+      (await admin.from(tabla).select('id', { count: 'exact', head: true }).eq(col, val)).count;
 
-    const buena = idUnico('sus');
-    const r1 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(buena), p_auditoria: auditoria(buena) });
+    // 1) Primer plan de pago: alta + recibo + matrícula + auditoría.
+    const a = idUnico('sus');
+    const r1 = await asignar(a);
     assert.ok(!r1.error, r1.error?.message);
-    const { count: altas } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', buena);
-    const { count: apuntes } = await admin.from('auditoria_estudio').select('id', { count: 'exact', head: true }).eq('studio_id', studio.studioId).eq('fila_id', buena);
-    assert.equal(altas, 1);
-    assert.equal(apuntes, 1);
+    assert.equal(Number((r1.data as { importe_matricula: number }).importe_matricula), 15);
+    assert.equal(await cuenta('suscripciones', 'id', a), 1);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${a}`), 1);
+    assert.equal(await cuenta('recibos', 'id', `rec-m-${a}`), 1);
+    assert.equal(await cuenta('auditoria_estudio', 'fila_id', a), 1);
 
-    // Auditoría de otra fila: falla y el alta NO queda.
-    const mala = idUnico('sus');
-    const r2 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(mala), p_auditoria: auditoria('otra') });
-    assert.ok(r2.error);
-    const { count: sinAlta } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', mala);
-    assert.equal(sinAlta, 0);
+    // 2) Segundo plan: sin matrícula; y eximirla ya no tiene sentido.
+    const b = idUnico('sus');
+    const r2 = await asignar(b, { p_cancelar: [] });
+    assert.ok(!r2.error, r2.error?.message);
+    assert.equal(Number((r2.data as { importe_matricula: number }).importe_matricula), 0);
+    const c = idUnico('sus');
+    const r3 = await asignar(c, { p_matricula: 'EXIMIR', p_auditoria: auditoria(c, 'MATRICULA_EXIMIDA') });
+    assert.match(r3.error?.message ?? '', /NADA_QUE_EXIMIR/);
+    assert.equal(await cuenta('suscripciones', 'id', c), 0, 'sin exención no hay alta');
+    assert.equal(await cuenta('auditoria_estudio', 'fila_id', c), 0, 'ni su auditoría');
 
-    // Auditoría que la tabla rechaza (columna inexistente): tampoco queda el alta.
-    const rota = idUnico('sus');
-    const r3 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(rota), p_auditoria: { ...auditoria(rota), columna_que_no_existe: 1 } });
-    assert.ok(r3.error);
-    const { count: sinAlta2 } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', rota);
-    assert.equal(sinAlta2, 0);
+    // 3) Dar de baja un bono con saldo: se rechaza y no queda NADA del alta nueva.
+    const d = idUnico('sus');
+    const r4 = await asignar(d, { p_cancelar: [a] });
+    assert.match(r4.error?.message ?? '', /SALDO_EN_PLAN_ANTERIOR/);
+    assert.equal(await cuenta('suscripciones', 'id', d), 0);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${d}`), 0);
+    const { data: sigue } = await admin.from('suscripciones').select('estado').eq('id', a).single();
+    assert.equal(sigue?.estado, 'ACTIVA');
 
-    // El navegador no puede llamarla.
-    const r4 = await studio.comoPropietaria.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(idUnico('sus')), p_auditoria: auditoria('x') });
-    assert.ok(r4.error);
+    // 4) Auditoría de otra fila o rota: no se guarda el alta.
+    const e = idUnico('sus');
+    assert.ok((await asignar(e, { p_auditoria: auditoria('otra') })).error);
+    assert.ok((await asignar(e, { p_auditoria: { ...auditoria(e), columna_que_no_existe: 1 } })).error);
+    assert.equal(await cuenta('suscripciones', 'id', e), 0);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${e}`), 0);
+
+    // 5) El navegador no puede llamarla.
+    const f = idUnico('sus');
+    const r5 = await studio.comoPropietaria.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio, p_suscripcion: fila(f), p_recibo_cuota: null,
+      p_matricula: 'NO', p_matricula_recibo_id: `rec-m-${f}`, p_cancelar: [], p_auditoria: auditoria(f),
+    });
+    assert.ok(r5.error);
+    assert.equal(await cuenta('suscripciones', 'id', f), 0);
+  });
+});
+
+test('asignar_plan_completo: con una cortesía previa, el primer plan de pago SÍ lleva matrícula', async () => {
+  await conEstudio(async studio => {
+    const plan = idUnico('plan');
+    await admin.from('planes_tarifa').insert({ id: plan, studio_id: studio.studioId, nombre: 'Bono 5', precio: 60, tipo: 'BONO', activo: true, sesiones: 5, matricula: 15 });
+    const socio = await crearSocia(admin, studio.studioId);
+    const base = (id: string, cortesia: boolean) => ({
+      p_studio_id: studio.studioId, p_socio_id: socio,
+      p_suscripcion: { id, studio_id: studio.studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoy(), sesiones_restantes: 5, es_cortesia: cortesia, baja_al_vencer: false },
+      p_recibo_cuota: null, p_matricula: cortesia ? 'NO' : 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${id}`, p_cancelar: [],
+      p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: id, operacion: 'INSERT', socio_id: socio, contexto: { accion: cortesia ? 'CORTESIA_ASIGNADA' : 'PLAN_ASIGNADO' } },
+    });
+    const regalo = idUnico('sus');
+    const r1 = await admin.rpc('asignar_plan_completo', base(regalo, true));
+    assert.ok(!r1.error, r1.error?.message);
+    assert.equal(Number((r1.data as { importe_matricula: number }).importe_matricula), 0, 'la cortesía no la cobra');
+    const pago = idUnico('sus');
+    const r2 = await admin.rpc('asignar_plan_completo', base(pago, false));
+    assert.ok(!r2.error, r2.error?.message);
+    assert.equal(Number((r2.data as { importe_matricula: number }).importe_matricula), 15, 'el primer plan de pago sí');
+  });
+});
+
+test('asignar_plan_completo: respeta el cupo de altas de la tarifa y un reintento con bajas responde DUPLICADO sin repetir nada', async () => {
+  await conEstudio(async studio => {
+    const plan = idUnico('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: plan, studio_id: studio.studioId, nombre: 'Mix 4', precio: 69, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1, max_altas_activas: 1 })).error);
+    const suelto = idUnico('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: suelto, studio_id: studio.studioId, nombre: 'Mensual libre', precio: 50, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const llamada = (socio: string, sus: string, planId: string, cancelar: string[] = []) => admin.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio,
+      p_suscripcion: { id: sus, studio_id: studio.studioId, socio_id: socio, plan_id: planId, estado: 'ACTIVA', fecha_inicio: hoy(), es_cortesia: false, baja_al_vencer: false },
+      p_recibo_cuota: { id: `rec-c-${sus}`, studio_id: studio.studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: hoy() },
+      p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: cancelar,
+      p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+    });
+    const cuenta = async (tabla: string, col: string, val: string) =>
+      (await admin.from(tabla).select('id', { count: 'exact', head: true }).eq(col, val)).count;
+
+    // Cupo: la única plaza la ocupa Ana; Bea no entra y no queda nada suyo.
+    const ana = await crearSocia(admin, studio.studioId);
+    const bea = await crearSocia(admin, studio.studioId);
+    const s1 = idUnico('sus');
+    const r1 = await llamada(ana, s1, plan);
+    assert.ok(!r1.error, r1.error?.message);
+    const s2 = idUnico('sus');
+    const r2 = await llamada(bea, s2, plan);
+    assert.match(r2.error?.message ?? '', /CUPO_ALTAS_LLENO/);
+    assert.equal(await cuenta('suscripciones', 'id', s2), 0);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${s2}`), 0);
+
+    // Reintento de un cambio (se da de baja la cuota de Ana): la segunda llamada es DUPLICADO.
+    const s3 = idUnico('sus');
+    const r3 = await llamada(ana, s3, suelto, [s1]);
+    assert.ok(!r3.error, r3.error?.message);
+    const r4 = await llamada(ana, s3, suelto, [s1]);
+    assert.equal(r4.error?.code, '23505', r4.error?.message);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${s3}`), 1, 'un solo recibo de cuota');
+    assert.equal(await cuenta('auditoria_estudio', 'fila_id', s3), 1, 'una sola auditoría');
+    // Y con la plaza liberada por el cambio, Bea ya entra.
+    const s5 = idUnico('sus');
+    const r5 = await llamada(bea, s5, plan);
+    assert.ok(!r5.error, r5.error?.message);
   });
 });

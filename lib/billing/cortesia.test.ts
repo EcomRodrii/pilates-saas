@@ -11,12 +11,17 @@ test('el motivo es obligatorio y se normaliza', () => {
 });
 
 // `assignPlan` vive en un contexto de React: lo que no puede cambiar sin decidirlo se fija en el código.
-test('assignPlan de cortesía: la crea el servidor, no crea recibo de cuota, no cobra matrícula ni gasta su promoción', () => {
+test('assignPlan: todo el alta la hace el servidor (cortesía sin recibo ni matrícula; sin escrituras sueltas desde el navegador)', () => {
   const fuente = readFileSync(new URL('../studio-context.tsx', import.meta.url), 'utf8');
-  assert.match(fuente, /validarMotivoCortesia\(opciones\.sinCobro\.motivo\)/);
-  assert.match(fuente, /const importeCuota = cortesia \? 0 : cicloAlta\?\.importe \?\? 0;/);
-  assert.match(fuente, /const primeraVez = !cortesia && \(plan\?\.matricula \?\? 0\) > 0/);
-  // La suscripción de cortesía no se inserta desde el navegador: permiso, motivo y auditoría van en el servidor.
-  assert.match(fuente, /if \(nueva && \(cortesia \|\| pideExencion\)\) \{\s*const r = cortesia\s*\? await asignarCortesiaServidor\(/);
-  assert.match(fuente, /sin cobrarlo \(cortesía: \$\{motivoCortesia\}\)/);
+  const ini = fuente.indexOf('async function assignPlan(');
+  const fin = fuente.indexOf('async function cambiarAlRenovar(');
+  const cuerpo = fuente.slice(ini, fin);
+  assert.match(cuerpo, /validarMotivoCortesia\(opciones\.sinCobro\.motivo\)/);
+  assert.match(cuerpo, /const importeCuota = cortesia \? 0 : cicloAlta\.importe;/);
+  assert.match(cuerpo, /modo: cortesia \? 'CORTESIA' : pideExencion \? 'EXIMIR' : 'NORMAL'/);
+  assert.match(cuerpo, /await asignarPlanServidor\(\{/);
+  for (const suelta of ['dbInsertSuscripcion(', 'dbInsertRecibo(', 'dbReservarMatricula(', 'dbUpdateSuscripcion(']) {
+    assert.ok(!cuerpo.includes(suelta), `assignPlan no escribe por su cuenta: ${suelta}`);
+  }
+  assert.match(cuerpo, /sin cobrarlo \(cortesía: \$\{motivoCortesia\}\)/);
 });

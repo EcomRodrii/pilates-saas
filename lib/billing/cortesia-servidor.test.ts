@@ -1,47 +1,47 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { asignarCortesia, altaConMatriculaEximida, type DepsCortesia, type FilaCortesia, type PlanCortesia, type SuscripcionLeida } from './cortesia-servidor.ts';
+import { asignarPlan, type DepsCortesia, type PeticionTx, type PlanCortesia, type ReciboLeido, type ResultadoTx, type SuscripcionLeida } from './cortesia-servidor.ts';
 import { puedeDarCortesia } from '../permisos-reglas.ts';
 import { decidirMatricula, planesDePago } from './primer-plan.ts';
 import { ACCIONES } from '../auditoria-estudio.ts';
-import type { EntradaServidor } from '../auditoria/entrada-servidor.ts';
 
-// Regresión de PERMISOS POR ROL ejecutando la lógica de las rutas
-// `/api/suscripciones/cortesia` y `/eximir-matricula` (las dos solo enchufan
-// estas funciones a Supabase). Datos ficticios.
+// Regresión de `/api/suscripciones/asignar` ejecutando su lógica de verdad (la ruta
+// solo la enchufa a Supabase): permisos por rol, validaciones de dinero y que TODO
+// va en una sola transacción (`asignarPlanTx`). Datos ficticios.
 
-const BONO: PlanCortesia = { id: 'plan-bono', nombre: 'Bono 10', tipo: 'BONO', activo: true, sesiones: 10, validezDias: 90, periodicidadMeses: null, matricula: 30 };
-const CUOTA: PlanCortesia = { id: 'plan-cuota', nombre: 'Mensual', tipo: 'MENSUAL', activo: true, sesiones: null, validezDias: null, periodicidadMeses: 1, matricula: 30 };
+const BONO: PlanCortesia = { id: 'plan-bono', nombre: 'Bono 10', tipo: 'BONO', activo: true, precio: 120, sesiones: 10, validezDias: 90, periodicidadMeses: null, matricula: 30 };
+const CUOTA: PlanCortesia = { id: 'plan-cuota', nombre: 'Mensual', tipo: 'MENSUAL', activo: true, precio: 69, sesiones: null, validezDias: null, periodicidadMeses: 1, matricula: 30 };
+const HOY = '2026-12-19';
 
-// `insertarConAuditoria` simula la transacción: o guarda fila y auditoría, o ninguna.
-function deps(o: { auditoriaFalla?: boolean; ajuste?: boolean | null; plan?: PlanCortesia | null; previos?: number | null; insertar?: () => Promise<Awaited<ReturnType<DepsCortesia['insertarConAuditoria']>>>; existente?: SuscripcionLeida | null } = {}) {
-  const insertadas: FilaCortesia[] = [];
-  const auditadas: EntradaServidor[] = [];
+function deps(o: {
+  ajuste?: boolean | null; plan?: PlanCortesia | null; tx?: ResultadoTx;
+  existente?: SuscripcionLeida | null; recibos?: ReciboLeido[] | null;
+  proporcional?: boolean | null; accionGuardada?: string | null;
+} = {}) {
+  const peticiones: PeticionTx[] = [];
   let leyoAjuste = 0;
   const d: DepsCortesia = {
     ajusteRecepcion: async () => { leyoAjuste++; return o.ajuste === undefined ? false : o.ajuste; },
+    cobroProporcional: async () => (o.proporcional === undefined ? false : o.proporcional),
     existeSocia: async (_s, id) => id === 'soc-1',
     leerPlan: async (_s, id) => (o.plan !== undefined ? o.plan : [BONO, CUOTA].find(p => p.id === id) ?? null),
-    insertarConAuditoria: async (f, e) => {
-      if (o.insertar) return o.insertar();
-      if (o.auditoriaFalla) return { ok: false, codigo: 'ERROR', mensaje: 'auditoría no escrita: se deshace todo' };
-      insertadas.push(f); auditadas.push(e); return { ok: true };
-    },
+    asignarPlanTx: async p => { peticiones.push(p); return o.tx ?? { ok: true, importeMatricula: 0, reciboMatriculaId: null }; },
     leerSuscripcion: async () => o.existente ?? null,
-    planesDePago: async () => (o.previos === undefined ? 0 : o.previos),
+    leerAccionAlta: async () => (o.accionGuardada === undefined ? 'PLAN_ASIGNADO' : o.accionGuardada),
+    leerRecibos: async () => (o.recibos === undefined ? [] : o.recibos),
     ahoraISO: () => '2026-12-19T10:00:00.000Z',
-    hoy: () => '2026-12-19',
+    hoy: () => HOY,
   };
-  return { d, insertadas, auditadas, leyoAjuste: () => leyoAjuste };
+  return { d, peticiones, leyoAjuste: () => leyoAjuste };
 }
 
 const sesion = (rol: string) => ({ userId: 'u-1', studioId: 'studio-1', rol });
-const CORTESIA = { socioId: 'soc-1', planId: 'plan-bono', suscripcionId: 'sus-abc12345', motivo: 'Compensación por clase cancelada' };
-const EXENCION = {
-  socioId: 'soc-1', planId: 'plan-bono', motivo: 'Vuelve tras lesión, acordado con dirección',
-  suscripcion: { id: 'sus-alta12345', fechaInicio: '2026-12-19', fechaFin: '2027-03-19', sesionesRestantes: 10 },
-};
+const SUS = { id: 'sus-abc12345', fechaInicio: HOY, fechaFin: '2027-03-19', sesionesRestantes: 10 };
+const RECIBO = { id: 'rec-alta12345', concepto: 'Bono 10', importe: 120, fechaVencimiento: HOY };
+const NORMAL = { socioId: 'soc-1', planId: 'plan-bono', modo: 'NORMAL', suscripcion: SUS, reciboCuota: RECIBO, matriculaReciboId: 'rec-mat12345', cancelar: [] as string[] };
+const CORTESIA = { ...NORMAL, modo: 'CORTESIA', reciboCuota: null, motivo: 'Compensación por clase cancelada' };
+const EXENCION = { ...NORMAL, modo: 'EXIMIR', motivo: 'Vuelve tras lesión, acordado con dirección' };
 
 test('puedeDarCortesia: dirección siempre; recepción solo con el ajuste; gerencia e instructora nunca', () => {
   for (const ajuste of [false, true]) {
@@ -53,145 +53,248 @@ test('puedeDarCortesia: dirección siempre; recepción solo con el ajuste; geren
   assert.equal(puedeDarCortesia('RECEPCION'), false, 'sin el dato, recepción NO');
 });
 
-for (const [nombre, fn, cuerpo] of [['cortesía', asignarCortesia, CORTESIA], ['exención de matrícula', altaConMatriculaEximida, EXENCION]] as const) {
-  test(`${nombre}: matriz de roles ejecutada (y sin permiso no se escribe ni se audita nada)`, async () => {
+test('alta normal: solo quien puede mover dinero; sin permiso no se escribe nada', async () => {
+  for (const [rol, esperado] of [['PROPIETARIO', 200], ['RECEPCION', 200], ['MANAGER', 403], ['INSTRUCTOR', 403], ['CLIENTA', 403]] as const) {
+    const x = deps();
+    const r = await asignarPlan(x.d, sesion(rol), NORMAL);
+    assert.equal(r.status, esperado, rol);
+    if (esperado === 403) assert.equal(x.peticiones.length, 0, `${rol}: escribió sin permiso`);
+  }
+});
+
+for (const [nombre, cuerpo] of [['cortesía', CORTESIA], ['matrícula eximida', EXENCION]] as const) {
+  test(`${nombre}: matriz de roles ejecutada (y sin permiso no se escribe nada)`, async () => {
     const casos: Array<[string, boolean | null, number]> = [
-      ['PROPIETARIO', false, 200],
-      ['RECEPCION', true, 200],
-      ['RECEPCION', false, 403],
-      ['MANAGER', true, 403],
-      ['INSTRUCTOR', true, 403],
-      ['CLIENTA', true, 403],
+      ['PROPIETARIO', false, 200], ['RECEPCION', true, 200], ['RECEPCION', false, 403],
+      ['MANAGER', true, 403], ['INSTRUCTOR', true, 403], ['CLIENTA', true, 403],
     ];
     for (const [rol, ajuste, esperado] of casos) {
       const x = deps({ ajuste });
-      const r = await fn(x.d, sesion(rol), cuerpo);
+      const r = await asignarPlan(x.d, sesion(rol), cuerpo);
       assert.equal(r.status, esperado, `${rol} con ajuste=${ajuste}`);
-      if (esperado === 403) {
-        assert.equal(x.insertadas.length, 0, `${rol}: insertó sin permiso`);
-        assert.equal(x.auditadas.length, 0, `${rol}: auditó sin permiso`);
-      }
+      if (esperado === 403) assert.equal(x.peticiones.length, 0, `${rol}: escribió sin permiso`);
     }
   });
 
   test(`${nombre}: si no se puede leer el ajuste, recepción no pasa (500, no 200)`, async () => {
     const x = deps({ ajuste: null });
-    const r = await fn(x.d, sesion('RECEPCION'), cuerpo);
-    assert.equal(r.status, 500);
-    assert.equal(x.insertadas.length + x.auditadas.length, 0);
+    assert.equal((await asignarPlan(x.d, sesion('RECEPCION'), cuerpo)).status, 500);
+    assert.equal(x.peticiones.length, 0);
   });
 
   test(`${nombre}: el motivo se valida en el SERVIDOR`, async () => {
     for (const motivo of [undefined, '', '  a ', 'x'.repeat(201)]) {
       const x = deps();
-      const r = await fn(x.d, sesion('PROPIETARIO'), { ...cuerpo, motivo });
+      const r = await asignarPlan(x.d, sesion('PROPIETARIO'), { ...cuerpo, motivo });
       assert.equal(r.status, 400, JSON.stringify(motivo));
       assert.equal(r.body.codigo, 'MOTIVO_NO_VALIDO');
-      assert.equal(x.insertadas.length + x.auditadas.length, 0);
+      assert.equal(x.peticiones.length, 0);
     }
   });
 }
 
 test('cortesía: la propietaria no depende del ajuste (ni se lee)', async () => {
   const x = deps({ ajuste: false });
-  assert.equal((await asignarCortesia(x.d, sesion('PROPIETARIO'), CORTESIA)).status, 200);
+  assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), CORTESIA)).status, 200);
   assert.equal(x.leyoAjuste(), 0);
 });
 
-test('cortesía: marca es_cortesia, no hay recibo que crear y queda en la auditoría con su motivo', async () => {
+test('cortesía: marca es_cortesia, sin recibo aunque se mande, no cobra ni gasta matrícula, y la auditoría lleva el motivo', async () => {
   const x = deps();
-  const r = await asignarCortesia(x.d, sesion('PROPIETARIO'), CORTESIA);
+  const r = await asignarPlan(x.d, sesion('PROPIETARIO'), { ...CORTESIA, reciboCuota: RECIBO });
   assert.equal(r.status, 200);
-  assert.equal(x.insertadas.length, 1);
-  const f = x.insertadas[0];
-  assert.equal(f.es_cortesia, true);
-  assert.equal(f.studio_id, 'studio-1', 'el estudio sale de la sesión');
-  assert.equal(f.sesiones_restantes, 10);
-  assert.equal(f.baja_al_vencer, false, 'un bono no se renueva: nada que cortar');
-  assert.equal(x.auditadas.length, 1);
-  assert.equal(x.auditadas[0].contexto.accion, 'CORTESIA_ASIGNADA');
-  assert.equal(x.auditadas[0].contexto.motivo_cortesia, 'Compensación por clase cancelada');
-  assert.equal(x.auditadas[0].sesion.rol, 'PROPIETARIO');
+  const p = x.peticiones[0];
+  assert.equal(p.suscripcion.es_cortesia, true);
+  assert.equal(p.suscripcion.studio_id, 'studio-1', 'el estudio sale de la sesión');
+  assert.equal(p.suscripcion.sesiones_restantes, 10, 'el ciclo lo calcula el servidor');
+  assert.equal(p.suscripcion.baja_al_vencer, false, 'un bono no se renueva: nada que cortar');
+  assert.equal(p.reciboCuota, null);
+  assert.equal(p.matricula, 'NO');
+  assert.equal(p.auditoria.contexto.accion, 'CORTESIA_ASIGNADA');
+  assert.equal(p.auditoria.contexto.motivo_cortesia, 'Compensación por clase cancelada');
+  assert.equal(p.auditoria.sesion.rol, 'PROPIETARIO');
 });
 
 test('cortesía de una cuota: un ciclo y no se renueva sola (la renovación cobraría sin contrato ni matrícula)', async () => {
   const x = deps();
-  const r = await asignarCortesia(x.d, sesion('PROPIETARIO'), { ...CORTESIA, planId: 'plan-cuota' });
+  await asignarPlan(x.d, sesion('PROPIETARIO'), { ...CORTESIA, planId: 'plan-cuota' });
+  assert.equal(x.peticiones[0].suscripcion.baja_al_vencer, true);
+  assert.equal(x.peticiones[0].suscripcion.fecha_fin, '2027-01-19');
+});
+
+test('alta normal: todo va en UNA petición a la transacción, con su auditoría y la matrícula a decidir por la base', async () => {
+  const x = deps({ tx: { ok: true, importeMatricula: 30, reciboMatriculaId: 'rec-mat12345' } });
+  const r = await asignarPlan(x.d, sesion('RECEPCION'), { ...NORMAL, cancelar: ['sus-viejo1234'] });
   assert.equal(r.status, 200);
-  assert.equal(x.insertadas[0].baja_al_vencer, true);
-  assert.equal(x.insertadas[0].fecha_fin, '2027-01-19');
+  assert.equal(x.peticiones.length, 1);
+  const p = x.peticiones[0];
+  assert.equal(p.matricula, 'COBRAR_SI_TOCA');
+  assert.deepEqual(p.cancelar, ['sus-viejo1234']);
+  assert.equal(p.reciboCuota?.suscripcion_id, 'sus-abc12345');
+  assert.equal(p.reciboCuota?.estado, 'PENDIENTE');
+  assert.equal(p.reciboCuota?.importe, 120);
+  assert.equal(p.auditoria.contexto.accion, 'PLAN_ASIGNADO');
+  assert.equal(p.auditoria.filaId, 'sus-abc12345');
+  assert.deepEqual(r.body.reciboMatricula, { id: 'rec-mat12345', suscripcionId: null, concepto: 'Matrícula — Bono 10', importe: 30, fechaVencimiento: HOY });
+  assert.equal((r.body.reciboCuota as { importe: number }).importe, 120);
 });
 
-test('cortesía: el estudio del cuerpo se ignora; socia o plan de otro estudio → 404', async () => {
+test('alta normal: el recibo de la cuota nunca supera el precio del plan, nace hoy y no comparte id con la matrícula', async () => {
+  for (const malo of [
+    { ...RECIBO, importe: 120.01 }, { ...RECIBO, importe: 0 }, { ...RECIBO, importe: -5 }, { ...RECIBO, importe: '120' },
+    { ...RECIBO, fechaVencimiento: '2026-12-01' }, { ...RECIBO, id: 'rec-mat12345' }, { ...RECIBO, id: 'malo' }, { ...RECIBO, concepto: '' },
+  ]) {
+    const x = deps();
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: malo })).status, 400, JSON.stringify(malo));
+    assert.equal(x.peticiones.length, 0);
+  }
+  // La parte proporcional (menos que el precio) solo si el estudio la cobra.
+  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: { ...RECIBO, importe: 47.33 } })).status, 200);
+  assert.equal((await asignarPlan(deps().d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: { ...RECIBO, importe: 47.33 } })).status, 400);
+});
+
+test('alta normal sin prorrateo: un plan con precio se cobra entero; ni sin recibo (eso es una cortesía) ni por menos', async () => {
+  for (const reciboCuota of [null, { ...RECIBO, importe: 119.99 }]) {
+    const x = deps();
+    assert.equal((await asignarPlan(x.d, sesion('RECEPCION'), { ...NORMAL, reciboCuota })).status, 400);
+    assert.equal(x.peticiones.length, 0);
+  }
+  // Con prorrateo, por debajo del mínimo no hay recibo hoy (se cobra con la renovación).
+  const cuota = { ...NORMAL, planId: 'plan-cuota', suscripcion: { ...SUS, fechaFin: '2026-12-31', sesionesRestantes: null }, reciboCuota: null };
+  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('RECEPCION'), cuota)).status, 200);
+  assert.equal((await asignarPlan(deps({ proporcional: null }).d, sesion('RECEPCION'), cuota)).status, 500, 'sin saber el ajuste no se adivina');
+});
+
+test('alta normal: el ciclo es el del plan; nunca más sesiones ni más días (con prorrateo, solo más corto)', async () => {
+  for (const [proporcional, suscripcion, esperado] of [
+    [false, { ...SUS, sesionesRestantes: 11 }, 400], [false, { ...SUS, sesionesRestantes: 9 }, 400],
+    [false, { ...SUS, fechaFin: '2027-03-20' }, 400], [false, { ...SUS, fechaFin: '2027-03-18' }, 400],
+    [false, { ...SUS, fechaFin: null }, 400], [true, { ...SUS, fechaFin: '2027-03-20' }, 400],
+    [true, { ...SUS, fechaFin: '2027-01-31' }, 200], [false, SUS, 200],
+  ] as const) {
+    const x = deps({ proporcional });
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, suscripcion })).status, esperado, JSON.stringify([proporcional, suscripcion]));
+  }
+});
+
+test('alta: fechas, sesiones e ids se validan antes de escribir', async () => {
+  for (const cambio of [
+    { suscripcion: { ...SUS, fechaInicio: '2026-11-01' } }, { suscripcion: { ...SUS, fechaFin: '2026-12-01' } },
+    { suscripcion: { ...SUS, fechaFin: 'mañana' } }, { suscripcion: { ...SUS, sesionesRestantes: -1 } },
+    { suscripcion: { ...SUS, sesionesRestantes: 2.5 } }, { suscripcion: { ...SUS, id: 'x' } },
+    { matriculaReciboId: 'x' }, { cancelar: 'sus-viejo1234' }, { cancelar: ['malo'] },
+    { cancelar: ['sus-viejo1234', 'sus-viejo1234'] }, { cancelar: ['sus-abc12345'] },
+    { cancelar: Array.from({ length: 51 }, (_, i) => `sus-viejo${1000 + i}`) }, { modo: 'OTRO' },
+  ]) {
+    const x = deps();
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, ...cambio })).status, 400, JSON.stringify(cambio).slice(0, 80));
+    assert.equal(x.peticiones.length, 0);
+  }
+});
+
+test('alta: el estudio del cuerpo se ignora; socia o plan de otro estudio → 404; plan desactivado → 409', async () => {
   const x = deps();
-  await asignarCortesia(x.d, sesion('PROPIETARIO'), { ...CORTESIA, studioId: 'otro' });
-  assert.equal(x.insertadas[0].studio_id, 'studio-1');
-  assert.equal((await asignarCortesia(deps().d, sesion('PROPIETARIO'), { ...CORTESIA, socioId: 'soc-ajena' })).status, 404);
-  assert.equal((await asignarCortesia(deps({ plan: null }).d, sesion('PROPIETARIO'), CORTESIA)).status, 404);
+  await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, studioId: 'otro' });
+  assert.equal(x.peticiones[0].studioId, 'studio-1');
+  assert.equal(x.peticiones[0].auditoria.sesion.studioId, 'studio-1');
+  assert.equal((await asignarPlan(deps().d, sesion('PROPIETARIO'), { ...NORMAL, socioId: 'soc-ajena' })).status, 404);
+  assert.equal((await asignarPlan(deps({ plan: null }).d, sesion('PROPIETARIO'), NORMAL)).status, 404);
+  assert.equal((await asignarPlan(deps({ plan: { ...BONO, activo: false } }).d, sesion('PROPIETARIO'), NORMAL)).status, 409);
 });
 
-test('cortesía: plan desactivado → 409; id mal formado → 400', async () => {
-  assert.equal((await asignarCortesia(deps({ plan: { ...BONO, activo: false } }).d, sesion('PROPIETARIO'), CORTESIA)).status, 409);
-  assert.equal((await asignarCortesia(deps().d, sesion('PROPIETARIO'), { ...CORTESIA, suscripcionId: 'x' })).status, 400);
+test('matrícula eximida: va en la misma transacción que el alta, con su auditoría (importe y motivo)', async () => {
+  const x = deps({ ajuste: true });
+  const r = await asignarPlan(x.d, sesion('RECEPCION'), EXENCION);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.matriculaEximida, true);
+  const p = x.peticiones[0];
+  assert.equal(p.matricula, 'EXIMIR');
+  assert.equal(p.suscripcion.es_cortesia, false);
+  assert.ok(p.reciboCuota, 'el plan se cobra; solo se perdona la matrícula');
+  assert.equal(p.auditoria.contexto.accion, 'MATRICULA_EXIMIDA');
+  assert.equal(p.auditoria.contexto.importe, 30);
+  assert.equal(p.auditoria.contexto.motivo_exencion, 'Vuelve tras lesión, acordado con dirección');
+  assert.deepEqual(p.auditoria.antes, { matricula_a_cobrar: 30 });
 });
 
-test('cortesía: un reintento con el mismo id no duplica ni vuelve a auditar', async () => {
-  const x = deps({
-    insertar: async () => ({ ok: false, codigo: 'DUPLICADO', mensaje: 'dup' }),
-    existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: true },
-  });
-  const r = await asignarCortesia(x.d, sesion('PROPIETARIO'), CORTESIA);
+test('si la transacción no se completa, la respuesta lo dice y no hay nada guardado a medias', async () => {
+  const casos: Array<[ResultadoTx, number, string | undefined]> = [
+    [{ ok: false, codigo: 'NADA_QUE_EXIMIR', mensaje: 'x' }, 409, 'NADA_QUE_EXIMIR'],
+    [{ ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: 'x' }, 409, 'CUPO_ALTAS_LLENO'],
+    [{ ok: false, codigo: 'SALDO_EN_PLAN_ANTERIOR', mensaje: 'x' }, 409, 'SALDO_EN_PLAN_ANTERIOR'],
+    [{ ok: false, codigo: 'PLAN_ANTERIOR_CAMBIADO', mensaje: 'x' }, 409, 'PLAN_ANTERIOR_CAMBIADO'],
+    [{ ok: false, codigo: 'PLAN_NO_VALIDO', mensaje: 'x' }, 409, 'PLAN_NO_VALIDO'],
+    [{ ok: false, codigo: 'SOCIA_NO_ENCONTRADA', mensaje: 'x' }, 404, 'SOCIA_NO_ENCONTRADA'],
+    [{ ok: false, codigo: 'ERROR', mensaje: 'x' }, 500, undefined],
+  ];
+  for (const [tx, status, codigo] of casos) {
+    const r = await asignarPlan(deps({ tx }).d, sesion('PROPIETARIO'), EXENCION);
+    assert.equal(r.status, status, tx.ok ? '' : tx.codigo);
+    assert.equal(r.body.codigo, codigo);
+    assert.equal(r.body.ok, undefined);
+  }
+});
+
+test('reintento de la MISMA alta: devuelve lo hecho con sus recibos (todo se guardó junto); otra fila con ese id → 409', async () => {
+  const recibos: ReciboLeido[] = [
+    { id: 'rec-alta12345', suscripcion_id: 'sus-abc12345', concepto: 'Bono 10', importe: 120, fecha_vencimiento: HOY },
+    { id: 'rec-mat12345', suscripcion_id: null, concepto: 'Matrícula — Bono 10', importe: 30, fecha_vencimiento: HOY },
+  ];
+  const dup: ResultadoTx = { ok: false, codigo: 'DUPLICADO', mensaje: 'dup' };
+  const x = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos });
+  const r = await asignarPlan(x.d, sesion('PROPIETARIO'), NORMAL);
   assert.equal(r.status, 200);
   assert.equal(r.body.yaHecho, true);
-  assert.equal(x.auditadas.length, 0);
-  // El mismo id con otra fila (de otra socia): no se da por hecho.
-  const y = deps({ insertar: async () => ({ ok: false, codigo: 'DUPLICADO', mensaje: 'dup' }), existente: { socio_id: 'soc-2', plan_id: 'plan-bono', es_cortesia: true } });
-  assert.equal((await asignarCortesia(y.d, sesion('PROPIETARIO'), CORTESIA)).status, 409);
+  assert.equal((r.body.reciboMatricula as { importe: number }).importe, 30);
+  for (const existente of [{ socio_id: 'soc-2', plan_id: 'plan-bono', es_cortesia: false }, { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: true }]) {
+    assert.equal((await asignarPlan(deps({ tx: dup, existente }).d, sesion('PROPIETARIO'), NORMAL)).status, 409);
+  }
+  // Guardada como otra cosa (p. ej. sin exención) → no se anuncia lo que no se hizo.
+  for (const accionGuardada of ['MATRICULA_EXIMIDA', null]) {
+    const otra = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos, accionGuardada });
+    assert.equal((await asignarPlan(otra.d, sesion('PROPIETARIO'), NORMAL)).status, 409, String(accionGuardada));
+  }
+  const sinLeer = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos: null });
+  assert.equal((await asignarPlan(sinLeer.d, sesion('PROPIETARIO'), NORMAL)).status, 500);
 });
 
-test('cortesía: cupo de altas lleno → 409 y sin auditoría', async () => {
-  const x = deps({ insertar: async () => ({ ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: 'CUPO_ALTAS_LLENO' }) });
-  const r = await asignarCortesia(x.d, sesion('PROPIETARIO'), CORTESIA);
-  assert.equal(r.status, 409);
-  assert.equal(x.auditadas.length, 0);
+test('las acciones existen en la pantalla de auditoría', () => {
+  for (const a of ['PLAN_ASIGNADO', 'CORTESIA_ASIGNADA', 'MATRICULA_EXIMIDA']) assert.ok(a in ACCIONES, a);
 });
 
-test('exención: solo si de verdad tocaba matrícula (primer plan de pago con matrícula)', async () => {
-  assert.equal((await altaConMatriculaEximida(deps({ previos: 1 }).d, sesion('PROPIETARIO'), EXENCION)).status, 409);
-  assert.equal((await altaConMatriculaEximida(deps({ plan: { ...BONO, matricula: 0 } }).d, sesion('PROPIETARIO'), EXENCION)).status, 409);
-  assert.equal((await altaConMatriculaEximida(deps({ previos: null }).d, sesion('PROPIETARIO'), EXENCION)).status, 500);
+// ── La transacción (SQL) y su enchufe ───────────────────────────────────────
+
+test('transacción: una sola función guarda alta, recibos, matrícula, bajas y auditoría; solo el servidor la llama', () => {
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220180000_asignar_plan_completo.sql', import.meta.url), 'utf8');
+  for (const parte of [
+    /insert into public\.suscripciones/, /insert into public\.recibos/, /insert into public\.auditoria_estudio/,
+    /update public\.suscripciones set estado = 'CANCELADA'/, /public\.reservar_matricula\(v_plan\.id, p_studio_id\)/,
+    // Candado sobre la clienta: la matrícula se cobra una vez aunque haya dos altas a la vez.
+    /from public\.socios where id = p_socio_id and studio_id = p_studio_id for update/,
+    // Primer plan de pago: la MISMA condición que el TPV.
+    /pt\.id is null or \(not pt\.es_prueba and pt\.tipo <> 'PUNTUAL' and not s\.es_cortesia\)/,
+    /raise exception 'NADA_QUE_EXIMIR'/, /raise exception 'CUPO_ALTAS_LLENO'/,
+    /perform public\.capacidad_exigir\(v_plan\.id, p_studio_id, null, false\)/,
+    /if exists \(select 1 from public\.suscripciones where id = v_sus_id\) then\s+raise exception 'DUPLICADO' using errcode = '23505'/,
+    /'recibos_anulados', v_anulados/,
+    /drop function if exists public\.insertar_suscripcion_con_auditoria\(jsonb, jsonb\)/, /raise exception 'SALDO_EN_PLAN_ANTERIOR'/, /raise exception 'PLAN_ANTERIOR_CAMBIADO'/,
+    /if p_auditoria is null or \(/,
+    /p_recibo_cuota ->> 'suscripcion_id' is distinct from v_sus_id/,
+    /revoke all on function public\.asignar_plan_completo\(text, text, jsonb, jsonb, text, text, text\[\], jsonb\) from authenticated;/,
+  ]) assert.match(sql, parte);
+  assert.doesNotMatch(sql, /current_date/, 'el día lo pone el servidor (día del estudio)');
+  const depsReales = readFileSync(new URL('./cortesia-deps.ts', import.meta.url), 'utf8');
+  assert.match(depsReales, /admin\.rpc\('asignar_plan_completo'/);
+  assert.doesNotMatch(depsReales, /\.insert\(/, 'nada de escrituras sueltas');
+  const ruta = readFileSync(new URL('../../app/api/suscripciones/asignar/route.ts', import.meta.url), 'utf8');
+  assert.match(ruta, /verificarSesionStaff\(req\)/);
+  assert.match(ruta, /asignarPlan\(depsCortesiaSupabase\(admin\), sesion, cuerpo\)/);
 });
 
-test('exención: queda en la auditoría con importe y motivo', async () => {
-  const x = deps({ ajuste: true });
-  const r = await altaConMatriculaEximida(x.d, sesion('RECEPCION'), EXENCION);
-  assert.equal(r.status, 200);
-  assert.equal(r.body.importeEximido, 30);
-  assert.equal(x.auditadas.length, 1);
-  const e = x.auditadas[0];
-  assert.equal(e.contexto.accion, 'MATRICULA_EXIMIDA');
-  assert.equal(e.contexto.importe, 30);
-  assert.equal(e.contexto.motivo_exencion, 'Vuelve tras lesión, acordado con dirección');
-  // Ligada al alta, que se guarda con ella (misma transacción).
-  assert.equal(e.tabla, 'suscripciones');
-  assert.equal(e.filaId, 'sus-alta12345');
-  assert.equal(e.contexto.suscripcion_id, 'sus-alta12345');
-  assert.equal(e.sesion.rol, 'RECEPCION');
-  assert.deepEqual(e.antes, { matricula_a_cobrar: 30 });
-  assert.equal(e.despues?.matricula_a_cobrar, 0);
-  assert.equal(x.insertadas.length, 1);
-  const f = x.insertadas[0];
-  assert.equal(f.id, 'sus-alta12345');
-  assert.equal(f.studio_id, 'studio-1', 'el estudio sale de la sesión');
-  assert.equal(f.es_cortesia, false);
-  assert.equal(f.fecha_inicio, '2026-12-19');
-  assert.equal(f.fecha_fin, '2027-03-19');
-  assert.equal(f.sesiones_restantes, 10);
-});
-
-test('las dos acciones existen en la pantalla de auditoría', () => {
-  assert.ok('CORTESIA_ASIGNADA' in ACCIONES);
-  assert.ok('MATRICULA_EXIMIDA' in ACCIONES);
+test('panel: la ficha no exime aparte y solo anuncia «eximida» si lo confirmó el servidor', () => {
+  const ficha = readFileSync(new URL('../../components/clientas/ficha-clienta.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(ficha, /eximirMatriculaServidor|asignarCortesiaServidor/);
+  assert.match(ficha, /asignado\.matriculaEximida \?/);
 });
 
 // ── Reglas de matrícula ────────────────────────────────────────────────────
@@ -208,36 +311,22 @@ test('matrícula: se cobra con el primer plan de pago, una vez; se omite si ya p
   assert.deepEqual(decidirMatricula({ matriculaCatalogo: 30, planesPrevios: 0, esCortesia: false, eximida: true }), { cobrar: false, motivo: 'EXIMIDA' });
   assert.deepEqual(decidirMatricula({ matriculaCatalogo: 30, planesPrevios: 0, esCortesia: true, eximida: false }), { cobrar: false, motivo: 'CORTESIA' });
   assert.deepEqual(decidirMatricula({ matriculaCatalogo: 0, planesPrevios: 0, esCortesia: false, eximida: false }), { cobrar: false, motivo: 'SIN_MATRICULA' });
-  // Ante la duda, no se cobra (sin regresión respecto a lo de siempre).
   assert.deepEqual(decidirMatricula({ matriculaCatalogo: 30, planesPrevios: null, esCortesia: false, eximida: false }), { cobrar: false, motivo: 'NO_SE_SABE' });
 });
 
-test('matrícula: el TPV descuenta las cortesías con la misma regla, y las rutas no leen el estudio del cuerpo', () => {
+test('matrícula: el TPV descuenta las cortesías con la misma regla', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261219180000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
   assert.match(sql, /NOT pt\.es_prueba AND pt\.tipo <> 'PUNTUAL' AND NOT s\.es_cortesia/);
   assert.match(sql, /CORTESIA_SOLO_SERVIDOR/);
-  for (const r of ['cortesia', 'eximir-matricula']) {
-    const f = readFileSync(new URL(`../../app/api/suscripciones/${r}/route.ts`, import.meta.url), 'utf8');
-    assert.match(f, /verificarSesionStaff\(req\)/);
-    assert.match(f, /depsCortesiaSupabase\(admin\), sesion, cuerpo\)/);
-  }
 });
 
 test('matrícula: el aviso de promoción usa la misma condición que reservar_matricula', async () => {
   const { promocionMatriculaVigente } = await import('./primer-plan.ts');
-  assert.equal(promocionMatriculaVigente({}, '2026-12-19'), false, 'sin promoción');
-  assert.equal(promocionMatriculaVigente({ matriculaGratisHasta: '2026-12-19' }, '2026-12-19'), true, 'el último día cuenta');
-  assert.equal(promocionMatriculaVigente({ matriculaGratisHasta: '2026-12-18' }, '2026-12-19'), false);
-  assert.equal(promocionMatriculaVigente({ matriculaGratisCupos: 4, matriculaGratisUsados: 3 }, '2026-12-19'), true);
-  assert.equal(promocionMatriculaVigente({ matriculaGratisCupos: 4, matriculaGratisUsados: 4 }, '2026-12-19'), false);
-});
-
-test('exención: si no queda en la auditoría, NO se exime (falla cerrada)', async () => {
-  const x = deps({ auditoriaFalla: true });
-  const r = await altaConMatriculaEximida(x.d, sesion('PROPIETARIO'), EXENCION);
-  assert.equal(r.status, 500);
-  assert.equal(r.body.ok, undefined);
-  assert.equal(x.insertadas.length + x.auditadas.length, 0, 'ni alta ni exención');
+  assert.equal(promocionMatriculaVigente({}, HOY), false, 'sin promoción');
+  assert.equal(promocionMatriculaVigente({ matriculaGratisHasta: HOY }, HOY), true, 'el último día cuenta');
+  assert.equal(promocionMatriculaVigente({ matriculaGratisHasta: '2026-12-18' }, HOY), false);
+  assert.equal(promocionMatriculaVigente({ matriculaGratisCupos: 4, matriculaGratisUsados: 3 }, HOY), true);
+  assert.equal(promocionMatriculaVigente({ matriculaGratisCupos: 4, matriculaGratisUsados: 4 }, HOY), false);
 });
 
 test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app, ni el panel le quita la baja o la reactiva', () => {
@@ -247,77 +336,4 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   const sql = readFileSync(new URL('../../supabase/migrations/20261219180000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
   assert.match(sql, /CORTESIA_NO_SE_RENUEVA/);
   assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado on public\.suscripciones/);
-});
-
-// Revisión 20-dic: alta y constancia van JUNTAS (una transacción). Nunca una sin la otra.
-test('exención: lo que impide eximir se comprueba ANTES de escribir: no queda ni alta ni exención', async () => {
-  const casos: Array<[string, Parameters<typeof deps>[0], unknown, number]> = [
-    ['ya tuvo un plan de pago', { previos: 1 }, EXENCION, 409],
-    ['el plan no lleva matrícula', { plan: { ...BONO, matricula: 0 } }, EXENCION, 409],
-    ['no se sabe si es su primer plan', { previos: null }, EXENCION, 500],
-    ['plan desactivado', { plan: { ...BONO, activo: false } }, EXENCION, 409],
-    ['sin datos del alta', {}, { ...EXENCION, suscripcion: undefined }, 400],
-    ['alta que no empieza hoy', {}, { ...EXENCION, suscripcion: { ...EXENCION.suscripcion, fechaInicio: '2026-11-01' } }, 400],
-    ['fin anterior a hoy', {}, { ...EXENCION, suscripcion: { ...EXENCION.suscripcion, fechaFin: '2026-12-01' } }, 400],
-    ['sesiones no válidas', {}, { ...EXENCION, suscripcion: { ...EXENCION.suscripcion, sesionesRestantes: -1 } }, 400],
-  ];
-  for (const [nombre, o, cuerpo, esperado] of casos) {
-    const x = deps(o);
-    const r = await altaConMatriculaEximida(x.d, sesion('PROPIETARIO'), cuerpo);
-    assert.equal(r.status, esperado, nombre);
-    assert.equal(x.insertadas.length + x.auditadas.length, 0, `${nombre}: escribió algo`);
-  }
-});
-
-test('exención: si el alta no se puede guardar (cupo, error), tampoco queda la exención', async () => {
-  for (const codigo of ['CUPO_ALTAS_LLENO', 'ERROR'] as const) {
-    const x = deps({ insertar: async () => ({ ok: false, codigo, mensaje: codigo }) });
-    const r = await altaConMatriculaEximida(x.d, sesion('PROPIETARIO'), EXENCION);
-    assert.equal(r.status, codigo === 'ERROR' ? 500 : 409, codigo);
-    assert.equal(x.insertadas.length + x.auditadas.length, 0, codigo);
-  }
-});
-
-test('exención: un reintento del mismo alta devuelve lo hecho (su exención ya consta con él)', async () => {
-  const x = deps({
-    insertar: async () => ({ ok: false, codigo: 'DUPLICADO', mensaje: 'dup' }),
-    existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false },
-  });
-  const r = await altaConMatriculaEximida(x.d, sesion('PROPIETARIO'), EXENCION);
-  assert.equal(r.status, 200);
-  assert.equal(r.body.yaHecho, true);
-  // El mismo id con una cortesía o con otra socia no se da por hecho.
-  for (const existente of [{ socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: true }, { socio_id: 'soc-2', plan_id: 'plan-bono', es_cortesia: false }]) {
-    const y = deps({ insertar: async () => ({ ok: false, codigo: 'DUPLICADO', mensaje: 'dup' }), existente });
-    assert.equal((await altaConMatriculaEximida(y.d, sesion('PROPIETARIO'), EXENCION)).status, 409);
-  }
-});
-
-test('cortesía: si la auditoría no se escribe, tampoco queda la cortesía', async () => {
-  const x = deps({ auditoriaFalla: true });
-  const r = await asignarCortesia(x.d, sesion('PROPIETARIO'), CORTESIA);
-  assert.equal(r.status, 500);
-  assert.equal(x.insertadas.length + x.auditadas.length, 0);
-});
-
-test('transacción: alta y auditoría por una sola función de la base, solo para el servidor', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261219200000_suscripcion_con_auditoria.sql', import.meta.url), 'utf8');
-  assert.match(sql, /insert into public\.suscripciones/);
-  assert.match(sql, /insert into public\.auditoria_estudio/);
-  assert.match(sql, /p_auditoria ->> 'fila_id' is distinct from p_suscripcion ->> 'id'/);
-  assert.match(sql, /revoke all on function public\.insertar_suscripcion_con_auditoria\(jsonb, jsonb\) from authenticated;/);
-  const depsReales = readFileSync(new URL('./cortesia-deps.ts', import.meta.url), 'utf8');
-  assert.match(depsReales, /admin\.rpc\('insertar_suscripcion_con_auditoria'/);
-  assert.doesNotMatch(depsReales, /from\('suscripciones'\)\.insert\(/, 'nada de insertar la fila por separado');
-  assert.doesNotMatch(depsReales, /from\('auditoria_estudio'\)\.insert\(/, 'ni la auditoría por separado');
-});
-
-test('panel: la exención no se pide aparte; el alta con exención la hace el servidor, y si la respuesta se pierde se relee', () => {
-  const ctx = readFileSync(new URL('../studio-context.tsx', import.meta.url), 'utf8');
-  assert.match(ctx, /await altaConMatriculaEximidaServidor\(\{/);
-  assert.match(ctx, /if \(!r\.ok && !guardada\) throw new Error\(r\.error\);/);
-  assert.doesNotMatch(ctx, /eximirMatriculaServidor/);
-  const ficha = readFileSync(new URL('../../components/clientas/ficha-clienta.tsx', import.meta.url), 'utf8');
-  assert.doesNotMatch(ficha, /eximirMatriculaServidor/);
-  assert.match(ficha, /asignado\.matriculaEximida \?/);
 });

@@ -175,8 +175,8 @@ export function puedeMoverDinero(rol: Rol): boolean {
 // (decisión del fundador, 19-dic-2026): la dirección siempre; recepción solo si
 // el estudio se lo concede (`studios.recepcion_da_cortesias`, por defecto no).
 // La gerencia no: no mueve dinero (0112), y regalar un plan es dinero que no
-// entra. La cerradura son las rutas de servidor (`/api/suscripciones/cortesia`
-// y `/eximir-matricula`), que leen el ajuste del estudio, no el de la pantalla.
+// entra. La cerradura es la ruta de servidor (`/api/suscripciones/asignar`), que
+// lee el ajuste del estudio, no el de la pantalla.
 export function puedeDarCortesia(rol: Rol, recepcionDaCortesias = false): boolean {
   if (rol === 'PROPIETARIO') return true;
   if (rol === 'RECEPCION') return recepcionDaCortesias === true;
