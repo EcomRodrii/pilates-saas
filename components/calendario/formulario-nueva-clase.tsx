@@ -505,12 +505,15 @@ export function FormularioNuevaClase({
                   {problemaNuevo && desdeCero.nombre.trim() && <p role="alert" className="text-xs text-destructive">{problemaNuevo}</p>}
                 </>
               ) : (
+                // El selector va solo dentro de FormField: la etiqueta se asocia a su
+                // hijo directo, y con 👁 y + dentro el selector se quedaba sin nombre.
+                <div className="flex items-end gap-2">
+                <div className="min-w-0 flex-1">
                 <FormField
                   label="Tipo de clase"
                   description={tipoArchivado ? 'Este tipo está archivado: ya no se programan clases nuevas suyas. Elige otro, o recupéralo en Configuración.' : undefined}
                 >
-                  <div className="flex items-center gap-2">
-                  <select className={cn(selectCls, 'min-w-0 flex-1')} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
+                  <select className={selectCls} value={tipoClaseId} onChange={e => cambiarTipo(e.target.value)}>
                     {!tipoClaseId && (
                       <option value="">{programables.length ? 'Elige un tipo de clase' : tiposClase.length ? 'Todos tus tipos de clase están archivados' : 'Primero crea un tipo de clase'}</option>
                     )}
@@ -521,6 +524,10 @@ export function FormularioNuevaClase({
                       </option>
                     ))}
                   </select>
+                </FormField>
+                </div>
+                {/* Mismo alto que el selector, para que 👁 y + queden centrados con él. */}
+                <div className="flex h-[42px] shrink-0 items-center gap-2 pointer-coarse:h-[46px]">
                   {tipo && (
                     <button
                       type="button"
@@ -544,8 +551,8 @@ export function FormularioNuevaClase({
                       <Plus size={16} aria-hidden />
                     </button>
                   )}
-                  </div>
-                </FormField>
+                </div>
+                </div>
               )}
               {!desdeCero && verTipo && tipo && (
                 <div data-testid="lo-que-trae-el-tipo" className="space-y-1 rounded-xl bg-[var(--pn-superficie-2,var(--muted))]/60 px-3.5 py-2.5 text-xs text-muted-foreground">
