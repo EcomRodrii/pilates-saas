@@ -1,4 +1,4 @@
-// Reserva atómica del envío de campañas (migración 20261220190000), contra Postgres de verdad. Lo que NO puede probar
+// Reserva atómica del envío de campañas (migración 20261220192943), contra Postgres de verdad. Lo que NO puede probar
 // el almacén en memoria de lib/marketing/campana-reserva-envio.test.ts:
 //
 //  · N conexiones reservando a la vez la MISMA destinataria: exactamente UNA recibe RESERVADO;

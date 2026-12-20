@@ -3692,19 +3692,19 @@ export interface RowCampanaEnvios {
   provider_id: string | null;
   detalle: string | null;
   creado_en: string;
-  // migr 20261220190000.
+  // migr 20261220192943.
   clase_fallo: string | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   intentos: number | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   reservado_en: string | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   reserva_token: string | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   entrega: string | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   entrega_en: string | null;
-  // migr 20261220190000.
+  // migr 20261220192943.
   actualizado_en: string | null;
 }
 

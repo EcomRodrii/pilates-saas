@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ClaseFallo } from './clasificar-fallo.ts';
 import type { EnvioCampana } from './campana-envios.ts';
 
-// Reserva atómica del envío de una campaña (migración 20261220190000): la fila de `campana_envios` ES la reserva.
+// Reserva atómica del envío de una campaña (migración 20261220192943): la fila de `campana_envios` ES la reserva.
 // Estas funciones son el único punto que habla con las RPC; la lógica de decisión vive en Postgres (una sola fuente
 // de verdad, con la concurrencia resuelta por el motor) y se prueba en supabase/tests/campana-envios-reserva.test.ts.
 

@@ -5,7 +5,7 @@ import type { ResultadoReserva, ResultadoEnvioReservado } from './campana-reserv
 import type { ClaseFallo } from './clasificar-fallo.ts';
 
 // Servicios simulados (ni Supabase, ni Resend, ni Meta; ningún envío real). `Almacen` replica, paso a paso, la
-// semántica de las funciones SQL de supabase/migrations/20261220190000_campana_envios_reserva_atomica.sql: la
+// semántica de las funciones SQL de supabase/migrations/20261220192943_campana_envios_reserva_atomica.sql: la
 // reserva es atómica porque el cuerpo es síncrono (en Postgres lo garantiza el bloqueo de la fila). Lo que no puede
 // simular un fake —el bloqueo real, el CHECK, los permisos— lo cubre supabase/tests/campana-envios-reserva.test.ts.
 const MAX = 3;

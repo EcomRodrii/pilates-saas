@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
         const reclamado = await reclamarWebhookEvent(admin, clave, `whatsapp_status_${status.status}`);
         if (!reclamado) continue;
 
-        // Conciliación de campañas (migración 20261220190000): si un envío quedó INCIERTO (timeout, proceso caído tras
+        // Conciliación de campañas (migración 20261220192943): si un envío quedó INCIERTO (timeout, proceso caído tras
         // reservar) y Meta confirma ahora que lo entregó, se anota como ENVIADO sin reenviar; con 0 o varias
         // coincidencias no se toca nada. Mejor esfuerzo: un fallo aquí no puede romper el 200 que espera Meta.
         if (status.recipient_id) {

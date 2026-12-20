@@ -256,7 +256,7 @@ export const procesarEnvioCampana = inngest.createFunction(
             return { nombre: f.nombre, email: f.email, telefono: f.telefono, consentimientoTexto: f.consentimiento_marketing_texto };
           },
           consentimientoVigente: texto => tieneConsentimientoMarketingVigente(texto ?? undefined, textoVigente),
-          // Reserva atómica en Postgres ANTES de llamar al proveedor (migración 20261220190000): solo quien recibe
+          // Reserva atómica en Postgres ANTES de llamar al proveedor (migración 20261220192943): solo quien recibe
           // RESERVADO envía. Lanza si falla (sin reserva no hay envío; Inngest reintenta el paso).
           reservar: () => reservarEnvioCampana(admin, { campanaId, studioId, socioId, canal: canalCampana, token }),
           // Resultado con el token de la reserva; nunca lanza (el proveedor ya contestó).

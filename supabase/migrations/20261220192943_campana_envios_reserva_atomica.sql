@@ -16,7 +16,7 @@
 -- se reintenta solo en EMAIL, donde Resend deduplica con la clave de idempotencia, y NO en WhatsApp). Solo servidor:
 -- las funciones no se conceden a anon ni authenticated.
 --
--- NO se aplica en producción sin autorización expresa.
+-- Aplicada en producción el 2026-12-20 con autorización expresa (versión registrada 20261220192943).
 
 -- Si la tabla está ocupada, falla rápido en vez de bloquear lecturas y escrituras de producción (se reintenta después).
 set local lock_timeout = '5s';
