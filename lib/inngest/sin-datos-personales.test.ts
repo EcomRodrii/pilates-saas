@@ -64,5 +64,7 @@ test('valoraciones: el paso pedir-* devuelve solo ids y booleanos; nombre, email
   assert.doesNotMatch(v, /instructorNombre: instructora/);
   assert.doesNotMatch(v, /datos\.instructorNombre/);
   assert.doesNotMatch(v, /to: a\.email/);
-  assert.match(v, /select\('nombre, apellidos, email'\)/);
+  // La relectura de la ficha vive ahora en el módulo del envío (probado con admin falso en enviar-correo-alumna.test.ts).
+  assert.match(v, /enviarCorreoValoracionAlumna\(admin,/);
+  assert.match(leer('../valoraciones/enviar-correo-alumna.ts'), /select\('nombre, apellidos, email'\)/);
 });

@@ -12,6 +12,7 @@ import { marcarYPreparar, retomable } from '@/lib/valoraciones/flujo';
 import { ajustesConfirmados, decidirEnvioCorreo, sinValoraciones } from '@/lib/valoraciones/elegibilidad';
 import { hayEsquemaSolicitudes, liberarEnvioCorreo, reclamarEnvioCorreo, reclamarPeticion, solicitudDeCombinacion } from '@/lib/valoraciones/solicitud';
 import { enviarEmailPedirValoracion } from '@/lib/valoraciones/email';
+import { enviarCorreoValoracionAlumna } from '@/lib/valoraciones/enviar-correo-alumna';
 import { resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { emitirValorarClase } from '@/lib/notifications/emit';
@@ -283,45 +284,9 @@ export const procesarValoracionesEstudio = inngest.createFunction(
           const enviado = await step.run(`valorar-${c.id}-${a.socio_id}`, async () => {
             const admin = getSupabaseAdmin();
             if (!admin) throw new Error('Service role no configurada');
-            // `solicitudId` vacío = migración sin aplicar: se envía como antes. Con ella, se revalida AHORA.
-            if (a.solicitudId) {
-              // Revalida AHORA (estado y ajustes de este momento) y reclama el envío una sola vez: tras valorar, descartar,
-              // apagar el correo o un reintento ya enviado, no se contacta a nadie.
-              const [vigente, ajustesAhora] = await Promise.all([
-                solicitudDeCombinacion(admin, { studioId, socioId: a.socio_id, tipoClaseId: c.tipo_clase_id, instructorId: c.instructor_id }),
-                admin.from('studios').select('pedir_valoracion_por_email, app_pide_valoracion').eq('id', studioId).maybeSingle(),
-              ]);
-              const decision = decidirEnvioCorreo({
-                solicitud: vigente ? { estado: vigente.estado, canal: vigente.canal, correoEnviado: false } : null,
-                ajustes: ajustesConfirmados(ajustesAhora.data, ajustesAhora.error),
-              });
-              if (!decision.enviar) return false;
-              if (!(await reclamarEnvioCorreo(admin, a.solicitudId))) return false;
-            }
-            // Datos de la alumna y de la instructora: se leen dentro del paso (no viajan en resultados de pasos anteriores).
-            const [{ data: alumna, error: errAlumna }, { data: instr }] = await Promise.all([
-              admin.from('socios').select('nombre, apellidos, email').eq('id', a.socio_id).eq('studio_id', studioId).is('borrado_en', null).maybeSingle(),
-              admin.from('instructores').select('nombre').eq('id', c.instructor_id).maybeSingle(),
-            ]);
-            if (errAlumna) throw new Error(`socios: ${errAlumna.message}`);
-            if (!alumna?.email) return false;
-            const token = firmarTokenValoracion(studioId, a.socio_id, c.id);
-            const r = await enviarEmailPedirValoracion({
-              to: alumna.email as string,
-              toName: `${alumna.nombre as string} ${(alumna.apellidos as string | null) ?? ''}`.trim(),
-              marca: datos.marca,
-              replyTo: datos.replyTo,
-              claseNombre: datos.claseNombre,
-              cuando: cuandoTexto(c.inicio),
-              instructorNombre: (instr?.nombre as string | null) ?? '',
-              url: `${appUrl()}/valorar/${token}`,
+            return enviarCorreoValoracionAlumna(admin, { studioId, clase: c, alumna: a, datos }, {
+              solicitudDeCombinacion, reclamarEnvioCorreo, liberarEnvioCorreo, enviar: enviarEmailPedirValoracion,
             });
-            if ('ok' in r && r.ok) return true;
-            if (a.solicitudId && !('skipped' in r && r.skipped)) await liberarEnvioCorreo(admin, a.solicitudId);
-            // `skipped` (Resend sin configurar) no se reintenta; un `error`
-            // real sí, lanzando para que Inngest reintente solo este step.
-            if ('skipped' in r && r.skipped) return false;
-            throw new Error(`enviarEmailPedirValoracion: ${'error' in r ? r.error : 'fallo desconocido'}`);
           });
           if (enviado) enviados++;
         }

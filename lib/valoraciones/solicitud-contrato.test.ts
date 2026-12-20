@@ -28,17 +28,20 @@ test('guardarValoracion escribe por la función atómica, sin segunda escritura 
 
 test('el worker reclama como CORREO y revalida estado y ajustes justo antes de enviar', () => {
   const w = leer('lib/inngest/valoraciones.ts');
+  const m = leer('lib/valoraciones/enviar-correo-alumna.ts'); // el cuerpo del envío por alumna vive aquí
   assert.match(w, /canal: 'CORREO'/);
   assert.doesNotMatch(w, /previa\?\.estado === 'PENDIENTE' && previa\.sesionId === c\.id/);
-  const envio = w.indexOf('reclamarEnvioCorreo(admin');
-  assert.ok(w.indexOf('decidirEnvioCorreo({') > 0 && w.indexOf('decidirEnvioCorreo({') < envio && envio < w.indexOf('enviarEmailPedirValoracion({'));
+  const envio = m.indexOf('deps.reclamarEnvioCorreo(admin');
+  assert.ok(m.indexOf('decidirEnvioCorreo({') > 0 && m.indexOf('decidirEnvioCorreo({') < envio && envio < m.indexOf('deps.enviar({'));
+  assert.ok(m.indexOf("from('socios')") < envio, 'la ficha se relee ANTES de consumir el reclamo');
 });
 
 test('la tarjeta proactiva de la app solo sale si el canal ganador es APP; los envíos exigen ajustes confirmados', () => {
   assert.match(leer('app/api/public/valorar-clase/route.ts'), /previa\.sesionId === cand\.id && previa\.canal === 'APP'/);
   const w = leer('lib/inngest/valoraciones.ts');
   assert.doesNotMatch(w, /error \? true/);
-  assert.equal((w.match(/ajustesConfirmados\(/g) ?? []).length, 3);
+  const m = leer('lib/valoraciones/enviar-correo-alumna.ts');
+  assert.equal((w.match(/ajustesConfirmados\(/g) ?? []).length + (m.match(/ajustesConfirmados\(/g) ?? []).length, 3);
 });
 
 // ⚠️ La atomicidad real de `registrar_valoracion` (candado FOR UPDATE, transacción, UNIQUE) NO la prueba nada de este
