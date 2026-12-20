@@ -75,12 +75,21 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
 /**
  * Esos estudios, para quien ya va a ellos o los sigue. Sin exigir clases por delante: un estudio
  * cerrado por vacaciones sigue pudiendo contar cuándo vuelve.
+ *
+ * Ocultar la página, quitarlo de la app o ser de demostración lo saca de cara a FUERA, no para su
+ * propia gente (`miembroDe`): la Comunidad del portal ya les enseña lo mismo.
  */
-async function estudiosConocidos(ids: string[]): Promise<FilaEstudio[]> {
-  const { data, error } = await sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ids);
+async function estudiosConocidos(ids: string[], miembroDe: readonly string[]): Promise<FilaEstudio[]> {
+  const suyos = ids.filter((id) => miembroDe.includes(id));
+  const ajenos = ids.filter((id) => !miembroDe.includes(id));
+  const respuestas = await Promise.all([
+    ...(suyos.length ? [admin().from('studios').select(COLUMNAS_ESTUDIO).not('slug', 'is', null).in('id', suyos)] : []),
+    ...(ajenos.length ? [sinLosOcultos(admin().from('studios').select(COLUMNAS_ESTUDIO)).in('id', ajenos)] : []),
+  ]);
+  const error = respuestas.find((r) => r.error)?.error;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
   const pausados = await estudiosEnPausa(admin());
-  return ((data ?? []) as unknown as FilaEstudio[]).filter((e) => !pausados.has(e.id));
+  return (respuestas.flatMap((r) => r.data ?? []) as unknown as FilaEstudio[]).filter((e) => !pausados.has(e.id));
 }
 
 /** El id de un estudio que puede salir en la app, o `null`. */
@@ -102,7 +111,7 @@ export async function seguidoresDe(studioId: string): Promise<number | null> {
 export async function novedadesDe(ids: string[], cuantas = 20, miembroDe: readonly string[] = []): Promise<Novedad[]> {
   if (!ids.length) return [];
   try {
-    const visibles = new Map((await estudiosConocidos(ids)).map((e) => [e.id, e]));
+    const visibles = new Map((await estudiosConocidos(ids, miembroDe)).map((e) => [e.id, e]));
     if (!visibles.size) return [];
     // Donde ya es alumna o del equipo, lo publicado «para todas» le llega aunque el estudio no lo
     // saque fuera (como en la Comunidad del portal). De los que solo sigue, únicamente lo de fuera.
