@@ -896,7 +896,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       setConfirmMatricula(null);
       setToast(opciones.sinCobro
         ? `Plan "${nombrePlan}" asignado sin cobro (cortesía)`
-        : opciones.sinMatricula ? `Plan "${nombrePlan}" asignado sin matrícula (eximida)`
+        : asignado.matriculaEximida ? `Plan "${nombrePlan}" asignado sin matrícula (eximida)`
         : asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
       ofrecerPlazaFijaSiCuota(planId, nombrePlan);
     } catch (e) {

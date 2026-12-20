@@ -145,3 +145,44 @@ test('una cortesía no pasa a ser de pago desde el navegador: ni «Deshacer» su
     assert.match(reactivar.error?.message ?? '', /CORTESIA_NO_SE_RENUEVA/);
   });
 });
+
+// Migr 20261219200000: alta y auditoría en UNA transacción (o las dos, o ninguna).
+test('insertar_suscripcion_con_auditoria: guarda alta y auditoría juntas; si la auditoría no encaja, no guarda el alta', async () => {
+  await conEstudio(async studio => {
+    const plan = idUnico('plan');
+    const { error: ep } = await admin.from('planes_tarifa').insert({ id: plan, studio_id: studio.studioId, nombre: 'Bono 5', precio: 60, tipo: 'BONO', activo: true, sesiones: 5, matricula: 15 });
+    assert.ok(!ep, ep?.message);
+    const socio = await crearSocia(admin, studio.studioId);
+    const fila = (id: string) => ({ id, studio_id: studio.studioId, socio_id: socio, plan_id: plan, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: null, sesiones_restantes: 5, es_cortesia: false, baja_al_vencer: false });
+    const auditoria = (filaId: string) => ({
+      studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: filaId,
+      operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'MATRICULA_EXIMIDA', motivo_exencion: 'Prueba ficticia' }, antes: null, despues: null, motivo: null,
+    });
+
+    const buena = idUnico('sus');
+    const r1 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(buena), p_auditoria: auditoria(buena) });
+    assert.ok(!r1.error, r1.error?.message);
+    const { count: altas } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', buena);
+    const { count: apuntes } = await admin.from('auditoria_estudio').select('id', { count: 'exact', head: true }).eq('studio_id', studio.studioId).eq('fila_id', buena);
+    assert.equal(altas, 1);
+    assert.equal(apuntes, 1);
+
+    // Auditoría de otra fila: falla y el alta NO queda.
+    const mala = idUnico('sus');
+    const r2 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(mala), p_auditoria: auditoria('otra') });
+    assert.ok(r2.error);
+    const { count: sinAlta } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', mala);
+    assert.equal(sinAlta, 0);
+
+    // Auditoría que la tabla rechaza (columna inexistente): tampoco queda el alta.
+    const rota = idUnico('sus');
+    const r3 = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(rota), p_auditoria: { ...auditoria(rota), columna_que_no_existe: 1 } });
+    assert.ok(r3.error);
+    const { count: sinAlta2 } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', rota);
+    assert.equal(sinAlta2, 0);
+
+    // El navegador no puede llamarla.
+    const r4 = await studio.comoPropietaria.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila(idUnico('sus')), p_auditoria: auditoria('x') });
+    assert.ok(r4.error);
+  });
+});

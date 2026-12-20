@@ -17,6 +17,6 @@ test('assignPlan de cortesía: la crea el servidor, no crea recibo de cuota, no 
   assert.match(fuente, /const importeCuota = cortesia \? 0 : cicloAlta\?\.importe \?\? 0;/);
   assert.match(fuente, /const primeraVez = !cortesia && \(plan\?\.matricula \?\? 0\) > 0/);
   // La suscripción de cortesía no se inserta desde el navegador: permiso, motivo y auditoría van en el servidor.
-  assert.match(fuente, /if \(nueva && cortesia\) \{\s*const r = await asignarCortesiaServidor\(/);
+  assert.match(fuente, /if \(nueva && \(cortesia \|\| pideExencion\)\) \{\s*const r = cortesia\s*\? await asignarCortesiaServidor\(/);
   assert.match(fuente, /sin cobrarlo \(cortesía: \$\{motivoCortesia\}\)/);
 });

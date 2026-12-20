@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as Sentry from '@sentry/nextjs';
-import { registrarAuditoriaServidor, avisarAuditoria } from '@/lib/auditoria/registrar-servidor';
+import { avisarAuditoria } from '@/lib/auditoria/registrar-servidor';
 import { filaDeAuditoriaServidor } from '@/lib/auditoria/entrada-servidor';
 import { contarPlanesDePago } from '@/lib/billing/primer-plan';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -39,8 +39,14 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       };
       return plan;
     },
-    async insertarSuscripcion(fila) {
-      const { error } = await admin.from('suscripciones').insert(fila);
+    async insertarConAuditoria(fila, entrada) {
+      const r = filaDeAuditoriaServidor(entrada);
+      if (!r.ok) {
+        avisarAuditoria('AUDITORIA_ENTRADA_INVALIDA', { tabla: entrada.tabla, filaId: entrada.filaId });
+        return { ok: false, codigo: 'ERROR', mensaje: 'auditoría no válida' };
+      }
+      // Una transacción: la suscripción y su auditoría, o ninguna (migr 20261219200000).
+      const { error } = await admin.rpc('insertar_suscripcion_con_auditoria', { p_suscripcion: fila, p_auditoria: r.fila });
       if (!error) return { ok: true };
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       if (error.message.includes('CUPO_ALTAS_LLENO')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
@@ -48,27 +54,11 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       return { ok: false, codigo: 'ERROR', mensaje: error.message };
     },
     async leerSuscripcion(studioId, id) {
-      const { data, error } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia, estado, fecha_inicio')
+      const { data } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia')
         .eq('studio_id', studioId).eq('id', id).maybeSingle();
-      if (error) { fallo('leer suscripción', error.message); return undefined; }
       return (data as SuscripcionLeida | null) ?? null;
     },
-    planesDePago: (studioId, socioId, excluirId) => contarPlanesDePago(admin, studioId, socioId, excluirId),
-    async exencionAnotada(studioId, suscripcionId) {
-      const { count, error } = await admin.from('auditoria_estudio').select('id', { count: 'exact', head: true })
-        .eq('studio_id', studioId).eq('tabla', 'suscripciones').eq('fila_id', suscripcionId)
-        .eq('contexto->>accion', 'MATRICULA_EXIMIDA');
-      if (error || count == null) { if (error) fallo('exención anotada', error.message); return null; }
-      return count > 0;
-    },
-    auditar: entrada => registrarAuditoriaServidor(admin, entrada),
-    async auditarObligatorio(entrada) {
-      const r = filaDeAuditoriaServidor(entrada);
-      if (!r.ok) { avisarAuditoria('AUDITORIA_ENTRADA_INVALIDA', { tabla: entrada.tabla, filaId: entrada.filaId }); return false; }
-      const { error } = await admin.from('auditoria_estudio').insert(r.fila);
-      if (error) { avisarAuditoria('AUDITORIA_FALLO', { tabla: entrada.tabla, filaId: entrada.filaId, error: error.message }); return false; }
-      return true;
-    },
+    planesDePago: (studioId, socioId) => contarPlanesDePago(admin, studioId, socioId),
     ahoraISO: () => new Date().toISOString(),
     hoy: () => hoyEnEstudio(),
   };

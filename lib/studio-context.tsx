@@ -234,7 +234,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
-import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarCortesiaServidor, eximirMatriculaServidor } from '@/lib/api-client';
+import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarCortesiaServidor, altaConMatriculaEximidaServidor } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -284,9 +284,9 @@ export interface OpcionesAsignarPlan {
    */
   sinCobro?: { motivo: string };
   /**
-   * Pide eximir la matrícula de este primer plan de pago. La exención la anota el SERVIDOR
-   * (`eximirMatriculaServidor`) DESPUÉS de guardar el alta y ligada a ella: si el alta falla no
-   * se anota nada, y si la exención no queda anotada se cobra la matrícula como siempre.
+   * Eximir la matrícula de este primer plan de pago. El alta la hace entonces el SERVIDOR
+   * (`altaConMatriculaEximidaServidor`): comprueba permiso, motivo y que toca matrícula antes de
+   * escribir, y guarda el alta y la exención en una sola transacción. O las dos, o nada.
    */
   sinMatricula?: { motivo: string };
 }
@@ -296,6 +296,8 @@ export interface ResultadoAsignarPlan {
   importeCuota: number;
   /** Si hoy no se cobra nada por quedar pocos días: «Tu primera cuota (50 €) se cobra el 1 de noviembre». */
   avisoCuota?: string | null;
+  /** Se pidió eximir la matrícula y quedó eximida (alta y exención guardadas juntas). */
+  matriculaEximida?: boolean;
 }
 import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { useContentStore, type OpcionesAddPost } from '@/lib/stores/use-content-store';
@@ -3261,36 +3263,35 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Una cortesía no cobra matrícula ni gasta una plaza de su promoción.
     const primeraVez = !cortesia && (plan?.matricula ?? 0) > 0
       && (await dbSocioTieneAlgunPlan(socioId, getCurrentStudioId())) === false;
-    // Con exención pedida, la plaza de la promoción se reserva solo si al final se cobra.
+    // Con la matrícula eximida no se cobra ni se gasta una plaza de su promoción.
     const pideExencion = primeraVez && opciones.sinMatricula !== undefined;
-    let importeMatricula = primeraVez && plan && !pideExencion
+    const importeMatricula = primeraVez && plan && !pideExencion
       ? await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0)
       : 0;
+    const cobraMatricula = importeMatricula > 0;
 
     // 1) El plan nuevo. Si esto falla no se ha tocado nada: se corta aquí.
-    //    Una cortesía la crea el servidor (quién puede, el motivo y la auditoría se
-    //    deciden allí) y la pantalla pinta lo que guardó.
+    //    La cortesía y el alta con la matrícula eximida las crea el SERVIDOR, con su
+    //    auditoría en la MISMA transacción (quién puede y el motivo se deciden allí):
+    //    o se guardan el alta y su constancia, o nada. La pantalla pinta lo guardado.
+    //    Si la respuesta no llega, se relee: transacción única, así que si el alta
+    //    está, su auditoría también.
     let nuevaGuardada = nueva;
-    if (nueva && cortesia) {
-      const r = await asignarCortesiaServidor({ socioId, planId: nueva.planId, suscripcionId: nueva.id, motivo: motivoCortesia });
-      if (!r.ok) throw new Error(r.error);
+    if (nueva && (cortesia || pideExencion)) {
+      const r = cortesia
+        ? await asignarCortesiaServidor({ socioId, planId: nueva.planId, suscripcionId: nueva.id, motivo: motivoCortesia })
+        : await altaConMatriculaEximidaServidor({
+          socioId, planId: nueva.planId, motivo: opciones.sinMatricula?.motivo ?? '',
+          suscripcion: { id: nueva.id, fechaInicio: nueva.fechaInicio, fechaFin: nueva.fechaFin, sesionesRestantes: nueva.sesionesRestantes },
+        });
       const releidas = await dbReleerSuscripciones([nueva.id]);
-      nuevaGuardada = releidas?.[0] ?? { ...nueva, bajaAlVencer: plan?.tipo === 'MENSUAL' };
+      const guardada = releidas?.find(x => x.id === nueva.id);
+      if (!r.ok && !guardada) throw new Error(r.error);
+      nuevaGuardada = guardada ?? (cortesia ? { ...nueva, bajaAlVencer: plan?.tipo === 'MENSUAL' } : nueva);
     } else if (nueva) {
       const res = await dbInsertSuscripcion(nueva);
       if (!res.ok) throw new Error(res.error);
     }
-
-    // 1b) La exención de la matrícula, ya con el alta guardada: el servidor la anota
-    //     ligada a ESTA suscripción. Si no queda anotada, se cobra la matrícula.
-    if (nueva && plan && pideExencion && opciones.sinMatricula) {
-      const r = await eximirMatriculaServidor({ socioId, planId: plan.id, suscripcionId: nueva.id, motivo: opciones.sinMatricula.motivo });
-      if (!r.ok) {
-        importeMatricula = await dbReservarMatricula(plan.id, getCurrentStudioId(), plan.matricula ?? 0);
-        fallos.push(`No se ha podido eximir la matrícula (${r.error}), así que se ha anotado como pendiente.`);
-      }
-    }
-    const cobraMatricula = importeMatricula > 0;
 
     // Asignar un plan es una VENTA, y hasta ahora no dejaba rastro de dinero:
     // sólo el alta de socia (addSocio) generaba recibo, y el bono que se vende
@@ -3402,6 +3403,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       reciboCuotaId: reciboPlan?.id ?? null, importeCuota: reciboPlan?.importe ?? 0,
       // El aviso habla del cobro de la cuota: en una cortesía no hay cobro de este periodo.
       avisoCuota: cortesia ? null : cicloAlta?.aviso ?? null,
+      matriculaEximida: pideExencion,
     };
   }
 

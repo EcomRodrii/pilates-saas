@@ -38,22 +38,18 @@ export async function contarPlanesDePago(
   db: SupabaseClient,
   studioId: string,
   socioId: string,
-  /** No contar esta suscripción (el alta que se está eximiendo). */
-  excluirId?: string,
 ): Promise<number | null> {
   const base = () => db.from('suscripciones');
-  // Sin `excluirId` el filtro es `id <> ''`, que no deja fuera nada (ningún id es vacío).
-  const excluida = excluirId ?? '';
   const [todas, pruebas, sueltas, cortesias] = await Promise.all([
     base().select('id', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).neq('id', excluida),
+      .eq('studio_id', studioId).eq('socio_id', socioId),
     base().select('id, planes_tarifa!inner(es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.es_prueba', true).neq('id', excluida),
+      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.es_prueba', true),
     base().select('id, planes_tarifa!inner(tipo, es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.tipo', 'PUNTUAL').eq('planes_tarifa.es_prueba', false).neq('id', excluida),
+      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.tipo', 'PUNTUAL').eq('planes_tarifa.es_prueba', false),
     base().select('id, planes_tarifa!inner(tipo, es_prueba)', { count: 'exact', head: true })
       .eq('studio_id', studioId).eq('socio_id', socioId).eq('es_cortesia', true)
-      .eq('planes_tarifa.es_prueba', false).neq('planes_tarifa.tipo', 'PUNTUAL').neq('id', excluida),
+      .eq('planes_tarifa.es_prueba', false).neq('planes_tarifa.tipo', 'PUNTUAL'),
   ]);
   if (todas.error || pruebas.error || sueltas.error || cortesias.error || todas.count == null) return null;
   return planesDePago({
