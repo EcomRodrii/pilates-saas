@@ -9,8 +9,14 @@ import { useId, isValidElement, cloneElement, type ReactElement, type ReactNode 
 import { useCampoAsociado } from '@/components/ui/use-campo-asociado';
 import { cn } from '@/lib/utils';
 
-export const inputCls = 'w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-medium text-foreground focus:outline-none focus:border-muted-foreground transition-colors';
-export const selectCls = 'w-full rounded-xl border border-border bg-card px-3.5 py-2.5 text-sm font-medium text-foreground focus:outline-none focus:border-muted-foreground transition-colors appearance-none';
+// Con el dedo los campos van a 16 px: por debajo, iOS amplía la página al
+// enfocarlos (lo medía el e2e de la clase semanal). Con ratón, los 14 px de
+// siempre. `min-w-0`: en Safari un `<input type="date">` mide su ancho natural.
+export const inputCls = 'w-full min-w-0 rounded-xl border border-border bg-card px-3.5 py-2.5 text-base pointer-fine:text-sm font-medium text-foreground focus:outline-none focus:border-muted-foreground transition-colors';
+export const selectCls = 'w-full min-w-0 rounded-xl border border-border bg-card px-3.5 py-2.5 text-base pointer-fine:text-sm font-medium text-foreground focus:outline-none focus:border-muted-foreground transition-colors appearance-none';
+
+/** Etiqueta de campo: frase normal, como en Polaris, no versalitas. */
+export const etiquetaCls = 'text-[13px] font-medium leading-5 text-foreground';
 
 // ─── Aviso de aforo mayor que la sala ─────────────────────────────────────────
 
@@ -49,7 +55,7 @@ export function FormField({
 
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-bold text-foreground uppercase tracking-wider">{label}</label>
+      <label htmlFor={htmlFor} className={etiquetaCls}>{label}</label>
       {description && (
         <p id={idDesc} className="text-xs leading-relaxed text-muted-foreground text-balance">
           {description}
@@ -57,6 +63,37 @@ export function FormField({
       )}
       {controlDescrito}
     </div>
+  );
+}
+
+// ─── Sección de formulario ────────────────────────────────────────────────────
+//
+// Un bloque con título y, si hace falta, una frase que explica para qué sirve
+// (las «Card» de Polaris dentro de un cajón). Ordena el formulario por preguntas
+// —qué, cuándo, dónde, cuántas— en vez de una lista de campos sin agrupar.
+
+export function SeccionFormulario({
+  titulo, descripcion, accion, children, testId,
+}: {
+  titulo: string;
+  descripcion?: ReactNode;
+  /** Un enlace o botón pequeño a la derecha del título. */
+  accion?: ReactNode;
+  children: ReactNode;
+  testId?: string;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} data-testid={testId} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <div className="space-y-0.5">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 id={id} className="text-[14px] font-semibold leading-5 text-foreground">{titulo}</h3>
+          {accion}
+        </div>
+        {descripcion && <p className="text-xs leading-relaxed text-muted-foreground text-pretty">{descripcion}</p>}
+      </div>
+      {children}
+    </section>
   );
 }
 

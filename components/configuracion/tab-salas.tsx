@@ -175,6 +175,19 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
     [sesiones],
   );
 
+  // Clases programadas de aquí en adelante, para decir en la lista y en la ficha
+  // cuánto depende de cada sala (Momence no lo enseña en ningún sitio).
+  const proximasDeSala = useMemo(() => {
+    const ahora = new Date().toISOString();
+    const n = new Map<string, number>();
+    for (const s of sesiones) {
+      if (!s.salaId || s.cancelada || s.inicio < ahora) continue;
+      n.set(s.salaId, (n.get(s.salaId) ?? 0) + 1);
+    }
+    return n;
+  }, [sesiones]);
+  const textoProximas = (n: number) => (n === 0 ? 'Sin clases programadas' : n === 1 ? '1 clase programada' : `${n} clases programadas`);
+
   // Puerta previa al borrado: si la sala tiene clases, avisamos y no seguimos.
   const intentarBorrar = useCallback((sala: Sala) => {
     const n = clasesDeSala(sala.id);
@@ -249,7 +262,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
           <EmptyState escena="sinDatos" className="border-0"
             icono={DoorOpen}
             titulo="Crea tu primera sala"
-            descripcion="El aforo de cada sala es el límite de plazas de las clases que se den en ella. Sin al menos una, no puedes programar clases."
+            descripcion="La capacidad de cada sala propone las plazas de las clases que programes en ella. Sin al menos una, no puedes programar clases."
             cta={{ label: 'Crear mi primera sala', onClick: openNueva, icono: Plus }}
           />
         ) : (
@@ -258,7 +271,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
             <table className="w-full text-[13px] hidden @xl/config:table">
               <thead>
                 <tr className="border-b border-border">
-                  {['Nombre', 'Capacidad', 'Color', 'Acciones'].map(h => (
+                  {['Nombre', 'Capacidad', 'Próximas clases', 'Color', 'Acciones'].map(h => (
                     <th
                       key={h}
                       className="text-left px-5 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wide"
@@ -276,11 +289,10 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
                   >
                     <td className="px-5 py-3 font-medium text-foreground">{sala.nombre}</td>
                     <td className="px-5 py-3 text-muted-foreground">{sala.capacidad} personas</td>
+                    <td className="px-5 py-3 text-muted-foreground tabular-nums">{proximasDeSala.get(sala.id) ?? 0}</td>
                     <td className="px-5 py-3">
-                      <div className="flex items-center gap-2">
-                        <ColorSwatch color={sala.color} size="sm" />
-                        <span className="text-[12px] text-muted-foreground font-mono">{sala.color}</span>
-                      </div>
+                      {/* El código del color no le dice nada a nadie: basta la muestra. */}
+                      <ColorSwatch color={sala.color} size="sm" />
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-1">
@@ -313,7 +325,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
                     <ColorSwatch color={sala.color} size="sm" />
                     <div className="min-w-0">
                       <p className="font-medium text-foreground text-[14px] truncate">{sala.nombre}</p>
-                      <p className="text-[12px] text-muted-foreground">{sala.capacidad} personas</p>
+                      <p className="text-[12px] text-muted-foreground">{sala.capacidad} personas · {textoProximas(proximasDeSala.get(sala.id) ?? 0).toLowerCase()}</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -386,7 +398,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
         etiqueta={modal === 'nueva' ? 'Nueva sala' : 'Editar sala'}
         miga="Salas"
         titulo={modal === 'nueva' ? 'Nueva sala' : 'Editar sala'}
-        descripcion="Donde das la clase. Su aforo es el tope de reservas y su color la distingue en la agenda."
+        descripcion="Donde das la clase. Su capacidad propone las plazas de las clases nuevas y su color la distingue en la agenda."
         errorGuardar={errorGuardar}
         atajo={modal === 'nueva' ? 'crearla' : 'guardar'}
         onAtajo={() => { if (canGuardar && !guardando) void guardar(); }}
@@ -448,7 +460,7 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
           </Campo>
           <Campo
             label="Capacidad (personas)"
-            ayuda="Cuántas caben. Es el tope de reservas de cualquier clase en esta sala."
+            ayuda="Cuántas personas caben. Las clases nuevas en esta sala empiezan con estas plazas, salvo que su tipo de clase tenga las suyas. Las clases ya creadas no cambian: si la bajas, te preguntamos si las ajustamos."
             error={form.capacidad !== '' && !capacidadValida ? 'Tiene que ser un número de al menos 1 persona.' : null}
           >
             <input
@@ -461,6 +473,11 @@ export function TabSalas({ showToast }: { showToast: MostrarToast }) {
               aria-label="Capacidad (personas)"
             />
           </Campo>
+          {modal === 'editar' && editId && (
+            <p data-testid="sala-uso" className="text-[12px] leading-4 text-muted-foreground">
+              {textoProximas(proximasDeSala.get(editId) ?? 0)} en esta sala a partir de hoy.
+            </p>
+          )}
         </Tarjeta>
         <Tarjeta titulo="Color identificador" descripcion="Sirve para distinguirla de un vistazo en la agenda.">
           <SelectorColor
