@@ -10,11 +10,14 @@ import {
   clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 import { leerPresupuesto } from '../../lib/pos/total-esperado.ts';
+import { hoyEnEstudio } from '../../lib/utils.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
 const idUnico = (p: string) => `${p}-cort-${process.pid}-${Date.now()}-${++n}`;
-const hoy = () => new Date().toISOString().slice(0, 10);
+// El día del estudio, como `hoy_estudio()` en la base (Europe/Madrid). Con el día UTC, entre la medianoche de Madrid y la
+// de UTC «hoy» era ayer para el servidor y una fecha_fin de hoy daba FECHA_FUERA_DE_PLAZO (CI del 21-dic-2026, 00:05 en Madrid).
+const hoy = () => hoyEnEstudio();
 
 async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
   const studio = await crearStudioConPropietaria(admin);

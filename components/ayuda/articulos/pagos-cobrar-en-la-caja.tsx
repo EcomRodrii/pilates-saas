@@ -10,7 +10,7 @@ export default function Contenido() {
 
       <AyudaPaso numero={1} titulo="Monta el ticket">
         <p>
-          Toca lo que vendes. En el catálogo están tus productos y tus paquetes —cuotas, bonos y clases sueltas—,
+          Toca lo que vendes. En el catálogo están tus productos y tus membresías —cuotas, bonos y clases sueltas—,
           los mismos que en Membresías: no hay que darlos de alta dos veces.
         </p>
         <p style={{ margin: 0 }}>
