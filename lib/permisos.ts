@@ -13,7 +13,7 @@ export {
   puedeGestionarClientas, puedeGestionarEquipo, rolesQuePuedeAsignar,
   puedeCrearClasesPropias, puedeGestionarCalendario, puedeGestionarAppsOAuth, puedeGestionarClavesApi,
   nombreAppPorRol, puedeGestionarCamposPersonalizados, puedeVerDatosPrivadosSocia,
-  puedeVerAuditoriaFinanciera, puedeBorrarDatosClienta, puedeVerNotasInternas,
+  puedeVerAuditoriaFinanciera, puedeBorrarDatosClienta, puedeVerNotasInternas, puedeDarCortesia,
 } from './permisos-reglas';
 
 // A-2 (fail-closed): antes cualquier usuario autenticado SIN ficha de instructora

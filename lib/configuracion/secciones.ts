@@ -292,6 +292,8 @@ export const SECCIONES = [
       // «siempre pueden editar las suyas» dejó de ser verdad al retirarse Tentare
       // Core (14-sep): la instructora solo trabaja en la app, y allí no edita clases.
       { id: 'ajuste-instructoras-crean-clases', titulo: 'Los profesionales crean sus clases', frase: 'Si pueden crear clases suyas desde su app o solo dan las que tú les asignas.', guardado: 'al-pulsar', palabras: ['profesoras', 'nueva clase'] },
+      // Cortesías (19-dic-2026): la propietaria siempre puede; esto es solo si recepción también.
+      { id: 'ajuste-recepcion-da-cortesias', titulo: 'Recepción da cortesías', frase: 'Si recepción puede dar un plan sin cobrarlo o perdonar la matrícula. Tú siempre puedes.', guardado: 'al-pulsar', palabras: ['cortesía', 'gratis', 'sin cobro', 'matrícula', 'recepción'] },
       { id: 'app-de-tus-instructoras', titulo: 'La app de tu equipo', frase: 'El enlace para que entren con su cuenta a su agenda, sus bajas, su disponibilidad y sus clientes.', guardado: 'accion', palabras: ['app instructores', 'profesoras', 'enlace'] },
     ],
   },

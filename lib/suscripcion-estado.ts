@@ -100,3 +100,15 @@ export function textoCaducidad(estado: EstadoSuscripcionUI): string | null {
   }
   return null;
 }
+
+/**
+ * Lo mismo, pero para una cuota con la baja programada (o de cortesía, que nace así):
+ * «Próxima renovación en N días» sería mentira, no se renueva. Se dice cuándo termina.
+ */
+export function textoCaducidadDe(estado: EstadoSuscripcionUI, sus: { bajaAlVencer?: boolean } | null | undefined): string | null {
+  if (estado.kind === 'recurrente' && sus?.bajaAlVencer === true && estado.diasRenueva !== null) {
+    if (estado.diasRenueva <= 0) return 'Termina hoy';
+    return `Termina en ${estado.diasRenueva} día${estado.diasRenueva === 1 ? '' : 's'}`;
+  }
+  return textoCaducidad(estado);
+}

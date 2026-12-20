@@ -75,6 +75,15 @@ async function montar(page: Page, rol: 'PROPIETARIO' | 'MANAGER' = 'PROPIETARIO'
       return json(r, []);
     });
   }
+  // El plan del alta va por el servidor (20-dic): suscripción y recibos PENDIENTES en una transacción.
+  await page.route(u => u.pathname === '/api/suscripciones/asignar', r => {
+    escrituras.push({ tabla: 'asignar', metodo: 'POST', cuerpo: r.request().postData() ?? '' });
+    return json(r, { yaHecho: false, reciboCuota: null, reciboMatricula: null, matriculaEximida: false });
+  });
+  await page.route(u => u.pathname === '/api/cobros/marcar-cobrado', r => {
+    escrituras.push({ tabla: 'cobro', metodo: 'POST', cuerpo: r.request().postData() ?? '' });
+    return json(r, { resultados: [] });
+  });
   await page.addInitScript(uid => {
     localStorage.setItem('sb-example-auth-token', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh', expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
@@ -101,7 +110,7 @@ test.describe('Nuevo cliente (panel nuevo)', () => {
     const alta = escrituras.find(e => e.tabla === 'socios' && e.metodo === 'POST')!;
     expect(alta.cuerpo).toContain('Marta');
     expect(alta.cuerpo).not.toContain('MOSTRADOR');
-    expect(escrituras.some(e => e.tabla === 'suscripciones' || e.tabla === 'recibos')).toBe(false);
+    expect(escrituras.some(e => e.tabla === 'suscripciones' || e.tabla === 'recibos' || e.tabla === 'asignar')).toBe(false);
   });
 
   test('con plan y sin marcarlo cobrado, el primer recibo queda pendiente', async ({ page }) => {
@@ -118,13 +127,14 @@ test.describe('Nuevo cliente (panel nuevo)', () => {
     expect(escrituras).toHaveLength(0);
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'Crear cliente' }).click();
-    await expect.poll(() => escrituras.filter(e => e.tabla === 'recibos' && e.metodo === 'POST').length).toBeGreaterThan(0);
-    for (const e of escrituras.filter(x => x.tabla === 'recibos' && x.metodo === 'POST')) {
-      expect(e.cuerpo).toContain('"estado":"PENDIENTE"');
-    }
+    // El plan sale al servidor (que crea los recibos PENDIENTES) y, sin marcarlo cobrado, no se pide cobro.
+    await expect.poll(() => escrituras.filter(e => e.tabla === 'asignar').length).toBe(1);
+    expect(JSON.parse(escrituras.find(e => e.tabla === 'asignar')!.cuerpo)).toMatchObject({ planId: 'plan-1', modo: 'NORMAL' });
+    expect(escrituras.filter(e => e.tabla === 'recibos' || e.tabla === 'suscripciones')).toHaveLength(0);
     // Y después, la opción de ponerle en un grupo, sin obligar.
     await expect(page.getByRole('button', { name: 'Asignar a un grupo' })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole('button', { name: 'Ahora no' })).toBeVisible();
+    expect(escrituras.filter(e => e.tabla === 'cobro')).toHaveLength(0);
   });
 
   test('la nota y las etiquetas se guardan después, con el id creado', async ({ page }) => {
