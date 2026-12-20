@@ -3692,6 +3692,20 @@ export interface RowCampanaEnvios {
   provider_id: string | null;
   detalle: string | null;
   creado_en: string;
+  // migr 20261220192943.
+  clase_fallo: string | null;
+  // migr 20261220192943.
+  intentos: number | null;
+  // migr 20261220192943.
+  reservado_en: string | null;
+  // migr 20261220192943.
+  reserva_token: string | null;
+  // migr 20261220192943.
+  entrega: string | null;
+  // migr 20261220192943.
+  entrega_en: string | null;
+  // migr 20261220192943.
+  actualizado_en: string | null;
 }
 
 export interface RowAuditoriaEstudio {
@@ -4980,6 +4994,8 @@ export interface RowTarifaAltasPlazas {
   periodo_desde: string | null;
   // migr 20261218130000.
   periodo_hasta: string | null;
+  // migr 20261220200000.
+  socio_id: string | null;
 }
 
 export interface RowValoracionesSolicitudes {
@@ -11480,6 +11496,13 @@ export type CampanaEnviosInsert = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type CampanaEnviosUpdate = {
@@ -11492,6 +11515,13 @@ export type CampanaEnviosUpdate = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type AuditoriaEstudioInsert = {
@@ -13972,6 +14002,7 @@ export type TarifaAltasPlazasInsert = {
   updated_at?: string | null;
   periodo_desde?: string | null | null;
   periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type TarifaAltasPlazasUpdate = {
@@ -13988,6 +14019,7 @@ export type TarifaAltasPlazasUpdate = {
   updated_at?: string | null;
   periodo_desde?: string | null | null;
   periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type ValoracionesSolicitudesInsert = {

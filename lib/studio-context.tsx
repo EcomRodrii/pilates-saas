@@ -233,7 +233,7 @@ import {
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
 import type { DatosReciboNuevo } from '@/lib/cobros/recibo-escritura-navegador';
 import type { TipoRebote } from '@/lib/emails/rebotes';
-import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, type ReciboAsignado } from '@/lib/api-client';
+import { encolarEnvioCampana, enviarEmailCancelacionClase, enviarEmailBienvenida, avisarClaseCancelada, authHeader, portalAuthHeader, cargarDatosPublicos, cargarAforoPublico, leerSociaLocal, sellarFactura, fetchEmailsRebotados, marcarReciboDevueltoApi, marcarCobradoEnServidor, reembolsarAManoApi, cambiarImporteReciboApi, reintentarPorElBancoApi, enviarEmailRecibo, cambiarCuotaConDiferencia, cambiarCuotaAlRenovar, asignarPlanServidor, reactivarSuscripcionServidor, CODIGO_RESPUESTA_PERDIDA, type ReciboAsignado, type ResultadoReactivacion } from '@/lib/api-client';
 import { fusionarAforo } from '@/lib/portal-aforo';
 import { aplicarApartadas } from '@/lib/student/aforo-fresco';
 import { resolverDestinatariasCampana as resolverDestinatariasCampanaCompartido, segmentoNecesitaEstado } from '@/lib/marketing/segmentos';
@@ -267,7 +267,7 @@ import {
   decidirPremioReferido,
   type AforoApartado,
 } from '@/lib/booking-logic';
-import { calcularReactivacion, avisaBonoAgotado } from '@/lib/bono-logic';
+import { avisaBonoAgotado } from '@/lib/bono-logic';
 import { cicloYCobroDeAlta, conceptoAltaProrrateada, periodoDeCuotaAnterior } from '@/lib/billing/prorrateo';
 import { puedeCambiarFechaRenovacion, validarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
 
@@ -510,7 +510,10 @@ interface StudioContextValue {
   assignPlan: (socioId: string, planId: string | null, opciones?: OpcionesAsignarPlan) => Promise<ResultadoAsignarPlan>;
   pausarSuscripcion: (susId: string, motivo?: string) => Promise<ResultadoEscritura>;
   reanudarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
-  reactivarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
+  /** Lo que costaría reactivarla (lo decide la base): se enseña antes de confirmar. No escribe nada. */
+  consultarReactivacion: (susId: string) => Promise<ResultadoReactivacion>;
+  /** Reactivarla por el servidor con el importe que se enseñó (si cambió, no hace nada). */
+  reactivarSuscripcion: (susId: string, confirmacion: { importe: number; caso: string }) => Promise<ResultadoEscritura>;
   cancelarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
   /** Baja a fin de periodo (true) o quitarla (false). Ver migr 20260913215533. */
   programarBajaSuscripcion: (susId: string, programar: boolean) => Promise<ResultadoEscritura>;
@@ -3181,7 +3184,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const hoyAlta = hoyEnEstudio(new Date(ahoraAlta));
     // Cancelar y volver a apuntarla el mismo mes no cobra dos veces el mismo periodo.
     const periodoAnterior = plan && studio?.cobroProporcionalAltaActivo === true && !sustituyeCuotaActiva
-      ? periodoDeCuotaAnterior({ socioId, suscripciones, recibos, planes: planesTarifa, hoyISO: hoyAlta })
+      ? periodoDeCuotaAnterior({ socioId, suscripciones, recibos, planes: planesTarifa, hoyISO: hoyAlta, planId: plan.id })
       : null;
     const cicloAlta = plan
       ? cicloYCobroDeAlta(plan, ahoraAlta, hoyAlta, studio?.cobroProporcionalAltaActivo === true && !sustituyeCuotaActiva, studio?.cobroProporcionalDiasMinimos, periodoAnterior)
@@ -3398,34 +3401,40 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     return { ok: true };
   }
 
-  // Hallazgo B (auditoría dunning 2026-08-10): REACTIVAR una suscripción
-  // CANCELADA (por el botón "Cancelar suscripción" de esta misma pantalla, o
-  // por la auto-cancelación del dunning tras 3 fallos de cobro) — distinto de
-  // "Reanudar"/descongelar, que solo cierra una ventana de PAUSADA. No hay RPC
-  // atómica aquí (no hace falta ventana que cerrar), pero SÍ hay que recalcular
-  // fecha_fin: la de una suscripción cancelada hace tiempo suele estar en el
-  // pasado, y reactivarla dejándola tal cual la caducaría al instante. Mismo
-  // criterio que un alta nueva (`calcularReactivacion`, espejo de `assignPlan`).
-  //
-  // Alcance deliberadamente acotado: si la suscripción tenía `stripeSubscriptionId`
-  // (cobro automático), este botón NO reintenta cobrar en Stripe — solo la
-  // reactiva en Tentare, a la espera del próximo ciclo normal de
-  // renovación/dunning. Reactivar un PaymentIntent/Subscription real en Stripe
-  // desde aquí es una pieza de riesgo/alcance distinta, no construida.
-  async function reactivarSuscripcion(susId: string): Promise<ResultadoEscritura> {
-    const sus = suscripciones.find(s => s.id === susId);
-    if (!sus || sus.estado !== 'CANCELADA') return { ok: false, error: 'Esta suscripción no está cancelada.' };
-    const plan = planesTarifa.find(p => p.id === sus.planId);
-    if (!plan) return { ok: false, error: 'No se encuentra el plan de esta suscripción.' };
+  // REACTIVAR una suscripción CANCELADA (por «Cancelar suscripción» o por el dunning
+  // tras los fallos de cobro) — distinto de «Reanudar», que cierra una PAUSA con sus
+  // condiciones. Lo hace el SERVIDOR (`/api/suscripciones/reactivar` →
+  // `reactivar_suscripcion`), que decide bajo candado si se cobra: periodo pagado y
+  // vigente → nada; recibo pendiente del periodo → ese, sin duplicarlo; vencido → ciclo
+  // nuevo con su recibo; cortesía → nada, con permiso y auditoría; Stripe → no se toca.
+  // Antes se reactivaba desde aquí con un ciclo nuevo y SIN recibo (acceso gratis).
+  async function consultarReactivacion(susId: string): Promise<ResultadoReactivacion> {
+    return reactivarSuscripcionServidor(susId);
+  }
 
-    const ahoraISO = new Date().toISOString();
-    const { fechaFin, sesionesRestantes } = calcularReactivacion(plan, ahoraISO);
-    const changes: Partial<Suscripcion> = { estado: 'ACTIVA', fechaFin };
-    if (plan.tipo === 'BONO' || plan.tipo === 'PUNTUAL') changes.sesionesRestantes = sesionesRestantes;
-
-    const res = await dbUpdateSuscripcion(susId, changes);
-    if (!res.ok) return res;
-    setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, ...changes } : s));
+  async function reactivarSuscripcion(susId: string, confirmacion: { importe: number; caso: string }): Promise<ResultadoEscritura> {
+    const r = await reactivarSuscripcionServidor(susId, confirmacion);
+    if (!r.ok) {
+      // Si la respuesta se perdió, se relee: lo que se pinta es lo guardado.
+      const releida = (await dbReleerSuscripciones([susId]))?.find(x => x.id === susId);
+      if (releida) setSuscripciones(prev => prev.map(s => (s.id === susId ? releida : s)));
+      if (releida && releida.estado === 'ACTIVA' && r.codigo === CODIGO_RESPUESTA_PERDIDA) return { ok: true };
+      return { ok: false, error: r.error };
+    }
+    const releida = (await dbReleerSuscripciones([susId]))?.find(x => x.id === susId);
+    setSuscripciones(prev => prev.map(s => (s.id === susId
+      ? releida ?? { ...s, estado: 'ACTIVA' as const, fechaFin: r.fechaFin, sesionesRestantes: r.sesionesRestantes }
+      : s)));
+    if (r.recibo) {
+      const x = r.recibo;
+      const socioId = suscripciones.find(s => s.id === susId)?.socioId ?? '';
+      const recibo: Recibo = {
+        id: x.id, studioId: getCurrentStudioId(), socioId, suscripcionId: x.suscripcionId, concepto: x.concepto,
+        importe: x.importe, estado: 'PENDIENTE', fechaVencimiento: x.fechaVencimiento,
+        fechaCobro: null, fechaDevolucion: null, intentosReintento: 0,
+      };
+      setRecibos(prev => [...prev.filter(y => y.id !== recibo.id), recibo]);
+    }
     return { ok: true };
   }
 
@@ -6194,6 +6203,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     assignPlan,
     pausarSuscripcion,
     reanudarSuscripcion,
+    consultarReactivacion,
     reactivarSuscripcion,
     cancelarSuscripcion,
     programarBajaSuscripcion,

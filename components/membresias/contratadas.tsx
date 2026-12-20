@@ -393,7 +393,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
               {puede.asignar && (suscripcion.estado === 'CANCELADA' || suscripcion.estado === 'EXPIRADA') && <Accion onClick={gestion.abrirAsignar}>Asignar otra</Accion>}
               {puede.pausar && <Accion onClick={gestion.abrirPausa} disabled={puede.pausarApagado} title={puede.pausarAyuda}>Pausar</Accion>}
               {puede.reanudar && <Accion onClick={() => void gestion.reanudar()}>Reanudar</Accion>}
-              {puede.reactivar && <Accion onClick={() => void gestion.reactivar()} disabled={gestion.reactivando}>{gestion.reactivando ? 'Reactivando…' : 'Reactivar'}</Accion>}
+              {puede.reactivar && <Accion onClick={() => void gestion.reactivar()} disabled={gestion.reactivando}>{gestion.reactivando ? 'Calculando…' : 'Reactivar'}</Accion>}
               {puede.cambiarFecha && <Accion onClick={gestion.abrirFechaRenovacion}>Cambiar fecha de renovación</Accion>}
               {puede.deshacerBaja && <Accion onClick={() => void gestion.quitarBajaProgramada()} disabled={gestion.ocupado}>Quitar la baja programada</Accion>}
               {puede.darDeBaja && <Accion onClick={gestion.abrirBaja} disabled={gestion.ocupado} peligro>Dar de baja</Accion>}

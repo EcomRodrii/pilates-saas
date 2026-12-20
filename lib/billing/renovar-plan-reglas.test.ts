@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido, renovacionPorLaAlumna,
+  bloqueoRenovacionCuota, CODIGO_CUOTA_EN_PAUSA, MENSAJE_CUOTA_EN_PAUSA, pagoOnlineDeRenovacionPermitido, renovacionPorLaAlumna,
 } from './renovar-plan-reglas.ts';
 
 // La alumna no renueva desde la app una cuota en PAUSADA (decisión del fundador,
@@ -173,4 +173,14 @@ test('la renovación que ofrece la app (fetchPublicStudioData) decide con la mis
   assert.match(s, /return ren && leTocaPagarlaAElla\(cobrosDeSusRecibos\[ren\.reciboId\]\) \? ren : null;/);
   assert.match(s, /await contextoCobroAlumna\(admin, \{/);
   assert.doesNotMatch(s, /from\('mandatos_sepa'\)\.select\('socio_id'\)\.eq\('studio_id', studioId\)\.eq\('socio_id', sid\)/, 'las lecturas viven en contextoCobroAlumna');
+});
+
+test('bloqueoRenovacionCuota: Stripe no se renueva aquí, y una cuota cancelada no vuelve si ya tiene otra mensual', () => {
+  assert.equal(bloqueoRenovacionCuota({ id: 's1', estado: 'ACTIVA', stripe_subscription_id: 'sub_ficticia' }, 'MENSUAL', []).ok, false);
+  const otra = { id: 's2', estado: 'ACTIVA', tipo: 'MENSUAL' };
+  const r = bloqueoRenovacionCuota({ id: 's1', estado: 'CANCELADA' }, 'MENSUAL', [otra]);
+  assert.equal(!r.ok && r.codigo, 'CUOTA_YA_ACTIVA');
+  assert.equal(bloqueoRenovacionCuota({ id: 's1', estado: 'CANCELADA' }, 'MENSUAL', [{ ...otra, tipo: 'BONO' }]).ok, true, 'un bono no estorba');
+  assert.equal(bloqueoRenovacionCuota({ id: 's1', estado: 'ACTIVA' }, 'MENSUAL', [otra]).ok, true, 'renovar la suya activa, sí');
+  assert.equal(bloqueoRenovacionCuota({ id: 's1', estado: 'CANCELADA' }, 'BONO', [otra]).ok, true);
 });

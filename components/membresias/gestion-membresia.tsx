@@ -14,8 +14,8 @@
 //   · baja → `programarBajaSuscripcion` (a fin de periodo, con preaviso) o
 //     `cancelarSuscripcion` (ahora), con lo que pasa con sus recibos dicho antes;
 //   · pausar → `DialogoPausa` (`pausas_membresia`), reanudar → `reanudarSuscripcion`;
-//   · reactivar → `reactivarSuscripcion` (lo que decida el contexto: tras #3198, el
-//     servidor con el importe a la vista);
+//   · reactivar → `consultarReactivacion` (el servidor dice el caso y el importe) y, tras
+//     confirmar con el importe a la vista, `reactivarSuscripcion` con ese mismo importe;
 //   · fecha de renovación → `cambiarFechaRenovacion`.
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -44,6 +44,7 @@ import { suscripcionesQueDaDeBajaElAlta } from '@/lib/billing/alta-bajas';
 import { formatEuro, hoyEnEstudio, masDias } from '@/lib/utils';
 import { DialogoPausa, usePausas, type Pausas } from '@/components/clientas/ficha/pausa-membresia';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { MostrarToast } from '@/components/ui/toast';
 
 export interface AvisosMembresia {
@@ -109,7 +110,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const rol = useRol();
   const {
     studio, socios, planesTarifa, suscripciones, plazasFijas, reservas, sesiones,
-    assignPlan, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion, programarBajaSuscripcion,
+    assignPlan, reanudarSuscripcion, consultarReactivacion, reactivarSuscripcion, cancelarSuscripcion, programarBajaSuscripcion,
     cambiarFechaRenovacion, refrescarTrasVentaPOS, refrescarTrasPausa,
   } = useStudio();
   const puedeCobrar = puedeMoverDinero(rol);
@@ -177,6 +178,9 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const [planOfrecido, setPlanOfrecido] = useState('');
   const [dialogoPlazaFija, setDialogoPlazaFija] = useState(false);
   const [reactivando, setReactivando] = useState(false);
+  // Lo que costaría reactivar, según el servidor: se enseña ANTES de confirmar y se manda
+  // de vuelta tal cual (el servidor rechaza si ha cambiado entre medias).
+  const [reactivacion, setReactivacion] = useState<{ susId: string; importe: number; caso: string; frase: string } | null>(null);
   // Qué pregunta la baja se decide AL ABRIRLA: si se recalculara al pintar, al cancelar
   // cambiaría de texto y de botones mientras se cierra (visto en producción).
   const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
@@ -400,12 +404,25 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   });
 
   // Reactiva ESTA misma suscripción (mismo id, con su histórico): distinto de «Asignar
-  // plan», que crea una fila nueva desde cero. Lo que cueste lo decide el contexto.
+  // plan», que crea una fila nueva desde cero. Lo que cueste lo decide el servidor: primero
+  // se consulta y se enseña; solo al confirmar se reactiva con ese importe.
   const reactivar = enExclusiva(async () => {
     if (!suscripcion || reactivando) return;
     setReactivando(true);
     try {
-      const res = await reactivarSuscripcion(suscripcion.id);
+      const r = await consultarReactivacion(suscripcion.id);
+      if (r.ok) setReactivacion({ susId: suscripcion.id, importe: r.importe, caso: r.caso, frase: r.frase });
+      else avisos.error(r.error);
+    } finally {
+      setReactivando(false);
+    }
+  });
+  const confirmarReactivacion = enExclusiva(async () => {
+    if (!reactivacion) return;
+    setReactivando(true);
+    try {
+      const res = await reactivarSuscripcion(reactivacion.susId, { importe: reactivacion.importe, caso: reactivacion.caso });
+      setReactivacion(null);
       if (res.ok) avisos.ok('Suscripción reactivada'); else avisos.error(res.error);
     } finally {
       setReactivando(false);
@@ -449,6 +466,17 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
 
   const dialogos = (
     <>
+      {/* Reactivar: el caso y el importe los ha dicho el servidor; se confirman a la vista. */}
+      <ConfirmDialog
+        open={reactivacion !== null}
+        onOpenChange={o => { if (!o && !reactivando) setReactivacion(null); }}
+        titulo="¿Reactivar la suscripción?"
+        descripcion={reactivacion
+          ? `${reactivacion.frase} ${reactivacion.importe > 0 ? `Importe: ${formatEuro(reactivacion.importe)}.` : 'Importe: 0 €, sin recibo nuevo.'}`
+          : undefined}
+        textoConfirmar={reactivando ? 'Reactivando…' : reactivacion && reactivacion.importe > 0 ? `Reactivar · ${formatEuro(reactivacion.importe)}` : 'Reactivar'}
+        onConfirm={() => void confirmarReactivacion()}
+      />
       {/* Tras asignar una cuota: ¿viene siempre a la misma clase? */}
       <Dialog open={ofrecerPlazaFija !== null} onOpenChange={open => { if (!open) setOfrecerPlazaFija(null); }}>
         <DialogContent className="max-w-sm">

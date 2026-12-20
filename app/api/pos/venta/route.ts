@@ -17,7 +17,7 @@ import { leerTotalNoCoincide, mensajeTotalNoCoincide, MENSAJE_TOTAL_CAMBIADO, ME
 import { cuotaSinClienta, MENSAJE_CUOTA_SIN_CLIENTA } from '@/lib/pos/cuota-exige-clienta';
 import { bizumPermitidoPara, MENSAJE_BIZUM_EN_CUOTA } from '@/lib/billing/bizum-permitido';
 import type { MetodoPago } from '@/lib/types';
-import { esCupoAltasLleno, esEtapaAgotada, liberarPlaza, mensajeDeAgotado, recuperarPlazasDelEstudio, reservarPlazasPOS } from '@/lib/opening/cupo';
+import { esCupoAltasLleno, esEtapaAgotada, liberarPlaza, mensajeDeAgotado, recuperarPlazasDelEstudio, recuperarReservasDeCuotaDeSocia, reservarPlazasPOS } from '@/lib/opening/cupo';
 
 export const dynamic = 'force-dynamic';
 
@@ -217,6 +217,8 @@ export async function POST(req: NextRequest) {
     // mostrador vería la etapa llena hasta que alguien comprara online).
     try { await recuperarPlazasDelEstudio(admin, sesion.studioId, planesConLinea); }
     catch (err) { console.error('[pos/venta] recuperar plazas', err); }
+    // Una compra online de cuota de esta clienta ya abandonada no bloquea la venta (una en curso, sí: la base).
+    if (socioId) await recuperarReservasDeCuotaDeSocia(admin, sesion.studioId, socioId);
     try {
       plazasPOS = await reservarPlazasPOS(admin, sesion.studioId, idempotenciaClave, planesConLinea);
     } catch (err) {

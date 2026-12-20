@@ -1187,7 +1187,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       )}
       {planNuevo && membresia.puede.reactivar && (
         <button type="button" className={botonChip} disabled={membresia.reactivando}
-          onClick={() => void membresia.reactivar()}>{membresia.reactivando ? 'Reactivando…' : 'Reactivar'}</button>
+          onClick={() => void membresia.reactivar()}>{membresia.reactivando ? 'Calculando…' : 'Reactivar'}</button>
       )}
       {planNuevo && membresia.puede.darDeBaja && (
         <button type="button" className={botonChip} disabled={membresia.ocupado} onClick={membresia.abrirBaja}>{membresia.ocupado ? 'Cancelando…' : 'Cancelar suscripción'}</button>
@@ -1576,7 +1576,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                       )}
                       {membresia.puede.reactivar && (
                         <BotonTarjeta icono={Play} disabled={membresia.reactivando} onClick={() => void membresia.reactivar()}>
-                          {membresia.reactivando ? 'Reactivando…' : 'Reactivar'}
+                          {membresia.reactivando ? 'Calculando…' : 'Reactivar'}
                         </BotonTarjeta>
                       )}
                       {membresia.puede.cambiar && <BotonTarjeta onClick={membresia.abrirAsignar}>Cambiar plan</BotonTarjeta>}

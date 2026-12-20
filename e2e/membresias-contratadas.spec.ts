@@ -31,7 +31,7 @@ const socio = (id: string, nombre: string, apellidos: string) => ({
   id, studio_id: STUDIO_ID, nombre, apellidos, email: `${nombre.toLowerCase()}@example.com`, telefono: null,
   activo: true, fecha_alta: '2026-01-10T09:00:00+00:00', campos_extra: {},
 });
-const SOCIOS = [socio('soc-ana', 'Ana', 'Gil'), socio('soc-bea', 'Bea', 'Ruiz'), socio('soc-carla', 'Carla', 'Soto'), socio('soc-dora', 'Dora', 'Vidal')];
+const SOCIOS = [socio('soc-ana', 'Ana', 'Gil'), socio('soc-bea', 'Bea', 'Ruiz'), socio('soc-carla', 'Carla', 'Soto'), socio('soc-dora', 'Dora', 'Vidal'), socio('soc-eva', 'Eva', 'Mora')];
 
 const PLANES = [
   { id: 'plan-cuota', studio_id: STUDIO_ID, nombre: 'Cuota 2 clases', descripcion: null, precio: 59, tipo: 'MENSUAL', sesiones: null, validez_dias: null, limite_semanal: 2, activo: true },
@@ -49,6 +49,8 @@ const SUSCRIPCIONES = [
   { id: 'sus-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', plan_id: 'plan-bono', estado: 'ACTIVA', fecha_inicio: '2026-01-01', fecha_fin: '2099-03-01', sesiones_restantes: 3, stripe_subscription_id: null },
   // Cuota EN PAUSA: Dora (no sale en «En vigor»).
   { id: 'sus-dora', studio_id: STUDIO_ID, socio_id: 'soc-dora', plan_id: 'plan-cuota', estado: 'PAUSADA', fecha_inicio: '2026-01-01', fecha_fin: '2099-01-31', sesiones_restantes: null, stripe_subscription_id: null },
+  // Cuota CANCELADA: Eva (se reactiva con el importe que diga el servidor).
+  { id: 'sus-eva', studio_id: STUDIO_ID, socio_id: 'soc-eva', plan_id: 'plan-cuota', estado: 'CANCELADA', fecha_inicio: '2026-01-01', fecha_fin: '2026-02-01', sesiones_restantes: null, stripe_subscription_id: null },
 ];
 const RECIBOS = [
   { id: 'rec-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', suscripcion_id: 'sus-carla', concepto: 'Bono 5 Reformer', importe: 70, estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01', fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
@@ -101,8 +103,19 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
     return json(route, { yaHecho: false, reciboCuota: cuota, reciboMatricula: null, matriculaEximida: false });
   });
 
+  // Reactivar: sin `confirmar` el servidor solo dice el caso y el importe; con él, reactiva.
+  const reactivaciones: { suscripcionId: string; confirmar: boolean; importeEsperado?: number; casoEsperado?: string }[] = [];
+  await page.route('**/api/suscripciones/reactivar', route => {
+    const cuerpo = JSON.parse(route.request().postData() || '{}') as { suscripcionId: string; confirmar: boolean; importeEsperado?: number; casoEsperado?: string };
+    reactivaciones.push(cuerpo);
+    return json(route, {
+      confirmado: cuerpo.confirmar, caso: 'NUEVO_CICLO', frase: 'Su periodo acabó: empieza un ciclo nuevo con su recibo.', importe: 59,
+      reciboId: cuerpo.confirmar ? 'rec-eva' : null, fechaFin: cuerpo.confirmar ? '2099-02-01' : null, sesionesRestantes: null, recibo: null,
+    });
+  });
+
   await page.goto(opciones.ruta ?? '/productos?tab=contratadas');
-  return { altas, escrituras };
+  return { altas, escrituras, reactivaciones };
 }
 
 async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: string) {
@@ -203,6 +216,32 @@ test.describe('Membresías › Contratadas', () => {
     // Un bono sí: convive.
     await expect(dialogo.getByRole('button', { name: /Bono 5 Reformer/ })).toBeEnabled();
     expect(altas).toEqual([]);
+  });
+
+  test('reactivar enseña antes el importe que dice el servidor y lo confirma tal cual', async ({ page }) => {
+    const { reactivaciones } = await montar(page);
+    await page.getByTestId('filtro-bajas').click();
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Eva Mora' }).click();
+    await page.getByTestId('detalle-membresia').getByRole('button', { name: 'Reactivar' }).click();
+    const dialogo = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: '¿Reactivar la suscripción?' });
+    await expect(dialogo).toContainText('Su periodo acabó');
+    await expect(dialogo).toContainText(/Importe: 59/);
+    // Solo se ha consultado: nada reactivado aún.
+    expect(reactivaciones).toEqual([{ suscripcionId: 'sus-eva', confirmar: false }]);
+    await dialogo.getByRole('button', { name: /Reactivar · 59/ }).click();
+    await expect.poll(() => reactivaciones.length).toBe(2);
+    expect(reactivaciones[1]).toEqual({ suscripcionId: 'sus-eva', confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
+  });
+
+  test('en la ficha, reactivar enseña el mismo importe antes de confirmar', async ({ page }) => {
+    const { reactivaciones } = await montar(page, { ruta: '/clientas/soc-eva' });
+    await page.getByRole('button', { name: 'Reactivar', exact: true }).first().click();
+    const dialogo = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: '¿Reactivar la suscripción?' });
+    await expect(dialogo).toContainText(/Importe: 59/);
+    expect(reactivaciones).toEqual([{ suscripcionId: 'sus-eva', confirmar: false }]);
+    await dialogo.getByRole('button', { name: /Reactivar · 59/ }).click();
+    await expect.poll(() => reactivaciones.length).toBe(2);
+    expect(reactivaciones[1]).toMatchObject({ confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
   });
 
   test('recepción ve Contratadas y puede asignar', async ({ page }) => {

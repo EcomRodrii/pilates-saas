@@ -309,6 +309,7 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   PLAN_ASIGNADO: 'Asignó un plan desde el panel (con sus recibos y la matrícula, si tocaba)',
   CORTESIA_ASIGNADA: 'Asignó un plan sin cobrarlo (cortesía), con su motivo',
   MATRICULA_EXIMIDA: 'Eximió la matrícula del primer plan de pago, con su motivo',
+  SUSCRIPCION_REACTIVADA: 'Reactivó una suscripción cancelada (sin cobro si ya estaba pagada, con su recibo si empezó un ciclo nuevo)',
   RECIBO_IMPORTE_CAMBIADO: 'Cambió el importe de un recibo pendiente',
   DPA_CONFIRMACION_REINTENTADA: 'Reintentó la confirmación por correo de la aceptación del acuerdo de encargo',
   ALINEACION_DIA_1_MODO_CAMBIADO: 'Cambió cómo se alinean al día 1 los clientes que ya tiene el estudio',
