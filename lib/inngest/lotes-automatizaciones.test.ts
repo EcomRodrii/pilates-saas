@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   TAM_LOTE, MAX_LOTES, claveCandidatoClasico, claveCandidatoMkt, seleccionarLote,
   resultadoLoteVacio, anotarClasico, anotarMkt, acumularLote, hashCorto,
+  intercalar, verificarLecturaLogs, combinarContadores, LecturaParcialLogsError,
 } from './lotes-automatizaciones.ts';
 
 const clasico = (over: Record<string, unknown> = {}) => ({
@@ -80,7 +81,7 @@ test('seleccionarLote: acepta un Set y un tam no válido da lote vacío', () => 
 });
 
 test('el tope de lotes cubre un volumen razonable por estudio', () => {
-  assert.ok(TAM_LOTE * MAX_LOTES >= 1000);
+  assert.ok(TAM_LOTE * MAX_LOTES >= 2500);
 });
 
 test('AU-12: solo lo EJECUTADO suma al contador de la regla; los cobros solo se proponen', () => {
@@ -122,4 +123,54 @@ test('acumularLote suma contadores y claves de todos los lotes y conserva el úl
   assert.deepEqual(total.firedPorRegla, { r1: 3, r2: 1 });
   assert.deepEqual(total.firedPorAuto, { a1: 2 });
   assert.equal(total.quedan, false);
+});
+
+test('intercalar: round-robin estable de clásicos y marketing; lo que sobra va al final', () => {
+  assert.deepEqual(intercalar(['c0', 'c1', 'c2'], ['m0', 'm1']), ['c0', 'm0', 'c1', 'm1', 'c2']);
+  assert.deepEqual(intercalar(['c0'], ['m0', 'm1', 'm2']), ['c0', 'm0', 'm1', 'm2']);
+  assert.deepEqual(intercalar([], ['m0']), ['m0']);
+  assert.deepEqual(intercalar([], []), []);
+});
+
+test('inanición: con muchos fallidos clásicos que reaparecen, marketing entra en los primeros lotes', () => {
+  const clasicos = Array.from({ length: 3000 }, (_, i) => ({ clave: `c${i}` }));
+  const mkt = Array.from({ length: 10 }, (_, i) => ({ clave: `m${i}` }));
+  const { lote } = seleccionarLote(intercalar(clasicos, mkt), [], TAM_LOTE);
+  assert.equal(lote.filter(x => x.clave.startsWith('m')).length, 10 > TAM_LOTE / 2 ? TAM_LOTE / 2 : 10);
+  // y recorrer todos los lotes con el tope no deja fuera a marketing
+  const tratadas: string[] = [];
+  for (let n = 0; n < MAX_LOTES; n++) {
+    const r = seleccionarLote(intercalar(clasicos, mkt), tratadas, TAM_LOTE);
+    tratadas.push(...r.lote.map(x => x.clave));
+    if (!r.quedan) break;
+  }
+  assert.equal(tratadas.filter(k => k.startsWith('m')).length, 10);
+  assert.equal(tratadas.length, TAM_LOTE * MAX_LOTES);
+});
+
+test('guarda de logs: si un lote lee MENOS filas que las vistas antes, lanza con mensaje fijo y sin datos', () => {
+  assert.doesNotThrow(() => verificarLecturaLogs(100, 0));
+  assert.doesNotThrow(() => verificarLecturaLogs(100, 100));
+  assert.doesNotThrow(() => verificarLecturaLogs(130, 100));
+  assert.throws(() => verificarLecturaLogs(99, 100), (e: unknown) =>
+    e instanceof LecturaParcialLogsError && e.message === 'lectura parcial de automation_logs');
+  assert.throws(() => verificarLecturaLogs(0, 1), /lectura parcial de automation_logs/);
+});
+
+test('guarda de logs: acumularLote conserva el mayor logsVistos (los logs solo crecen)', () => {
+  const total = resultadoLoteVacio();
+  acumularLote(total, { ...resultadoLoteVacio(), logsVistos: 50 });
+  acumularLote(total, { ...resultadoLoteVacio(), logsVistos: 80 });
+  assert.equal(total.logsVistos, 80);
+  acumularLote(total, { ...resultadoLoteVacio(), logsVistos: 60 });
+  assert.equal(total.logsVistos, 80);
+});
+
+test('contadores: manda el recuento de logs de BD y el de los lotes es el suelo', () => {
+  assert.deepEqual(
+    combinarContadores({ r1: 3, r2: 1 }, { r1: 2, r3: 4 }),
+    { r1: 3, r2: 1, r3: 4 },
+  );
+  assert.deepEqual(combinarContadores({}, {}), {});
+  assert.deepEqual(combinarContadores({ r1: 0 }, {}), {});
 });

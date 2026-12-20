@@ -41,14 +41,33 @@ test('automatizaciones: lo que se lanza dentro de procesar-lote no lleva datos (
   const s = leer('./automatizaciones.ts');
   assert.match(s, /Sentry\.captureException\(e, \{ tags: \{ area: 'automatizaciones', fn: 'procesar-lote' \}/);
   assert.match(s, /throw new Error\(`automatizaciones: fallo procesando el lote \$\{n\} \(detalle en Sentry\)`\)/);
-  // Ningún `throw new Error` de este fichero interpola nombre, email, teléfono ni mensaje.
-  for (const m of s.matchAll(/throw new Error\(([^\n]*)\)/g)) {
-    assert.doesNotMatch(m[1], /\.(nombre|apellidos|email|telefono|mensaje|detalle)\b/, `throw con datos personales: ${m[0]}`);
-  }
+  // Ningún `throw new Error(...)` del bloque de lotes (desde la Función 2) ni de guardarLogOFallar interpola el mensaje de un error de BD/proveedor
+  // (`error.message`, `e.message`, `r.error`) ni datos de la clienta.
+  const PROHIBIDO = /error\.message|\be\.message|\br\.error|\.(nombre|apellidos|email|telefono|mensaje|mensajeCliente|detalle|notaInterna)\b/;
+  // (El dispatcher, antes de la Función 2, solo lee `studios`/reglas: sin datos de clientas.)
+  const alcance = s.slice(s.indexOf('async function guardarLogOFallar'), s.indexOf('export async function procesarCandidato(')) + s.slice(s.indexOf('Función 2'));
+  const throws = [...alcance.matchAll(/throw new Error\(([^\n]*)\)/g)];
+  assert.ok(throws.length >= 3, 'no se encontraron los throw esperados');
+  for (const m of throws) assert.doesNotMatch(m[1], PROHIBIDO, `throw con datos o texto de un error externo: ${m[0]}`);
+  // Solo la guarda de integridad (clase propia, mensaje fijo) se relanza tal cual.
+  assert.match(s, /if \(e instanceof LecturaParcialLogsError\) \{[\s\S]*?throw e;/);
+  // Lo mismo para los avisos a Sentry del bloque de lotes (desde la Función 2): ningún mensaje interpola datos;
+  // el error externo va en `extra`, no en el texto.
+  const bloque = s.slice(s.indexOf('Función 2'));
+  const avisos = [...bloque.matchAll(/captureMessage\(([^,\n]*)/g)];
+  assert.ok(avisos.length >= 2);
+  for (const m of avisos) assert.doesNotMatch(m[1], PROHIBIDO, `captureMessage con datos: ${m[0]}`);
+  assert.doesNotMatch(bloque, /\$\{error\.message\}|\$\{r\.error\}/);
+  // guardarLogOFallar tampoco: el error de BD va a Sentry.
+  assert.doesNotMatch(s, /No se pudo guardar el log de automatización \$\{log\.id\}: /);
 });
 
 test('automatizaciones: los contadores se leen en un paso que devuelve solo ids → número', () => {
   const s = leer('./automatizaciones.ts');
+  // Fuente de verdad: los logs EJECUTADO de ESTA ejecución (ejecutado_en = nowISO), no lo que devolvieron los lotes.
+  assert.match(s, /step\.run\('contar-ejecutados', async \(\) => \{/);
+  assert.match(s, /\.eq\('resultado', 'EJECUTADO'\)\.eq\('ejecutado_en', nowISO\)/);
+  assert.match(s, /select\('rule_id, automatizacion_id'\)/);
   assert.match(s, /step\.run\('leer-contadores', async \(\) => \{/);
   assert.match(s, /step\.run\('actualizar-contadores-reglas'/);
   assert.match(s, /step\.run\('actualizar-contadores-automatizaciones'/);

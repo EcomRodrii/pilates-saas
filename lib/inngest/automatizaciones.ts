@@ -22,7 +22,7 @@ import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
 import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
 import {
-  MAX_LOTES, TAM_LOTE, hashCorto, claveCandidatoClasico, claveCandidatoMkt, seleccionarLote,
+  MAX_LOTES, TAM_LOTE, hashCorto, intercalar, combinarContadores, verificarLecturaLogs, LecturaParcialLogsError, claveCandidatoClasico, claveCandidatoMkt, seleccionarLote,
   resultadoLoteVacio, anotarClasico, anotarMkt, acumularLote, type ResultadoLote,
 } from './lotes-automatizaciones';
 import { normalizarEmail } from '@/lib/emails/rebotes';
@@ -159,7 +159,14 @@ interface ProcesarOpts {
 // el reenvío lo frena la Idempotency-Key de Resend (= id del log).
 async function guardarLogOFallar(log: AutomationLog): Promise<void> {
   const r = await dbUpsertAutomationLog(log);
-  if (!r.ok) throw new Error(`No se pudo guardar el log de automatización ${log.id}: ${r.error}`);
+  if (!r.ok) {
+    // El texto del error de BD va a Sentry, no al mensaje: lo que se lanza dentro
+    // de un paso lo guarda Inngest (EE. UU.).
+    Sentry.captureMessage('[automatizaciones] no se pudo guardar el log', {
+      level: 'error', tags: { area: 'automatizaciones', tipo: 'guardar-log' }, extra: { logId: log.id, error: r.error },
+    });
+    throw new Error(`No se pudo guardar el log de automatización ${log.id} (detalle en Sentry)`);
+  }
 }
 
 // Procesa UN candidato: decide resultado, redacta con IA si aplica, manda el
@@ -590,6 +597,16 @@ export const automatizacionesDispatcher = inngest.createFunction(
 // Resend/Anthropic/PostgREST con 500k tenants a la vez).
 // ═══════════════════════════════════════════════════════════════════════════
 
+// Fallo de una lectura de BD dentro de un paso: la causa a Sentry y un mensaje
+// fijo a Inngest (que guarda lo que se lanza, y el texto de un error de BD no
+// tiene por qué estar libre de datos).
+function lecturaFallida(donde: string, error: { message: string }): never {
+  Sentry.captureMessage(`[automatizaciones] fallo leyendo ${donde}`, {
+    level: 'error', tags: { area: 'automatizaciones', tipo: 'lectura' }, extra: { error: error.message },
+  });
+  throw new Error(`${donde}: lectura fallida (detalle en Sentry)`);
+}
+
 interface ArgsLote {
   n: number;
   studioId: string;
@@ -601,6 +618,8 @@ interface ArgsLote {
   conIA: boolean;
   /** Claves (solo ids) ya tratadas en esta ejecución. */
   yaTratadas: readonly string[];
+  /** Mayor `logsVistos` de los lotes anteriores (0 en el primero). */
+  minLogs: number;
 }
 
 type ItemLote =
@@ -619,6 +638,9 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
     fetchAllStudioDataServidor(studioId),
     resolverMarcaEstudio(studioId),
   ]);
+  // Guarda de integridad (solo números): ver `verificarLecturaLogs`.
+  const logsVistos = d.automationLogs.length + d.automationLogsHistorico.length;
+  verificarLecturaLogs(logsVistos, a.minLogs);
   const marca: MarcaCorreo = marcaCorreoDesde(marcaEstudio, studioNombre);
   // Minimizado: los motores no leen NIF, dirección, firma ni campos libres.
   const socios = minimizarSocios(d.socios);
@@ -641,8 +663,8 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
       .order('id').range(desde, desde + TAM - 1);
     // El error NO se traga: un `rows` null daría un lote vacío y el guard dejaría
     // fuera a todas las socias restantes sin rastro. Lanzar deja que Inngest
-    // reintente el paso (el mensaje de PostgREST no lleva datos de socias).
-    if (error) throw new Error(`consentimientos: ${error.message}`);
+    // reintente el paso (la causa va a Sentry, no al mensaje).
+    if (error) lecturaFallida('consentimientos', error);
     const filas = (rows ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
     for (const row of filas) {
       if (row.consentimiento_marketing_texto) consentimientosMarketing.set(row.id, row.consentimiento_marketing_texto);
@@ -686,10 +708,11 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
     now,
   );
 
-  const items: ItemLote[] = [
-    ...clasicos.map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
-    ...mkt.map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
-  ];
+  // Intercalados (no clásicos y luego marketing): ver MAX_LOTES (inanición).
+  const items: ItemLote[] = intercalar(
+    clasicos.map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
+    mkt.map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
+  );
   const { lote, quedan } = seleccionarLote(items, a.yaTratadas, TAM_LOTE);
 
   // AUT-4: qué direcciones de ESTE lote están rotas (solo las de sus candidatas).
@@ -706,6 +729,7 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
 
   const out = resultadoLoteVacio();
   out.quedan = quedan;
+  out.logsVistos = logsVistos;
   for (const item of lote) {
     out.claves.push(item.clave);
     if (item.tipo === 'c') {
@@ -768,8 +792,14 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     for (let n = 0; n < MAX_LOTES; n++) {
       const r = await step.run(`procesar-lote-${n}`, async () => {
         try {
-          return await procesarLoteEstudio({ n, studioId, studioNombre, nowISO, dry, resend, whatsapp, conIA, yaTratadas: total.claves });
+          return await procesarLoteEstudio({ n, studioId, studioNombre, nowISO, dry, resend, whatsapp, conIA, yaTratadas: total.claves, minLogs: total.logsVistos });
         } catch (e) {
+          // Guarda de integridad: su mensaje es fijo y no lleva datos; se deja
+          // pasar tal cual para que el reintento de Inngest sea legible.
+          if (e instanceof LecturaParcialLogsError) {
+            Sentry.captureException(e, { tags: { area: 'automatizaciones', fn: 'procesar-lote' }, extra: { studioId, lote: n } });
+            throw e;
+          }
           // Lo que se lanza dentro de un paso lo guarda Inngest (EE. UU.), mensaje
           // y traza incluidos, y un error de BD o de un proveedor puede arrastrar
           // nombres, emails o textos. La causa real va a Sentry; a Inngest solo
@@ -781,58 +811,95 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
       acumularLote(total, r);
       if (!r.quedan || r.claves.length === 0) break;
     }
-    if (total.quedan) {
+    // Tope agotado con candidatos pendientes: se avisa y se devuelve el flag; el
+    // resto lo retoma el cron de mañana (ver MAX_LOTES).
+    const topeAlcanzado = total.quedan;
+    if (topeAlcanzado) {
       Sentry.captureMessage('[automatizaciones] tope de lotes alcanzado: quedan candidatos para la próxima ejecución', {
         level: 'warning', tags: { area: 'automatizaciones', tipo: 'tope-lotes' }, extra: { studioId, maxLotes: MAX_LOTES },
       });
     }
 
-    // Contadores «Ejecutada N veces». El valor base ya no viaja con los datos del
-    // estudio: se lee en un paso propio (solo ids → número) y la escritura usa
-    // ese valor memoizado, así que reintentarla es idempotente (base + disparos de
-    // esta tanda, determinista), igual que antes con el `fetch-data` memoizado.
-    const idsReglas = Object.keys(total.firedPorRegla);
-    const idsAutos = Object.keys(total.firedPorAuto);
-    if (!dry && (idsReglas.length > 0 || idsAutos.length > 0)) {
-      const bases = await step.run('leer-contadores', async () => {
+    // Contadores «Ejecutada N veces» (AU-12: solo EJECUTADO). Lo que devolvieron
+    // los lotes no basta: si un lote falla a mitad y se reintenta, los envíos que
+    // ya había hecho no vuelven a salir como candidatos y no se sumarían. La
+    // fuente de verdad son los propios logs: todos los de esta ejecución llevan
+    // `ejecutado_en = nowISO` (lo fija el evento; lo escriben tal cual los dos
+    // `procesarCandidato*`). Se cuenta por regla (`rule_id`) y por automatización
+    // (`automatizacion_id`). Como suelo se conserva lo que sumaron los lotes
+    // (`combinarContadores`), por si el filtro por fecha no casara.
+    //
+    // Los pasos devuelven solo id → número. El valor base ya no viaja con los datos
+    // del estudio: `leer-contadores` lo lee aparte y la escritura usa ese valor
+    // memoizado, así que reintentarla es idempotente (base + envíos de esta tanda).
+    if (!dry && total.claves.length > 0) {
+      const enBD = await step.run('contar-ejecutados', async () => {
         const db = requireSupabaseAdmin();
         const reglas: Record<string, number> = {};
         const automatizaciones: Record<string, number> = {};
-        if (idsReglas.length > 0) {
-          const { data, error } = await db.from('automation_rules').select('id, ejecutada_veces')
-            .eq('studio_id', studioId).in('id', idsReglas);
-          if (error) throw new Error(`contadores de reglas: ${error.message}`);
-          for (const f of (data ?? []) as { id: string; ejecutada_veces: number | null }[]) reglas[f.id] = f.ejecutada_veces ?? 0;
-        }
-        if (idsAutos.length > 0) {
-          const { data, error } = await db.from('automatizaciones').select('id, ejecutadas')
-            .eq('studio_id', studioId).in('id', idsAutos);
-          if (error) throw new Error(`contadores de automatizaciones: ${error.message}`);
-          for (const f of (data ?? []) as { id: string; ejecutadas: number | null }[]) automatizaciones[f.id] = f.ejecutadas ?? 0;
+        const TAM = 1000;
+        for (let desde = 0; ; desde += TAM) {
+          const { data, error } = await db.from('automation_logs').select('rule_id, automatizacion_id')
+            .eq('studio_id', studioId).eq('resultado', 'EJECUTADO').eq('ejecutado_en', nowISO)
+            .order('id').range(desde, desde + TAM - 1);
+          if (error) lecturaFallida('contador de ejecutados', error);
+          const filas = (data ?? []) as { rule_id: string | null; automatizacion_id: string | null }[];
+          for (const f of filas) {
+            if (f.rule_id) reglas[f.rule_id] = (reglas[f.rule_id] ?? 0) + 1;
+            if (f.automatizacion_id) automatizaciones[f.automatizacion_id] = (automatizaciones[f.automatizacion_id] ?? 0) + 1;
+          }
+          if (filas.length < TAM) break;
         }
         return { reglas, automatizaciones };
       });
+      const fired = {
+        reglas: combinarContadores(enBD.reglas, total.firedPorRegla),
+        automatizaciones: combinarContadores(enBD.automatizaciones, total.firedPorAuto),
+      };
+      const idsReglas = Object.keys(fired.reglas);
+      const idsAutos = Object.keys(fired.automatizaciones);
 
-      if (idsReglas.length > 0) {
-        await step.run('actualizar-contadores-reglas', async () => {
-          for (const [ruleId, count] of Object.entries(total.firedPorRegla)) {
-            await dbUpdateAutomationRuleServidor(ruleId, studioId, { ejecutadaVeces: (bases.reglas[ruleId] ?? 0) + count, ultimaEjecucion: nowISO });
+      if (idsReglas.length > 0 || idsAutos.length > 0) {
+        const bases = await step.run('leer-contadores', async () => {
+          const db = requireSupabaseAdmin();
+          const reglas: Record<string, number> = {};
+          const automatizaciones: Record<string, number> = {};
+          if (idsReglas.length > 0) {
+            const { data, error } = await db.from('automation_rules').select('id, ejecutada_veces')
+              .eq('studio_id', studioId).in('id', idsReglas);
+            if (error) lecturaFallida('contadores de reglas', error);
+            for (const f of (data ?? []) as { id: string; ejecutada_veces: number | null }[]) reglas[f.id] = f.ejecutada_veces ?? 0;
           }
-        });
-      }
-      if (idsAutos.length > 0) {
-        await step.run('actualizar-contadores-automatizaciones', async () => {
-          for (const [autoId, count] of Object.entries(total.firedPorAuto)) {
-            await dbUpdateAutomatizacionServidor(autoId, studioId, { ejecutadas: (bases.automatizaciones[autoId] ?? 0) + count });
+          if (idsAutos.length > 0) {
+            const { data, error } = await db.from('automatizaciones').select('id, ejecutadas')
+              .eq('studio_id', studioId).in('id', idsAutos);
+            if (error) lecturaFallida('contadores de automatizaciones', error);
+            for (const f of (data ?? []) as { id: string; ejecutadas: number | null }[]) automatizaciones[f.id] = f.ejecutadas ?? 0;
           }
+          return { reglas, automatizaciones };
         });
+
+        if (idsReglas.length > 0) {
+          await step.run('actualizar-contadores-reglas', async () => {
+            for (const [ruleId, count] of Object.entries(fired.reglas)) {
+              await dbUpdateAutomationRuleServidor(ruleId, studioId, { ejecutadaVeces: (bases.reglas[ruleId] ?? 0) + count, ultimaEjecucion: nowISO });
+            }
+          });
+        }
+        if (idsAutos.length > 0) {
+          await step.run('actualizar-contadores-automatizaciones', async () => {
+            for (const [autoId, count] of Object.entries(fired.automatizaciones)) {
+              await dbUpdateAutomatizacionServidor(autoId, studioId, { ejecutadas: (bases.automatizaciones[autoId] ?? 0) + count });
+            }
+          });
+        }
       }
     }
 
     return {
       studioId,
       emailsEnviados: total.ejecutados, fallidos: total.fallidos, cobrosPropuestos: total.cobrosPropuestos,
-      mktEnviados: total.mktEnviados, mktFallidos: total.mktFallidos, quedan: total.quedan,
+      mktEnviados: total.mktEnviados, mktFallidos: total.mktFallidos, quedan: total.quedan, topeAlcanzado,
     };
   }
 );

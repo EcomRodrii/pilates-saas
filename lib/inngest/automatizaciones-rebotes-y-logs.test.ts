@@ -15,7 +15,7 @@ test('AUT-C: ningún log se escribe con un await a pelo, que traga el fallo', ()
     'solo `guardarLogOFallar` puede llamar a dbUpsertAutomationLog: si el log no se guarda, el motor tiene que lanzar',
   );
   assert.equal(AUTO.split('await guardarLogOFallar(log)').length - 1, 2, 'los dos motores (clásico y marketing) lo usan');
-  assert.match(AUTO, /if \(!r\.ok\) throw new Error/);
+  assert.match(AUTO, /if \(!r\.ok\) \{[\s\S]*?throw new Error/);
 });
 
 test('AUT-4: los dos motores de automatización cortan el correo comercial a un buzón roto ANTES de redactarlo', () => {

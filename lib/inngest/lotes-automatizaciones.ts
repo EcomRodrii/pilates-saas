@@ -17,13 +17,51 @@
 export const TAM_LOTE = 25;
 
 /**
- * Tope de lotes por ejecución y estudio: TAM_LOTE × MAX_LOTES = 1.000
+ * Tope de lotes por ejecución y estudio: TAM_LOTE × MAX_LOTES = 2.500
  * candidatos por pasada. Cada lote relee el estudio, así que el tope acota el
  * coste y los pasos de Inngest de un estudio patológico. Lo que sobre NO se
  * pierde: el cron es diario y la deduplicación por `automation_logs` hace que
  * mañana los candidatos ya tratados no vuelvan a salir y se retome el resto.
+ *
+ * Inanición: un FALLIDO no deduplica, así que los fallidos de cada día vuelven a
+ * ocupar los primeros puestos. Por eso los dos motores se INTERCALAN
+ * (`intercalar`) y el tope es holgado: ni los de marketing quedan siempre detrás
+ * de los clásicos ni un montón de fallidos agota el tope. Si aun así se agota, la
+ * función lo avisa (Sentry + `topeAlcanzado` en su resultado).
  */
-export const MAX_LOTES = 40;
+export const MAX_LOTES = 100;
+
+/** Round-robin estable de dos listas: a0, b0, a1, b1… y lo que sobre de la más larga al final. */
+export function intercalar<T>(a: readonly T[], b: readonly T[]): T[] {
+  const out: T[] = [];
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    if (i < a.length) out.push(a[i]);
+    if (i < b.length) out.push(b[i]);
+  }
+  return out;
+}
+
+/** Error de la guarda de integridad de logs: mensaje fijo, sin datos (lo guarda Inngest). */
+export class LecturaParcialLogsError extends Error {
+  constructor() {
+    super('lectura parcial de automation_logs');
+    this.name = 'LecturaParcialLogsError';
+  }
+}
+
+/**
+ * Guarda de integridad. `fetchAllRows` puede devolver una página de menos (avisa
+ * a Sentry pero no lanza) y entonces `automationLogs` llega incompleto: el motor
+ * reemitiría candidatos ya enviados (WhatsApp/aviso en la app no llevan
+ * Idempotency-Key). Dentro de una ejecución los logs solo crecen, así que si un
+ * lote lee MENOS que lo ya visto, la lectura fue parcial: se lanza para que
+ * Inngest reintente el paso. Solo números: `logsVistos` = filas de logs de la
+ * ventana + del histórico que leyó el lote; `minLogs` = el mayor valor anterior.
+ */
+export function verificarLecturaLogs(logsVistos: number, minLogs: number): void {
+  if (logsVistos < minLogs) throw new LecturaParcialLogsError();
+}
 
 /** Lo que el motor clásico expone del candidato y que basta para identificarlo. */
 export interface IdentidadCandidatoClasico {
@@ -116,12 +154,14 @@ export interface ResultadoLote {
   firedPorRegla: Record<string, number>;
   firedPorAuto: Record<string, number>;
   quedan: boolean;
+  /** Nº de filas de logs que leyó el lote (ventana + histórico). Alimenta `verificarLecturaLogs`. */
+  logsVistos: number;
 }
 
 export function resultadoLoteVacio(): ResultadoLote {
   return {
     claves: [], ejecutados: 0, fallidos: 0, cobrosPropuestos: 0, mktEnviados: 0, mktFallidos: 0,
-    firedPorRegla: {}, firedPorAuto: {}, quedan: false,
+    firedPorRegla: {}, firedPorAuto: {}, quedan: false, logsVistos: 0,
   };
 }
 
@@ -163,4 +203,19 @@ export function acumularLote(total: ResultadoLote, lote: ResultadoLote): void {
   for (const [id, n] of Object.entries(lote.firedPorRegla)) total.firedPorRegla[id] = (total.firedPorRegla[id] ?? 0) + n;
   for (const [id, n] of Object.entries(lote.firedPorAuto)) total.firedPorAuto[id] = (total.firedPorAuto[id] ?? 0) + n;
   total.quedan = lote.quedan;
+  total.logsVistos = Math.max(total.logsVistos, lote.logsVistos);
+}
+
+/**
+ * Contador por id = el mayor entre lo contado en los logs de BD y lo que sumaron
+ * los lotes. Los logs mandan (recogen también los envíos de un lote que se
+ * reintentó); lo de los lotes es el suelo. Solo ids → número.
+ */
+export function combinarContadores(enBD: Record<string, number>, deLotes: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const id of new Set([...Object.keys(enBD), ...Object.keys(deLotes)])) {
+    const n = Math.max(enBD[id] ?? 0, deLotes[id] ?? 0);
+    if (n > 0) out[id] = n;
+  }
+  return out;
 }
