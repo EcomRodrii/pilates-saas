@@ -1,6 +1,7 @@
 // Pipeline Inngest del Decision OS (DECISION-OS-ARQUITECTURA.md §6). Clona el
 // patrón dispatcher→fan-out→steps idempotentes de lib/inngest/automatizaciones.ts.
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
+import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
 import { Resend } from 'resend';
@@ -201,7 +202,8 @@ export const analizarEstudio = inngest.createFunction(
         // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
         dbRedaccionIaActiva(studioId),
       ]);
-      return { snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
+      // Minimizado: Inngest guarda lo que devuelve el paso; ningún motor lee NIF, dirección, firma ni campos libres.
+      return { snapshot: { ...snapshot, socios: minimizarSocios(snapshot.socios) }, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
     });
     const { snapshot, memoriaRows, pendientesActuales, resueltas90d, flagsRows, sociasExcluidasDePerfilado } = lecturas;
     // Una ejecución que empezó antes de este despliegue trae `lecturas` sin

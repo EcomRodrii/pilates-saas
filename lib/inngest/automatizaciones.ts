@@ -1,3 +1,4 @@
+import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -653,7 +654,8 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
         // (ver el comentario de fetchCriticalStudioDataCon en supabase-data.ts).
         automationLogsHistorico: d.automationLogsHistorico,
         automatizaciones: d.automatizaciones,
-        socios: d.socios,
+        // Minimizado: Inngest guarda el valor devuelto (EE. UU.); NIF, dirección, firma y campos libres no los lee ningún motor.
+        socios: minimizarSocios(d.socios),
         reservas: d.reservas,
         recibos: d.recibos,
         sesiones: d.sesiones,

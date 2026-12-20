@@ -35,3 +35,9 @@ test('confirmacion-riesgo: el paso liberar-* no devuelve los datos de la socia',
   assert.match(s, /return \{ liberada: true \};/);
   assert.match(s, /avisar-liberada-\$\{p\.id\}`, async \(\) => \{\s*const datos = await datosParaEmail\(/);
 });
+
+test('las fichas de socias que devuelven los pasos de lectura salen minimizadas (sin NIF, dirección ni firma)', () => {
+  assert.match(leer('./automatizaciones.ts'), /socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./campanas.ts'), /return \{ socios: minimizarSocios\(d\.socios\)/);
+  assert.match(leer('./decision.ts'), /snapshot: \{ \.\.\.snapshot, socios: minimizarSocios\(snapshot\.socios\) \}/);
+});
