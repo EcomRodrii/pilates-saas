@@ -21,6 +21,7 @@ const FICHEROS = [
   'lib/onboarding.ts', 'lib/tour/capitulos.ts', 'lib/funciones-catalogo.ts',
   'lib/legal-textos.ts', 'lib/kisi-servidor.ts', 'lib/supabase-data.ts',
   'lib/billing/penalizacion-aprobar-reglas.ts', 'lib/inngest/automatizaciones.ts',
+  'lib/onboarding/puede-reservar.ts',
 ];
 const EXCLUIDOS = ['components/ayuda/articulos', 'components/landing'];
 
@@ -32,7 +33,7 @@ const LUGARES_RETIRADOS: { patron: RegExp; ahora: string }[] = [
   { patron: /Configuración → Planes/, ahora: 'Paquetes (/productos)' },
   {
     patron: PESTANAS_DE_ANTES,
-    ahora: 'una sección de hoy: Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app y mi web, Motivación, Integraciones o Datos y seguridad (lib/configuracion/secciones.ts)',
+    ahora: 'una sección de hoy: Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app, Mi web, Motivación, Integraciones o Datos y seguridad (lib/configuracion/secciones.ts)',
   },
   { patron: /Configuración → Servicios de cita/, ahora: 'Configuración → Mis clases y citas → Servicios de cita' },
   // 15-sep (PR B): cada ajuste se fue a su sección. Mi estudio ya no tiene la
@@ -43,7 +44,9 @@ const LUGARES_RETIRADOS: { patron: RegExp; ahora: string }[] = [
     ahora: '«Marca» es su propia sección; «Datos fiscales e IVA» está en Cobros y facturas',
   },
   // 16-sep (v2): Marca en filas con cajón. El botón propio del color ya no existe.
-  { patron: /Guardar colores/, ahora: 'el color se guarda con el «Guardar» de su cajón, en Configuración → Marca' },
+  { patron: /Guardar colores/, ahora: 'el color se guarda con el «Guardar» de su cajón, en Configuración → Mi app' },
+  // 28-nov-2026: con `MI_WEB_NUEVA` de serie, «Marca» y «Mi app y mi web» son «Mi app» y «Mi web».
+  { patron: /Mi app y mi web/i, ahora: '«Mi app» (logo, color y textos de tu app) o «Mi web» (dirección, widgets y quién ve tu página)' },
   {
     patron: /Conexiones\s*(?:→|>|&gt;|›)\s*(?:Stripe|WhatsApp|Gmail|Cobro con tarjeta)|(?:WhatsApp|Gmail)[^.<'"`]{0,60}Configuración\s*(?:→|>|&gt;|›)\s*Conexiones/,
     ahora: 'Stripe, el datáfono, WhatsApp y Gmail en Integraciones; el remitente en Cómo me comunico',
