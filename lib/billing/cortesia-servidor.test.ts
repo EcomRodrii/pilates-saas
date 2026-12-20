@@ -440,3 +440,29 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   assert.match(sql, /PERFORM 1 FROM public\.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE/);
   assert.match(sql, /la cuota es una cortesía/);
 });
+
+test('alta con prorrateo: el periodo heredado que usó el servidor viaja a la base para comprobarlo dentro de la transacción', async () => {
+  const periodo = { fechaFin: '2026-12-31', estado: 'pagado' as const };
+  const { d, peticiones } = deps({ proporcional: true, plan: CUOTA, contexto: { sustituyeCuotaActiva: false, periodoAnterior: periodo } });
+  const esperado = cicloYCobroDeAlta(CUOTA, '2026-12-19T10:00:00.000Z', HOY, true, 3, periodo);
+  const r = await asignarPlan(d, sesion('PROPIETARIO'), {
+    ...NORMAL, planId: 'plan-cuota', suscripcion: { ...SUS, fechaFin: esperado.fechaFin, sesionesRestantes: null }, reciboCuota: null,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(
+    { a: peticiones[0].auditoria.contexto.prorrateo_aplicable, p: peticiones[0].auditoria.contexto.periodo_heredado },
+    { a: true, p: { fecha_fin: '2026-12-31', estado: 'pagado' } },
+  );
+  const { d: d2, peticiones: p2 } = deps();
+  await asignarPlan(d2, sesion('PROPIETARIO'), NORMAL);
+  assert.equal(p2[0].auditoria.contexto.prorrateo_aplicable, false, 'sin prorrateo la base no lo recalcula');
+
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220190000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create or replace function public\.periodo_cuota_anterior\(/);
+  assert.match(sql, /for share;/);
+  assert.match(sql, /raise exception 'PERIODO_CAMBIADO'/);
+  // Stripe: solo otra cuota mensual la sustituye.
+  assert.match(sql, /and not \(s\.stripe_subscription_id is not null and v_plan\.tipo <> 'MENSUAL'\)/);
+  // La diferencia respeta el cupo y la capacidad.
+  assert.match(sql, /Cupo y capacidad como el alta/);
+});

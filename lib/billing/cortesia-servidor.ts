@@ -82,7 +82,7 @@ export interface PeticionTx {
 
 export type ResultadoTx =
   | { ok: true; importeMatricula: number; reciboMatriculaId: string | null }
-  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
+  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'PERIODO_CAMBIADO' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
 
 export interface SuscripcionLeida {
   socio_id: string; plan_id: string; es_cortesia: boolean;
@@ -137,13 +137,14 @@ const MENSAJES_TX: Record<string, [number, string]> = {
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],
   PLAN_NO_VALIDO: [409, 'Ese plan ya no está disponible.'],
+  PERIODO_CAMBIADO: [409, 'El periodo que ya tenía pagado ha cambiado mientras tanto. Recarga e inténtalo otra vez.'],
   CUOTA_PAUSADA: [409, 'Tiene una cuota mensual pausada: reanúdala o dala de baja antes de asignarle otra cuota.'],
-  CUOTA_STRIPE: [409, 'Su cuota actual se cobra con Stripe: cancélala primero desde su suscripción de Stripe y luego asígnale el plan.'],
+  CUOTA_STRIPE: [409, 'Su cuota mensual se cobra con Stripe: para sustituirla por otra cuota, cancélala antes en Stripe. Un bono o una clase suelta sí se le pueden asignar sin tocarla.'],
   SOCIA_NO_ENCONTRADA: [404, 'Ese cliente no existe en tu estudio'],
 };
 
 /** ¿Puede esta sesión dar cortesías / eximir matrícula? Lee el ajuste del estudio en el servidor. */
-async function autorizarCortesia(deps: DepsCortesia, sesion: SesionCortesia): Promise<Respuesta | null> {
+export async function autorizarCortesia(deps: Pick<DepsCortesia, 'ajusteRecepcion'>, sesion: SesionCortesia): Promise<Respuesta | null> {
   const rol = sesion.rol as Rol;
   // Sin permiso posible por el rol: ni se lee el ajuste.
   if (!puedeDarCortesia(rol, true)) {
@@ -213,6 +214,8 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
   // calcula la pantalla con las reglas del estudio (prorrateo); aquí se exige su forma.
   let fila: FilaSuscripcionNueva;
   let reciboCuota: FilaReciboCuota | null = null;
+  // Lo que la base vuelve a comprobar dentro de la transacción (`periodo_cuota_anterior`).
+  let comprobacionPeriodo: Record<string, unknown> = {};
   if (modo === 'CORTESIA') {
     const ciclo = cicloInicialDe(
       { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, periodicidadMeses: plan.periodicidadMeses ?? undefined },
@@ -240,6 +243,10 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
       sustituyeCuotaActiva = ctx.sustituyeCuotaActiva;
       periodoAnterior = sustituyeCuotaActiva ? null : ctx.periodoAnterior;
     }
+    comprobacionPeriodo = {
+      prorrateo_aplicable: ajuste.activo && !sustituyeCuotaActiva,
+      periodo_heredado: periodoAnterior ? { fecha_fin: periodoAnterior.fechaFin, estado: periodoAnterior.estado } : null,
+    };
     const esperado = cicloYCobroDeAlta(
       { tipo: plan.tipo, sesiones: plan.sesiones ?? null, validezDias: plan.validezDias ?? null, precio: Number(plan.precio), periodicidadMeses: plan.periodicidadMeses ?? undefined },
       ahora, hoy, ajuste.activo && !sustituyeCuotaActiva, normalizarDiasMinimos(ajuste.diasMinimos), periodoAnterior,
@@ -291,7 +298,7 @@ export async function asignarPlan(deps: DepsCortesia, sesion: SesionCortesia, cu
     ...(modo === 'EXIMIR' ? { antes: { matricula_a_cobrar: plan.matricula } } : {}),
     despues: { plan_id: plan.id, estado: 'ACTIVA', fecha_fin: fila.fecha_fin, es_cortesia: fila.es_cortesia },
     contexto: {
-      accion, suscripcion_id: suscripcionId, plan_id: plan.id, plan: plan.nombre,
+      accion, suscripcion_id: suscripcionId, plan_id: plan.id, plan: plan.nombre, ...comprobacionPeriodo,
       ...(modo === 'CORTESIA' ? { motivo_cortesia: motivo } : {}),
       ...(modo === 'EXIMIR' ? { importe: plan.matricula, motivo_exencion: motivo } : {}),
     },

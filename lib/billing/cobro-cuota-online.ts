@@ -44,13 +44,26 @@ export async function cobroCuotaOnline(admin: SupabaseClient, e: EntradaCobroCuo
   // Una cuota que ya tiene VIVA no se vuelve a comprar (19-dic-2026: se pagó dos veces, en la app y en la web).
   // Siempre, con o sin prorrateo y con o sin clase. Solo con la clienta identificada por su sesión (ver abajo).
   if (e.plan.tipo === 'MENSUAL' && e.socioId) {
+    // Y tampoco una segunda cuota mensual de OTRO plan (20-dic-2026): la misma regla que el panel y la
+    // Caja (nunca dos cuotas mensuales; cambiarla es cosa del estudio, que da de baja la anterior).
     const { data: vivas, error } = await admin.from('suscripciones')
-      .select('estado, fecha_fin').eq('studio_id', e.studioId).eq('socio_id', e.socioId).eq('plan_id', e.planId).in('estado', ['ACTIVA', 'PAUSADA']);
+      .select('estado, fecha_fin, plan_id').eq('studio_id', e.studioId).eq('socio_id', e.socioId).in('estado', ['ACTIVA', 'PAUSADA']);
     if (error) {
       return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
     }
-    if ((vivas ?? []).some(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy))) {
+    const vigentes = (vivas ?? []).filter(s => (s.estado === 'ACTIVA' || s.estado === 'PAUSADA') && (!s.fecha_fin || (s.fecha_fin as string) >= hoy));
+    if (vigentes.some(s => s.plan_id === e.planId)) {
       return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes esta cuota activa: no hace falta que la pagues otra vez.' };
+    }
+    const otros = [...new Set(vigentes.map(s => s.plan_id as string | null).filter((x): x is string => Boolean(x)))];
+    if (otros.length > 0) {
+      const { data: tipos, error: errTipos } = await admin.from('planes_tarifa').select('id, tipo').eq('studio_id', e.studioId).in('id', otros);
+      if (errTipos) {
+        return { tipo: 'rechazo', status: 503, codigo: 'error', error: 'No hemos podido comprobar tus cuotas. Inténtalo en un momento: no te hemos cobrado nada.' };
+      }
+      if ((tipos ?? []).some(t => otros.includes(t.id as string) && t.tipo === 'MENSUAL')) {
+        return { tipo: 'rechazo', status: 409, codigo: 'cuota-ya-activa', error: 'Ya tienes otra cuota mensual activa. Para cambiarla, habla con el estudio: no te hemos cobrado nada.' };
+      }
     }
   }
   if (e.conSesion) return { tipo: 'normal' };

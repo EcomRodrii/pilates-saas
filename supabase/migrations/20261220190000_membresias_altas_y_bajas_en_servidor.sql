@@ -7,8 +7,9 @@
 --    · con una cuota mensual PAUSADA no se asigna otra mensual → CUOTA_PAUSADA;
 --    · lo que se da de baja tiene que ser EXACTAMENTE las suscripciones activas de
 --      la clienta que no conservan saldo (nunca dos cuotas activas por una ficha
---      desfasada) → PLAN_ANTERIOR_CAMBIADO; una cuota cobrada por Stripe no se
---      cancela aquí → CUOTA_STRIPE;
+--      desfasada) → PLAN_ANTERIOR_CAMBIADO. Una cuota cobrada por Stripe no se
+--      cancela aquí: con un bono o una clase suelta se queda como está; otra cuota
+--      mensual que la sustituiría → CUOTA_STRIPE (antes se gestiona en Stripe);
 --    · la matrícula 'NO' es solo de una cortesía, y una cortesía no lleva recibo;
 --    · candados en un único orden: clienta → estudio (capacidad) → lo demás;
 --    · el cupo con `tarifa_altas_exigir` (la misma regla, sin duplicarla);
@@ -17,22 +18,72 @@
 --    comprueba la capacidad del estudio con la cuota nueva ya contada.
 -- 3) `cambiar_cuota_con_diferencia`: rechaza cortesías (parche con ancla exacta).
 -- 4) Suscripciones: las altas solo las crea el servidor. Desde el panel, una que ya
---    existe no cambia de clienta, plan ni Stripe, no gana sesiones (salvo al
---    reactivarla), su fecha queda en la ventana de la pantalla y no se reactiva una
---    segunda cuota mensual. Una cortesía no se alarga (sí se puede acortar).
---    `cambiar_cuota_con_diferencia` toma los candados en el mismo orden.
--- 6) La matrícula del alta cuenta también una venta de la Caja aún sin entregar.
--- 5) `registrar_venta_pos`: bloquea a la clienta antes de decidir la matrícula,
---    con el mismo candado que el alta del panel (parche con ancla exacta).
+--    existe no cambia de clienta, plan, inicio ni Stripe, no gana sesiones, su fecha
+--    queda en la ventana de la pantalla y NO se reactiva (→ 7). Una cortesía no se
+--    alarga (sí se puede acortar). `cambiar_cuota_con_diferencia` toma los candados en
+--    el mismo orden y exige la capacidad del estudio.
+-- 5) `registrar_venta_pos` (Caja), con las reglas del panel: candado sobre la clienta,
+--    nunca dos cuotas mensuales (activa, pausada, de Stripe o vendida sin entregar),
+--    no vuelve a vender un periodo ya pagado (se reactiva) y la matrícula cuenta otra
+--    venta con plan aún sin entregar.
+-- 6) La matrícula del alta cuenta también una venta de la Caja aún sin entregar, y el
+--    periodo ya pagado que usó el servidor para el importe se comprueba DENTRO de la
+--    transacción (`periodo_cuota_anterior`, con los recibos bloqueados).
+-- 7) `reactivar_suscripcion`: reactivar lo decide la base (periodo pagado → sin cobro;
+--    recibo pendiente → ese; vencido → ciclo nuevo con recibo; cortesía → con permiso y
+--    auditoría; Stripe y pausadas, no).
 --
--- Re-ejecutable. Despliegue: aplicar ANTES de la app de este PR (que calcula el
--- importe del alta en el servidor y entiende los códigos nuevos).
+-- Re-ejecutable. Despliegue: aplicar y desplegar la app de este PR seguidos. Entre
+-- una cosa y otra, «Reactivar» de la app anterior queda rechazado (no reactiva gratis);
+-- todo lo demás de la app anterior sigue funcionando.
 -- Reversión: ver la descripción del PR.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 set lock_timeout = '5s';
 
 -- ── 1) Alta completa ────────────────────────────────────────────────────────
+-- ── 0) El periodo ya cubierto por una cuota anterior, leído DENTRO de la transacción ──
+-- Espejo de `periodoDeCuotaAnterior` (lib/billing/prorrateo.ts): una cuota mensual
+-- (ciclo de 1 mes) de ESTE plan, cancelada y con fin >= hoy, cuyo ÚLTIMO recibo está
+-- cobrado ('pagado') o por cobrar ('pendiente'). Bloquea esos recibos (FOR SHARE): una
+-- anulación a la vez espera a que termine el alta, o el alta ve la anulación.
+create or replace function public.periodo_cuota_anterior(p_studio_id text, p_socio_id text, p_plan_id text, p_hoy date)
+returns jsonb
+language plpgsql
+set search_path = ''
+as $$
+declare
+  r record;
+  v_estado text;
+  v_mejor jsonb := null;
+begin
+  for r in
+    select s.id, s.fecha_fin from public.suscripciones s
+      join public.planes_tarifa pt on pt.id = s.plan_id and pt.studio_id = s.studio_id
+     where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.plan_id = p_plan_id
+       and s.estado = 'CANCELADA' and s.fecha_fin >= p_hoy
+       and pt.tipo = 'MENSUAL' and coalesce(pt.periodicidad_meses, 1) = 1
+     order by s.id
+  loop
+    v_estado := null;
+    select rc.estado into v_estado from public.recibos rc
+     where rc.studio_id = p_studio_id and rc.suscripcion_id = r.id
+     order by rc.fecha_vencimiento desc nulls last, (rc.estado = 'COBRADO') desc, rc.id
+     limit 1
+     for share;
+    v_estado := case when v_estado = 'COBRADO' then 'pagado'
+                     when v_estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then 'pendiente' end;
+    if v_estado is not null and (v_mejor is null or r.fecha_fin > (v_mejor ->> 'fecha_fin')::date) then
+      v_mejor := jsonb_build_object('fecha_fin', r.fecha_fin, 'estado', v_estado);
+    end if;
+  end loop;
+  return v_mejor;
+end
+$$;
+
+revoke all on function public.periodo_cuota_anterior(text, text, text, date) from public, anon, authenticated;
+grant execute on function public.periodo_cuota_anterior(text, text, text, date) to service_role;
+
 create or replace function public.asignar_plan_completo(
   p_studio_id text,
   p_socio_id text,
@@ -59,6 +110,7 @@ declare
   v_pendientes text[];
   v_estudio_existente text;
   v_esperadas text[];
+  v_periodo jsonb;
 begin
   if p_matricula is null or p_matricula not in ('COBRAR_SI_TOCA', 'EXIMIR', 'NO') then
     raise exception 'modo de matrícula no válido' using errcode = '22023';
@@ -159,7 +211,10 @@ begin
   select coalesce(array_agg(s.id order by s.id), '{}') into v_esperadas
     from public.suscripciones s left join public.planes_tarifa pt on pt.id = s.plan_id
    where s.studio_id = p_studio_id and s.socio_id = p_socio_id and s.estado = 'ACTIVA'
-     and not coalesce(pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0), false);
+     and not coalesce(pt.tipo = 'PUNTUAL' or (pt.tipo = 'BONO' and coalesce(s.sesiones_restantes, 0) > 0), false)
+     -- Una cuota que cobra Stripe convive con un bono o una clase suelta (no la
+     -- duplican): solo otra cuota mensual la sustituye, y eso exige antes cancelarla en Stripe.
+     and not (s.stripe_subscription_id is not null and v_plan.tipo <> 'MENSUAL');
   if v_esperadas is distinct from (select coalesce(array_agg(x order by x), '{}') from unnest(v_cancelar) as x) then
     raise exception 'PLAN_ANTERIOR_CAMBIADO' using errcode = 'P0001';
   end if;
@@ -185,6 +240,15 @@ begin
   -- Cupo de altas de la tarifa (lo de `tarifa_altas_trg_alta` con el JWT del personal),
   -- con el candado del estudio ya cogido arriba.
   perform public.tarifa_altas_exigir(v_plan.id, p_studio_id);
+
+  -- El periodo ya cubierto que usó el servidor para el importe, comprobado aquí, con los
+  -- candados cogidos: si un recibo se anuló o cobró entre medias, no se guarda nada.
+  if coalesce((p_auditoria -> 'contexto' ->> 'prorrateo_aplicable')::boolean, false) then
+    v_periodo := public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_plan.id, (p_suscripcion ->> 'fecha_inicio')::date);
+    if v_periodo is distinct from nullif(p_auditoria -> 'contexto' -> 'periodo_heredado', 'null'::jsonb) then
+      raise exception 'PERIODO_CAMBIADO' using errcode = 'P0001';
+    end if;
+  end if;
 
   -- La suscripción (columnas que trae; las demás, su valor por defecto).
   select string_agg(quote_ident(t.k), ', ') into v_cols from jsonb_object_keys(p_suscripcion) as t(k);
@@ -490,7 +554,6 @@ language plpgsql
 set search_path = ''
 as $$
 declare
-  v_plan public.planes_tarifa%rowtype;
   v_reactiva boolean;
 begin
   if current_user not in ('authenticated', 'anon') then
@@ -501,21 +564,18 @@ begin
      or new.stripe_subscription_id is distinct from old.stripe_subscription_id then
     raise exception 'SUSCRIPCION_SOLO_SERVIDOR' using errcode = '42501';
   end if;
-  select * into v_plan from public.planes_tarifa where id = new.plan_id and studio_id = new.studio_id;
   v_reactiva := old.estado = 'CANCELADA' and new.estado in ('ACTIVA', 'PAUSADA');
-  if coalesce(new.sesiones_restantes, 0) > coalesce(old.sesiones_restantes, 0)
-     and not (v_reactiva and new.sesiones_restantes <= coalesce(v_plan.sesiones, 1)) then
+  -- Reactivar decide si hay que cobrar (periodo pagado, recibo pendiente o ciclo
+  -- nuevo): lo hace `reactivar_suscripcion` desde el servidor, nunca el navegador.
+  if v_reactiva then
+    raise exception 'REACTIVAR_POR_SERVIDOR' using errcode = '42501';
+  end if;
+  if coalesce(new.sesiones_restantes, 0) > coalesce(old.sesiones_restantes, 0) then
     raise exception 'SUSCRIPCION_SOLO_SERVIDOR' using errcode = '42501';
   end if;
   if new.fecha_fin is distinct from old.fecha_fin and new.fecha_fin is not null
      and (new.fecha_fin < public.hoy_estudio() or new.fecha_fin > public.hoy_estudio() + 400) then
     raise exception 'FECHA_FUERA_DE_PLAZO' using errcode = '42501';
-  end if;
-  if v_reactiva and v_plan.tipo = 'MENSUAL' and exists (
-       select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
-        where s.studio_id = new.studio_id and s.socio_id = new.socio_id and s.id <> new.id
-          and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL') then
-    raise exception 'CUOTA_DUPLICADA' using errcode = '42501';
   end if;
   return new;
 end
@@ -527,6 +587,193 @@ drop trigger if exists trg_suscripciones_panel_limites on public.suscripciones;
 create trigger trg_suscripciones_panel_limites
   before update on public.suscripciones
   for each row execute function public.suscripciones_panel_limites();
+
+-- Reactivar una suscripción CANCELADA, decidido en la base con los candados cogidos:
+--   · cortesía: solo si el servidor la autoriza (permiso de cortesías); sin cobro;
+--   · periodo vigente y su último recibo cobrado: sin cobrar, con lo que le quedaba;
+--   · periodo vigente con su último recibo por cobrar: se recupera ESE recibo, no otro;
+--   · lo demás (vencido, sin recibo, anulado o devuelto): ciclo nuevo desde hoy con su
+--     recibo (lo calcula el servidor, `p_ciclo`), nunca acceso gratis sin querer;
+--   · una cuota que cobra Stripe no se reactiva aquí (ni recibo local); una PAUSADA se
+--     reanuda con sus condiciones de pausa (`descongelar_suscripcion`), no se reactiva.
+-- `p_confirmar = false` solo calcula (lo que ve recepción antes de confirmar); al
+-- confirmar, el importe tiene que ser el que vio.
+create or replace function public.reactivar_suscripcion(
+  p_studio_id text,
+  p_suscripcion_id text,
+  p_hoy date,
+  p_ciclo jsonb,
+  p_recibo_id text,
+  p_cortesia_autorizada boolean,
+  p_confirmar boolean,
+  p_importe_esperado numeric,
+  p_auditoria jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_socio text;
+  v_sus public.suscripciones%rowtype;
+  v_plan public.planes_tarifa%rowtype;
+  v_ultimo record;
+  v_vigente boolean;
+  v_caso text;
+  v_ciclo_nuevo boolean := false;
+  v_importe numeric := 0;
+  v_recibo_id text;
+  v_fecha_fin date;
+  v_sesiones integer;
+  v_cols text;
+begin
+  if p_hoy is null or p_confirmar is null then
+    raise exception 'petición no válida' using errcode = '22023';
+  end if;
+  select socio_id into v_socio from public.suscripciones where id = p_suscripcion_id and studio_id = p_studio_id;
+  if not found then
+    raise exception 'SUSCRIPCION_NO_ENCONTRADA' using errcode = 'P0002';
+  end if;
+  -- Mismo orden de candados que el alta: clienta, estudio (capacidad), suscripción.
+  perform 1 from public.socios where id = v_socio and studio_id = p_studio_id for update;
+  perform pg_advisory_xact_lock(hashtextextended('capacidad:' || p_studio_id, 0));
+  select * into v_sus from public.suscripciones where id = p_suscripcion_id and studio_id = p_studio_id for update;
+  if v_sus.socio_id is distinct from v_socio then
+    raise exception 'NO_CANCELADA' using errcode = 'P0001';
+  end if;
+  if v_sus.estado = 'PAUSADA' then
+    raise exception 'CUOTA_PAUSADA' using errcode = 'P0001';
+  end if;
+  if v_sus.estado <> 'CANCELADA' then
+    raise exception 'NO_CANCELADA' using errcode = 'P0001';
+  end if;
+  if v_sus.stripe_subscription_id is not null then
+    raise exception 'CUOTA_STRIPE' using errcode = 'P0001';
+  end if;
+  select * into v_plan from public.planes_tarifa where id = v_sus.plan_id and studio_id = p_studio_id;
+  if not found then
+    raise exception 'PLAN_NO_VALIDO' using errcode = 'P0001';
+  end if;
+  if v_plan.tipo = 'MENSUAL' and exists (
+       select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+        where s.studio_id = p_studio_id and s.socio_id = v_socio and s.id <> v_sus.id
+          and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL') then
+    raise exception 'CUOTA_DUPLICADA' using errcode = 'P0001';
+  end if;
+
+  v_vigente := case when v_plan.tipo = 'MENSUAL' then coalesce(v_sus.fecha_fin >= p_hoy, false)
+                    else (v_sus.fecha_fin is null or v_sus.fecha_fin >= p_hoy) and coalesce(v_sus.sesiones_restantes, 0) > 0 end;
+  select r.id, r.estado, r.importe into v_ultimo from public.recibos r
+   where r.studio_id = p_studio_id and r.suscripcion_id = v_sus.id
+   order by r.fecha_vencimiento desc nulls last, (r.estado = 'COBRADO') desc, r.id
+   limit 1
+   for update;
+
+  if coalesce(v_sus.es_cortesia, false) then
+    if not coalesce(p_cortesia_autorizada, false) then
+      raise exception 'SIN_PERMISO_CORTESIA' using errcode = '42501';
+    end if;
+    v_caso := 'CORTESIA';
+    v_ciclo_nuevo := not v_vigente;
+  elsif v_vigente and v_ultimo.estado = 'COBRADO' then
+    v_caso := 'PERIODO_PAGADO';
+  elsif v_vigente and v_ultimo.estado in ('PENDIENTE', 'EN_CURSO', 'FALLIDO') then
+    v_caso := 'RECIBO_PENDIENTE';
+    v_importe := round(v_ultimo.importe, 2);
+    v_recibo_id := v_ultimo.id;
+  elsif v_vigente and coalesce(v_plan.precio, 0) = 0 then
+    v_caso := 'PERIODO_PAGADO';
+  else
+    v_caso := 'NUEVO_CICLO';
+    v_ciclo_nuevo := true;
+  end if;
+
+  v_fecha_fin := v_sus.fecha_fin;
+  v_sesiones := v_sus.sesiones_restantes;
+  if v_ciclo_nuevo then
+    if jsonb_typeof(p_ciclo) is distinct from 'object'
+       or jsonb_typeof(p_ciclo -> 'importe') is distinct from 'number' then
+      raise exception 'ciclo no válido' using errcode = '22023';
+    end if;
+    v_fecha_fin := (p_ciclo ->> 'fecha_fin')::date;
+    v_sesiones := (p_ciclo ->> 'sesiones_restantes')::integer;
+    v_importe := case when v_caso = 'CORTESIA' then 0 else round((p_ciclo ->> 'importe')::numeric, 2) end;
+    if v_importe < 0 or v_importe > coalesce(v_plan.precio, 0)
+       or (v_fecha_fin is not null and v_fecha_fin < p_hoy)
+       or (v_plan.tipo = 'MENSUAL' and v_fecha_fin is null)
+       or (v_sesiones is not null and (v_sesiones < 0 or v_sesiones > coalesce(v_plan.sesiones, v_sesiones))) then
+      raise exception 'ciclo no válido' using errcode = '22023';
+    end if;
+  end if;
+
+  if not p_confirmar then
+    return jsonb_build_object('caso', v_caso, 'importe', v_importe, 'recibo_id', v_recibo_id,
+      'fecha_fin', v_fecha_fin, 'sesiones_restantes', v_sesiones, 'ciclo_nuevo', v_ciclo_nuevo);
+  end if;
+  if p_importe_esperado is null or round(p_importe_esperado, 2) <> v_importe then
+    raise exception 'REACTIVACION_CAMBIADA' using errcode = 'P0001';
+  end if;
+
+  -- Vuelve a ocupar plaza: el cupo de la tarifa y la capacidad del estudio, como un alta.
+  perform public.tarifa_altas_exigir(v_plan.id, p_studio_id);
+  update public.suscripciones
+     set estado = 'ACTIVA',
+         fecha_inicio = case when v_ciclo_nuevo then p_hoy else fecha_inicio end,
+         fecha_fin = v_fecha_fin,
+         sesiones_restantes = v_sesiones,
+         -- Una cortesía sigue sin renovarse; lo demás vuelve a renovarse con normalidad.
+         baja_al_vencer = coalesce(v_sus.es_cortesia, false)
+   where id = v_sus.id and studio_id = p_studio_id;
+  if coalesce(v_plan.controla_capacidad, false) then
+    perform public.capacidad_exigir(v_plan.id, p_studio_id, null, false);
+  end if;
+
+  if v_caso = 'NUEVO_CICLO' and v_importe > 0 then
+    if coalesce(p_recibo_id, '') !~ '^rec-[A-Za-z0-9_-]{4,120}$' then
+      raise exception 'id del recibo no válido' using errcode = '22023';
+    end if;
+    insert into public.recibos
+      (id, studio_id, socio_id, suscripcion_id, concepto, importe, estado,
+       fecha_vencimiento, fecha_cobro, fecha_devolucion, intentos_reintento)
+    values
+      (p_recibo_id, p_studio_id, v_socio, v_sus.id, left(coalesce(nullif(p_ciclo ->> 'concepto', ''), v_plan.nombre), 200),
+       v_importe, 'PENDIENTE', p_hoy, null, null, 0);
+    v_recibo_id := p_recibo_id;
+  end if;
+
+  if jsonb_typeof(p_auditoria) is distinct from 'object' then
+    raise exception 'auditoría no válida' using errcode = '22023';
+  end if;
+  p_auditoria := jsonb_set(p_auditoria, '{despues}',
+    coalesce(p_auditoria -> 'despues', '{}'::jsonb) || jsonb_build_object(
+      'estado', 'ACTIVA', 'caso', v_caso, 'importe', v_importe, 'recibo_id', v_recibo_id,
+      'fecha_fin', v_fecha_fin, 'sesiones_restantes', v_sesiones));
+  select string_agg(quote_ident(t.k), ', ') into v_cols from jsonb_object_keys(p_auditoria) as t(k);
+  execute format('insert into public.auditoria_estudio (%s) select %s from jsonb_populate_record(null::public.auditoria_estudio, $1)', v_cols, v_cols)
+    using p_auditoria;
+
+  return jsonb_build_object('caso', v_caso, 'importe', v_importe, 'recibo_id', v_recibo_id,
+    'fecha_fin', v_fecha_fin, 'sesiones_restantes', v_sesiones, 'ciclo_nuevo', v_ciclo_nuevo);
+end;
+$function$;
+
+revoke all on function public.reactivar_suscripcion(text, text, date, jsonb, text, boolean, boolean, numeric, jsonb) from public, anon, authenticated;
+grant execute on function public.reactivar_suscripcion(text, text, date, jsonb, text, boolean, boolean, numeric, jsonb) to service_role;
+
+-- El cambio cobrando la diferencia ya exigía el cupo de la tarifa (20261217100000);
+-- ahora también la capacidad del estudio, como el alta y el cambio al renovar.
+do $$
+declare
+  v_def text;
+  c_ret constant text := E'  return jsonb_build_object(\'ya_hecho\', false';
+  v_veces int;
+begin
+  v_def := pg_get_functiondef('public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure);
+  if position('Cupo y capacidad como el alta' in v_def) > 0 then return; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_ret, ''))) / length(c_ret);
+  if v_veces <> 1 then raise exception 'parche de diferencia (capacidad): se esperaba 1 coincidencia y hay %', v_veces; end if;
+  execute replace(v_def, c_ret, E'  -- Cupo y capacidad como el alta: con la nueva contada y la antigua cancelada, si no\n  -- cabe en el estudio se deshace todo.\n  perform public.capacidad_exigir(p_plan_nuevo_id, p_studio_id, null, false);\n' || c_ret);
+end $$;
 
 -- ── 5) TPV: candado sobre la clienta antes de decidir la matrícula ──────────
 do $$
@@ -547,11 +794,37 @@ begin
 end $$;
 
 -- ── Verificación final (no se fía de los comentarios) ───────────────────────
+-- La Caja con las mismas reglas que el panel: nunca dos cuotas mensuales (activa,
+-- pausada, de Stripe o vendida en otra venta aún sin entregar), el periodo ya pagado de
+-- una cuota cancelada de ese plan no se vende otra vez (se reactiva), y la matrícula
+-- cuenta también otra venta con plan aún sin entregar.
+do $$
+declare
+  f constant regprocedure := 'public.registrar_venta_pos(text,text,text,jsonb,text,numeric,text,text,text,uuid,text,numeric,text,text,text,numeric,boolean)'::regprocedure;
+  v_def text;
+  c_cuota constant text := E'      IF p_socio_id IS NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        RAISE EXCEPTION \'CUOTA_SIN_CLIENTA:%\', v_nombre;\n      END IF;\n';
+  c_cuota_nuevo constant text := c_cuota || E'      IF p_socio_id IS NOT NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;\n        IF EXISTS (SELECT 1 FROM public.suscripciones s JOIN public.planes_tarifa pt ON pt.id = s.plan_id\n                    WHERE s.studio_id = p_studio_id AND s.socio_id = p_socio_id\n                      AND s.estado IN (\'ACTIVA\', \'PAUSADA\') AND pt.tipo = \'MENSUAL\')\n           OR EXISTS (SELECT 1 FROM public.ventas_pos v\n                        JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n                        JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n                       WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n                         AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\'\n                         AND l.suscripcion_id IS NULL AND pt.tipo = \'MENSUAL\') THEN\n          RAISE EXCEPTION \'CUOTA_YA_ACTIVA:%\', v_nombre;\n        END IF;\n        IF public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_ref, public.hoy_estudio()) IS NOT NULL THEN\n          RAISE EXCEPTION \'PERIODO_YA_PAGADO:%\', v_nombre;\n        END IF;\n      END IF;\n';
+  c_mat constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) THEN\n';
+  c_mat_nuevo constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) AND NOT EXISTS (\n          -- Otra venta con un plan de pago aún sin entregar ya decidió la matrícula.\n          SELECT 1 FROM public.ventas_pos v\n            JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n            JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n           WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n             AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\' AND l.suscripcion_id IS NULL\n             AND NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\'\n        ) THEN\n';
+  v_veces int;
+begin
+  v_def := pg_get_functiondef(f);
+  if position('CUOTA_YA_ACTIVA' in v_def) > 0 then return; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_cuota, ''))) / length(c_cuota);
+  if v_veces <> 1 then raise exception 'parche de registrar_venta_pos (cuota): se esperaba 1 coincidencia y hay %', v_veces; end if;
+  v_veces := (length(v_def) - length(replace(v_def, c_mat, ''))) / length(c_mat);
+  if v_veces <> 1 then raise exception 'parche de registrar_venta_pos (matrícula): se esperaba 1 coincidencia y hay %', v_veces; end if;
+  execute replace(replace(v_def, c_cuota, c_cuota_nuevo), c_mat, c_mat_nuevo);
+end $$;
+
 do $verifica$
 declare
   r constant regprocedure := 'public.registrar_venta_pos(text,text,text,jsonb,text,numeric,text,text,text,uuid,text,numeric,text,text,text,numeric,boolean)'::regprocedure;
   d constant regprocedure := 'public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure;
 begin
+  if position('CUOTA_YA_ACTIVA' in pg_get_functiondef(r)) = 0 or position('PERIODO_YA_PAGADO' in pg_get_functiondef(r)) = 0 then
+    raise exception 'registrar_venta_pos sin las reglas de cuota del panel';
+  end if;
   if position('FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE' in pg_get_functiondef(r)) = 0 then
     raise exception 'registrar_venta_pos sin candado sobre la clienta';
   end if;
@@ -570,6 +843,13 @@ begin
               and permissive = 'PERMISSIVE' and cmd in ('INSERT', 'ALL')
               and ('authenticated' = any(roles) or 'public' = any(roles))) then
     raise exception 'el personal todavía puede insertar suscripciones con su JWT';
+  end if;
+  if position('Cupo y capacidad como el alta' in pg_get_functiondef(d)) = 0 then
+    raise exception 'cambiar_cuota_con_diferencia sin cupo ni capacidad';
+  end if;
+  if has_function_privilege('authenticated', 'public.reactivar_suscripcion(text, text, date, jsonb, text, boolean, boolean, numeric, jsonb)'::regprocedure, 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.periodo_cuota_anterior(text, text, text, date)'::regprocedure, 'EXECUTE') then
+    raise exception 'reactivar_suscripcion o periodo_cuota_anterior ejecutable desde el cliente';
   end if;
   if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_panel_limites'
                    and tgrelid = 'public.suscripciones'::regclass) then

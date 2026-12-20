@@ -96,7 +96,7 @@ test('una invitada (sin sesión) no se busca por email: ni oráculo de emails ni
 });
 
 test('una cuota que ya está viva no se compra otra vez, con o sin prorrateo y con o sin clase', async () => {
-  const sub = (estado: string, fecha_fin: string | null) => ({ estado, fecha_fin });
+  const sub = (estado: string, fecha_fin: string | null) => ({ estado, fecha_fin, plan_id: 'p-m' });
   for (const studios of [ACTIVO, null]) {
     for (const viva of [sub('ACTIVA', '2026-10-31'), sub('ACTIVA', null), sub('PAUSADA', '2026-10-31')]) {
       for (const conSesion of [false, true]) {
@@ -171,4 +171,13 @@ test('las dos rutas: el rechazo (cuota ya activa) sale antes de crear nada en St
       assert.ok(i < 0 || i > iRechazo, `${ruta}: ${crea} va antes del rechazo`);
     }
   }
+});
+
+test('una segunda cuota mensual de OTRO plan tampoco se compra (misma regla que el panel y la Caja); un bono no estorba', async () => {
+  const otra = { estado: 'ACTIVA', fecha_fin: '2026-11-10', plan_id: 'p-otra' };
+  const r = await cobroCuotaOnline(fakeAdmin({ suscripciones: [otra], planes: [{ id: 'p-otra', tipo: 'MENSUAL' }] }).admin, BASE);
+  assert.equal(r.tipo === 'rechazo' && r.codigo, 'cuota-ya-activa');
+  assert.match(r.tipo === 'rechazo' ? r.error : '', /otra cuota mensual/);
+  const conBono = await cobroCuotaOnline(fakeAdmin({ suscripciones: [{ ...otra, plan_id: 'p-bono' }], planes: [{ id: 'p-bono', tipo: 'BONO' }] }).admin, BASE);
+  assert.equal(conBono.tipo, 'normal');
 });

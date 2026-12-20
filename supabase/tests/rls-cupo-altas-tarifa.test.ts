@@ -314,7 +314,7 @@ test('reactivar a mano una cuota cancelada con la tarifa llena: rechazado; por s
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId), { id: vieja, estado: 'CANCELADA' })).error);
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error);
     const { error } = await m.studio.comoPropietaria.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', vieja);
-    assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), error?.message);
+    assert.match(error?.message ?? '', /CUPO_ALTAS_LLENO|REACTIVAR_POR_SERVIDOR/);
     const { error: e2 } = await admin.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', vieja);
     assert.ok(!e2, `un cobro ya hecho nunca se rechaza: ${e2?.message}`);
   });
@@ -445,5 +445,23 @@ test('sin referencia: solo suelta el intento que seguía sin referencia, no uno 
     await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: `cs_test_${Date.now()}` });
     assert.equal((await admin.rpc('tarifa_altas_liberar_intento', { p_id: plaza, p_ref: null, p_intento: 0 })).data, false);
     assert.equal((await resumen(m)).quedan, 0);
+  });
+});
+
+test('cambio cobrando la diferencia: respeta el cupo de la tarifa nueva, como el alta', async () => {
+  await conCuota(1, async m => {
+    assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error, 'la tarifa con cupo 1 ya está llena');
+    const barata = id('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: barata, studio_id: m.studio.studioId, nombre: 'Cuota barata', precio: 40, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const socio = await crearSocia(admin, m.studio.studioId);
+    const actual = id('sus');
+    assert.ok(!(await admin.from('suscripciones').insert({ id: actual, studio_id: m.studio.studioId, socio_id: socio, plan_id: barata, estado: 'ACTIVA', fecha_inicio: dia(-3), fecha_fin: dia(27) })).error);
+    const r = await admin.rpc('cambiar_cuota_con_diferencia', {
+      p_studio_id: m.studio.studioId, p_socio_id: socio, p_sus_actual_id: actual, p_plan_nuevo_id: m.plan,
+      p_importe: 20, p_concepto: 'Diferencia', p_hoy: dia(0), p_fecha_fin_esperada: dia(27),
+    });
+    assert.match(r.error?.message ?? '', /CUPO_ALTAS_LLENO/);
+    const { data } = await admin.from('suscripciones').select('estado').eq('id', actual).single();
+    assert.equal(data?.estado, 'ACTIVA', 'no se deshizo la cuota actual');
   });
 });

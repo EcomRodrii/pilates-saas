@@ -6,6 +6,7 @@ import { filaDeAuditoriaServidor } from '@/lib/auditoria/entrada-servidor';
 import { hoyEnEstudio } from '@/lib/utils';
 import { periodoDeCuotaAnterior } from '@/lib/billing/prorrateo';
 import type { DepsCortesia, PlanCortesia, ReciboLeido, SuscripcionLeida } from '@/lib/billing/cortesia-servidor';
+import type { CasoReactivacion, CodigoReactivar, DepsReactivar } from '@/lib/billing/reactivar-servidor';
 import type { TipoPlan } from '@/lib/types';
 
 // Las dependencias REALES de `lib/billing/cortesia-servidor.ts`: lecturas y
@@ -102,7 +103,7 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       // La capacidad del estudio llena es, para quien asigna, lo mismo: no hay plaza.
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);
@@ -131,5 +132,47 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
     },
     ahoraISO: () => new Date().toISOString(),
     hoy: (ahoraISO) => hoyEnEstudio(ahoraISO ? new Date(ahoraISO) : undefined),
+  };
+}
+
+/** Lo de `depsCortesiaSupabase` más la lectura y la transacción de la reactivación. */
+export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
+  const base = depsCortesiaSupabase(admin);
+  return {
+    ajusteRecepcion: base.ajusteRecepcion, cobroProporcional: base.cobroProporcional, leerPlan: base.leerPlan,
+    ahoraISO: base.ahoraISO, hoy: base.hoy,
+    nuevoId: () => crypto.randomUUID().replace(/-/g, '').slice(0, 24),
+    async leerParaReactivar(studioId, id) {
+      const { data, error } = await admin.from('suscripciones').select('socio_id, plan_id, es_cortesia')
+        .eq('studio_id', studioId).eq('id', id).maybeSingle();
+      if (error) { Sentry.captureMessage('[reactivar] leer suscripción', { level: 'error', extra: { error: error.message } }); return 'ERROR'; }
+      if (!data || !data.plan_id || !data.socio_id) return null;
+      return { socio_id: data.socio_id as string, plan_id: data.plan_id as string, es_cortesia: data.es_cortesia === true };
+    },
+    async reactivarTx(p) {
+      const r = filaDeAuditoriaServidor(p.auditoria);
+      if (!r.ok) {
+        avisarAuditoria('AUDITORIA_ENTRADA_INVALIDA', { tabla: p.auditoria.tabla, filaId: p.auditoria.filaId });
+        return { ok: false, codigo: 'ERROR', mensaje: 'auditoría no válida' };
+      }
+      const { data, error } = await admin.rpc('reactivar_suscripcion', {
+        p_studio_id: p.studioId, p_suscripcion_id: p.suscripcionId, p_hoy: p.hoy, p_ciclo: p.ciclo, p_recibo_id: p.reciboId,
+        p_cortesia_autorizada: p.cortesiaAutorizada, p_confirmar: p.confirmar, p_importe_esperado: p.importeEsperado, p_auditoria: r.fila,
+      });
+      if (!error) {
+        const d = (data ?? {}) as Record<string, unknown>;
+        return {
+          ok: true, caso: d.caso as CasoReactivacion, importe: Number(d.importe ?? 0), reciboId: (d.recibo_id as string | null) ?? null,
+          fechaFin: (d.fecha_fin as string | null) ?? null, sesionesRestantes: d.sesiones_restantes == null ? null : Number(d.sesiones_restantes),
+          cicloNuevo: d.ciclo_nuevo === true,
+        };
+      }
+      if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
+      const codigos: Exclude<CodigoReactivar, 'ERROR'>[] = ['SUSCRIPCION_NO_ENCONTRADA', 'NO_CANCELADA', 'CUOTA_PAUSADA', 'CUOTA_STRIPE',
+        'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO'];
+      for (const codigo of codigos) if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
+      Sentry.captureMessage('[reactivar] transacción', { level: 'error', extra: { error: error.message } });
+      return { ok: false, codigo: 'ERROR', mensaje: error.message };
+    },
   };
 }

@@ -449,7 +449,7 @@ test('asignar_plan_completo: con una cuota mensual PAUSADA no se asigna otra men
   });
 });
 
-test('panel (JWT del personal): una suscripción que existe no cambia de clienta ni plan, no gana sesiones, su fecha queda en plazo y no se reactiva una segunda cuota', async () => {
+test('panel (JWT del personal): una suscripción que existe no cambia de clienta ni plan, no gana sesiones, su fecha queda en plazo y no se reactiva desde el navegador', async () => {
   await conEstudio(async studio => {
     const recepcion = await crearInstructora(admin, studio.studioId, 'RECEPCION');
     try {
@@ -471,18 +471,9 @@ test('panel (JWT del personal): una suscripción que existe no cambia de clienta
       assert.ok(!(await yo.from('suscripciones').update({ sesiones_restantes: 2 }).eq('id', b)).error);
       assert.ok(!(await yo.from('suscripciones').update({ fecha_fin: hoy() }).eq('id', b)).error);
       assert.ok(!(await yo.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', b)).error);
-      // «Reactivar» un bono: vuelve con las sesiones de su plan, no con más.
-      assert.match((await yo.from('suscripciones').update({ estado: 'ACTIVA', sesiones_restantes: 11 }).eq('id', b)).error?.message ?? '', /SUSCRIPCION_SOLO_SERVIDOR/);
-      assert.ok(!(await yo.from('suscripciones').update({ estado: 'ACTIVA', sesiones_restantes: 10, fecha_fin: fin }).eq('id', b)).error);
-      // Reactivar una cuota mensual con otra activa: no.
-      const vieja = idUnico('sus');
-      const activa = idUnico('sus');
-      assert.ok(!(await admin.from('suscripciones').insert([
-        { id: vieja, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'CANCELADA', fecha_inicio: hoy(), fecha_fin: hoy() },
-        { id: activa, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: fin },
-      ])).error);
-      assert.match((await yo.from('suscripciones').update({ estado: 'ACTIVA', fecha_fin: fin }).eq('id', vieja)).error?.message ?? '', /CUOTA_DUPLICADA/);
-      const { data } = await admin.from('suscripciones').select('estado').eq('id', vieja).single();
+      // Reactivar desde el navegador: nunca (decide el servidor si se cobra).
+      assert.match((await yo.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', b)).error?.message ?? '', /REACTIVAR_POR_SERVIDOR|CUPO_ALTAS_LLENO/);
+      const { data } = await admin.from('suscripciones').select('estado').eq('id', b).single();
       assert.equal(data?.estado, 'CANCELADA');
     } finally {
       await admin.from('instructores').delete().eq('auth_user_id', recepcion.authUserId);
