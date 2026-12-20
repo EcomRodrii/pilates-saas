@@ -157,7 +157,7 @@ test('una cuota de cortesía no se cambia cobrando la diferencia: su ciclo no se
 
 test('cambiar cobrando la diferencia hereda la baja con preaviso (migr 20261219190000)', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261219190000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
-  assert.match(sql, /coalesce\(v_actual\.baja_al_vencer, false\), v_actual\.baja_efectiva_en, v_actual\.baja_solicitada_en\)\);/);
+  assert.match(sql, /coalesce\(v_actual\.baja_al_vencer, false\), v_actual\.baja_efectiva_en, v_actual\.baja_solicitada_en\);/);
   // El ancla es la definición de 20261021175730, tal cual.
   const original = readFileSync(new URL('../../supabase/migrations/20261021175730_cambiar_cuota_con_diferencia.sql', import.meta.url), 'utf8');
   assert.ok(original.includes("     null, null, coalesce(v_actual.baja_al_vencer, false));"));
