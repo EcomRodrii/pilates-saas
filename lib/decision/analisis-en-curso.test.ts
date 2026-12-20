@@ -95,7 +95,7 @@ test('POST /analizar: si el evento no sale, cierra la sesión FALLIDA y responde
 
 test('el análisis reutiliza la sesión del evento en «crear-sesion», y los eventos sin ella siguen creándola', () => {
   const src = leer('lib/inngest/decision.ts');
-  assert.match(src, /const sesionPedida = sesionDelEvento\(event\.data\);\s*const sessionId = await step\.run\('crear-sesion', async \(\) => \{\s*if \(sesionPedida && await dbExisteDecisionSession\(sesionPedida, studioId\)\) return sesionPedida;\s*return dbInsertDecisionSession\(/);
+  assert.match(src, /const sesionPedida = sesionDelEvento\(event\.data\);\s*const sessionId = await step\.run\('crear-sesion', \(\) => conErrorSeguro\('crear-sesion', \{ studioId \}, async \(\) => \{\s*if \(sesionPedida && await dbExisteDecisionSession\(sesionPedida, studioId\)\) return sesionPedida;\s*return dbInsertDecisionSession\(/);
 });
 
 test('el análisis que agota sus reintentos cierra su sesión FALLIDA (onFailure)', () => {

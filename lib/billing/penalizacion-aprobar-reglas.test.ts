@@ -1594,7 +1594,7 @@ test('⚠️ el ejecutor del Decision OS pasa el recibo de una penalización por
   const fuente = sinComentarios(readFileSync(join(import.meta.dirname, '../..', 'lib/inngest/decision.ts'), 'utf8'));
   const bucle = fuente.indexOf('for (const info of recibosInfo) {');
   const esPenalizacion = fuente.indexOf('if (!cobroManualDeRecibo(info.id).ok) {', bucle);
-  const step = fuente.indexOf('await step.run(`guardia-penalizacion-${info.id}`, async () =>', esPenalizacion);
+  const step = fuente.indexOf('await step.run(`guardia-penalizacion-${info.id}`, () =>', esPenalizacion);
   const guardia = fuente.indexOf('bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id })', step);
   // Saltar con motivo: el motivo entra en el desglose del cobro (resultado-ejecucion.ts).
   const salta = fuente.indexOf('if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }', guardia);

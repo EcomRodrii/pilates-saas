@@ -62,7 +62,8 @@ import {
 } from '@/lib/decision/db';
 import { seleccionarAutonomas } from '@/lib/decision/autonomia';
 import { limpiarTexto } from '@/lib/sentry-scrub';
-import type { Recomendacion, EspecialistaId, TipoRecomendacion } from '@/lib/decision/tipos';
+import type { Recomendacion, EspecialistaId, TipoRecomendacion, SnapshotEstudio } from '@/lib/decision/tipos';
+import type { ResultadoAnalisis } from '@/lib/decision/motor';
 import type { CandidataPriorizada } from '@/lib/decision/prioridad';
 
 const MS_DIA = 86400000;
@@ -224,8 +225,10 @@ async function leerYAnalizar(studioId: string, now: Date) {
  * la base de datos va por id / dedupe_key, y el título y el motivo del aviso son los
  * que quedaron persistidos (ya redactados).
  */
-async function elegirYGuardarMensajeDelDia(studioId: string, now: Date, idsAutonomas: readonly string[]): Promise<void> {
-  const { snapshot, resultado } = await leerYAnalizar(studioId, now);
+async function elegirYGuardarMensajeDelDia(
+  studioId: string, now: Date, idsAutonomas: readonly string[], analisis: { snapshot: SnapshotEstudio; resultado: ResultadoAnalisis },
+): Promise<void> {
+  const { snapshot, resultado } = analisis;
   const admin = requireSupabaseAdmin();
   // El día del mensaje en Madrid, el mismo con el que lo busca la pantalla.
   const fecha = fechaDelMensaje(now);
@@ -303,10 +306,10 @@ export const analizarEstudio = inngest.createFunction(
     // enviado antes de este cambio) o no es de este estudio, se crea aquí como
     // siempre. El id que devuelve el step queda memorizado: idempotente en replay.
     const sesionPedida = sesionDelEvento(event.data);
-    const sessionId = await step.run('crear-sesion', async () => {
+    const sessionId = await step.run('crear-sesion', () => conErrorSeguro('crear-sesion', { studioId }, async () => {
       if (sesionPedida && await dbExisteDecisionSession(sesionPedida, studioId)) return sesionPedida;
       return dbInsertDecisionSession({ studioId, disparadoPor, algorithmVersion: ALGORITHM_VERSION, iniciadoEn: nowISO });
-    });
+    }));
 
     // Lecturas, motor, redacción, persistencia y expiraciones en UN paso, y de él
     // solo salen contadores y el id del resumen. Inngest (EE. UU.) guarda lo que
@@ -346,7 +349,11 @@ export const analizarEstudio = inngest.createFunction(
           return texto ? { ...r, titulo: texto.titulo, motivo: texto.motivo } : r;
         });
 
-        // Persistencia: cada recomendación es idempotente por dedupeKey. En tandas:
+        // Si este paso agota el tiempo o cae a medias, el reintento repite la llamada a
+        // la IA (coste, no efectos: los upserts de db.ts son idempotentes) y los upserts
+        // tragan sus errores (`reportError`, devuelven null): un fallo de escritura no
+        // aborta el paso, queda en Sentry. Persistencia: cada recomendación es
+        // idempotente por dedupeKey. En tandas:
         // un `Promise.all` sin cota abría dos consultas por recomendación a la vez y,
         // con varios estudios en paralelo, agotaba el pool de PostgREST
         // (Sentry JAVASCRIPT-NEXTJS-4G/4H, PGRST003). Las siguientes etapas (mensaje
@@ -362,11 +369,10 @@ export const analizarEstudio = inngest.createFunction(
           );
         }
 
-        // Memoria y resumen (upserts): el saludo redactado solo existe aquí, así que
-        // el resumen se escribe aquí; su id es lo que usa el cierre de la sesión.
-        if (resultado.nuevosHechosMemoria.length > 0) {
-          await Promise.all(resultado.nuevosHechosMemoria.map(h => dbUpsertHechoMemoria(h)));
-        }
+        // El resumen (upsert): el saludo redactado solo existe aquí, así que se escribe
+        // aquí; su id es lo que usa el cierre de la sesión. La memoria NO se escribe
+        // aquí: el mensaje del día recalcula el motor después de este paso y un hecho
+        // nuevo (un veto) cambiaría sus candidatas; va tras elegirlo, como antes.
         const resumenDiarioId = await dbUpsertResumenDiario({ ...resultado.resumenDiario, studioId, saludo: redaccion.saludo });
 
         return {
@@ -388,7 +394,7 @@ export const analizarEstudio = inngest.createFunction(
     // autonomía ≥2 cuyo tipo esté en su allowlist se APRUEBAN y ejecutan solas,
     // hasta el tope diario. La ejecución reutiliza F3 (DECISION_APPROVED); quedan
     // marcadas con resuelto_por='AUTONOMIA' y con traza en el feed de actividad.
-    const { ids: autonomas, maxDiario, diasEntreMensajes } = await step.run('seleccionar-autonomas', async () => {
+    const { ids: autonomas, maxDiario, diasEntreMensajes } = await step.run('seleccionar-autonomas', () => conErrorSeguro('seleccionar-autonomas', { studioId }, async () => {
       const config = await dbGetAutonomiaConfig(studioId);
       if (!config.activa) return { ids: [] as { id: string }[], maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
       const yaHoy = await dbCountCupoAutonomasHoy(studioId, now);
@@ -408,7 +414,7 @@ export const analizarEstudio = inngest.createFunction(
       };
       const aprobables = pendientes.filter(r => !sinPorDonde(r));
       return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
-    });
+    }));
 
     // Batch autonomías en un solo evento en lugar de N llamadas individuales.
     // Con 200 estudios × 2-3 autonomías/día, esto es 400-600 → 200 eventos.
@@ -423,7 +429,7 @@ export const analizarEstudio = inngest.createFunction(
     const autonomasAprobadas: string[] = [];
     for (const a of autonomas) {
       const aprobada = await step.run(`autonomia-aprobar-${a.id}`, () =>
-        dbAprobarAutonoma(a.id, studioId, maxDiario, diasEntreMensajes)
+        conErrorSeguro('autonomia-aprobar', { studioId, recomendacionId: a.id }, () => dbAprobarAutonoma(a.id, studioId, maxDiario, diasEntreMensajes))
       );
       // Solo se emite el evento de ejecución si la aprobación realmente ocurrió
       // (evita ejecutar dos veces ante un replay del handler, o colarse por
@@ -440,21 +446,37 @@ export const analizarEstudio = inngest.createFunction(
       })));
     }
 
-    // El cierre va en UN step: el mensaje del día es un upsert por estudio y
-    // fecha y su aviso deduplica por lo mismo, y finalizar reescribe la misma fila
-    // de la sesión, así que repetirlo no tiene efecto. Id nuevo (devuelve nada).
-    await step.run('cerrar-y-mensaje-del-dia', () =>
-      conErrorSeguro('cerrar-y-mensaje-del-dia', { studioId, sessionId }, async () => {
-        await elegirYGuardarMensajeDelDia(studioId, now, autonomasAprobadas);
-        await dbFinalizarDecisionSession(sessionId, {
+    // El mensaje del día se elige DESPUÉS de las aprobaciones del piloto: la puerta 2
+    // del Umbral excluye lo que ya aprobó, y esas aprobaciones son un paso cada una
+    // (memorizadas, con su evento después) para que un reintento no pierda ninguna.
+    // Por eso no puede ir dentro de `analizar-y-persistir`. Recalcula las candidatas
+    // (el motor es puro y el snapshot va en caché; llevan nombres y no pueden pasar de
+    // un paso a otro), con las mismas entradas: la memoria no se toca hasta después de
+    // elegirlo, y las expiraciones (sin `resuelto_en`) no entran en `resueltas90d`.
+    // El mensaje del día es un upsert por estudio y fecha y su aviso deduplica por lo
+    // mismo; la memoria es un upsert. Repetir el paso no tiene efecto.
+    await step.run('mensaje-del-dia', () =>
+      conErrorSeguro('mensaje-del-dia', { studioId, sessionId }, async () => {
+        const calculo = await leerYAnalizar(studioId, now);
+        await elegirYGuardarMensajeDelDia(studioId, now, autonomasAprobadas, calculo);
+        if (calculo.resultado.nuevosHechosMemoria.length > 0) {
+          await enTandas(calculo.resultado.nuevosHechosMemoria, 5, h => dbUpsertHechoMemoria(h));
+        }
+      })
+    );
+
+    // El cierre solo cierra la sesión con los contadores del análisis: ni motor ni snapshot.
+    await step.run('cerrar-sesion', () =>
+      conErrorSeguro('cerrar-sesion', { studioId, sessionId }, () =>
+        dbFinalizarDecisionSession(sessionId, {
           finalizadoEn: new Date().toISOString(),
           snapshotStats: { socios: analisis.socios, sesiones: analisis.sesiones, recibosPendientes: analisis.recibosPendientes },
           nCandidatasGeneradas: analisis.candidatasGeneradas,
           nCandidatasDescartadas: analisis.candidatasDescartadas,
           nRecomendacionesPersistidas: analisis.recomendacionesPersistidas,
           resumenDiarioId: analisis.resumenDiarioId, errores: null, estado: 'COMPLETADA',
-        });
-      })
+        })
+      )
     );
 
     return { studioId, sessionId, recomendaciones: analisis.recomendaciones, prioridades: analisis.prioridades };
@@ -873,10 +895,12 @@ export const ejecutarRecomendacion = inngest.createFunction(
         // replays), y solo para esos recibos: el resto no gasta un step más. Lo que
         // devuelve es `null` o `{ mensaje }` (una frase fija del catálogo de cobros).
         if (!cobroManualDeRecibo(info.id).ok) {
-          const bloqueo = await step.run(`guardia-penalizacion-${info.id}`, async () => {
-            const b = await bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id });
-            return b ? { mensaje: b.mensaje } : null;
-          });
+          const bloqueo = await step.run(`guardia-penalizacion-${info.id}`, () =>
+            conErrorSeguro('guardia-penalizacion', { recomendacionId, reciboId: info.id }, async () => {
+              const b = await bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id });
+              return b ? { mensaje: b.mensaje } : null;
+            })
+          );
           if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }
         }
         // A-10: sin idempotencyKey explícita — cobrarReciboOffSession la deriva del
@@ -943,14 +967,14 @@ export const ejecutarRecomendacion = inngest.createFunction(
     // fila: la medición no actualizaba nada y el outcome quedaba PENDIENTE para
     // siempre. Con el guard, solo el run que efectivamente transiciona escribe.
     const trans = resultado.ok
-      ? await step.run('marcar-ejecutada', cerrar('EJECUTADA'))
-      : await step.run('marcar-fallida', cerrar('FALLIDA'));
+      ? await step.run('marcar-ejecutada', () => conErrorSeguro('marcar-ejecutada', { recomendacionId }, cerrar('EJECUTADA')))
+      : await step.run('marcar-fallida', () => conErrorSeguro('marcar-fallida', { recomendacionId }, cerrar('FALLIDA')));
     if (trans.ok && resultado.ok) {
-      await step.run('outcome-ejecutada', () => dbInsertOutcome({
+      await step.run('outcome-ejecutada', () => conErrorSeguro('outcome-ejecutada', { recomendacionId }, () => dbInsertOutcome({
         studioId: control.studioId, recomendacionId, evento: 'EJECUTADA', outcome: 'PENDIENTE',
         senalObservada: null, ventanaDias: ventanaDiasDe(control.tipo), medidoEn: null,
         impactoReal: null, confianzaMedicion: null, // aún no medido — lo rellena medirOutcomeFn
-      }));
+      })));
       // ID único por recomendación para evitar deduplicación erróneaó del mismo evento
       await step.sendEvent(`medicion-${recomendacionId}`, { name: EVENTS.DECISION_MEASURE, data: { recomendacionId } });
       await step.run('log-actividad', registrarActividad(resultado.ok));
@@ -1129,14 +1153,14 @@ export const medirOutcomeFn = inngest.createFunction(
     );
     const { outcome, senalObservada, impactoReal, confianzaMedicion } = medirOutcome(control.tipo, senal);
 
-    await step.run('actualizar-outcome', async () => {
+    await step.run('actualizar-outcome', () => conErrorSeguro('actualizar-outcome', { recomendacionId }, async () => {
       const outcomeRow = await dbGetOutcomePorRecomendacion(recomendacionId, 'EJECUTADA');
       if (outcomeRow) {
         await dbActualizarOutcome(outcomeRow.id, {
           outcome, senalObservada, medidoEn: new Date().toISOString(), impactoReal, confianzaMedicion,
         });
       }
-    });
+    }));
 
     return { outcome, senalObservada, impactoReal, confianzaMedicion };
   }

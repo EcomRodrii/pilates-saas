@@ -455,8 +455,8 @@ test('«Cobrar ahora» cobra solo los recibos aprobados y guarda lo que pasó de
   assert.match(EJECUTOR, /const cobro = resumirCobro\(intentos\);\s*resultado = \{ ok: cobroEjecutado\(cobro\), detalle: detalleCobro\(cobro\), cobro \};/);
   // En el mismo UPDATE que el estado, en los dos desenlaces.
   assert.match(EJECUTOR, /dbTransicionarRecomendacion\(recomendacionId, control\.studioId, 'APROBADA', hacia, \{ resueltoEn, resultado: loQuePaso \}\)/);
-  assert.match(EJECUTOR, /step\.run\('marcar-ejecutada', cerrar\('EJECUTADA'\)\)/);
-  assert.match(EJECUTOR, /step\.run\('marcar-fallida', cerrar\('FALLIDA'\)\)/);
+  assert.match(EJECUTOR, /step\.run\('marcar-ejecutada', \(\) => conErrorSeguro\('marcar-ejecutada', \{ recomendacionId \}, cerrar\('EJECUTADA'\)\)\)/);
+  assert.match(EJECUTOR, /step\.run\('marcar-fallida', \(\) => conErrorSeguro\('marcar-fallida', \{ recomendacionId \}, cerrar\('FALLIDA'\)\)\)/);
 });
 
 // ─── El ejecutor no deja una recomendación APROBADA para siempre ────────────
