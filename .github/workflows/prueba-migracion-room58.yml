@@ -67,10 +67,11 @@ jobs:
           set -e
           APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
-          # 20261220190000 (y 191000, que usa su columna) cambia la firma de `tarifa_altas_reservar` que 130000 envuelve: es posterior a ROOM 58 y
-          # se ensaya aparte (supabase/tests/cuota-unica-concurrente.test.ts y el ensayo de membresías).
-          for v in 20261218130000 20261220110000 20261220190000 20261220191000; do
-            f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
+          # 130000 va la última. Y todo lo posterior a la foto de producción del 18-dic (versión 20261218222503) se
+          # aparta hasta después de comparar con esa foto: si no, sus objetos (p. ej. el trigger de cortesías de #3192 o
+          # la reserva de 20261220190000) aparecerían como diferencia con producción sin serlo.
+          for f in $MIG/20261218130000_*.sql $(ls $MIG/*.sql | awk -F/ '$NF>"20261218222503"'); do
+            echo "aparto $f"; mv "$f" "$APARTE/"
           done
           ls $MIG | awk '$0>="20261218"'
 
@@ -153,12 +154,14 @@ jobs:
             echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
           done
 
-      # 20261220110000 redefine una función de 130000: en B va después, o 130000 la pisaría con la versión vieja.
+      # Las posteriores a la foto (20261220110000 redefine una función de 130000; las de membresías, la reserva y
+      # anonimizar_socio): en B van después, o 130000 las pisaría con la versión vieja.
       # Se aplica tras comparar la huella y las líneas INV/TRG con la foto de producción del 18-dic.
-      - name: Aplicar las posteriores a 130000 (20261220110000, 20261220190000 y 20261220191000)
+      - name: Aplicar las posteriores a la foto de producción (en orden de nombre)
         run: |
           set -e
-          mv "$APARTE"/20261220110000_*.sql "$APARTE"/20261220190000_*.sql "$APARTE"/20261220191000_*.sql $MIG/
+          ls "$APARTE"
+          mv "$APARTE"/*.sql $MIG/
           supabase migration up --include-all
 
       - name: Volcar esquema B (orden de producción)
