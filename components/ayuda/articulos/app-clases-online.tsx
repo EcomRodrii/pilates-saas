@@ -40,7 +40,7 @@ export default function Contenido() {
           <strong>Publícala</strong> con el interruptor de la lista. Mientras sea un borrador no la ve nadie.
         </li>
         <li>
-          Para que salga en la app, enciende <strong>«Mostrar On Demand en la app de los clientes»</strong>. Viene
+          Para que salga en la app, enciende <strong>«Mostrar «On Demand» en la app de tus clientes»</strong>. Viene
           apagado.
         </li>
       </ul>

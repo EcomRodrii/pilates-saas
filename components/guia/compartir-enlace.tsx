@@ -168,7 +168,7 @@ export function CompartirEnlace({ abierto, onCerrar, slug, nombreEstudio, esProp
         {/* La página de reservas existe, pero es OTRA cosa: la que se integra en su web. */}
         <p className="text-[12px] leading-snug text-muted-foreground text-pretty">
           ¿Quieres que reserven desde tu propia web? Eso se prepara en{' '}
-          <Link href="/configuracion?tab=web" onClick={onCerrar} className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi app y mi web</Link>.
+          <Link href="/configuracion?tab=web" onClick={onCerrar} className="font-medium text-foreground underline underline-offset-2 hover:no-underline">Mi web</Link>.
         </p>
       </DialogContent>
     </Dialog>

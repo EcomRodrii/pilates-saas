@@ -109,11 +109,14 @@ test('al modelo se le enseña UN solo juego de herramientas, el mismo para propi
 });
 
 test('el mapa conoce lo que se ha lanzado y lo que todavía no existe (preguntaron por la tarjeta regalo y por las clases por nivel)', () => {
-  for (const frase of ['Tarjeta regalo', 'Seleccionar varias', 'BORRAR', 'Facturar automáticamente', 'Demo:', 'Solo para clientes autorizados']) {
+  for (const frase of ['Tarjeta regalo', 'Seleccionar varias', 'BORRAR', 'Facturar automáticamente', 'Solo para clientes autorizados', 'Mi app:', 'Mi web:']) {
     assert.ok(PROMPT_SISTEMA.includes(frase), `el mapa no dice «${frase}»`);
   }
   // Y no promete lo que no existe: reservar por nivel solo se menciona como «todavía no existe».
   assert.match(PROMPT_SISTEMA, /reserva automática por nivel todavía no existe/);
+  // Ni manda a apartados de Configuración que ya no están: la Demo se quitó el 16-oct-2026 y, desde el
+  // 28-nov-2026 (MI_WEB_NUEVA de serie), «Marca» y «Mi app y mi web» se enseñan como «Mi app» y «Mi web».
+  assert.doesNotMatch(PROMPT_SISTEMA, /Demo:|Mi app y mi web|Configuración › Marca/);
 });
 
 test('las herramientas nuevas se nombran en el prompt (si no, el modelo no sabe cuándo usarlas)', () => {

@@ -52,7 +52,7 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   { patron: new RegExp(`Configuración${FLECHA}Reservas`), ahora: 'es Configuración > Cómo reservan mis clientes' },
   {
     patron: new RegExp(`Configuración${FLECHA}(?:Estudio|Clases y salas|Citas|API|Emails|Descubre y tablón|Campos de cliente|Cuestionario de salud|Copias de seguridad)\\b`),
-    ahora: 'es una sección de hoy (lib/configuracion/secciones.ts): Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app y mi web, Motivación, Integraciones o Datos y seguridad',
+    ahora: 'es una sección de hoy (lib/configuracion/secciones.ts): Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app, Mi web, Motivación, Integraciones o Datos y seguridad',
   },
   // 15-sep (PR B): cada ajuste se fue a su sección.
   {
@@ -105,6 +105,28 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   {
     patron: /(?:tarjeta|fila) «Cancelar y\s+recuperar»[^.]{0,80}(?:clase entera|mínimo)|(?:clase entera|mínimo)[^.]{0,120}en «Cancelar y\s+recuperar»/,
     ahora: 'devolver la sesión al cancelar una clase entera y el mínimo de clientes están en «Si se cancela una clase entera»',
+  },
+  // 28-nov-2026: `MI_WEB_NUEVA` y `MI_APP_WEB_SHOPIFY` encendidos de serie (lib/estudio/interruptores.ts):
+  // «Marca» y «Mi app y mi web» se enseñan como dos secciones, «Mi app» y «Mi web».
+  {
+    patron: /Mi app y mi web/,
+    ahora: 'son dos secciones: «Mi app» (logo, color, textos, enlace y QR de la app) y «Mi web» (dirección, widgets, quién ve tu página)',
+  },
+  {
+    patron: new RegExp(`Configuración${FLECHA}Marca\\b`),
+    ahora: 'es Configuración > Mi app, en «Tu marca y tus textos»',
+  },
+  { patron: /«El color de tu marca»/, ahora: 'el color está en Mi app > «Color y estilo», que abre «Apariencia de tu app»' },
+  // 20-dic-2026: «Crear clase» ya no abre un menú «Clase / Clase semanal / Clase fija» ni un asistente con
+  // «Detalles» y «Revisar»: empieza por «Una sola vez / Cada semana» y el tipo de clase, y luego una página.
+  {
+    patron: /Crear clase(?:»|&rdquo;)\s*→\s*(?:«|&ldquo;)(?:Clase|Clase semanal|Clase fija)(?:»|&rdquo;)|En «Revisar» tienes|Repetir semanalmente/,
+    ahora: '«Crear clase» empieza por «Una sola vez» o «Cada semana» y el tipo de clase (o «Crear desde cero»), y se crea desde una sola página',
+  },
+  // Paquetes › Tarifas: las pestañas son Cuotas, Bonos y Clases sueltas (app/(dashboard)/productos/page.tsx).
+  {
+    patron: /Paquetes\s*(?:→|>|&gt;|›)\s*Suscripciones|Suscripciones, Bonos y Bajo demanda/,
+    ahora: 'Paquetes > Tarifas, con las pestañas Cuotas, Bonos y Clases sueltas',
   },
 ];
 
