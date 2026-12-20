@@ -3692,14 +3692,20 @@ export interface RowCampanaEnvios {
   provider_id: string | null;
   detalle: string | null;
   creado_en: string;
-  // migr 20261220190000 (reserva atómica del envío).
+  // migr 20261220190000.
   clase_fallo: string | null;
-  intentos: number;
+  // migr 20261220190000.
+  intentos: number | null;
+  // migr 20261220190000.
   reservado_en: string | null;
+  // migr 20261220190000.
   reserva_token: string | null;
+  // migr 20261220190000.
   entrega: string | null;
+  // migr 20261220190000.
   entrega_en: string | null;
-  actualizado_en: string;
+  // migr 20261220190000.
+  actualizado_en: string | null;
 }
 
 export interface RowAuditoriaEstudio {
@@ -11488,6 +11494,13 @@ export type CampanaEnviosInsert = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type CampanaEnviosUpdate = {
@@ -11500,6 +11513,13 @@ export type CampanaEnviosUpdate = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type AuditoriaEstudioInsert = {
