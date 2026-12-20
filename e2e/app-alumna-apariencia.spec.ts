@@ -79,7 +79,7 @@ async function conAlumna(page: Page) {
 }
 
 // El estilo de serie (crema) se ve gris neutro en la app (`student-nuevo.css`).
-const CREMA = '#F4F4F6';
+const CREMA = '#F1F1F3';
 
 /** El `--background` que ve la app dentro del iframe de la vista previa. */
 async function fondoDeLaApp(page: Page) {
