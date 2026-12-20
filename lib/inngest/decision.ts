@@ -858,11 +858,12 @@ export const ejecutarRecomendacion = inngest.createFunction(
     if (!control) return { ok: false, motivo: 'Recomendación no encontrada' };
     if (control.estado !== 'APROBADA') return { ok: false, motivo: `Estado inesperado: ${control.estado}` };
 
-    let resultado: { ok: boolean; detalle: string; cobro?: ResumenCobro };
+    let resultado: { ok: boolean; detalle: string; cobro?: ResumenCobro; incierto?: true };
     // Lo que devuelven los pasos de envío es un código: la frase se escribe aquí fuera.
     const deEnvio = (e: ResultadoEnvio) => ({
       ok: e.ok,
       detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
+      ...(e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' ? { incierto: true as const } : {}),
     });
 
     if (efectoAprobado === 'MARCAR') {
@@ -946,7 +947,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const resueltoEn = await step.run('now', async () => new Date().toISOString());
     // Lo que pasó, en la misma fila y el mismo UPDATE que el estado: es lo que
     // lee la tarjeta tras «Cobrar ahora» (GET /api/decisiones/[id]/estado).
-    const loQuePaso: ResultadoEjecucion = { detalle: resultado.detalle, ...(resultado.cobro ? { cobro: resultado.cobro } : {}) };
+    const loQuePaso: ResultadoEjecucion = { detalle: resultado.detalle, ...(resultado.cobro ? { cobro: resultado.cobro } : {}), ...(resultado.incierto ? { incierto: true as const } : {}) };
     // Quién firma la línea del feed: el piloto automático aprueba con
     // resuelto_por='AUTONOMIA' (aprobar_recomendacion_autonoma) y eso lo hizo
     // Tentare solo. Si la aprobó la propietaria, la decisión es suya y Tentare

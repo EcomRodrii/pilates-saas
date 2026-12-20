@@ -108,3 +108,15 @@ test('aprobadaAntesDelCorte: antes → sí; después → no; sin fecha legible �
   assert.equal(aprobadaAntesDelCorte('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), true);
   assert.ok(!Number.isNaN(Date.parse(CORTE_RESERVA_CONTACTO)));
 });
+
+test('un WhatsApp incierto queda marcado al cerrar y la migración lo cuenta para la frecuencia del piloto', async () => {
+  const { readFileSync } = await import('node:fs');
+  const dec = readFileSync(new URL('../inngest/decision.ts', import.meta.url), 'utf8');
+  assert.match(dec, /e\.codigo === 'CONTACTO_WHATSAPP_INCIERTO' \? \{ incierto: true as const \}/);
+  assert.match(dec, /resultado\.incierto \? \{ incierto: true as const \}/);
+  const mig = readFileSync(new URL('../../supabase/migrations/20261220230000_autopilot_cuenta_whatsapp_incierto.sql', import.meta.url), 'utf8');
+  assert.match(mig, /resultado->>'interrumpida' = 'true' or resultado->>'incierto' = 'true'/);
+  assert.match(mig, /revoke all on function public\.aprobar_recomendacion_autonoma\(text, text, integer, integer\) from public, anon, authenticated;/);
+  assert.match(mig, /grant execute on function public\.aprobar_recomendacion_autonoma\(text, text, integer, integer\) to service_role;/);
+  assert.doesNotMatch(mig, /\bdrop\b|\bdelete\b|\btruncate\b/i, 'solo redefine la función: nada destructivo');
+});
