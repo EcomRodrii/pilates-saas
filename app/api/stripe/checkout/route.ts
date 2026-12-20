@@ -33,6 +33,7 @@ import { mensajeClaseYaPagada } from '@/lib/billing/pago-anterior';
 import { idsDe } from '@/lib/billing/ids-compra';
 import {
   asignarRefPlaza, claveStripe, esEtapaAgotada, liberarPlazaPorRef, liberarPlazaSiEsDe, liberarPlazaSinCobro, mensajeDeAgotado, recuperarPlazasCaducadas, recuperarPlazasDeCapacidadCompartida, reservarPlazaEtapa,
+  esCuotaYaActiva, MENSAJE_CUOTA_YA_ACTIVA, recuperarReservasDeCuotaDeSocia,
   type PlazaReservada,
 } from '@/lib/opening/cupo';
 import { mapCodigoDescuento } from '@/lib/supabase-data';
@@ -934,10 +935,14 @@ export async function POST(req: NextRequest) {
     try {
       await recuperarPlazasCaducadas(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
       await recuperarPlazasDeCapacidadCompartida(admin, stripe, body.planId, body.studioId, studio.stripe_account_id);
-      plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, clavePlan ?? `cs-${globalThis.crypto.randomUUID()}`);
+      if (socioId) await recuperarReservasDeCuotaDeSocia(admin, body.studioId, socioId);
+      plaza = await reservarPlazaEtapa(admin, body.planId, body.studioId, clavePlan ?? `cs-${globalThis.crypto.randomUUID()}`, new Date(), { socioId });
     } catch (err) {
       if (cupoMatriculaReservado) {
         await liberarCupoMatricula(admin, cupoMatriculaReservado.planId, cupoMatriculaReservado.studioId);
+      }
+      if (esCuotaYaActiva(err)) {
+        return conCorsWidget(req, NextResponse.json({ error: MENSAJE_CUOTA_YA_ACTIVA, codigo: 'cuota-ya-activa' }, { status: 409 }));
       }
       if (esEtapaAgotada(err)) {
         return conCorsWidget(req, NextResponse.json({ error: mensajeDeAgotado(err) }, { status: 409 }));

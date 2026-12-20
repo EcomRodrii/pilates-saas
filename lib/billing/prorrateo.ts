@@ -293,18 +293,39 @@ export interface CicloYCobroDeAlta {
 export function periodoDeCuotaAnterior(e: {
   socioId: string;
   suscripciones: ReadonlyArray<{ id: string; socioId: string | null; planId: string | null; estado: string; fechaFin?: string | null }>;
-  recibos: ReadonlyArray<{ suscripcionId?: string | null; estado: string }>;
+  recibos: ReadonlyArray<{ id?: string; suscripcionId?: string | null; estado: string; fechaVencimiento?: string | null }>;
   planes: ReadonlyArray<{ id: string; tipo: string; periodicidadMeses?: number | null }>;
   hoyISO: string;
+  /** Solo hereda el periodo una cuota de ESTE plan (la misma regla que la compra online). */
+  planId?: string;
 }): { fechaFin: string; estado: 'pagado' | 'pendiente' } | null {
   let mejor: { fechaFin: string; estado: 'pagado' | 'pendiente' } | null = null;
   for (const s of e.suscripciones) {
     if (s.socioId !== e.socioId || s.estado !== 'CANCELADA' || !s.fechaFin || s.fechaFin < e.hoyISO) continue;
+    // Otro plan no hereda el periodo: pasar de una cuota de 40 € cobrada a una de 120 € no
+    // puede salir gratis hasta fin de mes.
+    if (e.planId !== undefined && s.planId !== e.planId) continue;
     const plan = e.planes.find(p => p.id === s.planId);
     if (!plan || plan.tipo !== 'MENSUAL' || mesesDeCiclo({ periodicidadMeses: plan.periodicidadMeses as PlanTarifa['periodicidadMeses'] }) !== 1) continue;
-    const suyos = e.recibos.filter(r => r.suscripcionId === s.id);
-    const estado = suyos.some(r => r.estado === 'COBRADO') ? 'pagado'
-      : suyos.some(r => r.estado === 'PENDIENTE' || r.estado === 'EN_CURSO' || r.estado === 'FALLIDO') ? 'pendiente' : null;
+    // Lo que cubre ESTE periodo es su ÚLTIMO recibo (la renovación alarga la misma
+    // suscripción: un mes anterior cobrado no paga el actual). Si ese recibo se anuló o
+    // se devolvió, el periodo no está cubierto.
+    // Mismo orden que la base (`periodo_cuota_anterior`): vencimiento más reciente (sin
+    // fecha, al final); a igualdad, cobrado > por cobrar > resto; después, el id menor.
+    const rango = (estado: string) => estado === 'COBRADO' ? 0 : (estado === 'PENDIENTE' || estado === 'EN_CURSO' || estado === 'FALLIDO') ? 1 : 2;
+    const antes = (a: { id?: string; estado: string; fechaVencimiento?: string | null }, b: typeof a) => {
+      const fa = a.fechaVencimiento ?? null, fb = b.fechaVencimiento ?? null;
+      if (fa !== fb) return fb === null ? true : fa === null ? false : fa > fb;
+      if (rango(a.estado) !== rango(b.estado)) return rango(a.estado) < rango(b.estado);
+      return (a.id ?? '') < (b.id ?? '');
+    };
+    let ultimo: { id?: string; estado: string; fechaVencimiento?: string | null } | null = null;
+    for (const r of e.recibos) {
+      if (r.suscripcionId !== s.id) continue;
+      if (!ultimo || antes(r, ultimo)) ultimo = r;
+    }
+    const estado = ultimo?.estado === 'COBRADO' ? 'pagado'
+      : ultimo && (ultimo.estado === 'PENDIENTE' || ultimo.estado === 'EN_CURSO' || ultimo.estado === 'FALLIDO') ? 'pendiente' : null;
     if (!estado) continue;
     if (!mejor || s.fechaFin > mejor.fechaFin) mejor = { fechaFin: s.fechaFin, estado };
   }

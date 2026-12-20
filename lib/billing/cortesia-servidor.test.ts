@@ -5,6 +5,7 @@ import { asignarPlan, type DepsCortesia, type PeticionTx, type PlanCortesia, typ
 import { puedeDarCortesia } from '../permisos-reglas.ts';
 import { decidirMatricula, planesDePago } from './primer-plan.ts';
 import { ACCIONES } from '../auditoria-estudio.ts';
+import { cicloYCobroDeAlta } from './prorrateo.ts';
 
 // Regresión de `/api/suscripciones/asignar` ejecutando su lógica de verdad (la ruta
 // solo la enchufa a Supabase): permisos por rol, validaciones de dinero y que TODO
@@ -18,12 +19,14 @@ function deps(o: {
   ajuste?: boolean | null; plan?: PlanCortesia | null; tx?: ResultadoTx;
   existente?: SuscripcionLeida | null; recibos?: ReciboLeido[] | null;
   proporcional?: boolean | null; accionGuardada?: string | null;
+  contexto?: Awaited<ReturnType<DepsCortesia['contextoProrrateo']>>;
 } = {}) {
   const peticiones: PeticionTx[] = [];
   let leyoAjuste = 0;
   const d: DepsCortesia = {
     ajusteRecepcion: async () => { leyoAjuste++; return o.ajuste === undefined ? false : o.ajuste; },
-    cobroProporcional: async () => (o.proporcional === undefined ? false : o.proporcional),
+    cobroProporcional: async () => (o.proporcional === null ? null : { activo: o.proporcional === true, diasMinimos: 3 }),
+    contextoProrrateo: async () => (o.contexto === undefined ? { sustituyeCuotaActiva: false, periodoAnterior: null } : o.contexto),
     existeSocia: async (_s, id) => id === 'soc-1',
     leerPlan: async (_s, id) => (o.plan !== undefined ? o.plan : [BONO, CUOTA].find(p => p.id === id) ?? null),
     asignarPlanTx: async p => { peticiones.push(p); return o.tx ?? { ok: true, importeMatricula: 0, reciboMatriculaId: null }; },
@@ -140,37 +143,100 @@ test('alta normal: todo va en UNA petición a la transacción, con su auditoría
 });
 
 test('alta normal: el recibo de la cuota nunca supera el precio del plan, nace hoy y no comparte id con la matrícula', async () => {
-  for (const malo of [
-    { ...RECIBO, importe: 120.01 }, { ...RECIBO, importe: 0 }, { ...RECIBO, importe: -5 }, { ...RECIBO, importe: '120' },
-    { ...RECIBO, fechaVencimiento: '2026-12-01' }, { ...RECIBO, id: 'rec-mat12345' }, { ...RECIBO, id: 'malo' }, { ...RECIBO, concepto: '' },
-  ]) {
+  for (const [malo, esperado] of [
+    [{ ...RECIBO, importe: 120.01 }, 409], [{ ...RECIBO, importe: 0 }, 409], [{ ...RECIBO, importe: -5 }, 409], [{ ...RECIBO, importe: '120' }, 409],
+    [{ ...RECIBO, fechaVencimiento: '2026-12-01' }, 400], [{ ...RECIBO, id: 'rec-mat12345' }, 400], [{ ...RECIBO, id: 'malo' }, 400], [{ ...RECIBO, concepto: '' }, 400],
+  ] as const) {
     const x = deps();
-    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: malo })).status, 400, JSON.stringify(malo));
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: malo })).status, esperado, JSON.stringify(malo));
     assert.equal(x.peticiones.length, 0);
   }
-  // La parte proporcional (menos que el precio) solo si el estudio la cobra.
-  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: { ...RECIBO, importe: 47.33 } })).status, 200);
-  assert.equal((await asignarPlan(deps().d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: { ...RECIBO, importe: 47.33 } })).status, 400);
+  // Un bono no se prorratea: aunque el estudio cobre la parte proporcional, se cobra entero.
+  for (const proporcional of [true, false]) {
+    const r = await asignarPlan(deps({ proporcional }).d, sesion('PROPIETARIO'), { ...NORMAL, reciboCuota: { ...RECIBO, importe: 47.33 } });
+    assert.equal(r.status, 409, String(proporcional));
+    assert.equal(r.body.codigo, 'ALTA_CAMBIADA');
+  }
+});
+
+// La cuota mensual con «Cobrar la parte proporcional» el 19-dic: lo que calcula la pantalla.
+const cicloCuota = (prorrateo: boolean, anterior: Parameters<typeof cicloYCobroDeAlta>[5] = null) =>
+  cicloYCobroDeAlta({ tipo: 'MENSUAL', sesiones: null, validezDias: null, precio: 69, periodicidadMeses: 1 }, '2026-12-19T10:00:00.000Z', HOY, prorrateo, 3, anterior);
+const altaCuota = (c: ReturnType<typeof cicloCuota>, extra: Record<string, unknown> = {}) => ({
+  ...NORMAL, planId: 'plan-cuota',
+  suscripcion: { ...SUS, fechaFin: c.fechaFin, sesionesRestantes: c.sesionesRestantes },
+  reciboCuota: c.importe > 0 ? { ...RECIBO, id: `${c.prefijoRecibo}alta12345`, concepto: 'Mensual', importe: c.importe } : null,
+  ...extra,
+});
+
+test('alta con prorrateo: el servidor calcula el ciclo y el importe; lo que no coincide no se guarda', async () => {
+  const pr = cicloCuota(true);
+  assert.ok(pr.importe > 0 && pr.importe < 69 && pr.fechaFin === '2026-12-31', JSON.stringify(pr));
+  const ok = deps({ proporcional: true });
+  assert.equal((await asignarPlan(ok.d, sesion('RECEPCION'), altaCuota(pr))).status, 200);
+  assert.equal(ok.peticiones[0].reciboCuota?.importe, pr.importe);
+  assert.equal(ok.peticiones[0].suscripcion.fecha_fin, '2026-12-31');
+
+  // ALTO de la revisión: con el prorrateo activo, ni gratis, ni más barato, ni sin recibo.
+  for (const malo of [
+    altaCuota(pr, { reciboCuota: null }),
+    altaCuota(pr, { reciboCuota: { ...RECIBO, id: `${pr.prefijoRecibo}alta12345`, importe: 0.5 } }),
+    altaCuota(pr, { reciboCuota: { ...RECIBO, id: `${pr.prefijoRecibo}alta12345`, importe: pr.importe - 0.01 } }),
+    altaCuota(pr, { suscripcion: { ...SUS, fechaFin: '2027-01-18', sesionesRestantes: null } }),
+    altaCuota(pr, { suscripcion: { ...SUS, fechaFin: '2026-12-20', sesionesRestantes: null } }),
+  ]) {
+    const x = deps({ proporcional: true });
+    const r = await asignarPlan(x.d, sesion('RECEPCION'), malo);
+    assert.equal(r.status, 409, JSON.stringify(malo.reciboCuota ?? malo.suscripcion));
+    assert.equal(x.peticiones.length, 0);
+  }
+  // El recibo parcial, y solo él, lleva el prefijo del prorrateo.
+  const sinPrefijo = altaCuota(pr, { reciboCuota: { ...RECIBO, concepto: 'Mensual', importe: pr.importe } });
+  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('RECEPCION'), sinPrefijo)).status, 400);
+  const entera = cicloCuota(false);
+  const conPrefijo = altaCuota(entera, { reciboCuota: { ...RECIBO, id: 'rec-prorrateo-alta12345', concepto: 'Mensual', importe: 69 } });
+  assert.equal((await asignarPlan(deps().d, sesion('RECEPCION'), conPrefijo)).status, 400);
+});
+
+test('alta con prorrateo: un CAMBIO de cuota (lo que se da de baja es mensual) se cobra entero; lo decide la base, no la pantalla', async () => {
+  const cambio = { contexto: { sustituyeCuotaActiva: true, periodoAnterior: null }, proporcional: true };
+  const entera = cicloCuota(false);
+  const x = deps(cambio);
+  assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), altaCuota(entera, { cancelar: ['sus-viejo1234'] }))).status, 200);
+  assert.equal(x.peticiones[0].reciboCuota?.importe, 69);
+  // La pantalla no puede ahorrarse el cambio diciendo que es un alta.
+  assert.equal((await asignarPlan(deps(cambio).d, sesion('PROPIETARIO'), altaCuota(cicloCuota(true), { cancelar: ['sus-viejo1234'] }))).status, 409);
+});
+
+test('alta con prorrateo: el periodo que ya tenía cobrado no se cobra otra vez, y no se puede inventar', async () => {
+  const anterior = { fechaFin: '2027-01-05', estado: 'pagado' as const };
+  const heredada = cicloCuota(true, anterior);
+  assert.equal(heredada.importe, 0);
+  const x = deps({ proporcional: true, contexto: { sustituyeCuotaActiva: false, periodoAnterior: anterior } });
+  assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), altaCuota(heredada))).status, 200);
+  assert.equal(x.peticiones[0].reciboCuota, null);
+  // Sin periodo anterior en la base, decir que lo tenía (sin recibo y hasta el 5-ene) no cuela.
+  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('PROPIETARIO'), altaCuota(heredada))).status, 409);
+  const sinLeer = deps({ proporcional: true, contexto: null });
+  assert.equal((await asignarPlan(sinLeer.d, sesion('PROPIETARIO'), altaCuota(cicloCuota(true)))).status, 500);
 });
 
 test('alta normal sin prorrateo: un plan con precio se cobra entero; ni sin recibo (eso es una cortesía) ni por menos', async () => {
   for (const reciboCuota of [null, { ...RECIBO, importe: 119.99 }]) {
     const x = deps();
-    assert.equal((await asignarPlan(x.d, sesion('RECEPCION'), { ...NORMAL, reciboCuota })).status, 400);
+    assert.equal((await asignarPlan(x.d, sesion('RECEPCION'), { ...NORMAL, reciboCuota })).status, 409);
     assert.equal(x.peticiones.length, 0);
   }
-  // Con prorrateo, por debajo del mínimo no hay recibo hoy (se cobra con la renovación).
-  const cuota = { ...NORMAL, planId: 'plan-cuota', suscripcion: { ...SUS, fechaFin: '2026-12-31', sesionesRestantes: null }, reciboCuota: null };
-  assert.equal((await asignarPlan(deps({ proporcional: true }).d, sesion('RECEPCION'), cuota)).status, 200);
+  const cuota = altaCuota(cicloCuota(true));
   assert.equal((await asignarPlan(deps({ proporcional: null }).d, sesion('RECEPCION'), cuota)).status, 500, 'sin saber el ajuste no se adivina');
 });
 
-test('alta normal: el ciclo es el del plan; nunca más sesiones ni más días (con prorrateo, solo más corto)', async () => {
+test('alta normal: el ciclo es exactamente el del plan; ni más sesiones ni más ni menos días', async () => {
   for (const [proporcional, suscripcion, esperado] of [
-    [false, { ...SUS, sesionesRestantes: 11 }, 400], [false, { ...SUS, sesionesRestantes: 9 }, 400],
-    [false, { ...SUS, fechaFin: '2027-03-20' }, 400], [false, { ...SUS, fechaFin: '2027-03-18' }, 400],
-    [false, { ...SUS, fechaFin: null }, 400], [true, { ...SUS, fechaFin: '2027-03-20' }, 400],
-    [true, { ...SUS, fechaFin: '2027-01-31' }, 200], [false, SUS, 200],
+    [false, { ...SUS, sesionesRestantes: 11 }, 409], [false, { ...SUS, sesionesRestantes: 9 }, 409],
+    [false, { ...SUS, fechaFin: '2027-03-20' }, 409], [false, { ...SUS, fechaFin: '2027-03-18' }, 409],
+    [false, { ...SUS, fechaFin: null }, 409], [true, { ...SUS, fechaFin: '2027-03-20' }, 409],
+    [true, { ...SUS, fechaFin: '2027-01-31' }, 409], [false, SUS, 200], [true, SUS, 200],
   ] as const) {
     const x = deps({ proporcional });
     assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, suscripcion })).status, esperado, JSON.stringify([proporcional, suscripcion]));
@@ -182,7 +248,7 @@ test('alta: fechas, sesiones e ids se validan antes de escribir', async () => {
     { suscripcion: { ...SUS, fechaInicio: '2026-11-01' } }, { suscripcion: { ...SUS, fechaFin: '2026-12-01' } },
     { suscripcion: { ...SUS, fechaFin: 'mañana' } }, { suscripcion: { ...SUS, sesionesRestantes: -1 } },
     { suscripcion: { ...SUS, sesionesRestantes: 2.5 } }, { suscripcion: { ...SUS, id: 'x' } },
-    { matriculaReciboId: 'x' }, { cancelar: 'sus-viejo1234' }, { cancelar: ['malo'] },
+    { matriculaReciboId: 'x' }, { cancelar: 'sus-viejo1234' }, { cancelar: ['mal o'] }, { cancelar: [''] },
     { cancelar: ['sus-viejo1234', 'sus-viejo1234'] }, { cancelar: ['sus-abc12345'] },
     { cancelar: Array.from({ length: 51 }, (_, i) => `sus-viejo${1000 + i}`) }, { modo: 'OTRO' },
   ]) {
@@ -190,6 +256,20 @@ test('alta: fechas, sesiones e ids se validan antes de escribir', async () => {
     assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, ...cambio })).status, 400, JSON.stringify(cambio).slice(0, 80));
     assert.equal(x.peticiones.length, 0);
   }
+});
+
+test('alta: lo que se da de baja puede tener ids importados o encadenados (la base exige todas sus activas)', async () => {
+  for (const id of ['imp_12345', `sus-camb-${'sus-renov-'.repeat(8)}abc123`]) {
+    const x = deps();
+    assert.equal((await asignarPlan(x.d, sesion('PROPIETARIO'), { ...NORMAL, cancelar: [id] })).status, 200, id);
+    assert.deepEqual(x.peticiones[0].cancelar, [id]);
+  }
+});
+
+test('alta: con una cuota pausada, la base no deja asignar otra mensual y se explica', async () => {
+  const r = await asignarPlan(deps({ tx: { ok: false, codigo: 'CUOTA_PAUSADA', mensaje: 'x' } }).d, sesion('PROPIETARIO'), NORMAL);
+  assert.equal(r.status, 409);
+  assert.match(String(r.body.error), /pausada/);
 });
 
 test('alta: el estudio del cuerpo se ignora; socia o plan de otro estudio → 404; plan desactivado → 409', async () => {
@@ -241,20 +321,26 @@ test('reintento de la MISMA alta: devuelve lo hecho con sus recibos (todo se gua
     { id: 'rec-mat12345', suscripcion_id: null, concepto: 'Matrícula — Bono 10', importe: 30, fecha_vencimiento: HOY },
   ];
   const dup: ResultadoTx = { ok: false, codigo: 'DUPLICADO', mensaje: 'dup' };
-  const x = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos });
+  const guardada = { estado: 'ACTIVA', fecha_inicio: '2026-12-18', fecha_fin: '2027-03-18', sesiones_restantes: 9, baja_al_vencer: false };
+  const ex = (o: Partial<SuscripcionLeida>): SuscripcionLeida => ({ socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false, ...guardada, ...o });
+  const x = deps({ tx: dup, existente: ex({}), recibos });
   const r = await asignarPlan(x.d, sesion('PROPIETARIO'), NORMAL);
   assert.equal(r.status, 200);
   assert.equal(r.body.yaHecho, true);
+  // Devuelve lo GUARDADO (el primer intento), no lo que pide este reintento.
+  assert.deepEqual(
+    (({ fecha_inicio, fecha_fin, sesiones_restantes }) => ({ fecha_inicio, fecha_fin, sesiones_restantes }))(r.body.suscripcion as SuscripcionLeida),
+    { fecha_inicio: '2026-12-18', fecha_fin: '2027-03-18', sesiones_restantes: 9 });
   assert.equal((r.body.reciboMatricula as { importe: number }).importe, 30);
-  for (const existente of [{ socio_id: 'soc-2', plan_id: 'plan-bono', es_cortesia: false }, { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: true }]) {
+  for (const existente of [ex({ socio_id: 'soc-2' }), ex({ es_cortesia: true })]) {
     assert.equal((await asignarPlan(deps({ tx: dup, existente }).d, sesion('PROPIETARIO'), NORMAL)).status, 409);
   }
   // Guardada como otra cosa (p. ej. sin exención) → no se anuncia lo que no se hizo.
   for (const accionGuardada of ['MATRICULA_EXIMIDA', null]) {
-    const otra = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos, accionGuardada });
+    const otra = deps({ tx: dup, existente: ex({}), recibos, accionGuardada });
     assert.equal((await asignarPlan(otra.d, sesion('PROPIETARIO'), NORMAL)).status, 409, String(accionGuardada));
   }
-  const sinLeer = deps({ tx: dup, existente: { socio_id: 'soc-1', plan_id: 'plan-bono', es_cortesia: false }, recibos: null });
+  const sinLeer = deps({ tx: dup, existente: ex({}), recibos: null });
   assert.equal((await asignarPlan(sinLeer.d, sesion('PROPIETARIO'), NORMAL)).status, 500);
 });
 
@@ -265,7 +351,7 @@ test('las acciones existen en la pantalla de auditoría', () => {
 // ── La transacción (SQL) y su enchufe ───────────────────────────────────────
 
 test('transacción: una sola función guarda alta, recibos, matrícula, bajas y auditoría; solo el servidor la llama', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220180000_asignar_plan_completo.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   for (const parte of [
     /insert into public\.suscripciones/, /insert into public\.recibos/, /insert into public\.auditoria_estudio/,
     /update public\.suscripciones set estado = 'CANCELADA'/, /public\.reservar_matricula\(v_plan\.id, p_studio_id\)/,
@@ -273,11 +359,17 @@ test('transacción: una sola función guarda alta, recibos, matrícula, bajas y 
     /from public\.socios where id = p_socio_id and studio_id = p_studio_id for update/,
     // Primer plan de pago: la MISMA condición que el TPV.
     /pt\.id is null or \(not pt\.es_prueba and pt\.tipo <> 'PUNTUAL' and not s\.es_cortesia\)/,
-    /raise exception 'NADA_QUE_EXIMIR'/, /raise exception 'CUPO_ALTAS_LLENO'/,
+    /raise exception 'NADA_QUE_EXIMIR'/, /perform public\.tarifa_altas_exigir\(v_plan\.id, p_studio_id\)/,
+    // Lo que se da de baja lo decide la base (nunca dos cuotas activas) y no toca Stripe.
+    /if v_esperadas is distinct from/, /raise exception 'CUOTA_STRIPE'/,
+    // Candados: clienta, estudio y después lo demás (sin cruces con la lista de espera).
+    /for update;\s+if not found then\s+raise exception 'SOCIA_NO_ENCONTRADA' using errcode = 'P0002';\s+end if;\s+-- [^\n]*\n\s+perform pg_advisory_xact_lock\(hashtextextended\('capacidad:' \|\| p_studio_id, 0\)\)/,
+    // La matrícula 'NO' es solo de una cortesía.
+    /\(p_matricula = 'NO'\) is distinct from coalesce\(\(p_suscripcion ->> 'es_cortesia'\)::boolean, false\)/,
     /perform public\.capacidad_exigir\(v_plan\.id, p_studio_id, null, false\)/,
-    /if exists \(select 1 from public\.suscripciones where id = v_sus_id\) then\s+raise exception 'DUPLICADO' using errcode = '23505'/,
+    /if v_estudio_existente = p_studio_id then\s+raise exception 'DUPLICADO' using errcode = '23505'/,
     /'recibos_anulados', v_anulados/,
-    /drop function if exists public\.insertar_suscripcion_con_auditoria\(jsonb, jsonb\)/, /raise exception 'SALDO_EN_PLAN_ANTERIOR'/, /raise exception 'PLAN_ANTERIOR_CAMBIADO'/,
+    /raise exception 'SALDO_EN_PLAN_ANTERIOR'/, /raise exception 'PLAN_ANTERIOR_CAMBIADO'/,
     /if p_auditoria is null or \(/,
     /p_recibo_cuota ->> 'suscripcion_id' is distinct from v_sus_id/,
     /revoke all on function public\.asignar_plan_completo\(text, text, jsonb, jsonb, text, text, text\[\], jsonb\) from authenticated;/,
@@ -333,7 +425,44 @@ test('una cortesía no pasa a ser de pago: ni la alumna la renueva desde la app,
   const ruta = readFileSync(new URL('../../app/api/public/renovar-plan/route.ts', import.meta.url), 'utf8');
   assert.match(ruta, /if \(sus\.es_cortesia === true\)/);
   assert.ok(ruta.indexOf('sus.es_cortesia === true') < ruta.indexOf('renovacionPorLaAlumna('), 'se rechaza antes de ofrecer el cobro');
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220140000_cortesia_permiso_y_matricula.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   assert.match(sql, /CORTESIA_NO_SE_RENUEVA/);
-  assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado on public\.suscripciones/);
+  assert.match(sql, /before insert or update of es_cortesia, baja_al_vencer, estado, plan_id, fecha_fin on public\.suscripciones/);
+  // Ni se alarga ni se cambia de plan desde el navegador; y el personal no inserta suscripciones.
+  assert.match(sql, /or new\.plan_id is distinct from old\.plan_id\s+or \(new\.fecha_fin is distinct from old\.fecha_fin/);
+  // Y el panel no cambia de clienta/plan/Stripe ni regala sesiones o fechas a ninguna suscripción.
+  assert.match(sql, /create trigger trg_suscripciones_panel_limites\s+before update on public\.suscripciones/);
+  assert.match(sql, /raise exception 'CUOTA_DUPLICADA'/);
+  // La matrícula cuenta también una venta de la Caja aún sin entregar.
+  assert.match(sql, /l\.tipo = 'PLAN' and l\.suscripcion_id is null/);
+  assert.match(sql, /drop policy if exists suscripciones_escritura_insert on public\.suscripciones;/);
+  // El TPV, con el mismo candado sobre la clienta que el alta del panel.
+  assert.match(sql, /PERFORM 1 FROM public\.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE/);
+  assert.match(sql, /la cuota es una cortesía/);
+});
+
+test('alta con prorrateo: el periodo heredado que usó el servidor viaja a la base para comprobarlo dentro de la transacción', async () => {
+  const periodo = { fechaFin: '2026-12-31', estado: 'pagado' as const };
+  const { d, peticiones } = deps({ proporcional: true, plan: CUOTA, contexto: { sustituyeCuotaActiva: false, periodoAnterior: periodo } });
+  const esperado = cicloYCobroDeAlta(CUOTA, '2026-12-19T10:00:00.000Z', HOY, true, 3, periodo);
+  const r = await asignarPlan(d, sesion('PROPIETARIO'), {
+    ...NORMAL, planId: 'plan-cuota', suscripcion: { ...SUS, fechaFin: esperado.fechaFin, sesionesRestantes: null }, reciboCuota: null,
+  });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.deepEqual(
+    { a: peticiones[0].auditoria.contexto.prorrateo_aplicable, p: peticiones[0].auditoria.contexto.periodo_heredado },
+    { a: true, p: { fecha_fin: '2026-12-31', estado: 'pagado' } },
+  );
+  const { d: d2, peticiones: p2 } = deps();
+  await asignarPlan(d2, sesion('PROPIETARIO'), NORMAL);
+  assert.equal(p2[0].auditoria.contexto.prorrateo_aplicable, false, 'sin prorrateo la base no lo recalcula');
+
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  assert.match(sql, /create or replace function public\.periodo_cuota_anterior\(/);
+  assert.match(sql, /for share;/);
+  assert.match(sql, /raise exception 'PERIODO_CAMBIADO'/);
+  // Stripe: solo otra cuota mensual la sustituye.
+  assert.match(sql, /and not \(v_plan\.tipo <> 'MENSUAL' and \(coalesce\(pt\.tipo = 'MENSUAL', false\) or s\.stripe_subscription_id is not null\)\)/);
+  // La diferencia respeta el cupo y la capacidad.
+  assert.match(sql, /Cupo y capacidad como el alta/);
 });

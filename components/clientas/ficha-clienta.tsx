@@ -250,7 +250,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
     cargarFichaClienta,
     updateSocio, deleteSocio, volverADarDeAlta, assignPlan, marcarCobrado, cobrarTodosPendientes,
-    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
+    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, consultarReactivacion, reactivarSuscripcion, cancelarSuscripcion,
     programarBajaSuscripcion,
     cambiarFechaRenovacion,
     notasProgreso, addNotaProgreso,
@@ -373,6 +373,24 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const [dialogoPlazaFija, setDialogoPlazaFija] = useState(false);
   const [asignandoVenta, setAsignandoVenta] = useState(false);
   const [reactivando, setReactivando] = useState(false);
+  // Lo que costaría reactivar (lo decide el servidor): se enseña antes de confirmar.
+  const [reactivacion, setReactivacion] = useState<{ susId: string; importe: number; caso: string; frase: string } | null>(null);
+  async function pedirReactivacion(susId: string) {
+    setReactivando(true);
+    try {
+      const r = await consultarReactivacion(susId);
+      if (r.ok) setReactivacion({ susId, importe: r.importe, caso: r.caso, frase: r.frase }); else setToastError(r.error);
+    } finally { setReactivando(false); }
+  }
+  async function confirmarReactivacion() {
+    if (!reactivacion) return;
+    setReactivando(true);
+    try {
+      const res = await reactivarSuscripcion(reactivacion.susId, { importe: reactivacion.importe, caso: reactivacion.caso });
+      setReactivacion(null);
+      if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
+    } finally { setReactivando(false); }
+  }
   const [reactivandoBuzon, setReactivandoBuzon] = useState(false);
   // I-8: `emailsRebotados` vive en el contexto y se carga UNA vez por sesión
   // (`cargarUnaVez`, studio-context.tsx) — no hay una vía barata de forzar un
@@ -1447,13 +1465,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       )}
       {planNuevo && puedeCobrar && suscripcion?.estado === 'CANCELADA' && (
         <button type="button" className={botonChip} disabled={reactivando}
-          onClick={async () => {
-            setReactivando(true);
-            try {
-              const res = await reactivarSuscripcion(suscripcion.id);
-              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
-            } finally { setReactivando(false); }
-          }}>{reactivando ? 'Reactivando…' : 'Reactivar'}</button>
+          onClick={() => void pedirReactivacion(suscripcion.id)}>{reactivando ? 'Calculando…' : 'Reactivar'}</button>
       )}
       {planNuevo && puedeCobrar && suscripcion && suscripcion.estado !== 'CANCELADA' && (
         <button type="button" className={botonChip} disabled={cambiandoPlan} onClick={() => abrirCancelarSus()}>{cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}</button>
@@ -1858,17 +1870,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                         <BotonTarjeta
                           icono={Play}
                           disabled={reactivando}
-                          onClick={async () => {
-                            setReactivando(true);
-                            try {
-                              const res = await reactivarSuscripcion(suscripcion.id);
-                              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
-                            } finally {
-                              setReactivando(false);
-                            }
-                          }}
+                          onClick={() => void pedirReactivacion(suscripcion.id)}
                         >
-                          {reactivando ? 'Reactivando…' : 'Reactivar'}
+                          {reactivando ? 'Calculando…' : 'Reactivar'}
                         </BotonTarjeta>
                       )}
                       {verFinanzas && <BotonTarjeta onClick={() => setShowChangePlan(true)}>Cambiar plan</BotonTarjeta>}
@@ -2904,6 +2908,16 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         onAviso={setToast}
       />
       <ConfirmDialog
+        open={reactivacion !== null}
+        onOpenChange={o => { if (!o && !reactivando) setReactivacion(null); }}
+        titulo="¿Reactivar la suscripción?"
+        descripcion={reactivacion
+          ? `${reactivacion.frase} ${reactivacion.importe > 0 ? `Importe: ${formatEuro(reactivacion.importe)}.` : 'Importe: 0 €, sin recibo nuevo.'}`
+          : undefined}
+        textoConfirmar={reactivando ? 'Reactivando…' : reactivacion && reactivacion.importe > 0 ? `Reactivar · ${formatEuro(reactivacion.importe)}` : 'Reactivar'}
+        onConfirm={() => void confirmarReactivacion()}
+      />
+      <ConfirmDialog
         open={contactoABorrar !== null}
         onOpenChange={o => { if (!o && !borrandoContacto) setContactoABorrar(null); }}
         titulo="¿Borrar este contacto?"
@@ -3258,6 +3272,11 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   {(p.matricula ?? 0) > 0 && (
                     <p className="text-xs font-medium text-muted-foreground">
                       + {p.matricula} € de matrícula si es su primer plan
+                    </p>
+                  )}
+                  {p.tipo !== 'MENSUAL' && suscripcion?.estado === 'ACTIVA' && plan?.tipo === 'MENSUAL' && (
+                    <p className="text-xs font-medium text-muted-foreground">
+                      Se suma a su cuota mensual: la cuota y su próximo cobro siguen igual.
                     </p>
                   )}
                   {/* Cobro proporcional al alta: la alumna paga hoy SOLO los días que
