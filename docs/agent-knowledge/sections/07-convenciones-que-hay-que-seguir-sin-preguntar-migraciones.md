@@ -12,3 +12,4 @@
   desde limpio la ve pendiente y la reaplica con OTRO timestamp, y la divergencia se
   multiplica en vez de cerrarse.
 <!-- verified-notes -->
+- 2026-12-20 · #3185 (`20261220120000_clases_salas_restricciones`) · Estado: aplicada en producción (ledger `20261220123521`, por nombre) con los tres CHECK en `NOT VALID`; el mismo día se canceló (`cancelada = true`) las 7 clases antiguas que los incumplían (sin reservas) y se ejecutó `validate constraint` por SQL directo. Resultado: `sesiones_fin_despues_de_inicio`, `sesiones_aforo_minimo_uno` y `salas_capacidad_minima_uno` con `convalidated = true`. La validación NO es una migración: no tiene fila en el ledger ni fichero en el repo; el estado final es el que declara el fichero más `validate`. Evidencia: consultas de solo lectura sobre `pg_constraint` y recuento de incumplimientos = 0 tras la cancelación. Si se reconstruye una base desde las migraciones, las restricciones quedarán `NOT VALID` hasta repetir ese paso.
