@@ -186,7 +186,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   if (code === '23502' || /null value in column/i.test(msg)) {
     return 'Falta algún campo obligatorio.';
   }
-  // Reglas mínimas de clases y salas (migr 20261220110000): se dice cuál, no «revisa los datos».
+  // Reglas mínimas de clases y salas (migr 20261220120000): se dice cuál, no «revisa los datos».
   if (/sesiones_fin_despues_de_inicio/.test(msg)) {
     return 'La hora de fin de la clase tiene que ser posterior a la de inicio.';
   }

@@ -1,4 +1,4 @@
-// Reglas mínimas de clases y salas (migración 20261220110000), contra Postgres
+// Reglas mínimas de clases y salas (migración 20261220120000), contra Postgres
 // de verdad (job `calidad-rls`):
 //
 //  · una clase no termina a la vez ni antes de empezar, y tiene al menos 1 plaza;
