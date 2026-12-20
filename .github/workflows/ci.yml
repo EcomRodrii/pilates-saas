@@ -675,6 +675,18 @@ jobs:
         run: npm ci
       - name: Capa nueva por defecto (sin ?nueva ni localStorage)
         run: npx playwright test e2e/capa-nueva-por-defecto.spec.ts --project=chromium --workers=1
+      - name: Pago de /reservar con el kit y tema propio (Stripe simulado)
+        env:
+          E2E_COLOR_PRIMARIO: '#B4552D'
+        run: npx playwright test e2e/reservar-pago-kit.spec.ts --project=chromium --workers=1
+      - name: Guardar la captura de escritorio de /reservar (datos ficticios)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-kit-reservar
+          path: capturas-kit/
+          retention-days: 7
+          if-no-files-found: warn
 
   test:
     name: test
