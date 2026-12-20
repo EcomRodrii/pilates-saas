@@ -1100,8 +1100,6 @@ export interface RowStudios {
   subtitulo_heroe: string | null;
   // migr 20260914104856.
   instructoras_crean_clases: boolean | null;
-  // migr 20261220140000.
-  recepcion_da_cortesias: boolean | null;
   // migr 20260915215236.
   plaza_fija_sin_cuota: string | null;
   // migr 20260915215311.
@@ -1256,6 +1254,8 @@ export interface RowStudios {
   politica_autorizacion_tutor: boolean | null;
   // migr 20261218200000.
   sepa_iban_ultimos4: string | null;
+  // migr 20261220140000.
+  recepcion_da_cortesias: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -1268,8 +1268,6 @@ export interface RowSuscripciones {
   fecha_fin: string | null;
   sesiones_restantes: number | null;
   stripe_subscription_id: string | null;
-  // migr 20261220140000: plan de cortesía (solo lo marca el servidor).
-  es_cortesia: boolean | null;
   // migr 20260913215533.
   baja_al_vencer: boolean | null;
   // migr 20261217010000.
@@ -1280,6 +1278,8 @@ export interface RowSuscripciones {
   baja_efectiva_en: string | null;
   // migr 20261218130000.
   baja_solicitada_en: string | null;
+  // migr 20261220140000.
+  es_cortesia: boolean | null;
 }
 
 export interface RowTiposClase {
@@ -6748,7 +6748,6 @@ export type StudiosInsert = {
   frase_manuscrita?: string | null | null;
   subtitulo_heroe?: string | null | null;
   instructoras_crean_clases?: boolean | null | null;
-  recepcion_da_cortesias?: boolean | null | null;
   plaza_fija_sin_cuota?: string | null | null;
   recibos_al_cancelar_cuota?: string | null | null;
   renovar_sola_cuota_cancelada?: boolean | null | null;
@@ -6826,6 +6825,7 @@ export type StudiosInsert = {
   politica_alta_minima?: boolean | null | null;
   politica_autorizacion_tutor?: boolean | null | null;
   sepa_iban_ultimos4?: string | null | null;
+  recepcion_da_cortesias?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6948,7 +6948,6 @@ export type StudiosUpdate = {
   frase_manuscrita?: string | null | null;
   subtitulo_heroe?: string | null | null;
   instructoras_crean_clases?: boolean | null | null;
-  recepcion_da_cortesias?: boolean | null | null;
   plaza_fija_sin_cuota?: string | null | null;
   recibos_al_cancelar_cuota?: string | null | null;
   renovar_sola_cuota_cancelada?: boolean | null | null;
@@ -7026,6 +7025,7 @@ export type StudiosUpdate = {
   politica_alta_minima?: boolean | null | null;
   politica_autorizacion_tutor?: boolean | null | null;
   sepa_iban_ultimos4?: string | null | null;
+  recepcion_da_cortesias?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -7038,12 +7038,12 @@ export type SuscripcionesInsert = {
   fecha_fin?: string | null | null;
   sesiones_restantes?: number | null | null;
   stripe_subscription_id?: string | null | null;
-  es_cortesia?: boolean | null | null;
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
   baja_efectiva_en?: string | null | null;
   baja_solicitada_en?: string | null | null;
+  es_cortesia?: boolean | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -7056,12 +7056,12 @@ export type SuscripcionesUpdate = {
   fecha_fin?: string | null | null;
   sesiones_restantes?: number | null | null;
   stripe_subscription_id?: string | null | null;
-  es_cortesia?: boolean | null | null;
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
   baja_efectiva_en?: string | null | null;
   baja_solicitada_en?: string | null | null;
+  es_cortesia?: boolean | null | null;
 }
 
 export type TiposClaseInsert = {
