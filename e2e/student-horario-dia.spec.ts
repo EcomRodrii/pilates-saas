@@ -115,7 +115,10 @@ test.describe('Student PWA · horario: el día y los filtros', () => {
   // La franja, la sala y el buscador viven en la hoja de filtros (maqueta de oct-2026).
   const abrirFiltros = async (page: Page) => {
     await page.getByTestId('abrir-filtros').click();
-    await expect(page.getByRole('dialog', { name: 'Filtros' })).toBeVisible();
+    const hoja = page.getByRole('dialog', { name: 'Filtros' });
+    await expect(hoja).toBeVisible();
+    // Cada filtro es una fila plegada: se abren todas.
+    for (const fila of await hoja.locator('summary').all()) await fila.click();
   };
   const cerrarFiltros = (page: Page) => page.getByRole('button', { name: /^Ver \d+ clases?$/ }).click();
 
