@@ -50,6 +50,19 @@ export function sqlLocal() {
   return postgres(env('SUPABASE_LOCAL_DB_URL'), { max: 1 });
 }
 
+/**
+ * `registrar_situacion_diaria` recorre TODOS los estudios de la base, y los ficheros de
+ * `supabase/tests/` corren en paralelo: la llamada de un test siembra la marca del panel de los
+ * estudios a medio preparar de otro. Quien la llame pide este turno ANTES de crear sus estudios y
+ * lo suelta después de limpiarlos. Es un cerrojo consultivo de Postgres en su propia conexión:
+ * cerrarla lo libera, también si el proceso muere.
+ */
+export async function turnoInformeDiario(): Promise<() => Promise<void>> {
+  const sql = sqlLocal();
+  await sql`select pg_advisory_lock(hashtext('tests:registrar_situacion_diaria'))`;
+  return () => sql.end();
+}
+
 let contador = 0;
 /** IDs deterministas pero únicos por proceso — no colisionan entre tests ni con supabase/seed.sql. */
 function idUnico(prefijo: string): string {

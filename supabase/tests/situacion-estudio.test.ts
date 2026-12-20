@@ -15,7 +15,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clienteAdminLocal, crearInstructora, crearSesion, crearSocia, crearStudioConPropietaria, limpiarFixtures, limpiarInstructora,
-  sqlLocal, type InstructoraFixture, type StudioFixture,
+  sqlLocal, turnoInformeDiario, type InstructoraFixture, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 import {
   DIAS_HASTA_INACTIVO, DIAS_HASTA_SUSPENDIDO, diasSinActividad, faseDelGratis, situacionDerivada, type EntradaSituacion,
@@ -259,6 +259,7 @@ test('las marcas: una al día, idempotentes, y sin tocar una sola columna de `st
 });
 
 test('informe diario: una fila por estudio y día, la segunda pasada no reescribe nada y `studios` no se toca', async () => {
+  const soltarTurno = await turnoInformeDiario();
   const p = await crearStudioConPropietaria(admin);
   // Un día lejano: no se mezcla con lo que escriba otro test, y nadie lee este informe para decidir.
   const dia = '2099-01-01';
@@ -281,10 +282,12 @@ test('informe diario: una fila por estudio y día, la segunda pasada no reescrib
     assert.equal(await huella(p.studioId), antes, 'el informe diario ha cambiado la fila del estudio');
   } finally {
     await limpiarFixtures(admin, [p]);
+    await soltarTurno();
   }
 });
 
 test('punto de partida de la marca del panel: solo el equipo activo de ESE estudio, una sola vez y con su aviso', async () => {
+  const soltarTurno = await turnoInformeDiario();
   const [p, otro] = [await crearStudioConPropietaria(admin), await crearStudioConPropietaria(admin)];
   const equipo: InstructoraFixture[] = [];
   try {
@@ -324,6 +327,7 @@ test('punto de partida de la marca del panel: solo el equipo activo de ESE estud
   } finally {
     for (const i of equipo) await limpiarInstructora(admin, i);
     await limpiarFixtures(admin, [p, otro]);
+    await soltarTurno();
   }
 });
 
