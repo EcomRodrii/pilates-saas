@@ -96,6 +96,156 @@ $$;
 revoke all on function public.periodo_cuota_anterior(text, text, text, date) from public, anon, authenticated;
 grant execute on function public.periodo_cuota_anterior(text, text, text, date) to service_role;
 
+-- ─ Una única garantía de alta mensual: compra online, Caja y ficha ─────────────
+-- La compra online reserva su alta en la base ANTES de cobrar, en la plaza de siempre
+-- (`tarifa_altas_plazas`, con su ciclo de vida: referencia del cobro, entrega y
+-- liberación solo cuando Stripe confirma que ya no puede cobrarse). Ahora también sin
+-- máximo de altas, y con la clienta: mientras esa compra esté en curso, ni la ficha, ni
+-- la Caja, ni reactivar, ni otra compra online le dan otra cuota mensual. El bono no
+-- entra: solo cuenta lo MENSUAL.
+alter table public.tarifa_altas_plazas add column if not exists socio_id text;
+create index if not exists idx_tarifa_altas_plazas_socio_en_curso on public.tarifa_altas_plazas (socio_id)
+  where socio_id is not null and estado in ('RESERVADA', 'CONFIRMADA');
+
+-- ¿Tiene la clienta una compra online de cuota en curso (reservada o cobrada sin entregar)?
+-- Quien llama ya tiene el candado de la clienta.
+create or replace function public.cuota_reserva_online(p_studio_id text, p_socio_id text, p_excluir_clave text default null)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.tarifa_altas_plazas z
+      join public.planes_tarifa pt on pt.id = z.plan_id and pt.studio_id = z.studio_id
+     where z.studio_id = p_studio_id and z.socio_id = p_socio_id
+       and z.estado in ('RESERVADA', 'CONFIRMADA') and pt.tipo = 'MENSUAL'
+       and (p_excluir_clave is null or z.clave <> p_excluir_clave)
+       and not exists (select 1 from public.suscripciones s where s.id = z.suscripcion_id))
+$$;
+revoke all on function public.cuota_reserva_online(text, text, text) from public, anon, authenticated;
+grant execute on function public.cuota_reserva_online(text, text, text) to service_role;
+
+-- La reserva de la compra online, ahora con la clienta. Sin clienta (o sin ser cuota)
+-- es exactamente la de antes; la app anterior la sigue llamando igual.
+drop function if exists public.tarifa_altas_reservar(text, text, text, timestamptz, uuid);
+create or replace function public.tarifa_altas_reservar(
+  p_plan_id text, p_studio_id text, p_clave text, p_expira_en timestamptz, p_id uuid default null, p_socio_id text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_id uuid;
+  v_ctrl boolean;
+  v_tipo text;
+  v_cuota boolean;
+  v_plaza public.tarifa_altas_plazas%rowtype;
+begin
+  select tipo, coalesce(controla_capacidad, false) into v_tipo, v_ctrl
+    from public.planes_tarifa where id = p_plan_id and studio_id = p_studio_id;
+  v_ctrl := coalesce(v_ctrl, false);
+  v_cuota := p_socio_id is not null and v_tipo = 'MENSUAL';
+  if v_cuota then
+    -- La clienta primero: el mismo orden que la ficha, la Caja y reactivar.
+    perform 1 from public.socios where id = p_socio_id and studio_id = p_studio_id for update;
+    if not found then raise exception 'SOCIO_NO_ENCONTRADO'; end if;
+  end if;
+  if v_ctrl then perform pg_advisory_xact_lock(hashtextextended('capacidad:' || p_studio_id, 0)); end if;
+  if v_cuota then
+    select * into v_plaza from public.tarifa_altas_plazas where plan_id = p_plan_id and clave = p_clave;
+    -- Un reintento del mismo intento conserva su reserva (no vuelve a decidir).
+    if not (found and v_plaza.estado in ('RESERVADA', 'CONFIRMADA')) then
+      if exists (select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+                  where s.studio_id = p_studio_id and s.socio_id = p_socio_id
+                    and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL')
+         or exists (select 1 from public.ventas_pos v
+                      join public.ventas_pos_lineas l on l.venta_id = v.id
+                      join public.planes_tarifa pt on pt.id = l.referencia_id
+                     where v.studio_id = p_studio_id and v.socio_id = p_socio_id
+                       and v.estado in ('PAGADA', 'PENDIENTE_PAGO') and l.tipo = 'PLAN'
+                       and l.suscripcion_id is null and pt.tipo = 'MENSUAL')
+         or public.cuota_reserva_online(p_studio_id, p_socio_id, p_clave) then
+        raise exception 'CUOTA_YA_ACTIVA';
+      end if;
+    end if;
+  end if;
+
+  v_id := public.tarifa_altas_reservar_base(p_plan_id, p_studio_id, p_clave, p_expira_en, p_id);
+  if v_id is null and v_cuota then
+    -- Sin máximo de altas: la reserva aparta igualmente el alta de esta clienta.
+    select * into v_plaza from public.tarifa_altas_plazas where plan_id = p_plan_id and clave = p_clave;
+    if found and v_plaza.estado in ('RESERVADA', 'CONFIRMADA') then
+      v_id := v_plaza.id;
+      if p_id is not null and v_plaza.id <> p_id then
+        update public.tarifa_altas_plazas set id = p_id where id = v_plaza.id;
+        v_id := p_id;
+      end if;
+    elsif found then
+      update public.tarifa_altas_plazas
+         set estado = 'RESERVADA', expira_en = p_expira_en, stripe_ref = null, suscripcion_id = null,
+             intento = intento + 1, updated_at = now(), id = coalesce(p_id, id)
+       where id = v_plaza.id
+      returning id into v_id;
+    else
+      insert into public.tarifa_altas_plazas (id, studio_id, plan_id, clave, expira_en)
+      values (coalesce(p_id, gen_random_uuid()), p_studio_id, p_plan_id, p_clave, p_expira_en)
+      returning id into v_id;
+    end if;
+  end if;
+  if v_cuota and v_id is not null then
+    update public.tarifa_altas_plazas set socio_id = p_socio_id where id = v_id and socio_id is distinct from p_socio_id;
+  end if;
+  if v_ctrl and v_id is not null then
+    -- Con la reserva ya contada: si no cabe, se deshace entera (excepción).
+    perform public.capacidad_exigir(p_plan_id, p_studio_id, null, false);
+  end if;
+  return v_id;
+end;
+$function$;
+revoke all on function public.tarifa_altas_reservar(text, text, text, timestamptz, uuid, text) from public, anon, authenticated;
+grant execute on function public.tarifa_altas_reservar(text, text, text, timestamptz, uuid, text) to service_role;
+
+-- La garantía final, para TODAS las vías (también la entrega de lo cobrado y cualquier
+-- escritura futura): al confirmar la transacción, la clienta no puede quedar con dos
+-- cuotas mensuales activas o pausadas. Diferida porque los cambios de cuota insertan la
+-- nueva antes de dar de baja la anterior en la misma transacción. Bajo el candado de la
+-- clienta, la segunda transacción ve la primera ya confirmada.
+create or replace function public.suscripciones_una_cuota_trg()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_estado text;
+  v_plan text;
+begin
+  select s.estado, s.plan_id into v_estado, v_plan from public.suscripciones s where s.id = new.id;
+  if v_estado is null or v_estado not in ('ACTIVA', 'PAUSADA') then return null; end if;
+  if not exists (select 1 from public.planes_tarifa pt where pt.id = v_plan and pt.studio_id = new.studio_id and pt.tipo = 'MENSUAL') then
+    return null;
+  end if;
+  -- `no key update`: serializa a las transacciones de esta clienta sin chocar con el KEY SHARE que
+  -- la clave foránea de su propia suscripción ya tomó (con `for update` serían interbloqueos).
+  perform 1 from public.socios where id = new.socio_id and studio_id = new.studio_id for no key update;
+  if exists (select 1 from public.suscripciones s join public.planes_tarifa pt on pt.id = s.plan_id
+              where s.studio_id = new.studio_id and s.socio_id = new.socio_id and s.id <> new.id
+                and s.estado in ('ACTIVA', 'PAUSADA') and pt.tipo = 'MENSUAL') then
+    raise exception 'CUOTA_YA_ACTIVA' using errcode = 'P0001';
+  end if;
+  return null;
+end
+$$;
+revoke all on function public.suscripciones_una_cuota_trg() from public, anon, authenticated;
+drop trigger if exists trg_suscripciones_una_cuota on public.suscripciones;
+create constraint trigger trg_suscripciones_una_cuota
+  after insert or update of estado, plan_id, socio_id on public.suscripciones
+  deferrable initially deferred
+  for each row execute function public.suscripciones_una_cuota_trg();
+
 create or replace function public.asignar_plan_completo(
   p_studio_id text,
   p_socio_id text,
@@ -217,6 +367,10 @@ begin
           and v.estado in ('PAGADA', 'PENDIENTE_PAGO') and l.tipo = 'PLAN'
           and l.suscripcion_id is null and pt.tipo = 'MENSUAL') then
     raise exception 'CUOTA_EN_CAJA' using errcode = 'P0001';
+  end if;
+  -- Ni con una compra online de cuota en curso (se cobraría además).
+  if v_plan.tipo = 'MENSUAL' and public.cuota_reserva_online(p_studio_id, p_socio_id) then
+    raise exception 'CUOTA_EN_CURSO' using errcode = 'P0001';
   end if;
   if p_matricula = 'EXIMIR' and not (v_primera and coalesce(v_plan.matricula, 0) > 0) then
     raise exception 'NADA_QUE_EXIMIR' using errcode = 'P0001';
@@ -689,7 +843,8 @@ begin
          join public.planes_tarifa pt on pt.id = l.referencia_id
         where v.studio_id = p_studio_id and v.socio_id = v_socio
           and v.estado in ('PAGADA', 'PENDIENTE_PAGO') and l.tipo = 'PLAN'
-          and l.suscripcion_id is null and pt.tipo = 'MENSUAL') then
+          and l.suscripcion_id is null and pt.tipo = 'MENSUAL')
+     or (v_plan.tipo = 'MENSUAL' and public.cuota_reserva_online(p_studio_id, v_socio)) then
     raise exception 'CUOTA_DUPLICADA' using errcode = 'P0001';
   end if;
 
@@ -874,7 +1029,7 @@ declare
   f constant regprocedure := 'public.registrar_venta_pos(text,text,text,jsonb,text,numeric,text,text,text,uuid,text,numeric,text,text,text,numeric,boolean)'::regprocedure;
   v_def text;
   c_cuota constant text := E'      IF p_socio_id IS NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        RAISE EXCEPTION \'CUOTA_SIN_CLIENTA:%\', v_nombre;\n      END IF;\n';
-  c_cuota_nuevo constant text := c_cuota || E'      IF p_socio_id IS NOT NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;\n        IF EXISTS (SELECT 1 FROM public.suscripciones s JOIN public.planes_tarifa pt ON pt.id = s.plan_id\n                    WHERE s.studio_id = p_studio_id AND s.socio_id = p_socio_id\n                      AND s.estado IN (\'ACTIVA\', \'PAUSADA\') AND pt.tipo = \'MENSUAL\')\n           OR EXISTS (SELECT 1 FROM public.ventas_pos v\n                        JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n                        JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n                       WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n                         AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\'\n                         AND l.suscripcion_id IS NULL AND pt.tipo = \'MENSUAL\')\n           OR (SELECT coalesce(sum(greatest(coalesce((e->>\'cantidad\')::int, 1), 1)), 0) FROM jsonb_array_elements(p_lineas) e\n                 JOIN public.planes_tarifa pt ON pt.id = e->>\'referenciaId\' AND pt.studio_id = p_studio_id\n                WHERE e->>\'tipo\' = \'PLAN\' AND pt.tipo = \'MENSUAL\') > 1 THEN\n          RAISE EXCEPTION \'CUOTA_YA_ACTIVA:%\', v_nombre;\n        END IF;\n        IF public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_ref, public.hoy_estudio()) IS NOT NULL THEN\n          RAISE EXCEPTION \'PERIODO_YA_PAGADO:%\', v_nombre;\n        END IF;\n      END IF;\n';
+  c_cuota_nuevo constant text := c_cuota || E'      IF p_socio_id IS NOT NULL AND v_plan_tipo = \'MENSUAL\' THEN\n        PERFORM 1 FROM public.socios WHERE id = p_socio_id AND studio_id = p_studio_id FOR UPDATE;\n        IF EXISTS (SELECT 1 FROM public.suscripciones s JOIN public.planes_tarifa pt ON pt.id = s.plan_id\n                    WHERE s.studio_id = p_studio_id AND s.socio_id = p_socio_id\n                      AND s.estado IN (\'ACTIVA\', \'PAUSADA\') AND pt.tipo = \'MENSUAL\')\n           OR EXISTS (SELECT 1 FROM public.ventas_pos v\n                        JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n                        JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n                       WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n                         AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\'\n                         AND l.suscripcion_id IS NULL AND pt.tipo = \'MENSUAL\')\n           OR (SELECT coalesce(sum(greatest(coalesce((e->>\'cantidad\')::int, 1), 1)), 0) FROM jsonb_array_elements(p_lineas) e\n                 JOIN public.planes_tarifa pt ON pt.id = e->>\'referenciaId\' AND pt.studio_id = p_studio_id\n                WHERE e->>\'tipo\' = \'PLAN\' AND pt.tipo = \'MENSUAL\') > 1\n           OR public.cuota_reserva_online(p_studio_id, p_socio_id) THEN\n          RAISE EXCEPTION \'CUOTA_YA_ACTIVA:%\', v_nombre;\n        END IF;\n        IF public.periodo_cuota_anterior(p_studio_id, p_socio_id, v_ref, public.hoy_estudio()) IS NOT NULL THEN\n          RAISE EXCEPTION \'PERIODO_YA_PAGADO:%\', v_nombre;\n        END IF;\n      END IF;\n';
   c_mat constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) THEN\n';
   c_mat_nuevo constant text := E'            AND (pt.id IS NULL OR (NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\' AND NOT s.es_cortesia))\n        ) AND NOT EXISTS (\n          -- Otra venta con un plan de pago aún sin entregar ya decidió la matrícula.\n          SELECT 1 FROM public.ventas_pos v\n            JOIN public.ventas_pos_lineas l ON l.venta_id = v.id\n            JOIN public.planes_tarifa pt ON pt.id = l.referencia_id\n           WHERE v.studio_id = p_studio_id AND v.socio_id = p_socio_id AND v.id <> p_venta_id\n             AND v.estado IN (\'PAGADA\', \'PENDIENTE_PAGO\') AND l.tipo = \'PLAN\' AND l.suscripcion_id IS NULL\n             AND NOT pt.es_prueba AND pt.tipo <> \'PUNTUAL\'\n        ) THEN\n';
   v_veces int;
@@ -928,6 +1083,17 @@ begin
   end if;
   if position('Candados en el mismo orden que `asignar_plan_completo`' in pg_get_functiondef(d)) = 0 then
     raise exception 'cambiar_cuota_con_diferencia sin el orden de candados';
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_una_cuota'
+                   and tgrelid = 'public.suscripciones'::regclass and tgdeferrable and tginitdeferred) then
+    raise exception 'falta la garantía diferida de una sola cuota mensual';
+  end if;
+  if position('cuota_reserva_online' in pg_get_functiondef(r)) = 0 then
+    raise exception 'registrar_venta_pos no respeta la compra online en curso';
+  end if;
+  if has_function_privilege('authenticated', 'public.tarifa_altas_reservar(text, text, text, timestamptz, uuid, text)'::regprocedure, 'EXECUTE')
+     or has_function_privilege('authenticated', 'public.cuota_reserva_online(text, text, text)'::regprocedure, 'EXECUTE') then
+    raise exception 'reserva de cuota ejecutable desde el cliente';
   end if;
   if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_cortesia_solo_servidor'
                    and tgrelid = 'public.suscripciones'::regclass) then

@@ -22,6 +22,17 @@ export class CupoAltasLlenoError extends EtapaAgotadaError {
 
 export const MENSAJE_CUPO_ALTAS_LLENO = 'Esta cuota está completa de momento.';
 
+/** La clienta ya tiene (o está comprando) una cuota mensual: la base no aparta otra alta. */
+export class CuotaYaActivaError extends Error {
+  constructor() { super('CUOTA_YA_ACTIVA'); this.name = 'CuotaYaActivaError'; }
+}
+export const MENSAJE_CUOTA_YA_ACTIVA = 'Ya tienes una cuota mensual activa o en curso (comprada en la web o en el estudio). Para cambiarla, habla con el estudio: no te hemos cobrado nada.';
+export function esCuotaYaActiva(e: unknown): boolean {
+  if (e instanceof CuotaYaActivaError) return true;
+  const msg = (e as { message?: unknown } | null)?.message;
+  return typeof msg === 'string' && msg.includes('CUOTA_YA_ACTIVA');
+}
+
 export function esCupoAltasLleno(e: unknown): boolean {
   if (e instanceof CupoAltasLlenoError) return true;
   const msg = (e as { message?: unknown } | null)?.message;
@@ -62,6 +73,7 @@ export const claveStripe = (clave: string, intento: number) => (intento > 0 ? `$
  */
 export async function reservarPlazaEtapa(
   admin: SupabaseClient, planId: string, studioId: string, clave: string, ahora = new Date(),
+  opciones: { socioId?: string | null } = {},
 ): Promise<PlazaReservada | null> {
   const expira = new Date(ahora.getTime() + MINUTOS_RESERVA * 60_000).toISOString();
   const etapa = await reservarPlazaDeEtapa(admin, planId, studioId, clave, expira);
@@ -69,7 +81,7 @@ export async function reservarPlazaEtapa(
   // abajo (referencia, liberar) sirven para las dos plazas.
   let tarifa: PlazaReservada | null;
   try {
-    tarifa = await reservarPlazaDeTarifa(admin, planId, studioId, clave, expira, etapa?.id);
+    tarifa = await reservarPlazaDeTarifa(admin, planId, studioId, clave, expira, etapa?.id, opciones.socioId ?? null);
   } catch (e) {
     // Sin plaza de cuota no hay compra: la de la etapa, si era de este intento y sin cobro, vuelve.
     if (etapa) await liberarPlazaSiEsDe(admin, etapa.id, null);
@@ -82,12 +94,16 @@ export async function reservarPlazaEtapa(
 }
 
 async function reservarPlazaDeTarifa(
-  admin: SupabaseClient, planId: string, studioId: string, clave: string, expira: string, idEtapa?: string,
+  admin: SupabaseClient, planId: string, studioId: string, clave: string, expira: string, idEtapa?: string, socioId?: string | null,
 ): Promise<PlazaReservada | null> {
+  // Con la clienta, una cuota mensual aparta su alta en la base ANTES de cobrar (migr. 20261220190000): la única
+  // garantía de una sola cuota que respetan también la ficha, la Caja y reactivar.
   const { data, error } = await admin.rpc('tarifa_altas_reservar', {
     p_plan_id: planId, p_studio_id: studioId, p_clave: clave, p_expira_en: expira, ...(idEtapa ? { p_id: idEtapa } : {}),
+    ...(socioId ? { p_socio_id: socioId } : {}),
   });
   if (error) {
+    if (esCuotaYaActiva(error)) throw new CuotaYaActivaError();
     if (esCupoAltasLleno(error)) throw new CupoAltasLlenoError();
     throw error;
   }
@@ -303,6 +319,26 @@ export async function recuperarPlazasCaducadas(
     }
   }
   return liberadas;
+}
+
+/**
+ * Compras online de cuota de ESTA clienta ya vencidas: se sueltan si Stripe confirma que
+ * no pueden cobrarse (sesión caducada, PaymentIntent cancelable), antes de darle un alta
+ * por otra vía (ficha, Caja, reactivar u otra compra). Un pago en curso conserva su
+ * reserva (y sigue bloqueando: mejor no vender que cobrar dos cuotas). Nunca lanza.
+ */
+export async function recuperarReservasDeCuotaDeSocia(
+  admin: SupabaseClient, studioId: string, socioId: string, ahora = new Date(),
+): Promise<void> {
+  try {
+    const { data, error } = await admin.from('tarifa_altas_plazas').select('plan_id')
+      .eq('studio_id', studioId).eq('socio_id', socioId).eq('estado', 'RESERVADA').is('suscripcion_id', null)
+      .lt('expira_en', ahora.toISOString()).limit(20);
+    if (error || !data?.length) return;
+    await recuperarPlazasDelEstudio(admin, studioId, [...new Set(data.map(d => d.plan_id as string))], ahora);
+  } catch (e) {
+    console.error('[opening:cupo] recuperar reservas de cuota', e instanceof Error ? e.message : e);
+  }
 }
 
 /**

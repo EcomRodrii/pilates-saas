@@ -82,7 +82,7 @@ export interface PeticionTx {
 
 export type ResultadoTx =
   | { ok: true; importeMatricula: number; reciboMatriculaId: string | null }
-  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'PERIODO_CAMBIADO' | 'CUOTA_EN_CAJA' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
+  | { ok: false; codigo: 'DUPLICADO' | 'CUPO_ALTAS_LLENO' | 'NADA_QUE_EXIMIR' | 'SALDO_EN_PLAN_ANTERIOR' | 'PLAN_ANTERIOR_CAMBIADO' | 'PERIODO_CAMBIADO' | 'CUOTA_EN_CAJA' | 'CUOTA_EN_CURSO' | 'CUOTA_STRIPE' | 'CUOTA_PAUSADA' | 'PLAN_NO_VALIDO' | 'SOCIA_NO_ENCONTRADA' | 'ERROR'; mensaje: string };
 
 export interface SuscripcionLeida {
   socio_id: string; plan_id: string; es_cortesia: boolean;
@@ -137,6 +137,7 @@ const MENSAJES_TX: Record<string, [number, string]> = {
   SALDO_EN_PLAN_ANTERIOR: [409, 'Uno de sus planes tiene sesiones pagadas sin gastar y no se puede dar de baja. Recarga la ficha.'],
   PLAN_ANTERIOR_CAMBIADO: [409, 'Sus planes han cambiado mientras tanto. Recarga la ficha e inténtalo otra vez.'],
   PLAN_NO_VALIDO: [409, 'Ese plan ya no está disponible.'],
+  CUOTA_EN_CURSO: [409, 'Está comprando una cuota mensual en la web ahora mismo: espera a que termine (o caduque) antes de asignarle otra, para no cobrarle dos.'],
   CUOTA_EN_CAJA: [409, 'Tiene una cuota mensual vendida en la Caja que aún no se ha entregado: termina o anula esa venta antes de asignarle otra cuota.'],
   PERIODO_CAMBIADO: [409, 'El periodo que ya tenía pagado ha cambiado mientras tanto. Recarga e inténtalo otra vez.'],
   CUOTA_PAUSADA: [409, 'Tiene una cuota mensual pausada: reanúdala o dala de baja antes de asignarle otra cuota.'],

@@ -5,6 +5,7 @@ import { avisarAuditoria } from '@/lib/auditoria/registrar-servidor';
 import { filaDeAuditoriaServidor } from '@/lib/auditoria/entrada-servidor';
 import { hoyEnEstudio } from '@/lib/utils';
 import { periodoDeCuotaAnterior } from '@/lib/billing/prorrateo';
+import { recuperarReservasDeCuotaDeSocia } from '@/lib/opening/cupo';
 import type { DepsCortesia, PlanCortesia, ReciboLeido, SuscripcionLeida } from '@/lib/billing/cortesia-servidor';
 import type { CasoReactivacion, CodigoReactivar, DepsReactivar } from '@/lib/billing/reactivar-servidor';
 import type { TipoPlan } from '@/lib/types';
@@ -109,6 +110,8 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
         avisarAuditoria('AUDITORIA_ENTRADA_INVALIDA', { tabla: p.auditoria.tabla, filaId: p.auditoria.filaId });
         return { ok: false, codigo: 'ERROR', mensaje: 'auditoría no válida' };
       }
+      // Una compra online de cuota de esta clienta ya abandonada no debe bloquear el alta.
+      await recuperarReservasDeCuotaDeSocia(admin, p.studioId, p.socioId);
       // TODO el alta en una transacción (migr 20261220180000): o queda todo, o nada.
       const { data, error } = await admin.rpc('asignar_plan_completo', {
         p_studio_id: p.studioId, p_socio_id: p.socioId, p_suscripcion: p.suscripcion, p_recibo_cuota: p.reciboCuota,
@@ -121,7 +124,9 @@ export function depsCortesiaSupabase(admin: SupabaseClient): DepsCortesia {
       if (error.code === '23505') return { ok: false, codigo: 'DUPLICADO', mensaje: error.message };
       // La capacidad del estudio llena es, para quien asigna, lo mismo: no hay plaza.
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
-      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_EN_CAJA', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
+      // La garantía final (al confirmar): otra cuota apareció entre medias; la ficha está desfasada.
+      if (error.message.includes('CUOTA_YA_ACTIVA')) return { ok: false, codigo: 'PLAN_ANTERIOR_CAMBIADO', mensaje: error.message };
+      for (const codigo of ['CUPO_ALTAS_LLENO', 'NADA_QUE_EXIMIR', 'SALDO_EN_PLAN_ANTERIOR', 'PLAN_ANTERIOR_CAMBIADO', 'PERIODO_CAMBIADO', 'CUOTA_EN_CAJA', 'CUOTA_EN_CURSO', 'CUOTA_STRIPE', 'CUOTA_PAUSADA', 'PLAN_NO_VALIDO', 'SOCIA_NO_ENCONTRADA'] as const) {
         if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
       }
       fallo('asignar plan', error.message);
@@ -173,6 +178,7 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
         avisarAuditoria('AUDITORIA_ENTRADA_INVALIDA', { tabla: p.auditoria.tabla, filaId: p.auditoria.filaId });
         return { ok: false, codigo: 'ERROR', mensaje: 'auditoría no válida' };
       }
+      if (p.auditoria.socioId) await recuperarReservasDeCuotaDeSocia(admin, p.studioId, p.auditoria.socioId);
       const { data, error } = await admin.rpc('reactivar_suscripcion', {
         p_studio_id: p.studioId, p_suscripcion_id: p.suscripcionId, p_hoy: p.hoy, p_ciclo: p.ciclo, p_recibo_id: p.reciboId,
         p_cortesia_autorizada: p.cortesiaAutorizada, p_confirmar: p.confirmar, p_importe_esperado: p.importeEsperado, p_auditoria: r.fila,
@@ -186,6 +192,7 @@ export function depsReactivarSupabase(admin: SupabaseClient): DepsReactivar {
         };
       }
       if (error.message.includes('CAPACIDAD_LLENA')) return { ok: false, codigo: 'CUPO_ALTAS_LLENO', mensaje: error.message };
+      if (error.message.includes('CUOTA_YA_ACTIVA')) return { ok: false, codigo: 'CUOTA_DUPLICADA', mensaje: error.message };
       const codigos: Exclude<CodigoReactivar, 'ERROR'>[] = ['SUSCRIPCION_NO_ENCONTRADA', 'NO_CANCELADA', 'CUOTA_PAUSADA', 'CUOTA_STRIPE',
         'CUOTA_DUPLICADA', 'PLAN_NO_VALIDO', 'SIN_PERMISO_CORTESIA', 'REACTIVACION_CAMBIADA', 'CUPO_ALTAS_LLENO', 'REVISAR_PAGO', 'RECIBO_IMPAGADO'];
       for (const codigo of codigos) if (error.message.includes(codigo)) return { ok: false, codigo, mensaje: error.message };
