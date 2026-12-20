@@ -35,7 +35,7 @@ export default function LoginPage() {
     let vivo = true;
     void (async () => {
       if (!esAppNativa() || !capaGlobalActiva() || (await consultarAppDeEstudio()) !== null) return;
-      if (vivo) r.replace(`/app?estudio=${encodeURIComponent(estudio.slug)}`);
+      if (vivo) r.replace(`/app?estudio=${encodeURIComponent(estudio.slug)}&desde=acceso`);
     })();
     return () => { vivo = false; };
   }, [estudio.slug, r]);

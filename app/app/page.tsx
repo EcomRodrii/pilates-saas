@@ -85,9 +85,7 @@ function Atras({ onClick, children }: { onClick: () => void; children: string })
 }
 
 // Un estudio en el que aún no está: con la app nueva entra a mirar (la ficha se crea al reservar).
-// En la app «Tentare» va a su ficha, donde «Seguir» la da de alta. En la app de un estudio, a mirar su portal.
-const alEstudioNuevo = (slug: string, deEstudio: boolean) =>
-  capaGlobalActiva() ? `/${deEstudio ? 'portal' : 'app/buscar'}/${encodeURIComponent(slug)}` : `/portal/${encodeURIComponent(slug)}/acceso/registro`;
+const alEstudioNuevo = (slug: string) => `/portal/${encodeURIComponent(slug)}${capaGlobalActiva() ? '' : '/acceso/registro'}`;
 
 export default function EntradaApp() {
   const r = useRouter();
@@ -113,12 +111,13 @@ export default function EntradaApp() {
   const [cargando, setCargando] = useState(false);
   const { widget: captcha, pedirToken } = useCaptcha();
   // Se leen una vez: vienen en la URL con la que se abre la entrada.
-  const parametros = useRef<{ elegir: boolean; estudio: string | null } | null>(null);
+  const parametros = useRef<{ elegir: boolean; estudio: string | null; desdeAcceso: boolean } | null>(null);
   const param = () => {
     if (!parametros.current) {
       const sp = new URLSearchParams(window.location.search);
       const estudio = sp.get('estudio');
-      parametros.current = { elegir: sp.get('elegir') === '1', estudio: estudio && SLUG.test(estudio) ? estudio : null };
+      // `desde=acceso`: la mandó la entrada de un estudio en el que aún no está; va a su ficha, donde puede darse de alta.
+      parametros.current = { elegir: sp.get('elegir') === '1', estudio: estudio && SLUG.test(estudio) ? estudio : null, desdeAcceso: sp.get('desde') === 'acceso' };
     }
     return parametros.current;
   };
@@ -174,7 +173,7 @@ export default function EntradaApp() {
         if (d.tipo === 'ir') { ir(suyas.get(d.slug)!); return; }
         if (d.tipo === 'alta') {
           guardarUltimo(d.slug);
-          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(d.slug, true));
+          if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(d.slug));
           return;
         }
         setNombre(datos.nombre ?? null);
@@ -189,7 +188,7 @@ export default function EntradaApp() {
         const suyo = datos.estudios.find((e) => e.slug === estudio);
         // Aún no es suya: a darse de alta en él, con la cuenta que ya tiene.
         if (suyo) ir(suyo);
-        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(estudio, app !== null));
+        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(param().desdeAcceso ? `/app/buscar/${encodeURIComponent(estudio)}` : alEstudioNuevo(estudio));
         return;
       }
       if (conCapa) {
@@ -521,7 +520,7 @@ export default function EntradaApp() {
                     onClick={() => {
                       if (s.suya) { ir(s.suya); return; }
                       guardarUltimo(s.slug);
-                      if (montada.current) r.replace(alEstudioNuevo(s.slug, true));
+                      if (montada.current) r.replace(alEstudioNuevo(s.slug));
                     }}
                     style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: 12, textAlign: 'left', border: '1.5px solid var(--border)', borderRadius: 18, background: 'var(--card)', color: 'inherit' }}
                   >

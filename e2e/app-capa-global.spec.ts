@@ -258,6 +258,12 @@ test('sin ningún estudio ofrece tres caminos; con uno que no existe lo dice, co
   expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
 });
 
+test('quien viene de la antigua entrada de un estudio y no es suyo va a su ficha, donde puede darse de alta', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.goto('/app?estudio=alba-pilates&desde=acceso');
+  await expect(page).toHaveURL(/\/app\/buscar\/alba-pilates$/, { timeout: 60_000 });
+});
+
 test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: NINGUNO }), {});
   const guardado: Record<string, unknown>[] = [];
