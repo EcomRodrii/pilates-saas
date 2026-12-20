@@ -78,6 +78,9 @@ async function conAlumna(page: Page) {
   return { sesiones: () => sesiones };
 }
 
+// Sin elegir estilo, la capa nueva (la única) pinta su gris de serie; el crema de la paleta solo llega si se elige.
+const FONDO_DE_SERIE = '#F1F1F3';
+
 /** El `--background` que ve la app dentro del iframe de la vista previa. */
 async function fondoDeLaApp(page: Page) {
   const marco = page.frameLocator(VISTA_PREVIA);
@@ -98,7 +101,7 @@ test.describe('Apariencia de tu app', () => {
     // `student.css`, una hoja EXTERNA, y entre que el iframe pinta `.student-app`
     // y que esa hoja carga la propiedad vale ''. Leerlo una sola vez fallaba a
     // ratos (CI de main, 28-sep: rojo a la primera en esta línea).
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
 
     await page.getByRole('radio', { name: /Arena/ }).click();
     await page.getByRole('radio', { name: /Serena/ }).click();
@@ -118,7 +121,7 @@ test.describe('Apariencia de tu app', () => {
     const { envios } = await preparar(page, (c) => ({ status: 200, cuerpo: { ...DEFAULT_THEME, primary: '#666DCC', ...c.campos } }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByText('Todo publicado.')).toBeVisible({ timeout: 60_000 });
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
 
     await page.getByRole('radio', { name: /Carbón/ }).click();
     await expect.poll(() => fondoDeLaApp(page)).toBe('#17181B');
@@ -285,7 +288,7 @@ test.describe('Apariencia de tu app', () => {
     await preparar(page, () => ({ status: 200, cuerpo: DEFAULT_THEME }));
     await ir(page, 'configuracion/apariencia');
     await expect(page.getByRole('heading', { name: 'Apariencia de tu app' })).toBeVisible({ timeout: 60_000 });
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
     const publicado = temaAppCssText('#A85C72', { estilo: 'carbon', tipografia: 'editorial', marca: 'fiel', boton: 'marca', encuadre: 'arriba' });
     const marco = page.frameLocator(VISTA_PREVIA);
     await marco.locator('.student-app').first().evaluate((el, css) => {
@@ -352,6 +355,6 @@ test.describe('Apariencia de tu app', () => {
     await expect.poll(() => fondoDeLaApp(page)).toBe('#E6EAE5');
     await page.getByRole('button', { name: 'Descartar' }).click();
     await expect(page.getByText('Todo publicado.')).toBeVisible();
-    await expect.poll(() => fondoDeLaApp(page)).toBe('#FAF9F5');
+    await expect.poll(() => fondoDeLaApp(page)).toBe(FONDO_DE_SERIE);
   });
 });
