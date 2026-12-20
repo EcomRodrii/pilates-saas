@@ -194,7 +194,7 @@ export default async function StudentLayout({
       {/* La apariencia del estudio, en servidor (sin destello). Solo lo que
           cambia respecto al kit: sin nada elegido, los 7 tokens de acento de
           siempre; el resto vive en student.css. */}
-      <style dangerouslySetInnerHTML={{ __html: temaAppCssText(estudio.colorPrimario, estudio.apariencia) }} />
+      <style dangerouslySetInnerHTML={{ __html: temaAppCssText(estudio.colorPrimario, estudio.apariencia, '.student-app', { aplicarEleccion: estudio.aparienciaAplicada !== false }) }} />
       <RegistroSW slug={estudio.slug} studioId={estudio.id} />
       {/* Solo hace algo dentro de la app de iOS: enlaces fuera, avisos pulsados, enlaces universales. */}
       <PuenteNativo fondoOscuro={estiloPorId(estudio.apariencia.estilo).oscuro === true} />

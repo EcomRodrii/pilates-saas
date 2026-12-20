@@ -64,6 +64,18 @@ export function siguienteVersionTheme(anterior: string | null, ahora: number = D
 }
 
 /**
+ * Marca de servidor que activa la apariencia elegida en la app nueva (`appAlumnaServidor`). Solo la pone la acción
+ * explícita de publicar la apariencia: publicar el borrador entero, o `appAlumna` suelto. Marca (color) y el estilo
+ * de los widgets no la ponen ni la quitan.
+ */
+export function conSenalDeApariencia<T extends object>(cambios: T, publicaApariencia: boolean): T & { appAlumnaServidor?: 1 } {
+  return publicaApariencia ? { ...cambios, appAlumnaServidor: 1 } : cambios;
+}
+
+/** ¿Pinta la app nueva lo que el estudio eligió en «Apariencia»? Solo si lo publicó con esta versión. */
+export const aparienciaAplicada = (tema: { appAlumnaServidor?: unknown }): boolean => tema.appAlumnaServidor === 1;
+
+/**
  * ¿Es el favicon subido al path de BORRADOR de este estudio
  * (`favicon-borrador-<studioId>`)? Solo entonces hay que copiar el archivo al
  * path publicado. Un enlace pegado, o el favicon ya publicado, se publica tal

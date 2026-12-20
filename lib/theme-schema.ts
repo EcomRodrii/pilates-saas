@@ -539,6 +539,10 @@ export const themeConfigSchema = z
     // Apariencia de la app de la alumna (lib/student/apariencia.ts). Ausente =
     // el aspecto de siempre; la app lo lee con lectura tolerante, clave a clave.
     appAlumna: appAlumnaSchema.optional(),
+    // Señal de SERVIDOR, no del estudio: la escribe solo «Publicar» la apariencia (publicarTheme / publicarCamposTheme con
+    // `appAlumna`) de esta versión de la app. La app nueva solo pinta lo elegido en «Apariencia» de quien la tiene. Una
+    // publicación de la versión anterior no la conoce: su `resolveTheme` la descarta y la reescribe sin ella.
+    appAlumnaServidor: z.literal(1).optional(),
     // El estilo de los widgets en su web (ver `widgetWebSchema`). Ausente =
     // nada elegido: /reservar se ve como la app. Fuera de DEFAULT_THEME, como
     // `appAlumna`: un tema guardado antes no cambia en nada.
@@ -783,6 +787,7 @@ export function resolveTheme(raw: unknown): ThemeConfig {
     ...(appAlumnaSchema.safeParse(obj.appAlumna).success
       ? { appAlumna: appAlumnaSchema.parse(obj.appAlumna) }
       : {}),
+    ...(obj.appAlumnaServidor === 1 ? { appAlumnaServidor: 1 as const } : {}),
     // Lo mismo, y por lo mismo, con el estilo de los widgets en su web.
     ...(widgetWeb.success ? { widgetWeb: widgetWeb.data } : {}),
     navPortal: pick('navPortal', navConfigSchema),
