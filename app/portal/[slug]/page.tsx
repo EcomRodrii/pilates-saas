@@ -218,6 +218,8 @@ export default function InicioPage() {
                 ella. A las demás, debajo de las baldosas. */}
             {valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
             {pagoArriba ? loTuyo : aviso && <AvisoDeInicio aviso={aviso} href={href} />}
+            {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
+            <MensajeDestacado slug={estudio.slug} />
               <InicioNuevo
                 completadas={data.reservas.filter((r) => r.estado === 'asistida').length}
                 destacado={!proxima && recienLlegada && primera && (
@@ -246,9 +248,6 @@ export default function InicioPage() {
             {/* Como mucho dos avisos más, debajo de su clase. La invitación a activar avisos, solo sin nada pendiente. */}
             {otrosAvisos.map((a) => a.tipo !== 'pago' && <AvisoDeInicio key={a.tipo} aviso={a} href={href} />)}
             {!aviso && <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />}
-
-            {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
-            <MensajeDestacado slug={estudio.slug} />
 
             {hayQuePagar && !pagoArriba && loTuyo}
             {!valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}

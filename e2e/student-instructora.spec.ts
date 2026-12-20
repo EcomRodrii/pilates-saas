@@ -37,7 +37,7 @@ test.describe('Student PWA · instructor', () => {
     await page.route('**/api/public/studio-data', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(f) }));
     await page.route((u) => u.pathname === '/api/notifications', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [] }) }));
     await page.goto(`${base}/reservar/${SESION_ID}`);
-    await expect(page.getByTestId('nota-instructora').first()).toHaveText('4,8/5 (1)', { timeout: 30_000 });
+    await expect(page.getByTestId('nota-instructora').first()).toHaveText('★ 4,8/5 (1)', { timeout: 30_000 });
   });
 
   test('sin bio ni valoraciones, la ficha no inventa nada', async ({ page }) => {
