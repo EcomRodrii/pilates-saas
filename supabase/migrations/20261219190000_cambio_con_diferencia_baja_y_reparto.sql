@@ -27,7 +27,7 @@ do $$
 declare
   v_def text;
   c_antes constant text := E'     sesiones_restantes, stripe_subscription_id, baja_al_vencer)\n  values\n    (v_nueva_id, p_studio_id, p_socio_id, p_plan_nuevo_id, \'ACTIVA\', p_hoy, v_actual.fecha_fin,\n     null, null, coalesce(v_actual.baja_al_vencer, false));';
-  c_ahora constant text := E'     sesiones_restantes, stripe_subscription_id, baja_al_vencer, baja_efectiva_en, baja_solicitada_en)\n  values\n    (v_nueva_id, p_studio_id, p_socio_id, p_plan_nuevo_id, \'ACTIVA\', p_hoy, v_actual.fecha_fin,\n     null, null, coalesce(v_actual.baja_al_vencer, false), v_actual.baja_efectiva_en, v_actual.baja_solicitada_en));';
+  c_ahora constant text := E'     sesiones_restantes, stripe_subscription_id, baja_al_vencer, baja_efectiva_en, baja_solicitada_en)\n  values\n    (v_nueva_id, p_studio_id, p_socio_id, p_plan_nuevo_id, \'ACTIVA\', p_hoy, v_actual.fecha_fin,\n     null, null, coalesce(v_actual.baja_al_vencer, false), v_actual.baja_efectiva_en, v_actual.baja_solicitada_en);';
   v_veces int;
 begin
   v_def := pg_get_functiondef('public.cambiar_cuota_con_diferencia(text,text,text,text,numeric,text,date,date)'::regprocedure);
