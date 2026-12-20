@@ -85,7 +85,7 @@ test.describe('Student PWA · tarjetas guardadas (P16)', () => {
       return r.fulfill(json({ clientSecret: 'pi_tarjetas_secret_x', importe: 96, matricula: 0, total: 96, customerSessionClientSecret: 'cuss_secret_e2e' }));
     });
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /^Comprar · / }).first().click({ timeout: 30_000 });
+    await page.getByRole('button', { name: /^Comprar por / }).first().click({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
     await expect.poll(() => page.evaluate(() => ((window as unknown as { __TENTARE_STRIPE_ELEMENTS?: unknown[] }).__TENTARE_STRIPE_ELEMENTS ?? []).length), { timeout: 30_000 }).toBeGreaterThan(0);
     const opciones = await page.evaluate(() => (window as unknown as { __TENTARE_STRIPE_ELEMENTS: { customerSessionClientSecret?: string }[] }).__TENTARE_STRIPE_ELEMENTS);

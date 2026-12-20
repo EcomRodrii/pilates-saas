@@ -58,36 +58,35 @@ test.describe('App del cliente · tienda', () => {
     await expect(titulo).toBeVisible();
     expect(await titulo.evaluate((h) => h.scrollWidth <= h.clientWidth && getComputedStyle(h).textOverflow !== 'ellipsis')).toBe(true);
 
-    await expect(bono.getByTestId('precio')).toHaveText('136 €');
     await expect(bono.getByTestId('precio-por-clase')).toHaveText('13,60 €/clase');
     // 13,60 € frente a los 20 € de la suelta del estudio: un 32 %, hacia abajo.
     await expect(bono.getByTestId('ahorro')).toHaveText(' · ahorras un 32 %');
     // 12 de agosto + 150 días, el mismo día que escribe el cobro.
     await expect(bono.getByTestId('vigencia')).toHaveText('Vale 150 días: si lo compras hoy, hasta el 9 de enero');
     await expect(bono.getByTestId('cobertura')).toHaveText('Para todas las clases');
-    await expect(bono.getByRole('button', { name: 'Comprar · 136 €' })).toBeVisible();
+    // El precio grande va en el propio botón.
+    await expect(bono.getByRole('button', { name: 'Comprar por 136 €', exact: true })).toBeVisible();
 
     const cuota = page.locator('article').filter({ hasText: 'Cuota mensual 2 días' });
-    await expect(cuota.getByTestId('precio')).toHaveText('69 €/mes');
     // Una cuota no tiene precio por clase (dependería de cuántas vaya) ni caduca.
     await expect(cuota.getByTestId('precio-por-clase')).toHaveCount(0);
     await expect(cuota.getByTestId('vigencia')).toHaveCount(0);
     await expect(cuota.getByTestId('renovacion')).toHaveText('Se renueva sola cada mes hasta que te des de baja.');
     await expect(cuota.getByTestId('cobertura')).toHaveText('Para Reformer y Mat');
-    await expect(cuota.getByRole('button', { name: 'Contratar · 69 €/mes' })).toBeVisible();
+    await expect(cuota.getByRole('button', { name: 'Contratar por 69 €/mes', exact: true })).toBeVisible();
 
     // La suelta es la referencia: ni «ahorras» ni precio por clase, pero sí su caducidad.
     const suelta = page.locator('article').filter({ hasText: 'Clase suelta' });
     await expect(suelta.getByTestId('ahorro')).toHaveCount(0);
     await expect(suelta.getByTestId('vigencia')).toHaveText('Vale 30 días: si lo compras hoy, hasta el 11 de septiembre');
-    await expect(suelta.getByRole('button', { name: 'Comprar · 20 €' })).toBeVisible();
+    await expect(suelta.getByRole('button', { name: 'Comprar por 20 €', exact: true })).toBeVisible();
   });
 
   test('el botón con el importe compra ESE plan y no manda ningún importe', async ({ page }) => {
     const cobros = await montar(page);
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
     await page.locator('article').filter({ hasText: NOMBRE_LARGO })
-      .getByRole('button', { name: 'Comprar · 136 €' }).click({ timeout: 60_000 });
+      .getByRole('button', { name: 'Comprar por 136 €' }).click({ timeout: 60_000 });
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
 
