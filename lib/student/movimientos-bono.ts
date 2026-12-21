@@ -7,6 +7,7 @@
 // mismo, lib/socios/exportar-datos-socia.ts).
 
 import { fechaCorta } from './formato.ts';
+import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
 export const COLUMNAS_LEDGER = 'id, tipo, delta, saldo_despues, reserva_id, creado_en';
 
@@ -32,12 +33,14 @@ export interface MovimientoBonoVista {
   estadoReserva?: string;
   /** `reservas.cancelada_tardia`: `null` = no se sabe. */
   canceladaTarde?: boolean | null;
+  /** NO_ASISTIO que cerró el sistema sin que nadie pasara lista: no es «No viniste» (`lib/asistencia/sin-comprobar.ts`). */
+  sinComprobar?: boolean;
   /** La sesión se canceló (el estudio, el mínimo de asistentes o la baja de la instructora). */
   claseCancelada?: boolean;
 }
 
 export interface FilaLedger { id: string; tipo: string; delta: number; saldo_despues: number | null; reserva_id: string | null; creado_en: string }
-export interface ReservaSuya { id: string; estado: string; sesion_id: string; cancelada_tardia: boolean | null }
+export interface ReservaSuya { id: string; estado: string; sesion_id: string; cancelada_tardia: boolean | null; asistencia_origen?: string | null }
 export interface SesionMin { id: string; inicio: string; tipo_clase_id: string | null; cancelada: boolean | null }
 
 const CLASE: Record<string, ClaseMovimiento> = {
@@ -63,6 +66,7 @@ export function serializarMovimiento(
   if (r) {
     m.estadoReserva = r.estado;
     m.canceladaTarde = r.cancelada_tardia;
+    if (esSinComprobar(r.estado, r.asistencia_origen)) m.sinComprobar = true;
     const s = sesiones.get(r.sesion_id);
     if (s) {
       m.claseCancelada = s.cancelada === true;
@@ -115,7 +119,7 @@ export function textoMovimiento(m: MovimientoBonoVista, ahoraMs: number | null):
 function estadoDelConsumo(m: MovimientoBonoVista, ahoraMs: number | null): string | null {
   switch (m.estadoReserva) {
     case 'ASISTIDA': return 'Fuiste';
-    case 'NO_ASISTIO': return 'No viniste';
+    case 'NO_ASISTIO': return m.sinComprobar === true ? ETIQUETA_SIN_COMPROBAR : 'No viniste';
     case 'CANCELADA': return m.canceladaTarde === true ? 'Cancelada fuera de plazo' : 'Cancelada';
     case 'CONFIRMADA':
       if (!m.claseInfo || ahoraMs === null) return 'Reservada';

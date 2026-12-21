@@ -26,6 +26,7 @@ import {
 import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe as nivelDeCreditos, recompensasDe, retosDe, type LogroDef, type NivelDef, type ProgresoMin, type RecompensaDef, type ReglaDef, type RetoDef } from './gamificacion.ts';
 import type { Alumna, Bono, Clase, EstadoBono, EstadoPago, EstadoReserva, GamificacionVista, HuellaSocia, Instructora, NivelClase, Pago, PlazaFijaVista, RecuperacionesVista, Reserva, TipoPlanBono } from './tipos.ts';
 import { generoDe } from '../genero.ts';
+import { estadoParaLaAlumna } from '../asistencia/sin-comprobar.ts';
 import { resolverObjetivos } from '../reservar/objetivos.ts';
 import type { PlazaCalendario, ReservaCalendario, SesionCalendario } from '../plazas-fijas-calendario.ts';
 import type { RenovacionPorPagar } from '../billing/renovacion-sin-tarjeta.ts';
@@ -358,6 +359,8 @@ export interface PayloadMin {
     reservas?: { id: string; sesionId: string; socioId: string; estado: string; creadoEn: string; posicionEspera: number | null; ofertaExpiraEn?: string | null;
       /** El bono que la pagó (`reservas.bono_suscripcion_id`, lo escribe `reservar_plaza`). `null` = no se sabe. */
       bonoSuscripcionId?: string | null;
+      /** `reservas.asistencia_origen` (`mapReserva`): con SISTEMA, un NO_ASISTIO es «sin comprobar», no una falta suya. */
+      asistenciaOrigen?: string | null;
       /** `reservas.gasta_clase_cuota` (`mapReserva`). */
       gastaClaseCuota?: boolean }[];
     recibos?: { id: string; concepto?: string | null; importe?: number | null; estado: string; fechaCobro?: string | null; fechaVencimiento?: string | null; metodoCobro?: string | null; suscripcionId?: string | null; importeDevuelto?: number | null; reembolsoStripeId?: string | null; reembolsoSolicitadoEn?: string | null;
@@ -806,7 +809,7 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     id: r.id,
     claseId: r.sesionId,
     alumnaId: r.socioId,
-    estado: estadoReservaDe(r.estado),
+    estado: estadoReservaDe(estadoParaLaAlumna(r.estado, r.asistenciaOrigen)),
     creadaEn: r.creadoEn,
     // NO hay `pagadaCon` deducido. Lo que había era una suposición —«¿tiene bono activo HOY?»— que etiquetaba como
     // pagadas con bono reservas de hace meses. Hoy la reserva sí guarda qué bono la pagó (`bono_suscripcion_id`, ver

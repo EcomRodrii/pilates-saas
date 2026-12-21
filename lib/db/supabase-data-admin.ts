@@ -102,6 +102,7 @@ import { calcularMetrica } from '@/lib/engines/achievement-engine';
 import { calcularProgresoReto, retoVigente } from '@/lib/engines/challenge-engine';
 import { leCuentaElReto, puedeApuntarse } from '@/lib/engines/alcance-reto';
 import { cargarRachaUnica } from '@/lib/gamificacion/racha-unica-servidor';
+import { estadoParaLaAlumna } from '@/lib/asistencia/sin-comprobar';
 import { esDiaDeBarridoMensual, evaluarMesCompleto, MIN_CLASES_LOGRO_MENSUAL, ultimoMesCerrado, type HechoClaseMes } from '@/lib/gamificacion/asistencia-del-mes';
 import { calcularRacha, claveMesActual, objetivoMensualAlcanzado } from '@/lib/engines/streak-engine';
 import { decidirPremioReferido, type AforoApartado } from '@/lib/booking-logic';
@@ -7971,6 +7972,7 @@ interface FilaClaseMes {
   sesion_id: string;
   estado: string;
   cancelada_tardia: boolean | null;
+  asistencia_origen?: string | null;
   sesiones: { inicio: string; cancelada: boolean } | { inicio: string; cancelada: boolean }[] | null;
 }
 
@@ -7978,11 +7980,13 @@ async function hechosDelMes(
   admin: SupabaseClient, studioId: string, socioId: string, mes: { desde: string; hasta: string },
 ): Promise<HechoClaseMes[]> {
   const { data, error } = await admin.from('reservas')
-    .select('sesion_id, estado, cancelada_tardia, sesiones!inner(inicio, cancelada)')
+    .select('sesion_id, estado, cancelada_tardia, asistencia_origen, sesiones!inner(inicio, cancelada)')
     .eq('studio_id', studioId).eq('socio_id', socioId)
     .gte('sesiones.inicio', mes.desde).lt('sesiones.inicio', mes.hasta);
   if (error) throw new Error(error.message);
-  const filas = (data ?? []) as unknown as FilaClaseMes[];
+  // «Sin comprobar» (NO_ASISTIO que cerró el sistema) no es falta de la alumna: cuenta como una clase sin marcar.
+  const filas = ((data ?? []) as unknown as FilaClaseMes[])
+    .map(f => ({ ...f, estado: estadoParaLaAlumna(f.estado, f.asistencia_origen) as string }));
   const sesionDe = (f: FilaClaseMes) => (Array.isArray(f.sesiones) ? f.sesiones[0] : f.sesiones);
   // «Se pasó lista» = en esa clase alguien figura ASISTIDA. Solo hace falta
   // preguntarlo por las clases donde ella figura NO_ASISTIO.
