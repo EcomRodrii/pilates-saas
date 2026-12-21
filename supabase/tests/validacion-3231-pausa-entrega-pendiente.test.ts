@@ -79,6 +79,9 @@ test('#3231 · cuota en pausa con renovación abonada y entrega pendiente: dos p
     const p2 = await repararEntregasPendientes(admin, {}, { studioId: sid });
     console.log(`EVIDENCIA pasadas: 1ª=${JSON.stringify(p1)} 2ª=${JSON.stringify(p2)}`);
     assert.equal(p1.entregadas, 1);
+    assert.equal(p2.entregadas, 0, 'la segunda pasada no entrega nada');
+    assert.equal(p2.yaDecididas, 1);
+    assert.deepEqual([p1.fallidas, p2.fallidas], [[], []]);
 
     const sus = await ok('cuota después', admin.from('suscripciones').select('estado, fecha_fin').eq('id', susId).single());
     const rec = await ok('recibo después', admin.from('recibos')

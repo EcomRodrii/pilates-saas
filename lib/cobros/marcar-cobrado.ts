@@ -131,6 +131,8 @@ export interface ResultadoReciboMarcado {
   numeroFactura?: string;
   /** `true` solo si ESTA petición cobró y no pudo entregar el plan (bono o mensual): hay que renovarlo a mano. */
   renovacionFallida?: boolean;
+  /** Cobrado, con la entrega de la renovación pendiente: la completa sola el conciliador. NO es «renuévalo a mano». */
+  renovacionPendiente?: boolean;
   error?: string;
 }
 
@@ -174,6 +176,7 @@ export function resultadoDeConfirmacion(reciboId: string, r: ResultadoConfirmarC
         reciboId, resultado: 'aplicada', selladoOk: r.selladoOk,
         ...(r.numeroFactura ? { numeroFactura: r.numeroFactura } : {}),
         ...(r.renovacionFallida ? { renovacionFallida: true } : {}),
+        ...(r.renovacionPendiente ? { renovacionPendiente: true } : {}),
       };
     }
     if (r.transicion === 'ya_estaba') return { reciboId, resultado: 'ya_estaba', selladoOk: true };

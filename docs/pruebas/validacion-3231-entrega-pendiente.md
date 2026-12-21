@@ -18,7 +18,8 @@ Cada comprobación imprime una línea `EVIDENCIA …` en el log del job:
 
 | Comprobación | Esperado |
 |---|---|
-| Cobros | 1 recibo con el PI; ni recibos ni intentos de cobro nuevos |
+| Cobros | 1 recibo con el PI; ni recibos ni intentos de cobro nuevos (el conciliador no habla con Stripe: esto solo descarta cobros nuevos en la base) |
+| Pasadas | la 1.ª entrega, la 2.ª no entrega nada (`yaDecididas`), ninguna fallida |
 | Periodo | `fecha_fin` 31/01/2027 → 28/02/2027 (uno, no dos) |
 | Créditos | una GANANCIA de 5 |
 | Pausa | cuota PAUSADA, pausa ACTIVA, congelación abierta |
@@ -44,7 +45,8 @@ Para que Marcos lo pruebe en su Mac, con datos ficticios:
 3. Arrancar `npm run dev`, `stripe listen --forward-connect-to localhost:3000/api/stripe/webhook` y `npx inngest-cli@latest dev`.
 4. Crear un estudio ficticio con una cuenta conectada de prueba, una tarifa mensual de 69 € con cupo, una clienta ficticia con
    la tarjeta `4242 4242 4242 4242` guardada y una regla de 5 créditos por renovación.
-5. Pausar a la clienta desde el panel. Generar el recibo de renovación y cobrarlo off-session (cron de renovaciones).
+5. Generar el recibo de renovación (cron de renovaciones) **antes** de pausar, y después pausar a la clienta desde el panel.
+   No está comprobado que el cron genere recibos de cuotas ya pausadas. Cobrar el recibo off-session.
 6. Para forzar el pendiente, revocar la ejecución de `extender_cuota_por_recibo` a `service_role` solo en esa base local,
    cobrar, y volver a conceder la ejecución.
 7. Lanzar dos veces el conciliador (`conciliar-cobros-dispatcher` desde la interfaz de Inngest).

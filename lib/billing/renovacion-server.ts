@@ -63,6 +63,8 @@ export interface ResultadoRenovacion {
    * reintenta (`lib/billing/entregas-pendientes.ts`). Distinto de un `fallo` decidido.
    */
   pendiente?: boolean;
+  /** La decisión de este recibo ya estaba tomada antes de esta llamada: no se entregó nada ahora. */
+  yaDecidida?: boolean;
 }
 
 /**
@@ -169,7 +171,9 @@ async function entregarRenovacion(
   };
 
   // No se pudo decidir: sin snapshot, y con la marca que recoge el conciliador. Un
-  // recibo ya COBRADO no vuelve a pasar por aquí por ninguna otra vía.
+  // recibo ya COBRADO no tiene ningún reintento PROGRAMADO fuera de esa marca (la
+  // reparación de `confirmarCobroExitoso` en «ya estaba» puede volver a pasar, y es
+  // segura por el candado por recibo de las dos entregas).
   const dejarPendiente = async (
     motivo: string, tipo: ResultadoRenovacion['tipo'] = 'NINGUNA', antes: FotoSuscripcion | null = null,
   ): Promise<ResultadoRenovacion> => {
@@ -221,7 +225,7 @@ async function entregarRenovacion(
     if (rec?.entrega_tipo != null) {
       const tipoPrevio: ResultadoRenovacion['tipo'] =
         rec.entrega_tipo === 'BONO' || rec.entrega_tipo === 'MENSUAL' ? rec.entrega_tipo : 'NINGUNA';
-      return { aplicada: rec.entrega_aplicada === true, tipo: tipoPrevio, antes: null, despues: null };
+      return { aplicada: rec.entrega_aplicada === true, tipo: tipoPrevio, antes: null, despues: null, yaDecidida: true };
     }
     // Sin suscripción no hay nada que entregar (p. ej. una penalización). Se
     // marca NINGUNA en vez de dejarlo en blanco: distingue "no aplicaba" de
@@ -412,7 +416,7 @@ async function entregarRenovacion(
               despues: { sesionesRestantes: antes.sesionesRestantes, fechaFin, estado: resultado.estado ?? null },
             };
           case 'YA_DECIDIDO':
-            return { aplicada: resultado.aplicada === true, tipo: 'MENSUAL', antes: null, despues: null };
+            return { aplicada: resultado.aplicada === true, tipo: 'MENSUAL', antes: null, despues: null, yaDecidida: true };
           case 'CAMBIO':
             break;
           case 'NO_COBRADO':

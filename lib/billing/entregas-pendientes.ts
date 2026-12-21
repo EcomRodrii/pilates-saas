@@ -1,9 +1,10 @@
 // Entregas de renovación pendientes: recibos ya cobrados cuya entrega no pudo
 // decidirse (error de la base, la cuota cambiando a la vez, una excepción).
 //
-// Un recibo COBRADO no vuelve a pasar por `aplicarRenovacionServidor` por
-// ninguna otra vía: el webhook repetido y el conciliador de Stripe responden
-// «ya estaba». Por eso la entrega que quedó a medias se marca en el recibo
+// Un recibo COBRADO no tiene ningún reintento programado de su entrega: el webhook
+// repetido y el conciliador de Stripe responden «ya estaba» (como mucho, la
+// reparación de efectos de `confirmarCobroExitoso` vuelve a pasar si coincide).
+// Por eso la entrega que quedó a medias se marca en el recibo
 // (`entrega_pendiente_desde`, migr 20261221150000) y la recoge esto, desde el
 // conciliador horario.
 //
@@ -28,6 +29,10 @@ export interface ResultadoReparacion {
   siguenPendientes: number;
   /** Pendientes desde hace más de `HORAS_AVISO_ENTREGA_PENDIENTE`. */
   atascadas: string[];
+  /** Decididas sin entregar por un fallo (cuota borrada, bono que la base no recarga): hay que mirarlas a mano. */
+  fallidas: string[];
+  /** Ya estaban decididas por otra vía (otra pasada, el webhook): no se entregó nada en esta. */
+  yaDecididas: number;
   errorLectura?: string;
 }
 
@@ -54,7 +59,7 @@ export async function repararEntregasPendientes(
   opciones: { studioId?: string } = {},
 ): Promise<ResultadoReparacion> {
   const d = { ...DEPENDENCIAS, ...deps };
-  const out: ResultadoReparacion = { revisadas: 0, entregadas: 0, cerradas: 0, siguenPendientes: 0, atascadas: [] };
+  const out: ResultadoReparacion = { revisadas: 0, entregadas: 0, cerradas: 0, siguenPendientes: 0, atascadas: [], fallidas: [], yaDecididas: 0 };
 
   // Mitad las más antiguas y mitad las más recientes: unas pocas atascadas para
   // siempre no pueden tapar las nuevas (cabeza de cola).
@@ -93,7 +98,9 @@ export async function repararEntregasPendientes(
     }
     // Decidida: la mensual ya limpió la marca en su transacción; las demás se limpian aquí.
     await quitarMarca(admin, fila);
-    if (r.aplicada) out.entregadas++;
+    if (r.fallo) out.fallidas.push(fila.id);
+    else if (r.yaDecidida) out.yaDecididas++;
+    else if (r.aplicada) out.entregadas++;
     else out.cerradas++;
   }
   return out;

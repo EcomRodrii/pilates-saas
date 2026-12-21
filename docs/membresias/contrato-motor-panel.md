@@ -139,6 +139,8 @@ y el código antiguo no la lee.
 1. Revertir **primero** el código (redeploy del SHA anterior).
 2. Listar las entregas pendientes (consulta en `supabase/verificacion/renovacion-mensual-por-recibo/revertir.sql`).
    El código antiguo no las recoge: cada una es un cobro sin periodo entregado y se resuelve a mano.
+   Antes de cada arreglo manual, volver a leer `entrega_tipo` del recibo y `fecha_fin` de la cuota: con el
+   código antiguo, una reparación del webhook puede entregarla a la vez.
 3. `revertir.sql`: quita la función. La columna y el índice se conservan, porque son inertes.
 4. Opcional: `revertir-columna.sql` borra la columna y el índice, y se niega si queda alguna pendiente.
 
@@ -149,6 +151,17 @@ el control de deriva entre el repo y producción no la señale.
 **Para el panel:** una entrega pendiente devuelve `renovacionPendiente`, **no** `renovacionFallida`.
 No debe mostrarse «renuévalo a mano»: hacerlo además de la reparación del conciliador entregaría dos
 veces. El texto (p. ej. «se completará sola en menos de una hora») lo pone el panel (§1).
+`marcar-cobrado` ya reenvía el campo; el panel (`studio-context`) todavía no lo lee.
+
+**Riesgo abierto antes de producción (M1, revisión final):** si recepción renueva **a mano** una cuota mientras
+su recibo tiene la entrega pendiente, el conciliador extiende después sobre la fecha ya extendida: un cobro,
+dos periodos. La RPC no lo detecta porque compara con la `fecha_fin` que lee, no con el periodo que pagó el
+recibo. Cierre propuesto, por decidir: el panel bloquea la renovación manual mientras haya un recibo con
+`entrega_pendiente_desde` en esa cuota, o el motor ancla la extensión al periodo del recibo. La segunda cambia
+cómo se calcula cada renovación y necesita su propio análisis.
+
+**Baja programada:** cobrar una renovación ya emitida pone `baja_al_vencer = false`. Es lo mismo que hacía el
+código anterior (`main`): #3231 no lo cambia.
 
 **Reactivar cuotas canceladas o caducadas:** #3231 no cambia la regla. Es una decisión pendiente, documentada aparte en `decision-reactivar-cuotas-canceladas.md`.
 

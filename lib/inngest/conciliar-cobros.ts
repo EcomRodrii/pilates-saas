@@ -1143,7 +1143,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
       let entregasPendientes: Awaited<ReturnType<typeof repararEntregasPendientes>> | null = null;
       try {
         entregasPendientes = await repararEntregasPendientes(admin);
-        if (entregasPendientes.errorLectura || entregasPendientes.atascadas.length) {
+        if (entregasPendientes.errorLectura || entregasPendientes.atascadas.length || entregasPendientes.fallidas.length) {
           Sentry.captureMessage('[conciliador] entregas de renovación pendientes sin resolver', {
             level: 'error', tags: { area: 'cobros', tipo: 'entrega-pendiente' },
             extra: { ...entregasPendientes, queHacer: 'Recibo cobrado sin periodo o sesiones entregados: mira el error de la base o el estado de la cuota.' },

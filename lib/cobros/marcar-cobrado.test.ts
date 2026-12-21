@@ -194,6 +194,10 @@ test('cobrado pero sin poder entregar el plan: el servidor lo dice y el lote lo 
   assert.deepEqual(resultadoDeConfirmacion('rec-1', { ...base, renovacionFallida: true }),
     { reciboId: 'rec-1', resultado: 'aplicada', selladoOk: true, renovacionFallida: true });
   assert.equal('renovacionFallida' in resultadoDeConfirmacion('rec-1', base), false);
+  // Pendiente: llega al panel como tal, nunca como fallo («renuévalo a mano» duplicaría con el conciliador).
+  const pend = resultadoDeConfirmacion('rec-1', { ...base, renovacionPendiente: true });
+  assert.equal(pend.renovacionPendiente, true);
+  assert.equal('renovacionFallida' in pend, false);
 
   const lote = resumenDeLote([d('aplicada', { renovacionFallida: true }), d('aplicada')]);
   assert.equal(lote.ok, true, 'el dinero entró: no es un lote fallido');

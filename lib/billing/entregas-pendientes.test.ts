@@ -128,3 +128,26 @@ test('el conciliador horario la llama antes de recorrer las cuentas de Stripe', 
   assert.ok(dispatcher.indexOf('repararEntregasPendientes(admin)') < dispatcher.indexOf('conciliarEstudio('),
     'va antes del recorrido por estudios con cuenta de Stripe');
 });
+
+test('decidida con fallo (cuota borrada, bono sin recargar): se avisa en `fallidas`, no se cuenta como cerrada', async () => {
+  const { admin, quitadas } = fakeAdmin([
+    { id: 'rec-f', studio_id: 's1', estado: 'COBRADO', entrega_pendiente_desde: hace(1) },
+  ]);
+  const r = await repararEntregasPendientes(admin, {
+    renovar: async () => ({ aplicada: false, tipo: 'BONO', antes: null, despues: null, fallo: true }), ahora: () => AHORA,
+  });
+  assert.deepEqual(r.fallidas, ['rec-f']);
+  assert.equal(r.cerradas, 0);
+  assert.equal(quitadas.length, 1, 'la decisión está tomada: el reintento no la cambiaría');
+});
+
+test('ya decidida por otra vía: no cuenta como entregada en esta pasada', async () => {
+  const { admin } = fakeAdmin([
+    { id: 'rec-y', studio_id: 's1', estado: 'COBRADO', entrega_pendiente_desde: hace(1) },
+  ]);
+  const r = await repararEntregasPendientes(admin, {
+    renovar: async () => ({ aplicada: true, tipo: 'MENSUAL', antes: null, despues: null, yaDecidida: true }), ahora: () => AHORA,
+  });
+  assert.equal(r.entregadas, 0);
+  assert.equal(r.yaDecididas, 1);
+});
