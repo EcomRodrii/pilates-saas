@@ -111,7 +111,9 @@ security definer
 set search_path to ''
 as $$
 begin
-  if current_user not in ('authenticated', 'anon') then
+  -- SECURITY DEFINER: aquí current_user es el dueño de la función, no quien llama. El rol del
+  -- navegador (PostgREST hace SET ROLE) se lee del GUC `role`, que el cambio de definer no toca.
+  if coalesce(current_setting('role', true), '') not in ('authenticated', 'anon') then
     return new;
   end if;
   if new.fecha_fin is distinct from old.fecha_fin and exists (
