@@ -3,7 +3,6 @@
 import { useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { consultarAppDeEstudio } from '@/lib/app-nativa/consulta-app';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { esAppNativa } from '@/lib/nativo/puente';
 import { usePortalHref, useEstudio } from '@/components/student/contexto';
 import { PuertaDeEntrada } from '@/components/student/acceso/PuertaDeEntrada';
@@ -34,7 +33,7 @@ export default function LoginPage() {
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      if (!esAppNativa() || !capaGlobalActiva() || (await consultarAppDeEstudio()) !== null) return;
+      if (!esAppNativa() || (await consultarAppDeEstudio()) !== null) return;
       if (vivo) r.replace(`/app?estudio=${encodeURIComponent(estudio.slug)}&desde=acceso`);
     })();
     return () => { vivo = false; };
