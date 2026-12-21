@@ -72,6 +72,11 @@ export interface ResultadoEjecucion {
    * no afirma nada: dice qué revisar (`detalleInterrumpida`).
    */
   interrumpida?: true;
+  /**
+   * El WhatsApp pudo salir y no se sabe (timeout, 5xx, caída tras enviarlo): NO se reenvió. Cuenta como mensaje para el
+   * límite de frecuencia del piloto automático (`aprobar_recomendacion_autonoma`).
+   */
+  incierto?: true;
 }
 
 // Ni cobrado ni rechazado: el cargo puede haber entrado (y lo cerrará su webhook

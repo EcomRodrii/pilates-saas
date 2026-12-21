@@ -19,7 +19,7 @@ test('conectado sin ninguna casilla marcada: credenciales sí, plantillas no', (
   const w = whatsappDelEstudio(CONECTADO);
   assert.deepEqual(w, {
     token: 'EAAx', phoneId: '109',
-    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null,
+    plantillaRecordatorio: false, plantillaHueco: false, plantillaSustitucion: false, chatReservas: false, saludoNuevas: null, reservasMenu: false, pausaHumanoHoras: null,
   });
 });
 
@@ -51,6 +51,14 @@ test("la casilla es el STRING 'true': cualquier otro valor es NO aprobada", () =
 
 test('el chat de reservas solo se enciende con la casilla marcada', () => {
   assert.equal(whatsappDelEstudio(CONECTADO)?.chatReservas, false);
+  // El menú de reservas exige chatReservas Y reservasMenu; apagado por defecto.
+  const conf = (c: Record<string, string>) => whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, ...c } });
+  assert.equal(conf({ reservasMenu: 'true' })?.reservasMenu, false);
+  assert.equal(conf({ chatReservas: 'true' })?.reservasMenu, false);
+  assert.equal(conf({ chatReservas: 'true', reservasMenu: 'true' })?.reservasMenu, true);
+  assert.equal(conf({ pausaHumanoHoras: '12' })?.pausaHumanoHoras, 12);
+  assert.equal(conf({ pausaHumanoHoras: '0' })?.pausaHumanoHoras, null);
+  assert.equal(conf({ pausaHumanoHoras: '999' })?.pausaHumanoHoras, null);
   assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'false' } })?.chatReservas, false);
   assert.equal(whatsappDelEstudio({ ...CONECTADO, config: { ...CONECTADO.config, chatReservas: 'true' } })?.chatReservas, true);
 });

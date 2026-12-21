@@ -91,6 +91,10 @@ test('aprobar_recomendacion_autonoma: un mensaje por clienta cada N días, sin s
     const ana = await crearSocia(admin, a.studioId);
     await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: ana, estado: 'FALLIDA', resueltoHaceDias: 1, resultado: { detalle: 'x', interrumpida: true } });
     assert.equal(await aprobar(await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: ana }), a.studioId), 'FRECUENCIA');
+    // Un WhatsApp incierto (no se reenvió, pero pudo llegar) también cuenta.
+    const nuria = await crearSocia(admin, a.studioId);
+    await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: nuria, estado: 'FALLIDA', resueltoHaceDias: 1, resultado: { detalle: 'No se sabe si el WhatsApp ha llegado', incierto: true } });
+    assert.equal(await aprobar(await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: nuria }), a.studioId), 'FRECUENCIA');
     const eva = await crearSocia(admin, a.studioId);
     await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: eva, estado: 'FALLIDA', resueltoHaceDias: 1, resultado: { detalle: 'sin email' } });
     assert.equal(await aprobar(await recomendacion({ studioId: a.studioId, sesionId: ses, socioId: eva }), a.studioId), 'APROBADA');

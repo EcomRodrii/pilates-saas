@@ -38,7 +38,7 @@ export const PREFIJOS_EXCLUIDOS_DE_ANALITICA = [
   // del enlace mágico del widget.
   '/reservar', '/i', '/widget-auth-retorno',
   // Enlaces firmados: el token va EN LA RUTA.
-  '/confirmar-reserva', '/valorar', '/aceptar-sustitucion', '/no-puedo', '/disponibilidad',
+  '/confirmar-reserva', '/valorar', '/aceptar-sustitucion', '/no-puedo', '/disponibilidad', '/whatsapp',
   '/network/referencia',
   // Tentare Network del lado de la alumna.
   '/network/alumna',

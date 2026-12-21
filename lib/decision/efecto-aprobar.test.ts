@@ -356,16 +356,16 @@ function cuerpoDe(src: string, firma: string): string {
 }
 
 test('el ejecutor hace lo que dicen los rótulos', () => {
-  assert.match(EJECUTOR, /accion\.tipo === 'ENVIAR_EMAIL'\)\s*\{\s*resultado = await step\.run\('enviar-email', \(\) => ejecutarEnvioEmail\(/);
-  assert.match(EJECUTOR, /accion\.tipo === 'COBRAR_RECIBOS'\)\s*\{[\s\S]*?cobrarReciboOffSession\(/);
-  assert.match(EJECUTOR, /accion\.tipo === 'CONTACTO_MANUAL'\)\s*\{\s*resultado = await step\.run\('contactar-socia', \(\) => ejecutarContactoSocia\(/);
+  assert.match(EJECUTOR, /accionTipo === 'ENVIAR_EMAIL'\)\s*\{\s*resultado = deEnvio\(await step\.run\('enviar-email-codigo', \(\) =>[\s\S]*?ejecutarEnvioEmail\(await leerRecomendacion\(recomendacionId\)\)/);
+  assert.match(EJECUTOR, /accionTipo === 'COBRAR_RECIBOS'\)\s*\{[\s\S]*?cobrarReciboOffSession\(/);
+  assert.match(EJECUTOR, /accionTipo === 'CONTACTO_MANUAL'\)\s*\{[^}]*?resultado = deEnvio\(await step\.run\('contactar-socia-codigo', \(\) =>[\s\S]*?ejecutarContactoSocia\(await leerRecomendacion\(recomendacionId\)\)/);
 });
 
 test('con «Hecho» el ejecutor no manda ni cobra nada, sea cual sea la acción: va antes que cualquier otra rama', () => {
   const ejecutar = EJECUTOR.slice(EJECUTOR.indexOf("id: 'decision-ejecutar-recomendacion'"));
   const marcar = ejecutar.search(/if \(efectoAprobado === 'MARCAR'\)\s*\{\s*resultado = \{ ok: true, detalle: 'Marcada como gestionada\.' \};/);
   assert.ok(marcar >= 0, 'el ejecutor no respeta el «Hecho» del botón');
-  for (const rama of ["accion.tipo === 'ENVIAR_EMAIL'", "accion.tipo === 'COBRAR_RECIBOS'", "accion.tipo === 'CONTACTO_MANUAL'"]) {
+  for (const rama of ["accionTipo === 'ENVIAR_EMAIL'", "accionTipo === 'COBRAR_RECIBOS'", "accionTipo === 'CONTACTO_MANUAL'"]) {
     assert.ok(marcar < ejecutar.indexOf(rama), `«Hecho» se comprueba antes que ${rama}`);
   }
   assert.match(ejecutar, /const efectoAprobado = esEfectoAprobar\(efecto\) \? efecto : null;/);
@@ -374,26 +374,26 @@ test('con «Hecho» el ejecutor no manda ni cobra nada, sea cual sea la acción:
 test('«Enviarle el mensaje»: tras haber mensaje para ella, todo «ok: true» viene de un envío; si no sale, falla', () => {
   const contacto = cuerpoDe(EJECUTOR, 'async function ejecutarContactoSocia(');
   // Sin socia o sin mensaje para ella, solo se marca: es el «Hecho» del botón.
-  assert.match(contacto, /if \(!r\.socioId\) return \{ ok: true,/);
+  assert.match(contacto, /if \(!r\.socioId\) return \{ ok: true, codigo: 'CONTACTO_SIN_CLIENTE' \};/);
   // `datos` son los de la recomendación; en una deuda, con el importe comprobado al enviar.
   assert.match(contacto, /let datos = r\.datosUsados;/);
   assert.match(contacto, /const base = mensajeParaSocia\(r\.tipo, datos,/);
-  assert.match(contacto, /if \(!base\) return \{ ok: true,/);
+  assert.match(contacto, /if \(!base\) return \{ ok: true, codigo: 'CONTACTO_SIN_MENSAJE' \};/);
   // Desde la línea siguiente a la salida de «sin mensaje»: lo que pasa cuando SÍ lo hay.
   const trasBase = contacto.slice(contacto.indexOf('\n', contacto.indexOf('if (!base)')));
   assert.ok(trasBase.search(/enviarWhatsAppTexto\(|resend\.emails\.send\(/) > 0, 'sin mensaje para el cliente no se manda nada: la salida va antes de cualquier envío');
   // Los canales, con el mismo criterio que el botón.
   assert.match(trasBase, /const canales = canalesSocia\(/);
-  assert.match(trasBase, /if \(!puedeEscribirle\(canales\)\) \{[^}]*return \{ ok: false, detalle: `No se le ha enviado nada/);
+  assert.match(trasBase, /if \(!puedeEscribirle\(canales\)\) \{[^}]*return \{ ok: false, codigo: 'NO_LLEGA'/);
   // Cada «ok: true» de aquí en adelante sale de un envío que ha ido bien.
   const exitos = [...trasBase.matchAll(/return \{ ok: true,[^\n]*/g)];
   assert.equal(exitos.length, 2, 'un «ok: true» nuevo tras haber mensaje: tiene que venir de un envío');
   for (const e of exitos) {
     const antes = trasBase.slice(0, e.index ?? 0);
-    const deWhatsapp = /^return \{ ok: true, detalle: ['`]WhatsApp enviado/.test(e[0]) && /if \(rw\.ok\) $/.test(antes);
+    const deWhatsapp = /^return \{ ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO'/.test(e[0]) && /if \(wa === 'ENVIADO'\) $/.test(antes);
     const envio = antes.lastIndexOf('resend.emails.send(');
-    const deEmail = /^return \{ ok: true, detalle: ['`]Mensaje enviado por email/.test(e[0])
-      && envio >= 0 && /if \(error\) return \{ ok: false/.test(antes.slice(envio));
+    const deEmail = /^return \{ ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO'/.test(e[0])
+      && envio >= 0 && /if \(error\) return rechazoDelProveedor\(/.test(antes.slice(envio));
     assert.ok(deWhatsapp || deEmail, `«${e[0]}» no viene de un envío`);
   }
 });
@@ -451,19 +451,19 @@ test('la tarjeta dice por qué una oferta se queda en «Hecho»', () => {
 });
 
 test('«Cobrar ahora» cobra solo los recibos aprobados y guarda lo que pasó de verdad', () => {
-  assert.match(EJECUTOR, /const reciboIds = recibosACobrar\(recomendacion\.accion\.reciboIds, reciboIdsAprobados\);/);
+  assert.match(EJECUTOR, /const reciboIds = recibosACobrar\(control\.reciboIds, reciboIdsAprobados\);/);
   assert.match(EJECUTOR, /const cobro = resumirCobro\(intentos\);\s*resultado = \{ ok: cobroEjecutado\(cobro\), detalle: detalleCobro\(cobro\), cobro \};/);
   // En el mismo UPDATE que el estado, en los dos desenlaces.
-  assert.match(EJECUTOR, /dbTransicionarRecomendacion\(recomendacionId, recomendacion\.studioId, 'APROBADA', hacia, \{ resueltoEn, resultado: loQuePaso \}\)/);
-  assert.match(EJECUTOR, /step\.run\('marcar-ejecutada', cerrar\('EJECUTADA'\)\)/);
-  assert.match(EJECUTOR, /step\.run\('marcar-fallida', cerrar\('FALLIDA'\)\)/);
+  assert.match(EJECUTOR, /dbTransicionarRecomendacion\(recomendacionId, control\.studioId, 'APROBADA', hacia, \{ resueltoEn, resultado: loQuePaso \}\)/);
+  assert.match(EJECUTOR, /step\.run\('marcar-ejecutada', \(\) => conErrorSeguro\('marcar-ejecutada', \{ recomendacionId \}, cerrar\('EJECUTADA'\)\)\)/);
+  assert.match(EJECUTOR, /step\.run\('marcar-fallida', \(\) => conErrorSeguro\('marcar-fallida', \{ recomendacionId \}, cerrar\('FALLIDA'\)\)\)/);
 });
 
 // ─── El ejecutor no deja una recomendación APROBADA para siempre ────────────
 const EJECUTAR = EJECUTOR.slice(EJECUTOR.indexOf("id: 'decision-ejecutar-recomendacion'"), EJECUTOR.indexOf("id: 'decision-medir-outcome'"));
 
 test('un fallo de la base de datos al leerla no es «no existe»: se lanza dentro del paso y se reintenta', () => {
-  assert.match(EJECUTAR, /step\.run\('fetch', async \(\) => \{\s*const r = await dbGetRecomendacion\(recomendacionId\);\s*if \(r === undefined\) throw new Error\(/);
+  assert.match(EJECUTAR, /step\.run\('leer-recomendacion-control', async \(\) => \{\s*const r = await dbGetRecomendacion\(recomendacionId\);\s*if \(r === undefined\) throw new Error\(/);
   // La lectura distingue el error de «no hay ninguna».
   const db = sinComentarios(leer('lib/decision/db.ts'));
   assert.match(cuerpoDe(db, 'export async function dbGetRecomendacion('), /if \(error\) \{ reportError\('\[dbGetRecomendacion\]', error\); return undefined; \}/);
@@ -501,14 +501,15 @@ test('una ejecución por recomendación a la vez', () => {
 });
 
 test('lo aprobado que ya no está en la recomendación entra en el desglose como «ya no estaba pendiente»', () => {
-  assert.match(EJECUTAR, /const intentos: IntentoCobro\[\] = recibosAprobadosFuera\(recomendacion\.accion\.reciboIds, reciboIdsAprobados\)\s*\.map\(\(\) => \(\{ ok: false, errorCode: 'NO_PENDIENTE', error: FUERA_DE_LA_RECOMENDACION \}\)\);/);
+  assert.match(EJECUTAR, /const intentos: IntentoCobro\[\] = recibosAprobadosFuera\(control\.reciboIds, reciboIdsAprobados\)\s*\.map\(\(\) => \(\{ ok: false, errorCode: 'NO_PENDIENTE', error: FUERA_DE_LA_RECOMENDACION \}\)\);/);
 });
 
 test('si ya no estaba APROBADA al cerrarla y se movió dinero, lo cobrado deja su línea en Actividad y avisa a Sentry', () => {
   const rama = EJECUTAR.slice(EJECUTAR.indexOf('} else if (resultado.cobro && pudoMoverDinero(resultado.cobro)) {'));
   assert.ok(rama.length > 0, 'falta la rama del cobro que ya no estaba APROBADA');
-  const paso = rama.slice(0, rama.indexOf('return resultado;'));
-  assert.match(paso, /await step\.run\('cobro-sin-cerrar', async \(\) => \{\s*await dbLogActividadReciente\(\{[^}]*texto: textoAct/);
+  const paso = rama.slice(0, rama.indexOf('return { ok: resultado.ok };'));
+  assert.match(paso, /await step\.run\('cobro-sin-cerrar', async \(\) => \{\s*await registrarActividad\(resultado\.ok\)\(\);/);
+  assert.match(sinComentarios(leer('lib/inngest/decision.ts')), /async function registrarActividadDeEjecucion[\s\S]*?dbLogActividadReciente\(\{[\s\S]*?texto: lineaActividad\(/);
   assert.match(paso, /Sentry\.captureMessage\(/);
 });
 

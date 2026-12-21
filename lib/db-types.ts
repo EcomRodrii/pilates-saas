@@ -5257,6 +5257,59 @@ export interface RowPlantillasAcuerdos {
   actualizada_en: string;
 }
 
+export interface RowWhatsappIdentidades {
+  studio_id: string;
+  contacto_ref: string;
+  socio_id: string;
+  origen: string;
+  creada_en: string;
+}
+
+export interface RowWhatsappVinculaciones {
+  id: string;
+  studio_id: string;
+  contacto_ref: string;
+  token_hash: string;
+  expira_en: string;
+  usada_en: string | null;
+  creada_en: string;
+}
+
+export interface RowWhatsappConversaciones {
+  studio_id: string;
+  contacto_ref: string;
+  humano_hasta: string | null;
+  actualizada_en: string;
+}
+
+export interface RowWhatsappEnlacesPago {
+  id: string;
+  studio_id: string;
+  socio_id: string;
+  sesion_id: string;
+  plan_id: string;
+  contacto_ref: string;
+  token_hash: string;
+  importe_centimos: number;
+  expira_en: string;
+  checkout_session_id: string | null;
+  notificado_en: string | null;
+  creado_en: string;
+}
+
+export interface RowWhatsappSalidas {
+  studio_id: string;
+  clave: string;
+  estado: string;
+  clase_fallo: string | null;
+  intentos: number;
+  reservado_en: string;
+  reserva_token: string | null;
+  provider_id: string | null;
+  destino_hash: string | null;
+  actualizada_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14532,6 +14585,112 @@ export type PlantillasAcuerdosUpdate = {
   actualizada_en?: string | null;
 }
 
+export type WhatsappIdentidadesInsert = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  socio_id?: string | null;
+  origen?: string | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappIdentidadesUpdate = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  socio_id?: string | null;
+  origen?: string | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappVinculacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  expira_en?: string | null;
+  usada_en?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappVinculacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  expira_en?: string | null;
+  usada_en?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappConversacionesInsert = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  humano_hasta?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappConversacionesUpdate = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  humano_hasta?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappEnlacesPagoInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  sesion_id?: string | null;
+  plan_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  importe_centimos?: number | null;
+  expira_en?: string | null;
+  checkout_session_id?: string | null | null;
+  notificado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappEnlacesPagoUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  sesion_id?: string | null;
+  plan_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  importe_centimos?: number | null;
+  expira_en?: string | null;
+  checkout_session_id?: string | null | null;
+  notificado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappSalidasInsert = {
+  studio_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null;
+  reservado_en?: string | null;
+  reserva_token?: string | null | null;
+  provider_id?: string | null | null;
+  destino_hash?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappSalidasUpdate = {
+  studio_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null;
+  reservado_en?: string | null;
+  reserva_token?: string | null | null;
+  provider_id?: string | null | null;
+  destino_hash?: string | null | null;
+  actualizada_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16179,6 +16338,31 @@ export type Database = {
         Row: RowPlantillasAcuerdos;
         Insert: PlantillasAcuerdosInsert;
         Update: PlantillasAcuerdosUpdate;
+      };
+      whatsapp_identidades: {
+        Row: RowWhatsappIdentidades;
+        Insert: WhatsappIdentidadesInsert;
+        Update: WhatsappIdentidadesUpdate;
+      };
+      whatsapp_vinculaciones: {
+        Row: RowWhatsappVinculaciones;
+        Insert: WhatsappVinculacionesInsert;
+        Update: WhatsappVinculacionesUpdate;
+      };
+      whatsapp_conversaciones: {
+        Row: RowWhatsappConversaciones;
+        Insert: WhatsappConversacionesInsert;
+        Update: WhatsappConversacionesUpdate;
+      };
+      whatsapp_enlaces_pago: {
+        Row: RowWhatsappEnlacesPago;
+        Insert: WhatsappEnlacesPagoInsert;
+        Update: WhatsappEnlacesPagoUpdate;
+      };
+      whatsapp_salidas: {
+        Row: RowWhatsappSalidas;
+        Insert: WhatsappSalidasInsert;
+        Update: WhatsappSalidasUpdate;
       };
     };
   };

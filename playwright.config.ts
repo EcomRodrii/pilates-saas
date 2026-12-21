@@ -193,6 +193,8 @@ const SPECS_WEBKIT = [
   // P11–P13 (5-oct-2026): la fila del horario (qué capa recibe el toque) y la tira de días (Intl, que ya falló en Safari).
   '**/student-horario-reservar-fila.spec.ts',
   '**/student-horario-dia.spec.ts',
+  // La salida fija del horario desplazado (iOS, dic-2026): `position: sticky` + zona segura + tocar con el dedo, que cada motor resuelve distinto. Dos pruebas con mocks.
+  '**/student-horario-clase-reservada.spec.ts',
   // «Clase fija y bonos, ordenados» (6-oct-2026): Mi plan en sus perfiles, la pestaña «Clase fija», «Lo tuyo» de Inicio
   // y PAGAR un recibo desde Recibos con la hoja de Stripe incrustada (dinero: el Checkout embebido y el `Sheet` que lo
   // monta son justo lo que cada motor resuelve distinto). La sufre la socia desde su móvil. 14 pruebas con mocks.
