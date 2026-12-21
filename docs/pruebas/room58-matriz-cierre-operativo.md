@@ -25,11 +25,18 @@ Requisitos tomados del mensaje de ROOM 58 (apertura 18-ene-2027) y de la petici�
 
 Aplicadas: `cuota_sesiones_por_actividad`, `saldo_cuota_reparto`, `cupo_altas_tarifa`, `plazas_fijas_tope_explicito`, `mensualidades_espera_capacidad_preaviso`, `baja_preaviso_ultimo_cobro_por_recibo`, `cambiar_cuota_al_renovar`, `membresias_altas_y_bajas_en_servidor`, `anonimizar_socio_reservas_de_alta`. Que el **código** correspondiente esté desplegado y publicado no lo he comprobado.
 
-## Pendientes y lo que no se puede asegurar
+## NO PROBADO (separado de lo anterior)
 
-1. **Elegibilidad de Yoga** (filas 11 y 12): el mecanismo por tarifa está comprobado; la franja horaria no existe como regla y queda pendiente de decidir; las tarifas reales no se han revisado.
-2. **Repetir el cobro en Stripe test después de #3198**: pendiente. Lo comprobado hasta ahora, con commits y límites, y cómo repetirlo está en `room58-mix4-stripe-test.md` (sección «Registro de lo comprobado»). Tras #3198 solo hay CI (fila 2).
-3. **Stripe real, TPV y avisos reales**: sin probar.
-4. **Configuración real del estudio** (preaviso, ventanas de cancelación, regla de perder la clase): no consultada.
-5. **CI de `main`**: el job de base de datos falló en `00378cfa9` y `3bca23065` por un solo test que depende de la hora (`mis-bonos-servidor.test.ts:120`, falla cuando «dentro de una hora» cae en la semana siguiente: domingo 23:00 en Madrid); no toca ROOM 58 y no está corregido.
-6. Los tests NUEVOS pasan en local (base desechable a la que hubo que aplicar a mano `plazas_fijas_tope_explicito`) y están por validar en CI.
+Estos dos requisitos **no se dan por cerrados**; ninguna fila de arriba los sustituye.
+
+| Requisito | Qué falta | Dónde está el detalle |
+|---|---|---|
+| **Cobro en Stripe test después de #3198** | Repetir alta, renovación y las tres comprobaciones nuevas (importe manipulado → 409, segunda cuota viva, periodo ya pagado). Antes de #3198 sí se probó; después solo hay CI. Hace falta autorizar un cobro de prueba | `room58-mix4-stripe-test.md`, sección «Registro de lo comprobado» |
+| **Elegibilidad de Yoga por horario** | No existe regla por franja horaria en las tarifas (la hora no decide). Si Claudia la necesita, hay que decidirla y construirla; hoy no hay nada que probar | Fila 12 |
+
+## Otras limitaciones
+
+1. **Stripe real, TPV y avisos reales**: sin probar.
+2. **Configuración real del estudio** (preaviso, ventanas de cancelación, regla de perder la clase, tarifas de Yoga): no consultada.
+3. **CI de `main`**: varios tests del job de base de datos han fallado de forma intermitente por causas ajenas a ROOM 58 (tests que dependen de la hora o del reparto entre ficheros; #3205 corrige el último). Los tests nuevos de esta matriz pasan en CI.
+4. Los tests NUEVOS se probaron en una base local desechable a la que hubo que aplicar a mano `plazas_fijas_tope_explicito`.
