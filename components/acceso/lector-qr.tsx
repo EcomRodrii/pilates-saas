@@ -58,6 +58,8 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
 
   /** Tras cerrar un resultado: el mismo QR puede volver a leerse ya. */
   const olvidarUltimo = useCallback(() => { ultimo.current = { valor: '', en: 0 }; }, []);
+  /** Lo contrario: el último QR no vuelve a contar hasta pasado `REPETIR_TRAS_MS` desde ahora. */
+  const retenerUltimo = useCallback(() => { ultimo.current = { ...ultimo.current, en: Date.now() }; }, []);
 
   // Bucle de lectura con `requestAnimationFrame` y UN detector reutilizado:
   // crear uno por fotograma es lo que convierte esto en un calentador de móvil.
@@ -116,5 +118,5 @@ export function useLectorQr({ pausado, onLectura }: { pausado: boolean; onLectur
     };
   }, []);
 
-  return { videoRef, camara, encender, olvidarUltimo };
+  return { videoRef, camara, encender, olvidarUltimo, retenerUltimo };
 }
