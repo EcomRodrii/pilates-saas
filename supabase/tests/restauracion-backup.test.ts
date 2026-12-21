@@ -130,13 +130,16 @@ test('punto 9: una persona del equipo eliminada después de la copia sigue anoni
     const eq = await crearInstructora(admin, s.studioId);
     const copia = { instructores: await leer('instructores', s.studioId) };
 
+    // `anonimizar_instructor` solo acepta una ficha ya dada de baja (PERSONA_ACTIVA si no).
+    const baja = await admin.from('instructores').update({ activo: false }).eq('id', eq.instructorId);
+    assert.ok(!baja.error, `dar de baja falló: ${baja.error?.message}`);
     const sup = await admin.rpc('anonimizar_instructor', { p_studio_id: s.studioId, p_instructor_id: eq.instructorId });
     assert.ok(!sup.error, `anonimizar_instructor falló: ${sup.error?.message}`);
 
     await restaurar(s.studioId, copia);
 
     const [ficha] = (await leer('instructores', s.studioId)).filter(f => f.id === eq.instructorId);
-    t.diagnostic(`simulacro ${new Date().toISOString()}: nombre tras restaurar=${String(ficha?.nombre)}`);
+    t.diagnostic(`simulacro ${new Date().toISOString()}: nombre tras restaurar=${String(ficha?.nombre)}, activo=${String(ficha?.activo)}, con cuenta=${String(ficha?.auth_user_id != null)}, email=${ficha?.email ? 'sí' : 'no'}`);
     assert.equal(ficha?.nombre, 'Persona eliminada');
     assert.equal(ficha?.auth_user_id ?? null, null, 'sin cuenta');
   } finally { await limpiarFixtures(admin, [s]); }
