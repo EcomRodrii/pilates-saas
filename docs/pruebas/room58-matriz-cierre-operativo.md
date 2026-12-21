@@ -1,8 +1,8 @@
 # ROOM 58 · matriz de cierre operativo (única)
 
-Estado a 20-dic-2026 sobre `main` en `3bca23065` (#3198 y #3204 ya dentro). Sustituye a `room58-mix4-evidencia-apertura.md` y a `room58-mix4-stripe-test.md` (se conservan como detalle). Datos ficticios; sin cobros, sin tarifas publicadas, sin avisos a nadie.
+Estado a 21-dic-2026, cerrada con #3208 fusionado en `main` (`4bdf09718`; #3198, #3204, #3205 y #3207 ya dentro). Sustituye a `room58-mix4-evidencia-apertura.md` y a `room58-mix4-stripe-test.md` (se conservan como detalle). Datos ficticios; sin cobros, sin tarifas publicadas, sin avisos a nadie.
 
-**Leyenda de evidencia.** `CI` = test que corre en GitHub Actions contra Postgres real. `LOCAL` = lo ejecuté a mano en una base local desechable. `STRIPE-TEST` = cobro con Stripe en modo test (cuenta conectada de prueba). `NUEVO` = test añadido en esta revisión: pasa en local, **aún no ha corrido en la CI**. `NO` = no se puede asegurar.
+**Leyenda de evidencia.** `CI` = test que corre en GitHub Actions contra Postgres real. `LOCAL` = lo ejecuté a mano en una base local desechable. `STRIPE-TEST` = cobro con Stripe en modo test (cuenta conectada de prueba). `NUEVO` = test añadido en esta revisión (#3208): pasó en la CI de la PR, job «RLS — base de datos real» sobre `93608f20e`, 726 pasan y 0 fallan (también en local). `NO` = no se puede asegurar.
 
 Requisitos tomados del mensaje de ROOM 58 (apertura 18-ene-2027) y de la petición de cierre. **Dato confirmado por Claudia: Mix 4 es de reserva libre** (sin plaza fija); lo que se dice de plazas fijas vale para sus otras tarifas.
 
@@ -18,25 +18,33 @@ Requisitos tomados del mensaje de ROOM 58 (apertura 18-ene-2027) y de la petici�
 | 8 | **Cupo de altas de una cuota**: pendientes consumen, renovar no bloquea, baja efectiva reabre | CI `rls-cupo-altas-tarifa.test.ts:101` (carrera por la última plaza), `:123` (pago pendiente aparta, abandonado libera), `:196` (renovar), `:211` (baja programada ocupa, efectiva libera), `:236` (cierre manual no reabre). CI `ensayo-membresias-servidor.test.ts:254` (tras #3198: cupo al límite, rechazo sin escrituras parciales). STRIPE-TEST 18-dic en cuenta conectada (#3132): caducada libera, segunda compradora 409, pago confirma, reenvío no duplica | TPV con Stripe; compra con Apple Pay/Bizum |
 | 9 | **Lista de espera de cuotas, separada de la de clases** | CI `mensualidades-espera-capacidad-preaviso.test.ts:103`, `mensualidades-alta-espera-e2e.test.ts:78` (sin duplicados, un solo aviso, no reserva plaza; con #3184 también «0 reservas»), `mensualidades-aviso-espera-canal.test.ts`, e2e `cuota-capacidad-espera-panel.spec.ts` | **Envío real**: los avisos reales están apagados de serie (`CUOTA_ESPERA_AVISOS_REALES`) y no se ha enviado ninguno a nadie |
 | 10 | **Capacidad compartida con plazas fijas y margen** | CI `mensualidades-capacidad-sintetica.test.ts:31` (Fuerza 4/8, Fusión 4 y Mix 4; margen configurable; plaza fija que se da de baja devuelve su plaza; carrera por la última), `:190`, `:265`; `mensualidades-espera-capacidad-preaviso.test.ts:154`; `mensualidades-cupo-checkout-abandonado.test.ts:88` a `:164` | Cuotas ordinarias sin reparto **no cuentan** en la capacidad (comportamiento fijado por `:190`) |
-| 11 | **Elegibilidad Yoga por tarifa** | **COMPROBADO en base de datos (local; en CI al subir).** `rls-cuota-reparto-sesiones.test.ts`: una cuota de solo Reformer no reserva Yoga ni Fuerza; una de solo Yoga no reserva Reformer ni Fuerza; Mix 4 reserva Yoga y Fuerza (`:166`); Fusión 4 (2 Yoga + 2 Fuerza): agotado Yoga, otro Yoga no entra aunque sobren las de Fuerza | Que las tarifas **reales** de ROOM 58 estén montadas así: no consultado |
+| 11 | **Elegibilidad Yoga por tarifa** | **COMPROBADO en base de datos (CI de #3208).** `rls-cuota-reparto-sesiones.test.ts`: una cuota de solo Reformer no reserva Yoga ni Fuerza; una de solo Yoga no reserva Reformer ni Fuerza; Mix 4 reserva Yoga y Fuerza (`:166`); Fusión 4 (2 Yoga + 2 Fuerza): agotado Yoga, otro Yoga no entra aunque sobren las de Fuerza | Que las tarifas **reales** de ROOM 58 estén montadas así: no consultado |
 | 12 | **Elegibilidad Yoga por franja horaria** | **COMPROBADO lo que existe:** la hora no decide. Una tarifa de solo Yoga reserva Yoga de las 07 y de las 20 (UTC). Además, el modelo de tarifas (`plan_tipos_clase`, `reparto_sesiones`) no tiene columna de horario | **PENDIENTE DE DECISIÓN:** si Claudia quiere «esta tarifa solo a tales horas», no existe y habría que construirlo. No se ha hecho nada |
 
 ## Estado en producción (solo lectura del historial, sin escribir)
 
 Aplicadas: `cuota_sesiones_por_actividad`, `saldo_cuota_reparto`, `cupo_altas_tarifa`, `plazas_fijas_tope_explicito`, `mensualidades_espera_capacidad_preaviso`, `baja_preaviso_ultimo_cobro_por_recibo`, `cambiar_cuota_al_renovar`, `membresias_altas_y_bajas_en_servidor`, `anonimizar_socio_reservas_de_alta`. Que el **código** correspondiente esté desplegado y publicado no lo he comprobado.
 
-## NO PROBADO (separado de lo anterior)
+## Resumen del cierre
 
-Estos dos requisitos **no se dan por cerrados**; ninguna fila de arriba los sustituye.
+**Probado (con test en CI contra Postgres real, datos ficticios):** filas 1 a 11, salvo lo que cada fila marca en «Qué NO demuestra». Del cobro con Stripe en modo test hay evidencia de **antes de #3198** (18-dic).
 
-| Requisito | Qué falta | Dónde está el detalle |
+**No probado / pendiente**, en tres bloques:
+
+| Pendiente | Estado real | Alternativas (decide Marcos; nada de esto está hecho) |
 |---|---|---|
-| **Cobro en Stripe test después de #3198** | Repetir alta, renovación y las tres comprobaciones nuevas (importe manipulado → 409, segunda cuota viva, periodo ya pagado). Antes de #3198 sí se probó; después solo hay CI. Hace falta autorizar un cobro de prueba | `room58-mix4-stripe-test.md`, sección «Registro de lo comprobado» |
-| **Elegibilidad de Yoga por horario** | No existe regla por franja horaria en las tarifas (la hora no decide). Si Claudia la necesita, hay que decidirla y construirla; hoy no hay nada que probar | Fila 12 |
+| **Elegibilidad de Yoga por horario** (fila 12) | No existe regla por franja horaria en las tarifas: la hora no decide, y no hay nada que probar. Solo se probó que no la hay | **A.** No construirla: cada tarifa elige tipos de clase, no horas. **B.** Sin código: crear un tipo de clase por franja (p. ej. «Yoga mañana» y «Yoga tarde») y dar a cada tarifa el que toque; ya lo cubre la elegibilidad por tipo (fila 11), pero duplica tipos y calendario. **C.** Construir la regla (migración y pantalla): lo más exacto y lo más caro; hay que decidir antes qué pide Claudia |
+| **Capacidad compartida** (fila 10) | Probada con calendarios y plazas **sintéticos** (Fuerza 4/8, Fusión 4, Mix 4, margen, carrera por la última plaza). **No** se ha probado con el calendario, los aforos ni el margen reales de ROOM 58, que no he consultado | **A.** Aceptar la prueba sintética. **B.** Repetirla con una copia ficticia del calendario real de ROOM 58 (hace falta que alguien lo aporte). **C.** Mirar en solo lectura la configuración real del estudio, con autorización |
+| **Cobro en Stripe test después de #3198** | Tras #3198 solo hay CI. Alta, renovación y las tres comprobaciones nuevas (importe manipulado → 409, segunda cuota viva, periodo ya pagado) están por repetir. Detalle y cómo repetirlo: `room58-mix4-stripe-test.md`, «Registro de lo comprobado» | **A.** Repetirlo en modo test con cuenta conectada de prueba (hace falta autorizar un cobro de prueba). **B.** Dar por válido solo lo de CI y decirlo así. **Stripe real** queda fuera de las dos: nunca se ha probado ni se pide |
 
 ## Otras limitaciones
 
-1. **Stripe real, TPV y avisos reales**: sin probar.
+1. **TPV y avisos reales**: sin probar. Los avisos reales de la lista de espera están apagados de serie.
 2. **Configuración real del estudio** (preaviso, ventanas de cancelación, regla de perder la clase, tarifas de Yoga): no consultada.
-3. **CI de `main`**: varios tests del job de base de datos han fallado de forma intermitente por causas ajenas a ROOM 58 (tests que dependen de la hora o del reparto entre ficheros; #3205 corrige el último). Los tests nuevos de esta matriz pasan en CI.
-4. Los tests NUEVOS se probaron en una base local desechable a la que hubo que aplicar a mano `plazas_fijas_tope_explicito`.
+3. **Producción**: solo se leyó el historial de migraciones (arriba). No se ha comprobado que el código de #3198, #3204 y #3208 esté desplegado.
+4. **CI de `main`**: la del commit de fusión `4bdf09718` salió «cancelada» (otra fusión llegó detrás y la sustituyó); no se ha leído como verde. La de la PR sí pasó entera. Los fallos intermitentes anteriores del job de base de datos eran de otros tests y los corrigieron #3205 y #3207.
+5. Los tests NUEVOS se probaron además en una base local desechable a la que hubo que aplicar a mano `plazas_fijas_tope_explicito`.
+
+## Contacto
+
+Nada de esto se ha comunicado a Claudia ni se ha publicado ninguna tarifa.
