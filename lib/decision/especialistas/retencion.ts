@@ -32,7 +32,7 @@ function esElegible(socio: Socio, idx: IndicesSenal, now: Date): boolean {
 function frecuenciaUltimas4Semanas(socioId: string, idx: IndicesSenal, now: Date): number {
   const asistidas = idx.asistidasPorSocio.get(socioId) ?? [];
   const desde = now.getTime() - 28 * MS_DIA;
-  return asistidas.filter(r => new Date(r.creadoEn).getTime() >= desde).length / 4;
+  return asistidas.filter(r => new Date(r.fecha).getTime() >= desde).length / 4;
 }
 
 /** R1 · Ausencia anómala temprana → RECUPERAR_SOCIA. */

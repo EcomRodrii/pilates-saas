@@ -7,6 +7,7 @@
 import { fetchAllStudioDataServidor, fetchSustitucionesRecientes, contarSedesCadena, fetchInstructorTarifas, fetchIntentosFallidosRecientes, fetchBloqueosAgendaFuturos, fetchAbandonoCheckoutReciente, fetchContactosManualesRecientes } from '@/lib/db/supabase-data-admin';
 import type { SnapshotEstudio } from './tipos.ts';
 import { hechosDeAsistencia } from '@/lib/clientas/estado';
+import { reservasEnVentana } from './senales.ts';
 
 const MS_DIA = 86400000;
 
@@ -41,7 +42,7 @@ export async function construirSnapshot(studioId: string, now: Date): Promise<Sn
   return {
     studioId,
     socios: data.socios,
-    reservas: data.reservas.filter(r => new Date(r.creadoEn).getTime() >= desde180),
+    reservas: reservasEnVentana(data.reservas, data.sesiones, desde180),
     sesiones: data.sesiones.filter(s => {
       const t = new Date(s.inicio).getTime();
       return t >= desdeSesiones && t <= hastaSesiones;

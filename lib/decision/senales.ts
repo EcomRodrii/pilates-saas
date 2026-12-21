@@ -10,13 +10,22 @@ import { tieneEntitlementActivo, precioMensualDeCuota } from '../bono-logic.ts';
 import { PREFIJO_RECIBO_PENALIZACION } from '../billing/penalizacion-aprobar-reglas.ts';
 import { estadosDeClientas, type ResultadoEstado } from '../clientas/estado.ts';
 
+/**
+ * Una reserva ASISTIDA con el día en que VINO. `creadoEn` es cuándo se reservó, y
+ * con una plaza fija eso puede ser hasta 180 días antes de la clase: quien vino
+ * ayer salía «lleva semanas sin venir».
+ */
+export type Asistencia = Reserva & { fecha: string };
+
 export interface IndicesSenal {
   socioPorId: Map<string, Socio>;
   planPorId: Map<string, PlanTarifa>;
   sesionPorId: Map<string, Sesion>;
   tipoClasePorId: Map<string, TipoClase>;
-  // Reservas ASISTIDA por socia, ordenadas desc por creadoEn (fecha de asistencia).
-  asistidasPorSocio: Map<string, Reserva[]>;
+  // Reservas ASISTIDA por socia, ordenadas desc por `fecha` (la de la clase).
+  asistidasPorSocio: Map<string, Asistencia[]>;
+  // Última clase a la que vino, por socia con alguna asistencia en la ventana.
+  ultimaAsistenciaPorSocio: Map<string, string>;
   // Todas las reservas por socia (cualquier estado), ordenadas desc por creadoEn.
   todasPorSocio: Map<string, Reserva[]>;
   suscripcionActivaPorSocio: Map<string, Suscripcion>;
@@ -58,6 +67,16 @@ function agrupar<T>(items: T[], claveDe: (item: T) => string | null | undefined)
 
 function ordenarDesc(reservas: Reserva[]): Reserva[] {
   return [...reservas].sort((a, b) => b.creadoEn.localeCompare(a.creadoEn));
+}
+
+/**
+ * Las reservas de la ventana del snapshot: las creadas dentro de ella y las de
+ * clases que caen dentro. Mirando solo cuándo se crearon se perdía la visita de
+ * ayer de una plaza fija reservada hace más de 180 días.
+ */
+export function reservasEnVentana(reservas: readonly Reserva[], sesiones: readonly Pick<Sesion, 'id' | 'inicio'>[], desdeMs: number): Reserva[] {
+  const enVentana = new Set(sesiones.filter(se => new Date(se.inicio).getTime() >= desdeMs).map(se => se.id));
+  return reservas.filter(r => enVentana.has(r.sesionId) || new Date(r.creadoEn).getTime() >= desdeMs);
 }
 
 // Los índices de un snapshot dado, calculados UNA vez.
@@ -110,11 +129,23 @@ export function construirIndices(s: SnapshotEstudio): IndicesSenal {
 }
 
 function calcularIndices(s: SnapshotEstudio): IndicesSenal {
-  const asistidasPorSocioRaw = agrupar(s.reservas.filter(r => r.estado === 'ASISTIDA'), r => r.socioId);
+  const sesionPorId = new Map(s.sesiones.map(se => [se.id, se]));
+  // Sin su clase en el snapshot (±90 días), la clase es de hace más de 90: queda
+  // la fecha de la reserva, que es anterior, así que sigue contando como antigua.
+  const asistidasPorSocioRaw = agrupar(
+    s.reservas.filter(r => r.estado === 'ASISTIDA').map((r): Asistencia => ({ ...r, fecha: sesionPorId.get(r.sesionId)?.inicio ?? r.creadoEn })),
+    r => r.socioId,
+  );
   const todasPorSocioRaw = agrupar(s.reservas, r => r.socioId);
 
-  const asistidasPorSocio = new Map<string, Reserva[]>();
-  for (const [k, v] of asistidasPorSocioRaw) asistidasPorSocio.set(k, ordenarDesc(v));
+  const asistidasPorSocio = new Map<string, Asistencia[]>();
+  const ultimaAsistenciaPorSocio = new Map<string, string>();
+  for (const [k, v] of asistidasPorSocioRaw) {
+    v.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
+    asistidasPorSocio.set(k, v);
+    // `hechosClientas` la calcula con todo el historial: la misma fecha que enseña Clientas.
+    ultimaAsistenciaPorSocio.set(k, s.hechosClientas?.[k]?.ultimaAsistencia ?? v[0].fecha);
+  }
   const todasPorSocio = new Map<string, Reserva[]>();
   for (const [k, v] of todasPorSocioRaw) todasPorSocio.set(k, ordenarDesc(v));
 
@@ -155,9 +186,10 @@ function calcularIndices(s: SnapshotEstudio): IndicesSenal {
   return {
     socioPorId: new Map(s.socios.map(soc => [soc.id, soc])),
     planPorId: new Map(s.planesTarifa.map(p => [p.id, p])),
-    sesionPorId: new Map(s.sesiones.map(se => [se.id, se])),
+    sesionPorId,
     tipoClasePorId: new Map(s.tiposClase.map(t => [t.id, t])),
     asistidasPorSocio,
+    ultimaAsistenciaPorSocio,
     todasPorSocio,
     suscripcionActivaPorSocio,
     suscripcionesPorSocio,
@@ -175,12 +207,13 @@ function calcularIndices(s: SnapshotEstudio): IndicesSenal {
 
 const MS_DIA = 86400000;
 
-export function frecuenciaDesdeAsistidas(asistidas: Pick<Reserva, 'creadoEn'>[]): number | null {
-  if (asistidas.length === 0) return null;
-  const ultimaTs = new Date(asistidas[0].creadoEn).getTime();
+/** `fechas`: las de sus asistencias, la más reciente primero. */
+export function frecuenciaDesdeFechas(fechas: readonly string[]): number | null {
+  if (fechas.length === 0) return null;
+  const ultimaTs = new Date(fechas[0]).getTime();
   const desde = ultimaTs - 8 * 7 * MS_DIA;
-  const enVentana = asistidas.filter(r => {
-    const ts = new Date(r.creadoEn).getTime();
+  const enVentana = fechas.filter(f => {
+    const ts = new Date(f).getTime();
     return ts >= desde && ts <= ultimaTs;
   });
   if (enVentana.length < 4) return null;
@@ -193,7 +226,7 @@ export function frecuenciaDesdeAsistidas(asistidas: Pick<Reserva, 'creadoEn'>[])
  * (socia con historial insuficiente; ver casos borde, Núcleo §9).
  */
 export function frecuenciaHabitual(socioId: string, idx: IndicesSenal): number | null {
-  return frecuenciaDesdeAsistidas(idx.asistidasPorSocio.get(socioId) ?? []);
+  return frecuenciaHabitualPorTipoClase(socioId, null, idx);
 }
 
 /**
@@ -208,15 +241,16 @@ export function frecuenciaHabitual(socioId: string, idx: IndicesSenal): number |
  */
 export function frecuenciaHabitualPorTipoClase(socioId: string, tipoClaseId: string | null, idx: IndicesSenal): number | null {
   const asistidas = idx.asistidasPorSocio.get(socioId) ?? [];
-  if (tipoClaseId === null) return frecuenciaDesdeAsistidas(asistidas);
-  return frecuenciaDesdeAsistidas(asistidas.filter(r => idx.sesionPorId.get(r.sesionId)?.tipoClaseId === tipoClaseId));
+  const suyas = tipoClaseId === null ? asistidas : asistidas.filter(r => idx.sesionPorId.get(r.sesionId)?.tipoClaseId === tipoClaseId);
+  return frecuenciaDesdeFechas(suyas.map(r => r.fecha));
 }
 
-/** Días desde la última asistencia. null = nunca ha asistido. */
+/** Días desde la última clase a la que vino. null = ninguna en la ventana del snapshot. */
 export function diasSinVenir(socioId: string, idx: IndicesSenal, now: Date): number | null {
-  const asistidas = idx.asistidasPorSocio.get(socioId) ?? [];
-  if (asistidas.length === 0) return null;
-  return Math.floor((now.getTime() - new Date(asistidas[0].creadoEn).getTime()) / MS_DIA);
+  const ultima = idx.ultimaAsistenciaPorSocio.get(socioId);
+  if (!ultima) return null;
+  // Nunca negativo: se puede pasar lista un rato antes de que empiece la clase.
+  return Math.max(0, Math.floor((now.getTime() - new Date(ultima).getTime()) / MS_DIA));
 }
 
 /**
@@ -323,7 +357,7 @@ export function visitasEnOnboarding(socioId: string, idx: IndicesSenal, desdeDia
   const hasta = desde + 30 * MS_DIA;
   const asistidas = idx.asistidasPorSocio.get(socioId) ?? [];
   return asistidas.filter(r => {
-    const t = new Date(r.creadoEn).getTime();
+    const t = new Date(r.fecha).getTime();
     return t >= desde && t < hasta;
   }).length;
 }
@@ -347,7 +381,7 @@ export function conocidasEnOnboarding(socioId: string, idx: IndicesSenal, desdeD
     const asistidas = idx.asistidasPorSocio.get(referido.id) ?? [];
     if (asistidas.length === 0) continue;
     const primera = asistidas[asistidas.length - 1];
-    const t = new Date(primera.creadoEn).getTime();
+    const t = new Date(primera.fecha).getTime();
     if (t >= desde && t < hasta) n++;
   }
   return n;
