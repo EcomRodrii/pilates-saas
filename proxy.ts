@@ -3,6 +3,8 @@ import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from '@/lib/auth/admin-ho
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
 import { destinoDeDocs, destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
 import { urlDe } from '@/lib/seo/paginas';
+import { decidirPuerta, RUTA_CERRADA } from '@/lib/editions/puerta';
+import { COOKIE_VISTA_PREVIA } from '@/lib/editions/vista-previa';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -56,7 +58,7 @@ import { urlDe } from '@/lib/seo/paginas';
 /** Lo mismo que `next.config.ts` (las dos tienen que decir lo mismo). */
 const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)';
 
-export function proxy(req: NextRequest) {
+export async function proxy(req: NextRequest) {
   const publico = destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname);
   if (publico) {
     const destino = new URL(publico);
@@ -108,7 +110,18 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL(urlDe('/')));
   }
 
+  // Tentare Editions (lib/editions/publicacion.ts): una edición no existe para nadie hasta su fecha Y la aprobación del
+  // fundador; antes solo la ve quien tiene la vista previa privada, y sin indexar. Va aquí y no en la página para que la
+  // página siga siendo estática (rápida) y la puerta se abra en el minuto exacto sin esperar a ningún despliegue. Cubre
+  // también las imágenes de public/editions/…, que pasan por este proxy.
+  const puerta = await decidirPuerta(req.nextUrl.pathname, req.cookies.get(COOKIE_VISTA_PREVIA)?.value, process.env, Date.now());
+  if (puerta === 'cerrada') return NextResponse.rewrite(new URL(RUTA_CERRADA, req.url));
+
   const res = NextResponse.next();
+  if (puerta === 'vista-previa') {
+    res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    res.headers.set('Cache-Control', 'private, no-store');
+  }
   const enMarcoPropio = req.nextUrl.pathname.startsWith('/portal/');
   res.headers.set('X-Frame-Options', enMarcoPropio ? 'SAMEORIGIN' : 'DENY');
   res.headers.set('Content-Security-Policy', enMarcoPropio ? "frame-ancestors 'self'" : "frame-ancestors 'none'");

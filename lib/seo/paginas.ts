@@ -921,6 +921,30 @@ export const PAGINAS: PaginaSeo[] = [
     actualizado: '2026-11-23',
     relacionadas: ['/ayuda/novedades', '/ayuda'],
   },
+  // Tentare Editions. Las guarda la puerta de publicación (lib/editions/publicacion.ts): hasta que una edición se
+  // publica, su página da 404 y app/sitemap.ts no la incluye.
+  {
+    path: '/editions',
+    titulo: 'Tentare Editions · Todas las ediciones',
+    descripcion: 'Las grandes actualizaciones de Tentare, contadas edición a edición: qué cambia para tu estudio y para tus clientes.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions',
+    prioridad: 0.5,
+    changeFrequency: 'monthly',
+    relacionadas: ['/edicion/invierno-26'],
+  },
+  {
+    path: '/editions/2027',
+    titulo: 'Tentare Editions 2027 · Conecta a tu cliente',
+    descripcion:
+      'Tentare en el App Store, una app nueva para tus clientes, un buscador de estudios, comunidad, membresías con tus reglas y campañas que se miden.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions 2027',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2027-01-01',
+    relacionadas: ['/editions', '/ayuda/novedades'],
+  },
   {
     path: '/ayuda/novedades',
     titulo: 'Novedades de Tentare | Centro de Ayuda',
