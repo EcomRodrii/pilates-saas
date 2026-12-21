@@ -36,7 +36,7 @@ export interface AlmacenContacto {
  * nuevo podría duplicarlo. Se trata como INCIERTO. Hay que fijarlo al instante del despliegue y retirarlo cuando ya no
  * queden ejecuciones anteriores en vuelo (más que el máximo de reintentos de Inngest). Falsos INCIERTO, nunca duplicados.
  */
-export const CORTE_RESERVA_CONTACTO = '2026-12-21T01:55:00.000Z';
+export const CORTE_RESERVA_CONTACTO = '2026-12-21T02:45:00.000Z';
 
 export function aprobadaAntesDelCorte(resueltoEn: string | null | undefined, corte: string = CORTE_RESERVA_CONTACTO): boolean {
   const t = resueltoEn ? Date.parse(resueltoEn) : NaN;
