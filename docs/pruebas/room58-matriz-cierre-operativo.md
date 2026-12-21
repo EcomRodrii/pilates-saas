@@ -43,6 +43,15 @@ Aplicadas: `cuota_sesiones_por_actividad`, `saldo_cuota_reparto`, `cupo_altas_ta
 | **Calendario sintético** (clases y aforos inventados: Fuerza 4/8, Fusión 4, Mix 4, plazas fijas, margen) | **Calendario real de ROOM 58** | Las pruebas de capacidad demuestran la regla, no que el calendario, los aforos y el margen de Claudia estén bien montados. No se han consultado |
 | **Cuotas con reparto** (Mix 4, Fusión 4: cuentan en la capacidad compartida) | **Cuotas ordinarias sin reparto** (no cuentan) | Una cuota ordinaria que no declare su reparto **no ocupa capacidad compartida**: es un comportamiento fijado a propósito (`mensualidades-capacidad-sintetica.test.ts:190`). Si algún día debe contar, hay que modelarla como bloque o con reparto, no esperar que cuente sola |
 
+### Fuerza 4/8 ordinarias: qué cuenta y qué configuración sirve (contrastado en `main` el 21-dic, solo lectura, sin ejecutar)
+
+- **Hoy no cuentan** en la capacidad compartida: se pueden vender sin tope y no restan plazas a Fuerza (`mensualidades-capacidad-sintetica.test.ts:190`; el panel las marca «capacidad no controlada»). Fusión 4 y Mix 4 sí cuentan porque declaran su reparto.
+- **No se puede activar a mano:** la base prohíbe `controla_capacidad` en una tarifa sin reparto (`planes_tarifa_controla_capacidad_check`, migración `20261218130000`).
+- **Lo que no se pierde:** una reserva ocupa plaza de la clase sea cual sea la tarifa. El hueco es solo la previsión de cupo al vender la tarifa.
+- **Configuración válida:** declarar Fuerza 4 y Fuerza 8 como cuota repartida con un solo grupo (4 u 8 sesiones solo de Pilates Fuerza). Así cuentan (caso «Fuerza con reparto» del mismo test: 4 de 4).
+- **Condiciones:** (1) tarifa **nueva**: una que ya tiene clientas no se convierte (`TARIFA_CON_CLIENTES`, `rls-cuota-reparto-sesiones.test.ts:471`) y habría que pasarlas al renovar; (2) **sin plazas fijas**: una cuota repartida no cubre clase fija (`:424`); (3) la renovación y el saldo con **un solo grupo no están probados**: las pruebas usan Mix 4.
+- **No consultado:** cómo son las tarifas reales de Fuerza en ROOM 58 (plaza fija, número de clientas).
+
 ## Cómo reproducir: cupo pendiente → liberación
 
 Todo con datos ficticios y una base local desechable; no hace falta Stripe ni red.
