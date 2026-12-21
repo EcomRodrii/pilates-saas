@@ -435,3 +435,29 @@ test('las pantallas de cobro distinguen la renovación en curso del fallo (no la
   const sinMotivo = (ctx.match(/cobroRegistrado: true(?!, motivo)/g) ?? []).length;
   assert.equal(sinMotivo, 0);
 });
+
+test('lote parcial: el error también dice el plan sin entregar, la renovación en curso y la factura', () => {
+  const r = resumenDeLote([
+    { reciboId: 'a', resultado: 'aplicada', selladoOk: true, renovacionFallida: true },
+    { reciboId: 'b', resultado: 'aplicada', selladoOk: false, renovacionPendiente: true },
+    { reciboId: 'c', resultado: 'no_cobrable', selladoOk: true, error: 'Tiene un cobro en curso.' },
+  ]);
+  assert.equal(r.ok, false);
+  if (r.ok) return;
+  assert.match(r.error, /^2 de 3 cobrados\. 1 sin cobrar: Tiene un cobro en curso\./);
+  assert.match(r.error, /1 cobrado sin poder renovar el plan: renuévalo a mano desde la ficha\./);
+  assert.match(r.error, /1 con la renovación completándose sola \(no la renueves a mano\)\./);
+  assert.match(r.error, /1 con la factura pendiente de sellar\./);
+});
+
+test('renovación con la factura sin sellar: se dicen las dos cosas', () => {
+  assert.equal(mensajeDeRenovacion('RENOVAR_A_MANO', true), MENSAJE_COBRADO_SIN_RENOVAR);
+  assert.match(mensajeDeRenovacion('RENOVAR_A_MANO', false), /Renuévalo a mano.*revisa el NIF/s);
+  assert.match(mensajeDeRenovacion('RENOVACION_EN_CURSO', false), /se completará sola.*revisa el NIF/s);
+});
+
+test('el mostrador enseña lo que dijo el cobro aunque fuera la última deuda', () => {
+  const pos = leer('components/pos/deuda-clienta.tsx');
+  assert.match(pos, /if \(pendientes\.length === 0\) \{\n\s*return error \? <p role="alert"/);
+  assert.match(leer('components/pos/pos-terminal.tsx'), /<DeudaClienta key=\{cliente\.id\}/);
+});

@@ -131,7 +131,11 @@ export function DeudaClienta({ socioId, onCobrado }: { socioId: string; onCobrad
   }, [fase, onCobrado]);
 
   const total = pendientes.reduce((s, r) => s + r.importe, 0);
-  if (pendientes.length === 0) return null;
+  // Tras cobrar la última deuda no queda bloque que pintar, pero lo que dijo el cobro
+  // («renuévalo a mano», «se completa sola», «ya estaba cobrado») tiene que verse.
+  if (pendientes.length === 0) {
+    return error ? <p role="alert" className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-[12px] text-muted-foreground">{error}</p> : null;
+  }
 
   async function cobrarEnEfectivo(reciboId: string) {
     setFase({ f: 'efectivo', reciboId });

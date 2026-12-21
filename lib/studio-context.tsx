@@ -4759,7 +4759,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // Con «Es la renovación de su plan», un plan que no se pudo entregar se dice: el
     // dinero entró y ella se quedaría sin su bono o su mes.
     const motivoRenovacion = motivoDeRenovacion(d);
-    if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, error: mensajeDeRenovacion(motivoRenovacion) };
+    if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
     if (!d.selladoOk) {
       return { ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
@@ -4903,7 +4903,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // nadie deje a la clienta sin su plan ni se lo renueve dos veces.
       const motivoRenovacion = motivoDeRenovacion(d);
       if (motivoRenovacion) {
-        return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion) };
+        return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
       }
       // `numeroFactura` va al llamador: el justificante lo necesita y `facturas`
       // todavía es el array del render anterior.
@@ -4945,7 +4945,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const [d] = await cobrarEnServidor([reciboId], undefined, undefined, true);
     if (d?.resultado === 'aplicada') {
       const motivoRenovacion = motivoDeRenovacion(d);
-      if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion) };
+      if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion, d.selladoOk) };
       return d.selladoOk
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {

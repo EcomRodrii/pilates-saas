@@ -166,9 +166,17 @@ export const MENSAJE_COBRADO_SIN_RENOVAR =
 export const MENSAJE_COBRADO_RENOVACION_PENDIENTE =
   'Cobro registrado. La renovación del plan se completará sola en la próxima conciliación automática; no hace falta renovarlo a mano.';
 
-/** El texto de recepción para cada desenlace de una renovación cobrada sin entregar en el acto. */
-export function mensajeDeRenovacion(motivo: 'RENOVAR_A_MANO' | 'RENOVACION_EN_CURSO'): string {
-  return motivo === 'RENOVAR_A_MANO' ? MENSAJE_COBRADO_SIN_RENOVAR : MENSAJE_COBRADO_RENOVACION_PENDIENTE;
+/** Lo que falta cuando el servidor no pudo sellar la factura de un cobro que sí entró. */
+export const FRASE_FACTURA_PENDIENTE =
+  'La factura ha quedado pendiente de sellar: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.';
+
+/**
+ * El texto de recepción para cada desenlace de una renovación cobrada sin entregar en el acto.
+ * Con la factura sin sellar se dice también: la renovación manda, pero el NIF no se arregla solo.
+ */
+export function mensajeDeRenovacion(motivo: 'RENOVAR_A_MANO' | 'RENOVACION_EN_CURSO', selladoOk = true): string {
+  const base = motivo === 'RENOVAR_A_MANO' ? MENSAJE_COBRADO_SIN_RENOVAR : MENSAJE_COBRADO_RENOVACION_PENDIENTE;
+  return selladoOk ? base : `${base} ${FRASE_FACTURA_PENDIENTE}`;
 }
 
 function mensajeNoCobrable(estado: string | null | undefined): string {
@@ -462,6 +470,11 @@ export function resumenDeLote(desenlaces: DesenlaceCobroManual[]): ResumenCobroE
   const partes = [`${c.cobrados} de ${desenlaces.length} cobrados.`];
   if (c.noCobrados) partes.push(`${c.noCobrados} sin cobrar: ${primerNo ?? 'no se ha podido guardar.'}`);
   if (c.sinConfirmar) partes.push(`${c.sinConfirmar} sin confirmar: ${primerDuda ?? 'compruébalo antes de volver a cobrar.'}`);
+  // De los que SÍ se cobraron, lo que quedó por hacer: en un lote parcial también se dice
+  // (las pantallas solo enseñan `error`, y un plan sin entregar no puede quedar callado).
+  if (c.sinRenovar) partes.push(`${c.sinRenovar} cobrado${c.sinRenovar === 1 ? '' : 's'} sin poder renovar el plan: renuévalo a mano desde la ficha.`);
+  if (c.renovacionEnCurso) partes.push(`${c.renovacionEnCurso} con la renovación completándose sola (no la renueves a mano).`);
+  if (c.sinFactura) partes.push(`${c.sinFactura} con la factura pendiente de sellar.`);
   return { ok: false, error: partes.join(' '), ...c };
 }
 
