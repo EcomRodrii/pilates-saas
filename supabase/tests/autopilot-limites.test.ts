@@ -12,7 +12,8 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clienteAdminLocal, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, type StudioFixture,
+  clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures, limpiarInstructora, sqlLocal,
+  type InstructoraFixture, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 
 const admin = clienteAdminLocal();
@@ -139,5 +140,70 @@ test('decision_autonomia_config: días entre mensajes entre 1 y 30, descuentos c
     }
   } finally {
     await limpiarFixtures(admin, [a]);
+  }
+});
+
+// Rendimiento (migración 20261221180000): un modo por categoría, «con su
+// aprobación» por defecto y solo los tres valores conocidos. Cobros no tiene
+// columna: no hay ningún valor que guardar que lo deje salir solo.
+test('decision_autonomia_config: modos por categoría, con aprobación por defecto y solo NO/APROBACION/AUTO', async () => {
+  const a: StudioFixture = await crearStudioConPropietaria(admin);
+  try {
+    await sql`insert into public.decision_autonomia_config (studio_id) values (${a.studioId})`;
+    const [fila] = await sql<Record<string, string>[]>`
+      select modo_seguimientos, modo_invitar_clases, modo_riesgo, modo_ofertas
+        from public.decision_autonomia_config where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...fila }, {
+      modo_seguimientos: 'APROBACION', modo_invitar_clases: 'APROBACION', modo_riesgo: 'APROBACION', modo_ofertas: 'APROBACION',
+    });
+    for (const col of ['modo_seguimientos', 'modo_invitar_clases', 'modo_riesgo', 'modo_ofertas']) {
+      await assert.rejects(
+        sql`update public.decision_autonomia_config set ${sql(col)} = 'SIEMPRE' where studio_id = ${a.studioId}`,
+        new RegExp(`decision_autonomia_${col}_check`),
+      );
+    }
+    const columnas = await sql<{ c: string }[]>`
+      select column_name as c from information_schema.columns
+       where table_schema = 'public' and table_name = 'decision_autonomia_config' and column_name like 'modo\_%'`;
+    assert.equal(columnas.some(c => c.c.includes('cobro')), false);
+  } finally {
+    await limpiarFixtures(admin, [a]);
+  }
+});
+
+// Denegación (Rendimiento F0): los modos de Autopilot solo los cambia la
+// propietaria de SU estudio. Gerencia, recepción e instructora, con sesión de
+// verdad en el navegador, ni leen ni escriben la fila; la propietaria de otro
+// estudio, tampoco. La propietaria de este sí (control positivo).
+test('decision_autonomia_config: un rol sin permiso no puede poner nada en automático', async () => {
+  const a: StudioFixture = await crearStudioConPropietaria(admin);
+  const otra: StudioFixture = await crearStudioConPropietaria(admin);
+  const equipo: InstructoraFixture[] = [];
+  try {
+    await sql`insert into public.decision_autonomia_config (studio_id) values (${a.studioId})`;
+    for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) equipo.push(await crearInstructora(admin, a.studioId, rol));
+
+    const intentos: [string, typeof a.comoPropietaria][] = [
+      ...equipo.map((e, i) => [['MANAGER', 'RECEPCION', 'INSTRUCTOR'][i], e.comoInstructora] as [string, typeof a.comoPropietaria]),
+      ['propietaria de otro estudio', otra.comoPropietaria],
+    ];
+    for (const [quien, cliente] of intentos) {
+      const upd = await cliente.from('decision_autonomia_config')
+        .update({ modo_riesgo: 'AUTO', modo_ofertas: 'AUTO', activa: true }).eq('studio_id', a.studioId).select('studio_id');
+      assert.deepEqual(upd.data ?? [], [], `${quien} pudo cambiar los modos`);
+      const leer = await cliente.from('decision_autonomia_config').select('studio_id').eq('studio_id', a.studioId);
+      assert.deepEqual(leer.data ?? [], [], `${quien} pudo leer la config`);
+    }
+    const [tras] = await sql<{ modo_riesgo: string; modo_ofertas: string; activa: boolean }[]>`
+      select modo_riesgo, modo_ofertas, activa from public.decision_autonomia_config where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...tras }, { modo_riesgo: 'APROBACION', modo_ofertas: 'APROBACION', activa: false });
+
+    // Control positivo: la propietaria de este estudio sí puede.
+    const suya = await a.comoPropietaria.from('decision_autonomia_config')
+      .update({ modo_riesgo: 'AUTO' }).eq('studio_id', a.studioId).select('modo_riesgo');
+    assert.deepEqual(suya.data, [{ modo_riesgo: 'AUTO' }]);
+  } finally {
+    for (const e of equipo) await limpiarInstructora(admin, e);
+    await limpiarFixtures(admin, [a, otra]);
   }
 });

@@ -1810,6 +1810,14 @@ export interface RowDecisionAutonomiaConfig {
   dias_entre_mensajes: number | null;
   // migr 20261219105210.
   descuentos_automaticos: boolean | null;
+  // migr 20261221180000.
+  modo_seguimientos: string | null;
+  // migr 20261221180000.
+  modo_invitar_clases: string | null;
+  // migr 20261221180000.
+  modo_riesgo: string | null;
+  // migr 20261221180000.
+  modo_ofertas: string | null;
 }
 
 export interface RowInstructorEnlacesVigentes {
@@ -8012,6 +8020,10 @@ export type DecisionAutonomiaConfigInsert = {
   actualizado_por?: string | null | null;
   dias_entre_mensajes?: number | null | null;
   descuentos_automaticos?: boolean | null | null;
+  modo_seguimientos?: string | null | null;
+  modo_invitar_clases?: string | null | null;
+  modo_riesgo?: string | null | null;
+  modo_ofertas?: string | null | null;
 }
 
 export type DecisionAutonomiaConfigUpdate = {
@@ -8023,6 +8035,10 @@ export type DecisionAutonomiaConfigUpdate = {
   actualizado_por?: string | null | null;
   dias_entre_mensajes?: number | null | null;
   descuentos_automaticos?: boolean | null | null;
+  modo_seguimientos?: string | null | null;
+  modo_invitar_clases?: string | null | null;
+  modo_riesgo?: string | null | null;
+  modo_ofertas?: string | null | null;
 }
 
 export type InstructorEnlacesVigentesInsert = {

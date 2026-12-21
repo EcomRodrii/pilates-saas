@@ -968,6 +968,8 @@ interface RowAutonomiaConfig {
   actualizado_en: string | null; actualizado_por: string | null;
   // migr 20261219105210 (Autopilot).
   dias_entre_mensajes: number | null; descuentos_automaticos: boolean | null;
+  // migr 20261221180000 (Rendimiento: Autopilot por categoría).
+  modo_seguimientos?: string | null; modo_invitar_clases?: string | null; modo_riesgo?: string | null; modo_ofertas?: string | null;
 }
 
 // Config del piloto automático del estudio; saneada (nunca devuelve tipos fuera
@@ -984,6 +986,12 @@ export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaC
     // migr 20261219105210 (Autopilot); null antes de aplicarla → valores por defecto.
     diasEntreMensajes: row.dias_entre_mensajes ?? undefined,
     descuentosAutomaticos: row.descuentos_automaticos ?? undefined,
+    // Antes de aplicar 20261221180000 no hay columnas: los modos por defecto (y
+    // ofertas desde `descuentos_automaticos`, que es lo que sanitizarConfig hace con un modo ausente).
+    modos: {
+      SEGUIMIENTOS: row.modo_seguimientos, INVITAR_CLASES: row.modo_invitar_clases,
+      RIESGO: row.modo_riesgo, OFERTAS: row.modo_ofertas,
+    } as unknown as AutonomiaConfig['modos'],
   });
 }
 
@@ -993,6 +1001,8 @@ export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaCo
   const { error } = await db().from('decision_autonomia_config').upsert({
     studio_id: studioId, activa: c.activa, tipos_permitidos: c.tiposPermitidos, max_diario: c.maxDiario,
     dias_entre_mensajes: c.diasEntreMensajes, descuentos_automaticos: c.descuentosAutomaticos,
+    modo_seguimientos: c.modos.SEGUIMIENTOS, modo_invitar_clases: c.modos.INVITAR_CLASES,
+    modo_riesgo: c.modos.RIESGO, modo_ofertas: c.modos.OFERTAS,
     actualizado_en: new Date().toISOString(), actualizado_por: actualizadoPor,
   }, { onConflict: 'studio_id' });
   if (error) { reportError('[dbSetAutonomiaConfig]', error); return null; }

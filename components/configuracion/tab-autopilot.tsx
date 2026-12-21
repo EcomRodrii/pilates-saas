@@ -44,8 +44,8 @@ export function TabAutopilot({ showToast, onVerCampanas }: { showToast: MostrarT
   const [procesando, setProcesando] = useState<Set<string>>(new Set());
 
   const propuestas = useMemo(
-    () => [...(data?.prioridades ?? []), ...(data?.masSituaciones ?? [])].filter(esPropuestaDeAutopilot),
-    [data],
+    () => [...(data?.prioridades ?? []), ...(data?.masSituaciones ?? [])].filter(r => esPropuestaDeAutopilot(r, config?.modos)),
+    [data, config?.modos],
   );
 
   if (carga === 'cargando') {
@@ -160,7 +160,7 @@ export function TabAutopilot({ showToast, onVerCampanas }: { showToast: MostrarT
           <FilaPermiso titulo="Ofrecer descuentos"
             detalle="Un mensaje que regala un descuento crea un código de un solo uso. Con tu aprobación, nunca sale solo."
             automatico={b.descuentosAutomaticos} disabled={guardando}
-            onCambio={auto => editar({ descuentosAutomaticos: auto })} />
+            onCambio={auto => editar({ descuentosAutomaticos: auto, modos: { ...b.modos, OFERTAS: auto ? 'AUTO' : 'APROBACION' } })} />
         </ul>
 
         <div className="mt-4 flex items-start gap-2 rounded-lg bg-muted px-3 py-2">
