@@ -26,11 +26,11 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${guia}#guion-de-prueba`);
     const tool = page.getByRole('group', { name: 'Preparar una prueba de software' });
-    await tool.getByLabel('Disciplina', { exact: true }).selectOption('barre');
-    await tool.getByLabel('Modelo de venta', { exact: true }).selectOption('bono');
+    await tool.getByRole('combobox', { name: 'Disciplina', exact: true }).selectOption('barre');
+    await tool.getByRole('combobox', { name: 'Modelo de venta', exact: true }).selectOption('bono');
     await expect(tool.getByRole('heading', { name: 'Reserva, cancelación y saldo del bono' })).toBeVisible();
     await expect(tool.getByRole('heading', { name: 'Cinco martes y una clase fija' })).toHaveCount(0);
-    await tool.getByLabel('Resultado: Una oferta de lista de espera', { exact: true }).selectOption('Pendiente de confirmar');
+    await tool.getByRole('combobox', { name: 'Resultado: Una oferta de lista de espera', exact: true }).selectOption('Pendiente de confirmar');
     const downloadPromise = page.waitForEvent('download');
     await tool.getByRole('link', { name: 'Descargar mi guión de prueba', exact: true }).click();
     const download = await downloadPromise;
