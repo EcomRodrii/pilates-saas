@@ -54,6 +54,13 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     expect(html).toContain('method="post"');
     expect(html).toContain('type="password"');
     expect(form.headers()['x-robots-tag']).toContain('noindex');
+    // Con no-referrer el navegador envía el formulario con `Origin: null` y el POST lo rechaza: en producción daba 404
+    // aun con la clave buena (en local el proxy pisaba la cabecera y no se veía).
+    expect(form.headers()['referrer-policy']).not.toBe('no-referrer');
+    const sinOrigen = await request.post('/api/editions/vista-previa', {
+      form: { clave: CLAVE, edicion: '2027' }, headers: { Origin: 'null' }, maxRedirects: 0,
+    });
+    expect(sinOrigen.status()).toBe(404);
     // Un POST desde otro origen no deja cookie aunque traiga la clave buena.
     const ajeno = await request.post('/api/editions/vista-previa', {
       form: { clave: CLAVE, edicion: '2027' }, headers: { Origin: 'https://otro-sitio.example' }, maxRedirects: 0,
