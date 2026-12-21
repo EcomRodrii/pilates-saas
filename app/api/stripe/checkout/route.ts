@@ -1198,7 +1198,8 @@ export async function POST(req: NextRequest) {
         // Enlace de WhatsApp: se anota qué sesión de Stripe abrió. Sin esto, los caminos de rescate (conciliador, barrido) no
         // sabrían que este pago salió del chat y no podrían contárselo (best-effort: es solo para el aviso, nunca para el cobro).
         if (enlaceWhatsapp) {
-          await admin.from('whatsapp_enlaces_pago').update({ checkout_session_id: session.id }).eq('id', enlaceWhatsapp.id).then(() => null, () => null);
+          const sesionAbierta = { checkout_session_id: session.id };
+          await admin.from('whatsapp_enlaces_pago').update(sesionAbierta).eq('id', enlaceWhatsapp.id).then(() => null, () => null);
         }
       } catch (errDatos) {
         if (creadaAqui) {
