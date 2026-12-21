@@ -70,7 +70,7 @@ test('#3231 · cuota en pausa con renovación abonada y entrega pendiente: dos p
 
     const cupoAntes = await ok('cupo antes', admin.rpc('tarifa_disponibilidad', { p_studio_id: sid, p_plan_id: planId }));
     const recibosAntes = await ok('recibos antes', admin.from('recibos').select('id').eq('studio_id', sid));
-    const intentosAntes = await ok('intentos antes', admin.from('cobros_intentos').select('id').eq('studio_id', sid));
+    const intentosAntes = await ok('intentos antes', admin.from('cobros_intentos').select('payment_intent_id').eq('studio_id', sid));
 
     // Recepción intenta renovar A MANO mientras la entrega está pendiente: la base lo rechaza (si no,
     // el conciliador extendería después sobre la fecha ya extendida: dos periodos por un cobro).
@@ -97,7 +97,7 @@ test('#3231 · cuota en pausa con renovación abonada y entrega pendiente: dos p
       .eq('id', reciboId).single());
     const ganancias = await ok('créditos', admin.from('credit_transactions').select('creditos').eq('studio_id', sid).eq('ref_id', reciboId).eq('tipo', 'GANANCIA'));
     const recibosDespues = await ok('recibos después', admin.from('recibos').select('id, stripe_payment_intent_id').eq('studio_id', sid));
-    const intentosDespues = await ok('intentos después', admin.from('cobros_intentos').select('id').eq('studio_id', sid));
+    const intentosDespues = await ok('intentos después', admin.from('cobros_intentos').select('payment_intent_id').eq('studio_id', sid));
     const pausa = await ok('pausa', admin.from('pausas_membresia').select('estado').eq('studio_id', sid).single());
     const congelacion = await ok('congelación', admin.from('congelaciones').select('hasta').eq('suscripcion_id', susId).single());
     const cupoDespues = await ok('cupo después', admin.rpc('tarifa_disponibilidad', { p_studio_id: sid, p_plan_id: planId }));
