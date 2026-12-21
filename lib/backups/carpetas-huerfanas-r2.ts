@@ -18,6 +18,8 @@ export interface CarpetaHuerfana {
   /** Copia más antigua / más reciente (ISO), del identificador `bak-<ms>-…`. */
   masAntigua: string | null;
   masReciente: string | null;
+  /** Claves exactas de la carpeta (ordenadas): lo que se revisa y lo que se borra. */
+  claves: string[];
 }
 
 export interface PlanLimpieza {
@@ -57,6 +59,7 @@ export function planLimpiezaHuerfanas(
     huerfanas.push({
       estudio, prefijo: `${PREFIJO}${estudio}/`, objetos: claves.length,
       masAntigua: fechas[0] ?? null, masReciente: fechas[fechas.length - 1] ?? null,
+      claves: [...claves].sort(),
     });
   }
   return { huerfanas, conservadas, claveRara, excluidas };
