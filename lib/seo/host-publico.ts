@@ -14,3 +14,12 @@ export function destinoPublicoDesdeAdmin(hostname: string, pathname: string): st
   if (!comerciales.has(pathname) && !['/robots.txt', '/sitemap.xml'].includes(pathname)) return null;
   return urlDe(pathname);
 }
+
+/**
+ * `docs.tentare.app` no tiene sitio propio: su única razón de ser es llevar al centro de ayuda.
+ * Cualquier ruta acaba en `/ayuda` (la raíz y lo que no sea ayuda, a su portada; `/ayuda/...`, a ese mismo artículo).
+ */
+export function destinoDeDocs(hostname: string, pathname: string): string | null {
+  if (hostname.toLowerCase().replace(/:\d+$/, '') !== 'docs.tentare.app') return null;
+  return urlDe(pathname === '/ayuda' || pathname.startsWith('/ayuda/') ? pathname : '/ayuda');
+}

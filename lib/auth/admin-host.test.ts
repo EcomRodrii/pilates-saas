@@ -1,19 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from './admin-host.ts';
+import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from './admin-host.ts';
 
-test('la raíz de admin.tentare.app abre el inicio de sesión', () => {
-  assert.equal(raizAdminVaAlLogin('admin.tentare.app', '/'), true);
-  assert.equal(raizAdminVaAlLogin('ADMIN.TENTARE.APP', '/'), true);
+test('la raíz de admin.tentare.app lleva a la web pública', () => {
+  assert.equal(raizAdminVaALaWeb('admin.tentare.app', '/'), true);
+  assert.equal(raizAdminVaALaWeb('ADMIN.TENTARE.APP', '/'), true);
 });
 
 test('no redirige rutas internas ni la home pública de Tentare', () => {
-  assert.equal(raizAdminVaAlLogin('admin.tentare.app', '/login'), false);
-  assert.equal(raizAdminVaAlLogin('admin.tentare.app', '/configuracion'), false);
-  assert.equal(raizAdminVaAlLogin('www.tentare.app', '/'), false);
-  assert.equal(raizAdminVaAlLogin('tentare.app', '/'), false);
-  assert.equal(raizAdminVaAlLogin('admin.tentare.app.evil.test', '/'), false);
+  assert.equal(raizAdminVaALaWeb('admin.tentare.app', '/login'), false);
+  assert.equal(raizAdminVaALaWeb('admin.tentare.app', '/configuracion'), false);
+  assert.equal(raizAdminVaALaWeb('www.tentare.app', '/'), false);
+  assert.equal(raizAdminVaALaWeb('tentare.app', '/'), false);
+  assert.equal(raizAdminVaALaWeb('admin.tentare.app.evil.test', '/'), false);
 });
 
 test('el login, el registro y todas las rutas del panel se sirven en admin', () => {
