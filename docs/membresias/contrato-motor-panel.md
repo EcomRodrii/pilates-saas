@@ -150,7 +150,7 @@ el control de deriva entre el repo y producción no la señale.
 
 **Para el panel:** una entrega pendiente devuelve `renovacionPendiente`, **no** `renovacionFallida`.
 No debe mostrarse «renuévalo a mano»: hacerlo además de la reparación del conciliador entregaría dos
-veces. El texto (p. ej. «se completará sola en menos de una hora») lo pone el panel (§1).
+veces. El texto (p. ej. «se completará sola en la próxima conciliación automática»; sin plazo, porque la programación del conciliador en producción no está verificada) lo pone el panel (§1).
 `marcar-cobrado` reenvía el campo y el panel lo muestra (`MENSAJE_COBRADO_RENOVACION_PENDIENTE`, también en lote).
 
 **Renovar a mano con la entrega pendiente (M1, revisión final):** cerrado en la base. El trigger

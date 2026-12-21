@@ -160,11 +160,11 @@ export const MENSAJE_COBRADO_SIN_RENOVAR =
   'Cobro registrado, pero no se ha podido renovar el plan del cliente. Renuévalo a mano desde su ficha.';
 
 /**
- * Cobrado, y la renovación se completará sola (la recoge el conciliador en menos de una hora). NO pide renovar a
+ * Cobrado, y la renovación se completará sola (la recoge el conciliador; sin plazo prometido: su programación en producción no está verificada). NO pide renovar a
  * mano: hacerlo entregaría dos periodos por un cobro (la base lo impide: `ENTREGA_RENOVACION_PENDIENTE`).
  */
 export const MENSAJE_COBRADO_RENOVACION_PENDIENTE =
-  'Cobro registrado. La renovación del plan se completará sola en menos de una hora; no hace falta renovarlo a mano.';
+  'Cobro registrado. La renovación del plan se completará sola en la próxima conciliación automática; no hace falta renovarlo a mano.';
 
 function mensajeNoCobrable(estado: string | null | undefined): string {
   // El único que no es «ya no hay nada que cobrar»: hay dinero en camino y

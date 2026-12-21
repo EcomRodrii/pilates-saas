@@ -59,7 +59,7 @@ export function DialogoCobroEnLote({ ids, metodo, abierto, onCerrar, avisos }: {
       }
       const renovandose = desenlaces.filter(d => d.resultado === 'aplicada' && d.renovacionPendiente).length;
       if (renovandose > 0) {
-        avisos.ok(`${renovandose} ${renovandose === 1 ? 'renovación se completará sola' : 'renovaciones se completarán solas'} en menos de una hora: no hace falta renovar a mano.`);
+        avisos.ok(`${renovandose} ${renovandose === 1 ? 'renovación se completará sola' : 'renovaciones se completarán solas'}: no hace falta renovar a mano.`);
       }
       const anuladas = desenlaces.filter(d => d.resultado === 'penalizacion_anulada').length;
       setResultado({ guardados, yaEstaban, fallidos, sinConfirmar, anuladas });

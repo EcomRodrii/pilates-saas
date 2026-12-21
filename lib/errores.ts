@@ -106,7 +106,7 @@ export function mensajeDeFalloAlGuardar(error: unknown): string {
   // Cortesías (migr 20261220140000): reglas de negocio, no fallos.
   if (/CORTESIA_NO_SE_RENUEVA/.test(msg)) return 'Es una cortesía: no se renueva ni se reactiva. Para que siga, asígnale un plan de pago (con su matrícula si es el primero).';
   // Renovación cobrada que se está completando sola (migr 20261221150000): cambiar la fecha a mano daría dos periodos.
-  if (/ENTREGA_RENOVACION_PENDIENTE/.test(msg)) return 'Esta cuota tiene una renovación ya cobrada que se está completando sola (menos de una hora). Espera a que termine antes de cambiar la fecha.';
+  if (/ENTREGA_RENOVACION_PENDIENTE/.test(msg)) return 'Esta cuota tiene una renovación ya cobrada que se está completando sola. Espera a que termine antes de cambiar la fecha.';
   if (/CORTESIA_SOLO_SERVIDOR/.test(msg)) return 'Las cortesías solo se dan desde «Asignar plan» → «Dárselo sin cobrar».';
 
   // El ÚNICO caso en el que "revisa tu conexión" es verdad.
