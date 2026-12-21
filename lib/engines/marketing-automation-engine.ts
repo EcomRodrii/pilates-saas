@@ -1,5 +1,5 @@
-import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Cita } from '@/lib/types';
-import { ultimaAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
+import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Sesion, Cita } from '@/lib/types';
+import { ultimaAsistidaPorSocio, primeraAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
 import { felicitableHoy } from './automation-engine.ts';
 import { hoyEnEstudio } from '../utils.ts';
@@ -68,6 +68,8 @@ export interface MktEngineInput {
   socios: Socio[];
   suscripciones: Suscripcion[];
   reservas: Reserva[];
+  // De todo el historial: la asistencia se fecha por el día de la clase.
+  sesiones: Sesion[];
   citas: Cita[];
   // Consentimiento de marketing (art. 7.4 RGPD) — texto EXACTO que cada
   // socia aceptó, keyed por socioId. Ausencia de entrada = sin consentimiento,
@@ -78,7 +80,7 @@ export interface MktEngineInput {
 }
 
 export function computeAutomatizacionMktCandidatos(
-  { automatizaciones, automationLogs, automationLogsHistorico, socios, suscripciones, reservas, citas, consentimientosMarketing, textoConsentimientoVigente }: MktEngineInput,
+  { automatizaciones, automationLogs, automationLogsHistorico, socios, suscripciones, reservas, sesiones, citas, consentimientosMarketing, textoConsentimientoVigente }: MktEngineInput,
   now: Date,
 ): AutomatizacionMktCandidato[] {
   const candidatos: AutomatizacionMktCandidato[] = [];
@@ -113,15 +115,9 @@ export function computeAutomatizacionMktCandidatos(
   for (const s of suscripciones) if (s.estado === 'ACTIVA' && !susActivaPorSocio.has(s.socioId)) susActivaPorSocio.set(s.socioId, s);
 
   // Última asistencia — compartida con automation-engine.ts (misma señal
-  // exacta, ver lib/engines/senales-inactividad.ts). Primera asistencia
-  // sigue local: solo la usa este motor (PRIMERA_CLASE).
-  const ultimaAsistida = ultimaAsistidaPorSocio(reservas);
-  const primeraAsistida = new Map<string, string>();
-  for (const r of reservas) {
-    if (r.estado !== 'ASISTIDA') continue;
-    const p = primeraAsistida.get(r.socioId);
-    if (!p || r.creadoEn < p) primeraAsistida.set(r.socioId, r.creadoEn);
-  }
+  // exacta, ver lib/engines/senales-inactividad.ts). La primera, para PRIMERA_CLASE.
+  const ultimaAsistida = ultimaAsistidaPorSocio(reservas, sesiones);
+  const primeraAsistida = primeraAsistidaPorSocio(reservas, sesiones);
 
   // El día del ESTUDIO (no el de UTC: entre las 00:00 y las 02:00 de Madrid es
   // todavía el anterior). El cumpleaños, con la misma regla que el motor clásico.

@@ -1,18 +1,36 @@
-import type { AutomationLog, Reserva } from '@/lib/types';
+import type { AutomationLog, Reserva, Sesion } from '@/lib/types';
 
 // Última asistencia real (reserva ASISTIDA) por socia — señal compartida
 // entre automation-engine.ts (AUSENCIA_DIAS) y marketing-automation-engine.ts
 // (INACTIVIDAD_30D). Antes cada motor la calculaba por su cuenta con el
 // mismo criterio exacto; vivir en un solo sitio evita que diverjan en
 // silencio si algún día cambia qué cuenta como "asistencia".
-export function ultimaAsistidaPorSocio(reservas: Reserva[]): Map<string, string> {
-  const ultimaAsistida = new Map<string, string>();
+//
+// La fecha es la de la CLASE, no `creadoEn` (cuándo se reservó): una plaza fija
+// se reserva hasta 180 días antes, y a quien vino ayer se le escribía «te
+// echamos de menos». `sesiones` tiene que traer todo el historial.
+export function ultimaAsistidaPorSocio(reservas: readonly Reserva[], sesiones: readonly Sesion[]): Map<string, string> {
+  return asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha > previa);
+}
+
+/** Su primera clase (la misma fecha: el día en que vino). */
+export function primeraAsistidaPorSocio(reservas: readonly Reserva[], sesiones: readonly Sesion[]): Map<string, string> {
+  return asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha < previa);
+}
+
+function asistidaPorSocio(
+  reservas: readonly Reserva[], sesiones: readonly Sesion[], gana: (fecha: string, previa: string) => boolean,
+): Map<string, string> {
+  const inicioDe = new Map(sesiones.map(s => [s.id, s.inicio]));
+  const porSocio = new Map<string, string>();
   for (const r of reservas) {
     if (r.estado !== 'ASISTIDA') continue;
-    const prev = ultimaAsistida.get(r.socioId);
-    if (!prev || r.creadoEn > prev) ultimaAsistida.set(r.socioId, r.creadoEn);
+    const fecha = inicioDe.get(r.sesionId);
+    if (!fecha) continue;
+    const previa = porSocio.get(r.socioId);
+    if (!previa || gana(fecha, previa)) porSocio.set(r.socioId, fecha);
   }
-  return ultimaAsistida;
+  return porSocio;
 }
 
 // Dedup CRUZADO entre los dos motores de "socia inactiva" (AUSENCIA_DIAS del

@@ -702,7 +702,7 @@ async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
       automatizaciones: d.automatizaciones, automationLogs: d.automationLogs,
       automationLogsHistorico: d.automationLogsHistorico,
       socios,
-      suscripciones: d.suscripciones, reservas: d.reservas, citas: d.citas,
+      suscripciones: d.suscripciones, reservas: d.reservas, sesiones: d.sesiones, citas: d.citas,
       consentimientosMarketing, textoConsentimientoVigente,
     },
     now,
