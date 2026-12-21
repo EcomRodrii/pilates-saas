@@ -30,7 +30,7 @@ const FAQ = [
   },
   {
     q: '¿Y si un cliente con plaza fija no puede venir un día?',
-    a: 'Cancela como cualquier reserva y se le genera una recuperación: un crédito para otra clase, con fecha de caducidad. Es distinto de devolverle una sesión al bono, porque así queda claro qué pagó ella y qué le concediste tú.',
+    a: 'Si cancela a tiempo una clase fija y su cuota tiene límite semanal, puede generarse una recuperación. Con el reparto al cerrar la semana activado, se concede al cerrarla si no utilizó ese hueco. Una cancelación normal con bono devuelve la sesión al bono; no crea una recuperación. El máximo mensual de la cuota sigue aplicándose al reservar con recuperación.',
   },
   {
     q: '¿Puedo congelar la cuota de alguien que se va un mes?',
@@ -47,8 +47,8 @@ export default function BonosPage() {
     <FeatureShell
       path={PATH}
       busqueda="Gestión de bonos y cuotas para estudios de Pilates"
-      h1={<>Cuatro formas de cobrar, en el mismo estudio.</>}
-      intro={<>Cuota mensual, bono de sesiones, clase suelta y plaza fija semanal. Con caducidades, límites por semana o mes y planes que solo valen para ciertas clases.</>}
+      h1={<>Bonos, cuotas y clases sueltas. Cada uno con sus reglas.</>}
+      intro={<>Tres tipos de plan que puedes combinar, con caducidades, límites por semana o mes y tipos de clase distintos. La plaza fija se asigna sobre una cuota: reserva el hueco semanal, no es un cuarto plan de cobro.</>}
       chips={['Planes por tipo de clase', 'Máximo mensual y semanal', 'Plaza fija y recuperaciones']}
       visual={<AjustesDelPlan />}
     >
@@ -92,13 +92,13 @@ export default function BonosPage() {
         </p>
       </Seccion>
 
-      <Seccion id="plaza-fija" titulo="La plaza fija: el modelo que casi nadie modela">
+      <Seccion id="plaza-fija" titulo="La plaza fija: su hueco semanal sobre una cuota">
         <p>
-          Es probablemente el formato más español y el peor cubierto por el software internacional. Un cliente no reserva
-          cada semana: <strong>tiene su sitio</strong>, y la conversación con el estudio va de qué pasa cuando falta, no de
-          si le queda plaza.
+          Un cliente con cuota puede tener <strong>su sitio cada semana</strong>, sin reservarlo cada vez. La clase fija
+          requiere una cuota activa que incluya esa clase. Con bono, cada reserva consume una sesión y se hace clase a clase.
         </p>
         <PlazaFijaYRecuperacion />
+        <p>Consulta <Link href="/ayuda/bonos/tipos-de-bono">los tres tipos de plan</Link>, <Link href="/ayuda/bonos/plazas-fijas">cómo asignar una clase fija</Link> y <Link href="/ayuda/bonos/recuperaciones">cuándo nace una recuperación</Link>.</p>
         <p>
           La plaza se ancla a un hueco —día de la semana, hora local y sala— y sus reservas se materializan solas con
           antelación. Si trabajas con mapa de puestos, puede ser incluso «su reformer», el número cuatro, el de la ventana.

@@ -4,7 +4,7 @@
     {
       "url": "https://www.tentare.app/",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:36.648096+00:00",
+      "at": "2026-12-21T00:29:26.335053+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -20,9 +20,81 @@
       "h1Count": 1
     },
     {
+      "url": "https://www.tentare.app/funcionalidades",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:29:28.350712+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Funcionalidades: software para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:29:29.205913+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Gestión de bonos y cuotas para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/plazas-fijas",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:29:30.304467+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Plazas fijas: el sitio semanal de tus clientes | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/plazas-fijas"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/sobre-tentare",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:29:31.409322+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Qué es Tentare: producto, funciones y empresa"
+      ],
+      "canonical": [
+        "https://www.tentare.app/sobre-tentare"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
       "url": "https://www.tentare.app/precios",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:36.977239+00:00",
+      "at": "2026-12-21T00:29:32.252893+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -40,7 +112,7 @@
     {
       "url": "https://www.tentare.app/soluciones",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:37.308355+00:00",
+      "at": "2026-12-21T00:29:33.153597+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -58,7 +130,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:37.608155+00:00",
+      "at": "2026-12-21T00:29:33.983254+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -76,7 +148,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:37.923317+00:00",
+      "at": "2026-12-21T00:29:34.540099+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -94,7 +166,7 @@
     {
       "url": "https://www.tentare.app/comparativa",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:38.278665+00:00",
+      "at": "2026-12-21T00:29:35.302194+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -112,7 +184,7 @@
     {
       "url": "https://www.tentare.app/recursos",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:38.523302+00:00",
+      "at": "2026-12-21T00:29:35.867828+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -130,7 +202,7 @@
     {
       "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:38.767549+00:00",
+      "at": "2026-12-21T00:29:36.661809+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -148,7 +220,7 @@
     {
       "url": "https://www.tentare.app/robots.txt",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:39.041729+00:00",
+      "at": "2026-12-21T00:29:38.093275+00:00",
       "status": 200,
       "contentType": "text/plain; charset=utf-8",
       "location": null,
@@ -157,6 +229,10 @@
       "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
       "publicPathsAllowedByGenericGroup": {
         "/": true,
+        "/funcionalidades": true,
+        "/funcionalidades/bonos-y-membresias": true,
+        "/funcionalidades/plazas-fijas": true,
+        "/sobre-tentare": true,
         "/precios": true,
         "/soluciones": true,
         "/soluciones/estudio-de-pilates-reformer": true,
@@ -171,7 +247,7 @@
     {
       "url": "https://www.tentare.app/sitemap.xml",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:39.335542+00:00",
+      "at": "2026-12-21T00:29:38.705830+00:00",
       "status": 200,
       "contentType": "application/xml",
       "location": null,
@@ -180,18 +256,22 @@
       "totalLocations": 232,
       "commercialLocations": [
         "https://www.tentare.app/precios",
+        "https://www.tentare.app/funcionalidades",
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+        "https://www.tentare.app/funcionalidades/plazas-fijas",
         "https://www.tentare.app/comparativa",
         "https://www.tentare.app/soluciones/estudio-de-yoga",
         "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
         "https://www.tentare.app/soluciones",
         "https://www.tentare.app/recursos",
-        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "https://www.tentare.app/sobre-tentare"
       ]
     },
     {
       "url": "https://www.tentare.app/",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:39.541787+00:00",
+      "at": "2026-12-21T00:29:39.321861+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -207,9 +287,81 @@
       "h1Count": 1
     },
     {
+      "url": "https://www.tentare.app/funcionalidades",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:29:39.756770+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Funcionalidades: software para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:29:40.371588+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Gestión de bonos y cuotas para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/plazas-fijas",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:29:40.825957+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Plazas fijas: el sitio semanal de tus clientes | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/plazas-fijas"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/sobre-tentare",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:29:41.316702+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Qué es Tentare: producto, funciones y empresa"
+      ],
+      "canonical": [
+        "https://www.tentare.app/sobre-tentare"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
       "url": "https://www.tentare.app/precios",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:39.799362+00:00",
+      "at": "2026-12-21T00:29:41.955605+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -227,7 +379,7 @@
     {
       "url": "https://www.tentare.app/soluciones",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:40.062540+00:00",
+      "at": "2026-12-21T00:29:42.508759+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -245,7 +397,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:40.329986+00:00",
+      "at": "2026-12-21T00:29:43.004466+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -263,7 +415,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:40.619701+00:00",
+      "at": "2026-12-21T00:29:43.389118+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -281,7 +433,7 @@
     {
       "url": "https://www.tentare.app/comparativa",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:40.874856+00:00",
+      "at": "2026-12-21T00:29:43.739373+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -299,7 +451,7 @@
     {
       "url": "https://www.tentare.app/recursos",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:41.186795+00:00",
+      "at": "2026-12-21T00:29:44.153387+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -317,7 +469,7 @@
     {
       "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:41.448994+00:00",
+      "at": "2026-12-21T00:29:44.569212+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -335,7 +487,7 @@
     {
       "url": "https://www.tentare.app/robots.txt",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:41.710337+00:00",
+      "at": "2026-12-21T00:29:44.994196+00:00",
       "status": 200,
       "contentType": "text/plain; charset=utf-8",
       "location": null,
@@ -344,6 +496,10 @@
       "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
       "publicPathsAllowedByGenericGroup": {
         "/": true,
+        "/funcionalidades": true,
+        "/funcionalidades/bonos-y-membresias": true,
+        "/funcionalidades/plazas-fijas": true,
+        "/sobre-tentare": true,
         "/precios": true,
         "/soluciones": true,
         "/soluciones/estudio-de-pilates-reformer": true,
@@ -358,7 +514,7 @@
     {
       "url": "https://www.tentare.app/sitemap.xml",
       "userAgent": "Googlebot",
-      "at": "2026-12-21T00:13:41.924636+00:00",
+      "at": "2026-12-21T00:29:45.357835+00:00",
       "status": 200,
       "contentType": "application/xml",
       "location": null,
@@ -367,18 +523,22 @@
       "totalLocations": 232,
       "commercialLocations": [
         "https://www.tentare.app/precios",
+        "https://www.tentare.app/funcionalidades",
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+        "https://www.tentare.app/funcionalidades/plazas-fijas",
         "https://www.tentare.app/comparativa",
         "https://www.tentare.app/soluciones/estudio-de-yoga",
         "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
         "https://www.tentare.app/soluciones",
         "https://www.tentare.app/recursos",
-        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "https://www.tentare.app/sobre-tentare"
       ]
     },
     {
       "url": "https://www.tentare.app/",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:42.110506+00:00",
+      "at": "2026-12-21T00:29:45.903191+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -394,9 +554,81 @@
       "h1Count": 1
     },
     {
+      "url": "https://www.tentare.app/funcionalidades",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:29:47.055254+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Funcionalidades: software para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:29:47.583620+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Gestión de bonos y cuotas para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/plazas-fijas",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:29:47.962136+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Plazas fijas: el sitio semanal de tus clientes | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/plazas-fijas"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/sobre-tentare",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:29:48.366413+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Qué es Tentare: producto, funciones y empresa"
+      ],
+      "canonical": [
+        "https://www.tentare.app/sobre-tentare"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
       "url": "https://www.tentare.app/precios",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:42.413368+00:00",
+      "at": "2026-12-21T00:29:48.766943+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -414,7 +646,7 @@
     {
       "url": "https://www.tentare.app/soluciones",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:42.772540+00:00",
+      "at": "2026-12-21T00:29:49.191840+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -432,7 +664,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:43.286767+00:00",
+      "at": "2026-12-21T00:29:49.536525+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -450,7 +682,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:43.972719+00:00",
+      "at": "2026-12-21T00:29:49.887095+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -468,7 +700,7 @@
     {
       "url": "https://www.tentare.app/comparativa",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:44.527231+00:00",
+      "at": "2026-12-21T00:29:50.169691+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -486,7 +718,7 @@
     {
       "url": "https://www.tentare.app/recursos",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:45.366983+00:00",
+      "at": "2026-12-21T00:29:50.532842+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -504,7 +736,7 @@
     {
       "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:45.669206+00:00",
+      "at": "2026-12-21T00:29:50.884051+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -522,7 +754,7 @@
     {
       "url": "https://www.tentare.app/robots.txt",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:45.947629+00:00",
+      "at": "2026-12-21T00:29:51.245179+00:00",
       "status": 200,
       "contentType": "text/plain; charset=utf-8",
       "location": null,
@@ -531,6 +763,10 @@
       "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
       "publicPathsAllowedByGenericGroup": {
         "/": true,
+        "/funcionalidades": true,
+        "/funcionalidades/bonos-y-membresias": true,
+        "/funcionalidades/plazas-fijas": true,
+        "/sobre-tentare": true,
         "/precios": true,
         "/soluciones": true,
         "/soluciones/estudio-de-pilates-reformer": true,
@@ -545,7 +781,7 @@
     {
       "url": "https://www.tentare.app/sitemap.xml",
       "userAgent": "bingbot",
-      "at": "2026-12-21T00:13:46.153713+00:00",
+      "at": "2026-12-21T00:29:51.595093+00:00",
       "status": 200,
       "contentType": "application/xml",
       "location": null,
@@ -554,18 +790,22 @@
       "totalLocations": 232,
       "commercialLocations": [
         "https://www.tentare.app/precios",
+        "https://www.tentare.app/funcionalidades",
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+        "https://www.tentare.app/funcionalidades/plazas-fijas",
         "https://www.tentare.app/comparativa",
         "https://www.tentare.app/soluciones/estudio-de-yoga",
         "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
         "https://www.tentare.app/soluciones",
         "https://www.tentare.app/recursos",
-        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "https://www.tentare.app/sobre-tentare"
       ]
     },
     {
       "url": "https://www.tentare.app/",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:46.498640+00:00",
+      "at": "2026-12-21T00:29:51.875847+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -581,9 +821,81 @@
       "h1Count": 1
     },
     {
+      "url": "https://www.tentare.app/funcionalidades",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:29:52.201669+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Funcionalidades: software para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:29:52.544387+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Gestión de bonos y cuotas para Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/plazas-fijas",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:29:52.863026+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Plazas fijas: el sitio semanal de tus clientes | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/plazas-fijas"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/sobre-tentare",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:29:53.162909+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Qué es Tentare: producto, funciones y empresa"
+      ],
+      "canonical": [
+        "https://www.tentare.app/sobre-tentare"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
       "url": "https://www.tentare.app/precios",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:46.772532+00:00",
+      "at": "2026-12-21T00:29:53.493229+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -601,7 +913,7 @@
     {
       "url": "https://www.tentare.app/soluciones",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:47.043940+00:00",
+      "at": "2026-12-21T00:29:53.823473+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -619,7 +931,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:47.316881+00:00",
+      "at": "2026-12-21T00:29:54.118621+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -637,7 +949,7 @@
     {
       "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:47.602007+00:00",
+      "at": "2026-12-21T00:29:54.454565+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -655,7 +967,7 @@
     {
       "url": "https://www.tentare.app/comparativa",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:47.919185+00:00",
+      "at": "2026-12-21T00:29:54.767180+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -673,7 +985,7 @@
     {
       "url": "https://www.tentare.app/recursos",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:48.195143+00:00",
+      "at": "2026-12-21T00:29:55.090063+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -691,7 +1003,7 @@
     {
       "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:48.486409+00:00",
+      "at": "2026-12-21T00:29:55.581991+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -709,7 +1021,7 @@
     {
       "url": "https://www.tentare.app/robots.txt",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:48.783443+00:00",
+      "at": "2026-12-21T00:29:55.983173+00:00",
       "status": 200,
       "contentType": "text/plain; charset=utf-8",
       "location": null,
@@ -718,6 +1030,10 @@
       "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
       "publicPathsAllowedByGenericGroup": {
         "/": true,
+        "/funcionalidades": true,
+        "/funcionalidades/bonos-y-membresias": true,
+        "/funcionalidades/plazas-fijas": true,
+        "/sobre-tentare": true,
         "/precios": true,
         "/soluciones": true,
         "/soluciones/estudio-de-pilates-reformer": true,
@@ -732,7 +1048,7 @@
     {
       "url": "https://www.tentare.app/sitemap.xml",
       "userAgent": "OAI-SearchBot",
-      "at": "2026-12-21T00:13:49.005011+00:00",
+      "at": "2026-12-21T00:29:56.215087+00:00",
       "status": 200,
       "contentType": "application/xml",
       "location": null,
@@ -741,18 +1057,22 @@
       "totalLocations": 232,
       "commercialLocations": [
         "https://www.tentare.app/precios",
+        "https://www.tentare.app/funcionalidades",
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+        "https://www.tentare.app/funcionalidades/plazas-fijas",
         "https://www.tentare.app/comparativa",
         "https://www.tentare.app/soluciones/estudio-de-yoga",
         "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
         "https://www.tentare.app/soluciones",
         "https://www.tentare.app/recursos",
-        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "https://www.tentare.app/sobre-tentare"
       ]
     },
     {
       "url": "https://admin.tentare.app/",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:49.179581+00:00",
+      "at": "2026-12-21T00:29:57.112117+00:00",
       "status": 307,
       "contentType": "text/plain",
       "location": "/login",
@@ -762,7 +1082,7 @@
     {
       "url": "https://admin.tentare.app/precios",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:49.376052+00:00",
+      "at": "2026-12-21T00:29:57.390981+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -780,7 +1100,7 @@
     {
       "url": "https://admin.tentare.app/soluciones/estudio-de-pilates-reformer",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:49.654433+00:00",
+      "at": "2026-12-21T00:29:58.791930+00:00",
       "status": 200,
       "contentType": "text/html; charset=utf-8",
       "location": null,
@@ -798,7 +1118,7 @@
     {
       "url": "https://admin.tentare.app/robots.txt",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:49.905621+00:00",
+      "at": "2026-12-21T00:29:59.981450+00:00",
       "status": 200,
       "contentType": "text/plain; charset=utf-8",
       "location": null,
@@ -807,6 +1127,10 @@
       "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
       "publicPathsAllowedByGenericGroup": {
         "/": true,
+        "/funcionalidades": true,
+        "/funcionalidades/bonos-y-membresias": true,
+        "/funcionalidades/plazas-fijas": true,
+        "/sobre-tentare": true,
         "/precios": true,
         "/soluciones": true,
         "/soluciones/estudio-de-pilates-reformer": true,
@@ -821,7 +1145,7 @@
     {
       "url": "https://admin.tentare.app/sitemap.xml",
       "userAgent": "TentareSEOCheck/1.0",
-      "at": "2026-12-21T00:13:50.089043+00:00",
+      "at": "2026-12-21T00:30:00.375631+00:00",
       "status": 200,
       "contentType": "application/xml",
       "location": null,
@@ -830,13 +1154,47 @@
       "totalLocations": 232,
       "commercialLocations": [
         "https://www.tentare.app/precios",
+        "https://www.tentare.app/funcionalidades",
+        "https://www.tentare.app/funcionalidades/bonos-y-membresias",
+        "https://www.tentare.app/funcionalidades/plazas-fijas",
         "https://www.tentare.app/comparativa",
         "https://www.tentare.app/soluciones/estudio-de-yoga",
         "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
         "https://www.tentare.app/soluciones",
         "https://www.tentare.app/recursos",
-        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "https://www.tentare.app/sobre-tentare"
       ]
+    },
+    {
+      "url": "http://tentare.app/",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:30:00.743581+00:00",
+      "status": 308,
+      "contentType": "text/plain",
+      "location": "https://tentare.app/",
+      "xRobotsTag": null,
+      "transportBlock": null
+    },
+    {
+      "url": "http://www.tentare.app/",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:30:01.149463+00:00",
+      "status": 308,
+      "contentType": "text/plain",
+      "location": "https://www.tentare.app/",
+      "xRobotsTag": null,
+      "transportBlock": null
+    },
+    {
+      "url": "https://tentare.app/",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:30:01.386427+00:00",
+      "status": 308,
+      "contentType": "text/plain",
+      "location": "https://www.tentare.app/",
+      "xRobotsTag": null,
+      "transportBlock": null
     }
   ]
 }

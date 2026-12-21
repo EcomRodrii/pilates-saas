@@ -158,7 +158,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     resumen: 'Bonos, cuotas con límites de clases, planes por tipo de clase y plazas fijas.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-06',
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/plazas-fijas', '/recursos/bonos-de-pilates'],
   },
   {
@@ -171,7 +171,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     resumen: 'Su hueco semanal, reservado solo, con pausa y reglas propias.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: ACTUALIZADO_1_03,
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/clases-recurrentes', '/funcionalidades/reservas-online', '/soluciones/estudio-de-pilates-reformer'],
   },
   {
@@ -360,13 +360,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/',
     titulo: 'Software de gestión para Pilates y yoga en España | Tentare',
     descripcion:
-      'Programa para centros de Pilates y yoga: llena tus clases con reservas y lista de espera, app con tu marca para tus clientes, bonos y cobros. Empieza gratis.',
+      'Software para estudios de Pilates Reformer, yoga y barre en España: reservas por sala, plazas fijas, bonos, cuotas, cobros y app con tu marca. Empieza gratis.',
     grupo: 'home',
     etiqueta: 'Inicio',
     prioridad: 1,
     changeFrequency: 'weekly',
     relacionadas: ['/funcionalidades', '/precios', '/comparativa', '/soluciones/programa-de-gestion-para-estudio-de-pilates'],
-    actualizado: '2026-10-15',
+    actualizado: '2026-12-21',
   },
   {
     path: '/precios',
@@ -391,7 +391,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'El mapa completo del producto, área por área.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: PUBLICADO,
+    actualizado: '2026-12-21',
     relacionadas: ['/precios', '/comparativa', '/recursos'],
   },
   ...FUNCIONALIDADES,
@@ -799,7 +799,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-12-12',
+    actualizado: '2026-12-21',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {

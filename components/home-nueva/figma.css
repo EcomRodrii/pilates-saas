@@ -117,6 +117,8 @@
 .lf-tarjeta { position: relative; overflow: hidden; display: flex; flex-direction: column; padding: 24px; border-radius: 24px; background: var(--lf-tarjeta); min-height: 600px; }
 .lf-tarjeta h3 { font-size: 24px; line-height: 1.2; letter-spacing: -.012em; }
 .lf-tarjeta > p { margin-top: 12px; max-width: 28em; font-size: 16px; line-height: 1.4; color: var(--lf-suave); }
+.lf .lf-enlace-funcion { display: inline-block; align-self: flex-start; margin-top: 16px; font-size: 14px; font-weight: 600; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; }
+.lf-ejemplos { margin-top: 24px; color: var(--lf-suave); font-size: 13px; line-height: 1.5; }
 .lf-chips { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 24px; }
 .lf-chips li { padding: 7px 16px; border-radius: 999px; background: var(--lf-chip); font-size: 14px; color: #264a37; }
 .lf-chips .lf-chips-mas { display: inline-flex; align-items: center; gap: 4px; padding: 0 16px; height: 32px; }

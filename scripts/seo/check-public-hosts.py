@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 spec = importlib.util.spec_from_file_location('seo_checker', ROOT / '.agents/skills/tentare-seo-growth/scripts/check_seo.py')
 checker = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(checker)
-PUBLIC_PATHS = ['/', '/precios', '/soluciones', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/comparativa', '/recursos', '/recursos/mejor-software-para-estudios-de-pilates', '/robots.txt', '/sitemap.xml']
+PUBLIC_PATHS = ['/', '/funcionalidades', '/funcionalidades/bonos-y-membresias', '/funcionalidades/plazas-fijas', '/sobre-tentare', '/precios', '/soluciones', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/comparativa', '/recursos', '/recursos/mejor-software-para-estudios-de-pilates', '/robots.txt', '/sitemap.xml']
 ADMIN_PATHS = ['/', '/precios', '/soluciones/estudio-de-pilates-reformer', '/robots.txt', '/sitemap.xml']
 AGENTS = ['TentareSEOCheck/1.0', 'Googlebot', 'bingbot', 'OAI-SearchBot']
 

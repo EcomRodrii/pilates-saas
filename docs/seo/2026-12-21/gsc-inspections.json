@@ -1,0 +1,60 @@
+[
+  {
+    "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+    "capturedAt": "2026-12-21T00:20:44.990Z",
+    "source": "Authorized GSC URL Inspection UI, indexed data (not live test)",
+    "status": "La página está indexada",
+    "lastCrawlDisplayed": "11 dic 2026, 17:35:41",
+    "crawler": "Robot de Google para smartphones",
+    "crawlAllowed": true,
+    "fetch": "Correcto",
+    "indexingAllowed": true,
+    "userCanonical": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+    "googleCanonical": "URL inspeccionada",
+    "sitemaps": "Error temporal de procesamiento",
+    "referringPage": "https://www.tentare.app/ayuda/empezar/configurar-tu-estudio"
+  },
+  {
+    "url": "https://www.tentare.app/soluciones",
+    "capturedAt": "2026-12-21T00:21:26.418Z",
+    "source": "Authorized GSC URL Inspection UI, indexed data (not live test)",
+    "status": "La página está indexada",
+    "lastCrawlDisplayed": "15 dic 2026, 8:01:48",
+    "crawler": "Robot de Google para smartphones",
+    "crawlAllowed": true,
+    "fetch": "Correcto",
+    "indexingAllowed": true,
+    "userCanonical": "https://www.tentare.app/soluciones",
+    "googleCanonical": "URL inspeccionada",
+    "sitemaps": "Error temporal de procesamiento",
+    "referringPage": "https://www.tentare.app/ayuda/widget/instalar-con-html"
+  },
+  {
+    "url": "https://www.tentare.app/comparativa",
+    "capturedAt": "2026-12-21T00:21:52.325Z",
+    "source": "Authorized GSC URL Inspection UI, indexed data (not live test)",
+    "status": "La página está indexada",
+    "lastCrawlDisplayed": "6 oct 2026, 22:09:03",
+    "crawler": "Robot de Google para smartphones",
+    "crawlAllowed": true,
+    "fetch": "Correcto",
+    "indexingAllowed": true,
+    "userCanonical": "https://www.tentare.app/comparativa",
+    "googleCanonical": "URL inspeccionada",
+    "sitemaps": "Error temporal de procesamiento"
+  },
+  {
+    "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+    "capturedAt": "2026-12-21T00:28:16.519Z",
+    "source": "Authorized GSC URL Inspection UI, indexed data (not live test)",
+    "status": "La página está indexada",
+    "lastCrawlDisplayed": "28 nov 2026, 23:02:28",
+    "crawler": "Robot de Google para smartphones",
+    "crawlAllowed": true,
+    "fetch": "Correcto",
+    "indexingAllowed": true,
+    "userCanonical": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+    "googleCanonical": "URL inspeccionada",
+    "sitemaps": "Error temporal de procesamiento"
+  }
+]

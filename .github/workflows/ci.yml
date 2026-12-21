@@ -587,6 +587,8 @@ jobs:
           path: |
             test-results/**/attachments/barre-*.png
             test-results/**/attachments/cuotas-*.png
+            test-results/**/attachments/home-*.png
+            test-results/**/attachments/producto-*.png
             test-results/**/attachments/seo-*.json
           if-no-files-found: ignore
           retention-days: 14
