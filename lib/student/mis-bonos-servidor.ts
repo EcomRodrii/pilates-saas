@@ -48,6 +48,18 @@ export async function suscripcionesSuyas(admin: Admin, p: { studioId: string; so
 
 export interface Cursor { creadoEn: string; id: string }
 
+/**
+ * El cursor de la página siguiente, tal como llega en el cuerpo de una petición. Va DENTRO de un filtro de PostgREST:
+ * solo se acepta una fecha ISO y un uuid, nada que pueda abrir otro filtro. Cualquier otra cosa = primera página.
+ */
+export function cursorDesde(raw: unknown): Cursor | null {
+  const a = raw as { creadoEn?: unknown; id?: unknown } | null | undefined;
+  return a && typeof a.creadoEn === 'string' && typeof a.id === 'string'
+    && /^[0-9T:.+\-Z ]{10,40}$/.test(a.creadoEn) && !Number.isNaN(Date.parse(a.creadoEn))
+    && /^[0-9a-f-]{36}$/i.test(a.id)
+    ? { creadoEn: a.creadoEn, id: a.id } : null;
+}
+
 export interface MovimientosBono {
   movimientos: MovimientoBonoVista[];
   hayMas: boolean;
