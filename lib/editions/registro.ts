@@ -37,7 +37,7 @@ export interface EdicionRegistrada {
   fecha: string;
   /** Resumen para el archivo, el SEO y Open Graph. */
   descripcion: string;
-  /** Qué cubierta pinta el archivo (components/editions/portadas.tsx). */
+  /** Qué cubierta pinta el archivo (components/editions/estanteria.tsx). */
   portada: 'invierno-26' | '2027';
   /** Imagen Open Graph (1200×630) servida desde public/. */
   imagenOg?: string;

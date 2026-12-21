@@ -306,43 +306,131 @@
 .fe-vp a { flex: none; text-decoration: none; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-weight: 600; }
 .fe-vp a:hover { background: rgba(255, 255, 255, 0.18); }
 
-/* ── Archivo (/editions): el revistero ──────────────────────────────────── */
-.fe-archivo { background: var(--fe-noche); color: var(--fe-crema); min-height: 100vh; }
-.fe-archivo-cab { padding: calc(var(--fe-cab-alto) + clamp(56px, 9vw, 130px)) 0 clamp(40px, 6vw, 80px); }
-.fe-archivo-cab h1 { font-weight: 900; font-size: clamp(3.4rem, 11vw, 11rem); letter-spacing: -0.06em; line-height: 0.84; }
-.fe-archivo-cab h1 .fe-serifa { font-weight: 400; letter-spacing: -0.03em; color: #f0b58a; }
-.fe-archivo-cab p { margin-top: 26px; color: #b9b4ab; }
-.fe-revistero { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: clamp(28px, 4vw, 56px); padding-bottom: clamp(80px, 10vw, 140px); perspective: 1400px; }
-.fe-revista { text-decoration: none; display: flex; flex-direction: column; gap: 18px; }
-.fe-revista-portada {
-  position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 40px 60px -36px rgba(0, 0, 0, 0.9), -10px 0 0 -6px rgba(255, 255, 255, 0.05);
-  transform: rotateY(-9deg) rotateX(2deg); transform-origin: left center; transition: transform 0.7s var(--fe-ease), box-shadow 0.7s var(--fe-ease);
+/* ── Archivo (/editions): la estantería de discos (components/editions/estanteria.tsx) ── */
+.fe:has(.fe-archivo) { --fe-cab-color: #141513; --fe-boton-fondo: #141513; --fe-boton-texto: #fff; }
+.fe-archivo {
+  --sala: #e7e7e4; min-height: 100svh; color: #141513;
+  background: radial-gradient(60% 50% at 50% 30%, #f6f6f4, transparent 70%), var(--sala);
 }
-.fe-revista-portada::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 14px; background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(255, 255, 255, 0.08) 45%, transparent); }
-.fe-revista:hover .fe-revista-portada, .fe-revista:focus-visible .fe-revista-portada { transform: rotateY(0deg) translateY(-6px); box-shadow: 0 50px 70px -40px rgba(0, 0, 0, 0.95); }
-.fe-revista-pie { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; padding-top: 14px; border-top: 1px solid rgba(247, 243, 236, 0.18); }
-.fe-revista-pie strong { font-size: 1.35rem; font-weight: 750; letter-spacing: -0.03em; }
-.fe-revista-pie .fe-mono { color: #b9b4ab; }
-.fe-revista-estado { color: #f0b58a; }
+.fe-archivo-cab { padding: calc(var(--fe-cab-alto) + 18px) var(--fe-margen) 0; display: flex; flex-direction: column; gap: 4px; max-width: none; }
+.fe-archivo-cab h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+.fe-archivo-cab p { font-size: 15px; color: #55574f; }
+
+.fe-estante { --lado: clamp(220px, 21vw, 320px); padding: clamp(56px, 11vh, 130px) 0 140px; display: flex; flex-direction: column; align-items: center; }
+.fe-balda {
+  position: relative; list-style: none; margin: 0; padding: 0 clamp(80px, 13vw, 240px); width: auto; max-width: 100%;
+  display: flex; justify-content: center; gap: clamp(18px, 2.4vw, 34px); perspective: 1600px;
+}
+/* La balda: un tablero blanco con su sombra, por delante de los pies de las portadas. */
+.fe-balda::after {
+  content: ''; position: absolute; left: 0; right: 0; top: calc(var(--lado) - 2px); height: 14px; border-radius: 2px;
+  background: linear-gradient(#fdfdfc, #e3e3e0); box-shadow: 0 1px 0 #fff inset, 0 26px 40px -18px rgba(0, 0, 0, 0.28), 0 3px 4px rgba(0, 0, 0, 0.08);
+}
+.fe-balda li { display: flex; flex-direction: column; align-items: flex-start; gap: 34px; width: var(--lado); animation: fe-llega 0.9s var(--fe-ease) both; animation-delay: calc(var(--i) * 0.12s + 0.15s); }
+@keyframes fe-llega { from { opacity: 0; transform: translateY(-40px) rotateX(-12deg); } }
+.fe-balda-disco {
+  all: unset; cursor: pointer; display: block; width: var(--lado); aspect-ratio: 1; border-radius: 2px; transform-origin: 50% 100%;
+  box-shadow: 0 30px 34px -24px rgba(0, 0, 0, 0.55), 0 2px 3px rgba(0, 0, 0, 0.18);
+  transition: transform 0.55s var(--fe-ease), box-shadow 0.55s var(--fe-ease);
+}
+.fe-balda-disco:hover, .fe-balda-disco:focus-visible { transform: translateY(-14px) rotateX(6deg); box-shadow: 0 44px 40px -28px rgba(0, 0, 0, 0.5), 0 2px 3px rgba(0, 0, 0, 0.12); }
+.fe-balda-disco:focus-visible { outline: 3px solid #141513; outline-offset: 6px; }
+.fe-balda-rotulo { display: flex; flex-direction: column; font-size: 13px; line-height: 1.3; color: #55574f; }
+.fe-balda-rotulo b { color: #141513; font-weight: 650; }
+
+/* El escaparate: la portada que se saca de la balda */
+.fe-escaparate { position: fixed; inset: 0; z-index: 40; display: none; flex-direction: column; background: rgba(231, 231, 228, 0.86); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.fe-estante[data-abierta] .fe-escaparate { display: flex; animation: fe-velo 0.4s ease both; }
+@keyframes fe-velo { from { opacity: 0; } }
+.fe-escaparate-escena { flex: 1; display: grid; place-items: center; padding: calc(var(--fe-cab-alto) + 20px) 20px 20px; perspective: 1800px; }
+.fe-escaparate-barra {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px clamp(16px, 3vw, 32px) calc(16px + env(safe-area-inset-bottom));
+}
+.fe-escaparate-barra p { display: flex; flex-direction: column; font-size: 14px; line-height: 1.3; }
+.fe-escaparate-barra small { color: #55574f; font-size: 13px; }
+.fe-escaparate-barra div { display: flex; gap: 8px; flex: none; }
+.fe-escaparate-volver, .fe-escaparate-boton {
+  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; cursor: pointer; font: 600 14px/1 var(--fe-sans); padding: 12px 18px; border-radius: 999px; background: #fff; color: #141513;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); transition: transform 0.2s ease, background 0.2s ease;
+}
+.fe-escaparate-boton--abrir { background: #141513; color: #fff; }
+.fe-escaparate-volver:hover, .fe-escaparate-boton:hover { transform: translateY(-1px); }
+.fe-escaparate-volver:focus-visible, .fe-escaparate-boton:focus-visible { outline: 3px solid #141513; outline-offset: 3px; }
+
+/* El disco: dos caras, la vuelta y la inclinación que sigue al puntero */
+.fe-disco {
+  --px: 0; --py: 0; --lado-d: min(62vh, 560px, 86vw); position: relative; width: var(--lado-d); aspect-ratio: 1;
+  transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform: rotateX(calc(var(--py) * -9deg)) rotateY(calc(var(--px) * 12deg));
+  animation: fe-sale 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fe-sale { from { opacity: 0; transform: translateY(18vh) rotateX(58deg) scale(0.8); } }
+.fe-disco-cara { position: absolute; inset: 0; transform-style: preserve-3d; box-shadow: 0 60px 80px -50px rgba(0, 0, 0, 0.6), 0 4px 8px rgba(0, 0, 0, 0.12); }
+.fe-disco-cara[data-cara] { animation: fe-vuelta 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.fe-disco-cara[data-cara='atras'] { animation-name: fe-vuelta-atras; }
+@keyframes fe-vuelta { from { transform: rotateY(-100deg); opacity: 0.4; } }
+@keyframes fe-vuelta-atras { from { transform: rotateY(100deg); opacity: 0.4; } }
+.fe-disco .fe-cub-capa { transform: translate3d(calc(var(--px) * var(--z) * -9px), calc(var(--py) * var(--z) * -9px), calc(var(--z) * 14px)); transition: transform 0.25s ease-out; }
+
+/* ── Las cubiertas: capas sobre un cuadrado ── */
+.fe-cub { position: relative; width: 100%; height: 100%; overflow: hidden; container-type: inline-size; transform-style: preserve-3d; text-align: left; }
+.fe-cub-capa { position: absolute; display: block; }
+.fe-cub-pie { left: 7cqi; right: 7cqi; bottom: 6.5cqi; display: flex; flex-direction: column; gap: 1.6cqi; }
+.fe-cub-pie small { font: 700 3.4cqi/1 var(--fe-sans); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.fe-cub-pie b { font-family: var(--fe-sans); font-weight: 900; font-stretch: 70%; text-transform: uppercase; font-size: 8.6cqi; line-height: 0.9; letter-spacing: -0.01em; }
+
+.fe-cub--2027 { background: radial-gradient(90% 70% at 80% 10%, #23283a, #0d0e0a 65%); color: #fff; }
+.fe-cub-banda { position: absolute; inset: 0 0 auto; height: 2.4cqi; background: var(--fe-degradado); }
+.fe-cub--2027 .fe-cub-cifra { left: 6cqi; top: 7cqi; font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; font-size: 41cqi; line-height: 0.8; letter-spacing: -0.02em; color: transparent; -webkit-text-stroke: 0.5cqi rgba(255, 255, 255, 0.85); }
+.fe-cub-movil { right: 9cqi; top: 15cqi; width: 30cqi; aspect-ratio: 390 / 844; border-radius: 5cqi; padding: 1.2cqi; background: #111; box-shadow: 0 6cqi 10cqi -4cqi rgba(0, 0, 0, 0.7), 0 0 0 0.3cqi #333; rotate: 8deg; }
+.fe-cub-movil img { width: 100%; height: 100%; object-fit: cover; border-radius: 4cqi; display: block; }
+.fe-cub-sello { right: 4cqi; top: 52cqi; width: 15cqi; aspect-ratio: 1; border-radius: 50%; background: var(--fe-degradado); display: grid; place-items: center; box-shadow: 0 3cqi 5cqi -2cqi rgba(0, 0, 0, 0.5); }
+.fe-cub-sello svg { width: 56%; height: auto; }
+.fe-cub--2027 .fe-cub-pie b { background: var(--fe-degradado); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 10cqi; max-width: 60cqi; }
+
+.fe-cub--invierno { background: linear-gradient(165deg, #eef2f4, #c9d5dd); color: #17324a; }
+.fe-cub-arcos { inset: 0; }
+.fe-cub-arcos i { position: absolute; left: 50%; bottom: -38cqi; translate: -50% 0; border-radius: 50%; border: 0.6cqi solid rgba(43, 86, 117, 0.35); aspect-ratio: 1; }
+.fe-cub-arcos i:nth-child(1) { width: 60cqi; } .fe-cub-arcos i:nth-child(2) { width: 84cqi; } .fe-cub-arcos i:nth-child(3) { width: 108cqi; } .fe-cub-arcos i:nth-child(4) { width: 132cqi; border-color: rgba(43, 86, 117, 0.18); }
+.fe-cub--invierno .fe-cub-cifra { left: 0; right: 0; top: 6cqi; text-align: center; font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; font-size: 62cqi; line-height: 0.85; color: #2b5675; }
+.fe-cub-pastilla { right: 7cqi; top: 64cqi; padding: 2cqi 3.4cqi; border-radius: 99px; background: #fff; color: #17324a; font: 700 3.6cqi/1 var(--fe-sans); text-transform: uppercase; letter-spacing: 0.04em; box-shadow: 0 2cqi 4cqi -1cqi rgba(23, 50, 74, 0.35); rotate: -4deg; }
+
+/* El reverso: lo que trae, como la trasera de un disco */
+.fe-cub-reverso { padding: 9cqi 7cqi 7cqi; display: flex; flex-direction: column; gap: 3cqi; }
+.fe-cub-reverso.fe-cub--invierno { background: linear-gradient(165deg, #dfe7ec, #bccbd5); }
+.fe-rev-cab { display: flex; justify-content: space-between; font: 700 3.4cqi/1 var(--fe-sans); letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.75; }
+.fe-rev-lema { font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; text-transform: uppercase; font-size: 11cqi; line-height: 0.88; }
+.fe-cub--2027 .fe-rev-lema { background: var(--fe-degradado); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.fe-rev-lista { list-style: none; margin: 1cqi 0 0; padding: 0; display: grid; gap: 0; flex: 1; align-content: start; }
+.fe-rev-lista li { display: flex; align-items: baseline; gap: 2.4cqi; padding: 1.4cqi 0; border-top: 0.25cqi solid currentColor; border-color: color-mix(in srgb, currentColor 22%, transparent); font: 600 4.2cqi/1.1 var(--fe-sans); }
+.fe-rev-lista li span { font-weight: 800; opacity: 0.55; min-width: 5cqi; }
+.fe-rev-lista li em { margin-left: auto; font-style: normal; opacity: 0.6; font-weight: 500; }
+.fe-rev-pie { display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqi; font: 500 3cqi/1.35 var(--fe-sans); opacity: 0.85; text-align: right; }
+.fe-rev-logo { width: 9cqi; display: block; } .fe-rev-logo svg { width: 100%; height: auto; display: block; }
+
+/* ── Móvil: la caja de discos (como pasarlos con el dedo) ── */
+@media (max-width: 760px) {
+  .fe-estante { flex-direction: column-reverse; align-items: stretch; padding: 12px 0 0; }
+  .fe-escaparate { display: flex; position: sticky; bottom: 0; inset: auto; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 5; }
+  .fe-escaparate-escena { padding: 8px 20px 0; }
+  .fe-disco { --lado-d: min(82vw, 52svh); }
+  .fe-escaparate-volver { display: none; }
+  .fe-escaparate-barra { background: linear-gradient(transparent, var(--sala) 30%); padding-top: 26px; }
+  .fe-balda { flex-direction: column; align-items: center; gap: 0; padding: 0 0 10px; perspective: 700px; perspective-origin: 50% -40%; }
+  .fe-balda::after { display: none; }
+  .fe-balda li { --lado: 72vw; gap: 0; margin-top: -60vw; animation-name: fe-llega-caja; }
+  .fe-balda li:first-child { margin-top: 0; }
+  @keyframes fe-llega-caja { from { opacity: 0; transform: translateY(30px); } }
+  .fe-balda li[data-actual] { opacity: 0.35; }
+  .fe-balda-disco { transform: rotateX(64deg); box-shadow: 0 -2px 0 rgba(255, 255, 255, 0.6), 0 -18px 24px -14px rgba(0, 0, 0, 0.4); }
+  .fe-balda-disco:hover, .fe-balda-disco:focus-visible { transform: rotateX(48deg) translateY(-14px); }
+  .fe-balda-rotulo { display: none; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .fe *, .fe *::before, .fe *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-  .fe-revista-portada { transform: none; }
+  .fe-disco, .fe-disco .fe-cub-capa { transform: none !important; }
 }
 html:has(.fe) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(.fe) { scroll-behavior: auto; } }
 
-/* ── Cubiertas del archivo (components/editions/portadas.tsx) ───────────── */
-.fe-revista-portada { display: flex; flex-direction: column; justify-content: space-between; padding: 22px 22px 24px 30px; color: var(--fe-crema); }
-.fe-portada-cab { position: relative; z-index: 1; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.85; }
-.fe-portada-lema { position: relative; z-index: 1; font-family: var(--fe-serif-f); font-style: normal; font-size: clamp(1.6rem, 2.6vw, 2.2rem); line-height: 1.02; max-width: 9ch; }
-.fe-portada-cifra { position: absolute; z-index: 0; left: 20px; bottom: 26%; font-weight: 900; letter-spacing: -0.07em; line-height: 0.8; font-size: clamp(5rem, 9vw, 8rem); }
-.fe-revista-portada[data-portada='2027'] { background: radial-gradient(110% 70% at 70% 20%, #2a3448, #0b0e13 70%); }
-.fe-revista-portada[data-portada='2027'] .fe-portada-cifra { color: transparent; -webkit-text-stroke: 1.2px rgba(247, 243, 236, 0.7); }
-.fe-portada-anillo { position: absolute; width: 46%; aspect-ratio: 1; top: 18%; border-radius: 50%; border: 14px solid #c8714a; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.35), 0 10px 30px -10px rgba(0, 0, 0, 0.8); }
-.fe-portada-anillo--a { left: 18%; transform: rotateX(58deg) rotateZ(-18deg); }
-.fe-portada-anillo--b { left: 40%; border-color: #efe3d1; transform: rotateY(62deg) rotateZ(14deg); }
-.fe-revista-portada[data-portada='invierno-26'] { background: linear-gradient(160deg, #e7edf1, #c9d4dc); color: var(--fe-tinta); }
-.fe-revista-portada[data-portada='invierno-26'] .fe-portada-cifra { color: #2b5675; font-size: clamp(7rem, 13vw, 11rem); }
-.fe-revista-descripcion { color: #b9b4ab; font-size: 15px; line-height: 1.5; text-wrap: pretty; }

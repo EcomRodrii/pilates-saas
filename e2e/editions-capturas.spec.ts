@@ -205,13 +205,35 @@ test.describe('revisión', () => {
       // Que carguen las fotos diferidas: se recorre la página antes de la captura entera.
       await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
       await page.waitForLoadState('networkidle').catch(() => {});
-      await page.evaluate(() => Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))));
+      // Solo las que se pintan: una diferida dentro de algo oculto (el tercer iPhone del abanico en el móvil) no carga nunca.
+      await page.evaluate(() => Promise.all([...document.images].filter((i) => i.getClientRects().length > 0).map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))));
       await page.waitForTimeout(800);
       await page.screenshot({ path: `${CARPETA}/revision-2027-${ancho}.png`, fullPage: true });
       const desborde = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(desborde, 'scroll horizontal').toBeLessThanOrEqual(0);
       await page.goto('/editions');
       await page.screenshot({ path: `${CARPETA}/revision-archivo-${ancho}.png`, fullPage: true });
+    });
+  }
+
+  for (const ancho of [390, 1440]) {
+    test(`estantería a ${ancho}px: sacar, dar la vuelta`, async ({ page }) => {
+      await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
+      await page.goto('/api/editions/vista-previa?clave=e2e-editions-vista-previa-clave-de-prueba-0001&edicion=2027');
+      await page.goto('/editions');
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
+      await page.waitForTimeout(1600);
+      await page.screenshot({ path: `${CARPETA}/estante-${ancho}-1.png` });
+      if (ancho > 760) await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
+      await page.waitForTimeout(1100);
+      await page.screenshot({ path: `${CARPETA}/estante-${ancho}-2.png` });
+      await page.locator('.fe-escaparate').getByRole('button', { name: 'Detalles' }).click();
+      await page.waitForTimeout(1200);
+      await page.screenshot({ path: `${CARPETA}/estante-${ancho}-3.png` });
+      if (ancho > 760) { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /Invierno 26/ }).click(); }
+      else await page.locator('.fe-balda').getByRole('button', { name: /Invierno 26/ }).click({ force: true });
+      await page.waitForTimeout(1100);
+      await page.screenshot({ path: `${CARPETA}/estante-${ancho}-4.png` });
     });
   }
 

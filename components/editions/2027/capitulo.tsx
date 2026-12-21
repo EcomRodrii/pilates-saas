@@ -11,12 +11,12 @@ import { Visual } from './visuales';
 // lanzamientos grandes (titular, filete, visual y texto) y la rejilla de «además» a dos columnas.
 
 const FOTOS: Partial<Record<string, { foto: ClaveFoto; alt: string; chip?: { ceja: string; titulo: string; detalle: string } }>> = {
-  'en-su-bolsillo': { foto: 'membresias', alt: 'Una cliente hace una plancha sobre el reformer en una sala de arcos', chip: { ceja: 'Tentare · ahora', titulo: 'Reserva confirmada', detalle: 'Reformer · mañana a las 9:00' } },
+  'en-su-bolsillo': { foto: 'membresias', alt: 'Tres amigas se ríen sentadas en el suelo del estudio después de clase', chip: { ceja: 'Tentare · ahora', titulo: 'Reserva confirmada', detalle: 'Reformer · mañana a las 9:00' } },
   'te-encuentran': { foto: 'encuentran', alt: 'Un estudio de pilates amplio y luminoso, con las máquinas en fila', chip: { ceja: 'Cerca de ti', titulo: 'Estudio Alma', detalle: 'Pilates reformer · 1,2 km · Seguir' } },
   comunidad: { foto: 'comunidad', alt: 'Una instructora acompaña a una cliente que estira en la barra', chip: { ceja: 'Invitación', titulo: 'Marta va a Mat el jueves', detalle: '¿Te apuntas? · Voy · No puedo' } },
   'tu-dia-a-dia': { foto: 'diadia', alt: 'Una sala con reformers y un cadillac de madera, junto a una planta', chip: { ceja: 'Check-in', titulo: 'Asistencia marcada', detalle: 'Reformer 9:00 · Sala Luz' } },
-  'membresias-y-pagos': { foto: 'crecimiento', alt: 'Una cliente estira las piernas con las correas del reformer' },
-  crecimiento: { foto: 'confianza', alt: 'Una cliente se estira de lado sobre el reformer, en una sala clara' },
+  'membresias-y-pagos': { foto: 'crecimiento', alt: 'Una sala de pilates luminosa, con reformers, torres de madera y plantas' },
+  crecimiento: { foto: 'confianza', alt: 'Tres alumnas hacen una sentadilla con los brazos en alto, sonriendo, en una clase' },
 };
 
 const ANCHOS = new Set(['app-capturas', 'membresias', 'demo-repetir', 'demo-origen']);

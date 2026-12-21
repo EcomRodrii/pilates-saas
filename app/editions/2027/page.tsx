@@ -59,7 +59,7 @@ export default function Edicion2027() {
             </div>
           </div>
           <div className="fe27-portada-escena">
-            <FotoEdicion clave="portada" prioridad sizes="100vw" className="fe27-portada-foto" alt="Una cliente hace pilates en un reformer, en un estudio con arcos y luz cálida" />
+            <FotoEdicion clave="portada" prioridad sizes="100vw" className="fe27-portada-foto" alt="Una clase de estiramientos en grupo, en una sala con luz cálida de tarde" />
             <div className="fe27-portada-movil">
               <Iphone ancho={300} etiqueta="La app de Tentare">
                 <CapturaApp nombre="app-inicio" prioridad alt="El inicio de la app de Tentare: la próxima clase reservada y las de esta semana, de un estudio de ejemplo" />

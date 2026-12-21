@@ -48,9 +48,17 @@ test.describe('Tentare Editions — puerta de publicación', () => {
   test('el archivo en vista previa enseña la edición 2027 sin publicar y la de Invierno 26', async ({ page }) => {
     await entrarEnVistaPrevia(page);
     await page.goto('/editions');
-    await expect(page.getByRole('link', { name: /2027/ })).toBeVisible();
-    await expect(page.getByText(/Vista previa · sin aprobar/)).toBeVisible();
-    await expect(page.getByRole('link', { name: /Invierno 26/ })).toHaveAttribute('href', '/edicion/invierno-26');
+    // La estantería: cada edición es un disco que se saca al frente, se le da la vuelta y se abre.
+    await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
+    const escaparate = page.locator('.fe-escaparate');
+    await expect(escaparate.getByText(/Vista previa · sin aprobar/)).toBeVisible();
+    await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/editions/2027');
+    await escaparate.getByRole('button', { name: 'Detalles' }).click();
+    await expect(escaparate.getByRole('button', { name: 'Portada' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(escaparate.getByText('En su bolsillo')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Invierno 26/ }).click();
+    await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/edicion/invierno-26');
   });
 
   test('salir de la vista previa la vuelve a cerrar', async ({ page }) => {
