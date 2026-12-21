@@ -26,11 +26,11 @@ test('/funcionalidades: la cabecera marca «Producto», «Precios» lleva a /pre
   }
 });
 
-test('/funcionalidades: las 17 funcionalidades del registro siguen enlazadas desde el índice', async ({ page }) => {
+test('/funcionalidades: las 22 funcionalidades del registro siguen enlazadas desde el índice', async ({ page }) => {
   await page.goto('/funcionalidades', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
   const hrefs = await page.locator('main a.hx-fila').evaluateAll(els => els.map(e => e.getAttribute('href')));
-  expect(new Set(hrefs).size, hrefs.join(' ')).toBe(17);
+  expect(new Set(hrefs).size, hrefs.join(' ')).toBe(22);
   for (const h of hrefs) expect(h).toMatch(/^\/funcionalidades\/[a-z-]+$/);
 });
 

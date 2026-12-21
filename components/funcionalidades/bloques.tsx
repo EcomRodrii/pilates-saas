@@ -48,7 +48,7 @@ export function Limite({ titulo, children }: { titulo: string; children: React.R
 /** Tabla con scroll horizontal propio: el `<body>` nunca se desplaza en móvil. */
 export function Tabla({ cabeceras, filas, primeraColumnaAncha = true }: { cabeceras: string[]; filas: React.ReactNode[][]; primeraColumnaAncha?: boolean }) {
   return (
-    <div style={{ border: '1px solid var(--w-linea)', borderRadius: 16, overflow: 'hidden', margin: '24px 0', background: 'var(--w-papel)' }}>
+    <div className="feat-tabla" style={{ border: '1px solid var(--w-linea)', borderRadius: 16, overflow: 'hidden', margin: '24px 0', background: 'var(--w-papel)' }}>
       <div style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
         <table style={{ width: '100%', minWidth: 520, borderCollapse: 'separate', borderSpacing: 0, fontSize: 14 }}>
           <thead>
@@ -62,13 +62,26 @@ export function Tabla({ cabeceras, filas, primeraColumnaAncha = true }: { cabece
             {filas.map((fila, i) => (
               <tr key={i}>
                 {fila.map((celda, j) => (
-                  <td key={j} style={{ padding: '13px 16px', borderBottom: i === filas.length - 1 ? 'none' : '1px solid var(--w-linea)', color: j === 0 ? 'var(--w-texto)' : 'var(--w-texto-2)', fontWeight: j === 0 ? 600 : 400, lineHeight: 1.45, verticalAlign: 'top' }}>{celda}</td>
+                  <td key={j} data-etiqueta={j === 0 ? undefined : cabeceras[j]} style={{ padding: '13px 16px', borderBottom: i === filas.length - 1 ? 'none' : '1px solid var(--w-linea)', color: j === 0 ? 'var(--w-texto)' : 'var(--w-texto-2)', fontWeight: j === 0 ? 600 : 400, lineHeight: 1.45, verticalAlign: 'top' }}>{celda}</td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {/* En móvil cada fila pasa a ser una tarjeta apilada: así no queda ninguna
+          columna fuera de pantalla. El escritorio no cambia. */}
+      <style>{`
+        @media (max-width: 640px) {
+          .feat-tabla table { min-width: 0 !important; display: block; }
+          .feat-tabla thead { display: none; }
+          .feat-tabla tbody { display: block; }
+          .feat-tabla tr { display: block; padding: 6px 0; border-bottom: 1px solid var(--w-linea); }
+          .feat-tabla tr:last-child { border-bottom: 0; }
+          .feat-tabla td { display: block; border-bottom: 0 !important; padding: 5px 16px !important; }
+          .feat-tabla td[data-etiqueta]::before { content: attr(data-etiqueta); display: block; font-size: 12px; font-weight: 600; color: var(--w-texto-2); opacity: .75; margin-bottom: 1px; }
+        }
+      `}</style>
     </div>
   );
 }

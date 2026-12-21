@@ -81,7 +81,7 @@ test('hay páginas comerciales que medir (y son las que deben ser)', () => {
   for (const esperada of ['/', '/precios', '/glosario', '/recursos', '/funcionalidades', '/soluciones', '/comparativa']) {
     assert.ok(rutas.has(esperada), `falta ${esperada} entre las comerciales`);
   }
-  assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/funcionalidades/')).length, 17);
+  assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/funcionalidades/')).length, 22);
   // La quinta, «Abrir un estudio», desde la fase 2.3 de la web (20-oct-2026).
   assert.equal(COMERCIALES.filter((p) => p.path.startsWith('/soluciones/')).length, 5);
   assert.equal(COMERCIALES.filter(esDeComparativa).length, 13);
