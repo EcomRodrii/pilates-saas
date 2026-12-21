@@ -33,7 +33,7 @@ import {
 import type { EstadoGuardado } from '@/lib/configuracion/guardado-diferido';
 import type { BannerPortal, NovedadEstudio } from '@/lib/types';
 import { Toggle, btnSecondary, inputCls } from '@/components/configuracion/estilos';
-import { BOTON_VIVO, FONDO_VISTA_MOVIL } from '@/components/dashboard/vivo';
+import { BOTON_VIVO, fondoVistaMovil } from '@/components/dashboard/vivo';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DashboardSheet } from '@/components/ui/dashboard-sheet';
 import { useGuardadoDiferido } from '@/components/theme/usar-guardado-diferido';
@@ -725,7 +725,7 @@ export function ContenidoDeTuApp() {
   const panelVista = (cerrar?: () => void) => (
     <div
       className="flex flex-col items-center gap-3 rounded-[28px] px-4 py-6 sm:px-6"
-      style={FONDO_VISTA_MOVIL}
+      style={fondoVistaMovil(studio?.colorPrimario)}
     >
       <div className="flex w-full items-center justify-between gap-2">
         <span className="rounded-full bg-black/35 px-3 py-1 text-[13.5px] font-semibold text-white">Así lo ven tus clientes</span>
