@@ -2,7 +2,7 @@
 
 > **Sustituido por `room58-matriz-cierre-operativo.md`** (20-dic-2026): esa es la matriz vigente; este texto queda como detalle.
 
-**Estado: ejecutada el 18-dic-2026** en local, con Stripe en modo test (ver las notas de la ejecución, al final). Para repetirla, usa un entorno aislado como el de #3132 (Cupos).
+**Estado: ejecutada el 18-dic-2026 y repetida el 21-dic-2026 tras #3198**, en local, con Stripe en modo test (ver las notas y los registros, al final). Para repetirla, usa un entorno aislado como el de #3132 (Cupos).
 Este documento no monta ningún Stripe propio.
 
 ## Reglas
@@ -53,8 +53,24 @@ Todo con datos ficticios, cuenta conectada de prueba, tarjeta `4242…` y base l
 
 Límites de esa ejecución: la fecha se simuló solo en la app (la base y Stripe iban en fecha real); los cron se invocaron a mano contra `/api/inngest`, no por el programador de Inngest; el alta de Mix 4 se hizo sin tope de altas porque con la fecha adelantada Stripe rechaza el `expires_at` de la retención; el TPV no se probó.
 
-## Pendiente: repetirlo después de #3198
+## Repetición tras #3198 (21-dic-2026)
 
-#3198 cambió justo lo que toca el dinero: el importe del alta lo calcula el servidor (si no coincide, 409 `ALTA_CAMBIADA` y no se guarda nada), el periodo ya pagado se vuelve a calcular dentro de la transacción, y solo cabe una cuota mensual. Tocó `app/api/stripe/checkout`, `app/api/stripe/webhook`, `app/api/public/checkout-embebido`, `app/api/public/renovar-plan` y `app/api/pos/venta`. Tras ese cambio **solo hay evidencia de CI** (`ensayo-membresias-servidor.test.ts`, `cuota-unica-concurrente.test.ts`); con Stripe en modo test **no se ha repetido** y por tanto no se da por probado.
+Todo con datos ficticios (un estudio de prueba, dos compradoras con correo `example.test`, la tarifa Mix 4 a 69 €), Stripe en modo test con una cuenta conectada de prueba y la tarjeta `4242…`. Ningún cobro real, ningún aviso a nadie, ni producción ni el estudio de Claudia.
 
-Para repetirlo, solo cuando se autorice un cobro de prueba: mismos pasos 1 a 6 de arriba (tras `node scripts/stripe-sandbox-check.mjs`), más tres comprobaciones nuevas: (a) un checkout con el importe manipulado devuelve 409 y no cobra; (b) un segundo alta del mismo comprador con cuota viva se rechaza; (c) una cuota cancelada con el periodo ya pagado no vuelve a cobrar ese periodo. Lo que dice (a), (b) y (c) hoy sale del código y de la CI, no de Stripe.
+**Qué código.** `0df1a1505` (`main` con #3198, #3204, #3205, #3207, #3208 y #3216). `origin/main` ese día iba 12 commits por delante; en las rutas de dinero (`app/api/stripe`, `checkout-embebido`, `renovar-plan`, `pos`, `suscripciones`, `lib/billing`, `lib/inngest`) solo añadía una migración (`asistencia_segura`: el no-show del sistema no se cobra), que no toca el alta ni la renovación.
+
+**Qué montaje.** Base local con las 982 migraciones del repositorio (con los mismos arreglos que aplica el CI para poder crearla desde cero), `next dev`, servidor de desarrollo de Inngest, `stripe listen` hacia el webhook y clave `sk_test_`. La fecha simulada vale **solo dentro de la app**: la base y Stripe iban en fecha real (21-dic-2026).
+
+| Paso | Resultado observado | Clase |
+|---|---|---|
+| Alta el 18/01/2027 (checkout embebido, compradora A con sesión) | El servidor calcula **31,16 €** («parte proporcional de enero: 14 de 31 días. El 1 de febrero, 69 €») y crea el cobro de 3.116 céntimos en la cuenta de prueba, preparado para volver a cobrar. Pagado con 4242: recibo de 31,16 € COBRADO con su PaymentIntent, cuota ACTIVA del 18/01 al 31/01, tarjeta visa 4242 guardada | STRIPE-TEST |
+| Los cuatro créditos | Compradora B, recién pagada y sin reservas: entran 2 de Reformer y 2 de Yoga; la tercera de cada bolsa da `LIMITE_MENSUAL`. Compradora A, con 1+1 reservas: quedan 1+1 en enero | CALCULO sobre las reservas |
+| Día 1 (01/02/2027): eventos `renovaciones/studio.sweep` y `dunning/studio.sweep` con la fecha simulada | Se crea el recibo de renovación de **69,00 €** (vence el 31/01) y se cobra solo el 01/02 con la tarjeta guardada: PaymentIntent de 6.900 céntimos `succeeded` en la cuenta de prueba (modo no real); la cuota llega al 28/02. Repetir los dos eventos otras dos veces no crea nada: 2 recibos y 2 PaymentIntents en total | STRIPE-TEST |
+| Sin arrastre | En febrero entran 2 de Reformer y 2 de Yoga y la tercera de cada una se rechaza (`LIMITE_MENSUAL`): lo que sobró en enero no suma (4 créditos, no 6) | CALCULO sobre las reservas |
+| (a) importe manipulado | Campos de importe en la petición (`importe`, `precio`, `total`, `amount`, `importeCentimos`, `cuotaProrrateada`): se ignoran, el servidor crea igualmente el cobro de 31,16 €. Aquí **no hay 409**: este endpoint no tiene entrada de importe. El `ALTA_CAMBIADA` de #3198 es de `/api/suscripciones/asignar` (alta desde el panel) y **no se ha ejercitado** con Stripe: sigue solo en CI | STRIPE-TEST (ignorado) · NO (409) |
+| (b) segunda alta con cuota viva | 409 `cuota-ya-activa`; sin recibo ni suscripción nuevos | Servidor, sin cobro |
+| (c) cuota cancelada con el periodo ya pagado | 409 `periodo_ya_cobrado`; sin recibo ni cobro nuevo. La cancelación se puso directamente en la base, no por pantalla | Servidor, sin cobro |
+
+**Incidencia del montaje.** La primera entrega de los webhooks salió con 400: mi reloj simulado desplazaba también la hora con la que se comprueba la firma de Stripe. Corregí el montaje y reenvié el evento con `stripe events resend` (200, y el recibo se marcó). Las entregas siguientes llegaron bien a la primera. No es un fallo del producto.
+
+**No se repitió**, y por tanto no se da por probado tras #3198: el checkout alojado (`/api/stripe/checkout`), `renovar-plan` y `pos/venta`; las tarjetas que rechazan o piden 3D Secure; el alta con tope de plazas con fecha simulada (Stripe rechaza el `expires_at` de la retención); reservar y cancelar por pantalla (las reservas se hicieron con la función `reservar_plaza`, la misma que usa la app); el programador real de Inngest (los eventos se lanzaron a mano); el TPV; Stripe real.
