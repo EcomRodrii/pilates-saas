@@ -153,3 +153,13 @@ test('el payload trae lo que el héroe y la cuota necesitan: el bono que pagó c
   assert.equal(b1.bajaAlVencer, false);
   assert.equal(proyectarReservas(d)[0].bonoId, 'b1');
 });
+
+test('proyectarReservas conserva «no-asistida» y marca «sin comprobar» solo si lo cerró el sistema', () => {
+  const r = (id: string, asistenciaOrigen: string | null) => ({ id, sesionId: 's1', socioId: 'soc', estado: 'NO_ASISTIO', creadoEn: '2026-10-02T09:00:00Z', posicionEspera: null, asistenciaOrigen });
+  const d = { socia: { socio: { id: 'soc' }, reservas: [r('a', 'SISTEMA'), r('b', 'PERSONA'), r('c', null)] } } as unknown as PayloadMin;
+  const [a, b, c] = proyectarReservas(d);
+  assert.equal(a.estado, 'no-asistida');
+  assert.equal(a.sinComprobar, true);
+  assert.equal(b.sinComprobar, undefined);
+  assert.equal(c.sinComprobar, undefined);
+});

@@ -115,3 +115,13 @@ test('textoConfirmarCancelar: sin ventana no promete «gratis hasta 0h antes»',
   assert.equal(textoConfirmarCancelar({ espera: false, pierdeBono: false, ventana: 12 }), '¿Quieres cancelar esta reserva? Es gratis hasta 12h antes.');
   assert.equal(textoConfirmarCancelar({ espera: false, pierdeBono: false, ventana: 0 }), '¿Quieres cancelar esta reserva?');
 });
+
+test('«Sin comprobar» (NO_ASISTIO del sistema) no es «No asistió» ni una reserva viva, en ningún momento', () => {
+  for (const momento of ['proxima', 'en-curso', 'pasada'] as const) {
+    const e = estadoReservaSocia('NO_ASISTIO', momento, null, false, true);
+    assert.deepEqual(e, { texto: 'Sin comprobar', tono: 'neutro' });
+    assert.ok(!['reservada', 'curso', 'pendiente', 'espera'].includes(e.tono), 'sin tono de reserva activa: no ofrece acciones');
+    assert.doesNotMatch(e.texto, /No asisti|Reservada|No viniste/);
+  }
+  assert.equal(estadoReservaSocia('NO_ASISTIO', 'pasada', null, false, false).texto, 'No asistió', 'lo marcado por una persona no cambia');
+});

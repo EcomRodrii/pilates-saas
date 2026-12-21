@@ -23,6 +23,7 @@
 // `node --test`, que no resuelve el alias.
 
 import type { EstadoReserva } from './tipos.ts';
+import { ETIQUETA_SIN_COMPROBAR } from '../asistencia/sin-comprobar.ts';
 
 export interface EtiquetaHistorial {
   texto: string;
@@ -46,6 +47,8 @@ const ETIQUETAS: Record<EstadoReserva, EtiquetaHistorial> = {
  * caer en silencio en la rama de otro — que es exactamente cómo apareció este
  * fallo.
  */
-export function etiquetaHistorial(estado: EstadoReserva): EtiquetaHistorial {
+export function etiquetaHistorial(estado: EstadoReserva, sinComprobar = false): EtiquetaHistorial {
+  // Nadie pasó lista: ni «No asistió» (no es una falta suya) ni «Reservada» (la clase ya pasó).
+  if (sinComprobar && estado === 'no-asistida') return { texto: ETIQUETA_SIN_COMPROBAR, tono: 'neutral' };
   return ETIQUETAS[estado];
 }

@@ -26,7 +26,7 @@ import {
 import { canjesDe, creditosPorAsistir, formasDeGanar, hayGamificacion, logrosDe, nivelDe as nivelDeCreditos, recompensasDe, retosDe, type LogroDef, type NivelDef, type ProgresoMin, type RecompensaDef, type ReglaDef, type RetoDef } from './gamificacion.ts';
 import type { Alumna, Bono, Clase, EstadoBono, EstadoPago, EstadoReserva, GamificacionVista, HuellaSocia, Instructora, NivelClase, Pago, PlazaFijaVista, RecuperacionesVista, Reserva, TipoPlanBono } from './tipos.ts';
 import { generoDe } from '../genero.ts';
-import { estadoParaLaAlumna } from '../asistencia/sin-comprobar.ts';
+import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 import { resolverObjetivos } from '../reservar/objetivos.ts';
 import type { PlazaCalendario, ReservaCalendario, SesionCalendario } from '../plazas-fijas-calendario.ts';
 import type { RenovacionPorPagar } from '../billing/renovacion-sin-tarjeta.ts';
@@ -809,7 +809,8 @@ export function proyectarReservas(d: PayloadMin): Reserva[] {
     id: r.id,
     claseId: r.sesionId,
     alumnaId: r.socioId,
-    estado: estadoReservaDe(estadoParaLaAlumna(r.estado, r.asistenciaOrigen)),
+    estado: estadoReservaDe(r.estado),
+    ...(esSinComprobar(r.estado, r.asistenciaOrigen) ? { sinComprobar: true } : {}),
     creadaEn: r.creadoEn,
     // NO hay `pagadaCon` deducido. Lo que había era una suposición —«¿tiene bono activo HOY?»— que etiquetaba como
     // pagadas con bono reservas de hace meses. Hoy la reserva sí guarda qué bono la pagó (`bono_suscripcion_id`, ver

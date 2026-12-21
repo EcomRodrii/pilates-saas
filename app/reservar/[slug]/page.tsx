@@ -83,7 +83,7 @@ import { FichaClaseUnica } from '@/components/reserva/ficha-clase-unica';
 import { useCodigoDelCorreo } from '@/lib/student/codigo-del-correo';
 import { esApple } from '@/lib/student/enlaces-clase';
 import { cuandoCorto } from '@/lib/reservar/ficha-clase';
-import { estadoParaLaAlumna } from '@/lib/asistencia/sin-comprobar';
+import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import {
   conQuienYDonde, estadoReservaSocia, limiteOferta, momentoReserva, ofertaVigente, pierdeBonoAlCancelar, textoConfirmarCancelar,
 } from '@/lib/reservar/mis-reservas';
@@ -3109,7 +3109,7 @@ export default function ReservarPage() {
                     // estudio. Antes: «Miércoles, 12 De Agosto · 10:00» (el
                     // `capitalize` subía también el «De»).
                     cuando={cuandoCorto(s.inicio, hoyCuenta)}
-                    estado={estadoReservaSocia(estadoParaLaAlumna(r.estado, r.asistenciaOrigen), momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, conOferta)}
+                    estado={estadoReservaSocia(r.estado, momentoReserva(s.inicio, s.fin, nowMs), r.posicionEspera, conOferta, esSinComprobar(r.estado, r.asistenciaOrigen))}
                     nombre={s.tipo?.nombre ?? 'Clase'}
                     detalle={conQuienYDonde(s.instructor?.nombre, s.sala?.nombre)}
                     apagada={isPast}
