@@ -53,7 +53,17 @@ export const AYUDAS: readonly AyudaSeccion[] = [
     comoEmpezar: ['Empieza por una clase suelta o un bono.', 'Elige para qué tipos de clase vale (vacío = todas).'],
     necesita: 'Al menos un tipo de clase.',
     resultado: 'Tu cliente compra desde su app y sus sesiones se descuentan solas.',
-    accion: { label: 'Crear un paquete', href: '/productos' },
+    accion: { label: 'Crear una tarifa', href: '/productos' },
+  },
+  {
+    // Saldos, deudas y recibos: lo ve quien ve finanzas (la pestaña sale solo con `puedeVerFinanzas`).
+    clave: 'productos.contratadas', ruta: '/productos', tab: 'contratadas', roles: ['PROPIETARIO', 'RECEPCION'], yaUsada: null,
+    titulo: 'Membresías contratadas',
+    paraQue: 'Aquí ves qué cuota o bono tiene cada cliente, cuánto le queda y cuándo se le cobra.',
+    problema: 'Evita abrir ficha por ficha para saber quién debe, quién caduca o quién está en pausa.',
+    comoEmpezar: ['Mira «Requieren atención»: pagos pendientes, bonos agotados y bajas programadas.', 'Pulsa una fila para cambiar, pausar, reactivar o dar de baja sin salir de aquí.'],
+    necesita: 'Clientes con una cuota o un bono asignados.',
+    resultado: 'Sabes en un vistazo qué membresías están al día y cuáles necesitan algo.',
   },
   {
     clave: 'configuracion.reservas', ruta: '/configuracion', tab: 'reservas', roles: GESTION, yaUsada: null,
@@ -89,7 +99,7 @@ export const AYUDAS: readonly AyudaSeccion[] = [
     paraQue: 'Aquí ves lo que se ha cobrado, lo que falta y cómo cobrar a cada cliente.',
     problema: 'Evita perder de vista quién ha pagado y quién no.',
     comoEmpezar: ['Si cobras en el estudio, apunta el pago a mano.', 'Si quieres cobrar con tarjeta, conecta Stripe en Configuración.'],
-    necesita: 'Paquetes creados; Stripe solo si cobras online.',
+    necesita: 'Tarifas creadas en Membresías; Stripe solo si cobras online.',
     resultado: 'Sabes de un vistazo qué está cobrado y qué no.',
   },
 ];

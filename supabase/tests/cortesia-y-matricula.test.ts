@@ -10,11 +10,14 @@ import {
   clienteAdminLocal, crearInstructora, crearSocia, crearStudioConPropietaria, limpiarFixtures, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 import { leerPresupuesto } from '../../lib/pos/total-esperado.ts';
+import { hoyEnEstudio } from '../../lib/utils.ts';
 
 const admin = clienteAdminLocal();
 let n = 0;
 const idUnico = (p: string) => `${p}-cort-${process.pid}-${Date.now()}-${++n}`;
-const hoy = () => new Date().toISOString().slice(0, 10);
+// El día del estudio, como `hoy_estudio()` en la base (Europe/Madrid). Con el día UTC, entre la medianoche de Madrid y la
+// de UTC «hoy» era ayer para el servidor y una fecha_fin de hoy daba FECHA_FUERA_DE_PLAZO (CI del 21-dic-2026, 00:05 en Madrid).
+const hoy = () => hoyEnEstudio();
 
 async function conEstudio(prueba: (studio: StudioFixture) => Promise<void>) {
   const studio = await crearStudioConPropietaria(admin);
@@ -67,13 +70,24 @@ test('es_cortesia: el navegador no puede marcarla ni al crear ni al cambiar; el 
       id, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), es_cortesia: true,
     });
     assert.ok(ins.error, 'la propietaria no debe poder crear una cortesía saltándose la ruta');
-    assert.match(ins.error.message, /CORTESIA_SOLO_SERVIDOR/);
+    assert.match(ins.error.message, /CORTESIA_SOLO_SERVIDOR|row-level security/);
 
-    // Una normal sí la crea; pero no puede convertirla en cortesía (ni al revés).
-    const ok = await studio.comoPropietaria.from('suscripciones').insert({
+    // Ni siquiera una normal: el alta va por el servidor (sin política de INSERT).
+    const normal = await studio.comoPropietaria.from('suscripciones').insert({
       id, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(),
     });
+    assert.ok(normal.error, 'el personal no debe poder crear suscripciones con su JWT');
+    assert.match(normal.error.message, /row-level security/);
+
+    // La crea el servidor; el navegador no puede convertirla en cortesía (ni al revés).
+    const ok = await admin.from('suscripciones').insert({
+      id, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: hoy(),
+    });
     assert.ok(!ok.error, ok.error?.message);
+    // Una de pago sí puede moverle la fecha (el «Cambiar fecha» de la ficha sigue funcionando).
+    const enPlazo = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
+    const fecha = await studio.comoPropietaria.from('suscripciones').update({ fecha_fin: enPlazo }).eq('id', id);
+    assert.ok(!fecha.error, fecha.error?.message);
     const upd = await studio.comoPropietaria.from('suscripciones').update({ es_cortesia: true }).eq('id', id);
     assert.ok(upd.error, 'cambiar la marca desde el navegador debe fallar');
     const { data } = await admin.from('suscripciones').select('es_cortesia').eq('id', id).single();
@@ -82,6 +96,15 @@ test('es_cortesia: el navegador no puede marcarla ni al crear ni al cambiar; el 
     // El servidor (service_role) sí.
     const srv = await admin.from('suscripciones').update({ es_cortesia: true }).eq('id', id);
     assert.ok(!srv.error, srv.error?.message);
+
+    // Y una cortesía no se alarga ni se cambia de plan desde el navegador.
+    const alargar = await studio.comoPropietaria.from('suscripciones').update({ fecha_fin: new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10) }).eq('id', id);
+    assert.match(alargar.error?.message ?? '', /CORTESIA_NO_SE_RENUEVA/);
+    const otro = await plan(studio.studioId);
+    const cambiar = await studio.comoPropietaria.from('suscripciones').update({ plan_id: otro }).eq('id', id);
+    assert.match(cambiar.error?.message ?? '', /CORTESIA_NO_SE_RENUEVA|SUSCRIPCION_SOLO_SERVIDOR/);
+    const { data: tras } = await admin.from('suscripciones').select('fecha_fin, plan_id').eq('id', id).single();
+    assert.deepEqual(tras, { fecha_fin: enPlazo, plan_id: p });
   });
 });
 
@@ -277,5 +300,222 @@ test('asignar_plan_completo: respeta el cupo de altas de la tarifa y un reintent
     const s5 = idUnico('sus');
     const r5 = await llamada(bea, s5, plan);
     assert.ok(!r5.error, r5.error?.message);
+  });
+});
+
+test('asignar_plan_completo: lo que se da de baja lo decide la base; ni cuotas de Stripe, ni matrícula «NO» sin cortesía, ni ids de otro estudio', async () => {
+  await conEstudio(async studio => {
+    const cuota = idUnico('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: cuota, studio_id: studio.studioId, nombre: 'Mensual', precio: 50, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const socio = await crearSocia(admin, studio.studioId);
+    const args = (st: StudioFixture, soc: string, sus: string, o: { cancelar?: string[]; cortesia?: boolean; matricula?: string } = {}) => ({
+      p_studio_id: st.studioId, p_socio_id: soc,
+      p_suscripcion: { id: sus, studio_id: st.studioId, socio_id: soc, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: hoy(), es_cortesia: o.cortesia ?? false, baja_al_vencer: false },
+      p_recibo_cuota: o.cortesia ? null : { id: `rec-c-${sus}`, studio_id: st.studioId, socio_id: soc, suscripcion_id: sus, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: hoy() },
+      p_matricula: o.matricula ?? (o.cortesia ? 'NO' : 'COBRAR_SI_TOCA'), p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: o.cancelar ?? [],
+      p_auditoria: { studio_id: st.studioId, actor_uid: st.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'INSERT', socio_id: soc, contexto: { accion: 'PLAN_ASIGNADO' } },
+    });
+    const cuenta = async (tabla: string, col: string, val: string) =>
+      (await admin.from(tabla).select('id', { count: 'exact', head: true }).eq(col, val)).count;
+
+    const a = idUnico('sus');
+    const r1 = await admin.rpc('asignar_plan_completo', args(studio, socio, a));
+    assert.ok(!r1.error, r1.error?.message);
+
+    // Ficha desfasada: pide no dar de baja su cuota activa → dos cuotas activas. No.
+    const b = idUnico('sus');
+    const r2 = await admin.rpc('asignar_plan_completo', args(studio, socio, b, { cancelar: [] }));
+    assert.match(r2.error?.message ?? '', /PLAN_ANTERIOR_CAMBIADO/);
+    assert.equal(await cuenta('suscripciones', 'id', b), 0);
+    assert.equal(await cuenta('recibos', 'id', `rec-c-${b}`), 0);
+
+    // Una cuota que cobra Stripe no se cancela aquí (Stripe seguiría cobrando).
+    assert.ok(!(await admin.from('suscripciones').update({ stripe_subscription_id: 'sub_ficticia_123' }).eq('id', a)).error);
+    const r3 = await admin.rpc('asignar_plan_completo', args(studio, socio, b, { cancelar: [a] }));
+    assert.match(r3.error?.message ?? '', /CUOTA_STRIPE/);
+    const { data: sigue } = await admin.from('suscripciones').select('estado').eq('id', a).single();
+    assert.equal(sigue?.estado, 'ACTIVA');
+    assert.ok(!(await admin.from('suscripciones').update({ stripe_subscription_id: null }).eq('id', a)).error);
+
+    // La matrícula «NO» es solo de una cortesía (y una cortesía siempre «NO»).
+    const r4 = await admin.rpc('asignar_plan_completo', args(studio, socio, b, { cancelar: [a], matricula: 'NO' }));
+    assert.equal(r4.error?.code, '22023', r4.error?.message);
+    assert.match(r4.error?.message ?? '', /modo de matrícula no válido/);
+    const r5 = await admin.rpc('asignar_plan_completo', args(studio, socio, b, { cancelar: [a], cortesia: true, matricula: 'COBRAR_SI_TOCA' }));
+    assert.equal(r5.error?.code, '22023', r5.error?.message);
+    assert.match(r5.error?.message ?? '', /modo de matrícula no válido/);
+    assert.equal(await cuenta('suscripciones', 'id', b), 0);
+
+    // Un id que ya existe en OTRO estudio no es un reintento: ni DUPLICADO ni nada guardado.
+    const otro = await crearStudioConPropietaria(admin);
+    try {
+      const socioOtro = await crearSocia(admin, otro.studioId);
+      const r6 = await admin.rpc('asignar_plan_completo', args(otro, socioOtro, a));
+      assert.ok(r6.error);
+      assert.notEqual(r6.error?.code, '23505', 'no revela que ese id existe en otro estudio');
+    } finally {
+      await admin.from('socios').delete().eq('studio_id', otro.studioId);
+      await limpiarFixtures(admin, [otro]);
+    }
+
+    // Y lo correcto sí entra: da de baja exactamente su cuota activa.
+    const r7 = await admin.rpc('asignar_plan_completo', args(studio, socio, b, { cancelar: [a] }));
+    assert.ok(!r7.error, r7.error?.message);
+  });
+});
+
+test('cambiar_cuota_al_renovar: una cortesía no se cambia a una cuota de pago heredando su periodo', async () => {
+  await conEstudio(async studio => {
+    const mk = async (precio: number) => {
+      const id = idUnico('plan');
+      assert.ok(!(await admin.from('planes_tarifa').insert({ id, studio_id: studio.studioId, nombre: `Mensual ${precio}`, precio, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+      return id;
+    };
+    const actual = await mk(60);
+    const nuevo = await mk(50);
+    const socio = await crearSocia(admin, studio.studioId);
+    const sus = idUnico('sus');
+    const fin = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    assert.ok(!(await admin.from('suscripciones').insert({ id: sus, studio_id: studio.studioId, socio_id: socio, plan_id: actual, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: fin, es_cortesia: true })).error);
+    const r = await admin.rpc('cambiar_cuota_al_renovar', {
+      p_studio_id: studio.studioId, p_socio_id: socio, p_sus_actual_id: sus, p_plan_nuevo_id: nuevo, p_hoy: hoy(), p_fecha_fin_esperada: fin,
+    });
+    assert.match(r.error?.message ?? '', /la cuota es una cortesía/);
+    const { data } = await admin.from('suscripciones').select('estado').eq('id', sus).single();
+    assert.equal(data?.estado, 'ACTIVA');
+  });
+});
+
+test('recepción (aunque el estudio le conceda dar cortesías) no crea planes ni toca una cortesía saltándose el servidor', async () => {
+  await conEstudio(async studio => {
+    assert.ok(!(await admin.from('studios').update({ recepcion_da_cortesias: true }).eq('id', studio.studioId)).error);
+    const recepcion = await crearInstructora(admin, studio.studioId, 'RECEPCION');
+    try {
+      const socio = await crearSocia(admin, studio.studioId);
+      const p = await plan(studio.studioId);
+      const otro = await plan(studio.studioId);
+      // Ni un plan de pago sin recibo, ni una cortesía sin motivo ni auditoría.
+      for (const es_cortesia of [false, true]) {
+        const id = idUnico('sus');
+        const r = await recepcion.comoInstructora.from('suscripciones').insert({
+          id, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), sesiones_restantes: 10, es_cortesia,
+        });
+        assert.ok(r.error, `recepción no debe insertar suscripciones (es_cortesia=${es_cortesia})`);
+        const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', id);
+        assert.equal(count, 0);
+      }
+      // Ni la llamada a la transacción del alta (solo el servidor).
+      const f = idUnico('sus');
+      const rpc = await recepcion.comoInstructora.rpc('asignar_plan_completo', {
+        p_studio_id: studio.studioId, p_socio_id: socio,
+        p_suscripcion: { id: f, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), sesiones_restantes: 10, es_cortesia: false, baja_al_vencer: false },
+        p_recibo_cuota: null, p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${f}`, p_cancelar: [],
+        p_auditoria: { studio_id: studio.studioId, actor_uid: recepcion.authUserId, actor_rol: 'RECEPCION', origen: 'servidor', tabla: 'suscripciones', fila_id: f, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+      });
+      assert.ok(rpc.error, 'recepción no llama a asignar_plan_completo');
+      // Una cortesía dada por el servidor: recepción no la alarga ni le cambia el plan.
+      const regalo = idUnico('sus');
+      assert.ok(!(await admin.from('suscripciones').insert({ id: regalo, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: hoy(), sesiones_restantes: 10, es_cortesia: true })).error);
+      const alargar = await recepcion.comoInstructora.from('suscripciones').update({ fecha_fin: new Date(Date.now() + 90 * 86_400_000).toISOString().slice(0, 10) }).eq('id', regalo);
+      assert.match(alargar.error?.message ?? '', /CORTESIA_NO_SE_RENUEVA/);
+      const cambiar = await recepcion.comoInstructora.from('suscripciones').update({ plan_id: otro }).eq('id', regalo);
+      assert.match(cambiar.error?.message ?? '', /CORTESIA_NO_SE_RENUEVA|SUSCRIPCION_SOLO_SERVIDOR/);
+      // Acortarla sí (es renunciar a días regalados).
+      assert.ok(!(await admin.from('suscripciones').update({ fecha_fin: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) }).eq('id', regalo)).error);
+      const acortar = await recepcion.comoInstructora.from('suscripciones').update({ fecha_fin: hoy() }).eq('id', regalo);
+      assert.ok(!acortar.error, acortar.error?.message);
+    } finally {
+      await admin.from('instructores').delete().eq('auth_user_id', recepcion.authUserId);
+      await admin.auth.admin.deleteUser(recepcion.authUserId);
+    }
+  });
+});
+
+test('asignar_plan_completo: con una cuota mensual PAUSADA no se asigna otra mensual (al reanudar serían dos)', async () => {
+  await conEstudio(async studio => {
+    const cuota = idUnico('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: cuota, studio_id: studio.studioId, nombre: 'Mensual', precio: 50, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const socio = await crearSocia(admin, studio.studioId);
+    const pausada = idUnico('sus');
+    assert.ok(!(await admin.from('suscripciones').insert({ id: pausada, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'PAUSADA', fecha_inicio: hoy(), fecha_fin: hoy() })).error);
+    const sus = idUnico('sus');
+    const r = await admin.rpc('asignar_plan_completo', {
+      p_studio_id: studio.studioId, p_socio_id: socio,
+      p_suscripcion: { id: sus, studio_id: studio.studioId, socio_id: socio, plan_id: cuota, estado: 'ACTIVA', fecha_inicio: hoy(), es_cortesia: false, baja_al_vencer: false },
+      p_recibo_cuota: { id: `rec-c-${sus}`, studio_id: studio.studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Cuota', importe: 50, estado: 'PENDIENTE', fecha_vencimiento: hoy() },
+      p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [],
+      p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+    });
+    assert.match(r.error?.message ?? '', /CUOTA_PAUSADA/);
+    const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('id', sus);
+    assert.equal(count, 0);
+  });
+});
+
+test('panel (JWT del personal): una suscripción que existe no cambia de clienta ni plan, no gana sesiones, su fecha queda en plazo y no se reactiva desde el navegador', async () => {
+  await conEstudio(async studio => {
+    const recepcion = await crearInstructora(admin, studio.studioId, 'RECEPCION');
+    try {
+      const bono = await plan(studio.studioId);
+      const cuota = idUnico('plan');
+      assert.ok(!(await admin.from('planes_tarifa').insert({ id: cuota, studio_id: studio.studioId, nombre: 'Mensual', precio: 50, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+      const socio = await crearSocia(admin, studio.studioId);
+      const otraSocia = await crearSocia(admin, studio.studioId);
+      const fin = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+      const b = idUnico('sus');
+      assert.ok(!(await admin.from('suscripciones').insert({ id: b, studio_id: studio.studioId, socio_id: socio, plan_id: bono, estado: 'ACTIVA', fecha_inicio: hoy(), fecha_fin: fin, sesiones_restantes: 3 })).error);
+      const yo = recepcion.comoInstructora;
+      for (const cambio of [{ socio_id: otraSocia }, { plan_id: cuota }, { fecha_inicio: '2020-01-01' }, { stripe_subscription_id: 'sub_ficticia_1' }, { sesiones_restantes: 10 }]) {
+        const r = await yo.from('suscripciones').update(cambio).eq('id', b);
+        assert.match(r.error?.message ?? '', /SUSCRIPCION_SOLO_SERVIDOR/, JSON.stringify(cambio));
+      }
+      assert.match((await yo.from('suscripciones').update({ fecha_fin: '2099-01-01' }).eq('id', b)).error?.message ?? '', /FECHA_FUERA_DE_PLAZO/);
+      // Lo que sí hace la ficha: gastar una sesión, mover la fecha en plazo, cancelar.
+      assert.ok(!(await yo.from('suscripciones').update({ sesiones_restantes: 2 }).eq('id', b)).error);
+      assert.ok(!(await yo.from('suscripciones').update({ fecha_fin: hoy() }).eq('id', b)).error);
+      assert.ok(!(await yo.from('suscripciones').update({ estado: 'CANCELADA' }).eq('id', b)).error);
+      // Reactivar desde el navegador: nunca (decide el servidor si se cobra).
+      assert.match((await yo.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', b)).error?.message ?? '', /REACTIVAR_POR_SERVIDOR|CUPO_ALTAS_LLENO/);
+      const { data } = await admin.from('suscripciones').select('estado').eq('id', b).single();
+      assert.equal(data?.estado, 'CANCELADA');
+    } finally {
+      await admin.from('instructores').delete().eq('auth_user_id', recepcion.authUserId);
+      await admin.auth.admin.deleteUser(recepcion.authUserId);
+    }
+  });
+});
+
+test('asignar_plan_completo: una venta de la Caja con un plan aún sin entregar ya decidió la matrícula (no se cobra dos veces)', async () => {
+  await conEstudio(async studio => {
+    const socio = await crearSocia(admin, studio.studioId);
+    const p = await plan(studio.studioId);
+    const pres = await presupuesto(studio, socio, p);
+    const total = leerPresupuesto(pres.error?.message ?? '')?.total;
+    assert.ok(total, pres.error?.message);
+    const venta = idUnico('vpos');
+    const v = await admin.rpc('registrar_venta_pos', {
+      p_venta_id: venta, p_studio_id: studio.studioId, p_socio_id: socio,
+      p_lineas: [{ tipo: 'PLAN', referenciaId: p, cantidad: 1 }],
+      p_descuento_tipo: null, p_descuento_valor: null, p_codigo_descuento_id: null,
+      p_metodo_pago: 'TARJETA', p_caja_id: null, p_vendido_por: studio.authUserId, p_vendido_por_nombre: 'Prueba',
+      p_efectivo_recibido: null, p_idempotencia_clave: null, p_estado_inicial: 'PENDIENTE_PAGO', p_notas: null,
+      p_total_esperado: total, p_solo_calcular: false,
+    });
+    try {
+      assert.ok(!v.error, v.error?.message);
+      const sus = idUnico('sus');
+      const r = await admin.rpc('asignar_plan_completo', {
+        p_studio_id: studio.studioId, p_socio_id: socio,
+        p_suscripcion: { id: sus, studio_id: studio.studioId, socio_id: socio, plan_id: p, estado: 'ACTIVA', fecha_inicio: hoy(), sesiones_restantes: 10, es_cortesia: false, baja_al_vencer: false },
+        p_recibo_cuota: { id: `rec-c-${sus}`, studio_id: studio.studioId, socio_id: socio, suscripcion_id: sus, concepto: 'Bono 10', importe: 80, estado: 'PENDIENTE', fecha_vencimiento: hoy() },
+        p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [],
+        p_auditoria: { studio_id: studio.studioId, actor_uid: studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus, operacion: 'INSERT', socio_id: socio, contexto: { accion: 'PLAN_ASIGNADO' } },
+      });
+      assert.ok(!r.error, r.error?.message);
+      assert.equal(Number((r.data as { importe_matricula: number }).importe_matricula), 0, 'la matrícula ya va en la venta de la Caja');
+    } finally {
+      await admin.from('ventas_pos_lineas').delete().eq('venta_id', venta);
+      await admin.from('ventas_pos').delete().eq('id', venta);
+    }
   });
 });

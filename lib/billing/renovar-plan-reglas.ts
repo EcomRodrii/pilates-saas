@@ -152,3 +152,24 @@ export function renovacionQuePagaElla(cobro: CobroDeReciboAlumna | null): Renova
       : 'Tu renovación no se paga desde aquí. Habla con tu estudio.';
   return { ok: false, codigo: CODIGO_RENOVACION_LA_COBRA_OTRO, error };
 }
+
+/**
+ * Las reglas de cuota del panel y la Caja (migr 20261220203152), también al renovar desde
+ * la app: una cuota que cobra Stripe no se renueva aquí (sería un recibo local además del
+ * cobro de Stripe), y una cuota mensual CANCELADA no vuelve si ya tiene otra mensual
+ * activa o pausada (serían dos cuotas).
+ */
+export function bloqueoRenovacionCuota(
+  sus: { id: string; estado: string | null; stripe_subscription_id?: string | null },
+  tipoPlan: string | null | undefined,
+  otras: ReadonlyArray<{ id: string; estado: string | null; tipo: string | null | undefined }>,
+): { ok: true } | { ok: false; codigo: 'CUOTA_STRIPE' | 'CUOTA_YA_ACTIVA'; error: string } {
+  if (sus.stripe_subscription_id) {
+    return { ok: false, codigo: 'CUOTA_STRIPE', error: 'Tu cuota se cobra automáticamente con tu tarjeta: no hace falta renovarla aquí.' };
+  }
+  if (tipoPlan === 'MENSUAL' && sus.estado === 'CANCELADA'
+      && otras.some(o => o.id !== sus.id && (o.estado === 'ACTIVA' || o.estado === 'PAUSADA') && o.tipo === 'MENSUAL')) {
+    return { ok: false, codigo: 'CUOTA_YA_ACTIVA', error: 'Ya tienes otra cuota mensual. Si quieres cambiarla, habla con tu estudio.' };
+  }
+  return { ok: true };
+}

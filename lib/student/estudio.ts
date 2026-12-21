@@ -32,6 +32,8 @@ export interface EstudioStudent extends StudioConfig {
   colorPrimario: string;
   /** Estilo, tipografía, botón y encuadre que eligió el estudio (lib/student/apariencia.ts). */
   apariencia: AparienciaApp;
+  /** ¿Se pinta lo elegido en «Apariencia»? Ausente = sí. Ver `aparienciaAplicada`. */
+  aparienciaAplicada?: boolean;
   /** Gate de página oculta, que el layout tiene que respetar igual que /reservar.
    *  La huella de la clave NO va aquí: este objeto llega al cliente
    *  (`StudentProvider`), y el layout la lee de `getStudioSeo` en servidor. */
@@ -131,6 +133,7 @@ export async function cargarEstudio(slug: string): Promise<EstudioStudent | null
     tema: {},
     colorPrimario: s.colorPrimario,
     apariencia: resolverApariencia(s.aparienciaApp),
+    aparienciaAplicada: s.aparienciaAplicada !== false,
     paginaOculta: s.paginaOculta,
   };
 }

@@ -96,3 +96,25 @@ export function promocionMatriculaVigente(
   if (hasta === null && cupos === null) return false;
   return (hasta === null || hoyISO <= hasta) && (cupos === null || (plan.matriculaGratisUsados ?? 0) < cupos);
 }
+
+/**
+ * ¿Tiene una venta de la Caja con un plan de pago cobrada o por cobrar y aún sin
+ * entregar? Esa venta ya decidió su matrícula (la suscripción llega después): la misma
+ * regla que `asignar_plan_completo` y `registrar_venta_pos` (migr 20261220203152).
+ * `null` si alguna lectura falla.
+ */
+export async function ventaCajaConPlanSinEntregar(db: SupabaseClient, studioId: string, socioId: string, o: { soloMensual?: boolean } = {}): Promise<boolean | null> {
+  const ventas = await db.from('ventas_pos').select('id')
+    .eq('studio_id', studioId).eq('socio_id', socioId).in('estado', ['PAGADA', 'PENDIENTE_PAGO']);
+  if (ventas.error) return null;
+  const ids = (ventas.data ?? []).map(v => v.id as string);
+  if (ids.length === 0) return false;
+  const lineas = await db.from('ventas_pos_lineas').select('referencia_id')
+    .in('venta_id', ids).eq('tipo', 'PLAN').is('suscripcion_id', null);
+  if (lineas.error) return null;
+  const planes = [...new Set((lineas.data ?? []).map(l => l.referencia_id as string | null).filter((x): x is string => Boolean(x)))];
+  if (planes.length === 0) return false;
+  const tipos = await db.from('planes_tarifa').select('id, tipo, es_prueba').eq('studio_id', studioId).in('id', planes);
+  if (tipos.error) return null;
+  return (tipos.data ?? []).some(p => (o.soloMensual ? p.tipo === 'MENSUAL' : p.es_prueba !== true && p.tipo !== 'PUNTUAL'));
+}

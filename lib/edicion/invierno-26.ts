@@ -74,7 +74,7 @@ export const CAPITULOS: CapituloEdicion[] = [
     titular: 'Cobros y facturas que se explican solos',
     tarjetas: [
       { titulo: 'Veri*Factu directo a la AEAT', texto: 'Sin intermediario. La activas tú por estudio y viene apagada por defecto.', version: '1.10', icono: 'cobros', escena: 'recibos', muestra: ['Factura enviada', 'Registro Veri*Factu'] },
-      { titulo: 'Tarjeta regalo con saldo en euros', texto: 'La activas en Paquetes y tus clientes —o cualquiera, desde tu página de reservas— la compran para regalar.', version: '1.11', icono: 'cobros', escena: 'regalo', muestra: ['Tarjeta regalo', '50,00 €'] },
+      { titulo: 'Tarjeta regalo con saldo en euros', texto: 'La activas en Membresías y tus clientes —o cualquiera, desde tu página de reservas— la compran para regalar.', version: '1.11', icono: 'cobros', escena: 'regalo', muestra: ['Tarjeta regalo', '50,00 €'] },
       { titulo: 'La parte proporcional del primer mes', texto: 'Un cliente que se apunta a mitad de mes paga solo los días que quedan, y el día 1 la cuota entera.', version: '1.12', icono: 'cobros', escena: 'recibos', muestra: ['Primer mes', 'Cuota parcial · 38 €'] },
       { titulo: 'Quién ha tocado el dinero', texto: 'Cobros → «Cambios del equipo»: quién cambió un recibo, revirtió una penalización o devolvió un cobro.', version: '1.10', icono: 'equipo', escena: 'bandeja', muestra: ['Cambios del equipo', 'Recibo corregido · Ana'] },
       { titulo: 'Un cobro duplicado sube a tu bandeja', texto: 'Un recibo cobrado dos veces por error llega a «Decidir» con un botón «Ya lo he devuelto».', version: '1.10', icono: 'cobros', escena: 'bandeja', muestra: ['Cobrado dos veces', 'Ya lo he devuelto'] },

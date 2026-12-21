@@ -687,6 +687,18 @@ jobs:
           path: capturas-kit/
           retention-days: 7
           if-no-files-found: warn
+      - name: Capturas de la apariencia del editor (datos inventados)
+        env:
+          CAPTURAS: capturas-apariencia
+        run: npx playwright test e2e/apariencia-capturas.spec.ts --project=chromium --workers=1
+      - name: Subir las capturas de apariencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capturas-apariencia
+          path: capturas-apariencia/
+          retention-days: 7
+          if-no-files-found: warn
 
   test:
     name: test

@@ -154,6 +154,10 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     detalle: 'Solo el id de la ficha, la tarifa, el estado y fechas (sin nombre ni contacto). Una ficha de baja o anonimizada no recibe ofertas, y el barrido borra las filas cerradas a los 90 días.',
     documentadaEn: '20261218130000_mensualidades_espera_capacidad_preaviso.sql',
   },
+  tarifa_altas_plazas: {
+    accion: 'ANONIMIZAR',
+    detalle: 'Reservas de alta de sus compras online (por `socio_id`, migr. 20261220203152, o por la clave del intento, que lleva su id o la huella de su email). Sin cobro (LIBERADA y sin cuota): se BORRAN. El resto queda SEUDONIMIZADO, no anónimo: `socio_id` a NULL y clave neutra; se conservan tarifa, estado, referencia del cobro (Stripe guarda los datos del pago), suscripción (seudónima) y fechas para cuadrar el cupo y conciliar con Stripe. ⚠️ Pendiente de la asesoría: plazo de conservación y si basta con seudonimizar.',
+  },
   invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 
   // ── Operativa ──────────────────────────────────────────────────────────────

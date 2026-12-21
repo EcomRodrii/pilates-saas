@@ -32,6 +32,7 @@ import {
   siguienteVersionTheme,
   soloLoEnviado,
   type CamposPublicables,
+  conSenalDeApariencia,
 } from '@/lib/theme-publicar-campos';
 import { esFaviconDelEstudio } from '@/lib/theme-favicon';
 import { mismoWidgetWeb, type WidgetWeb } from '@/lib/reservar/estilo-web-tipos';
@@ -278,7 +279,7 @@ export async function publicarTheme(studioId: string): Promise<ResultadoPublicac
     const contraste = validarContrasteTheme(borrador);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
 
-    const publicado: ThemeConfig = { ...borrador, faviconUrl: await favicon(borrador.faviconUrl) };
+    const publicado: ThemeConfig = conSenalDeApariencia({ ...borrador, faviconUrl: await favicon(borrador.faviconUrl) }, true);
     const escrito = await escribirSiNoHaCambiado(admin, studioId, fila, {
       config_draft: publicado,
       config_published: publicado,
@@ -321,7 +322,7 @@ export async function publicarCamposTheme(studioId: string, campos: CamposPublic
     const contraste = validarContrasteTheme(fusionarCampos(publicadoActual, borradorActual, campos).publicado);
     if (!contraste.ok) return { ok: false, errores: contraste.errores };
 
-    const cambios: Partial<ThemeConfig> = { ...campos };
+    const cambios: Partial<ThemeConfig> = conSenalDeApariencia({ ...campos }, campos.appAlumna !== undefined);
     if (campos.faviconUrl !== undefined) cambios.faviconUrl = await favicon(campos.faviconUrl);
     const { publicado, borrador } = fusionarCampos(publicadoActual, borradorActual, cambios);
 

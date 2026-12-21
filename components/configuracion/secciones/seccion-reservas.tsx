@@ -117,7 +117,7 @@ export function SeccionReservas({ showToast }: { showToast: (m: string) => void 
           icono={CalendarClock}
           titulo="Clases por semana"
           valor={dataLoaded ? resumenClasesPorSemana(planesTarifa) : null}
-          descripcion="Cuántas clases a la semana puede hacer con cada plan. Se pone en cada plan, en Paquetes."
+          descripcion="Cuántas clases a la semana puede hacer con cada plan. Se pone en cada plan, en Membresías."
           href="/productos"
         />
       </GrupoFilas>

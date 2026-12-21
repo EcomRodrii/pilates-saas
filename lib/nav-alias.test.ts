@@ -3,7 +3,8 @@
 // El buscador global casa las secciones SOLO contra su rótulo
 // (`components/search/global-search.tsx`), así que al pasar «Membresías» a
 // «Paquetes» quien llevaba meses buscando por el nombre viejo dejaba de
-// encontrar nada. De ahí `NavItemDef.alias`.
+// encontrar nada. De ahí `NavItemDef.alias`. En dic-2026 la sección vuelve a
+// llamarse «Membresías» (catálogo + contratadas) y el alias pasa a «paquetes».
 //
 // Este fichero fija las dos mitades: que el alias existe donde hace falta, y
 // que la puntuación del buscador lo tiene en cuenta sin adelantar al rótulo
@@ -28,23 +29,24 @@ const paquetes = MODULOS.find(m => m.href === '/productos');
 
 test('la sección de paquetes sigue existiendo y se llama así', () => {
   assert.ok(paquetes, 'no hay ningún módulo en /productos');
-  assert.equal(paquetes!.label, 'Paquetes');
+  assert.equal(paquetes!.label, 'Membresías');
 });
 
-test('⚠️ «membresías», el nombre viejo, sigue encontrando la sección', () => {
-  assert.ok(puntuar(paquetes!, 'membresias') > 0);
-  assert.ok(puntuar(paquetes!, 'Membresías') > 0, 'con tildes y mayúsculas también');
+test('⚠️ «paquetes», el nombre viejo, sigue encontrando la sección', () => {
+  assert.ok(puntuar(paquetes!, 'paquetes') > 0);
+  assert.ok(puntuar(paquetes!, 'Paquetes') > 0, 'con mayúsculas también');
+  assert.ok(puntuar(paquetes!, 'membresias') > 0, 'y el nombre actual sin tildes');
 });
 
 test('el nombre actual gana al alias', () => {
   assert.ok(
-    puntuar(paquetes!, 'paquetes') > puntuar(paquetes!, 'membresias'),
+    puntuar(paquetes!, 'membresias') > puntuar(paquetes!, 'paquetes'),
     'un alias no puede puntuar como el rótulo real',
   );
 });
 
 test('los otros nombres por los que se busca esto también valen', () => {
-  for (const termino of ['planes', 'tarifas', 'bonos']) {
+  for (const termino of ['planes', 'tarifas', 'bonos', 'cuotas']) {
     assert.ok(puntuar(paquetes!, termino) > 0, `«${termino}» no encuentra la sección`);
   }
 });

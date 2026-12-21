@@ -333,7 +333,7 @@ for (const ancho of [768, 900, 1024, 1180]) {
   });
 }
 
-test('a sangre — el menú despliega las vistas de un módulo en línea (Paquetes) y navega entre ellas', async ({ page }) => {
+test('a sangre — el menú despliega las vistas de un módulo en línea (Membresías) y navega entre ellas', async ({ page }) => {
   await preparar(page, true);
   await page.setViewportSize({ width: 1440, height: 900 });
   await ir(page, 'productos');
@@ -341,13 +341,13 @@ test('a sangre — el menú despliega las vistas de un módulo en línea (Paquet
   const acordeon = page.locator('[data-acordeon="/productos"]');
   await expect(acordeon).toBeVisible({ timeout: 120_000 });
   const lista = acordeon.locator('[data-sublista]');
-  await expect(lista, 'al entrar en Paquetes se abre solo').toHaveAttribute('data-abierta', '');
+  await expect(lista, 'al entrar en Membresías se abre solo').toHaveAttribute('data-abierta', '');
   // La vista de serie es la propia fila del módulo (como en Shopify): no se repite debajo.
-  await expect(lista.getByRole('link', { name: 'Tarifas' })).toHaveCount(0);
-  await expect(acordeon.getByRole('link', { name: 'Paquetes', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(lista.getByRole('link', { name: 'Catálogo' })).toHaveCount(0);
+  await expect(acordeon.getByRole('link', { name: 'Membresías', exact: true })).toHaveAttribute('aria-current', 'page');
   await page.screenshot({ path: 'test-results/shell-menu-desplegado.png' });
   // Sin flechita: no hay botón que la cierre; solo está abierto el módulo en el que estás.
-  await expect(acordeon.getByRole('button', { name: /Cerrar Paquetes|Abrir Paquetes/ })).toHaveCount(0);
+  await expect(acordeon.getByRole('button', { name: /Cerrar Membresías|Abrir Membresías/ })).toHaveCount(0);
   // Pulsar otra vista: la URL la sigue y el menú marca la nueva sin recargar la página.
   const regalo = lista.getByRole('link', { name: 'Tarjeta regalo' });
   if (await regalo.count()) {
@@ -573,8 +573,8 @@ test('a sangre — móvil como app: barra flotante y menú a pantalla completa c
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog', { name: 'Buscar' })).toHaveCount(0);
   await barra.getByRole('button', { name: 'Abrir el menú' }).click();
-  await page.getByRole('button', { name: /^Paquetes/ }).click();
-  await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Tarifas' })).first()).toBeVisible();
+  await page.getByRole('button', { name: /^Membresías/ }).click();
+  await expect(page.getByRole('link', { name: 'Tarjeta regalo' }).or(page.getByRole('link', { name: 'Catálogo' })).first()).toBeVisible();
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'test-results/shell-movil-app-menu.png' });
 });

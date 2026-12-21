@@ -15,6 +15,8 @@ on:
       - 'lib/opening/**'
       - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
       - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
+      - 'supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql'
+      - 'supabase/migrations/20261220212209_anonimizar_socio_reservas_de_alta.sql'
   workflow_dispatch:
 
 permissions:
@@ -60,13 +62,31 @@ jobs:
             $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
           mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
 
+      # La reserva atómica de envíos de campaña (#3199) consta en producción como 20261220192943 y aún no está en
+      # main: se trae del commit exacto, se comprueba que es el SQL registrado (huella sin comentarios, espacios ni «;»,
+      # leída en supabase_migrations.schema_migrations el 20-dic) y se aplica en su orden, antes que las de membresías.
+      - name: Traer la migración de campañas ya aplicada en producción
+        run: |
+          set -e
+          F=$MIG/20261220192943_campana_envios_reserva_atomica.sql
+          if [ ! -f "$F" ]; then
+            git fetch --depth 1 origin b11a8dd46daa3493a0a43e46196c20b43a1a2903
+            git show FETCH_HEAD:"$F" > "$F"
+          fi
+          h=$(python3 -c 'import re,hashlib,sys;s=open(sys.argv[1],encoding="utf-8").read();print(hashlib.md5(re.sub(r"[\s;]","",re.sub(r"--[^\n]*","",s)).encode()).hexdigest())' "$F")
+          echo "huella de campañas: $h"; test "$h" = 0300f59d91c27c6c89dcabac0e5adcb4
+          test -z "$(ls $MIG | grep -E '^202612(19|2)' | cut -d_ -f1 | uniq -d)"
+
       - name: Apartar 130000 (y las posteriores que redefinen sus funciones)
         run: |
           set -e
           APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
           mkdir -p "$APARTE"
-          for v in 20261218130000 20261220110000; do
-            f=$(ls $MIG/${v}_*.sql); echo "aparto $f"; mv "$f" "$APARTE/"
+          # 130000 va la última. Y todo lo posterior a la foto de producción del 18-dic (versión 20261218222503) se
+          # aparta hasta después de comparar con esa foto: si no, sus objetos (p. ej. el trigger de cortesías de #3192 o
+          # la reserva de 20261220203152) aparecerían como diferencia con producción sin serlo.
+          for f in $MIG/20261218130000_*.sql $(ls $MIG/*.sql | awk -F/ '$NF>"20261218222503"'); do
+            echo "aparto $f"; mv "$f" "$APARTE/"
           done
           ls $MIG | awk '$0>="20261218"'
 
@@ -149,13 +169,18 @@ jobs:
             echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
           done
 
-      # 20261220110000 redefine una función de 130000: en B va después, o 130000 la pisaría con la versión vieja.
+      # Las posteriores a la foto (20261220110000 redefine una función de 130000; las de membresías, la reserva y
+      # anonimizar_socio): en B van después, o 130000 las pisaría con la versión vieja.
       # Se aplica tras comparar la huella y las líneas INV/TRG con la foto de producción del 18-dic.
-      - name: Aplicar las posteriores a 130000 (20261220110000)
+      - name: Aplicar las posteriores a la foto de producción (en orden de nombre)
         run: |
           set -e
-          mv "$APARTE"/20261220110000_*.sql $MIG/
+          ls "$APARTE"
+          mv "$APARTE"/*.sql $MIG/
           supabase migration up --include-all
+          eval "$(supabase status -o env)"
+          orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version >= '20261220180000'")
+          echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220203152 20261220212209"
 
       - name: Volcar esquema B (orden de producción)
         run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"

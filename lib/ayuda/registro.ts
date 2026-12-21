@@ -381,9 +381,17 @@ export const ARTICULOS: ArticuloAyuda[] = [
   {
     slug: 'crear-un-plan', categoria: 'bonos', tipo: 'guia',
     titulo: 'Cómo crear un plan o bono nuevo',
-    descripcion: 'Nombre, tipo, precio, sesiones y límites de reserva — desde Paquetes.',
+    descripcion: 'Nombre, tipo, precio, sesiones y límites de reserva — desde Membresías.',
     actualizado: '2026-12-20',
     relacionados: ['bonos/tipos-de-bono', 'bonos/limite-mensual-de-clases'],
+    estado: 'publicado',
+  },
+  {
+    slug: 'membresias-contratadas', categoria: 'bonos', tipo: 'guia',
+    titulo: 'Ver y gestionar las membresías de tus clientes',
+    descripcion: 'Contratadas: estado, saldo y próximo cobro de cada cliente, y cómo cambiar, pausar, reactivar o dar de baja.',
+    actualizado: '2026-12-20',
+    relacionados: ['bonos/crear-un-plan', 'bonos/pausar-la-membresia'],
     estado: 'publicado',
   },
   {

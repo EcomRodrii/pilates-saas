@@ -125,6 +125,9 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   auditoria_estudio: { excluida: 'Libro interno de auditoría de los cambios de dinero hechos por el equipo (son datos de esas personas); los importes y recibos de ella salen en su sección de pagos.' },
   campana_envios: { excluida: 'Registro técnico de a quién se envió cada campaña (estado y id del envío); lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
   notification: { excluida: 'Copia de los avisos que ya recibió en su app; los hechos que los originan salen en sus secciones.' },
+  // Sus reservas de alta en la compra online (migr. 20261220203152): tarifa, estado, fechas y la cuota que dio. Sin
+  // `clave`, `intento` ni `stripe_ref`: referencias técnicas del cobro (como el PaymentIntent, que tampoco sale en recibos).
+  tarifa_altas_plazas: { seccion: 'otros' },
   tarifa_espera: { excluida: 'Su sitio en la lista de espera de una cuota: solo la tarifa, el estado y fechas; no contiene nada aportado por ella.' },
   avisos_hueco: { excluida: 'Registro técnico de avisos de plaza libre; no contiene nada aportado por ella.' },
   intentos_reserva_fallidos: { excluida: 'Registro técnico de errores al reservar; no contiene nada aportado por ella.' },
@@ -287,6 +290,7 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     videosVistos, coleccionesAbiertas,
     invitacionesEnviadas, invitacionesRecibidas, objetivosPersonales, perfilGlobal,
     valoracionesIniciales, valoracionesInicialesSalud, condiciones, respuestasCuestionario, respuestasSesion, notasProgreso,
+    reservasDeAlta,
   ] = await Promise.all([
     tabla('reservas', 'id, sesion_id, estado, posicion_espera, check_in_en, creado_en, cancelada_tardia, valoracion_experiencia'),
     tabla('reservas_eventos', 'id, reserva_id, ocurrido_en, operacion, actor_tipo, actor_rol, origen, antes, despues', 'id'),
@@ -387,13 +391,14 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
     conSalud ? tabla('respuestas_cuestionario_salud', 'id, pregunta_id, respuesta, creado_en, actualizado_en') : sinFilas,
     conSalud ? tabla('respuestas_sesion', 'id, sesion_id, respuesta, nota, creado_en') : sinFilas,
     conSalud ? tabla('notas_progreso', 'id, instructor_id, sesion_id, progreso, alertas, plan_proxima_sesion, ejercicios_casa, texto_libre, creada_en') : sinFilas,
+    tabla('tarifa_altas_plazas', 'id, plan_id, estado, suscripcion_id, expira_en, periodo_desde, periodo_hasta, created_at, updated_at', 'created_at'),
   ]);
 
   // ── Segunda ola: lo que da nombre a los ids ──
   const idsSesion = [...reservas, ...valoraciones, ...respuestasSesion, ...notasProgreso].map(f => f.sesion_id);
   const [sesiones, planes, facturas, lineasBanco, mensajes, preguntas, textosContrato] = await Promise.all([
     leerPorIds(db, 'sesiones', 'id, tipo_clase_id, sala_id, instructor_id, inicio, fin, cancelada', studioId, 'id', idsSesion),
-    leerPorIds(db, 'planes_tarifa', 'id, nombre', studioId, 'id', suscripciones.map(f => f.plan_id)),
+    leerPorIds(db, 'planes_tarifa', 'id, nombre', studioId, 'id', [...suscripciones, ...reservasDeAlta].map(f => f.plan_id)),
     Promise.all([
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'recibo_id', recibos.map(f => f.id)),
       leerPorIds(db, 'facturas', COLUMNAS_FACTURA, studioId, 'venta_pos_id', ventas.map(f => f.id)),
@@ -622,6 +627,12 @@ export async function exportarDatosSocia(db: LectorBd, o: OpcionesExportacion): 
           desdeAprobada: str(p.desde_aprobada), hastaAprobada: str(p.hasta_aprobada),
           motivo: str(p.motivo_sistema), motivoDelEstudio: str(p.motivo_rechazo),
           pedidaEn: str(p.creada_en), resueltaEn: str(p.resuelta_en),
+        })),
+        // Sus reservas de alta en la compra online: qué tarifa, en qué quedó y qué cuota dio (si dio).
+        reservasDeAltaOnline: reservasDeAlta.map(z => ({
+          plan: nombre(mPlan, z.plan_id), estado: str(z.estado), cuota: str(z.suscripcion_id),
+          reservadaEn: str(z.created_at), caducaEn: str(z.expira_en), periodoDesde: str(z.periodo_desde), periodoHasta: str(z.periodo_hasta),
+          actualizadaEn: str(z.updated_at),
         })),
         // Sus bajas: por qué y, si volvió, cuándo.
         bajas: bajas.map(b => ({ motivo: str(b.motivo), fecha: str(b.baja_en), volvio: str(b.alta_en) })),

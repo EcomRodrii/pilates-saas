@@ -12,24 +12,18 @@ import { useSpeechToText } from '@/lib/hooks/use-speech-to-text';
 import { enPilotoVoz } from '@/lib/piloto-ficha-viva';
 import { estructurarNotaIA } from '@/lib/ai/instructor-note-client';
 import { resumenSocio } from '@/lib/socio-resumen';
-import { saldoSesionesBono, nombrePeriodo, mesesDeCiclo } from '@/lib/bono-logic';
-import type { PlanTarifa } from '@/lib/types';
-import { diferenciaCambioPlan, prorrateoDeAlta, type DiferenciaCambioPlan } from '@/lib/billing/prorrateo';
+import { saldoSesionesBono, nombrePeriodo } from '@/lib/bono-logic';
 import { ETIQUETA_GENERO, GENEROS, etiquetaFija, generoDe, mayuscula, trato, type Genero } from '@/lib/genero';
 import { textoRetiro } from '@/lib/socios/consentimiento-retirado';
 import { anularClaseSueltaPorCuota, borrarContacto, consultarRetiroMarketing, enviarEmailBienvenida, enviarEmailCampana, obtenerComunicacionesSocio, obtenerPagosHistoricosSocio, reactivarBuzonRoto, type ComunicacionFicha } from '@/lib/api-client';
-import { atajosDeRenovacion, puedeCambiarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
-import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas, puedeDarCortesia } from '@/lib/permisos';
+import { useRol, puedeVerFichaClinica, puedeVerSemaforo, semaforoDesdeServidor, puedeMoverDinero, puedeVerFinanzas, puedeGestionarClientas, puedeVerDatosPrivadosSocia, puedeVerAuditoriaFinanciera, puedeGestionarCalendario, puedeBorrarDatosClienta, puedeVerNotasInternas } from '@/lib/permisos';
 import { DialogoBorrarDatos, DialogoDarDeBaja } from '@/components/socios/dar-de-baja';
 import { AccesosDeLaClienta } from '@/components/acceso/accesos-de-la-clienta';
 import { HistorialDinero } from '@/components/auditoria/historial-dinero';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
-import { asignarVentaAClienta, esError, ventasPorAsignarDePlan, type VentaPorAsignar } from '@/lib/pos/cliente';
 import { cambiosSociaPermitidos } from '@/lib/socios/datos-privados';
 import { FichaSalud } from '@/components/socios/ficha-salud';
 import { FichaPlazaFija } from '@/components/socios/ficha-plaza-fija';
-import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
-import { textoClasesFijasGuardadas } from '@/lib/plazas-fijas-guardadas';
 import { FichaRecuperaciones } from '@/components/socios/ficha-recuperaciones';
 import { FichaClasesAutorizadas } from '@/components/socios/ficha-clases-autorizadas';
 import { FichaExcepciones } from '@/components/socios/ficha-excepciones';
@@ -49,16 +43,8 @@ import { BotonRectificarFactura } from '@/components/socios/boton-rectificar-fac
 import { estadoReembolso } from '@/lib/billing/estado-reembolso';
 import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { semaforo, SEMAFORO_META } from '@/lib/ficha-clinica';
-import { ERROR_GENERICO } from '@/lib/errores';
 import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
 import { aCentimos, importeAdeudado, situacionRecibo } from '@/lib/billing/situacion-recibo';
-import { puedeProgramarBaja } from '@/lib/billing/baja-al-vencer';
-import { consultarBajaPreaviso } from '@/lib/cuotas/baja-preaviso-cliente';
-import { frasesBajaPreaviso, resumenBajaConfirmada, type BajaPreaviso } from '@/lib/cuotas/baja-preaviso-textos';
-import { textoCobrosAlCancelar, type ReciboPendienteDeLaCuota } from '@/lib/billing/texto-cancelar-cuota';
-import { dbRecibosPendientesDeCuota, dbSocioTieneAlgunPlan } from '@/lib/supabase-data';
-import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
-import { validarMotivoCortesia } from '@/lib/billing/cortesia';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { textoConsentimientoMarketing } from '@/lib/legal-textos';
@@ -67,11 +53,11 @@ import {
   ArrowLeft, Phone, Mail, CreditCard, Calendar, Pencil, Trash2,
   AlertTriangle, Plus, Tag, Pause, Play, X, Clock, Megaphone,
   Send, CheckCircle2, Filter, ShieldCheck, FileSignature,
-  Bot, Loader2, Mic, RefreshCw, XCircle, CalendarClock, UserCheck, UserX,
+  Bot, Loader2, Mic, RefreshCw, CalendarClock, UserCheck, UserX,
   CircleDollarSign, CalendarCheck, CalendarPlus, HeartPulse, Gift, Smartphone, Image as ImageIcon,
   MessageCircle, ChevronRight, UserRound, Users, Sparkles, Coins, ListChecks, MessagesSquare, Check, Pin, Bell, type LucideIcon,
 } from 'lucide-react';
-import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio, masDias } from '@/lib/utils';
+import { cn, fechaCortaEstudio, formatEuro, horaEstudio, hoyEnEstudio } from '@/lib/utils';
 import { clasesSueltasQueCubreSuCuota, type SueltaQueCubreLaCuota } from '@/lib/reservas/clase-suelta';
 import { enlaceWhatsApp } from '@/lib/decision/mensajes-socia';
 import { cumpleMesDia } from '@/lib/socios/datos-privados';
@@ -88,7 +74,8 @@ import { useInterruptor } from '@/lib/estudio/interruptores-cliente';
 import { contactoTrasElAviso, ETIQUETA_CANAL, ETIQUETA_RESULTADO, type CanalContacto, type ContactoApuntado, type ResultadoContacto } from '@/lib/clientas/contactos';
 import { DialogoApuntarContacto, PreguntaTrasContacto } from '@/components/clientas/ficha/apuntar-contacto';
 import { DialogoDobleFactor } from '@/components/clientas/ficha/dialogo-doble-factor';
-import { DialogoPausa, EstadoPausa, usePausas } from '@/components/clientas/ficha/pausa-membresia';
+import { EstadoPausa } from '@/components/clientas/ficha/pausa-membresia';
+import { useGestionMembresia } from '@/components/membresias/gestion-membresia';
 import { NotasDelEquipo } from '@/components/clientas/ficha/notas-equipo';
 import { DialogoRecordar, TarjetaSeguimiento } from '@/components/clientas/ficha/seguimiento';
 import { useSeguimientosDe } from '@/lib/clientas/use-seguimientos';
@@ -110,7 +97,6 @@ import { Toast, type MostrarToast, type ToastVariante } from '@/components/ui/to
 import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
 import { FichaValoracion, FichaValoracionSalud } from '@/components/socios/valoracion-inicial-ficha';
 import { repartirHistorial } from '@/lib/valoracion-inicial';
-import { textoPlazaFijaSinCuota } from '@/lib/plazas-fijas-sin-cuota';
 import { Colores } from '@/components/etiquetas/etiquetas-ui';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 
@@ -249,10 +235,8 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     socios, suscripciones, planesTarifa, recibos, reservas, sesiones, plazasFijas,
     tiposClase, salas, instructores, notasInternas, valoracionesSocias,
     cargarFichaClienta,
-    updateSocio, deleteSocio, volverADarDeAlta, assignPlan, marcarCobrado, cobrarTodosPendientes,
-    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta, reanudarSuscripcion, reactivarSuscripcion, cancelarSuscripcion,
-    programarBajaSuscripcion,
-    cambiarFechaRenovacion,
+    updateSocio, deleteSocio, volverADarDeAlta, marcarCobrado, cobrarTodosPendientes,
+    addTagSocio, removeTagSocio, etiquetas, crearEtiqueta,
     notasProgreso, addNotaProgreso,
     condicionesSalud, camposPersonalizados,
     facturas,
@@ -261,8 +245,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     refrescarTrasPausa,
     memberCredits,
   } = useStudio();
-  // Cortesías y eximir matrícula: dirección siempre; recepción si el estudio se lo da (el servidor lo comprueba).
-  const puedeCortesia = puedeDarCortesia(rol, studio?.recepcionDaCortesias === true);
   // P2.8: con los filtros nuevos de Clientas encendidos, la media de la ficha es
   // la MISMA que la de la lista (sin la semana en curso mientras está vacía); si
   // no, un lunes la lista decía «Alta» y la ficha una media de «Media». Apagado,
@@ -314,8 +296,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // ── UI state ───────────────────────────────────────────────────────────────
   const [activeTab, setActiveTab] = useState<Tab>('resumen');
   const [showEdit, setShowEdit] = useState(false);
-  const [showChangePlan, setShowChangePlan] = useState(false);
-  const [editandoPausa, setEditandoPausa] = useState(false);
   const [showAddRecibo, setShowAddRecibo] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [verDobleFactor, setVerDobleFactor] = useState(false);
@@ -344,35 +324,9 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   const setToastError = (mensaje: string) => setToastEstado({ mensaje, variant: 'error' });
   // «Eliminar el recibo» (el mismo diálogo y las mismas reglas que el ⋯ de Cobros): un cobro anotado por error se quita desde aquí.
   const accionesRecibo = useAccionesRecibo({ ok: setToast, error: setToastError });
-  const [cambiandoPlan, setCambiandoPlan] = useState(false);
-  // «Cambiar la fecha de renovación» de la cuota: la fecha escrita y lo que contestó el servidor.
-  const [fechaRenovacion, setFechaRenovacion] = useState<{ valor: string; error: string | null; enCurso: boolean } | null>(null);
-  // Cerrojo síncrono: dos clics en el mismo tick pasan el `useState` (se lee antes de repintar).
-  const cambiandoPlanRef = useRef(false);
-  // Cambio a una cuota más cara a mitad de ciclo: la confirmación con la diferencia
-  // proporcional (la calcula `diferenciaCambioPlan`; el servidor la RECALCULA al confirmar).
-  // Cambio de cuota a cuota: cómo se trata el periodo ya pagado (cobrar la diferencia, mantener la renovación o ciclo nuevo).
-  const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan | null } | null>(null);
-  // «Asignar plan» de cortesía: sin recibo ni matrícula, con el motivo en su historial.
-  const [cortesia, setCortesia] = useState<{ activa: boolean; motivo: string }>({ activa: false, motivo: '' });
-  // Primer plan de pago con matrícula: se enseña el importe ANTES de confirmar, y quien tiene permiso puede eximirla.
-  const [confirmMatricula, setConfirmMatricula] = useState<{ plan: PlanTarifa; promo: boolean; eximir: boolean; motivo: string; error: string | null } | null>(null);
   // La clase suelta que ya cubre su cuota, a punto de anularse (con su confirmación).
   const [sueltaAAnular, setSueltaAAnular] = useState<SueltaQueCubreLaCuota | null>(null);
   const [anulandoSuelta, setAnulandoSuelta] = useState(false);
-  // El plan que se iba a dar de alta y las ventas del TPV que ya lo cobraron sin
-  // clienta. `null` = no hay nada que avisar.
-  const [ventaPorAsignar, setVentaPorAsignar] = useState<{ planId: string; nombrePlan: string; ventas: VentaPorAsignar[]; cobrarDiferencia?: { importe: number }; sinMatricula?: { motivo: string } } | null>(null);
-  // Tras asignar una cuota: el nombre del plan mientras se pregunta si le da
-  // plaza fija, y el diálogo de plaza fija si dice que sí.
-  const [ofrecerPlazaFija, setOfrecerPlazaFija] = useState<string | null>(null);
-  // El nombre del plan se guarda aparte: al cerrar, `ofrecerPlazaFija` pasa a null
-  // antes de que acabe la animación y la ventana decía ««» ya está asignado» un
-  // instante (visto en producción).
-  const [planOfrecido, setPlanOfrecido] = useState('');
-  const [dialogoPlazaFija, setDialogoPlazaFija] = useState(false);
-  const [asignandoVenta, setAsignandoVenta] = useState(false);
-  const [reactivando, setReactivando] = useState(false);
   const [reactivandoBuzon, setReactivandoBuzon] = useState(false);
   // I-8: `emailsRebotados` vive en el contexto y se carga UNA vez por sesión
   // (`cargarUnaVez`, studio-context.tsx) — no hay una vía barata de forzar un
@@ -380,14 +334,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
   // Optimista y local a esta ficha: en cuanto Resend confirma la reactivación,
   // se oculta el aviso aquí mismo sin esperar a la próxima carga completa.
   const [buzonesReactivados, setBuzonesReactivados] = useState<Set<string>>(new Set());
-  // Qué pregunta el diálogo se decide AL ABRIRLO: si se recalculara al pintar,
-  // al cancelar la suscripción cambiaría de texto y de botones mientras se
-  // cierra (visto en producción: «Cancelar ahora» enseñaba un instante una
-  // segunda confirmación que ya no hacía nada).
-  const [confirmarCancelarSus, setConfirmarCancelarSus] = useState<'elegir' | 'confirmar' | null>(null);
-  // Los recibos pendientes de esa cuota, leídos al abrir la ventana (ver `abrirCancelarSus`).
-  const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
-  const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
   const [showAvatarPicker, setShowAvatarPicker] = useState(false);
 
   // ── AI instructor notes ────────────────────────────────────────────────────
@@ -596,7 +542,14 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       .filter((x): x is { nombre: string; restantes: number | null } => x !== null);
   }, [suscripciones, planesTarifa, tiposClase, id, resumen.suscripcion]);
 
-  const pausas = usePausas(id, puedeGestionarClientas(rol));
+  // Asignar, cambiar, pausar, reactivar y dar de baja: los mismos flujos que «Membresías → Contratadas».
+  const membresia = useGestionMembresia({
+    socioId: id,
+    suscripcion: resumen.suscripcion,
+    avisos: { ok: setToast, error: setToastError },
+    onDiferenciaPendiente: () => setActiveTab('pagos'),
+  });
+  const pausas = membresia.pausas;
 
   // ── Estado, aviso, pestaña con URL, historia ─────────────────────────────────
   const router = useRouter();
@@ -772,215 +725,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         : `${socio?.nombre ?? 'El cliente'} vuelve a estar de alta.`);
     } finally {
       setDandoDeAlta(false);
-    }
-  }
-
-  // La plaza fija va con la cuota (con bono se reserva clase a clase), así que el
-  // momento de darla es justo al asignar la cuota: es cuando se sabe a qué clase
-  // viene. Solo se pregunta; con un bono, o si ya tiene plaza fija, nada.
-  function ofrecerPlazaFijaSiCuota(planId: string, nombrePlan: string) {
-    const esCuota = planesTarifa.find(p => p.id === planId)?.tipo === 'MENSUAL';
-    const yaTiene = plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA');
-    if (esCuota && !yaTiene) {
-      setPlanOfrecido(nombrePlan);
-      setOfrecerPlazaFija(nombrePlan);
-    }
-  }
-
-  // Cambiar el plan es cobrar. El toast «Plan "X" asignado» saltaba antes de que
-  // el servidor hubiera contestado —y saltaba igual cuando contestaba que no—,
-  // así que una instructor sin permiso veía el mismo mensaje de éxito que la
-  // dueña y el plan reaparecía al recargar. Ahora el aviso dice lo que ha pasado.
-  // Solo ASIGNA. Quitar el plan ya no pasa por aquí: `assignPlan(id, null)`
-  // protege a propósito los bonos con saldo, así que como «cancelar» mentía.
-  // El tipo (sin `| null`) es lo que impide que vuelva a colarse.
-  // La diferencia proporcional que se podría cobrar al pasar a `p` desde la cuota
-  // activa, o null si no procede (no es cuota→cuota, no es más cara, ciclo vencido…).
-  function diferenciaAlCambiarA(p: PlanTarifa): DiferenciaCambioPlan | null {
-    if (studio?.cobroProporcionalAltaActivo !== true || !puedeCobrar || !suscripcion || suscripcion.estado !== 'ACTIVA' || plan?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL') return null;
-    // Con sesiones repartidas el servidor lo rechaza (el saldo se cuenta por cuota): no se ofrece.
-    if (plan.repartoSesiones || p.repartoSesiones) return null;
-    const d = diferenciaCambioPlan({
-      precioActual: plan.precio, precioNuevo: p.precio, fechaFin: suscripcion.fechaFin ?? null,
-      mesesCicloActual: mesesDeCiclo(plan), mesesCicloNuevo: mesesDeCiclo(p), hoyISO: hoyEnEstudio(),
-    });
-    return d.aplica ? d : null;
-  }
-
-  // ¿Se puede pasar a `p` manteniendo la fecha de renovación de la cuota activa? (El servidor lo revalida.)
-  function puedeMantenerRenovacion(p: PlanTarifa): boolean {
-    if (!puedeCobrar || !suscripcion || suscripcion.estado !== 'ACTIVA' || suscripcion.stripeSubscriptionId) return false;
-    if (plan?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL' || (p.periodicidadMeses ?? 1) !== 1 || p.id === plan.id) return false;
-    // Mismas reglas que el servidor (`planificarCambioAlRenovar`): solo bajar, sin baja programada ni sesiones repartidas.
-    if (p.precio > plan.precio || plan.repartoSesiones || p.repartoSesiones || suscripcion.bajaAlVencer) return false;
-    const fin = suscripcion.fechaFin?.slice(0, 10);
-    return !!fin && fin >= hoyEnEstudio();
-  }
-
-  async function elegirPlan(p: PlanTarifa) {
-    if (cortesia.activa) {
-      void cambiarPlan(p.id, p.nombre, { sinCobro: { motivo: cortesia.motivo.trim() } });
-      return;
-    }
-    // ¿Es su primer plan de pago y lleva matrícula? Se pregunta al servidor (las
-    // cortesías, la de prueba y las sueltas no cuentan) y se enseña antes de cobrar.
-    // Si no se puede saber, no se cobra (lo mismo que decide `assignPlan`).
-    const tieneAlgunPlan = (p.matricula ?? 0) > 0 && studio?.id ? await dbSocioTieneAlgunPlan(id, studio.id) : null;
-    if (tieneAlgunPlan === false) {
-      setShowChangePlan(false);
-      setConfirmMatricula({ plan: p, promo: promocionMatriculaVigente(p, hoyEnEstudio()), eximir: false, motivo: '', error: null });
-      return;
-    }
-    const dif = diferenciaAlCambiarA(p);
-    if (dif || puedeMantenerRenovacion(p)) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, dif }); return; }
-    void cambiarPlan(p.id, p.nombre);
-  }
-
-  // Confirmar el primer plan con matrícula: cobrándola, o eximida (antes, en el servidor: permiso, motivo y auditoría).
-  async function confirmarMatricula() {
-    const c = confirmMatricula;
-    if (!c) return;
-    if (!c.eximir) { await cambiarPlan(c.plan.id, c.plan.nombre); return; }
-    const v = validarMotivoCortesia(c.motivo);
-    if (!v.ok) { setConfirmMatricula({ ...c, error: v.error }); return; }
-    // La exención se anota en el servidor DESPUÉS de guardar el alta (assignPlan): si el
-    // alta falla no queda ninguna exención, y si no se anota se cobra la matrícula.
-    await cambiarPlan(c.plan.id, c.plan.nombre, { sinMatricula: { motivo: v.motivo } });
-  }
-
-  async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
-    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string }; sinMatricula?: { motivo: string };
-  } = {}) {
-    if (cambiandoPlan || cambiandoPlanRef.current) return;
-    cambiandoPlanRef.current = true;
-    setCambiandoPlan(true);
-    setCambioDiferencia(null);
-    try {
-      // ⚠️ Antes de cobrar el plan: ¿está ya cobrado en el TPV sin clienta? El
-      // 10-sep se vendió una cuota así y, un minuto después, se dio de alta el
-      // mismo plan aquí: dos recibos por un solo pago. Si la consulta falla se
-      // sigue como siempre — el aviso ayuda, no bloquea el alta.
-      // Sin cobro hoy (cortesía o mantener la renovación) no hay venta que duplicar.
-      if (!opciones.aunqueEsteCobradoEnTPV && !opciones.alRenovar && !opciones.sinCobro) {
-        const r = await ventasPorAsignarDePlan(planId);
-        // `Array.isArray`: una respuesta con otra forma no puede tumbar el alta.
-        if (!esError(r) && Array.isArray(r.ventas) && r.ventas.length > 0) {
-          setShowChangePlan(false);
-          setVentaPorAsignar({ planId, nombrePlan, ventas: r.ventas, cobrarDiferencia: opciones.cobrarDiferencia, sinMatricula: opciones.sinMatricula });
-          return;
-        }
-      }
-      // Cobrando la diferencia: lo hace el servidor (todo o nada, importe recalculado) y
-      // deja el recibo PENDIENTE en Pagos, donde se cobra con los métodos de siempre.
-      if (opciones.cobrarDiferencia && suscripcion) {
-        const r = await assignPlan(id, planId, {
-          cobrarDiferencia: { suscripcionActualId: suscripcion.id, importeConfirmado: opciones.cobrarDiferencia.importe },
-        });
-        setShowChangePlan(false);
-        setVentaPorAsignar(null);
-        setActiveTab('pagos');
-        setToast(`Plan "${nombrePlan}" asignado · diferencia de ${formatEuro(r.importeCuota)} pendiente: cóbrala aquí en Pagos`);
-        return;
-      }
-      // Cuota → cuota manteniendo la fecha de renovación: lo hace el servidor, sin recibo.
-      if (opciones.alRenovar && suscripcion) {
-        await assignPlan(id, planId, { alRenovar: { suscripcionActualId: suscripcion.id } });
-        setShowChangePlan(false);
-        setToast(`Plan "${nombrePlan}" asignado. No se cobra nada hoy: el precio nuevo se cobra al renovar.`);
-        ofrecerPlazaFijaSiCuota(planId, nombrePlan);
-        return;
-      }
-      const asignado = await assignPlan(id, planId, opciones.sinCobro ? { sinCobro: opciones.sinCobro } : opciones.sinMatricula ? { sinMatricula: opciones.sinMatricula } : {});
-      setShowChangePlan(false);
-      setVentaPorAsignar(null);
-      setCortesia({ activa: false, motivo: '' });
-      setConfirmMatricula(null);
-      setToast(opciones.sinCobro
-        ? `Plan "${nombrePlan}" asignado sin cobro (cortesía)`
-        : asignado.matriculaEximida ? `Plan "${nombrePlan}" asignado sin matrícula (eximida)`
-        : asignado.avisoCuota ? `Plan "${nombrePlan}" asignado. ${asignado.avisoCuota}` : `Plan "${nombrePlan}" asignado`);
-      ofrecerPlazaFijaSiCuota(planId, nombrePlan);
-    } catch (e) {
-      setToastError(e instanceof Error ? e.message : ERROR_GENERICO);
-    } finally {
-      cambiandoPlanRef.current = false;
-      setCambiandoPlan(false);
-    }
-  }
-
-  // Asigna a esta clienta una venta del TPV cobrada sin ella: el servidor
-  // entrega el plan (`entregarVentaPOS`) sin volver a cobrarlo.
-  async function asignarVentaDelTPV(venta: VentaPorAsignar) {
-    if (asignandoVenta || !puedeCobrar) return;
-    setAsignandoVenta(true);
-    try {
-      const r = await asignarVentaAClienta(venta.id, id);
-      if (esError(r)) { setToastError(r.error); return; }
-      const entregado = ventaPorAsignar;
-      setVentaPorAsignar(null);
-      setToast(`Venta nº ${venta.numero} asignada: plan entregado sin cobrarlo otra vez`);
-      await refrescarTrasVentaPOS();
-      if (entregado) ofrecerPlazaFijaSiCuota(entregado.planId, entregado.nombrePlan);
-    } finally {
-      setAsignandoVenta(false);
-    }
-  }
-
-  // ⚠️ Este botón llamaba a `assignPlan(id, null)` («quítale el plan»), que no
-  // es lo mismo que cancelar la suscripción que se está mirando: con un bono
-  // con sesiones sin gastar no hacía NADA y aun así decía «Plan retirado»
-  // (7 de las 27 socias con tarjeta, medido en producción). Ver
-  // `cancelarSuscripcion` en studio-context.
-  function abrirCancelarSus() {
-    if (!suscripcion) return;
-    // Tarifa con preaviso: se calcula antes de confirmar (plazo, fecha efectiva, último cobro).
-    setVistaPreaviso(null);
-    if (plan?.bajaPreavisoDias) void consultarBajaPreaviso(suscripcion.id, 'previsualizar').then(r => { if (r.ok) setVistaPreaviso(r.baja); });
-    // Sus recibos pendientes, leídos al abrir: la ventana dice qué pasará con
-    // ellos según la política del estudio (`textoCobrosAlCancelar`).
-    setPendientesCuota([]);
-    void dbRecibosPendientesDeCuota(suscripcion.id).then(setPendientesCuota);
-    setConfirmarCancelarSus(
-      puedeProgramarBaja(suscripcion, plan, localDate(now)) && !suscripcion.bajaAlVencer ? 'elegir' : 'confirmar',
-    );
-  }
-
-  async function handleCancelarSuscripcion() {
-    if (!suscripcion || cambiandoPlan) return;
-    setCambiandoPlan(true);
-    try {
-      const res = await cancelarSuscripcion(suscripcion.id);
-      if (res.ok) setToast('Suscripción cancelada'); else setToastError(res.error);
-      if (res.ok) setConfirmarCancelarSus(null);
-    } finally {
-      setCambiandoPlan(false);
-    }
-  }
-
-  async function handleCambiarFechaRenovacion() {
-    if (!suscripcion || !fechaRenovacion || fechaRenovacion.enCurso) return;
-    setFechaRenovacion({ ...fechaRenovacion, enCurso: true, error: null });
-    const res = await cambiarFechaRenovacion(suscripcion.id, fechaRenovacion.valor);
-    if (!res.ok) { setFechaRenovacion(f => (f ? { ...f, enCurso: false, error: res.error } : f)); return; }
-    setFechaRenovacion(null);
-    setToast(`La cuota se renueva el ${fecha(masDias(fechaRenovacion.valor, 1))}.`);
-  }
-
-  // Baja a fin de periodo (evaluación del 13-sep): sigue activa hasta la fecha
-  // de renovación y no se le vuelve a cobrar. `programar = false` la quita.
-  async function handleProgramarBaja(programar: boolean) {
-    if (!suscripcion || cambiandoPlan) return;
-    setCambiandoPlan(true);
-    try {
-      const res = await programarBajaSuscripcion(suscripcion.id, programar);
-      if (!res.ok) { setToastError(res.error); return; }
-      if (programar && vistaPreaviso?.aplica) { setToast(resumenBajaConfirmada(vistaPreaviso)); setConfirmarCancelarSus(null); return; }
-      setToast(programar
-        ? `Se dará de baja el ${suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`
-        : 'Baja programada quitada: seguirá renovando');
-      setConfirmarCancelarSus(null);
-    } finally {
-      setCambiandoPlan(false);
     }
   }
 
@@ -1277,7 +1021,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     ...(gestionaClientas && socio.email ? [{ texto: enviandoAcceso ? 'Enviando el acceso…' : 'Enviarle el acceso a la app', icono: Smartphone, onClick: () => void enviarAccesoApp() }] : []),
     // Para cuando ha perdido la app de códigos y el correo (lib/auth/quitar-doble-factor-reglas.ts).
     ...(gestionaClientas && socio.email ? [{ texto: 'Verificación en dos pasos', icono: ShieldCheck, onClick: () => setVerDobleFactor(true) }] : []),
-    ...(puedeCobrar ? [{ texto: plan ? 'Cambiar su plan' : 'Asignarle un plan', icono: CircleDollarSign, onClick: () => setShowChangePlan(true) }] : []),
+    ...(puedeCobrar ? [{ texto: plan ? 'Cambiar su plan' : 'Asignarle un plan', icono: CircleDollarSign, onClick: () => membresia.abrirAsignar() }] : []),
     ...(puedeCobrar ? [{ texto: 'Anotar un cobro', icono: Plus, onClick: () => setShowAddRecibo(true) }] : []),
     { texto: 'Cambiar su foto', icono: ImageIcon, onClick: () => setShowAvatarPicker(v => !v) },
     ...(gestionaClientas
@@ -1426,37 +1170,27 @@ export function FichaClienta({ id, modo = 'pagina' }: {
       ...(textoCaducidadSus && suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && (estadoSus.kind === 'bono' ? estadoSus.caducado || estadoSus.urgente : estadoSus.kind === 'recurrente' && estadoSus.urgente)
         ? [<span key="cad" className="font-medium" style={{ color: colorCaducidadSus }}>{textoCaducidadSus}</span>] : []),
       ...(suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin
-        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{puedeCobrar && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok && (
-          <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={() => setFechaRenovacion({ valor: suscripcion.fechaFin!.slice(0, 10), error: null, enCurso: false })} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
+        ? [<span key="ren">Cubierta hasta el {fecha(suscripcion.fechaFin)}{membresia.puede.cambiarFecha && (
+          <>{' · '}<button type="button" data-testid="cambiar-fecha-renovacion" onClick={membresia.abrirFechaRenovacion} className="zona-tactil font-medium text-[var(--cl-texto)] underline underline-offset-2">Cambiar fecha</button></>
         )}</span>] : []),
     ],
   } : null;
   const accionesPlanNuevo = (
     <>
-      {!planNuevo && puedeCobrar && <button type="button" className={botonChip} onClick={() => setShowChangePlan(true)}>Asignar plan</button>}
-      {planNuevo && verFinanzas && <button type="button" className={botonChip} onClick={() => setShowChangePlan(true)}>Cambiar plan</button>}
-      {planNuevo && puedeCobrar && suscripcion?.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
-        <button type="button" className={botonChip} disabled={studio?.congelacionPermitida === false}
-          title={studio?.congelacionPermitida === false
-            ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
-            : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
-          onClick={() => setEditandoPausa(true)}>Pausar</button>
+      {!planNuevo && membresia.puede.asignar && <button type="button" className={botonChip} onClick={membresia.abrirAsignar}>Asignar plan</button>}
+      {planNuevo && membresia.puede.cambiar && <button type="button" className={botonChip} onClick={membresia.abrirAsignar}>Cambiar plan</button>}
+      {planNuevo && membresia.puede.pausar && (
+        <button type="button" className={botonChip} disabled={membresia.puede.pausarApagado} title={membresia.puede.pausarAyuda} onClick={membresia.abrirPausa}>Pausar</button>
       )}
-      {planNuevo && puedeCobrar && suscripcion?.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
-        <button type="button" className={botonChip} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</button>
+      {planNuevo && membresia.puede.reanudar && (
+        <button type="button" className={botonChip} onClick={() => void membresia.reanudar()}>Reanudar</button>
       )}
-      {planNuevo && puedeCobrar && suscripcion?.estado === 'CANCELADA' && (
-        <button type="button" className={botonChip} disabled={reactivando}
-          onClick={async () => {
-            setReactivando(true);
-            try {
-              const res = await reactivarSuscripcion(suscripcion.id);
-              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
-            } finally { setReactivando(false); }
-          }}>{reactivando ? 'Reactivando…' : 'Reactivar'}</button>
+      {planNuevo && membresia.puede.reactivar && (
+        <button type="button" className={botonChip} disabled={membresia.reactivando}
+          onClick={() => void membresia.reactivar()}>{membresia.reactivando ? 'Calculando…' : 'Reactivar'}</button>
       )}
-      {planNuevo && puedeCobrar && suscripcion && suscripcion.estado !== 'CANCELADA' && (
-        <button type="button" className={botonChip} disabled={cambiandoPlan} onClick={() => abrirCancelarSus()}>{cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}</button>
+      {planNuevo && membresia.puede.darDeBaja && (
+        <button type="button" className={botonChip} disabled={membresia.ocupado} onClick={membresia.abrirBaja}>{membresia.ocupado ? 'Cancelando…' : 'Cancelar suscripción'}</button>
       )}
       {proximasReservas.length === 0
         ? <Link href="/calendario" className={botonChip}>Ver calendario</Link>
@@ -1515,7 +1249,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                 : <>Se da de baja el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'} · no se generarán más cobros de esta cuota</>}
               {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
               {puedeCobrar && !suscripcion.esCortesia && (
-                <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="zona-tactil font-semibold underline underline-offset-2 disabled:opacity-50">Deshacer</button>
+                <button type="button" onClick={() => void membresia.quitarBajaProgramada()} disabled={membresia.ocupado} className="zona-tactil font-semibold underline underline-offset-2 disabled:opacity-50">Deshacer</button>
               )}
             </p>
           )}
@@ -1523,7 +1257,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             socioId={id}
             pausas={pausas}
             puedeEditar={puedeCobrar}
-            onEditar={() => setEditandoPausa(true)}
+            onEditar={() => membresia.abrirPausa()}
             onCambio={() => refrescarTrasPausa(id)}
             onAviso={setToast}
           />
@@ -1830,48 +1564,22 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                   icono={<CircleDollarSign size={16} />}
                   accion={plan && suscripcion ? (
                     <div className="flex flex-wrap justify-end gap-1.5">
-                      {/* Congelar, reanudar y cancelar escriben en `suscripciones`, y
-                          estaban fuera de `verFinanzas`: una instructora las veía y
-                          podía cancelarle el plan a una clienta. */}
-                      {puedeCobrar && suscripcion.estado === 'ACTIVA' && pausas.datos && !pausas.abierta && (
-                        <BotonTarjeta
-                          icono={Pause}
-                          // La política de congelación del estudio (Configuración → Cobros y facturas): la hace cumplir la base de
-                          // datos; aquí solo se explica por qué no se puede, o hasta cuánto alarga.
-                          disabled={studio?.congelacionPermitida === false}
-                          title={studio?.congelacionPermitida === false
-                            ? 'Tu estudio tiene apagada la congelación de cuotas y bonos (Configuración → Cobros y facturas).'
-                            : studio?.congelacionMaxDias ? `Cada congelación alarga su plan como máximo ${studio.congelacionMaxDias} días.` : undefined}
-                          onClick={() => setEditandoPausa(true)}
-                        >
+                      {/* Los permisos y la política de congelación los decide `useGestionMembresia`
+                          (los mismos que en Membresías → Contratadas). */}
+                      {membresia.puede.pausar && (
+                        <BotonTarjeta icono={Pause} disabled={membresia.puede.pausarApagado} title={membresia.puede.pausarAyuda} onClick={membresia.abrirPausa}>
                           Pausar
                         </BotonTarjeta>
                       )}
-                      {/* Solo un plan congelado suelto: el de una pausa de membresía se reanuda terminando la pausa. */}
-                      {puedeCobrar && suscripcion.estado === 'PAUSADA' && pausas.abierta?.estado !== 'ACTIVA' && (
-                        <BotonTarjeta icono={Play} onClick={async () => { const res = await reanudarSuscripcion(suscripcion.id); if (!res.ok) setToastError(res.error); }}>Reanudar</BotonTarjeta>
+                      {membresia.puede.reanudar && (
+                        <BotonTarjeta icono={Play} onClick={() => void membresia.reanudar()}>Reanudar</BotonTarjeta>
                       )}
-                      {/* Hallazgo B (auditoría dunning 2026-08-10): reactiva ESTA misma
-                          suscripción (mismo id, con su histórico) — distinto de
-                          «Asignar plan», que crea una fila nueva desde cero. */}
-                      {puedeCobrar && suscripcion.estado === 'CANCELADA' && (
-                        <BotonTarjeta
-                          icono={Play}
-                          disabled={reactivando}
-                          onClick={async () => {
-                            setReactivando(true);
-                            try {
-                              const res = await reactivarSuscripcion(suscripcion.id);
-                              if (res.ok) setToast('Suscripción reactivada'); else setToastError(res.error);
-                            } finally {
-                              setReactivando(false);
-                            }
-                          }}
-                        >
-                          {reactivando ? 'Reactivando…' : 'Reactivar'}
+                      {membresia.puede.reactivar && (
+                        <BotonTarjeta icono={Play} disabled={membresia.reactivando} onClick={() => void membresia.reactivar()}>
+                          {membresia.reactivando ? 'Calculando…' : 'Reactivar'}
                         </BotonTarjeta>
                       )}
-                      {verFinanzas && <BotonTarjeta onClick={() => setShowChangePlan(true)}>Cambiar plan</BotonTarjeta>}
+                      {membresia.puede.cambiar && <BotonTarjeta onClick={membresia.abrirAsignar}>Cambiar plan</BotonTarjeta>}
                     </div>
                   ) : undefined}
                 >
@@ -1897,10 +1605,10 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           {suscripcion.estado === 'ACTIVA' && !suscripcion.bajaAlVencer && plan.tipo === 'MENSUAL' && suscripcion.fechaFin && (
                             <p className="mt-1 flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground">
                               <span className="inline-flex items-center gap-1"><RefreshCw size={12} aria-hidden /> Cubierta hasta el {fecha(suscripcion.fechaFin)}</span>
-                              {puedeCobrar && puedeCambiarFechaRenovacion({ estado: suscripcion.estado, fechaFin: suscripcion.fechaFin, stripeSubscriptionId: suscripcion.stripeSubscriptionId ?? null }, plan.tipo).ok && (
+                              {membresia.puede.cambiarFecha && (
                                 <button
                                   type="button" data-testid="cambiar-fecha-renovacion"
-                                  onClick={() => setFechaRenovacion({ valor: suscripcion.fechaFin!.slice(0, 10), error: null, enCurso: false })}
+                                  onClick={membresia.abrirFechaRenovacion}
                                   className="font-semibold text-foreground underline underline-offset-2"
                                 >
                                   Cambiar fecha
@@ -1935,7 +1643,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           {/* El aviso lo ve todo el mundo (a la instructora le sirve para saber
                               por qué no puede reservarle); el botón, solo quien cobra. */}
                           {sesionesRestantes <= 2 && puedeCobrar && (
-                            <button type="button" onClick={() => setShowChangePlan(true)} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
+                            <button type="button" onClick={() => membresia.abrirAsignar()} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2">
                               {sesionesRestantes === 0 ? 'Renovar el bono' : 'Ofrecerle renovar'}
                             </button>
                           )}
@@ -1954,21 +1662,21 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           </span>
                           {/* Una cortesía no se «deshace» en una cuota de pago (la base lo impide): se asigna un plan. */}
                           {puedeCobrar && !suscripcion.esCortesia && (
-                            <button type="button" onClick={() => handleProgramarBaja(false)} disabled={cambiandoPlan} className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
+                            <button type="button" onClick={() => void membresia.quitarBajaProgramada()} disabled={membresia.ocupado} className="font-semibold text-foreground underline underline-offset-2 disabled:opacity-50">
                               Deshacer
                             </button>
                           )}
                         </p>
                       )}
 
-                      {puedeCobrar && suscripcion.estado !== 'CANCELADA' && (
+                      {membresia.puede.darDeBaja && (
                         <button
                           type="button"
-                          onClick={() => abrirCancelarSus()}
-                          disabled={cambiandoPlan}
+                          onClick={membresia.abrirBaja}
+                          disabled={membresia.ocupado}
                           className="zona-tactil mt-3 text-[12.5px] font-medium text-muted-foreground underline-offset-2 hover:text-destructive hover:underline disabled:opacity-40"
                         >
-                          {cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}
+                          {membresia.ocupado ? 'Cancelando…' : 'Cancelar suscripción'}
                         </button>
                       )}
                     </>
@@ -1976,7 +1684,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <div className="flex flex-wrap items-center justify-between gap-3 py-1">
                       <p className="text-[13.5px] text-muted-foreground">No tiene ningún plan ahora mismo.</p>
                       {puedeCobrar && (
-                        <button type="button" onClick={() => setShowChangePlan(true)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:brightness-95">
+                        <button type="button" onClick={() => membresia.abrirAsignar()} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3.5 text-[13px] font-semibold text-primary-foreground hover:brightness-95">
                           <Plus size={15} aria-hidden /> Asignar plan
                         </button>
                       )}
@@ -1986,7 +1694,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     socioId={id}
                     pausas={pausas}
                     puedeEditar={puedeCobrar}
-                    onEditar={() => setEditandoPausa(true)}
+                    onEditar={() => membresia.abrirPausa()}
                     onCambio={() => refrescarTrasPausa(id)}
                     onAviso={setToast}
                   />
@@ -2884,18 +2592,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         onHecho={texto => { setRecordando(null); void recargarSeguimientos(); setToast(texto); }}
       />
 
-      {editandoPausa && (
-        <DialogoPausa
-          socioId={socio.id}
-          nombre={socio.nombre}
-          pausas={pausas}
-          reservasFuturas={proximasReservas.flatMap(r => { const ses = sesionById.get(r.sesionId); return ses ? [hoyEnEstudio(new Date(ses.inicio))] : []; })}
-          maxDias={studio?.congelacionMaxDias ?? null}
-          onCerrar={() => setEditandoPausa(false)}
-          onCambio={() => refrescarTrasPausa(socio.id)}
-          onAviso={setToast}
-        />
-      )}
       <DialogoDobleFactor
         socioId={socio.id}
         nombre={socio.nombre}
@@ -3128,393 +2824,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
         </DialogContent>
       </Dialog>
 
-      {/* Tras asignar una cuota: ¿viene siempre a la misma clase? */}
-      <Dialog open={ofrecerPlazaFija !== null} onOpenChange={open => { if (!open) setOfrecerPlazaFija(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">¿Le das una clase fija?</DialogTitle>
-          </DialogHeader>
-          <p className="text-sm text-muted-foreground mt-1">
-            «{planOfrecido}» ya está asignado. Si {socio.nombre} viene cada semana a las mismas clases, elígelas
-            (una o varias): se le reservan solas, sin apuntarla a mano.
-          </p>
-          <div className="flex flex-col gap-2 pt-2">
-            <button
-              onClick={() => { setOfrecerPlazaFija(null); setDialogoPlazaFija(true); }}
-              className="w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground"
-            >
-              Elegir sus clases
-            </button>
-            <button
-              onClick={() => setOfrecerPlazaFija(null)}
-              className="w-full rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground"
-            >
-              Ahora no
-            </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {dialogoPlazaFija && (
-        <DialogoPlazaFija
-          socioId={id}
-          onClose={() => setDialogoPlazaFija(false)}
-          onGuardada={(guardadas, movida) => {
-            setDialogoPlazaFija(false);
-            setToast(textoClasesFijasGuardadas(guardadas, movida));
-          }}
-        />
-      )}
-
-      {/* Change plan */}
-      <Dialog open={showChangePlan && verFinanzas} onOpenChange={open => { if (!open) { setShowChangePlan(false); setCortesia({ activa: false, motivo: '' }); } }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">{plan ? 'Cambiar plan' : 'Asignar plan'}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-2 mt-3">
-            {/* «Sin plan» arrastraba el mismo fallo que el botón de la tarjeta:
-                era `assignPlan(id, null)`, que con un bono con saldo no quitaba
-                nada y aun así decía «Plan retirado». Ahora lleva a la misma
-                confirmación —y al mismo camino real— que «Cancelar
-                suscripción», así que las dos vías hacen lo mismo o no existen:
-                sin nada que cancelar, este botón no tiene sentido y no se
-                pinta. */}
-            {suscripcion && suscripcion.estado !== 'CANCELADA' && (
-              <button
-                onClick={() => { setShowChangePlan(false); abrirCancelarSus(); }}
-                disabled={cambiandoPlan}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-muted disabled:opacity-40"
-                style={{ borderColor: 'var(--border)', color: 'var(--muted-foreground)' }}
-              >
-                <span>Sin plan</span>
-              </button>
-            )}
-            {/* ⚠️ Sin tarifas a la venta el diálogo salía con el título y nada
-                debajo: el asistente deja las tarifas en borrador (inactivas y a
-                0 €) y aquí solo se listan las activas (evaluación del 13-sep).
-                Se dice por qué está vacío y dónde se arregla. */}
-            {planesTarifa.filter(p => p.activo).length === 0 && (
-              <div className="rounded-xl border border-dashed border-border px-4 py-3 text-sm">
-                <p className="font-semibold text-foreground">No tienes tarifas a la venta</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {planesTarifa.length > 0
-                    ? `Tienes ${planesTarifa.length} en borrador: ponles precio y actívalas en Paquetes y podrás asignarlas desde aquí.`
-                    : 'Crea un bono o una cuota en Paquetes y podrás asignarlo desde aquí.'}
-                </p>
-                <Link href="/productos" className="mt-2 inline-block text-xs font-semibold text-brand-medio hover:underline">
-                  Ir a Paquetes
-                </Link>
-              </div>
-            )}
-            {/* De cortesía: se le da sin cobrarlo (ni recibo ni matrícula). Dirección siempre; recepción si el estudio se lo
-                concede (Configuración → Mi equipo). El servidor lo comprueba y deja el motivo en la auditoría. */}
-            {puedeCortesia && planesTarifa.some(p => p.activo) && (
-              <div className="rounded-xl border border-border px-4 py-3">
-                <label className="flex items-start gap-2 text-sm font-semibold text-foreground">
-                  <input
-                    type="checkbox" className="mt-0.5" data-testid="asignar-cortesia" checked={cortesia.activa} disabled={cambiandoPlan}
-                    onChange={e => setCortesia(c => ({ ...c, activa: e.target.checked }))}
-                  />
-                  <span>
-                    Dárselo sin cobrar (cortesía)
-                    <span className="block text-xs font-normal text-muted-foreground">
-                      No se anota ningún cobro. Si es una cuota, regala un periodo y no se renueva sola. No cuenta como su primer plan: la matrícula se cobra con el primero de pago.
-                    </span>
-                  </span>
-                </label>
-                {cortesia.activa && (
-                  <label className="mt-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                    Motivo
-                    <input
-                      type="text" maxLength={200} data-testid="motivo-cortesia" value={cortesia.motivo} disabled={cambiandoPlan}
-                      placeholder="Ej.: compensación por una clase cancelada"
-                      onChange={e => setCortesia(c => ({ ...c, motivo: e.target.value }))}
-                      className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-medium normal-case tracking-normal text-foreground"
-                    />
-                  </label>
-                )}
-              </div>
-            )}
-            {planesTarifa.filter(p => p.activo).map(p => (
-              <button
-                key={p.id}
-                onClick={() => void elegirPlan(p)}
-                disabled={cambiandoPlan || (cortesia.activa && cortesia.motivo.trim().length < 3)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border text-sm font-semibold text-left transition-colors hover:bg-brand/10 disabled:opacity-40"
-                style={{
-                  borderColor: suscripcion?.planId === p.id ? 'color-mix(in srgb, var(--info) 12%, var(--card))' : 'var(--border)',
-                  backgroundColor: suscripcion?.planId === p.id ? 'color-mix(in srgb, var(--brand) 10%, var(--card))' : 'white',
-                }}
-              >
-                <div>
-                  <p className="font-bold text-foreground">{p.nombre}</p>
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {p.precio} € {p.tipo === 'MENSUAL' ? `/ ${nombrePeriodo(p)}` : p.sesiones ? `· ${p.sesiones} sesiones` : ''}
-                  </p>
-                  {/* Se cobra al asignar el plan si es el primero que contrata
-                      aquí, así que se dice ANTES de pulsar, no después en el
-                      recibo. */}
-                  {(p.matricula ?? 0) > 0 && (
-                    <p className="text-xs font-medium text-muted-foreground">
-                      + {p.matricula} € de matrícula si es su primer plan
-                    </p>
-                  )}
-                  {/* Cobro proporcional al alta: la alumna paga hoy SOLO los días que
-                      quedan del mes. Se dice ANTES de pulsar (y queda en el recibo). Solo
-                      un alta de cuota: si sustituye a una cuota activa es un cambio. */}
-                  {(() => {
-                    if (studio?.cobroProporcionalAltaActivo !== true) return null;
-                    if (suscripcion?.estado === 'ACTIVA' && plan?.tipo === 'MENSUAL') return null;
-                    const pr = prorrateoDeAlta(p, hoyEnEstudio(), studio?.cobroProporcionalDiasMinimos);
-                    if (!pr || pr.mesCompleto) return null;
-                    return (
-                      <p className="text-xs font-medium text-muted-foreground">
-                        {pr.frase}
-                      </p>
-                    );
-                  })()}
-                </div>
-                {suscripcion?.planId === p.id && (
-                  <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#FFF2F7', color: 'var(--brand)' }}>Actual</span>
-                )}
-              </button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Primer plan de pago con matrícula: el importe se ve ANTES de confirmar. Eximirla es expreso, con permiso
-          (`puedeDarCortesia`), motivo y auditoría en el servidor; después se asigna sin ese recibo. */}
-      <Dialog open={confirmMatricula !== null && verFinanzas} onOpenChange={open => { if (!open && !cambiandoPlan) setConfirmMatricula(null); }}>
-        <DialogContent className="max-w-sm" data-testid="dialogo-matricula">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Es su primer plan: lleva matrícula</DialogTitle>
-          </DialogHeader>
-          {confirmMatricula && (
-            <div className="mt-2 space-y-3">
-              <p className="text-sm text-muted-foreground">
-                Al asignar <strong className="font-semibold text-foreground">{confirmMatricula.plan.nombre}</strong> se le cobra
-                {' '}<strong className="font-semibold text-foreground">{formatEuro(confirmMatricula.plan.matricula ?? 0)} de matrícula</strong>, una sola vez,
-                además del plan.
-              </p>
-              {confirmMatricula.promo && (
-                <p className="text-xs text-muted-foreground">
-                  Este plan tiene la matrícula gratis de promoción: si aún queda plaza al confirmar, no se le cobra.
-                </p>
-              )}
-              {puedeCortesia && (
-                <div className="rounded-xl border border-border px-4 py-3">
-                  <label className="flex items-start gap-2 text-sm font-semibold text-foreground">
-                    <input
-                      type="checkbox" className="mt-0.5" data-testid="eximir-matricula" checked={confirmMatricula.eximir} disabled={cambiandoPlan}
-                      onChange={e => setConfirmMatricula(c => (c ? { ...c, eximir: e.target.checked, error: null } : c))}
-                    />
-                    <span>
-                      Eximir la matrícula
-                      <span className="block text-xs font-normal text-muted-foreground">Queda apuntado quién la perdonó y por qué.</span>
-                    </span>
-                  </label>
-                  {confirmMatricula.eximir && (
-                    <label className="mt-2 block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                      Motivo
-                      <input
-                        type="text" maxLength={200} data-testid="motivo-exencion" value={confirmMatricula.motivo} disabled={cambiandoPlan}
-                        placeholder="Ej.: vuelve tras una lesión"
-                        onChange={e => setConfirmMatricula(c => (c ? { ...c, motivo: e.target.value, error: null } : c))}
-                        className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-medium normal-case tracking-normal text-foreground"
-                      />
-                    </label>
-                  )}
-                </div>
-              )}
-              {confirmMatricula.error && <p role="alert" className="text-xs font-medium text-destructive">{confirmMatricula.error}</p>}
-              <div className="flex justify-end gap-2 pt-1">
-                <button
-                  type="button" disabled={cambiandoPlan} onClick={() => setConfirmMatricula(null)}
-                  className="rounded-xl border border-border px-4 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
-                >
-                  Volver
-                </button>
-                <button
-                  type="button" data-testid="confirmar-matricula"
-                  className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-40"
-                  disabled={cambiandoPlan || (confirmMatricula.eximir && confirmMatricula.motivo.trim().length < 3)}
-                  onClick={() => void confirmarMatricula()}
-                >
-                  {confirmMatricula.eximir ? 'Asignar sin matrícula' : `Asignar con matrícula de ${formatEuro(confirmMatricula.plan.matricula ?? 0)}`}
-                </button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Cambiar la fecha de renovación de la cuota (lib/cobros/fecha-renovacion-reglas.ts). `fecha_fin` es el último día cubierto: la
-          renovación es el día siguiente, y eso se dice con las dos fechas a la vista para que nadie se equivoque de un día. */}
-      <Dialog open={fechaRenovacion !== null && verFinanzas} onOpenChange={open => { if (!open && !fechaRenovacion?.enCurso) setFechaRenovacion(null); }}>
-        <DialogContent className="max-w-sm" data-testid="dialogo-fecha-renovacion">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Cambiar la fecha de renovación</DialogTitle>
-          </DialogHeader>
-          {fechaRenovacion && suscripcion && (
-            <form className="mt-2 space-y-3" noValidate onSubmit={e => { e.preventDefault(); void handleCambiarFechaRenovacion(); }}>
-              <p className="text-sm text-muted-foreground">
-                Hoy su cuota está cubierta hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : '—'} y se renueva al día siguiente.
-                Elige el <strong className="font-semibold text-foreground">último día cubierto</strong>: para que se renueve el día 1, elige el último día del mes anterior.
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {atajosDeRenovacion(hoyEnEstudio()).map(a => (
-                  <button
-                    key={a.fecha} type="button" disabled={fechaRenovacion.enCurso}
-                    onClick={() => setFechaRenovacion(f => (f ? { ...f, valor: a.fecha, error: null } : f))}
-                    className="rounded-full border border-border px-3 py-1 text-xs font-semibold text-foreground hover:bg-muted disabled:opacity-50"
-                  >
-                    {a.etiqueta} · {fecha(a.fecha)}
-                  </button>
-                ))}
-              </div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Último día cubierto
-                <input
-                  type="date" data-testid="fecha-renovacion-nueva" min={hoyEnEstudio()} value={fechaRenovacion.valor} disabled={fechaRenovacion.enCurso}
-                  onChange={e => setFechaRenovacion(f => (f ? { ...f, valor: e.target.value, error: null } : f))}
-                  className="mt-1.5 w-full rounded-lg border border-border bg-background px-3 py-2 text-base font-semibold normal-case tracking-normal text-foreground"
-                />
-              </label>
-              {fechaRenovacion.valor && (
-                <p className="text-sm text-foreground">Se le generará el cobro el <strong className="font-semibold">{fecha(masDias(fechaRenovacion.valor, 1))}</strong>.</p>
-              )}
-              {fechaRenovacion.error && <p role="alert" data-testid="error-fecha-renovacion" className="text-[13px] text-destructive">{fechaRenovacion.error}</p>}
-              <div className="flex gap-3">
-                <button type="button" onClick={() => setFechaRenovacion(null)} disabled={fechaRenovacion.enCurso} className="flex-1 rounded-xl border border-border py-2.5 text-sm font-bold text-muted-foreground hover:bg-background disabled:opacity-50">Cancelar</button>
-                <button type="submit" data-testid="guardar-fecha-renovacion" disabled={fechaRenovacion.enCurso || !fechaRenovacion.valor} className="flex-1 rounded-xl bg-brand py-2.5 text-sm font-bold text-brand-foreground hover:brightness-95 disabled:opacity-50">
-                  {fechaRenovacion.enCurso ? 'Guardando…' : 'Guardar fecha'}
-                </button>
-              </div>
-            </form>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Cambio a una cuota más cara a mitad de ciclo: cobrar la diferencia proporcional.
-          El importe de aquí es solo la vista previa: el servidor lo recalcula y, si ha
-          cambiado (p. ej. pasó la medianoche), pide confirmar el nuevo. */}
-      <Dialog open={cambioDiferencia !== null && verFinanzas} onOpenChange={open => { if (!open && !cambiandoPlan) setCambioDiferencia(null); }}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Cambiar a «{cambioDiferencia?.nombrePlan}»</DialogTitle>
-          </DialogHeader>
-          {cambioDiferencia && plan && (
-            <div className="space-y-3 mt-2">
-              <p className="text-sm text-muted-foreground">
-                Ahora tiene «{plan.nombre}» ({formatEuro(plan.precio)}) y su ciclo acaba el {suscripcion?.fechaFin ? new Date(`${suscripcion.fechaFin}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—'}.
-                El plan nuevo cuesta {formatEuro(cambioDiferencia.precioNuevo)}.
-              </p>
-              {cambioDiferencia.dif && (
-                <button
-                  onClick={() => cambioDiferencia.dif && void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: cambioDiferencia.dif.importe } })}
-                  disabled={cambiandoPlan}
-                  className="w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40"
-                >
-                  Cambiar y cobrar {formatEuro(cambioDiferencia.dif.importe)} de diferencia
-                  <span className="mt-1 block text-xs font-normal opacity-90">
-                    {cambioDiferencia.dif.texto} = {formatEuro(cambioDiferencia.dif.importe)}. Mantiene la misma fecha de renovación; el siguiente cobro es el del plan nuevo entero.
-                  </span>
-                </button>
-              )}
-              {(() => { const p = planesTarifa.find(x => x.id === cambioDiferencia.planId); return !!p && puedeMantenerRenovacion(p); })() && suscripcion && (
-                <button
-                  data-testid="cambiar-al-renovar"
-                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: true })}
-                  disabled={cambiandoPlan}
-                  className={cambioDiferencia.dif
-                    ? 'w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40'
-                    : 'w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40'}
-                >
-                  Cambiar y cobrar el precio nuevo al renovar
-                  <span className={cambioDiferencia.dif ? 'mt-1 block text-xs font-normal text-muted-foreground' : 'mt-1 block text-xs font-normal opacity-90'}>
-                    Hoy no se cobra ni se devuelve nada: su periodo pagado sigue hasta el {suscripcion.fechaFin ? new Date(`${suscripcion.fechaFin.slice(0, 10)}T12:00:00Z`).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' }) : '—'} con el plan nuevo, y la renovación cobra {formatEuro(cambioDiferencia.precioNuevo)}.
-                  </span>
-                </button>
-              )}
-              <button
-                onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan)}
-                disabled={cambiandoPlan}
-                className="w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
-              >
-                Empezar un ciclo nuevo hoy
-                <span className="mt-1 block text-xs font-normal text-muted-foreground">
-                  Se da de baja su cuota actual, empieza una nueva hoy y se anota el precio entero del plan nuevo ({formatEuro(cambioDiferencia.precioNuevo)}).
-                </span>
-              </button>
-              <p className="text-xs text-muted-foreground">
-                {cambioDiferencia.dif ? 'La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). ' : ''}
-                Ninguna opción devuelve dinero: si hace falta, se hace desde Pagos.
-              </p>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-
-      {/* Aviso anti-duplicado: el plan que se va a dar de alta ya está cobrado en
-          el TPV sin clienta. Ver `cambiarPlan`. */}
-      <Dialog
-        open={ventaPorAsignar !== null && verFinanzas}
-        onOpenChange={open => { if (!open && !asignandoVenta && !cambiandoPlan) setVentaPorAsignar(null); }}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-semibold text-foreground">Este plan ya está cobrado en el TPV</DialogTitle>
-          </DialogHeader>
-          {ventaPorAsignar && (
-            <div className="space-y-3 mt-2">
-              <p className="text-sm text-muted-foreground">
-                «{ventaPorAsignar.nombrePlan}» se cobró en el mostrador sin cliente y está por asignar.
-                Si es de {socio.nombre}, asígnale esa venta: se le entrega el plan sin cobrarlo otra vez.
-              </p>
-              <ul className="space-y-2">
-                {ventaPorAsignar.ventas.map(v => (
-                  <li key={v.id} className="rounded-xl border border-border px-3 py-2.5">
-                    <p className="text-sm font-semibold text-foreground">Venta nº {v.numero} · {formatEuro(v.total)}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {new Date(v.realizadaEn).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}
-                    </p>
-                    {puedeCobrar && (
-                      <button
-                        onClick={() => void asignarVentaDelTPV(v)}
-                        disabled={asignandoVenta || cambiandoPlan}
-                        className="mt-2 w-full rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-foreground disabled:opacity-40"
-                      >
-                        {asignandoVenta ? 'Asignando…' : `Asignar la venta nº ${v.numero} a ${socio.nombre}`}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              {!puedeCobrar && (
-                <p className="text-xs text-muted-foreground">Asignarla puede hacerlo quien lleve la caja, desde Caja → Ventas.</p>
-              )}
-              <div className="flex flex-col gap-2 pt-1">
-                <button
-                  onClick={() => void cambiarPlan(ventaPorAsignar.planId, ventaPorAsignar.nombrePlan, { aunqueEsteCobradoEnTPV: true, cobrarDiferencia: ventaPorAsignar.cobrarDiferencia, sinMatricula: ventaPorAsignar.sinMatricula })}
-                  disabled={cambiandoPlan || asignandoVenta}
-                  className="w-full rounded-lg border border-border px-3 py-2 text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40"
-                >
-                  Dar de alta igualmente (se cobra otra vez)
-                </button>
-                <button
-                  onClick={() => setVentaPorAsignar(null)}
-                  disabled={cambiandoPlan || asignandoVenta}
-                  className="w-full rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground disabled:opacity-40"
-                >
-                  Volver
-                </button>
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      {membresia.dialogos}
 
       {accionesRecibo.dialogos}
 
@@ -3563,79 +2873,6 @@ export function FichaClienta({ id, modo = 'pagina' }: {
             >
               {enviandoMsg ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}Enviar email
             </button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Confirmar cancelación de la suscripción.
-          Cancelar un bono con sesiones sin gastar TIRA algo que la clienta ya
-          ha pagado, así que se dice cuántas quedan antes de pulsar — es la
-          diferencia entre una decisión y un susto. Con una cuota mensual no hay
-          saldo que perder y el texto no lo inventa. */}
-      <Dialog open={!!confirmarCancelarSus && !!suscripcion} onOpenChange={open => !open && setConfirmarCancelarSus(null)}>
-        <DialogContent className="max-w-sm">
-          <div className="flex flex-col items-center text-center gap-4 py-2">
-            <div className="w-14 h-14 rounded-xl flex items-center justify-center bg-destructive/10">
-              <XCircle size={24} className="text-destructive" />
-            </div>
-            <div>
-              <h3 className="text-base font-semibold text-foreground mb-1">Cancelar la suscripción</h3>
-              {suscripcion && confirmarCancelarSus === 'elegir' ? (
-                // Una cuota con fecha de renovación: lo normal es dejarla
-                // terminar el periodo que ya ha pagado (evaluación del 13-sep).
-                <p className="text-sm text-muted-foreground">
-                  Lo habitual es darla de baja <strong className="text-foreground">al final del periodo</strong>: {socio.nombre} sigue
-                  reservando hasta el {suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}.{' '}
-                  {textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'al-final')}{' '}
-                  Si la cancelas ahora, deja de poder reservar desde hoy
-                  {pendientesCuota.length > 0
-                    ? `: ${textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora').replace('No se generarán cobros nuevos de esta cuota. ', '')}`
-                    : '.'}
-                  {plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA') && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'elegir', suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : null)}</>
-                  )}
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {plan?.nombre ? `«${plan.nombre}» dejará` : 'La suscripción dejará'} de estar activa: {socio.nombre} no podrá reservar con ella.{' '}
-                  {textoCobrosAlCancelar(studio?.recibosAlCancelarCuota ?? 'MANTENER_CON_REINTENTOS', pendientesCuota, 'ahora')}
-                  {(suscripcion?.sesionesRestantes ?? 0) > 0 && (
-                    <> Le quedan <strong className="text-destructive">{suscripcion!.sesionesRestantes} {suscripcion!.sesionesRestantes === 1 ? 'sesión' : 'sesiones'} sin usar</strong> que ya ha pagado, y las pierde.</>
-                  )}
-                  {plazasFijas.some(p => p.socioId === id && p.estado !== 'BAJA') && (
-                    <> {textoPlazaFijaSinCuota(studio?.plazaFijaSinCuota ?? 'MANTENER', 'ahora')}</>
-                  )}
-                  {' '}Puedes volver a activarla después desde esta misma tarjeta.
-                </p>
-              )}
-              {suscripcion && confirmarCancelarSus === 'elegir' && vistaPreaviso?.aplica ? (
-                <ul className="mt-3 space-y-1 text-left text-sm text-foreground" aria-label="Baja con preaviso">
-                  {frasesBajaPreaviso(vistaPreaviso).map(t => <li key={t}>{t}</li>)}
-                </ul>
-              ) : null}
-            </div>
-            {suscripcion && confirmarCancelarSus === 'elegir' ? (
-              <div className="flex flex-col gap-2 w-full">
-                <button onClick={() => handleProgramarBaja(true)} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-primary-foreground bg-primary hover:brightness-95 disabled:opacity-50 transition-colors">
-                  {cambiandoPlan ? 'Guardando…' : `Dar de baja el ${vistaPreaviso?.aplica && vistaPreaviso.fechaEfectiva ? fecha(vistaPreaviso.fechaEfectiva) : suscripcion.fechaFin ? fecha(suscripcion.fechaFin) : 'final del periodo'}`}
-                </button>
-                <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="w-full py-2.5 rounded-xl text-sm font-bold text-destructive border border-destructive/30 hover:bg-destructive/10 disabled:opacity-50 transition-colors">
-                  Cancelar ahora
-                </button>
-                <button onClick={() => setConfirmarCancelarSus(null)} className="w-full py-2 rounded-xl text-sm font-bold text-muted-foreground hover:bg-muted">
-                  Volver
-                </button>
-              </div>
-            ) : (
-            <div className="flex gap-3 w-full">
-              <button onClick={() => setConfirmarCancelarSus(null)} className="flex-1 py-2.5 rounded-xl text-sm font-bold border border-border text-muted-foreground hover:bg-muted">
-                Volver
-              </button>
-              <button onClick={handleCancelarSuscripcion} disabled={cambiandoPlan} className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white bg-red-500 hover:bg-red-600 disabled:opacity-50 transition-colors">
-                {cambiandoPlan ? 'Cancelando…' : 'Cancelar suscripción'}
-              </button>
-            </div>
-            )}
           </div>
         </DialogContent>
       </Dialog>
