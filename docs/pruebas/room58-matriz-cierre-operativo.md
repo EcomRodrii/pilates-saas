@@ -45,7 +45,7 @@ Aplicadas: `cuota_sesiones_por_actividad`, `saldo_cuota_reparto`, `cupo_altas_ta
 
 ### Fuerza 4/8 ordinarias: qué cuenta y qué configuración sirve (contrastado en `main` el 21-dic, solo lectura, sin ejecutar)
 
-- **Hoy no cuentan** en la capacidad compartida: se pueden vender sin tope y no restan plazas a Fuerza (`mensualidades-capacidad-sintetica.test.ts:190`; el panel las marca «capacidad no controlada»). Fusión 4 y Mix 4 sí cuentan porque declaran su reparto.
+- **Hoy no cuentan** en la capacidad compartida: la venta no queda limitada por el aforo compartido; un cupo propio por tarifa, si está configurado, sigue aplicando. No restan plazas a Fuerza (`mensualidades-capacidad-sintetica.test.ts:190`; el panel las marca «capacidad no controlada»). Fusión 4 y Mix 4 sí cuentan porque declaran su reparto.
 - **No se puede activar a mano:** la base prohíbe `controla_capacidad` en una tarifa sin reparto (`planes_tarifa_controla_capacidad_check`, migración `20261218130000`).
 - **Lo que no se pierde:** una reserva ocupa plaza de la clase sea cual sea la tarifa. El hueco es solo la previsión de cupo al vender la tarifa.
 - **Configuración válida:** declarar Fuerza 4 y Fuerza 8 como cuota repartida con un solo grupo (4 u 8 sesiones solo de Pilates Fuerza). Así cuentan (caso «Fuerza con reparto» del mismo test: 4 de 4).
