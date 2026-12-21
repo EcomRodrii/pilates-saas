@@ -6,7 +6,7 @@ import {
   construirIndices, frecuenciaHabitual, frecuenciaHabitualPorTipoClase, diasSinVenir, umbralAnomalo, ausenciaAnomala,
   renovacionProxima, valorMensual, diasDesdeUltimoContacto, emailsSinRespuesta, riesgoNoShowDeSocio,
   pagosEnRiesgo, impagosManualesPorSocio, agruparFranjasRecurrentes, demandaInsatisfecha, intentosFallidosRecientes,
-  variacionOcupacionFranja, claveFranjaDe, franjaLocalDe, reservasEnVentana, visitasEnOnboarding, conocidasEnOnboarding, type FranjaRecurrente,
+  variacionOcupacionFranja, claveFranjaDe, franjaLocalDe, recortarHistorial, visitasEnOnboarding, conocidasEnOnboarding, type FranjaRecurrente,
 } from './senales.ts';
 
 const NOW = new Date('2026-07-11T12:00:00.000Z');
@@ -445,12 +445,29 @@ test('primeros 30 días: cuentan las clases de esos días, no las reservadas en 
   assert.equal(conocidasEnOnboarding('a', idx), 0, 'su amiga vino por primera vez a los 40 días');
 });
 
-test('reservasEnVentana: entra la clase de ayer aunque se reservara hace más de 180 días', () => {
+const VENTANA = { desdeReservas: NOW.getTime() - 180 * 86400000, desdeSesiones: NOW.getTime() - 90 * 86400000, hastaSesiones: NOW.getTime() + 90 * 86400000 };
+
+test('recortarHistorial: entra la clase de ayer aunque se reservara hace más de 180 días', () => {
   const sesiones = [sesion({ id: 'ayer', inicio: diasAntes(1) }), sesion({ id: 'antigua', inicio: diasAntes(200) })];
   const reservas = [
     reserva({ id: 'fija', socioId: 'a', estado: 'ASISTIDA', sesionId: 'ayer', creadoEn: diasAntes(181) }),
     reserva({ id: 'vieja', socioId: 'a', estado: 'ASISTIDA', sesionId: 'antigua', creadoEn: diasAntes(201) }),
     reserva({ id: 'sin-clase', socioId: 'a', estado: 'CANCELADA', sesionId: 'borrada', creadoEn: diasAntes(5) }),
   ];
-  assert.deepEqual(reservasEnVentana(reservas, sesiones, NOW.getTime() - 180 * 86400000).map(r => r.id), ['fija', 'sin-clase']);
+  const r = recortarHistorial(reservas, sesiones, VENTANA);
+  assert.deepEqual(r.reservas.map(x => [x.id, x.inicioClase]), [['fija', undefined], ['sin-clase', undefined]]);
+  assert.deepEqual(r.sesiones.map(x => x.id), ['ayer']);
+});
+
+test('la frecuencia no se deforma cuando parte de sus clases tiene más de 90 días', () => {
+  // Una por semana hasta hace 62 días: de las 8 semanas anteriores, la mitad ya no trae su clase en el snapshot.
+  const fija = plazaFija('a', Array.from({ length: 12 }, (_, i) => 62 + i * 7), 175);
+  // Historial importado hace 10 días: `creadoEn` es posterior a la clase.
+  const importada = plazaFija('b', Array.from({ length: 12 }, (_, i) => 20 + i * 7), 10);
+  const recorte = recortarHistorial([...fija.reservas, ...importada.reservas], [...fija.sesiones, ...importada.sesiones], VENTANA);
+  const idx = construirIndices(snapshot(recorte));
+  assert.equal(frecuenciaHabitual('a', idx), 1.125, '9 clases en 8 semanas, contando las dos puntas');
+  assert.equal(diasSinVenir('a', idx, NOW), 62);
+  assert.equal(frecuenciaHabitual('b', idx), 1.125);
+  assert.equal(diasSinVenir('b', idx, NOW), 20);
 });

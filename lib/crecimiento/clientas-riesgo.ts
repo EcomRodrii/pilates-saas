@@ -13,11 +13,13 @@
 //     fija las reservas se crean todas de golpe.
 //   · Una clase en la que nadie pasó lista (lib/asistencia/sin-comprobar.ts) no es
 //     una falta: cuenta como que pudo venir.
-//   · Los días de «Cierre del centro» no cuentan como ausencia ni como ritmo.
+//   · Los días de «Cierre del centro» y los que tuvo la cuota en pausa no cuentan
+//     como ausencia ni como ritmo: no podía venir.
 //   · Si el estudio no está pasando lista, no hay lista: sin asistencias
 //     registradas, todas parecerían haber dejado de venir.
 //
 // No escribe a nadie. Puro, sin `@/`: se prueba con `node --test`.
+import type { TipoPlan } from '../types.ts';
 import { diasEntre, type EstadoClienta } from '../clientas/estado.ts';
 import { fechaCorta } from '../clientas/textos.ts';
 import { masDias } from '../utils.ts';
@@ -46,7 +48,7 @@ export interface ClasePasada {
 
 /** Un plan que hoy le deja reservar. */
 export interface PlanVigente {
-  esCuota: boolean;
+  tipo: TipoPlan;
   /** 'YYYY-MM-DD', o null si no vence. */
   fin: string | null;
   bajaAlVencer: boolean;
@@ -63,6 +65,8 @@ export interface EntradaRiesgo {
   /** Su próxima clase reservada. */
   proximaClase: string | null;
   planes: readonly PlanVigente[];
+  /** Los días que tuvo la cuota en pausa o congelada. */
+  enPausa: ReadonlySet<string>;
 }
 
 export interface ContextoRiesgo {
@@ -86,8 +90,8 @@ export interface Riesgo {
 
 const maxDia = (...dias: (string | null)[]): string | null => dias.reduce((m, d) => (d && (!m || d > m) ? d : m), null);
 
-/** Todos los días de los cierres, cada uno una vez aunque dos cierres se pisen. */
-export function diasCerrados(cierres: readonly { desde: string; hasta: string }[], desde: string, hasta: string): Set<string> {
+/** Todos los días de unos cierres o pausas (`hasta` incluido), cada uno una vez aunque dos se pisen. */
+export function diasDe(cierres: readonly { desde: string; hasta: string }[], desde: string, hasta: string): Set<string> {
   const dias = new Set<string>();
   for (const c of cierres) {
     const fin = c.hasta < hasta ? c.hasta : hasta;
@@ -105,14 +109,17 @@ function diasAbiertos(desde: string, hasta: string, cerrados: ReadonlySet<string
 
 const veces = (n: number) => (n === 1 ? '1 vez' : `${n} veces`);
 
-function ausencia(e: EntradaRiesgo, c: ContextoRiesgo): { desde: string; dias: number; vino: boolean } | null {
+function ausencia(e: EntradaRiesgo, c: ContextoRiesgo): { desde: string; dias: number; tipo: 'vino' | 'sin-comprobar' | 'nunca' } | null {
   // Una clase sin comprobar posterior a la última asistencia: pudo venir, se cuenta desde ahí.
   const ultima = maxDia(e.ultimaAsistencia, ...e.clases.map(x => x.dia));
-  if (ultima) return { desde: ultima, dias: diasAbiertos(ultima, c.hoy, c.cerrados), vino: true };
-  // Compró y nunca ha venido. Con su primera clase ya reservada, aún no ha empezado.
-  if (!e.primeraCompra || e.proximaClase) return null;
+  const seguro = ultima === e.ultimaAsistencia || e.clases.some(x => x.dia === ultima && x.comprobada);
+  if (ultima) return { desde: ultima, dias: diasAbiertos(ultima, c.hoy, c.cerrados), tipo: seguro ? 'vino' : 'sin-comprobar' };
+  // Compró y nunca ha venido. Con su primera clase por llegar, aún no ha empezado; si ya
+  // tuvo clases y faltó a todas, tener otra reservada (una plaza fija siempre la tiene) no la excusa.
+  const sinEmpezar = e.proximaClase !== null && (!e.primeraReserva || e.primeraReserva >= c.hoy);
+  if (!e.primeraCompra || sinEmpezar) return null;
   const desde = maxDia(e.primeraCompra, c.registroDesde)!;
-  return desde > c.hoy ? null : { desde, dias: diasAbiertos(desde, c.hoy, c.cerrados), vino: false };
+  return desde > c.hoy ? null : { desde, dias: diasAbiertos(desde, c.hoy, c.cerrados), tipo: 'nunca' };
 }
 
 function ritmo(e: EntradaRiesgo, c: ContextoRiesgo): { ahora: number; antes: number; cae: boolean; sinComprobar: boolean } | null {
@@ -148,8 +155,10 @@ function venceYa(e: EntradaRiesgo, hoy: string): PlanVigente & { fin: string } |
 }
 
 /** El riesgo de una clienta, o null si no lo hay (o no se puede saber). */
-export function riesgoDeClienta(e: EntradaRiesgo, c: ContextoRiesgo): Riesgo | null {
+export function riesgoDeClienta(e: EntradaRiesgo, contexto: ContextoRiesgo): Riesgo | null {
   if (!ESTADOS_QUE_SE_MIRAN.has(e.estado)) return null;
+  // Para ella, un día en pausa es como uno cerrado.
+  const c = e.enPausa.size === 0 ? contexto : { ...contexto, cerrados: new Set([...contexto.cerrados, ...e.enPausa]) };
   const a = ausencia(e, c);
   const r = ritmo(e, c);
   const plan = venceYa(e, c.hoy);
@@ -159,18 +168,26 @@ export function riesgoDeClienta(e: EntradaRiesgo, c: ContextoRiesgo): Riesgo | n
 
   const porQue: string[] = [];
   if (noViene) {
-    const cerrado = diasEntre(a.desde, c.hoy) - a.dias;
-    const sinCerrados = cerrado > 0 ? `, sin contar ${cerrado === 1 ? 'el día' : `los ${cerrado} días`} que cerró el estudio` : '';
-    porQue.push(a.vino
-      ? `Lleva ${a.dias} días sin venir${sinCerrados}. Su última clase fue el ${fechaCorta(a.desde, c.hoy)}.`
-      : `No consta ninguna asistencia desde el ${fechaCorta(a.desde, c.hoy)}: ${a.dias} días${sinCerrados}.`);
+    const fuera = diasEntre(a.desde, c.hoy) - a.dias;
+    const enPausa = [...e.enPausa].some(d => d > a.desde && d <= c.hoy);
+    const cerro = [...contexto.cerrados].some(d => d > a.desde && d <= c.hoy);
+    const motivo = enPausa && cerro ? 'en que estuvo en pausa o cerró el estudio' : enPausa ? 'que estuvo en pausa' : 'que cerró el estudio';
+    const sinContar = fuera > 0 ? `, sin contar ${fuera === 1 ? 'el día' : `los ${fuera} días`} ${motivo}` : '';
+    const dia = fechaCorta(a.desde, c.hoy);
+    porQue.push({
+      vino: `Lleva ${a.dias} días sin venir${sinContar}. Su última clase fue el ${dia}.`,
+      'sin-comprobar': `Lleva al menos ${a.dias} días sin venir${sinContar}. El ${dia} tenía clase y nadie pasó lista.`,
+      nunca: `No consta ninguna asistencia desde el ${dia}: ${a.dias} días${sinContar}.`,
+    }[a.tipo]);
   }
   if (cae) {
     porQue.push(`En las últimas 4 semanas ha venido ${r.sinComprobar ? 'como mucho ' : ''}${veces(r.ahora)}; a su ritmo de antes serían unas ${r.antes}.`);
   }
   if (plan) {
-    const que = plan.esCuota ? 'Su cuota vence' : 'Su bono caduca';
-    porQue.push(`${que} el ${fechaCorta(plan.fin, c.hoy)}${plan.bajaAlVencer ? ' y ya no se renueva' : ''}.`);
+    const que = plan.tipo === 'BONO' ? 'Su bono caduca'
+      : plan.tipo === 'PUNTUAL' ? 'Su clase suelta caduca'
+        : plan.bajaAlVencer ? 'Su cuota vence' : 'Le toca renovar la cuota';
+    porQue.push(`${que} el ${fechaCorta(plan.fin, c.hoy)}${plan.tipo === 'MENSUAL' && plan.bajaAlVencer ? ' y ya no se renueva' : ''}.`);
   } else if (e.planes.length === 0) {
     porQue.push('Ahora no tiene ningún plan con el que reservar.');
   }

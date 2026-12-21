@@ -8,16 +8,18 @@
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { cargarClientasServidor, todasLasFilas, type Pagina } from '@/lib/clientas/estado-servidor';
 import { esSinComprobar } from '@/lib/asistencia/sin-comprobar';
-import { hoyEnEstudio } from '@/lib/utils';
+import { hoyEnEstudio, masDias } from '@/lib/utils';
 import type { EstadoClienta } from '@/lib/clientas/estado';
+import type { TipoPlan } from '@/lib/types';
 import {
-  DIAS_AHORA, DIAS_ANTES, diasCerrados, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
+  DIAS_AHORA, DIAS_ANTES, diasDe, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
   type ClasePasada, type PlanVigente, type Riesgo,
 } from './clientas-riesgo.ts';
 
 const MS_DIA = 86400000;
 /** Hasta dónde se busca su próxima clase. */
 const DIAS_PROXIMA = 60;
+const DESDE_SIEMPRE = '2000-01-01';
 /** Un contacto apuntado más antiguo ya no dice nada de hoy (la misma ventana que el motor). */
 const DIAS_CONTACTO = 90;
 /** Las propuestas del motor que son «escríbele a quien ha dejado de venir». */
@@ -75,9 +77,11 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
   type FSus = { socio_id: string | null; plan_id: string | null; fecha_fin: string | null; sesiones_restantes: number | null; baja_al_vencer: boolean | null };
   type FFicha = { id: string; nombre: string | null; apellidos: string | null; excluir_de_perfilado: boolean | null };
   type FContacto = { socio_id: string | null; creado_en: string; resultado: string | null };
+  type FPausa = { socio_id: string | null; desde: string; vuelve_el: string | null; finalizada_el: string | null };
+  type FCongelada = { desde: string; hasta: string | null; suscripciones: { socio_id: string | null } };
   type FVeto = { socio_id: string | null; expira_en: string | null };
 
-  const [base, fichas, reservas, suscripciones, planes, cierres, contactos, vetos, propuestas] = await Promise.all([
+  const [base, fichas, reservas, suscripciones, planes, cierres, pausas, congeladas, contactos, vetos, propuestas] = await Promise.all([
     cargarClientasServidor(admin, studioId, { ahora }),
     filas<FFicha>('las fichas', (d, h) => admin.from('socios').select('id, nombre, apellidos, excluir_de_perfilado')
       .eq('studio_id', studioId).is('borrado_en', null).order('id').range(d, h)),
@@ -86,8 +90,12 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
       .eq('sesiones.cancelada', false).gte('sesiones.inicio', desde).lte('sesiones.inicio', hasta).order('id').range(d, h)),
     filas<FSus>('los planes de cada clienta', (d, h) => admin.from('suscripciones').select('id, socio_id, plan_id, fecha_fin, sesiones_restantes, baja_al_vencer')
       .eq('studio_id', studioId).eq('estado', 'ACTIVA').order('id').range(d, h)),
-    filas<{ id: string; tipo: string }>('las tarifas', (d, h) => admin.from('planes_tarifa').select('id, tipo').eq('studio_id', studioId).order('id').range(d, h)),
+    filas<{ id: string; tipo: TipoPlan }>('las tarifas', (d, h) => admin.from('planes_tarifa').select('id, tipo').eq('studio_id', studioId).order('id').range(d, h)),
     filas<{ desde: string; hasta: string }>('los cierres', (d, h) => admin.from('cierres_estudio').select('id, desde, hasta').eq('studio_id', studioId).order('id').range(d, h)),
+    filas<FPausa>('las pausas', (d, h) => admin.from('pausas_membresia').select('id, socio_id, desde, vuelve_el, finalizada_el')
+      .eq('studio_id', studioId).lte('desde', hoy).order('id').range(d, h)),
+    filas<FCongelada>('las cuotas congeladas', (d, h) => admin.from('congelaciones').select('id, desde, hasta, suscripciones!inner(socio_id)')
+      .eq('studio_id', studioId).lte('desde', hoy).order('id').range(d, h)),
     filas<FContacto>('los contactos', (d, h) => admin.from('comunicaciones_socio').select('id, socio_id, creado_en, resultado')
       .eq('studio_id', studioId).eq('tipo', 'contacto').gte('creado_en', desdeContacto).order('id').range(d, h)),
     filas<FVeto>('los «no contactar»', (d, h) => admin.from('memoria_socio').select('id, socio_id, expira_en')
@@ -97,7 +105,7 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
   ]);
   if (!base) throw new Error('clientas-riesgo: no se ha podido leer el estado de las clientas');
 
-  const cerrados = diasCerrados(cierres, '2000-01-01', hoy);
+  const cerrados = diasDe(cierres, DESDE_SIEMPRE, hoy);
   const registroDesde = registroDeAsistencia(
     reservas.filter(r => r.estado === 'ASISTIDA' && r.sesiones.inicio <= ahoraIso).map(r => hoyEnEstudio(new Date(r.sesiones.inicio))), hoy, cerrados,
   );
@@ -107,6 +115,11 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
   const reservasDe = porClienta(reservas);
   const planesDe = porClienta(suscripciones);
   const contactosDe = porClienta(contactos);
+  // El día en que vuelve ya puede venir: no es de la pausa.
+  const pausasDe = porClienta([
+    ...pausas.map(p => ({ socio_id: p.socio_id, desde: p.desde, vuelve: p.finalizada_el ?? p.vuelve_el })),
+    ...congeladas.map(p => ({ socio_id: p.suscripciones.socio_id, desde: p.desde, vuelve: p.hasta })),
+  ]);
   const tipoDe = new Map(planes.map(p => [p.id, p.tipo]));
   const vetadas = new Set(vetos.filter(v => v.expira_en === null || new Date(v.expira_en) > ahora).map(v => v.socio_id));
   const propuestaDe = new Map(propuestas.map(p => [p.socio_id, p.id]));
@@ -123,9 +136,11 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
     let proxima: string | null = null;
     for (const r of reservasDe.get(f.id) ?? []) {
       const { inicio } = r.sesiones;
-      if (inicio > ahoraIso) {
+      // Marcada como asistida, vino, aunque la clase no haya empezado (se pasa lista un rato antes).
+      if (r.estado === 'ASISTIDA') clases.push({ dia: dia(inicio)!, comprobada: true });
+      else if (inicio > ahoraIso) {
         if (r.estado === 'CONFIRMADA' && (!proxima || inicio < proxima)) proxima = inicio;
-      } else if (r.estado === 'ASISTIDA') clases.push({ dia: dia(inicio)!, comprobada: true });
+      }
       // Ya pasada y sin marcar, o cerrada por el barrido: nadie sabe si vino.
       else if (r.estado === 'CONFIRMADA' || esSinComprobar(r.estado, r.asistencia_origen)) clases.push({ dia: dia(inicio)!, comprobada: false });
     }
@@ -136,13 +151,14 @@ export async function clientasEnRiesgo(studioId: string, ahora: Date): Promise<L
       const tipo = s.plan_id ? tipoDe.get(s.plan_id) : undefined;
       const fin = s.fecha_fin?.slice(0, 10) ?? null;
       if (!tipo || (fin && fin < hoy) || (tipo !== 'MENSUAL' && (s.sesiones_restantes ?? 0) <= 0)) continue;
-      vigentes.push({ esCuota: tipo === 'MENSUAL', fin, bajaAlVencer: s.baja_al_vencer === true });
+      vigentes.push({ tipo, fin, bajaAlVencer: s.baja_al_vencer === true });
     }
 
     const riesgo = riesgoDeClienta({
       estado: estado.estado, primeraCompra: estado.primeraCompraReal,
       ultimaAsistencia: dia(hechos?.ultimaAsistencia), primeraReserva: dia(hechos?.primeraReserva),
       clases, proximaClase: dia(proxima), planes: vigentes,
+      enPausa: diasDe((pausasDe.get(f.id) ?? []).map(p => ({ desde: p.desde, hasta: p.vuelve ? masDias(p.vuelve, -1) : hoy })), DESDE_SIEMPRE, hoy),
     }, { hoy, registroDesde, cerrados });
     if (!riesgo) continue;
 

@@ -7,7 +7,7 @@
 import { fetchAllStudioDataServidor, fetchSustitucionesRecientes, contarSedesCadena, fetchInstructorTarifas, fetchIntentosFallidosRecientes, fetchBloqueosAgendaFuturos, fetchAbandonoCheckoutReciente, fetchContactosManualesRecientes } from '@/lib/db/supabase-data-admin';
 import type { SnapshotEstudio } from './tipos.ts';
 import { hechosDeAsistencia } from '@/lib/clientas/estado';
-import { reservasEnVentana } from './senales.ts';
+import { recortarHistorial } from './senales.ts';
 
 const MS_DIA = 86400000;
 
@@ -42,11 +42,7 @@ export async function construirSnapshot(studioId: string, now: Date): Promise<Sn
   return {
     studioId,
     socios: data.socios,
-    reservas: reservasEnVentana(data.reservas, data.sesiones, desde180),
-    sesiones: data.sesiones.filter(s => {
-      const t = new Date(s.inicio).getTime();
-      return t >= desdeSesiones && t <= hastaSesiones;
-    }),
+    ...recortarHistorial(data.reservas, data.sesiones, { desdeReservas: desde180, desdeSesiones, hastaSesiones }),
     salas: data.salas,
     // Un recibo entra si venció o se cobró dentro de la ventana — filtrar solo
     // por vencimiento excluiría deudas viejas cobradas recientemente, que

@@ -39,8 +39,10 @@ after(async () => {
 /** Una clase hace `dias` días (negativo = futura), con la reserva de la clienta. */
 async function clase(studioId: string, socioId: string, dias: number, estado = 'ASISTIDA', origen: string | null = null): Promise<void> {
   const ses = `ses-${crypto.randomUUID()}`;
+  // A mediodía de Madrid: restando 24 h exactas, tras un cambio de hora la clase cambia de día.
   await sql`insert into public.sesiones (id, studio_id, inicio, fin, aforo_maximo, cancelada)
-    values (${ses}, ${studioId}, now() - make_interval(days => ${dias}), now() - make_interval(days => ${dias}) + interval '50 minutes', 10, false)`;
+    select ${ses}, ${studioId}, i, i + interval '50 minutes', 10, false
+      from (select ((now() at time zone 'Europe/Madrid')::date - ${dias}::int + time '12:00') at time zone 'Europe/Madrid' as i) x`;
   // `creado_en` = ahora a propósito: la fecha de la reserva no puede contar como visita.
   await sql`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado, asistencia_origen, creado_en)
     values (${`res-${crypto.randomUUID()}`}, ${studioId}, ${ses}, ${socioId}, ${estado}, ${origen}, now())`;
@@ -118,6 +120,18 @@ test('los días de cierre no cuentan, y sin pasar lista no hay lista', async () 
   } finally { await limpiarFixtures(admin, [g]); }
 });
 
+test('los días en pausa o con la cuota congelada no cuentan', async () => {
+  const [pausada, congelada] = [await clienta(A.studioId, planA), await clienta(A.studioId, planA)];
+  for (const s of [pausada, congelada]) await clase(A.studioId, s, 36);
+  assert.equal((await buscar(pausada))?.riesgo.diasSinVenir, 36);
+  await sql`insert into public.pausas_membresia (id, studio_id, socio_id, desde, vuelve_el, estado, finalizada_el)
+    values (${`pau-${crypto.randomUUID()}`}, ${A.studioId}, ${pausada}, public.hoy_estudio() - 35, public.hoy_estudio() + 20, 'FINALIZADA', public.hoy_estudio() - 1)`;
+  await sql`insert into public.congelaciones (id, studio_id, suscripcion_id, desde, hasta)
+    select ${`con-${crypto.randomUUID()}`}, ${A.studioId}, id, public.hoy_estudio() - 35, public.hoy_estudio() - 1 from public.suscripciones where socio_id = ${congelada}`;
+  assert.equal(await buscar(pausada), undefined);
+  assert.equal(await buscar(congelada), undefined);
+});
+
 test('a quien se opuso no se le analiza; a quien no hay que escribir se le marca; la propuesta pendiente se enlaza', async () => {
   const [opuesta, vetada, seVa, propuesta] = [await clienta(A.studioId, planA), await clienta(A.studioId, planA), await clienta(A.studioId, planA), await clienta(A.studioId, planA)];
   for (const s of [opuesta, vetada, seVa, propuesta]) await clase(A.studioId, s, 30);
@@ -166,7 +180,7 @@ test('la ruta: sin sesión 401; gerencia, recepción e instructora 403; propieta
     assert.equal((await llamar(data.session?.access_token ?? '')).status, 403, rol);
   }
   const token = (await A.comoPropietaria.auth.getSession()).data.session!.access_token;
-  await sql`update public.studios set subscription_status = 'active', plan = 'BASE' where id = ${A.studioId}`;
+  await sql`update public.studios set subscription_status = 'active', plan = 'BASE', regimen_addons = true where id = ${A.studioId}`;
   assert.equal((await llamar(token)).status, 403, 'sin el plan que lo incluye');
   await sql`update public.studios set plan = 'ESTUDIO' where id = ${A.studioId}`;
   const ok = await llamar(token);

@@ -3,7 +3,7 @@
 // (patrón P0-19 de lib/engines/automation-engine.ts) — nadie vuelve a iterar las
 // colecciones completas por socia.
 import type { Reserva, Suscripcion, PlanTarifa, AutomationLog, Recibo, Socio, Sesion, TipoClase } from '@/lib/types';
-import type { SnapshotEstudio, IntentoFallidoSnapshot, ContactoManualSnapshot } from './tipos.ts';
+import type { SnapshotEstudio, ReservaSnapshot, IntentoFallidoSnapshot, ContactoManualSnapshot } from './tipos.ts';
 import { riesgoNoShow, type RiesgoNoShow, type ReservaHistorica } from '../no-show.ts';
 import { diaSemanaEstudio, franjaLocalDe, horaEstudio, hoyEnEstudio } from '../utils.ts';
 import { tieneEntitlementActivo, precioMensualDeCuota } from '../bono-logic.ts';
@@ -70,13 +70,28 @@ function ordenarDesc(reservas: Reserva[]): Reserva[] {
 }
 
 /**
- * Las reservas de la ventana del snapshot: las creadas dentro de ella y las de
- * clases que caen dentro. Mirando solo cuándo se crearon se perdía la visita de
- * ayer de una plaza fija reservada hace más de 180 días.
+ * Las reservas y las clases del snapshot. De las reservas, las creadas desde
+ * `desdeReservas` y las de clases posteriores: mirando solo cuándo se crearon se
+ * perdía la visita de ayer de una plaza fija reservada hace más de 180 días. Las
+ * que se quedan sin su clase (fuera de `desdeSesiones`…`hastaSesiones`) llevan la fecha puesta.
  */
-export function reservasEnVentana(reservas: readonly Reserva[], sesiones: readonly Pick<Sesion, 'id' | 'inicio'>[], desdeMs: number): Reserva[] {
-  const enVentana = new Set(sesiones.filter(se => new Date(se.inicio).getTime() >= desdeMs).map(se => se.id));
-  return reservas.filter(r => enVentana.has(r.sesionId) || new Date(r.creadoEn).getTime() >= desdeMs);
+export function recortarHistorial(
+  reservas: readonly Reserva[], sesiones: readonly Sesion[],
+  v: { desdeReservas: number; desdeSesiones: number; hastaSesiones: number },
+): { reservas: ReservaSnapshot[]; sesiones: Sesion[] } {
+  const enSnapshot = sesiones.filter(se => {
+    const t = new Date(se.inicio).getTime();
+    return t >= v.desdeSesiones && t <= v.hastaSesiones;
+  });
+  const conClase = new Set(enSnapshot.map(se => se.id));
+  const inicioDe = new Map(sesiones.map(se => [se.id, se.inicio]));
+  const salen: ReservaSnapshot[] = [];
+  for (const r of reservas) {
+    const inicio = inicioDe.get(r.sesionId);
+    const reciente = new Date(r.creadoEn).getTime() >= v.desdeReservas || (inicio !== undefined && new Date(inicio).getTime() >= v.desdeReservas);
+    if (reciente) salen.push(inicio !== undefined && !conClase.has(r.sesionId) ? { ...r, inicioClase: inicio } : r);
+  }
+  return { reservas: salen, sesiones: enSnapshot };
 }
 
 // Los índices de un snapshot dado, calculados UNA vez.
@@ -130,10 +145,9 @@ export function construirIndices(s: SnapshotEstudio): IndicesSenal {
 
 function calcularIndices(s: SnapshotEstudio): IndicesSenal {
   const sesionPorId = new Map(s.sesiones.map(se => [se.id, se]));
-  // Sin su clase en el snapshot (±90 días), la clase es de hace más de 90: queda
-  // la fecha de la reserva, que es anterior, así que sigue contando como antigua.
+  // `creadoEn`, solo para una foto guardada antes de que existiera `inicioClase` (caché de 24 h).
   const asistidasPorSocioRaw = agrupar(
-    s.reservas.filter(r => r.estado === 'ASISTIDA').map((r): Asistencia => ({ ...r, fecha: sesionPorId.get(r.sesionId)?.inicio ?? r.creadoEn })),
+    s.reservas.filter(r => r.estado === 'ASISTIDA').map((r): Asistencia => ({ ...r, fecha: sesionPorId.get(r.sesionId)?.inicio ?? r.inicioClase ?? r.creadoEn })),
     r => r.socioId,
   );
   const todasPorSocioRaw = agrupar(s.reservas, r => r.socioId);
@@ -143,8 +157,9 @@ function calcularIndices(s: SnapshotEstudio): IndicesSenal {
   for (const [k, v] of asistidasPorSocioRaw) {
     v.sort((a, b) => new Date(b.fecha).getTime() - new Date(a.fecha).getTime());
     asistidasPorSocio.set(k, v);
-    // `hechosClientas` la calcula con todo el historial: la misma fecha que enseña Clientas.
-    ultimaAsistenciaPorSocio.set(k, s.hechosClientas?.[k]?.ultimaAsistencia ?? v[0].fecha);
+    // `hechosClientas` mira todo el historial, pero no una clase marcada un rato antes de empezar.
+    const historica = s.hechosClientas?.[k]?.ultimaAsistencia;
+    ultimaAsistenciaPorSocio.set(k, historica && new Date(historica) > new Date(v[0].fecha) ? historica : v[0].fecha);
   }
   const todasPorSocio = new Map<string, Reserva[]>();
   for (const [k, v] of todasPorSocioRaw) todasPorSocio.set(k, ordenarDesc(v));

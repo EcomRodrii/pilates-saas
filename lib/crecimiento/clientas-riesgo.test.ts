@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  diasCerrados, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
+  diasDe, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
   type ClasePasada, type ContextoRiesgo, type EntradaRiesgo, type Riesgo,
 } from './clientas-riesgo.ts';
 import { masDias } from '../utils.ts';
@@ -18,12 +18,12 @@ function clienta(clases: ClasePasada[], p: Partial<EntradaRiesgo> = {}): Entrada
   const comprobadas = clases.filter(c => c.comprobada).map(c => c.dia).sort();
   return {
     estado: 'ACTIVA', ultimaAsistencia: comprobadas.at(-1) ?? null, primeraReserva: hace(200), primeraCompra: hace(200),
-    clases, proximaClase: null, planes: [{ esCuota: true, fin: masDias(HOY, 20), bajaAlVencer: false }], ...p,
+    clases, proximaClase: null, planes: [{ tipo: 'MENSUAL', fin: masDias(HOY, 20), bajaAlVencer: false }], enPausa: new Set(), ...p,
   };
 }
 
 test('viene como siempre: no está en riesgo, ni aunque renueve mañana', () => {
-  const e = clienta(vino(...DOS_POR_SEMANA, 1, 4, 8, 11, 15, 18, 22, 25), { planes: [{ esCuota: true, fin: masDias(HOY, 1), bajaAlVencer: false }] });
+  const e = clienta(vino(...DOS_POR_SEMANA, 1, 4, 8, 11, 15, 18, 22, 25), { planes: [{ tipo: 'MENSUAL', fin: masDias(HOY, 1), bajaAlVencer: false }] });
   assert.equal(riesgoDeClienta(e, ctx()), null);
 });
 
@@ -45,33 +45,36 @@ test('MEDIO si viene menos de la mitad que antes; justo la mitad no', () => {
 
 test('la misma caída es ALTO si el plan vence en 7 días o menos, y no en 8', () => {
   const con = (dias: number, bajaAlVencer = false) =>
-    riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 2, 9), { planes: [{ esCuota: true, fin: masDias(HOY, dias), bajaAlVencer }] }), ctx());
+    riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 2, 9), { planes: [{ tipo: 'MENSUAL', fin: masDias(HOY, dias), bajaAlVencer }] }), ctx());
   assert.equal(con(7)?.nivel, 'ALTO');
   assert.equal(con(7)?.vence, '2026-12-29');
-  assert.match(con(7)!.porQue[1], /^Su cuota vence el 29 dic\.$/);
+  assert.match(con(7)!.porQue[1], /^Le toca renovar la cuota el 29 dic\.$/);
   assert.match(con(0, true)!.porQue[1], /^Su cuota vence el 22 dic y ya no se renueva\.$/);
   assert.equal(con(8)?.nivel, 'MEDIO');
 });
 
 test('si otro plan la deja seguir reservando, no vence nada', () => {
-  const planes = [{ esCuota: false, fin: masDias(HOY, 3), bajaAlVencer: false }];
+  const planes = [{ tipo: 'BONO', fin: masDias(HOY, 3), bajaAlVencer: false }];
   const r = (extra: EntradaRiesgo['planes']) => riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 2), { planes: [...planes, ...extra] }), ctx());
   assert.match(r([])!.porQue[1], /^Su bono caduca el 25 dic\.$/);
-  assert.equal(r([{ esCuota: true, fin: null, bajaAlVencer: false }])?.nivel, 'MEDIO');
-  assert.equal(r([{ esCuota: true, fin: masDias(HOY, 30), bajaAlVencer: false }])?.nivel, 'MEDIO');
+  assert.match(r([{ tipo: 'PUNTUAL', fin: masDias(HOY, 5), bajaAlVencer: false }])!.porQue[1], /^Su clase suelta caduca el 27 dic\.$/);
+  assert.equal(r([{ tipo: 'MENSUAL', fin: null, bajaAlVencer: false }])?.nivel, 'MEDIO');
+  assert.equal(r([{ tipo: 'MENSUAL', fin: masDias(HOY, 30), bajaAlVencer: false }])?.nivel, 'MEDIO');
 });
 
 test('una clase en la que nadie pasó lista no es una falta', () => {
   const dudosa = (n: number): ClasePasada => ({ dia: hace(n), comprobada: false });
   // Última asistencia comprobada hace 40 días, pero tuvo clase sin comprobar hace 5.
   assert.equal(riesgoDeClienta(clienta([...vino(40), dudosa(5)]), ctx()), null);
+  // Si aun así lleva 3 semanas, no se afirma que viniera aquel día.
+  assert.deepEqual(riesgoDeClienta(clienta([...vino(73), dudosa(25)]), ctx())?.porQue, ['Lleva al menos 25 días sin venir. El 27 nov tenía clase y nadie pasó lista.']);
   // Y si aun contándolas a su favor cae, se dice «como mucho».
   const r = riesgoDeClienta(clienta([...vino(...DOS_POR_SEMANA, 9), dudosa(2)]), ctx());
   assert.match(r!.porQue[0], /ha venido como mucho 2 veces/);
 });
 
 test('los días de cierre no cuentan como ausencia ni como ritmo', () => {
-  const cerrados = diasCerrados([{ desde: hace(10), hasta: hace(4) }, { desde: hace(5), hasta: hace(4) }], hace(400), HOY);
+  const cerrados = diasDe([{ desde: hace(10), hasta: hace(4) }, { desde: hace(5), hasta: hace(4) }], hace(400), HOY);
   assert.equal(cerrados.size, 7);
   assert.equal(riesgoDeClienta(clienta(vino(27)), ctx({ cerrados })), null, '27 días, 7 cerrados: 20');
   const r = riesgoDeClienta(clienta(vino(28)), ctx({ cerrados }));
@@ -80,8 +83,17 @@ test('los días de cierre no cuentan como ausencia ni como ritmo', () => {
   // Tres semanas abiertas en vez de cuatro: a su ritmo serían 6, no 8; con 3 está en la mitad justa.
   assert.equal(riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 2, 14, 20)), ctx({ cerrados })), null);
   // Con el estudio cerrado casi todo el mes no hay «ahora» que comparar.
-  const mes = diasCerrados([{ desde: hace(20), hasta: HOY }], hace(400), HOY);
+  const mes = diasDe([{ desde: hace(20), hasta: HOY }], hace(400), HOY);
   assert.equal(riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 24)), ctx({ cerrados: mes })), null);
+});
+
+test('los días con la cuota en pausa no cuentan: acaba de volver, no ha dejado de venir', () => {
+  const pausa = (desde: number, hasta: number) => ({ enPausa: diasDe([{ desde: hace(desde), hasta: hace(hasta) }], hace(400), HOY) });
+  assert.equal(riesgoDeClienta(clienta(vino(36), pausa(35, 1)), ctx()), null, '35 en pausa: lleva 1');
+  const r = riesgoDeClienta(clienta(vino(36), pausa(35, 25)), ctx());
+  assert.match(r!.porQue[0], /^Lleva 25 días sin venir, sin contar los 11 días que estuvo en pausa\./);
+  const conCierre = riesgoDeClienta(clienta(vino(40), pausa(35, 25)), ctx({ cerrados: new Set([hace(3), hace(30)]) }));
+  assert.match(conCierre!.porQue[0], /^Lleva 28 días sin venir, sin contar los 12 días en que estuvo en pausa o cerró el estudio\./);
 });
 
 test('una recién llegada sin un «antes» no cae, pero sí puede dejar de venir', () => {
@@ -98,6 +110,10 @@ test('compró y no ha venido nunca: cuenta desde la compra, nunca desde antes de
   assert.equal(riesgoDeClienta(clienta([], { ...p, primeraCompra: hace(365) }), ctx({ registroDesde: hace(10) })), null);
   // Con su primera clase ya reservada todavía no ha empezado.
   assert.equal(riesgoDeClienta(clienta([], { ...p, primeraCompra: hace(26), proximaClase: masDias(HOY, 3) }), ctx()), null);
+  // Con plaza fija y faltando a todas, la clase de la semana que viene no la esconde.
+  const falta = { ...p, primeraCompra: hace(61), proximaClase: masDias(HOY, 7) };
+  assert.equal(riesgoDeClienta(clienta([], { ...falta, primeraReserva: hace(56) }), ctx())?.nivel, 'ALTO');
+  assert.equal(riesgoDeClienta(clienta([], { ...falta, primeraReserva: HOY }), ctx()), null);
   // Una compra con fecha futura no es ausencia.
   assert.equal(riesgoDeClienta(clienta([], { ...p, primeraCompra: masDias(HOY, 5) }), ctx()), null);
 });
@@ -121,7 +137,7 @@ test('sin asistencias registradas en 3 semanas abiertas, el estudio no está pas
   assert.equal(registroDeAsistencia([hace(60), hace(21)], HOY, new Set()), null);
   assert.equal(registroDeAsistencia([hace(60), hace(20), masDias(HOY, 2)], HOY, new Set()), hace(60));
   // Dos semanas de vacaciones no son dejar de pasar lista.
-  const vacaciones = diasCerrados([{ desde: hace(14), hasta: hace(1) }], hace(90), HOY);
+  const vacaciones = diasDe([{ desde: hace(14), hasta: hace(1) }], hace(90), HOY);
   assert.equal(registroDeAsistencia([hace(60), hace(30)], HOY, vacaciones), hace(60));
 });
 
