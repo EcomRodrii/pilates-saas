@@ -1,149 +1,112 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { LogoTentare } from '@/components/marca/logo-tentare';
-import type { EdicionRegistrada } from '@/lib/editions/registro';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as KeyboardEventReact } from 'react';
+import { PortadaFrente, PortadaReverso, type DatosPortada } from './portadas';
 
-// El archivo como una estantería de discos. En el ordenador, las ediciones de pie en una balda: al pulsar una, sale al
-// frente; «Detalles» le da la vuelta y enseña el reverso (lo que trae). En el móvil, una caja de discos: la de arriba
-// está de pie, las demás tumbadas detrás; se toca otra para sacarla. Cada portada está hecha de capas que se separan
-// con el puntero (profundidad), y nada de eso es imprescindible: sin JS o con movimiento reducido se ve y se abre igual.
+// El archivo como una pila de discos, igual que el de Shopify Editions: las portadas apiladas en perspectiva, la más
+// reciente delante. Con la rueda, el dedo o las flechas se pasa de una a otra; al tocar la de delante sale de la pila y
+// se ve de frente y, al tocarla otra vez, del revés (lo que trae y su QR); «Detalles» la saca ya del revés; «Abrir» entra. Sin JS se ve la pila y
+// cada portada es un botón; con movimiento reducido no hay transiciones.
 
-export interface EdicionEnEstante {
+export interface EdicionEnEstante extends DatosPortada {
   slug: string;
   ruta: string;
-  portada: EdicionRegistrada['portada'];
-  marca: string;
-  numero: number;
-  periodo: string;
   lema: string;
   fecha: string;
   /** «Vista previa · sin aprobar», o null si está publicada. */
   estado: string | null;
-  total: string;
-  capitulos: { numero: string; nombre: string; cuantas?: number }[];
 }
 
-const dos = (n: number) => String(n).padStart(2, '0');
-
-function Frente({ e }: { e: EdicionEnEstante }) {
-  if (e.portada === '2027') {
-    return (
-      <div className="fe-cub fe-cub--2027">
-        <span className="fe-cub-banda" />
-        <span className="fe-cub-capa fe-cub-cifra" style={{ '--z': 1 } as CSSProperties}>20<br />27</span>
-        <span className="fe-cub-capa fe-cub-movil" style={{ '--z': 3 } as CSSProperties}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- captura ya optimizada de la propia edición */}
-          <img src="/editions/2027/capturas/app-inicio-390.webp" alt="" width={390} height={844} loading="lazy" decoding="async" />
-        </span>
-        <span className="fe-cub-capa fe-cub-sello" style={{ '--z': 4 } as CSSProperties}><LogoTentare formato="isotipo" tinta="tinta" decorativo /></span>
-        <span className="fe-cub-capa fe-cub-pie" style={{ '--z': 2 } as CSSProperties}>
-          <small>{e.marca} · Nº {dos(e.numero)}</small>
-          <b>{e.lema}</b>
-        </span>
-      </div>
-    );
-  }
-  return (
-    <div className="fe-cub fe-cub--invierno">
-      <span className="fe-cub-capa fe-cub-arcos" style={{ '--z': 1 } as CSSProperties}><i /><i /><i /><i /></span>
-      <span className="fe-cub-capa fe-cub-cifra" style={{ '--z': 2 } as CSSProperties}>26</span>
-      <span className="fe-cub-capa fe-cub-pastilla" style={{ '--z': 4 } as CSSProperties}>{e.lema}</span>
-      <span className="fe-cub-capa fe-cub-pie" style={{ '--z': 3 } as CSSProperties}>
-        <small>{e.marca} · Nº {dos(e.numero)}</small>
-        <b>{e.periodo}</b>
-      </span>
-    </div>
-  );
-}
-
-function Reverso({ e }: { e: EdicionEnEstante }) {
-  return (
-    <div className={`fe-cub fe-cub-reverso fe-cub--${e.portada === '2027' ? '2027' : 'invierno'}`}>
-      <span className="fe-cub-banda" />
-      <p className="fe-rev-cab"><span>Nº {dos(e.numero)}</span><span>{e.periodo}</span></p>
-      <p className="fe-rev-lema">{e.lema}</p>
-      <ol className="fe-rev-lista">
-        {e.capitulos.map((c) => (
-          <li key={c.numero}><span>{c.numero}</span>{c.nombre}{c.cuantas ? <em>{c.cuantas}</em> : null}</li>
-        ))}
-      </ol>
-      <p className="fe-rev-pie">
-        <span className="fe-rev-logo"><LogoTentare formato="isotipo" tinta={e.portada === '2027' ? 'blanco' : 'tinta'} decorativo /></span>
-        <span>{e.total}<br />{e.fecha}<br />tentare.app{e.ruta}</span>
-      </p>
-    </div>
-  );
-}
-
-/** La portada, de frente o del revés, con la profundidad que sigue al puntero. */
-function Disco({ e, girada, viva }: { e: EdicionEnEstante; girada: boolean; viva: boolean }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const mover = (ev: PointerEvent<HTMLDivElement>) => {
-    if (!viva || ev.pointerType !== 'mouse') return;
-    const r = ref.current!.getBoundingClientRect();
-    ref.current!.style.setProperty('--px', ((ev.clientX - r.left) / r.width - 0.5).toFixed(3));
-    ref.current!.style.setProperty('--py', ((ev.clientY - r.top) / r.height - 0.5).toFixed(3));
-  };
-  const soltar = () => { ref.current?.style.setProperty('--px', '0'); ref.current?.style.setProperty('--py', '0'); };
-  return (
-    <div ref={ref} className="fe-disco" onPointerMove={mover} onPointerLeave={soltar}>
-      {/* Una sola cara a la vez: la nueva entra girando desde el canto (más fiable que dos caras en 3D con capas). */}
-      <div key={girada ? 'atras' : 'frente'} className="fe-disco-cara" data-cara={girada ? 'atras' : 'frente'}>
-        {girada ? <Reverso e={e} /> : <Frente e={e} />}
-      </div>
-    </div>
-  );
-}
+type Modo = 'pila' | 'frente' | 'reverso';
 
 export function Estanteria({ ediciones }: { ediciones: EdicionEnEstante[] }) {
   const [actual, setActual] = useState(0);
-  const [abierta, setAbierta] = useState(false);
-  const [girada, setGirada] = useState(false);
-  const volverA = useRef<HTMLButtonElement | null>(null);
+  const [modo, setModo] = useState<Modo>('pila');
+  const escena = useRef<HTMLDivElement>(null);
+  const bloqueo = useRef(0);
   const e = ediciones[actual];
 
-  const sacar = (i: number, boton: HTMLButtonElement) => { volverA.current = boton; setActual(i); setGirada(false); setAbierta(true); };
-  const cerrar = useCallback(() => { setAbierta(false); setGirada(false); volverA.current?.focus(); }, []);
+  const ir = useCallback((paso: number) => {
+    setModo('pila');
+    setActual((a) => Math.min(ediciones.length - 1, Math.max(0, a + paso)));
+  }, [ediciones.length]);
+
+  // La rueda y el dedo pasan de disco (uno por gesto) mientras se mira la pila.
+  useEffect(() => {
+    const el = escena.current;
+    if (!el || modo !== 'pila' || ediciones.length < 2) return;
+    const paso = (delta: number) => {
+      const ahora = performance.now();
+      if (Math.abs(delta) < 24 || ahora - bloqueo.current < 450) return;
+      bloqueo.current = ahora;
+      ir(delta > 0 ? 1 : -1);
+    };
+    const rueda = (ev: WheelEvent) => { ev.preventDefault(); paso(ev.deltaY); };
+    let inicio: number | null = null;
+    const empieza = (ev: TouchEvent) => { inicio = ev.touches[0]?.clientY ?? null; };
+    const acaba = (ev: TouchEvent) => {
+      if (inicio === null) return;
+      paso(inicio - (ev.changedTouches[0]?.clientY ?? inicio));
+      inicio = null;
+    };
+    el.addEventListener('wheel', rueda, { passive: false });
+    el.addEventListener('touchstart', empieza, { passive: true });
+    el.addEventListener('touchend', acaba, { passive: true });
+    return () => { el.removeEventListener('wheel', rueda); el.removeEventListener('touchstart', empieza); el.removeEventListener('touchend', acaba); };
+  }, [ir, modo, ediciones.length]);
 
   useEffect(() => {
-    if (!abierta) return;
-    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') cerrar(); };
+    if (modo === 'pila') return;
+    const tecla = (ev: KeyboardEvent) => { if (ev.key === 'Escape') setModo('pila'); };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [abierta, cerrar]);
+  }, [modo]);
 
   if (!e) return <p className="fe-estante-vacio">Todavía no hay ediciones publicadas.</p>;
 
-  return (
-    <div className="fe-estante" data-abierta={abierta ? '' : undefined}>
-      {/* La balda (ordenador) o la caja (móvil): cada portada es un botón que la saca al frente. */}
-      <ul className="fe-balda" aria-label="Ediciones">
-        {ediciones.map((x, i) => (
-          <li key={x.slug} data-actual={i === actual ? '' : undefined} style={{ '--i': i } as CSSProperties}>
-            <button type="button" className="fe-balda-disco" onClick={(ev) => sacar(i, ev.currentTarget)} aria-label={`${x.marca} ${x.periodo}: ${x.lema}`}>
-              <Frente e={x} />
-            </button>
-            <span className="fe-balda-rotulo"><b>{x.periodo}</b>{x.lema}</span>
-          </li>
-        ))}
-      </ul>
+  const flechas = (ev: KeyboardEventReact) => {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowRight') { ev.preventDefault(); ir(1); }
+    if (ev.key === 'ArrowUp' || ev.key === 'ArrowLeft') { ev.preventDefault(); ir(-1); }
+  };
 
-      {/* El escaparate: la portada elegida, de frente o del revés. */}
-      <section className="fe-escaparate" aria-label={`${e.marca} ${e.periodo}`} aria-live="polite">
-        <div className="fe-escaparate-escena">
-          <Disco key={e.slug} e={e} girada={girada} viva />
-        </div>
-        <div className="fe-escaparate-barra">
-          <p><small>{e.estado ?? e.fecha}</small><b>{e.periodo} · {e.lema}</b></p>
-          <div>
-            <button type="button" className="fe-escaparate-volver" onClick={cerrar}>Volver</button>
-            <button type="button" className="fe-escaparate-boton" aria-pressed={girada} onClick={() => setGirada((g) => !g)}>
-              {girada ? 'Portada' : 'Detalles'}
-            </button>
-            <Link href={e.ruta} className="fe-escaparate-boton fe-escaparate-boton--abrir">Abrir</Link>
-          </div>
+  return (
+    <div className="fe-estante fe-escaparate" data-modo={modo}>
+      <div ref={escena} className="fe-pila-escena" onKeyDown={flechas}>
+        <ul className="fe-pila" aria-label="Ediciones">
+          {ediciones.map((x, i) => {
+            const k = i - actual;
+            const fuera = modo !== 'pila' && k === 0;
+            const cara = fuera && modo === 'reverso' ? 'atras' : 'frente';
+            return (
+              <li key={x.slug} style={{ '--k': k } as CSSProperties} data-k={k > 0 ? 'detras' : k < 0 ? 'delante' : 'actual'} data-fuera={fuera || undefined}>
+                <button
+                  type="button"
+                  className="fe-pila-disco"
+                  aria-label={`${x.marca} ${x.periodo}: ${x.lema}`}
+                  aria-current={k === 0 ? 'true' : undefined}
+                  aria-pressed={fuera ? modo === 'reverso' : undefined}
+                  // Tocar la de delante la saca de la pila; tocarla fuera le da la vuelta. Tocar otra la trae delante.
+                  onClick={() => { if (k !== 0) { setActual(i); setModo('pila'); } else setModo(modo === 'frente' ? 'reverso' : 'frente'); }}
+                >
+                  {/* Una sola cara a la vez: la nueva entra girando desde el canto (fiable con las cajas 3D de dentro). */}
+                  <span key={cara} className="fe-pila-cara" data-cara={cara}>
+                    {cara === 'atras' ? <PortadaReverso d={x} /> : <PortadaFrente d={x} />}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+
+      <section className="fe-estante-barra" aria-label={`${e.marca} ${e.periodo}`} aria-live="polite">
+        <p><small>{e.estado ?? e.fecha}</small><b>{e.periodo} · {e.lema}</b></p>
+        <div>
+          {modo === 'pila'
+            ? <button type="button" className="fe-pastilla" onClick={() => setModo('reverso')}>Detalles</button>
+            : <button type="button" className="fe-pastilla" onClick={() => setModo('pila')}>Volver</button>}
+          <Link href={e.ruta} className="fe-pastilla fe-pastilla--abrir">Abrir</Link>
         </div>
       </section>
     </div>
