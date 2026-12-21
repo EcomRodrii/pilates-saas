@@ -30,7 +30,7 @@ async function meterSuscripcion(fila: Record<string, unknown>) {
 let contador = 0;
 const idUnico = (prefijo: string) => `${prefijo}-reparto-${process.pid}-${Date.now()}-${contador++}`;
 
-type Tipo = 'reformer' | 'yoga' | 'fuerza';
+type Tipo = 'reformer' | 'yoga' | 'fuerza' | 'red';
 type Grupo = { id: string; sesiones: number; tipos: Tipo[] };
 const MIX4: Grupo[] = [{ id: 'g1', sesiones: 2, tipos: ['reformer'] }, { id: 'g2', sesiones: 2, tipos: ['yoga', 'fuerza'] }];
 const A_TIEMPO = 1;
@@ -42,11 +42,13 @@ interface Ctx {
   tipoId: (t: Tipo) => string;
   cuota: (o: { grupos: Grupo[] | null; gasta?: boolean; socio?: string }) => Promise<{ sus: string; plan: string }>;
   bono: (saldo: number) => Promise<string>;
-  clase: (t: Tipo, dia: string, aforo?: number) => Promise<string>;
+  /** `horaUtc`: hora fija ("07", "20"…); por defecto va rotando entre las 06 y las 19. */
+  clase: (t: Tipo, dia: string, aforo?: number, horaUtc?: string) => Promise<string>;
   reservar: (sesion: string, socio?: string) => Promise<{ id: string; error: string | null }>;
   si: (t: Tipo, dia: string) => Promise<string>;
   no: (t: Tipo, dia: string) => Promise<void>;
-  cancelar: (reservaId: string) => Promise<void>;
+  /** `horasAntes`: a cuántas horas de la clase se cancela (por defecto 48). */
+  cancelar: (reservaId: string, horasAntes?: number) => Promise<void>;
 }
 
 async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void>) {
@@ -59,7 +61,7 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
   try {
     const { error: eSt } = await admin.from('studios').update({ cancelacion_ventana_horas: ventanaHoras }).eq('id', studioId);
     assert.ok(!eSt, eSt?.message);
-    const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc') };
+    const tipos: Record<Tipo, string> = { reformer: idUnico('tc'), yoga: idUnico('tc'), fuerza: idUnico('tc'), red: idUnico('tc') };
     for (const [nombre, id] of Object.entries(tipos)) await meter('tipos_clase', { id, studio_id: studioId, nombre });
     const socio = await crearSocia(admin, studioId);
     let hora = 6;
@@ -71,9 +73,9 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
       });
       return { id, error: error?.message ?? null };
     };
-    const clase = async (t: Tipo, dia: string, aforo = 10) => {
+    const clase = async (t: Tipo, dia: string, aforo = 10, horaUtc?: string) => {
       const id = idUnico('ses');
-      const h = String(hora++ % 14 + 6).padStart(2, '0');
+      const h = horaUtc ?? String(hora++ % 14 + 6).padStart(2, '0');
       await meter('sesiones', {
         id, studio_id: studioId, tipo_clase_id: tipos[t], aforo_maximo: aforo,
         inicio: `${dia}T${h}:00:00Z`, fin: `${dia}T${h}:50:00Z`,
@@ -118,12 +120,12 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
         const r = await reservar(await clase(t, dia));
         assert.match(r.error ?? 'entró', /LIMITE_MENSUAL/, `${t} el ${dia} tenía que rechazarse`);
       },
-      cancelar: async reservaId => {
+      cancelar: async (reservaId, horasAntes = 48) => {
         // La ventana máxima del estudio son 720 h: para cancelar «tarde» la clase se acerca un momento y luego vuelve.
         const { data, error: e0 } = await admin.from('reservas').select('sesion_id, sesiones!inner(inicio, fin)').eq('id', reservaId).single();
         assert.ok(!e0, e0?.message);
         const fila = data as unknown as { sesion_id: string; sesiones: { inicio: string; fin: string } };
-        const cerca = new Date(Date.now() + 48 * 3600_000);
+        const cerca = new Date(Date.now() + horasAntes * 3600_000);
         const mover = async (inicio: string, fin: string) => {
           const { error } = await admin.from('sesiones').update({ inicio, fin }).eq('id', fila.sesion_id);
           assert.ok(!error, error?.message);
@@ -237,6 +239,84 @@ test('cancelar tarde sin la regla: la sesión vuelve', async () => {
     await c.cancelar(await c.si('reformer', '2028-01-19'));
     await c.si('reformer', '2028-01-20');
     await c.si('reformer', '2028-01-21');
+  });
+});
+
+test('ventana por tipo de clase (Reformer 8 h, el resto 2 h del estudio): decide qué cancelación devuelve el crédito a su grupo', async () => {
+  await conEstudio(2, async c => {
+    const { error } = await admin.from('tipos_clase').update({ ventana_cancelacion_horas: 8 }).eq('id', c.tipoId('reformer'));
+    assert.ok(!error, error?.message);
+    await c.cuota({ grupos: MIX4, gasta: true });
+    // Reformer: a 5 h es tarde (ventana 8) y gasta el crédito de su grupo; a 9 h es a tiempo y lo devuelve.
+    const r1 = await c.si('reformer', '2028-01-19');
+    const r2 = await c.si('reformer', '2028-01-20');
+    await c.cancelar(r1, 5);
+    await c.no('reformer', '2028-01-21');
+    await c.cancelar(r2, 9);
+    await c.si('reformer', '2028-01-22');
+    await c.no('reformer', '2028-01-23');
+    // Yoga y Fuerza (ventana del estudio, 2 h): a 5 h es a tiempo y devuelve; a 1 h es tarde y gasta.
+    const y = await c.si('yoga', '2028-01-24');
+    const f = await c.si('fuerza', '2028-01-25');
+    await c.cancelar(y, 5);
+    await c.si('yoga', '2028-01-26');
+    await c.cancelar(f, 1);
+    await c.no('yoga', '2028-01-27');
+  });
+});
+
+test('ventana por tipo de clase también en Red Pilates (8 h): a 5 h gasta el crédito de su grupo, a 9 h lo devuelve', async () => {
+  await conEstudio(2, async c => {
+    const { error } = await admin.from('tipos_clase').update({ ventana_cancelacion_horas: 8 }).eq('id', c.tipoId('red'));
+    assert.ok(!error, error?.message);
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 2, tipos: ['red'] }, { id: 'g2', sesiones: 2, tipos: ['yoga'] }], gasta: true });
+    const r1 = await c.si('red', '2028-01-19');
+    const r2 = await c.si('red', '2028-01-20');
+    await c.cancelar(r1, 5);
+    await c.no('red', '2028-01-21');
+    await c.cancelar(r2, 9);
+    await c.si('red', '2028-01-22');
+    await c.no('red', '2028-01-23');
+    // El otro grupo (Yoga, ventana del estudio de 2 h) no se mezcla: a 5 h es a tiempo y devuelve.
+    const y = await c.si('yoga', '2028-01-24');
+    await c.si('yoga', '2028-01-25');
+    await c.cancelar(y, 5);
+    await c.si('yoga', '2028-01-26');
+  });
+});
+
+test('elegibilidad por tarifa: una cuota de solo Reformer no reserva Yoga ni Fuerza; Mix 4 sí reserva Yoga y Fuerza', async () => {
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 4, tipos: ['reformer'] }] });
+    const r = await c.reservar(await c.clase('yoga', '2028-01-19'));
+    assert.ok(r.error, 'Yoga no está en ningún grupo de la tarifa: no tenía que entrar');
+    const f = await c.reservar(await c.clase('fuerza', '2028-01-20'));
+    assert.ok(f.error, 'Fuerza tampoco');
+    await c.si('reformer', '2028-01-21');
+  });
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: MIX4 });
+    await c.si('yoga', '2028-01-19');
+    await c.si('fuerza', '2028-01-20');
+  });
+});
+
+test('elegibilidad de Yoga: la decide el tipo de clase de cada grupo de la tarifa, no la hora del día; cada grupo con su cupo', async () => {
+  // Tarifa de solo Yoga: entra a primera hora y a última, y no entran Reformer ni Fuerza.
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 4, tipos: ['yoga'] }] });
+    assert.equal((await c.reservar(await c.clase('yoga', '2028-01-19', 10, '07'))).error, null, 'Yoga de mañana');
+    assert.equal((await c.reservar(await c.clase('yoga', '2028-01-20', 10, '20'))).error, null, 'Yoga de tarde');
+    assert.ok((await c.reservar(await c.clase('reformer', '2028-01-21', 10, '07'))).error, 'Reformer no está en la tarifa');
+    assert.ok((await c.reservar(await c.clase('fuerza', '2028-01-22', 10, '20'))).error, 'Fuerza no está en la tarifa');
+  });
+  // Fusión 4 (2 Yoga + 2 Fuerza): agotado el grupo de Yoga, otro Yoga no entra aunque sobren las de Fuerza.
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2', sesiones: 2, tipos: ['fuerza'] }] });
+    await c.si('yoga', '2028-01-19');
+    await c.si('yoga', '2028-01-20');
+    await c.no('yoga', '2028-01-21');
+    await c.si('fuerza', '2028-01-22');
   });
 });
 
