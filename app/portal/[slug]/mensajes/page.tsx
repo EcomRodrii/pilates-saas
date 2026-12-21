@@ -14,7 +14,6 @@ import { Button } from '@/components/student/ui/Button';
 import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
 import { useToast } from '@/components/student/ui/Toast';
 import { Icono } from '@/components/student/ui/Icono';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Bandeja de la alumna. No estaba en la reconstrucción del portal (#1591/
 // #1593) — el backend (RLS, RPC `abrir_conversacion`, resumen con
@@ -29,7 +28,6 @@ export default function MensajesPage() {
   const { toast } = useToast();
   const [abriendo, setAbriendo] = useState(false);
   // Diseño nuevo: la fila vacía dice lo de la referencia (las filas planas ya las pone `student-nuevo.css`).
-  const nueva = useCapaNueva();
 
   const cargar = useCallback(async () => {
     const conversaciones = await fetchConversaciones(estudio.id);
@@ -94,7 +92,7 @@ export default function MensajesPage() {
                   <span className="t-num" style={{ fontSize: 'var(--t-micro)', fontWeight: 600, color: 'var(--subtle-foreground)', flexShrink: 0 }}>{selloLista(c.ultimo_mensaje_en ?? c.creado_en)}</span>
                 </div>
                 <p style={{ margin: '2px 0 0', fontSize: 'var(--t-small)', color: sinLeer ? 'var(--foreground)' : 'var(--muted-foreground)', fontWeight: sinLeer ? 700 : 400, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {unaLinea(c.ultimo_cuerpo) || (nueva ? 'Aún no hay mensajes' : 'Sin mensajes todavía')}
+                  {unaLinea(c.ultimo_cuerpo) || ('Aún no hay mensajes')}
                 </p>
               </div>
               {sinLeer && <span aria-label="Sin leer" style={{ width: 9, height: 9, flexShrink: 0, borderRadius: 99, background: 'var(--accent)' }} />}

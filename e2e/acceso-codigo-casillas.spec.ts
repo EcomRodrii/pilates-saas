@@ -118,7 +118,8 @@ test.describe('Entrar en el estudio con el código del correo', () => {
 
   test('nueva en el estudio: después del código, «Tus datos» con la privacidad DEL ESTUDIO, y la da de alta', async ({ page }) => {
     const c = await montar(page);
-    const primera = await pedirCodigo(page);
+    // Viene de una pantalla que pide ficha: a mirar (Inicio) se entra sin rellenar nada.
+    const primera = await pedirCodigo(page, `/acceso/login?next=${encodeURIComponent(`${base}/perfil`)}`);
     await primera.fill(CODIGO_BUENO);
 
     // Solo a la nueva: la tira de pasos y sus datos.

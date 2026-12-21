@@ -58,7 +58,7 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
   test('sin plaza ni recuperaciones no se pinta nada (ni en Mi plan ni en Inicio)', async ({ page }) => {
     await montar(page, { plaza: false, recuperaciones: 0 });
     await page.goto(`${base}/bonos`);
-    await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mi-plan-recuperaciones')).toHaveCount(0);
     await expect(page.getByTestId('cuota-fija')).toHaveCount(0);
     await page.goto(base);
@@ -789,7 +789,7 @@ test.describe('Student PWA · clases fijas · enlaces viejos', () => {
     await expect(interruptorDe(page)).toBeVisible({ timeout: 30_000 });
 
     await page.goto(`${base}/reservar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Reservar', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('tablist', { name: 'Día' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('entrada-clases-fijas')).toHaveCount(0);
   });
 

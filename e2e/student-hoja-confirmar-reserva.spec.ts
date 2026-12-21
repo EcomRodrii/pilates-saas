@@ -19,9 +19,7 @@ import { SLUG, STUDIO_ID, SOCIO_ID, SESION_ID, fixtureSociaLista, sembrarSociaLi
 // Se prueba en la PANTALLA porque el unitario (`lib/student/como-se-paga.ts`)
 // solo cubre la decisión: lo que fallaba era el sitio donde se pinta.
 //
-// ⚠️ La marca ya no es un carácter («✓», «×») sino un icono del set, así que se
-// lee su `data-icono`. Comprobar que el texto NO contiene «✓» habría seguido
-// pasando — ahora no hay carácter ninguno — sin probar nada.
+// En la pantalla «Reserva» lo que la paga va en «Cómo vienes» con su importe, y un muro en un aviso `.note--warn`.
 
 const base = `/portal/${SLUG}`;
 
@@ -82,14 +80,14 @@ async function montar(page: Page, o: {
   return { reservas: () => reservas };
 }
 
-/** Abre la hoja de confirmar de la clase del fixture y devuelve su aviso. */
+/** Abre la hoja de confirmar de la clase del fixture y la devuelve. */
 async function abrirHoja(page: Page) {
   await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
   const reservar = page.getByRole('button', { name: /^Reservar clase$/ }).first();
   await expect(reservar).toBeVisible({ timeout: 30_000 });
   await reservar.click();
   await expect(page.getByText('Confirma tu plaza')).toBeVisible({ timeout: 15_000 });
-  return page.locator('[data-tono]').first();
+  return page.locator('[role="dialog"]').last();
 }
 
 test.describe('Student PWA · hoja de confirmar la reserva', () => {
@@ -100,20 +98,17 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     // Lo que llega en producción: `reservaExigirPlan` siempre viaja, y con un bono a la venta la clase lo exige. Sin
     // pagos online (la fixture no tiene Stripe), «pídelo en recepción».
     await montar(page, { bonoALaVenta: true });
-    const aviso = await abrirHoja(page);
-    await expect(aviso).toHaveAttribute('data-tono', 'bloqueo');
-    await expect(aviso).toContainText('necesitas un bono');
-    await expect(aviso.locator('[data-icono]'), 'un ✓ encima de «no puedes reservar esto»').toHaveAttribute('data-icono', 'cerrar');
-    const hoja = page.locator('[role="dialog"]').last();
+    const hoja = await abrirHoja(page);
+    await expect(hoja.locator('.note--warn')).toContainText('necesitas un bono');
+    await expect(hoja.locator('.note--ok, .reserva__chip'), 'vestido de buena noticia').toHaveCount(0);
     await expect(hoja.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
   });
 
   test('sin el dato de «exigir plan» (respaldo): sigue el muro con «Ver opciones» y «Confirmar … igualmente»', async ({ page }) => {
     // El payload de producción siempre lo trae; esta es la red por si un día no llega: decide el servidor.
     await montar(page, { exigirPlan: null });
-    const aviso = await abrirHoja(page);
-    await expect(aviso).toHaveAttribute('data-tono', 'bloqueo');
-    await expect(aviso).toContainText('solo se reserva con bono');
+    const hoja = await abrirHoja(page);
+    await expect(hoja).toContainText('solo se reserva con bono');
     await expect(page.getByTestId('ver-opciones')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Confirmar 10:00 igualmente' })).toBeVisible();
   });
@@ -122,13 +117,13 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     // Decía «Esta clase solo se reserva con bono o cuota» encima de «Confirmar 10:00», y el servidor la reservaba
     // sin cobrar. `planesTarifa: []` → no hay nada que contratar → no bloquea (`exigePlanAlReservar`).
     const { reservas } = await montar(page);
-    const aviso = await abrirHoja(page);
+    const hoja = await abrirHoja(page);
     // Ni la ficha de detrás: «Solo con bono» en la fila corta mentía igual. La tarjeta lo dice con sus palabras.
     await expect(page.getByTestId('pago-corto')).toHaveCount(0);
     await expect(page.getByTestId('como-vienes')).toContainText('Esta clase no necesita bono');
-    await expect(aviso).toHaveAttribute('data-tono', 'ok');
-    await expect(aviso).toHaveText(/Reservas sin pagar nada ahora\./);
-    const hoja = page.locator('[role="dialog"]').last();
+    await expect(hoja.locator('.reserva__chip')).toContainText('Sin pagar ahora');
+    await expect(hoja).toContainText('Reservas sin pagar nada');
+    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
     expect(await hoja.innerText()).not.toContain('solo se reserva con bono');
     await hoja.getByRole('button', { name: 'Confirmar 10:00', exact: true }).click();
     // La hoja promete que se puede: tiene que haberlo intentado de verdad.
@@ -138,18 +133,19 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
   test('«vas a pagar 18 €» avisa, no felicita', async ({ page }) => {
     // Sin plan exigido y con clase suelta: se reserva y se paga en el estudio (`PAGA_EN_ESTUDIO`).
     await montar(page, { precioPuntual: 18, exigirPlan: false });
-    const aviso = await abrirHoja(page);
-    await expect(aviso).toHaveAttribute('data-tono', 'coste');
-    await expect(aviso).toContainText('18 €');
-    await expect(aviso.locator('[data-icono]')).toHaveAttribute('data-icono', 'aviso');
+    const hoja = await abrirHoja(page);
+    await expect(hoja.locator('.reserva__chip')).toContainText('En el estudio');
+    await expect(hoja).toContainText(/Pagas 18 € al llegar/);
+    await expect(hoja.getByLabel(/^A pagar en el estudio: 18/)).toBeVisible();
+    await expect(hoja.getByLabel(/^A pagar hoy/), 'no es gratis').toHaveCount(0);
   });
 
   test('y con bono que cubre sí es buena noticia, con su ✓', async ({ page }) => {
     await montar(page, { conBono: true });
-    const aviso = await abrirHoja(page);
-    await expect(aviso).toHaveAttribute('data-tono', 'ok');
-    await expect(aviso).toContainText('No pagas nada hoy');
-    await expect(aviso.locator('[data-icono]')).toHaveAttribute('data-icono', 'hecho');
+    const hoja = await abrirHoja(page);
+    await expect(hoja.locator('.reserva__chip')).toContainText('Bono 8 sesiones');
+    await expect(hoja).toContainText('Te quedan 5 clases; esta gasta 1');
+    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
   });
 
   test('la promesa de cancelación cita la ventana DEL TIPO de clase', async ({ page }) => {
@@ -159,7 +155,7 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     await abrirHoja(page);
     const hoja = page.locator('[role="dialog"]').last();
     await expect(hoja).toContainText('Cancelación gratuita hasta 2 h antes');
-    expect(await hoja.innerText(), 'sigue prometiendo la ventana del estudio').not.toContain('hasta 12 h antes');
+    expect(await hoja.textContent(), 'sigue prometiendo la ventana del estudio').not.toContain('hasta 12 h antes');
   });
 
   test('en lista de espera NO se habla de cómo se paga', async ({ page }) => {
@@ -178,7 +174,7 @@ test.describe('Student PWA · hoja de confirmar la reserva', () => {
     await espera.click();
     const hoja = page.locator('[role="dialog"]').last();
     await expect(hoja).toContainText('Sin coste');
-    await expect(hoja.locator('[data-tono]'), 'la lista de espera no cobra nada, no hay «cómo se paga» que contar').toHaveCount(0);
+    await expect(hoja.locator('.note--warn, .note--danger'), 'la lista de espera no cobra nada: ni aviso de coste ni muro').toHaveCount(0);
     expect(await hoja.innerText(), 'le niega la clase a quien tiene bono').not.toContain('solo se reserva con bono');
   });
 });

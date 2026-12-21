@@ -17,7 +17,6 @@ import { OposicionPerfilado } from '@/components/student/domain/OposicionPerfila
 import { PushPorTipo, estadoInicialPush } from '@/components/student/domain/PushPorTipo';
 import { Interruptor } from '@/components/student/ui/Interruptor';
 import { CATEGORIAS_BANDEJA_ALUMNA } from '@/lib/student/avisos-seleccion';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Preferencias de aviso (§A.19).
 //
@@ -35,7 +34,6 @@ export default function PreferenciasPage() {
   const { estudio } = useEstudio();
   const { online } = useOnline();
   const { toast } = useToast();
-  const nueva = useCapaNueva();
   const [bandeja, setBandeja] = useState<Record<string, boolean>>({});
   const [guardandoBandeja, setGuardandoBandeja] = useState<string | null>(null);
   const [emailPagos, setEmailPagos] = useState(false);
@@ -154,7 +152,7 @@ export default function PreferenciasPage() {
 
   return (
     <StudentShell>
-      <PageHeader titulo={nueva ? 'Avisos' : 'Preferencias'} back />
+      <PageHeader titulo={'Avisos'} back />
       <div className="px" style={{ marginTop: 14, maxWidth: 520 }}>
         {estado === 'loading' && <ListSkeleton n={2} h={120} />}
         {estado === 'error' && <ErrorState onRetry={reintentar} />}
@@ -211,7 +209,7 @@ export default function PreferenciasPage() {
             <p className="t-meta" style={{ margin: '0 0 12px', lineHeight: 1.5 }}>
               Elige qué te avisamos al móvil. Los avisos dentro de la app se eligen por separado, más abajo.
             </p>
-            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} agrupado={nueva} />}
+            {pushInicial && <PushPorTipo rol="SOCIA" studioId={estudio.id} inicial={pushInicial} online={online} agrupado />}
 
             <details style={{ marginTop: 16 }}>
               <summary className="t-label tap">Avisos dentro de la app</summary>

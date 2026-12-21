@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
-import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio } from '@/components/student/contexto';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Input } from '@/components/student/ui/Input';
 import { Button } from '@/components/student/ui/Button';
 import { Badge } from '@/components/student/ui/Badge';
@@ -28,7 +26,6 @@ const TONO: Record<EstadoRegalo, 'ok' | 'neutral' | 'few' | 'full'> = { ACTIVA: 
 // El saldo se gasta con el estudio (mostrador) en esta versión: el texto lo dice tal cual.
 export default function RegaloPage() {
   const { estudio } = useEstudio();
-  const nueva = useCapaNueva();
   const { toast } = useToast();
   const { widget, pedirToken } = useCaptcha();
   const [codigo, setCodigo] = useState('');
@@ -109,7 +106,6 @@ export default function RegaloPage() {
   return (
     <StudentShell>
       {/* En el diseño nuevo es una pestaña del estudio: la cabecera del estudio hace de barra, como en las demás. */}
-      {!nueva && <PageHeader titulo="Tarjeta regalo" sub="Tu saldo para gastar en el estudio" back />}
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 16, paddingTop: 12, paddingBottom: 24 }}>
         {!tarjetas && !fallo && <ListSkeleton n={2} h={150} />}
         {fallo && !tarjetas && <ErrorState titulo="No hemos podido cargar tus tarjetas" cuerpo="Revisa tu conexión e inténtalo de nuevo." onRetry={() => void cargar()} />}

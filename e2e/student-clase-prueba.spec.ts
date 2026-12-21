@@ -101,7 +101,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('tienda: si el servidor dice que no (ya ha venido), no aparece nada', async ({ page }) => {
     const c = await montar(page, { prueba: { body: { disponible: false } } });
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /^Comprar · / }).first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Comprar por / }).first()).toBeVisible({ timeout: 45_000 });
     await expect.poll(() => c.prueba, { timeout: 15_000 }).toBeGreaterThanOrEqual(1);
     await expect(page.getByTestId('tu-primera-clase')).toHaveCount(0);
   });
@@ -109,7 +109,7 @@ test.describe('Student PWA · tu primera clase (P07)', () => {
   test('tienda: un estudio sin clase de prueba no pregunta nada', async ({ page }) => {
     const c = await montar(page, { conPrueba: false });
     await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: /^Comprar · / }).first()).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByRole('button', { name: /^Comprar por / }).first()).toBeVisible({ timeout: 45_000 });
     expect(c.prueba).toBe(0);
     await expect(page.getByTestId('tu-primera-clase')).toHaveCount(0);
   });

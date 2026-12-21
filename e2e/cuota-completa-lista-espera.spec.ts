@@ -33,7 +33,7 @@ async function montar(page: Page, completa: { espera: boolean }) {
 
 async function intentarContratar(page: Page) {
   await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-  await page.locator('article').filter({ hasText: 'Mix 4' }).getByRole('button', { name: 'Contratar · 69 €/mes' }).click({ timeout: 60_000 });
+  await page.locator('article').filter({ hasText: 'Mix 4' }).getByRole('button', { name: 'Contratar por 69 €/mes' }).click({ timeout: 60_000 });
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Continuar al pago' }).click();
 }

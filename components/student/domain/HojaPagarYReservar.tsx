@@ -7,7 +7,6 @@ import { ArrowRight } from 'lucide-react';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { Sello } from '@/components/student/ui/Sello';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { clavePublicableStripe, comprobarCodigo } from '@/lib/student/comprar';
 import { esperarReservaDePago, iniciarPagoDeClase, pedirOpcionesClase, pedirSesionDeTarjetas, reservarPruebaGratis, type DesenlacePagoClase } from '@/lib/student/pagar-clase';
 import { REINTENTOS_PREPARANDOSE, textoCompensacion, type InicioPagoClase } from '@/lib/student/pagar-clase-reglas';
@@ -95,7 +94,6 @@ export function HojaPagarYReservar({
   hrefMisReservas: string;
   hrefMensajes: string;
 }) {
-  const capaNueva = useCapaNueva();
   const [estado, setEstado] = useState<Fase>({ fase: 'comprobando' });
   const [elegida, setElegida] = useState<string | null>(null);
   const [acepta, setAcepta] = useState(false);
@@ -582,7 +580,7 @@ export function HojaPagarYReservar({
                       <div className="reserva__grupo" hidden={enCartera}>
                         <TarjetaEnLaReserva
                           publishableKey={publishableKey!} stripeAccountId={stripeAccountId!} importeCentimos={centimos}
-                          capaNueva={capaNueva} sesionTarjetas={sesionTarjetas}
+                          sesionTarjetas={sesionTarjetas}
                           guardaParaRenovar={planes.find((p) => p.id === op!.planId)?.tipo === 'MENSUAL'}
                           puenteRef={tarjeta} onListo={setTarjetaLista} onPuesta={setTarjetaPuesta} conCartera={!!cartera && !esCuota}
                         />

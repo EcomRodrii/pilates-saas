@@ -16,6 +16,10 @@ import { sembrarSociaCompleta } from './socia-completa';
 const base = `/portal/${SLUG}`;
 const pestana = (page: Page, nombre: string) =>
   page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: nombre });
+// «Actividad» es una pantalla interior: se entra desde los accesos de Inicio y se sale con «Volver».
+const actividad = (page: Page) =>
+  page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('link', { name: /^Actividad/ });
+const volver = (page: Page) => page.getByRole('button', { name: 'Volver' });
 
 /** Apunta si, desde ahora, aparece en `main` algo que case con `patron`, o un esqueleto. */
 async function vigilar(page: Page, patron: string) {
@@ -38,17 +42,15 @@ test.describe('Student PWA · pestañas al instante', () => {
 
   test('volver a una pestaña ya vista la pinta al momento, sin esqueleto ni animación de entrada', async ({ page }) => {
     await sembrarSociaCompleta(page, { reservada: true });
-    await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await actividad(page).click({ timeout: 60_000 });
+    // En `next dev` la ruta se compila en la primera visita.
     await expect(page.getByTestId('proxima-clase')).toBeVisible({ timeout: 60_000 });
-
-    // Mi plan salió de la barra con la maqueta de oct-2026: se va y se vuelve por Comunidad.
-    await pestana(page, 'Comunidad').click();
-    // Primera visita a Comunidad: en `next dev` la ruta se compila ahora.
-    await expect(page).toHaveURL(new RegExp(`${base}/comunidad$`), { timeout: 45_000 });
-    await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 30_000 });
+    await volver(page).click();
+    await expect(actividad(page)).toBeVisible({ timeout: 30_000 });
 
     await vigilar(page, '$^');
-    await pestana(page, 'Actividad').click();
+    await actividad(page).click();
     await expect(page.getByTestId('proxima-clase')).toBeVisible();
     expect((await visto(page)).esqueleto, 'al volver a «Actividad» no debe pasar por el esqueleto').toBe(false);
     // La pantalla ya vista no repite su entrada (`data-revisita` apaga `.a-up`/`.a-pop`).
@@ -79,10 +81,12 @@ test.describe('Student PWA · pestañas al instante', () => {
       : r.fallback()));
 
     // La primera ve su clase en «Mis clases»…
-    await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await actividad(page).click({ timeout: 60_000 });
     await expect(page.getByTestId('proxima-clase')).toContainText('Reformer', { timeout: 60_000 });
-    await pestana(page, 'Comunidad').click();
-    await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 30_000 });
+    await volver(page).click();
+    await pestana(page, 'Comunidad').click({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Tu Wellness Club' })).toBeVisible({ timeout: 45_000 });
 
     // …y sin recargar, la sesión del dispositivo pasa a ser de otra persona.
     await page.evaluate(() => {
@@ -94,7 +98,8 @@ test.describe('Student PWA · pestañas al instante', () => {
     });
 
     await vigilar(page, 'Reformer');
-    await pestana(page, 'Actividad').click();
+    await pestana(page, 'Inicio').click();
+    await actividad(page).click({ timeout: 30_000 });
     await expect(page.getByText('Tu próximo Me Time te espera')).toBeVisible({ timeout: 45_000 });
     // Contador: la pantalla de verdad se pidió con la sesión de la segunda.
     expect(pedidasPorB).toBeGreaterThan(0);

@@ -9,7 +9,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useLoQueOfrece } from '@/lib/student/use-lo-que-ofrece';
 import { useSesionStudent } from '@/lib/student/sesion';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
 import { textoSeguidores } from '@/lib/descubrir/modelo';
 import { useSeguir } from '@/lib/student/use-seguir';
@@ -33,7 +32,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   usePedirAvisos();
   const { socia, autenticado, isLoading } = useSesionStudent(estudio.slug);
   // Sin ficha en este estudio, «Tu cuenta» es la de Tentare: la del estudio le pediría darse de alta.
-  const cuenta = !isLoading && autenticado && !socia && capaGlobalActiva() ? '/app/cuenta' : href('/perfil');
+  const cuenta = !isLoading && autenticado && !socia ? '/app/cuenta' : href('/perfil');
   const seguir = useSeguir(estudio.slug);
   // Solo si el estudio puede salir en la app (hay cifra) o ya lo sigue, para poder dejar de hacerlo.
   const seSigue = seguir.seguidores !== null || seguir.estado === true;
@@ -45,7 +44,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     <header className="cabecera-estudio">
       <div className="cabecera-estudio__arriba">
         {/* Volver a tus estudios: en la app y, con sesión, también en la web, que tiene su Inicio con todos. */}
-        {nativa || (autenticado && capaGlobalActiva()) ? (
+        {nativa || autenticado ? (
           <Link href={nativa ? '/app?elegir=1' : '/app/inicio'} aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
         ) : null}
         <BuscadorEstudio />

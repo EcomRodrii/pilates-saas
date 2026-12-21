@@ -7,10 +7,10 @@ import './descubrir.css';
 
 export const metadata: Metadata = { title: 'Descubrir estudios' };
 
-export default function DescubrirLayout({ children }: { children: React.ReactNode }) {
+export default function DescubrirLayout() {
   return (
     <div className={`dsc ${variablesTipografiaAltaNueva}`}>
-      <SoloAppTentare><UnSoloBuscador>{children}</UnSoloBuscador></SoloAppTentare>
+      <SoloAppTentare><UnSoloBuscador /></SoloAppTentare>
     </div>
   );
 }

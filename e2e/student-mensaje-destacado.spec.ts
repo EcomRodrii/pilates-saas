@@ -41,7 +41,7 @@ test.describe('Student PWA · mensaje destacado', () => {
     expect(desborde).toBeLessThanOrEqual(0);
     // Arriba: antes que los accesos rápidos y que «Descubre».
     const yFranja = (await franja.boundingBox())!.y;
-    const yAccesos = (await page.getByRole('link', { name: /Comunidad/ }).first().boundingBox())!.y;
+    const yAccesos = (await page.getByRole('navigation', { name: 'Accesos rápidos' }).boundingBox())!.y;
     expect(yFranja).toBeLessThan(yAccesos);
     // Y sin pedir nada más: sale del mismo payload que el resto de la home.
     expect(and.sinMockear(), 'endpoints que nadie mockeó').toEqual([]);

@@ -24,7 +24,7 @@ import { ESTADO_PAGO } from '@/components/student/domain/PaymentItem';
 import { useToast } from '@/components/student/ui/Toast';
 import { avisoDeRetorno, esperarBonoDePlan } from '@/lib/student/retorno-pago';
 import { renovarPlan, CUOTA_EN_PAUSA } from '@/lib/student/pagos-acciones';
-import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
+import { ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
 import { Ilustracion } from '@/components/student/ui/Ilustracion';
 import { Icono } from '@/components/student/ui/Icono';
 import { FilaAccion } from '@/components/student/ui/FilaAccion';
@@ -34,7 +34,6 @@ import { HojaPagarRecibo } from '@/components/student/domain/HojaPagarRecibo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
 import { getGamificacion } from '@/lib/student/gamificacion-datos';
 import { MisEstadisticas, MisLogros, ProximasClases } from '@/components/student/domain/MiPlanResumen';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Mi plan (antes «Bonos»; maqueta «Clase fija y bonos, ordenados», aprobada el 6-oct-2026). Responde UNA pregunta:
 // «¿qué tengo y cuánto me queda?». En este orden: lo que hay que pagar, la cuota, el bono, las recuperaciones, y al final
@@ -54,7 +53,6 @@ function MiPlan() {
   const href = usePortalHref();
   // Diseño nuevo: «Mis membresías» de la cuenta (como la referencia). Solo cambia cómo se ve: las mismas reglas, los
   // mismos atajos de pago, renovación y ajustes, y lo mismo debajo (próximas clases, cifras y logros).
-  const nueva = useCapaNueva();
 
   const cargar = useCallback(async () => {
     // Todo del MISMO payload cacheado.
@@ -136,10 +134,9 @@ function MiPlan() {
   return (
     // Copia de la maqueta (fundador, 19-oct-2026): sin la barra del estudio, «Mi plan» grande y el engranaje a sus
     // preferencias. La tarjeta del bono es la de siempre (lo único que el fundador dejó fuera de la copia).
-    <StudentShell sinCabecera={!nueva}>
+    <StudentShell>
       <TirarParaActualizar onRefrescar={actualizar} />
-      {nueva ? (
-        <PageHeader
+      <PageHeader
           titulo="Mis membresías" back
           accion={(
             <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono">
@@ -147,18 +144,6 @@ function MiPlan() {
             </Link>
           )}
         />
-      ) : (
-        <div style={{ paddingTop: 'calc(8px + var(--safe-top))' }}>
-          <PageHeader
-            titulo="Mi plan" sub="Tu bienestar, a tu ritmo."
-            accion={(
-              <Link href={href('/perfil/preferencias')} aria-label="Ajustes" className="tap tap--icono cabecera-pantalla__boton">
-                <Icono nombre="ajustes" tamano={24} />
-              </Link>
-            )}
-          />
-        </div>
-      )}
 
       <div className="px stack" style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14 }}>
         {confirmando && (
@@ -246,7 +231,7 @@ function MiPlan() {
                     {renovando ? 'Preparando el pago…' : esCuota(t.anteriores[0]) ? 'Renovar mi cuota' : 'Renovar mi bono'}
                   </button>
                 </div>
-              ) : !tieneAlgo(t) && porPagar.length === 0 && (nueva ? (
+              ) : !tieneAlgo(t) && porPagar.length === 0 && ((
                 // Como la referencia: una tarjeta, su icono y dos líneas. Con tienda, el atajo de siempre.
                 <section className="card membresias__vacia" data-testid="membresias-vacia">
                   <span className="membresias__icono" aria-hidden><Icono nombre="bono" tamano={22} /></span>
@@ -254,17 +239,6 @@ function MiPlan() {
                   <p className="t-meta">Tus membresías activas aparecerán aquí.</p>
                   {tienda && <Link href={href('/comprar')} className="btn btn--primary btn--sm tap">Ver la tienda</Link>}
                 </section>
-              ) : (
-                // La recién llegada: no se le promete nada que su estudio no venda.
-                <EmptyState
-                  ilustracion="bono"
-                  titulo="Un plan para tu ritmo"
-                  cuerpo={tienda
-                    ? 'Elige tu cuota o bono en la tienda. Aquí verás las clases disponibles y su fecha de validez.'
-                    : 'Cuando tu estudio te asigne una cuota o un bono, aquí verás tus clases disponibles y su fecha de validez.'}
-                  accion={tienda ? 'Ver la tienda' : undefined}
-                  href={tienda ? href('/comprar') : undefined}
-                />
               ))
             )}
 
