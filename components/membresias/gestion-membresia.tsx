@@ -271,7 +271,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   // Solo ASIGNA. Quitar el plan no pasa por aquí: `assignPlan(id, null)` protege a propósito
   // los bonos con saldo, así que como «cancelar» mentía. El aviso dice lo que ha pasado de verdad.
   async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
-    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: { fechaRenovacionEsperada: string };
+    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: { fechaRenovacionEsperada: string; precioNuevoEsperado?: number };
     sinCobro?: { motivo: string }; sinMatricula?: { motivo: string };
   } = {}) {
     if (cambiandoPlan || cambiandoPlanRef.current) return;
@@ -306,7 +306,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       }
       // Cuota → cuota manteniendo la fecha de renovación: lo hace el servidor, sin recibo.
       if (opciones.alRenovar && cuotaActiva) {
-        await assignPlan(socioId, planId, { alRenovar: { suscripcionActualId: cuotaActiva.id, fechaRenovacionEsperada: opciones.alRenovar.fechaRenovacionEsperada } });
+        await assignPlan(socioId, planId, { alRenovar: { suscripcionActualId: cuotaActiva.id, ...opciones.alRenovar } });
         setShowChangePlan(false);
         avisos.ok(`Plan "${nombrePlan}" asignado. No se cobra nada hoy: el precio nuevo se cobra al renovar.`);
         ofrecerPlazaFijaSiCuota(planId, nombrePlan);
@@ -796,7 +796,10 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
               {simRenovar && (
                 <button
                   data-testid="cambiar-al-renovar"
-                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: { fechaRenovacionEsperada: simRenovar.confirmar.fechaRenovacionEsperada as string } })}
+                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: {
+                    fechaRenovacionEsperada: simRenovar.confirmar.fechaRenovacionEsperada as string,
+                    ...(typeof simRenovar.confirmar.precioNuevoEsperado === 'number' ? { precioNuevoEsperado: simRenovar.confirmar.precioNuevoEsperado } : {}),
+                  } })}
                   disabled={cambiandoPlan}
                   className={!simDif
                     ? 'w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40'

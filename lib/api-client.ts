@@ -929,6 +929,8 @@ export async function cambiarCuotaAlRenovar(params: {
   socioId: string; suscripcionActualId: string; planNuevoId: string;
   /** La fecha que enseñó la simulación: si el servidor ya calcula otra, 409 `SIMULACION_CAMBIADA` sin tocar nada. */
   fechaRenovacionEsperada?: string;
+  /** El precio del plan nuevo que enseñó la simulación: si ya es otro, también 409 `SIMULACION_CAMBIADA`. */
+  precioNuevoEsperado?: number;
 }): Promise<ResultadoCambioAlRenovar> {
   try {
     const res = await fetch('/api/suscripciones/cambiar-al-renovar', {

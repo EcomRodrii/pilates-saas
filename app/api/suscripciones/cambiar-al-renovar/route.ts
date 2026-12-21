@@ -8,6 +8,7 @@ import { hoyEnEstudio } from '@/lib/utils';
 import { planificarCambioAlRenovar } from '@/lib/billing/cambio-cuota';
 import { leerCambioDeCuota, SIN_COBRAR_AL_RENOVAR } from '@/lib/billing/cambio-cuota-servidor';
 import { simularCambio } from '@/lib/membresias/simular-servidor';
+import { leerSimular } from '@/lib/membresias/simulacion';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,9 @@ export async function POST(req: NextRequest) {
   const suscripcionActualId = typeof cuerpo?.suscripcionActualId === 'string' ? cuerpo.suscripcionActualId : '';
   const planNuevoId = typeof cuerpo?.planNuevoId === 'string' ? cuerpo.planNuevoId : '';
   const fechaEsperada = typeof cuerpo?.fechaRenovacionEsperada === 'string' ? cuerpo.fechaRenovacionEsperada : null;
+  const precioEsperado = typeof cuerpo?.precioNuevoEsperado === 'number' && Number.isFinite(cuerpo.precioNuevoEsperado) ? cuerpo.precioNuevoEsperado : null;
+  const simular = leerSimular(cuerpo);
+  if (simular === null) return NextResponse.json({ error: 'Petición no válida: «simular» debe ser true o false.' }, { status: 400 });
   if (!socioId || !suscripcionActualId || !planNuevoId) {
     return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
   }
@@ -50,7 +54,7 @@ export async function POST(req: NextRequest) {
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
   const studioId = sesion.studioId;
 
-  if (cuerpo?.simular === true) {
+  if (simular) {
     const r = await simularCambio(admin, studioId, { socioId, suscripcionActualId, planNuevoId, cuando: 'al_renovar', hoy: hoyEnEstudio() });
     return r.ok ? NextResponse.json(r.simulacion) : NextResponse.json({ error: r.error }, { status: r.status });
   }
@@ -77,10 +81,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: decision.error, codigo: decision.codigo }, { status: decision.status });
   }
   // Lo que se vio en la simulación ya no es lo que pasaría: se enseña lo nuevo antes de tocar nada.
-  if (fechaEsperada !== null && fechaEsperada !== decision.fechaRenovacion) {
+  // (Fecha y precio del plan nuevo: lo que se cobrará al renovar; se comparan en céntimos.)
+  const precioActual = planNuevo?.precio ?? null;
+  const precioCambio = precioEsperado !== null && (precioActual === null || Math.round(precioEsperado * 100) !== Math.round(precioActual * 100));
+  if ((fechaEsperada !== null && fechaEsperada !== decision.fechaRenovacion) || precioCambio) {
     return NextResponse.json({
-      error: 'La fecha de renovación ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
-      codigo: 'SIMULACION_CAMBIADA', fechaRenovacion: decision.fechaRenovacion,
+      error: precioCambio
+        ? 'El precio del plan nuevo ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.'
+        : 'La fecha de renovación ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
+      codigo: 'SIMULACION_CAMBIADA', fechaRenovacion: decision.fechaRenovacion, precioNuevo: precioActual,
     }, { status: 409 });
   }
 

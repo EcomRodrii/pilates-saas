@@ -21,7 +21,7 @@ import { puedeProgramarBaja } from '../billing/baja-al-vencer.ts';
 import { reservasRespectoDeLaPausa } from '../pausas/servidor.ts';
 import {
   simulacionBajaConPreaviso, simulacionBajaSinPreaviso, simulacionCambioAlRenovar, simulacionCambioConDiferencia,
-  simulacionPausa, type FilaBajaPreaviso, type ReciboPendiente, type Simulacion,
+  simulacionPausa, type FilaBajaPreaviso, type ReciboPendiente, type RenovacionAlineada, type Simulacion,
 } from './simulacion.ts';
 
 export type ResultadoSimular =
@@ -29,6 +29,20 @@ export type ResultadoSimular =
   | { ok: false; status: 404 | 500; error: string };
 
 const FALLO_LECTURA: ResultadoSimular = { ok: false, status: 500, error: 'No se ha podido simular. Inténtalo otra vez.' };
+
+// ── Cómo renueva el estudio ──────────────────────────────────────────────────
+
+/**
+ * Los mismos ajustes que lee la renovación (`ajustesAlineacion`, lib/inngest/renovaciones.ts): con «cobrar el
+ * día 1» en modo PROPORCIONAL la renovación puede cobrar una parte o alargar sin cobro. A diferencia de la
+ * renovación (que ante un fallo de lectura cobra como siempre), la simulación no supone: `null` = no se sabe.
+ */
+async function leerRenovacionAlineada(admin: SupabaseClient, studioId: string): Promise<RenovacionAlineada> {
+  const { data, error } = await admin.from('studios').select('cobro_dia_1_activo, cobro_dia_1_modo').eq('id', studioId).maybeSingle();
+  if (error || !data) return null;
+  if (data.cobro_dia_1_activo !== true) return false;
+  return data.cobro_dia_1_modo === 'PROPORCIONAL';
+}
 
 // ── Cambio ───────────────────────────────────────────────────────────────────
 
@@ -53,15 +67,20 @@ export async function simularCambio(
   // Una cuota de otro estudio (o de otra clienta) no existe para esta sesión: 404, como la ejecución, sin decir nada de ella.
   if (!l.cuota || l.cuota.socioId !== p.socioId) return { ok: false, status: 404, error: 'No se encuentra la cuota de este cliente.' };
   const entrada = { cuota: l.cuota, planActual: l.planActual, planNuevo: l.planNuevo, socioId: p.socioId, recibosSinCobrar: l.recibosSinCobrar, hoyISO: p.hoy };
+  const renovacionAlineada = await leerRenovacionAlineada(admin, studioId);
   if (p.cuando === 'ahora') {
     return {
       ok: true,
       simulacion: simulacionCambioConDiferencia({
         decision: evaluarCambioConDiferencia(entrada), ajusteActivo: true, fechaFin: l.fechaFin, precioNuevo: l.planNuevo?.precio ?? null,
+        sinMasCobros: !!l.cuota.bajaAlVencer || !!l.cuota.bajaEfectivaEn, renovacionAlineada,
       }),
     };
   }
-  return { ok: true, simulacion: simulacionCambioAlRenovar({ decision: planificarCambioAlRenovar(entrada), precioNuevo: l.planNuevo?.precio ?? null }) };
+  return {
+    ok: true,
+    simulacion: simulacionCambioAlRenovar({ decision: planificarCambioAlRenovar(entrada), precioNuevo: l.planNuevo?.precio ?? null, renovacionAlineada }),
+  };
 }
 
 // ── Recibos pendientes (baja y pausa) ────────────────────────────────────────
@@ -112,6 +131,7 @@ export async function simularBaja(
         ok: true,
         simulacion: simulacionBajaConPreaviso({
           fila, precio: plan.precio == null ? null : Number(plan.precio), cobraStripe: sus.stripe_subscription_id != null, recibos, politica,
+          renovacionAlineada: await leerRenovacionAlineada(admin, studioId),
         }),
       };
     }

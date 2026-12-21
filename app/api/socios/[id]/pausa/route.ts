@@ -9,7 +9,7 @@ import { capturarExcepcion } from '@/lib/sentry-cliente';
 import { errorDePausa, leerDatosPausa, type DatosPausa } from '@/lib/pausas/reglas';
 import { COLUMNAS_PAUSA, cancelarReservasDeLaPausa, mapPausa, reservasRespectoDeLaPausa } from '@/lib/pausas/servidor';
 import { simularPausa } from '@/lib/membresias/simular-servidor';
-import { mismasReservas } from '@/lib/membresias/simulacion';
+import { leerSimular, mismasReservas } from '@/lib/membresias/simulacion';
 import { uid } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -26,15 +26,20 @@ export const dynamic = 'force-dynamic';
 
 type Ctx = { params: Promise<{ id: string }> };
 
-async function preparar(req: NextRequest, ctx: Ctx, escribe: boolean) {
+// `simular` pide el mismo permiso que escribir (enseña cobros), pero lleva su propio límite, por persona:
+// el formulario simula a cada cambio de fecha y no debe agotar el cupo con el que el estudio confirma.
+async function preparar(req: NextRequest, ctx: Ctx, modo: 'leer' | 'escribir' | 'simular') {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return { fuera: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) };
-  // Verlo, quien gestiona clientes; pararle o arrancarle cobros, solo quien mueve dinero.
-  if (!(escribe ? puedeMoverDinero(sesion.rol) : puedeGestionarClientas(sesion.rol))) {
+  // Verlo, quien gestiona clientes; pararle o arrancarle cobros (o simularlo), solo quien mueve dinero.
+  if (!(modo === 'leer' ? puedeGestionarClientas(sesion.rol) : puedeMoverDinero(sesion.rol))) {
     return { fuera: NextResponse.json({ error: 'No tienes permiso para pausar membresías.' }, { status: 403 }) };
   }
-  if (escribe) {
+  if (modo === 'escribir') {
     const limited = await enforceRateLimit(req, 'socios-pausa', { max: 30, windowSeconds: 60 }, sesion.studioId);
+    if (limited) return { fuera: limited };
+  } else if (modo === 'simular') {
+    const limited = await enforceRateLimit(req, 'socios-pausa-simular', { max: 60, windowSeconds: 60 }, `${sesion.studioId}:${sesion.userId}`);
     if (limited) return { fuera: limited };
   }
   const admin = getSupabaseAdmin();
@@ -90,7 +95,7 @@ async function responderSimulacion(p: Preparado, modo: 'crear' | 'modificar', d:
 }
 
 export async function GET(req: NextRequest, ctx: Ctx) {
-  const p = await preparar(req, ctx, false);
+  const p = await preparar(req, ctx, 'leer');
   if ('fuera' in p) return p.fuera;
   const [pausas, estudio] = await Promise.all([
     p.admin.from('pausas_membresia').select(COLUMNAS_PAUSA)
@@ -106,15 +111,19 @@ export async function GET(req: NextRequest, ctx: Ctx) {
   });
 }
 
+const SIMULAR_NO_VALIDO = () => NextResponse.json({ error: 'Petición no válida: «simular» debe ser true o false.' }, { status: 400 });
+
 export async function POST(req: NextRequest, ctx: Ctx) {
-  const p = await preparar(req, ctx, true);
-  if ('fuera' in p) return p.fuera;
-  const { admin, sesion } = p;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const simular = leerSimular(body);
+  const p = await preparar(req, ctx, simular ? 'simular' : 'escribir');
+  if ('fuera' in p) return p.fuera;
+  if (simular === null) return SIMULAR_NO_VALIDO();
+  const { admin, sesion } = p;
   const leido = leerDatosPausa(body);
   if (!leido.ok) return NextResponse.json({ error: leido.error }, { status: 400 });
   const d = leido.datos;
-  if (body?.simular === true) return responderSimulacion(p, 'crear', d);
+  if (simular) return responderSimulacion(p, 'crear', d);
   try {
     const cambiadas = await reservasCambiadas(p, body, d);
     if (cambiadas) return cambiadas;
@@ -140,19 +149,21 @@ export async function POST(req: NextRequest, ctx: Ctx) {
 }
 
 export async function PATCH(req: NextRequest, ctx: Ctx) {
-  const p = await preparar(req, ctx, true);
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const simular = leerSimular(body);
+  const p = await preparar(req, ctx, simular ? 'simular' : 'escribir');
   if ('fuera' in p) return p.fuera;
+  if (simular === null) return SIMULAR_NO_VALIDO();
   const { admin, sesion } = p;
   const abierta = await pausaAbierta(p);
   if (abierta.error) return errorInterno('socios:pausa:abierta', abierta.error, 'No se ha podido leer la pausa.');
   if (!abierta.data) return NextResponse.json({ error: 'No tiene ninguna pausa abierta.' }, { status: 404 });
   const antes = mapPausa(abierta.data);
 
-  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const leido = leerDatosPausa({ ...body, desde: antes.desde });
   if (!leido.ok) return NextResponse.json({ error: leido.error }, { status: 400 });
   const d = leido.datos;
-  if (body?.simular === true) return responderSimulacion(p, 'modificar', d);
+  if (simular) return responderSimulacion(p, 'modificar', d);
   try {
     const cambiadas = await reservasCambiadas(p, body, { desde: antes.desde, vuelveEl: d.vuelveEl });
     if (cambiadas) return cambiadas;
@@ -178,7 +189,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
 }
 
 export async function DELETE(req: NextRequest, ctx: Ctx) {
-  const p = await preparar(req, ctx, true);
+  const p = await preparar(req, ctx, 'escribir');
   if ('fuera' in p) return p.fuera;
   const { admin, sesion } = p;
   const abierta = await pausaAbierta(p);

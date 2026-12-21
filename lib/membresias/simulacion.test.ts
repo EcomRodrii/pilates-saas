@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { evaluarCambioConDiferencia, planificarCambioAlRenovar, planificarCambioConDiferencia, type CuotaDelCambio, type PlanDelCambio } from '../billing/cambio-cuota.ts';
 import {
   diaSiguienteISO, mismasReservas, simulacionBajaConPreaviso, simulacionBajaSinPreaviso, simulacionCambioAlRenovar,
-  simulacionCambioConDiferencia, simulacionPausa, VERSION_CONTRATO_SIMULAR, type FilaBajaPreaviso,
+  leerSimular, simulacionCambioConDiferencia, simulacionPausa, VERSION_CONTRATO_SIMULAR, type FilaBajaPreaviso,
 } from './simulacion.ts';
 
 const cuota = (p: Partial<CuotaDelCambio> = {}): CuotaDelCambio => ({
@@ -61,7 +61,7 @@ test('cambio al renovar: hoy 0 €, el plan nuevo entero el día de la renovaci�
   assert.equal(s.posible, true);
   assert.deepEqual(s.importe_ahora, { total: 0, desglose: [] });
   assert.deepEqual(s.proximo_cargo, { fecha: '2026-12-01', importe: 39 });
-  assert.deepEqual(s.confirmar, { fechaRenovacionEsperada: '2026-11-30' });
+  assert.deepEqual(s.confirmar, { fechaRenovacionEsperada: '2026-11-30', precioNuevoEsperado: 39 });
   const subida = simulacionCambioAlRenovar({ decision: planificarCambioAlRenovar(entrada()), precioNuevo: 69 });
   assert.equal(subida.posible, false);
   assert.equal(subida.motivos[0].codigo, 'SUBIDA_AL_RENOVAR');
@@ -71,7 +71,49 @@ test('cambio: reservas y cupo no se prometen (la ejecución no los revisa)', () 
   const s = simulacionCambioConDiferencia({ decision: evaluarCambioConDiferencia(entrada()), ajusteActivo: true, fechaFin: '2026-11-30', precioNuevo: 69 });
   assert.equal(s.reservas, null);
   assert.equal(s.saldo, null);
-  assert.deepEqual(s.no_predecible.map(n => n.campo).sort(), ['reservas', 'saldo']);
+  // Cupo de la tarifa y capacidad: solo los decide la RPC al confirmar.
+  assert.deepEqual(s.no_predecible.map(n => n.campo).sort(), ['posible', 'reservas', 'saldo']);
+});
+
+test('cambio: el próximo cobro solo se da si el estudio renueva con el recibo de siempre', () => {
+  const decision = evaluarCambioConDiferencia(entrada());
+  const base = { decision, ajusteActivo: true, fechaFin: '2026-11-30', precioNuevo: 69 } as const;
+  assert.deepEqual(simulacionCambioConDiferencia({ ...base, renovacionAlineada: false }).proximo_cargo, { fecha: '2026-12-01', importe: 69 });
+  for (const [alineada, codigo] of [[true, 'RENOVACION_ALINEADA_AL_DIA_1'], [null, 'MODO_DE_RENOVACION_ILEGIBLE']] as const) {
+    const s = simulacionCambioConDiferencia({ ...base, renovacionAlineada: alineada });
+    assert.equal(s.proximo_cargo, null, 'con el día 1 proporcional no se inventa el importe ni la fecha');
+    assert.ok(s.no_predecible.some(n => n.campo === 'proximo_cargo' && n.codigo === codigo));
+    assert.equal(s.importe_ahora?.total, simulacionCambioConDiferencia(base).importe_ahora?.total, 'la diferencia de hoy no depende de eso');
+  }
+  const r = simulacionCambioAlRenovar({ decision: planificarCambioAlRenovar(entrada({ planNuevo: plan({ id: 'plan-c', nombre: 'Básico', precio: 39 }) })), precioNuevo: 39, renovacionAlineada: true });
+  assert.equal(r.proximo_cargo, null);
+  assert.ok(r.no_predecible.some(n => n.campo === 'proximo_cargo'));
+});
+
+test('cambio con la baja programada: la nueva la hereda, así que no hay próximo cobro', () => {
+  const s = simulacionCambioConDiferencia({
+    decision: evaluarCambioConDiferencia(entrada()), ajusteActivo: true, fechaFin: '2026-11-30', precioNuevo: 69, sinMasCobros: true,
+  });
+  assert.equal(s.posible, true);
+  assert.equal(s.proximo_cargo, null);
+  assert.ok(s.motivos.some(m => m.codigo === 'BAJA_PROGRAMADA_SE_MANTIENE'));
+  assert.ok(!s.no_predecible.some(n => n.campo === 'proximo_cargo'), 'no es que no se sepa: no lo hay');
+});
+
+test('cambio con diferencia a un plan de más de un mes: se rechaza como la RPC (nunca «posible»)', () => {
+  const trimestral = plan({ id: 'plan-t', nombre: 'Trimestral', precio: 180, periodicidadMeses: 3 });
+  const d = evaluarCambioConDiferencia(entrada({ planNuevo: trimestral }));
+  assert.equal(d.ok, false);
+  assert.equal(!d.ok && d.codigo, 'PLAN_NO_VALIDO');
+  assert.equal(simulacionCambioConDiferencia({ decision: d, ajusteActivo: true, fechaFin: '2026-11-30', precioNuevo: 180 }).posible, false);
+});
+
+test('leerSimular: ausente → false; booleano → él; cualquier otra cosa → null (400)', () => {
+  assert.equal(leerSimular(null), false);
+  assert.equal(leerSimular({}), false);
+  assert.equal(leerSimular({ simular: true }), true);
+  assert.equal(leerSimular({ simular: false }), false);
+  for (const raro of ['true', 1, 'false', 0, null, {}]) assert.equal(leerSimular({ simular: raro }), null, JSON.stringify(raro));
 });
 
 const fila = (p: Partial<FilaBajaPreaviso> = {}): FilaBajaPreaviso => ({
@@ -147,4 +189,17 @@ test('el simulador no escribe: ni insert, ni update, ni delete, ni más RPC que 
   const src = readFileSync(new URL('./simular-servidor.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '');
   assert.doesNotMatch(src, /\.(insert|update|upsert|delete)\(/);
   assert.deepEqual([...src.matchAll(/\.rpc\('([a-z_]+)'/g)].map(m => m[1]), ['baja_preaviso_evaluar']);
+});
+
+test('baja con preaviso fuera de plazo con el día 1 proporcional: la cuota de más no tiene importe fijo', () => {
+  const s = simulacionBajaConPreaviso({
+    fila: fila({ en_plazo: false, fecha_efectiva: '2026-12-31' }), precio: 49, cobraStripe: false, recibos: [], politica: null, renovacionAlineada: true,
+  });
+  assert.equal(s.proximo_cargo?.fecha, '2026-12-01');
+  assert.equal(s.proximo_cargo?.importe, null);
+  assert.ok(s.no_predecible.some(n => n.campo === 'proximo_cargo.importe' && n.codigo === 'RENOVACION_ALINEADA_AL_DIA_1'));
+  const normal = simulacionBajaConPreaviso({
+    fila: fila({ en_plazo: false, fecha_efectiva: '2026-12-31' }), precio: 49, cobraStripe: false, recibos: [], politica: null, renovacionAlineada: false,
+  });
+  assert.equal(normal.proximo_cargo?.importe, 49);
 });

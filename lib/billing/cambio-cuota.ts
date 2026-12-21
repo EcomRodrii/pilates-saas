@@ -103,7 +103,9 @@ export function evaluarCambioConDiferencia(e: EntradaCambioConDiferencia): PlanD
   if (!planActual || planActual.tipo !== 'MENSUAL') {
     return { ok: false, status: 409, codigo: 'NO_ES_CUOTA', error: 'Solo se cobra la diferencia al cambiar de una cuota mensual a otra.' };
   }
-  if (!planNuevo || !planNuevo.activo || planNuevo.tipo !== 'MENSUAL') {
+  // Lo mismo que exige `cambiar_cuota_con_diferencia` (plan del estudio, activo, MENSUAL de 1 mes): si no, la RPC
+  // lo rechaza siempre y la simulación no puede prometerlo.
+  if (!planNuevo || !planNuevo.activo || planNuevo.tipo !== 'MENSUAL' || (planNuevo.periodicidadMeses ?? 1) !== 1) {
     return { ok: false, status: 404, codigo: 'PLAN_NO_VALIDO', error: 'El plan nuevo no existe, no está a la venta o no es una cuota.' };
   }
   if (planNuevo.id === planActual.id) {

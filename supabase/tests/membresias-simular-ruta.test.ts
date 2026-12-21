@@ -227,10 +227,22 @@ test('cambio al renovar: hoy 0 €; con otra fecha esperada 409 sin escribir; co
   assert.equal(s.importe_ahora?.total, 0);
   assert.deepEqual(s.proximo_cargo, { fecha: dia(21), importe: 39 });
 
+  assert.deepEqual(s.confirmar, { fechaRenovacionEsperada: dia(20), precioNuevoEsperado: 39 });
+
   const mal = await alRenovar(t, { socioId: socio, suscripcionActualId: sus, planNuevoId: ids.basico, fechaRenovacionEsperada: dia(19) });
   assert.equal(mal.status, 409);
   assert.equal((await mal.json() as { codigo: string }).codigo, 'SIMULACION_CAMBIADA');
   assert.equal(await huella(a.studioId), antes, 'el 409 no escribe nada');
+
+  // El precio del plan nuevo cambia entre simular y confirmar: lo que se cobrará al renovar ya no es lo visto → 409.
+  await admin.from('planes_tarifa').update({ precio: 45 }).eq('id', ids.basico);
+  const caro = await alRenovar(t, { socioId: socio, suscripcionActualId: sus, planNuevoId: ids.basico, ...s.confirmar });
+  assert.equal(caro.status, 409);
+  const cuerpoCaro = await caro.json() as { codigo: string; precioNuevo: number };
+  assert.equal(cuerpoCaro.codigo, 'SIMULACION_CAMBIADA');
+  assert.equal(cuerpoCaro.precioNuevo, 45);
+  assert.equal(await huella(a.studioId), antes, 'el 409 por precio no escribe nada');
+  await admin.from('planes_tarifa').update({ precio: 39 }).eq('id', ids.basico);
 
   const ok = await alRenovar(t, { socioId: socio, suscripcionActualId: sus, planNuevoId: ids.basico, ...s.confirmar });
   assert.equal(ok.status, 200);
@@ -240,11 +252,13 @@ test('cambio al renovar: hoy 0 €; con otra fecha esperada 409 sin escribir; co
   assert.equal((nueva as { fecha_fin: string }).fecha_fin.slice(0, 10), s.ancla);
 
   // Subir al renovar: la misma regla que la ejecución dice que no, con el mismo código.
-  const otra = await cuota(a.studioId, socio, ids.esencial);
-  const subida = await alRenovar(t, { simular: true, socioId: socio, suscripcionActualId: otra, planNuevoId: ids.premium });
+  // (Otra clienta: la base no deja dos cuotas activas a la misma.)
+  const otraSocia = await crearSocia(admin, a.studioId);
+  const otra = await cuota(a.studioId, otraSocia, ids.esencial);
+  const subida = await alRenovar(t, { simular: true, socioId: otraSocia, suscripcionActualId: otra, planNuevoId: ids.premium });
   const ss = await subida.json() as Sim;
   assert.equal(ss.posible, false);
-  const ejec = await alRenovar(t, { socioId: socio, suscripcionActualId: otra, planNuevoId: ids.premium });
+  const ejec = await alRenovar(t, { socioId: otraSocia, suscripcionActualId: otra, planNuevoId: ids.premium });
   assert.equal(ss.motivos[0].codigo, (await ejec.json() as { codigo: string }).codigo);
 });
 
@@ -334,4 +348,75 @@ test('pausa: simula exactamente las reservas que la ejecución cancela; otras es
   const estado = Object.fromEntries((filas ?? []).map(f => [f.id, f.estado]));
   assert.equal(estado[dentro], 'CANCELADA', 'la simulada se cancela');
   assert.notEqual(estado[fuera], 'CANCELADA', 'la de fuera sigue');
+});
+
+test('«simular» que no es booleano: 400 y nada escrito (un cliente que quiso simular nunca ejecuta)', async () => {
+  const ids = await planes(a.studioId);
+  const socio = await crearSocia(admin, a.studioId);
+  const sus = await cuota(a.studioId, socio, ids.esencial);
+  await reservarEl(a.studioId, socio, 4);
+  const t = await tokenDe(a.comoPropietaria);
+  const antes = await huella(a.studioId);
+  for (const raro of ['true', 1]) {
+    const respuestas = [
+      await diferencia(t, { simular: raro, socioId: socio, suscripcionActualId: sus, planNuevoId: ids.premium, importeConfirmado: 1 }),
+      await alRenovar(t, { simular: raro, socioId: socio, suscripcionActualId: sus, planNuevoId: ids.basico }),
+      await pausa(t, socio, { simular: raro, desde: dia(2), vuelveEl: dia(10), cuotaMensual: null, cobroAutomatico: false }),
+    ];
+    for (const r of respuestas) assert.equal(r.status, 400, `simular: ${JSON.stringify(raro)}`);
+  }
+  assert.equal(await huella(a.studioId), antes, 'ni cuota cambiada, ni pausa creada, ni reservas canceladas');
+});
+
+test('aislamiento fino: plan de OTRO estudio no da su precio; el 404 de otro estudio es idéntico al de un id inexistente', async () => {
+  const idsA = await planes(a.studioId);
+  const idsB = await planes(b.studioId);
+  const socioA = await crearSocia(admin, a.studioId);
+  const susA = await cuota(a.studioId, socioA, idsA.esencial);
+  const socioB = await crearSocia(admin, b.studioId);
+  const susB = await cuota(b.studioId, socioB, idsB.esencial);
+  const tA = await tokenDe(a.comoPropietaria);
+
+  // Cuota propia + plan de B: se rechaza como plan inexistente y no sale el precio de B (69).
+  for (const r of [await diferencia(tA, { simular: true, socioId: socioA, suscripcionActualId: susA, planNuevoId: idsB.premium }),
+    await alRenovar(tA, { simular: true, socioId: socioA, suscripcionActualId: susA, planNuevoId: idsB.basico })]) {
+    assert.equal(r.status, 200);
+    const s = await r.json() as Sim;
+    assert.equal(s.posible, false);
+    assert.equal(s.motivos[0]?.codigo, 'PLAN_NO_VALIDO');
+    assert.equal(s.importe_ahora, null);
+    assert.equal(s.proximo_cargo, null);
+    assert.ok(!JSON.stringify(s).includes('69') && !JSON.stringify(s).includes('39'), 'ningún precio del otro estudio');
+  }
+
+  // Mismo cuerpo de 404 para «existe en B» y «no existe»: no hay oráculo de existencia.
+  const inexistente = idUnico('sus-nada');
+  const socioInexistente = idUnico('soc-nada');
+  const pares: [Response, Response][] = [
+    [await diferencia(tA, { simular: true, socioId: socioB, suscripcionActualId: susB, planNuevoId: idsB.premium }),
+      await diferencia(tA, { simular: true, socioId: socioInexistente, suscripcionActualId: inexistente, planNuevoId: idsB.premium })],
+    [await alRenovar(tA, { simular: true, socioId: socioB, suscripcionActualId: susB, planNuevoId: idsB.basico }),
+      await alRenovar(tA, { simular: true, socioId: socioInexistente, suscripcionActualId: inexistente, planNuevoId: idsB.basico })],
+    [await baja(tA, { accion: 'simular', suscripcionId: susB, cuando: 'ahora' }),
+      await baja(tA, { accion: 'simular', suscripcionId: inexistente, cuando: 'ahora' })],
+    [await pausa(tA, socioB, { simular: true, desde: dia(2), vuelveEl: dia(10), cuotaMensual: null, cobroAutomatico: false }),
+      await pausa(tA, socioInexistente, { simular: true, desde: dia(2), vuelveEl: dia(10), cuotaMensual: null, cobroAutomatico: false })],
+  ];
+  for (const [deB, deNadie] of pares) {
+    assert.equal(deB.status, 404);
+    assert.equal(deNadie.status, 404);
+    assert.deepEqual(await deB.json(), await deNadie.json());
+  }
+});
+
+test('permisos del PATCH de pausa al simular: sin sesión 401; instructora y gerencia 403', async () => {
+  const socio = await crearSocia(admin, a.studioId);
+  const cuerpo = { simular: true, vuelveEl: dia(12), cuotaMensual: null, cobroAutomatico: false };
+  const ctx = { params: Promise.resolve({ id: socio }) };
+  const patch = (t: string | null) => pedir(rutas.pausa, `/api/socios/${socio}/pausa`, t, cuerpo, 'PATCH', ctx);
+  assert.equal((await patch(null)).status, 401);
+  for (const rol of ['INSTRUCTOR', 'MANAGER'] as const) {
+    const persona = await crearInstructora(admin, a.studioId, rol); equipo.push(persona);
+    assert.equal((await patch(await tokenDe(persona.comoInstructora))).status, 403, rol);
+  }
 });

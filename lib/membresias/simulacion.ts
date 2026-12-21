@@ -102,7 +102,28 @@ function rechazada(accion: AccionSimulada, modo: string, r: Rechazo, datos?: Rec
 const NO_PREDECIBLE_CAMBIO: NoPredecible[] = [
   { campo: 'reservas', codigo: 'RESERVAS_NO_SE_REVISAN_AL_CAMBIAR' },
   { campo: 'saldo', codigo: 'CUPO_DEL_PERIODO_NO_SE_SIMULA' },
+  // El cupo de altas de la tarifa y la capacidad del estudio solo los comprueba la RPC, con bloqueo, al confirmar.
+  { campo: 'posible', codigo: 'CUPO_Y_CAPACIDAD_SE_COMPRUEBAN_AL_CONFIRMAR' },
 ];
+
+/**
+ * ¿Cómo renueva el estudio? `false`: el recibo de siempre (precio de la tarifa, el día siguiente al fin).
+ * `true`: «cobrar el día 1» proporcional, que en la renovación puede cobrar solo una parte o alargar sin cobro
+ * (`decidirRenovacion`, lib/billing/alineacion-dia1.ts). `null`: no se ha podido leer.
+ */
+export type RenovacionAlineada = boolean | null;
+
+/**
+ * El próximo cobro de una cuota manual que renueva tras `fin` con la tarifa `precio`: solo se da si el estudio
+ * renueva por el recibo de siempre; con el día 1 proporcional (o sin poder leerlo) es `no_predecible`.
+ */
+function proximaRenovacion(fin: string | null, precio: number | null, alineada: RenovacionAlineada): { cargo: Cargo | null; noPredecible: NoPredecible[] } {
+  if (!fin || precio === null) return { cargo: null, noPredecible: [] };
+  if (alineada !== false) {
+    return { cargo: null, noPredecible: [{ campo: 'proximo_cargo', codigo: alineada ? 'RENOVACION_ALINEADA_AL_DIA_1' : 'MODO_DE_RENOVACION_ILEGIBLE' }] };
+  }
+  return { cargo: { fecha: diaSiguienteISO(fin), importe: precio }, noPredecible: [] };
+}
 
 export function simulacionCambioConDiferencia(e: {
   /** `null` solo con el ajuste apagado: la ejecución ni siquiera llega a decidir. */
@@ -110,6 +131,10 @@ export function simulacionCambioConDiferencia(e: {
   ajusteActivo: boolean;
   fechaFin: string | null;
   precioNuevo: number | null;
+  /** La cuota tiene la baja programada: la nueva la hereda y no hay más cobros. */
+  sinMasCobros?: boolean;
+  /** Sin dar (tests, llamadas antiguas): el recibo de siempre. `null` NO es eso: es «no se ha podido leer». */
+  renovacionAlineada?: RenovacionAlineada;
 }): Simulacion {
   if (!e.ajusteActivo) {
     return rechazada('cambio', 'ahora', {
@@ -120,15 +145,19 @@ export function simulacionCambioConDiferencia(e: {
   if (!e.decision.ok) return rechazada('cambio', 'ahora', e.decision);
   const fin = e.fechaFin?.slice(0, 10) ?? null;
   const d = e.decision;
+  // Hereda la fecha de renovación (y la baja programada, si la hay): el siguiente cobro es el plan nuevo entero.
+  const renovacion = e.sinMasCobros ? { cargo: null, noPredecible: [] } : proximaRenovacion(fin, e.precioNuevo, e.renovacionAlineada === undefined ? false : e.renovacionAlineada);
   return {
     ...base('cambio', 'ahora'),
     posible: true,
     importe_ahora: { total: d.importe, desglose: [{ codigo: 'DIFERENCIA_PROPORCIONAL', importe: d.importe, datos: { texto: d.diferencia.texto } }] },
-    // Hereda la fecha de renovación: el siguiente cobro es el del plan nuevo entero, el día de siempre.
-    proximo_cargo: fin && e.precioNuevo !== null ? { fecha: diaSiguienteISO(fin), importe: e.precioNuevo } : null,
+    proximo_cargo: renovacion.cargo,
     ancla: fin,
-    motivos: [{ codigo: 'RECIBO_QUEDA_PENDIENTE', datos: { importe: d.importe } }],
-    no_predecible: NO_PREDECIBLE_CAMBIO,
+    motivos: [
+      { codigo: 'RECIBO_QUEDA_PENDIENTE', datos: { importe: d.importe } },
+      ...(e.sinMasCobros ? [{ codigo: 'BAJA_PROGRAMADA_SE_MANTIENE' }] : []),
+    ],
+    no_predecible: [...NO_PREDECIBLE_CAMBIO, ...renovacion.noPredecible],
     confirmar: { importeConfirmado: d.importe },
   };
 }
@@ -136,17 +165,20 @@ export function simulacionCambioConDiferencia(e: {
 export function simulacionCambioAlRenovar(e: {
   decision: { ok: true; fechaRenovacion: string } | Rechazo;
   precioNuevo: number | null;
+  renovacionAlineada?: RenovacionAlineada;
 }): Simulacion {
   if (!e.decision.ok) return rechazada('cambio', 'al_renovar', e.decision);
   const fin = e.decision.fechaRenovacion;
+  const renovacion = proximaRenovacion(fin, e.precioNuevo, e.renovacionAlineada === undefined ? false : e.renovacionAlineada);
   return {
     ...base('cambio', 'al_renovar'),
     posible: true,
     importe_ahora: { total: 0, desglose: [] },
-    proximo_cargo: e.precioNuevo !== null ? { fecha: diaSiguienteISO(fin), importe: e.precioNuevo } : null,
+    proximo_cargo: renovacion.cargo,
     ancla: fin,
-    no_predecible: NO_PREDECIBLE_CAMBIO,
-    confirmar: { fechaRenovacionEsperada: fin },
+    no_predecible: [...NO_PREDECIBLE_CAMBIO, ...renovacion.noPredecible],
+    // El precio del plan nuevo es lo que se cobrará al renovar: si cambia antes de confirmar, 409.
+    confirmar: { fechaRenovacionEsperada: fin, precioNuevoEsperado: e.precioNuevo },
   };
 }
 
@@ -196,13 +228,19 @@ export function simulacionBajaConPreaviso(e: {
   cobraStripe: boolean;
   recibos: readonly ReciboPendiente[];
   politica: string | null;
+  renovacionAlineada?: RenovacionAlineada;
 }): Simulacion {
   const f = e.fila;
   const s = base('baja', 'al_vencer');
   const noPredecible = [...NO_PREDECIBLE_BAJA];
   const otraCuota = f.en_plazo === false && !!f.siguiente_cobro;
-  const importe = e.cobraStripe ? null : e.precio;
-  if (otraCuota && importe === null) noPredecible.push({ campo: 'proximo_cargo.importe', codigo: 'LO_DECIDE_STRIPE' });
+  const alineada = e.renovacionAlineada === undefined ? false : e.renovacionAlineada;
+  // Esa cuota de más es una renovación: con el día 1 proporcional puede ser solo una parte (o ninguna).
+  const importe = e.cobraStripe || alineada !== false ? null : e.precio;
+  if (otraCuota && e.cobraStripe) noPredecible.push({ campo: 'proximo_cargo.importe', codigo: 'LO_DECIDE_STRIPE' });
+  else if (otraCuota && importe === null) {
+    noPredecible.push({ campo: 'proximo_cargo.importe', codigo: alineada ? 'RENOVACION_ALINEADA_AL_DIA_1' : 'MODO_DE_RENOVACION_ILEGIBLE' });
+  }
   if (!otraCuota && f.ultimo_cobro) noPredecible.push({ campo: 'ultimo_cargo.importe', codigo: 'COBRO_DE_UN_PERIODO_EN_CURSO' });
   return {
     ...s,
@@ -298,6 +336,15 @@ export function simulacionPausa(e: {
 }
 
 /** ¿Son las mismas reservas? (orden aparte). Lo usa la ejecución para el 409 `SIMULACION_CAMBIADA`. */
+/**
+ * El indicador `simular` de un cuerpo de petición: ausente → `false`; booleano → él; cualquier otra cosa
+ * (`"true"`, `1`…) → `null`, que la ruta responde con 400. Así un cliente que quiso simular nunca ejecuta.
+ */
+export function leerSimular(cuerpo: Record<string, unknown> | null | undefined): boolean | null {
+  if (!cuerpo || !('simular' in cuerpo) || cuerpo.simular === undefined) return false;
+  return typeof cuerpo.simular === 'boolean' ? cuerpo.simular : null;
+}
+
 export function mismasReservas(a: readonly string[], b: readonly string[]): boolean {
   if (a.length !== b.length) return false;
   const x = new Set(a);

@@ -157,7 +157,7 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string; alRenova
         ultimo_cargo: null, proximo_cargo: { fecha: '2099-02-01', importe: 89 }, ultimo_acceso: null, ancla: '2099-01-31',
         saldo: null, reservas: null, motivos: [],
         no_predecible: [{ campo: 'reservas', codigo: 'RESERVAS_NO_SE_REVISAN_AL_CAMBIAR' }],
-        confirmar: { fechaRenovacionEsperada: '2099-01-31' },
+        confirmar: { fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89 },
       });
     }
     const motivo = alRenovar ? 'SUBIDA_AL_RENOVAR' : 'AJUSTE_APAGADO';
@@ -287,7 +287,7 @@ test.describe('Membresías › Contratadas', () => {
     await opcion.click();
     await expect.poll(() => cambiosAlRenovar.length, { timeout: 10_000 }).toBe(1);
     expect(cambiosAlRenovar[0]).toEqual({
-      socioId: 'soc-ana', suscripcionActualId: 'sus-ana', planNuevoId: 'plan-cuota-plus', fechaRenovacionEsperada: '2099-01-31',
+      socioId: 'soc-ana', suscripcionActualId: 'sus-ana', planNuevoId: 'plan-cuota-plus', fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89,
     });
     expect(altas).toEqual([]);
     expect(escrituras).toEqual([]);

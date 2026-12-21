@@ -8,6 +8,7 @@ import { hoyEnEstudio } from '@/lib/utils';
 import { planificarCambioConDiferencia } from '@/lib/billing/cambio-cuota';
 import { leerCambioDeCuota, SIN_COBRAR_DIFERENCIA } from '@/lib/billing/cambio-cuota-servidor';
 import { simularCambio } from '@/lib/membresias/simular-servidor';
+import { leerSimular } from '@/lib/membresias/simulacion';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 
 export const dynamic = 'force-dynamic';
@@ -51,7 +52,8 @@ export async function POST(req: NextRequest) {
   const suscripcionActualId = typeof cuerpo?.suscripcionActualId === 'string' ? cuerpo.suscripcionActualId : '';
   const planNuevoId = typeof cuerpo?.planNuevoId === 'string' ? cuerpo.planNuevoId : '';
   const importeConfirmado = typeof cuerpo?.importeConfirmado === 'number' ? cuerpo.importeConfirmado : Number.NaN;
-  const simular = cuerpo?.simular === true;
+  const simular = leerSimular(cuerpo);
+  if (simular === null) return NextResponse.json({ error: 'Petición no válida: «simular» debe ser true o false.' }, { status: 400 });
   if (!socioId || !suscripcionActualId || !planNuevoId || (!simular && !Number.isFinite(importeConfirmado))) {
     return NextResponse.json({ error: 'Petición no válida' }, { status: 400 });
   }
