@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
@@ -11,32 +11,49 @@ import { useAhoraMs } from '@/lib/student/use-ahora';
 import { useOnline } from '@/lib/student/useOnline';
 import { getListaClase, marcarAsistenciaEnLista } from '@/lib/student/datos-instructora';
 import {
-  horaEnZona, puedePasarLista, resumenLista, ventanaLista,
-  type AlumnaEnLista, type EstadoEnLista,
+  horaEnZona, puedePasarLista, ventanaLista,
+  type AlumnaEnLista, type EstadoEnLista, type ListaDeClase,
 } from '@/lib/student/agenda-instructora';
+import {
+  contadoresLista, DETALLE_AUTOMATICO, ETIQUETA_FILA, estadoFila, instructoraPuedeTocar, textosExtra, textoVinieron, vino,
+  type EstadoFila,
+} from '@/lib/asistencia/lista-clase';
+import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import { etiquetaDia } from '@/lib/student/formato';
-import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
-import { Badge } from '@/components/student/ui/Badge';
+import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
+import { supabase } from '@/lib/db/supabase';
+import { supabasePortal } from '@/lib/db/supabase-portal';
+import { vibrar } from '@/lib/nativo/puente';
 import { Icono } from '@/components/student/ui/Icono';
-import { EmptyState, ErrorState, ListSkeleton, OfflineState } from '@/components/student/ui/States';
+import { EmptyState, ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { Button } from '@/components/student/ui/Button';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { EscanerQrClase } from '@/components/student/domain/EscanerQrClase';
 
-// Pasar lista de una clase que imparte la instructora.
+// Pasar lista de una clase que imparte la instructora (Fase 1 de Manager, 21-dic-2026).
 //
-// ⚠️ Solo «Asistió» (decisión del 14-sep-2026). «No vino» dispara una
-// penalización de dinero a la alumna, así que lo decide el estudio: aquí no hay
-// ningún botón que lo marque. Si el estudio ya lo marcó, se enseña tal cual.
+// Una sola jerarquía: la clase arriba, una línea con las cifras y la lista plana. Se toca la fila
+// entera para marcar «Asistió» y se vuelve a tocar para quitarlo: ese es el «deshacer», sin diálogo
+// ni aviso flotante que tape la lista mientras se marca deprisa en la puerta.
 //
-// Nada optimista: cada toque espera al servidor, y lo que se pinta es el estado
-// que él devuelve. Un «Asistió» que no se ha guardado es exactamente el bug que
-// este repo ya ha pagado en otras pantallas.
+// ⚠️ Solo «Asistió» (decisión del 14-sep-2026). «No vino» y «sin comprobar» abren o cierran una
+// falta, y eso lo decide el estudio: se ven, pero no se tocan (`instructoraPuedeTocar`).
 //
-// «Escanear QR» (control de acceso con QR, 28-sep): la alternativa rápida a
-// buscarla en la lista. Lee el QR de su app, el servidor mira su reserva real
-// para ESTA clase y, si entra, la marca con el mismo «Asistió» — la fila de
-// abajo se pone en «Ha venido» con lo que confirma el servidor.
+// Nada optimista: cada toque espera al servidor, y lo que se pinta es lo que él devuelve.
+//
+// En vivo: el aviso `aforo:{estudio}` (Broadcast desde la base de datos, solo con el id de la clase)
+// recarga la lista cuando cambia algo de ESTA clase — una reserva de última hora, recepción que marca
+// a la vez. Si el canal no conecta (proxy, varios estudios), se recarga cada 30 s mientras la lista
+// está abierta, y siempre al volver a la app.
+//
+// «Escanear QR» (control de acceso, 28-sep): el servidor mira su reserva real para ESTA clase y, si
+// entra, la marca con el mismo «Asistió».
+
+const RESPALDO_MS = 30_000;
+
+/** Lo que el servidor ha confirmado en esta visita, con cuándo: manda sobre una lectura pedida antes. */
+type Confirmado = { estado: EstadoEnLista; en: number };
+type Lista = ListaDeClase & { pedidaEn: number };
 
 export default function PasarListaPage() {
   const { sesionId } = useParams<{ sesionId: string }>();
@@ -48,28 +65,56 @@ export default function PasarListaPage() {
   const esInstructora = Boolean(instructora);
   const ahoraMs = useAhoraMs();
 
-  // Lo que el servidor ha confirmado en esta visita, encima de lo cargado.
-  const [confirmados, setConfirmados] = useState<Record<string, EstadoEnLista>>({});
+  const [confirmados, setConfirmados] = useState<Record<string, Confirmado>>({});
   const [enCurso, setEnCurso] = useState<Record<string, true>>({});
-  const [errorFila, setErrorFila] = useState<{ id: string; texto: string } | null>(null);
+  const [notaFila, setNotaFila] = useState<{ id: string; texto: string; error: boolean } | null>(null);
   const [escaner, setEscaner] = useState(false);
-  const asistioPorQr = useCallback((reservaId: string) => {
-    setConfirmados((p) => ({ ...p, [reservaId]: 'asistio' }));
+
+  const confirmar = useCallback((reservaId: string, estado: EstadoEnLista) => {
+    setConfirmados((p) => ({ ...p, [reservaId]: { estado, en: Date.now() } }));
   }, []);
+  const asistioPorQr = useCallback((reservaId: string) => confirmar(reservaId, 'asistio'), [confirmar]);
   const sesionCaducada = useCallback(() => router.push(href('/acceso/login')), [router, href]);
 
   const cargar = useCallback(
     // Monta antes que su guardia (es su padre): sin confirmar, no se pide nada.
-    () => (esInstructora ? getListaClase(estudio.slug, sesionId) : new Promise<never>(() => {})),
+    (): Promise<Lista | null> => {
+      if (!esInstructora) return new Promise<never>(() => {});
+      const pedidaEn = Date.now();
+      return getListaClase(estudio.slug, sesionId).then((d) => (d ? { ...d, pedidaEn } : null));
+    },
     [esInstructora, estudio.slug, sesionId],
   );
-  const { data, estado, reintentar } = useAsync(cargar, (d) => !d);
+  const { data, estado, reintentar, refrescar } = useAsync(cargar, (d) => !d);
 
-  const alternar = async (alumna: AlumnaEnLista) => {
-    if (enCurso[alumna.reservaId] || alumna.estado === 'no-vino') return;
-    const accion = alumna.estado === 'asistio' ? 'deshacer' : 'asistio';
+  const alCambiar = useCallback((ids: string[]) => {
+    if (ids.includes(sesionId)) void refrescar();
+  }, [sesionId, refrescar]);
+  const { conectado } = useAforoEnVivo(supabase, {
+    studioId: estudio.id, alCambiar, activo: esInstructora, auth: supabasePortal.auth,
+  });
+
+  const abierta = data != null && ahoraMs != null && puedePasarLista(data.clase, ahoraMs);
+
+  // Respaldo del canal y vuelta a la app: lo que pasó mientras estaba en el bolsillo.
+  useEffect(() => {
+    if (!esInstructora) return;
+    const alVolver = () => { if (document.visibilityState === 'visible') void refrescar(); };
+    document.addEventListener('visibilitychange', alVolver);
+    const t = !conectado && abierta
+      ? window.setInterval(() => { if (document.visibilityState === 'visible') void refrescar(); }, RESPALDO_MS)
+      : null;
+    return () => {
+      document.removeEventListener('visibilitychange', alVolver);
+      if (t) window.clearInterval(t);
+    };
+  }, [esInstructora, conectado, abierta, refrescar]);
+
+  const alternar = async (alumna: AlumnaEnLista, fila: EstadoFila) => {
+    if (enCurso[alumna.reservaId] || !instructoraPuedeTocar(fila)) return;
+    const accion = vino(fila) ? 'deshacer' : 'asistio';
     setEnCurso((p) => ({ ...p, [alumna.reservaId]: true }));
-    setErrorFila(null);
+    setNotaFila(null);
     const r = await marcarAsistenciaEnLista(estudio.slug, sesionId, alumna.reservaId, accion);
     setEnCurso((p) => {
       const siguiente = { ...p };
@@ -78,17 +123,22 @@ export default function PasarListaPage() {
     });
     if (!r.ok) {
       if (r.sesionCaducada) { router.push(href('/acceso/login')); return; }
-      setErrorFila({ id: alumna.reservaId, texto: r.error });
+      setNotaFila({ id: alumna.reservaId, texto: r.error, error: true });
+      // Un 409 o lo que marcó otra persona: la fila enseña lo que hay de verdad.
+      void refrescar();
       return;
     }
-    setConfirmados((p) => ({ ...p, [alumna.reservaId]: r.estado }));
+    confirmar(alumna.reservaId, r.estado);
+    if (r.aviso) setNotaFila({ id: alumna.reservaId, texto: r.aviso, error: false });
+    // Un toque distinto para quitarlo: que un segundo toque sin querer se note en la mano.
+    void vibrar(r.estado === 'asistio' ? 'exito' : 'suave');
   };
 
   if (estado === 'loading') {
     return (
       <StudentShell modo="instructora">
         <PageHeader back titulo="Pasar lista" />
-        <div className="px" style={{ marginTop: 14 }}><ListSkeleton n={4} h={60} /></div>
+        <div className="px" style={{ marginTop: 14 }}><ListSkeleton n={4} h={56} /></div>
       </StudentShell>
     );
   }
@@ -109,140 +159,128 @@ export default function PasarListaPage() {
   }
 
   const { clase } = data;
-  const alumnas = data.alumnas.map((a) => ({ ...a, estado: confirmados[a.reservaId] ?? a.estado }));
-  const { vinieron, total } = resumenLista(alumnas);
-  const abierta = ahoraMs != null && puedePasarLista(clase, ahoraMs);
+  // Lo confirmado después de pedir esta lectura manda; si la lectura es posterior, ya lo trae (o trae
+  // lo que otra persona cambió después, que es lo bueno).
+  const alumnas = data.alumnas.map((a) => {
+    const c = confirmados[a.reservaId];
+    // Sin cambio (un «Asistió» sobre un «Automático» que ya estaba): se queda como venía.
+    if (!c || c.en <= data.pedidaEn || c.estado === a.estado) return a;
+    // Lo que confirma la instructora lo ha marcado una persona.
+    return { ...a, estado: c.estado, origen: c.estado === 'asistio' ? 'PERSONA' as const : null };
+  });
+  const filas = alumnas.map((a) => estadoFila(a.estado, a.origen) ?? 'por-marcar');
+  const cifras = contadoresLista(filas);
+  const terminada = ahoraMs != null && ahoraMs > Date.parse(clase.fin);
+  const puedeMarcar = abierta && online;
   const aviso = ahoraMs == null || abierta ? null
     : clase.cancelada ? 'Esta clase está cancelada.'
     : ahoraMs < ventanaLista(clase).abreMs
       ? `La lista se abre a las ${horaEnZona(new Date(ventanaLista(clase).abreMs).toISOString())}, una hora antes de la clase.`
-      : 'La lista de esta clase ya está cerrada. Si falta alguien por marcar, díselo al estudio.';
-  const hayNoVino = alumnas.some((a) => a.estado === 'no-vino');
+      : 'La lista ya está cerrada. Si falta alguien por marcar, díselo al estudio.';
+  const hayQueCorrigeElEstudio = filas.some((f) => !instructoraPuedeTocar(f));
 
-  // El número grande y la barra son solo para la vista; lo que leen un lector de
-  // pantalla y los tests es `resumen-lista`.
-  const porcentaje = total > 0 ? Math.round((vinieron / total) * 100) : 0;
-  const tenue = 'color-mix(in srgb, var(--accent-deep-foreground) 80%, transparent)';
+  const botonQr = abierta && estudio.qrAcceso && online ? (
+    <button
+      type="button"
+      aria-label="Escanear QR"
+      onClick={() => setEscaner(true)}
+      className="tap tap--icono"
+      style={{ width: 44, height: 44, borderRadius: 999, border: '1px solid var(--border)', background: 'var(--card)', color: 'var(--foreground)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}
+    >
+      <Icono nombre="qr" tamano={20} />
+    </button>
+  ) : null;
 
   return (
     <StudentShell modo="instructora">
-      <PageHeader back titulo="Pasar lista" />
-      <div className="px stack" style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14, paddingBottom: 24 }}>
-        {/* La clase y cuántas han venido, en la tarjeta verde noche de «Tu próxima
-            clase»: es lo que mira de un vistazo con la sala llenándose. Antes era
-            una línea de subtítulo y una etiqueta pequeña encima de la lista. */}
-        <section
-          aria-label={`Lista de ${clase.tipo}`}
-          data-testid="cabecera-lista"
-          style={{ borderRadius: 'var(--radius-hero)', background: 'var(--accent-deep)', color: 'var(--accent-deep-foreground)', padding: '14px 15px 15px', boxShadow: 'var(--shadow-hero)' }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
-            <p className="t-label" style={{ color: abierta ? 'var(--on-dark)' : 'var(--accent-deep-muted)', display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span aria-hidden style={{ width: 6, height: 6, borderRadius: 99, background: abierta ? '#FAF9F5' : 'var(--accent-deep-muted)', animation: abierta ? 'apPulse 1.6s infinite' : undefined }} />
-              {abierta ? 'Lista abierta' : clase.cancelada ? 'Clase cancelada' : 'Lista cerrada'}
-            </p>
-            <span className="t-num" style={{ fontSize: 'var(--t-meta)', fontWeight: 600, color: 'var(--accent-deep-muted)', whiteSpace: 'nowrap' }}>
-              {etiquetaDia(clase.fecha)} · {clase.hora}–{clase.horaFin}
-            </span>
-          </div>
-          <p style={{ margin: '6px 0 0', fontSize: 'var(--t-h3)', fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.02em', color: 'var(--on-dark)' }}>{clase.tipo}</p>
-          {total > 0 && (
-            <>
-              <p aria-hidden style={{ margin: '12px 0 0', display: 'flex', alignItems: 'baseline', gap: 6, color: 'var(--on-dark)' }}>
-                <span className="t-num" style={{ fontSize: 34, fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.03em', lineHeight: 1 }}>{vinieron}</span>
-                <span style={{ fontSize: 'var(--t-body)', fontWeight: 600, color: tenue }}>de {total}</span>
-              </p>
-              <div aria-hidden style={{ marginTop: 8, height: 6, borderRadius: 99, background: 'color-mix(in srgb, var(--accent-deep-foreground) 18%, transparent)', overflow: 'hidden' }}>
-                <div style={{ width: `${porcentaje}%`, height: '100%', borderRadius: 99, background: 'var(--on-dark)', transition: 'width .3s' }} />
-              </div>
-              <p aria-live="polite" data-testid="resumen-lista" style={{ margin: '6px 0 0', fontSize: 'var(--t-meta)', fontWeight: 600, color: tenue }}>
-                {vinieron} de {total} {total === 1 ? 'ha venido' : 'han venido'}
-              </p>
-            </>
-          )}
-        </section>
-
-        {aviso && (
-          <p role="status" data-testid="aviso-lista" className="note note--warn" style={{ margin: 0 }}>{aviso}</p>
-        )}
-        {/* Solo con la lista abierta y el control de acceso encendido en el estudio. */}
-        {abierta && estudio.qrAcceso && (
-          <Button full disabled={!online} onClick={() => setEscaner(true)}>Escanear QR</Button>
-        )}
-        {!online && <OfflineState cuerpo="Para marcar asistencia necesitas conexión." />}
-
-        {total === 0 ? (
+      <PageHeader back titulo={clase.tipo} sub={`${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`} accion={botonQr} />
+      <div className="px" style={{ marginTop: 18, paddingBottom: 24 }}>
+        {cifras.reservas === 0 ? (
           <EmptyState
             ilustracion="calendario"
             titulo="Nadie ha reservado esta clase"
             cuerpo="Si llega alguien sin reserva, díselo al estudio."
           />
         ) : (
-          <>
-            <p className="t-small t-dim" style={{ margin: 0 }}>
-              Toca «Asistió» cuando llegue cada una. Si alguien no viene, no hagas nada: lo gestiona el estudio.
+          <section aria-label={`Lista de ${clase.tipo}`} data-testid="cabecera-lista">
+            {/* Las cifras van en la cabecera de la lista, no en una tarjeta: es lo que mira de un vistazo. */}
+            <p style={{ margin: '0 0 8px', fontSize: 'var(--t-meta)', fontWeight: 600, color: 'var(--subtle-foreground)' }}>
+              <span aria-live="polite" data-testid="resumen-lista" className="t-num" style={{ color: 'var(--foreground)' }}>
+                {textoVinieron(cifras, terminada)}
+              </span>
+              {textosExtra(cifras).map((t) => <span key={t}> · {t}</span>)}
             </p>
-            <ul className="stack" style={{ ['--gap' as string]: 'var(--s-2)', listStyle: 'none', margin: 0, padding: 0 }}>
-              {alumnas.map((a) => {
-                const asistio = a.estado === 'asistio';
+            {(aviso || !online) && (
+              <p role="status" data-testid="aviso-lista" className="t-meta" style={{ margin: '0 0 10px' }}>
+                {!online ? 'Sin conexión: para marcar necesitas red.' : aviso}
+              </p>
+            )}
+
+            <ul style={{ listStyle: 'none', margin: 0, padding: 0, borderBottom: '1px solid var(--border)' }}>
+              {alumnas.map((a, i) => {
+                const fila = filas[i];
+                const marcada = vino(fila);
                 const esperando = Boolean(enCurso[a.reservaId]);
-                return (
-                  <li
-                    key={a.reservaId}
-                    className="card"
-                    data-testid="alumna-en-lista"
-                    style={{
-                      padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 12,
-                      // La fila de quien ya ha venido se tiñe: se ve de un vistazo quién falta.
-                      background: asistio ? 'var(--accent-soft)' : undefined,
-                      borderColor: asistio ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : undefined,
-                      transition: 'background .2s, border-color .2s',
-                    }}
-                  >
-                    <AvatarSocia nombre={a.nombre} size={42} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <p className="t-card-title trunc">{a.nombre}</p>
-                      <p className="t-meta" style={{ marginTop: 1 }}>
-                        {a.estado === 'no-vino' ? 'Lo marcó el estudio' : asistio ? 'Ha venido' : 'Por marcar'}
-                      </p>
-                      {errorFila?.id === a.reservaId && (
-                        <p role="alert" className="t-small" style={{ color: 'var(--destructive-foreground)', fontWeight: 700, marginTop: 2 }}>
-                          {errorFila.texto}
-                        </p>
+                const tocable = puedeMarcar && instructoraPuedeTocar(fila);
+                const nota = notaFila?.id === a.reservaId ? notaFila : null;
+                const detalle = [a.maquina, fila === 'vino-auto' ? ETIQUETA_FILA['vino-auto'] : null].filter(Boolean).join(' · ');
+                const contenido = (
+                  <>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span className="trunc" style={{ display: 'block', fontSize: 'var(--t-body)', fontWeight: 600, color: 'var(--foreground)' }}>
+                        {a.nombre}
+                      </span>
+                      {detalle && (
+                        <span className="t-meta trunc" style={{ display: 'block', marginTop: 1 }} title={fila === 'vino-auto' ? DETALLE_AUTOMATICO : undefined}>
+                          {detalle}
+                        </span>
                       )}
-                    </div>
-                    {a.estado === 'no-vino' ? (
-                      <Badge tone="neutral">No vino</Badge>
+                    </span>
+                    {fila === 'no-vino' || fila === 'sin-comprobar' ? (
+                      <span className="t-meta" style={{ flexShrink: 0 }} title={fila === 'sin-comprobar' ? DETALLE_SIN_COMPROBAR : undefined}>
+                        {ETIQUETA_FILA[fila]}
+                      </span>
                     ) : (
+                      <Marca marcada={marcada} esperando={esperando} tenue={!tocable} />
+                    )}
+                  </>
+                );
+                const estiloFila = {
+                  display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56, padding: '8px 0',
+                } as const;
+                return (
+                  <li key={a.reservaId} data-testid="alumna-en-lista" data-fila={fila} style={{ borderTop: '1px solid var(--border)' }}>
+                    {tocable ? (
                       <button
                         type="button"
-                        aria-pressed={asistio}
+                        aria-pressed={marcada}
                         aria-busy={esperando || undefined}
-                        disabled={!abierta || !online || esperando}
-                        onClick={() => void alternar(a)}
+                        onClick={() => void alternar(a, fila)}
                         className="tap"
-                        style={{
-                          minHeight: 44, minWidth: 108, padding: '0 14px', borderRadius: 999,
-                          display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-                          border: `1px solid ${asistio ? 'var(--primary)' : 'var(--border-strong)'}`,
-                          background: asistio ? 'var(--primary)' : 'var(--card)',
-                          color: asistio ? 'var(--primary-foreground)' : 'var(--foreground)',
-                          fontFamily: 'inherit', fontSize: 'var(--t-small)', fontWeight: 700,
-                          opacity: !abierta || !online ? 0.5 : 1,
-                        }}
+                        style={{ ...estiloFila, border: 'none', background: 'none', font: 'inherit', color: 'inherit', textAlign: 'left', cursor: 'pointer' }}
                       >
-                        {asistio && !esperando && <Icono nombre="hecho" tamano={16} />}
-                        {esperando ? 'Un momento…' : 'Asistió'}
+                        {contenido}
                       </button>
+                    ) : (
+                      <div style={estiloFila}>{contenido}</div>
+                    )}
+                    {nota && (
+                      <p
+                        role={nota.error ? 'alert' : 'status'}
+                        className="t-small"
+                        style={{ margin: '0 0 8px', fontWeight: 600, color: nota.error ? 'var(--destructive-foreground)' : 'var(--subtle-foreground)' }}
+                      >
+                        {nota.texto}
+                      </p>
                     )}
                   </li>
                 );
               })}
             </ul>
-            {hayNoVino && (
-              <p className="t-meta">Si alguien marcada como «No vino» sí ha venido, díselo al estudio.</p>
+            {hayQueCorrigeElEstudio && (
+              <p className="t-meta" style={{ margin: '10px 0 0' }}>«No vino» y «Sin comprobar» los corrige el estudio.</p>
             )}
-          </>
+          </section>
         )}
       </div>
 
@@ -261,5 +299,24 @@ export default function PasarListaPage() {
         </div>
       </Sheet>
     </StudentShell>
+  );
+}
+
+/** El círculo de la derecha: vacío por marcar, lleno con su marca cuando ha venido. */
+function Marca({ marcada, esperando, tenue }: { marcada: boolean; esperando: boolean; tenue: boolean }) {
+  return (
+    <span
+      aria-hidden
+      style={{
+        width: 28, height: 28, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+        border: `2px solid ${marcada ? 'var(--primary)' : 'var(--border-strong)'}`,
+        background: marcada ? 'var(--primary)' : 'transparent',
+        color: 'var(--primary-foreground)',
+        opacity: esperando ? 0.45 : tenue ? 0.55 : 1,
+        transition: 'background .15s, border-color .15s, opacity .15s',
+      }}
+    >
+      {marcada && <Icono nombre="hecho" tamano={16} />}
+    </span>
   );
 }

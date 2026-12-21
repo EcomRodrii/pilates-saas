@@ -95,6 +95,7 @@ import type { DatosTarjeta } from '@/components/calendario/tarjeta-clase';
 import { marcaDeClase, resumenDeVista, claseEnFiltro, type ClaseParaResumen, type FiltroResumen } from '@/lib/calendario/marca-clase';
 import { esNoVinoComprobado, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { estadoDeFicha, porQueSinCubrir } from '@/lib/calendario/estado-ficha';
+import { contadoresDeReservas } from '@/lib/asistencia/lista-clase';
 import { claseDelMostrador, siguienteClase, vecinas } from '@/lib/calendario/mostrador';
 import type { ClaseEnFranja } from '@/lib/calendario/franjas';
 import { DialogoDecision } from '@/components/calendario/dialogo-decision';
@@ -3039,10 +3040,13 @@ export default function Calendario() {
     ] as AccionMenu[] : []),
   ];
 
+  // Las cifras de la lista, las mismas que ve la instructora (`lib/asistencia/lista-clase.ts`).
+  const cifrasListaActual = contadoresDeReservas(reservasActuales);
   const estadoFicha = sesionActual ? estadoDeFicha({
     estado: estadoVista, inicio: sesionActual.inicio, fin: sesionActual.fin,
     marca: tarjetaActual?.marca ?? { aviso: null, extra: null },
-    apuntadas: apuntadasActual, asistidas: sesionActual.asistidas,
+    apuntadas: apuntadasActual, enLista: cifrasListaActual.reservas, asistidas: cifrasListaActual.vinieron,
+    sinComprobar: cifrasListaActual.sinComprobar, noVinieron: cifrasListaActual.noVinieron,
     sinMarcar: reservasActuales.filter(r => r.estado === 'CONFIRMADA' && !r.checkInEn).length,
     aforo: sesionActual.aforoMaximo, enEspera: enEsperaActual,
   }, now) : null;

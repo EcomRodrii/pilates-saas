@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { marcarAsistencia } from '@/lib/portal-instructora/lista-servidor';
+import { medirAsistencia } from '@/lib/portal-instructora/medir-asistencia';
 import { marcarDadaPorLista } from '@/lib/fichaje/clases-impartidas';
 import { decidirEscaneo, escanearQr, type AccionAcceso, type Actor, type Marcadores } from '@/lib/acceso/escanear-servidor';
 
@@ -53,13 +54,12 @@ export async function POST(req: NextRequest) {
       async marcar(reservaId) {
         const r = await marcarAsistencia({ ...clase, reservaId, accion: 'asistio' });
         if (!r.ok) return { ok: false, error: r.error };
+        medirAsistencia(sesion.studioId, r, 'asistio', 'qr');
         // Como en la lista: pasar lista también dice que la clase se dio. Si
         // falla, la asistencia de la alumna ya está guardada.
-        if (r.clase) {
-          await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
-            Sentry.captureException(err, { tags: { area: 'clases-impartidas', origen: 'escaner-qr' } });
-          });
-        }
+        await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
+          Sentry.captureException(err, { tags: { area: 'clases-impartidas', origen: 'escaner-qr' } });
+        });
         return { ok: true };
       },
     };

@@ -293,6 +293,14 @@ export interface AlumnaEnLista {
   /** Ver `nombresParaLista`. */
   nombre: string;
   estado: EstadoEnLista;
+  /**
+   * Quién dejó la asistencia (`reservas.asistencia_origen`). `SISTEMA` en «asistio» es el check-in
+   * automático de una clase sin lista; en «no-vino», el barrido nocturno («sin comprobar»). Opcional:
+   * un servidor de antes no lo manda, y entonces se lee como lo marcado por una persona.
+   */
+  origen?: 'PERSONA' | 'SISTEMA' | null;
+  /** Nombre de su máquina o sitio, si la clase los asigna. */
+  maquina?: string | null;
 }
 
 export interface ListaDeClase {
@@ -329,10 +337,6 @@ export function nombresParaLista(personas: ReadonlyArray<{ nombre: string | null
 /** Por nombre, como una lista en papel. */
 export function ordenarLista<T extends { nombre: string }>(alumnas: readonly T[]): T[] {
   return [...alumnas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-}
-
-export function resumenLista(alumnas: ReadonlyArray<{ estado: EstadoEnLista }>): { vinieron: number; total: number } {
-  return { vinieron: alumnas.filter((a) => a.estado === 'asistio').length, total: alumnas.length };
 }
 
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
