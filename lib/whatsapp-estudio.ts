@@ -37,6 +37,13 @@ export interface WhatsAppDelEstudio extends WhatsAppCredenciales {
   chatReservas: boolean;
   /** Con qué saluda el chat a quien no tiene ficha. `null` = el saludo de serie. */
   saludoNuevas: string | null;
+  /**
+   * Menú de reservas por WhatsApp (reservar, plaza fija, horarios y tarifas, hablar con el estudio, pago por enlace). Apagado
+   * de serie, y además exige `chatReservas` y el interruptor de la plataforma (`WHATSAPP_RESERVAS_ACTIVO=1`).
+   */
+  reservasMenu: boolean;
+  /** Horas que se silencia el chat tras «Hablar con el estudio». 1–168; sin valor, 24. */
+  pausaHumanoHoras: number | null;
 }
 
 /**
@@ -65,5 +72,12 @@ export function whatsappDelEstudio(fila: FilaIntegracionWhatsApp | null | undefi
     plantillaSustitucion: config.plantillaSustitucionAprobada === 'true',
     chatReservas: config.chatReservas === 'true',
     saludoNuevas: config.saludoNuevas?.trim() || null,
+    reservasMenu: config.chatReservas === 'true' && config.reservasMenu === 'true',
+    pausaHumanoHoras: horasValidas(config.pausaHumanoHoras),
   };
+}
+
+function horasValidas(v: string | undefined): number | null {
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 1 && n <= 168 ? n : null;
 }

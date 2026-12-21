@@ -119,6 +119,8 @@ export const COBERTURA_TABLAS: Record<string, { seccion: Seccion } | { excluida:
   lecturas_ficha_salud: { excluida: 'Registro de quién del equipo abrió la ficha de salud: son datos de esas personas (nombre y rol). Se informa a petición.' },
   actividad_reciente: { excluida: 'Feed interno del panel redactado para el personal; repite hechos que ya salen en reservas y pagos.' },
   automation_logs: { excluida: 'Registro técnico de las automatizaciones del estudio; lo que llegó al cliente consta en otros.comunicacionesRecibidas.' },
+  whatsapp_identidades: { excluida: 'Solo el enlace técnico entre su ficha y su contacto de WhatsApp (teléfono o identificador de Meta), que ya es dato suyo en la ficha; no guarda mensajes.' },
+  whatsapp_enlaces_pago: { excluida: 'Enlace de pago temporal (hash del token, clase, importe y caducidad); lo que pagó sale en recibos y lo que reservó, en reservas.' },
   pagos_clase: { excluida: 'Registro interno de cada pago de una clase (estado, importes y cuándo se comprobó la plaza); lo que pagó sale en recibos, y lo que le dio, en reservas y suscripciones.' },
   compras_plan_abiertas: { excluida: 'Ancla técnica de una compra de plan sin clase (importe, estado e id del cobro) para no cobrarla dos veces; lo que pagó sale en recibos, y lo que le dio, en suscripciones.' },
   movimientos_derecho: { excluida: 'Libro interno de auditoría de su saldo de sesiones (incluye la cuenta del equipo que hizo cada ajuste, que son datos de esas personas); el resultado, con sus sesiones restantes, reservas y recuperaciones, sale en sus secciones.' },

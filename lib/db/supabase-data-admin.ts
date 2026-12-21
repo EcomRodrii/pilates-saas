@@ -2994,6 +2994,12 @@ export async function crearReservaPublica(params: {
   reservaId?: string;
   /** `false`: no manda «reserva confirmada» (el lote ya le cuenta el resultado en pantalla). Sin él, avisa como siempre. */
   avisar?: boolean;
+  /**
+   * Solo plaza real: con la clase llena la RPC rechaza (`aforo-lleno`) EN VEZ de apuntarla a la lista de espera. Para quien
+   * reserva por un canal donde no se le puede preguntar a mitad de camino (WhatsApp: «¿te apunto a la espera?» es otro
+   * mensaje y lo decide ella). Sin él, como siempre.
+   */
+  soloSiHayPlaza?: boolean;
 }) {
   const admin = getSupabaseAdmin();
   if (!admin) throw new Error('Service role no configurada');
@@ -3148,7 +3154,7 @@ export async function crearReservaPublica(params: {
   const { data, error } = await admin.rpc('reservar_plaza_con_max_diario', {
     p_studio_id: params.studioId, p_sesion_id: params.sesionId,
     p_socio_id: params.socioId, p_reserva_id: reservaId,
-    p_permite_lista_espera: permiteListaEsperaResuelto,
+    p_permite_lista_espera: params.soloSiHayPlaza ? false : permiteListaEsperaResuelto,
     p_requiere_aprobacion: requiereAprobacionResuelto,
     // ⚠️ El sitio va DENTRO de la transacción, no después.
     //
@@ -8651,6 +8657,8 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
     businessId: string | null;
     displayPhoneNumber: string | null;
     verifiedName: string | null;
+    /** Si el número sigue también en la app WhatsApp Business del móvil (verificado contra Meta). */
+    coexistencia?: 'si' | 'no' | 'desconocida';
   },
 ): Promise<{ ok: true } | { ok: false; error: string; conflict?: boolean }> {
   const admin = getSupabaseAdmin();
@@ -8681,6 +8689,7 @@ export async function dbGuardarConexionWhatsappEmbeddedSignup(
       businessId: datos.businessId ?? '',
       displayPhoneNumber: datos.displayPhoneNumber ?? '',
       verifiedName: datos.verifiedName ?? '',
+      ...(datos.coexistencia ? { coexistencia: datos.coexistencia } : {}),
       // Conservada tal cual si ya existía (una reconexión no cambia si la
       // plantilla está aprobada en Meta); por defecto 'false' para una
       // conexión nueva, igual que hoy hace el formulario manual.
