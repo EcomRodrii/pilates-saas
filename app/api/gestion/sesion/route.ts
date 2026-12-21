@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { resolverSesionStaffConPaso } from '@/lib/auth-server';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { errorInterno } from '@/lib/errores-servidor';
+import { capacidadesDe } from '@/lib/gestion/actor-reglas';
+
+// Tentare Manager (Fase 2): quién ha entrado, en qué sede y qué puede hacer. Es lo primero que
+// lee la app; con ello elige la barra (propietaria/gerencia, recepción o instructora) y a qué
+// endpoints llama. No trae datos del estudio: cada pantalla pide lo suyo.
+//
+// La sede es la de la sesión (`sesion_activa`, como el panel). El `slug` lo usa la instructora para
+// sus rutas de siempre (`/api/portal/instructora/*`), que vuelven a comprobar que es suya.
+//
+// Sin el segundo paso que exige su cuenta o su estudio: 403 `doble_factor_requerido` (como
+// `/api/app/mis-estudios`), para que la app lo diga en vez de dejarla en una pantalla vacía.
+export async function GET(req: NextRequest) {
+  try {
+    const r = await resolverSesionStaffConPaso(req);
+    if (!r) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+    if (r.paso !== 'ok') return NextResponse.json({ error: 'doble_factor_requerido' }, { status: 403 });
+    const { sesion } = r;
+    const limited = await enforceRateLimit(req, 'gestion-sesion', { max: 60, windowSeconds: 60 }, sesion.userId);
+    if (limited) return limited;
+
+    const admin = getSupabaseAdmin();
+    if (!admin) return errorInterno('gestion/sesion', new Error('sin service-role'), 'No hemos podido abrir tu estudio.');
+    const { data: estudio, error } = await admin.from('studios').select('slug, nombre').eq('id', sesion.studioId).maybeSingle();
+    if (error) throw error;
+    if (!estudio) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+
+    return NextResponse.json({
+      rol: sesion.rol,
+      studioId: sesion.studioId,
+      slug: estudio.slug as string,
+      estudio: (estudio.nombre as string | null) ?? '',
+      nombre: sesion.nombre,
+      capacidades: capacidadesDe(sesion.rol),
+    });
+  } catch (err) {
+    return errorInterno('gestion/sesion', err, 'No hemos podido abrir tu estudio.');
+  }
+}

@@ -30,3 +30,22 @@ export function avisoAlQuitarNoShow(p: PenalizacionDeReserva | null | undefined)
       return null;
   }
 }
+
+/**
+ * El mismo aviso para quien no ve dinero (la gerencia: `puedeVerFinanzas`). La RLS le oculta `penalizaciones`, así
+ * que en el panel no le salía nada y el recibo seguía vivo sin que nadie lo supiera; en Manager lo lee el servidor
+ * y aquí se dice qué queda sin el importe, y a quién avisar.
+ */
+export function avisoAlQuitarNoShowParaRol(p: PenalizacionDeReserva | null | undefined, verDinero: boolean): string | null {
+  if (verDinero) return avisoAlQuitarNoShow(p);
+  if (!p) return null;
+  switch (p.estado) {
+    case 'RECIBO_CREADO':
+    case 'FALLIDA':
+      return 'No-show quitado. Su penalización ya tenía un recibo: avisa a la propietaria para que lo revise.';
+    case 'COBRADA':
+      return 'No-show quitado, pero su penalización ya está cobrada. Avisa a la propietaria por si hay que devolverla.';
+    default:
+      return null;
+  }
+}

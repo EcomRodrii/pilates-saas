@@ -65,6 +65,8 @@ const SPECS_WEBKIT = [
   '**/app-entrada.spec.ts',
   // «Descubrir» de la app Tentare: lo mismo, el primer contacto de quien la instala sin estudio.
   '**/app-descubrir.spec.ts', '**/app-gestion.spec.ts', '**/app-capa-global.spec.ts',
+  // Tentare Manager: la app del equipo en el móvil (Fase 2, 21-dic-2026), pensada para correr en un WKWebView.
+  '**/manager.spec.ts',
   '**/reservar-acoplar-widget.spec.ts',
   // El formulario de contacto del estudio: público, y quien lo sufre roto es
   // alguien de fuera que escribe desde el móvil y, si no le funciona, no insiste.

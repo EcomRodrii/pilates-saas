@@ -339,15 +339,36 @@ export function ordenarLista<T extends { nombre: string }>(alumnas: readonly T[]
   return [...alumnas].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
 }
 
+/** Estados de reserva que ocupan plaza en una clase. */
+export const OCUPAN_PLAZA: ReadonlySet<string> = new Set(['CONFIRMADA', 'ASISTIDA']);
+
+/**
+ * Plazas ocupadas y lista de espera por clase, a partir de filas `{ sesion_id, estado }`.
+ * Lo comparten la agenda de la instructora y la del equipo (Tentare Manager): un solo
+ * criterio de «ocupa plaza» para las dos.
+ */
+export function contarReservasPorClase(
+  reservas: ReadonlyArray<{ sesion_id: string; estado: string }>,
+): Map<string, { ocupadas: number; enEspera: number }> {
+  const porClase = new Map<string, { ocupadas: number; enEspera: number }>();
+  for (const r of reservas) {
+    const c = porClase.get(r.sesion_id) ?? { ocupadas: 0, enEspera: 0 };
+    if (OCUPAN_PLAZA.has(r.estado)) c.ocupadas += 1;
+    else if (r.estado === 'LISTA_ESPERA') c.enEspera += 1;
+    porClase.set(r.sesion_id, c);
+  }
+  return porClase;
+}
+
 const RE_FECHA = /^\d{4}-\d{2}-\d{2}$/;
 /** Tope de días por petición: una agenda, no un informe. */
 export const MAX_DIAS_AGENDA = 31;
 
-export function rangoAgendaValido(desde: unknown, hasta: unknown): boolean {
+export function rangoAgendaValido(desde: unknown, hasta: unknown, maxDias: number = MAX_DIAS_AGENDA): boolean {
   if (typeof desde !== 'string' || typeof hasta !== 'string') return false;
   if (!RE_FECHA.test(desde) || !RE_FECHA.test(hasta)) return false;
   const a = Date.parse(`${desde}T12:00:00Z`);
   const b = Date.parse(`${hasta}T12:00:00Z`);
   if (Number.isNaN(a) || Number.isNaN(b) || b < a) return false;
-  return (b - a) / 86_400_000 <= MAX_DIAS_AGENDA;
+  return (b - a) / 86_400_000 <= maxDias;
 }

@@ -32,7 +32,7 @@ test('las curvas del sistema no se vuelven a escribir a mano: se usa su variable
 test('toda variable --pn-* que se usa está declarada', () => {
   const declaradas = new Set([...SISTEMA.matchAll(/(--pn-[a-z0-9-]+):/g)].map(m => m[1]));
   const usadas = new Set<string>();
-  for (const f of ['app/globals.css', 'app/estilos/panel-sistema.css', ...ficheros('components'), ...ficheros('app/(dashboard)')]) {
+  for (const f of ['app/globals.css', 'app/estilos/panel-sistema.css', ...ficheros('components'), ...ficheros('app/(dashboard)'), ...ficheros('app/manager')]) {
     for (const m of leer(f).matchAll(/(?:var\(|\()(--pn-[a-z0-9-]+)/g)) usadas.add(m[1]);
   }
   assert.deepEqual([...usadas].filter(v => !declaradas.has(v)), []);

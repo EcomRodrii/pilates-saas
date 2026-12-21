@@ -49,10 +49,10 @@ export async function POST(req: NextRequest) {
       uid: sesion.userId, rol: 'INSTRUCTOR', studioId: sesion.studioId, origen: 'APP_INSTRUCTORA',
       instructorId: sesion.instructorId, puedeAprobar: false,
     };
-    const clase = { studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
+    const clase = { tipo: 'instructora' as const, studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
     const marcadores: Marcadores = {
       async marcar(reservaId) {
-        const r = await marcarAsistencia({ ...clase, reservaId, accion: 'asistio' });
+        const r = await marcarAsistencia({ ...clase, userId: sesion.userId, reservaId, accion: 'asistio' });
         if (!r.ok) return { ok: false, error: r.error };
         medirAsistencia(sesion.studioId, r, 'asistio', 'qr');
         // Como en la lista: pasar lista también dice que la clase se dio. Si

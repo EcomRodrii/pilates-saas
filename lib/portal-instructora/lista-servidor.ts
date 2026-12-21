@@ -7,9 +7,20 @@ import {
   estadoEnLista, fechaEnZona, horaEnZona, nombresParaLista, ordenarLista, puedePasarLista,
   type AlumnaEnLista, type EstadoEnLista, type ListaDeClase,
 } from '@/lib/student/agenda-instructora';
+import { estadoFila } from '@/lib/asistencia/lista-clase';
+import { avisoAlQuitarNoShowParaRol } from '@/lib/asistencia/aviso-penalizacion';
+import { accionPermitida, equipoPuedeTocarClase, noVinoYaPuede, type AccionLista } from '@/lib/gestion/actor-reglas';
 
 // Pasar lista desde la app del estudio: la instructora ve quién tiene plaza en
 // SU clase y marca quién ha venido.
+//
+// Tentare Manager (Fase 2, 21-dic-2026) usa este mismo módulo para el equipo
+// (propietaria, gerencia y recepción) con un actor explícito, nunca con un
+// `instructorId` opcional que, olvidado, abriría el estudio entero:
+//   instructora  su clase (`instructor_id`), solo «Asistió» y deshacerlo, en la ventana de la lista.
+//   equipo       cualquier clase de su sede; además «no vino», quitarlo y corregir tras el cierre,
+//                como el panel (`lib/gestion/actor-reglas.ts`). Lo que el panel hace con su sesión y
+//                la RLS se hace aquí con service-role, el mismo compare-and-set y el libro de auditoría.
 //
 // ⚠️ Solo «Asistió» (decisión del 14-sep-2026). `NO_ASISTIO` dispara
 // `trg_penalizacion_no_show`, que abre una penalización de dinero a la alumna:
@@ -44,7 +55,16 @@ interface FilaReserva {
 }
 
 type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
-type ClaseDeInstructora = { studioId: string; instructorId: string; sesionId: string };
+
+/** Quién pasa lista. El tipo es obligatorio: decide qué clases ve y qué puede marcar. */
+export type ActorLista =
+  | { tipo: 'instructora'; studioId: string; instructorId: string; /** Para el libro. */ userId?: string }
+  | {
+    tipo: 'equipo'; studioId: string; rol: 'PROPIETARIO' | 'MANAGER' | 'RECEPCION'; userId: string;
+    /** Ve importes (`puedeVerFinanzas`): decide si el aviso de una penalización los lleva. */
+    verDinero: boolean;
+  };
+type ClaseDeActor = ActorLista & { sesionId: string };
 
 const NO_VINO = 'El estudio la ha marcado como que no vino. Si sí ha venido, díselo al estudio.';
 
@@ -54,9 +74,10 @@ function adminOLanza(): Admin {
   return admin;
 }
 
-async function suClase(admin: Admin, p: ClaseDeInstructora): Promise<FilaClase | null> {
-  const { data, error } = await admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id')
-    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('instructor_id', p.instructorId).maybeSingle();
+async function suClase(admin: Admin, p: ClaseDeActor): Promise<FilaClase | null> {
+  const base = admin.from('sesiones').select('id, inicio, fin, cancelada, tipo_clase_id')
+    .eq('id', p.sesionId).eq('studio_id', p.studioId);
+  const { data, error } = await (p.tipo === 'instructora' ? base.eq('instructor_id', p.instructorId) : base).maybeSingle();
   if (error) throw error;
   return (data as FilaClase | null) ?? null;
 }
@@ -72,7 +93,7 @@ async function nombresDeSitios(admin: Admin, studioId: string, ids: (string | nu
 }
 
 /** La lista de una clase suya, o `null` si la clase no existe o no es suya (sin decir cuál). */
-export async function listaDeClase(p: ClaseDeInstructora): Promise<ListaDeClase | null> {
+export async function listaDeClase(p: ClaseDeActor): Promise<ListaDeClase | null> {
   const admin = adminOLanza();
   const clase = await suClase(admin, p);
   if (!clase) return null;
@@ -144,13 +165,49 @@ export async function listaDeClase(p: ClaseDeInstructora): Promise<ListaDeClase 
 export type ResultadoMarcar =
   /** `clase`: con ella la ruta da la clase por dada (solo al marcar «Asistió») y mide cuándo se pasó lista. */
   /** `cambio`: false si ya estaba así (doble toque, o lo marcó otra persona a la vez). */
-  /** `aviso`: marcada, pero Wellhub no ha validado el check-in de su socia (el motivo, para enseñarlo). */
+  /** `aviso`: hecho, pero hay algo que saber (Wellhub no validó la visita; su penalización ya había movido dinero). */
   | { ok: true; estado: EstadoEnLista; cambio: boolean; clase: { id: string; inicio: string }; aviso?: string }
   | { ok: false; status: 404 | 409; error: string };
 
-/** Marca «Asistió» o lo deshace. Solo eso: nunca escribe `NO_ASISTIO`. */
+const CAMBIADA_A_LA_VEZ = 'Alguien la ha cambiado a la vez. Ya ves cómo está ahora.';
+
+/** El estado de la reserva que deja cada acción, para reconocer el doble toque. */
+const ESTADO_TRAS: Record<AccionLista, { db: string; lista: EstadoEnLista }> = {
+  asistio: { db: 'ASISTIDA', lista: 'asistio' },
+  deshacer: { db: 'CONFIRMADA', lista: 'por-marcar' },
+  'no-vino': { db: 'NO_ASISTIO', lista: 'no-vino' },
+  'quitar-no-vino': { db: 'CONFIRMADA', lista: 'por-marcar' },
+};
+
+/** Compare-and-set de la reserva: solo cambia si sigue como la vimos. `false` si alguien la cambió a la vez. */
+async function cambiarEstado(admin: Admin, p: ClaseDeActor & { reservaId: string }, de: string, a: string): Promise<boolean> {
+  const { data, error } = await admin.from('reservas')
+    .update({ estado: a, check_in_en: null })
+    .eq('id', p.reservaId).eq('studio_id', p.studioId).eq('estado', de)
+    .select('id');
+  if (error) throw error;
+  return (data?.length ?? 0) > 0;
+}
+
+/**
+ * Lo que queda de su penalización al quitar un «no vino» (asistencia segura): si ya había recibo o cobro, el
+ * trigger no lo toca y quien corrige tiene que saberlo. Se lee con service-role porque la RLS se la oculta a la
+ * gerencia; el texto lleva importe solo para quien ve dinero. Nunca falla la corrección: sin aviso si no se lee.
+ */
+async function avisoDePenalizacion(admin: Admin, p: ClaseDeActor & { reservaId: string }): Promise<string | null> {
+  if (p.tipo !== 'equipo') return null;
+  const { data, error } = await admin.from('penalizaciones').select('estado, importe')
+    .eq('studio_id', p.studioId).eq('reserva_id', p.reservaId).eq('tipo', 'NO_SHOW').maybeSingle();
+  if (error || !data) return null;
+  return avisoAlQuitarNoShowParaRol({ estado: String(data.estado), importe: Number(data.importe) }, p.verDinero);
+}
+
+/**
+ * Marca o corrige una fila de la lista. La instructora: «Asistió» y deshacerlo (nunca escribe `NO_ASISTIO`).
+ * El equipo, además: «no vino», quitarlo y marcar «Asistió» sobre una falta (corregir tras el cierre).
+ */
 export async function marcarAsistencia(
-  p: ClaseDeInstructora & { reservaId: string; accion: 'asistio' | 'deshacer'; /** Cuenta de la instructora, para el libro. */ userId?: string },
+  p: ClaseDeActor & { reservaId: string; accion: AccionLista },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoMarcar> {
   const admin = adminOLanza();
@@ -158,22 +215,51 @@ export async function marcarAsistencia(
   // Una clase ajena responde igual que una que no existe.
   if (!clase) return { ok: false, status: 404, error: 'No encontramos esta clase.' };
   const cancelada = clase.cancelada === true;
-  if (!puedePasarLista({ inicio: clase.inicio, fin: clase.fin, cancelada }, ahoraMs)) {
+  const momento = { inicio: clase.inicio, fin: clase.fin, cancelada };
+  const abierta = p.tipo === 'instructora' ? puedePasarLista(momento, ahoraMs) : equipoPuedeTocarClase(momento, ahoraMs);
+  if (!abierta) {
     return { ok: false, status: 409, error: cancelada ? 'Esta clase está cancelada.' : 'La lista de esta clase no está abierta ahora.' };
   }
 
-  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen, socio_id')
+  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen, socio_id, asistencia_origen')
     .eq('id', p.reservaId).eq('studio_id', p.studioId).eq('sesion_id', clase.id).maybeSingle();
   if (error) throw error;
   if (!reserva) return { ok: false, status: 404, error: 'Esta reserva ya no está en la clase.' };
   const actual = reserva.estado as string;
   const deLaClase = { id: clase.id, inicio: clase.inicio };
+  const tras = ESTADO_TRAS[p.accion];
+
+  // Idempotente: un doble toque (o lo marcó otra persona a la vez) no es un error.
+  if (actual === tras.db) return { ok: true, estado: tras.lista, cambio: false, clase: deLaClase };
+
+  const fila = estadoFila(actual, reserva.asistencia_origen as string | null);
+  if (!fila || !accionPermitida(p.tipo, p.accion, fila)) {
+    if (actual === 'NO_ASISTIO' && p.tipo === 'instructora') return { ok: false, status: 409, error: NO_VINO };
+    return {
+      ok: false, status: 409,
+      error: p.accion === 'asistio' && p.tipo === 'instructora' ? 'Esta reserva ya no está confirmada.' : 'Esta reserva ya no está en la clase.',
+    };
+  }
+  if (p.accion === 'no-vino' && !noVinoYaPuede(clase, ahoraMs)) {
+    return { ok: false, status: 409, error: 'La clase aún no ha empezado: «No vino» se marca cuando ya ha empezado.' };
+  }
+
+  const libro = (accion: string, antes: string, despues: string) => (p.userId
+    ? registrarAuditoriaServidor(admin, {
+      sesion: { userId: p.userId, studioId: p.studioId, rol: p.tipo === 'instructora' ? 'INSTRUCTOR' : p.rol },
+      tabla: 'reservas', filaId: p.reservaId, operacion: 'UPDATE', socioId: (reserva.socio_id as string | null) ?? null,
+      antes: { estado: antes }, despues: { estado: despues },
+      contexto: { accion, sesion_id: clase.id },
+    })
+    : Promise.resolve());
 
   if (p.accion === 'asistio') {
-    // Idempotente: un doble toque no es un error.
-    if (actual === 'ASISTIDA') return { ok: true, estado: 'asistio', cambio: false, clase: deLaClase };
-    if (actual !== 'CONFIRMADA') {
-      return { ok: false, status: 409, error: actual === 'NO_ASISTIO' ? NO_VINO : 'Esta reserva ya no está confirmada.' };
+    // Sobre una falta (solo el equipo): primero se quita, con su aviso; luego el check-in de siempre.
+    let avisoFalta: string | null = null;
+    if (actual === 'NO_ASISTIO') {
+      if (!await cambiarEstado(admin, p, 'NO_ASISTIO', 'CONFIRMADA')) return { ok: false, status: 409, error: CAMBIADA_A_LA_VEZ };
+      await libro('NO_SHOW_QUITADO', 'NO_ASISTIO', 'CONFIRMADA');
+      avisoFalta = await avisoDePenalizacion(admin, p);
     }
     const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId });
     if ('error' in r) {
@@ -186,33 +272,33 @@ export async function marcarAsistencia(
     if ('yaEstaba' in r) return { ok: true, estado: 'asistio', cambio: false, clase: deLaClase };
     // Socia de Wellhub: pasar lista valida su check-in allí, que es lo que hace que
     // Wellhub pague la visita. El mismo dueño que el panel (lib/plataformas/wellhub/servidor.ts).
-    const aviso = reserva.origen === 'WELLHUB'
+    const avisoWellhub = reserva.origen === 'WELLHUB'
       ? await validarAsistenciaWellhub(admin, credencialesWellhub(), { studioId: p.studioId, reservaId: p.reservaId })
       : null;
+    const aviso = [avisoFalta, avisoWellhub].filter(Boolean).join(' ');
     return { ok: true, estado: 'asistio', cambio: true, clase: deLaClase, ...(aviso ? { aviso } : {}) };
   }
 
-  if (actual === 'CONFIRMADA') return { ok: true, estado: 'por-marcar', cambio: false, clase: deLaClase };
-  if (actual !== 'ASISTIDA') {
-    return { ok: false, status: 409, error: actual === 'NO_ASISTIO' ? NO_VINO : 'Esta reserva ya no está en la clase.' };
+  if (p.accion === 'deshacer') {
+    // Compare-and-set: solo si sigue ASISTIDA. Si alguien la cambió a la vez
+    // (el estudio desde el panel), no se pisa.
+    if (!await cambiarEstado(admin, p, 'ASISTIDA', 'CONFIRMADA')) return { ok: false, status: 409, error: CAMBIADA_A_LA_VEZ };
+    // Una corrección de asistencia: al libro, como las del panel (el trigger no la ve, esto escribe con service-role).
+    // Nunca lanza: la asistencia ya está corregida.
+    await libro('ASISTENCIA_DESHECHA', 'ASISTIDA', 'CONFIRMADA');
+    return { ok: true, estado: 'por-marcar', cambio: true, clase: deLaClase };
   }
-  // Compare-and-set: solo si sigue ASISTIDA. Si alguien la cambió a la vez
-  // (el estudio desde el panel), no se pisa.
-  const { data: cambiadas, error: eUpd } = await admin.from('reservas')
-    .update({ estado: 'CONFIRMADA', check_in_en: null })
-    .eq('id', p.reservaId).eq('studio_id', p.studioId).eq('estado', 'ASISTIDA')
-    .select('id');
-  if (eUpd) throw eUpd;
-  if (!cambiadas?.length) return { ok: false, status: 409, error: 'Alguien la ha cambiado a la vez. Ya ves cómo está ahora.' };
-  // Una corrección de asistencia: al libro, como las del panel (el trigger no la ve, esto escribe con service-role).
-  // Nunca lanza: la asistencia ya está corregida.
-  if (p.userId) {
-    await registrarAuditoriaServidor(admin, {
-      sesion: { userId: p.userId, studioId: p.studioId, rol: 'INSTRUCTOR' },
-      tabla: 'reservas', filaId: p.reservaId, operacion: 'UPDATE', socioId: (reserva.socio_id as string | null) ?? null,
-      antes: { estado: 'ASISTIDA' }, despues: { estado: 'CONFIRMADA' },
-      contexto: { accion: 'ASISTENCIA_DESHECHA', sesion_id: clase.id },
-    });
+
+  if (p.accion === 'no-vino') {
+    // Como `marcarNoShow` del panel: la penalización la decide el trigger con las reglas del estudio.
+    if (!await cambiarEstado(admin, p, 'CONFIRMADA', 'NO_ASISTIO')) return { ok: false, status: 409, error: CAMBIADA_A_LA_VEZ };
+    await libro('NO_SHOW_MARCADO', 'CONFIRMADA', 'NO_ASISTIO');
+    return { ok: true, estado: 'no-vino', cambio: true, clase: deLaClase };
   }
-  return { ok: true, estado: 'por-marcar', cambio: true, clase: deLaClase };
+
+  // quitar-no-vino: como `revertirNoShow` del panel, con el aviso de lo que quede de su penalización.
+  if (!await cambiarEstado(admin, p, 'NO_ASISTIO', 'CONFIRMADA')) return { ok: false, status: 409, error: CAMBIADA_A_LA_VEZ };
+  await libro('NO_SHOW_QUITADO', 'NO_ASISTIO', 'CONFIRMADA');
+  const aviso = await avisoDePenalizacion(admin, p);
+  return { ok: true, estado: 'por-marcar', cambio: true, clase: deLaClase, ...(aviso ? { aviso } : {}) };
 }
