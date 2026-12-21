@@ -34,6 +34,44 @@ Aplicadas: `cuota_sesiones_por_actividad`, `saldo_cuota_reparto`, `cupo_altas_ta
 | **Elegibilidad por tarifa** (fila 11) | CI de #3208 y LOCAL 21-dic: la decide el tipo de clase de cada grupo de la tarifa; cada grupo con su cupo | — | Que las tarifas **reales** de ROOM 58 estén montadas así: no consultadas |
 | **Elegibilidad por horario** (fila 12) | Solo que la hora **no** decide: una tarifa de solo Yoga reserva Yoga a las 07 y a las 20 (UTC) | **No existe ninguna regla por franja horaria** en las tarifas (ni columna ni lógica) | Nada que verificar mientras no se decida construirla |
 
+## Cuatro cosas que no hay que mezclar
+
+| No confundir | Con esto | Por qué importa |
+|---|---|---|
+| **Stripe en modo test** (cobros reales de la API de pruebas de Stripe: el cobro de 31,16 € y el de 69,00 € figuran como cobrados en la cuenta de prueba) | **Cron lanzado a mano** (los eventos `renovaciones/studio.sweep` y `dunning/studio.sweep` se mandaron al servidor de desarrollo de Inngest con la fecha del 01/02 simulada solo en la app) | Se probó **lo que hace el código cuando le llega ese día**, no que el programador real lo dispare a las 08:00 del 1 de febrero ni que Stripe, la base y la app coincidan en hora. Eso último no está probado |
+| **Checkout embebido** (la alumna paga; el importe lo calcula el servidor y un importe enviado por el cliente se **ignora**; rechaza con 409 la segunda cuota viva y el periodo ya cobrado) | **Alta de panel** (`/api/suscripciones/asignar`: la hace el equipo, con cobro manual, matrícula o cortesía; ahí sí hay 409 `ALTA_CAMBIADA` si cambia el importe o las fechas) | Son dos rutas distintas con reglas distintas. Con Stripe se ejercitó **solo la primera**; el alta de panel está solo en CI (`cortesia-servidor`, `ensayo-membresias-servidor.test.ts`). Tampoco se repitieron el checkout alojado, `renovar-plan` ni `pos/venta` |
+| **Calendario sintético** (clases y aforos inventados: Fuerza 4/8, Fusión 4, Mix 4, plazas fijas, margen) | **Calendario real de ROOM 58** | Las pruebas de capacidad demuestran la regla, no que el calendario, los aforos y el margen de Claudia estén bien montados. No se han consultado |
+| **Cuotas con reparto** (Mix 4, Fusión 4: cuentan en la capacidad compartida) | **Cuotas ordinarias sin reparto** (no cuentan) | Una cuota ordinaria que no declare su reparto **no ocupa capacidad compartida**: es un comportamiento fijado a propósito (`mensualidades-capacidad-sintetica.test.ts:190`). Si algún día debe contar, hay que modelarla como bloque o con reparto, no esperar que cuente sola |
+
+## Cómo reproducir: cupo pendiente → liberación
+
+Todo con datos ficticios y una base local desechable; no hace falta Stripe ni red.
+
+1. Crear una base local desde cero con **todas** las migraciones del repositorio. El CI necesita unos ajustes sobre una **copia** de `supabase/migrations/` (los renombrados y quitados de `.github/workflows/ci.yml`, pasos «solo para este job») y el seed vacío; usa un identificador de proyecto propio, no el de producción.
+2. Exportar `SUPABASE_LOCAL_URL`, `SUPABASE_LOCAL_ANON_KEY`, `SUPABASE_LOCAL_SERVICE_ROLE_KEY` y `SUPABASE_LOCAL_DB_URL` con los valores de `supabase status -o env`.
+3. Ejecutar: `node --import ./scripts/register-test-hooks.mjs --test --experimental-strip-types supabase/tests/rls-cupo-altas-tarifa.test.ts supabase/tests/mensualidades-cupo-checkout-abandonado.test.ts`.
+
+Qué demuestra cada paso del recorrido:
+
+| Paso | Dónde se comprueba |
+|---|---|
+| Un cobro abierto (pendiente) **aparta** la última plaza; otra compradora recibe `CUPO_ALTAS_LLENO` (o `CAPACIDAD_LLENA` si la cuota comparte calendario) | `rls-cupo-altas-tarifa.test.ts:123`; `mensualidades-cupo-checkout-abandonado.test.ts:88` |
+| El plazo vencido **no** la suelta por reloj: sigue apartada mientras el cobro pueda completarse | `rls-cupo-altas-tarifa.test.ts:123` |
+| Liberarla «porque es de otro cobro» no funciona; solo se suelta con la referencia correcta | `rls-cupo-altas-tarifa.test.ts:123` |
+| Cuando el cobro ya no puede ocurrir (Stripe lo da por caducado) vuelve a la venta y entra otra compradora | `rls-cupo-altas-tarifa.test.ts:123`; el barrido que la recupera: `mensualidades-cupo-checkout-abandonado.test.ts:88` y `:108` |
+| Un intento vigente **no** se libera; si Stripe no contesta, conserva la plaza | `mensualidades-cupo-checkout-abandonado.test.ts:129` y `:148` |
+| Pago tardío tras liberar y revender: una sola alta, sin duplicar | `mensualidades-cupo-checkout-abandonado.test.ts:164` |
+| Confirmación repetida (el webhook dos veces) cuenta una sola vez | `rls-cupo-altas-tarifa.test.ts:140` |
+
+Límite: Stripe está **simulado** en esa prueba (un doble que solo contesta «caducada»); no ejercita la ruta HTTP del checkout. Con Stripe en modo test solo se vio, el 18-dic, que una sesión caducada libera la plaza y que una segunda compradora recibe 409 (#3132).
+
+## Yoga por franja horaria: limitaciones
+
+- **No existe** una regla «esta tarifa solo a tales horas». La tarifa elige **tipos de clase** (y sus grupos), no horas; la hora es un dato de cada clase del calendario.
+- Una tarifa de solo Yoga reserva **cualquier** clase de Yoga a cualquier hora (comprobado a las 07 y a las 20, hora UTC). No hay nada que «probar» de la franja mientras no exista.
+- La alternativa **sin código** (un tipo de clase por franja, p. ej. «Yoga mañana» y «Yoga tarde») **no se ha probado de punta a punta**: la elegibilidad por tipo sí está probada (fila 11), pero ese camino tiene consecuencias: la ventana de cancelación y el tope de plazas fijas son **por tipo** (comprobado), habría que recolocar las clases ya creadas en el tipo nuevo, y es probable que la página pública y los informes también agrupen por tipo (**no comprobado**).
+- Que las tarifas reales de ROOM 58 tengan montado el Yoga de alguna de esas formas: **no consultado**.
+
 ## Resumen del cierre
 
 **Probado:** filas 1 a 11, salvo lo que cada fila marca en «Qué NO demuestra». El cobro con Stripe en modo test (alta de 31,16 €, cuatro créditos y renovación de 69,00 €) está **repetido tras #3198** el 21-dic.
