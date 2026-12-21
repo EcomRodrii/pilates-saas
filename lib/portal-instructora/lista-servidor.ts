@@ -254,20 +254,21 @@ export async function marcarAsistencia(
     : Promise.resolve());
 
   if (p.accion === 'asistio') {
-    // Sobre una falta (solo el equipo): primero se quita, con su aviso; luego el check-in de siempre.
-    let avisoFalta: string | null = null;
-    if (actual === 'NO_ASISTIO') {
-      if (!await cambiarEstado(admin, p, 'NO_ASISTIO', 'CONFIRMADA')) return { ok: false, status: 409, error: CAMBIADA_A_LA_VEZ };
-      await libro('NO_SHOW_QUITADO', 'NO_ASISTIO', 'CONFIRMADA');
-      avisoFalta = await avisoDePenalizacion(admin, p);
-    }
-    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId });
+    // Sobre una falta (solo el equipo): UN solo cambio NO_ASISTIO → ASISTIDA. La penalización se retira en la
+    // misma transacción (trigger) y un segundo toque no encuentra ya la falta: no duplica nada.
+    const sobreFalta = actual === 'NO_ASISTIO';
+    const r = await checkinPublico({ studioId: p.studioId, reservaId: p.reservaId, corrigeFalta: sobreFalta });
     if ('error' in r) {
       // Recepción la ha marcado entre nuestra lectura y la suya: no es un error, ya está.
       const { data: ahora } = await admin.from('reservas').select('estado')
         .eq('id', p.reservaId).eq('studio_id', p.studioId).maybeSingle();
       if (ahora?.estado === 'ASISTIDA') return { ok: true, estado: 'asistio', cambio: false, clase: deLaClase };
-      return { ok: false, status: 409, error: r.error ?? 'No se ha podido marcar la asistencia.' };
+      return { ok: false, status: 409, error: sobreFalta ? CAMBIADA_A_LA_VEZ : (r.error ?? 'No se ha podido marcar la asistencia.') };
+    }
+    let avisoFalta: string | null = null;
+    if (sobreFalta && 'corrigioFalta' in r && r.corrigioFalta) {
+      await libro('NO_SHOW_QUITADO', 'NO_ASISTIO', 'ASISTIDA');
+      avisoFalta = await avisoDePenalizacion(admin, p);
     }
     if ('yaEstaba' in r) return { ok: true, estado: 'asistio', cambio: false, clase: deLaClase };
     // Socia de Wellhub: pasar lista valida su check-in allí, que es lo que hace que
