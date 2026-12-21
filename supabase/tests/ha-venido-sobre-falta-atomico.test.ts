@@ -7,6 +7,9 @@
 //     OMITIDA_REVERTIDA y los créditos de asistencia una sola vez. Un solo cambio: sin pasar por CONFIRMADA.
 //   · Segundo toque, o varios a la vez: la misma reserva, una sola penalización, un solo premio, un solo check-in.
 //   · Penalización ya cobrada: no se toca, y quien corrige recibe el aviso.
+//   · Penalización con recibo (RECIBO_CREADO): ni la penalización ni el recibo se tocan, y recepción recibe el aviso.
+//   · La instructora no puede corregir una falta: 409 y nada cambia.
+//   · «Ha venido» a la vez que «Quitar no-vino»: gane quien gane, un solo libro, un solo check-in y como mucho un crédito.
 //   · «Sin comprobar» (falta del sistema, sin penalización) también se corrige.
 //   · Una falta de otra sede responde 404 y no se toca.
 import { after, before, test } from 'node:test';
@@ -33,6 +36,7 @@ let recepcionA: InstructoraFixture;
 let instructoraA: InstructoraFixture;
 let tkRec = '';
 let tkProp = '';
+let tkInstr = '';
 let claseA: string;
 let claseB: string;
 
@@ -83,6 +87,7 @@ before(async () => {
   });
   assert.equal(eRegla, null, eRegla?.message);
   tkRec = (await recepcionA.comoInstructora.auth.getSession()).data.session!.access_token;
+  tkInstr = (await instructoraA.comoInstructora.auth.getSession()).data.session!.access_token;
   tkProp = (await A.comoPropietaria.auth.getSession()).data.session!.access_token;
 });
 
@@ -167,4 +172,65 @@ test('una falta de otra sede responde 404 y no se toca', async () => {
   const colada = await ha(tkRec, claseA, f.reservaId, 'asistio');
   assert.equal(colada.status, 404, 'tampoco colando la reserva ajena en una clase propia');
   assert.equal((await estado(f.reservaId)).estado, 'NO_ASISTIO');
+});
+
+test('penalización con recibo (RECIBO_CREADO): se conserva con su recibo y recepción recibe el aviso', async () => {
+  const f = await faltaDe(A.studioId, claseA);
+  const reciboId = `rec-hv-${randomUUID()}`;
+  const { error: eRecibo } = await admin.from('recibos').insert({
+    id: reciboId, studio_id: A.studioId, socio_id: f.socioId, concepto: 'Penalización no-show', importe: PENALIZACION,
+    fecha_vencimiento: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' }).format(new Date()), estado: 'PENDIENTE',
+  });
+  assert.equal(eRecibo, null, eRecibo?.message);
+  const { error } = await admin.from('penalizaciones').update({ estado: 'RECIBO_CREADO', recibo_id: reciboId })
+    .eq('reserva_id', f.reservaId).eq('tipo', 'NO_SHOW');
+  assert.equal(error, null, error?.message);
+
+  const r = await ha(tkRec, claseA, f.reservaId, 'asistio');
+  assert.equal(r.status, 200);
+  const cuerpo = await r.json() as { aviso?: string };
+  assert.match(cuerpo.aviso ?? '', /recibo/i, 'avisa de que el recibo sigue');
+  assert.equal((await estado(f.reservaId)).estado, 'ASISTIDA');
+
+  const { data: pen } = await admin.from('penalizaciones').select('estado, recibo_id').eq('reserva_id', f.reservaId).eq('tipo', 'NO_SHOW');
+  assert.deepEqual(pen, [{ estado: 'RECIBO_CREADO', recibo_id: reciboId }], 'la penalización y su recibo no se tocan');
+  const { data: rec } = await admin.from('recibos').select('estado, importe').eq('id', reciboId).single();
+  assert.deepEqual({ estado: rec?.estado, importe: Number(rec?.importe) }, { estado: 'PENDIENTE', importe: PENALIZACION }, 'el recibo sigue como estaba');
+});
+
+test('la instructora no puede corregir una falta: 409 y nada cambia', async () => {
+  const f = await faltaDe(A.studioId, claseA);
+  const antes = await estado(f.reservaId);
+  const r = await ha(tkInstr, claseA, f.reservaId, 'asistio');
+  assert.equal(r.status, 409);
+  assert.match(((await r.json()) as { error: string }).error, /marcado como que no vino/, 'rechazada por ser una falta, no por otro motivo');
+  assert.deepEqual(await estado(f.reservaId), antes);
+  assert.deepEqual((await penalizaciones(f.reservaId)).map(p => p.estado), ['DETECTADA']);
+  assert.deepEqual(await premios(A.studioId, f.socioId, f.reservaId), { acciones: 0, saldo: 0 });
+});
+
+test('«Ha venido» a la vez que «Quitar no-vino»: un solo libro, un solo check-in y como mucho un crédito', async () => {
+  const f = await faltaDe(A.studioId, claseA);
+  const respuestas = await Promise.all([
+    ha(tkRec, claseA, f.reservaId, 'asistio'), ha(tkProp, claseA, f.reservaId, 'asistio'),
+    ha(tkRec, claseA, f.reservaId, 'quitar-no-vino'), ha(tkProp, claseA, f.reservaId, 'quitar-no-vino'),
+  ]);
+  for (const r of respuestas) assert.ok([200, 409].includes(r.status), `ninguna da un error de servidor (dio ${r.status})`);
+
+  const e = await estado(f.reservaId);
+  assert.ok(['ASISTIDA', 'CONFIRMADA'].includes(e.estado), `queda en un estado válido (${e.estado})`);
+  const premio = await premios(A.studioId, f.socioId, f.reservaId);
+  if (e.estado === 'ASISTIDA') {
+    assert.ok(e.check_in_en, 'asistida con su check-in');
+    assert.deepEqual(premio, { acciones: 1, saldo: CREDITOS });
+  } else {
+    assert.equal(e.check_in_en, null, 'sin check-in si quedó confirmada');
+    assert.deepEqual(premio, { acciones: 0, saldo: 0 }, 'sin crédito si no asistió');
+  }
+  const pen = await penalizaciones(f.reservaId);
+  assert.deepEqual(pen.map(p => p.estado), ['OMITIDA_REVERTIDA'], 'una sola penalización y retirada, gane quien gane');
+
+  const { data: libro } = await admin.from('auditoria_estudio').select('contexto').eq('studio_id', A.studioId).eq('fila_id', f.reservaId);
+  const quitados = (libro ?? []).filter(l => (l.contexto as { accion?: string })?.accion === 'NO_SHOW_QUITADO');
+  assert.equal(quitados.length, 1, 'la falta se quita una sola vez en el libro');
 });
