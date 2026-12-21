@@ -16,7 +16,7 @@ import { fotoPropia } from '@/lib/imagenes-por-defecto';
 import { trocear } from '@/lib/trocear';
 import type { Reserva } from '@/lib/types';
 import { tarifasPublicas } from './ficha-google';
-import { disciplinaDe, faltaParaSalir, lugarDe, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
+import { disciplinaDe, faltaParaSalir, fichaWebVisible, lugarDe, sinLosOcultos, type ClaseProxima, type Disciplina, type EstudioDescubrir, type FichaEstudio, type Novedad } from './modelo';
 
 const DIAS_LISTA = 7;
 const DIAS_FICHA = 14;
@@ -45,14 +45,6 @@ async function marcaDe(e: FilaEstudio): Promise<{ icono: string; color: string |
   return { icono, color: color?.toLowerCase() === MARCA_DE_FABRICA.primary.toLowerCase() ? null : color };
 }
 
-/** Lo que nunca sale: sin dirección web, página oculta, de demostración o quitado de la app. */
-function sinLosOcultos<Q>(consulta: Q): Q {
-  // El tipo del constructor de supabase-js es demasiado hondo para un genérico: se estrecha a lo que se usa.
-  const q = consulta as unknown as { not(col: string, op: string, v: unknown): typeof q };
-  return q.not('slug', 'is', null).not('pagina_publica_oculta', 'is', true)
-    .not('es_demo', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
-}
-
 /** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
 async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados = false): Promise<FilaEstudio[]> {
   // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
@@ -67,9 +59,30 @@ async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados =
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
   const pausados = conPausados ? new Set<string>() : await estudiosEnPausa(admin());
-  return ((data ?? []) as unknown as FilaEstudio[])
-    .filter((e) => !pausados.has(e.id))
+  const conClases = ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => fichaWebVisible({ id: e.id, conClases: true }, pausados, conPausados))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+  if (conClases.length > 0 || !conPausados || !slug) return conClases;
+  return await fichaDeEstudioEnPausaSinClases(slug);
+}
+
+/**
+ * Solo la ficha WEB de un estudio en pausa por abandono: sin clases por delante sigue enseñándose (con su
+ * aviso y sin reservar). Mantiene todo lo demás: oculto, demo o quitado de la app siguen siendo 404, y un
+ * estudio activo sin clases también. El buscador y la app no pasan por aquí (`conPausados` solo lo pide la web).
+ */
+async function fichaDeEstudioEnPausaSinClases(slug: string): Promise<FilaEstudio[]> {
+  const { data, error } = await sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id)`))
+    .eq('instructores.activo', true)
+    .limit(1, { referencedTable: 'instructores' })
+    .eq('slug', slug)
+    .limit(1);
+  if (error) throw new Error(`descubrir: estudio en pausa: ${error.message}`);
+  const filas = ((data ?? []) as unknown as FilaEstudio[])
+    .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
+  if (filas.length === 0) return [];
+  const pausados = await estudiosEnPausa(admin(), filas[0].id);
+  return filas.filter((e) => fichaWebVisible({ id: e.id, conClases: false }, pausados, true));
 }
 
 /**
