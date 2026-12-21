@@ -101,8 +101,9 @@ test('aprobada antes del corte y sin marca: no se envía (pudo salir con el cód
 });
 
 test('aprobadaAntesDelCorte: antes → sí; después → no; sin fecha legible → sí (prudente)', () => {
-  assert.equal(aprobadaAntesDelCorte('2026-12-20T22:29:59.000Z'), true);
-  assert.equal(aprobadaAntesDelCorte('2026-12-20T22:30:01.000Z'), false);
+  const c = Date.parse(CORTE_RESERVA_CONTACTO);
+  assert.equal(aprobadaAntesDelCorte(new Date(c - 1000).toISOString()), true);
+  assert.equal(aprobadaAntesDelCorte(new Date(c + 1000).toISOString()), false);
   assert.equal(aprobadaAntesDelCorte(null), true);
   assert.equal(aprobadaAntesDelCorte('no es fecha'), true);
   assert.equal(aprobadaAntesDelCorte('2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z'), true);
