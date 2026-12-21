@@ -16,7 +16,9 @@ import { ddlSinBloquear, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
 const leer = (ruta: string) => readFileSync(new URL(ruta, import.meta.url), 'utf8');
 const MIGRACION = leer('../migrations/20261221150000_renovacion_mensual_por_recibo.sql');
 const REVERTIR = leer('../verificacion/renovacion-mensual-por-recibo/revertir.sql');
-const REVERTIR_COLUMNA = leer('../verificacion/renovacion-mensual-por-recibo/revertir-columna.sql');
+// Su propio begin/commit se quita: aquí va dentro de la transacción del ensayo, que se deshace.
+const REVERTIR_COLUMNA = leer('../verificacion/renovacion-mensual-por-recibo/revertir-columna.sql')
+  .replace(/^\s*(begin|commit);\s*$/gim, '');
 
 const existe = `
 create or replace function pg_temp.objetos() returns text language sql as $f$
@@ -52,7 +54,9 @@ test('ida, vuelta y otra vez ida: la reversión quita todo y la migración se pu
   const resultado = await ensayar([
     existe,
     esperar('funcion,columna,indice', 'tras la migración'),
-    // Sin entregas pendientes en ESTA transacción (otros tests pueden tener las suyas).
+    // Sin entregas pendientes en ESTA transacción (otros tests pueden tener las suyas). El
+    // bloqueo impide que otro fichero confirme una marca nueva entre el UPDATE y la comprobación.
+    'lock table public.recibos in share row exclusive mode;',
     'update public.recibos set entrega_pendiente_desde = null where entrega_pendiente_desde is not null;',
     REVERTIR,
     esperar('columna,indice', 'tras revertir la función'),
@@ -77,6 +81,7 @@ test('la reversión de la columna se niega mientras quede una entrega pendiente'
 
 test('la migración solo añade: ni DROP, ni cambios de tipo, ni reescribe funciones existentes', () => {
   const sinComentarios = MIGRACION.replace(/--.*$/gm, '');
+  assert.match(sinComentarios, /set lock_timeout/i, 'tabla con tráfico continuo: sin esperas indefinidas');
   assert.doesNotMatch(sinComentarios, /\bdrop\s+(table|column|function|index)\b/i);
   assert.doesNotMatch(sinComentarios, /\balter\s+column\b/i);
   const funciones = [...sinComentarios.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)/gi)].map(m => m[1]);

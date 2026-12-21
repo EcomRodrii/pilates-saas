@@ -17,6 +17,10 @@
 --    anteriores al snapshot, y reentregarlos duplicaría periodos.
 -- ═══════════════════════════════════════════════════════════════════════════
 
+-- `recibos` tiene tráfico continuo: si una transacción larga retiene la tabla, se
+-- falla en 5 s en vez de dejar todas sus consultas encoladas detrás del ALTER.
+set lock_timeout = '5s';
+
 alter table public.recibos
   add column if not exists entrega_pendiente_desde timestamp with time zone;
 
@@ -43,13 +47,14 @@ declare
   v_tipo text;
   v_aplicada boolean;
   v_sus text;
+  v_estado_recibo text;
   v_estado text;
 begin
   if not public.es_llamada_servicio() then raise exception 'NO_AUTORIZADO'; end if;
   if p_fin_nuevo is null then raise exception 'FIN_REQUERIDO'; end if;
 
-  select r.entrega_tipo, r.entrega_aplicada, r.suscripcion_id
-    into v_tipo, v_aplicada, v_sus
+  select r.entrega_tipo, r.entrega_aplicada, r.suscripcion_id, r.estado
+    into v_tipo, v_aplicada, v_sus, v_estado_recibo
     from public.recibos r
    where r.id = p_recibo_id and r.studio_id = p_studio_id
    for update;
@@ -59,6 +64,11 @@ begin
     return jsonb_build_object('resultado', 'YA_DECIDIDO', 'aplicada', coalesce(v_aplicada, false));
   end if;
   if v_sus is null then return jsonb_build_object('resultado', 'SIN_SUSCRIPCION'); end if;
+  -- El dinero tiene que seguir cobrado AHORA, con el recibo bloqueado: una devolución
+  -- entre la lectura del servidor y esta llamada no puede llevarse un periodo extendido.
+  if v_estado_recibo is distinct from 'COBRADO' then
+    return jsonb_build_object('resultado', 'NO_COBRADO', 'estado_recibo', v_estado_recibo);
+  end if;
 
   -- Una cuota PAUSADA sigue pausada: la pausa decide cuándo vuelve a estar activa.
   -- `baja_al_vencer = false`: una renovación cobrada significa que se queda.
@@ -103,8 +113,19 @@ begin
      or has_function_privilege('authenticated', 'public.extender_cuota_por_recibo(text, text, text, date, date)', 'execute') then
     raise exception 'extender_cuota_por_recibo no puede ejecutarse desde el navegador';
   end if;
-  if has_column_privilege('authenticated', 'public.recibos', 'entrega_pendiente_desde', 'UPDATE') then
+  if has_column_privilege('authenticated', 'public.recibos', 'entrega_pendiente_desde', 'UPDATE')
+     or has_column_privilege('authenticated', 'public.recibos', 'entrega_pendiente_desde', 'INSERT') then
     raise exception 'entrega_pendiente_desde solo la escribe el servidor';
+  end if;
+  if not has_function_privilege('service_role', 'public.extender_cuota_por_recibo(text, text, text, date, date)', 'execute') then
+    raise exception 'service_role tiene que poder ejecutar extender_cuota_por_recibo';
+  end if;
+  if not exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.proname = 'extender_cuota_por_recibo'
+       and p.prosecdef and 'search_path=""' = any (p.proconfig)
+  ) then
+    raise exception 'extender_cuota_por_recibo tiene que ser SECURITY DEFINER con search_path vacío';
   end if;
 end;
 $$;

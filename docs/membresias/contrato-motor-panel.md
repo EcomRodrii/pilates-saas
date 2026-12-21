@@ -142,6 +142,19 @@ y el código antiguo no la lee.
 3. `revertir.sql`: quita la función. La columna y el índice se conservan, porque son inertes.
 4. Opcional: `revertir-columna.sql` borra la columna y el índice, y se niega si queda alguna pendiente.
 
+La reversión manual deja la fila `20261221150000` en `supabase_migrations.schema_migrations`.
+Si se revierte de forma definitiva, se hace con una migración nueva que quite la función, para que
+el control de deriva entre el repo y producción no la señale.
+
+**Para el panel:** una entrega pendiente devuelve `renovacionPendiente`, **no** `renovacionFallida`.
+No debe mostrarse «renuévalo a mano»: hacerlo además de la reparación del conciliador entregaría dos
+veces. El texto (p. ej. «se completará sola en menos de una hora») lo pone el panel (§1).
+
+**Comportamiento que se conserva (decisión de producto pendiente):** una renovación cobrada de una
+cuota CANCELADA o EXPIRADA (recibo creado después de la cancelación) la reactiva, como antes de este
+PR. Con la RPC, esa reactivación dispara los triggers de `estado` (candado de la socia, cupo de altas,
+política de recibos al cancelar); si alguno la rechaza, la entrega queda pendiente y se avisa.
+
 No se pierde ningún dato: la función no guarda nada propio, y lo que escribe (`fecha_fin`, el
 snapshot) son las mismas columnas que ya escribía el código antiguo.
 

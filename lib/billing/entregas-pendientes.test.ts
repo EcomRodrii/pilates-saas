@@ -15,6 +15,7 @@ function fakeAdmin(filas: Fila[], errorLectura?: string) {
       const consulta = {
         select() { return consulta; },
         not(...a: unknown[]) { filtros.push(['not', ...a]); return consulta; },
+        eq(...a: unknown[]) { filtros.push(['eq', ...a]); return consulta; },
         is(...a: unknown[]) { filtros.push(['is', ...a]); return consulta; },
         order() { return consulta; },
         limit: () => Promise.resolve({ data: errorLectura ? null : filas, error: errorLectura ? { message: errorLectura } : null }),
@@ -40,13 +41,28 @@ function fakeAdmin(filas: Fila[], errorLectura?: string) {
 const AHORA = new Date('2026-12-21T12:00:00Z');
 const hace = (horas: number) => new Date(AHORA.getTime() - horas * 3_600_000).toISOString();
 const entregada: ResultadoRenovacion = { aplicada: true, tipo: 'MENSUAL', antes: null, despues: null };
-const pendiente: ResultadoRenovacion = { aplicada: false, tipo: 'MENSUAL', antes: null, despues: null, fallo: true, pendiente: true };
+const pendiente: ResultadoRenovacion = { aplicada: false, tipo: 'MENSUAL', antes: null, despues: null, pendiente: true };
 
 test('solo mira los recibos MARCADOS: nunca infiere «pendiente» de un snapshot vacío', async () => {
   const { admin, filtros } = fakeAdmin([]);
   await repararEntregasPendientes(admin, { renovar: async () => entregada, ahora: () => AHORA });
-  assert.deepEqual(filtros, [['not', 'entrega_pendiente_desde', 'is', null]],
+  assert.deepEqual(filtros, [['not', 'entrega_pendiente_desde', 'is', null], ['not', 'entrega_pendiente_desde', 'is', null]],
     'un `entrega_tipo IS NULL` recogería recibos anteriores al snapshot y duplicaría periodos');
+});
+
+test('las más antiguas y las más recientes: el mismo recibo en las dos listas se repara una vez', async () => {
+  const fila = { id: 'rec-1', studio_id: 's1', estado: 'COBRADO', entrega_pendiente_desde: hace(1) };
+  const { admin } = fakeAdmin([fila]); // el doble devuelve la misma fila a las dos consultas
+  let llamadas = 0;
+  const r = await repararEntregasPendientes(admin, { renovar: async () => { llamadas++; return entregada; }, ahora: () => AHORA });
+  assert.equal(llamadas, 1);
+  assert.equal(r.revisadas, 1);
+});
+
+test('con studioId solo mira ese estudio', async () => {
+  const { admin, filtros } = fakeAdmin([]);
+  await repararEntregasPendientes(admin, { renovar: async () => entregada, ahora: () => AHORA }, { studioId: 's9' });
+  assert.ok(filtros.some(f => f[0] === 'eq' && f[1] === 'studio_id' && f[2] === 's9'));
 });
 
 test('un recibo cobrado y marcado se entrega UNA vez y se le quita la marca leída', async () => {

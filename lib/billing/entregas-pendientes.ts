@@ -50,16 +50,31 @@ interface FilaPendiente { id: string; studio_id: string; estado: string; entrega
 export async function repararEntregasPendientes(
   admin: SupabaseClient,
   deps: Partial<Dependencias> = {},
+  /** Solo las de un estudio (pruebas y reparaciones puntuales). */
+  opciones: { studioId?: string } = {},
 ): Promise<ResultadoReparacion> {
   const d = { ...DEPENDENCIAS, ...deps };
   const out: ResultadoReparacion = { revisadas: 0, entregadas: 0, cerradas: 0, siguenPendientes: 0, atascadas: [] };
 
-  const { data, error } = await admin.from('recibos')
-    .select('id, studio_id, estado, entrega_pendiente_desde')
-    .not('entrega_pendiente_desde', 'is', null)
-    .order('entrega_pendiente_desde', { ascending: true })
-    .limit(LOTE_ENTREGAS_PENDIENTES);
+  // Mitad las más antiguas y mitad las más recientes: unas pocas atascadas para
+  // siempre no pueden tapar las nuevas (cabeza de cola).
+  const consulta = (ascendente: boolean) => {
+    let q = admin.from('recibos')
+      .select('id, studio_id, estado, entrega_pendiente_desde')
+      .not('entrega_pendiente_desde', 'is', null);
+    if (opciones.studioId) q = q.eq('studio_id', opciones.studioId);
+    return q.order('entrega_pendiente_desde', { ascending: ascendente }).limit(LOTE_ENTREGAS_PENDIENTES / 2);
+  };
+  const [viejas, nuevas] = await Promise.all([consulta(true), consulta(false)]);
+  const error = viejas.error ?? nuevas.error;
   if (error) return { ...out, errorLectura: error.message };
+  const vistas = new Set<string>();
+  const data = [...(viejas.data ?? []), ...(nuevas.data ?? [])].filter(f => {
+    const clave = `${(f as FilaPendiente).studio_id}|${(f as FilaPendiente).id}`;
+    if (vistas.has(clave)) return false;
+    vistas.add(clave);
+    return true;
+  });
 
   const limite = d.ahora().getTime() - HORAS_AVISO_ENTREGA_PENDIENTE * 3_600_000;
   for (const fila of (data ?? []) as FilaPendiente[]) {

@@ -30,6 +30,10 @@ function fakeAdmin(opts: {
   relecturaVacia?: boolean;
   /** La RPC responde que este recibo ya decidió su entrega (otra llamada llegó antes). */
   yaDecidido?: boolean;
+  /** La RPC del bono devolvió null SIN haber entregado nunca (cuota borrada, sin sesiones). */
+  bonoSinEntregar?: boolean;
+  /** La RPC mensual encuentra el recibo ya no cobrado (devuelto a la vez). */
+  noCobrado?: boolean;
 }) {
   const updates: Record<string, Fila[]> = { recibos: [], suscripciones: [] };
   const rpcs: Array<{ nombre: string; args: Fila }> = [];
@@ -57,6 +61,7 @@ function fakeAdmin(opts: {
         // coinciden, extiende y escribe el snapshot en la misma transacción.
         if (opts.errorAlExtender) return Promise.resolve({ data: null, error: { message: opts.errorAlExtender } });
         if (opts.yaDecidido) return Promise.resolve({ data: { resultado: 'YA_DECIDIDO', aplicada: true }, error: null });
+        if (opts.noCobrado) return Promise.resolve({ data: { resultado: 'NO_COBRADO', estado_recibo: 'DEVUELTO' }, error: null });
         const coincide = args.p_estado_leido === estadoReal() && args.p_fin_leido === finReal();
         filtrosEstado.push(args.p_estado_leido as string | null);
         filtrosFin.push(args.p_fin_leido as string | null);
@@ -84,7 +89,13 @@ function fakeAdmin(opts: {
         eq() { return this; },
         is() { return this; },
         maybeSingle() {
-          if (tabla === 'recibos') return Promise.resolve({ data: opts.errores?.recibos ? null : (opts.recibo ?? { suscripcion_id: 'sus-1', es_renovacion: true }), error: err(opts.errores?.recibos) });
+          if (tabla === 'recibos') {
+            const base = opts.recibo ?? { suscripcion_id: 'sus-1', es_renovacion: true };
+            // Tras una recarga del bono que devolvió null, la marca del recibo dice si ya había entregado.
+            const bonoLlamado = rpcs.some(x => x.nombre === 'renovar_bono_idempotente');
+            const fila = bonoLlamado ? { ...base, entrega_aplicada: !opts.bonoSinEntregar } : base;
+            return Promise.resolve({ data: opts.errores?.recibos ? null : fila, error: err(opts.errores?.recibos) });
+          }
           if (tabla === 'suscripciones') {
             // La primera lectura es la de la renovación; las siguientes, relecturas.
             const primera = lecturasCuota++ === 0;
@@ -175,9 +186,43 @@ test('I-6 · reintento del mismo recibo: la RPC dice null y no se pisa el snapsh
   });
   const r = await aplicarRenovacionServidor(admin, params);
 
-  assert.equal(r.aplicada, false);
+  assert.equal(r.aplicada, true, 'ya estaba entregado (lo dice el recibo)');
+  assert.equal(r.fallo, undefined);
   assert.equal(updates.suscripciones.length, 0, 'no debe recargar dos veces');
   assert.equal(updates.recibos.length, 0, 'ni reescribir el snapshot de la entrega buena');
+});
+
+test('bono: la RPC dice null y el recibo NO consta entregado (cuota borrada): se decide como fallo y se avisa', async () => {
+  const { admin, updates, marcas } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: 0, fecha_fin: null, estado: 'ACTIVA' },
+    plan: BONO, rpcSaldo: null, bonoSinEntregar: true,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, false);
+  assert.equal(r.fallo, true, 'no se cierra en silencio un cobro sin entrega');
+  assert.equal(snapshot(updates).entrega_aplicada, false);
+  assert.equal(marcas.length, 0);
+});
+
+test('mensual: el recibo ya no está cobrado al extender (devuelto a la vez): no extiende, queda pendiente', async () => {
+  const { admin, updates, marcas } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },
+    plan: { tipo: 'MENSUAL', sesiones: null, periodicidad_meses: 1 }, noCobrado: true,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.pendiente, true);
+  assert.equal(updates.suscripciones.length, 0);
+  assert.equal(marcas.length, 1, 'el conciliador la cierra al ver el recibo no cobrado');
+});
+
+test('pendiente NO es fallo: el aviso de fallo pide renovar a mano, y eso duplicaría', async () => {
+  const { admin } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },
+    plan: { tipo: 'MENSUAL', sesiones: null, periodicidad_meses: 1 }, errorAlExtender: 'timeout',
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.pendiente, true);
+  assert.equal('fallo' in r, false);
 });
 
 test('mensual: extiende la fecha y guarda la de antes, que si no se pierde', async () => {
@@ -472,7 +517,7 @@ test('bono: si la recarga falla, NO se da por entregada y queda pendiente para e
   });
   const r = await aplicarRenovacionServidor(admin, params);
   assert.equal(r.aplicada, false);
-  assert.equal(r.fallo, true);
+  assert.equal(r.fallo, undefined, "pendiente, no fallo: nadie debe renovarla a mano");
   assert.equal(r.pendiente, true);
   assert.equal(updates.recibos.length, 0, 'sin snapshot: decidirlo cerraría la puerta al reintento');
   assert.equal(marcas.length, 1, 'marcada para el conciliador');
@@ -609,7 +654,6 @@ test('pausa: si el estado no se estabiliza, no se da por entregado y se avisa', 
   });
   const r = await aplicarRenovacionServidor(admin, params);
   assert.equal(r.aplicada, false);
-  assert.equal(r.fallo, true);
   assert.equal(updates.suscripciones.length, 0, 'nada a medias');
   assert.equal(updates.recibos.length, 0, 'sin snapshot: el conciliador lo reintenta');
   assert.equal(r.pendiente, true);

@@ -27,21 +27,23 @@ async function ok<T>(paso: string, q: PromiseLike<{ data: T; error: { message: s
 }
 
 /** Un estudio con una socia, su cuota mensual que vence el 31/1 y un recibo de renovación COBRADO sin entregar. */
-async function escenario(etiqueta: string) {
+async function escenario(etiqueta: string, tipo: 'MENSUAL' | 'BONO' = 'MENSUAL') {
   const studio = await crearStudioConPropietaria(admin);
   const socioId = await crearSocia(admin, studio.studioId);
   const sufijo = `${etiqueta}-${process.pid}-${Date.now()}`;
   const planId = `plan-${sufijo}`;
   const susId = `sus-${sufijo}`;
   const reciboId = `rec-renov-${sufijo}`;
+  estudioEnCurso = studio.studioId;
   // Cobro el día 1: del 31/1 la renovación lleva al 28/2, sin depender del aniversario.
   await ok('cobro el día 1', admin.from('studios').update({ cobro_dia_1_activo: true }).eq('id', studio.studioId));
   await ok('tarifa', admin.from('planes_tarifa').insert({
-    id: planId, studio_id: studio.studioId, nombre: 'Mensual ficticia', precio: 69, tipo: 'MENSUAL', periodicidad_meses: 1, activo: true,
+    id: planId, studio_id: studio.studioId, nombre: 'Tarifa ficticia', precio: 69, tipo, activo: true,
+    ...(tipo === 'BONO' ? { sesiones: 10 } : { periodicidad_meses: 1 }),
   }));
   await ok('cuota', admin.from('suscripciones').insert({
     id: susId, studio_id: studio.studioId, socio_id: socioId, plan_id: planId, estado: 'ACTIVA',
-    fecha_inicio: '2026-12-01', fecha_fin: FIN,
+    fecha_inicio: '2026-12-01', fecha_fin: FIN, ...(tipo === 'BONO' ? { sesiones_restantes: 0 } : {}),
   }));
   await ok('regla de créditos', admin.from('reward_rules').insert({
     id: `regla-${sufijo}`, studio_id: studio.studioId, trigger: 'RENOVACION_PLAN', nombre: 'Renovar', creditos: 5, activa: true,
@@ -66,7 +68,9 @@ async function foto(e: { studio: StudioFixture; susId: string; reciboId: string;
 }
 
 /** Una pasada del conciliador sobre las entregas pendientes. */
-const pasada = () => repararEntregasPendientes(admin);
+// Solo las de ESTE estudio: la base del job la comparten otros ficheros.
+let estudioEnCurso = '';
+const pasada = () => repararEntregasPendientes(admin, {}, { studioId: estudioEnCurso });
 
 test('dos pasadas del conciliador: el periodo se extiende UNA vez y los créditos se dan UNA vez', async () => {
   const e = await escenario('dos-pasadas');
@@ -140,6 +144,41 @@ test('la RPC no deja escribir sobre una cuota que cambió desde que se leyó', a
     const f = await foto(e);
     assert.equal(f.sus.fecha_fin, FIN_UN_MES_DESPUES);
     assert.equal(f.sus.estado, 'PAUSADA', 'cobrar no deshace la pausa');
+  } finally {
+    await limpiarFixtures(admin, [e.studio]);
+  }
+});
+
+test('BONO con la respuesta perdida: la recarga entró, el recibo quedó pendiente, y la reparación no recarga otra vez', async () => {
+  const e = await escenario('bono-respuesta-perdida', 'BONO');
+  try {
+    const saldo = await ok('recarga que entró', admin.rpc('renovar_bono_idempotente', {
+      p_recibo_id: e.reciboId, p_studio_id: e.studio.studioId, p_sesiones: 10,
+    }));
+    assert.equal(saldo, 10);
+    await pasada();
+    const sus = await ok('leer bono', admin.from('suscripciones').select('sesiones_restantes').eq('id', e.susId).single());
+    assert.equal(sus.sesiones_restantes, 10, '10 sesiones, no 20');
+    const rec = await ok('leer recibo', admin.from('recibos').select('entrega_pendiente_desde').eq('id', e.reciboId).single());
+    assert.equal(rec.entrega_pendiente_desde, null);
+  } finally {
+    await limpiarFixtures(admin, [e.studio]);
+  }
+});
+
+test('devuelto entre la lectura y la extensión: la RPC no extiende y el conciliador cierra sin entregar', async () => {
+  const e = await escenario('devuelto');
+  try {
+    await ok('devolución', admin.from('recibos').update({ estado: 'DEVUELTO', fecha_devolucion: new Date().toISOString() }).eq('id', e.reciboId));
+    const res = await ok('extender un recibo devuelto', admin.rpc('extender_cuota_por_recibo', {
+      p_recibo_id: e.reciboId, p_studio_id: e.studio.studioId,
+      p_estado_leido: 'ACTIVA', p_fin_leido: FIN, p_fin_nuevo: FIN_UN_MES_DESPUES,
+    }));
+    assert.equal((res as { resultado: string }).resultado, 'NO_COBRADO');
+    await pasada();
+    const f = await foto(e);
+    assert.equal(f.sus.fecha_fin, FIN, 'sin periodo por un dinero devuelto');
+    assert.equal(f.rec.entrega_pendiente_desde, null);
   } finally {
     await limpiarFixtures(admin, [e.studio]);
   }
