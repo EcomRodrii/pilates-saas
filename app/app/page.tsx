@@ -23,10 +23,11 @@ import { BotonGoogle } from '@/components/nativo/BotonGoogle';
 import { AvatarEstudio } from '@/components/nativo/AvatarEstudio';
 import { CLAVE_SIN_ESTUDIO } from '@/lib/app-nativa/capa-global';
 import { AccesoNuevo } from '@/components/app-entrada/AccesoNuevo';
-import { bundleIdDeLaApp, esAppNativa } from '@/lib/nativo/puente';
+import { esAppNativa } from '@/lib/nativo/puente';
+import { consultarAppDeEstudio, type ConsultaApp } from '@/lib/app-nativa/consulta-app';
 import { leerPreferencias } from '@/lib/descubrir/preferencias';
 import {
-  entradaEnCadena, esAppDeEstudio, sedesDeLaApp, tipoDeApp, type AppDeEstudio, type SedeDeLaApp,
+  entradaEnCadena, sedesDeLaApp, type AppDeEstudio, type SedeDeLaApp,
 } from '@/lib/app-nativa/app-estudio';
 import {
   CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, entradaDirecta, rutaDeEntrada, type EstudioDeLaCuenta,
@@ -70,27 +71,6 @@ const guardarUltimo = (slug: string) => { try { localStorage.setItem(CLAVE_ULTIM
 const SLUG = /^[a-z0-9-]{1,80}$/;
 const emailValido = (e: string) => /.+@.+\..+/.test(e.trim());
 
-/**
- * ¿Es esta la app de un estudio? `null` = no (la web o la app «Tentare»); `'error'` = no
- * hemos podido comprobarlo; `'no-disponible'` = es la app de un estudio pero no está activa
- * (desactivada desde /interno). En los dos últimos NO se cae al selector de «Tentare»: una
- * app con el nombre de un estudio que enseña el logo de otro producto y un buscador con otros
- * estudios es peor que decir que no hay conexión o que no está disponible.
- */
-type ConsultaApp = AppDeEstudio | null | 'error' | 'no-disponible';
-async function consultarAppDeEstudio(): Promise<ConsultaApp> {
-  const bundle = await bundleIdDeLaApp();
-  if (tipoDeApp(bundle) !== 'estudio') return null;
-  try {
-    const res = await fetch(`/api/public/app/app-estudio?bundle=${encodeURIComponent(bundle as string)}`, { cache: 'no-store' });
-    if (res.status === 404) return 'no-disponible';
-    const datos = await res.json().catch(() => null);
-    return res.ok && esAppDeEstudio(datos) ? datos : 'error';
-  } catch {
-    return 'error';
-  }
-}
-
 const enlace = {
   border: 'none', background: 'none', fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', padding: '6px 0',
 } as const;
@@ -130,12 +110,13 @@ export default function EntradaApp() {
   const [cargando, setCargando] = useState(false);
   const { widget: captcha, pedirToken } = useCaptcha();
   // Se leen una vez: vienen en la URL con la que se abre la entrada.
-  const parametros = useRef<{ elegir: boolean; estudio: string | null } | null>(null);
+  const parametros = useRef<{ elegir: boolean; estudio: string | null; desdeAcceso: boolean } | null>(null);
   const param = () => {
     if (!parametros.current) {
       const sp = new URLSearchParams(window.location.search);
       const estudio = sp.get('estudio');
-      parametros.current = { elegir: sp.get('elegir') === '1', estudio: estudio && SLUG.test(estudio) ? estudio : null };
+      // `desde=acceso`: la mandó la entrada de un estudio en el que aún no está; va a su ficha, donde puede darse de alta.
+      parametros.current = { elegir: sp.get('elegir') === '1', estudio: estudio && SLUG.test(estudio) ? estudio : null, desdeAcceso: sp.get('desde') === 'acceso' };
     }
     return parametros.current;
   };
@@ -203,7 +184,7 @@ export default function EntradaApp() {
         const suyo = datos.estudios.find((e) => e.slug === estudio);
         // Aún no es suya: a darse de alta en él, con la cuenta que ya tiene.
         if (suyo) ir(suyo);
-        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(alEstudioNuevo(estudio));
+        else if (montada.current && !navegoDesdeFueraHaceNada()) r.replace(param().desdeAcceso ? `/app/buscar/${encodeURIComponent(estudio)}` : alEstudioNuevo(estudio));
         return;
       }
       if (conCapa) {

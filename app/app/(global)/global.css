@@ -470,3 +470,5 @@
   .gl .gl-post, .gl main[data-pantalla='buscar'] ul > li, .gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { animation: none !important; transition: none !important; }
   .gl [data-foto] > img { transition: none; }
 }
+/* El aviso de alta bajo «Seguir» se lee ENTERO: sin el recorte a tres líneas de la descripción. */
+.gl .gl-quien p.gl-acepto { display: block; overflow: visible; -webkit-line-clamp: unset; margin: 4px 0 0; text-align: left; }

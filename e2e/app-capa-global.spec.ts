@@ -247,6 +247,12 @@ test('sin ningún estudio ofrece tres caminos; con uno que no existe lo dice, co
   expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
 });
 
+test('quien viene de la antigua entrada de un estudio y no es suyo va a su ficha, donde puede darse de alta', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.goto('/app?estudio=alba-pilates&desde=acceso');
+  await expect(page).toHaveURL(/\/app\/buscar\/alba-pilates$/, { timeout: 60_000 });
+});
+
 test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: NINGUNO }), {});
   const guardado: Record<string, unknown>[] = [];
@@ -438,7 +444,11 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
     texto: 'Abrimos un grupo de reformer los sábados por la mañana.', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp',
     fecha: enDias(-1), evento: null,
   };
-  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }));
+  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }), { datos_app: true, full_name: 'Lucía Prueba' });
+  // Seguir es además darse de alta: su catálogo (para las condiciones) y el alta, simulados.
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ studio: { id: 'studio-alba', nombre: 'Alba', politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' } })));
+  const altas: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', (r) => { altas.push(r.request().postDataJSON()); return r.fulfill(json({ ok: true })); });
   let falla = true;
   const escrituras: string[] = [];
   await page.route(/\/api\/app\/seguir/, (r) => {
@@ -457,9 +467,14 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await captura(page, 'feed');
 
   await page.locator('[data-novedad] a').click();
-  const seguir = page.getByRole('button', { name: 'Seguir' });
+  // El botón y el aviso dicen ANTES de pulsar que seguir es también darse de alta y compartir sus datos.
+  const seguir = page.getByRole('button', { name: 'Seguir y darme de alta' });
+  await expect(page.getByText('te das de alta como cliente: Alba recibirá tu nombre, tu correo')).toBeVisible({ timeout: 60_000 });
+  expect(altas).toEqual([]);
   await seguir.click({ timeout: 60_000 });
-  await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
+  // Falla el SEGUNDO paso: la ficha ya está creada, y se dice.
+  await expect(page.getByText('Ya estás de alta, pero no se ha podido seguir. Vuelve a pulsar.')).toBeVisible();
+  expect(altas).toHaveLength(1);
   await expect(seguir).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('127 seguidores')).toBeVisible();
   falla = false;
@@ -467,6 +482,10 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await expect(page.getByText('128 seguidores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
+  // El reintento vuelve a pedir el alta; que no salga otra ficha lo cubre lib/student/unirse-sin-duplicar.test.ts.
+  expect(altas).toHaveLength(2);
+  expect(altas[1]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba' });
+  await expect(page.getByText('recibirá tu nombre, tu correo')).toBeHidden();
   await captura(page, 'ficha-siguiendo');
 });
 
