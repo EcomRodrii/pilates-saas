@@ -251,6 +251,12 @@ export function useWhatsapp(showToast: MostrarToast): CanalWhatsapp {
       if (r.error) showToast(r.error, { variant: 'error' });
       return;
     }
+    // Conectado de verdad solo si el servidor verificó cuenta, número Y suscripción del webhook contra Meta: si falta algo, se
+    // dice qué (los datos quedan guardados y el estado de la fila lo refleja tras recargar).
+    if (!r.conectado) {
+      showToast(r.aviso ?? 'WhatsApp se ha guardado, pero Meta aún no está entregando los mensajes.', { variant: 'error' });
+      return;
+    }
     // El aviso viaja en la URL: recargar tira la página antes de que React
     // pinte un toast, y el resto del panel lee las integraciones al arrancar.
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- recarga dura a propósito (ver arriba): el panel solo lee las integraciones al arrancar.
@@ -310,6 +316,8 @@ const CASILLAS_WHATSAPP = [
   { key: 'plantillaSustitucionAprobada', label: 'Ya me aprobaron la plantilla «sustitucion_urgente» en Meta' },
 ] as const;
 
+const CASILLA_MENU = 'Menú de reservas por WhatsApp (reservar clase, plaza fija, horarios y tarifas, hablar con el estudio y pago por enlace). Apagado hasta que lo actives y Tentare lo tenga habilitado en tu cuenta';
+
 const CASILLA_CHAT = 'Que Tentare conteste con botones a quien escriba a este número: mis clientes reservan y cancelan, y quien aún no viene puede pedir probar';
 
 /** La casilla del chat y su saludo: iguales se conecte el número a mano o por Meta. */
@@ -325,6 +333,17 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
         />
         {CASILLA_CHAT}
       </label>
+      {form.chatReservas === 'true' && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-foreground">
+          <input
+            type="checkbox"
+            className="size-5 shrink-0 accent-[var(--brand)]"
+            checked={form.reservasMenu === 'true'}
+            onChange={e => { const v = e.target.checked ? 'true' : 'false'; setForm(f => ({ ...f, reservasMenu: v })); }}
+          />
+          {CASILLA_MENU}
+        </label>
+      )}
       {form.chatReservas === 'true' && (
         <Campo label="Saludo a quien aún no viene (opcional)">
           {id => <textarea id={id} className={inputCls} rows={3} maxLength={MAX_SALUDO_NUEVAS} placeholder="¡Hola! Soy el asistente del estudio. ¿En qué te ayudo?" value={form.saludoNuevas ?? ''} onChange={e => { const v = e.target.value; setForm(f => ({ ...f, saludoNuevas: v })); }} />}
@@ -415,6 +434,12 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
               <p className="text-sm font-semibold text-foreground">{guardadas.verifiedName || 'WhatsApp Business'}</p>
               <p className="text-sm text-muted-foreground">{guardadas.displayPhoneNumber || '—'}</p>
             </div>
+            {guardadas.coexistencia === 'si' && (
+              <p className="text-sm text-muted-foreground text-pretty">Coexistencia activa: este número sigue funcionando también en la app WhatsApp Business de tu móvil.</p>
+            )}
+            {guardadas.coexistencia === 'no' && (
+              <p className="text-sm text-muted-foreground text-pretty">Este número ya no se usa en la app WhatsApp Business del móvil. Si quieres seguir usándolo allí, conéctalo de nuevo y elige la opción de Coexistencia en Meta.</p>
+            )}
             <p className="text-sm text-muted-foreground text-pretty">Los recordatorios salen desde este número. No tienes que pegar ningún dato.</p>
             <CamposChat form={form} setForm={setForm} />
           </>

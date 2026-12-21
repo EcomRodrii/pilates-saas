@@ -933,6 +933,7 @@ async function procesarEvento(
             via: 'checkout', referencia: { sessionId: session.id },
             // Lo que este pago entregó: así se sabe si la plaza la pagó él (P06).
             suscripcionEntregadaId: entrega.suscripcionId,
+            whatsappPagoId: session.metadata?.whatsappPagoId ?? null,
           });
         }
 

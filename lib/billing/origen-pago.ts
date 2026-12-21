@@ -18,11 +18,11 @@
 // una sola palabra sobre su pago.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type OrigenPago = 'portal' | 'panel';
+export type OrigenPago = 'portal' | 'panel' | 'whatsapp';
 
 /** Valida lo que llega en el cuerpo. Cualquier otra cosa es `undefined`. */
 export function parsearOrigenPago(valor: unknown): OrigenPago | undefined {
-  return valor === 'portal' || valor === 'panel' ? valor : undefined;
+  return valor === 'portal' || valor === 'panel' || valor === 'whatsapp' ? valor : undefined;
 }
 
 export interface UrlsRetorno { successUrl: string; cancelUrl: string }
@@ -47,6 +47,12 @@ export function urlsDeRetorno(p: {
   reciboId?: string | null;
   planId?: string | null;
 }): UrlsRetorno {
+  // Pago abierto desde un enlace de WhatsApp: vuelve a una pantalla propia que NO afirma que haya reserva (la confirma el
+  // webhook de Stripe y llega al chat). Sin `slug` cae al panel como el resto.
+  if (p.origen === 'whatsapp' && p.slug) {
+    const base = `${p.appUrl}/whatsapp/pago`;
+    return { successUrl: `${base}?resultado=pagado&e=${encodeURIComponent(p.slug)}`, cancelUrl: `${base}?resultado=cancelado&e=${encodeURIComponent(p.slug)}` };
+  }
   if (p.origen === 'portal' && p.slug) {
     // Comprar un bono y pagar un recibo terminan en sitios distintos, aunque
     // los dos salgan del portal. Un recibo es una factura y su sitio es el

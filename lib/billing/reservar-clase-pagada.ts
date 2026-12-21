@@ -57,6 +57,23 @@ const TEXTOS: Record<ViaReservaPagada, { sinPlaza: string; sinPago: string; cont
 
 export async function reservarClasePagada(
   admin: SupabaseClient,
+  p: Parameters<typeof reservarClasePagadaInterno>[1],
+): Promise<DestinoPagoClase | null> {
+  const destino = await reservarClasePagadaInterno(admin, p);
+  // Pago abierto desde un enlace de WhatsApp: se le cuenta por el chat en qué acabó (una vez; nunca lanza). Después de
+  // registrar el desenlace, no antes: lo que se le dice es lo que el motor y la base de datos dejaron resuelto.
+  if (p.whatsappPagoId) {
+    const { notificarResultadoPagoWhatsApp } = await import('@/lib/whatsapp-chat/pago-resultado-servidor');
+    await notificarResultadoPagoWhatsApp(admin, {
+      enlaceId: p.whatsappPagoId, studioId: p.studioId, socioId: p.socioId, sesionId: p.sesionId,
+      paymentIntentId: p.paymentIntentId, destino,
+    });
+  }
+  return destino;
+}
+
+async function reservarClasePagadaInterno(
+  admin: SupabaseClient,
   p: {
     studioId: string;
     sesionId: string;
@@ -74,6 +91,8 @@ export async function reservarClasePagada(
     suscripcionEntregadaId?: string | null;
     /** Cuándo se cobró (el `created` del evento de Stripe). Sin él, ahora (sin prioridad en la cola). */
     pagadoEn?: string | null;
+    /** El enlace de WhatsApp del que salió este pago (metadata `whatsappPagoId`): para contarle el desenlace por el chat. */
+    whatsappPagoId?: string | null;
   },
 ): Promise<DestinoPagoClase | null> {
   const t = TEXTOS[p.via];
