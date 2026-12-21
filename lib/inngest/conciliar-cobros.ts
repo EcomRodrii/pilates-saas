@@ -34,6 +34,7 @@ import { getSupabaseAdmin } from '../db/supabase-admin.ts';
 import { fetchAllRows } from '../supabase-data.ts';
 import { entregarPlanComprado, idsDe } from '../billing/entregar-plan-comprado.ts';
 import { confirmarCobroRecibo, confirmarCobroExitoso, reintentarFacturasPendientesDeSellar, consumirCodigoDescuentoSiAplica } from '../billing/confirmar-cobro.ts';
+import { repararEntregasPendientes } from '../billing/entregas-pendientes.ts';
 import {
   decidirMarcaHuerfana, marcarAdeudoEnCurso, MINUTOS_HUERFANA, soltarMarcaCobroOffSession, ventanaDelIntento,
 } from '../billing/cobro-off-session-marca.ts';
@@ -1137,6 +1138,23 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
+      // Renovaciones cobradas cuya entrega no pudo decidirse: nada más las recoge.
+      // No dependen de la cuenta Connect del estudio (también las cobradas a mano o en el datáfono).
+      let entregasPendientes: Awaited<ReturnType<typeof repararEntregasPendientes>> | null = null;
+      try {
+        entregasPendientes = await repararEntregasPendientes(admin);
+        if (entregasPendientes.errorLectura || entregasPendientes.atascadas.length || entregasPendientes.fallidas.length) {
+          Sentry.captureMessage('[conciliador] entregas de renovación pendientes sin resolver', {
+            level: 'error', tags: { area: 'cobros', tipo: 'entrega-pendiente' },
+            extra: { ...entregasPendientes, queHacer: 'Recibo cobrado sin periodo o sesiones entregados: mira el error de la base o el estado de la cuota.' },
+          });
+        }
+      } catch (e) {
+        Sentry.captureException(e instanceof Error ? e : new Error('repararEntregasPendientes'), {
+          level: 'error', tags: { area: 'cobros', tipo: 'entrega-pendiente' },
+        });
+      }
+
       // Solo estudios que pueden cobrar. Hoy son un puñado; si algún día son
       // cientos, esto pasa a fan-out — pero no antes, que es cuando duele la
       // cuota de Inngest sin motivo.
@@ -1171,7 +1189,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         Sentry.captureException(e instanceof Error ? e : new Error('barrerPacksSinAcreditar'), { level: 'error', tags: { area: 'cobros', tipo: 'ia-pack-conciliado' } });
       }
 
-      if (!studios.length) return { entregados: 0, sumup, packs };
+      if (!studios.length) return { entregados: 0, sumup, packs, entregasPendientes };
 
       let entregados = 0;
       for (const s of studios) {
@@ -1197,7 +1215,7 @@ export const conciliarCobrosDispatcher = inngest.createFunction(
         });
       }
 
-      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs };
+      return { estudios: studios.length, entregados, facturasSelladas, sumup, packs, entregasPendientes };
     });
   },
 );

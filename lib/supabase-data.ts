@@ -537,6 +537,12 @@ export type FilaReciboPanel = Omit<RowRecibos,
   | 'entrega_sesiones_antes'
   | 'entrega_fecha_fin_antes' | 'entrega_fecha_fin_despues'
   | 'entrega_estado_antes'
+  // Entrega de una renovación cobrada que repara el conciliador (migr 20261221150000). La
+  // decide y la limpia el servidor; el panel se entera al cobrar (`renovacionPendiente`) y,
+  // más adelante, por `estado_membresia` (contrato §4). Fuera del select a propósito: pedirla
+  // ataría la carga del panel al orden de despliegue (sin la migración, un 400 dejaría el
+  // panel sin recibos).
+  | 'entrega_pendiente_desde'
   // F-12/F-13: cuándo se concilió. El panel no la pinta (la hora del cobro es
   // `cobrado_en`, con su regla).
   | 'conciliado_en'
