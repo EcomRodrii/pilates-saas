@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
-import { destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
+import { destinoDeDocs, destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -71,11 +71,12 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  // Mientras se prepara un sitio de documentación independiente, el host docs
-  // muestra el centro de ayuda que ya existe en la app. La URL pública queda en
-  // la raíz de docs.tentare.app, sin enseñar la landing comercial.
-  if (req.nextUrl.hostname.toLowerCase() === 'docs.tentare.app' && req.nextUrl.pathname === '/') {
-    return NextResponse.rewrite(new URL('/ayuda', req.url));
+  // docs.tentare.app no tiene sitio propio: lleva al centro de ayuda de www (308, conserva los parámetros).
+  const docs = destinoDeDocs(req.nextUrl.hostname, req.nextUrl.pathname);
+  if (docs) {
+    const destino = new URL(docs);
+    destino.search = req.nextUrl.search;
+    return NextResponse.redirect(destino, 308);
   }
 
   // La API pública mantiene internamente /api/v1 y /api/health. En su host

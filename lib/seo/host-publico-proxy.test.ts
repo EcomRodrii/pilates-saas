@@ -23,3 +23,11 @@ test('el proxy mantiene login, checkout, callbacks y Network', () => {
   const publicPage = proxy(new NextRequest(urlDe('/precios')));
   assert.equal(publicPage.headers.get('location'), null);
 });
+
+test('el proxy redirige docs.tentare.app (308) al centro de ayuda de www conservando los parámetros', () => {
+  for (const [path, destino] of [['/', '/ayuda'], ['/ayuda', '/ayuda'], ['/ayuda/pagos/conectar-el-datafono', '/ayuda/pagos/conectar-el-datafono'], ['/cualquier-cosa', '/ayuda']]) {
+    const response = proxy(new NextRequest(`https://docs.tentare.app${path}?utm_source=ejemplo`));
+    assert.equal(response.status, 308, path);
+    assert.equal(response.headers.get('location'), `${urlDe(destino)}?utm_source=ejemplo`, path);
+  }
+});
