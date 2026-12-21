@@ -90,6 +90,8 @@ declare t text;
 begin
   foreach t in array array['whatsapp_identidades', 'whatsapp_vinculaciones', 'whatsapp_conversaciones', 'whatsapp_enlaces_pago', 'whatsapp_salidas'] loop
     execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists exige_doble_factor on public.%I', t);
+    execute format('create policy exige_doble_factor on public.%I as restrictive for all to authenticated using ((select public.nivel_acceso_suficiente())) with check ((select public.nivel_acceso_suficiente()))', t);
     execute format('revoke all on table public.%I from public, anon, authenticated', t);
     execute format('grant all on table public.%I to service_role', t);
   end loop;

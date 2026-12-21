@@ -238,7 +238,7 @@ function puertos(admin: SupabaseClient, e: EntradaReservas, estudio: { nombre: s
       const r = await crearReservaPublica({
         studioId: e.studioId, sesionId, socioId: socia.id, authUserId: socia.authUserId, soloSiHayPlaza: !o.permitirEspera,
       });
-      if ('error' in r) return { ok: false, codigo: String((r as { codigo?: string }).codigo ?? 'error'), error: r.error };
+      if ('error' in r) return { ok: false, codigo: String((r as { codigo?: string }).codigo ?? 'error'), error: String(r.error ?? 'error') };
       return { ok: true, estado: String((r as { estado?: string }).estado ?? 'CONFIRMADA') };
     },
     ofrecerPago: (sesionId) => ofrecerPago(admin, { studioId: e.studioId, socia, contacto: e.contacto, baseUrl: e.baseUrl }, sesionId),
