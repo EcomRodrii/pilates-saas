@@ -6,7 +6,7 @@
 //   · Falta (NO_ASISTIO) con penalización DETECTADA → «Ha venido» deja ASISTIDA con check-in, la penalización
 //     OMITIDA_REVERTIDA y los créditos de asistencia una sola vez. Un solo cambio: sin pasar por CONFIRMADA.
 //   · Segundo toque, o varios a la vez: la misma reserva, una sola penalización, un solo premio, un solo check-in.
-//   · Penalización ya cobrada: no se toca, y quien corrige recibe el aviso (con importe solo si ve dinero).
+//   · Penalización ya cobrada: no se toca, y quien corrige recibe el aviso.
 //   · «Sin comprobar» (falta del sistema, sin penalización) también se corrige.
 //   · Una falta de otra sede responde 404 y no se toca.
 import { after, before, test } from 'node:test';
@@ -133,7 +133,7 @@ test('pulsarlo dos veces, o varias a la vez: una sola asistencia, una penalizaci
   assert.deepEqual(await premios(A.studioId, f.socioId, f.reservaId), { acciones: 1, saldo: CREDITOS });
 });
 
-test('una penalización ya cobrada no se toca, y quien corrige recibe el aviso (con importe solo si ve dinero)', async () => {
+test('una penalización ya cobrada no se toca, y quien corrige recibe el aviso', async () => {
   const f = await faltaDe(A.studioId, claseA);
   const { error } = await admin.from('penalizaciones').update({ estado: 'COBRADA' }).eq('reserva_id', f.reservaId).eq('tipo', 'NO_SHOW');
   assert.equal(error, null, error?.message);
@@ -142,7 +142,9 @@ test('una penalización ya cobrada no se toca, y quien corrige recibe el aviso (
   assert.equal(r.status, 200);
   const cuerpo = await r.json() as { aviso?: string };
   assert.ok(cuerpo.aviso, 'avisa de que la penalización sigue');
-  assert.ok(!/12/.test(cuerpo.aviso), 'recepción no ve el importe');
+  // Recepción ve dinero (puedeVerFinanzas), así que el aviso lleva el importe; el texto sin importe de los roles que no
+  // lo ven lo protege lib/asistencia/aviso-penalizacion.test.ts.
+  assert.match(cuerpo.aviso, /cobrad/i);
   assert.equal((await estado(f.reservaId)).estado, 'ASISTIDA');
   assert.deepEqual((await penalizaciones(f.reservaId)).map(p => p.estado), ['COBRADA'], 'lo cobrado no se reescribe');
 });
