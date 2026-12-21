@@ -31,8 +31,8 @@
 .fe27-portada-marca b span { opacity: 0.6; margin: 0 2px; font-weight: 400; }
 .fe27-portada-marca > span { color: rgba(255, 255, 255, 0.86); max-width: 40ch; }
 .fe27-portada-escena { position: relative; height: clamp(440px, 72vh, 860px); overflow: hidden; }
-.fe27-portada-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 42%; }
-.fe27-portada-movil { position: absolute; z-index: 2; right: clamp(20px, 9vw, 180px); bottom: clamp(-160px, -9vw, -60px); transform: rotate(4deg); }
+.fe27-portada-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 40% 60%; }
+.fe27-portada-movil { position: absolute; z-index: 2; right: clamp(20px, 15.5vw, 320px); bottom: clamp(-160px, -9vw, -60px); transform: rotate(4deg); }
 .fe27-portada-movil .fe-iphone { --w: clamp(200px, 21vw, 320px); box-shadow: 0 60px 90px -30px rgba(0, 0, 0, 0.75); }
 @media (max-width: 700px) {
   .fe27-portada-titulo { font-size: 17.8vw; }
@@ -64,6 +64,8 @@
 .fe27-cap-cab::after { content: ''; display: block; margin-top: clamp(32px, 4vw, 56px); border-top: 2px solid currentColor; }
 .fe27-cap-foto { margin: clamp(32px, 4vw, 56px) 0 0; height: clamp(300px, 60vh, 720px); overflow: hidden; }
 .fe27-cap-foto img { width: 100%; height: 100%; object-fit: cover; }
+/* La foto de Comunidad es vertical: el encuadre baja a las caras. */
+#comunidad .fe27-cap-foto img { object-position: 50% 52%; }
 .fe27-cap-cuerpo { display: flex; flex-direction: column; gap: clamp(72px, 9vw, 140px); padding-top: clamp(48px, 6vw, 96px); }
 
 /* Un lanzamiento: nombre, caja + frase, captura, texto y puntos */

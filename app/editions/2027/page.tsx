@@ -58,7 +58,7 @@ export default function Edicion2027() {
             <span>{TOTAL} novedades en todo Tentare para que tu estudio esté donde están tus clientes.</span>
           </p>
           <div className="fe27-portada-escena">
-            <FotoEdicion clave="portada" prioridad sizes="100vw" className="fe27-portada-foto" alt="Una clase de estiramientos en grupo, en una sala con luz cálida de tarde" />
+            <FotoEdicion clave="portada" prioridad sizes="100vw" className="fe27-portada-foto" alt="Un estudio de reformers de madera al atardecer, con un móvil sobre el carro" />
             <div className="fe27-portada-movil">
               <Iphone ancho={300} etiqueta="La app de Tentare">
                 <CapturaApp nombre="app-inicio" prioridad alt="El inicio de la app de Tentare: la próxima clase reservada y las de esta semana, de un estudio de ejemplo" />

@@ -17,7 +17,7 @@ import { Carrusel } from './carrusel';
 const FOTOS: Partial<Record<string, { foto: ClaveFoto; alt: string }>> = {
   'en-su-bolsillo': { foto: 'membresias', alt: 'Tres amigas se ríen sentadas en el suelo del estudio después de clase' },
   'te-encuentran': { foto: 'encuentran', alt: 'Un estudio de pilates amplio y luminoso, con las máquinas en fila' },
-  comunidad: { foto: 'comunidad', alt: 'Una instructora acompaña a una cliente que estira en la barra' },
+  comunidad: { foto: 'comunidad', alt: 'Tres amigas se ríen sentadas en el suelo del estudio, con los reformers detrás' },
   'tu-dia-a-dia': { foto: 'diadia', alt: 'Una sala con reformers y un cadillac de madera, junto a una planta' },
   'membresias-y-pagos': { foto: 'crecimiento', alt: 'Una sala de pilates luminosa, con reformers, torres de madera y plantas' },
   crecimiento: { foto: 'confianza', alt: 'Tres alumnas hacen una sentadilla con los brazos en alto, sonriendo, en una clase' },

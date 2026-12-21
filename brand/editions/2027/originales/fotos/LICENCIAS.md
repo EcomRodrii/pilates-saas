@@ -9,13 +9,24 @@ fundador no quiere las fotos que repiten los demás softwares.
 
 | Fichero | Se usa en | Foto en Unsplash | Autoría |
 |---|---|---|---|
-| portada.jpg | Portada | https://unsplash.com/photos/vpVE1Xk1eR4 | Jaspinder Singh |
 | membresias.jpg | 01 · En su bolsillo | https://unsplash.com/photos/ZXq7xoo98b0 | bruce mars |
 | encuentran.jpg | 02 · Te encuentran | https://unsplash.com/photos/GQuXJnv4t60 | Maverick Frame |
-| comunidad.jpg | 03 · Comunidad | https://unsplash.com/photos/KCLuRlZxITU | Performance Medicine |
 | diadia.jpg | 04 · Tu día a día | https://unsplash.com/photos/7UoAoaVVyRE | Ahmet Kurt |
 | crecimiento.jpg | 05 · Membresías y pagos | https://unsplash.com/photos/2sXYx7sd-kg | Ahmet Kurt |
 | confianza.jpg | 06 · Crecimiento | https://unsplash.com/photos/Cyg-KzSypWE | Carl Barcelo |
+
+## Imágenes del fundador
+
+El 21-dic-2026 el fundador entregó tres imágenes generadas por él con IA (herramienta no indicada) para la edición.
+Sustituyen a las dos fotos de Unsplash que ocupaban esos sitios. Nadie real sale en ellas.
+
+| Fichero | Se usa en |
+|---|---|
+| portada.png (1672×941) | Portada de la edición |
+| comunidad.jpg (895×1120) | 03 · Comunidad |
+| ../discos/2027-constelacion.jpg (1024×1024) | Disco de 2027 en el archivo (public/editions/2027/disco-{600,1024}.webp) |
+
+Las versiones servidas de estas no se amplían por encima del original: comunidad-1600/-2400 miden 895 px y portada-2400 mide 1672 px.
 
 Los ficheros servidos (public/editions/2027/fotos/<clave>-{800,1600,2400}.webp) salen de estos JPG con `cwebp -q 74`.
 El nombre del fichero es la clave de components/editions/2027/foto.tsx, no el capítulo.

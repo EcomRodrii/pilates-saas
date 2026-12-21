@@ -317,7 +317,9 @@
 
 /* ── Las portadas (components/editions/portadas.tsx): cada edición, su mundo ── */
 .fe-cub { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; container-type: inline-size; text-align: left; color: #fff; }
-.fe-cub-arte { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.fe-cub-arte { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Un velo abajo para que el nombre se lea sobre la imagen. */
+.fe-cub-velo { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 52%, rgba(4, 5, 15, 0.82) 100%); }
 .fe-cub-ceja { position: absolute; left: 6cqi; top: 5.5cqi; font: 700 2.9cqi/1 var(--fe-sans); letter-spacing: 0.16em; text-transform: uppercase; opacity: 0.85; }
 .fe-cub-nombre {
   position: absolute; left: 5.5cqi; right: 30cqi; bottom: 5cqi; font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%;
@@ -326,8 +328,6 @@
 
 /* 2027 · Constelación: los astros de color laten despacio; la pegatina es holográfica */
 .fe-cub[data-portada='2027'] .fe-cub-nombre { text-shadow: 0 0 4cqi rgba(143, 184, 240, 0.45); }
-.fe-cub-astro { animation: fe-cub-latido 3.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
-@keyframes fe-cub-latido { 50% { opacity: 0.55; transform: scale(0.8); } }
 .fe-cub-pegatina {
   position: absolute; right: 5cqi; bottom: 6cqi; width: 21cqi; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; rotate: -12deg;
   background: conic-gradient(from 40deg, #5fd4c4, #8fb8f0, #d9a3e6, #f49ab8, #ffe1a8, #5fd4c4); box-shadow: 0 1.4cqi 3cqi rgba(0, 0, 0, 0.45), inset 0 0 0 0.6cqi rgba(255, 255, 255, 0.5);
