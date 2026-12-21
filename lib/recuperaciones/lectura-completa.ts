@@ -15,7 +15,7 @@ export interface PaginaLeida<T> {
 export type LecturaCompleta<T> = { ok: true; filas: T[] } | { ok: false; motivo: string };
 
 const PAGINA = 1000;
-const MAX_PAGINAS = 100;
+const MAX_PAGINAS = 500;
 
 /**
  * Pide páginas hasta tenerlas todas. `pedir(desde, hasta)` debe ser la consulta con `count: 'exact'`, ordenada de
@@ -28,7 +28,9 @@ export async function leerCompleto<T>(
   const filas: T[] = [];
   let total: number | null = null;
   for (let pagina = 0; pagina < MAX_PAGINAS; pagina++) {
-    const desde = pagina * PAGINA;
+    // `desde = filas.length` y no `pagina * PAGINA`: si el proyecto topa las respuestas por debajo de 1.000, la página
+    // siguiente empieza donde terminó la anterior en vez de saltarse filas.
+    const desde = filas.length;
     let res: PaginaLeida<T>;
     try {
       res = await pedir(desde, desde + PAGINA - 1);

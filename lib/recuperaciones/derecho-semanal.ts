@@ -74,6 +74,7 @@ export interface ReservaDeLaSemana {
   bono_decidido_en?: unknown;
   cancelada_motivo?: unknown;
   bono_devuelto_en?: unknown;
+  bono_suscripcion_id?: unknown;
 }
 
 /**
@@ -153,5 +154,7 @@ export function canceladasPorCierre<T extends ReservaDeLaSemana>(
     && sesionesCerradas.has(String(r.sesion_id))
     && cubre(String(r.sesion_id))
     && r.bono_devuelto_en == null
+    // La pagó un bono: su compensación es la devolución de la sesión, y si el estudio no devuelve, es su política.
+    && r.bono_suscripcion_id == null
     && !yaEntregadas.has(String(r.id)));
 }

@@ -17,6 +17,8 @@ interface Opciones {
   falla?: string;
   /** Tabla cuyas lecturas se truncan a N filas (tope de filas del proyecto) manteniendo el recuento real. */
   trunca?: { tabla: string; n: number };
+  /** La RPC de concesión devuelve error. */
+  rpcFalla?: boolean;
 }
 
 function fakeAdmin(mundo: Mundo, o: Opciones = {}) {
@@ -52,6 +54,7 @@ function fakeAdmin(mundo: Mundo, o: Opciones = {}) {
     from,
     rpc: async (_n: string, args: Record<string, unknown>) => {
       rpc.push({ args });
+      if (o.rpcFalla) return { data: null, error: { message: 'rpc caida' } };
       const origen = String(args.p_origen_reserva_id);
       if (origenes.has(origen)) return { data: 'YA_EXISTE' };
       origenes.add(origen);
@@ -87,7 +90,7 @@ function mundoBase(): Mundo {
 const reservaCierre = (id: string, extra: Fila = {}): Fila => ({
   id, studio_id: STUDIO, socio_id: 'ana', sesion_id: 'ses-martes', estado: 'CANCELADA',
   cancelada_tardia: false, cancelada_motivo: 'cierre_centro', creado_en: '2026-12-01T10:00:00Z',
-  gasta_clase_cuota: null, bono_consumo_rastreado: null, bono_decidido_en: null, bono_devuelto_en: null, ...extra,
+  gasta_clase_cuota: null, bono_consumo_rastreado: null, bono_decidido_en: null, bono_devuelto_en: null, bono_suscripcion_id: null, ...extra,
 });
 const reservaJueves = (id: string, estado = 'CONFIRMADA'): Fila => ({
   id, studio_id: STUDIO, socio_id: 'ana', sesion_id: 'ses-jueves', estado,
@@ -154,6 +157,22 @@ test('reserva pagada con bono que el cierre ya devolvió → no se concede otra'
   }
 });
 
+test('reserva pagada con un bono y el estudio NO devuelve (sin rastro de devolución) → no se concede: es su política', async () => {
+  const m = mundoBase();
+  m.reservas = [reservaCierre('r-bono-sin-devolver', { bono_suscripcion_id: 'sus-bono', bono_consumo_rastreado: true, bono_decidido_en: '2026-12-02T10:00:00Z' }), reservaJueves('r-jueves')];
+  const { rpc } = await barrer(m);
+  assert.equal(rpc.length, 0);
+});
+
+test('un error de la RPC de concesión no se cuenta como «saltada»: queda como fallida', async () => {
+  const m = mundoBase();
+  m.reservas = [reservaCierre('r-martes'), reservaJueves('r-jueves')];
+  const { res } = await barrer(m, { rpcFalla: true });
+  assert.equal(res.otorgadas, 0);
+  assert.equal(res.saltadas, 0);
+  assert.equal(res.fallidas, 1);
+});
+
 test('lista de espera cancelada por el cierre: no llegó a ocupar plaza → no se concede', async () => {
   const m = mundoBase();
   m.reservas = [reservaCierre('r-espera', { bono_consumo_rastreado: true, bono_decidido_en: null }), reservaJueves('r-jueves')];
@@ -205,9 +224,12 @@ test('leerCompleto: pagina hasta el recuento exacto y falla cerrado si no cuadra
   const filas = Array.from({ length: 2500 }, (_, i) => ({ i }));
   const ok = await leerCompleto<{ i: number }>(async (d, h) => ({ data: filas.slice(d, h + 1), error: null, count: filas.length }));
   assert.ok(ok.ok && ok.filas.length === 2500);
-  // Tope del proyecto a 1.000 pero con páginas de 1.000: cuadra. Con un tope menor la página corta no engaña.
+  // Tope del proyecto por debajo de la página (400): la siguiente empieza donde acabó la anterior y se lee todo.
   const topado = await leerCompleto<{ i: number }>(async (d, h) => ({ data: filas.slice(d, Math.min(h + 1, d + 400)), error: null, count: filas.length }));
-  assert.equal(topado.ok, false);
+  assert.ok(topado.ok && topado.filas.length === 2500);
+  // Un recuento que no cuadra con lo que llega (filas que desaparecen) falla cerrado.
+  const roto = await leerCompleto<{ i: number }>(async (d) => ({ data: d === 0 ? filas.slice(0, 1000) : [], error: null, count: filas.length }));
+  assert.equal(roto.ok, false);
   assert.equal((await leerCompleto(async () => ({ data: [], error: { message: 'x' }, count: 0 }))).ok, false);
   assert.equal((await leerCompleto(async () => ({ data: [], error: null, count: null }))).ok, false);
   assert.equal((await leerCompleto(async () => ({ data: null, error: null, count: 0 }))).ok, false);

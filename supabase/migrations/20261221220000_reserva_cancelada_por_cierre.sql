@@ -8,13 +8,16 @@
 -- `create or replace` con una ambigüedad de nombres se aplica en verde y deja el producto sin poder cancelar (ver
 -- 20260906005059). Mismo mecanismo que `trg_marcar_cancelacion_tardia`.
 --
--- Cuándo se marca: SOLO en la transición a CANCELADA, SOLO si la clase YA estaba cancelada por el cierre
+-- Cuándo se marca: SOLO en la transición CONFIRMADA → CANCELADA, SOLO si la clase YA estaba cancelada por el cierre
 -- (`sesiones.cancelada_motivo = 'cierre_centro'`) y SOLO si la reserva no traía otro motivo. El código marca la clase
 -- ANTES de cancelar sus reservas (`cancelarSesionPorMinimoNoAlcanzado`), así que una reserva soltada por la alumna
 -- antes del cierre —tardía o no— nunca recibe la marca.
 --
 -- NO hay backfill a propósito: las cancelaciones anteriores a esta migración son indistinguibles y el barrido no
 -- concede nada por ellas (ante la duda, no se concede).
+
+-- Si hay una transacción larga sobre `reservas`, mejor fallar y reintentar que dejar encoladas las reservas de todos.
+set lock_timeout = '5s';
 
 alter table public.reservas
   drop constraint if exists reservas_cancelada_motivo_valido;
@@ -29,7 +32,9 @@ security definer
 set search_path to 'public', 'pg_temp'
 as $$
 begin
-  if new.estado is distinct from 'CANCELADA' or old.estado is not distinct from 'CANCELADA' then
+  -- Solo una plaza CONFIRMADA que el cierre cancela: la lista de espera y lo pendiente de aprobar nunca ocuparon plaza
+  -- (y una lista de espera importada, sin rastro de bono, parecería haberla tenido).
+  if new.estado is distinct from 'CANCELADA' or old.estado is distinct from 'CONFIRMADA' then
     return new;
   end if;
   if new.cancelada_motivo is not null then

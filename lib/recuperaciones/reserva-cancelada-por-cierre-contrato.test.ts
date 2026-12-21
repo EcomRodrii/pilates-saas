@@ -11,8 +11,9 @@ test('el CHECK de reservas.cancelada_motivo admite cierre_centro sin perder plaz
   assert.match(sql, /check \(cancelada_motivo is null or cancelada_motivo in \('plaza_fija_retirada', 'cierre_centro'\)\)/);
 });
 
-test('el trigger marca solo en la transición a CANCELADA, sin motivo previo y con la clase YA cancelada por el cierre', () => {
-  assert.match(sql, /new\.estado is distinct from 'CANCELADA' or old\.estado is not distinct from 'CANCELADA'/);
+test('el trigger marca solo en la transición CONFIRMADA → CANCELADA, sin motivo previo y con la clase YA cancelada por el cierre', () => {
+  assert.match(sql, /new\.estado is distinct from 'CANCELADA' or old\.estado is distinct from 'CONFIRMADA'/);
+  assert.match(sql, /set lock_timeout = '5s'/);
   assert.match(sql, /if new\.cancelada_motivo is not null then\s+return new;/);
   assert.match(sql, /ss\.cancelada is true and ss\.cancelada_motivo = 'cierre_centro'/);
   assert.match(sql, /new\.cancelada_motivo := 'cierre_centro'/);

@@ -37,6 +37,8 @@ export interface ResumenSemana {
   semana: { desde: string; hasta: string };
   /** Estudios que NO se procesaron porque una lectura falló o llegó truncada: sin la semana entera no se concede nada. */
   incompletos: number;
+  /** Llamadas a `crear_recuperacion` que fallaron (error de la RPC, no «ya existía» ni tope). */
+  fallidas: number;
 }
 
 
@@ -60,9 +62,10 @@ export async function otorgarRecuperacionesSemanales(
   const semana = semanaCerrada(ahora);
   const desdeISO = inicioDelDiaEstudio(semana.desde);
   const hastaISO = finDelDiaEstudio(semana.hasta);
-  const vacio: ResumenSemana = { estudios: 0, otorgadas: 0, saltadas: 0, incompletos: 0, semana };
+  const vacio: ResumenSemana = { estudios: 0, otorgadas: 0, saltadas: 0, incompletos: 0, fallidas: 0, semana };
   let estudiosMirados = 0;
   let incompletos = 0;
+  let fallidas = 0;
 
   const { data: estudios, error: errEstudios } = await admin
     .from('studios').select('id').eq('recuperacion_auto_semanal', true)
@@ -79,8 +82,9 @@ export async function otorgarRecuperacionesSemanales(
     estudiosMirados++;
 
     // ⚠️ Sin la semana ENTERA no se concede nada: el hueco sin usar se calcula restando lo que se ve, y con una
-    // lectura truncada o fallida se vería menos uso del real. Una lectura incompleta salta el estudio hasta el
-    // siguiente barrido (que es idempotente), nunca concede «lo que se pueda».
+    // lectura truncada o fallida se vería menos uso del real. Una lectura incompleta salta el estudio, nunca concede
+    // «lo que se pueda». OJO: el barrido solo mira la semana ANTERIOR, así que esa semana no se recupera sola; hay que
+    // relanzarlo a mano antes del lunes siguiente (es idempotente). Por eso se avisa a Sentry.
     const incompleto = (que: string, motivo: string) => {
       incompletos++;
       console.error(`[recuperaciones] ${studioId}: lectura incompleta de ${que} (${motivo}); no se concede nada este lunes`);
@@ -114,7 +118,7 @@ export async function otorgarRecuperacionesSemanales(
     // Por tandas de sesiones y con el recuento exacto: ver `leerCompleto`.
     const idsSesion = [...sesiones, ...sesionesCierre].map(s => s.id);
     const lecReservas = await leerCompletoPorTandas<FilaReserva>(idsSesion, 25, (tanda, d, h) => pagina(admin
-      .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, gasta_clase_cuota, bono_consumo_rastreado, bono_decidido_en, bono_devuelto_en', { count: 'exact' })
+      .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, gasta_clase_cuota, bono_consumo_rastreado, bono_decidido_en, bono_devuelto_en, bono_suscripcion_id', { count: 'exact' })
       .eq('studio_id', studioId).in('sesion_id', tanda).order('id').range(d, h)));
     if (!lecReservas.ok) { incompleto('reservas', lecReservas.motivo); continue; }
     const reservas = lecReservas.filas;
@@ -198,7 +202,7 @@ export async function otorgarRecuperacionesSemanales(
           // así que repetir el barrido no otorga dos veces. También aplica el
           // tope de vivas del estudio (4 de serie) y la política de caducidad del estudio.
           const idNuevo = `recup-${uid()}`;
-          const { data: res } = await admin.rpc('crear_recuperacion', {
+          const { data: res, error: errRpc } = await admin.rpc('crear_recuperacion', {
             p_id: idNuevo,
             p_studio_id: studioId,
             p_socio_id: socioId,
@@ -207,7 +211,10 @@ export async function otorgarRecuperacionesSemanales(
               ? 'El estudio cerró ese día y no te dio tiempo a recuperar la clase esa semana'
               : 'Cancelaste a tiempo y no te dio tiempo a recuperarla esa semana',
           });
-          if (res === 'CREADA') {
+          if (errRpc) {
+            fallidas++;
+            console.error('[recuperaciones] crear_recuperacion falló', studioId, errRpc.message);
+          } else if (res === 'CREADA') {
             otorgadas++;
             const ya = concedidoPorSocia.get(socioId);
             if (ya) ya.push(idNuevo); else concedidoPorSocia.set(socioId, [idNuevo]);
@@ -231,5 +238,5 @@ export async function otorgarRecuperacionesSemanales(
     }
   }
 
-  return { ...vacio, estudios: estudiosMirados, otorgadas, saltadas, incompletos };
+  return { ...vacio, estudios: estudiosMirados, otorgadas, saltadas, incompletos, fallidas };
 }
