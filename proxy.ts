@@ -1,7 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-host';
+import { debeRedirigirPanelAAdmin, raizAdminVaALaWeb } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
 import { destinoDeDocs, destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
+import { urlDe } from '@/lib/seo/paginas';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -102,12 +103,9 @@ export function proxy(req: NextRequest) {
     return NextResponse.redirect(destino);
   }
 
-  // La raíz de administración abre la pantalla de login/registro.
-  if (raizAdminVaAlLogin(req.nextUrl.hostname, req.nextUrl.pathname)) {
-    const destino = req.nextUrl.clone();
-    destino.pathname = '/login';
-    destino.search = '';
-    return NextResponse.redirect(destino);
+  // La raíz de administración lleva a la web pública (decisión de Marcos, 21-dic-2026): el login sigue en /login.
+  if (raizAdminVaALaWeb(req.nextUrl.hostname, req.nextUrl.pathname)) {
+    return NextResponse.redirect(new URL(urlDe('/')));
   }
 
   const res = NextResponse.next();
