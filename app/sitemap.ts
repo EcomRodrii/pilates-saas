@@ -6,6 +6,7 @@ import { slugsEstudiosIndexables } from '@/lib/seo/estudio-indexable-servidor';
 import { directorioDeEstudios } from '@/lib/descubrir/servidor';
 import { ARTICULOS, CATEGORIAS, ultimaActualizacion, urlArticulo } from '@/lib/ayuda/registro';
 import { imagenesSitemap } from '@/lib/recursos/schema';
+import { aprobadasDe, rutaGestionada, rutaPublica, VARIABLE_APROBADAS } from '@/lib/editions/publicacion';
 
 // Refrescar altas y cambios de publicación sin esperar al siguiente despliegue.
 export const revalidate = 3600;
@@ -29,7 +30,11 @@ export const revalidate = 3600;
 // (mismo patrón que el resto de rutas de Network); en ese caso el sitemap
 // simplemente no lleva perfiles, no rompe el build.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const estaticas: MetadataRoute.Sitemap = PAGINAS.map((p) => {
+  // Tentare Editions: una edición (y el archivo) solo entra cuando la puerta la abre — con fecha Y aprobación.
+  const ahora = Date.now();
+  const aprobadas = aprobadasDe(process.env[VARIABLE_APROBADAS]);
+  const visible = (path: string) => { const r = rutaGestionada(path); return !r || rutaPublica(r, ahora, aprobadas); };
+  const estaticas: MetadataRoute.Sitemap = PAGINAS.filter((p) => visible(p.path)).map((p) => {
     // La portada de cada guía de /recursos (sitemap de imágenes). Solo las
     // guías tienen: el resto de páginas no lleva una imagen propia que indexar.
     const images = imagenesSitemap(p.path);
