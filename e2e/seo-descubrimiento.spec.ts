@@ -88,6 +88,9 @@ for (const width of [390, 1440]) {
       await page.goto(`/funcionalidades/${slug}`);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      // Ninguna tabla puede esconder columnas tras un scroll horizontal (en móvil se apilan).
+      const tablasCortadas = await page.locator('main .feat-tabla > div').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).length);
+      expect(tablasCortadas, 'tablas con columnas fuera de pantalla').toBe(width < 640 ? 0 : tablasCortadas);
       const hrefs = await page.locator('main a[href^="/"]').evaluateAll((els) => [...new Set(els.map((e) => (e.getAttribute('href') ?? '').split('#')[0]))]);
       const rotos: string[] = [];
       for (const h of hrefs.filter(Boolean)) {
