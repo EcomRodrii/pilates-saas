@@ -353,6 +353,52 @@ function CamposChat({ form, setForm }: { form: Credenciales; setForm: (f: (prev:
   );
 }
 
+type Pausada = { n: number; contacto: string; hasta: string };
+
+/** Conversaciones que esperan a una persona del estudio («Hablar con el estudio»): se reanudan a mano o caducan solas. */
+function ConversacionesPausadas({ showToast }: { showToast: MostrarToast }) {
+  const [lista, setLista] = useState<Pausada[] | null>(null);
+  const [ocupada, setOcupada] = useState(false);
+  const [version, setVersion] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      try {
+        const res = await fetch('/api/whatsapp/conversaciones', { headers: await authHeader() });
+        const d = (await res.json().catch(() => ({}))) as { pausadas?: Pausada[] };
+        if (vivo) setLista(res.ok ? d.pausadas ?? [] : []);
+      } catch { if (vivo) setLista([]); }
+    })();
+    return () => { vivo = false; };
+  }, [version]);
+  async function reanudar(cuerpo: { n: number } | { todas: true }) {
+    setOcupada(true);
+    try {
+      const res = await fetch('/api/whatsapp/conversaciones', { method: 'POST', headers: { ...(await authHeader()), 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo) });
+      if (res.ok) showToast('Respuestas automáticas reanudadas');
+      else showToast('No se ha podido reanudar', { variant: 'error' });
+    } catch { showToast('No hemos podido hablar con el servidor', { variant: 'error' }); }
+    setOcupada(false);
+    setVersion(v => v + 1);
+  }
+  if (!lista || lista.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5">
+      <p className="text-sm font-semibold text-foreground">Esperan a una persona del estudio ({lista.length})</p>
+      <p className="text-sm text-muted-foreground text-pretty">Mientras tanto Tentare no les contesta. Responde desde tu WhatsApp y reanuda cuando termines; si no, se reanuda solo.</p>
+      <ul className="flex flex-col gap-1">
+        {lista.map(c => (
+          <li key={c.n} className="flex min-h-11 items-center justify-between gap-3 text-sm text-foreground">
+            <span>{c.contacto}</span>
+            <button type="button" disabled={ocupada} onClick={() => { void reanudar({ n: c.n }); }} className={btnSecondary}>Reanudar</button>
+          </li>
+        ))}
+      </ul>
+      {lista.length > 1 && <button type="button" disabled={ocupada} onClick={() => { void reanudar({ todas: true }); }} className={btnSecondary}>Reanudar todas</button>}
+    </div>
+  );
+}
+
 export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp } & PropsFormularioCajon) {
   const { upsertIntegracion } = useStudio();
   const [carga] = useCredenciales('WHATSAPP');
@@ -427,6 +473,7 @@ export function DetalleWhatsapp({ w, showToast, onGuardado }: { w: CanalWhatsapp
   return (
     <>
       <div className={CUERPO}>
+        {guardadas.reservasMenu === 'true' && <ConversacionesPausadas showToast={showToast} />}
         {porMeta ? (
           <>
             <p className="text-sm font-medium text-foreground">Conectado a través de Meta</p>

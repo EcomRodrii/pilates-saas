@@ -5306,6 +5306,7 @@ export interface RowWhatsappSalidas {
   reservado_en: string;
   reserva_token: string | null;
   provider_id: string | null;
+  destino_hash: string | null;
   actualizada_en: string;
 }
 
@@ -14673,6 +14674,7 @@ export type WhatsappSalidasInsert = {
   reservado_en?: string | null;
   reserva_token?: string | null | null;
   provider_id?: string | null | null;
+  destino_hash?: string | null | null;
   actualizada_en?: string | null;
 }
 
@@ -14685,6 +14687,7 @@ export type WhatsappSalidasUpdate = {
   reservado_en?: string | null;
   reserva_token?: string | null | null;
   provider_id?: string | null | null;
+  destino_hash?: string | null | null;
   actualizada_en?: string | null;
 }
 

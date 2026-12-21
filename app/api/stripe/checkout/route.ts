@@ -1195,6 +1195,11 @@ export async function POST(req: NextRequest) {
     if (Object.keys(metadataVolatil).length > 0) {
       try {
         await stripe.checkout.sessions.update(session.id, { metadata: recortarMetadata(metadataVolatil) }, { stripeAccount: studio.stripe_account_id });
+        // Enlace de WhatsApp: se anota qué sesión de Stripe abrió. Sin esto, los caminos de rescate (conciliador, barrido) no
+        // sabrían que este pago salió del chat y no podrían contárselo (best-effort: es solo para el aviso, nunca para el cobro).
+        if (enlaceWhatsapp) {
+          await admin.from('whatsapp_enlaces_pago').update({ checkout_session_id: session.id }).eq('id', enlaceWhatsapp.id).then(() => null, () => null);
+        }
       } catch (errDatos) {
         if (creadaAqui) {
           // Sin el teléfono o el sitio, la ficha y la reserva saldrían mal: esta

@@ -4,6 +4,8 @@ import * as Sentry from '@sentry/nextjs';
 import {
   enviarWhatsAppBotones, enviarWhatsAppEnlace, enviarWhatsAppLista, enviarWhatsAppTexto, type WhatsAppCredenciales,
 } from '../whatsapp.ts';
+import { dbGetIntegracionConfig } from '../db/supabase-data-admin.ts';
+import { whatsappDelEstudio } from '../whatsapp-estudio.ts';
 import { telefonoE164 } from '../decision/mensajes-socia.ts';
 import { rutaApp, rutaPaginaReservas, urlAbsoluta } from '../enlaces-estudio.ts';
 import { tarifasPublicas } from '../descubrir/ficha-google.ts';
@@ -22,7 +24,7 @@ import type { RowPlanesTarifa } from '../db-types.ts';
 import { CODIGO_FALTA_FIRMA } from '../firma-acuerdos.ts';
 import { interpretarMensaje, type MensajeEntrante } from './dialogo.ts';
 import { type Contacto, refsDeBusqueda, refTelefono } from './contacto.ts';
-import { expiraEn, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
+import { expiraEn, hashDestino, hashToken, MINUTOS_ENLACE_PAGO, MINUTOS_VINCULACION, nuevoToken, rutaPagar, rutaVincular } from './enlaces.ts';
 import {
   menuAccion, pasoDeMensaje, pasoDeTexto, responder, T,
   type Accion, type Clase, type Modo, type OfertaPago, type Paso, type PuertaCerrada, type Puertos, type ResultadoReserva,
@@ -308,7 +310,7 @@ async function escaparateInfo(admin: SupabaseClient, studioId: string, slug: str
 export async function enviarAcciones(
   admin: SupabaseClient, studioId: string, creds: WhatsAppCredenciales, destino: string, claveBase: string, acciones: Accion[],
 ): Promise<void> {
-  const almacen = almacenSalidasSupabase(admin, studioId);
+  const almacen = almacenSalidasSupabase(admin, studioId, hashDestino(destino));
   for (let i = 0; i < acciones.length; i++) {
     const a = acciones[i];
     const r = await enviarUnaVez(almacen, `${claveBase}:${i}`, uid(), () => {
@@ -380,4 +382,22 @@ export async function atenderReservasWhatsApp(admin: SupabaseClient, e: EntradaR
     await enviarAcciones(admin, e.studioId, e.creds, e.contacto.destino, `${claveMsg}:fallo`, [{ t: 'texto', texto: T.fallo }]).catch(() => undefined);
     return true;
   }
+}
+
+// ── Para el endpoint de WhatsApp Flows ───────────────────────────────────────────────────────────
+/**
+ * Las clases con plaza REAL que se le enseñan a esta persona en un Flow. null si el estudio no tiene el menú encendido o ella no
+ * está identificada (un Flow nunca enseña nada a quien no se ha identificado). Lo que elija vuelve como `sesion_id` y el motor lo
+ * revalida todo igual que con una lista: el Flow no autoriza nada.
+ */
+export async function clasesParaFlow(admin: SupabaseClient, studioId: string, contactoRef: string): Promise<Clase[] | null> {
+  const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
+  if (!wa || !reservasWhatsappActivas(wa)) return null;
+  let c: Contacto;
+  if (contactoRef.startsWith('tel:+')) c = { ref: contactoRef, telefono: contactoRef.slice(4), bsuid: null, destino: contactoRef.slice(4) };
+  else if (contactoRef.startsWith('bsuid:')) c = { ref: contactoRef, telefono: null, bsuid: contactoRef.slice(6), destino: contactoRef };
+  else return null;
+  const socia = await identificar(admin, studioId, c);
+  if (socia === 'sin-identificar') return null;
+  return conPlazaReal(admin, studioId, socia.id, await clasesProximas(admin, studioId, MAX_CANDIDATAS));
 }

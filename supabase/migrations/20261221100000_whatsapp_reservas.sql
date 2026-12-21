@@ -80,6 +80,8 @@ create table if not exists public.whatsapp_salidas (
   reservado_en  timestamptz not null default now(),
   reserva_token text,
   provider_id   text,
+  -- sha256 del destino (solo dígitos): para conciliar un envío INCIERTO cuando Meta avisa de que salió. Nunca el número.
+  destino_hash  text,
   actualizada_en timestamptz not null default now(),
   primary key (studio_id, clave)
 );
@@ -103,7 +105,8 @@ end $$;
 --   INCIERTO   puede haber salido (timeout, caída): NO se reenvía a ciegas, nunca.
 --   DEFINITIVO falló sin remedio.   AGOTADO fallos recuperables sin intentos.
 create or replace function public.reservar_salida_whatsapp(
-  p_studio_id text, p_clave text, p_token text, p_max_intentos integer default 3, p_caduca_minutos integer default 5
+  p_studio_id text, p_clave text, p_token text, p_max_intentos integer default 3, p_caduca_minutos integer default 5,
+  p_destino_hash text default null
 ) returns text
 language plpgsql security definer set search_path = public, pg_temp
 as $function$
@@ -113,8 +116,8 @@ begin
   if coalesce(p_token, '') = '' or coalesce(p_clave, '') = '' then
     raise exception 'reservar_salida_whatsapp: faltan datos' using errcode = '22023';
   end if;
-  insert into public.whatsapp_salidas (studio_id, clave, estado, reserva_token)
-  values (p_studio_id, p_clave, 'RESERVADO', p_token)
+  insert into public.whatsapp_salidas (studio_id, clave, estado, reserva_token, destino_hash)
+  values (p_studio_id, p_clave, 'RESERVADO', p_token, p_destino_hash)
   on conflict (studio_id, clave) do nothing;
   get diagnostics v_filas = row_count;
   if v_filas = 1 then return 'RESERVADO'; end if;
@@ -137,7 +140,7 @@ begin
     if v_intentos >= p_max_intentos then return 'AGOTADO'; end if;
     update public.whatsapp_salidas
        set estado = 'RESERVADO', clase_fallo = null, intentos = intentos + 1, reservado_en = now(),
-           reserva_token = p_token, actualizada_en = now()
+           reserva_token = p_token, destino_hash = coalesce(p_destino_hash, destino_hash), actualizada_en = now()
      where studio_id = p_studio_id and clave = p_clave;
     return 'RESERVADO';
   end if;
@@ -173,6 +176,30 @@ $function$;
 -- ── Vinculación: consumir el token y crear la identidad, todo en una transacción ─────────────────
 --   OK | NO_EXISTE | CADUCADA | USADA | FICHA_OTRO_ESTUDIO | CONTACTO_YA_VINCULADO
 -- El token se consume SOLO si todo lo demás cuadra (un fallo no lo quema, una carrera no lo usa dos veces).
+-- Conciliación de un envío INCIERTO: Meta avisa (webhook de estados) de que un mensaje a ese destino salió. Con UNA sola salida
+-- INCIERTA a ese destino en las últimas 24 h y un wamid que no es de otra salida, se anota ENVIADO (sin reenviar nada). Con 0 o
+-- varias coincidencias no se toca nada: nunca se adivina.
+create or replace function public.conciliar_salida_whatsapp(
+  p_studio_id text, p_destino_hash text, p_wamid text, p_estado text
+) returns text
+language plpgsql security definer set search_path = public, pg_temp
+as $function$
+declare v_n integer; v_clave text;
+begin
+  if coalesce(p_destino_hash, '') = '' or coalesce(p_wamid, '') = '' then return 'SIN_COINCIDENCIA'; end if;
+  if p_estado not in ('sent', 'delivered', 'read') then return 'SIN_COINCIDENCIA'; end if;
+  if exists (select 1 from public.whatsapp_salidas where studio_id = p_studio_id and provider_id = p_wamid) then return 'YA_CONOCIDA'; end if;
+  select count(*), min(clave) into v_n, v_clave from public.whatsapp_salidas
+   where studio_id = p_studio_id and destino_hash = p_destino_hash and estado = 'INCIERTO' and provider_id is null
+     and reservado_en > now() - interval '24 hours';
+  if v_n = 0 then return 'SIN_COINCIDENCIA'; end if;
+  if v_n > 1 then return 'AMBIGUA'; end if;
+  update public.whatsapp_salidas set estado = 'ENVIADO', clase_fallo = null, provider_id = p_wamid, actualizada_en = now()
+   where studio_id = p_studio_id and clave = v_clave and estado = 'INCIERTO';
+  return 'CONCILIADA';
+end;
+$function$;
+
 create or replace function public.consumir_vinculacion_whatsapp(
   p_token_hash text, p_studio_id text, p_socio_id text
 ) returns text
@@ -211,13 +238,15 @@ begin
 end;
 $function$;
 
-revoke all on function public.reservar_salida_whatsapp(text, text, text, integer, integer) from public, anon, authenticated;
+revoke all on function public.reservar_salida_whatsapp(text, text, text, integer, integer, text) from public, anon, authenticated;
 revoke all on function public.registrar_resultado_salida_whatsapp(text, text, text, text, text, text) from public, anon, authenticated;
 revoke all on function public.consumir_vinculacion_whatsapp(text, text, text) from public, anon, authenticated;
+revoke all on function public.conciliar_salida_whatsapp(text, text, text, text) from public, anon, authenticated;
 revoke all on function public.purgar_whatsapp_reservas() from public, anon, authenticated;
-grant execute on function public.reservar_salida_whatsapp(text, text, text, integer, integer) to service_role;
+grant execute on function public.reservar_salida_whatsapp(text, text, text, integer, integer, text) to service_role;
 grant execute on function public.registrar_resultado_salida_whatsapp(text, text, text, text, text, text) to service_role;
 grant execute on function public.consumir_vinculacion_whatsapp(text, text, text) to service_role;
+grant execute on function public.conciliar_salida_whatsapp(text, text, text, text) to service_role;
 grant execute on function public.purgar_whatsapp_reservas() to service_role;
 
 -- ── Supresión de la ficha ────────────────────────────────────────────────────────────────────────

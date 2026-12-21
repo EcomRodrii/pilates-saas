@@ -34,3 +34,19 @@ export async function resolverEnlacePago(admin: SupabaseClient, token: unknown):
     },
   };
 }
+
+/**
+ * Para los caminos de rescate (conciliador, barrido), que no traen la metadata de la sesión: el enlace de WhatsApp de ESTA alumna
+ * y ESTA clase cuyo checkout se abrió de verdad (`checkout_session_id`), sin avisar todavía y de las últimas 48 h. null si no hay
+ * uno o hay dudas. Nunca lanza.
+ */
+export async function resolverEnlacePorPago(admin: SupabaseClient, p: { studioId: string; socioId: string; sesionId: string }): Promise<string | null> {
+  try {
+    const desde = new Date(Date.now() - 48 * 3_600_000).toISOString();
+    const { data } = await admin.from('whatsapp_enlaces_pago').select('id')
+      .eq('studio_id', p.studioId).eq('socio_id', p.socioId).eq('sesion_id', p.sesionId)
+      .not('checkout_session_id', 'is', null).is('notificado_en', null).gte('creado_en', desde)
+      .order('creado_en', { ascending: false }).limit(1);
+    return (data?.[0]?.id as string | undefined) ?? null;
+  } catch { return null; }
+}

@@ -33,3 +33,12 @@ export function horaCorta(d: Date): string {
 export function yaPaso(iso: string): boolean {
   return new Date(iso).getTime() <= Date.now();
 }
+
+/**
+ * Huella del destino de un mensaje para conciliar envíos inciertos: sha256 de los dígitos del teléfono (`+34…` o `34…`, igual que
+ * el `recipient_id` de los estados de Meta). Un BSUID no tiene número: se huella tal cual con su prefijo. Nunca se guarda el número.
+ */
+export function hashDestino(destino: string): string {
+  const d = destino.startsWith('bsuid:') ? destino.trim().toLowerCase() : destino.replace(/\D/g, '');
+  return createHash('sha256').update(d).digest('hex');
+}

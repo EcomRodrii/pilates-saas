@@ -93,3 +93,11 @@ test('dos ejecuciones a la vez de la misma clave: solo una llama a Meta', async 
   assert.equal(llamadas, 1);
   assert.equal(rs.filter((r) => r.tipo === 'enviado').length, 1);
 });
+
+import { hashDestino } from './enlaces.ts';
+test('la huella del destino es la misma con o sin «+» y no contiene el número', () => {
+  assert.equal(hashDestino('+34600111222'), hashDestino('34600111222'));
+  assert.notEqual(hashDestino('+34600111222'), hashDestino('34600111223'));
+  assert.ok(!hashDestino('+34600111222').includes('600111222'));
+  assert.equal(hashDestino('bsuid:ABC.123'), hashDestino('bsuid:abc.123'));
+});

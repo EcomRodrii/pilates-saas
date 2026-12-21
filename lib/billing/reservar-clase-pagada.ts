@@ -60,12 +60,19 @@ export async function reservarClasePagada(
   p: Parameters<typeof reservarClasePagadaInterno>[1],
 ): Promise<DestinoPagoClase | null> {
   const destino = await reservarClasePagadaInterno(admin, p);
+  // Los caminos de rescate (conciliador, barrido) no traen la metadata de la sesión: se busca el enlace de WhatsApp por alumna +
+  // clase, solo uno cuyo checkout se abrió de verdad (`checkout_session_id`), sin avisar y reciente. Nunca lanza.
+  let whatsappPagoId = p.whatsappPagoId ?? null;
+  if (!whatsappPagoId && p.via === 'conciliador') {
+    const { resolverEnlacePorPago } = await import('@/lib/whatsapp-chat/enlace-pago-servidor');
+    whatsappPagoId = await resolverEnlacePorPago(admin, { studioId: p.studioId, socioId: p.socioId, sesionId: p.sesionId });
+  }
   // Pago abierto desde un enlace de WhatsApp: se le cuenta por el chat en qué acabó (una vez; nunca lanza). Después de
   // registrar el desenlace, no antes: lo que se le dice es lo que el motor y la base de datos dejaron resuelto.
-  if (p.whatsappPagoId) {
+  if (whatsappPagoId) {
     const { notificarResultadoPagoWhatsApp } = await import('@/lib/whatsapp-chat/pago-resultado-servidor');
     await notificarResultadoPagoWhatsApp(admin, {
-      enlaceId: p.whatsappPagoId, studioId: p.studioId, socioId: p.socioId, sesionId: p.sesionId,
+      enlaceId: whatsappPagoId, studioId: p.studioId, socioId: p.socioId, sesionId: p.sesionId,
       paymentIntentId: p.paymentIntentId, destino,
     });
   }

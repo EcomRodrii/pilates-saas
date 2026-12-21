@@ -21,6 +21,7 @@ import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
+import { hashDestino } from '@/lib/whatsapp-chat/enlaces';
 import { contactoDeMensaje, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
 import { reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 
@@ -148,6 +149,21 @@ export async function POST(req: NextRequest) {
             if (error) throw new Error(error.message);
           } catch (e) {
             Sentry.captureMessage('[whatsapp webhook] no se pudo conciliar el envío de una campaña', {
+              level: 'warning', extra: { error: e instanceof Error ? e.message : String(e) },
+            });
+          }
+        }
+
+        // Conciliación de los mensajes del chat de reservas: un envío INCIERTO a ese destino pasa a ENVIADO (sin reenviar) si es la
+        // única coincidencia. Mejor esfuerzo, igual que arriba.
+        if (status.recipient_id && ['sent', 'delivered', 'read'].includes(status.status)) {
+          try {
+            const { error } = await admin.rpc('conciliar_salida_whatsapp', {
+              p_studio_id: studioId, p_destino_hash: hashDestino(status.recipient_id), p_wamid: status.id, p_estado: status.status,
+            });
+            if (error) throw new Error(error.message);
+          } catch (e) {
+            Sentry.captureMessage('[whatsapp webhook] no se pudo conciliar un envío del chat', {
               level: 'warning', extra: { error: e instanceof Error ? e.message : String(e) },
             });
           }

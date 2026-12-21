@@ -27,8 +27,8 @@ async function socio(studioId: string, telefono = '600000001') {
   await sql`insert into public.socios (id, studio_id, nombre, apellidos, email, telefono) values (${s}, ${studioId}, 'Ficticia', 'Prueba', ${s + '@wa-test.invalid'}, ${telefono})`;
   return s;
 }
-const reservar = async (studioId: string, clave: string, token = id('tok'), max = 3, caduca = 5) =>
-  (await sql`select public.reservar_salida_whatsapp(${studioId}, ${clave}, ${token}, ${max}, ${caduca}) as r`)[0].r as string;
+const reservar = async (studioId: string, clave: string, token = id('tok'), max = 3, caduca = 5, destino: string | null = null) =>
+  (await sql`select public.reservar_salida_whatsapp(${studioId}, ${clave}, ${token}, ${max}, ${caduca}, ${destino}) as r`)[0].r as string;
 const registrar = async (studioId: string, clave: string, token: string, estado: string, clase: string | null = null, prov: string | null = null) =>
   (await sql`select public.registrar_resultado_salida_whatsapp(${studioId}, ${clave}, ${token}, ${estado}, ${clase}, ${prov}) as r`)[0].r as boolean;
 
@@ -190,7 +190,8 @@ test('el contacto solo admite tel:+E164 o bsuid:… (nada de números crudos ni 
 
 test('permisos: anon y authenticated no pueden ejecutar las funciones ni tocar las tablas; service_role sí', async () => {
   for (const fn of [
-    'public.reservar_salida_whatsapp(text, text, text, integer, integer)',
+    'public.reservar_salida_whatsapp(text, text, text, integer, integer, text)',
+    'public.conciliar_salida_whatsapp(text, text, text, text)',
     'public.registrar_resultado_salida_whatsapp(text, text, text, text, text, text)',
     'public.consumir_vinculacion_whatsapp(text, text, text)',
     'public.purgar_whatsapp_reservas()',
@@ -204,4 +205,31 @@ test('permisos: anon y authenticated no pueden ejecutar las funciones ni tocar l
       (select relrowsecurity from pg_class where oid = ${'public.' + t}::regclass) as rls`;
     assert.deepEqual([r.anon, r.auth, r.rls], [false, false, true], t);
   }
+});
+
+test('conciliar: un INCIERTO a ese destino pasa a ENVIADO cuando Meta avisa; con dos, ambigua y no se toca; jamás se reenvía', async () => {
+  const f = await crearStudioConPropietaria(admin);
+  try {
+    const conc = async (destino: string, wamid: string, estado = 'delivered') =>
+      (await sql`select public.conciliar_salida_whatsapp(${f.studioId}, ${destino}, ${wamid}, ${estado}) as r`)[0].r as string;
+    const incierta = async (clave: string, destino: string) => {
+      const t = id('tok');
+      await reservar(f.studioId, clave, t, 3, 5, destino);
+      await registrar(f.studioId, clave, t, 'INCIERTO', 'INCIERTO');
+    };
+    // Una sola: se concilia, y el mismo wamid otra vez es ya conocido.
+    await incierta('a', 'hash-A');
+    assert.equal(await conc('hash-A', 'wamid.1', 'failed'), 'SIN_COINCIDENCIA'); // un fallo de Meta no concilia nada
+    assert.equal(await conc('hash-A', 'wamid.1'), 'CONCILIADA');
+    assert.equal(await reservar(f.studioId, 'a'), 'YA_ENVIADO');
+    assert.equal(await conc('hash-A', 'wamid.1'), 'YA_CONOCIDA');
+    // Dos INCIERTAS al mismo destino: ambigua, siguen INCIERTAS (y NO se reenvían).
+    await incierta('b1', 'hash-B');
+    await incierta('b2', 'hash-B');
+    assert.equal(await conc('hash-B', 'wamid.2'), 'AMBIGUA');
+    assert.equal(await reservar(f.studioId, 'b1'), 'INCIERTO');
+    assert.equal(await reservar(f.studioId, 'b2'), 'INCIERTO');
+    // Otro destino o ninguna INCIERTA: nada.
+    assert.equal(await conc('hash-C', 'wamid.3'), 'SIN_COINCIDENCIA');
+  } finally { await limpiarFixtures(admin, [f]); }
 });
