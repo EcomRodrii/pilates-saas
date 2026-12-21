@@ -718,7 +718,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     await montar(page, { plataforma: 'otra' });
     await widget(page, /Tu clase de prueba/);
     await expect(page.getByText(/No tienes ninguna clase de prueba activa/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ir a Paquetes' })).toHaveAttribute('href', '/productos');
+    await expect(page.getByRole('link', { name: 'Ir a Membresías' })).toHaveAttribute('href', '/productos');
     // Recomendado: un botón que se abre encima.
     await expect(snippet(page)).toContainText('data-tentare-popup=');
     await expect(snippet(page)).toContainText('prueba=1');

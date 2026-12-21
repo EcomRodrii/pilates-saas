@@ -218,7 +218,7 @@ export const WIDGETS: readonly Widget[] = [
 
   // ── Captación ────────────────────────────────────────────────────────────
   {
-    // La oferta es un plan marcado «clase de prueba» en Paquetes; quién puede
+    // La oferta es un plan marcado «clase de prueba» en Membresías; quién puede
     // estrenarla lo decide el servidor (lib/billing/clase-prueba.ts). Sin
     // integración nativa: el bundle es otra implementación del flujo de
     // reserva y tendría dos dueños.

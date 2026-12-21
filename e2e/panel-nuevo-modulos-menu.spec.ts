@@ -61,7 +61,7 @@ test('con el panel nuevo: sin «Esencial / Todo», Módulos en el menú, y de se
   // Lo de fuera del día a día no sale hasta que se activa en Módulos.
   await expect(enElMenu(page, 'Caja')).toHaveCount(0);
   await expect(enElMenu(page, 'Cierre de año')).toHaveCount(0);
-  for (const nombre of ['Calendario', 'Citas', 'Cobros', 'Paquetes', 'Configuración']) await expect(enElMenu(page, nombre)).toBeVisible();
+  for (const nombre of ['Calendario', 'Citas', 'Cobros', 'Membresías', 'Configuración']) await expect(enElMenu(page, nombre)).toBeVisible();
 });
 
 test('lo activado en Módulos sale en el menú, también al recargar', async ({ page }) => {

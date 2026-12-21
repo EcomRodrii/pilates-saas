@@ -8,7 +8,7 @@ import {
 
 const admin = clienteAdminLocal();
 
-// Desde la migr. 20261220200000 la base no deja ENTRAR en una segunda cuota mensual. Estos casos comprueban que las
+// Desde la migr. 20261220203152 la base no deja ENTRAR en una segunda cuota mensual. Estos casos comprueban que las
 // reservas se defienden igual ante un dato HEREDADO de antes (dos cuotas solapadas): se inserta saltándose los
 // triggers solo en esta conexión local de pruebas.
 async function meterCuotaHeredada(fila: Record<string, unknown>) {

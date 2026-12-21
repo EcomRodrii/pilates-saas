@@ -869,7 +869,7 @@ export function resumenCuestionarioSalud(preguntas: readonly { activo: boolean }
   return n === 0 ? 'Sin preguntas' : contar(n, 'pregunta', 'preguntas');
 }
 
-/** Los planes a la venta, para la fila que lleva a Paquetes. `null` = sin cargar. */
+/** Los planes a la venta, para la fila que lleva a Membresías. `null` = sin cargar. */
 export function resumenPlanesActivos(planes: readonly { activo: boolean }[] | null): string | null {
   if (!planes) return null;
   const n = planes.filter(p => p.activo).length;

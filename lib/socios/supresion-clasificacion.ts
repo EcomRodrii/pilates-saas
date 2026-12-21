@@ -156,7 +156,7 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
   },
   tarifa_altas_plazas: {
     accion: 'ANONIMIZAR',
-    detalle: 'Reservas de alta de sus compras online (por `socio_id`, migr. 20261220200000, o por la clave del intento, que lleva su id o la huella de su email). Sin cobro (LIBERADA y sin cuota): se BORRAN. El resto queda SEUDONIMIZADO, no anónimo: `socio_id` a NULL y clave neutra; se conservan tarifa, estado, referencia del cobro (Stripe guarda los datos del pago), suscripción (seudónima) y fechas para cuadrar el cupo y conciliar con Stripe. ⚠️ Pendiente de la asesoría: plazo de conservación y si basta con seudonimizar.',
+    detalle: 'Reservas de alta de sus compras online (por `socio_id`, migr. 20261220203152, o por la clave del intento, que lleva su id o la huella de su email). Sin cobro (LIBERADA y sin cuota): se BORRAN. El resto queda SEUDONIMIZADO, no anónimo: `socio_id` a NULL y clave neutra; se conservan tarifa, estado, referencia del cobro (Stripe guarda los datos del pago), suscripción (seudónima) y fechas para cuadrar el cupo y conciliar con Stripe. ⚠️ Pendiente de la asesoría: plazo de conservación y si basta con seudonimizar.',
   },
   invitaciones_clase: { accion: 'BORRAR', detalle: 'Invitaciones a clase enviadas o recibidas.' },
 

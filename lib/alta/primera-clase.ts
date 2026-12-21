@@ -240,7 +240,7 @@ export function infoPrecio(f: Pick<FormPrimeraClase, 'precio' | 'venta' | 'grati
   return { estado: 'ok', texto: TEXTO_PRECIO.ok, bloquea: false };
 }
 
-/** El nombre de la tarifa, como los de Paquetes. */
+/** El nombre de la tarifa, como los de Membresías. */
 export function nombreTarifa(venta: Venta, clasesBono: number | null): string {
   if (venta === 'bono') return `Bono ${clasesBono ?? ''} clases`.replace(/\s+/g, ' ');
   return venta === 'cuota' ? 'Cuota mensual' : 'Clase suelta';

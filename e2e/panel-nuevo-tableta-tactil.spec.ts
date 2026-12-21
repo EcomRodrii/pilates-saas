@@ -76,7 +76,7 @@ test.describe('iPad tumbado (1024×768)', () => {
       ['fila «Calendario»', menu.getByRole('link', { name: 'Calendario', exact: true })],
       ['fila «Clientes»', menu.getByRole('link', { name: 'Clientes', exact: true })],
       ['fila «Cobros»', menu.getByRole('link', { name: 'Cobros', exact: true })],
-      ['fila «Paquetes»', menu.getByRole('link', { name: 'Paquetes', exact: true })],
+      ['fila «Membresías»', menu.getByRole('link', { name: 'Membresías', exact: true })],
       ['«Portal clientes»', menu.getByRole('link', { name: 'Portal clientes' })],
       ['avatar → mi perfil', menu.locator('a[href="/mi-perfil"]')],
       ['«Cerrar sesión»', menu.getByRole('button', { name: 'Cerrar sesión' })],

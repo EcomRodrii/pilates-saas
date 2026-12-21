@@ -135,8 +135,13 @@ mostrar por adelantado») en vez de fechas; formularios de 30 opciones con la ma
   producto.
 - **Regla de serie guardada** (días, hora, plazo) en `series`: hoy se reconstruye; conviene antes de permitir
   «editar la serie entera» como entidad.
-- **Membresías**: unificar `productos/page.tsx` y `paquetes-nuevo.tsx`, un solo nombre en la interfaz y un solo
-  mecanismo de congelación; ideas de Momence que encajan (límite de uso con ventana propia, inscripción automática
-  en series al comprar). No se ha tocado.
+- **Membresías** (actualizado el 20-dic-2026, rama del módulo Membresías): la sección vuelve a llamarse
+  «Membresías» (ruta `/productos`; `/membresias` redirige) con dos vistas, **Catálogo** y **Contratadas**. Los
+  flujos de asignar, cambiar, pausar, reactivar y dar de baja viven en un solo hook
+  (`components/membresias/gestion-membresia.tsx`) que usan la ficha y Contratadas, y la regla de qué sustituye un
+  alta, en `lib/billing/alta-bajas.ts`, la misma de #3198 (un bono o una clase suelta conviven con la cuota). Sigue pendiente: las
+  dos presentaciones del catálogo según el interruptor `panelNuevo` (`productos/page.tsx` y `paquetes-nuevo.tsx`),
+  los dos mecanismos de congelación (`congelaciones`, `pausas_membresia`) y las ideas de Momence (límite de uso con
+  ventana propia, inscripción automática en series al comprar).
 - Otros caminos que crean clases con su propia validación (app de gestión móvil, portal de instructora, alta,
   importación CSV): deberían pasar por el mismo validador.

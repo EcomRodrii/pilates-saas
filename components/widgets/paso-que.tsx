@@ -385,7 +385,7 @@ const SE_ACTUALIZA_SOLO: Record<string, ReactNode> = {
   citas: <>Los servicios que se pueden pedir salen de <EnlaceA href="/configuracion?tab=clases">Mis clases y citas</EnlaceA>.</>,
   estudio: <>La descripción, la dirección y el horario salen de <EnlaceA href="/configuracion?tab=estudio">Tu estudio</EnlaceA>.</>,
   equipo: <>Salen los instructores que dan clase, con su foto. Se editan en <EnlaceA href="/equipo">Equipo</EnlaceA>.</>,
-  bonos: <>Sale cada bono activo con su precio. Se editan en <EnlaceA href="/productos">Paquetes</EnlaceA>.</>,
+  bonos: <>Sale cada bono activo con su precio. Se editan en <EnlaceA href="/productos">Membresías</EnlaceA>.</>,
   contacto: <>Nombre, email y mensaje. Cada consulta te llega a <EnlaceA href="/clientas">Clientes</EnlaceA>.</>,
 };
 
@@ -637,7 +637,7 @@ function QueSeVende({ c, cambiar, planesPorTipo }: {
           vacio="No tienes planes a la venta online."
         />
       )}
-      <p className="text-[12px] text-muted-foreground">Precios, nombres y el «más elegido» salen de <EnlaceA href="/productos">Paquetes</EnlaceA>.</p>
+      <p className="text-[12px] text-muted-foreground">Precios, nombres y el «más elegido» salen de <EnlaceA href="/productos">Membresías</EnlaceA>.</p>
     </>
   );
 }

@@ -1,4 +1,4 @@
-// Reactivar una suscripción cancelada (migr 20261220200000, `reactivar_suscripcion`),
+// Reactivar una suscripción cancelada (migr 20261220203152, `reactivar_suscripcion`),
 // contra una base de datos real. La tabla de decisiones del producto:
 //  · periodo pagado y vigente → sin cobrar, con lo que le quedaba;
 //  · periodo vencido → ciclo nuevo con su recibo (nunca acceso gratis sin querer);

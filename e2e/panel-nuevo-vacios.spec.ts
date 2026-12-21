@@ -5,7 +5,7 @@ import { montar, ir, enOscuro } from './panel-sembrado';
 // Pantallas vacías que enseñan (patrón A4 de Bonsai: b-10, b-20), con el panel
 // nuevo: icono grande, un título que es un objetivo, una frase de qué es, los
 // ejemplos (lo que pasa en negrita) y UNA acción con verbo y objeto. Aquí, las
-// que decían «No hay…» a secas: la Libreta, Productos POS (Paquetes), la
+// que decían «No hay…» a secas: la Libreta, Productos POS (Membresías), la
 // actividad del equipo e Interesadas y pruebas. Sin el panel nuevo, el vacío
 // de siempre. Ninguna de estas pantallas escribe al mostrarse.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -41,7 +41,7 @@ test('Libreta: sin clientes activos, enseña qué llevará y lleva a dar de alta
   await expect(page.getByText('No hay clientes activos todavía.')).toHaveCount(0);
 });
 
-test('Paquetes › Productos de la caja: sin productos, los ejemplos y «Añadir mi primer producto» abre el alta', async ({ page }) => {
+test('Membresías › Productos de la caja: sin productos, los ejemplos y «Añadir mi primer producto» abre el alta', async ({ page }) => {
   await vacio(page);
   await ir(page, 'productos');
   await page.getByRole('button', { name: 'Productos de la caja', exact: true }).first().click({ timeout: 60_000 });
