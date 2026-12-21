@@ -213,6 +213,8 @@ export interface FichaEstudio {
     seguidores?: number | null;
     /** Paga Tentare: «Recomendado» y más datos para buscadores (lib/seo/recomendados-jsonld.ts). */
     recomendado?: boolean;
+    /** Sin entrar nadie del equipo en 21 días o más: la ficha se ve, pero no reserva (lib/publico/estudio-en-pausa.ts). */
+    enPausa?: boolean;
   };
   clases: ClaseFicha[];
   /** Las que ofrece su página de reservas. */

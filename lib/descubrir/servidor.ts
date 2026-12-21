@@ -54,7 +54,7 @@ function sinLosOcultos<Q>(consulta: Q): Q {
 }
 
 /** Los estudios que pueden salir en el buscador. `slug` = solo ese. */
-async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<FilaEstudio[]> {
+async function estudiosPublicos(slug?: string, ahora = new Date(), conPausados = false): Promise<FilaEstudio[]> {
   // Los dos `!inner` dejan fuera a quien no tiene equipo o clases por delante; de cada uno basta una fila.
   let q = sinLosOcultos(admin().from('studios').select(`${COLUMNAS_ESTUDIO}, instructores!inner(id), sesiones!inner(id)`))
     .eq('instructores.activo', true)
@@ -66,7 +66,7 @@ async function estudiosPublicos(slug?: string, ahora = new Date()): Promise<Fila
   if (slug) q = q.eq('slug', slug);
   const { data, error } = await q;
   if (error) throw new Error(`descubrir: estudios: ${error.message}`);
-  const pausados = await estudiosEnPausa(admin());
+  const pausados = conPausados ? new Set<string>() : await estudiosEnPausa(admin());
   return ((data ?? []) as unknown as FilaEstudio[])
     .filter((e) => !pausados.has(e.id))
     .filter((e) => faltaParaSalir({ direccion: e.direccion, conEquipo: true, conClases: true }).length === 0);
@@ -226,9 +226,15 @@ export async function listarEstudios(ahora = new Date()): Promise<EstudioDescubr
   }));
 }
 
-export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<FichaEstudio | null> {
-  const [e] = await estudiosPublicos(slug, ahora);
+export async function fichaDeEstudio(
+  slug: string,
+  ahora = new Date(),
+  /** La web pública sigue enseñando la ficha de un estudio en pausa por abandono, con su aviso; el buscador y la app no. */
+  opciones: { conPausa?: boolean } = {},
+): Promise<FichaEstudio | null> {
+  const [e] = await estudiosPublicos(slug, ahora, opciones.conPausa === true);
   if (!e) return null;
+  const enPausa = opciones.conPausa === true && (await estudiosEnPausa(admin(), e.id)).has(e.id);
   // El mismo catálogo y las mismas cuentas de plazas que su página de reservas.
   const datos = await fetchPublicStudioData(slug, undefined, { liviano: true });
   if (!datos || !('sesiones' in datos)) return null;
@@ -261,6 +267,7 @@ export async function fichaDeEstudio(slug: string, ahora = new Date()): Promise<
       seguidores: await seguidoresDe(e.id),
       foto: fotoPropia(e.imagen_bienvenida_url, ...datos.tiposClase.map((t) => t.fotoUrl)),
       recomendado: planDePagoActivo(e.subscription_status),
+      ...(enPausa ? { enPausa: true } : {}),
     },
     clases: slots.sort((a, b) => a.inicio.localeCompare(b.inicio)).map((s) => ({
       id: s.id,
