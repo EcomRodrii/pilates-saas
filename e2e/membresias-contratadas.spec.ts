@@ -286,11 +286,27 @@ test.describe('Membresías › Contratadas', () => {
     await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(2);
     await expect(libro).toContainText('Bono activado');
     await expect(libro).toContainText('Asistió');
-    await expect(libro.getByTestId('libro-no-cuadra')).toBeVisible();
+    // Saldo vigente (contrato: 3) y el historial van por separado; el historial no lo explica entero y lo dice.
+    await expect(libro.getByTestId('saldo-vigente')).toContainText('3 sesiones');
+    await expect(libro.getByTestId('historial-no-explica')).toBeVisible();
+    await expect(libro).toContainText('Quedaban 4');
     // En desarrollo React monta dos veces (StrictMode): lo que importa es que solo pide su libro.
     expect(lecturasLibro.length).toBeGreaterThan(0);
     for (const cuerpo of lecturasLibro) expect(cuerpo).toEqual({ suscripcionId: 'sus-carla', limite: 10 });
     expect(escrituras).toEqual([]);
+  });
+
+  test('un bono con saldo y sin movimientos registrados no se enseña como cero', async ({ page }) => {
+    await montar(page);
+    // Bono anterior al registro: saldo vigente 3 y ningún movimiento (ledger_conciliacion con fila → cuadra false).
+    await page.route('**/api/membresias/movimientos', route => json(route, { movimientos: [], hayMas: false, cuadra: false, historialCompleto: true, desde: null }));
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    const libro = page.getByTestId('detalle-membresia').getByTestId('libro-saldo');
+    await expect(libro.getByTestId('saldo-vigente')).toContainText('3 sesiones');
+    await expect(libro.getByTestId('historial-sin-registro')).toContainText('no cero');
+    await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(0);
+    await expect(libro.getByTestId('historial-no-explica')).toHaveCount(0);
+    await expect(libro.getByTestId('saldo-vigente')).not.toContainText(/\b0 sesiones/);
   });
 
   test('una cuota no tiene libro de saldo: no se pide', async ({ page }) => {

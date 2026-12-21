@@ -12,7 +12,7 @@ import { useStudio } from '@/lib/studio-context';
 import type { Suscripcion } from '@/lib/types';
 import { cn, hoyEnEstudio, horaEstudio } from '@/lib/utils';
 import { fechaCorta } from '@/lib/student/formato';
-import { COBERTURA_TEXTO, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo, type ReservaDeMembresia } from '@/lib/membresias/detalle';
+import { AVISO_HISTORIAL, COBERTURA_TEXTO, estadoHistorial, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo, type EstadoHistorial, type ReservaDeMembresia } from '@/lib/membresias/detalle';
 import { leerMovimientosMembresia, type PaginaMovimientosMembresia } from '@/lib/api-client';
 
 // Día y hora en la zona del estudio (un instante UTC cerca de medianoche cambiaría de día con `slice`).
@@ -63,16 +63,20 @@ export function ReservasDeMembresia({ suscripcion }: { suscripcion: Pick<Suscrip
   );
 }
 
-export function LibroDeSaldo({ suscripcionId }: { suscripcionId: string }) {
+export function LibroDeSaldo({ suscripcionId, saldoVigente }: { suscripcionId: string; saldoVigente: number | null }) {
   const [pagina, setPagina] = useState<PaginaMovimientosMembresia | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargandoMas, setCargandoMas] = useState(false);
+  const [estado, setEstado] = useState<EstadoHistorial | null>(null);
 
   useEffect(() => {
     let vivo = true;
     void leerMovimientosMembresia(suscripcionId).then(r => {
       if (!vivo) return;
-      if (r.ok) setPagina(r.pagina); else setError(r.error);
+      if (!r.ok) { setError(r.error); return; }
+      setPagina(r.pagina);
+      // Se clasifica con la PRIMERA página: «sin registro» es que no hay ninguno, no que no se hayan cargado más.
+      setEstado(estadoHistorial({ movimientosCargados: r.pagina.movimientos.length, hayMas: r.pagina.hayMas, cuadra: r.pagina.cuadra, historialCompleto: r.pagina.historialCompleto }));
     });
     return () => { vivo = false; };
   }, [suscripcionId]);
@@ -87,44 +91,51 @@ export function LibroDeSaldo({ suscripcionId }: { suscripcionId: string }) {
     else setError(r.error);
   }
 
+  const aviso = estado ? AVISO_HISTORIAL[estado] : null;
   return (
     <div data-testid="libro-saldo">
-      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><ListOrdered size={14} aria-hidden /> Movimientos del saldo</h3>
+      {/* El saldo vigente es el del contrato y se enseña aparte: nunca sale de sumar el historial. */}
+      <div className="mb-3 flex items-baseline justify-between rounded-xl border border-border px-3 py-2" data-testid="saldo-vigente">
+        <span className="text-[13px] font-semibold text-foreground">Saldo vigente</span>
+        <span className="text-[13px] tabular-nums text-foreground">
+          {saldoVigente === null ? 'Sin límite de sesiones' : `${saldoVigente} ${saldoVigente === 1 ? 'sesión' : 'sesiones'}`}
+        </span>
+      </div>
+      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><ListOrdered size={14} aria-hidden /> Historial registrado</h3>
       {error ? (
         <p role="alert" className="text-[13px] text-destructive">{error}</p>
       ) : !pagina ? (
         <p className="text-[13px] text-muted-foreground" aria-busy="true">Cargando…</p>
-      ) : pagina.movimientos.length === 0 ? (
-        <p className="text-[13px] text-muted-foreground">Sin movimientos apuntados.</p>
       ) : (
         <>
-          {!pagina.cuadra && (
-            <p role="status" className="mb-2 rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" data-testid="libro-no-cuadra">
-              El saldo guardado no coincide con la suma de estos movimientos. Revísalo antes de ajustarlo.
-            </p>
+          {aviso && (
+            <p role="status" className="mb-2 rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" data-testid={`historial-${estado}`}>{aviso}</p>
           )}
-          <ul className="divide-y divide-border rounded-xl border border-border">
-            {pagina.movimientos.map(m => {
-              const t = textoMovimientoEquipo(m);
-              return (
-                <li key={m.id} className="flex items-center gap-3 px-3 py-2" data-testid="movimiento-saldo">
-                  <span className={cn('w-9 shrink-0 text-right text-[13px] font-semibold tabular-nums', m.delta < 0 ? 'text-foreground' : 'text-[color:var(--success)]')}>{t.cifra}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] text-foreground">{t.titulo}</span>
-                    <span className="block text-[12px] text-muted-foreground">{[t.detalle, fechaCorta(hoyEnEstudio(new Date(m.fecha)))].filter(Boolean).join(' · ')}</span>
-                  </span>
-                  {m.saldoDespues !== null && <span className="text-[12px] tabular-nums text-muted-foreground" title="Saldo después">Quedan {m.saldoDespues}</span>}
-                </li>
-              );
-            })}
-          </ul>
+          {pagina.movimientos.length > 0 && (
+            <ul className="divide-y divide-border rounded-xl border border-border">
+              {pagina.movimientos.map(m => {
+                const t = textoMovimientoEquipo(m);
+                return (
+                  <li key={m.id} className="flex items-center gap-3 px-3 py-2" data-testid="movimiento-saldo">
+                    <span className={cn('w-9 shrink-0 text-right text-[13px] font-semibold tabular-nums', m.delta < 0 ? 'text-foreground' : 'text-[color:var(--success)]')}>{t.cifra}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] text-foreground">{t.titulo}</span>
+                      <span className="block text-[12px] text-muted-foreground">{[t.detalle, fechaCorta(hoyEnEstudio(new Date(m.fecha)))].filter(Boolean).join(' · ')}</span>
+                    </span>
+                    {/* Lo que quedaba en ese momento, según el registro; no es el saldo de hoy. */}
+                    {m.saldoDespues !== null && <span className="text-[12px] tabular-nums text-muted-foreground" title="Saldo registrado tras este movimiento">Quedaban {m.saldoDespues}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {pagina.hayMas && (
             <button type="button" onClick={() => void verMas()} disabled={cargandoMas} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2 disabled:opacity-60">
               {cargandoMas ? 'Cargando…' : 'Ver movimientos anteriores'}
             </button>
           )}
-          {!pagina.historialCompleto && !pagina.hayMas && (
-            <p className="mt-2 text-[12px] text-muted-foreground">Lo anterior a {pagina.desde ? fechaCorta(hoyEnEstudio(new Date(pagina.desde))) : 'esa fecha'} no está apuntado: empieza con el saldo que tenía.</p>
+          {pagina.movimientos.length > 0 && !pagina.historialCompleto && !pagina.hayMas && (
+            <p className="mt-2 text-[12px] text-muted-foreground">Lo anterior a {pagina.desde ? fechaCorta(hoyEnEstudio(new Date(pagina.desde))) : 'esa fecha'} no está registrado: empieza con el saldo que tenía.</p>
           )}
         </>
       )}

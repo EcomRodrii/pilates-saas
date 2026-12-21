@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Reserva, Sesion } from '../types.ts';
 import type { MovimientoBonoVista } from '../student/movimientos-bono.ts';
-import { coberturaDe, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo } from './detalle.ts';
+import { AVISO_HISTORIAL, coberturaDe, estadoHistorial, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo } from './detalle.ts';
 
 const AHORA = Date.parse('2026-12-21T10:00:00Z');
 const sus = { id: 'sus-bono', socioId: 'soc-ana' };
@@ -70,4 +70,27 @@ test('estadoReservaTexto distingue la cancelación fuera de plazo', () => {
   assert.equal(estadoReservaTexto('CANCELADA', true), 'Cancelada fuera de plazo');
   assert.equal(estadoReservaTexto('CANCELADA', null), 'Cancelada');
   assert.equal(estadoReservaTexto('OTRO', null), null);
+});
+
+test('un bono con saldo y sin movimientos no se presenta como cero: es «sin registro»', () => {
+  // Caso real de la auditoría del motor: bonos vivos con saldo y ningún movimiento (ledger_conciliacion con fila).
+  const e = estadoHistorial({ movimientosCargados: 0, hayMas: false, cuadra: false, historialCompleto: true });
+  assert.equal(e, 'sin-registro');
+  assert.match(AVISO_HISTORIAL[e]!, /no cero/);
+});
+
+test('historial que no suma el saldo vigente: avisa sin pedir que se ajuste para cuadrar', () => {
+  const e = estadoHistorial({ movimientosCargados: 2, hayMas: false, cuadra: false, historialCompleto: true });
+  assert.equal(e, 'no-explica');
+  assert.match(AVISO_HISTORIAL[e]!, /Vale el saldo vigente/);
+  // También si empieza con apertura: el descuadre manda sobre el «parcial».
+  assert.equal(estadoHistorial({ movimientosCargados: 2, hayMas: false, cuadra: false, historialCompleto: false }), 'no-explica');
+});
+
+test('historial con apertura que cuadra es «parcial»; el que cuadra entero, «completo»', () => {
+  assert.equal(estadoHistorial({ movimientosCargados: 3, hayMas: false, cuadra: true, historialCompleto: false }), 'parcial');
+  assert.equal(estadoHistorial({ movimientosCargados: 3, hayMas: false, cuadra: true, historialCompleto: true }), 'completo');
+  // Una primera página vacía con más detrás no es «sin registro».
+  assert.equal(estadoHistorial({ movimientosCargados: 0, hayMas: true, cuadra: true, historialCompleto: true }), 'completo');
+  assert.equal(AVISO_HISTORIAL.completo, null);
 });

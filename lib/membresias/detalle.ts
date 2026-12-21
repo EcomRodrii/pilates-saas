@@ -129,3 +129,30 @@ export function textoMovimientoEquipo(m: MovimientoBonoVista): { cifra: string; 
       return { cifra, titulo: 'Ajuste del saldo', detalle: null };
   }
 }
+
+/**
+ * Qué se puede decir del historial registrado frente al saldo vigente.
+ *
+ * El saldo que vale es `suscripciones.sesiones_restantes` (el del contrato). El libro
+ * (`movimientos_derecho`) llegó después: hay bonos vivos con saldo y sin ningún movimiento, así
+ * que NUNCA se reconstruye el saldo desde el libro ni se lee «sin movimientos» como cero.
+ * - `sin-registro`: no hay ningún movimiento registrado.
+ * - `parcial`: el historial empieza con una apertura (lo anterior no está registrado).
+ * - `no-explica`: el historial no suma el saldo vigente (`ledger_conciliacion` con fila).
+ * - `completo`: el historial explica el saldo vigente.
+ */
+export type EstadoHistorial = 'sin-registro' | 'parcial' | 'no-explica' | 'completo';
+
+export function estadoHistorial(p: { movimientosCargados: number; hayMas: boolean; cuadra: boolean; historialCompleto: boolean }): EstadoHistorial {
+  if (p.movimientosCargados === 0 && !p.hayMas) return 'sin-registro';
+  if (!p.cuadra) return 'no-explica';
+  if (!p.historialCompleto) return 'parcial';
+  return 'completo';
+}
+
+export const AVISO_HISTORIAL: Record<EstadoHistorial, string | null> = {
+  'sin-registro': 'Este bono no tiene movimientos registrados: es anterior al registro. Su saldo vigente es el del contrato, no cero.',
+  'no-explica': 'El historial registrado no suma el saldo vigente. Vale el saldo vigente; no lo ajustes solo para que cuadre.',
+  parcial: null,
+  completo: null,
+};

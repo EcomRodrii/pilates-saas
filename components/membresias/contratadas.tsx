@@ -404,7 +404,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
             <ReservasDeMembresia suscripcion={suscripcion} />
 
             {/* El libro solo existe para lo que tiene saldo de sesiones (un bono o una clase suelta). */}
-            {verSaldo && fila.tipo !== 'MENSUAL' && <LibroDeSaldo suscripcionId={suscripcion.id} />}
+            {verSaldo && fila.tipo !== 'MENSUAL' && <LibroDeSaldo suscripcionId={suscripcion.id} saldoVigente={suscripcion.sesionesRestantes} />}
 
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><Euro size={14} aria-hidden /> Recibos</h3>
