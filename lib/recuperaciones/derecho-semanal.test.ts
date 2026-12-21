@@ -59,7 +59,7 @@ test('el barrido semanal pasa sus cancelaciones por `canceladasCompensables`', a
   assert.match(codigo, /const canceladas = canceladasCompensables\(\s*\[\.\.\.aTiempo, \.\.\.porCierre\]/);
   // Las clases cerradas por el centro entran al barrido, pero no cuentan como «usadas» de su semana.
   assert.match(codigo, /cancelada_motivo', 'cierre_centro'/);
-  assert.match(codigo, /lasQueUsanClase\(suyas\.filter\(r => !cerradas\.has\(r\.sesion_id as string\)\)/);
+  assert.match(codigo, /const suyas = suyasConCierre\.filter\(r => !cerradas\.has\(r\.sesion_id as string\)\)/);
   // Con las columnas que dicen si tuvo plaza (sin ellas, toda rastreada parecería «sin plaza»… o al revés).
   assert.match(codigo, /select\('[^']*bono_consumo_rastreado, bono_decidido_en[^']*'\)/);
 });

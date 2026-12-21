@@ -114,7 +114,9 @@ export async function otorgarRecuperacionesSemanales(
     const planPorId = new Map(planes.map(p => [p.id, p]));
 
     for (const socioId of socios) {
-      const suyas = reservas.filter(r => r.socio_id === socioId);
+      const suyasConCierre = reservas.filter(r => r.socio_id === socioId);
+      // Las de clases que se dieron (o se van a dar): lo que cuenta como USO de su semana.
+      const suyas = suyasConCierre.filter(r => !cerradas.has(r.sesion_id as string));
       const susActivas = (susRows ?? []).map(mapSuscripcion).filter(s => s.socioId === socioId);
 
       for (const sus of susActivas) {
@@ -128,7 +130,7 @@ export async function otorgarRecuperacionesSemanales(
         // (`calcular_excede_limite_semanal`): quien reserva y no viene ha usado esa clase
         // de su semana. Sin esto, faltar sin avisar le devolvía una recuperación por un hueco
         // que dejó vacío ella.
-        const usadas = lasQueUsanClase(suyas.filter(r => !cerradas.has(r.sesion_id as string)), r => ({ estado: r.estado, gasta: r.gasta_clase_cuota, sesionId: r.sesion_id }))
+        const usadas = lasQueUsanClase(suyas, r => ({ estado: r.estado, gasta: r.gasta_clase_cuota, sesionId: r.sesion_id }))
           .filter(r => cubre(r.sesion_id as string)).length;
         // `cancelada_tardia === false` a propósito, no `!== true`: NULL es «no
         // se sabe» (cancelada antes de existir la columna) y eso no se compensa.
@@ -137,11 +139,10 @@ export async function otorgarRecuperacionesSemanales(
         // Y solo las que le quitaron una clase: con plaza, una por clase, y no la de una
         // clase a la que volvió a apuntarse (`canceladasCompensables`).
         const aTiempo = suyas
-          .filter(r => !cerradas.has(r.sesion_id as string)
-            && r.estado === 'CANCELADA' && r.cancelada_tardia === false && r.cancelada_motivo == null
+          .filter(r => r.estado === 'CANCELADA' && r.cancelada_tardia === false && r.cancelada_motivo == null
             && cubre(r.sesion_id as string));
         // Y las que le quitó el cierre del centro: `canceladasPorCierre` explica por qué no llevan el filtro anterior.
-        const porCierre = canceladasPorCierre(suyas, cerradas, cubre);
+        const porCierre = canceladasPorCierre(suyasConCierre, cerradas, cubre);
         const canceladas = canceladasCompensables(
           [...aTiempo, ...porCierre].sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en))), suyas);
 
