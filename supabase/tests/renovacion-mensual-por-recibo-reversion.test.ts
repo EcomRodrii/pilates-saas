@@ -25,6 +25,8 @@ create or replace function pg_temp.objetos() returns text language sql as $f$
   select concat_ws(',',
     case when exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                        where n.nspname = 'public' and p.proname = 'extender_cuota_por_recibo') then 'funcion' end,
+    case when exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_entrega_pendiente'
+                       and not tgisinternal) then 'trigger' end,
     case when exists (select 1 from information_schema.columns where table_schema = 'public'
                        and table_name = 'recibos' and column_name = 'entrega_pendiente_desde') then 'columna' end,
     case when exists (select 1 from pg_indexes where schemaname = 'public'
@@ -53,7 +55,7 @@ async function ensayar(guion: string): Promise<string> {
 test('ida, vuelta y otra vez ida: la reversión quita todo y la migración se puede volver a aplicar', async () => {
   const resultado = await ensayar([
     existe,
-    esperar('funcion,columna,indice', 'tras la migración'),
+    esperar('funcion,trigger,columna,indice', 'tras la migración'),
     // Sin entregas pendientes en ESTA transacción (otros tests pueden tener las suyas). El
     // bloqueo impide que otro fichero confirme una marca nueva entre el UPDATE y la comprobación.
     'lock table public.recibos in share row exclusive mode;',
@@ -63,7 +65,7 @@ test('ida, vuelta y otra vez ida: la reversión quita todo y la migración se pu
     REVERTIR_COLUMNA,
     esperar('', 'tras revertir la columna'),
     MIGRACION,
-    esperar('funcion,columna,indice', 'tras volver a aplicar'),
+    esperar('funcion,trigger,columna,indice', 'tras volver a aplicar'),
   ].join('\n'));
   assert.equal(resultado, 'ENSAYO_OK');
 });
@@ -85,5 +87,5 @@ test('la migración solo añade: ni DROP, ni cambios de tipo, ni reescribe funci
   assert.doesNotMatch(sinComentarios, /\bdrop\s+(table|column|function|index)\b/i);
   assert.doesNotMatch(sinComentarios, /\balter\s+column\b/i);
   const funciones = [...sinComentarios.matchAll(/create\s+or\s+replace\s+function\s+public\.(\w+)/gi)].map(m => m[1]);
-  assert.deepEqual(funciones, ['extender_cuota_por_recibo']);
+  assert.deepEqual(funciones, ['extender_cuota_por_recibo', 'suscripciones_entrega_pendiente_trg']);
 });

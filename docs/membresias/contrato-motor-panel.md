@@ -153,12 +153,12 @@ No debe mostrarse «renuévalo a mano»: hacerlo además de la reparación del c
 veces. El texto (p. ej. «se completará sola en menos de una hora») lo pone el panel (§1).
 `marcar-cobrado` ya reenvía el campo; el panel (`studio-context`) todavía no lo lee.
 
-**Riesgo abierto antes de producción (M1, revisión final):** si recepción renueva **a mano** una cuota mientras
-su recibo tiene la entrega pendiente, el conciliador extiende después sobre la fecha ya extendida: un cobro,
-dos periodos. La RPC no lo detecta porque compara con la `fecha_fin` que lee, no con el periodo que pagó el
-recibo. Cierre propuesto, por decidir: el panel bloquea la renovación manual mientras haya un recibo con
-`entrega_pendiente_desde` en esa cuota, o el motor ancla la extensión al periodo del recibo. La segunda cambia
-cómo se calcula cada renovación y necesita su propio análisis.
+**Renovar a mano con la entrega pendiente (M1, revisión final):** cerrado en la base. El trigger
+`trg_suscripciones_entrega_pendiente` (misma migración) rechaza con `ENTREGA_RENOVACION_PENDIENTE` que el navegador
+cambie `fecha_fin` mientras la cuota tenga un recibo con la marca. Sin él, el conciliador extendería después sobre la
+fecha ya extendida: dos periodos por un cobro. El servidor no pasa por el trigger. El panel debe traducir el código
+(«esta renovación se está completando sola; espera a que termine»). Probado en
+`validacion-3231-pausa-entrega-pendiente.test.ts`.
 
 **Baja programada:** cobrar una renovación ya emitida pone `baja_al_vencer = false`. Es lo mismo que hacía el
 código anterior (`main`): #3231 no lo cambia.

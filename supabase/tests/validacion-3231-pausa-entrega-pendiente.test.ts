@@ -72,6 +72,14 @@ test('#3231 · cuota en pausa con renovación abonada y entrega pendiente: dos p
     const recibosAntes = await ok('recibos antes', admin.from('recibos').select('id').eq('studio_id', sid));
     const intentosAntes = await ok('intentos antes', admin.from('cobros_intentos').select('id').eq('studio_id', sid));
 
+    // Recepción intenta renovar A MANO mientras la entrega está pendiente: la base lo rechaza (si no,
+    // el conciliador extendería después sobre la fecha ya extendida: dos periodos por un cobro).
+    const manual = await studio.comoPropietaria.from('suscripciones').update({ fecha_fin: '2027-02-28' }).eq('id', susId);
+    evidencia('renovar a mano con la entrega pendiente', 'ENTREGA_RENOVACION_PENDIENTE', manual.error?.message ?? null);
+    assert.match(manual.error?.message ?? '', /ENTREGA_RENOVACION_PENDIENTE/);
+    const intacta = await ok('cuota tras el intento manual', admin.from('suscripciones').select('fecha_fin').eq('id', susId).single());
+    assert.equal(intacta.fecha_fin, FIN);
+
     // Dos pasadas del conciliador (solo las de este estudio: la base del job es compartida).
     const p1 = await repararEntregasPendientes(admin, {}, { studioId: sid });
     // Una segunda marca tardía sobre el mismo recibo no puede entregar otra vez.
@@ -119,6 +127,10 @@ test('#3231 · cuota en pausa con renovación abonada y entrega pendiente: dos p
     assert.equal(pausa.estado, 'ACTIVA');
     assert.equal(congelacion.hasta, null, 'la congelación sigue abierta');
     assert.deepEqual(cupoDespues, cupoAntes, 'el cupo de la tarifa no se mueve');
+
+    // Sin marca, recepción vuelve a poder editar la fecha (y la deja como estaba).
+    const trasReparar = await studio.comoPropietaria.from('suscripciones').update({ fecha_fin: '2027-02-28' }).eq('id', susId);
+    assert.ok(!trasReparar.error, `sin entrega pendiente el panel edita: ${trasReparar.error?.message}`);
 
     // Al reanudar a los 10 días, se suman sobre el periodo YA pagado.
     const vuelta = new Date(`${hoy}T12:00:00Z`);

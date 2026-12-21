@@ -100,6 +100,38 @@ $function$;
 revoke all on function public.extender_cuota_por_recibo(text, text, text, date, date) from public, anon, authenticated;
 grant execute on function public.extender_cuota_por_recibo(text, text, text, date, date) to service_role;
 
+-- Renovar A MANO (el panel escribe `fecha_fin`) mientras esta cuota tiene una renovación cobrada con la
+-- entrega pendiente daría dos periodos por un cobro: el conciliador extiende después sobre la fecha ya
+-- extendida. Mientras haya una marca, la fecha la decide el servidor. Solo para el navegador: el servidor
+-- (service_role, funciones SECURITY DEFINER) no pasa por aquí.
+create or replace function public.suscripciones_entrega_pendiente_trg()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $$
+begin
+  if current_user not in ('authenticated', 'anon') then
+    return new;
+  end if;
+  if new.fecha_fin is distinct from old.fecha_fin and exists (
+    select 1 from public.recibos r
+     where r.studio_id = old.studio_id and r.suscripcion_id = old.id and r.entrega_pendiente_desde is not null
+  ) then
+    raise exception 'ENTREGA_RENOVACION_PENDIENTE' using errcode = '42501',
+      hint = 'Esta cuota tiene una renovación cobrada que se está completando sola. Espera a que termine.';
+  end if;
+  return new;
+end
+$$;
+
+revoke all on function public.suscripciones_entrega_pendiente_trg() from public, anon, authenticated;
+
+drop trigger if exists trg_suscripciones_entrega_pendiente on public.suscripciones;
+create trigger trg_suscripciones_entrega_pendiente
+  before update of fecha_fin on public.suscripciones
+  for each row execute function public.suscripciones_entrega_pendiente_trg();
+
 -- Verificación: el estado FINAL, no lo que se escribió.
 do $$
 begin
@@ -126,6 +158,10 @@ begin
        and p.prosecdef and 'search_path=""' = any (p.proconfig)
   ) then
     raise exception 'extender_cuota_por_recibo tiene que ser SECURITY DEFINER con search_path vacío';
+  end if;
+  if not exists (select 1 from pg_trigger where tgname = 'trg_suscripciones_entrega_pendiente'
+                  and tgrelid = 'public.suscripciones'::regclass and not tgisinternal) then
+    raise exception 'falta el trigger que impide renovar a mano con la entrega pendiente';
   end if;
 end;
 $$;

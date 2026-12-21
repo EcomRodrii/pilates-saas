@@ -10,14 +10,16 @@
 --    where entrega_pendiente_desde is not null order by entrega_pendiente_desde;
 -- Cada una es un cobro sin periodo entregado: se resuelve a mano antes de seguir.
 --
--- Quita solo la función. La columna y su índice se CONSERVAN (el código antiguo no los lee y
+-- Quita la función y el trigger que impide renovar a mano con la entrega pendiente. La columna y su índice se CONSERVAN (el código antiguo no los lee y
 -- guardan la traza); `revertir-columna.sql` los borra si de verdad hace falta.
+drop trigger if exists trg_suscripciones_entrega_pendiente on public.suscripciones;
+drop function if exists public.suscripciones_entrega_pendiente_trg();
 drop function if exists public.extender_cuota_por_recibo(text, text, text, date, date);
 
 do $$
 begin
   if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-              where n.nspname = 'public' and p.proname = 'extender_cuota_por_recibo') then
+              where n.nspname = 'public' and p.proname in ('extender_cuota_por_recibo', 'suscripciones_entrega_pendiente_trg')) then
     raise exception 'la función sigue existiendo';
   end if;
 end;
