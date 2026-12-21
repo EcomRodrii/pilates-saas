@@ -19,6 +19,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { ArrowLeft, Check, ChevronDown, ChevronUp, ExternalLink, Eye, Image as ImageIcon, Loader2, Megaphone, Plus, Trash2, Upload, X } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
+import { fetchThemePublicado } from '@/lib/api-client';
 import { usePermisos } from '@/lib/permisos';
 import { subirBannerEstudio, eliminarBannerEstudio } from '@/lib/portal-storage';
 import { esUrlImagenValida } from '@/lib/imagen-url';
@@ -619,6 +620,14 @@ export function ContenidoDeTuApp() {
     studio, bannersPortal, novedadesEstudio, contenidoPortal,
     addBannerPortal, updateBannerPortal, updateMensajeDestacado,
   } = useStudio();
+  // El color de su marca es el del TEMA publicado: `studio.colorPrimario` es la columna del alta
+  // (un índigo que nadie vuelve a editar) y pintaría de azul la vista previa de quien eligió otro.
+  const [colorMarca, setColorMarca] = useState<string | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    fetchThemePublicado().then(t => { if (vivo) setColorMarca(t.primary ?? null); }).catch(() => {});
+    return () => { vivo = false; };
+  }, []);
   const [pildora, setPildora] = useState<Pildora>('tarjetas');
   const [editando, setEditando] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
@@ -725,18 +734,18 @@ export function ContenidoDeTuApp() {
   const panelVista = (cerrar?: () => void) => (
     <div
       className="flex flex-col items-center gap-3 rounded-[28px] px-4 py-6 sm:px-6"
-      style={fondoVistaMovil(studio?.colorPrimario)}
+      style={fondoVistaMovil(colorMarca)}
     >
       <div className="flex w-full items-center justify-between gap-2">
-        <span className="rounded-full bg-black/35 px-3 py-1 text-[13.5px] font-semibold text-white">Así lo ven tus clientes</span>
+        <span className="rounded-full bg-black/55 px-3 py-1 text-[13.5px] font-semibold text-white">Así lo ven tus clientes</span>
         {cerrar ? (
           <button type="button" onClick={cerrar} aria-label="Cerrar"
-            className="zona-tactil flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white hover:bg-black/45">
+            className="zona-tactil flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/65">
             <X size={16} aria-hidden />
           </button>
         ) : studio?.slug && (
           <a href={`/portal/${encodeURIComponent(studio.slug)}`} target="_blank" rel="noreferrer" aria-label="Abrir su app en otra pestaña"
-            className="zona-tactil flex h-8 w-8 items-center justify-center rounded-full bg-black/35 text-white hover:bg-black/45">
+            className="zona-tactil flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white hover:bg-black/65">
             <ExternalLink size={15} aria-hidden />
           </a>
         )}
@@ -744,7 +753,7 @@ export function ContenidoDeTuApp() {
       <VistaAppMovil
         nombreEstudio={studio?.nombre ?? ''}
         portadaUrl={imagenDeEstudio('portada', studio?.imagenBienvenidaUrl ?? null, studio?.slug ?? null)}
-        color={studio?.colorPrimario}
+        color={colorMarca}
         mensaje={mensajeEnVista}
         tarjetas={enVista}
         foco={pildora}
