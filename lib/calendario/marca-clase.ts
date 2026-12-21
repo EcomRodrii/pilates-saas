@@ -43,7 +43,10 @@ export interface DatosMarca {
   incidenciaTexto?: string | null;
   confirmadas: number;
   asistidas: number;
+  /** «No vino» que marcó una persona. */
   noVinieron: number;
+  /** NO_ASISTIO que cerró el sistema porque nadie pasó lista (asistencia segura). Opcional: 0 si no llega. */
+  sinComprobar?: number;
   enEspera: number;
   aforo: number;
   fijas: number;
@@ -111,6 +114,12 @@ export function marcaDeClase(d: DatosMarca, ahora: Date): MarcaClase {
     if (d.asistidas > 0) {
       const texto = d.asistidas === 1 ? '1 vino' : `${d.asistidas} vinieron`;
       return { aviso: { tipo: 'lista-pasada', texto, corto: texto }, extra: null };
+    }
+    // Si el barrido cerró a alguien sin lista, no se sabe quién vino: «no vino nadie» sería mentira,
+    // también cuando una persona marcó a alguna como «no vino» y dejó al resto sin marcar.
+    if ((d.sinComprobar ?? 0) > 0) {
+      const texto = d.noVinieron > 0 ? 'Sin comprobar: lista sin terminar' : 'Sin comprobar: nadie pasó lista';
+      return { aviso: { tipo: 'lista-pasada', texto, corto: 'Sin comprobar' }, extra: null };
     }
     if (d.noVinieron > 0) return { aviso: { tipo: 'lista-pasada', texto: 'No vino nadie', corto: 'Nadie' }, extra: null };
     return { aviso: null, extra: null };

@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(lista);
     }
 
-    const r = await marcarAsistencia({ ...clase, reservaId: reservaId as string, accion });
+    const r = await marcarAsistencia({ ...clase, reservaId: reservaId as string, accion, userId: sesion.userId });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
     // Pasar lista también dice que la clase se dio (a su hora). Si falla, la
     // asistencia de la alumna ya está guardada: no se deshace por esto.

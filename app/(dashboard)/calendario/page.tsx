@@ -93,6 +93,7 @@ import { HistorialSesion } from '@/components/calendario/historial-sesion';
 import { SpotMap } from '@/components/spots/spot-map';
 import type { DatosTarjeta } from '@/components/calendario/tarjeta-clase';
 import { marcaDeClase, resumenDeVista, claseEnFiltro, type ClaseParaResumen, type FiltroResumen } from '@/lib/calendario/marca-clase';
+import { esNoVinoComprobado, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { estadoDeFicha, porQueSinCubrir } from '@/lib/calendario/estado-ficha';
 import { claseDelMostrador, siguienteClase, vecinas } from '@/lib/calendario/mostrador';
 import type { ClaseEnFranja } from '@/lib/calendario/franjas';
@@ -2140,7 +2141,8 @@ export default function Calendario() {
           sustitucionEstado: s.sustitucionEstado, ausencia: s.ausencia, instructoraInactiva: s.instructoraInactiva,
           incidenciaTexto: s.incidenciaTexto, confirmadas: apuntadas,
           asistidas: r.filter(x => x.estado === 'ASISTIDA').length,
-          noVinieron: r.filter(x => x.estado === 'NO_ASISTIO').length,
+          noVinieron: r.filter(x => esNoVinoComprobado(x.estado, x.asistenciaOrigen)).length,
+          sinComprobar: r.filter(x => esSinComprobar(x.estado, x.asistenciaOrigen)).length,
           enEspera, aforo: s.aforoMaximo, fijas: fijasPorSesion.get(id) ?? 0,
           floja: !!s.floja, esSiguiente: id === siguienteHoyId,
         }, now),
@@ -2357,10 +2359,18 @@ export default function Calendario() {
         texto: 'Deshacer',
         onClick: async () => {
           let sinDeshacer = 0;
+          // Asistencia segura: si alguna penalización ya movió dinero (recibo o cobro), no se pierde el aviso.
+          const avisos: string[] = [];
           for (const id of okVino) if (!(await deshacerCheckin(id)).ok) sinDeshacer++;
-          for (const id of okNoVino) if (!(await revertirNoShow(id)).ok) sinDeshacer++;
+          for (const id of okNoVino) {
+            const res = await revertirNoShow(id);
+            if (!res.ok) sinDeshacer++;
+            else if (res.aviso) avisos.push(res.aviso);
+          }
           await refrescarVista();
           if (sinDeshacer > 0) showToastError(`${sinDeshacer} ${sinDeshacer === 1 ? 'no se ha podido deshacer' : 'no se han podido deshacer'}: cámbialas en su fila`);
+          else if (avisos.length === 1) showToast(avisos[0]);
+          else if (avisos.length > 1) showToast(`No-shows quitados, pero ${avisos.length} penalizaciones siguen con recibo o ya cobradas: revísalas en Cobros.`);
         },
       });
     } finally {

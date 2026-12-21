@@ -35,6 +35,7 @@ import {
   dbReasignarInstructora,
   dbCancelarReservasPorSesiones,
   dbUpdateReserva,
+  dbPenalizacionNoShowDeReserva,
   dbInsertRecibo, dbUpdateRecibosBatch, dbEliminarRecibo, dbLeerEstadoRecibos, dbLeerReciboDeCita, dbReleerTrasCobro, dbReservasDeSocia,
   dbInsertCita, dbUpdateCita,
   dbInsertServicioCita, dbUpdateServicioCita, dbDeleteServicioCita, dbReplaceDisponibilidadCitas,
@@ -146,6 +147,7 @@ export type ResultadoReserva =
       sinRespuesta?: boolean;
     };
 import { horarioConNuevaHora } from '@/lib/serie-horario';
+import { avisoAlQuitarNoShow } from '@/lib/asistencia/aviso-penalizacion';
 import type { CubiertaPor, VentaClaseSuelta } from '@/lib/reservas/reserva-mostrador';
 import { idSuscripcionDeReciboDeClaseSuelta } from '@/lib/reservas/clase-suelta';
 import { type DatosEstudioLegal } from '@/lib/legal-textos';
@@ -600,7 +602,7 @@ interface StudioContextValue {
   checkin: (reservaId: string, snapshotOverride?: Reserva[]) => Promise<ResultadoEscritura & { aviso?: string | null }>;
   deshacerCheckin: (reservaId: string) => Promise<ResultadoEscritura>;
   marcarNoShow: (reservaId: string) => Promise<ResultadoEscritura>;
-  revertirNoShow: (reservaId: string) => Promise<ResultadoEscritura>;
+  revertirNoShow: (reservaId: string) => Promise<ResultadoEscritura & { aviso?: string | null }>;
   liberarSpot: (reservaId: string) => Promise<ResultadoEscritura>;
   asignarSpot: (sesionId: string, socioId: string, spotId: string) => Promise<ResultadoEscritura>;
 
@@ -4360,7 +4362,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // Kiosk público: el check-in (ASISTIDA + créditos + premio de referido) lo
       // hace el servidor; se re-sincroniza al terminar.
       const previas = base;
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString() } : r)); // optimista
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString(), asistenciaOrigen: 'PERSONA' as const } : r)); // optimista
       // Antes esto era fire-and-forget Y devolvía { ok: true } pasara lo que
       // pasara: con el token de kiosko caducado, un 429 o un 500, la pantalla
       // decía "check-in hecho" y en la BD no había nada. Es el mismo patrón que
@@ -4374,7 +4376,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
     const checkInEn = new Date().toISOString();
     const reservasActualizadas = base.map(r =>
-      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn } : r
+      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn, asistenciaOrigen: 'PERSONA' as const } : r
     );
     setReservas(reservasActualizadas);
     // otorgar_credito_disparador (RPC) exige que la reserva YA esté ASISTIDA
@@ -4388,7 +4390,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // sobre una asistencia que el servidor nunca llegó a registrar) sin
     // ninguna forma de detectarlo. Se revierte el optimista y se corta aquí.
     if (!res.ok) {
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
       return res;
     }
     // Control de acceso: con Kisi conectado, el check-in abre la puerta del
@@ -4469,7 +4471,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function marcarNoShow(reservaId: string): Promise<ResultadoEscritura> {
     const res = await dbUpdateReserva(reservaId, { estado: 'NO_ASISTIO', checkInEn: null }, 'CONFIRMADA');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null } : r));
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null, asistenciaOrigen: 'PERSONA' as const } : r));
     return res;
   }
 
@@ -4477,11 +4479,16 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // motivo que marcarNoShow: si esto falla en servidor pero la pantalla ya
   // muestra CONFIRMADA, la propietaria cree haber revertido algo que el
   // trigger de penalización todavía ve como no-show.
-  async function revertirNoShow(reservaId: string): Promise<ResultadoEscritura> {
+  //
+  // Asistencia segura (21-dic-2026): el trigger `trg_reservas_asistencia_origen` la anota como
+  // NO_SHOW_QUITADO, así que ni el barrido nocturno ni el check-in automático la vuelven a tocar. Si su
+  // penalización ya movió dinero (recibo, cobro), el trigger no la toca: se avisa de qué queda y dónde.
+  async function revertirNoShow(reservaId: string): Promise<ResultadoEscritura & { aviso?: string | null }> {
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'NO_ASISTIO');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
-    return res;
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
+    const aviso = avisoAlQuitarNoShow(await dbPenalizacionNoShowDeReserva(reservaId).catch(() => null));
+    return aviso ? { ...res, aviso } : res;
   }
 
   // Deshacer un check-in hecho por error (I-4): revierte la asistencia
@@ -4494,7 +4501,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'ASISTIDA');
     if (!res.ok) return res;
     setReservas(prev => prev.map(r => r.id === reservaId && r.estado === 'ASISTIDA'
-      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
     return res;
   }
 

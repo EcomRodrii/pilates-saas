@@ -1163,6 +1163,7 @@ export function mapReserva(r: RowReservas): Reserva {
     origen: origenDe(r.origen),
     nombreExterno: r.nombre_externo ?? null,
     bonoSuscripcionId: r.bono_suscripcion_id ?? null,
+    asistenciaOrigen: r.asistencia_origen === 'PERSONA' || r.asistencia_origen === 'SISTEMA' ? r.asistencia_origen : null,
     ...(r.gasta_clase_cuota ? { gastaClaseCuota: true } : {}),
   } as Reserva;
 }
@@ -5281,6 +5282,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('penalizacionCobroAutomatico' in changes) db.penalizacion_cobro_automatico = changes.penalizacionCobroAutomatico;
   if ('penalizacionUmbralFaltas' in changes) db.penalizacion_umbral_faltas = changes.penalizacionUmbralFaltas;
   if ('penalizacionUmbralVentanaDias' in changes) db.penalizacion_umbral_ventana_dias = changes.penalizacionUmbralVentanaDias;
+  if ('penalizarNoShowAutomatico' in changes) db.penalizar_no_show_automatico = changes.penalizarNoShowAutomatico;
   if ('congelacionPermitida' in changes) db.congelacion_permitida = changes.congelacionPermitida;
   if ('congelacionMaxDias' in changes) db.congelacion_max_dias = changes.congelacionMaxDias;
   if ('pausaCuotaMensual' in changes) db.pausa_cuota_mensual = changes.pausaCuotaMensual;
@@ -5734,6 +5736,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     penalizacionCobroAutomatico: r.penalizacion_cobro_automatico ?? false,
     penalizacionUmbralFaltas: r.penalizacion_umbral_faltas ?? 1,
     penalizacionUmbralVentanaDias: r.penalizacion_umbral_ventana_dias ?? 90,
+    penalizarNoShowAutomatico: r.penalizar_no_show_automatico ?? false,
     congelacionPermitida: r.congelacion_permitida ?? true,
     congelacionMaxDias: r.congelacion_max_dias ?? null,
     pausaCuotaMensual: r.pausa_cuota_mensual == null ? null : Number(r.pausa_cuota_mensual),
@@ -6014,7 +6017,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     db.from('tipos_clase').select('*').eq('studio_id', sid),
     db.from('instructores').select('*').eq('studio_id', sid),
     fetchAllRows(sid, 'sesiones', (from, to) => db.from('sesiones').select('id, studio_id, tipo_clase_id, sala_id, instructor_id, inicio, fin, aforo_maximo, cancelada, notas, precio_puntual, google_event_id, serie_id, incidencia_texto, zoom_meeting_id, zoom_join_url').eq('studio_id', sid).order('id').range(from, to)),
-    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'reservas', (from, to) => db.from('reservas').select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id, asistencia_origen').eq('studio_id', sid).order('id').range(from, to)),
     // La misma lista que la relectura tras un cobro (`COLUMNAS_RECIBO_PANEL`): eran dos
     // copias del mismo texto, y dos listas escritas a mano acaban leyendo cosas distintas.
     fetchAllRows(sid, 'recibos', (from, to) => db.from('recibos').select(COLUMNAS_RECIBO_PANEL).eq('studio_id', sid).order('id').range(from, to)),
@@ -6251,7 +6254,7 @@ const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fe
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
   const { data, error } = await supabase.from('reservas')
-    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id')
+    .select('id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, oferta_expira_en, check_in_en, creado_en, confirmacion_pedida_en, confirmado_en, recordatorio_confirmacion_en, valoracion_experiencia, cancelada_tardia, gasta_clase_cuota, origen, nombre_externo, bono_suscripcion_id, asistencia_origen')
     .eq('studio_id', getCurrentStudioId()).eq('socio_id', socioId);
   return error ? null : (data ?? []).map(r => mapReserva(r as RowReservas));
 }
@@ -6748,6 +6751,24 @@ export async function dbListarPenalizacionesPendientes(): Promise<PenalizacionPe
     id: p.id, socioId: p.socio_id, socioNombre: nombrePorId.get(p.socio_id) ?? 'Cliente',
     importe: p.importe, tipo: p.tipo as 'CANCELACION_TARDIA' | 'NO_SHOW', detectadaEn: p.detectada_en,
   }));
+}
+
+/**
+ * La penalización por no-show de UNA reserva (estado e importe), o null. Cliente con RLS: solo la ven
+ * PROPIETARIO y RECEPCION (`penalizaciones_lectura`); para el resto sale null y no hay aviso, igual que
+ * no ven la penalización en ningún otro sitio. Si la lectura falla, null: el aviso es una ayuda, la
+ * corrección de la asistencia ya está guardada.
+ */
+export async function dbPenalizacionNoShowDeReserva(reservaId: string): Promise<{ estado: string; importe: number } | null> {
+  const { data, error } = await supabase
+    .from('penalizaciones')
+    .select('estado, importe')
+    .eq('reserva_id', reservaId)
+    .eq('tipo', 'NO_SHOW')
+    .maybeSingle();
+  if (error) { reportDbError('[dbPenalizacionNoShowDeReserva]', error); return null; }
+  if (!data) return null;
+  return { estado: String(data.estado), importe: Number(data.importe) };
 }
 
 // ── Reservas pendientes de aprobación ───────────────────────────────────────

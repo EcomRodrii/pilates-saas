@@ -13,6 +13,7 @@ import { avisoQuitarReserva, type MarcaReserva } from '@/lib/plazas-fijas-cancel
 import { avisoQuitarExterna, filaReserva } from '@/lib/plataformas/fila-reserva';
 import { planPasarLista } from '@/lib/calendario-decisiones';
 import { MENSAJE_CLASE_AUN_NO_EMPEZADA } from '@/lib/calendario-estado';
+import { DETALLE_SIN_COMPROBAR, ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import type { Pieza } from '@/lib/calendario/tarjeta-clienta';
 import { PiezasFila } from '@/components/calendario/piezas-fila';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
@@ -79,7 +80,8 @@ function iniciales(nombre: string): string {
   return nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
 }
 
-function estiloAvatar(estado: string): React.CSSProperties {
+function estiloAvatar(estado: string, sinComprobar: boolean): React.CSSProperties {
+  if (sinComprobar) return { background: 'var(--muted)', color: 'var(--muted-foreground)' };
   if (estado === 'ASISTIDA') return { background: 'color-mix(in srgb, var(--success) 14%, var(--card))', color: 'var(--success)' };
   if (estado === 'NO_ASISTIO') return { background: 'color-mix(in srgb, var(--destructive) 12%, var(--card))', color: 'var(--destructive)' };
   if (estado === 'LISTA_ESPERA' || estado === 'PENDIENTE_APROBACION') return { background: 'color-mix(in srgb, var(--warning) 14%, var(--card))', color: 'var(--warning)' };
@@ -173,7 +175,9 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
             menu.push({ texto: 'Deshacer el check-in', icono: RotateCcw, onClick: () => p.onDeshacerCheckin?.(r.id), nota: 'Vuelve a estar apuntada, sin marcar' });
           }
           if (r.estado === 'NO_ASISTIO' && p.onRevertirNoShow) {
-            menu.push({ texto: 'Deshacer «no vino»', icono: RotateCcw, onClick: () => p.onRevertirNoShow?.(r.id), nota: 'Vuelve a estar apuntada, sin marcar' });
+            // «Sin comprobar» lo cerró el sistema: quitarlo no corrige a nadie, pero queda igual de anotado.
+            const texto = esSinComprobar(r.estado, r.asistenciaOrigen) ? `Quitar «${ETIQUETA_SIN_COMPROBAR.toLowerCase()}»` : 'Deshacer «no vino»';
+            menu.push({ texto, icono: RotateCcw, onClick: () => p.onRevertirNoShow?.(r.id), nota: 'Vuelve a estar apuntada, sin marcar' });
           }
           if (r.estado === 'PENDIENTE_APROBACION' && p.onRechazar) {
             menu.push({ texto: 'Rechazar la reserva', icono: ThumbsDown, onClick: () => p.onRechazar?.(r.id), peligro: true, desactivada: p.resolviendoId != null });
@@ -202,7 +206,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
           return (
             <li key={r.id} data-reserva-id={r.id} data-estado={r.estado} className="px-5 py-2.5">
               <div className="flex items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold" style={estiloAvatar(r.estado)} aria-hidden>
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold" style={estiloAvatar(r.estado, esSinComprobar(r.estado, r.asistenciaOrigen))} aria-hidden>
                   {iniciales(fila.nombre) || '·'}
                 </span>
                 <div className="min-w-0 flex-1">
@@ -255,6 +259,10 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
                 ) : r.estado === 'ASISTIDA' ? (
                   <span className={cn(BOTON_FILA, 'bg-[color-mix(in_srgb,var(--success)_14%,var(--card))] text-[var(--success)]')}>
                     <Check size={16} strokeWidth={2.5} aria-hidden />Vino
+                  </span>
+                ) : esSinComprobar(r.estado, r.asistenciaOrigen) ? (
+                  <span className={cn(BOTON_FILA, 'bg-muted text-muted-foreground')} title={DETALLE_SIN_COMPROBAR}>
+                    {ETIQUETA_SIN_COMPROBAR}
                   </span>
                 ) : r.estado === 'NO_ASISTIO' ? (
                   <span className={cn(BOTON_FILA, 'bg-destructive/10 text-destructive')}>

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { COLUMNAS_EXCLUIDAS, LIMITE_ID, filaDeAuditoriaServidor, type EntradaServidor } from './entrada-servidor.ts';
 import { TIEMPO_MAXIMO_MS, registrarAuditoriaServidor } from './registrar-servidor.ts';
 
@@ -78,10 +78,12 @@ test('un ingreso manual no copia NIF, cliente ni nota: ni en antes, ni en despu�
 });
 
 test('las columnas excluidas son EXACTAMENTE las que excluye el trigger de la migración', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20260925152253_auditoria_estudio_dinero.sql', import.meta.url), 'utf8')
-    .replace(/--.*$/gm, '');
+  // Todas las migraciones: la de asistencia (20261221130000) añade el de `reservas`, solo UPDATE y con `when (…)`.
+  const dir = new URL('../../supabase/migrations/', import.meta.url);
+  const sql = readdirSync(dir).filter(f => f.endsWith('.sql')).sort()
+    .map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n').replace(/--.*$/gm, '');
   const excluidas = new Map<string, string[]>();
-  for (const m of sql.matchAll(/create trigger trg_auditar_(\w+)\s+after insert or update or delete on public\.(\w+)\s+for each row execute function public\.auditar_cambio_dinero\('([^']*)'(?:,\s*'([^']*)')?\)/g)) {
+  for (const m of sql.matchAll(/create trigger trg_auditar_(\w+)\s+after (?:insert or update or delete|update) on public\.(\w+)\s+for each row\s+(?:when \([\s\S]*?\)\s+)?execute function public\.auditar_cambio_dinero\('([^']*)'(?:,\s*'([^']*)')?\)/g)) {
     if (m[4]) excluidas.set(m[2], m[4].split(',').sort());
   }
   assert.ok(excluidas.size >= 1, 'el parser no ve el trigger con columnas excluidas');
