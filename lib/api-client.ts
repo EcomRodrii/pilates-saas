@@ -6,6 +6,7 @@ import { supabase } from '@/lib/db/supabase';
 import { unaVez } from '@/lib/una-vez';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import type { Factura } from '@/lib/types';
+import type { MovimientoBonoVista } from '@/lib/student/movimientos-bono';
 import type { CambioClaseSerie } from '@/lib/avisos-serie';
 import type { ThemeConfig, ThemeDraft } from '@/lib/theme-schema';
 import type { ErrorContraste } from '@/lib/theme-runtime';
@@ -1018,6 +1019,42 @@ export async function reactivarSuscripcionServidor(suscripcionId: string, confir
     };
   } catch {
     return { ok: false, codigo: CODIGO_RESPUESTA_PERDIDA, error: 'No hemos podido confirmar la reactivación. Mira la ficha antes de repetirla.' };
+  }
+}
+
+/** Una página del libro del saldo de una membresía (Membresías → detalle). */
+export interface PaginaMovimientosMembresia {
+  movimientos: MovimientoBonoVista[];
+  hayMas: boolean;
+  /** `false`: el saldo guardado no coincide con la suma del libro (lo marca la conciliación del servidor). */
+  cuadra: boolean;
+  /** `false`: el libro empieza con un saldo de apertura (la membresía es anterior al libro). */
+  historialCompleto: boolean;
+  desde: string | null;
+}
+
+/** El libro del saldo de UNA membresía, para el equipo con permiso de finanzas. Solo lee. Nunca lanza. */
+export async function leerMovimientosMembresia(
+  suscripcionId: string, antes?: { creadoEn: string; id: string } | null,
+): Promise<{ ok: true; pagina: PaginaMovimientosMembresia } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/membresias/movimientos', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify({ suscripcionId, limite: 10, ...(antes ? { antes } : {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return { ok: false, error: mensajeSeguro(data.error, mensajeHttp(res.status)) };
+    return {
+      ok: true,
+      pagina: {
+        movimientos: Array.isArray(data.movimientos) ? data.movimientos as MovimientoBonoVista[] : [],
+        hayMas: data.hayMas === true, cuadra: data.cuadra !== false, historialCompleto: data.historialCompleto !== false,
+        desde: typeof data.desde === 'string' ? data.desde : null,
+      },
+    };
+  } catch {
+    return { ok: false, error: 'No se ha podido leer el saldo. Prueba otra vez.' };
   }
 }
 

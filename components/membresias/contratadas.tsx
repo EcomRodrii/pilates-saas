@@ -17,7 +17,7 @@ import {
   AlertTriangle, ArrowUpRight, CalendarClock, ChevronDown, CircleHelp, Euro, Layers, PauseCircle, Plus, Search, UserRound, X,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
-import { useRol, puedeMoverDinero } from '@/lib/permisos';
+import { useRol, puedeMoverDinero, puedeVerFinanzas } from '@/lib/permisos';
 import type { Recibo, TipoPlan } from '@/lib/types';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
 import { NOMBRE_TIPO_PLAN } from '@/lib/planes/formulario';
@@ -31,6 +31,7 @@ import { EstadoPausa } from '@/components/clientas/ficha/pausa-membresia';
 import { ICONO_TIPO, TONO_TIPO } from '@/components/productos/paquetes-nuevo';
 import { Baldosa, TONOS } from '@/components/dashboard/vivo';
 import { DashboardDrawer } from '@/components/ui/dashboard-drawer';
+import { LibroDeSaldo, ReservasDeMembresia } from '@/components/membresias/detalle-secciones';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 const POR_PAGINA = 50;
@@ -345,6 +346,7 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
   }, [suscripcion, planesTarifa, socios, recibos, hoy]);
   const susRecibos = useMemo(() => recibosDeMembresia(recibos, suscripcionId), [recibos, suscripcionId]);
   const { puede } = gestion;
+  const verSaldo = puedeVerFinanzas(useRol());
 
   return (
     <DashboardDrawer open onClose={onCerrar} label={fila ? `Membresía de ${fila.cliente}` : 'Membresía'}>
@@ -398,6 +400,11 @@ function DetalleMembresia({ suscripcionId, onCerrar, avisos }: { suscripcionId: 
               {puede.deshacerBaja && <Accion onClick={() => void gestion.quitarBajaProgramada()} disabled={gestion.ocupado}>Quitar la baja programada</Accion>}
               {puede.darDeBaja && <Accion onClick={gestion.abrirBaja} disabled={gestion.ocupado} peligro>Dar de baja</Accion>}
             </div>
+
+            <ReservasDeMembresia suscripcion={suscripcion} />
+
+            {/* El libro solo existe para lo que tiene saldo de sesiones (un bono o una clase suelta). */}
+            {verSaldo && fila.tipo !== 'MENSUAL' && <LibroDeSaldo suscripcionId={suscripcion.id} />}
 
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><Euro size={14} aria-hidden /> Recibos</h3>

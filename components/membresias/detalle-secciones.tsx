@@ -1,0 +1,133 @@
+'use client';
+
+// Dos secciones del detalle de una membresía (Membresías → Contratadas, 21-dic-2026):
+// - Reservas: las próximas de la persona y qué derecho las cubre, y las últimas que gastaron de esta membresía.
+//   Es lo que una pausa, una baja o un cambio de tarifa puede dejar sin derecho, así que se ve antes de tocar nada.
+// - Libro del saldo: cada sesión que entra o sale de un bono, del mismo libro que ve la alumna en su app.
+// Las dos solo LEEN. Quién paga cada reserva lo decidió el servidor al reservar (`lib/membresias/detalle.ts`).
+
+import { useEffect, useState } from 'react';
+import { CalendarDays, ListOrdered } from 'lucide-react';
+import { useStudio } from '@/lib/studio-context';
+import type { Suscripcion } from '@/lib/types';
+import { cn, hoyEnEstudio, horaEstudio } from '@/lib/utils';
+import { fechaCorta } from '@/lib/student/formato';
+import { COBERTURA_TEXTO, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo, type ReservaDeMembresia } from '@/lib/membresias/detalle';
+import { leerMovimientosMembresia, type PaginaMovimientosMembresia } from '@/lib/api-client';
+
+// Día y hora en la zona del estudio (un instante UTC cerca de medianoche cambiaría de día con `slice`).
+const diaYHora = (iso: string) => `${fechaCorta(hoyEnEstudio(new Date(iso)))} · ${horaEstudio(iso)}`;
+
+function FilaReserva({ r, conCobertura }: { r: ReservaDeMembresia; conCobertura: boolean }) {
+  const estado = estadoReservaTexto(r.estado, null);
+  return (
+    <li className="flex items-center gap-3 px-3 py-2" data-testid="reserva-membresia">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] text-foreground">{r.clase}</span>
+        <span className="block text-[12px] text-muted-foreground">{diaYHora(r.inicio)}</span>
+      </span>
+      <span className="text-right text-[11.5px] font-semibold">
+        {conCobertura && (
+          <span className={cn('block', r.cubre === 'esta' ? 'text-foreground' : 'text-muted-foreground')}>{COBERTURA_TEXTO[r.cubre]}</span>
+        )}
+        {estado && estado !== 'Reservada' && <span className="block text-muted-foreground">{estado}</span>}
+      </span>
+    </li>
+  );
+}
+
+export function ReservasDeMembresia({ suscripcion }: { suscripcion: Pick<Suscripcion, 'id' | 'socioId'> }) {
+  const { reservas, sesiones, tiposClase } = useStudio();
+  const [ahoraMs] = useState(() => Date.now());
+  const { proximas, gastadas } = reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClase, ahoraMs });
+  return (
+    <div data-testid="reservas-de-membresia">
+      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><CalendarDays size={14} aria-hidden /> Próximas reservas</h3>
+      {proximas.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">No tiene clases reservadas.</p>
+      ) : (
+        <ul className="divide-y divide-border rounded-xl border border-border">
+          {proximas.slice(0, 8).map(r => <FilaReserva key={r.id} r={r} conCobertura />)}
+        </ul>
+      )}
+      {proximas.length > 8 && <p className="mt-1 text-[12px] text-muted-foreground">Y {proximas.length - 8} más.</p>}
+      {gastadas.length > 0 && (
+        <>
+          <h4 className="mb-2 mt-3 text-[12.5px] font-semibold text-muted-foreground">Últimas que gastaron de esta membresía</h4>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {gastadas.map(r => <FilaReserva key={r.id} r={r} conCobertura={false} />)}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function LibroDeSaldo({ suscripcionId }: { suscripcionId: string }) {
+  const [pagina, setPagina] = useState<PaginaMovimientosMembresia | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [cargandoMas, setCargandoMas] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    void leerMovimientosMembresia(suscripcionId).then(r => {
+      if (!vivo) return;
+      if (r.ok) setPagina(r.pagina); else setError(r.error);
+    });
+    return () => { vivo = false; };
+  }, [suscripcionId]);
+
+  async function verMas() {
+    const ultimo = pagina?.movimientos.at(-1);
+    if (!pagina || !ultimo || cargandoMas) return;
+    setCargandoMas(true);
+    const r = await leerMovimientosMembresia(suscripcionId, { creadoEn: ultimo.fecha, id: ultimo.id });
+    setCargandoMas(false);
+    if (r.ok) setPagina({ ...r.pagina, movimientos: [...pagina.movimientos, ...r.pagina.movimientos] });
+    else setError(r.error);
+  }
+
+  return (
+    <div data-testid="libro-saldo">
+      <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><ListOrdered size={14} aria-hidden /> Movimientos del saldo</h3>
+      {error ? (
+        <p role="alert" className="text-[13px] text-destructive">{error}</p>
+      ) : !pagina ? (
+        <p className="text-[13px] text-muted-foreground" aria-busy="true">Cargando…</p>
+      ) : pagina.movimientos.length === 0 ? (
+        <p className="text-[13px] text-muted-foreground">Sin movimientos apuntados.</p>
+      ) : (
+        <>
+          {!pagina.cuadra && (
+            <p role="status" className="mb-2 rounded-xl bg-muted px-3 py-2 text-[12.5px] text-foreground" data-testid="libro-no-cuadra">
+              El saldo guardado no coincide con la suma de estos movimientos. Revísalo antes de ajustarlo.
+            </p>
+          )}
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {pagina.movimientos.map(m => {
+              const t = textoMovimientoEquipo(m);
+              return (
+                <li key={m.id} className="flex items-center gap-3 px-3 py-2" data-testid="movimiento-saldo">
+                  <span className={cn('w-9 shrink-0 text-right text-[13px] font-semibold tabular-nums', m.delta < 0 ? 'text-foreground' : 'text-[color:var(--success)]')}>{t.cifra}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] text-foreground">{t.titulo}</span>
+                    <span className="block text-[12px] text-muted-foreground">{[t.detalle, fechaCorta(hoyEnEstudio(new Date(m.fecha)))].filter(Boolean).join(' · ')}</span>
+                  </span>
+                  {m.saldoDespues !== null && <span className="text-[12px] tabular-nums text-muted-foreground" title="Saldo después">Quedan {m.saldoDespues}</span>}
+                </li>
+              );
+            })}
+          </ul>
+          {pagina.hayMas && (
+            <button type="button" onClick={() => void verMas()} disabled={cargandoMas} className="mt-2 text-[12.5px] font-semibold text-foreground underline underline-offset-2 disabled:opacity-60">
+              {cargandoMas ? 'Cargando…' : 'Ver movimientos anteriores'}
+            </button>
+          )}
+          {!pagina.historialCompleto && !pagina.hayMas && (
+            <p className="mt-2 text-[12px] text-muted-foreground">Lo anterior a {pagina.desde ? fechaCorta(hoyEnEstudio(new Date(pagina.desde))) : 'esa fecha'} no está apuntado: empieza con el saldo que tenía.</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

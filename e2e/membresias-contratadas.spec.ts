@@ -56,6 +56,26 @@ const RECIBOS = [
   { id: 'rec-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', suscripcion_id: 'sus-carla', concepto: 'Bono 5 Reformer', importe: 70, estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01', fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
 ];
 
+// Reservas de Carla (bono `sus-carla`): una futura que gasta de su bono, otra que no gasta saldo y una pasada.
+const TIPOS_CLASE = [{ id: 'tc-ref', studio_id: STUDIO_ID, nombre: 'Reformer', duracion_min: 50, color: '#F7A6C4' }];
+const sesionRow = (id: string, inicio: string) => ({
+  id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-ref', sala_id: null, instructor_id: null, inicio, fin: inicio.replace('T09:', 'T10:'),
+  aforo_maximo: 10, cancelada: false, notas: null,
+});
+const SESIONES = [sesionRow('ses-fut-1', '2099-01-10T09:00:00+00:00'), sesionRow('ses-fut-2', '2099-01-12T09:00:00+00:00'), sesionRow('ses-pas', '2026-12-01T09:00:00+00:00')];
+const reservaRow = (id: string, sesion: string, estado: string, bono: string | null) => ({
+  id, studio_id: STUDIO_ID, sesion_id: sesion, socio_id: 'soc-carla', estado, bono_suscripcion_id: bono, creado_en: '2026-11-30T08:00:00+00:00',
+});
+const RESERVAS = [reservaRow('res-fut-1', 'ses-fut-1', 'CONFIRMADA', 'sus-carla'), reservaRow('res-fut-2', 'ses-fut-2', 'CONFIRMADA', null), reservaRow('res-pas', 'ses-pas', 'ASISTIDA', 'sus-carla')];
+// El libro de su bono, como lo devuelve el servidor (lib/student/mis-bonos-servidor.ts).
+const LIBRO = {
+  movimientos: [
+    { id: '00000000-0000-4000-8000-000000000002', clase: 'consumo', delta: -1, saldoDespues: 4, fecha: '2026-12-01T09:00:00Z', estadoReserva: 'ASISTIDA', claseInfo: { nombre: 'Reformer', inicio: '2026-12-01T09:00:00Z', fecha: '2026-12-01' } },
+    { id: '00000000-0000-4000-8000-000000000001', clase: 'compra', delta: 5, saldoDespues: 5, fecha: '2026-11-30T08:00:00Z' },
+  ],
+  hayMas: false, cuadra: false, historialCompleto: true, desde: '2026-11-30T08:00:00Z',
+};
+
 function json(route: Route, body: unknown, status = 200) {
   return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 }
@@ -114,8 +134,17 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
     });
   });
 
+  await page.route('**/rest/v1/tipos_clase**', route => json(route, TIPOS_CLASE));
+  await page.route('**/rest/v1/sesiones**', route => json(route, route.request().method() === 'GET' ? SESIONES : []));
+  await page.route('**/rest/v1/reservas**', route => json(route, route.request().method() === 'GET' ? RESERVAS : []));
+  const lecturasLibro: { suscripcionId: string }[] = [];
+  await page.route('**/api/membresias/movimientos', route => {
+    lecturasLibro.push(JSON.parse(route.request().postData() || '{}'));
+    return json(route, LIBRO);
+  });
+
   await page.goto(opciones.ruta ?? '/productos?tab=contratadas');
-  return { altas, escrituras, reactivaciones };
+  return { altas, escrituras, reactivaciones, lecturasLibro };
 }
 
 async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: string) {
@@ -244,10 +273,41 @@ test.describe('Membresías › Contratadas', () => {
     expect(reactivaciones[1]).toMatchObject({ confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
   });
 
-  test('recepción ve Contratadas y puede asignar', async ({ page }) => {
+  test('el detalle enseña sus reservas, qué las cubre y el libro del saldo, sin escribir nada', async ({ page }) => {
+    const { lecturasLibro, escrituras } = await montar(page);
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    const detalle = page.getByTestId('detalle-membresia');
+    const reservas = detalle.getByTestId('reservas-de-membresia');
+    await expect(reservas.getByTestId('reserva-membresia')).toHaveCount(3);
+    await expect(reservas).toContainText('Gasta de esta membresía');
+    await expect(reservas).toContainText('Sin gastar saldo');
+    await expect(reservas).toContainText('Últimas que gastaron de esta membresía');
+    const libro = detalle.getByTestId('libro-saldo');
+    await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(2);
+    await expect(libro).toContainText('Bono activado');
+    await expect(libro).toContainText('Asistió');
+    await expect(libro.getByTestId('libro-no-cuadra')).toBeVisible();
+    // En desarrollo React monta dos veces (StrictMode): lo que importa es que solo pide su libro.
+    expect(lecturasLibro.length).toBeGreaterThan(0);
+    for (const cuerpo of lecturasLibro) expect(cuerpo).toEqual({ suscripcionId: 'sus-carla', limite: 10 });
+    expect(escrituras).toEqual([]);
+  });
+
+  test('una cuota no tiene libro de saldo: no se pide', async ({ page }) => {
+    const { lecturasLibro } = await montar(page);
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Ana Gil' }).click();
+    await expect(page.getByTestId('detalle-membresia').getByTestId('reservas-de-membresia')).toBeVisible();
+    await expect(page.getByTestId('libro-saldo')).toHaveCount(0);
+    expect(lecturasLibro).toEqual([]);
+  });
+
+  test('recepción ve Contratadas, puede asignar y ve el libro del saldo', async ({ page }) => {
     await montar(page, { rol: 'RECEPCION' });
     await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('asignar-membresia')).toBeVisible();
+    // Recepción también lleva el saldo: ve el libro del bono.
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Carla Soto' }).click();
+    await expect(page.getByTestId('libro-saldo').getByTestId('movimiento-saldo')).toHaveCount(2);
   });
 
   test('gerencia no ve Contratadas: saldos y recibos son finanzas', async ({ page }) => {
