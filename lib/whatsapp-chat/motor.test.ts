@@ -1,0 +1,170 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { responder, pasoDeId, pasoDeFlow, pasoDeMensaje, pasoDeTexto, W, T, type Accion, type Clase, type Puertos, type ResultadoReserva } from './motor.ts';
+
+const manana = (h: number, dias = 1) => new Date(Date.UTC(2027, 0, 10 + dias, h, 0)).toISOString();
+const clase = (id: string, tipoId = 'ref', tipo = 'Reformer', h = 17, dias = 1): Clase =>
+  ({ sesionId: id, tipoId, tipo, inicioISO: manana(h, dias), ubicacion: 'Sala 1 · Centro' });
+
+/** Un «motor» ficticio con las plazas compartidas: lo que hace `reservar_plaza` bajo su candado. */
+function mundo(opts: { plazas?: Record<string, number>; necesitaPagar?: boolean; aprobacion?: boolean; puerta?: 'firma' | 'preguntas' | 'cerrado' | null; espera?: boolean } = {}) {
+  const plazas = { ...(opts.plazas ?? { a: 1, b: 3 }) };
+  const clases = [clase('a'), clase('b', 'ref', 'Reformer', 18), clase('c', 'mat', 'Mat', 10, 2)];
+  const llamadas: string[] = [];
+  const puertos = (nombre: string): Puertos => ({
+    estudio: { nombre: 'Estudio Ficticio', urlApp: 'https://t.test/portal/ficticio' },
+    socia: { nombre },
+    async clasesConPlaza() { return clases.filter((c) => (plazas[c.sesionId] ?? 0) > 0); },
+    async clasesParaFija() { return clases; },
+    async clase(id) { return clases.find((c) => c.sesionId === id) ?? null; },
+    async puerta() { return opts.puerta ?? null; },
+    async reservar(id, o): Promise<ResultadoReserva> {
+      llamadas.push(`reservar:${nombre}:${id}:${o.permitirEspera}`);
+      if (opts.necesitaPagar) return { ok: false, codigo: 'sin-plan', error: 'Necesitas un plan' };
+      if (opts.aprobacion) return { ok: true, estado: 'PENDIENTE_APROBACION' };
+      if ((plazas[id] ?? 0) <= 0) return o.permitirEspera ? { ok: true, estado: 'LISTA_ESPERA' } : { ok: false, codigo: 'aforo-lleno', error: 'Esta clase está completa' };
+      plazas[id]--; return { ok: true, estado: 'CONFIRMADA' };
+    },
+    async ofrecerPago() { llamadas.push('pago'); return { tipo: 'enlace', url: 'https://t.test/whatsapp/pagar/TOKEN', importeCentimos: 1800, expira: new Date(Date.UTC(2027, 0, 10, 17, 45)) }; },
+    async permiteEspera() { return opts.espera ?? true; },
+    async solicitarFija(id) { llamadas.push(`fija:${id}`); return { ok: true, resuelta: false }; },
+    async info() { return { proximas: clases.slice(0, 2), tarifas: [{ nombre: 'Clase suelta', precio: '18,00 €', detalle: null }], enlace: null }; },
+    async pausarParaHumano() { llamadas.push('humano'); return { avisado: true }; },
+  });
+  return { puertos, llamadas, plazas };
+}
+const textos = (as: Accion[]) => as.map((a) => a.texto).join('\n---\n');
+
+test('los ids de los botones se interpretan y lo raro se ignora', () => {
+  assert.deepEqual(pasoDeId(W.sesion('r', 'abc-1')), { t: 'sesion', modo: 'r', sesionId: 'abc-1' });
+  assert.deepEqual(pasoDeId(W.dia('f', 'ref', '2027-01-11')), { t: 'dia', modo: 'f', tipoId: 'ref', dia: '2027-01-11' });
+  assert.equal(pasoDeId('w:ok:r:../../etc'), null);
+  assert.equal(pasoDeId('w:ok:x:abc'), null);
+  assert.equal(pasoDeId('c1:123'), null); // los ids del chat de siempre no son de este motor
+});
+
+test('un Flow solo aporta la clase; un JSON roto o con una clase rara no hace nada', () => {
+  assert.deepEqual(pasoDeFlow('{"sesion_id":"s-1","actividad":"x"}'), { t: 'sesion', modo: 'r', sesionId: 's-1' });
+  assert.equal(pasoDeFlow('{"sesion_id":"s 1; drop"}'), null);
+  assert.equal(pasoDeFlow('no json'), null);
+  assert.deepEqual(pasoDeMensaje({ type: 'interactive', interactive: { nfm_reply: { response_json: '{"sesion_id":"s-2","modo":"f"}' } } }), { t: 'sesion', modo: 'f', sesionId: 's-2' });
+});
+
+test('un texto libre nunca ejecuta: reservar y plaza fija solo abren la lista; hablar pausa', () => {
+  assert.deepEqual(pasoDeTexto('quiero reservar mañana'), { t: 'inicio', modo: 'r' });
+  assert.deepEqual(pasoDeTexto('quiero una plaza fija'), { t: 'inicio', modo: 'f' });
+  assert.deepEqual(pasoDeTexto('quiero hablar con una persona'), { t: 'humano' });
+  assert.deepEqual(pasoDeTexto('hola'), { t: 'menu' });
+});
+
+test('el menú tiene las cuatro opciones en una lista interactiva', async () => {
+  const [a] = await responder({ t: 'menu' }, mundo().puertos('Ana'));
+  assert.equal(a.t, 'lista');
+  assert.deepEqual((a as Extract<Accion, { t: 'lista' }>).filas.map((f) => f.titulo), ['Reservar clase', 'Pedir plaza fija', 'Horarios y tarifas', 'Hablar con el estudio']);
+});
+
+test('solo se ofrecen clases con plaza real: la llena no sale ni como actividad ni como hora', async () => {
+  const m = mundo({ plazas: { a: 0, b: 2, c: 0 } });
+  const [inicio] = await responder({ t: 'inicio', modo: 'r' }, m.puertos('Ana'));
+  // Solo queda Reformer (b): una sola actividad y un solo día → salta directo a las horas.
+  assert.equal(inicio.t, 'lista');
+  const filas = (inicio as Extract<Accion, { t: 'lista' }>).filas;
+  assert.equal(filas.length, 1);
+  assert.equal(filas[0].id, W.sesion('r', 'b'));
+});
+
+test('plaza fija sí lista clases llenas (se pide, no se reserva)', async () => {
+  const m = mundo({ plazas: { a: 0, b: 0, c: 0 } });
+  const [inicio] = await responder({ t: 'inicio', modo: 'f' }, m.puertos('Ana'));
+  assert.equal(inicio.t, 'lista');
+});
+
+test('reserva con derecho: «Reserva confirmada» con fecha, hora y ubicación SOLO tras crearla', async () => {
+  const m = mundo();
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
+  assert.match(textos(as), /Reserva confirmada/);
+  assert.match(textos(as), /18:00|19:00/); // hora de Madrid
+  assert.match(textos(as), /Sala 1 · Centro/);
+  assert.equal(m.plazas.b, 2);
+  assert.deepEqual(m.llamadas, ['reservar:Ana:b:false']);
+});
+
+test('dos personas a por la última plaza: una confirma; la otra NO oye «confirmada», recibe otras horas y lista de espera sin apuntarla', async () => {
+  const m = mundo({ plazas: { a: 1, b: 3 } });
+  const [ana, bea] = await Promise.all([
+    responder({ t: 'confirmar', modo: 'r', sesionId: 'a' }, m.puertos('Ana')),
+    responder({ t: 'confirmar', modo: 'r', sesionId: 'a' }, m.puertos('Bea')),
+  ]);
+  const confirmadas = [ana, bea].filter((as) => /Reserva confirmada/.test(textos(as)));
+  assert.equal(confirmadas.length, 1);
+  const perdedora = [ana, bea].find((as) => !/Reserva confirmada/.test(textos(as)))!;
+  assert.match(textos(perdedora), /se acaba de llenar/);
+  assert.ok(perdedora.some((a) => a.t === 'lista' && a.filas.some((f) => f.id === W.sesion('r', 'b'))), 'ofrece otra hora con plaza');
+  assert.ok(perdedora.some((a) => a.t === 'botones' && a.botones.some((b) => b.id === W.espera('a'))), 'ofrece la lista de espera');
+  assert.equal(m.llamadas.filter((l) => l.endsWith(':true')).length, 0, 'nadie fue a la espera sin pedirlo');
+  assert.equal(m.plazas.a, 0);
+});
+
+test('la lista de espera solo se usa cuando ella la pide, y se dice que NO tiene plaza', async () => {
+  const m = mundo({ plazas: { a: 0, b: 1 } });
+  const as = await responder({ t: 'espera', sesionId: 'a' }, m.puertos('Bea'));
+  assert.match(textos(as), /lista de espera/);
+  assert.match(textos(as), /NO tienes plaza/);
+  assert.deepEqual(m.llamadas, ['reservar:Bea:a:true']);
+});
+
+test('clase llena sin lista de espera: no se ofrece espera', async () => {
+  const m = mundo({ plazas: { a: 0, b: 1 }, espera: false });
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'a' }, m.puertos('Bea'));
+  assert.ok(!as.some((a) => a.t === 'botones' && a.botones.some((b) => b.id === W.espera('a'))));
+  assert.match(textos(as), /no tiene lista de espera/);
+});
+
+test('sin bono ni cuota: enlace de pago con precio y caducidad; NO dice reservada y la plaza no se descuenta', async () => {
+  const m = mundo({ necesitaPagar: true });
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
+  const enlace = as.find((a) => a.t === 'enlace') as Extract<Accion, { t: 'enlace' }>;
+  assert.equal(enlace.url, 'https://t.test/whatsapp/pagar/TOKEN');
+  assert.match(enlace.texto, /18,00/);
+  assert.match(enlace.texto, /caduca a las/);
+  assert.match(enlace.texto, /NO está reservada hasta que se confirme el pago/);
+  assert.doesNotMatch(textos(as), /Reserva confirmada/);
+  assert.equal(m.plazas.b, 3);
+});
+
+test('plaza fija con aprobación: «Solicitud enviada», nunca «Reserva confirmada» ni «concedida»', async () => {
+  const m = mundo();
+  const as = await responder({ t: 'confirmar', modo: 'f', sesionId: 'b' }, m.puertos('Ana'));
+  assert.match(textos(as), /Solicitud enviada/);
+  assert.doesNotMatch(textos(as), /confirmada|concedida/i);
+  assert.deepEqual(m.llamadas, ['fija:b']);
+});
+
+test('reserva que el estudio debe aprobar: «Solicitud enviada», no confirmada', async () => {
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, mundo({ aprobacion: true }).puertos('Ana'));
+  assert.match(textos(as), /Solicitud enviada/);
+  assert.match(textos(as), /NO está confirmada/);
+  assert.doesNotMatch(textos(as), /✅/);
+});
+
+test('falta una firma: enlace al paso web y el botón «Ya lo he hecho» conserva LA MISMA clase; no se reserva', async () => {
+  const m = mundo({ puerta: 'firma' });
+  const as = await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, m.puertos('Ana'));
+  assert.ok(as.some((a) => a.t === 'enlace' && a.url === 'https://t.test/portal/ficticio'));
+  assert.ok(as.some((a) => a.t === 'botones' && a.botones.some((b) => b.id === W.confirmar('r', 'b'))));
+  assert.equal(m.llamadas.length, 0);
+});
+
+test('suspendido o con la página oculta: se remite a la app y no se reserva', async () => {
+  const m = mundo({ puerta: 'cerrado' });
+  assert.match(textos(await responder({ t: 'confirmar', modo: 'r', sesionId: 'b' }, m.puertos('Ana'))), /No lo puedo hacer por aquí|no lo puedo hacer por aquí/i);
+  assert.equal(m.llamadas.length, 0);
+});
+
+test('«Hablar con el estudio» pausa las respuestas automáticas', async () => {
+  const m = mundo();
+  const as = await responder({ t: 'humano' }, m.puertos('Ana'));
+  assert.deepEqual(m.llamadas, ['humano']);
+  assert.match(textos(as), /dejo de contestar automáticamente/);
+  assert.equal(T.humano, textos(as));
+});

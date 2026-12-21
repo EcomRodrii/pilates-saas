@@ -21,6 +21,8 @@ import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { atenderMensajeWhatsApp } from '@/lib/whatsapp-chat/servidor';
 import type { MensajeEntrante } from '@/lib/whatsapp-chat/dialogo';
+import { contactoDeMensaje, type ContactoWebhook } from '@/lib/whatsapp-chat/contacto';
+import { reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
 
 interface CambioWhatsapp {
   field?: string;
@@ -28,7 +30,7 @@ interface CambioWhatsapp {
     metadata?: { phone_number_id?: string };
     statuses?: { id?: string; status?: string; timestamp?: string; recipient_id?: string }[];
     messages?: MensajeEntrante[];
-    contacts?: { wa_id?: string; profile?: { name?: string } }[];
+    contacts?: ContactoWebhook[];
   };
 }
 
@@ -177,10 +179,15 @@ export async function POST(req: NextRequest) {
           for (const mensaje of mensajes) {
             const clave = claveWebhook('whatsapp', `msg:${mensaje.id}`);
             if (!(await reclamarWebhookEvent(admin, clave, 'whatsapp_mensaje'))) continue;
+            // Quién escribe, por teléfono o por BSUID (Meta puede mandar solo el BSUID). Sin ninguno de los dos no hay a quién contestar.
+            const contacto = contactoDeMensaje(mensaje, value.contacts);
+            const conMenu = reservasWhatsappActivas(wa) && contacto
+              ? { contacto, pausaHoras: wa.pausaHumanoHoras ?? undefined } : undefined;
             after(async () => {
               await atenderMensajeWhatsApp(admin, {
                 studioId, creds: { token: wa.token, phoneId: wa.phoneId }, mensaje, baseUrl, saludoNuevas: wa.saludoNuevas,
                 nombrePerfil: value.contacts?.find((x) => x.wa_id === mensaje.from)?.profile?.name ?? null,
+                reservasMenu: conMenu,
               });
               await marcarWebhookProcesado(admin, clave);
             });
