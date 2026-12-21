@@ -1,0 +1,35 @@
+// Tokens y enlaces del chat de WhatsApp: vinculación de un solo uso y pago ligado a una alumna, clase y tarifa.
+// El token va en la URL; en la base solo se guarda su hash (quien lea la tabla no puede usar un enlace vivo).
+import { createHash, randomBytes } from 'node:crypto';
+
+export const MINUTOS_VINCULACION = 30;
+/** El enlace de pago caduca antes que la clase se cierre; nunca dura más que esto. */
+export const MINUTOS_ENLACE_PAGO = 30;
+
+export function nuevoToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+export const hashToken = (token: string): string => createHash('sha256').update(token).digest('hex');
+/** Lo que llega en una URL: 43 caracteres base64url. Cualquier otra cosa ni se consulta. */
+export const TOKEN_VALIDO = /^[A-Za-z0-9_-]{43}$/;
+
+export function expiraEn(ahoraMs: number, minutos: number, tope?: number): Date {
+  const t = ahoraMs + minutos * 60_000;
+  return new Date(tope !== undefined ? Math.min(t, tope) : t);
+}
+
+export const rutaVincular = (token: string) => `/whatsapp/vincular/${token}`;
+export const rutaPagar = (token: string) => `/whatsapp/pagar/${token}`;
+
+export const euros = (centimos: number): string =>
+  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(centimos / 100);
+
+/** «hasta las 18:45» en la hora del estudio. */
+export function horaCorta(d: Date): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(d);
+}
+
+/** ¿Ya pasó este instante ISO? Fuera de los componentes para que su render no llame a Date.now. */
+export function yaPaso(iso: string): boolean {
+  return new Date(iso).getTime() <= Date.now();
+}
