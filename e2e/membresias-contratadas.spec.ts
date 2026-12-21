@@ -82,7 +82,7 @@ function json(route: Route, body: unknown, status = 200) {
 
 type Rol = 'PROPIETARIO' | 'RECEPCION' | 'MANAGER';
 
-async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
+async function montar(page: Page, opciones: { rol?: Rol; ruta?: string; alRenovarPosible?: boolean } = {}) {
   const rol = opciones.rol ?? 'PROPIETARIO';
   await page.addInitScript(([key, uid]) => {
     localStorage.setItem(key, JSON.stringify({
@@ -134,6 +134,40 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
     });
   });
 
+  // Cambiar de cuota sin ciclo nuevo: el panel lo pregunta al servidor (contrato §4, solo lectura)
+  // y aquí el servidor dice que no se puede (subida de precio, ajuste apagado), así que no hay diálogo.
+  const simulacionesCambio: { url: string; body: Record<string, unknown> }[] = [];
+  const cambiosAlRenovar: Record<string, unknown>[] = [];
+  await page.route(/\/api\/suscripciones\/cambiar-(con-diferencia|al-renovar)$/, route => {
+    const body = JSON.parse(route.request().postData() || '{}') as Record<string, unknown>;
+    const alRenovar = route.request().url().endsWith('al-renovar');
+    if (body.simular !== true) {
+      if (alRenovar && opciones.alRenovarPosible) {
+        cambiosAlRenovar.push(body);
+        return json(route, { suscripcionId: 'sus-ana-nueva', fechaRenovacion: '2099-01-31', yaHecho: false });
+      }
+      escrituras.push({ metodo: route.request().method(), url: route.request().url() });
+      return json(route, {}, 500);
+    }
+    simulacionesCambio.push({ url: route.request().url(), body });
+    if (alRenovar && opciones.alRenovarPosible) {
+      // Lo que devolvería `simulacionCambioAlRenovar` (lib/membresias/simulacion.ts) con fin 2099-01-31.
+      return json(route, {
+        version_contrato: 1, accion: 'cambio', modo: 'al_renovar', posible: true, importe_ahora: { total: 0, desglose: [] },
+        ultimo_cargo: null, proximo_cargo: { fecha: '2099-02-01', importe: 89 }, ultimo_acceso: null, ancla: '2099-01-31',
+        saldo: null, reservas: null, motivos: [],
+        no_predecible: [{ campo: 'reservas', codigo: 'RESERVAS_NO_SE_REVISAN_AL_CAMBIAR' }],
+        confirmar: { fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89 },
+      });
+    }
+    const motivo = alRenovar ? 'SUBIDA_AL_RENOVAR' : 'AJUSTE_APAGADO';
+    return json(route, {
+      version_contrato: 1, accion: 'cambio', modo: 'ahora', posible: false, importe_ahora: null,
+      ultimo_cargo: null, proximo_cargo: null, ultimo_acceso: null, ancla: null, saldo: null, reservas: null,
+      motivos: [{ codigo: motivo }], no_predecible: [], confirmar: {},
+    });
+  });
+
   await page.route('**/rest/v1/tipos_clase**', route => json(route, TIPOS_CLASE));
   await page.route('**/rest/v1/sesiones**', route => json(route, route.request().method() === 'GET' ? SESIONES : []));
   await page.route('**/rest/v1/reservas**', route => json(route, route.request().method() === 'GET' ? RESERVAS : []));
@@ -144,7 +178,7 @@ async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
   });
 
   await page.goto(opciones.ruta ?? '/productos?tab=contratadas');
-  return { altas, escrituras, reactivaciones, lecturasLibro };
+  return { altas, escrituras, reactivaciones, lecturasLibro, simulacionesCambio, cambiosAlRenovar };
 }
 
 async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: string) {
@@ -224,12 +258,39 @@ test.describe('Membresías › Contratadas', () => {
   });
 
   test('sustituir la cuota es explícito: elegir otra cuota la manda cancelar', async ({ page }) => {
-    const { altas } = await montar(page);
+    const { altas, escrituras, simulacionesCambio } = await montar(page);
     await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
     const { elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Cuota ilimitada');
     await elegir();
     await expect.poll(() => altas.length, { timeout: 10_000 }).toBe(1);
     expect(altas[0]).toEqual({ planId: 'plan-cuota-plus', cancelar: ['sus-ana'], socioId: 'soc-ana' });
+    // Antes se preguntó al servidor si cabía cambiar sin ciclo nuevo; solo se simuló, no se escribió nada por ahí.
+    expect(simulacionesCambio.length).toBeGreaterThan(0);
+    expect(simulacionesCambio.every(s => s.body.simular === true && s.body.planNuevoId === 'plan-cuota-plus')).toBe(true);
+    expect(escrituras).toEqual([]);
+  });
+
+  test('cambiar al renovar enseña lo que simula el servidor y lo confirma con su fecha', async ({ page }) => {
+    const { altas, escrituras, cambiosAlRenovar } = await montar(page, { alRenovarPosible: true });
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    const { elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Cuota ilimitada');
+    await elegir();
+    const opcion = page.getByTestId('cambiar-al-renovar');
+    await expect(opcion).toBeVisible({ timeout: 10_000 });
+    // Fechas e importe salen de la simulación, no de una cuenta del navegador.
+    await expect(opcion).toContainText('Hoy no se cobra ni se devuelve nada');
+    await expect(opcion).toContainText('sigue hasta el 31 de enero con el plan nuevo: el 1 de febrero se cobra (89,00 €)');
+    // Sin la diferencia simulada como posible no se ofrece cobrarla.
+    await expect(page.getByTestId('cambiar-con-diferencia')).toHaveCount(0);
+    expect(altas).toEqual([]);
+
+    await opcion.click();
+    await expect.poll(() => cambiosAlRenovar.length, { timeout: 10_000 }).toBe(1);
+    expect(cambiosAlRenovar[0]).toEqual({
+      socioId: 'soc-ana', suscripcionActualId: 'sus-ana', planNuevoId: 'plan-cuota-plus', fechaRenovacionEsperada: '2099-01-31', precioNuevoEsperado: 89,
+    });
+    expect(altas).toEqual([]);
+    expect(escrituras).toEqual([]);
   });
 
   test('con la cuota en pausa no se le asigna otra cuota (volverían dos al terminar la pausa)', async ({ page }) => {

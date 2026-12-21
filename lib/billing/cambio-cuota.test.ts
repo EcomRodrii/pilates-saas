@@ -174,6 +174,9 @@ test('con sesiones repartidas (la cuota actual o la nueva) no se cobra solo la d
   }
   const sql = readFileSync(new URL('../../supabase/migrations/20261220150000_cambio_con_diferencia_baja_y_reparto.sql', import.meta.url), 'utf8');
   assert.match(sql, /raise exception \\'cuota con sesiones repartidas\\'/);
+  // La lectura es compartida por la ejecución y la simulación (`cambio-cuota-servidor.ts`).
+  const lector = readFileSync(new URL('./cambio-cuota-servidor.ts', import.meta.url), 'utf8');
+  assert.match(lector, /conReparto: x\.reparto_sesiones != null/);
   const ruta = readFileSync(new URL('../../app/api/suscripciones/cambiar-con-diferencia/route.ts', import.meta.url), 'utf8');
-  assert.match(ruta, /conReparto: p\.reparto_sesiones != null/);
+  assert.match(ruta, /leerCambioDeCuota\(/);
 });
