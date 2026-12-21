@@ -1,36 +1,39 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CARAS, ESQUINAS, VISTA, proyectar, type Cara, type V3 } from './caja-geometria.ts';
+import { ANCHO, GIRO_MAX, GIRO_REPOSO, GROSOR, VISTA, _contorno, _enCara, _envolvente, placa, proyectar } from './caja-geometria.ts';
 
-// Un punto de la cara en coordenadas locales (u, v), en 3D.
-const punto = (c: Cara, u: number, v: number): V3 => [0, 1, 2].map((i) => c.origen[i] + c.u[i] * u + c.v[i] * v) as unknown as V3;
-const igual = (a: V3, b: V3) => a.every((n, i) => Math.abs(n - b[i]) < 1e-9);
-
-test('las tres caras visibles miran hacia quien mira', () => {
-  for (const [nombre, c] of Object.entries(CARAS)) assert.ok(proyectar(c.normal).z > 0.2, `${nombre} no se ve`);
+test('en reposo se ven el frente y el canto izquierdo', () => {
+  assert.ok(proyectar([0, 0, 1]).z > 0.8, 'el frente mira a quien mira');
+  assert.ok(proyectar([-1, 0, 0]).z > 0.3, 'el canto izquierdo se ve');
 });
 
-test('las caras comparten sus aristas: el frente con la tapa y con el lado', () => {
-  const { frente, lado, tapa } = CARAS;
-  // Arista de arriba del frente = arista delantera de la tapa.
-  assert.ok(igual(punto(frente, 0, 0), punto(tapa, 0, tapa.alto)));
-  assert.ok(igual(punto(frente, frente.ancho, 0), punto(tapa, tapa.ancho, tapa.alto)));
-  // Arista derecha del frente = arista delantera del lado.
-  assert.ok(igual(punto(frente, frente.ancho, 0), punto(lado, 0, 0)));
-  assert.ok(igual(punto(frente, frente.ancho, frente.alto), punto(lado, 0, lado.alto)));
-  // Arista de arriba del lado = arista derecha de la tapa.
-  assert.ok(igual(punto(lado, lado.ancho, 0), punto(tapa, tapa.ancho, 0)));
-});
-
-test('la esquina de dentro, donde se tocan las tres caras, va viva en las tres (sin muesca)', () => {
-  assert.equal(CARAS.frente.radios[1], 0);
-  assert.equal(CARAS.lado.radios[0], 0);
-  assert.equal(CARAS.tapa.radios[2], 0);
-});
-
-test('el encuadre contiene la caja entera', () => {
-  for (const e of ESQUINAS) {
-    const p = proyectar(e);
-    assert.ok(p.x >= VISTA.x && p.x <= VISTA.x + VISTA.w && p.y >= VISTA.y && p.y <= VISTA.y + VISTA.h);
+test('la envolvente del canto contiene el frente y la cara de atrás enteros', () => {
+  for (const g of [-GIRO_MAX, 0, GIRO_REPOSO, GIRO_MAX]) {
+    const pts = _contorno().flatMap((c) => [proyectar(_enCara(c, true), g), proyectar(_enCara(c, false), g)]);
+    const casco = _envolvente(pts);
+    // Todo punto queda dentro (o sobre) el polígono convexo: mismo lado de cada arista.
+    for (const q of pts) {
+      for (let i = 0; i < casco.length; i++) {
+        const a = casco[i], b = casco[(i + 1) % casco.length];
+        assert.ok((b.x - a.x) * (q.y - a.y) - (b.y - a.y) * (q.x - a.x) >= -1e-6);
+      }
+    }
   }
+});
+
+test('el canto tiene grosor: la silueta es más ancha que el frente cuando gira', () => {
+  const xs = (g: number) => _envolvente(_contorno().flatMap((c) => [proyectar(_enCara(c, true), g), proyectar(_enCara(c, false), g)])).map((q) => q.x);
+  const ancho = (g: number) => Math.max(...xs(g)) - Math.min(...xs(g));
+  const soloFrente = ANCHO * Math.cos((GIRO_REPOSO * Math.PI) / 180);
+  assert.ok(ancho(GIRO_REPOSO) > soloFrente + GROSOR * 0.3);
+});
+
+test('el encuadre fijo cabe la placa en cualquier giro', () => {
+  for (const g of [-GIRO_MAX, -20, 0, 20, GIRO_MAX]) {
+    for (const c of _contorno()) for (const d of [true, false]) {
+      const q = proyectar(_enCara(c, d), g);
+      assert.ok(q.x >= VISTA.x && q.x <= VISTA.x + VISTA.w && q.y >= VISTA.y && q.y <= VISTA.y + VISTA.h, `giro ${g}`);
+    }
+  }
+  assert.match(placa().matriz, /^matrix\(/);
 });

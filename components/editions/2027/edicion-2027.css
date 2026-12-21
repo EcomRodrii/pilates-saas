@@ -66,29 +66,44 @@
 .fe27-cap-foto img { width: 100%; height: 100%; object-fit: cover; }
 /* La foto de Comunidad es vertical: el encuadre baja a las caras. */
 #comunidad .fe27-cap-foto img { object-position: 50% 52%; }
-.fe27-cap-cuerpo { display: flex; flex-direction: column; gap: clamp(72px, 9vw, 140px); padding-top: clamp(48px, 6vw, 96px); }
+.fe27-cap-cuerpo { padding-top: clamp(48px, 6vw, 96px); }
+.fe27-cap-lista { display: flex; flex-direction: column; gap: clamp(80px, 9vw, 150px); }
+.fe27-indice { display: none; }
 
-/* Un lanzamiento: nombre, caja + frase, captura, texto y puntos */
-.fe27-lz { display: grid; grid-template-columns: 1fr; gap: 24px; scroll-margin-top: calc(var(--fe-barra-alto) + 16px); }
-.fe27-lz-cab h3 { font-stretch: 75%; font-weight: 800; font-size: clamp(2.2rem, 5vw, 4rem); line-height: 0.98; letter-spacing: -0.015em; text-wrap: balance; }
-.fe27-lz-fila { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
-.fe27-lz-caja { --s: clamp(84px, 8vw, 112px); }
-.fe27-lz-lema { font-size: clamp(1.05rem, 1.4vw, 1.25rem); line-height: 1.4; font-weight: 600; max-width: 26ch; }
+/* Un lanzamiento: el objeto, su nombre, el texto y los puntos, y la captura debajo (como en Shopify Editions) */
+.fe27-lz { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; scroll-margin-top: calc(var(--fe-barra-alto) + 16px); }
+.fe27-lz-objeto { display: flex; justify-content: center; }
+.fe27-lz-caja { --s: clamp(132px, 38vw, 170px); }
+.fe-caja-gira { display: block; }
+.fe27-lz-cab h3 { font-stretch: var(--fe-cartel); font-weight: 900; text-transform: uppercase; font-size: clamp(2.6rem, 6vw, 4.6rem); line-height: 0.9; letter-spacing: -0.005em; text-wrap: balance; }
+.fe27-lz-lema { margin-top: 14px; font-size: clamp(1.1rem, 1.5vw, 1.35rem); line-height: 1.35; font-weight: 600; max-width: 30ch; }
 .fe27-lz-visual { background: color-mix(in oklab, var(--fe-fondo), #fff 45%); border-radius: 6px; overflow: hidden; padding: clamp(12px, 2vw, 32px) clamp(12px, 3vw, 48px); }
 .fe27-cap[data-tono='tinta'] .fe27-lz-visual { background: #1d1f27; }
 .fe27-lz-cuerpo { display: flex; flex-direction: column; gap: 14px; }
-.fe27-lz-texto { font-size: 17px; line-height: 1.62; max-width: 60ch; }
+.fe27-lz-texto { font-size: 17.5px; line-height: 1.62; max-width: 58ch; }
 .fe27-lz-nota { font-size: 14.5px; line-height: 1.5; opacity: 0.8; }
-.fe27-lz-puntos { margin-top: 10px; border-top: 1.5px solid currentColor; padding-top: 22px; display: flex; flex-direction: column; gap: 16px; }
-.fe27-lz-puntos li { display: grid; grid-template-columns: 28px 1fr; gap: 16px; align-items: start; font-size: 16px; line-height: 1.4; font-weight: 600; }
-.fe27-lz-icono { width: 26px; height: 26px; }
-@media (min-width: 960px) {
-  .fe27-lz { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); grid-template-areas: 'cab visual' 'cuerpo visual'; column-gap: clamp(40px, 5vw, 96px); row-gap: 28px; align-items: start; }
+.fe27-lz-puntos { margin-top: 14px; border-top: 2px solid currentColor; padding-top: 24px; display: flex; flex-direction: column; gap: 18px; }
+.fe27-lz-puntos li { display: grid; grid-template-columns: 30px 1fr; gap: 22px; align-items: center; font-size: 16.5px; line-height: 1.4; font-weight: 700; }
+.fe27-lz-icono { width: 28px; height: 28px; }
+@media (min-width: 1000px) {
+  /* El índice de lanzamientos, fijo a la izquierda; a su lado, los lanzamientos. */
+  .fe27-cap-cuerpo:has(.fe27-indice) { display: grid; grid-template-columns: minmax(140px, 180px) minmax(0, 1fr); column-gap: clamp(28px, 3.5vw, 64px); align-items: start; }
+  .fe27-indice { display: block; position: sticky; top: calc(var(--fe-barra-alto) + 36px); }
+  .fe27-indice ul { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; text-align: right; }
+  .fe27-indice a { font-size: 15.5px; line-height: 1.3; text-decoration: none; opacity: 0.78; }
+  .fe27-indice a:hover { opacity: 1; }
+  .fe27-indice a[aria-current='true'] { opacity: 1; font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+  .fe27-lz { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-areas: 'objeto cab' 'objeto cuerpo' 'visual visual'; column-gap: clamp(28px, 4vw, 80px); row-gap: 26px; align-items: start; }
+  .fe27-lz:not(:has(.fe27-lz-objeto)) { grid-template-areas: 'cab cab' 'cuerpo cuerpo' 'visual visual'; }
+  .fe27-lz-objeto { grid-area: objeto; position: sticky; top: calc(var(--fe-barra-alto) + 48px); padding-top: 8px; margin-bottom: 40px; }
+  .fe27-lz-caja { --s: clamp(170px, 15vw, 240px); }
   .fe27-lz-cab { grid-area: cab; }
   .fe27-lz-cuerpo { grid-area: cuerpo; }
-  .fe27-lz-visual { grid-area: visual; position: sticky; top: calc(var(--fe-barra-alto) + 24px); }
-  .fe27-lz:not(:has(.fe27-lz-visual)) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); grid-template-areas: 'cab cuerpo'; }
+  .fe27-lz-visual { grid-area: visual; margin-top: 28px; }
 }
+/* El sello en la barra de capítulos */
+.fe27-barra-sello.fe27-pegatina { width: 56px; color: #fff; }
+.fe27-barra-sello .fe27-pegatina-centro { inset: 29%; border-radius: 50%; background: var(--fe-degradado); padding: 15%; }
 
 /* «Y además»: el carrusel de tarjetas */
 .fe27-mas { margin-top: clamp(72px, 9vw, 130px); }

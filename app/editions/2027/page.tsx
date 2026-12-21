@@ -74,7 +74,7 @@ export default function Edicion2027() {
           </div>
         </section>
 
-        <BarraCapitulos capitulos={barra} idPortada="prologo" />
+        <BarraCapitulos capitulos={barra} idPortada="prologo" sello={<Pegatina className="fe27-barra-sello" />} />
 
         {CAPITULOS_2027.map((c) => <CapituloEdicion key={c.id} capitulo={c} />)}
 

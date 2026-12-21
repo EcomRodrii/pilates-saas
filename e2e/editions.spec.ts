@@ -97,12 +97,13 @@ test.describe('Tentare Editions — puerta de publicación', () => {
   test('el archivo en vista previa enseña la edición 2027 sin publicar y la de Invierno 26', async ({ page }) => {
     await entrarEnVistaPrevia(page);
     await page.goto('/editions');
-    // La pila de discos: la más reciente delante; tocarla la saca y otra vez le da la vuelta; «Abrir» entra.
+    // La estantería: tocar una portada la saca de la balda y otra vez le da la vuelta; «Abrir» entra.
     const escaparate = page.locator('.fe-escaparate');
     await expect(escaparate.getByText(/Vista previa · sin aprobar/)).toBeVisible();
     await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/editions/2027');
     await escaparate.getByRole('button', { name: 'Detalles' }).click();
-    const disco = page.getByRole('button', { name: /Tentare Editions 2027/ });
+    const balda = page.locator('.fe-balda');
+    const disco = balda.getByRole('button', { name: /Tentare Editions 2027/ });
     await expect(disco).toHaveAttribute('aria-pressed', 'true');
     // El reverso: lo que trae, por nombre de producto, y el QR a la edición.
     await expect(disco.getByText('Buscador de estudios')).toBeVisible();
@@ -111,8 +112,8 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     await expect(disco).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Escape');
     await expect(escaparate.getByRole('button', { name: 'Detalles' })).toBeVisible();
-    // La de detrás se trae delante (con el teclado: asoma por arriba y el clic depende de la geometría).
-    await page.getByRole('button', { name: /Invierno 26/ }).focus();
+    // La otra se saca de la balda con el teclado.
+    await balda.getByRole('button', { name: /Invierno 26/ }).focus();
     await page.keyboard.press('Enter');
     await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/edicion/invierno-26');
   });

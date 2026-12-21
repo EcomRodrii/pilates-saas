@@ -46,7 +46,7 @@
 .fe img { max-width: 100%; display: block; }
 .fe h1, .fe h2, .fe h3, .fe h4, .fe p, .fe ul, .fe ol, .fe figure { margin: 0; }
 .fe ul, .fe ol { padding: 0; list-style: none; }
-.fe button { font: inherit; color: inherit; }
+:where(.fe) button { font: inherit; color: inherit; }
 
 /* Saltar al contenido */
 .fe-saltar {
@@ -118,9 +118,28 @@
 .fe-barra-movil:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 .fe-barra-relleno {
   position: absolute; inset: 0 auto 0 0; width: max(calc(var(--fe-margen) + 210px), calc(100% * var(--avance, 0)));
-  background: var(--fe-intenso, #333); transition: background 0.4s ease;
+  background: var(--fe-intenso, #333); transition: background 0.4s ease; pointer-events: none;
 }
 .fe-barra-num, .fe-barra-movil strong { position: relative; }
+.fe-barra-escritorio { display: none; }
+@media (min-width: 1000px) {
+  .fe { --fe-barra-alto: 76px; }
+  .fe-barra-movil { display: none; }
+  /* La barra se llena del color del capítulo en curso con lo que llevas leído de toda la edición. */
+  .fe-barra-relleno { width: calc(132px + (100% - 132px - var(--fe-margen)) * var(--total, 0)); }
+  .fe-barra-escritorio { position: relative; display: flex; align-items: stretch; height: 100%; }
+  .fe-barra-sello { flex: none; width: 132px; display: grid; place-items: center; }
+  .fe-barra-escritorio ol {
+    flex: 1; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); margin: 0; padding: 0 var(--fe-margen) 0 0; list-style: none;
+  }
+  .fe-barra-escritorio a {
+    display: flex; flex-direction: column; justify-content: center; gap: 3px; height: 100%; padding: 0 12px 0 16px; color: #fff; text-decoration: none;
+  }
+  .fe-barra-escritorio .fe-barra-num { font-size: 14px; opacity: 0.75; }
+  .fe-barra-escritorio strong { font-size: 15px; line-height: 1.15; font-weight: 600; text-wrap: balance; }
+  .fe-barra-escritorio a:hover strong, .fe-barra-escritorio a[aria-current='true'] strong { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+  .fe-barra-escritorio a:focus-visible { outline: 2px solid #fff; outline-offset: -6px; }
+}
 .fe-barra-num { font-size: 15px; font-weight: 400; opacity: 0.85; font-variant-numeric: tabular-nums; }
 .fe-barra-movil strong { font-size: 16px; font-weight: 600; letter-spacing: -0.005em; white-space: nowrap; }
 .fe-barra-menu { position: relative; margin-left: auto; display: grid; place-items: center; width: 40px; height: 40px; }
@@ -214,84 +233,126 @@
 .fe-vp a { flex: none; text-decoration: none; padding: 7px 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-weight: 600; }
 .fe-vp a:hover { background: rgba(255, 255, 255, 0.18); }
 
-/* ── Archivo (/editions): la pila de discos (components/editions/estanteria.tsx) ── */
+/* ── Archivo (/editions): la estantería (components/editions/estanteria.tsx) ── */
 .fe:has(.fe-archivo) { --fe-cab-color: #141513; --fe-boton-fondo: #141513; --fe-boton-texto: #fff; }
 .fe-archivo {
   min-height: 100svh; display: flex; flex-direction: column; color: #141513;
-  background: radial-gradient(70% 45% at 50% 40%, #ededeb, transparent 75%), linear-gradient(180deg, #e2e2df, #cdcdc9);
+  background: radial-gradient(130% 90% at 50% 34%, #fff 0%, #f1f1ef 52%, #e4e4e1 100%);
 }
-.fe-archivo-cab { padding: calc(var(--fe-cab-alto) + 10px) var(--fe-margen) 0; display: flex; flex-direction: column; gap: 2px; }
+.fe-archivo-cab {
+  position: relative; z-index: 3; padding: calc(var(--fe-cab-alto) + 10px) var(--fe-margen) 0; display: flex; flex-direction: column; gap: 2px;
+  transition: opacity 0.4s var(--fe-ease);
+}
 .fe-archivo-cab h1 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .fe-archivo-cab p { font-size: 15px; line-height: 1.3; color: #4d4f48; }
+.fe-archivo:has(.fe-estante:not([data-modo='estante'])) .fe-archivo-cab { opacity: 0.25; }
 
 .fe-estante { flex: 1; display: flex; flex-direction: column; min-height: calc(100svh - var(--fe-cab-alto) - 60px); }
-.fe-pila-escena { flex: 1; position: relative; min-height: 460px; perspective: 1600px; perspective-origin: 50% -10%; touch-action: none; overflow: hidden; }
-.fe-pila { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
-.fe-pila li {
-  --lado: min(80vw, 50svh, 560px);
-  position: absolute; left: 50%; top: 50%; width: var(--lado); aspect-ratio: 1; margin: calc(var(--lado) / -2) 0 0 calc(var(--lado) / -2);
-  z-index: calc(20 - var(--k)); transform-style: preserve-3d; transform-origin: 50% 100%;
-  transition: transform 0.75s var(--fe-ease), opacity 0.5s ease, filter 0.5s ease;
+.fe-pared { flex: 1; position: relative; display: grid; place-items: center; min-height: 420px; padding: 24px var(--fe-margen) 48px; }
+
+/* La balda: una tabla blanca con canto y sombra en la pared; las portadas, de pie encima y un poco echadas atrás. */
+.fe-balda-zona { position: relative; width: min(100%, 980px); }
+.fe-balda {
+  position: relative; z-index: 2; margin: 0; padding: 0 clamp(12px, 5%, 64px); list-style: none;
+  display: flex; justify-content: center; align-items: flex-end; gap: clamp(18px, 5vw, 72px);
 }
-/* La pila: la elegida casi de pie; las más antiguas, tumbadas hacia atrás y escalonadas hacia arriba (se les ve la franja
-   del título, como en una caja de discos); las más nuevas que ella, tumbadas por delante, abajo. */
-.fe-pila li { z-index: calc(20 - var(--k)); }
-.fe-pila li[data-k='actual'] { transform: translateY(16%) rotateX(22deg); }
-.fe-pila li[data-k='detras'] { transform: translateY(calc(-34% - var(--k) * 12%)) translateZ(calc(var(--k) * -90px)) rotateX(60deg); }
-.fe-pila li[data-k='delante'] { transform: translateY(calc(60% - var(--k) * 8%)) translateZ(calc(var(--k) * -50px)) rotateX(68deg); }
-/* Fuera de la pila: la elegida, plana y arriba; las demás, desenfocadas debajo. */
-.fe-estante:not([data-modo='pila']) .fe-pila li { transform: translateY(calc(74% - var(--k) * 9%)) translateZ(calc(var(--k) * -90px)) rotateX(64deg); filter: blur(6px); opacity: 0.85; }
-.fe-estante:not([data-modo='pila']) .fe-pila li[data-fuera] { transform: translateY(-10%) rotateX(0deg) scale(1.02); filter: none; opacity: 1; z-index: 30; }
+.fe-balda li { position: relative; width: clamp(140px, 26vw, 300px); aspect-ratio: 1; perspective: 1200px; container-type: inline-size; }
+.fe-balda li[data-fuera] { z-index: 10; }
+.fe-balda-tabla {
+  position: relative; z-index: 1; height: clamp(12px, 1.4vw, 18px); margin: 0 -2%;
+  background: linear-gradient(#fff 0 45%, #e3e3df 46%, #f4f4f2 100%); border-radius: 2px;
+  box-shadow: 0 1px 0 #fff inset, 0 26px 34px -16px rgba(20, 21, 19, 0.32), 0 60px 70px -30px rgba(20, 21, 19, 0.18);
+  transition: filter 0.5s var(--fe-ease), opacity 0.5s var(--fe-ease);
+}
+.fe-tapa {
+  width: 100%; height: 100%; transform-origin: 50% 50%;
+  transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(var(--s, 1)) rotateX(var(--echada, 6deg));
+  transition: transform 0.7s var(--fe-ease), filter 0.5s var(--fe-ease), opacity 0.5s var(--fe-ease);
+  filter: drop-shadow(0 18px 16px rgba(20, 21, 19, 0.22));
+}
+.fe-balda li[data-fuera] .fe-tapa { --echada: 0deg; filter: drop-shadow(0 40px 50px rgba(20, 21, 19, 0.3)); }
+.fe-estante[data-modo='estante'] .fe-balda li:hover .fe-tapa,
+.fe-estante[data-modo='estante'] .fe-balda li:focus-within .fe-tapa { --dy: -10px; --echada: 2deg; }
+/* Sacada una, el resto se desenfoca. */
+.fe-estante:not([data-modo='estante']) .fe-balda li:not([data-fuera]) .fe-tapa { filter: blur(9px); opacity: 0.75; }
+.fe-estante:not([data-modo='estante']) .fe-balda-tabla { filter: blur(6px); opacity: 0.8; }
 .fe-pila-disco {
-  all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 3px; overflow: hidden;
-  box-shadow: 0 36px 50px -30px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.16);
+  all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; border-radius: 3px;
 }
 .fe-pila-disco:focus-visible { outline: 3px solid #141513; outline-offset: 5px; }
 .fe-pila-cara { display: block; width: 100%; height: 100%; }
-.fe-pila li[data-fuera] .fe-pila-cara { animation: fe-vuelta 0.65s var(--fe-ease) both; }
-.fe-pila li[data-fuera] .fe-pila-cara[data-cara='atras'] { animation-name: fe-vuelta-atras; }
+.fe-balda li[data-fuera] .fe-pila-cara { animation: fe-vuelta 0.65s var(--fe-ease) both; }
+.fe-balda li[data-fuera] .fe-pila-cara[data-cara='atras'] { animation-name: fe-vuelta-atras; }
 @keyframes fe-vuelta { from { transform: rotateY(-90deg); } }
 @keyframes fe-vuelta-atras { from { transform: rotateY(90deg); } }
 
-.fe-estante-barra {
-  position: sticky; bottom: 0; z-index: 40; display: flex; justify-content: space-between; align-items: center; gap: 12px;
-  padding: 14px clamp(16px, 3vw, 32px) calc(16px + env(safe-area-inset-bottom));
+/* El nombre de la que está fuera, a la izquierda, como en Shopify Editions. */
+.fe-sacada {
+  position: absolute; z-index: 3; left: var(--fe-margen); top: 40%; max-width: min(30ch, 26vw);
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
-.fe-estante-barra p { display: flex; flex-direction: column; font-size: 14.5px; line-height: 1.3; min-width: 0; }
-.fe-estante-barra p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* El aviso de vista previa flota abajo: la barra se aparta para no quedar debajo. */
+.fe-sacada h2 { font-size: clamp(22px, 2.2vw, 30px); font-weight: 500; line-height: 1.12; letter-spacing: -0.015em; animation: fe-aparece 0.5s var(--fe-ease) both; }
+.fe-sacada p { font-size: 15px; line-height: 1.4; color: #4d4f48; animation: fe-aparece 0.5s 0.06s var(--fe-ease) both; }
+@keyframes fe-aparece { from { opacity: 0; transform: translateY(8px); } }
+
+/* Abajo, la línea de tiempo de las ediciones y las acciones. */
+.fe-estante-barra {
+  display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap;
+  margin: 0 var(--fe-margen); padding: 14px 0 calc(18px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(20, 21, 19, 0.16);
+}
 .fe:has(.fe-vp) .fe-estante-barra { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
-.fe-estante-barra small { color: #5b5d56; font-size: 12.5px; }
-.fe-estante-barra b { font-weight: 650; }
-.fe-estante-barra div { display: flex; gap: 8px; flex: none; }
+.fe-linea { display: flex; gap: clamp(20px, 4vw, 56px); margin: 0; padding: 0; list-style: none; }
+.fe-linea button {
+  all: unset; box-sizing: border-box; display: flex; flex-direction: column; cursor: pointer; font-size: 14px; line-height: 1.3;
+  color: #8a8c85; transition: color 0.2s ease;
+}
+.fe-linea small { font-size: 13px; }
+.fe-linea b { font-weight: 500; color: #4d4f48; transition: color 0.2s ease; }
+.fe-linea button[aria-current='true'], .fe-linea button[aria-current='true'] b, .fe-linea button:hover b { color: #141513; }
+.fe-linea button:focus-visible { outline: 2px solid #141513; outline-offset: 4px; border-radius: 2px; }
+.fe-estante-acciones { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fe-estante-estado { font-size: 12.5px; color: #5b5d56; margin-right: 6px; }
 .fe-pastilla {
-  all: unset; box-sizing: border-box; display: inline-flex; align-items: center; cursor: pointer; font: 600 14px/1 var(--fe-sans); padding: 13px 18px;
-  border-radius: 999px; background: rgba(255, 255, 255, 0.7); color: #141513; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06); transition: background 0.2s;
+  display: inline-flex; align-items: center; height: 40px; padding: 0 18px; border-radius: 999px; border: 0; cursor: pointer;
+  background: rgba(255, 255, 255, 0.85); color: #141513; font: 600 14.5px/1 var(--fe-sans); text-decoration: none;
+  box-shadow: 0 1px 2px rgba(20, 21, 19, 0.12), 0 0 0 1px rgba(20, 21, 19, 0.08) inset;
 }
 .fe-pastilla:hover { background: #fff; }
-.fe-pastilla--abrir, .fe-pastilla--abrir:hover { background: #141513; color: #fff; }
+.fe-pastilla--abrir, .fe-pastilla--abrir:hover { background: #141513; color: #fff; box-shadow: none; }
 .fe-pastilla:focus-visible { outline: 3px solid #141513; outline-offset: 3px; }
 .fe-estante-vacio { padding: 40px var(--fe-margen); }
+@media (max-width: 760px) {
+  .fe-sacada { top: 12px; max-width: none; right: var(--fe-margen); }
+  .fe-balda li { width: 40vw; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fe-tapa, .fe-balda-tabla { transition: none; }
+  .fe-balda li[data-fuera] .fe-pila-cara, .fe-sacada h2, .fe-sacada p { animation: none; }
+}
 
-/* ── La caja de una novedad (components/editions/caja.tsx): un prisma en SVG; aquí solo color y letra ── */
+/* ── La caja de una novedad (components/editions/caja.tsx): placa redondeada en SVG; aquí color y letra ── */
 .fe-caja {
   --s: 120px; --a: #c9f4ff; --b: #7fb8ff; --c: #4a6fd0;
   display: block; flex: none; height: auto; overflow: visible;
-  --tinta: color-mix(in oklab, var(--c) 40%, #120d24);
+  --tinta: #15122a;
 }
-.fe-caja[data-tono='turquesa'] { --a: #d9fff6; --b: #6fd6e6; --c: #2a7fa6; }
-.fe-caja[data-tono='rosa'] { --a: #ffe2f4; --b: #f19ad9; --c: #a24bb8; }
-.fe-caja[data-tono='lima'] { --a: #f7ffc4; --b: #a6e48c; --c: #3c9467; }
-.fe-caja[data-tono='azul'] { --a: #e2eeff; --b: #95aaff; --c: #4a4cc0; }
-.fe-caja[data-tono='melocoton'] { --a: #ffeadb; --b: #ffa6aa; --c: #be5579; }
-.fe-caja[data-tono='violeta'] { --a: #efe4ff; --b: #b394ff; --c: #6a3fc4; }
-.fe-caja[data-tono='sol'] { --a: #fffad0; --b: #ffc977; --c: #c9692a; }
-.fe-caja-junta { fill: none; stroke: var(--tinta); stroke-opacity: 0.22; stroke-width: 0.9; }
-.fe-caja-junta-luz { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 0.8; }
-.fe-caja-arista { fill: none; stroke: #fff; stroke-opacity: 0.75; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
-.fe-caja-marca { fill: var(--tinta); fill-opacity: 0.7; font: 800 6.6px/1 var(--fe-sans); letter-spacing: 0.2em; text-transform: uppercase; }
-.fe-caja-nombre { fill: var(--tinta); font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; text-transform: uppercase; letter-spacing: 0.01em; }
+.fe-caja[data-tono='turquesa'] { --a: #b9f5ea; --b: #4fc3dc; --c: #1f6f9c; }
+.fe-caja[data-tono='rosa'] { --a: #ffd0ee; --b: #e98bd6; --c: #9a3fae; }
+.fe-caja[data-tono='lima'] { --a: #ecffa8; --b: #8ddb84; --c: #2f8a5e; }
+.fe-caja[data-tono='azul'] { --a: #cfe2ff; --b: #8299ff; --c: #3d3fb4; }
+.fe-caja[data-tono='melocoton'] { --a: #ffe0c4; --b: #ff97a6; --c: #b44a72; }
+.fe-caja[data-tono='violeta'] { --a: #e7d8ff; --b: #a685ff; --c: #5b33bb; }
+.fe-caja[data-tono='sol'] { --a: #fff4b0; --b: #ffbe62; --c: #c05e22; }
+.fe-caja-filo { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 1.2; }
+.fe-caja-marca { fill: var(--tinta); fill-opacity: 0.55; font: 800 6.4px/1 var(--fe-sans); letter-spacing: 0.22em; text-transform: uppercase; }
+.fe-caja-nombre {
+  fill: #fff; stroke: var(--tinta); stroke-width: 2.6px; stroke-linejoin: round; paint-order: stroke fill;
+  font-family: var(--fe-sans); font-weight: 900; font-stretch: 62%; text-transform: uppercase; letter-spacing: 0.01em;
+}
+.fe-caja-orbita { fill: none; stroke: var(--tinta); stroke-width: 1; stroke-dasharray: 2.4 2.6; opacity: 0.55; }
+.fe-caja-disco { fill: #fff; stroke: var(--tinta); stroke-width: 1.6; }
 .fe-caja-icono { color: var(--tinta); }
+.fe-caja-destello { fill: #fff; stroke: var(--tinta); stroke-width: 0.9; stroke-linejoin: round; }
 
 /* ── Las portadas (components/editions/portadas.tsx): cada edición, su mundo ── */
 .fe-cub { position: relative; display: block; width: 100%; height: 100%; overflow: hidden; container-type: inline-size; text-align: left; color: #fff; }
@@ -337,13 +398,8 @@
 .fe-rev-logo svg { width: 100%; height: auto; display: block; }
 .fe-rev-qr { width: 19cqi; height: 19cqi; border-radius: 1.4cqi; flex: none; }
 
-@media (min-width: 900px) {
-  .fe-pila li { --lado: min(44vw, 58svh, 600px); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .fe *, .fe *::before, .fe *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-  .fe-pila li { transition: none !important; }
 }
 html:has(.fe) { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) { html:has(.fe) { scroll-behavior: auto; } }
