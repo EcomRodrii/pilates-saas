@@ -1,8 +1,8 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Editions · 2027 — la «caja» de cada novedad y los iconos de sus puntos.
 //
-// Cada novedad tiene su caja: un objeto 3D con su nombre corto en el frente (components/editions/caja.tsx), el mismo
-// que sale en la portada del disco. Los lanzamientos grandes llevan además el nombre de producto que encabeza su bloque
+// Cada novedad tiene su caja: un objeto 3D con su nombre corto en el frente (components/editions/caja.tsx), en su bloque
+// y en su tarjeta. Los lanzamientos grandes llevan además el nombre de producto que encabeza su bloque
 // y un icono por cada punto. Solo forma: el texto que se afirma sigue estando en contenido.ts, verificado allí.
 // Los nombres de icono se resuelven a lucide-react en components/editions/iconos.tsx (un nombre sin icono no compila).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,8 +76,3 @@ export const CAJAS_2027: Record<string, Caja> = {
   'datos-de-salud': { producto: 'Datos de salud', etiqueta: ['Privacidad'], icono: 'escudo', tono: 'azul' },
   'sin-caidas': { etiqueta: ['Sin', 'caídas'], icono: 'wifi', tono: 'turquesa' },
 };
-
-/** Las cajas que salen en la portada del disco de 2027, en su sitio. */
-export const CAJAS_PORTADA_2027 = [
-  'tentare-en-el-app-store', 'buscador-de-estudios', 'amigas', 'check-in-con-un-escaneo', 'cuotas-con-tus-reglas', 'campanas-y-autopilot', 'apariencia',
-] as const;

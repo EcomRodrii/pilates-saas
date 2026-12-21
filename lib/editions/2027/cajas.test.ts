@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CAPITULOS_2027 } from './contenido.ts';
-import { CAJAS_2027, CAJAS_PORTADA_2027 } from './cajas.ts';
+import { CAJAS_2027 } from './cajas.ts';
 
 const novedades = CAPITULOS_2027.flatMap((c) => [...c.lanzamientos, ...c.ademas]);
 
@@ -24,8 +24,4 @@ test('las cajas caben: una o dos líneas cortas', () => {
     assert.ok(c.etiqueta.length >= 1 && c.etiqueta.length <= 2, id);
     for (const l of c.etiqueta) assert.ok(l.length <= 12, `${id}: «${l}» es demasiado larga para el frente`);
   }
-});
-
-test('la portada del disco solo usa cajas que existen', () => {
-  for (const id of CAJAS_PORTADA_2027) assert.ok(CAJAS_2027[id], id);
 });
