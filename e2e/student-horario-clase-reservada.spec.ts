@@ -86,6 +86,12 @@ test('desplazado, el horario ofrece «Volver al estudio» a la vista, también e
   expect(caja && caja.height >= 44 && caja.y >= 0 && caja.y < 120, 'a la vista, arriba, con tamaño de dedo').toBeTruthy();
   await expect(suya.getByRole('button', { name: /Cancelar reserva/ })).toBeVisible();
 
+  // En un iPhone real el nombre del estudio, centrado, PISABA al enlace (captura del 21-dic). Con un nombre largo, el peor caso,
+  // el enlace y el nombre no pueden solaparse: el nombre se recorta con «…» en lo que deja el enlace.
+  await page.locator('.reservar-fijo__nombre').evaluate((el) => { el.textContent = 'Estudio de prueba (ficticio) con un nombre muy largo'; });
+  const [enlace, nombre] = await Promise.all([salida.boundingBox(), page.locator('.reservar-fijo__nombre').boundingBox()]);
+  expect(enlace && nombre && enlace.x + enlace.width <= nombre.x + 0.5, 'el enlace y el nombre del estudio no se solapan').toBeTruthy();
+
   await salida.click();
   await expect(page).toHaveURL(new RegExp(`${base}/?$`), { timeout: 30_000 });
   expect(cancelaciones, 'salir no cancela ni toca la reserva').toBe(0);
