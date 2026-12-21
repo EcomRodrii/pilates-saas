@@ -41,6 +41,12 @@ export async function POST(req: NextRequest) {
 
   try {
     const resumen = await otorgarRecuperacionesSemanales();
+    // Un estudio saltado por una lectura incompleta no concede nada ese lunes: que no pase en silencio.
+    if ('incompletos' in resumen && resumen.incompletos > 0) {
+      Sentry.captureMessage(`recuperaciones-semanales: ${resumen.incompletos} estudio(s) con lectura incompleta, sin procesar`, {
+        level: 'error', tags: { cron: 'recuperaciones-semanales' },
+      });
+    }
     return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen });
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'recuperaciones-semanales' } });

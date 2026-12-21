@@ -129,11 +129,15 @@ export function canceladasCompensables<T extends ReservaDeLaSemana>(canceladas: 
 /**
  * Las reservas que la socia perdió porque el CENTRO cerró ese día (festivo, puente, reforma), de las de la semana.
  *
- * ⚠️ Aquí NO vale el filtro de las cancelaciones a tiempo (`cancelada_tardia === false` y `cancelada_motivo` nulo):
- * al cancelar la clase el estudio, la reserva queda CANCELADA sin motivo y con un `cancelada_tardia` que depende de
- * cuántas horas faltaran al aplicar el cierre, y ninguna de las dos cosas es decisión de la socia. Lo que las
- * identifica es la CLASE: cancelada por el cierre del centro. Que llegara a ocupar plaza se sigue comprobando
- * (`llegoAOcuparPlaza`, dentro de `canceladasCompensables`), para no compensar una lista de espera.
+ * ⚠️ SOLO con CAUSA POSITIVA: la reserva lleva `cancelada_motivo = 'cierre_centro'` (la pone el trigger
+ * `trg_marcar_reserva_cancelada_por_cierre`, migración 20261221220000, y solo si la clase YA estaba cancelada por el
+ * cierre) y su clase está entre las cerradas. Una reserva CANCELADA sin motivo en una clase cerrada es AMBIGUA: igual
+ * puede haberla soltado ella antes (tardía, con o sin cuota gastada) y NO se concede. Antes de aplicar la migración
+ * ninguna lleva la marca, así que no se concede nada.
+ *
+ * Y no se concede lo que el cierre ya entregó: `yaEntregadas` son las reservas con un movimiento del ledger de
+ * derechos que lo prueba (`DEVOLUCION_BONO`, o `RESTITUCION_RECUPERACION` cuando la reserva se había pagado con una
+ * recuperación y `liberar_derecho` la devolvió). `bono_devuelto_en` lo confirma para el bono.
  *
  * Quien las cuenta es el mismo barrido y la misma `derechoDeRecuperaciones`: el hueco que ese día dejó libre le
  * sirve esa misma semana, y solo se compensa el que se quedó SIN USAR. Nunca se regala una clase por cada festivo.
@@ -142,10 +146,12 @@ export function canceladasPorCierre<T extends ReservaDeLaSemana>(
   suyas: readonly T[],
   sesionesCerradas: ReadonlySet<string>,
   cubre: (sesionId: string) => boolean,
+  yaEntregadas: ReadonlySet<string> = new Set(),
 ): T[] {
-  return suyas.filter((r) => r.estado === 'CANCELADA' && sesionesCerradas.has(String(r.sesion_id)) && cubre(String(r.sesion_id))
-    // Ya salió de la clase por su cuenta (`plaza_fija_retirada` al pausar la plaza fija…): no la quitó el cierre.
-    && r.cancelada_motivo == null
-    // Al cancelar el centro, `liberar_derecho` ya le devolvió el bono: compensarla otra vez sería pagarla dos veces.
-    && r.bono_devuelto_en == null);
+  return suyas.filter((r) => r.estado === 'CANCELADA'
+    && r.cancelada_motivo === 'cierre_centro'
+    && sesionesCerradas.has(String(r.sesion_id))
+    && cubre(String(r.sesion_id))
+    && r.bono_devuelto_en == null
+    && !yaEntregadas.has(String(r.id)));
 }
