@@ -151,13 +151,12 @@ el control de deriva entre el repo y producción no la señale.
 **Para el panel:** una entrega pendiente devuelve `renovacionPendiente`, **no** `renovacionFallida`.
 No debe mostrarse «renuévalo a mano»: hacerlo además de la reparación del conciliador entregaría dos
 veces. El texto (p. ej. «se completará sola en menos de una hora») lo pone el panel (§1).
-`marcar-cobrado` ya reenvía el campo; el panel (`studio-context`) todavía no lo lee.
+`marcar-cobrado` reenvía el campo y el panel lo muestra (`MENSAJE_COBRADO_RENOVACION_PENDIENTE`, también en lote).
 
 **Renovar a mano con la entrega pendiente (M1, revisión final):** cerrado en la base. El trigger
 `trg_suscripciones_entrega_pendiente` (misma migración) rechaza con `ENTREGA_RENOVACION_PENDIENTE` que el navegador
 cambie `fecha_fin` mientras la cuota tenga un recibo con la marca. Sin él, el conciliador extendería después sobre la
-fecha ya extendida: dos periodos por un cobro. El servidor no pasa por el trigger. El panel debe traducir el código
-(«esta renovación se está completando sola; espera a que termine»). Probado en
+fecha ya extendida: dos periodos por un cobro. El servidor no pasa por el trigger. El panel lo traduce en `lib/errores.ts`. Probado en
 `validacion-3231-pausa-entrega-pendiente.test.ts`.
 
 **Baja programada:** cobrar una renovación ya emitida pone `baja_al_vencer = false`. Es lo mismo que hacía el
