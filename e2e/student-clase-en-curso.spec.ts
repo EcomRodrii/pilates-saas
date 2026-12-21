@@ -42,10 +42,8 @@ const A_LAS = (hhmm: string) => new Date(`2026-08-12T${hhmm}:00+02:00`);
 const badgeEnCurso = (page: Page) => page.getByTestId('badge-en-curso');
 /** El rótulo de la tarjeta héroe, EXACTO (ver el aviso de arriba). */
 // ⚠️ La REGIÓN, no el texto. Desde que el estado vacío de Inicio se rediseñó,
-// «Tu próxima clase» también se lee cuando NO hay ninguna —es el rótulo de la
-// tarjeta vacía, como en la maqueta—, así que buscar ese texto ya no distingue
-// «hay clase» de «no hay». Lo que sí distingue es la tarjeta: `TarjetaProximaClase`
-// se anuncia como región con ese nombre y el estado vacío no se anuncia.
+// la región «Tu próxima clase» está también cuando NO hay ninguna. Lo que distingue
+// «hay clase» de «no hay» es su tarjeta (`fila-horario`) o el «Aún no hay reservas».
 const rotuloProxima = (page: Page) => page.getByRole('region', { name: 'Tu próxima clase' });
 const rotuloEnCurso = (page: Page) => page.getByText(/^Tu clase, en curso$/);
 
@@ -116,8 +114,9 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     await page.goto(base);
 
     await expect(rotuloEnCurso(page)).toBeVisible({ timeout: 30_000 });
+    // En curso, la región cambia de nombre: ya no hay «próxima».
     await expect(rotuloProxima(page)).toHaveCount(0);
-    await expect(page.getByText(/hasta las\s+10:50/)).toBeVisible();
+    await expect(page.getByText(/Hasta las\s+10:50/)).toBeVisible();
   });
 
   // El diseño nuevo seguía anunciándola como «Tu próximo Me Time» mientras se daba.
@@ -145,8 +144,8 @@ test.describe('Student PWA · la clase que se está dando ahora', () => {
     // Afirmación POSITIVA, no solo la ausencia de la tarjeta: la pantalla tiene
     // que caer en su estado vacío («Mira el horario…»). Un `toHaveCount(0)` a
     // secas también pasaría con la página en blanco o con un error de carga.
-    await expect(page.getByText(/Encuentra una clase y reserva un momento para ti/i)).toBeVisible({ timeout: 30_000 });
-    await expect(rotuloProxima(page)).toHaveCount(0);
+    await expect(rotuloProxima(page).getByText('Aún no hay reservas')).toBeVisible({ timeout: 30_000 });
+    await expect(rotuloProxima(page).getByTestId('fila-horario')).toHaveCount(0);
     await expect(rotuloEnCurso(page)).toHaveCount(0);
   });
 

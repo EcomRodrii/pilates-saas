@@ -13,7 +13,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  clienteAdminLocal, crearSesion, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal,
+  clienteAdminLocal, crearSesion, crearSocia, crearStudioConPropietaria, limpiarFixtures, sqlLocal, turnoInformeDiario,
 } from '../../lib/db/rls-test-helpers.ts';
 import { medirGratisEnSeco } from '../../lib/retencion/gratis-en-seco-servidor.ts';
 import { medirUsoGratis, refrescarUsoGratis } from '../../lib/billing/uso-gratis-servidor.ts';
@@ -54,6 +54,7 @@ async function filasDelDia(ids: string[]) {
 }
 
 test('gratis en seco: mide sin tocar el gate ni `studios`, deja fuera a quien paga y a la demo, compara las dos reglas del grupo y da el número del gate', async () => {
+  const soltarTurno = await turnoInformeDiario();
   const p = await crearStudioConPropietaria(admin);
   const sufijo = `${process.pid}-${Date.now()}`;
   const [abandonado, demo, pagado] = [`abandonado-seco-${sufijo}`, `demo-seco-${sufijo}`, `pagado-seco-${sufijo}`];
@@ -135,5 +136,6 @@ test('gratis en seco: mide sin tocar el gate ni `studios`, deja fuera a quien pa
     await admin.from('uso_plan_gratis').delete().in('studio_id', todos);
     await admin.from('studios').delete().in('id', [abandonado, demo, pagado]);
     await limpiarFixtures(admin, [p]);
+    await soltarTurno();
   }
 });

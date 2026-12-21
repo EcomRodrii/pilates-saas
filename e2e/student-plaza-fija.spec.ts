@@ -58,7 +58,7 @@ test.describe('Student PWA · clase fija y recuperaciones', () => {
   test('sin plaza ni recuperaciones no se pinta nada (ni en Mi plan ni en Inicio)', async ({ page }) => {
     await montar(page, { plaza: false, recuperaciones: 0 });
     await page.goto(`${base}/bonos`);
-    await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('mi-plan-recuperaciones')).toHaveCount(0);
     await expect(page.getByTestId('cuota-fija')).toHaveCount(0);
     await page.goto(base);
@@ -481,6 +481,77 @@ test.describe('Student PWA · cómo pedir una clase fija', () => {
     await expect(confirmar).toBeEnabled();
   });
 
+  // ── Sesión al previsualizar (iOS: al volver del segundo plano el primer intento salía con una credencial que ya no valía) ──
+  const SESION_RENOVADA = {
+    access_token: 'e2e-token-renovado', token_type: 'bearer', expires_in: 3600, expires_at: 4102444800, refresh_token: 'e2e-refresh-2',
+    user: { id: 'e2e-user', aud: 'authenticated', role: 'authenticated', email: 'ficticia@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+  };
+  const JSON_CT = { contentType: 'application/json' } as const;
+
+  test('⚠️ un primer 401 por la sesión se recupera solo: renueva, repite la vista previa UNA vez y deja confirmar, sin aviso', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    const tokens: string[] = [];
+    let renovaciones = 0;
+    await page.route('**/auth/v1/token*', (r) => { renovaciones++; return r.fulfill({ status: 200, ...JSON_CT, body: JSON.stringify(SESION_RENOVADA) }); });
+    await page.route('**/api/public/plaza-fija', (r) => {
+      const auth = r.request().headers().authorization ?? '';
+      tokens.push(auth);
+      return auth === 'Bearer e2e-token-renovado' ? r.fulfill(VISTA_PREVIA) : r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"sin-sesion"}' });
+    });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeEnabled({ timeout: 30_000 });
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toHaveCount(0);
+    expect(tokens, 'una petición con la credencial vieja y UNA con la renovada').toEqual(['Bearer e2e-fake-token', 'Bearer e2e-token-renovado']);
+    expect(renovaciones).toBe(1);
+  });
+
+  test('⚠️ sesión perdida de verdad: la hoja lo dice y ofrece «Entrar de nuevo» (vuelve a ESTA clase); no habilita la confirmación', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    await page.route('**/auth/v1/token*', (r) => r.fulfill({ status: 400, ...JSON_CT, body: '{"error":"invalid_grant","error_description":"Invalid Refresh Token: Refresh Token Not Found","code":"refresh_token_not_found"}' }));
+    await page.route('**/api/public/plaza-fija', (r) => { previas++; return r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"sin-sesion"}' }); });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toContainText('sesión', { timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeDisabled();
+    await expect(hoja.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+    expect(previas, 'solo la primera petición: sin sesión renovada no se repite').toBe(1);
+    await hoja.getByRole('button', { name: 'Entrar de nuevo' }).click();
+    await expect(page).toHaveURL(/\/acceso\/login\?next=/);
+    const siguiente = new URL(page.url()).searchParams.get('next') ?? '';
+    expect(siguiente).toContain(`/reservar/${SESION_ID}`);
+    expect(siguiente).toContain('fija=1');
+  });
+
+  test('⚠️ identidad equivocada (otra cuenta, otro estudio): bloqueada, sin renovar ni reintentar, sin habilitar la confirmación', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    let previas = 0;
+    let renovaciones = 0;
+    await page.route('**/auth/v1/token*', (r) => { renovaciones++; return r.fulfill({ status: 200, ...JSON_CT, body: JSON.stringify(SESION_RENOVADA) }); });
+    await page.route('**/api/public/plaza-fija', (r) => { previas++; return r.fulfill({ status: 401, ...JSON_CT, body: '{"error":"No autorizado","codigo":"no-es-socia"}' }); });
+    await page.goto(`${base}/reservar/${SESION_ID}`, { waitUntil: 'domcontentloaded' });
+    await interruptorDe(page).click({ timeout: 30_000 });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja.getByTestId('plan-clase-fija-error')).toContainText('no es de este estudio', { timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeDisabled();
+    await expect(hoja.getByRole('button', { name: 'Reintentar' })).toHaveCount(0);
+    expect(previas).toBe(1);
+    expect(renovaciones).toBe(0);
+  });
+
+  test('⚠️ al volver de entrar (?fija=1&meses=6) la hoja se reabre en la misma clase, con la misma duración, y la dirección queda limpia', async ({ page }) => {
+    await montarClaseQueSeRepite(page, 'cuota');
+    await page.route('**/api/public/plaza-fija', (r) => r.fulfill(VISTA_PREVIA));
+    await page.goto(`${base}/reservar/${SESION_ID}?fija=1&meses=6`, { waitUntil: 'domcontentloaded' });
+    const hoja = page.getByTestId('auto-reservable-hoja');
+    await expect(hoja).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByRole('button', { name: 'Hacerla mi clase fija' })).toBeEnabled();
+    await expect(page).not.toHaveURL(/fija=1/);
+  });
+
   test('si el servidor dice que no, la hoja sigue abierta con el motivo y NO se enciende', async ({ page }) => {
     await montarClaseQueSeRepite(page, 'cuota');
     const visto = await contarPeticiones(page, { status: 409, body: { error: 'Ya tienes otra clase a esa hora.' } });
@@ -789,7 +860,7 @@ test.describe('Student PWA · clases fijas · enlaces viejos', () => {
     await expect(interruptorDe(page)).toBeVisible({ timeout: 30_000 });
 
     await page.goto(`${base}/reservar`, { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Reservar', exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('tablist', { name: 'Día' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByTestId('entrada-clases-fijas')).toHaveCount(0);
   });
 

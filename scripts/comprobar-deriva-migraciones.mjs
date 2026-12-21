@@ -239,13 +239,17 @@ function autocomprobacion() {
 
   // La deriva real no queda silenciada hasta que el catálogo remoto registra
   // la migración forward-only que repone el DDL que faltaba.
+  // Con base propia y vacía: la lista ACEPTADAS real ya acepta este nombre, y
+  // usarla aquí hacía que la prueba dependiera de la deriva aceptada de hoy.
+  const sinBase = { sinAplicar: [], sinFichero: [] }
   const antesDeReconciliar = veredicto(
-    ['studios_pedir_valoracion_por_email', 'reconciliar_preferencia_email_valoracion'], [],
+    ['studios_pedir_valoracion_por_email', 'reconciliar_preferencia_email_valoracion'], [], sinBase,
   )
   deep(antesDeReconciliar.nuevasSinAplicar, ['reconciliar_preferencia_email_valoracion', 'studios_pedir_valoracion_por_email'])
   const efectoRepuesto = veredicto(
     ['studios_pedir_valoracion_por_email', 'reconciliar_preferencia_email_valoracion'],
     ['reconciliar_preferencia_email_valoracion'],
+    sinBase,
   )
   deep(efectoRepuesto.nuevasSinAplicar, [])
   deep(efectoRepuesto.reconciliadas, ['studios_pedir_valoracion_por_email'])

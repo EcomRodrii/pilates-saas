@@ -90,7 +90,7 @@ test.describe('Student PWA · lo que enseñó el iPhone', () => {
     // (tipo → sala → estudio) y el último escalón tiene que ser `imagen_bienvenida_url`, nunca la cara de la dueña.
     await sembrarSociaCompleta(page, { reservada: true });
     await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
-    const foto = page.getByTestId('clase-del-momento').locator('img').first();
+    const foto = page.getByRole('region', { name: 'Tu próxima clase' }).getByTestId('foto-clase').locator('img');
     await expect(foto).toBeAttached({ timeout: 30_000 });
     const src = await foto.getAttribute('src');
     expect(src, 'hay foto').toBeTruthy();

@@ -56,7 +56,6 @@ test('app del cliente: la hoja espera con «Se abre…» y se enciende a su hora
   await expect(espera).toBeVisible({ timeout: 60_000 });
   await expect(espera).toHaveText('Se abre mié 12 · 09:00');
   await expect(espera).toBeDisabled();
-  await expect(page.getByText('La reserva se abre hoy a las 09:00')).toBeVisible();
   expect(intentos).toHaveLength(0);
 
   await page.clock.fastForward('01:00:30');

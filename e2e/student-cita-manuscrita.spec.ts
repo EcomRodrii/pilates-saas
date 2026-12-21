@@ -47,33 +47,21 @@ test.describe('Student PWA · la frase manuscrita', () => {
     expect(Number(peso)).toBeLessThanOrEqual(400);
   });
 
-  test('el color es el de la MARCA del estudio, no un verde escrito a mano', async ({ page }) => {
-    // Es la trampa que ya costó cara dos veces —la barra del bono en verde
-    // (#1832) y el ✓ de acento sobre un muro (#1827)—: un color elegido por lo
-    // que significa, puesto sobre una superficie que no controla. Esta tarjeta
-    // es la única pieza en color de la home, así que si algún día alguien fija
-    // aquí el oliva de la guía, los otros doce estudios lo heredan.
+  test('sin tarjeta de color: el texto usa el tono apagado del sistema, no un color escrito a mano', async ({ page }) => {
+    // En el diseño nuevo la frase va sin fondo. La garantía es la misma: el color sale de los tokens del estudio.
     await sembrarSociaCompleta(page);
     await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
     const tarjeta = page.getByTestId('cita-manuscrita').locator('div').first();
     await expect(tarjeta).toBeVisible({ timeout: 30_000 });
 
-    const { fondo, acento, tinta, acentoTinta } = await tarjeta.evaluate((el) => {
-      const raiz = getComputedStyle(document.querySelector('.student-app')!);
+    const { fondo, tinta, apagado } = await tarjeta.evaluate((el) => {
       const cs = getComputedStyle(el);
-      const resolver = (v: string) => {
-        const s = document.createElement('span');
-        s.style.color = v; document.body.appendChild(s);
-        const c = getComputedStyle(s).color; s.remove(); return c;
-      };
-      return {
-        fondo: cs.backgroundColor,
-        tinta: cs.color,
-        acento: resolver(raiz.getPropertyValue('--accent')),
-        acentoTinta: resolver(raiz.getPropertyValue('--accent-foreground')),
-      };
+      const s = document.createElement('span');
+      s.style.color = 'var(--muted-foreground)'; el.appendChild(s);
+      const apagado = getComputedStyle(s).color; s.remove();
+      return { fondo: cs.backgroundColor, tinta: cs.color, apagado };
     });
-    expect(fondo, 'el fondo es --accent, el color del estudio').toBe(acento);
-    expect(tinta, 'y la tinta, su pareja del sistema').toBe(acentoTinta);
+    expect(fondo, 'sin fondo propio').toBe('rgba(0, 0, 0, 0)');
+    expect(tinta, 'la tinta apagada del sistema').toBe(apagado);
   });
 });

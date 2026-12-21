@@ -115,7 +115,13 @@ test.describe('Student PWA · horario: el día y los filtros', () => {
   // La franja, la sala y el buscador viven en la hoja de filtros (maqueta de oct-2026).
   const abrirFiltros = async (page: Page) => {
     await page.getByTestId('abrir-filtros').click();
-    await expect(page.getByRole('dialog', { name: 'Filtros' })).toBeVisible();
+    const hoja = page.getByRole('dialog', { name: 'Filtros' });
+    await expect(hoja).toBeVisible();
+    // Cada filtro es una fila plegada: se abren todas.
+    // La hoja sigue montada al cerrarse: las filas que ya estaban abiertas no se vuelven a pulsar (se plegarían).
+    for (const fila of await hoja.locator('details').all()) {
+      if (!(await fila.evaluate((d) => (d as HTMLDetailsElement).open))) await fila.locator('summary').click();
+    }
   };
   const cerrarFiltros = (page: Page) => page.getByRole('button', { name: /^Ver \d+ clases?$/ }).click();
 
@@ -183,5 +189,7 @@ test.describe('Student PWA · horario: el día y los filtros', () => {
     await expect(page.locator('[data-testid="fila-horario"]')).toHaveCount(3);
     await abrirFiltros(page);
     await expect(page.getByRole('button', { name: 'Todo el día' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('filtro-sala').getByRole('button', { name: 'Todas' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('abrir-filtros')).toHaveAccessibleName('Filtros');
   });
 });

@@ -64,7 +64,8 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     const hoja = await abrirHoja(page);
     await expect(hoja.getByText('Para esta clase necesitas un bono. Este estudio no vende online: pídelo en recepción.')).toBeVisible({ timeout: 30_000 });
     await expect(hoja.getByRole('button', { name: /^Confirmar/ })).toHaveCount(0);
-    await hoja.getByRole('button', { name: 'Cerrar' }).click();
+    // El botón del pie; arriba está además la «✕» de la pantalla.
+    await hoja.getByRole('button', { name: 'Cerrar' }).last().click();
     expect(m.reservas, 'se mandó una reserva que el servidor iba a rechazar').toHaveLength(0);
   });
 
@@ -72,7 +73,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     const m = await montar(page, { exige: false, stripe: false });
     await m.responder({ cuerpo: { ok: true, estado: 'CONFIRMADA', reservaId: 'res-1' } });
     const hoja = await abrirHoja(page);
-    await expect(hoja.getByText('Pagas 15 € en el estudio, el día de la clase.')).toBeVisible({ timeout: 30_000 });
+    await expect(hoja.getByText('Pagas 15 € al llegar')).toBeVisible({ timeout: 30_000 });
     await hoja.getByRole('button', { name: 'Reservar · pagas en el estudio' }).click();
     await expect(page.getByText('Reserva confirmada')).toBeVisible({ timeout: 30_000 });
     expect(m.reservas.length).toBeGreaterThanOrEqual(1);
@@ -136,10 +137,10 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
     await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
     // Solo lo que cubre la clase; el resto, a un toque.
     await expect(page.getByTestId('comprar-para-clase')).toContainText('Reformer');
-    await expect(page.getByRole('button', { name: /^Comprar · 15/ })).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: /^Contratar · / })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Comprar por 15/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /^Contratar por / })).toHaveCount(0);
     await page.getByRole('button', { name: 'Ver todo el catálogo' }).click();
-    await expect(page.getByRole('button', { name: /^Contratar · / })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Contratar por / })).toBeVisible();
     expect(m.reservas, 'no se reserva nada antes de pagar').toHaveLength(0);
   });
 
@@ -157,7 +158,7 @@ test.describe('Student PWA · la hoja de reserva dice la verdad sin bono (P01)',
         : { estado: 'en_proceso', compra: { entregada: true, plan: 'Clase suelta', sesionesRestantes: 1, fechaFin: null } }));
     });
     await page.goto(`${base}/comprar?para=${SESION_ID}`, { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /^Comprar · 15/ }).click({ timeout: 45_000 });
+    await page.getByRole('button', { name: /^Comprar por 15/ }).click({ timeout: 45_000 });
     await page.getByRole('button', { name: 'Continuar al pago' }).click();
     await page.getByRole('button', { name: /^Pagar 15/ }).click({ timeout: 30_000 });
     await expect(page.getByText('Pago recibido. Activando tu clase suelta…')).toBeVisible({ timeout: 15_000 });
