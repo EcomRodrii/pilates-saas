@@ -6,10 +6,12 @@ import { DEFAULT_THEME } from '../lib/theme-schema';
 // La pantalla del móvil de «Apariencia de tu app» tiene que RECORTAR sus esquinas: un estudio vio la
 // app de dentro (un iframe) con las cuatro esquinas CUADRADAS, por encima del marco redondeado.
 //
-// Se mira el píxel, no la caja: en cada esquina, un punto a 1 px del borde de la pantalla queda
-// FUERA de su radio, así que tiene que verse el bisel oscuro del teléfono y no el fondo de la app
-// (crema/blanco). Se mide con el iframe REAL y con su opacidad en transición (al cambiar de
-// pantalla se monta uno nuevo y se funde), que es cuando una capa propia puede saltarse el recorte.
+// Se mira el píxel, no la caja: en cada esquina hay un punto que, con el recorte, cae en el BISEL oscuro
+// del teléfono (entre el arco de la pantalla, radio 56, y el del cuerpo, radio 65) y, sin él, se vería
+// la app (crema/blanco) en vez del bisel. Está en la diagonal a 18,7 pt de la esquina de la pantalla
+// (13,2 pt en cada eje, a la escala a la que se pinta): el arco de la pantalla pasa a 23,2 y el del
+// cuerpo a 14,2. Se mide con el iframe REAL y con su opacidad en transición (al cambiar de pantalla se
+// monta uno nuevo y se funde), que es cuando una capa propia puede saltarse el recorte.
 // Corre en Chromium y, a 390 px, en WebKit (`webkit-publico`, ver playwright.config.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -26,9 +28,9 @@ async function preparar(page: Page) {
   await page.route((u) => u.pathname === '/api/theme', (r) => json(r, { ...DEFAULT_THEME, primary: '#7A5C8E' }));
 }
 
-/** Los tres canales del píxel (x, y) de la captura, leído con un canvas en la propia página. */
+/** Los tres canales del píxel central de un cuadrado de 4 × 4 px (CSS) en (x, y), leído con un canvas en la propia página. */
 async function pixel(page: Page, x: number, y: number): Promise<[number, number, number]> {
-  const png = await page.screenshot({ clip: { x, y, width: 4, height: 4 } });
+  const png = await page.screenshot({ clip: { x: x - 2, y: y - 2, width: 4, height: 4 } });
   return page.evaluate(async (b64) => {
     const img = new Image();
     img.src = `data:image/png;base64,${b64}`;
@@ -37,7 +39,7 @@ async function pixel(page: Page, x: number, y: number): Promise<[number, number,
     c.width = img.width; c.height = img.height;
     const ctx = c.getContext('2d')!;
     ctx.drawImage(img, 0, 0);
-    const d = ctx.getImageData(0, 0, 1, 1).data;
+    const d = ctx.getImageData(Math.floor(img.width / 2), Math.floor(img.height / 2), 1, 1).data;
     return [d[0], d[1], d[2]] as [number, number, number];
   }, png.toString('base64'));
 }
@@ -47,15 +49,16 @@ async function esquinasOscuras(page: Page) {
   await pantalla.scrollIntoViewIfNeeded();
   const b = (await pantalla.boundingBox())!;
   expect(b, 'no se pudo medir la pantalla del móvil').not.toBeNull();
+  const k = (b.width / 402) * 13.2; // 13,2 pt de la pantalla, a la escala a la que se pinta
   const puntos = {
-    'arriba-izquierda': [b.x + 1, b.y + 1],
-    'arriba-derecha': [b.x + b.width - 5, b.y + 1],
-    'abajo-izquierda': [b.x + 1, b.y + b.height - 5],
-    'abajo-derecha': [b.x + b.width - 5, b.y + b.height - 5],
+    'arriba-izquierda': [b.x + k, b.y + k],
+    'arriba-derecha': [b.x + b.width - k, b.y + k],
+    'abajo-izquierda': [b.x + k, b.y + b.height - k],
+    'abajo-derecha': [b.x + b.width - k, b.y + b.height - k],
   } as const;
   for (const [nombre, [x, y]] of Object.entries(puntos)) {
     const [r, g, bl] = await pixel(page, x, y);
-    // El bisel es casi negro; el fondo de la app (crema o blanco) pasa de 200 en cada canal.
+    // El bisel es casi negro; la app (crema o blanco) pasa de 200 en cada canal.
     expect(r + g + bl, `esquina ${nombre}: se ve la app (rgb ${r},${g},${bl}) en vez del bisel del teléfono`).toBeLessThan(300);
   }
 }
