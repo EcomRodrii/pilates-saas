@@ -6,9 +6,11 @@
 import { createHash } from 'node:crypto';
 import { DIAS_PURGA } from '../retencion/ciclo-estudios-vencidos.ts';
 import type { PlanLimpieza } from './carpetas-huerfanas-r2.ts';
+import { PROYECTO_PRODUCCION } from './fuente-estudios.ts';
 
 export interface InventarioBucket { etiqueta: string; claves: string[] }
-export interface FuenteEstudios { ids: readonly string[]; generadoEn: string }
+/** `proyecto`/`total`: solo presentes si la lista se leyó en directo (`leerEstudiosEnLectura`). */
+export interface FuenteEstudios { ids: readonly string[]; generadoEn: string; proyecto?: string; total?: number }
 
 /** Claves a borrar por bucket: solo las que caen en una carpeta huérfana del plan. */
 export function inventarioABorrar(plan: PlanLimpieza, buckets: readonly InventarioBucket[]): InventarioBucket[] {
@@ -24,7 +26,7 @@ export function huellaBorrado(inventario: readonly InventarioBucket[], fuente: F
   const canon = JSON.stringify({
     v: 1,
     entorno: inventario.map(b => b.etiqueta),
-    fuente: { ids, generadoEn: fuente.generadoEn },
+    fuente: { ids, proyecto: fuente.proyecto ?? null, total: fuente.total ?? null },
     inventario: inventario.map(b => b.claves),
   });
   return createHash('sha256').update(canon).digest('hex');
@@ -49,6 +51,8 @@ export interface EntradaEvaluacion {
 /** Motivos por los que NO se debe borrar. Vacío = se puede. */
 export function motivosParaAbortar(e: EntradaEvaluacion): string[] {
   const m: string[] = [];
+  if (e.fuente.proyecto !== PROYECTO_PRODUCCION) m.push('La lista de estudios no se leyó en directo del proyecto de producción esperado: un fichero local no sirve para borrar.');
+  if (e.fuente.total === undefined || e.fuente.total !== new Set(e.fuente.ids).size) m.push('La lista de estudios no está verificada como completa (total declarado distinto de los id recibidos).');
   const t = Date.parse(e.fuente.generadoEn);
   if (!Number.isFinite(t)) m.push('La lista de estudios no trae una fecha de generación válida (generadoEn).');
   else {

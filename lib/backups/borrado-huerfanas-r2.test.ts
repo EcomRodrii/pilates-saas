@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planLimpiezaHuerfanas } from './carpetas-huerfanas-r2.ts';
+import { PROYECTO_PRODUCCION } from './fuente-estudios.ts';
 import { inventarioABorrar, huellaBorrado, confirmacionDe, motivosParaAbortar } from './borrado-huerfanas-r2.ts';
 
 const AHORA = new Date('2026-12-21T12:00:00Z');
 const ms = (d: string) => Date.parse(d);
 const k = (estudio: string, fecha: string, n = 'a') => `backups/${estudio}/bak-${ms(fecha)}-${n}.json`;
 const VIVOS = ['vivo'];
-const FUENTE = { ids: VIVOS, generadoEn: '2026-12-21T10:00:00Z' };
+const FUENTE = { ids: VIVOS, generadoEn: '2026-12-21T10:00:00Z', proyecto: PROYECTO_PRODUCCION, total: 1 };
 const B = 'cuenta.eu.r2.cloudflarestorage.com/ue';
 
 function estado(claves: string[], fuente = FUENTE, etiqueta = B) {
@@ -46,14 +47,14 @@ test('cambio de entorno (otro bucket) → la huella revisada ya no vale', () => 
 
 test('lista de estudios distinta (misma antigüedad) → huella distinta', () => {
   const a = estado([...base]);
-  const b = estado([...base], { ids: ['vivo', 'm9'], generadoEn: FUENTE.generadoEn });
+  const b = estado([...base], { ...FUENTE, ids: ['vivo', 'm9'], total: 2 });
   assert.notEqual(a.huella, b.huella);
 });
 
 test('fuente desactualizada, sin fecha o futura → aborta', () => {
   const e = estado([...base]);
   const c = confirmacionDe(e.huella);
-  const f = (generadoEn: string) => motivosParaAbortar({ plan: e.plan, fuente: { ids: VIVOS, generadoEn }, ahora: AHORA, confirmoOperador: c, huellaActual: e.huella });
+  const f = (generadoEn: string) => motivosParaAbortar({ plan: e.plan, fuente: { ...FUENTE, generadoEn }, ahora: AHORA, confirmoOperador: c, huellaActual: e.huella });
   assert.ok(f('2026-12-20T10:00:00Z').some(x => /desactualizada/.test(x)));
   assert.ok(f('').some(x => /fecha de generación/.test(x)));
   assert.ok(f('2026-12-22T10:00:00Z').some(x => /futura/.test(x)));
@@ -78,4 +79,13 @@ test('el inventario a borrar solo incluye claves de carpetas huérfanas, por buc
   const inv = inventarioABorrar(plan, [{ etiqueta: 'b', claves: [...base, 'temas/x.css'] }, { etiqueta: 'a', claves: [k('m1', '2026-08-01')] }]);
   assert.deepEqual(inv.map(b => b.etiqueta), ['a', 'b']);
   assert.deepEqual(inv[1].claves, [k('m1', '2026-08-01'), k('m2', '2026-08-02')].sort());
+});
+
+test('lista de fichero (sin proyecto), de otro proyecto o con total que no cuadra → no se borra', () => {
+  const e = estado([...base]);
+  const c = confirmacionDe(e.huella);
+  const f = (fuente: typeof FUENTE | { ids: string[]; generadoEn: string }) => motivosParaAbortar({ plan: e.plan, fuente, ahora: AHORA, confirmoOperador: c, huellaActual: e.huella });
+  assert.ok(f({ ids: VIVOS, generadoEn: FUENTE.generadoEn }).some(x => /en directo/.test(x)));
+  assert.ok(f({ ...FUENTE, proyecto: 'abcdefghij0123456789' }).some(x => /en directo/.test(x)));
+  assert.ok(f({ ...FUENTE, total: 2 }).some(x => /completa/.test(x)));
 });
