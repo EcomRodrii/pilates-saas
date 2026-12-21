@@ -3,7 +3,7 @@ import {
   cancelarPeticionPlazaFijaAlumna, dejarPlazaFijaAlumna, socioAutenticado, solicitarPausaPlazaFijaAlumna, solicitarPlazaFijaAlumna,
 } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { verificarUsuarioSupabase } from '@/lib/auth-server';
+import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
@@ -54,10 +54,15 @@ export async function POST(req: NextRequest) {
     if (limitePeticiones) return limitePeticiones;
   }
 
-  const user = await verificarUsuarioSupabase(req);
-  if (!user) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  // Los mismos controles de siempre (sesión válida, segundo paso cumplido, socia de ESTE estudio), todos con 401; lo único
+  // nuevo es el `codigo`, para que la app sepa si renovar la sesión sirve (`sin-sesion`) o no (`segundo-paso`, `no-es-socia`:
+  // otra cuenta u otro estudio, que renovar no arregla y no se reintenta).
+  const sesion = await usuarioSupabaseConPaso(req);
+  if (!sesion) return NextResponse.json({ error: 'No autorizado', codigo: 'sin-sesion' }, { status: 401 });
+  if (sesion.paso === 'doble_factor') return NextResponse.json({ error: 'No autorizado', codigo: 'segundo-paso' }, { status: 401 });
+  const user = sesion.usuario;
   const socioId = await socioAutenticado(user.userId, body.studioId);
-  if (!socioId) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  if (!socioId) return NextResponse.json({ error: 'No autorizado', codigo: 'no-es-socia' }, { status: 401 });
 
   const admin = getSupabaseAdmin();
   if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
