@@ -4,6 +4,7 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { motivoClaveDeAlta } from '@/lib/student/password-regla';
 import { enviarAvisoCambioCuenta } from '@/lib/emails/cambio-cuenta-server';
 import { comprobarCodigo } from '@/lib/cuenta/cambio-acceso';
+import { cambiarContrasenaConSuSesion } from '@/lib/cuenta/contrasena-gotrue';
 import { MAX_VERIFICACIONES_POR_VENTANA, VENTANA_ENVIOS_SEGUNDOS, textoResultado } from '@/lib/cuenta/cambio-acceso-reglas';
 import { cuentaParaCambio, responder } from '@/lib/cuenta/cambio-acceso-ruta';
 
@@ -26,8 +27,17 @@ export async function POST(req: NextRequest) {
     const r = await comprobarCodigo(c.admin, { userId: c.userId, emailCuenta: c.email, proposito: 'contrasena', codigo: body?.codigo, secreto: c.secreto });
     if (r.resultado !== 'ok') return responder({ error: textoResultado(r.resultado), campo: 'codigo', resultado: r.resultado }, 400);
 
-    const { error } = await c.admin.auth.admin.updateUserById(c.userId, { password: contrasena });
-    if (error) return errorInterno('app/cuenta/contrasena:actualizar', error, 'No se ha podido cambiar la contraseña.');
+    const cambio = await cambiarContrasenaConSuSesion({
+      url: process.env.NEXT_PUBLIC_SUPABASE_URL!, anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, token: c.token, contrasena,
+    });
+    if (cambio.resultado === 'error') {
+      return errorInterno('app/cuenta/contrasena:actualizar', new Error(cambio.codigo), 'No se ha podido cambiar la contraseña.');
+    }
+    // Último recurso si el proyecto no deja hacerlo con su sesión: se cambia igual, pero GoTrue cierra también esta.
+    if (cambio.resultado === 'requiere_servicio') {
+      const { error } = await c.admin.auth.admin.updateUserById(c.userId, { password: contrasena });
+      if (error) return errorInterno('app/cuenta/contrasena:actualizar', error, 'No se ha podido cambiar la contraseña.');
+    }
     // Quien tuviera otra sesión abierta, fuera; esta sigue.
     await c.admin.auth.admin.signOut(c.token, 'others').catch(() => undefined);
     await enviarAvisoCambioCuenta({ to: c.email, que: 'contrasena' });

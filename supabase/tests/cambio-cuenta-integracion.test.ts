@@ -3,7 +3,7 @@
 // (es la única vez que existe fuera del correo) y aquí hace de buzón; el envío por Resend no interviene.
 //
 // Lo que esto prueba: la librería `lib/cuenta/cambio-acceso.ts` (la que usan las rutas) con la base real, y que la
-// cuenta de GoTrue no cambia hasta que los códigos se validan. Los pasos de GoTrue tras un «ok» (`updateUserById`)
+// cuenta de GoTrue no cambia hasta que los códigos se validan. Los pasos de GoTrue tras un «ok» (`cambiarContrasenaConSuSesion`, `updateUserById`)
 // son los mismos que dan las rutas app/api/app/cuenta/{contrasena,email}, pero aquí los llama el test: las rutas
 // importan con `@/` y `node --test` no resuelve ese alias, así que su cuerpo NO se ejecuta aquí.
 // Todo es del test: ningún atajo ni credencial viaja al código de producción.
@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import { clienteAdminLocal } from '../../lib/db/rls-test-helpers.ts';
 import { comprobarCodigo, pedirCodigo } from '../../lib/cuenta/cambio-acceso.ts';
+import { cambiarContrasenaConSuSesion } from '../../lib/cuenta/contrasena-gotrue.ts';
 import { MAX_INTENTOS } from '../../lib/cuenta/cambio-acceso-reglas.ts';
 
 const admin = clienteAdminLocal();
@@ -62,8 +63,15 @@ test('contraseña: el código malo no cambia nada; con el bueno se cambia, la nu
 
   const bueno = await comprobarCodigo(admin, { userId: id, emailCuenta: email, proposito: 'contrasena', codigo: pedido.codigo, secreto });
   assert.equal(bueno.resultado, 'ok');
-  // Con el «ok», lo mismo que hace la ruta /api/app/cuenta/contrasena.
-  assert.ifError((await admin.auth.admin.updateUserById(id, { password: nueva })).error);
+  // Con el «ok», lo mismo que hace la ruta /api/app/cuenta/contrasena: desde SU sesión, con otra abierta aparte.
+  const mia = (await entrar(email, vieja)).data.session!;
+  const otra = (await entrar(email, vieja)).data.session!;
+  const cambio = await cambiarContrasenaConSuSesion({
+    url: process.env.SUPABASE_LOCAL_URL!, anonKey: process.env.SUPABASE_LOCAL_ANON_KEY!, token: mia.access_token, contrasena: nueva,
+  });
+  assert.deepEqual(cambio, { resultado: 'ok' });
+  assert.ifError((await anonimo().auth.getUser(mia.access_token)).error, 'quien cambia la contraseña sigue dentro');
+  assert.ok((await anonimo().auth.getUser(otra.access_token)).error, 'las demás sesiones se cierran');
 
   assert.ifError((await entrar(email, nueva)).error, 'volver a entrar con la contraseña nueva');
   const conLaVieja = await entrar(email, vieja);
