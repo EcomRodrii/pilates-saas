@@ -188,13 +188,14 @@ test.describe('imagen para redes', () => {
     await entrarEnVistaPrevia(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
     await page.evaluate(() => document.fonts.ready);
-    // La portada en 1200×630: el cartel, el lema y la franja del degradado; sin cabecera, foto ni móvil.
+    // La portada en 1200×630: el cartel con su sello y la línea de la edición; sin franja, foto ni móvil.
     await page.addStyleTag({ content: `
-      .fe-cab, .fe-vp, .fe-saltar, .fe-barra, .fe27-portada-escena, .fe27-portada-intro { display: none !important; }
-      .fe27-portada { height: 630px; padding: 56px 0 0; overflow: hidden; }
-      .fe27-portada-titulo { font-size: 238px; }
-      .fe27-portada-lado { padding-bottom: 0; }
-      .fe27-portada-lema { font-size: 52px; }
+      .fe27-franja, .fe-vp, .fe-saltar, .fe-barra, .fe27-portada-escena { display: none !important; }
+      .fe27-portada { height: 630px; overflow: hidden; }
+      .fe27-portada-cab { padding-top: 64px; }
+      .fe27-portada-titulo { font-size: 200px; }
+      .fe27-portada-sello.fe27-pegatina { width: 190px; top: 60px; }
+      .fe27-portada-marca { font-size: 30px; padding-top: 40px; }
     ` });
     await page.waitForTimeout(1500);
     await page.screenshot({ path: `${CARPETA}/og.png` });
@@ -225,21 +226,23 @@ test.describe('revisión', () => {
   }
 
   for (const ancho of [390, 1440]) {
-    test(`estantería a ${ancho}px: sacar, dar la vuelta`, async ({ page }) => {
+    test(`estantería a ${ancho}px: la pila, sacar, dar la vuelta`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
       await entrarEnVistaPrevia(page);
       await page.goto('/editions');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
       await page.waitForTimeout(1600);
       await page.screenshot({ path: `${CARPETA}/estante-${ancho}-1.png` });
-      if (ancho > 760) await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
+      await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
       await page.waitForTimeout(1100);
       await page.screenshot({ path: `${CARPETA}/estante-${ancho}-2.png` });
-      await page.locator('.fe-escaparate').getByRole('button', { name: 'Detalles' }).click();
+      await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
       await page.waitForTimeout(1200);
       await page.screenshot({ path: `${CARPETA}/estante-${ancho}-3.png` });
-      if (ancho > 760) { await page.keyboard.press('Escape'); await page.getByRole('button', { name: /Invierno 26/ }).click(); }
-      else await page.locator('.fe-balda').getByRole('button', { name: /Invierno 26/ }).click({ force: true });
+      await page.keyboard.press('Escape');
+      // La de detrás asoma por arriba: con el teclado se trae delante sin depender de dónde cae el clic.
+      await page.getByRole('button', { name: /Invierno 26/ }).focus();
+      await page.keyboard.press('Enter');
       await page.waitForTimeout(1100);
       await page.screenshot({ path: `${CARPETA}/estante-${ancho}-4.png` });
     });

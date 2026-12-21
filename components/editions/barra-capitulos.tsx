@@ -1,17 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LogoTentare } from '@/components/marca/logo-tentare';
+import { Menu } from 'lucide-react';
 
 export interface CapituloBarra { id: string; numero: string; nombre: string; tono: string }
 
-// La barra de capítulos fija: aparece al dejar atrás la portada, marca el capítulo en el que estás con su color y llena
-// una línea con lo que llevas leído de cada uno. Un solo listener de scroll, pasado por requestAnimationFrame, que
+// La barra de capítulos fija, como la de Shopify Editions: aparece al dejar atrás la portada, enseña el capítulo en el que
+// estás sobre su color, que se llena con lo que llevas leído, y abre el índice completo. Un solo listener de scroll, pasado por requestAnimationFrame, que
 // escribe variables CSS sin re-renderizar; React solo se entera cuando cambia el capítulo activo.
-// En móvil se reduce a un botón con el capítulo actual que abre el índice completo.
 export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBarra[]; idPortada: string }) {
   const barra = useRef<HTMLElement>(null);
-  const items = useRef<(HTMLAnchorElement | null)[]>([]);
   const botonMovil = useRef<HTMLButtonElement>(null);
   const [activo, setActivo] = useState(-1);
   const [visible, setVisible] = useState(false);
@@ -35,11 +33,12 @@ export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBa
         if (!s) return;
         const r = s.getBoundingClientRect();
         const avance = Math.min(1, Math.max(0, (alto - r.top) / r.height));
-        items.current[i]?.style.setProperty('--avance', avance.toFixed(3));
         if (r.top <= alto + 2 && r.bottom > alto + 2) actual = i;
         leido += avance;
       });
       barra.current?.style.setProperty('--total', (leido / secciones.length).toFixed(3));
+      const r = actual >= 0 ? secciones[actual]?.getBoundingClientRect() : null;
+      barra.current?.style.setProperty('--avance', r ? Math.min(1, Math.max(0, (alto - r.top) / r.height)).toFixed(3) : '0');
       if (actual !== ultimoActivo) { ultimoActivo = actual; setActivo(actual); }
     };
     const pedir = () => { if (!raf) raf = requestAnimationFrame(medir); };
@@ -74,40 +73,22 @@ export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBa
 
   return (
     <>
-      <nav ref={barra} className="fe-barra" data-visible={visible} aria-label="Capítulos" inert={!visible || undefined}>
-        <a href={`#${idPortada}`} className="fe-barra-marca" aria-label="Volver al principio">
-          <LogoTentare formato="isotipo" tinta="tinta" decorativo />
-        </a>
-        <div className="fe-barra-lista">
-          {capitulos.map((c, i) => (
-            <a
-              key={c.id}
-              ref={(el) => { items.current[i] = el; }}
-              href={`#${c.id}`}
-              className="fe-barra-item"
-              data-tono={c.tono}
-              aria-current={i === activo ? 'true' : undefined}
-              title={c.nombre}
-            >
-              <span className="fe-mono">{c.numero}</span>
-              <span>{c.nombre}</span>
-              <i aria-hidden="true" />
-            </a>
-          ))}
-        </div>
+      <nav ref={barra} className="fe-barra" data-visible={visible} data-tono={actual?.tono} aria-label="Capítulos" inert={!visible || undefined}>
+        {/* Como en Shopify Editions: el capítulo en curso sobre su color, que se llena a medida que lo lees; toda la barra abre el índice. */}
         <button
           ref={botonMovil}
           type="button"
           className="fe-barra-movil"
-          data-tono={actual?.tono}
           aria-haspopup="dialog"
           aria-expanded={abierta}
           onClick={() => setAbierta(true)}
         >
-          <strong>{actual ? <><span className="fe-mono">{actual.numero}</span>&ensp;{actual.nombre}</> : 'Capítulos'}</strong>
-          <span className="fe-mono" aria-hidden="true">Índice</span>
+          <span className="fe-barra-relleno" aria-hidden="true" />
+          <span className="fe-barra-num">{actual?.numero ?? '00'}</span>
+          <strong>{actual?.nombre ?? 'Capítulos'}</strong>
+          <span className="fe-barra-menu" aria-hidden="true"><Menu /></span>
+          <span className="fe-oculto">Índice de capítulos</span>
         </button>
-        <span className="fe-barra-progreso" aria-hidden="true" />
       </nav>
 
       {abierta && (

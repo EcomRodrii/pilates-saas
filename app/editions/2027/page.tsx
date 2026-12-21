@@ -5,7 +5,7 @@ import { CAPITULOS_2027, todasLasNovedades } from '@/lib/editions/2027/contenido
 import { paginaDe, urlDe } from '@/lib/seo/paginas';
 import { ALTA } from '@/components/landing/enlaces';
 import { BadgeAppStore } from '@/components/web/BadgeAppStore';
-import { CabeceraEditions } from '@/components/editions/cabecera';
+import { ArrowUpRight } from 'lucide-react';
 import { BarraCapitulos } from '@/components/editions/barra-capitulos';
 import { AvisoVistaPrevia } from '@/components/editions/aviso-vista-previa';
 import { CapituloEdicion } from '@/components/editions/2027/capitulo';
@@ -35,29 +35,28 @@ export const metadata: Metadata = {
 };
 
 const PROLOGO =
-  'Un estudio no vive de sus clases. Vive de las personas que vuelven a ellas. Esta edición va de eso: de estar en el bolsillo de cada cliente, de que te encuentre quien todavía no te conoce, de que venir se convierta en costumbre y de que tú lo veas todo con menos pasos.';
+  'Te damos la bienvenida a Tentare Editions, donde te enseñamos todo lo que hemos construido. Un estudio no vive de sus clases. Vive de las personas que vuelven a ellas. Esta edición va de eso: de estar en el bolsillo de cada cliente, de que te encuentre quien todavía no te conoce, de que venir se convierta en costumbre y de que tú lo veas todo con menos pasos.';
 
 export default function Edicion2027() {
   const barra = CAPITULOS_2027.map(({ id, numero, nombre, tono }) => ({ id, numero, nombre, tono }));
   return (
     <>
-      <CabeceraEditions />
+      <div className="fe27-franja">
+        <Link href="/" aria-label="Ir a Tentare"><ArrowUpRight aria-hidden="true" /></Link>
+      </div>
       <main id="contenido">
         <section id="portada" className="fe27-portada" aria-labelledby="fe27-titulo">
-          <div className="fe27-portada-texto">
-            <h1 id="fe27-titulo" className="fe-cartel fe27-portada-titulo">
-              <span>Bienvenido</span>
-              <span>a 2027</span>
+          <div className="fe27-portada-cab">
+            <h1 id="fe27-titulo" className="fe27-portada-titulo">
+              <span>Conecta</span>
+              <span>a tu cliente</span>
             </h1>
-            <div className="fe27-portada-lado">
-              <p className="fe27-portada-marca">{EDICION.marca} <span aria-hidden="true">|</span> Nº {String(EDICION.numero).padStart(2, '0')}</p>
-              <p className="fe27-portada-lema">Conecta a tu cliente</p>
-              <p className="fe27-portada-intro">
-                {TOTAL} novedades en {CAPITULOS_2027.length} capítulos para que tu estudio esté donde están tus clientes: en su móvil, en su
-                búsqueda, en su semana.
-              </p>
-            </div>
+            <Pegatina className="fe27-portada-sello" />
           </div>
+          <p className="fe27-portada-marca">
+            <b>{EDICION.marca} <span aria-hidden="true">|</span> {EDICION.periodo}</b>
+            <span>{TOTAL} novedades en todo Tentare para que tu estudio esté donde están tus clientes.</span>
+          </p>
           <div className="fe27-portada-escena">
             <FotoEdicion clave="portada" prioridad sizes="100vw" className="fe27-portada-foto" alt="Una clase de estiramientos en grupo, en una sala con luz cálida de tarde" />
             <div className="fe27-portada-movil">
@@ -65,17 +64,13 @@ export default function Edicion2027() {
                 <CapturaApp nombre="app-inicio" prioridad alt="El inicio de la app de Tentare: la próxima clase reservada y las de esta semana, de un estudio de ejemplo" />
               </Iphone>
             </div>
-            <Pegatina className="fe27-portada-pegatina" />
           </div>
         </section>
 
         <section id="prologo" className="fe27-intro" aria-label="Presentación">
-          <div className="fe-envoltura fe27-intro-rejilla">
+          <div className="fe-envoltura">
             <p className="fe27-intro-texto">{PROLOGO}</p>
-            <div className="fe27-intro-lado">
-              <p className="fe27-intro-cifra"><b>{TOTAL}</b> novedades</p>
-              <p className="fe27-intro-firma">El equipo de Tentare<br />1 de enero de 2027</p>
-            </div>
+            <p className="fe27-intro-firma">El equipo de Tentare · 1 de enero de 2027</p>
           </div>
         </section>
 
