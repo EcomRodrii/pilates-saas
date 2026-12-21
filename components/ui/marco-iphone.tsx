@@ -25,6 +25,11 @@ const EXTERIOR = {
   alto: PANTALLA_IPHONE.alto + 2 * (BISEL + MARCO),
 };
 const RADIO_EXTERIOR = RADIO_PANTALLA + BISEL + MARCO;
+// Esquinas de la pantalla. `overflow: hidden` + `border-radius` solos NO recortan siempre lo que va
+// dentro (un iframe en su propia capa, o con la opacidad animándose, se pinta por encima con las
+// cuatro esquinas CUADRADAS, tapando el marco: lo vio un estudio en «Tu app»). `clip-path` con
+// esquinas redondeadas recorta también esas capas, así que va en la pantalla y en lo de dentro.
+const RECORTE_PANTALLA = { borderRadius: RADIO_PANTALLA, overflow: 'hidden', clipPath: `inset(0 round ${RADIO_PANTALLA}px)` } as const;
 
 // Aluminio mate (el 17 base no es titanio): sin brillos duros en las esquinas.
 const METAL = 'linear-gradient(135deg, #6c6e73 0%, #3d3e42 30%, #25262a 55%, #4a4b50 80%, #74767b 100%)';
@@ -157,11 +162,11 @@ export function MarcoIphone({ escala = 0.75, tinta = 'oscura', velo = true, indi
             <div
               data-testid="iphone-pantalla"
               style={{
-                position: 'absolute', inset: BISEL, borderRadius: RADIO_PANTALLA, overflow: 'hidden', background: '#FFFFFF',
+                position: 'absolute', inset: BISEL, ...RECORTE_PANTALLA, background: '#FFFFFF',
                 width: PANTALLA_IPHONE.ancho, height: PANTALLA_IPHONE.alto, isolation: 'isolate',
               }}
             >
-              <div style={{ position: 'absolute', inset: 0 }}>{children}</div>
+              <div style={{ position: 'absolute', inset: 0, ...RECORTE_PANTALLA }}>{children}</div>
 
               {fondoBarra && (
                 <span
