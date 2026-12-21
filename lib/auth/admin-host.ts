@@ -24,6 +24,9 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
   if (pathname.startsWith('/network/')) {
     return !pathname.startsWith('/network/instructoras') && !pathname.startsWith('/network/oportunidades');
   }
+  // Tentare Manager (la app del equipo) vive con el panel: la misma sesión y el mismo segundo
+  // paso (/login, /verificar-acceso). Su portada pública, `/manager` a secas, se queda donde está.
+  if (pathname.startsWith('/manager/')) return true;
   return PREFIJOS_PANEL.some(p => coincidePrefijo(pathname, p))
     || RUTAS_DE_ACCESO.some(p => coincidePrefijo(pathname, p));
 }

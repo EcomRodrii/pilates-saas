@@ -1,0 +1,187 @@
+'use client';
+
+// Tentare Manager: las llamadas al servidor desde la app. Una sola puerta para las pantallas, que no
+// saben a qué ruta va cada rol:
+//
+// - El EQUIPO (propietaria, gerencia, recepción) va por `/api/gestion/*`.
+// - La INSTRUCTORA va por sus rutas de siempre (`/api/portal/instructora/*`, con el `slug` de su sede),
+//   que ya la limitan a sus clases, a «Asistió» y a su ventana de la lista, y apuntan su clase como dada.
+//   Manager no repite nada de eso: solo cambia con qué sesión se llama (la del panel).
+//
+// ⚠️ La sesión es la del cliente del panel (`lib/db/supabase`). Nada de `lib/api-client` aquí: carga el
+// cliente del portal, y dos clientes de auth leyendo la misma URL ya dieron un fallo de acceso
+// intermitente (ver `lib/auth/rutas-retorno-auth-staff.ts`).
+
+import { supabase } from '@/lib/db/supabase';
+import type { Capacidades, RolGestion, AccionLista } from '@/lib/gestion/actor-reglas';
+import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
+import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
+import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
+
+export type { ClaseGestion };
+
+export interface SesionGestion {
+  userId: string;
+  rol: RolGestion;
+  studioId: string;
+  slug: string;
+  estudio: string;
+  nombre: string;
+  capacidades: Capacidades;
+}
+
+/** Por qué no se pudo leer: decide qué se enseña (entrar otra vez, sin conexión o «vuelve a intentarlo»). */
+export class ErrorGestion extends Error {
+  constructor(readonly tipo: 'sin-sesion' | 'sin-red' | 'servidor', mensaje?: string) {
+    super(mensaje ?? tipo);
+  }
+}
+
+const SESION_CADUCADA = 'Tu sesión ha caducado. Vuelve a entrar.';
+const SIN_RED_AL_MARCAR = 'Sin conexión: no se ha guardado.';
+
+async function token(): Promise<string | null> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return session?.access_token ?? null;
+}
+
+async function llamar(ruta: string, init: RequestInit = {}): Promise<Response> {
+  const t = await token();
+  if (!t) throw new ErrorGestion('sin-sesion');
+  try {
+    return await fetch(ruta, {
+      ...init,
+      cache: 'no-store',
+      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${t}`, ...init.headers },
+    });
+  } catch {
+    throw new ErrorGestion('sin-red');
+  }
+}
+
+const post = (ruta: string, cuerpo: unknown) => llamar(ruta, { method: 'POST', body: JSON.stringify(cuerpo) });
+
+export type EstadoSesionGestion =
+  | { tipo: 'ok'; sesion: SesionGestion }
+  | { tipo: 'sin-sesion' }
+  /** Sesión válida, pero de nadie del equipo de esta sede (una alumna, una cuenta de Network). */
+  | { tipo: 'sin-acceso' }
+  | { tipo: 'doble-factor' }
+  | { tipo: 'sin-red' }
+  | { tipo: 'error' };
+
+/** Quién ha entrado, en qué sede y qué puede hacer. Lo primero que lee la app. */
+export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return { tipo: 'sin-sesion' };
+  let res: Response;
+  try {
+    res = await llamar('/api/gestion/sesion');
+  } catch (e) {
+    return { tipo: e instanceof ErrorGestion && e.tipo === 'sin-sesion' ? 'sin-sesion' : 'sin-red' };
+  }
+  if (res.status === 401) {
+    // El servidor dice lo mismo a un token caducado que a una cuenta sin equipo. Mandar al login a la
+    // segunda sería un bucle (el login ve la sesión y la devuelve aquí): se pregunta a auth quién es.
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      return { tipo: user ? 'sin-acceso' : 'sin-sesion' };
+    } catch {
+      return { tipo: 'sin-red' };
+    }
+  }
+  const d = await res.json().catch(() => null) as Partial<Omit<SesionGestion, 'userId'>> & { error?: string } | null;
+  if (res.status === 403 && d?.error === 'doble_factor_requerido') return { tipo: 'doble-factor' };
+  if (!res.ok || !d?.rol || !d.studioId || !d.capacidades) return { tipo: 'error' };
+  return {
+    tipo: 'ok',
+    sesion: {
+      userId: session.user.id,
+      rol: d.rol,
+      studioId: d.studioId,
+      slug: d.slug ?? '',
+      estudio: d.estudio ?? '',
+      nombre: d.nombre ?? '',
+      capacidades: d.capacidades,
+    },
+  };
+}
+
+function comprobar(res: Response, que: string): void {
+  if (res.status === 401) throw new ErrorGestion('sin-sesion');
+  if (!res.ok) throw new ErrorGestion('servidor', `${que} ${res.status}`);
+}
+
+/** Las clases entre dos días (YYYY-MM-DD, ambos incluidos), con recuentos y sin datos de clientas. */
+export async function leerAgenda(s: SesionGestion, desde: string, hasta: string): Promise<ClaseGestion[]> {
+  if (s.capacidades.equipo) {
+    const res = await post('/api/gestion/agenda', { desde, hasta });
+    comprobar(res, 'gestion/agenda');
+    const d = await res.json().catch(() => null) as { clases?: ClaseGestion[] } | null;
+    return Array.isArray(d?.clases) ? d.clases : [];
+  }
+  const res = await post('/api/portal/instructora/agenda', { slug: s.slug, desde, hasta });
+  comprobar(res, 'instructora/agenda');
+  const d = await res.json().catch(() => null) as { clases?: ClaseQueDa[] } | null;
+  // Las suyas: no hace falta decirle quién la da.
+  return (Array.isArray(d?.clases) ? d.clases : []).map(({ baja: _baja, ...c }) => ({ ...c, instructora: null }));
+}
+
+/** La lista de una clase. `null` si no existe o no es de quien mira (otra sede, otra instructora). */
+export async function leerLista(s: SesionGestion, sesionId: string): Promise<ListaDeClase | null> {
+  const res = s.capacidades.equipo
+    ? await post('/api/gestion/lista', { sesionId, accion: 'leer' })
+    : await post('/api/portal/instructora/lista', { slug: s.slug, sesionId, accion: 'leer' });
+  if (res.status === 404) return null;
+  comprobar(res, 'lista');
+  const d = await res.json().catch(() => null) as Partial<ListaDeClase> | null;
+  if (!d?.clase) return null;
+  return { clase: d.clase, alumnas: Array.isArray(d.alumnas) ? d.alumnas : [] };
+}
+
+const ESTADOS: readonly EstadoEnLista[] = ['por-marcar', 'asistio', 'no-vino'];
+
+/** Marca en la lista. Lo que se pinta después es lo que devuelve el servidor, nunca lo que se pidió. */
+export async function marcarEnLista(
+  s: SesionGestion, sesionId: string, reservaId: string, accion: AccionLista,
+): Promise<ResultadoToque> {
+  // La instructora solo marca o quita «Asistió» (su ruta lo vuelve a comprobar).
+  if (!s.capacidades.equipo && accion !== 'asistio' && accion !== 'deshacer') {
+    return { ok: false, error: 'Eso lo corrige el estudio.' };
+  }
+  let res: Response;
+  try {
+    res = s.capacidades.equipo
+      ? await post('/api/gestion/lista', { sesionId, reservaId, accion })
+      : await post('/api/portal/instructora/lista', { slug: s.slug, sesionId, reservaId, accion });
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+    return { ok: false, error: SIN_RED_AL_MARCAR };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as { ok?: boolean; estado?: string; error?: string; aviso?: unknown };
+  if (!res.ok || !d.ok || !ESTADOS.includes(d.estado as EstadoEnLista)) {
+    return { ok: false, error: d.error || 'No se ha guardado. Vuelve a intentarlo.' };
+  }
+  return { ok: true, estado: d.estado as EstadoEnLista, ...(typeof d.aviso === 'string' && d.aviso ? { aviso: d.aviso } : {}) };
+}
+
+export interface SedeGestion { id: string; nombre: string; rol: string | null }
+
+/** Las sedes que puede llevar (la misma consulta que el selector del panel). */
+export async function leerSedes(): Promise<SedeGestion[]> {
+  try {
+    const { data, error } = await supabase.rpc('mis_estudios');
+    if (error) return [];
+    return ((data ?? []) as Array<{ id: string; nombre: string; rol: string | null }>)
+      .map(({ id, nombre, rol }) => ({ id, nombre, rol }));
+  } catch {
+    return [];
+  }
+}
+
+/** Guarda la sede activa (la misma fila que el panel: `sesion_activa`). */
+export async function guardarSedeActiva(userId: string, studioId: string): Promise<boolean> {
+  const { error } = await supabase.from('sesion_activa').upsert({ auth_user_id: userId, studio_id: studioId });
+  return !error;
+}

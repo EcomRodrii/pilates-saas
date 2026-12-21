@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   try {
     const sesion = await verificarInstructoraEnEstudio(req, body.slug);
     if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    const clase = { studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
+    const clase = { tipo: 'instructora' as const, studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
 
     if (accion === 'leer') {
       const lista = await listaDeClase(clase);

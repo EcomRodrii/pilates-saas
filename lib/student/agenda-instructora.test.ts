@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  agruparPorDia, bajasEnCurso, clasesLocalesDesdeAgenda, estadoBajaVista, estadoEnLista, fechaEnZona, horaEnZona,
+  agruparPorDia, bajasEnCurso, clasesLocalesDesdeAgenda, contarReservasPorClase, estadoBajaVista, estadoEnLista, fechaEnZona, horaEnZona,
   nombresParaLista, ordenarLista, proximaQueDa, puedePasarLista, puedePedirBaja, rangoAgendaValido,
   textoBaja, textoMotivoOferta, unirAgenda,
   type ClaseQueDa, type ClaseQueReserva,
@@ -147,6 +147,12 @@ test('el rango de la agenda exige fechas reales, en orden y de como mucho 31 dí
   assert.equal(rangoAgendaValido('2026-09-14', 20260920), false);
 });
 
+test('con tope propio (Manager pide como mucho una semana) el rango se corta ahí', () => {
+  assert.equal(rangoAgendaValido('2026-12-21', '2026-12-27', 7), true, 'lunes a domingo');
+  assert.equal(rangoAgendaValido('2026-12-21', '2026-12-28', 7), true);
+  assert.equal(rangoAgendaValido('2026-12-21', '2026-12-29', 7), false);
+});
+
 test('la lista se abre una hora antes, se cierra 12 h después de acabar y nunca en una cancelada', () => {
   const clase = { inicio: '2026-09-15T10:00:00Z', fin: '2026-09-15T10:55:00Z', cancelada: false };
   assert.equal(puedePasarLista(clase, Date.parse('2026-09-15T08:59:00Z')), false);
@@ -192,4 +198,18 @@ test('cada motivo de una oferta tiene su explicación, y lo desconocido no la cu
   assert.match(textoMotivoOferta('conflicto_horario'), /otra clase a esa hora/);
   assert.match(textoMotivoOferta('clase_ya_empezada'), /ya ha empezado/);
   assert.match(textoMotivoOferta(undefined), /cubierto antes/);
+});
+
+test('plazas por clase: confirmadas y asistidas ocupan, la espera va aparte y lo demás no cuenta', () => {
+  const c = contarReservasPorClase([
+    { sesion_id: 'a', estado: 'CONFIRMADA' },
+    { sesion_id: 'a', estado: 'ASISTIDA' },
+    { sesion_id: 'a', estado: 'LISTA_ESPERA' },
+    { sesion_id: 'a', estado: 'CANCELADA' },
+    { sesion_id: 'a', estado: 'NO_ASISTIO' },
+    { sesion_id: 'b', estado: 'LISTA_ESPERA' },
+  ]);
+  assert.deepEqual(c.get('a'), { ocupadas: 2, enEspera: 1 });
+  assert.deepEqual(c.get('b'), { ocupadas: 0, enEspera: 1 });
+  assert.equal(c.get('z'), undefined);
 });

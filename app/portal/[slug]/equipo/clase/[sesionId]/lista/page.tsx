@@ -1,29 +1,27 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { StudentShell } from '@/components/student/shell/StudentShell';
 import { PageHeader } from '@/components/student/shell/PageHeader';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useSesionInstructora } from '@/lib/student/sesion-instructora';
-import { useAsync } from '@/lib/student/useAsync';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { useOnline } from '@/lib/student/useOnline';
 import { getListaClase, marcarAsistenciaEnLista } from '@/lib/student/datos-instructora';
 import {
   horaEnZona, puedePasarLista, ventanaLista,
-  type AlumnaEnLista, type EstadoEnLista, type ListaDeClase,
+  type AlumnaEnLista, type ListaDeClase,
 } from '@/lib/student/agenda-instructora';
 import {
-  contadoresLista, DETALLE_AUTOMATICO, ETIQUETA_FILA, estadoFila, instructoraPuedeTocar, textosExtra, textoVinieron, vino,
+  DETALLE_AUTOMATICO, ETIQUETA_FILA, instructoraPuedeTocar, textosExtra, textoVinieron, vino,
   type EstadoFila,
 } from '@/lib/asistencia/lista-clase';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
+import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
+import type { AccionLista } from '@/lib/gestion/actor-reglas';
 import { etiquetaDia } from '@/lib/student/formato';
-import { useAforoEnVivo } from '@/lib/realtime/aforo-en-vivo';
-import { supabase } from '@/lib/db/supabase';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { vibrar } from '@/lib/nativo/puente';
 import { Icono } from '@/components/student/ui/Icono';
 import { EmptyState, ErrorState, ListSkeleton } from '@/components/student/ui/States';
 import { Button } from '@/components/student/ui/Button';
@@ -49,12 +47,6 @@ import { EscanerQrClase } from '@/components/student/domain/EscanerQrClase';
 // «Escanear QR» (control de acceso, 28-sep): el servidor mira su reserva real para ESTA clase y, si
 // entra, la marca con el mismo «Asistió».
 
-const RESPALDO_MS = 30_000;
-
-/** Lo que el servidor ha confirmado en esta visita, con cuándo: manda sobre una lectura pedida antes. */
-type Confirmado = { estado: EstadoEnLista; en: number };
-type Lista = ListaDeClase & { pedidaEn: number };
-
 export default function PasarListaPage() {
   const { sesionId } = useParams<{ sesionId: string }>();
   const router = useRouter();
@@ -65,73 +57,24 @@ export default function PasarListaPage() {
   const esInstructora = Boolean(instructora);
   const ahoraMs = useAhoraMs();
 
-  const [confirmados, setConfirmados] = useState<Record<string, Confirmado>>({});
-  const [enCurso, setEnCurso] = useState<Record<string, true>>({});
-  const [notaFila, setNotaFila] = useState<{ id: string; texto: string; error: boolean } | null>(null);
   const [escaner, setEscaner] = useState(false);
-
-  const confirmar = useCallback((reservaId: string, estado: EstadoEnLista) => {
-    setConfirmados((p) => ({ ...p, [reservaId]: { estado, en: Date.now() } }));
-  }, []);
-  const asistioPorQr = useCallback((reservaId: string) => confirmar(reservaId, 'asistio'), [confirmar]);
-  const sesionCaducada = useCallback(() => router.push(href('/acceso/login')), [router, href]);
-
-  const cargar = useCallback(
-    // Monta antes que su guardia (es su padre): sin confirmar, no se pide nada.
-    (): Promise<Lista | null> => {
-      if (!esInstructora) return new Promise<never>(() => {});
-      const pedidaEn = Date.now();
-      return getListaClase(estudio.slug, sesionId).then((d) => (d ? { ...d, pedidaEn } : null));
-    },
-    [esInstructora, estudio.slug, sesionId],
+  const alCaducar = useCallback(() => router.push(href('/acceso/login')), [router, href]);
+  const leer = useCallback(() => getListaClase(estudio.slug, sesionId), [estudio.slug, sesionId]);
+  const marcar = useCallback(
+    (reservaId: string, accion: AccionLista) => marcarAsistenciaEnLista(estudio.slug, sesionId, reservaId, accion === 'deshacer' ? 'deshacer' : 'asistio'),
+    [estudio.slug, sesionId],
   );
-  const { data, estado, reintentar, refrescar } = useAsync(cargar, (d) => !d);
-
-  const alCambiar = useCallback((ids: string[]) => {
-    if (ids.includes(sesionId)) void refrescar();
-  }, [sesionId, refrescar]);
-  const { conectado } = useAforoEnVivo(supabase, {
-    studioId: estudio.id, alCambiar, activo: esInstructora, auth: supabasePortal.auth,
+  const estaAbierta = useCallback((c: ListaDeClase['clase']) => ahoraMs != null && puedePasarLista(c, ahoraMs), [ahoraMs]);
+  const {
+    data, estado, reintentar, abierta, alumnas, filas, cifras, enCurso, nota: notaFila, tocar, confirmar,
+  } = useListaEnVivo({
+    studioId: estudio.id, activo: esInstructora, leer, marcar, estaAbierta, alCaducar, auth: supabasePortal.auth,
   });
+  const asistioPorQr = useCallback((reservaId: string) => confirmar(reservaId, 'asistio'), [confirmar]);
 
-  const abierta = data != null && ahoraMs != null && puedePasarLista(data.clase, ahoraMs);
-
-  // Respaldo del canal y vuelta a la app: lo que pasó mientras estaba en el bolsillo.
-  useEffect(() => {
-    if (!esInstructora) return;
-    const alVolver = () => { if (document.visibilityState === 'visible') void refrescar(); };
-    document.addEventListener('visibilitychange', alVolver);
-    const t = !conectado && abierta
-      ? window.setInterval(() => { if (document.visibilityState === 'visible') void refrescar(); }, RESPALDO_MS)
-      : null;
-    return () => {
-      document.removeEventListener('visibilitychange', alVolver);
-      if (t) window.clearInterval(t);
-    };
-  }, [esInstructora, conectado, abierta, refrescar]);
-
-  const alternar = async (alumna: AlumnaEnLista, fila: EstadoFila) => {
-    if (enCurso[alumna.reservaId] || !instructoraPuedeTocar(fila)) return;
-    const accion = vino(fila) ? 'deshacer' : 'asistio';
-    setEnCurso((p) => ({ ...p, [alumna.reservaId]: true }));
-    setNotaFila(null);
-    const r = await marcarAsistenciaEnLista(estudio.slug, sesionId, alumna.reservaId, accion);
-    setEnCurso((p) => {
-      const siguiente = { ...p };
-      delete siguiente[alumna.reservaId];
-      return siguiente;
-    });
-    if (!r.ok) {
-      if (r.sesionCaducada) { router.push(href('/acceso/login')); return; }
-      setNotaFila({ id: alumna.reservaId, texto: r.error, error: true });
-      // Un 409 o lo que marcó otra persona: la fila enseña lo que hay de verdad.
-      void refrescar();
-      return;
-    }
-    confirmar(alumna.reservaId, r.estado);
-    if (r.aviso) setNotaFila({ id: alumna.reservaId, texto: r.aviso, error: false });
-    // Un toque distinto para quitarlo: que un segundo toque sin querer se note en la mano.
-    void vibrar(r.estado === 'asistio' ? 'exito' : 'suave');
+  const alternar = (alumna: AlumnaEnLista, fila: EstadoFila) => {
+    if (!instructoraPuedeTocar(fila)) return;
+    void tocar(alumna.reservaId, vino(fila) ? 'deshacer' : 'asistio');
   };
 
   if (estado === 'loading') {
@@ -159,17 +102,6 @@ export default function PasarListaPage() {
   }
 
   const { clase } = data;
-  // Lo confirmado después de pedir esta lectura manda; si la lectura es posterior, ya lo trae (o trae
-  // lo que otra persona cambió después, que es lo bueno).
-  const alumnas = data.alumnas.map((a) => {
-    const c = confirmados[a.reservaId];
-    // Sin cambio (un «Asistió» sobre un «Automático» que ya estaba): se queda como venía.
-    if (!c || c.en <= data.pedidaEn || c.estado === a.estado) return a;
-    // Lo que confirma la instructora lo ha marcado una persona.
-    return { ...a, estado: c.estado, origen: c.estado === 'asistio' ? 'PERSONA' as const : null };
-  });
-  const filas = alumnas.map((a) => estadoFila(a.estado, a.origen) ?? 'por-marcar');
-  const cifras = contadoresLista(filas);
   const terminada = ahoraMs != null && ahoraMs > Date.parse(clase.fin);
   const puedeMarcar = abierta && online;
   const aviso = ahoraMs == null || abierta ? null
@@ -294,7 +226,7 @@ export default function PasarListaPage() {
             <Button variant="ghost" size="sm" onClick={() => setEscaner(false)}>Cerrar</Button>
           </div>
           {escaner && (
-            <EscanerQrClase slug={estudio.slug} sesionId={sesionId} onAsistio={asistioPorQr} onSesionCaducada={sesionCaducada} />
+            <EscanerQrClase slug={estudio.slug} sesionId={sesionId} onAsistio={asistioPorQr} onSesionCaducada={alCaducar} />
           )}
         </div>
       </Sheet>

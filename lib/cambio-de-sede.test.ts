@@ -42,6 +42,13 @@ test('sin almacenamiento (modo privado) cambia igual', async () => {
   assert.deepEqual(t.visitas, ['/dashboard']);
 });
 
+test('desde Manager vuelve a Manager, no al panel', async () => {
+  const t = entorno(true);
+  assert.equal(await cambiarDeSede(t.e, 'u1', 'sede-b', 'Sede Centro', '/manager/hoy'), true);
+  assert.deepEqual(t.visitas, ['/manager/hoy']);
+  assert.equal(t.local.get(CLAVE_CAMBIO_GLOBAL), 'sede-b:1000');
+});
+
 test('desfase: solo con dos respuestas claras y distintas', () => {
   assert.equal(sedeDesfasada('sede-a', 'sede-b'), true);
   assert.equal(sedeDesfasada('sede-a', 'sede-a'), false);
