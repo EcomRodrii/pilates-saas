@@ -10,7 +10,9 @@
 //   punto 5  suscripción cancelada después de la copia: sigue CANCELADA
 //   punto 7  privilegios de EXECUTE (anon/authenticated no, service_role sí)
 //   punto 9  ficha del equipo anonimizada que sigue existiendo: nombre anonimizado, sin cuenta ni email
-//            (NO cubre el borrado completo de la ficha)
+//            (este caso, por sí solo, NO cubre el borrado completo de la ficha)
+//   punto 9  extremo a extremo: copia ANTERIOR a la supresión + ficha borrada del todo: la restauración
+//            la reinserta y la vuelve a anonimizar, y no deja sus mensajes del equipo
 //
 // Sin cubrir aún (siguen siendo pendientes de la cabecera): puntos 3, 4, 6 y 8.
 import { test } from 'node:test';
@@ -141,5 +143,58 @@ test('punto 9: una ficha del equipo anonimizada después de la copia sigue anoni
     assert.equal(ficha?.nombre, 'Persona eliminada');
     assert.equal(ficha?.auth_user_id ?? null, null, 'sin cuenta');
     assert.ok(!ficha?.email, 'sin email');
+  } finally { await limpiarFixtures(admin, [s]); }
+});
+
+// Punto 9 extremo a extremo (datos ficticios, Postgres local): la copia es ANTERIOR a la supresión y
+// la ficha desaparece del todo después (p. ej. una ficha sin historial borrada). `instructores` y
+// `mensajes_equipo` van en modo `insertar_faltantes`, así que la copia las devuelve con nombre,
+// email y cuenta. `restaurar_backup` v3 debe volver a anonimizar la ficha y borrar lo vinculado.
+// Límite: solo cubre lo que la copia respalda (la ficha y `mensajes_equipo`); las demás tablas que
+// borra `anonimizar_instructor` no están en BACKUP_TABLES y no pueden volver por esta vía.
+test('punto 9 (extremo a extremo): una copia anterior no recrea una ficha borrada ni sus mensajes', async () => {
+  const s = await crearStudioConPropietaria(admin);
+  try {
+    const eq = await crearInstructora(admin, s.studioId);
+    const email = 'equipo-ficticio@rls-test.invalid';
+    const mejorar = await admin.from('instructores').update({ nombre: 'Nombre Ficticio Equipo', email }).eq('id', eq.instructorId);
+    assert.ok(!mejorar.error, `preparar ficha falló: ${mejorar.error?.message}`);
+    const idMensaje = `msg-${eq.instructorId}`;
+    const msg = await admin.from('mensajes_equipo').insert({
+      id: idMensaje, studio_id: s.studioId, autor_instructor_id: eq.instructorId,
+      autor_nombre: 'Nombre Ficticio Equipo', texto: 'Mensaje ficticio del equipo',
+    });
+    assert.ok(!msg.error, `crear mensaje falló: ${msg.error?.message}`);
+
+    // Copia ANTERIOR a la supresión.
+    const copia = {
+      instructores: await leer('instructores', s.studioId),
+      mensajes_equipo: await leer('mensajes_equipo', s.studioId),
+    };
+    assert.equal(copia.mensajes_equipo.length, 1, 'la copia lleva el mensaje');
+
+    // Supresión y borrado completo de la ficha.
+    const baja = await admin.from('instructores').update({ activo: false }).eq('id', eq.instructorId);
+    assert.ok(!baja.error, `dar de baja falló: ${baja.error?.message}`);
+    const sup = await admin.rpc('anonimizar_instructor', { p_studio_id: s.studioId, p_instructor_id: eq.instructorId });
+    assert.ok(!sup.error, `anonimizar_instructor falló: ${sup.error?.message}`);
+    await admin.from('instructor_enlaces_vigentes').delete().eq('instructor_id', eq.instructorId);
+    const borrar = await admin.from('instructores').delete().eq('id', eq.instructorId);
+    assert.ok(!borrar.error, `borrar la ficha falló: ${borrar.error?.message}`);
+    assert.equal((await leer('instructores', s.studioId)).filter(f => f.id === eq.instructorId).length, 0, 'precondición: ficha borrada');
+    assert.equal((await leer('mensajes_equipo', s.studioId)).length, 0, 'precondición: sin mensajes');
+
+    const r = await restaurar(s.studioId, copia);
+    assert.equal(r.equipo_reanonimizado, 1, 'la persona suprimida se reaplica');
+
+    const fichas = (await leer('instructores', s.studioId)).filter(f => f.id === eq.instructorId);
+    assert.equal(fichas.length, 1, 'la copia reinserta la ficha');
+    assert.equal(fichas[0].nombre, 'Persona eliminada');
+    assert.equal(fichas[0].auth_user_id ?? null, null, 'sin cuenta');
+    assert.ok(!fichas[0].email, 'sin email');
+    assert.equal(fichas[0].activo, false, 'de baja');
+    const mensajes = await leer('mensajes_equipo', s.studioId);
+    assert.equal(mensajes.filter(m => m.autor_instructor_id === eq.instructorId).length, 0, 'sus mensajes no vuelven');
+    assert.ok(!JSON.stringify(await leer('instructores', s.studioId)).includes('Nombre Ficticio Equipo'), 'el nombre no queda en instructores');
   } finally { await limpiarFixtures(admin, [s]); }
 });
