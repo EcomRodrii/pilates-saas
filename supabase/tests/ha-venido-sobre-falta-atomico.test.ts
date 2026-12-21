@@ -30,6 +30,8 @@ const CREDITOS = 5;
 const PENALIZACION = 12;
 
 let lista: typeof import('../../app/api/gestion/lista/route.ts');
+let listaInstructora: typeof import('../../app/api/portal/instructora/lista/route.ts');
+const slugA = `hv-sede-a-${randomUUID().slice(0, 8)}`;
 let A: StudioFixture;
 let B: StudioFixture;
 let recepcionA: InstructoraFixture;
@@ -73,6 +75,7 @@ async function premios(studioId: string, socioId: string, reservaId: string) {
 
 before(async () => {
   lista = await import('../../app/api/gestion/lista/route.ts');
+  listaInstructora = await import('../../app/api/portal/instructora/lista/route.ts');
   A = await crearStudioConPropietaria(admin);
   B = await crearStudioConPropietaria(admin);
   recepcionA = await crearInstructora(admin, A.studioId, 'RECEPCION');
@@ -80,7 +83,7 @@ before(async () => {
   claseA = await crearSesion(admin, A.studioId, { instructorId: instructoraA.instructorId });
   claseB = await crearSesion(admin, B.studioId, {});
   const { error: eEstudio } = await admin.from('studios')
-    .update({ penalizacion_aplica_no_show: true, penalizacion_importe_eur: PENALIZACION }).eq('id', A.studioId);
+    .update({ slug: slugA, penalizacion_aplica_no_show: true, penalizacion_importe_eur: PENALIZACION }).eq('id', A.studioId);
   assert.equal(eEstudio, null, eEstudio?.message);
   const { error: eRegla } = await admin.from('reward_rules').insert({
     id: `rr-hv-${randomUUID()}`, studio_id: A.studioId, trigger: 'ASISTENCIA_CLASE', nombre: 'Asistir a clase', creditos: CREDITOS, activa: true,
@@ -198,12 +201,16 @@ test('penalización con recibo (RECIBO_CREADO): se conserva con su recibo y rece
   assert.deepEqual({ estado: rec?.estado, importe: Number(rec?.importe) }, { estado: 'PENDIENTE', importe: PENALIZACION }, 'el recibo sigue como estaba');
 });
 
-test('la instructora no puede corregir una falta: 409 y nada cambia', async () => {
+test('la instructora no puede corregir una falta: 409 por su ruta, 403 por la de Manager, y nada cambia', async () => {
   const f = await faltaDe(A.studioId, claseA);
   const antes = await estado(f.reservaId);
-  const r = await ha(tkInstr, claseA, f.reservaId, 'asistio');
-  assert.equal(r.status, 409);
-  assert.match(((await r.json()) as { error: string }).error, /marcado como que no vino/, 'rechazada por ser una falta, no por otro motivo');
+  const porSuRuta = await listaInstructora.POST(new NextRequest('http://localhost/api/portal/instructora/lista', {
+    method: 'POST', headers: { Authorization: `Bearer ${tkInstr}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug: slugA, sesionId: claseA, reservaId: f.reservaId, accion: 'asistio' }),
+  }));
+  assert.equal(porSuRuta.status, 409);
+  assert.match(((await porSuRuta.json()) as { error: string }).error, /marcado como que no vino/, 'rechazada por ser una falta, no por otro motivo');
+  assert.equal((await ha(tkInstr, claseA, f.reservaId, 'asistio')).status, 403, 'la puerta de gestión no es la suya');
   assert.deepEqual(await estado(f.reservaId), antes);
   assert.deepEqual((await penalizaciones(f.reservaId)).map(p => p.estado), ['DETECTADA']);
   assert.deepEqual(await premios(A.studioId, f.socioId, f.reservaId), { acciones: 0, saldo: 0 });
