@@ -300,7 +300,9 @@ test('lo que ve cada quien: el equipo, foto y nombre completo; la instructora, n
   assert.deepEqual(insD.acciones, ['DEJAR_PASAR', 'NO_PERMITIR']);
 
   // Pendiente de aprobación en una clase que aún no ha empezado: el equipo puede aprobar; la instructora, no.
-  const pronto = new Date(Date.now() + 30 * 60_000);
+  // Empieza a los 55 min: después de que acabe `claseA` (50 min, misma instructora; la base no deja que se
+  // solapen) y dentro de la hora previa en la que el QR ya vale.
+  const pronto = new Date(Date.now() + 55 * 60_000);
   const clasePronto = `sesion-qr-${randomUUID()}`;
   const { error: eSes } = await admin.from('sesiones').insert({
     id: clasePronto, studio_id: A.studioId, instructor_id: instructoraA.instructorId,
