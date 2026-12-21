@@ -43,8 +43,9 @@
 //      cuenta. Tras restaurar hay que volver a llamar a `anonimizar_instructor` por cada
 //      fila de `supresiones_equipo` (es repetible a propósito y recupera la cuenta del
 //      registro) y comprobar que la ficha vuelve a ser «Persona eliminada», sin email ni
-//      `auth_user_id`, y que no reaparece en /equipo. Hoy ningún camino de restauración
-//      lo hace, y `restaurar_backup` no mira esa tabla.
+//      `auth_user_id`, y que no reaparece en /equipo. `restaurar_backup` v3
+//      (migración 20261221190000) lo hace al final; el simulacro de CI cubre una ficha ya
+//      existente. Pendiente: probarlo con una copia real de R2.
 // Y además: el diálogo del panel tiene que dejar de decir «sobrescribirá todos
 // los datos» y enumerar lo que NO se restaura (lo fiscal, y las tablas en modo
 // insertar_faltantes no revierten cambios, solo recuperan lo borrado).

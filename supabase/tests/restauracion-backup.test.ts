@@ -37,7 +37,7 @@ async function leer(tabla: string, studioId: string): Promise<Fila[]> {
 async function restaurar(studioId: string, copia: Record<string, Fila[]>) {
   const { data, error } = await admin.rpc('restaurar_backup', { p_studio_id: studioId, p_snapshot: copia });
   assert.ok(!error, `restaurar_backup falló: ${error?.message}`);
-  return data as { modos: Record<string, string>; reanonimizadas: number };
+  return data as { modos: Record<string, string>; reanonimizadas: number; equipo_reanonimizado?: number };
 }
 
 test('punto 7: solo service_role puede ejecutar restaurar_backup', async () => {
@@ -120,8 +120,8 @@ test('punto 5: una suscripción cancelada después de la copia sigue CANCELADA',
 });
 
 // Punto 9 de la cabecera de `lib/backups/restauracion.ts`. Alcance acotado: solo cubre una ficha del
-// equipo que sigue existiendo (de baja y anonimizada) tras la copia. NO demuestra qué ocurre si la
-// ficha se borra por completo ni que `restaurar_backup` consulte `supresiones_equipo`.
+// equipo que sigue existiendo (de baja y anonimizada) tras la copia, y que `restaurar_backup` la
+// reaplica (`equipo_reanonimizado`). NO demuestra qué ocurre si la ficha se borra por completo.
 test('punto 9: una ficha del equipo anonimizada después de la copia sigue anonimizada (ficha aún existente)', async () => {
   const s = await crearStudioConPropietaria(admin);
   try {
@@ -134,7 +134,8 @@ test('punto 9: una ficha del equipo anonimizada después de la copia sigue anoni
     const sup = await admin.rpc('anonimizar_instructor', { p_studio_id: s.studioId, p_instructor_id: eq.instructorId });
     assert.ok(!sup.error, `anonimizar_instructor falló: ${sup.error?.message}`);
 
-    await restaurar(s.studioId, copia);
+    const r = await restaurar(s.studioId, copia);
+    assert.equal(r.equipo_reanonimizado, 1, 'restaurar_backup reaplica anonimizar_instructor a la persona suprimida');
 
     const [ficha] = (await leer('instructores', s.studioId)).filter(f => f.id === eq.instructorId);
     assert.equal(ficha?.nombre, 'Persona eliminada');
