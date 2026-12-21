@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizarConfig, elegibleParaAutonomia, seleccionarAutonomas, llevaDescuento, modoDe, categoriaDe, fusionarConfig, accesoAutopilot,
+  sanitizarConfig, elegibleParaAutonomia, seleccionarAutonomas, llevaDescuento, modoDe, categoriaDe, fusionarConfig, accesoAutopilot, cambiosDeConfig, filaAConfig, guardarConfigTolerante, esFaltaColumnaModo,
+  type FilaAutonomia,
   AUTONOMIA_CONFIG_DEFAULT, MODOS_DEFAULT, CATEGORIA_DE_TIPO, DIAS_ENTRE_MENSAJES_MAX, TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE,
   type AutonomiaConfig,
 } from './autonomia.ts';
@@ -133,9 +134,9 @@ test('sanitizarConfig: acota los días entre mensajes y exige un booleano estric
   assert.equal(sanitizarConfig({ diasEntreMensajes: 10.6 }).diasEntreMensajes, 11);
   assert.equal(sanitizarConfig({ diasEntreMensajes: Number.NaN }).diasEntreMensajes, 7);
   assert.equal(sanitizarConfig({ descuentosAutomaticos: 'true' as unknown as boolean }).descuentosAutomaticos, false);
-  // Un cliente de antes de los modos: el interruptor de descuentos mueve ofertas.
-  assert.equal(sanitizarConfig({ descuentosAutomaticos: true }).descuentosAutomaticos, true);
-  assert.equal(sanitizarConfig({ descuentosAutomaticos: true }).modos.OFERTAS, 'AUTO');
+  // El interruptor heredado no pone nada en automático: es un reflejo de los modos.
+  assert.equal(sanitizarConfig({ descuentosAutomaticos: true }).descuentosAutomaticos, false);
+  assert.equal(sanitizarConfig({ descuentosAutomaticos: true }).modos.OFERTAS, 'APROBACION');
 });
 
 test('llevaDescuento: mira el % de los datos o de la acción', () => {
@@ -220,13 +221,120 @@ test('fusionarConfig: un cambio de un modo no toca los demás ni lo que no viene
   assert.equal(r.activa, true);
 });
 
-test('fusionarConfig: un cliente de antes de los modos mueve ofertas con el interruptor de descuentos', () => {
+test('fusionarConfig: el interruptor heredado de descuentos solo restringe', () => {
   const actual = sanitizarConfig({ activa: true });
-  assert.equal(sanitizarConfig(fusionarConfig(actual, { descuentosAutomaticos: true })).modos.OFERTAS, 'AUTO');
+  // `true` heredado: no sube ofertas de «Con mi aprobación».
+  assert.equal(sanitizarConfig(fusionarConfig(actual, { descuentosAutomaticos: true })).modos.OFERTAS, 'APROBACION');
+  // `false` heredado: baja de «Automático» a «Con mi aprobación».
   const conAuto = sanitizarConfig({ modos: { ...MODOS_DEFAULT, OFERTAS: 'AUTO' } });
   assert.equal(sanitizarConfig(fusionarConfig(conAuto, { descuentosAutomaticos: false })).modos.OFERTAS, 'APROBACION');
   // Si el cambio trae el modo, manda el modo.
   assert.equal(sanitizarConfig(fusionarConfig(actual, { descuentosAutomaticos: true, modos: { OFERTAS: 'NO' } as AutonomiaConfig['modos'] })).modos.OFERTAS, 'NO');
+});
+
+// Regresión de la revisión de #3229: pestaña A cargada con descuentos en
+// automático; la B pone ofertas en «No permitido»; la A guarda otro ajuste
+// reenviando su `descuentosAutomaticos: true` de antes.
+test('cambio concurrente: una pestaña antigua con «descuentos: sí» no vuelve a abrir ofertas', () => {
+  let guardada = sanitizarConfig({ activa: true, maxDiario: 5, modos: { ...MODOS_DEFAULT, OFERTAS: 'AUTO' } });
+  const pestanaA = { ...guardada }; // lo que tenía cargado la pestaña vieja (sin modos en su código)
+  // B (código nuevo) pone ofertas en «No permitido».
+  guardada = sanitizarConfig(fusionarConfig(guardada, cambiosDeConfig(guardada, { ...guardada, modos: { ...guardada.modos, OFERTAS: 'NO' } })));
+  assert.equal(guardada.modos.OFERTAS, 'NO');
+  // A (código viejo) guarda el tope diario mandando TODA su config vieja, sin modos.
+  const cuerpoViejo = { activa: pestanaA.activa, tiposPermitidos: pestanaA.tiposPermitidos, maxDiario: 9,
+    diasEntreMensajes: pestanaA.diasEntreMensajes, descuentosAutomaticos: true };
+  guardada = sanitizarConfig(fusionarConfig(guardada, cuerpoViejo));
+  assert.equal(guardada.modos.OFERTAS, 'NO');
+  assert.equal(guardada.descuentosAutomaticos, false);
+  assert.equal(guardada.maxDiario, 9);
+});
+
+test('cambio concurrente: una pestaña nueva desfasada solo manda lo que ella cambió', () => {
+  let guardada = sanitizarConfig({ activa: true, modos: { ...MODOS_DEFAULT, OFERTAS: 'AUTO', RIESGO: 'AUTO' } });
+  const pestanaA = guardada;
+  guardada = sanitizarConfig(fusionarConfig(guardada, cambiosDeConfig(guardada, { ...guardada, modos: { ...guardada.modos, OFERTAS: 'NO' } })));
+  // A cambia «Invitar a clases» con su copia vieja (OFERTAS: AUTO todavía).
+  const cuerpo = cambiosDeConfig(pestanaA, { ...pestanaA, modos: { ...pestanaA.modos, INVITAR_CLASES: 'AUTO' } });
+  assert.deepEqual(cuerpo, { modos: { INVITAR_CLASES: 'AUTO' } });
+  guardada = sanitizarConfig(fusionarConfig(guardada, cuerpo));
+  assert.deepEqual(guardada.modos, { ...MODOS_DEFAULT, OFERTAS: 'NO', RIESGO: 'AUTO', INVITAR_CLASES: 'AUTO' });
+});
+
+test('cambiosDeConfig: sin cambios no manda nada; no manda nunca el interruptor heredado', () => {
+  const c = sanitizarConfig({ activa: true });
+  assert.deepEqual(cambiosDeConfig(c, { ...c }), {});
+  assert.deepEqual(cambiosDeConfig(c, { ...c, descuentosAutomaticos: true }), {});
+  assert.deepEqual(cambiosDeConfig(c, { ...c, maxDiario: 7, activa: false }), { activa: false, maxDiario: 7 });
+});
+
+// ── Orden de despliegue: código nuevo sobre una base de datos sin la migración ──
+
+const FILA_VIEJA: FilaAutonomia = {
+  activa: true, tipos_permitidos: ['ENVIAR_EMAIL'], max_diario: 5, dias_entre_mensajes: 7, descuentos_automaticos: false,
+};
+
+test('código antes que migración: leer una fila sin modos da lo que ya hacía el piloto', () => {
+  const c = filaAConfig(FILA_VIEJA);
+  assert.equal(c.modos.RIESGO, 'AUTO'); // la reactivación ya salía sola
+  assert.equal(c.modos.OFERTAS, 'APROBACION');
+  assert.equal(c.modos.SEGUIMIENTOS, 'APROBACION');
+  assert.equal(filaAConfig({ ...FILA_VIEJA, activa: false }).modos.RIESGO, 'APROBACION');
+  assert.equal(filaAConfig({ ...FILA_VIEJA, descuentos_automaticos: true }).modos.OFERTAS, 'AUTO');
+  // La reactivación sigue saliendo sola, como antes del cambio.
+  assert.equal(elegibleParaAutonomia(rec(), c), true);
+});
+
+test('código antes que migración: con columnas, se leen tal cual', () => {
+  const c = filaAConfig({ ...FILA_VIEJA, modo_seguimientos: 'AUTO', modo_invitar_clases: 'NO', modo_riesgo: 'APROBACION', modo_ofertas: 'NO' });
+  assert.deepEqual(c.modos, { SEGUIMIENTOS: 'AUTO', INVITAR_CLASES: 'NO', RIESGO: 'APROBACION', OFERTAS: 'NO' });
+});
+
+function baseSinModos(filaInicial: FilaAutonomia) {
+  let fila: FilaAutonomia = { ...filaInicial };
+  const escritas: FilaAutonomia[] = [];
+  return {
+    escritas,
+    io: {
+      // Como PostgREST sin la migración: cualquier columna modo_* revienta.
+      escribir: async (f: FilaAutonomia) => {
+        escritas.push(f);
+        if ('modo_riesgo' in f) return { error: { code: 'PGRST204', message: "Could not find the 'modo_riesgo' column" } };
+        fila = { ...fila, ...f };
+        return { error: null };
+      },
+      leer: async () => filaAConfig(fila),
+    },
+  };
+}
+
+test('código antes que migración: guardar un ajuste de siempre funciona sin las columnas', async () => {
+  const b = baseSinModos(FILA_VIEJA);
+  const actual = filaAConfig(FILA_VIEJA);
+  const r = await guardarConfigTolerante(b.io, sanitizarConfig(fusionarConfig(actual, { maxDiario: 12 })));
+  assert.equal(r?.maxDiario, 12);
+  assert.deepEqual(r?.modos, actual.modos);
+  assert.equal(b.escritas.length, 2);
+  assert.equal('modo_riesgo' in b.escritas[1], false);
+});
+
+test('código antes que migración: cambiar un modo no dice que se guardó', async () => {
+  const b = baseSinModos(FILA_VIEJA);
+  const actual = filaAConfig(FILA_VIEJA);
+  const r = await guardarConfigTolerante(b.io, sanitizarConfig(fusionarConfig(actual, { modos: { SEGUIMIENTOS: 'AUTO' } as AutonomiaConfig['modos'] })));
+  assert.equal(r, null);
+});
+
+test('guardarConfigTolerante: otro error de escritura no se reintenta ni se da por guardado', async () => {
+  let escrituras = 0;
+  const r = await guardarConfigTolerante({
+    escribir: async () => { escrituras++; return { error: { code: '42501', message: 'permission denied' } }; },
+    leer: async () => null,
+  }, sanitizarConfig(null));
+  assert.equal(r, null);
+  assert.equal(escrituras, 1);
+  assert.equal(esFaltaColumnaModo({ code: '42703', message: 'column "modo_ofertas" does not exist' }), true);
+  assert.equal(esFaltaColumnaModo({ code: '42703', message: 'column "otra" does not exist' }), false);
 });
 
 test('fusionarConfig: una pestaña vieja que reenvía «descuentos: no» no sube ofertas de «No permitido»', () => {

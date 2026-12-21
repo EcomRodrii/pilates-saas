@@ -128,15 +128,16 @@ function esModo(v: unknown): v is ModoCategoria {
   return typeof v === 'string' && (MODOS as readonly string[]).includes(v);
 }
 
-/** Los modos de una config entrante: lo que no venga o no sea válido, a su valor por defecto. */
-function sanitizarModos(input: unknown, ofertasLegado: boolean | undefined): ModosAutopilot {
+/**
+ * Los modos de una config entrante: lo que no venga o no sea válido, a su valor
+ * por defecto («Con mi aprobación»). El interruptor heredado de descuentos NUNCA
+ * pone nada en automático: solo puede restringir (ver `fusionarConfig`).
+ */
+function sanitizarModos(input: unknown): ModosAutopilot {
   const m = (input && typeof input === 'object' && !Array.isArray(input) ? input : {}) as Record<string, unknown>;
-  const modos = Object.fromEntries(
+  return Object.fromEntries(
     CATEGORIAS_CONFIGURABLES.map(c => [c, esModo(m[c]) ? m[c] : MODOS_DEFAULT[c]]),
   ) as ModosAutopilot;
-  // Un cliente de antes de los modos solo sabe del interruptor de descuentos.
-  if (!esModo(m.OFERTAS) && ofertasLegado === true) modos.OFERTAS = 'AUTO';
-  return modos;
 }
 
 // Normaliza una config entrante (guardia de servidor): descarta cualquier tipo
@@ -149,7 +150,7 @@ export function sanitizarConfig(input: Partial<AutonomiaConfig> | null | undefin
     ? Math.round(input.maxDiario) : AUTONOMIA_CONFIG_DEFAULT.maxDiario;
   const diasIn = typeof input?.diasEntreMensajes === 'number' && Number.isFinite(input.diasEntreMensajes)
     ? Math.round(input.diasEntreMensajes) : AUTONOMIA_CONFIG_DEFAULT.diasEntreMensajes;
-  const modos = sanitizarModos(input?.modos, input?.descuentosAutomaticos);
+  const modos = sanitizarModos(input?.modos);
   return {
     activa: input?.activa === true,
     tiposPermitidos: [...new Set(permitidos)],
@@ -175,20 +176,132 @@ export function accesoAutopilot(rol: string | null | undefined, planIncluyeDecis
 
 /**
  * La config que resulta de aplicar un cambio (el cuerpo de un PUT) sobre la
- * guardada. Un campo que no venga se queda como estaba —una pestaña abierta
- * antes de un ajuste nuevo no lo devuelve a su valor por defecto—, y los modos
- * se fusionan uno a uno: quien cambia solo «Invitar a clases flojas» no toca
- * los otros tres. Quien solo manda el interruptor de descuentos (un cliente de
- * antes de los modos) mueve el modo de ofertas si cambia su valor. Lo sanea dbSetAutonomiaConfig.
+ * guardada. Un campo que no venga se queda como estaba, y los modos se fusionan
+ * uno a uno: quien cambia solo «Invitar a clases flojas» no toca los otros tres.
+ *
+ * El interruptor heredado `descuentosAutomaticos` (lo manda una pestaña abierta
+ * con la versión anterior, que no conoce los modos) SOLO puede restringir: un
+ * `false` baja ofertas de «Automático» a «Con mi aprobación»; un `true` no sube
+ * nada. Esa pestaña pudo cargarse antes de que otra pusiera ofertas en «No
+ * permitido», y su valor viejo no puede volver a abrirlo. Lo sanea dbSetAutonomiaConfig.
  */
 export function fusionarConfig(actual: AutonomiaConfig, cambio: Partial<AutonomiaConfig>): AutonomiaConfig {
   const modosCambio = cambio.modos && typeof cambio.modos === 'object' && !Array.isArray(cambio.modos) ? cambio.modos : {};
-  // Solo si lo CAMBIA: una pestaña vieja reenvía el valor que tenía al guardar
-  // otro ajuste, y ese `false` no puede subir «No permitido» a «Con mi aprobación».
-  const ofertasLegado: Partial<ModosAutopilot> = typeof cambio.descuentosAutomaticos === 'boolean'
-    && cambio.descuentosAutomaticos !== actual.descuentosAutomaticos && !('OFERTAS' in modosCambio)
-    ? { OFERTAS: cambio.descuentosAutomaticos ? 'AUTO' : 'APROBACION' } : {};
-  return { ...actual, ...cambio, modos: { ...actual.modos, ...ofertasLegado, ...modosCambio } };
+  const ofertasLegado: Partial<ModosAutopilot> = cambio.descuentosAutomaticos === false
+    && !('OFERTAS' in modosCambio) && actual.modos.OFERTAS === 'AUTO'
+    ? { OFERTAS: 'APROBACION' } : {};
+  // El interruptor heredado no se copia tal cual: lo deriva sanitizarConfig de los modos.
+  const resto: Partial<AutonomiaConfig> = { ...cambio };
+  delete resto.descuentosAutomaticos;
+  return { ...actual, ...resto, modos: { ...actual.modos, ...ofertasLegado, ...modosCambio } };
+}
+
+/**
+ * Lo que una pantalla tiene que mandar al guardar: solo lo que ELLA ha cambiado
+ * (y de los modos, solo los que ha tocado). Mandar la config entera hacía que una
+ * pestaña desfasada devolviera a su valor viejo lo que otra acababa de cambiar —
+ * p. ej. ofertas de «No permitido» otra vez a «Automático» al guardar el tope diario.
+ */
+export function cambiosDeConfig(prev: AutonomiaConfig, next: AutonomiaConfig): Partial<AutonomiaConfig> {
+  const cambio: Partial<AutonomiaConfig> = {};
+  if (next.activa !== prev.activa) cambio.activa = next.activa;
+  if (JSON.stringify([...next.tiposPermitidos].sort()) !== JSON.stringify([...prev.tiposPermitidos].sort())) cambio.tiposPermitidos = next.tiposPermitidos;
+  if (next.maxDiario !== prev.maxDiario) cambio.maxDiario = next.maxDiario;
+  if (next.diasEntreMensajes !== prev.diasEntreMensajes) cambio.diasEntreMensajes = next.diasEntreMensajes;
+  const modos = Object.fromEntries(
+    CATEGORIAS_CONFIGURABLES.filter(c => next.modos?.[c] !== prev.modos?.[c]).map(c => [c, next.modos[c]]),
+  ) as Partial<ModosAutopilot>;
+  if (Object.keys(modos).length > 0) cambio.modos = modos as ModosAutopilot;
+  return cambio;
+}
+
+// ── Fila de `decision_autonomia_config` ↔ config ─────────────────────────────
+// El código puede desplegarse ANTES que la migración 20261221180000: entonces la
+// fila no trae `modo_*` y escribirlas falla. Leer sin ellas da los modos que
+// equivalen a lo que ya hacía el piloto (lo mismo que rellena la migración), y
+// guardar reintenta sin ellas: el estudio no pierde ni gana nada mientras tanto.
+
+export interface FilaAutonomia {
+  activa: boolean; tipos_permitidos: string[]; max_diario: number;
+  dias_entre_mensajes?: number | null; descuentos_automaticos?: boolean | null;
+  modo_seguimientos?: string | null; modo_invitar_clases?: string | null; modo_riesgo?: string | null; modo_ofertas?: string | null;
+}
+
+/** ¿La fila viene de una base de datos sin la migración de los modos? */
+export function filaSinModos(row: object): boolean {
+  return !('modo_riesgo' in row);
+}
+
+export function filaAConfig(row: FilaAutonomia): AutonomiaConfig {
+  const base = {
+    activa: row.activa,
+    tiposPermitidos: row.tipos_permitidos as TipoAccion[],
+    maxDiario: row.max_diario,
+    diasEntreMensajes: row.dias_entre_mensajes ?? undefined,
+  };
+  if (filaSinModos(row)) {
+    // Lo mismo que el relleno de la migración: reactivaciones solas si el piloto
+    // ya las enviaba (encendido con email), descuentos solos si ya salían.
+    return sanitizarConfig({
+      ...base,
+      modos: {
+        ...MODOS_DEFAULT,
+        RIESGO: row.activa === true && row.tipos_permitidos?.includes('ENVIAR_EMAIL') ? 'AUTO' : 'APROBACION',
+        OFERTAS: row.descuentos_automaticos === true ? 'AUTO' : 'APROBACION',
+      },
+    });
+  }
+  return sanitizarConfig({
+    ...base,
+    modos: {
+      SEGUIMIENTOS: row.modo_seguimientos, INVITAR_CLASES: row.modo_invitar_clases,
+      RIESGO: row.modo_riesgo, OFERTAS: row.modo_ofertas,
+    } as unknown as ModosAutopilot,
+  });
+}
+
+export function configAFila(c: AutonomiaConfig, conModos: boolean): FilaAutonomia {
+  const fila: FilaAutonomia = {
+    activa: c.activa, tipos_permitidos: c.tiposPermitidos, max_diario: c.maxDiario,
+    dias_entre_mensajes: c.diasEntreMensajes, descuentos_automaticos: c.descuentosAutomaticos,
+  };
+  if (conModos) {
+    Object.assign(fila, {
+      modo_seguimientos: c.modos.SEGUIMIENTOS, modo_invitar_clases: c.modos.INVITAR_CLASES,
+      modo_riesgo: c.modos.RIESGO, modo_ofertas: c.modos.OFERTAS,
+    });
+  }
+  return fila;
+}
+
+/** Error de PostgREST/Postgres por una columna `modo_*` que aún no existe. */
+export function esFaltaColumnaModo(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  return (error.code === 'PGRST204' || error.code === '42703') && /modo_/.test(error.message ?? '');
+}
+
+/**
+ * Guarda la config y devuelve la que quedó de verdad, o null. Sin la migración,
+ * reintenta sin los modos y relee: si lo que quedó no es lo que se pidió (se
+ * pidió cambiar un modo que aún no se puede guardar), null — la API responde
+ * error y la pantalla vuelve a lo de antes, en vez de decir que se guardó.
+ */
+export async function guardarConfigTolerante(
+  io: {
+    escribir(fila: FilaAutonomia): Promise<{ error: { code?: string; message?: string } | null }>;
+    leer(): Promise<AutonomiaConfig | null>;
+  },
+  config: AutonomiaConfig,
+): Promise<AutonomiaConfig | null> {
+  const c = sanitizarConfig(config);
+  const conModos = await io.escribir(configAFila(c, true));
+  if (!conModos.error) return c;
+  if (!esFaltaColumnaModo(conModos.error)) return null;
+  const sinModos = await io.escribir(configAFila(c, false));
+  if (sinModos.error) return null;
+  const quedo = await io.leer();
+  if (!quedo) return null;
+  return JSON.stringify(quedo.modos) === JSON.stringify(c.modos) ? quedo : null;
 }
 
 /** ¿El mensaje de esta recomendación regala un descuento? (hoy, la reactivación con su %). */

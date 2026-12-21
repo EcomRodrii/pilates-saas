@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { authHeader } from '@/lib/api-client';
-import type { AutonomiaConfig, TipoAccion } from '@/lib/decision/autonomia';
+import { cambiosDeConfig, type AutonomiaConfig, type TipoAccion } from '@/lib/decision/autonomia';
 
 export interface AutonomiaEstado {
   config: AutonomiaConfig | null;
@@ -62,7 +62,9 @@ export function useAutonomiaConfig(): AutonomiaEstado {
       const res = await fetch('/api/decisiones/autonomia', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify(next),
+        // Solo lo que esta pantalla cambió: una pestaña desfasada no devuelve a su
+        // valor viejo lo que otra acaba de cambiar (cambiosDeConfig).
+        body: JSON.stringify(cambiosDeConfig(prev, next)),
       });
       if (!res.ok) { setConfig(prev); setError('No se pudo guardar'); return; }
       const d = await res.json();

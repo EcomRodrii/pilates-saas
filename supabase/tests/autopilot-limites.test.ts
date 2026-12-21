@@ -207,3 +207,65 @@ test('decision_autonomia_config: un rol sin permiso no puede poner nada en autom
     await limpiarFixtures(admin, [a, otra]);
   }
 });
+
+// Orden de despliegue (revisión de #3229): base de datos YA migrada con el
+// código anterior todavía en Vercel, que solo escribe `descuentos_automaticos`.
+// El trigger lo convierte en reflejo de `modo_ofertas` y un valor heredado solo
+// puede restringir, nunca abrir.
+test('decision_autonomia_config: el interruptor heredado de descuentos solo restringe', async () => {
+  const a: StudioFixture = await crearStudioConPropietaria(admin);
+  try {
+    const leer = async () => (await sql<{ modo_ofertas: string; descuentos: boolean }[]>`
+      select modo_ofertas, descuentos_automaticos as descuentos from public.decision_autonomia_config where studio_id = ${a.studioId}`)[0];
+
+    // Código viejo crea la fila con descuentos en automático: no se abre nada.
+    await sql`insert into public.decision_autonomia_config (studio_id, activa, descuentos_automaticos) values (${a.studioId}, true, true)`;
+    assert.deepEqual({ ...(await leer()) }, { modo_ofertas: 'APROBACION', descuentos: false });
+
+    // Ofertas en «No permitido»; código viejo reenvía «descuentos: sí» al guardar otra cosa.
+    await sql`update public.decision_autonomia_config set modo_ofertas = 'NO' where studio_id = ${a.studioId}`;
+    await sql`update public.decision_autonomia_config set descuentos_automaticos = true, max_diario = 9 where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...(await leer()) }, { modo_ofertas: 'NO', descuentos: false });
+
+    // En automático, el código viejo apagando los descuentos sí restringe.
+    await sql`update public.decision_autonomia_config set modo_ofertas = 'AUTO' where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...(await leer()) }, { modo_ofertas: 'AUTO', descuentos: true });
+    await sql`update public.decision_autonomia_config set descuentos_automaticos = false where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...(await leer()) }, { modo_ofertas: 'APROBACION', descuentos: false });
+  } finally {
+    await limpiarFixtures(admin, [a]);
+  }
+});
+
+// Cambio concurrente con dos conexiones de verdad: la propietaria pone ofertas
+// en «No permitido» mientras una pestaña antigua guarda el tope diario con su
+// «descuentos: sí» de antes. La segunda espera el bloqueo de fila de la primera
+// y, al seguir, ve la fila ya cambiada: ofertas siguen en «No permitido».
+test('decision_autonomia_config: un guardado heredado concurrente no reabre ofertas', async () => {
+  const a: StudioFixture = await crearStudioConPropietaria(admin);
+  // Una conexión aparte (sqlLocal tiene una sola): la de la pestaña antigua.
+  const otra = sqlLocal();
+  try {
+    await sql`insert into public.decision_autonomia_config (studio_id, activa) values (${a.studioId}, true)`;
+    await sql`update public.decision_autonomia_config set modo_ofertas = 'AUTO' where studio_id = ${a.studioId}`;
+
+    let heredado: Promise<unknown> | null = null;
+    await sql.begin(async tx => {
+      await tx`update public.decision_autonomia_config set modo_ofertas = 'NO' where studio_id = ${a.studioId}`;
+      // La otra conexión queda esperando el bloqueo de fila de esta transacción.
+      // (postgres.js no ejecuta una consulta hasta que alguien la espera: el `then` la arranca ya.)
+      heredado = Promise.resolve().then(() =>
+        otra`update public.decision_autonomia_config set descuentos_automaticos = true, max_diario = 9 where studio_id = ${a.studioId}`);
+      await new Promise(r => setTimeout(r, 300));
+    });
+    await heredado;
+
+    const [f] = await sql<{ modo_ofertas: string; descuentos: boolean; max_diario: number }[]>`
+      select modo_ofertas, descuentos_automaticos as descuentos, max_diario
+        from public.decision_autonomia_config where studio_id = ${a.studioId}`;
+    assert.deepEqual({ ...f }, { modo_ofertas: 'NO', descuentos: false, max_diario: 9 });
+  } finally {
+    await otra.end();
+    await limpiarFixtures(admin, [a]);
+  }
+});

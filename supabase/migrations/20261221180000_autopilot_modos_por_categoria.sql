@@ -17,8 +17,12 @@
 -- que se pudiera cambiar.
 --
 -- `tipos_permitidos` sigue siendo los canales; `descuentos_automaticos` se
--- conserva y el código lo mantiene igual a `modo_ofertas = 'AUTO'`, para que una
--- versión anterior desplegada lea lo mismo.
+-- conserva como REFLEJO de `modo_ofertas = 'AUTO'` y lo impone el trigger de
+-- abajo, también frente a una versión anterior del código que aún escriba solo
+-- `descuentos_automaticos` (el orden migración → despliegue deja esa ventana).
+-- Ese valor heredado solo puede RESTRINGIR: un `false` baja ofertas de AUTO a
+-- APROBACION; un `true` no sube nada (una pestaña cargada antes de que otra
+-- pusiera ofertas en «No permitido» no puede volver a abrirlas).
 --
 -- Relleno: nadie gana permisos que no tenía. Ofertas en AUTO solo si ya dejaba
 -- salir descuentos solos; clientas en riesgo en AUTO solo si el piloto estaba
@@ -51,3 +55,31 @@ comment on column public.decision_autonomia_config.modo_riesgo is
   'Autopilot: escribir a clientas en riesgo de dejar de venir. NO | APROBACION | AUTO.';
 comment on column public.decision_autonomia_config.modo_ofertas is
   'Autopilot: mensajes que regalan algo (código de descuento, clase de cortesía). NO | APROBACION | AUTO. Manda sobre la categoría del mensaje: el modo efectivo es el más restrictivo de los dos.';
+
+-- El reflejo, impuesto en la base de datos (ver cabecera).
+create or replace function public.autopilot_descuentos_reflejo_de_ofertas()
+returns trigger
+language plpgsql
+set search_path to 'public', 'pg_temp'
+as $$
+begin
+  if tg_op = 'UPDATE'
+     and new.modo_ofertas is not distinct from old.modo_ofertas
+     and new.descuentos_automaticos is distinct from old.descuentos_automaticos
+     and new.descuentos_automaticos is false
+     and new.modo_ofertas = 'AUTO' then
+    -- Código anterior apagando los descuentos: se respeta, porque restringe.
+    new.modo_ofertas := 'APROBACION';
+  end if;
+  -- Nunca dice más que el modo: un `true` heredado sin modo AUTO se queda en false.
+  new.descuentos_automaticos := (new.modo_ofertas = 'AUTO');
+  return new;
+end;
+$$;
+
+revoke all on function public.autopilot_descuentos_reflejo_de_ofertas() from public, anon, authenticated;
+
+drop trigger if exists autopilot_descuentos_reflejo_de_ofertas on public.decision_autonomia_config;
+create trigger autopilot_descuentos_reflejo_de_ofertas
+  before insert or update on public.decision_autonomia_config
+  for each row execute function public.autopilot_descuentos_reflejo_de_ofertas();
