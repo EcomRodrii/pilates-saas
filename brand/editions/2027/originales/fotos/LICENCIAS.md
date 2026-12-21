@@ -19,8 +19,19 @@ de ropa visibles.
 Los ficheros servidos (public/editions/2027/fotos/<clave>-{800,1600,2400}.webp) salen de estos JPG con `cwebp -q 74`.
 El nombre del fichero es la clave de components/editions/2027/foto.tsx, no el capítulo.
 
-Los logos de los estudios de ejemplo del buscador (e2e/fixtures/editions-logos/) son dibujos propios para la captura;
-las portadas de esos estudios son las mismas fotos de esta tabla.
+## Portadas de los estudios de ejemplo del buscador (captura app-buscar)
+
+Misma Licencia de Unsplash, descargadas el 21-dic-2026; originales en estudios-ejemplo/, versión de 900 px en
+e2e/fixtures/editions-portadas/ (solo las sirve la spec de capturas, no la web).
+
+| Fichero | Foto en Unsplash | Autoría |
+|---|---|---|
+| recepcion.jpg | https://unsplash.com/photos/BB13Zm9jWPU | Performance Medicine |
+| reformer.jpg | https://unsplash.com/photos/0xn-8kRWOhE | Ahmet Kurt |
+| sala.jpg | https://unsplash.com/photos/oaJaBFVMUQ4 | eran design |
+| material.jpg | https://unsplash.com/photos/m56-PAdMhM0 | Caroline Badran |
+
+Los logos de esos estudios (e2e/fixtures/editions-logos/) son dibujos propios para la captura.
 
 Las capturas de producto (../*.png) son de Tentare, hechas con e2e/editions-capturas.spec.ts sobre datos inventados.
 La fuente Archivo (../fuente/) es SIL Open Font License 1.1.

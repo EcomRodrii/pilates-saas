@@ -54,24 +54,23 @@ async function datosDeEjemplo(page: Page) {
   }, CAMBIOS);
 }
 
-// El buscador de estudios de la app, con estudios inventados: su foto de portada (fotos con licencia de la edición y
-// de la landing) y su logo (e2e/fixtures/editions-logos, dibujados para el ejemplo), como los pinta un estudio real.
+// El buscador de estudios de la app, con estudios inventados: su foto de portada (e2e/fixtures/editions-portadas, Unsplash) y su logo (e2e/fixtures/editions-logos, dibujados para el ejemplo), como los pinta un estudio real.
 const EJEMPLOS = [
-  { nombre: 'Estudio Alma', ciudad: 'Madrid', logo: 'alma', foto: 'editions/2027/fotos/portada-800.webp', color: '#5b4a3f', d: ['reformer', 'mat'] },
-  { nombre: 'Casa Núcleo', ciudad: 'Madrid', logo: 'nucleo', foto: 'editions/2027/fotos/diadia-800.webp', color: '#343825', d: ['reformer'] },
-  { nombre: 'Respira Pilates', ciudad: 'Valencia', logo: 'respira', foto: 'editions/2027/fotos/confianza-800.webp', color: '#8a5a7a', d: ['mat', 'yoga'] },
-  { nombre: 'Sala Gracia', ciudad: 'Barcelona', logo: 'gracia', foto: 'editions/2027/fotos/encuentran-800.webp', color: '#2b5675', d: ['reformer'] },
+  { nombre: 'Estudio Alma', ciudad: 'Madrid', logo: 'alma', foto: 'recepcion', color: '#5b4a3f', d: ['reformer', 'mat'] },
+  { nombre: 'Casa Núcleo', ciudad: 'Madrid', logo: 'nucleo', foto: 'reformer', color: '#343825', d: ['reformer'] },
+  { nombre: 'Respira Pilates', ciudad: 'Valencia', logo: 'respira', foto: 'sala', color: '#8a5a7a', d: ['mat', 'yoga'] },
+  { nombre: 'Sala Gracia', ciudad: 'Barcelona', logo: 'gracia', foto: 'material', color: '#2b5675', d: ['reformer'] },
 ];
 const DESCUBRIR = EJEMPLOS.map((x, i) => ({
   slug: `ejemplo-${i}`, nombre: x.nombre, ciudad: x.ciudad, provincia: null, color: x.color,
-  icono: `/__ejemplo/logo/${x.logo}.svg`, foto: `/__ejemplo/foto/${x.foto}`, disciplinas: x.d, recomendado: false,
+  icono: `/__ejemplo/logo/${x.logo}.svg`, foto: `/__ejemplo/foto/${x.foto}.webp`, disciplinas: x.d, recomendado: false,
   clases: [8, 10, 18].map((h, k) => ({ id: `c${i}-${k}`, inicio: `2026-12-12T${String(h - 1).padStart(2, '0')}:00:00Z`, nombre: 'Reformer', disciplina: x.d[0], libres: 2 + i + k })),
 }));
 
 async function estudiosDeEjemplo(page: Page) {
   await page.route('**/api/public/app/descubrir**', (r) => r.fulfill({ json: { estudios: DESCUBRIR } }));
   await page.route('**/__ejemplo/logo/*.svg', (r) => r.fulfill({ path: `e2e/fixtures/editions-logos/${new URL(r.request().url()).pathname.split('/').pop()}`, contentType: 'image/svg+xml' }));
-  await page.route('**/__ejemplo/foto/**', (r) => r.fulfill({ path: `public/${new URL(r.request().url()).pathname.replace('/__ejemplo/foto/', '')}`, contentType: 'image/webp' }));
+  await page.route('**/__ejemplo/foto/**', (r) => r.fulfill({ path: `e2e/fixtures/editions-portadas/${new URL(r.request().url()).pathname.split('/').pop()}`, contentType: 'image/webp' }));
 }
 
 async function amigas(page: Page) {
