@@ -72,6 +72,8 @@ export interface ReservaDeLaSemana {
   creado_en?: unknown;
   bono_consumo_rastreado?: unknown;
   bono_decidido_en?: unknown;
+  cancelada_motivo?: unknown;
+  bono_devuelto_en?: unknown;
 }
 
 /**
@@ -122,4 +124,28 @@ export function canceladasCompensables<T extends ReservaDeLaSemana>(canceladas: 
       vistas.add(sesion);
       return true;
     });
+}
+
+/**
+ * Las reservas que la socia perdió porque el CENTRO cerró ese día (festivo, puente, reforma), de las de la semana.
+ *
+ * ⚠️ Aquí NO vale el filtro de las cancelaciones a tiempo (`cancelada_tardia === false` y `cancelada_motivo` nulo):
+ * al cancelar la clase el estudio, la reserva queda CANCELADA sin motivo y con un `cancelada_tardia` que depende de
+ * cuántas horas faltaran al aplicar el cierre, y ninguna de las dos cosas es decisión de la socia. Lo que las
+ * identifica es la CLASE: cancelada por el cierre del centro. Que llegara a ocupar plaza se sigue comprobando
+ * (`llegoAOcuparPlaza`, dentro de `canceladasCompensables`), para no compensar una lista de espera.
+ *
+ * Quien las cuenta es el mismo barrido y la misma `derechoDeRecuperaciones`: el hueco que ese día dejó libre le
+ * sirve esa misma semana, y solo se compensa el que se quedó SIN USAR. Nunca se regala una clase por cada festivo.
+ */
+export function canceladasPorCierre<T extends ReservaDeLaSemana>(
+  suyas: readonly T[],
+  sesionesCerradas: ReadonlySet<string>,
+  cubre: (sesionId: string) => boolean,
+): T[] {
+  return suyas.filter((r) => r.estado === 'CANCELADA' && sesionesCerradas.has(String(r.sesion_id)) && cubre(String(r.sesion_id))
+    // Ya salió de la clase por su cuenta (`plaza_fija_retirada` al pausar la plaza fija…): no la quitó el cierre.
+    && r.cancelada_motivo == null
+    // Al cancelar el centro, `liberar_derecho` ya le devolvió el bono: compensarla otra vez sería pagarla dos veces.
+    && r.bono_devuelto_en == null);
 }

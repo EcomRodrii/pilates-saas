@@ -21,7 +21,9 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { mapPlanTarifa, mapSuscripcion, hidratarTiposDePlanes } from '@/lib/supabase-data';
 import { planCubreTipoClase, planLimitaSemanaDeClase } from '@/lib/bono-logic.ts';
 import { inicioDelDiaEstudio, finDelDiaEstudio, fechaCortaEstudio, uid } from '@/lib/utils';
-import { lasQueUsanClase, canceladasCompensables, derechoDeRecuperaciones } from './derecho-semanal.ts';
+import { lasQueUsanClase, canceladasCompensables, canceladasPorCierre, derechoDeRecuperaciones, type ReservaDeLaSemana } from './derecho-semanal.ts';
+
+type FilaReserva = ReservaDeLaSemana & { socio_id: unknown; cancelada_tardia?: unknown; gasta_clase_cuota?: unknown };
 import { semanaCerrada } from './otorgar-semanales-fechas.ts';
 import { publish } from '@/lib/notifications/engine';
 import { EVENTOS } from '@/lib/notifications/catalog';
@@ -63,26 +65,43 @@ export async function otorgarRecuperacionesSemanales(
     estudiosMirados++;
 
     // Las sesiones de la semana, con su tipo de clase. Las canceladas por el
-    // estudio se excluyen: ahí la compensación es otra (devolución de bono al
-    // cancelar la clase) y sumar una recuperación sería pagarlo dos veces.
-    const { data: sesiones } = await admin
+    // estudio se excluyen de las que CUENTAN: ahí la compensación del bono es
+    // otra (devolución al cancelar la clase) y sumar una recuperación sería
+    // pagarlo dos veces. La excepción son las canceladas por el CIERRE del
+    // centro (festivo, puente), más abajo: un plan con límite semanal no tiene
+    // bono que devolver, y lo único que recibía era el hueco de esa semana.
+    const { data: sesionesActivas } = await admin
       .from('sesiones').select('id, tipo_clase_id')
       .eq('studio_id', studioId).eq('cancelada', false)
       .gte('inicio', desdeISO).lt('inicio', hastaISO);
-    if (!sesiones?.length) continue;
+    const { data: sesionesCierre } = await admin
+      .from('sesiones').select('id, tipo_clase_id')
+      .eq('studio_id', studioId).eq('cancelada', true).eq('cancelada_motivo', 'cierre_centro')
+      .gte('inicio', desdeISO).lt('inicio', hastaISO);
+    const sesiones = sesionesActivas ?? [];
+    const cerradas = new Set((sesionesCierre ?? []).map(s => s.id as string));
+    if (!sesiones.length && !cerradas.size) continue;
 
     // Lo concedido en ESTE estudio, por socia. Se avisa UNA vez por persona y
     // no una por recuperación: tres avisos seguidos un lunes de madrugada es
     // exactamente lo que hace que alguien apague las notificaciones.
     const concedidoPorSocia = new Map<string, string[]>();
 
-    const tipoDeSesion = new Map(sesiones.map(s => [s.id as string, (s.tipo_clase_id as string | null) ?? null]));
+    const tipoDeSesion = new Map([...sesiones, ...(sesionesCierre ?? [])].map(s => [s.id as string, (s.tipo_clase_id as string | null) ?? null]));
 
-    const { data: reservas } = await admin
-      .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, gasta_clase_cuota, bono_consumo_rastreado, bono_decidido_en')
-      .eq('studio_id', studioId)
-      .in('sesion_id', sesiones.map(s => s.id as string));
-    if (!reservas?.length) continue;
+    // Por tandas de sesiones: una semana entera cerrada junta muchas reservas y una sola lectura se truncaría en
+    // silencio a 1.000 filas, dejando socias sin su derecho sin error alguno.
+    const idsSesion = [...sesiones, ...(sesionesCierre ?? [])].map(s => s.id as string);
+    const reservas: FilaReserva[] = [];
+    for (let i = 0; i < idsSesion.length; i += 25) {
+      const { data: tanda } = await admin
+        .from('reservas').select('id, socio_id, sesion_id, estado, cancelada_tardia, cancelada_motivo, creado_en, gasta_clase_cuota, bono_consumo_rastreado, bono_decidido_en, bono_devuelto_en')
+        .eq('studio_id', studioId)
+        .in('sesion_id', idsSesion.slice(i, i + 25))
+        .limit(5000);
+      reservas.push(...((tanda ?? []) as unknown as FilaReserva[]));
+    }
+    if (!reservas.length) continue;
 
     const socios = [...new Set(reservas.map(r => r.socio_id as string).filter(Boolean))];
     if (!socios.length) continue;
@@ -109,7 +128,7 @@ export async function otorgarRecuperacionesSemanales(
         // (`calcular_excede_limite_semanal`): quien reserva y no viene ha usado esa clase
         // de su semana. Sin esto, faltar sin avisar le devolvía una recuperación por un hueco
         // que dejó vacío ella.
-        const usadas = lasQueUsanClase(suyas, r => ({ estado: r.estado, gasta: r.gasta_clase_cuota, sesionId: r.sesion_id }))
+        const usadas = lasQueUsanClase(suyas.filter(r => !cerradas.has(r.sesion_id as string)), r => ({ estado: r.estado, gasta: r.gasta_clase_cuota, sesionId: r.sesion_id }))
           .filter(r => cubre(r.sesion_id as string)).length;
         // `cancelada_tardia === false` a propósito, no `!== true`: NULL es «no
         // se sabe» (cancelada antes de existir la columna) y eso no se compensa.
@@ -117,10 +136,14 @@ export async function otorgarRecuperacionesSemanales(
         // fija ('plaza_fija_retirada') no la canceló ella clase a clase.
         // Y solo las que le quitaron una clase: con plaza, una por clase, y no la de una
         // clase a la que volvió a apuntarse (`canceladasCompensables`).
-        const canceladas = canceladasCompensables(suyas
-          .filter(r => r.estado === 'CANCELADA' && r.cancelada_tardia === false && r.cancelada_motivo == null
-            && cubre(r.sesion_id as string))
-          .sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en))), suyas);
+        const aTiempo = suyas
+          .filter(r => !cerradas.has(r.sesion_id as string)
+            && r.estado === 'CANCELADA' && r.cancelada_tardia === false && r.cancelada_motivo == null
+            && cubre(r.sesion_id as string));
+        // Y las que le quitó el cierre del centro: `canceladasPorCierre` explica por qué no llevan el filtro anterior.
+        const porCierre = canceladasPorCierre(suyas, cerradas, cubre);
+        const canceladas = canceladasCompensables(
+          [...aTiempo, ...porCierre].sort((a, b) => String(a.creado_en).localeCompare(String(b.creado_en))), suyas);
 
         const derecho = derechoDeRecuperaciones(limite, usadas, canceladas.length);
         for (const r of canceladas.slice(0, derecho)) {
@@ -133,7 +156,9 @@ export async function otorgarRecuperacionesSemanales(
             p_studio_id: studioId,
             p_socio_id: socioId,
             p_origen_reserva_id: r.id as string,
-            p_motivo: 'Cancelaste a tiempo y no te dio tiempo a recuperarla esa semana',
+            p_motivo: cerradas.has(r.sesion_id as string)
+              ? 'El estudio cerró ese día y no te dio tiempo a recuperar la clase esa semana'
+              : 'Cancelaste a tiempo y no te dio tiempo a recuperarla esa semana',
           });
           if (res === 'CREADA') {
             otorgadas++;

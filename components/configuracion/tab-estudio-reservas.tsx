@@ -504,7 +504,7 @@ export function FormRecuperaciones(props: PropsCajonRegla) {
         )}
         <InterruptorCampo
           titulo="Dar recuperaciones solas al cerrar la semana"
-          detalle="Cada lunes, a quien canceló a tiempo y no recuperó. Solo planes con límite semanal."
+          detalle="Cada lunes, a quien canceló a tiempo o perdió una clase por un cierre del centro (festivo, puente) y no recuperó. Solo planes con límite semanal."
           on={form.recuperacionAutoSemanal}
           onChange={v => cambiar('recuperacionAutoSemanal', v)}
         />
