@@ -101,7 +101,7 @@ export default function TpvYCajaPage() {
         </p>
         <Limite titulo="Probado con el lector simulado de Stripe, no con un lector físico">
           Hemos comprobado el flujo completo con el lector simulado de Stripe. Todavía no lo hemos probado con ningún lector
-          físico, y por eso no te indicamos modelos compatibles ni prometemos detalles como la introducción del PIN. Si
+          físico, y por eso no te indicamos modelos compatibles ni prometemos cómo se comporta en el mostrador. Si
           vas a comprar un lector para esto, consúltanos antes. El cobro en efectivo, Bizum, tarjeta de tu banco y
           transferencia no dependen de él.
         </Limite>
