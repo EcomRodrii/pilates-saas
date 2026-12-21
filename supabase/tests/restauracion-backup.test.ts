@@ -9,7 +9,8 @@
 //   punto 1  lo fiscal (recibos) no baja ni se revierte
 //   punto 5  suscripción cancelada después de la copia: sigue CANCELADA
 //   punto 7  privilegios de EXECUTE (anon/authenticated no, service_role sí)
-//   punto 9  persona del equipo eliminada: se registra como `todo` (hoy ningún camino la reaplica)
+//   punto 9  ficha del equipo anonimizada que sigue existiendo: nombre anonimizado, sin cuenta ni email
+//            (NO cubre el borrado completo de la ficha)
 //
 // Sin cubrir aún (siguen siendo pendientes de la cabecera): puntos 3, 4, 6 y 8.
 import { test } from 'node:test';
@@ -47,7 +48,7 @@ test('punto 7: solo service_role puede ejecutar restaurar_backup', async () => {
   assert.deepEqual(p, { anon: false, auth: false, servicio: true });
 });
 
-test('punto 2: una socia suprimida después de la copia no resucita al restaurar', async (t) => {
+test('punto 2: una socia suprimida después de la copia no resucita al restaurar', async () => {
   const s = await crearStudioConPropietaria(admin);
   try {
     const suprimida = await crearSocia(admin, s.studioId);
@@ -68,11 +69,10 @@ test('punto 2: una socia suprimida después de la copia no resucita al restaurar
     assert.match(String(a.email), /@anon\.invalid$/, 'su correo sigue anonimizado');
     assert.ok(a.borrado_en, 'sigue con borrado_en');
     assert.equal(b.nombre, 'RLS', 'la otra socia no se toca');
-    t.diagnostic(`simulacro ${new Date().toISOString()}: modos.socios=${r.modos.socios}, reanonimizadas=${r.reanonimizadas}`);
   } finally { await limpiarFixtures(admin, [s]); }
 });
 
-test('punto 1: lo fiscal no baja ni se revierte (recibos en modo insertar_faltantes)', async (t) => {
+test('punto 1: lo fiscal no baja ni se revierte (recibos en modo insertar_faltantes)', async () => {
   const s = await crearStudioConPropietaria(admin);
   const hoy = hoyEnEstudio();
   const nuevo = (id: string, importe: number) =>
@@ -97,11 +97,10 @@ test('punto 1: lo fiscal no baja ni se revierte (recibos en modo insertar_faltan
     assert.equal(filas.length, 2, 'ningún recibo desaparece');
     assert.equal(Number(filas.find(f => f.id === antes)!.importe), 99, 'el recibo modificado no se revierte');
     assert.ok(filas.some(f => f.id === despues), 'el recibo posterior a la copia sigue');
-    t.diagnostic(`simulacro ${new Date().toISOString()}: recibos=${filas.length}`);
   } finally { await limpiarFixtures(admin, [s]); }
 });
 
-test('punto 5: una suscripción cancelada después de la copia sigue CANCELADA', async (t) => {
+test('punto 5: una suscripción cancelada después de la copia sigue CANCELADA', async () => {
   const s = await crearStudioConPropietaria(admin);
   try {
     const socio = await crearSocia(admin, s.studioId);
@@ -117,14 +116,13 @@ test('punto 5: una suscripción cancelada después de la copia sigue CANCELADA',
 
     const [despues] = await leer('suscripciones', s.studioId);
     assert.equal(despues.estado, 'CANCELADA', 'no vuelve a ACTIVA (no se renovaría ni cobraría)');
-    t.diagnostic(`simulacro ${new Date().toISOString()}: modos.suscripciones=${r.modos.suscripciones}`);
   } finally { await limpiarFixtures(admin, [s]); }
 });
 
-// Punto 9 de la cabecera de `lib/backups/restauracion.ts`: «hoy ningún camino de restauración
-// reaplica `anonimizar_instructor`». Se deja como `todo`: documenta el resultado en cada ejecución
-// sin poner el CI en rojo. Cuando el punto se cierre, quitar `todo`.
-test('punto 9: una persona del equipo eliminada después de la copia sigue anonimizada', { todo: 'pendiente: restaurar_backup no mira supresiones_equipo' }, async (t) => {
+// Punto 9 de la cabecera de `lib/backups/restauracion.ts`. Alcance acotado: solo cubre una ficha del
+// equipo que sigue existiendo (de baja y anonimizada) tras la copia. NO demuestra qué ocurre si la
+// ficha se borra por completo ni que `restaurar_backup` consulte `supresiones_equipo`.
+test('punto 9: una ficha del equipo anonimizada después de la copia sigue anonimizada (ficha aún existente)', async () => {
   const s = await crearStudioConPropietaria(admin);
   try {
     const eq = await crearInstructora(admin, s.studioId);
@@ -139,8 +137,8 @@ test('punto 9: una persona del equipo eliminada después de la copia sigue anoni
     await restaurar(s.studioId, copia);
 
     const [ficha] = (await leer('instructores', s.studioId)).filter(f => f.id === eq.instructorId);
-    t.diagnostic(`simulacro ${new Date().toISOString()}: nombre tras restaurar=${String(ficha?.nombre)}, activo=${String(ficha?.activo)}, con cuenta=${String(ficha?.auth_user_id != null)}, email=${ficha?.email ? 'sí' : 'no'}`);
     assert.equal(ficha?.nombre, 'Persona eliminada');
     assert.equal(ficha?.auth_user_id ?? null, null, 'sin cuenta');
+    assert.ok(!ficha?.email, 'sin email');
   } finally { await limpiarFixtures(admin, [s]); }
 });
