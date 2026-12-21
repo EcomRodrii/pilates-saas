@@ -8,6 +8,7 @@ import {
   leerRespuestaMarcarCobrado, parsearPeticionMarcarCobrado, penalizacionesDeLosRecibos, recibosDePenalizacionAnulada,
   resultadoDeConfirmacion, resultadoDeExcepcion, resultadoPenalizacionAnulada, resumenDeLote,
   textoLoteCobrado, trocear, type DesenlaceCobroManual, type ResultadoReciboMarcado,
+  MENSAJE_COBRADO_RENOVACION_PENDIENTE, MENSAJE_COBRADO_SIN_RENOVAR, mensajeDeRenovacion, motivoDeCobroRegistrado, motivoDeRenovacion,
 } from './marcar-cobrado.ts';
 
 // «Marcar cobrado» del panel ya no escribe desde el navegador: lo decide
@@ -399,4 +400,38 @@ test('lote con la renovación completándose sola: se cuenta y se dice, sin pedi
   const texto = textoLoteCobrado(r);
   assert.match(texto, /completándose sola/);
   assert.doesNotMatch(texto, /renuévalo a mano/);
+});
+
+// «Cobrado, pero…» tiene tres desenlaces que piden cosas distintas a recepción. Sin el
+// motivo, las pantallas solo veían `cobroRegistrado` y una renovación que se completa
+// sola salía en rojo (o tapada por «la factura se emitirá»), invitando a renovarla a mano.
+test('motivoDeRenovacion: «a mano» manda sobre «se completa sola»; sin marca no hay motivo', () => {
+  assert.equal(motivoDeRenovacion({}), null);
+  assert.equal(motivoDeRenovacion({ renovacionPendiente: true }), 'RENOVACION_EN_CURSO');
+  assert.equal(motivoDeRenovacion({ renovacionFallida: true }), 'RENOVAR_A_MANO');
+  assert.equal(motivoDeRenovacion({ renovacionFallida: true, renovacionPendiente: true }), 'RENOVAR_A_MANO');
+  assert.equal(mensajeDeRenovacion('RENOVAR_A_MANO'), MENSAJE_COBRADO_SIN_RENOVAR);
+  assert.equal(mensajeDeRenovacion('RENOVACION_EN_CURSO'), MENSAJE_COBRADO_RENOVACION_PENDIENTE);
+  assert.doesNotMatch(MENSAJE_COBRADO_RENOVACION_PENDIENTE, /renuévalo a mano/i);
+});
+
+test('motivoDeCobroRegistrado: solo un «cobrado, pero…» lleva motivo', () => {
+  assert.equal(motivoDeCobroRegistrado({ ok: true }), null);
+  assert.equal(motivoDeCobroRegistrado({ ok: false, error: 'x' }), null);
+  assert.equal(motivoDeCobroRegistrado({ ok: false, error: 'x', cobroSinConfirmar: true }), null);
+  for (const motivo of ['FACTURA_PENDIENTE', 'RENOVAR_A_MANO', 'RENOVACION_EN_CURSO'] as const) {
+    assert.equal(motivoDeCobroRegistrado({ ok: false, error: 'x', cobroRegistrado: true, motivo }), motivo);
+  }
+});
+
+test('las pantallas de cobro distinguen la renovación en curso del fallo (no la pintan en rojo ni la tapan)', () => {
+  const acciones = leer('components/cobros/use-acciones-recibo.tsx');
+  assert.equal((acciones.match(/=== 'RENOVACION_EN_CURSO'\) avisos\.ok\(/g) ?? []).length, 2, 'cobrar uno y «el banco lo ha cobrado»');
+  assert.match(leer('components/cobros/dialogo-nuevo-cobro.tsx'), /=== 'RENOVACION_EN_CURSO'\) avisos\.ok\(res\.error\)/);
+  // En el mostrador, el texto de la factura solo sale cuando lo pendiente ES la factura.
+  assert.match(leer('components/pos/deuda-clienta.tsx'), /motivo === 'FACTURA_PENDIENTE' \? 'Cobrado\. La factura se emitirá en unos minutos\.' : r\.error/);
+  // Cada «cobrado, pero…» del contexto declara su motivo (si falta uno, el tipo ya no compila).
+  const ctx = leer('lib/studio-context.tsx');
+  const sinMotivo = (ctx.match(/cobroRegistrado: true(?!, motivo)/g) ?? []).length;
+  assert.equal(sinMotivo, 0);
 });

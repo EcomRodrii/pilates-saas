@@ -229,7 +229,7 @@ import type {
 } from '@/lib/types';
 import { emiteFacturaAutomatica, emiteFacturas, MENSAJE_SIN_FACTURAS } from '@/lib/factura-automatica';
 import {
-  MENSAJE_COBRADO_SIN_RENOVAR, MENSAJE_COBRADO_RENOVACION_PENDIENTE, RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, resumenDeLote, trocear,
+  RECIBOS_POR_LOTE_PANEL, desenlaceTrasReleer, esCobroConfirmado, leerRespuestaMarcarCobrado, mensajeDeRenovacion, motivoDeRenovacion, resumenDeLote, trocear,
   type DesenlaceCobroManual, type ResultadoFacturaDirecta, type ResultadoMarcarCobrado, type ResumenCobroEnLote,
 } from '@/lib/cobros/marcar-cobrado';
 import { decidirReciboPrevioDeCita, type ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -4758,10 +4758,10 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // lo trate como «nada pasó, reintenta»: reenviar el formulario duplicaría el cobro.
     // Con «Es la renovación de su plan», un plan que no se pudo entregar se dice: el
     // dinero entró y ella se quedaría sin su bono o su mes.
-    if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_SIN_RENOVAR };
-    if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+    const motivoRenovacion = motivoDeRenovacion(d);
+    if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, error: mensajeDeRenovacion(motivoRenovacion) };
     if (!d.selladoOk) {
-      return { ok: false, cobroRegistrado: true, error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
+      return { ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', error: 'Cobrado. La factura ha quedado pendiente: revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.' };
     }
     return { ok: true };
   }
@@ -4899,12 +4899,11 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // El dinero SÍ entró pero el plan (bono o mensual) no se pudo entregar: no es
       // «no pasó nada» ni un éxito limpio. Mismo cauce que la factura pendiente
       // (`cobroRegistrado`): el llamador enseña el aviso y no reintenta a ciegas.
-      if (d.renovacionFallida) {
-        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
-      }
-      // Entregándose sola (conciliador): se dice, para que nadie la renueve a mano.
-      if (d.renovacionPendiente) {
-        return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      // Sin entregar (a mano) o entregándose sola (conciliador): se dice cuál, para que
+      // nadie deje a la clienta sin su plan ni se lo renueve dos veces.
+      const motivoRenovacion = motivoDeRenovacion(d);
+      if (motivoRenovacion) {
+        return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion) };
       }
       // `numeroFactura` va al llamador: el justificante lo necesita y `facturas`
       // todavía es el array del render anterior.
@@ -4913,7 +4912,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
         // `cobroRegistrado`: el dinero SÍ quedó registrado, solo falta la factura
         // (el servidor la dejó pendiente y la reintenta). Nunca «no pasó nada».
         : {
-            ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura,
+            ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
             error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }
@@ -4945,12 +4944,12 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function marcarCobradoPorElBanco(reciboId: string): Promise<ResultadoMarcarCobrado> {
     const [d] = await cobrarEnServidor([reciboId], undefined, undefined, true);
     if (d?.resultado === 'aplicada') {
-      if (d.renovacionFallida) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_SIN_RENOVAR };
-      if (d.renovacionPendiente) return { ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura, error: MENSAJE_COBRADO_RENOVACION_PENDIENTE };
+      const motivoRenovacion = motivoDeRenovacion(d);
+      if (motivoRenovacion) return { ok: false, cobroRegistrado: true, motivo: motivoRenovacion, numeroFactura: d.numeroFactura, error: mensajeDeRenovacion(motivoRenovacion) };
       return d.selladoOk
         ? { ok: true, numeroFactura: d.numeroFactura }
         : {
-            ok: false, cobroRegistrado: true, numeroFactura: d.numeroFactura,
+            ok: false, cobroRegistrado: true, motivo: 'FACTURA_PENDIENTE', numeroFactura: d.numeroFactura,
             error: 'Cobro registrado, pero la factura ha quedado pendiente de sellar. Revisa el NIF del estudio en Configuración → Cobros y facturas → Datos fiscales e IVA.',
           };
     }
