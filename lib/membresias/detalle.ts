@@ -16,18 +16,19 @@ import type { MovimientoBonoVista } from '../student/movimientos-bono.ts';
 import { fechaCorta } from '../student/formato.ts';
 
 /**
- * Qué derecho cubre una reserva, visto desde ESTA membresía:
- * - `esta`: gastó una sesión de esta membresía;
- * - `otro-bono`: gastó una sesión de otro bono suyo;
- * - `sin-gasto`: no gastó saldo de ningún bono (la cubre su cuota, una recuperación o una cortesía, o es anterior a
- *   que se rastreara quién paga).
+ * Qué derecho cubre una reserva, visto desde ESTA membresía. Solo se afirma lo que consta en
+ * `reservas.bono_suscripcion_id` (lo escribe `reservar_plaza`):
+ * - `esta`: consta que gastó una sesión de esta membresía;
+ * - `otro-bono`: consta que gastó una sesión de otro bono suyo;
+ * - `no-identificada`: no consta ningún bono. Puede no haber gastado saldo, haberla cubierto una cuota o una
+ *   recuperación, o ser anterior a que se rastreara quién paga: no se sabe, y no se dice «sin gastar».
  */
-export type CoberturaReserva = 'esta' | 'otro-bono' | 'sin-gasto';
+export type CoberturaReserva = 'esta' | 'otro-bono' | 'no-identificada';
 
 export const COBERTURA_TEXTO: Record<CoberturaReserva, string> = {
   esta: 'Gasta de esta membresía',
   'otro-bono': 'Gasta de otro bono',
-  'sin-gasto': 'Sin gastar saldo',
+  'no-identificada': 'Cobertura no identificada',
 };
 
 export interface ReservaDeMembresia {
@@ -42,15 +43,21 @@ export interface ReservaDeMembresia {
 /** Reservas que siguen vivas: las que una pausa, una baja o un cambio pueden dejar sin derecho. */
 const ESTADOS_VIVOS: ReadonlySet<EstadoReserva> = new Set<EstadoReserva>(['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
 
+/** Pasadas que, si gastaron de un bono, siguen gastadas: asistió, no vino o quedó confirmada sin pasar lista. */
+const ESTADOS_CONSUMO_NETO: ReadonlySet<EstadoReserva> = new Set<EstadoReserva>(['ASISTIDA', 'NO_ASISTIO', 'CONFIRMADA']);
+
 export function coberturaDe(r: Pick<Reserva, 'bonoSuscripcionId'>, suscripcionId: string): CoberturaReserva {
-  if (!r.bonoSuscripcionId) return 'sin-gasto';
+  if (!r.bonoSuscripcionId) return 'no-identificada';
   return r.bonoSuscripcionId === suscripcionId ? 'esta' : 'otro-bono';
 }
 
 /**
  * Las reservas de la persona de esta membresía:
  * - `proximas`: las vivas de clases que aún no han empezado, de la más cercana a la más lejana;
- * - `gastadas`: las ya pasadas que gastaron saldo de ESTA membresía, de la más reciente a la más antigua.
+ * - `gastadas`: las ya pasadas que gastaron saldo de ESTA membresía y siguen gastadas, de la más reciente a la más
+ *   antigua. Una reserva CANCELADA o de una clase cancelada NO cuenta: puede haberse devuelto (el motor lo marca en
+ *   `reservas.bono_devuelto_en`, que el panel no carga), y aquí solo va lo que consta como consumo neto. Esas
+ *   cancelaciones se ven, con su consumo y su devolución, en el historial registrado.
  */
 export function reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClase, ahoraMs, maxGastadas = 5 }: {
   suscripcion: Pick<Suscripcion, 'id' | 'socioId'>;
@@ -76,7 +83,7 @@ export function reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClas
     };
     if (t > ahoraMs) {
       if (ESTADOS_VIVOS.has(r.estado) && !fila.claseCancelada) proximas.push(fila);
-    } else if (fila.cubre === 'esta') {
+    } else if (fila.cubre === 'esta' && ESTADOS_CONSUMO_NETO.has(r.estado) && !fila.claseCancelada) {
       gastadas.push(fila);
     }
   }

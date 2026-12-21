@@ -56,7 +56,7 @@ const RECIBOS = [
   { id: 'rec-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', suscripcion_id: 'sus-carla', concepto: 'Bono 5 Reformer', importe: 70, estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01', fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
 ];
 
-// Reservas de Carla (bono `sus-carla`): una futura que gasta de su bono, otra que no gasta saldo y una pasada.
+// Reservas de Carla (bono `sus-carla`): una futura que gasta de su bono, otra sin bono registrado y una pasada.
 const TIPOS_CLASE = [{ id: 'tc-ref', studio_id: STUDIO_ID, nombre: 'Reformer', duracion_min: 50, color: '#F7A6C4' }];
 const sesionRow = (id: string, inicio: string) => ({
   id, studio_id: STUDIO_ID, tipo_clase_id: 'tc-ref', sala_id: null, instructor_id: null, inicio, fin: inicio.replace('T09:', 'T10:'),
@@ -280,7 +280,8 @@ test.describe('Membresías › Contratadas', () => {
     const reservas = detalle.getByTestId('reservas-de-membresia');
     await expect(reservas.getByTestId('reserva-membresia')).toHaveCount(3);
     await expect(reservas).toContainText('Gasta de esta membresía');
-    await expect(reservas).toContainText('Sin gastar saldo');
+    await expect(reservas).toContainText('Cobertura no identificada');
+    await expect(reservas).not.toContainText('Sin gastar saldo');
     await expect(reservas).toContainText('Últimas que gastaron de esta membresía');
     const libro = detalle.getByTestId('libro-saldo');
     await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(2);

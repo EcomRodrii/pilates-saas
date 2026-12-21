@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Reserva, Sesion } from '../types.ts';
 import type { MovimientoBonoVista } from '../student/movimientos-bono.ts';
-import { AVISO_HISTORIAL, coberturaDe, estadoHistorial, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo } from './detalle.ts';
+import { AVISO_HISTORIAL, COBERTURA_TEXTO, coberturaDe, estadoHistorial, estadoReservaTexto, reservasDeMembresia, textoMovimientoEquipo } from './detalle.ts';
 
 const AHORA = Date.parse('2026-12-21T10:00:00Z');
 const sus = { id: 'sus-bono', socioId: 'soc-ana' };
@@ -11,11 +11,11 @@ const ses = (id: string, inicio: string, extra: Partial<Sesion> = {}) => ({ id, 
 const res = (id: string, sesionId: string, extra: Partial<Reserva> = {}) =>
   ({ id, sesionId, socioId: 'soc-ana', estado: 'CONFIRMADA', bonoSuscripcionId: null, ...extra }) as Reserva;
 
-test('coberturaDe: esta membresía, otro bono o sin gastar saldo', () => {
+test('coberturaDe: esta membresía, otro bono o, si no consta el bono, cobertura no identificada', () => {
   assert.equal(coberturaDe({ bonoSuscripcionId: 'sus-bono' }, 'sus-bono'), 'esta');
   assert.equal(coberturaDe({ bonoSuscripcionId: 'sus-otro' }, 'sus-bono'), 'otro-bono');
-  assert.equal(coberturaDe({ bonoSuscripcionId: null }, 'sus-bono'), 'sin-gasto');
-  assert.equal(coberturaDe({}, 'sus-bono'), 'sin-gasto');
+  assert.equal(coberturaDe({ bonoSuscripcionId: null }, 'sus-bono'), 'no-identificada');
+  assert.equal(coberturaDe({}, 'sus-bono'), 'no-identificada');
 });
 
 test('próximas: solo las suyas, vivas, de clases no canceladas y en orden', () => {
@@ -31,7 +31,7 @@ test('próximas: solo las suyas, vivas, de clases no canceladas y en orden', () 
     res('r5', 's5', { socioId: 'soc-otra', bonoSuscripcionId: 'sus-bono' }), // de otra persona
   ];
   const { proximas } = reservasDeMembresia({ suscripcion: sus, reservas, sesiones, tiposClase: tipos, ahoraMs: AHORA });
-  assert.deepEqual(proximas.map(p => [p.id, p.cubre]), [['r2', 'sin-gasto'], ['r1', 'esta']]);
+  assert.deepEqual(proximas.map(p => [p.id, p.cubre]), [['r2', 'no-identificada'], ['r1', 'esta']]);
   assert.equal(proximas[0].clase, 'Reformer');
 });
 
@@ -93,4 +93,25 @@ test('historial con apertura que cuadra es «parcial»; el que cuadra entero, «
   // Una primera página vacía con más detrás no es «sin registro».
   assert.equal(estadoHistorial({ movimientosCargados: 0, hayMas: true, cuadra: true, historialCompleto: true }), 'completo');
   assert.equal(AVISO_HISTORIAL.completo, null);
+});
+
+test('nunca se afirma «sin gastar saldo»: sin bono registrado, la cobertura no está identificada', () => {
+  assert.equal(COBERTURA_TEXTO[coberturaDe({ bonoSuscripcionId: null }, 'sus-bono')], 'Cobertura no identificada');
+  assert.ok(!Object.values(COBERTURA_TEXTO).some(t => /sin gastar/i.test(t)));
+});
+
+test('gastadas: una cancelación (devuelta o no consta) y una clase cancelada no figuran como consumo neto', () => {
+  const sesiones = [
+    ses('c1', '2026-12-01T09:00:00Z'), ses('c2', '2026-12-02T09:00:00Z'), ses('c3', '2026-12-03T09:00:00Z', { cancelada: true }),
+    ses('c4', '2026-12-04T09:00:00Z'), ses('c5', '2026-12-05T09:00:00Z'),
+  ];
+  const reservas = [
+    res('a-tiempo', 'c1', { estado: 'CANCELADA', bonoSuscripcionId: 'sus-bono' }),
+    res('tarde', 'c2', { estado: 'CANCELADA', canceladaTardia: true, bonoSuscripcionId: 'sus-bono' } as Partial<Reserva>),
+    res('clase-cancelada', 'c3', { estado: 'ASISTIDA', bonoSuscripcionId: 'sus-bono' }),
+    res('no-vino', 'c4', { estado: 'NO_ASISTIO', bonoSuscripcionId: 'sus-bono' }),
+    res('asistio', 'c5', { estado: 'ASISTIDA', bonoSuscripcionId: 'sus-bono' }),
+  ];
+  const { gastadas } = reservasDeMembresia({ suscripcion: sus, reservas, sesiones, tiposClase: [], ahoraMs: AHORA });
+  assert.deepEqual(gastadas.map(g => g.id), ['asistio', 'no-vino']);
 });
