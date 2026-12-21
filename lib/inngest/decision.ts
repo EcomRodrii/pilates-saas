@@ -42,7 +42,7 @@ import { importeIngresado, situacionRecibo } from '@/lib/billing/situacion-recib
 import { personalizarMensajeSocia } from '@/lib/decision/personalizacion';
 import { generarCodigoReactivacion, caducidadCodigoReactivacion } from '@/lib/codigos-descuento';
 import {
-  cierreSeguro, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, intentoDeCobro, mensajeDePasoFallido,
+  cierreSeguro, conReintento, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, eventoInvitacion, intentoDeCobro, mensajeDePasoFallido,
   type ContadoresAnalisis, type ResultadoEnvio,
 } from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
@@ -135,6 +135,18 @@ export const decisionDispatcher = inngest.createFunction(
     });
 
     await enviarFanOutEnLotes(step, 'fan-out-estudios', EVENTS.DECISION_ANALYZE, estudios, (e: { id: string }) => ({ studioId: e.id, disparadoPor: 'CRON' as const, nowISO }));
+
+    // Llenar clases: una invitación creada cuyo aviso al ejecutor no llegó a salir se
+    // quedaría APROBADA para siempre. El ejecutor vuelve a comprobarlo todo, y si la
+    // clase ya ha pasado la cierra sin enviar nada. Solo ids.
+    const sinCerrar = await step.run('invitaciones-sin-cerrar', async () => {
+      const { data, error } = await requireSupabaseAdmin().from('recomendaciones').select('id')
+        .eq('tipo', 'INVITAR_A_CLASE').eq('estado', 'APROBADA')
+        .lt('resuelto_en', new Date(Date.now() - 3_600_000).toISOString()).order('resuelto_en').limit(200);
+      if (error) throw new Error('No se han podido leer las invitaciones sin cerrar');
+      return (data ?? []).map(r => r.id as string);
+    });
+    if (sinCerrar.length > 0) await step.sendEvent('reavisar-invitaciones', sinCerrar.map(eventoInvitacion));
 
     return { estudios: estudios.length, ejecutadoEn: nowISO };
   }
@@ -847,7 +859,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     concurrency: { key: 'event.data.recomendacionId', limit: 1 },
     onFailure: async ({ event }) => { await cerrarEjecucionInterrumpida(event); },
   },
-  async ({ event, step }) => {
+  async ({ event, step, attempt }) => {
     // `efecto` y `reciboIds`: lo que enseñaba el botón que aprobó la propietaria
     // (app/api/decisiones/[id]/aprobar), comprobado allí contra la recomendación
     // de ese momento. El piloto automático no los manda —nadie vio un botón—, y
@@ -877,6 +889,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
       ok: e.ok,
       detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
       ...(e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' ? { incierto: true as const } : {}),
+      ...(e.trasReintento ? { incierto: true as const } : {}),
     });
 
     if (efectoAprobado === 'MARCAR') {
@@ -887,6 +900,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
     } else if (control.accionTipo === 'ENVIAR_EMAIL') {
       resultado = deEnvio(await step.run('enviar-email-codigo', () =>
         conErrorSeguro('enviar-email', { recomendacionId }, async () => ejecutarEnvioEmail(await leerRecomendacion(recomendacionId)))
+          .then(e => conReintento(e, control.tipo, attempt))
       ));
     } else if (control.accionTipo === 'COBRAR_RECIBOS') {
       // Solo los recibos que enseñó la tarjeta (`recibosACobrar`): la fila de

@@ -66,6 +66,12 @@ async function invitar(sesionId: string, socioIds: string[], studioId = A.studio
   return invitarAClase(srv.puertoInvitar({ studioId, clase: c, userId: A.authUserId, diasEntreMensajes: DIAS, ahora }), { socioIds, diasEntreMensajes: DIAS });
 }
 
+/** Un estudio propio para lo que cambia sus reglas: las pruebas de arriba no se enteran. */
+async function conEstudio(fn: (f: StudioFixture, permiso: string) => Promise<void>) {
+  const f = await crearStudioConPropietaria(admin);
+  try { await fn(f, textoVigente); } finally { await limpiarFixtures(admin, [f]); }
+}
+
 const alEnviar = (sesionId: string, socioId: string, recomendacionId: string) => srv.comprobarInvitacionAlEnviar({
   studioId: A.studioId, sesionId, socioId, nombreSocia: 'Lucía', recomendacionId, ahora: new Date(),
 });
@@ -137,6 +143,10 @@ test('sin plan que cubra la actividad no se le invita: lo dice evaluar_reserva, 
   const tipo = `tc-${crypto.randomUUID()}`;
   await sql`insert into public.tipos_clase (id, studio_id, nombre) values (${tipo}, ${A.studioId}, 'Reformer')`;
   await sql`update public.sesiones set tipo_clase_id = ${tipo} where id = ${ses}`;
+  // Como en la reserva de la alumna: solo se exige plan si el estudio vende alguno.
+  assert.equal((await invitar(ses, [await clienta(A.studioId)])).enCola.length, 1);
+  const { error } = await admin.from('planes_tarifa').insert({ id: `pl-${crypto.randomUUID()}`, studio_id: A.studioId, nombre: 'Cuota ficticia', tipo: 'MENSUAL', precio: 50, activo: true });
+  assert.equal(error, null, error?.message);
   const sinPlan = await clienta(A.studioId);
   assert.deepEqual(await invitar(ses, [sinPlan]), { enCola: [], noEnviadas: [{ socioId: sinPlan, motivo: 'sin-plan' }] });
 });
@@ -169,6 +179,49 @@ test('tope por clase: con 1 plaza libre, 2 invitaciones en total', async () => {
   const r = await invitar(ses, tres);
   assert.equal(r.enCola.length, 2);
   assert.deepEqual(r.noEnviadas, [{ socioId: tres[2], motivo: 'tope' }]);
+});
+
+test('tope: una invitación que no llegó a mandarse no lo gasta; una que quizá salió, sí', async () => {
+  const ses = await clase(A.studioId, 1);
+  const [a1, a2, a3, a4] = [await clienta(A.studioId), await clienta(A.studioId), await clienta(A.studioId), await clienta(A.studioId)];
+  assert.equal((await invitar(ses, [a1, a2])).enCola.length, 2);
+  await sql`update public.recomendaciones set estado = 'FALLIDA', resultado = ${sql.json({ detalle: 'x' })} where sesion_id = ${ses} and socio_id = ${a1}`;
+  assert.equal((await invitar(ses, [a3])).enCola.length, 1);
+  await sql`update public.recomendaciones set estado = 'FALLIDA', resultado = ${sql.json({ detalle: 'x', incierto: true })} where sesion_id = ${ses} and socio_id = ${a2}`;
+  assert.deepEqual((await invitar(ses, [a4])).noEnviadas, [{ socioId: a4, motivo: 'tope' }]);
+});
+
+test('las reglas de la reserva de la alumna: antelación, reservas a la vez y apertura suave', async () => {
+  await conEstudio(async (f, permiso) => {
+    const ses = await clase(f.studioId, 3, 12);
+    const lola = await crearSocia(admin, f.studioId);
+    await sql`update public.socios set consentimiento_marketing_texto = ${permiso} where id = ${lola}`;
+    const motivo = async () => {
+      const c = await srv.leerClase(f.studioId, ses, new Date());
+      assert.ok(c);
+      if (c.plazasLibres === null) return 'clase-no-disponible';
+      const ctx = await srv.contextoClientas({ studioId: f.studioId, clase: c, socioIds: [lola], diasEntreMensajes: DIAS, ahora: new Date() });
+      return ctx.get(lola)?.codigoReserva ?? null;
+    };
+    assert.equal(await motivo(), null);
+    await sql`update public.studios set reserva_antelacion_maxima_dias = 7 where id = ${f.studioId}`;
+    assert.equal(await motivo(), 'clase-no-disponible');
+    await sql`update public.studios set reserva_antelacion_maxima_dias = null, reserva_max_simultaneas = 1 where id = ${f.studioId}`;
+    const otra = await clase(f.studioId, 3, 3);
+    await sql`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado) values (${`res-${crypto.randomUUID()}`}, ${f.studioId}, ${otra}, ${lola}, 'CONFIRMADA')`;
+    assert.equal(await motivo(), 'max-simultaneas');
+    await sql`update public.studios set reserva_max_simultaneas = null, apertura_suave = true, fecha_apertura = (now() + interval '30 days')::date where id = ${f.studioId}`;
+    assert.equal(await motivo(), 'apertura-suave');
+  });
+});
+
+test('una clienta de baja no se puede invitar ni llamando a la función', async () => {
+  const ses = await clase(A.studioId);
+  const baja = await clienta(A.studioId);
+  await sql`update public.socios set activo = false where id = ${baja}`;
+  const [f] = await sql<{ r: string }[]>`
+    select public.crear_invitacion_clase(${`rec-${crypto.randomUUID()}`}, ${A.studioId}, ${ses}, ${baja}, 't', 'm', '{}'::jsonb, 'test', 'u', 7, 6) as r`;
+  assert.equal(f.r, 'CLIENTA_NO_ENCONTRADA');
 });
 
 test('frecuencia: una invitación cuenta como mensaje para otra clase y para Autopilot', async () => {

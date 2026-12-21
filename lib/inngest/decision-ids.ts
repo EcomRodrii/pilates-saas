@@ -114,6 +114,28 @@ export interface ResultadoEnvio {
   noLlega?: NoLlega;
   /** `INVITACION_NO_SALE`: lo que se encontró al volver a comprobarlo todo justo antes del correo. */
   motivoInvitacion?: MotivoNoEnviada;
+  /** Una invitación que no sale en un REINTENTO del paso: el intento anterior pudo mandarla y perderse la respuesta. */
+  trasReintento?: true;
+}
+
+/**
+ * Una invitación que no sale en un REINTENTO del paso no se da por «no enviada»: un
+ * intento anterior pudo mandarla y perderse la respuesta (y si ella ya reservó, la
+ * comprobación dice «ya tiene plaza»). Queda como incierta y cuenta como mensaje.
+ */
+export function conReintento(e: ResultadoEnvio, tipo: string, intento: number): ResultadoEnvio {
+  return tipo === 'INVITAR_A_CLASE' && !e.ok && intento > 0 ? { ...e, trasReintento: true } : e;
+}
+
+/**
+ * El aviso al ejecutor de una invitación (Llenar clases). Con id estable: un doble
+ * clic o el barrido no arrancan una segunda ejecución mientras Inngest lo recuerda.
+ */
+export function eventoInvitacion(recomendacionId: string) {
+  return {
+    id: `invitar-clase-${recomendacionId}`, name: 'decision/recommendation.approved',
+    data: { recomendacionId, efecto: 'ENVIAR_EMAIL' },
+  };
 }
 
 /**
@@ -122,6 +144,7 @@ export interface ResultadoEnvio {
  * (determinista por su id): el propietario tiene que poder ver qué se prometió.
  */
 export function detalleDeEnvio(r: ResultadoEnvio, codigoDescuento: string | null): string {
+  if (r.trasReintento) return 'No se sabe si la invitación llegó a salir en el primer intento, y no se ha vuelto a enviar para no duplicarla.';
   switch (r.codigo) {
     case 'EMAIL_ENVIADO': return r.conCodigoDescuento && codigoDescuento ? `Email enviado · código ${codigoDescuento}` : 'Email enviado';
     case 'EMAIL_SIN_CLIENTE': return 'Sin cliente asociado';

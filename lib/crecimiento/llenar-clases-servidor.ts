@@ -7,7 +7,8 @@
 // pide o de la fila que ya es de ese estudio, y cada consulta se acota a él.
 // TODAS lanzan si no pueden leer: un fallo nunca es un «sí, invítala».
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { comprobarVentanaReserva } from '@/lib/db/supabase-data-admin';
+import { reglasParaInvitar, topesDeReservaTS, type ReglasParaInvitar } from '@/lib/db/supabase-data-admin';
+import { cierreAperturaSuave } from '@/lib/opening/apertura-suave';
 import { contarPlazasLibres } from '@/lib/calendario/plazas-libres-servidor';
 import { lecturasPlazasLibres } from '@/lib/calendario/plazas-libres-lecturas';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
@@ -33,6 +34,8 @@ export interface ClaseParaInvitar {
   nombre: string;
   /** null = ahora no se puede reservar: cancelada, empezada o fuera de su ventana de reserva. */
   plazasLibres: number | null;
+  /** Las reglas de reserva del estudio que `evaluar_reserva` no mira. */
+  reglas: ReglasParaInvitar;
 }
 
 function comprobado<T>(que: string, r: { data: T; error: { message: string } | null }): T {
@@ -48,12 +51,10 @@ export async function leerClase(studioId: string, sesionId: string, ahora: Date)
   const sesion = mapSesion(fila);
   const tipo = comprobado('el tipo de clase', await admin.from('tipos_clase').select('nombre')
     .eq('id', sesion.tipoClaseId).eq('studio_id', studioId).maybeSingle());
-  const clase = { sesion, nombre: (tipo?.nombre as string | undefined)?.trim() || 'la clase' };
+  const reglas = await reglasParaInvitar(admin, { studioId, tipoClaseId: sesion.tipoClaseId, inicioISO: sesion.inicio });
+  const clase = { sesion, nombre: (tipo?.nombre as string | undefined)?.trim() || 'la clase', reglas };
 
-  if (sesion.cancelada || new Date(sesion.inicio).getTime() <= ahora.getTime()) return { ...clase, plazasLibres: null };
-  if (await comprobarVentanaReserva(admin, { studioId, tipoClaseId: sesion.tipoClaseId, inicioISO: sesion.inicio })) {
-    return { ...clase, plazasLibres: null };
-  }
+  if (sesion.cancelada || new Date(sesion.inicio).getTime() <= ahora.getTime() || !reglas.ventanaAbierta) return { ...clase, plazasLibres: null };
   // Hasta el FIN de la clase: una avería que empiece a mitad también quita su plaza.
   const { sesiones } = await contarPlazasLibres(lecturasPlazasLibres(admin, studioId), {
     desdeIso: sesion.inicio, hastaIso: sesion.fin, ahoraMs: ahora.getTime(),
@@ -70,7 +71,7 @@ export function datosInvitacion(nombreSocia: string, clase: Pick<ClaseParaInvita
 type FilaMensaje = { id: string; socio_id: string; estado: string; accion: { tipo?: string } | null; resultado: { interrumpida?: boolean; incierto?: boolean } | null; resuelto_en: string };
 
 /** La misma cuenta que `crear_invitacion_clase` y `aprobar_recomendacion_autonoma`: lo que salió o pudo salir. */
-function leEscribio(f: FilaMensaje): boolean {
+function leEscribio(f: Omit<FilaMensaje, 'resuelto_en'>): boolean {
   const salio = f.estado === 'APROBADA' || f.estado === 'EJECUTADA'
     || (f.estado === 'FALLIDA' && (f.resultado?.interrumpida === true || f.resultado?.incierto === true));
   return salio && (f.accion?.tipo === 'ENVIAR_EMAIL' || f.accion?.tipo === 'CONTACTO_MANUAL');
@@ -82,11 +83,12 @@ function leEscribio(f: FilaMensaje): boolean {
  * `ignorar`: la propia invitación, al enviarla (si no, se frenaría a sí misma).
  */
 export async function contextoClientas(
-  p: { studioId: string; sesionId: string; socioIds: readonly string[]; diasEntreMensajes: number; ahora: Date; ignorar?: string },
+  p: { studioId: string; clase: Pick<ClaseParaInvitar, 'sesion' | 'reglas'>; socioIds: readonly string[]; diasEntreMensajes: number; ahora: Date; ignorar?: string },
 ): Promise<Map<string, ContextoClienta>> {
   const ids = [...new Set(p.socioIds)];
   if (ids.length === 0) return new Map();
   const admin = requireSupabaseAdmin();
+  const { sesion, reglas } = p.clase;
   const desde = new Date(p.ahora.getTime() - p.diasEntreMensajes * MS_DIA).toISOString();
   const [fichasR, vetosR, mensajesR] = await Promise.all([
     admin.from('socios').select('id, email, activo, excluir_de_perfilado, consentimiento_marketing_texto').eq('studio_id', p.studioId).in('id', ids),
@@ -108,12 +110,19 @@ export async function contextoClientas(
   const permisos = await permisoComercial(p.studioId, fichas);
   const codigos = new Map(await enTandas(fichas, 5, async (f): Promise<[string, string | null]> => {
     const { data, error } = await admin.rpc('evaluar_reserva', {
-      p_studio_id: p.studioId, p_sesion_id: p.sesionId, p_socio_id: f.id,
-      p_opciones: { exigir_entitlement: true, saltar_gate_impago: false, permite_lista_espera: false, aplicar_max_por_dia: true },
+      p_studio_id: p.studioId, p_sesion_id: sesion.id, p_socio_id: f.id,
+      p_opciones: { exigir_entitlement: reglas.exigirPlan, saltar_gate_impago: false, permite_lista_espera: false, aplicar_max_por_dia: true },
     });
     if (error) throw new Error(`llenar-clases: evaluar_reserva: ${error.message}`);
     const e = data as { puede?: boolean; codigo?: string } | null;
-    return [f.id, e?.puede === true ? null : (e?.codigo ?? 'desconocido')];
+    if (e?.puede !== true) return [f.id, e?.codigo ?? 'desconocido'];
+    // Lo que la reserva de la alumna mira además de la RPC: la apertura suave y las reservas a la vez.
+    if (await cierreAperturaSuave(admin, p.studioId, f.id, sesion.inicio)) return [f.id, 'apertura-suave'];
+    const tope = await topesDeReservaTS(admin, {
+      studioId: p.studioId, socioId: f.id, sesionId: sesion.id, inicioISO: sesion.inicio,
+      maxSimultaneas: reglas.maxSimultaneas, maxPorDia: null, pendientesCuentan: reglas.pendientesCuentan, estricto: true,
+    });
+    return [f.id, tope ? tope.excede : null];
   }));
 
   return new Map(fichas.map(f => [f.id, {
@@ -128,9 +137,9 @@ export async function contextoClientas(
 
 /** Las invitaciones que ya tiene una clase, por clienta. */
 export async function invitacionesDeClase(studioId: string, sesionId: string): Promise<Map<string, InvitacionExistente>> {
-  const filas = comprobado('las invitaciones', await requireSupabaseAdmin().from('recomendaciones').select('id, socio_id, estado')
-    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('tipo', 'INVITAR_A_CLASE')) as { id: string; socio_id: string; estado: string }[];
-  return new Map(filas.map(f => [f.socio_id, { id: f.id, sinCerrar: f.estado === 'APROBADA' }]));
+  const filas = comprobado('las invitaciones', await requireSupabaseAdmin().from('recomendaciones').select('id, socio_id, estado, accion, resultado')
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).eq('tipo', 'INVITAR_A_CLASE')) as Omit<FilaMensaje, 'resuelto_en'>[];
+  return new Map(filas.map(f => [f.socio_id, { id: f.id, sinCerrar: f.estado === 'APROBADA', cuenta: leEscribio(f) }]));
 }
 
 /**
@@ -157,7 +166,7 @@ export function puertoInvitar(
   return {
     plazasLibres: async () => p.clase.plazasLibres,
     invitaciones: () => invitacionesDeClase(p.studioId, sesionId),
-    contexto: (socioIds) => contextoClientas({ studioId: p.studioId, sesionId, socioIds, diasEntreMensajes: p.diasEntreMensajes, ahora: p.ahora }),
+    contexto: (socioIds) => contextoClientas({ studioId: p.studioId, clase: p.clase, socioIds, diasEntreMensajes: p.diasEntreMensajes, ahora: p.ahora }),
     crear: async (socioId, tope) => {
       const admin = requireSupabaseAdmin();
       const ficha = comprobado('la ficha', await admin.from('socios').select('nombre').eq('id', socioId).eq('studio_id', p.studioId).maybeSingle());
@@ -188,7 +197,7 @@ export async function comprobarInvitacionAlEnviar(
   const clase = await leerClase(p.studioId, p.sesionId, p.ahora);
   if (!clase || clase.plazasLibres === null) return { motivo: 'clase-no-disponible' };
   const contexto = await contextoClientas({
-    studioId: p.studioId, sesionId: p.sesionId, socioIds: [p.socioId], diasEntreMensajes: 1, ahora: p.ahora, ignorar: p.recomendacionId,
+    studioId: p.studioId, clase, socioIds: [p.socioId], diasEntreMensajes: 1, ahora: p.ahora, ignorar: p.recomendacionId,
   });
   const ctx = contexto.get(p.socioId);
   const motivo = decidirEnvio({ plazasLibres: clase.plazasLibres, contexto: ctx ? { ...ctx, ultimoMensajeHaceDias: null } : undefined }, 1);

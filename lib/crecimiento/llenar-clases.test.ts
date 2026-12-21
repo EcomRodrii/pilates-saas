@@ -7,6 +7,7 @@ import {
 } from './llenar-clases.ts';
 import type { EvaluacionAfinidad } from '../decision/senales.ts';
 import { mensajeParaSocia } from '../decision/mensajes-socia.ts';
+import { conReintento, detalleDeEnvio, eventoInvitacion } from '../inngest/decision-ids.ts';
 import { CATEGORIA_DE_TIPO } from '../decision/autonomia.ts';
 import { medirOutcome, ventanaDiasDe, type SenalMedicion } from '../decision/outcomes.ts';
 
@@ -72,9 +73,13 @@ test('TEXTO_MOTIVO: cada motivo tiene su explicación', () => {
   for (const t of Object.values(TEXTO_MOTIVO)) assert.ok(t.length > 0);
 });
 
-test('listaInvitacion: las que ya se invitaron cuentan para el tope y no se repiten', () => {
+test('listaInvitacion: las que ya se invitaron cuentan para el tope y no se repiten; la que no salió no gasta', () => {
   const ctx = new Map([['a', OK], ['b', OK], ['c', OK]]);
-  const l = listaInvitacion([ev('a', 0.9), ev('b', 0.8), ev('c', 0.7)], ctx, { plazasLibres: 1, diasEntreMensajes: 7, yaInvitadas: new Set(['a']) });
+  const lista = (cuenta: boolean) => listaInvitacion([ev('a', 0.9), ev('b', 0.8), ev('c', 0.7)], ctx, {
+    plazasLibres: 1, diasEntreMensajes: 7, yaInvitadas: new Map([['a', { id: 'r', sinCerrar: false, cuenta }]]),
+  });
+  assert.deepEqual(lista(false).invitables.map(c => c.socioId), ['b', 'c']);
+  const l = lista(true);
   assert.equal(l.tope, 1);
   assert.deepEqual(l.invitables.map(c => c.socioId), ['b']);
   assert.deepEqual(l.noInvitables.map(c => [c.socioId, c.noInvitable]), [['a', 'ya-invitada']]);
@@ -97,7 +102,7 @@ function simulacion(inicial: { plazas: number | null; contexto: Record<string, C
       if (estado.filas.has(socioId)) return { codigo: 'YA_INVITADA', id: '' };
       if (estado.filas.size >= tope) return { codigo: 'TOPE', id: '' };
       const id = `rec-${socioId}`;
-      estado.filas.set(socioId, { id, sinCerrar: true });
+      estado.filas.set(socioId, { id, sinCerrar: true, cuenta: true });
       return { codigo: 'CREADA', id };
     },
   };
@@ -107,7 +112,7 @@ function simulacion(inicial: { plazas: number | null; contexto: Record<string, C
     if (!fila?.sinCerrar) return 'nada';
     const motivo = decidirEnvio({ plazasLibres: estado.plazas, contexto: estado.contexto.get(socioId) }, 7);
     if (!motivo) estado.correos.push(socioId);
-    estado.filas.set(socioId, { ...fila, sinCerrar: false });
+    estado.filas.set(socioId, { ...fila, sinCerrar: false, cuenta: !motivo });
     return motivo ?? 'enviada';
   };
   return { estado, puerto, ejecutar };
@@ -176,6 +181,15 @@ test('simulación · si una lectura falla, no se crea ninguna', async () => {
   }
 });
 
+test('simulación · si falla crear la segunda, la primera (ya creada) vuelve en la cola para mandarla', async () => {
+  const { puerto } = simulacion({ plazas: 3, contexto: { a: OK, b: OK, c: OK } });
+  const r = await invitarAClase({
+    ...puerto, crear: async (id, tope) => { if (id === 'b') throw new Error('sin conexión'); return puerto.crear(id, tope); },
+  }, { socioIds: ['a', 'b', 'c'], diasEntreMensajes: 7 });
+  assert.deepEqual(r.enCola, [{ socioId: 'a', recomendacionId: 'rec-a' }]);
+  assert.match(String(r.error), /sin conexión/);
+});
+
 // ── El mensaje, la categoría y la medición ───────────────────────────────────
 
 test('INVITAR_A_CLASE: es una oferta, dice qué clase y cuándo, y sin esos datos no hay mensaje', () => {
@@ -211,6 +225,38 @@ test('el ejecutor vuelve a comprobar la invitación antes de Resend, sin IA y co
   assert.match(cuerpo, /if \(invitacion && invitacion\.motivo !== null\) return \{ ok: false, codigo: 'INVITACION_NO_SALE'/);
   assert.match(cuerpo, /conIA: conIA && !invitacion/);
   assert.match(cuerpo, /idempotencyKey: r\.id/);
+});
+
+test('el aviso lleva id estable, es el evento del ejecutor, y el barrido diario repite el que no llegó', () => {
+  assert.deepEqual(eventoInvitacion('rec-1'), eventoInvitacion('rec-1'));
+  assert.equal(eventoInvitacion('rec-1').id, 'invitar-clase-rec-1');
+  assert.ok(leer('lib/inngest/client.ts').includes(`DECISION_APPROVED: '${eventoInvitacion('x').name}'`));
+  const src = leer('lib/inngest/decision.ts');
+  assert.match(src, /\.eq\('tipo', 'INVITAR_A_CLASE'\)\.eq\('estado', 'APROBADA'\)/);
+  assert.match(src, /sinCerrar\.map\(eventoInvitacion\)/);
+});
+
+test('una invitación que no sale en un reintento no se da por no enviada', () => {
+  const no = { ok: false, codigo: 'INVITACION_NO_SALE', motivoInvitacion: 'ya-reservada' } as const;
+  assert.equal(conReintento(no, 'INVITAR_A_CLASE', 0).trasReintento, undefined);
+  assert.equal(conReintento(no, 'RECUPERAR_SOCIA', 1).trasReintento, undefined);
+  assert.equal(conReintento({ ok: true, codigo: 'EMAIL_ENVIADO' }, 'INVITAR_A_CLASE', 1).trasReintento, undefined);
+  assert.match(detalleDeEnvio(conReintento(no, 'INVITAR_A_CLASE', 1), null), /No se sabe si/);
+  const src = leer('lib/inngest/decision.ts');
+  assert.match(src, /conReintento\(e, control\.tipo, attempt\)/);
+  assert.match(src, /e\.trasReintento \? \{ incierto: true as const \}/);
+});
+
+test('las reglas de reserva se leen en estricto: un fallo no se convierte en «ventana abierta» ni en 7 días', () => {
+  const admin = leer('lib/db/supabase-data-admin.ts');
+  const fn = admin.slice(admin.indexOf('export async function reglasParaInvitar('), admin.indexOf('function ventanaCerrada('));
+  assert.match(fn, /cargarPoliticaEstudio\(admin, p\.studioId, true\)/);
+  assert.match(fn, /cargarReglasReservaTipoClase\(admin, p\.studioId, p\.tipoClaseId, true\)/);
+  const srv = leer('lib/crecimiento/llenar-clases-servidor.ts');
+  assert.match(srv, /reglasParaInvitar\(/);
+  assert.match(srv, /cierreAperturaSuave\(/);
+  assert.match(srv, /estricto: true/);
+  assert.doesNotMatch(leer('app/api/rendimiento/llenar-clases/[sesionId]/route.ts'), /dbGetAutonomiaConfig/);
 });
 
 test('la ruta: solo PROPIETARIO y con plan, en GET y en POST, y el estudio sale de la sesión', () => {

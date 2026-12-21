@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import * as Sentry from '@sentry/nextjs';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { bloqueoPorPlan } from '@/lib/decision/plan-servidor';
-import { dbGetAutonomiaConfig } from '@/lib/decision/db';
+import { dbDiasEntreMensajes } from '@/lib/decision/db';
 import { emailConfigurado } from '@/lib/decision/efecto-aprobar';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno, errorPeticion } from '@/lib/errores-servidor';
-import { inngest, EVENTS } from '@/lib/inngest/client';
+import { inngest } from '@/lib/inngest/client';
+import { eventoInvitacion } from '@/lib/inngest/decision-ids';
 import { invitarAClase, listaInvitacion, TEXTO_MOTIVO, TOPE_INVITACIONES_POR_CLASE, type ResultadoInvitar } from '@/lib/crecimiento/llenar-clases';
 import { clientasAfines, contextoClientas, invitacionesDeClase, leerClase, puertoInvitar } from '@/lib/crecimiento/llenar-clases-servidor';
 
@@ -41,16 +42,18 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ sesi
     const ahora = new Date();
     const clase = await leerClase(studioId, sesionId, ahora);
     if (!clase) return errorPeticion('No encontrada', 404);
-    const [{ diasEntreMensajes }, afines, invitaciones] = await Promise.all([
-      dbGetAutonomiaConfig(studioId), clientasAfines(studioId, clase.sesion, ahora), invitacionesDeClase(studioId, sesionId),
+    const [diasEntreMensajes, afines, invitaciones] = await Promise.all([
+      dbDiasEntreMensajes(studioId), clientasAfines(studioId, clase.sesion, ahora), invitacionesDeClase(studioId, sesionId),
     ]);
-    const contexto = await contextoClientas({ studioId, sesionId, socioIds: afines.map(e => e.socioId), diasEntreMensajes, ahora });
+    const contexto = await contextoClientas({ studioId, clase, socioIds: afines.map(e => e.socioId), diasEntreMensajes, ahora });
     const lista = listaInvitacion(afines, contexto, {
-      plazasLibres: clase.plazasLibres ?? 0, diasEntreMensajes, yaInvitadas: new Set(invitaciones.keys()),
+      plazasLibres: clase.plazasLibres ?? 0, diasEntreMensajes, yaInvitadas: invitaciones,
     });
     return NextResponse.json({
       clase: { id: sesionId, nombre: clase.nombre, inicio: clase.sesion.inicio, plazasLibres: clase.plazasLibres },
-      invitadas: invitaciones.size,
+      invitadas: [...invitaciones.values()].filter(i => i.cuenta).length,
+      // Creadas y aún sin cerrar: «Invitar» con estas mismas clientas repite el aviso, no las duplica.
+      sinCerrar: [...invitaciones].filter(([, i]) => i.sinCerrar).map(([socioId]) => socioId),
       tope: lista.tope,
       invitables: lista.invitables,
       fueraDelTope: lista.fueraDelTope,
@@ -81,27 +84,29 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ ses
     const ahora = new Date();
     const clase = await leerClase(studioId, sesionId, ahora);
     if (!clase) return errorPeticion('No encontrada', 404);
-    const { diasEntreMensajes } = await dbGetAutonomiaConfig(studioId);
+    const diasEntreMensajes = await dbDiasEntreMensajes(studioId);
     resultado = await invitarAClase(puertoInvitar({ studioId, clase, userId, diasEntreMensajes, ahora }), { socioIds, diasEntreMensajes });
   } catch (err) {
-    // Si falló a mitad, las ya creadas siguen APROBADA: volver a pulsar las pasa al ejecutor sin duplicarlas.
     return errorInterno('rendimiento/llenar-clases:POST', err, 'No se han podido preparar las invitaciones. Vuelve a intentarlo.');
   }
 
   if (resultado.enCola.length > 0) {
     try {
-      await inngest.send(resultado.enCola.map(x => ({
-        name: EVENTS.DECISION_APPROVED, data: { recomendacionId: x.recomendacionId, efecto: 'ENVIAR_EMAIL' },
-      })));
+      await inngest.send(resultado.enCola.map(x => eventoInvitacion(x.recomendacionId)));
     } catch (e) {
       // No se deshace nada: el envío pudo dar error con los avisos ya dentro, y borrar
       // las invitaciones abriría la puerta a mandarlas dos veces. Al volver a pulsar se
-      // reenvía el aviso con el mismo id (`sinCerrar`), y el ejecutor no repite el correo.
+      // reenvía el aviso con el mismo id (`sinCerrar`); si nadie pulsa, lo repite el barrido diario.
       Sentry.captureException(e instanceof Error ? e : new Error('llenar-clases: encolado'), {
         level: 'error', tags: { area: 'rendimiento' }, extra: { studioId, sesionId, invitaciones: resultado.enCola.length },
       });
       return errorPeticion('No se han podido poner en marcha. Vuelve a pulsar «Invitar»: no se duplicará ninguna.', 503);
     }
+  }
+  if (resultado.error) {
+    return errorInterno('rendimiento/llenar-clases:POST', resultado.error, resultado.enCola.length > 0
+      ? 'No se han podido preparar todas las invitaciones. Vuelve a pulsar «Invitar»: no se duplicará ninguna.'
+      : 'No se han podido preparar las invitaciones. Vuelve a intentarlo.');
   }
   return NextResponse.json({
     enCola: resultado.enCola.map(x => x.socioId),

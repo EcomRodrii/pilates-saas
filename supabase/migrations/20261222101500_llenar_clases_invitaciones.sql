@@ -49,7 +49,7 @@ declare
   v_dias int := greatest(1, least(30, coalesce(p_dias_entre_mensajes, 7)));
   v_creadas int;
 begin
-  -- Clase y clienta, de ESTE estudio (service_role no pasa por la RLS), y la clase aún por dar.
+  -- Clase y clienta, de ESTE estudio (service_role no pasa por la RLS); la clase, aún por dar.
   select s.inicio into v_inicio
     from sesiones as s
    where s.id = p_sesion_id and s.studio_id = p_studio_id
@@ -57,12 +57,17 @@ begin
   if not found then
     return 'CLASE_NO_DISPONIBLE';
   end if;
-  if not exists (select 1 from socios as so where so.id = p_socio_id and so.studio_id = p_studio_id) then
-    return 'CLIENTA_NO_ENCONTRADA';
-  end if;
 
   perform pg_advisory_xact_lock(hashtext(p_studio_id || ':invitar-clase:' || p_sesion_id));
   perform pg_advisory_xact_lock(hashtext(p_studio_id || ':autonomia-socia:' || p_socio_id));
+
+  -- `for share`: si su baja o su borrado va a la vez, espera a que termine y no guarda un nombre recién anonimizado.
+  perform 1 from socios as so
+   where so.id = p_socio_id and so.studio_id = p_studio_id and so.activo is not false and so.borrado_en is null
+     for share;
+  if not found then
+    return 'CLIENTA_NO_ENCONTRADA';
+  end if;
 
   if exists (
     select 1 from recomendaciones
@@ -71,9 +76,12 @@ begin
     return 'YA_INVITADA';
   end if;
 
+  -- Gastan tope las que salieron o pueden salir; una que no llegó a mandarse, no.
   select count(*) into v_creadas
     from recomendaciones
-   where studio_id = p_studio_id and sesion_id = p_sesion_id and tipo = 'INVITAR_A_CLASE';
+   where studio_id = p_studio_id and sesion_id = p_sesion_id and tipo = 'INVITAR_A_CLASE'
+     and (estado in ('APROBADA', 'EJECUTADA')
+          or (estado = 'FALLIDA' and (resultado->>'interrumpida' = 'true' or resultado->>'incierto' = 'true')));
   if v_creadas >= coalesce(p_tope, 0) then
     return 'TOPE';
   end if;

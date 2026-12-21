@@ -129,11 +129,12 @@ export interface ListaInvitacion {
 export function listaInvitacion(
   evaluaciones: readonly EvaluacionAfinidad[],
   contexto: ReadonlyMap<string, ContextoClienta>,
-  opciones: { plazasLibres: number; diasEntreMensajes: number; yaInvitadas?: ReadonlySet<string> },
+  opciones: { plazasLibres: number; diasEntreMensajes: number; yaInvitadas?: ReadonlyMap<string, InvitacionExistente> },
 ): ListaInvitacion {
-  const yaInvitadas = opciones.yaInvitadas ?? new Set<string>();
-  // Las que ya se invitaron cuentan: pulsar dos veces no manda el doble.
-  const tope = Math.max(0, topeInvitaciones(opciones.plazasLibres) - yaInvitadas.size);
+  const yaInvitadas = opciones.yaInvitadas ?? new Map<string, InvitacionExistente>();
+  // Las que salieron o pueden salir cuentan: pulsar dos veces no manda el doble.
+  const gastadas = [...yaInvitadas.values()].filter(i => i.cuenta).length;
+  const tope = Math.max(0, topeInvitaciones(opciones.plazasLibres) - gastadas);
   const ordenadas = [...evaluaciones].sort((a, b) => b.afinidad - a.afinidad);
   const posibles: CandidataInvitacion[] = [];
   const noInvitables: CandidataInvitacion[] = [];
@@ -184,6 +185,8 @@ export interface InvitacionExistente {
   id: string;
   /** APROBADA: creada y aún sin cerrar. Puede que su aviso al ejecutor no llegara a salir. */
   sinCerrar: boolean;
+  /** Salió o puede salir: gasta tope. Una que no llegó a mandarse, no. */
+  cuenta: boolean;
 }
 
 /** Lecturas y escritura que hacen falta para invitar (llenar-clases-servidor.ts). Todas LANZAN si fallan. */
@@ -200,12 +203,15 @@ export interface ResultadoInvitar {
   /** Las que hay que pasar al ejecutor: las recién creadas y las que se quedaron sin cerrar. */
   enCola: { socioId: string; recomendacionId: string }[];
   noEnviadas: { socioId: string; motivo: MotivoNoEnviada }[];
+  /** Falló a mitad: lo que hay en `enCola` ya está creado y hay que mandarlo igual; el resto no se llegó a crear. */
+  error?: unknown;
 }
 
 /**
  * Crea las invitaciones de las clientas elegidas. No manda nada: eso lo hace el
  * ejecutor, que vuelve a comprobarlo todo. Falla CERRADO: si una lectura lanza,
- * no se crea ninguna.
+ * no se crea ninguna. Si lo que falla es crear la quinta, las cuatro anteriores
+ * vuelven en `enCola` junto con el `error`: ya existen, y sin aviso se quedarían ahí.
  *
  * Una invitación ya creada pero sin cerrar vuelve a la cola con SU id: si el
  * aviso al ejecutor falló, volver a pulsar lo repite sin crear otra; y si el
@@ -224,7 +230,9 @@ export async function invitarAClase(
     if (existente?.sinCerrar) { r.enCola.push({ socioId, recomendacionId: existente.id }); continue; }
     const motivo = existente ? 'ya-invitada' : decidirEnvio({ plazasLibres, contexto: contexto.get(socioId) }, opciones.diasEntreMensajes);
     if (motivo) { r.noEnviadas.push({ socioId, motivo }); continue; }
-    const { codigo, id } = await p.crear(socioId, tope);
+    let creada: Awaited<ReturnType<PuertoInvitar['crear']>>;
+    try { creada = await p.crear(socioId, tope); } catch (error) { return { ...r, error }; }
+    const { codigo, id } = creada;
     if (codigo === 'CREADA') r.enCola.push({ socioId, recomendacionId: id });
     else r.noEnviadas.push({ socioId, motivo: MOTIVO_DE_CODIGO[codigo] });
   }

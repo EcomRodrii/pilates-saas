@@ -976,6 +976,13 @@ export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaC
   return (await leerAutonomiaConfig(studioId)) ?? AUTONOMIA_CONFIG_DEFAULT;
 }
 
+/** Cada cuántos días, como mucho, se le escribe a una clienta. LANZA si no se puede leer: el valor de serie puede ser menor que el que eligió el estudio. */
+export async function dbDiasEntreMensajes(studioId: string): Promise<number> {
+  const config = await leerAutonomiaConfig(studioId);
+  if (!config) throw new Error('No se ha podido leer cada cuánto se escribe a una clienta');
+  return config.diasEntreMensajes;
+}
+
 /** La config guardada, o `null` si no se ha podido guardar (la API responde 500: nunca un 200 con algo que no quedó). */
 export async function dbSetAutonomiaConfig(studioId: string, config: AutonomiaConfig, actualizadoPor: string): Promise<AutonomiaConfig | null> {
   const guardada = await guardarConfigTolerante({
