@@ -17,6 +17,9 @@ export const dynamic = 'force-dynamic';
 // suscripción de ese estudio (un id de otro estudio contesta como uno que no existe).
 //
 // POST y no GET para que el id no viaje en la URL ni en los logs del CDN.
+//
+// `cuadra` sale de `ledger_conciliacion`, que la RLS no concede a `authenticated`: es un booleano del propio estudio,
+// para los roles de finanzas, y se da a propósito (el detalle avisa si el historial no explica el saldo vigente).
 export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });

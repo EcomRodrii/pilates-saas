@@ -162,3 +162,27 @@ test('un bono con saldo y sin movimientos: historial vacío y `cuadra` false, nu
   const { data: s } = await admin.from('suscripciones').select('sesiones_restantes').eq('id', sus).single();
   assert.equal((s as { sesiones_restantes: number }).sesiones_restantes, 3, 'leer no toca el saldo');
 });
+
+test('personal de baja (activo=false) recibe 401 y no lee nada', async () => {
+  const socio = await crearSocia(admin, a.studioId);
+  const sus = await bono(a.studioId, socio, 4, 4);
+  const baja = await crearInstructora(admin, a.studioId, 'RECEPCION'); equipo.push(baja);
+  // De baja ANTES de su primera petición (la ficha se cachea unos segundos por usuario).
+  const { error } = await admin.from('instructores').update({ activo: false }).eq('id', baja.instructorId);
+  assert.ok(!error, error?.message);
+  const r = await pedir(await tokenDe(baja.comoInstructora), { suscripcionId: sus });
+  assert.equal(r.status, 401);
+  assert.ok(!('movimientos' in (await r.json() as Record<string, unknown>)));
+});
+
+test('una sede activa guardada que no es suya no cambia el estudio: la membresía de esa sede da 404', async () => {
+  const socioB = await crearSocia(admin, b.studioId);
+  const susB = await bono(b.studioId, socioB, 4, 4);
+  const recepcionA = await crearInstructora(admin, a.studioId, 'RECEPCION'); equipo.push(recepcionA);
+  // Apunta su sede activa al estudio B, donde no tiene ficha: el servidor cae a su sede real (A).
+  const { error } = await admin.from('sesion_activa').upsert({ auth_user_id: recepcionA.authUserId, studio_id: b.studioId });
+  assert.ok(!error, error?.message);
+  const r = await pedir(await tokenDe(recepcionA.comoInstructora), { suscripcionId: susB });
+  assert.equal(r.status, 404);
+  assert.ok(!('movimientos' in (await r.json() as Record<string, unknown>)));
+});

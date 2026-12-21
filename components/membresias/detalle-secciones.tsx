@@ -53,10 +53,15 @@ export function ReservasDeMembresia({ suscripcion }: { suscripcion: Pick<Suscrip
       {proximas.length > 8 && <p className="mt-1 text-[12px] text-muted-foreground">Y {proximas.length - 8} más.</p>}
       {gastadas.length > 0 && (
         <>
-          <h4 className="mb-2 mt-3 text-[12.5px] font-semibold text-muted-foreground">Últimas que gastaron de esta membresía</h4>
+          {/* No es la lista completa de lo gastado: solo asistencias y faltas recientes. Una cancelación fuera de plazo
+              puede haber gastado saldo y no sale aquí (sin `bono_devuelto_en` no se sabe si se devolvió). */}
+          <h4 className="mb-2 mt-3 text-[12.5px] font-semibold text-muted-foreground">Clases recientes con gasto confirmado</h4>
           <ul className="divide-y divide-border rounded-xl border border-border">
             {gastadas.map(r => <FilaReserva key={r.id} r={r} conCobertura={false} />)}
           </ul>
+          <p className="mt-1 text-[12px] text-muted-foreground" data-testid="gastadas-no-exhaustiva">
+            No están todas: las cancelaciones, también las fuera de plazo que gastan saldo, se ven en el historial registrado.
+          </p>
         </>
       )}
     </div>

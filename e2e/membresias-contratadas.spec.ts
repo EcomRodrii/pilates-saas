@@ -282,7 +282,9 @@ test.describe('Membresías › Contratadas', () => {
     await expect(reservas).toContainText('Gasta de esta membresía');
     await expect(reservas).toContainText('Cobertura no identificada');
     await expect(reservas).not.toContainText('Sin gastar saldo');
-    await expect(reservas).toContainText('Últimas que gastaron de esta membresía');
+    await expect(reservas).toContainText('Clases recientes con gasto confirmado');
+    // La lista no promete ser completa: lo dice.
+    await expect(reservas.getByTestId('gastadas-no-exhaustiva')).toContainText('fuera de plazo');
     const libro = detalle.getByTestId('libro-saldo');
     await expect(libro.getByTestId('movimiento-saldo')).toHaveCount(2);
     await expect(libro).toContainText('Bono activado');

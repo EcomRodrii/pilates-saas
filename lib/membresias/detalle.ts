@@ -57,7 +57,8 @@ export function coberturaDe(r: Pick<Reserva, 'bonoSuscripcionId'>, suscripcionId
  * - `gastadas`: las ya pasadas que gastaron saldo de ESTA membresía y siguen gastadas, de la más reciente a la más
  *   antigua. Una reserva CANCELADA o de una clase cancelada NO cuenta: puede haberse devuelto (el motor lo marca en
  *   `reservas.bono_devuelto_en`, que el panel no carga), y aquí solo va lo que consta como consumo neto. Esas
- *   cancelaciones se ven, con su consumo y su devolución, en el historial registrado.
+ *   cancelaciones se ven, con su consumo y su devolución, en el historial registrado. Por eso la lista NO es
+ *   exhaustiva (una cancelada fuera de plazo puede haber gastado) y el panel lo dice.
  */
 export function reservasDeMembresia({ suscripcion, reservas, sesiones, tiposClase, ahoraMs, maxGastadas = 5 }: {
   suscripcion: Pick<Suscripcion, 'id' | 'socioId'>;
