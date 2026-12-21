@@ -1,0 +1,157 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Tentare Editions 2027: la puerta de publicación de extremo a extremo (proxy.ts + /api/editions/vista-previa) y la página
+// en vista previa. La clave es la de prueba que playwright.config.ts pasa al servidor; sin aprobación, nadie más la ve.
+const CLAVE = 'e2e-editions-vista-previa-clave-de-prueba-0001';
+
+async function entrarEnVistaPrevia(page: Page) {
+  // La clave va por un formulario POST, nunca en la URL: así no queda en el historial, los registros ni los Referer.
+  await page.goto('/api/editions/vista-previa?edicion=2027');
+  await page.getByLabel('Clave').fill(CLAVE);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page).toHaveURL(/\/editions\/2027$/);
+  expect(page.url()).not.toContain(CLAVE);
+}
+
+test.describe('Tentare Editions — puerta de publicación', () => {
+  test('sin vista previa, la edición, el archivo y sus imágenes no existen', async ({ request }) => {
+    for (const ruta of ['/editions/2027', '/editions', '/editions/2027/capturas/app-inicio-390.webp']) {
+      const r = await request.get(ruta, { maxRedirects: 0 });
+      expect(r.status(), ruta).toBe(404);
+    }
+    // La de Invierno 26 sigue publicada en su ruta de siempre.
+    expect((await request.get('/edicion/invierno-26')).status()).toBe(200);
+  });
+
+  test('una clave equivocada por el formulario no abre nada', async ({ page }) => {
+    await page.goto('/api/editions/vista-previa?edicion=2027');
+    await page.getByLabel('Clave').fill('otra-clave-que-no-es-la-buena-000000');
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/api/editions/vista-previa')),
+      page.getByRole('button', { name: 'Entrar' }).click(),
+    ]);
+    expect(res.status()).toBe(401);
+    expect(res.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp=');
+    await expect(page.getByRole('alert')).toContainText('no abre');
+    expect((await page.request.get('/editions/2027', { maxRedirects: 0 })).status()).toBe(404);
+  });
+
+  test('el enlace antiguo con la clave en la URL no da acceso, ni con la clave buena', async ({ request }) => {
+    const r = await request.get(`/api/editions/vista-previa?clave=${CLAVE}&edicion=2027`, { maxRedirects: 0 });
+    expect(r.status()).toBe(404);
+    expect(r.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp');
+    expect(await r.text()).not.toContain(CLAVE);
+    // Y la edición sigue cerrada para esa misma sesión.
+    for (const ruta of ['/editions/2027', '/editions']) {
+      expect((await request.get(ruta, { maxRedirects: 0 })).status(), ruta).toBe(404);
+    }
+  });
+
+  test('el formulario no lleva la clave a la URL y solo acepta envíos de este sitio', async ({ request }) => {
+    const form = await request.get('/api/editions/vista-previa?edicion=2027');
+    expect(form.status()).toBe(200);
+    const html = await form.text();
+    expect(html).toContain('method="post"');
+    expect(html).toContain('type="password"');
+    expect(form.headers()['x-robots-tag']).toContain('noindex');
+    // Un POST desde otro origen no deja cookie aunque traiga la clave buena.
+    const ajeno = await request.post('/api/editions/vista-previa', {
+      form: { clave: CLAVE, edicion: '2027' }, headers: { Origin: 'https://otro-sitio.example' }, maxRedirects: 0,
+    });
+    expect(ajeno.status()).toBe(404);
+    expect(ajeno.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp=');
+    // El destino sale del registro: un slug inventado lleva al archivo, nunca a una URL de fuera.
+    const raro = await request.post('/api/editions/vista-previa', {
+      form: { clave: CLAVE, edicion: 'https://malo.example' }, maxRedirects: 0,
+    });
+    expect(raro.status()).toBe(303);
+    expect(new URL(raro.headers()['location'], 'http://x').pathname).toBe('/editions');
+  });
+
+  test('con la vista previa se ve entera, sin indexar y con el aviso de que no está publicada', async ({ page }) => {
+    const errores: string[] = [];
+    page.on('pageerror', (e) => errores.push(e.message));
+    await entrarEnVistaPrevia(page);
+
+    const doc = await page.request.get('/editions/2027');
+    expect(doc.headers()['x-robots-tag']).toContain('noindex');
+    expect(doc.headers()['cache-control']).toContain('no-store');
+
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Bienvenido');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('a 2027');
+    await expect(page.getByText('Vista previa privada')).toBeVisible();
+    // Los 8 capítulos, con su ancla.
+    for (const id of ['en-su-bolsillo', 'te-encuentran', 'comunidad', 'tu-dia-a-dia', 'membresias-y-pagos', 'crecimiento', 'tu-marca', 'confianza']) {
+      await expect(page.locator(`section#${id}`)).toHaveCount(1);
+    }
+    expect(errores).toEqual([]);
+  });
+
+  test('el archivo en vista previa enseña la edición 2027 sin publicar y la de Invierno 26', async ({ page }) => {
+    await entrarEnVistaPrevia(page);
+    await page.goto('/editions');
+    // La estantería: cada edición es un disco que se saca al frente, se le da la vuelta y se abre.
+    await page.getByRole('button', { name: /Tentare Editions 2027/ }).click();
+    const escaparate = page.locator('.fe-escaparate');
+    await expect(escaparate.getByText(/Vista previa · sin aprobar/)).toBeVisible();
+    await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/editions/2027');
+    await escaparate.getByRole('button', { name: 'Detalles' }).click();
+    await expect(escaparate.getByRole('button', { name: 'Portada' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(escaparate.getByText('En su bolsillo')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /Invierno 26/ }).click();
+    await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/edicion/invierno-26');
+  });
+
+  test('salir de la vista previa la vuelve a cerrar', async ({ page }) => {
+    await entrarEnVistaPrevia(page);
+    await page.goto('/api/editions/vista-previa?salir=1');
+    const r = await page.request.get('/editions/2027', { maxRedirects: 0 });
+    expect(r.status()).toBe(404);
+  });
+});
+
+test.describe('Tentare Editions 2027 — la página', () => {
+  test.beforeEach(async ({ page }) => { await entrarEnVistaPrevia(page); });
+
+  test('cada novedad enseña una captura real del producto, y todas cargan', async ({ page }) => {
+    // Nada redibujado a mano: los visuales de los lanzamientos son capturas de la app o del panel (e2e/editions-capturas.spec.ts).
+    const imgs = page.locator('.fe27-lz-visual img');
+    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(15);
+    for (const src of await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).getAttribute('src')))) {
+      expect(src).toMatch(/^\/editions\/2027\/capturas\/(app|panel)-[a-z-]+-\d+\.webp$/);
+      const r = await page.request.get(src!);
+      expect(r.status(), src!).toBe(200);
+    }
+  });
+
+
+  test('un enlace directo lleva a su novedad', async ({ page }) => {
+    await page.goto('/editions/2027#apariencia');
+    await expect(page.locator('#apariencia h3')).toBeInViewport();
+  });
+
+  test('en el móvil no hay scroll horizontal y la barra de capítulos abre su hoja', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    expect(ancho).toBeLessThanOrEqual(0);
+    await page.locator('#tu-dia-a-dia').scrollIntoViewIfNeeded();
+    const boton = page.locator('.fe-barra-movil');
+    await expect(boton).toBeVisible();
+    await boton.click();
+    const hoja = page.getByRole('dialog');
+    await expect(hoja).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(hoja).toBeHidden();
+  });
+
+  test('con movimiento reducido nada gira ni flota', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload();
+    for (const sel of ['.fe27-pegatina-giro', '.fe27-chip']) {
+      const el = page.locator(sel).first();
+      if (await el.count()) expect(await el.evaluate((n) => getComputedStyle(n).animationName)).toBe('none');
+    }
+  });
+});
