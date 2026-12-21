@@ -8,7 +8,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 // Mat a 12 €, así que o cobraba el mat de más o el reformer de menos. No es un
 // capricho de configuración, es la base de su precio.
 //
-// Esta suite fija el contrato de la pantalla donde lo decide (Paquetes,
+// Esta suite fija el contrato de la pantalla donde lo decide (Membresías,
 // /productos — la única pantalla de tarifas desde el 13-sep):
 //   1. puede acotar un plan a ciertos tipos de clase, y lo acotado se GUARDA
 //      (con las filas que toca, no solo pintado);

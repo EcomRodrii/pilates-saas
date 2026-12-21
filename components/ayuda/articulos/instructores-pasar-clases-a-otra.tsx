@@ -13,13 +13,13 @@ export default function Contenido() {
       </AyudaAntesDeEmpezar>
 
       <AyudaPaso numero={1} titulo="Abre el menú de su tarjeta">
-        En <strong>Equipo</strong>, en el menú de tres puntos de la instructora que se ausenta:{' '}
+        En <strong>Equipo</strong>, en el menú de tres puntos del instructor que se ausenta:{' '}
         <strong>«Pasar sus clases a otra»</strong>.
       </AyudaPaso>
 
       <AyudaPaso numero={2} titulo="Elige quién las da y entre qué fechas">
-        Solo aparecen instructoras activas. Al elegir las fechas te dice, antes de tocar nada, cuántas clases
-        caen en ese periodo y cuántos clientes hay apuntadas.
+        Solo aparecen instructores activos. Al elegir las fechas te dice, antes de tocar nada, cuántas clases
+        caen en ese periodo y cuántos clientes hay apuntados.
       </AyudaPaso>
 
       <AyudaPaso numero={3} titulo="Decide qué hacer si hay choques">
@@ -49,7 +49,7 @@ export default function Contenido() {
 
       <AyudaResultado>
         Lo que no se puede todavía: elegir clases sueltas de aquí y de allá para moverlas juntas. El cambio va
-        por instructora y rango de fechas.
+        por instructor y rango de fechas.
       </AyudaResultado>
     </>
   );

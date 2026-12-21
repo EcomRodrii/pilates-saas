@@ -27,7 +27,7 @@ async function montar(page: Page, o: OpcionesSocia & { payload?: (f: Record<stri
   // Lo de mis-bonos, DESPUÉS del andamiaje y ANTES de abrir (si no, la primera petición se la lleva el de por defecto).
   if (o.misBonos) await page.route('**/api/public/mis-bonos', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(o.misBonos) }));
   await page.goto(BONOS, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible({ timeout: 60_000 });
   return { a, pedidas: () => pedidas };
 }
 
@@ -148,4 +148,22 @@ test('la clase fija de la cuota, en una línea, lleva a Mis clases → Clase fij
   await expect(fija).toContainText('miércoles 10:00');
   await expect(fija).toHaveAttribute('href', `/portal/${SLUG}/mis-reservas?tab=fija`);
   expect(pedidas()).toBeGreaterThan(0);
+});
+
+// Diseño nuevo · «Mis membresías» sin nada activo: la tarjeta de la referencia, y la tienda solo si el estudio vende.
+test('sin nada activo: «Aún no tienes ninguna membresía activa», con la tienda si la hay y Ajustes arriba', async ({ page }) => {
+  await montar(page, { bono: null, conTienda: true });
+  const vacia = page.getByTestId('membresias-vacia');
+  await expect(vacia).toContainText('Aún no tienes ninguna membresía activa', { timeout: 30_000 });
+  await expect(vacia).toContainText('Tus membresías activas aparecerán aquí.');
+  await expect(vacia.getByRole('link', { name: 'Ver la tienda' })).toHaveAttribute('href', `/portal/${SLUG}/comprar`);
+  await expect(page.getByRole('link', { name: 'Ajustes' })).toHaveAttribute('href', `/portal/${SLUG}/perfil/preferencias`);
+  if (process.env.CAPTURAS) await page.screenshot({ path: `${process.env.CAPTURAS}/membresias-vacia.png` });
+});
+
+test('sin nada activo y sin tienda: no se le promete lo que su estudio no vende', async ({ page }) => {
+  await montar(page, { bono: null, conTienda: false });
+  const vacia = page.getByTestId('membresias-vacia');
+  await expect(vacia).toContainText('Aún no tienes ninguna membresía activa', { timeout: 30_000 });
+  await expect(vacia.getByRole('link')).toHaveCount(0);
 });

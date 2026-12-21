@@ -28,7 +28,7 @@ const HILO_EQUIPO = {
   solo_lectura: true,
 };
 
-test('la propietaria lee los hilos de su equipo con clientes sin poder escribir en ellos', async ({ page }) => {
+test('el propietario lee los hilos de su equipo con clientes sin poder escribir en ellos', async ({ page }) => {
   await montar(page);
   const ambitos: string[] = [];
   const cuenta = { mensajesCargados: 0, envios: 0, leidos: 0 };

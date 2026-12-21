@@ -1,6 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { escaparLike } from '../escapar-like.ts';
+import { contarPlanesDePago, ventaCajaConPlanSinEntregar } from './primer-plan.ts';
 
 // P-1 (auditoría 26ª pasada). La matrícula se cobra la PRIMERA vez que una
 // socia contrata un plan en un estudio — mismo criterio ya resuelto en el
@@ -38,22 +39,13 @@ export async function primeraVezConPlan(
     id = data.id as string;
   }
 
-  // La «clase de prueba» no es contratar un plan: la matrícula se cobra en el
-  // primer plan DE VERDAD que venga después. Una clase suelta (PUNTUAL)
-  // tampoco (decisión del fundador, 2-oct-2026): quien viene a sueltas paga la
-  // matrícula con su primer bono o cuota. Se cuentan todas y se restan las de
-  // prueba y las sueltas (y no un `inner join` a planes que dejaría fuera las
-  // que no tienen plan: eso cobraría matrícula de más).
-  const [todas, pruebas, sueltas] = await Promise.all([
-    admin.from('suscripciones').select('id', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', id),
-    admin.from('suscripciones').select('id, planes_tarifa!inner(es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', id).eq('planes_tarifa.es_prueba', true),
-    admin.from('suscripciones').select('id, planes_tarifa!inner(tipo, es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', id).eq('planes_tarifa.tipo', 'PUNTUAL').eq('planes_tarifa.es_prueba', false),
-  ]);
-  if (todas.error || pruebas.error || sueltas.error) return false;
-  return (todas.count ?? 1) - (pruebas.count ?? 0) - (sueltas.count ?? 0) <= 0;
+  // La «clase de prueba» no es contratar un plan, ni una clase suelta, ni una
+  // cortesía: la matrícula se cobra en el primer plan DE PAGO
+  // (lib/billing/primer-plan.ts, el mismo cálculo que el mostrador).
+  const n = await contarPlanesDePago(admin, studioId, id);
+  if (n !== 0) return false;
+  // Una venta de la Caja aún sin entregar ya llevó (o decidió) su matrícula.
+  return (await ventaCajaConPlanSinEntregar(admin, studioId, id)) === false;
 }
 
 /**

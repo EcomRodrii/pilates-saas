@@ -262,7 +262,7 @@ export function tituloConversacionAlumna(
   c: { tipo: string; interlocutor?: { nombre: string } | null }, nombreEstudio: string,
 ): string {
   if (c.tipo === 'ALUMNA_MOSTRADOR') return nombreEstudio;
-  if (c.tipo === 'ALUMNA_INSTRUCTORA') return c.interlocutor?.nombre?.trim() || 'Tu instructora';
+  if (c.tipo === 'ALUMNA_INSTRUCTORA') return c.interlocutor?.nombre?.trim() || 'Tu instructor';
   return 'Mensajes';
 }
 

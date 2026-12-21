@@ -392,6 +392,9 @@ export interface Studio {
   // panel y en la app del estudio). Ausente = true, el comportamiento de siempre
   // (#550). La RLS de INSERT en `sesiones` lo exige también.
   instructorasCreanClases?: boolean;
+  // Migr 20261220140000: si recepción puede dar cortesías (planes sin cobro) y
+  // eximir la matrícula. Ausente = false. Lo comprueba el servidor.
+  recepcionDaCortesias?: boolean;
   // Devoluciones desde el panel (migr 20260811091725). Apagadas por defecto: un
   // botón que mueve dinero real no aparece solo, lo enciende la propietaria —
   // mismo criterio que `penalizacionImporteEur`. Sin override por tipo de clase
@@ -863,6 +866,10 @@ export interface PlanTarifa {
    * Solo frena altas NUEVAS; no cancela a nadie. El cierre manual (`activo`) es otro interruptor.
    */
   maxAltasActivas?: number | null;
+  /** Cuota: días de preaviso antes del siguiente cobro para que una baja sea efectiva a fin del periodo. `null` = apagado. */
+  bajaPreavisoDias?: number | null;
+  /** Cuota con reparto: solo se vende si todas las cuotas con reparto siguen cabiendo en las plazas reales del calendario. */
+  controlaCapacidad?: boolean;
   /** Plazas ya gastadas. SOLO LECTURA desde el panel: lo lleva la BD. */
   matriculaGratisUsados?: number | null;
   /**
@@ -889,6 +896,8 @@ export interface Suscripcion {
   // `fechaFin` y el cron la cancela en vez de renovarla. Opcional: filas leídas
   // sin la columna cuentan como `false`.
   bajaAlVencer?: boolean;
+  /** Dada sin cobrar (cortesía): ni recibo ni renovación. Solo la marca el servidor. */
+  esCortesia?: boolean;
 }
 
 // F2 (B2.8): ventana de congelación de una suscripción. La pausa reutiliza

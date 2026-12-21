@@ -78,22 +78,22 @@ export function Iniciales({ t, tono = 'a' }: { t: string; tono?: 'a' | 'b' | 'c'
 export const CAPTURAS_APP = {
   inicio: {
     n: 'app-alumna-inicio-v3',
-    alt: 'Inicio de la app de la alumna: la marca de su estudio, el botón de mensaje, su próxima clase y accesos a su actividad, su bono y su perfil',
+    alt: 'Inicio de la app del cliente: la marca de su estudio, el botón de mensaje, su próxima clase y accesos a su actividad, su bono y su perfil',
     tinta: 'oscura',
   },
   reservar: {
     n: 'app-alumna-reservar-v3',
-    alt: 'Clases en la app de la alumna: las clases de mañana con su hora, su sala, su instructora y las plazas que quedan',
+    alt: 'Clases en la app del cliente: las clases de mañana con su hora, su sala, su instructor y las plazas que quedan',
     tinta: 'oscura',
   },
   miPlan: {
     n: 'app-alumna-mi-plan-v3',
-    alt: 'Bonos en la app de la alumna: las sesiones que le quedan y hasta cuándo, su próxima clase, la tienda y sus recibos',
+    alt: 'Bonos en la app del cliente: las sesiones que le quedan y hasta cuándo, su próxima clase, la tienda y sus recibos',
     tinta: 'oscura',
   },
   elegirReformer: {
     n: 'app-alumna-elegir-reformer-v3',
-    alt: 'La alumna confirma su plaza en la app: la clase, la sesión que gasta de su bono, la cancelación gratuita y el mapa de la sala para elegir su reformer',
+    alt: 'El cliente confirma su plaza en la app: la clase, la sesión que gasta de su bono, la cancelación gratuita y el mapa de la sala para elegir su reformer',
     tinta: 'clara',
   },
 } as const;

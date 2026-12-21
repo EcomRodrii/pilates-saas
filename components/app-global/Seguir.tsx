@@ -14,9 +14,13 @@ export function BotonSeguir({ s, className }: { s: ReturnType<typeof useSeguir>;
   return (
     <>
       <button type="button" className={className} aria-pressed={s.estado} disabled={s.enviando} onClick={() => void s.alternar()}>
-        {s.estado ? 'Siguiendo' : 'Seguir'}
+        {s.estado ? 'Siguiendo' : s.alta ? 'Seguir y darme de alta' : 'Seguir'}
       </button>
-      {s.fallo && <small role="alert">No se ha podido. Inténtalo otra vez.</small>}
+      {s.fallo && (
+        <small role="alert">{s.fallo === 'seguir-tras-alta'
+          ? 'Ya estás de alta, pero no se ha podido seguir. Vuelve a pulsar.'
+          : 'No se ha podido. Inténtalo otra vez.'}</small>
+      )}
     </>
   );
 }

@@ -278,7 +278,7 @@ test('si ya existe alguien con ese email, se reutiliza en vez de duplicar', asyn
   assert.equal(insertado.suscripciones[0].socio_id, 'soc-ya-estaba');
 });
 
-test('sin socia y sin email no se inventa una ficha anónima', async () => {
+test('sin cliente y sin email no se inventa una ficha anónima', async () => {
   const { admin, insertado } = fakeAdmin();
   const r = await entregarPlanComprado(admin, { ...COMPRA, email: null });
 

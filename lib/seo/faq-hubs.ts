@@ -41,14 +41,14 @@ export const FAQ_FUNCIONALIDADES: PreguntaFaq[] = [
   {
     // Fuente: /funcionalidades/bonos-y-membresias (primera pregunta) y
     // /soluciones/estudio-de-pilates-reformer (cobrar distinto reformer y mat).
-    q: '¿Puede una alumna tener un bono y una cuota a la vez?',
+    q: '¿Puede un cliente tener un bono y una cuota a la vez?',
     a: 'Sí, y es más común de lo que parece: la cuota mensual para el mat y un bono suelto para el reformer, por ejemplo. Cada plan cubre los tipos de clase que le digas y, al reservar, se usa el que corresponda.',
   },
   {
     // Fuente: /funcionalidades/cobros-recurrentes (comisión, Stripe y remesa
     // SEPA 19.14: «generarla no cobra el dinero, lo presenta tu banco»).
     q: '¿Puedo cobrar con tarjeta y por domiciliación SEPA? ¿Se lleva Tentare comisión?',
-    a: 'Sí a las dos cosas, y Tentare no añade comisión propia. La tarjeta se cobra desde tu cuenta de Stripe, y lo único que pagas aparte es la comisión de Stripe. Para la domiciliación, Tentare genera la remesa SEPA (el cuaderno 19.14 de tu banco) con los recibos del periodo y guarda los mandatos de tus alumnas; la presentas tú en tu banco.',
+    a: 'Sí a las dos cosas, y Tentare no añade comisión propia. La tarjeta se cobra desde tu cuenta de Stripe, y lo único que pagas aparte es la comisión de Stripe. Para la domiciliación, Tentare genera la remesa SEPA (el cuaderno 19.14 de tu banco) con los recibos del periodo y guarda los mandatos de tus clientes; la presentas tú en tu banco.',
   },
   {
     // Fuente: lib/notificaciones/recordatorio-clase.ts (24 h antes: app + email
@@ -69,8 +69,8 @@ export const FAQ_FUNCIONALIDADES: PreguntaFaq[] = [
     // Fuente: /seguridad (base de datos en la UE, aislamiento por estudio,
     // proveedores listados en la política de privacidad), /funcionalidades/
     // ficha-de-clienta y puedeVerFichaClinica / semáforo en lib/permisos-reglas.ts.
-    q: '¿Dónde se guardan los datos de mis alumnas y quién ve los de salud?',
-    a: 'En la Unión Europea (Fráncfort), con cada estudio aislado de los demás en la propia base de datos. Los datos de salud se guardan con el consentimiento de la alumna: los ve la propietaria y, de sus alumnas, cada instructora; recepción y gerencia solo ven un semáforo de color. Los proveedores que pueden tratar datos fuera de la UE están listados en la política de privacidad.',
+    q: '¿Dónde se guardan los datos de mis clientes y quién ve los de salud?',
+    a: 'En la Unión Europea (Fráncfort), con cada estudio aislado de los demás en la propia base de datos. Los datos de salud se guardan con el consentimiento del cliente: los ve el propietario y, de sus clientes, cada instructor; recepción y gerencia solo ven un semáforo de color. Los proveedores que pueden tratar datos fuera de la UE están listados en la política de privacidad.',
   },
 ];
 
@@ -97,18 +97,18 @@ export const FAQ_SOLUCIONES: PreguntaFaq[] = [
   {
     // Fuente: /soluciones/estudio-de-pilates-reformer y
     // /funcionalidades/app-para-alumnas («sin pasar por ninguna tienda»).
-    q: '¿Mis alumnas tienen que descargarse una app?',
+    q: '¿Mis clientes tienen que descargarse una app?',
     a: 'No hace falta. Reservan desde el navegador del móvil con el enlace de tu estudio y, si quieren, la añaden a su pantalla de inicio: se comporta como una app, con tu nombre, tu icono y tus colores.',
   },
   {
     // Fuente: /soluciones/cambiar-de-software (acta, deshacer, tarjetas no se
     // migran) y /precios («la migración no se cobra aparte»).
-    q: '¿Puedo traer mis alumnas y mis bonos desde otro programa?',
-    a: 'Sí. El importador lee archivos CSV o Excel de cualquier programa y te enseña lo que va a traer antes de guardarlo. Puedes deshacer la importación con un botón y la migración no se cobra aparte. Las tarjetas guardadas no se migran: cada alumna introduce la suya una vez.',
+    q: '¿Puedo traer mis clientes y mis bonos desde otro programa?',
+    a: 'Sí. El importador lee archivos CSV o Excel de cualquier programa y te enseña lo que va a traer antes de guardarlo. Puedes deshacer la importación con un botón y la migración no se cobra aparte. Las tarjetas guardadas no se migran: cada cliente introduce la suya una vez.',
   },
   {
     // Fuente: /funcionalidades/multi-centro (preguntas 1, 2 y 4) y /precios.
     q: '¿Y si tengo más de una sede?',
-    a: `Con el plan Cadena, que cubre varios centros bajo la misma suscripción (${PRECIO_CADENA} €/mes) y un solo acceso. Trabajas en una sede cada vez y los datos de las alumnas de cada sede están separados; no hay un panel que sume las cifras de todos los centros.`,
+    a: `Con el plan Cadena, que cubre varios centros bajo la misma suscripción (${PRECIO_CADENA} €/mes) y un solo acceso. Trabajas en una sede cada vez y los datos de los clientes de cada sede están separados; no hay un panel que sume las cifras de todos los centros.`,
   },
 ];

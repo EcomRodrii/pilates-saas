@@ -59,7 +59,7 @@ test('suspendido a mano: no vende aunque pague, y manda sobre lo demás', () => 
   assert.equal(motivoSinVentaExterna(fila({ suspendido_en: hace(DIA), contrato_terminado_en: hace(DIA) }), AHORA), 'suspendido');
 });
 
-test('el panel dice por qué, en palabras de la propietaria', () => {
+test('el panel dice por qué, en palabras del propietario', () => {
   assert.equal(porQueSinVentaExterna('suspendido'), 'tu cuenta está suspendida');
   assert.equal(porQueSinVentaExterna('baja'), 'tu suscripción ha terminado');
   assert.equal(porQueSinVentaExterna('prueba_vencida'), 'tu prueba gratuita ha terminado');

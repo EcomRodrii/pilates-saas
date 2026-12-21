@@ -189,10 +189,10 @@ export function resumirClaseDelDia(
       motivos.push({
         clave: 'sin-instructora',
         // Con el porqué cuando se sabe: no es lo mismo una baja que unas vacaciones.
-        texto: finalizada ? 'Pasó sin instructora'
-          : !sesion.sustitucionAbierta && sesion.instructoraInactiva ? 'Sin instructora · ya no está en el equipo'
-          : !sesion.sustitucionAbierta && sesion.ausencia ? `Sin instructora · ${textoAusencia(sesion.ausencia.tipo)}`
-          : 'Sin instructora',
+        texto: finalizada ? 'Pasó sin instructor'
+          : !sesion.sustitucionAbierta && sesion.instructoraInactiva ? 'Sin instructor · ya no está en el equipo'
+          : !sesion.sustitucionAbierta && sesion.ausencia ? `Sin instructor · ${textoAusencia(sesion.ausencia.tipo)}`
+          : 'Sin instructor',
         tono: finalizada ? 'ATENCION' : 'PROBLEMA',
       });
     }

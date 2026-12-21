@@ -16,7 +16,7 @@ const enDias = (n: number) => new Date(NOW.getTime() + n * MS_DIA).toISOString()
 let n = 0;
 function socio(p: Partial<Socio> & Pick<Socio, 'id'>): Socio {
   return {
-    studioId: 'e1', nombre: `Socia${p.id}`, apellidos: 'B', email: 'a@b.c',
+    studioId: 'e1', nombre: `Cliente${p.id}`, apellidos: 'B', email: 'a@b.c',
     telefono: null, nif: null, fechaAlta: '2025-01-01', activo: true, ...p,
   };
 }

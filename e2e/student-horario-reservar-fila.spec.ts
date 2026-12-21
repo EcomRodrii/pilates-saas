@@ -45,10 +45,15 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
   test('sin nada que la pague, la fila no ofrece «Reservar» y lleva entera a la ficha', async ({ page }) => {
     await montar(page);
     await abrirHorario(page);
-    await expect(fila(page).getByRole('link')).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
+    // Dos enlaces (la cabecera de la tarjeta y su botón), los dos a la ficha; ninguno reserva desde aquí.
+    await expect(fila(page).locator('.tarjeta-clase__arriba')).toHaveAttribute('href', `${base}/reservar/${SESION_ID}`);
+    for (const enlace of await fila(page).getByRole('link').all()) {
+      await expect(enlace).toHaveAttribute('href', new RegExp(`^${base}/reservar/${SESION_ID}(\\?reservar=1)?$`));
+    }
     await expect(fila(page).getByRole('button')).toHaveCount(0);
-    await expect(fila(page)).toContainText('10:00 · 50 min');
-    await fila(page).click();
+    await expect(fila(page)).toContainText('10:00');
+    await expect(fila(page)).toContainText('50 min');
+    await fila(page).locator('.tarjeta-clase__arriba').click();
     await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}`, { timeout: 30_000 });
   });
 
@@ -57,7 +62,8 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await montar(page);
     await abrirHorario(page);
     await fila(page).getByRole('link', { name: 'Reservar clase: Reformer a las 10:00' }).click();
-    await expect(page).toHaveURL(`${base}/reservar/${SESION_ID}?reservar=1`, { timeout: 30_000 });
+    // El atajo lleva `?reservar=1`; la ficha lo atiende y lo quita de la URL (recargar no lo repite).
+    await page.waitForURL((u) => u.pathname.endsWith(`/reservar/${SESION_ID}`), { timeout: 30_000 });
     // La hoja ya abierta, sin tocar nada más. Reservar sigue siendo un toque suyo.
     await expect(page.getByRole('dialog')).toBeVisible({ timeout: 30_000 });
   });
@@ -168,13 +174,14 @@ test.describe('Student PWA · horario: la fila de una clase', () => {
     await expect(fila(page).getByTestId('foto-clase').locator('img')).toHaveAttribute('src', /por-defecto/);
   });
 
-  test('un nombre largo ocupa hasta dos líneas', async ({ page }) => {
+  test('un nombre largo salta de línea y se lee entero', async ({ page }) => {
     await montar(page, (f) => { (f.tiposClase as Fixture[])[0].nombre = 'Reformer avanzado con trabajo de suelo pélvico y respiración'; });
     await abrirHorario(page);
-    const caja = await fila(page).locator('.fila-horario__nombre').boundingBox();
-    const linea = await fila(page).locator('.fila-horario__nombre').evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
-    expect(caja!.height, 'el nombre no ocupa dos líneas').toBeGreaterThan(linea * 1.5);
-    expect(caja!.height, 'el nombre pasa de dos líneas').toBeLessThan(linea * 2.6);
+    const nombre = fila(page).locator('.tarjeta-clase__nombre');
+    const caja = await nombre.boundingBox();
+    const linea = await nombre.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight) || 20);
+    expect(caja!.height, 'el nombre no salta de línea').toBeGreaterThan(linea * 1.5);
+    expect(await nombre.evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.scrollHeight <= el.clientHeight + 1), 'el nombre sale cortado').toBe(true);
   });
 
   test('Calendario dice «Cuota» a quien tiene cuota', async ({ page }) => {

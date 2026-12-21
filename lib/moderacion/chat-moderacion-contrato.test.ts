@@ -28,7 +28,7 @@ test('el cliente: quién es sale del token y de su ficha en ESTE estudio, nunca 
   }
 });
 
-test('la instructora: por su sesión de instructora, y sus acciones van al servidor de su chat', () => {
+test('el instructor: por su sesión de instructor, y sus acciones van al servidor de su chat', () => {
   const f = leer('app/api/portal/instructora/mensajes/route.ts');
   assert.match(f, /'denunciar', 'bloquear'\] as const/);
   assert.match(f, /denunciarEnHilo\(suya, conversacionId as string, mensajeId as string, detalle\)/);
@@ -56,7 +56,7 @@ test('el servidor comprueba que el hilo es suyo antes de escribir, y bloquear so
   assert.match(s, /yo\.tipo === 'INSTRUCTORA' \? tipo !== 'ALUMNA_INSTRUCTORA'/);
 });
 
-test('menores de 14: no se abre un chat con instructora desde ninguna de las dos apps', () => {
+test('menores de 14: no se abre un chat con instructor desde ninguna de las dos apps', () => {
   assert.equal(textoNoAbrir('MENOR'), TEXTO_MENOR_CHAT);
   const alumna = leer('app/api/public/mensajeria/conversaciones/route.ts');
   assert.ok(alumna.indexOf('alumnaMenorParaChat(') > 0 && alumna.indexOf('alumnaMenorParaChat(') < alumna.indexOf(".rpc('abrir_conversacion'"));

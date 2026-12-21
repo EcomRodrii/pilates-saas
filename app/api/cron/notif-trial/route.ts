@@ -7,6 +7,8 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { barrerAlertasApertura } from '@/lib/opening/alertas-cron';
 import { recuperarPlazasDeCuotas } from '@/lib/opening/cupo';
+import { barrerEsperaDeCuotas } from '@/lib/cuotas/espera';
+import { publishDetallado } from '@/lib/notifications/engine';
 import { revisarAppsSinPlan } from '@/lib/app-nativa/apps-sin-plan-cron';
 import { registrarSituacionDiaria } from '@/lib/retencion/situacion-diaria';
 import { avisarEstudiosInactivos } from '@/lib/retencion/aviso-inactividad';
@@ -68,6 +70,15 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'cupo-altas' } });
     plazasDeCuotas = { error: 'Error recuperando plazas de cuotas.' };
+  }
+
+  // Lista de espera de las mensualidades: caduca ofertas, ofrece las plazas libres y avisa (envío simulado de serie).
+  let esperaDeCuotas: unknown;
+  try {
+    esperaDeCuotas = await barrerEsperaDeCuotas(requireSupabaseAdmin(), publishDetallado);
+  } catch (err) {
+    Sentry.captureException(err, { tags: { cron: 'notif-trial', area: 'cuota-espera' } });
+    esperaDeCuotas = { error: 'Error en la lista de espera de cuotas.' };
   }
 
   let appsSinPlan: unknown;
@@ -164,5 +175,5 @@ export async function POST(req: NextRequest) {
   if (errorAvisos || !resumen) {
     return errorInterno('cron/notif-trial:POST', errorAvisos, 'Error avisando de prueba gratuita a punto de acabar.');
   }
-  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, plazasDeCuotas, appsSinPlan, impagosSaas, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
+  return NextResponse.json({ ejecutadoEn: new Date().toISOString(), ...resumen, cicloEstudiosVencidos, alertasApertura, plazasDeCuotas, appsSinPlan, impagosSaas, esperaDeCuotas, avisoMargenGratis, avisoPausa, avisoInactividad, recuperacion, situacionDiaria, gratisEnSeco });
 }

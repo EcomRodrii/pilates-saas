@@ -43,6 +43,7 @@ const POR_EVENTO: Record<string, TipoAviso> = {
   // Buenas noticias de verdad.
   'reserva.plaza_liberada': 'plaza-liberada',
   'reserva.oferta_lista_espera': 'plaza-liberada',
+  'cuota.espera_plaza': 'plaza-liberada',
   'reserva.confirmada': 'plaza-liberada',
   'recuperacion.otorgada': 'plaza-liberada',
 

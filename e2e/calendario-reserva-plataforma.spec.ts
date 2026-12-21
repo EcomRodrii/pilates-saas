@@ -155,7 +155,7 @@ async function abrirAnadir(page: Page) {
 }
 
 test.describe('Recepción apunta una reserva de ClassPass desde la clase', () => {
-  test('con ClassPass activo: nombre, Enter y la reserva va al servidor sin socia ni estudio en el cuerpo', async ({ page }) => {
+  test('con ClassPass activo: nombre, Enter y la reserva va al servidor sin cliente ni estudio en el cuerpo', async ({ page }) => {
     const peticiones = await montarCalendario(page, { status: 200, body: { ok: true, reservaId: 'res-x', repetida: false, cupo: null, cupoUsado: 1, plazasLibres: 2, aviso: null } });
     await abrirAnadir(page);
     await page.getByRole('tab', { name: 'ClassPass' }).click();

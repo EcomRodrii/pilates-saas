@@ -1,5 +1,6 @@
 'use client';
 
+import { Check } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TRANSICION_ADELANTE } from '@/lib/student/transiciones';
@@ -11,7 +12,7 @@ import { useAsync } from '@/lib/student/useAsync';
 import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { useOnline } from '@/lib/student/useOnline';
 import { useToast } from '@/components/student/ui/Toast';
-import { getClases, getInstructoras, getPlazaFija, getReservas } from '@/lib/student/datos';
+import { getClasesConLasMias, getInstructoras, getPlazaFija, getReservas } from '@/lib/student/datos';
 import { ClaseFijaVacia, MiClaseFija } from '@/components/student/domain/MiClaseFija';
 import { Button } from '@/components/student/ui/Button';
 import { DialogoDejarClaseFija, type PlazaADejar } from '@/components/student/domain/DialogoDejarClaseFija';
@@ -77,7 +78,7 @@ export default function MisReservasPage() {
   const [aceptandoId, setAceptandoId] = useState<string | null>(null);
   const cargar = useCallback(async () => {
     const [reservas, clases, instructoras, plazaFija] = await Promise.all([
-      getReservas(estudio.slug), getClases(estudio.slug), getInstructoras(estudio.slug), getPlazaFija(estudio.slug),
+      getReservas(estudio.slug), getClasesConLasMias(estudio.slug), getInstructoras(estudio.slug), getPlazaFija(estudio.slug),
     ]);
     return { reservas, clases, instructoras, plazaFija };
   }, [estudio.slug]);
@@ -539,7 +540,8 @@ function Estado({ r, enCurso, esFija, c }: { r: Reserva; c: Clase; enCurso: bool
   // «Lista de espera · 2ª» ya no es la noticia.
   if (enCurso) return <EnCursoBadge terminaA={horaFin(c.hora, c.duracionMin)} />;
   if (r.estado === 'en-espera') return <Badge tone="wait">{`Lista de espera${r.posicionEspera ? ` · ${r.posicionEspera}ª` : ''}`}</Badge>;
-  return <Badge tone="ok">{esFija ? 'Tu clase fija ✓' : 'Reservada ✓'}</Badge>;
+  if (esFija) return <Badge tone="ok">Tu clase fija ✓</Badge>;
+  return <Badge tone="booked"><Check size={14} strokeWidth={2.4} aria-hidden />Reservada</Badge>;
 }
 
 /** Una plaza ofrecida de la lista de espera: lo único que caduca solo. Va arriba. */

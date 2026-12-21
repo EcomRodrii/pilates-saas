@@ -122,7 +122,7 @@ test('la dirección se normaliza: mayúsculas y espacios son el mismo buzón', (
   assert.equal(efecto.accion === 'anotar' && efecto.rebotes[0].email, 'socia.suprimida@example.com');
 });
 
-test('el motivo que ve la propietaria va en castellano', () => {
+test('el motivo que ve el propietario va en castellano', () => {
   // El texto del proveedor («The recipient does not exist») se guarda para
   // depurar, pero no es lo que se le enseña a nadie.
   for (const tipo of ['REBOTE', 'QUEJA', 'SUPRIMIDO'] as const) {

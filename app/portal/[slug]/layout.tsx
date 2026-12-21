@@ -19,7 +19,6 @@ import { SCRIPT_SOLO_MIRAR } from '@/lib/student/solo-mirar';
 import { ProveedorMuestra } from '@/components/student/muestra/proveedor-muestra';
 import { ScriptEnLinea } from '@/components/student/ui/ScriptEnLinea';
 import { DEFAULT_THEME } from '@/lib/theme-schema';
-import { MarcaCapaNueva } from '@/components/student/shell/MarcaCapaNueva';
 import './student.css';
 import './student-nuevo.css';
 import { TransicionApp } from '@/components/app-global/TransicionApp';
@@ -180,13 +179,11 @@ export default async function StudentLayout({
   const appTienda = await appDeTiendaPublicada(estudio.id);
 
   return (
-    // El diseño nuevo va con la capa global (apagado de serie): `student-nuevo.css` cuelga de `data-capa`,
-    // que pone `MarcaCapaNueva`. Con `suppressHydrationWarning`: la pone antes de que React hidrate.
+    // `student-nuevo.css` cuelga de `data-capa`. Con `suppressHydrationWarning`: `MARCAR_SIN_SESION` y el modo «solo mirar» tocan el marco antes de hidratar.
     <div
-      className="student-app" suppressHydrationWarning
+      className="student-app" suppressHydrationWarning data-capa="nueva"
       data-estilo={estudio.apariencia.estilo} data-tipografia={estudio.apariencia.tipografia}
     >
-      <MarcaCapaNueva />
       {/* Dentro del marco del alta nueva (y solo ahí), la app se puede tocar
           pero no escribe nada: lib/student/solo-mirar.ts. Va lo primero, antes
           que el código de la app. */}
@@ -194,7 +191,7 @@ export default async function StudentLayout({
       {/* La apariencia del estudio, en servidor (sin destello). Solo lo que
           cambia respecto al kit: sin nada elegido, los 7 tokens de acento de
           siempre; el resto vive en student.css. */}
-      <style dangerouslySetInnerHTML={{ __html: temaAppCssText(estudio.colorPrimario, estudio.apariencia) }} />
+      <style dangerouslySetInnerHTML={{ __html: temaAppCssText(estudio.colorPrimario, estudio.apariencia, '.student-app', { aplicarEleccion: estudio.aparienciaAplicada !== false }) }} />
       <RegistroSW slug={estudio.slug} studioId={estudio.id} />
       {/* Solo hace algo dentro de la app de iOS: enlaces fuera, avisos pulsados, enlaces universales. */}
       <PuenteNativo fondoOscuro={estiloPorId(estudio.apariencia.estilo).oscuro === true} />

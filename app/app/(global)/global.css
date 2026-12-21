@@ -54,9 +54,6 @@
 .gl .gl-quien .gl-contorno { display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border: 1px solid #dcdcd8; border-radius: 99px; background: none; color: var(--g-ink); font: inherit; font-size: 13px; font-weight: 600; }
 .gl .gl-quien button.gl-contorno[aria-pressed='true'] { background: var(--g-ink); border-color: var(--g-ink); color: #fff; }
 
-.gl .gl-novedad { display: flex; flex-direction: column; gap: 10px; padding: 14px 0; border-bottom: 1px solid var(--g-linea); }
-.gl .gl-novedad-quien { display: flex; align-items: center; gap: 10px; }
-.gl .gl-novedad p { white-space: pre-line; overflow-wrap: anywhere; }
 
 .gl .gl-dias { display: flex; gap: 8px; overflow-x: auto; margin: 22px -20px 6px; padding: 2px 20px; scrollbar-width: none; }
 .gl .gl-dias button { flex: none; width: 52px; height: 62px; border: 0; border-radius: 16px; background: var(--card); color: var(--g-ink); font: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0; }
@@ -142,8 +139,6 @@
 .gl .gl-sinreservas p { margin: 0; }
 .gl .gl-sinreservas a.gl-boton { width: auto; padding: 0 20px; }
 .gl:has([data-novedad]) { background: var(--card); }
-.gl h1 + .gl-novedad, .gl .gl-novedad-fecha { text-transform: none; }
-.gl .gl-novedad-fecha { display: block; margin-top: 12px; font-size: 11px; text-transform: uppercase; color: var(--muted-foreground); }
 .gl .gl-ficha > small { display: flex; align-items: center; gap: 8px; }
 .gl .gl-ficha > small svg, .gl .gl-grupo .gl-fila > svg:first-child { color: var(--accent); flex-shrink: 0; }
 .gl .gl-grupo .gl-fila > span { flex: 1; }
@@ -357,6 +352,11 @@
 .gl .gl-preguntas details[open] summary svg { transform: rotate(180deg); }
 .gl .gl-preguntas p { margin: 0 0 14px; font-size: 14px; color: var(--g-gris); }
 .gl a.gl-boton { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.gl .gl-version { margin: 0 0 20px; padding: 14px 16px; border-radius: 14px; background: var(--card); }
+.gl .gl-version h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: var(--g-ink); }
+.gl .gl-version p { margin: 0; font-size: 14px; color: var(--g-gris); }
+.gl .gl-version__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gl .gl-version__fila button { flex: none; width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: none; color: var(--g-gris); }
 
 /* Medidas sobre las capturas de la referencia (18-dic-2026): títulos en peso medio, ajustes en filas sueltas. */
 .gl main[data-pantalla='inicio'] h2 { font-weight: 500; }
@@ -392,17 +392,83 @@
 .gl main[data-pantalla='feed'] { min-height: 100dvh; background: #fff; }
 .gl main[data-pantalla='feed'] h2 { margin: 32px 0 14px; }
 .gl .gl-logos--feed span { font-size: 11px; }
-.gl main[data-pantalla='feed'] .gl-novedad { gap: 0; padding: 0 0 28px; border-bottom: 0; }
-.gl main[data-pantalla='feed'] .gl-novedad-quien { gap: 10px; margin-bottom: 14px; font-size: 13px; }
-.gl main[data-pantalla='feed'] .gl-novedad-quien b { font-weight: 400; }
-.gl main[data-pantalla='feed'] .gl-novedad .gl-portada { aspect-ratio: 4 / 3; border-radius: 16px; }
-.gl main[data-pantalla='feed'] .gl-novedad-fecha { margin: 14px 0 0; }
-.gl main[data-pantalla='feed'] .gl-novedad p { margin-top: 14px; font-size: 14px; line-height: 20px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
 .gl main[data-sub] .gl-ajustes h2, .gl main[data-sub] .gl-intro ~ h2 { font-weight: 500; }
 .gl .gl-ajustes:first-of-type h2 { margin-top: 22px; }
 .gl .gl-intro { font-size: 15.5px; }
 .gl .gl-preguntas details[open] summary svg { transform: none; }
 .gl .gl-preguntas p { font-size: 13.5px; }
 .gl main[data-pantalla='feed'] .gl-logos--feed { margin-top: 19px; }
-.gl main[data-pantalla='feed'] .gl-novedad-quien { margin-bottom: 20px; }
 .gl button.gl-ajuste { width: 100%; border: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; }
+
+/* Bandeja como la captura del fundador (18-dic-2026): título grande, buscador gris y la línea desde el nombre. */
+.gl main[data-pantalla='bandeja'] { min-height: 100dvh; background: #fff; }
+.gl main[data-pantalla='bandeja'] h1 { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar { border: 0; background: #f0f0f3; border-radius: 10px; }
+.gl main[data-pantalla='bandeja'] .gl-buscar svg { color: var(--g-gris); }
+.gl main[data-pantalla='bandeja'] .gl-fila { border-bottom: 0; padding: 0; gap: 14px; }
+.gl main[data-pantalla='bandeja'] .gl-fila [data-avatar-estudio] { box-shadow: 0 0 0 1px var(--g-linea); }
+.gl main[data-pantalla='bandeja'] .gl-conv { align-self: stretch; display: flex; flex-direction: column; justify-content: center; padding: 10px 0; border-bottom: 1px solid var(--g-linea); }
+
+/* «Recomendado»: los estudios que pagan Tentare. Sin icono (19-dic): una etiqueta de cristal sobre la
+   foto, en versalitas pequeñas, como las de una revista; en la fila sin foto, solo texto en el color de acento. */
+.gl .gl-recomendado { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 7px; background: rgba(255, 255, 255, .78); -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5); color: #1c1c22; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; line-height: 1; }
+.gl .gl-portada > .gl-recomendado { position: absolute; top: 12px; left: 12px; }
+.gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
+@media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
+
+
+/* Kit de la app — Feed y Buscar (dic-2026). Tarjetas blancas de 20 px sobre el gris del kit, foto que entra con fundido,
+   entrada escalonada y respuesta al toque. Todo el movimiento se apaga con «reducir movimiento». */
+.gl [data-foto] { position: relative; overflow: hidden; }
+.gl [data-foto] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; opacity: 0; transition: opacity .35s ease; }
+.gl [data-foto='lista'] > img { opacity: 1; }
+.gl [data-foto] > .gl-recomendado { z-index: 1; }
+
+.gl .gl-posts { display: flex; flex-direction: column; gap: 14px; }
+.gl .gl-post { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 6px 20px rgba(20,16,50,.06); animation: gl-entra .4s cubic-bezier(.2,.8,.2,1) both; }
+.gl .gl-post:nth-child(2) { animation-delay: .06s; }
+.gl .gl-post:nth-child(3) { animation-delay: .12s; }
+.gl .gl-post:nth-child(n+4) { animation-delay: .18s; content-visibility: auto; contain-intrinsic-size: auto 420px; }
+.gl .gl-post__quien { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+.gl .gl-post__quien b { display: block; font-size: 15px; font-weight: 600; line-height: 1.2; }
+.gl .gl-post__quien small { margin-top: 2px; font-size: 12.5px; }
+.gl .gl-post__cuando { font-size: 12.5px; }
+.gl .gl-post__foto { display: block; aspect-ratio: 4 / 3; margin: 0 -4px; border-radius: 14px; background: #ececf0; }
+.gl .gl-post__evento { display: flex; align-items: center; gap: 12px; margin: 0; padding: 10px 12px; border-radius: 14px; background: rgba(99,92,223,.08); color: #635cdf; }
+.gl .gl-post__evento b { display: block; color: var(--g-ink); font-size: 14px; font-weight: 600; }
+.gl .gl-post__evento small { font-size: 12.5px; }
+.gl .gl-post__texto { margin: 0; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.gl .gl-post__texto[data-cortado] { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.gl .gl-post__mas { align-self: flex-start; margin-top: -6px; padding: 4px 0; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 600; color: #635cdf; }
+
+/* El Feed deja de ser blanco entero: el gris del kit para que se lean las tarjetas. */
+.gl:has(main[data-pantalla='feed']) { background: var(--background); }
+.gl main[data-pantalla='feed'] { background: transparent; }
+.gl main[data-pantalla='feed'] h2 { margin: 28px 0 12px; }
+
+/* Buscar: cada resultado, una tarjeta; las horas, píldoras del color de marca. */
+.gl main[data-pantalla='buscar'] ul { display: flex; flex-direction: column; gap: 12px; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible) { border-radius: 20px; background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 6px 20px rgba(20,16,50,.06); animation: gl-entra .4s cubic-bezier(.2,.8,.2,1) both; transition: scale .15s ease; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(2) { animation-delay: .05s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(3) { animation-delay: .1s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(n+4) { animation-delay: .15s; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):nth-child(n+9) { content-visibility: auto; contain-intrinsic-size: auto 120px; }
+.gl main[data-pantalla='buscar'] ul > li:not(.gl-elegible):active { scale: .985; }
+.gl main[data-pantalla='buscar'] li > .gl-fila { padding: 12px 14px; border-bottom: 0; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta { margin: 0; padding: 8px 8px 14px; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-portada { border-radius: 14px; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-pie { padding: 12px 6px 0; }
+.gl main[data-pantalla='buscar'] .gl-tarjeta .gl-pie b { font-size: 16px; font-weight: 600; }
+.gl main[data-pantalla='buscar'] .gl-horas { padding: 12px 6px 0; }
+.gl main[data-pantalla='buscar'] .gl-horas a { min-height: 34px; background: rgba(99,92,223,.08); color: #635cdf; transition: background .15s ease; }
+.gl main[data-pantalla='buscar'] .gl-horas a:active { background: rgba(99,92,223,.16); }
+.gl main[data-pantalla='buscar'] .gl-campo { background: var(--card); box-shadow: 0 1px 2px rgba(20,16,50,.04), 0 4px 14px rgba(20,16,50,.05); }
+.gl main[data-pantalla='buscar'] .gl-campo:focus-within { outline: 2px solid #635cdf; }
+.gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { margin-bottom: 14px; padding: 12px 14px; border: 0; border-radius: 20px; background: var(--card); box-shadow: 0 6px 20px rgba(20,16,50,.08); animation: gl-entra .3s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .gl .gl-post, .gl main[data-pantalla='buscar'] ul > li, .gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { animation: none !important; transition: none !important; }
+  .gl [data-foto] > img { transition: none; }
+}
+/* El aviso de alta bajo «Seguir» se lee ENTERO: sin el recorte a tres líneas de la descripción. */
+.gl .gl-quien p.gl-acepto { display: block; overflow: visible; -webkit-line-clamp: unset; margin: 4px 0 0; text-align: left; }

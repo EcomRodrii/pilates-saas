@@ -206,7 +206,7 @@ test('baja: el asunto dice que hay que descargar, con la fecha', () => {
   assert.doesNotMatch(asuntoAvisoEstudioVencido('aviso_baja', diaBaja(30), false), /borrar/);
 });
 
-test('baja: si la propietaria pide el borrado, va ya, sin esperar a los avisos', () => {
+test('baja: si el propietario pide el borrado, va ya, sin esperar a los avisos', () => {
   const pedido = { ...deBaja, supresionPedidaEn: diaBaja(3).toISOString() };
   const p = siguientePaso(pedido, [hechaBaja('aviso_baja', 0)], diaBaja(3));
   assert.equal(p.tipo === 'ejecutar' && p.fase, 'purga');

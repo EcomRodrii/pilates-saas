@@ -291,11 +291,11 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     await soloAlgunas(page);
     await page.getByRole('group', { name: 'Solo estas clases' }).getByRole('button', { name: 'Reformer' }).click();
     await expect(snippet(page)).toContainText('tipos=tc-r');
-    await page.getByRole('group', { name: 'Solo las de estas instructoras' }).getByRole('button', { name: 'Ana Ruiz' }).click();
+    await page.getByRole('group', { name: 'Solo las de estos instructores' }).getByRole('button', { name: 'Ana Ruiz' }).click();
     await expect(snippet(page)).toContainText('instructoras=ins-1');
     // La inactiva no se ofrece: un filtro por alguien que ya no da clases
     // dejaría el calendario vacío.
-    await expect(page.getByRole('group', { name: 'Solo las de estas instructoras' }).getByRole('button', { name: 'Bea Gil' })).toHaveCount(0);
+    await expect(page.getByRole('group', { name: 'Solo las de estos instructores' }).getByRole('button', { name: 'Bea Gil' })).toHaveCount(0);
     await expect.poll(() => JSON.stringify(ultimoBuilder(patches)?.horario ?? {}), { timeout: 10_000 }).toContain('tc-r');
     expect(ultimoBuilder(patches)?._web).toEqual({ plataforma: 'otra' });
     await expect(page.getByRole('status').filter({ hasText: 'Tus ajustes están guardados. Lo que va en el código llega a tu web cuando lo pegues.' })).toBeVisible();
@@ -591,7 +591,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     const envios: string[][] = [];
     await page.route('**/api/estudio/widget-dominios', route => {
       envios.push((route.request().postDataJSON() as { dominios: string[] }).dominios);
-      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Solo la propietaria puede cambiar las webs autorizadas.' }) });
+      return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ error: 'Solo el propietario puede cambiar las webs autorizadas.' }) });
     });
 
     await sinMarco(page);
@@ -602,8 +602,8 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     // Se intentó de verdad, y el «no» sale como error: `alert` en rojo, nunca
     // el ✓ verde del éxito (`status`).
     await expect.poll(() => envios.length, { timeout: 10_000 }).toBeGreaterThan(0);
-    await expect(page.getByRole('alert').filter({ hasText: 'Solo la propietaria puede cambiar las webs autorizadas.' })).toBeVisible();
-    await expect(page.getByRole('status').filter({ hasText: 'Solo la propietaria puede cambiar' })).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({ hasText: 'Solo el propietario puede cambiar las webs autorizadas.' })).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: 'Solo el propietario puede cambiar' })).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Webs autorizadas' })).not.toContainText('otrodominio.com');
   });
 
@@ -718,7 +718,7 @@ test.describe('Tentare Widgets — cada control conectado al código y a la vist
     await montar(page, { plataforma: 'otra' });
     await widget(page, /Tu clase de prueba/);
     await expect(page.getByText(/No tienes ninguna clase de prueba activa/)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Ir a Paquetes' })).toHaveAttribute('href', '/productos');
+    await expect(page.getByRole('link', { name: 'Ir a Membresías' })).toHaveAttribute('href', '/productos');
     // Recomendado: un botón que se abre encima.
     await expect(snippet(page)).toContainText('data-tentare-popup=');
     await expect(snippet(page)).toContainText('prueba=1');

@@ -496,6 +496,10 @@ export interface RowPlanesTarifa {
   reparto_sesiones: any | null;
   // migr 20261217100000.
   max_altas_activas: number | null;
+  // migr 20261218130000.
+  baja_preaviso_dias: number | null;
+  // migr 20261218130000.
+  controla_capacidad: boolean | null;
 }
 
 export interface RowPostsComunidad {
@@ -1236,6 +1240,22 @@ export interface RowStudios {
   aviso_legal: string | null;
   // migr 20261216222722.
   politica_devoluciones: string | null;
+  // migr 20261218120000.
+  politica_bloquear_menores: boolean | null;
+  // migr 20261218120000.
+  politica_salud_desactivada: boolean | null;
+  // migr 20261218120000.
+  politica_ia_desactivada: boolean | null;
+  // migr 20261218120000.
+  politica_exigir_evidencia_mandato: boolean | null;
+  // migr 20261218120500.
+  politica_alta_minima: boolean | null;
+  // migr 20261218170000.
+  politica_autorizacion_tutor: boolean | null;
+  // migr 20261218200000.
+  sepa_iban_ultimos4: string | null;
+  // migr 20261220140000.
+  recepcion_da_cortesias: boolean | null;
 }
 
 export interface RowSuscripciones {
@@ -1254,6 +1274,12 @@ export interface RowSuscripciones {
   cuota_ventana_desde: string | null;
   // migr 20261217010000.
   cuota_ventana_hasta: string | null;
+  // migr 20261218130000.
+  baja_efectiva_en: string | null;
+  // migr 20261218130000.
+  baja_solicitada_en: string | null;
+  // migr 20261220140000.
+  es_cortesia: boolean | null;
 }
 
 export interface RowTiposClase {
@@ -1776,6 +1802,10 @@ export interface RowDecisionAutonomiaConfig {
   max_diario: number;
   actualizado_en: string | null;
   actualizado_por: string | null;
+  // migr 20261219105210.
+  dias_entre_mensajes: number | null;
+  // migr 20261219105210.
+  descuentos_automaticos: boolean | null;
 }
 
 export interface RowInstructorEnlacesVigentes {
@@ -1925,6 +1955,18 @@ export interface RowMandatosSepa {
   creada_en: string;
   // migr 20261003102724.
   iban_ultimos4: string | null;
+  // migr 20261218120100.
+  evidencia_tipo: string | null;
+  // migr 20261218120100.
+  evidencia_referencia: string | null;
+  // migr 20261218120100.
+  registrado_por: string | null;
+  // migr 20261218120100.
+  registrado_en: string | null;
+  // migr 20261218120100.
+  datos_version: number | null;
+  // migr 20261218120100.
+  evidencia_datos_version: number | null;
 }
 
 export interface RowNotification {
@@ -3650,6 +3692,20 @@ export interface RowCampanaEnvios {
   provider_id: string | null;
   detalle: string | null;
   creado_en: string;
+  // migr 20261220192943.
+  clase_fallo: string | null;
+  // migr 20261220192943.
+  intentos: number | null;
+  // migr 20261220192943.
+  reservado_en: string | null;
+  // migr 20261220192943.
+  reserva_token: string | null;
+  // migr 20261220192943.
+  entrega: string | null;
+  // migr 20261220192943.
+  entrega_en: string | null;
+  // migr 20261220192943.
+  actualizado_en: string | null;
 }
 
 export interface RowAuditoriaEstudio {
@@ -4831,6 +4887,8 @@ export interface RowPerfilGlobal {
   titulo: string | null;
   visible_estudios: boolean;
   actualizado_en: string;
+  // migr 20261219120000.
+  clases_extra: number | null;
 }
 
 export interface RowActivacionEventos {
@@ -4897,6 +4955,12 @@ export interface RowFirmasAcuerdos {
   firmado_en: string;
   ip_hmac: string | null;
   user_agent: string | null;
+  // migr 20261219170000.
+  plantilla_id: string | null;
+  // migr 20261219171500.
+  origen: string | null;
+  // migr 20261219171500.
+  registrada_por: string | null;
 }
 
 export interface RowPaymentsDevoluciones {
@@ -4926,6 +4990,12 @@ export interface RowTarifaAltasPlazas {
   intento: number;
   created_at: string;
   updated_at: string;
+  // migr 20261218130000.
+  periodo_desde: string | null;
+  // migr 20261218130000.
+  periodo_hasta: string | null;
+  // migr 20261220203152.
+  socio_id: string | null;
 }
 
 export interface RowValoracionesSolicitudes {
@@ -4941,6 +5011,303 @@ export interface RowValoracionesSolicitudes {
   resuelta_en: string | null;
   canal: string;
   correo_enviado_en: string | null;
+}
+
+export interface RowMandatosSepaHistorial {
+  id: number;
+  mandato_id: string;
+  studio_id: string;
+  socio_id: string;
+  evento: string;
+  datos_version: number;
+  ref_mandato: string | null;
+  fecha_firma: string | null;
+  iban_ultimos4: string | null;
+  estado: string | null;
+  evidencia_tipo: string | null;
+  evidencia_referencia: string | null;
+  evidencia_datos_version: number | null;
+  registrado_por: string | null;
+  registrado_en: string | null;
+  en: string;
+}
+
+export interface RowDpaVersiones {
+  hash: string;
+  version: string;
+  texto: string;
+  subencargados: any;
+  publicada_en: string;
+}
+
+export interface RowDpaAceptaciones {
+  id: string;
+  studio_id: string;
+  version_hash: string;
+  firmante_user_id: string;
+  firmante_nombre: string;
+  firmante_cargo: string;
+  estudio_identidad: any;
+  aceptada_en: string;
+  ip_huella: string | null;
+  user_agent: string | null;
+  // migr 20261218120400.
+  declaracion_representacion: string | null;
+  // migr 20261218120400.
+  nivel_autenticacion: string | null;
+  // migr 20261218120400.
+  email_firmante: string | null;
+  // migr 20261218120400.
+  email_verificado: boolean | null;
+}
+
+export interface RowCapacidadCuotasConfig {
+  studio_id: string;
+  margen_plazas_por_clase: number;
+  updated_at: string;
+}
+
+export interface RowTarifaEspera {
+  id: string;
+  studio_id: string;
+  plan_id: string;
+  socio_id: string;
+  estado: string;
+  sin_cobro_automatico: boolean;
+  creada_en: string;
+  oferta_n: number;
+  oferta_creada_en: string | null;
+  oferta_expira_en: string | null;
+  aviso_reclamado_en: string | null;
+  avisada_en: string | null;
+  suscripcion_id: string | null;
+  updated_at: string;
+}
+
+export interface RowRemesasSepa {
+  id: string;
+  studio_id: string;
+  mensaje_id: string;
+  estado: string;
+  n_recibos: number;
+  total_centimos: number;
+  fecha_cargo: string | null;
+  xml_sha256: string | null;
+  creada_en: string;
+  creada_por: string | null;
+}
+
+export interface RowRemesasSepaRecibos {
+  remesa_id: string;
+  recibo_id: string;
+  studio_id: string;
+  end_to_end_id: string;
+  importe_centimos: number;
+}
+
+export interface RowRemesasSepaEventos {
+  id: number;
+  remesa_id: string;
+  studio_id: string;
+  estado: string;
+  origen: string;
+  registrado_por: string | null;
+  fichero_sha256: string | null;
+  detalle: any;
+  creado_en: string;
+}
+
+export interface RowBancoImportaciones {
+  id: string;
+  studio_id: string;
+  tipo: string;
+  fichero_sha256: string;
+  n_lineas: number;
+  n_aplicadas: number;
+  importada_en: string;
+  importada_por: string | null;
+}
+
+export interface RowBancoLineas {
+  studio_id: string;
+  clave: string;
+  importacion_id: string;
+  tipo: string;
+  end_to_end_id: string | null;
+  recibo_id: string | null;
+  remesa_id: string | null;
+  resultado: string;
+  motivo: string | null;
+  importe_centimos: number | null;
+  fecha_banco: string | null;
+  creada_en: string;
+}
+
+export interface RowArchivoEvidenciaContractual {
+  id: string;
+  studio_id: string;
+  tipo: string;
+  origen_id: string;
+  contenido: any;
+  huella_sha256: string;
+  archivado_en: string;
+  retener_hasta: string | null;
+  purga_suspendida: boolean;
+  suspension_motivo: string | null;
+  suspension_en: string | null;
+}
+
+export interface RowDpaConfirmaciones {
+  aceptacion_id: string;
+  studio_id: string;
+  estado: string;
+  intentos: number;
+  proveedor: string | null;
+  proveedor_mensaje_id: string | null;
+  ultimo_error: string | null;
+  creada_en: string;
+  actualizada_en: string;
+  enviada_en: string | null;
+}
+
+export interface RowArchivoPoliticaConservacion {
+  tipo: string;
+  plazo_meses: number | null;
+  activa: boolean;
+  actualizada_en: string;
+  actualizada_por: string | null;
+}
+
+export interface RowArchivoEvidenciaAuditoria {
+  id: number;
+  accion: string;
+  actor: string;
+  detalle: any;
+  registrada_en: string;
+}
+
+export interface RowBancoAccesosAuditoria {
+  id: number;
+  studio_id: string;
+  user_id: string | null;
+  rol: string | null;
+  operacion: string;
+  objeto: string;
+  objeto_id: string | null;
+  cantidad: number | null;
+  finalidad: string;
+  origen: string | null;
+  registrada_en: string;
+}
+
+export interface RowIbanRecifradoAuditoria {
+  id: number;
+  ejecucion_id: string;
+  modo: string;
+  tabla: string;
+  registro_id: string;
+  studio_id: string;
+  resultado: string;
+  clave_origen: string | null;
+  clave_destino: string | null;
+  detalle: string | null;
+  registrada_en: string;
+}
+
+export interface RowCampanasEnlace {
+  id: string;
+  studio_id: string;
+  nombre: string;
+  canal: string;
+  etiqueta: string;
+  inicio: string | null;
+  fin: string | null;
+  gasto: number | null;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface RowComprasPlanAbiertas {
+  id: string;
+  studio_id: string;
+  pagador: string;
+  socio_id: string | null;
+  plan_id: string;
+  codigo_descuento_id: string | null;
+  importe_centimos: number;
+  terminos_hash: string | null;
+  payment_intent_id: string | null;
+  estado: string;
+  creado_en: string;
+  actualizado_en: string;
+}
+
+export interface RowPlantillasAcuerdos {
+  id: string;
+  studio_id: string;
+  nombre: string;
+  texto: string;
+  hash: string | null;
+  tipos_clase_ids: string[] | null;
+  obligatoria: boolean;
+  modo: string;
+  activa: boolean;
+  orden: number;
+  creada_en: string;
+  actualizada_en: string;
+}
+
+export interface RowWhatsappIdentidades {
+  studio_id: string;
+  contacto_ref: string;
+  socio_id: string;
+  origen: string;
+  creada_en: string;
+}
+
+export interface RowWhatsappVinculaciones {
+  id: string;
+  studio_id: string;
+  contacto_ref: string;
+  token_hash: string;
+  expira_en: string;
+  usada_en: string | null;
+  creada_en: string;
+}
+
+export interface RowWhatsappConversaciones {
+  studio_id: string;
+  contacto_ref: string;
+  humano_hasta: string | null;
+  actualizada_en: string;
+}
+
+export interface RowWhatsappEnlacesPago {
+  id: string;
+  studio_id: string;
+  socio_id: string;
+  sesion_id: string;
+  plan_id: string;
+  contacto_ref: string;
+  token_hash: string;
+  importe_centimos: number;
+  expira_en: string;
+  checkout_session_id: string | null;
+  notificado_en: string | null;
+  creado_en: string;
+}
+
+export interface RowWhatsappSalidas {
+  studio_id: string;
+  clave: string;
+  estado: string;
+  clase_fallo: string | null;
+  intentos: number;
+  reservado_en: string;
+  reserva_token: string | null;
+  provider_id: string | null;
+  destino_hash: string | null;
+  actualizada_en: string;
 }
 
 
@@ -5746,6 +6113,8 @@ export type PlanesTarifaInsert = {
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
   max_altas_activas?: number | null | null;
+  baja_preaviso_dias?: number | null | null;
+  controla_capacidad?: boolean | null | null;
 }
 
 export type PlanesTarifaUpdate = {
@@ -5772,6 +6141,8 @@ export type PlanesTarifaUpdate = {
   plaza_fija_respeta_limite_mensual?: boolean | null | null;
   reparto_sesiones?: any | null | null;
   max_altas_activas?: number | null | null;
+  baja_preaviso_dias?: number | null | null;
+  controla_capacidad?: boolean | null | null;
 }
 
 export type PostsComunidadInsert = {
@@ -6516,6 +6887,14 @@ export type StudiosInsert = {
   firma_acuerdos_hash?: string | null | null;
   aviso_legal?: string | null | null;
   politica_devoluciones?: string | null | null;
+  politica_bloquear_menores?: boolean | null | null;
+  politica_salud_desactivada?: boolean | null | null;
+  politica_ia_desactivada?: boolean | null | null;
+  politica_exigir_evidencia_mandato?: boolean | null | null;
+  politica_alta_minima?: boolean | null | null;
+  politica_autorizacion_tutor?: boolean | null | null;
+  sepa_iban_ultimos4?: string | null | null;
+  recepcion_da_cortesias?: boolean | null | null;
 }
 
 export type StudiosUpdate = {
@@ -6708,6 +7087,14 @@ export type StudiosUpdate = {
   firma_acuerdos_hash?: string | null | null;
   aviso_legal?: string | null | null;
   politica_devoluciones?: string | null | null;
+  politica_bloquear_menores?: boolean | null | null;
+  politica_salud_desactivada?: boolean | null | null;
+  politica_ia_desactivada?: boolean | null | null;
+  politica_exigir_evidencia_mandato?: boolean | null | null;
+  politica_alta_minima?: boolean | null | null;
+  politica_autorizacion_tutor?: boolean | null | null;
+  sepa_iban_ultimos4?: string | null | null;
+  recepcion_da_cortesias?: boolean | null | null;
 }
 
 export type SuscripcionesInsert = {
@@ -6723,6 +7110,9 @@ export type SuscripcionesInsert = {
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
+  baja_efectiva_en?: string | null | null;
+  baja_solicitada_en?: string | null | null;
+  es_cortesia?: boolean | null | null;
 }
 
 export type SuscripcionesUpdate = {
@@ -6738,6 +7128,9 @@ export type SuscripcionesUpdate = {
   baja_al_vencer?: boolean | null | null;
   cuota_ventana_desde?: string | null | null;
   cuota_ventana_hasta?: string | null | null;
+  baja_efectiva_en?: string | null | null;
+  baja_solicitada_en?: string | null | null;
+  es_cortesia?: boolean | null | null;
 }
 
 export type TiposClaseInsert = {
@@ -7609,6 +8002,8 @@ export type DecisionAutonomiaConfigInsert = {
   max_diario?: number | null;
   actualizado_en?: string | null | null;
   actualizado_por?: string | null | null;
+  dias_entre_mensajes?: number | null | null;
+  descuentos_automaticos?: boolean | null | null;
 }
 
 export type DecisionAutonomiaConfigUpdate = {
@@ -7618,6 +8013,8 @@ export type DecisionAutonomiaConfigUpdate = {
   max_diario?: number | null;
   actualizado_en?: string | null | null;
   actualizado_por?: string | null | null;
+  dias_entre_mensajes?: number | null | null;
+  descuentos_automaticos?: boolean | null | null;
 }
 
 export type InstructorEnlacesVigentesInsert = {
@@ -7884,6 +8281,12 @@ export type MandatosSepaInsert = {
   estado?: string | null;
   creada_en?: string | null;
   iban_ultimos4?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  datos_version?: number | null | null;
+  evidencia_datos_version?: number | null | null;
 }
 
 export type MandatosSepaUpdate = {
@@ -7896,6 +8299,12 @@ export type MandatosSepaUpdate = {
   estado?: string | null;
   creada_en?: string | null;
   iban_ultimos4?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  datos_version?: number | null | null;
+  evidencia_datos_version?: number | null | null;
 }
 
 export type NotificationInsert = {
@@ -11140,6 +11549,13 @@ export type CampanaEnviosInsert = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type CampanaEnviosUpdate = {
@@ -11152,6 +11568,13 @@ export type CampanaEnviosUpdate = {
   provider_id?: string | null | null;
   detalle?: string | null | null;
   creado_en?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null | null;
+  reservado_en?: string | null | null;
+  reserva_token?: string | null | null;
+  entrega?: string | null | null;
+  entrega_en?: string | null | null;
+  actualizado_en?: string | null | null;
 }
 
 export type AuditoriaEstudioInsert = {
@@ -13437,6 +13860,7 @@ export type PerfilGlobalInsert = {
   titulo?: string | null | null;
   visible_estudios?: boolean | null;
   actualizado_en?: string | null;
+  clases_extra?: number | null | null;
 }
 
 export type PerfilGlobalUpdate = {
@@ -13446,6 +13870,7 @@ export type PerfilGlobalUpdate = {
   titulo?: string | null | null;
   visible_estudios?: boolean | null;
   actualizado_en?: string | null;
+  clases_extra?: number | null | null;
 }
 
 export type ActivacionEventosInsert = {
@@ -13566,6 +13991,9 @@ export type FirmasAcuerdosInsert = {
   firmado_en?: string | null;
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
+  plantilla_id?: string | null | null;
+  origen?: string | null | null;
+  registrada_por?: string | null | null;
 }
 
 export type FirmasAcuerdosUpdate = {
@@ -13578,6 +14006,9 @@ export type FirmasAcuerdosUpdate = {
   firmado_en?: string | null;
   ip_hmac?: string | null | null;
   user_agent?: string | null | null;
+  plantilla_id?: string | null | null;
+  origen?: string | null | null;
+  registrada_por?: string | null | null;
 }
 
 export type PaymentsDevolucionesInsert = {
@@ -13622,6 +14053,9 @@ export type TarifaAltasPlazasInsert = {
   intento?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  periodo_desde?: string | null | null;
+  periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type TarifaAltasPlazasUpdate = {
@@ -13636,6 +14070,9 @@ export type TarifaAltasPlazasUpdate = {
   intento?: number | null;
   created_at?: string | null;
   updated_at?: string | null;
+  periodo_desde?: string | null | null;
+  periodo_hasta?: string | null | null;
+  socio_id?: string | null | null;
 }
 
 export type ValoracionesSolicitudesInsert = {
@@ -13666,6 +14103,592 @@ export type ValoracionesSolicitudesUpdate = {
   resuelta_en?: string | null | null;
   canal?: string | null;
   correo_enviado_en?: string | null | null;
+}
+
+export type MandatosSepaHistorialInsert = {
+  id?: number | null;
+  mandato_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  evento?: string | null;
+  datos_version?: number | null;
+  ref_mandato?: string | null | null;
+  fecha_firma?: string | null | null;
+  iban_ultimos4?: string | null | null;
+  estado?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  evidencia_datos_version?: number | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  en?: string | null;
+}
+
+export type MandatosSepaHistorialUpdate = {
+  id?: number | null;
+  mandato_id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  evento?: string | null;
+  datos_version?: number | null;
+  ref_mandato?: string | null | null;
+  fecha_firma?: string | null | null;
+  iban_ultimos4?: string | null | null;
+  estado?: string | null | null;
+  evidencia_tipo?: string | null | null;
+  evidencia_referencia?: string | null | null;
+  evidencia_datos_version?: number | null | null;
+  registrado_por?: string | null | null;
+  registrado_en?: string | null | null;
+  en?: string | null;
+}
+
+export type DpaVersionesInsert = {
+  hash?: string | null;
+  version?: string | null;
+  texto?: string | null;
+  subencargados?: any | null;
+  publicada_en?: string | null;
+}
+
+export type DpaVersionesUpdate = {
+  hash?: string | null;
+  version?: string | null;
+  texto?: string | null;
+  subencargados?: any | null;
+  publicada_en?: string | null;
+}
+
+export type DpaAceptacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  version_hash?: string | null;
+  firmante_user_id?: string | null;
+  firmante_nombre?: string | null;
+  firmante_cargo?: string | null;
+  estudio_identidad?: any | null;
+  aceptada_en?: string | null;
+  ip_huella?: string | null | null;
+  user_agent?: string | null | null;
+  declaracion_representacion?: string | null | null;
+  nivel_autenticacion?: string | null | null;
+  email_firmante?: string | null | null;
+  email_verificado?: boolean | null | null;
+}
+
+export type DpaAceptacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  version_hash?: string | null;
+  firmante_user_id?: string | null;
+  firmante_nombre?: string | null;
+  firmante_cargo?: string | null;
+  estudio_identidad?: any | null;
+  aceptada_en?: string | null;
+  ip_huella?: string | null | null;
+  user_agent?: string | null | null;
+  declaracion_representacion?: string | null | null;
+  nivel_autenticacion?: string | null | null;
+  email_firmante?: string | null | null;
+  email_verificado?: boolean | null | null;
+}
+
+export type CapacidadCuotasConfigInsert = {
+  studio_id?: string | null;
+  margen_plazas_por_clase?: number | null;
+  updated_at?: string | null;
+}
+
+export type CapacidadCuotasConfigUpdate = {
+  studio_id?: string | null;
+  margen_plazas_por_clase?: number | null;
+  updated_at?: string | null;
+}
+
+export type TarifaEsperaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  socio_id?: string | null;
+  estado?: string | null;
+  sin_cobro_automatico?: boolean | null;
+  creada_en?: string | null;
+  oferta_n?: number | null;
+  oferta_creada_en?: string | null | null;
+  oferta_expira_en?: string | null | null;
+  aviso_reclamado_en?: string | null | null;
+  avisada_en?: string | null | null;
+  suscripcion_id?: string | null | null;
+  updated_at?: string | null;
+}
+
+export type TarifaEsperaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  plan_id?: string | null;
+  socio_id?: string | null;
+  estado?: string | null;
+  sin_cobro_automatico?: boolean | null;
+  creada_en?: string | null;
+  oferta_n?: number | null;
+  oferta_creada_en?: string | null | null;
+  oferta_expira_en?: string | null | null;
+  aviso_reclamado_en?: string | null | null;
+  avisada_en?: string | null | null;
+  suscripcion_id?: string | null | null;
+  updated_at?: string | null;
+}
+
+export type RemesasSepaInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  mensaje_id?: string | null;
+  estado?: string | null;
+  n_recibos?: number | null;
+  total_centimos?: number | null;
+  fecha_cargo?: string | null | null;
+  xml_sha256?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+}
+
+export type RemesasSepaUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  mensaje_id?: string | null;
+  estado?: string | null;
+  n_recibos?: number | null;
+  total_centimos?: number | null;
+  fecha_cargo?: string | null | null;
+  xml_sha256?: string | null | null;
+  creada_en?: string | null;
+  creada_por?: string | null | null;
+}
+
+export type RemesasSepaRecibosInsert = {
+  remesa_id?: string | null;
+  recibo_id?: string | null;
+  studio_id?: string | null;
+  end_to_end_id?: string | null;
+  importe_centimos?: number | null;
+}
+
+export type RemesasSepaRecibosUpdate = {
+  remesa_id?: string | null;
+  recibo_id?: string | null;
+  studio_id?: string | null;
+  end_to_end_id?: string | null;
+  importe_centimos?: number | null;
+}
+
+export type RemesasSepaEventosInsert = {
+  id?: number | null;
+  remesa_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  origen?: string | null;
+  registrado_por?: string | null | null;
+  fichero_sha256?: string | null | null;
+  detalle?: any | null;
+  creado_en?: string | null;
+}
+
+export type RemesasSepaEventosUpdate = {
+  id?: number | null;
+  remesa_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  origen?: string | null;
+  registrado_por?: string | null | null;
+  fichero_sha256?: string | null | null;
+  detalle?: any | null;
+  creado_en?: string | null;
+}
+
+export type BancoImportacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  fichero_sha256?: string | null;
+  n_lineas?: number | null;
+  n_aplicadas?: number | null;
+  importada_en?: string | null;
+  importada_por?: string | null | null;
+}
+
+export type BancoImportacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  fichero_sha256?: string | null;
+  n_lineas?: number | null;
+  n_aplicadas?: number | null;
+  importada_en?: string | null;
+  importada_por?: string | null | null;
+}
+
+export type BancoLineasInsert = {
+  studio_id?: string | null;
+  clave?: string | null;
+  importacion_id?: string | null;
+  tipo?: string | null;
+  end_to_end_id?: string | null | null;
+  recibo_id?: string | null | null;
+  remesa_id?: string | null | null;
+  resultado?: string | null;
+  motivo?: string | null | null;
+  importe_centimos?: number | null | null;
+  fecha_banco?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type BancoLineasUpdate = {
+  studio_id?: string | null;
+  clave?: string | null;
+  importacion_id?: string | null;
+  tipo?: string | null;
+  end_to_end_id?: string | null | null;
+  recibo_id?: string | null | null;
+  remesa_id?: string | null | null;
+  resultado?: string | null;
+  motivo?: string | null | null;
+  importe_centimos?: number | null | null;
+  fecha_banco?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type ArchivoEvidenciaContractualInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  origen_id?: string | null;
+  contenido?: any | null;
+  huella_sha256?: string | null;
+  archivado_en?: string | null;
+  retener_hasta?: string | null | null;
+  purga_suspendida?: boolean | null;
+  suspension_motivo?: string | null | null;
+  suspension_en?: string | null | null;
+}
+
+export type ArchivoEvidenciaContractualUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  tipo?: string | null;
+  origen_id?: string | null;
+  contenido?: any | null;
+  huella_sha256?: string | null;
+  archivado_en?: string | null;
+  retener_hasta?: string | null | null;
+  purga_suspendida?: boolean | null;
+  suspension_motivo?: string | null | null;
+  suspension_en?: string | null | null;
+}
+
+export type DpaConfirmacionesInsert = {
+  aceptacion_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proveedor?: string | null | null;
+  proveedor_mensaje_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  enviada_en?: string | null | null;
+}
+
+export type DpaConfirmacionesUpdate = {
+  aceptacion_id?: string | null;
+  studio_id?: string | null;
+  estado?: string | null;
+  intentos?: number | null;
+  proveedor?: string | null | null;
+  proveedor_mensaje_id?: string | null | null;
+  ultimo_error?: string | null | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+  enviada_en?: string | null | null;
+}
+
+export type ArchivoPoliticaConservacionInsert = {
+  tipo?: string | null;
+  plazo_meses?: number | null | null;
+  activa?: boolean | null;
+  actualizada_en?: string | null;
+  actualizada_por?: string | null | null;
+}
+
+export type ArchivoPoliticaConservacionUpdate = {
+  tipo?: string | null;
+  plazo_meses?: number | null | null;
+  activa?: boolean | null;
+  actualizada_en?: string | null;
+  actualizada_por?: string | null | null;
+}
+
+export type ArchivoEvidenciaAuditoriaInsert = {
+  id?: number | null;
+  accion?: string | null;
+  actor?: string | null;
+  detalle?: any | null;
+  registrada_en?: string | null;
+}
+
+export type ArchivoEvidenciaAuditoriaUpdate = {
+  id?: number | null;
+  accion?: string | null;
+  actor?: string | null;
+  detalle?: any | null;
+  registrada_en?: string | null;
+}
+
+export type BancoAccesosAuditoriaInsert = {
+  id?: number | null;
+  studio_id?: string | null;
+  user_id?: string | null | null;
+  rol?: string | null | null;
+  operacion?: string | null;
+  objeto?: string | null;
+  objeto_id?: string | null | null;
+  cantidad?: number | null | null;
+  finalidad?: string | null;
+  origen?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type BancoAccesosAuditoriaUpdate = {
+  id?: number | null;
+  studio_id?: string | null;
+  user_id?: string | null | null;
+  rol?: string | null | null;
+  operacion?: string | null;
+  objeto?: string | null;
+  objeto_id?: string | null | null;
+  cantidad?: number | null | null;
+  finalidad?: string | null;
+  origen?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type IbanRecifradoAuditoriaInsert = {
+  id?: number | null;
+  ejecucion_id?: string | null;
+  modo?: string | null;
+  tabla?: string | null;
+  registro_id?: string | null;
+  studio_id?: string | null;
+  resultado?: string | null;
+  clave_origen?: string | null | null;
+  clave_destino?: string | null | null;
+  detalle?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type IbanRecifradoAuditoriaUpdate = {
+  id?: number | null;
+  ejecucion_id?: string | null;
+  modo?: string | null;
+  tabla?: string | null;
+  registro_id?: string | null;
+  studio_id?: string | null;
+  resultado?: string | null;
+  clave_origen?: string | null | null;
+  clave_destino?: string | null | null;
+  detalle?: string | null | null;
+  registrada_en?: string | null;
+}
+
+export type CampanasEnlaceInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  canal?: string | null;
+  etiqueta?: string | null;
+  inicio?: string | null | null;
+  fin?: string | null | null;
+  gasto?: number | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type CampanasEnlaceUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  canal?: string | null;
+  etiqueta?: string | null;
+  inicio?: string | null | null;
+  fin?: string | null | null;
+  gasto?: number | null | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type ComprasPlanAbiertasInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type ComprasPlanAbiertasUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  pagador?: string | null;
+  socio_id?: string | null | null;
+  plan_id?: string | null;
+  codigo_descuento_id?: string | null | null;
+  importe_centimos?: number | null;
+  terminos_hash?: string | null | null;
+  payment_intent_id?: string | null | null;
+  estado?: string | null;
+  creado_en?: string | null;
+  actualizado_en?: string | null;
+}
+
+export type PlantillasAcuerdosInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  texto?: string | null;
+  hash?: string | null | null;
+  tipos_clase_ids?: string[] | null | null;
+  obligatoria?: boolean | null;
+  modo?: string | null;
+  activa?: boolean | null;
+  orden?: number | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+}
+
+export type PlantillasAcuerdosUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  nombre?: string | null;
+  texto?: string | null;
+  hash?: string | null | null;
+  tipos_clase_ids?: string[] | null | null;
+  obligatoria?: boolean | null;
+  modo?: string | null;
+  activa?: boolean | null;
+  orden?: number | null;
+  creada_en?: string | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappIdentidadesInsert = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  socio_id?: string | null;
+  origen?: string | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappIdentidadesUpdate = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  socio_id?: string | null;
+  origen?: string | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappVinculacionesInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  expira_en?: string | null;
+  usada_en?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappVinculacionesUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  expira_en?: string | null;
+  usada_en?: string | null | null;
+  creada_en?: string | null;
+}
+
+export type WhatsappConversacionesInsert = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  humano_hasta?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappConversacionesUpdate = {
+  studio_id?: string | null;
+  contacto_ref?: string | null;
+  humano_hasta?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappEnlacesPagoInsert = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  sesion_id?: string | null;
+  plan_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  importe_centimos?: number | null;
+  expira_en?: string | null;
+  checkout_session_id?: string | null | null;
+  notificado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappEnlacesPagoUpdate = {
+  id?: string | null;
+  studio_id?: string | null;
+  socio_id?: string | null;
+  sesion_id?: string | null;
+  plan_id?: string | null;
+  contacto_ref?: string | null;
+  token_hash?: string | null;
+  importe_centimos?: number | null;
+  expira_en?: string | null;
+  checkout_session_id?: string | null | null;
+  notificado_en?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type WhatsappSalidasInsert = {
+  studio_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null;
+  reservado_en?: string | null;
+  reserva_token?: string | null | null;
+  provider_id?: string | null | null;
+  destino_hash?: string | null | null;
+  actualizada_en?: string | null;
+}
+
+export type WhatsappSalidasUpdate = {
+  studio_id?: string | null;
+  clave?: string | null;
+  estado?: string | null;
+  clase_fallo?: string | null | null;
+  intentos?: number | null;
+  reservado_en?: string | null;
+  reserva_token?: string | null | null;
+  provider_id?: string | null | null;
+  destino_hash?: string | null | null;
+  actualizada_en?: string | null;
 }
 
 export type Database = {
@@ -15220,6 +16243,126 @@ export type Database = {
         Row: RowValoracionesSolicitudes;
         Insert: ValoracionesSolicitudesInsert;
         Update: ValoracionesSolicitudesUpdate;
+      };
+      mandatos_sepa_historial: {
+        Row: RowMandatosSepaHistorial;
+        Insert: MandatosSepaHistorialInsert;
+        Update: MandatosSepaHistorialUpdate;
+      };
+      dpa_versiones: {
+        Row: RowDpaVersiones;
+        Insert: DpaVersionesInsert;
+        Update: DpaVersionesUpdate;
+      };
+      dpa_aceptaciones: {
+        Row: RowDpaAceptaciones;
+        Insert: DpaAceptacionesInsert;
+        Update: DpaAceptacionesUpdate;
+      };
+      capacidad_cuotas_config: {
+        Row: RowCapacidadCuotasConfig;
+        Insert: CapacidadCuotasConfigInsert;
+        Update: CapacidadCuotasConfigUpdate;
+      };
+      tarifa_espera: {
+        Row: RowTarifaEspera;
+        Insert: TarifaEsperaInsert;
+        Update: TarifaEsperaUpdate;
+      };
+      remesas_sepa: {
+        Row: RowRemesasSepa;
+        Insert: RemesasSepaInsert;
+        Update: RemesasSepaUpdate;
+      };
+      remesas_sepa_recibos: {
+        Row: RowRemesasSepaRecibos;
+        Insert: RemesasSepaRecibosInsert;
+        Update: RemesasSepaRecibosUpdate;
+      };
+      remesas_sepa_eventos: {
+        Row: RowRemesasSepaEventos;
+        Insert: RemesasSepaEventosInsert;
+        Update: RemesasSepaEventosUpdate;
+      };
+      banco_importaciones: {
+        Row: RowBancoImportaciones;
+        Insert: BancoImportacionesInsert;
+        Update: BancoImportacionesUpdate;
+      };
+      banco_lineas: {
+        Row: RowBancoLineas;
+        Insert: BancoLineasInsert;
+        Update: BancoLineasUpdate;
+      };
+      archivo_evidencia_contractual: {
+        Row: RowArchivoEvidenciaContractual;
+        Insert: ArchivoEvidenciaContractualInsert;
+        Update: ArchivoEvidenciaContractualUpdate;
+      };
+      dpa_confirmaciones: {
+        Row: RowDpaConfirmaciones;
+        Insert: DpaConfirmacionesInsert;
+        Update: DpaConfirmacionesUpdate;
+      };
+      archivo_politica_conservacion: {
+        Row: RowArchivoPoliticaConservacion;
+        Insert: ArchivoPoliticaConservacionInsert;
+        Update: ArchivoPoliticaConservacionUpdate;
+      };
+      archivo_evidencia_auditoria: {
+        Row: RowArchivoEvidenciaAuditoria;
+        Insert: ArchivoEvidenciaAuditoriaInsert;
+        Update: ArchivoEvidenciaAuditoriaUpdate;
+      };
+      banco_accesos_auditoria: {
+        Row: RowBancoAccesosAuditoria;
+        Insert: BancoAccesosAuditoriaInsert;
+        Update: BancoAccesosAuditoriaUpdate;
+      };
+      iban_recifrado_auditoria: {
+        Row: RowIbanRecifradoAuditoria;
+        Insert: IbanRecifradoAuditoriaInsert;
+        Update: IbanRecifradoAuditoriaUpdate;
+      };
+      campanas_enlace: {
+        Row: RowCampanasEnlace;
+        Insert: CampanasEnlaceInsert;
+        Update: CampanasEnlaceUpdate;
+      };
+      compras_plan_abiertas: {
+        Row: RowComprasPlanAbiertas;
+        Insert: ComprasPlanAbiertasInsert;
+        Update: ComprasPlanAbiertasUpdate;
+      };
+      plantillas_acuerdos: {
+        Row: RowPlantillasAcuerdos;
+        Insert: PlantillasAcuerdosInsert;
+        Update: PlantillasAcuerdosUpdate;
+      };
+      whatsapp_identidades: {
+        Row: RowWhatsappIdentidades;
+        Insert: WhatsappIdentidadesInsert;
+        Update: WhatsappIdentidadesUpdate;
+      };
+      whatsapp_vinculaciones: {
+        Row: RowWhatsappVinculaciones;
+        Insert: WhatsappVinculacionesInsert;
+        Update: WhatsappVinculacionesUpdate;
+      };
+      whatsapp_conversaciones: {
+        Row: RowWhatsappConversaciones;
+        Insert: WhatsappConversacionesInsert;
+        Update: WhatsappConversacionesUpdate;
+      };
+      whatsapp_enlaces_pago: {
+        Row: RowWhatsappEnlacesPago;
+        Insert: WhatsappEnlacesPagoInsert;
+        Update: WhatsappEnlacesPagoUpdate;
+      };
+      whatsapp_salidas: {
+        Row: RowWhatsappSalidas;
+        Insert: WhatsappSalidasInsert;
+        Update: WhatsappSalidasUpdate;
       };
     };
   };

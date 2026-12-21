@@ -168,7 +168,7 @@ test.describe('Buscar sustituta desde la ficha de la clase', () => {
 
   test('«¿Ya sabes quién la da?» la asigna por el servidor, avisando a los clientes', async ({ page }) => {
     const { posts } = await montarCalendario(page);
-    await page.getByRole('combobox', { name: 'Instructora que la da' }).selectOption({ label: 'Cloe Pons' }, { timeout: 30_000 });
+    await page.getByRole('combobox', { name: 'Instructor que la da' }).selectOption({ label: 'Cloe Pons' }, { timeout: 30_000 });
     // Cloe tiene teléfono: se le puede preguntar antes por WhatsApp, como en el diálogo de antes.
     await expect(page.getByRole('link', { name: /Preguntarle antes por WhatsApp/ })).toBeVisible();
     await expect(page.getByRole('checkbox', { name: 'Avisar al cliente apuntado' })).toBeChecked();
@@ -184,7 +184,7 @@ test.describe('Buscar sustituta desde la ficha de la clase', () => {
       // Lo que devuelve el servidor con el aviso apagado: ni las cuenta.
       asignar: { status: 200, body: { ok: true, sesion_id: 'ses-1', alumnas: { avisadas: 0, total: 0, skipped: false, desactivado: true } } },
     });
-    await page.getByRole('combobox', { name: 'Instructora que la da' }).selectOption({ label: 'Cloe Pons' }, { timeout: 30_000 });
+    await page.getByRole('combobox', { name: 'Instructor que la da' }).selectOption({ label: 'Cloe Pons' }, { timeout: 30_000 });
     await expect(page.getByText('A los clientes no se les avisa del cambio: ese aviso está apagado en Sustituciones.')).toBeVisible();
     await expect(page.getByRole('checkbox', { name: /Avisar a/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Asignar y avisarla' }).click();
@@ -197,9 +197,9 @@ test.describe('Buscar sustituta desde la ficha de la clase', () => {
 
   test('si el servidor no deja asignarla, lo dice y no anuncia nada', async ({ page }) => {
     const { posts } = await montarCalendario(page, {
-      asignar: { status: 409, body: { error: 'No se puede: esta instructora ya tiene otra clase en ese horario. Elige a otra.', motivo: 'conflicto_horario' } },
+      asignar: { status: 409, body: { error: 'No se puede: este instructor ya tiene otra clase en ese horario. Elige a otra.', motivo: 'conflicto_horario' } },
     });
-    await page.getByRole('combobox', { name: 'Instructora que la da' }).selectOption({ label: 'Irene Sanz' }, { timeout: 30_000 });
+    await page.getByRole('combobox', { name: 'Instructor que la da' }).selectOption({ label: 'Irene Sanz' }, { timeout: 30_000 });
     await page.getByRole('button', { name: 'Asignar y avisarla' }).click();
 
     await expect(page.getByText(/ya tiene otra clase en ese horario/)).toBeVisible({ timeout: 30_000 });

@@ -55,7 +55,7 @@ const MOTIVO_FUERA = { demo: 'demo', eliminado: 'eliminado', abandono: 'suspendi
 
 /** Lo medido en seco de un estudio, en una o dos líneas. */
 function LineaGratis({ g }: { g: GratisEnPantalla }) {
-  const cifras = (a: number | null, r: number | null) => (a === null || r === null ? 'sin cifras' : `${a} alumnas activas · ${r} reservas en 30 días`);
+  const cifras = (a: number | null, r: number | null) => (a === null || r === null ? 'sin cifras' : `${a} clientes activos · ${r} reservas en 30 días`);
   return (
     <div className="mt-0.5 rounded-lg bg-muted/50 px-2.5 py-1.5 text-[12px] text-muted-foreground">
       <p>
@@ -82,8 +82,8 @@ function LineaGratis({ g }: { g: GratisEnPantalla }) {
 function queLimita(e: EstudioBajas): string {
   if (e.paga) return 'Nada: paga.';
   const partes: string[] = [];
-  if (e.gestionLimitada) partes.push('panel de la propietaria limitado');
-  partes.push(e.servicioAlumnasSuspendido ? 'alumnas solo consultan' : 'alumnas como siempre');
+  if (e.gestionLimitada) partes.push('panel del propietario limitado');
+  partes.push(e.servicioAlumnasSuspendido ? 'clientes solo consultan' : 'clientes como siempre');
   if (e.cobrosAutomaticosPausados) partes.push('cobros automáticos en pausa');
   return `${partes.join(' · ')}.`;
 }
@@ -116,8 +116,8 @@ export default function BajasEnSeco() {
         <h1 className="text-[20px] font-extrabold tracking-tight text-foreground">Bajas (en seco)</h1>
         <p className="mt-1 max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
           En qué situación está cada estudio según la máquina de bajas. Solo lectura: nada de esto cambia el estado de un
-          estudio, para un cobro ni manda un correo. Quien paga está siempre en «Paga»; pasarse del gratis limita el panel de la
-          propietaria, nunca a sus alumnas.
+          estudio, para un cobro ni manda un correo. Quien paga está siempre en «Paga»; pasarse del gratis limita el panel del
+          propietario, nunca a sus clientes.
         </p>
         {datos && (
           <p className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">

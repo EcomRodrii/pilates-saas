@@ -294,6 +294,16 @@ async function atenderNueva(c: Contexto, p: {
   }
 }
 
+/** «Hablar con el estudio»: una consulta abierta por persona (no una por pulsación) y aviso al estudio. */
+export async function avisarHablarConEstudio(
+  admin: SupabaseClient, p: { studioId: string; telefono: string | null; contactoRef: string; nombre: string },
+): Promise<void> {
+  const c = { admin, studioId: p.studioId } as Contexto;
+  // Con teléfono se usa tal cual (como las demás consultas del chat); sin él (solo BSUID), la propia referencia.
+  const id = await apuntarConsulta(c, p.telefono ?? p.contactoRef.slice(0, 30), p.nombre.slice(0, 120), ORIGEN_CHAT.humano, MENSAJE_CONSULTA.humano);
+  if (id) await emitirConsultaContacto({ studioId: p.studioId, consultaId: id });
+}
+
 /**
  * Atiende UN mensaje entrante. Nunca lanza: lo que falle se anota y se le dice a la alumna que no ha podido (un webhook que
  * da 500 hace que Meta reintente el mensaje, y reintentar una reserva a medias es lo que no queremos).
@@ -301,7 +311,18 @@ async function atenderNueva(c: Contexto, p: {
 export async function atenderMensajeWhatsApp(admin: SupabaseClient, p: {
   studioId: string; creds: WhatsAppCredenciales; mensaje: MensajeEntrante; baseUrl: string;
   nombrePerfil?: string | null; saludoNuevas?: string | null;
+  /** Reservas con menú (apagadas de serie): trae quién escribe, ya normalizado, y la configuración del estudio. */
+  reservasMenu?: { contacto: import('./contacto.ts').Contacto; pausaHoras?: number };
 }): Promise<void> {
+  if (p.reservasMenu) {
+    const { atenderReservasWhatsApp } = await import('./reservas-servidor.ts');
+    const { contacto } = p.reservasMenu;
+    const lo_atendio = await atenderReservasWhatsApp(admin, {
+      studioId: p.studioId, creds: p.creds, mensaje: p.mensaje, contacto, baseUrl: p.baseUrl, pausaHoras: p.reservasMenu.pausaHoras,
+      avisarConsulta: ({ contacto: c, nombre }) => avisarHablarConEstudio(admin, { studioId: p.studioId, telefono: c.telefono, contactoRef: c.ref, nombre }),
+    });
+    if (lo_atendio) return;
+  }
   const de = p.mensaje.from;
   if (!de) return;
   try {

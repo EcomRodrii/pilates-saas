@@ -29,7 +29,7 @@ test('ninguno de estos avisos lleva foto de portada', () => {
 
 test('el cambio de clase dice QUÉ cambió, no «algo ha cambiado»', () => {
   const soloInstructora = correoCambioClase({ socioNombre: 'Ana', ...CLASE, marca: MARCA, instructorAnterior: 'Lucía' });
-  assert.match(soloInstructora, /ha cambiado la instructora de tu clase/);
+  assert.match(soloInstructora, /ha cambiado el instructor de tu clase/);
   assert.match(soloInstructora, /Antes la daba/);
   // Y tacha a quien la daba antes: es el dato que busca al abrir el correo.
   assert.match(soloInstructora, /line-through[^>]*>Lucía</);
@@ -37,15 +37,15 @@ test('el cambio de clase dice QUÉ cambió, no «algo ha cambiado»', () => {
   // Sin saber quién la daba antes no se puede decir «ha cambiado la
   // instructora» como si se supiera de quién a quién: se dice lo que se sabe.
   const aCiegas = correoCambioClase({ socioNombre: 'Ana', ...CLASE, marca: MARCA });
-  assert.match(aCiegas, /la dará otra instructora/);
+  assert.match(aCiegas, /la dará otro instructor/);
   assert.ok(!aCiegas.includes('Antes la daba'));
 
   const todo = correoCambioClase({ socioNombre: 'Ana', ...CLASE, marca: MARCA, instructorAnterior: 'Lucía', cambioHora: true, cambioSala: true });
-  assert.match(todo, /ha cambiado la hora, la sala y la instructora/);
+  assert.match(todo, /ha cambiado la hora, la sala y el instructor/);
 
   const soloHora = correoCambioClase({ socioNombre: 'Ana', ...CLASE, marca: MARCA, cambioHora: true });
   assert.match(soloHora, /ha cambiado la hora de tu clase/);
-  assert.ok(!soloHora.includes('Antes la daba'), 'sin instructora anterior no hay nada que tachar');
+  assert.ok(!soloHora.includes('Antes la daba'), 'sin instructor anterior no hay nada que tachar');
 });
 
 test('la serie entera se avisa una sola vez y se dice', () => {

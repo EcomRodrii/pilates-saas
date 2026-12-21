@@ -227,7 +227,7 @@ export async function deshacerBatch(
           .in('id', lista.slice(i, i + 500)).eq('studio_id', studioId)
           .or('email.not.is.null,auth_user_id.not.is.null,rol.neq.INSTRUCTOR');
         // Falla CERRADO, como el preflight: sin saberlo, no se borra nada.
-        if (error) return { ok: false, borrados, error: 'No se ha podido comprobar qué instructoras ya has completado. No se han borrado las instructoras; inténtalo de nuevo.' };
+        if (error) return { ok: false, borrados, error: 'No se ha podido comprobar qué instructores ya has completado. No se han borrado los instructores; inténtalo de nuevo.' };
         for (const f of data ?? []) protegidas.add((f as { id: string }).id);
       }
       if (protegidas.size > 0) {

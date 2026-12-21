@@ -52,7 +52,7 @@ export async function enviarEmailReciboWebhook(
     const resend = new Resend(apiKey);
     const concepto = (recibo.concepto as string | null) ?? 'tu cuota';
     const html = correoRecibo({
-      socioNombre: (socio?.nombre as string | null) ?? 'Socia',
+      socioNombre: (socio?.nombre as string | null) ?? 'Cliente',
       concepto,
       importe: Number(recibo.importe),
       fechaCobro: (recibo.fecha_cobro as string | null) ?? new Date().toISOString(),

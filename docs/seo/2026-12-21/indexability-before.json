@@ -1,0 +1,394 @@
+{
+  "base": "https://www.tentare.app",
+  "robots": {
+    "status": 200,
+    "errors": []
+  },
+  "pages": [
+    {
+      "url": "https://www.tentare.app/",
+      "finalUrl": "https://www.tentare.app/",
+      "status": 200,
+      "title": [
+        "Software de gestión para Pilates y yoga en España | Tentare"
+      ],
+      "description": [
+        "Programa para centros de Pilates y yoga: llena tus clases con reservas y lista de espera, app con tu marca para tus clientes, bonos y cobros. Empieza gratis."
+      ],
+      "canonical": [
+        "https://www.tentare.app"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "SoftwareApplication",
+        "FAQPage",
+        "VideoObject",
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/precios",
+      "finalUrl": "https://www.tentare.app/precios",
+      "status": 200,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "description": [
+        "Sin permanencia: Founding Studio gratis hasta 150 reservas al mes (si pasas, 29 €/mes), Estudio 79 € y Cadena 249 €. Empieza gratis."
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "SoftwareApplication",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/soluciones",
+      "finalUrl": "https://www.tentare.app/soluciones",
+      "status": 200,
+      "title": [
+        "Soluciones: Pilates, reformer y yoga | Tentare"
+      ],
+      "description": [
+        "Tentare para cada tipo de estudio: Pilates, Pilates reformer, yoga, varias sedes o quien viene de otro programa. Reservas, bonos y cobros con precio público."
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "finalUrl": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "status": 200,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "description": [
+        "Reservas por reformer, aforo por sala, plazas fijas y lista de espera automática para estudios de Pilates reformer. Empieza gratis, sin tarjeta."
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "finalUrl": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "status": 200,
+      "title": [
+        "Software para estudios de yoga: reservas y bonos | Tentare"
+      ],
+      "description": [
+        "Reservas, bonos, mensualidades y cobros automáticos para tu estudio de yoga, con app con tu marca. Empieza gratis, sin tarjeta."
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-yoga"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/comparativa",
+      "finalUrl": "https://www.tentare.app/comparativa",
+      "status": 200,
+      "title": [
+        "Comparativa: 13 programas de software para Pilates | Tentare"
+      ],
+      "description": [
+        "bsport, Eversports, Mindbody, TIMP, Lorari, Bonsai y 7 más frente a Tentare: precio publicado, permanencia, sustituciones y Veri*Factu, con fuente y fecha."
+      ],
+      "canonical": [
+        "https://www.tentare.app/comparativa"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "finalUrl": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "status": 200,
+      "title": [
+        "Mejor software para estudios de pilates 2026: 13 comparados | Tentare"
+      ],
+      "description": [
+        "¿Cuál te conviene? Precio, permanencia, comisiones, Veri*Factu y sustituciones de 13 programas para pilates, con lo que dice la web de cada uno."
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "BlogPosting",
+        "FAQPage",
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/desarrolladores",
+      "finalUrl": "https://www.tentare.app/desarrolladores",
+      "status": 200,
+      "title": [
+        "API de Tentare: documentación para desarrolladores"
+      ],
+      "description": [
+        "Conecta tu estudio con la API v1 de Tentare: autenticación, permisos, sedes, paginación, errores y especificación OpenAPI para crear integraciones."
+      ],
+      "canonical": [
+        "https://www.tentare.app/desarrolladores"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "BreadcrumbList",
+        "TechArticle"
+      ],
+      "errors": [],
+      "warnings": [
+        "Missing og:image"
+      ]
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades",
+      "finalUrl": "https://www.tentare.app/funcionalidades",
+      "status": 200,
+      "title": [
+        "Funcionalidades: software para Pilates y yoga | Tentare"
+      ],
+      "description": [
+        "Todo lo que hace Tentare, área por área: reservas, lista de espera, salas, instructores, sustituciones, bonos, cobros, facturación, fichas e informes."
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/reservas-online",
+      "finalUrl": "https://www.tentare.app/funcionalidades/reservas-online",
+      "status": 200,
+      "title": [
+        "Reservas y pagos para estudios de Pilates y yoga | Tentare"
+      ],
+      "description": [
+        "Tus clientes reservan y pagan desde el móvil, 24/7: bono, clase suelta o cuota, con tarjeta. Reglas por tipo de clase. Empieza gratis."
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/reservas-online"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "WebPage",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/lista-de-espera",
+      "finalUrl": "https://www.tentare.app/funcionalidades/lista-de-espera",
+      "status": 200,
+      "title": [
+        "Lista de espera automática para Pilates y yoga | Tentare"
+      ],
+      "description": [
+        "Cuando alguien cancela, la plaza se ofrece sola a la siguiente de la lista — con un plazo de aceptación configurable por tipo de clase. El hueco no se pierde."
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/lista-de-espera"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "WebPage",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/calendario-y-salas",
+      "finalUrl": "https://www.tentare.app/funcionalidades/calendario-y-salas",
+      "status": 200,
+      "title": [
+        "Calendario de clases, salas y aforo por reformer | Tentare"
+      ],
+      "description": [
+        "Series recurrentes, varias salas y capacidad por reformer, no solo un número de aforo. Una máquina averiada baja la capacidad de esa clase sola."
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/calendario-y-salas"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "WebPage",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    },
+    {
+      "url": "https://www.tentare.app/funcionalidades/gestion-de-instructoras",
+      "finalUrl": "https://www.tentare.app/funcionalidades/gestion-de-instructoras",
+      "status": 200,
+      "title": [
+        "Gestión de instructores de Pilates y yoga | Tentare"
+      ],
+      "description": [
+        "Disponibilidad semanal, vacaciones y bajas, tarifa por hora y liquidación mensual. Y un aviso cuando tu estudio depende demasiado de una sola persona."
+      ],
+      "canonical": [
+        "https://www.tentare.app/funcionalidades/gestion-de-instructoras"
+      ],
+      "noindex": false,
+      "h1": 1,
+      "schemaTypes": [
+        "Organization",
+        "WebSite",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "SiteNavigationElement",
+        "BreadcrumbList",
+        "WebPage",
+        "FAQPage"
+      ],
+      "errors": [],
+      "warnings": []
+    }
+  ],
+  "sitemap": {
+    "totalUrls": 203,
+    "sampledUrls": 8,
+    "errors": []
+  },
+  "duplicateTitle": [],
+  "duplicateDescription": []
+}

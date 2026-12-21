@@ -48,7 +48,7 @@ export default function EstudiosInterno() {
           {vacios.length > 0 && (
             <Tabla
               titulo={`Altas sin usar (${vacios.length})`}
-              pie="Ni una socia ni una clase. Casi siempre son pruebas propias."
+              pie="Ni un cliente ni una clase. Casi siempre son pruebas propias."
               filas={vacios} apagado />
           )}
         </>
@@ -74,7 +74,7 @@ function Tabla({ titulo, filas, pie, apagado }: {
       {pie && <p className="text-[12px] text-muted-foreground mb-2 -mt-1">{pie}</p>}
       <div className={`rounded-2xl border border-border bg-card overflow-hidden ${apagado ? 'opacity-70' : ''}`}>
         <div className="hidden sm:grid grid-cols-[2fr_auto_auto_auto_auto] gap-x-4 px-4 py-2 border-b border-border text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
-          <span>Estudio</span><span className="text-right">Socias</span><span className="text-right">Clases</span>
+          <span>Estudio</span><span className="text-right">Clientes</span><span className="text-right">Clases</span>
           <span className="text-right">Equipo</span><span className="text-right">Alta</span>
         </div>
         {filas.map(f => (
@@ -117,7 +117,7 @@ function ClientesDePago({ filas }: { filas: EstudioFila[] }) {
                 <div className="min-w-0">
                   <Link href={`/interno/estudios/${f.id}`} className="text-[15px] font-bold text-foreground hover:underline">{f.nombre}</Link>
                   <p className="text-[12px] text-muted-foreground truncate">
-                    /{f.slug} · plan {f.plan} · {textoSuscripcion(f.estadoSuscripcion)} · {f.socias} socias · alta el {fecha(f.creadoEn)}
+                    /{f.slug} · plan {f.plan} · {textoSuscripcion(f.estadoSuscripcion)} · {f.socias} clientes · alta el {fecha(f.creadoEn)}
                   </p>
                 </div>
                 {f.salud && <PildoraSalud nivel={f.salud.nivel} />}

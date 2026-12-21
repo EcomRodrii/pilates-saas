@@ -49,10 +49,10 @@ export const metadata: Metadata = {
 const DETALLE = [
   { icono: Users, texto: 'Con su historial, su asistencia y sus datos de contacto.' },
   { icono: Ticket, texto: 'Lo que le queda a cada una, cuándo caduca y de qué tipo es.' },
-  { icono: LayoutGrid, texto: 'Tu calendario, con sus instructoras, salas y aforos.' },
+  { icono: LayoutGrid, texto: 'Tu calendario, con sus instructores, salas y aforos.' },
   { icono: CalendarCheck, texto: 'Quién va a cada clase, y quién vino o canceló.' },
   { icono: CalendarClock, texto: 'Las sesiones privadas, con su servicio y su precio.' },
-  { icono: Receipt, texto: 'Lo que pagó cada clienta: fecha, importe y concepto.' },
+  { icono: Receipt, texto: 'Lo que pagó cada cliente: fecha, importe y concepto.' },
 ] as const;
 const LO_QUE_TE_LLEVAS = SE_LLEVA.map((titulo, i) => ({ titulo: titulo.split(' — ')[0], ...DETALLE[i] }));
 
@@ -89,8 +89,8 @@ const FAQ = [
     a: 'CSV — el importador detecta solas comas, punto y coma (el formato habitual de Excel en español) o tabuladores.',
   },
   {
-    q: '¿Se pierden las tarjetas guardadas de mis alumnas?',
-    a: 'Como en cualquier cambio de proveedor de pagos, las tarjetas guardadas no se migran automáticamente — ningún software puede leer el número de tarjeta que otro tiene tokenizado. Cada alumna tendrá que volver a introducir su tarjeta una vez, la primera vez que le cobres con Tentare.',
+    q: '¿Se pierden las tarjetas guardadas de mis clientes?',
+    a: 'Como en cualquier cambio de proveedor de pagos, las tarjetas guardadas no se migran automáticamente — ningún software puede leer el número de tarjeta que otro tiene tokenizado. Cada cliente tendrá que volver a introducir su tarjeta una vez, la primera vez que le cobres con Tentare.',
   },
   {
     q: '¿Qué pasa si algo se importa mal?',
@@ -113,7 +113,7 @@ const BLOQUES: { dia: number; fila: number; clase: string; hora: string; tono: '
   { dia: 0, fila: 2, clase: 'Reformer', hora: '10:00 – 11:00', tono: 'c' },
   { dia: 3, fila: 2, clase: 'Barre', hora: '10:00 – 11:00', tono: 'a' },
 ];
-const IMPORTANDO = ['Clientas (1.248)', 'Bonos y membresías', 'Clases y calendario', 'Historial de pagos'] as const;
+const IMPORTANDO = ['Clientes (1.248)', 'Bonos y membresías', 'Clases y calendario', 'Historial de pagos'] as const;
 
 function Portatil() {
   return (
@@ -150,7 +150,7 @@ function Portatil() {
 }
 
 function ActaCsv() {
-  const filas = [['Clientas', '1.248'], ['Bonos', '320'], ['Clases', '185'], ['Pagos', '2.341']] as const;
+  const filas = [['Clientes', '1.248'], ['Bonos', '320'], ['Clases', '185'], ['Pagos', '2.341']] as const;
   return (
     <div className="cs-acta" aria-hidden="true">
       <div className="cs-acta-cab">
@@ -181,7 +181,7 @@ export default function CambiarDeSoftwarePage() {
             <p className="cs-pildora">Cambiarte de software</p>
             <h1 className="cs-h1">Cámbiate a Tentare, <span>sin perder nada.</span></h1>
             <p className="cs-entrada">
-              Tu <strong>estudio de Pilates</strong> se lleva sus clientas, sus bonos, su calendario y su historial. Lo haces tú misma en
+              Tu <strong>estudio de Pilates</strong> se lleva sus clientes, sus bonos, su calendario y su historial. Lo haces tú misma en
               el panel, sin parar el estudio.
             </p>
             <div className="cs-acciones">

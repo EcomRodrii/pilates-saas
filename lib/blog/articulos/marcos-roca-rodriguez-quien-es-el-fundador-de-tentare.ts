@@ -57,7 +57,7 @@ const articulo: ArticuloBlog = {
         {
           t: 'p',
           texto:
-            'Tentare es un software de gestión para estudios de Pilates y yoga en España: reservas, cobros, bonos y la gestión del equipo, en un solo panel y con una app con la marca de cada estudio para sus alumnas.',
+            'Tentare es un software de gestión para estudios de Pilates y yoga en España: reservas, cobros, bonos y la gestión del equipo, en un solo panel y con una app con la marca de cada estudio para sus clientes.',
         },
         {
           t: 'p',
@@ -101,7 +101,7 @@ const articulo: ArticuloBlog = {
     },
     {
       q: '¿Qué es Tentare?',
-      a: 'Un software de gestión para estudios de Pilates y yoga: reservas, cobros, bonos y la gestión del equipo en un solo panel, con una app con la marca de cada estudio para sus alumnas.',
+      a: 'Un software de gestión para estudios de Pilates y yoga: reservas, cobros, bonos y la gestión del equipo en un solo panel, con una app con la marca de cada estudio para sus clientes.',
     },
     {
       q: '¿Dónde está Tentare?',

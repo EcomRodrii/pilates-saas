@@ -101,10 +101,10 @@ export async function confirmarSustituta(
 /** Lo que se le dice a quien confirma cuando la RPC dice que no. */
 export function mensajeConfirmacionRechazada(motivo: string): string {
   switch (motivo) {
-    case 'conflicto_horario': return 'No se puede: esta instructora ya tiene otra clase en ese horario. Elige a otra.';
-    case 'sin_cambio': return 'Esa instructora ya es la que da esta clase.';
+    case 'conflicto_horario': return 'No se puede: este instructor ya tiene otra clase en ese horario. Elige a otra.';
+    case 'sin_cambio': return 'Ese instructor ya es la que da esta clase.';
     case 'clase_cancelada': return 'Esta clase está cancelada: no necesita sustituta.';
-    case 'candidata_no_valida': return 'Esa instructora no puede dar esta clase (no está activa en el equipo).';
+    case 'candidata_no_valida': return 'Ese instructor no puede dar esta clase (no está activa en el equipo).';
     case 'clase_ya_empezada': return MENSAJE_CLASE_YA_EMPEZADA;
     default: return 'Esta sustitución ya está resuelta';
   }

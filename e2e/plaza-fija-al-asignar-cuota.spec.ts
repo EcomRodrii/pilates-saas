@@ -71,6 +71,11 @@ async function montar(page: Page) {
     }
     return json(route, []);
   });
+  // Desde el 20-dic el alta del plan va por el servidor en una transacción.
+  await page.route('**/api/suscripciones/asignar', route => {
+    cuenta.altas.push(`POST ${route.request().postData() ?? ''}`);
+    return json(route, { yaHecho: false, reciboCuota: null, reciboMatricula: null, matriculaEximida: false });
+  });
   await page.route('**/api/pos/ventas/por-asignar**', route => json(route, { ventas: [] }));
   await page.route('**/api/plazas-fijas**', route => {
     if (route.request().method() !== 'GET') cuenta.plazas.push(route.request().postData() ?? '');

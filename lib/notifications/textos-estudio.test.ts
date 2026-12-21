@@ -51,7 +51,7 @@ test('vista previa: cada recordatorio con la antelación que le pasa la pantalla
   assert.equal(previsualizar(corto, { antelacion: '30 minutos' }).title, 'Tu clase es en 30 minutos');
 });
 
-test('vista previa: la instructora del cambio de clase no se pega a la sala', () => {
+test('vista previa: el instructor del cambio de clase no se pega a la sala', () => {
   const t = previsualizar(textoDeFabrica('clase.modificada')!, {}, 'clase.modificada');
   assert.doesNotMatch(t.body, /NorteAna/);
   assert.match(t.body, /Sala Norte con Ana/);

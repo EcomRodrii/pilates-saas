@@ -471,6 +471,17 @@ function MasDrawer({ open, onClose, userInitials, userEmail, handleSignOut, sect
 
       {/* All sections */}
       <nav data-movil-lista className={cn('flex-1 overflow-y-auto px-4 py-3', shell && 'px-2 pb-36')}>
+        {/* El redondo de la barra es el escáner: en móvil se busca desde aquí. */}
+        {shell && (
+          <button
+            type="button"
+            onClick={() => { onClose(); window.dispatchEvent(new Event(EVENTO_ABRIR_BUSCADOR)); }}
+            className="mb-1 flex h-12 w-full items-center gap-5 rounded-full px-4 text-left text-[18px] font-medium text-white transition-colors active:bg-white/[0.08]"
+          >
+            <Search size={22} strokeWidth={1.6} className="shrink-0 text-white/60" aria-hidden="true" />
+            Buscar
+          </button>
+        )}
         {sections.map((section, si) => (
           <div key={si} className="mb-2">
             {section.label && (

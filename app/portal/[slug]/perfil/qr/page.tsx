@@ -50,7 +50,7 @@ export default function QrAccesoPage() {
           <div className="card card--pad-lg">
             <p className="t-card-title">Tu estudio no usa el acceso con QR</p>
             <p className="t-meta" style={{ marginTop: 4, lineHeight: 1.5 }}>
-              Al llegar, di tu nombre en recepción o a tu instructora.
+              Al llegar, di tu nombre en recepción o a tu instructor.
             </p>
           </div>
         ) : (

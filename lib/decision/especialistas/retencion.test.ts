@@ -41,7 +41,7 @@ function memoriaCon(hechos: HechoMemoria[]): MemoriaEstudio {
   return m;
 }
 
-test('R1: ausencia anomala moderada, socia 3x/semana, 18 dias sin venir → RECUPERAR_SOCIA', () => {
+test('R1: ausencia anomala moderada, cliente 3x/semana, 18 dias sin venir → RECUPERAR_SOCIA', () => {
   const socios = [socio({ id: 'a' })];
   // 3x/semana, última asistencia hace 18 días (umbral ~14, crítico ~28 → R1 dispara, no R2).
   const reservas = asistenciasHabituales('a', 2, 24, 18);
@@ -141,7 +141,7 @@ test('R4: sin sesiones en el snapshot (fecha de clase desconocida) no dispara �
   assert.equal(retencion.detectar(snap, memoriaVacia(), NOW).length, 0);
 });
 
-test('elegibilidad: socia inactiva no genera candidatas', () => {
+test('elegibilidad: cliente inactivo no genera candidatas', () => {
   const socios = [socio({ id: 'a', activo: false })];
   const reservas = asistenciasHabituales('a', 2, 24, 40);
   const snap = snapshot({ socios, reservas });
@@ -217,7 +217,7 @@ test('R5: con suscripción ACTIVA vigente no entra por la rama de baja (la cubre
   assert.equal(candidatas.find(c => c.datosUsados.diasDesdeVencimiento !== undefined), undefined);
 });
 
-test('R7: 3 intentos de reserva fallidos en 14 días, socia elegible sin otra señal → RIESGO_RESERVA_FALLIDA', () => {
+test('R7: 3 intentos de reserva fallidos en 14 días, cliente elegible sin otra señal → RIESGO_RESERVA_FALLIDA', () => {
   const socios = [socio({ id: 'a' })];
   const intentosFallidos = Array.from({ length: 3 }, (_, i) => ({
     id: `if-${i}`, socioId: 'a', sesionId: null, tipoClaseId: null, motivo: 'AFORO_LLENO_SIN_ESPERA', creadoEn: diasAntes(i + 1),

@@ -3,6 +3,8 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { errorInterno } from '@/lib/errores-servidor';
 import { ibanEnmascarado, puedeCambiarCuentaDeCobro, validarDatosSepa } from '@/lib/billing/cuenta-cobro';
+import { cifrarIbanEstudio, clavesIbanDelEntorno, leerIbanEstudio, ultimos4 } from '@/lib/billing/iban-cifrado';
+import { registrarAccesoBancario } from '@/lib/billing/acceso-bancario';
 import { uid } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +30,7 @@ export async function PUT(req: NextRequest) {
 
   // El estudio de la sesión, nunca del body.
   const { data: studio, error: errLeer } = await admin
-    .from('studios').select('id, owner_auth_user_id, sepa_acreedor_id, sepa_iban, sepa_titular')
+    .from('studios').select('id, owner_auth_user_id, sepa_acreedor_id, sepa_iban, sepa_iban_ultimos4, sepa_titular')
     .eq('id', sesion.studioId).maybeSingle();
   if (errLeer || !studio) {
     return errorInterno('estudio:sepa:leer', errLeer ?? new Error('sin estudio'),
@@ -43,23 +45,59 @@ export async function PUT(req: NextRequest) {
     );
   }
 
-  const validado = validarDatosSepa(await req.json().catch(() => null));
+  // El IBAN de la cuenta acreedora se guarda CIFRADO (lib/billing/iban-cifrado.ts) y el panel solo conoce los 4 últimos
+  // dígitos: el formulario manda `conservarIban: true` si no se ha tocado, y aquí se reutiliza el guardado.
+  const claves = clavesIbanDelEntorno();
+  const cuerpo = await req.json().catch(() => null) as Record<string, unknown> | null;
+  const anotar = (operacion: 'DESCIFRADO' | 'ESCRITURA', finalidad: string) => registrarAccesoBancario(admin, {
+    studioId: studio.id as string, userId: sesion.userId, rol: sesion.rol, operacion, objeto: 'CUENTA_ACREEDORA', objetoId: studio.id as string,
+    cantidad: 1, finalidad, origen: 'api/estudio/sepa',
+  });
+  let ibanGuardado: string | null = null;
+  // Fila antigua con el IBAN en claro (aún sin recifrar): al guardar se cifra, aunque no cambie el IBAN.
+  const legado = !!studio.sepa_iban && !(studio.sepa_iban as string).startsWith('enc:v1:');
+  if (studio.sepa_iban) {
+    const leido = leerIbanEstudio(studio.sepa_iban as string, studio.id as string, claves);
+    if (!leido) return errorInterno('estudio:sepa:descifrar', new Error('IBAN del estudio ilegible'), 'No se ha podido leer el IBAN guardado. Avísanos antes de cambiarlo.');
+    ibanGuardado = leido.iban;
+    await anotar('DESCIFRADO', 'comparar con el IBAN guardado antes de actualizar la cuenta acreedora');
+  }
+  if (cuerpo?.conservarIban === true) {
+    if (!ibanGuardado) return NextResponse.json({ error: 'No hay un IBAN guardado que conservar.' }, { status: 400 });
+    cuerpo.sepaIban = ibanGuardado;
+  }
+  const validado = validarDatosSepa(cuerpo);
   if (!validado.ok) return NextResponse.json({ error: validado.error }, { status: 400 });
   const { datos } = validado;
+  const enmascarado = { ...datos, sepaIban: datos.sepaIban ? ibanEnmascarado(datos.sepaIban) : null };
 
   const sinCambios = datos.sepaAcreedorId === studio.sepa_acreedor_id
-    && datos.sepaIban === studio.sepa_iban
+    && datos.sepaIban === ibanGuardado
     && datos.sepaTitular === studio.sepa_titular;
-  if (sinCambios) return NextResponse.json({ ok: true, datos, sinCambios: true });
+  if (sinCambios && !legado) {
+    return NextResponse.json({ ok: true, datos: enmascarado, sinCambios: true });
+  }
 
+  const cambiaIban = datos.sepaIban !== ibanGuardado || legado;
+  let cifrado: string | null = null;
+  if (datos.sepaIban && cambiaIban) {
+    cifrado = cifrarIbanEstudio(datos.sepaIban, studio.id as string, claves);
+    if (!cifrado) {
+      return NextResponse.json({ error: 'Las domiciliaciones aún no están disponibles: falta configurar el cifrado de los IBAN.' }, { status: 503 });
+    }
+  }
   const { error: errUpd } = await admin
     .from('studios')
-    .update({ sepa_acreedor_id: datos.sepaAcreedorId, sepa_iban: datos.sepaIban, sepa_titular: datos.sepaTitular })
+    .update({
+      sepa_acreedor_id: datos.sepaAcreedorId, sepa_titular: datos.sepaTitular,
+      ...(cambiaIban ? { sepa_iban: datos.sepaIban ? cifrado : null, sepa_iban_ultimos4: datos.sepaIban ? ultimos4(datos.sepaIban) : null } : {}),
+    })
     .eq('id', studio.id);
   if (errUpd) {
     return errorInterno('estudio:sepa:actualizar', errUpd,
       'No se han podido guardar los datos SEPA. Vuelve a intentarlo.');
   }
+  await anotar('ESCRITURA', 'actualizar la cuenta acreedora de las remesas SEPA');
 
   // Constancia en Actividad, con el IBAN enmascarado. Si falla, no se deshace
   // el cambio: ya está guardado.
@@ -70,5 +108,5 @@ export async function PUT(req: NextRequest) {
   });
   if (errLog) console.error('[estudio:sepa] no se pudo registrar la actividad', errLog.message);
 
-  return NextResponse.json({ ok: true, datos });
+  return NextResponse.json({ ok: true, datos: enmascarado });
 }

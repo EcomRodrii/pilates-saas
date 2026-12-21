@@ -22,12 +22,12 @@ test('ninguna fila promete menos en un plan caro que en uno barato', () => {
   }
 });
 
-test('el tope de alumnas que se anuncia es el que enseña el panel', () => {
+test('el tope de clientes que se anuncia es el que enseña el panel', () => {
   // El fallo más caro de una página de precios: prometer un límite distinto
   // del que cuenta el panel (`entitlementsDe().maxSocios`). Aquí se comprueba contra la MISMA
   // constante, no contra un número escrito a mano.
-  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Alumnas activas');
-  assert.ok(fila, 'la fila del tope de alumnas tiene que existir');
+  const fila = CATEGORIAS.flatMap((c) => c.filas).find((f) => f.nombre === 'Clientes activos');
+  assert.ok(fila, 'la fila del tope de clientes tiene que existir');
   for (const p of PLANES) {
     const v = fila.valor(p);
     assert.equal(v.tipo, 'texto');
@@ -75,7 +75,7 @@ test('el resumen corto cabe en una tarjeta y empieza por el tope', () => {
     const i = PLANES.indexOf(p);
     const bullets = resumenCorto(p, i > 0 ? PLANES[i - 1] : null);
     assert.ok(bullets.length > 0 && bullets.length <= 4, `${p}: ${bullets.length} puntos`);
-    assert.match(bullets[0], /alumnas/i, `${p}: el primer punto debe ser el tope de alumnas`);
+    assert.match(bullets[0], /clientes/i, `${p}: el primer punto debe ser el tope de clientes`);
   }
 });
 

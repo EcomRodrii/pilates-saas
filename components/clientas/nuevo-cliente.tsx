@@ -10,6 +10,7 @@ import { CamposExtraFields } from '@/components/socios/campos-extra-fields';
 import { ETIQUETA_GENERO, GENEROS, generoDe, type Genero } from '@/lib/genero';
 import { normalizarNombre } from '@/lib/etiquetas/etiquetas';
 import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
+import { promocionMatriculaVigente } from '@/lib/billing/primer-plan';
 import { emiteFacturas } from '@/lib/factura-automatica';
 import { cn, formatEuro, hoyEnEstudio } from '@/lib/utils';
 import type { CampoPersonalizado, MetodoCobro, PlanTarifa, Studio } from '@/lib/types';
@@ -63,7 +64,7 @@ function FilaAbrir({ icono, titulo, detalle, onClick }: { icono: ReactNode; titu
 const dialogoCl = cn(LIENZO_CLIENTE, 'max-w-[calc(100vw-24px)] gap-0 rounded-[18px] bg-[var(--cl-tarjeta)] p-4 sm:max-w-[420px]');
 
 export function NuevoCliente({
-  datos, onCambiar, firma, onFirma, aceptado, onAceptado, nota, onNota, etiquetas, onEtiquetas, etiquetasDelEstudio,
+  datos, onCambiar, firma, onFirma, aceptado, onAceptado, exigeMayorDeEdad = false, altaMinima = false, edadConfirmada = false, onEdadConfirmada, nota, onNota, etiquetas, onEtiquetas, etiquetasDelEstudio,
   planes, studio, textoLegal, campos, veDatosPrivados, mueveDinero, verNotas, guardando, error, onCancelar, onCrear,
 }: {
   datos: DatosNuevoCliente;
@@ -72,6 +73,12 @@ export function NuevoCliente({
   onFirma: (v: string) => void;
   aceptado: boolean;
   onAceptado: (v: boolean) => void;
+  /** Estudio sin menores: el equipo confirma «tiene 18 años o más» (declaración; no se verifica ni se guarda). */
+  exigeMayorDeEdad?: boolean;
+  /** Alta mínima del estudio: apellidos opcionales (solo nombre y correo). */
+  altaMinima?: boolean;
+  edadConfirmada?: boolean;
+  onEdadConfirmada?: (v: boolean) => void;
   nota: string;
   onNota: (v: string) => void;
   etiquetas: readonly string[];
@@ -95,7 +102,7 @@ export function NuevoCliente({
   const [verEtiquetas, setVerEtiquetas] = useState(false);
   const [busqueda, setBusqueda] = useState('');
 
-  const faltan = [!datos.nombre.trim() && 'Nombre', !datos.apellidos.trim() && 'Apellidos', !aceptado && 'aceptar la política y las condiciones'].filter(Boolean);
+  const faltan = [!datos.nombre.trim() && 'Nombre', (!altaMinima && !datos.apellidos.trim()) && 'Apellidos', !aceptado && 'aceptar la política y las condiciones', exigeMayorDeEdad && !edadConfirmada && 'confirmar que tiene 18 años o más'].filter(Boolean);
   const puedeCrear = !guardando && faltan.length === 0;
   const elegido = planes.find(p => p.id === datos.planId) ?? null;
   const planEnVentana = plan ? planes.find(p => p.id === plan.planId) ?? null : null;
@@ -180,8 +187,8 @@ export function NuevoCliente({
                       <span className={rotuloFlotanteCl}>Nombre</span>
                     </label>
                     <label className={cajaCampoCl}>
-                      <input className={campoFlotanteCl} placeholder=" " value={datos.apellidos} required autoComplete="off" onChange={e => onCambiar({ apellidos: e.target.value })} />
-                      <span className={rotuloFlotanteCl}>Apellidos</span>
+                      <input className={campoFlotanteCl} placeholder=" " value={datos.apellidos} required={!altaMinima} autoComplete="off" onChange={e => onCambiar({ apellidos: e.target.value })} />
+                      <span className={rotuloFlotanteCl}>{altaMinima ? 'Apellidos (opcional)' : 'Apellidos'}</span>
                     </label>
                   </div>
                   <div>
@@ -223,7 +230,15 @@ export function NuevoCliente({
                   <FilaAbrir
                     icono={<CirclePlus />}
                     titulo={elegido ? `${elegido.nombre} — ${formatEuro(elegido.precio)}` : 'Asignar plan o bono'}
-                    detalle={elegido ? (datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro') : undefined}
+                    detalle={elegido ? [
+                      datos.cobroPagado ? `Ya cobrado · ${METODOS.find(m => m.valor === datos.cobroMetodo)?.texto}` : 'Pendiente de cobro',
+                      // Es su primer plan por definición: la matrícula se anuncia ANTES de crear la ficha (recibo aparte, una sola vez).
+                      (elegido.matricula ?? 0) > 0
+                        ? (promocionMatriculaVigente(elegido, hoyEnEstudio())
+                          ? `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula (gratis si queda plaza en la promoción)`
+                          : `+ ${formatEuro(elegido.matricula ?? 0)} de matrícula, una sola vez`)
+                        : null,
+                    ].filter(Boolean).join(' · ') : undefined}
                     onClick={() => setPlan({ planId: datos.planId, cobroPagado: datos.cobroPagado, cobroMetodo: datos.cobroMetodo })}
                   />
                 </div>
@@ -255,6 +270,21 @@ export function NuevoCliente({
                   <input type="checkbox" checked={aceptado} onChange={e => onAceptado(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
                   He leído y acepto la política de privacidad y las condiciones del servicio del estudio
                 </label>
+                {/* La casilla la marca el equipo, no el cliente: sin su firma la aceptación NO se guarda
+                    (ver `aceptacionContrato` en clientas/page.tsx). Se dice aquí, donde se marca. */}
+                {aceptado && !firma.trim() && (
+                  <p role="status" data-testid="aceptacion-pendiente" className="rounded-[10px] bg-[var(--cl-banda)] px-3 py-2 text-[13px] leading-snug md:text-[11.5px]">
+                    {veDatosPrivados
+                      ? 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar. Si está delante, que firme abajo y queda aceptada ya.'
+                      : 'Quedará pendiente de aceptar: se le pedirá la primera vez que entre a reservar.'}
+                  </p>
+                )}
+                {exigeMayorDeEdad && (
+                  <label className="flex min-h-9 cursor-pointer items-start gap-2 text-[14px] leading-snug md:min-h-0 md:text-[12px]">
+                    <input type="checkbox" checked={edadConfirmada} onChange={e => onEdadConfirmada?.(e.target.checked)} className="mt-0.5 size-[18px] accent-[#303030] md:size-[14px]" />
+                    Confirmo que tiene 18 años o más (el estudio no admite menores; es una confirmación del equipo, no se verifica ningún documento)
+                  </label>
+                )}
                 {veDatosPrivados && (
                   <div>
                     <label className={cajaCampoCl}>
@@ -264,7 +294,7 @@ export function NuevoCliente({
                     <p className={ayudaCl}>
                       {firma.trim()
                         ? `Se guardará como firmado por ${firma.trim()}, recogido presencialmente en el estudio.`
-                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente y se le pedirá la primera vez que entre a reservar.'}
+                        : 'Solo si está delante y firma. Si lo dejas vacío, la aceptación queda pendiente.'}
                     </p>
                   </div>
                 )}

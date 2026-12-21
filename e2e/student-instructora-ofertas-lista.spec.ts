@@ -38,7 +38,7 @@ function oferta() {
 
 async function montarBase(page: Page) {
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/agenda', (route) => json(route, { clases: [], bajas: [] }));
 }
@@ -87,7 +87,7 @@ async function montarLista(page: Page, opciones: { marcarFalla?: boolean } = {})
   return contador;
 }
 
-test.describe('La instructora contesta sustituciones y pasa lista desde la app', () => {
+test.describe('El instructor contesta sustituciones y pasa lista desde la app', () => {
   test('«La cubro» contesta al servidor y la tarjeta se va con lo que él diga', async ({ page }) => {
     const contador = await montarOfertas(page);
     await page.goto(`/portal/${SLUG}/equipo`);

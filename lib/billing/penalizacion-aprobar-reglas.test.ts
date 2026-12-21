@@ -292,11 +292,11 @@ test('⚠️ otro cobro de ese recibo en vuelo (COBRO_EN_MARCHA): nunca FALLIDA 
 });
 
 test('sin tarjeta con el recibo sin cobrar: FALLIDA desde pendiente, 409, y dice que queda no cobrada', () => {
-  const p = planificarTrasCobro(fallo('SIN_TARJETA', { error: 'La socia no tiene método de pago guardado' }), leido('PENDIENTE'));
+  const p = planificarTrasCobro(fallo('SIN_TARJETA', { error: 'El cliente no tiene método de pago guardado' }), leido('PENDIENTE'));
   assert.deepEqual(p.escritura, { estado: 'FALLIDA', desde: ['PENDIENTE_APROBACION'] });
   assert.equal(p.desenlace.tipo, 'NO_COBRABLE');
   assert.equal(p.desenlace.http, 409);
-  assert.equal(p.desenlace.mensaje, 'La socia no tiene método de pago guardado. La penalización queda como no cobrada.');
+  assert.equal(p.desenlace.mensaje, 'El cliente no tiene método de pago guardado. La penalización queda como no cobrada.');
 });
 
 test('NO_PENDIENTE con el recibo en otro estado (anulado, devuelto…): FALLIDA desde pendiente, 409', () => {
@@ -1147,7 +1147,7 @@ test('⚠️ cobro que entró sin quedar registrado: FALLIDA, el recibo SALE del
   assert.equal(m.cargos, 1);
 });
 
-test('⚠️ sin tarjeta en el cron: sigue RECIBO_CREADO y armado; cuando la socia guarda tarjeta, el dunning cobra', async () => {
+test('⚠️ sin tarjeta en el cron: sigue RECIBO_CREADO y armado; cuando el cliente guarda tarjeta, el dunning cobra', async () => {
   const m = mundo();
   await crearReciboYCobrar(io(m, { cobro: () => fallo('SIN_TARJETA') }), { reciboId: RID, automatico: true });
   assert.equal(m.pen.estado, 'RECIBO_CREADO');
@@ -1595,7 +1595,7 @@ test('⚠️ el ejecutor del Decision OS pasa el recibo de una penalización por
   const bucle = fuente.indexOf('for (const info of recibosInfo) {');
   const esPenalizacion = fuente.indexOf('if (!cobroManualDeRecibo(info.id).ok) {', bucle);
   const step = fuente.indexOf('await step.run(`guardia-penalizacion-${info.id}`, () =>', esPenalizacion);
-  const guardia = fuente.indexOf('bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: recomendacion.studioId, reciboId: info.id })', step);
+  const guardia = fuente.indexOf('bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id })', step);
   // Saltar con motivo: el motivo entra en el desglose del cobro (resultado-ejecucion.ts).
   const salta = fuente.indexOf('if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }', guardia);
   const cobro = fuente.indexOf('await step.run(`cobrar-${info.id}`, () =>', salta);

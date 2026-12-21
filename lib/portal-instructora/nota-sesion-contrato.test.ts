@@ -56,7 +56,7 @@ test('solo añade: ni edita ni borra notas', () => {
   assert.doesNotMatch(guardar, /\.(update|upsert|delete)\(/);
 });
 
-test('la ruta valida con la lista blanca, limita por instructora y pasa la sesión del token', () => {
+test('la ruta valida con la lista blanca, limita por instructor y pasa la sesión del token', () => {
   assert.match(ruta, /leerNotaDeSesion\(body\.nota\)/);
   assert.match(ruta, /rateLimit\(`portal-instructora-nota:\$\{sesion\.instructorId\}`/);
   assert.match(ruta, /guardarNotaDeSesion\(\{ \.\.\.suya, socioId: socioId as string, nota: lectura\.nota \}\)/);

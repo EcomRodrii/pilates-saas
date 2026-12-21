@@ -1,11 +1,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // La respuesta de GET /api/regalo, comprobada ANTES de pintarla (pestaña
-// «Tarjeta regalo» de Paquetes, `components/regalo/panel-regalo.tsx`). Puro,
+// «Tarjeta regalo» de Membresías, `components/regalo/panel-regalo.tsx`). Puro,
 // sin `@/` (panel-datos.test.ts).
 //
 // La pestaña guardaba lo que llegara tal cual y luego leía `datos.tarjetas.length`:
 // un 200 con otra forma (`{}` de un proxy, una versión del servidor a medias)
-// tumbaba la pantalla de Paquetes entera con «Algo ha ido mal». Nada del panel
+// tumbaba la pantalla de Membresías entera con «Algo ha ido mal». Nada del panel
 // puede dar por hecha la forma de una respuesta. Si no cuadra, `null`: la
 // pestaña dice que no ha podido cargar y ofrece «Reintentar», como con un 500.
 // Solo lectura: no toca la venta, el cobro ni el libro de la tarjeta.

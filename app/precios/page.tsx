@@ -47,19 +47,19 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Hay permanencia?',
-    a: 'No. Puedes pagar mes a mes o por años, y cancelar cuando quieras. Tus datos son tuyos: puedes exportar alumnas, historial y facturas en cualquier momento, también al irte.',
+    a: 'No. Puedes pagar mes a mes o por años, y cancelar cuando quieras. Tus datos son tuyos: puedes exportar clientes, historial y facturas en cualquier momento, también al irte.',
   },
   {
-    q: '¿Os lleváis una comisión de lo que cobro a mis alumnas?',
-    a: 'No. Tentare no añade ninguna comisión sobre tus cobros ni tiene un marketplace donde competir por tus clientas. Lo que sí pagas es la comisión de Stripe por procesar cada pago, que es de Stripe y la ves en su propio panel.',
+    q: '¿Os lleváis una comisión de lo que cobro a mis clientes?',
+    a: 'No. Tentare no añade ninguna comisión sobre tus cobros ni tiene un marketplace donde competir por tus clientes. Lo que sí pagas es la comisión de Stripe por procesar cada pago, que es de Stripe y la ves en su propio panel.',
   },
   {
     q: `¿Qué pasa si supero las ${GRATIS_RESERVAS_MES} reservas al mes del plan Founding Studio?`,
-    a: `Sigues en ${PLAN_INFO.BASE.nombre} por ${PRECIO_FOUNDING_PAGO} € al mes, con IVA incluido y sin tope de alumnas ni de reservas; con ese plan, ${COMPLEMENTOS_DE_PAGO} van aparte, como complementos. Tienes ${GRATIS_MARGEN_DIAS} días para pasarte; si no, se cierra el panel y la app de tus alumnas sigue funcionando. Las reservas se cuentan sobre los últimos 30 días, y si tienes varios estudios en el plan gratis, se suman. En el plan gratis, la redacción con IA tiene además un tope de 40 usos al día.`,
+    a: `Sigues en ${PLAN_INFO.BASE.nombre} por ${PRECIO_FOUNDING_PAGO} € al mes, con IVA incluido y sin tope de clientes ni de reservas; con ese plan, ${COMPLEMENTOS_DE_PAGO} van aparte, como complementos. Tienes ${GRATIS_MARGEN_DIAS} días para pasarte; si no, se cierra el panel y la app de tus clientes sigue funcionando. Las reservas se cuentan sobre los últimos 30 días, y si tienes varios estudios en el plan gratis, se suman. En el plan gratis, la redacción con IA tiene además un tope de 40 usos al día.`,
   },
   {
     q: '¿Y si un mes falla el cobro de mi suscripción?',
-    a: 'No se corta el servicio a la primera. Mientras el pago está en reintento el estudio sigue funcionando, para que un problema puntual de tarjeta no deje a tus alumnas sin poder reservar.',
+    a: 'No se corta el servicio a la primera. Mientras el pago está en reintento el estudio sigue funcionando, para que un problema puntual de tarjeta no deje a tus clientes sin poder reservar.',
   },
   {
     q: '¿La migración desde otra plataforma cuesta aparte?',
@@ -115,7 +115,7 @@ export default function PreciosPage() {
             {PLAN_INFO.ESTUDIO.nombre}, que los incluye, y{' '}
             {PLAN_INFO.CADENA.precioMes} € en el plan {PLAN_INFO.CADENA.nombre} (dos o más centros bajo la misma marca).
             Los precios son públicos, con IVA incluido y sin permanencia. Tentare no añade ninguna comisión sobre lo que
-            cobras a tus alumnas: solo pagas la de Stripe por procesar cada cobro con tarjeta, que es de Stripe. Traer
+            cobras a tus clientes: solo pagas la de Stripe por procesar cada cobro con tarjeta, que es de Stripe. Traer
             tus datos desde otra plataforma no se cobra aparte.
           </p>
         </section>

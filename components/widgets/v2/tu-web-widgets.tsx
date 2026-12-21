@@ -8,6 +8,9 @@ import { useStudio } from '@/lib/studio-context';
 import { PantallaVacia, Pildoras } from '@/components/dashboard/vivo';
 import { TarjetaAjuste } from '@/components/configuracion/shell/tarjeta-ajuste';
 import { TabCrecimientoWeb } from '@/components/configuracion/tab-crecimiento-web';
+import { TabCampanas } from '@/components/configuracion/tab-campanas';
+import { TabAutopilot } from '@/components/configuracion/tab-autopilot';
+import { useRol } from '@/lib/permisos';
 import { hrefDeTarjeta } from '@/lib/configuracion/destino';
 import { WIDGETS, esDisponible, type WidgetDisponible } from '@/lib/widgets/catalogo';
 import type { AccionAviso } from '@/lib/widgets/fila-portada';
@@ -37,7 +40,7 @@ import { usePublicarEnMiWeb } from './usar-publicar-en-mi-web';
 // esto NO esconde «Primeros pasos» con `sin-primeros-pasos-flotante`: otra
 // sesión lo pliega a su píldora (decisión 8), y esa clase deja de hacer nada.
 
-type Vista = 'widgets' | 'crecimiento';
+type Vista = 'widgets' | 'crecimiento' | 'campanas' | 'autopilot';
 type Modo = { tipo: 'portada' } | { tipo: 'asistente'; paso: PasoV2 };
 
 export function TuWebWidgets({ showToast }: { showToast: (m: string) => void }) {
@@ -62,14 +65,21 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
   const s = useConstructorWidgets({ slug, showToast, textos: 'v2' });
   const barra = usePublicarEnMiWeb(s);
   const [vista, setVista] = useState<Vista>('widgets');
-  // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`: se entra ya ahí. Se lee
-  // una vez al montar y sin `useSearchParams` (que, sin un <Suspense> encima, cambia cómo se monta la
-  // pantalla en el build de producción). Cambiar de píldora no toca la URL.
+  // Autopilot (Crecimiento F3): solo la propietaria, como su config (API y RLS).
+  const veAutopilot = useRol() === 'PROPIETARIO';
+  // «Cómo le va a tu página» de «Mi web» guiada llega con `&vista=resultados`, y Campañas con
+  // `&vista=campanas`: se entra ya ahí. Se lee una vez al montar y sin `useSearchParams` (que, sin un
+  // <Suspense> encima, cambia cómo se monta la pantalla en el build de producción). Cambiar de
+  // píldora no toca la URL.
   useEffect(() => {
-    if (!s.veResultados || new URLSearchParams(window.location.search).get('vista') !== 'resultados') return;
+    if (!s.veResultados) return;
+    const pedida = new URLSearchParams(window.location.search).get('vista');
+    const destino: Vista | null = pedida === 'resultados' ? 'crecimiento' : pedida === 'campanas' ? 'campanas'
+      : pedida === 'autopilot' && veAutopilot ? 'autopilot' : null;
+    if (!destino) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- La URL solo se lee en el navegador, tras montar: en render daría otra cosa que el servidor.
-    setVista('crecimiento');
-  }, [s.veResultados]);
+    setVista(destino);
+  }, [s.veResultados, veAutopilot]);
   const [enfoque, setEnfoque] = useState<string | null>(null);
   const [modo, setModo] = useState<Modo>({ tipo: 'portada' });
   const [verDominios, setVerDominios] = useState(false);
@@ -133,7 +143,13 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
             {modo.tipo === 'portada' ? (
               <>
                 <Pildoras
-                  opciones={[{ valor: 'widgets' as Vista, label: 'Tus widgets' }, { valor: 'crecimiento' as Vista, label: 'Cómo le va a tu página' }]}
+                  opciones={[
+                    { valor: 'widgets' as Vista, label: 'Tus widgets' },
+                    { valor: 'crecimiento' as Vista, label: 'Cómo le va a tu página' },
+                    // Campañas: solo quien puede ver los resultados (la misma RLS).
+                    ...(s.veResultados ? [{ valor: 'campanas' as Vista, label: 'Campañas' }] : []),
+                    ...(s.veResultados && veAutopilot ? [{ valor: 'autopilot' as Vista, label: 'Autopilot' }] : []),
+                  ]}
                   etiqueta="Qué ver"
                   valor={vista}
                   onCambio={v => { setVista(v); setEnfoque(null); }}
@@ -149,6 +165,10 @@ function TuWebDelEstudio({ slug, showToast }: { slug: string; showToast: (m: str
                     onCambiarEstilo={() => abrir('como')}
                     onVerResultados={verResultados}
                   />
+                ) : vista === 'campanas' ? (
+                  <TabCampanas slug={slug} showToast={showToast} />
+                ) : vista === 'autopilot' ? (
+                  <TabAutopilot showToast={showToast} onVerCampanas={() => setVista('campanas')} />
                 ) : (
                   <TabCrecimientoWeb showToast={showToast} enfoque={enfoque} />
                 )}

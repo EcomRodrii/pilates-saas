@@ -17,7 +17,7 @@ test('el estudio puede parar los emails de valoración sin quitar los avisos de 
   assert.match(reconciliacion, /has_column_privilege\('authenticated', 'public\.studios', 'pedir_valoracion_por_email', 'UPDATE'\)/);
   assert.match(worker, /step\.run\(`valoracion-email-activo-\$\{c\.id\}`/);
   assert.match(worker, /ajustesConfirmados\(data, error\)\?\.pedirPorEmail === true/);
-  assert.match(worker, /if \(!pedirEmail \|\| !a\.email \|\| conAviso\.has\(a\.socio_id\)\) continue/);
+  assert.match(worker, /if \(!pedirEmail \|\| !conEmail \|\| conAviso\.has\(a\.socio_id\)\) continue/);
   const inApp = worker.indexOf('const inapp = await step.run');
   const emitir = worker.indexOf('await emitirValorarClase', inApp);
   const filtroEmail = worker.indexOf('if (!pedirEmail', inApp);

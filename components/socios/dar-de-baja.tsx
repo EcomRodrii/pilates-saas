@@ -217,7 +217,7 @@ function ContenidoBaja({ socio, onCerrar, onHecho }: { socio: Socio; onCerrar: (
         ))}
 
         <p className="text-[12.5px] text-muted-foreground text-pretty">
-          ¿Lo que quieres es borrar sus datos? Eso es otra cosa, y no se puede deshacer: «Borrar sus datos», en esta misma ficha{rol === 'PROPIETARIO' ? '' : ' (solo la propietaria)'}.
+          ¿Lo que quieres es borrar sus datos? Eso es otra cosa, y no se puede deshacer: «Borrar sus datos», en esta misma ficha{rol === 'PROPIETARIO' ? '' : ' (solo el propietario)'}.
         </p>
 
         {error && (

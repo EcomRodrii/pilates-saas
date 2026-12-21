@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { tieneFeature, COLUMNAS_PLAN, planDeFila } from '@/lib/billing/entitlements';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { dbGetAutonomiaConfig, dbSetAutonomiaConfig } from '@/lib/decision/db';
+import { dbGetAutonomiaConfig, dbSetAutonomiaConfig, dbAsegurarCampanaAutopilot } from '@/lib/decision/db';
 import { TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE, type AutonomiaConfig } from '@/lib/decision/autonomia';
 
 // Config del "piloto automático" del Decision OS. Solo el propietario, y solo con
@@ -29,9 +29,18 @@ export async function PUT(req: NextRequest) {
   const g = await guard(req);
   if ('error' in g) return g.error;
   const body = await req.json().catch(() => null) as Partial<AutonomiaConfig> | null;
-  if (!body) return NextResponse.json({ error: 'Cuerpo no válido' }, { status: 400 });
-  // dbSetAutonomiaConfig sanea el input (descarta tipos no permitidos, acota el tope)
-  // y devuelve la config realmente guardada.
-  const guardada = await dbSetAutonomiaConfig(g.studioId, body as AutonomiaConfig, g.usuarioId);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'Cuerpo no válido' }, { status: 400 });
+  // Sobre la config actual: un cliente que no envíe un campo (una pestaña
+  // abierta antes de los límites de Autopilot) no lo devuelve a su valor por
+  // defecto. dbSetAutonomiaConfig sanea el resultado (descarta tipos no
+  // permitidos, acota topes) y devuelve la config realmente guardada.
+  const actual = await dbGetAutonomiaConfig(g.studioId);
+  const guardada = await dbSetAutonomiaConfig(g.studioId, { ...actual, ...body } as AutonomiaConfig, g.usuarioId);
+  if (!guardada) return NextResponse.json({ error: 'No se ha podido guardar' }, { status: 500 });
+  // Lo que consigue Autopilot se mide como una campaña más (Crecimiento F2): al
+  // encenderlo se crea su enlace, que llevan los correos del motor. Si la
+  // propietaria la borra, deja de medirse y no se recrea hasta que lo vuelva a
+  // encender.
+  if (guardada.activa && !actual.activa) await dbAsegurarCampanaAutopilot(g.studioId);
   return NextResponse.json({ config: guardada });
 }

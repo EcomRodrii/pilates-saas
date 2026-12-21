@@ -111,7 +111,7 @@ function filtrar(url: URL) {
 const items = (page: Page) => page.getByTestId('cambio-de-dinero');
 
 test.describe('Cobros · «Cambios del equipo»', () => {
-  test('la propietaria ve quién tocó qué, con el valor de antes, y los descuentos de sesión quedan aparte', async ({ page }) => {
+  test('el propietario ve quién tocó qué, con el valor de antes, y los descuentos de sesión quedan aparte', async ({ page }) => {
     const p = await montarPanel(page);
     await ir(page, 'cobros?tab=historial');
 
@@ -129,7 +129,7 @@ test.describe('Cobros · «Cambios del equipo»', () => {
 
     // La propietaria sin ficha de equipo sale por su rol, y una baja enseña lo que había.
     const baja = items(page).filter({ hasText: 'Eliminó un recibo' });
-    await expect(baja).toContainText('Propietaria');
+    await expect(baja).toContainText('Propietario');
     await expect(baja).toContainText('Clase suelta');
     await expect(baja).toContainText('12,00 €');
     // El motivo que dio quien lo eliminó, en claro.
@@ -231,7 +231,7 @@ test.describe('Cobros · «Cambios del equipo»', () => {
 });
 
 test.describe('Ficha del cliente · «Cambios de dinero en esta ficha»', () => {
-  test('la propietaria ve solo lo de ese cliente, sin repetirle su nombre en cada fila', async ({ page }) => {
+  test('el propietario ve solo lo de ese cliente, sin repetirle su nombre en cada fila', async ({ page }) => {
     const p = await montarPanel(page);
     await ir(page, 'clientas/soc-1');
     await page.getByRole('tab', { name: 'Pagos', exact: true }).click();

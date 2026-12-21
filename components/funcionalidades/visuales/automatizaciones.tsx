@@ -16,7 +16,7 @@ import { REGLAS as REGLAS_AVISOS } from '@/lib/notifications/catalog';
 
 export const REGLAS = [
   {
-    n: 'Clienta ausente',
+    n: 'Cliente ausente',
     disparo: 'Lleva días sin venir',
     hace: 'La echa de menos a los 7 días, pregunta qué tal a las 2 semanas y, si la ausencia se alarga, propone una vuelta con descuento.',
     umbral: '7 / 14 / 25 días',
@@ -30,7 +30,7 @@ export const REGLAS = [
     escribe: true,
   },
   {
-    n: 'Seguimiento de clienta nueva',
+    n: 'Seguimiento de cliente nuevo',
     disparo: 'Alta reciente',
     hace: 'Si a los 2 días no ha reservado, la anima. Si a los 10 sigue sin pisar una clase, te avisa a ti para que la llames tú.',
     umbral: '2 / 10 días',
@@ -63,7 +63,7 @@ export function TablaDeReglas() {
   return (
     <PanelClaro
       titulo="Las seis reglas que puedes encender"
-      nota="Todas nacen apagadas, a propósito. Cuatro de ellas escriben a tus clientas en nombre del estudio, así que encenderlas es una decisión consciente y no el efecto secundario de pulsar «cargar reglas sugeridas». Los umbrales son un punto de partida: se cambian. El recordatorio de clase no está aquí porque no hay que encenderlo: va de serie."
+      nota="Todas nacen apagadas, a propósito. Cuatro de ellas escriben a tus clientes en nombre del estudio, así que encenderlas es una decisión consciente y no el efecto secundario de pulsar «cargar reglas sugeridas». Los umbrales son un punto de partida: se cambian. El recordatorio de clase no está aquí porque no hay que encenderlo: va de serie."
     >
       <div style={{ display: 'grid', gap: 10 }}>
         {REGLAS.map((r) => (
@@ -75,7 +75,7 @@ export function TablaDeReglas() {
                 className="lp-mono"
                 style={{ fontSize: 10, letterSpacing: '.06em', textTransform: 'uppercase', marginLeft: 'auto', color: r.escribe ? '#3B7D64' : '#8E6B1E', background: r.escribe ? '#E7F3EC' : '#F7F0DE', padding: '3px 8px', borderRadius: 5 }}
               >
-                {r.escribe ? 'Escribe a la clienta' : 'Solo te avisa a ti'}
+                {r.escribe ? 'Escribe al cliente' : 'Solo te avisa a ti'}
               </span>
             </div>
             <div style={{ fontSize: 12.5, color: '#62736A', marginBottom: 5 }}>Se dispara cuando: {r.disparo}</div>

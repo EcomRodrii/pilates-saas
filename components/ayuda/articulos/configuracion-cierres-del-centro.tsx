@@ -24,7 +24,7 @@ export default function Contenido() {
       <h2 style={{ ...h2, marginTop: 4 }}>Dónde se pone</h2>
       <p>
         En <strong>Configuración</strong> &gt; <strong>Mi estudio</strong> &gt; <strong>«Cerrar el centro»</strong>.
-        Puede hacerlo la propietaria y la gerencia de esa sede.
+        Puede hacerlo el propietario y la gerencia de esa sede.
       </p>
       <p>
         Un cierre tiene tres campos: <strong>«Desde»</strong>, <strong>«Hasta (incluido)»</strong> —el último día
@@ -108,7 +108,7 @@ export default function Contenido() {
         La comunidad sale de la <strong>dirección de tu estudio</strong> (el código postal o la ciudad); si no se
         sabe, no se avisa de ninguno. Las <strong>fiestas locales de tu municipio</strong> no vienen solas: añádelas
         en <strong>Estudio › Festivos</strong> (las busca la IA y tú eliges cuáles) y desde entonces cuentan aquí
-        también. Lo ven la propietaria y la gerencia.
+        también. Lo ven el propietario y la gerencia.
       </p>
 
       <AyudaResultado>

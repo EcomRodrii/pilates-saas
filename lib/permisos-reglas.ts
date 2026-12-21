@@ -61,6 +61,8 @@ const BLOQUEADO_MANAGER = [
   '/configuracion/payments',
   // Los textos que aceptan los clientes: de la propietaria.
   '/configuracion/politicas',
+  // Controles de protección de datos y acuerdo de encargo: de la propietaria (sus APIs lo exigen).
+  '/configuracion/proteccion-datos',
   // El Notification Center enseña el TÍTULO Y EL CUERPO de todo lo enviado por
   // el estudio, y ahí van los avisos de `pagos` con importe (pago fallido,
   // disputa, penalización). Dejarlo abierto al manager sería una puerta lateral
@@ -167,6 +169,18 @@ export function puedeVerDatosPrivadosSocia(rol: Rol): boolean {
 // base de datos va a rechazar. La cerradura está en la RLS (0112).
 export function puedeMoverDinero(rol: Rol): boolean {
   return rol === 'PROPIETARIO' || rol === 'RECEPCION';
+}
+
+// Dar un plan SIN COBRO (cortesía) y eximir la matrícula del primer plan
+// (decisión del fundador, 19-dic-2026): la dirección siempre; recepción solo si
+// el estudio se lo concede (`studios.recepcion_da_cortesias`, por defecto no).
+// La gerencia no: no mueve dinero (0112), y regalar un plan es dinero que no
+// entra. La cerradura es la ruta de servidor (`/api/suscripciones/asignar`), que
+// lee el ajuste del estudio, no el de la pantalla.
+export function puedeDarCortesia(rol: Rol, recepcionDaCortesias = false): boolean {
+  if (rol === 'PROPIETARIO') return true;
+  if (rol === 'RECEPCION') return recepcionDaCortesias === true;
+  return false;
 }
 
 // VER la facturación (la pestaña Pagos de una ficha, el gasto total). Es otra
@@ -546,9 +560,9 @@ export function nombreAppPorRol(rol: Rol): 'Tentare' | 'Tentare Manager' {
 // MANAGER (crash real al abrir "Mi perfil" con ese rol) y con el mismo rol
 // llamado "Gerencia" en un sitio y "Responsable de sede" en otro.
 export const ETIQUETA_ROL: Record<Rol, { label: string; bg: string; text: string }> = {
-  PROPIETARIO: { label: 'Propietaria', bg: '#F1F2EA', text: '#343825' },
+  PROPIETARIO: { label: 'Propietario', bg: '#F1F2EA', text: '#343825' },
   MANAGER: { label: 'Responsable de sede', bg: '#EFF3FF', text: '#2E3A5C' },
-  INSTRUCTOR: { label: 'Instructora', bg: '#FFF2F7', text: '#5A6142' },
+  INSTRUCTOR: { label: 'Instructor', bg: '#FFF2F7', text: '#5A6142' },
   RECEPCION: { label: 'Recepción', bg: '#EAF6FF', text: '#3F5A7A' },
 };
 

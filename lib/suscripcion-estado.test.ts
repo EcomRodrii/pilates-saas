@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calcularEstadoSuscripcion, textoCaducidad } from './suscripcion-estado.ts';
+import { calcularEstadoSuscripcion, textoCaducidad, textoCaducidadDe } from './suscripcion-estado.ts';
 import type { PlanTarifa, Suscripcion } from './types.ts';
 
 const plan = (o: Partial<PlanTarifa> & { id: string }): PlanTarifa => ({
@@ -89,4 +89,17 @@ test('renovación a ≤3 días se marca urgente', () => {
     HOY,
   );
   assert.equal(e.kind === 'recurrente' && e.urgente, true);
+});
+
+test('cuota con baja programada (o cortesía): «Termina en N días», nunca «Próxima renovación»', () => {
+  const mensual = plan({ id: 'p1', tipo: 'MENSUAL', sesiones: null });
+  const conBaja = sus({ fechaFin: '2026-08-16', bajaAlVencer: true, esCortesia: true });
+  const e = calcularEstadoSuscripcion(conBaja, mensual, HOY);
+  assert.equal(textoCaducidadDe(e, conBaja), 'Termina en 6 días');
+  assert.equal(textoCaducidadDe(calcularEstadoSuscripcion(conBaja, mensual, '2026-08-16'), conBaja), 'Termina hoy');
+  // Sin baja, igual que antes; y un bono no cambia aunque traiga la marca.
+  const normal = sus({ fechaFin: '2026-08-16' });
+  assert.equal(textoCaducidadDe(calcularEstadoSuscripcion(normal, mensual, HOY), normal), 'Próxima renovación en 6 días');
+  const bono = sus({ fechaFin: '2026-08-16', sesionesRestantes: 5, bajaAlVencer: true });
+  assert.equal(textoCaducidadDe(calcularEstadoSuscripcion(bono, plan({ id: 'p1' }), HOY), bono), 'Caduca en 6 días');
 });

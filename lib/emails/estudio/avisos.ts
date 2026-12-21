@@ -29,14 +29,14 @@ function queCambio(p: PropsCambioClase): string[] {
   return [
     p.cambioHora ? 'la hora' : null,
     p.cambioSala ? 'la sala' : null,
-    p.instructorAnterior ? 'la instructora' : null,
+    p.instructorAnterior ? 'el instructor' : null,
   ].filter((x): x is string => x !== null);
 }
 
 export function correoCambioClase(p: PropsCambioClase): string {
   const cambios = queCambio(p);
   const lista = cambios.length === 0
-    ? 'la instructora'
+    ? 'el instructor'
     : cambios.length === 1
       ? cambios[0]
       : `${cambios.slice(0, -1).join(', ')} y ${cambios[cambios.length - 1]}`;
@@ -45,7 +45,7 @@ export function correoCambioClase(p: PropsCambioClase): string {
     { label: 'Hora', value: p.hora },
     { label: 'Sala', value: p.sala },
     ...(p.instructorAnterior ? [{ label: 'Antes la daba', value: p.instructorAnterior, tachado: true }] : []),
-    { label: p.instructorAnterior ? 'Ahora la da' : 'Instructora', value: p.instructor },
+    { label: p.instructorAnterior ? 'Ahora la da' : 'Instructor', value: p.instructor },
   ];
   return correoEstudio({
     marca: p.marca,
@@ -53,7 +53,7 @@ export function correoCambioClase(p: PropsCambioClase): string {
     titular: 'Un cambio en tu clase',
     parrafos: [
       p.intro?.trim() || (cambios.length === 0
-        ? `Hola ${p.socioNombre}, tu clase sigue en pie a la misma hora y en la misma sala, pero la dará otra instructora. Te lo contamos para que no te pille de sorpresa.`
+        ? `Hola ${p.socioNombre}, tu clase sigue en pie a la misma hora y en la misma sala, pero la dará otro instructor. Te lo contamos para que no te pille de sorpresa.`
         : `Hola ${p.socioNombre}, ha cambiado ${lista} de tu clase. Te lo contamos para que no te pille de sorpresa.`),
       p.masClasesDeLaSerie
         ? `El cambio es para toda la serie: tus próximas clases de ${p.claseNombre} cambian igual. Te mandamos un solo aviso para no llenarte el correo.`

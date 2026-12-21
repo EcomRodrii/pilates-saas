@@ -62,7 +62,7 @@ export const PREFIJOS_NO_INDEXABLES = [
   // los resultados: con él bloqueado, Tentare salía con el icono genérico.
   '/portal', '/kiosk', '/i/',
   // Enlaces firmados de un solo uso
-  '/aceptar-sustitucion', '/confirmar-reserva', '/disponibilidad', '/no-puedo', '/valorar',
+  '/aceptar-sustitucion', '/confirmar-reserva', '/disponibilidad', '/no-puedo', '/valorar', '/whatsapp',
   // Panel de gestión — TODOS los segmentos de app/(dashboard)
   '/actualizaciones', '/asistente', '/automatizaciones', '/bienvenido-apertura', '/calendario', '/centro-de-control', '/chat', '/cierre', '/citas',
   '/clientas', '/cobros', '/comunidad', '/configuracion', '/contenido', '/dashboard',

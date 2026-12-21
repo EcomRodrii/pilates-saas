@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
       const resend = new Resend(apiKey);
       const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
       const asunto = origen === 'NETWORK_ESTUDIO'
-        ? `Network: un estudio busca instructora${ciudad ? ` en ${esc(ciudad)}` : ''}`
+        ? `Network: un estudio busca instructor${ciudad ? ` en ${esc(ciudad)}` : ''}`
         : `Network: interés en una ciudad${ciudad ? ` (${esc(ciudad)})` : ''}`;
       const { error } = await resend.emails.send({
         from: process.env.RESEND_FROM || 'Tentare <onboarding@resend.dev>',

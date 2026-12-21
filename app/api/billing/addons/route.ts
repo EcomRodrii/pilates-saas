@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede gestionar la suscripción' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede gestionar la suscripción' }, { status: 403 });
   }
 
   const body = await req.json().catch(() => null) as { addon?: unknown; activar?: unknown } | null;

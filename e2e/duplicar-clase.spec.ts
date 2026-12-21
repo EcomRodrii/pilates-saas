@@ -112,12 +112,14 @@ test.describe('Duplicar clase', () => {
 
     await expect(cajon.getByRole('combobox', { name: 'Tipo de clase' })).toHaveValue('tc-1');
     await expect(cajon.getByRole('combobox', { name: 'Sala' })).toHaveValue('sala-1');
-    await expect(cajon.getByRole('combobox', { name: 'Instructora' })).toHaveValue('ins-1');
+    await expect(cajon.getByRole('combobox', { name: 'Instructor' })).toHaveValue('ins-1');
     await expect(cajon.locator('input[type="date"]')).toHaveValue(DUPLICADO_FECHA);
     await expect(cajon.getByRole('textbox', { name: 'Empieza' })).toHaveValue('10:00');
     await expect(cajon.getByRole('textbox', { name: 'Termina' })).toHaveValue('10:50');
     await expect(cajon.getByRole('spinbutton', { name: /Plazas/i })).toHaveValue('12');
 
+    // Duplicar va directo al formulario, sin «Empezar».
+    await expect(cajon.getByTestId('empezar-con-tipo')).toHaveCount(0);
     // La nota es de la instancia de origen, no de la plantilla — no se copia.
     await expect(cajon.getByLabel(/Notas/i)).toHaveValue('');
   });

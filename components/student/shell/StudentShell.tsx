@@ -14,7 +14,6 @@ import { StudioHeader } from './StudioHeader';
 import { CabeceraEstudio } from './CabeceraEstudio';
 import { pestanasDelEstudio } from '@/lib/student/pestanas-estudio';
 import { usePathname } from 'next/navigation';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useLatido } from '@/lib/student/use-latido';
 import { usePortalHref } from '@/components/student/contexto';
 import { BottomNavigation } from './BottomNavigation';
@@ -129,9 +128,9 @@ interface PropsMarco {
 // manda a entrar igual que siempre.
 const MARCAR_SIN_SESION = `(function(){try{var m=document.currentScript&&document.currentScript.parentElement;if(!m||window.self!==window.top)return;var k='sb-portal-auth';if(window.localStorage.getItem(k)||window.sessionStorage.getItem(k))return;m.setAttribute('data-sin-sesion','');}catch(e){}})();`;
 
-/** Con el diseño nuevo no hay barra abajo, y en las cuatro secciones la cabecera es la del estudio. */
+/** La alumna no lleva barra abajo, y en las cuatro secciones la cabecera es la del estudio. La instructora conserva la suya. */
 function useMarcoNuevo(modo: 'alumna' | 'instructora') {
-  const nueva = useCapaNueva() && modo === 'alumna';
+  const nueva = modo === 'alumna';
   const path = usePathname();
   const href = usePortalHref();
   const { estudio } = useEstudio();
@@ -154,13 +153,12 @@ function useMarcoNuevo(modo: 'alumna' | 'instructora') {
  * irse. Quien no tiene sesión en el dispositivo NO la ve: el script de arriba.
  * Las preguntas del alta siguen ocupando la pantalla entera.
  */
-function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTransparente, conLema, sinNav, vistaPrevia, sinCabecera }: PropsMarco & { heroe: ReactNode }) {
+function ShellConHeroe({ heroe, children, noLeidas, headerTransparente, conLema, sinNav, vistaPrevia, sinCabecera }: PropsMarco & { heroe: ReactNode }) {
   const { estudio } = useEstudio();
   const sinLeer = useNoLeidas(estudio.id);
   // Scroll de la pestaña y animaciones de entrada solo la primera vez (ver el hook).
   const revisita = useMemoriaDePestana(estudio.slug);
   const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
-  const { nueva } = useMarcoNuevo('alumna');
   useLatido(estudio.id, !vistaPrevia && !esperando);
   if (conPreguntas) return <PreguntasAlta estado={conPreguntas} onCompletada={completarPreguntas} />;
   const estiloPage: CSSProperties = {};
@@ -180,8 +178,7 @@ function ShellConHeroe({ heroe, children, noLeidas, badgeReservas, headerTranspa
           {esperando ? <div className="px esqueleto-inicio"><EsqueletoTarjetas /></div> : children}
         </main>
       </PantallaConTransicion>
-      {!sinNav && !esperando && !nueva && <BottomNavigation badgeReservas={badgeReservas} modo="alumna" />}
-      <div id="student-portal-host" />
+            <div id="student-portal-host" />
     </div>
   );
 }

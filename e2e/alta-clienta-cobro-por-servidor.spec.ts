@@ -80,26 +80,45 @@ async function montar(page: Page, opts: { cobro?: 'aplicada' | 'sin_sellar' | 'n
   await page.route('**/rest/v1/**', route => json(route, []));
   await page.route('**/rest/v1/studios**', route => json(route, STUDIO_ROW));
   await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
-  // La matrícula la decide la BD: devuelve el importe que se cobra.
-  await page.route('**/rest/v1/rpc/reservar_matricula', route => json(route, 25));
   await page.route('**/rest/v1/planes_tarifa**', route => json(route, PLANES));
 
   for (const tabla of ['socios', 'suscripciones']) {
     await page.route(`**/rest/v1/${tabla}**`, route => json(route, []));
   }
+  // El navegador ya no escribe recibos: si lo intenta, se cuenta (y la prueba lo rechaza).
+  const recibosDelNavegador: FilaRecibo[] = [];
   await page.route('**/rest/v1/recibos**', route => {
     const req = route.request();
     if (req.method() === 'GET') return json(route, []);
     if (req.method() === 'POST') {
       const cuerpo = JSON.parse(req.postData() || '{}') as FilaRecibo | FilaRecibo[];
-      recibos.push(...(Array.isArray(cuerpo) ? cuerpo : [cuerpo]));
+      recibosDelNavegador.push(...(Array.isArray(cuerpo) ? cuerpo : [cuerpo]));
     }
     return json(route, []);
+  });
+  // El alta del plan (20-dic): una transacción en el servidor crea la suscripción, el recibo de
+  // la cuota y, si es su primer plan, el de la matrícula, todos PENDIENTES. Aquí se imita esa
+  // respuesta y se apuntan los recibos que habría creado.
+  const altas: unknown[] = [];
+  await page.route('**/api/suscripciones/asignar', route => {
+    const cuerpo = JSON.parse(route.request().postData() || '{}') as {
+      planId: string; suscripcion: { id: string };
+      reciboCuota: { id: string; concepto: string; importe: number; fechaVencimiento: string } | null;
+      matriculaReciboId: string;
+    };
+    altas.push(cuerpo);
+    const plan = PLANES.find(p => p.id === cuerpo.planId)!;
+    const cuota = cuerpo.reciboCuota ? { ...cuerpo.reciboCuota, suscripcionId: cuerpo.suscripcion.id } : null;
+    const matricula = (plan.matricula ?? 0) > 0
+      ? { id: cuerpo.matriculaReciboId, suscripcionId: null, concepto: `Matrícula — ${plan.nombre}`, importe: plan.matricula, fechaVencimiento: cuota?.fechaVencimiento ?? '' }
+      : null;
+    for (const r of [cuota, matricula]) if (r) recibos.push({ ...r, estado: 'PENDIENTE' });
+    return json(route, { yaHecho: false, reciboCuota: cuota, reciboMatricula: matricula, matriculaEximida: false });
   });
 
   await seedSesionDeDuena(page);
   await page.goto('/clientas');
-  return { recibos, cobros };
+  return { recibos, cobros, altas, recibosDelNavegador };
 }
 
 async function altaConCobro(page: Page, planId: string, opts: { pagado?: boolean; dobleClic?: boolean } = {}) {
@@ -122,7 +141,7 @@ async function altaConCobro(page: Page, planId: string, opts: { pagado?: boolean
 
 test.describe('Alta con «ya está cobrado»', () => {
   test('el recibo se crea PENDIENTE y el cobro llega al servidor con su id y el método', async ({ page }) => {
-    const { recibos, cobros } = await montar(page);
+    const { recibos, cobros, recibosDelNavegador } = await montar(page);
     await altaConCobro(page, 'plan-1');
 
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
@@ -131,6 +150,7 @@ test.describe('Alta con «ya está cobrado»', () => {
     expect(recibos.length, 'no se creó el recibo del alta').toBe(1);
     expect(recibos.map(r => r.estado), 'un recibo se escribió cobrado desde el navegador').toEqual(['PENDIENTE']);
     expect(cobros[0]).toEqual({ reciboIds: [recibos[0].id], metodo: 'BIZUM' });
+    expect(recibosDelNavegador, 'el navegador escribió un recibo por su cuenta').toHaveLength(0);
     await expect(page.getByText(/cobro no ha quedado registrado/i)).toHaveCount(0);
   });
 
@@ -168,13 +188,14 @@ test.describe('Alta con «ya está cobrado»', () => {
   });
 
   test('un doble clic en «Crear cliente» crea UNA alta y la cobra UNA vez', async ({ page }) => {
-    const { recibos, cobros } = await montar(page);
+    const { recibos, cobros, altas } = await montar(page);
     await altaConCobro(page, 'plan-1', { dobleClic: true });
 
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
     await expect.poll(() => cobros.length, { timeout: 15_000, message: 'el cobro no llegó a pedirse' }).toBeGreaterThan(0);
     // Margen para que un segundo envío, si lo hubiera, llegara.
     await page.waitForTimeout(1500);
+    expect(altas, 'el doble clic dio de alta el plan dos veces').toHaveLength(1);
     expect(recibos, 'el doble clic creó dos recibos').toHaveLength(1);
     expect(cobros, 'el doble clic pidió el cobro dos veces').toHaveLength(1);
   });

@@ -98,7 +98,7 @@ test.describe('Student PWA · foto de perfil', () => {
     await expect(page.getByRole('button', { name: 'Quitar la foto' })).toHaveCount(0);
   });
 
-  test('la subida manda el estudio y NO el id de la socia: eso lo pone el token', async ({ page }) => {
+  test('la subida manda el estudio y NO el id del cliente: eso lo pone el token', async ({ page }) => {
     // Aceptar el id del cliente sería dejarle elegir a quién le cambia la foto:
     // la ruta del fichero en el bucket ES ese id.
     let url = '';
@@ -158,7 +158,7 @@ test.describe('Student PWA · foto de perfil', () => {
     await expect(avatar).toHaveText('AT');
   });
 
-  test('la misma socia tiene el MISMO monograma en Perfil y en Datos personales', async ({ page }) => {
+  test('el mismo cliente tiene el MISMO monograma en Perfil y en Datos personales', async ({ page }) => {
     // ⚠️ Con apellidos, los dos caminos coincidían por casualidad — por eso los
     // tests de arriba, que siempre ponían «Test», no veían nada. La divergencia
     // aparece con una socia dada de alta como «Ana Test» y el campo de

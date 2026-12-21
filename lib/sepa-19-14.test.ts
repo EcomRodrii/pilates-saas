@@ -71,7 +71,7 @@ test('XML: saneado — acentos/ñ transliterados, XML escapado, sin caracteres i
 });
 
 // ── construirRemesa (join recibos × mandatos) ─────────────────────────────────
-test('construirRemesa: solo entran los recibos cuya socia tiene mandato vigente', () => {
+test('construirRemesa: solo entran los recibos cuya cliente tiene mandato vigente', () => {
   const r = construirRemesa({
     acreedor,
     recibosPendientes: [

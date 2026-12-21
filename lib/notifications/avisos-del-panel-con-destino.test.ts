@@ -21,7 +21,7 @@ const SIN_DESTINO_A_PROPOSITO = new Set([
 // Ids que las plantillas pueden necesitar para armar su enlace.
 const DATOS = { slug: 'pilates-centro', sesionId: 's-1', socioId: 'so-1', vacanteId: 'v-1', solicitudId: 'sol-1' };
 
-test('todo aviso al panel (propietaria, gerencia, recepción) tiene destino', () => {
+test('todo aviso al panel (propietario, gerencia, recepción) tiene destino', () => {
   const sinDestino: string[] = [];
   for (const tipo of Object.values(EVENTOS)) {
     const regla = REGLAS[tipo];

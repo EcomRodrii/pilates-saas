@@ -180,7 +180,7 @@ test('estudios que miraría: los peores primero, y los gratis solo si se acercan
   assert.deepEqual(filas.map(f => f.nombre), ['Impago', 'Sin reservas', 'Gratis cerca', 'Bien']);
   assert.equal(filas[0].plan, 'Estudio');
   assert.equal(filas[1].uso, '0 reservas en 7 días (antes 41)');
-  assert.equal(filas[2].uso, '139 de 150 reservas · 30 alumnas');
+  assert.equal(filas[2].uso, '139 de 150 reservas · 30 clientes');
   assert.equal(filas[2].estado, 'Cerca del límite');
   assert.equal(filas[3].tono, 'verde');
 });

@@ -36,13 +36,29 @@ import type { NotificationEvent } from './types.ts';
 // avisar" hay que poder decirle a cuántas personas ha avisado de verdad en vez de
 // dar por hecho que fueron las que el panel creía ver.
 export async function publish(event: NotificationEvent): Promise<NotificacionCreada[]> {
+  return (await publishDetallado(event)).creadas;
+}
+
+export interface ResultadoPublicacion {
+  creadas: NotificacionCreada[];
+  /** No tocaba crear nada (canal/preferencia apagados, ya existía). No es un fallo. */
+  omitidas: number;
+  /** Error real al crear (reintentable). */
+  fallos: number;
+}
+
+// Igual que publish, pero distingue «no tocaba» (omitidas) de «no se pudo» (fallos): quien reintenta (el barrido de la
+// lista de espera) necesita esa diferencia para no reintentar eternamente a quien tiene todos los canales apagados.
+export async function publishDetallado(event: NotificationEvent): Promise<ResultadoPublicacion> {
   if (!REGLAS[event.type]) {
     console.warn('[notifications] evento sin regla, ignorado:', event.type);
-    return [];
+    return { creadas: [], omitidas: 1, fallos: 0 };
   }
 
   // 1) In-app SÍNCRONO (garantizado).
   let creadas: NotificacionCreada[] = [];
+  let omitidas = 0;
+  let fallos = 0;
   try {
     const admin = getSupabaseAdmin();
     if (!admin) {
@@ -55,19 +71,19 @@ export async function publish(event: NotificationEvent): Promise<NotificacionCre
       Sentry.captureMessage('[notifications] sin service-role: no se puede crear la notificación', {
         level: 'error', tags: { area: 'notificaciones', tipo: 'sin-service-role' },
       });
-      return [];
+      return { creadas: [], omitidas: 0, fallos: 1 };
     }
-    ({ creadas } = await crearInApp(admin, event));
+    ({ creadas, omitidas, fallos } = await crearInApp(admin, event));
   } catch (e) {
     Sentry.captureException(e, { tags: { area: 'notificaciones', tipo: 'crear-in-app-fallo' }, extra: { eventType: event.type } });
-    return [];
+    return { creadas: [], omitidas: 0, fallos: 1 };
   }
 
   // 2) Canales externos (best-effort). Sin nada que entregar no se llama: la
   //    mayoría de eventos son solo in-app.
   const paraEntregar = creadas.filter(c => c.canalesExtra.length > 0).map(c => c.id);
   if (paraEntregar.length > 0) await entregarExternos(paraEntregar);
-  return creadas;
+  return { creadas, omitidas, fallos };
 }
 
 // Salto HTTP interno a la ruta que sí puede cargar web-push. Con timeout, para

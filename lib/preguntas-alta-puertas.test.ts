@@ -37,7 +37,7 @@ test('el código del rechazo lo conoce la app, y lo trata como regla y no como a
   assert.match(leer('lib/student/comprar.ts'), /codigo === 'faltan-preguntas'\) avisarFaltanPreguntas\(\)/);
 });
 
-test('la ruta de las preguntas saca a la socia del JWT, nunca del cuerpo', () => {
+test('la ruta de las preguntas saca al cliente del JWT, nunca del cuerpo', () => {
   const ruta = leer('app/api/public/preguntas-alta/route.ts');
   assert.match(ruta, /socioAutenticado\(user\.userId, studioId\)/);
   assert.doesNotMatch(ruta, /body\??\.socioId/);

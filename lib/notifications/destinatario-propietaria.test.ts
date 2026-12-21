@@ -37,7 +37,7 @@ function adminFalso(studio: Record<string, unknown>, emailDeCuenta: string | nul
 
 const EVENTO: NotificationEvent = { type: 'sistema.trial_expirado', studioId: 'studio-1', data: {} };
 
-test('propietaria sin email de contacto: se le escribe al email de su cuenta', async () => {
+test('propietario sin email de contacto: se le escribe al email de su cuenta', async () => {
   const { client, vecesQueSePidioLaCuenta } = adminFalso(
     { nombre: 'Sereno', owner_auth_user_id: 'auth-1', email: null, telefono: null },
     'marco@ejemplo.com',

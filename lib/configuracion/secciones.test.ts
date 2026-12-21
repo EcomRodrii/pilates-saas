@@ -45,7 +45,7 @@ test('cada tarjeta tiene título, una línea que dice qué hace y un modo de gua
   }
 });
 
-test('la propietaria ve todas las secciones y todas las tarjetas', () => {
+test('el propietario ve todas las secciones y todas las tarjetas', () => {
   for (const s of SECCIONES) assert.ok((s.roles as readonly string[]).includes('PROPIETARIO'), s.id);
   for (const t of todas) assert.ok(rolesDeTarjeta(t).includes('PROPIETARIO'), t.id);
 });
@@ -81,14 +81,14 @@ test('una herramienta se abre si este rol ve alguna de sus tarjetas', () => {
   }
 });
 
-test('«Plan de Tentare» es de la propietaria; a «Mi cuenta» llega todo el personal del panel', () => {
+test('«Plan de Tentare» es del propietario; a «Mi cuenta» llega todo el personal del panel', () => {
   assert.deepEqual(seccionPorId('plan').roles, ['PROPIETARIO']);
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
     assert.equal(externaVisible(FILAS_EXTERNAS['mi-cuenta'], rol), true, rol);
   }
 });
 
-test('el copy dice «cliente», nunca «cliente» ni «socia»', () => {
+test('el copy dice «cliente», nunca «cliente» ni «cliente»', () => {
   const textos = [
     ...SECCIONES.flatMap(s => [s.titulo, s.resumen, s.frase]),
     ...todas.flatMap(t => [t.titulo, t.frase]),
@@ -159,7 +159,7 @@ test('«Marca» junta logo, color y textos; «Tu cuenta», avisos, panel, plan y
   assert.equal(seccionDeTarjeta('textos-de-tu-app'), 'marca');
   const cuenta = GRUPOS.find(g => g.id === 'tu-cuenta')!;
   assert.deepEqual(cuenta.secciones, ['plan', 'avisos', 'panel']);
-  assert.deepEqual(cuenta.externas, ['politicas', 'mi-cuenta']);
+  assert.deepEqual(cuenta.externas, ['politicas', 'proteccion-datos', 'mi-cuenta']);
   assert.deepEqual(GRUPOS.find(g => g.id === 'tu-imagen')!.secciones, ['marca', 'web']);
   // Claro u oscuro es de este navegador: se guarda al pulsar, nunca con la barra del menú.
   assert.equal(tarjetaPorId('claro-u-oscuro').guardado, 'al-pulsar');
@@ -234,7 +234,8 @@ test('nueve herramientas con pantalla propia, cada una de UNA sección y con sus
 });
 
 test('«Mi equipo»: crear clases se guarda al tocarlo y la app es una acción; lo demás lleva a su pantalla', () => {
-  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'app-de-tus-instructoras']);
+  assert.deepEqual(seccionPorId('equipo').tarjetas.map(t => t.id), ['ajuste-instructoras-crean-clases', 'ajuste-recepcion-da-cortesias', 'app-de-tus-instructoras']);
+  assert.equal(tarjetaPorId('ajuste-recepcion-da-cortesias').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('ajuste-instructoras-crean-clases').guardado, 'al-pulsar');
   assert.equal(tarjetaPorId('app-de-tus-instructoras').guardado, 'accion');
   // Con Tentare Core retirado la instructora no edita clases en ningún sitio: la frase no puede prometerlo.

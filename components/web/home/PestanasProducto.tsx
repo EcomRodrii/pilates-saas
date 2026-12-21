@@ -33,7 +33,7 @@ export const PESTANAS_PRODUCTO: readonly PestanaProducto[] = [
     etiqueta: 'Reservas',
     titulo: 'Reservas a cualquier hora, sin contestar mensajes.',
     puntos: [
-      'Tus alumnas reservan desde tu app o tu página de reservas, y pagan al reservar.',
+      'Tus clientes reservan desde tu app o tu página de reservas, y pagan al reservar.',
       'Si la clase está llena, entran en lista de espera y la plaza se ofrece sola a la siguiente.',
       'Cada tipo de clase con sus reglas: antelación, plan obligatorio o aprobación manual.',
     ],
@@ -45,41 +45,41 @@ export const PESTANAS_PRODUCTO: readonly PestanaProducto[] = [
     titulo: 'Cuotas cobradas el día que toca.',
     puntos: [
       'Con la tarjeta guardada, las cuotas se renuevan y se cobran solas; por domiciliación, te prepara la remesa SEPA para tu banco.',
-      'Si un cobro falla, se reintenta solo y a la alumna le llega un aviso.',
+      'Si un cobro falla, se reintenta solo y al cliente le llega un aviso.',
       'Bonos con caducidad, clase suelta, matrícula y códigos de descuento.',
     ],
     enlace: { href: '/funcionalidades/cobros-recurrentes', texto: 'Ver los cobros recurrentes' },
   },
   {
     id: 'alumnas',
-    etiqueta: 'Alumnas',
-    titulo: 'Cada alumna, con su historia a mano.',
+    etiqueta: 'Clientes',
+    titulo: 'Cada cliente, con su historia a mano.',
     puntos: [
       'Su plan, lo que le queda y cuándo vino por última vez, en una sola fila.',
       'Avisos a la vista: quien viene menos o tiene un recibo sin cobrar.',
-      'La ficha de salud con permisos aparte: el detalle lo ven la propietaria y, de sus alumnas, cada instructora; recepción y gerencia, solo el color del semáforo.',
+      'La ficha de salud con permisos aparte: el detalle lo ven el propietario y, de sus clientes, cada instructor; recepción y gerencia, solo el color del semáforo.',
     ],
-    enlace: { href: '/funcionalidades/ficha-de-clienta', texto: 'Ver la ficha de cada alumna' },
+    enlace: { href: '/funcionalidades/ficha-de-clienta', texto: 'Ver la ficha de cada cliente' },
   },
   {
     id: 'equipo',
     etiqueta: 'Equipo',
     titulo: 'Tu equipo, coordinado desde su móvil.',
     puntos: [
-      'Cada instructora ve su agenda, pasa lista y marca su disponibilidad y sus ausencias en la app del estudio.',
-      'La tarifa por hora de cada instructora, a la vista solo de quien debe verla.',
+      'Cada instructor ve su agenda, pasa lista y marca su disponibilidad y sus ausencias en la app del estudio.',
+      'La tarifa por hora de cada instructor, a la vista solo de quien debe verla.',
       'Liquidación mensual: horas impartidas por tarifa, listo para pasarlo a tu gestoría.',
     ],
-    enlace: { href: '/funcionalidades/gestion-de-instructoras', texto: 'Ver la gestión de instructoras' },
+    enlace: { href: '/funcionalidades/gestion-de-instructoras', texto: 'Ver la gestión de instructores' },
   },
   {
     id: 'informes',
     etiqueta: 'Informes',
     titulo: 'Los números de tu estudio, claros.',
     puntos: [
-      'Ingresos, clases y alumnas del mes, con su evolución.',
+      'Ingresos, clases y clientes del mes, con su evolución.',
       'Lo que deja cada clase y cuánto se llena cada tipo.',
-      'Qué alumnas llevan tiempo sin aparecer.',
+      'Qué clientes llevan tiempo sin aparecer.',
     ],
     enlace: { href: '/funcionalidades/informes-y-rentabilidad', texto: 'Ver los informes' },
   },
@@ -91,11 +91,11 @@ const ESCENAS: Record<string, { descripcion: string; contenido: React.ReactNode 
     contenido: (<><AgendaDia className="wh-tab-ui" /><Ficha className="wh-tab-flota" etiqueta="Reserva nueva" estado="Confirmada" titulo="Reformer Fundamental · mar 09:00" nota="María reservó desde la app" /></>),
   },
   cobros: {
-    descripcion: 'Ejemplo de Cobros con las próximas cuotas de cuatro alumnas y sus estados: se reintenta solo, cobrado, se cobra solo y sin cobrar.',
+    descripcion: 'Ejemplo de Cobros con las próximas cuotas de cuatro clientes y sus estados: se reintenta solo, cobrado, se cobra solo y sin cobrar.',
     contenido: <PanelCobros className="wh-tab-ui" completo />,
   },
   alumnas: {
-    descripcion: 'Captura real del listado de clientas del panel con datos de muestra: filtros por estado y una fila por alumna con su plan, su saldo, su última clase y avisos como «Viene menos» o «Recibo sin cobrar».',
+    descripcion: 'Captura real del listado de clientes del panel con datos de muestra: filtros por estado y una fila por cliente con su plan, su saldo, su última clase y avisos como «Viene menos» o «Recibo sin cobrar».',
     contenido: (
       <picture className="wh-tab-captura">
         <source type="image/avif" srcSet="/producto/v2/panel-clientas-555.avif 555w, /producto/v2/panel-clientas-1110.avif 1110w" sizes="(max-width: 1000px) 92vw, 720px" />
@@ -105,7 +105,7 @@ const ESCENAS: Record<string, { descripcion: string; contenido: React.ReactNode 
           sizes="(max-width: 1000px) 92vw, 720px"
           width={1110}
           height={489}
-          alt="Listado de clientas del panel de Tentare con datos de muestra: filtros por estado y una fila por alumna con su plan, su saldo, su última clase y avisos"
+          alt="Listado de clientes del panel de Tentare con datos de muestra: filtros por estado y una fila por cliente con su plan, su saldo, su última clase y avisos"
           // Sin `lazy`: va en una pestaña oculta (`hidden`) y el navegador no pide una
           // imagen perezosa que no se pinta, así que al abrir «Alumnas» salía en blanco
           // un instante (y e2e/landing-imagenes la daba por colgada). Pesa unos 10 KB.
@@ -116,7 +116,7 @@ const ESCENAS: Record<string, { descripcion: string; contenido: React.ReactNode 
     ),
   },
   equipo: {
-    descripcion: 'Ejemplo de pasar lista desde la app de la instructora: tres alumnas han venido y una está sin marcar.',
+    descripcion: 'Ejemplo de pasar lista desde la app del instructor: tres clientes han venido y una está sin marcar.',
     contenido: <PasarLista className="wh-tab-ui" />,
   },
   informes: {

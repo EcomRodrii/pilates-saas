@@ -52,14 +52,13 @@ test('el recibo de renovación se emite con el precio del plan, y nada más', ()
 
 test('los dos caminos de mostrador cobran la matrícula en un recibo APARTE', () => {
   // Aparte y sin `suscripcionId`: si colgara del ciclo, cancelar la suscripción
-  // arrastraría un alta ya cobrada, que es una venta cerrada.
+  // arrastraría un alta ya cobrada, que es una venta cerrada. Desde el 20-dic los dos
+  // caminos (alta de socia y asignar plan) van por la misma transacción de servidor,
+  // y el recibo de matrícula lo crea UN solo sitio: `asignar_plan_completo`.
   const ctx = fuente('../studio-context.tsx');
-  const recibos = [...ctx.matchAll(/concepto: `Matrícula — \$\{plan\.nombre\}`/g)];
-  assert.equal(
-    recibos.length, 2,
-    'debería haber exactamente dos recibos de matrícula (alta de socia y asignar plan): ' +
-      `encontrados ${recibos.length}`,
-  );
+  assert.equal([...ctx.matchAll(/r = await asignarPlanServidor\(\{\n/g)].length, 2, 'alta de socia y asignar plan, por el servidor');
+  const sql = fuente('../../supabase/migrations/20261220180000_asignar_plan_completo.sql');
+  assert.match(sql, /\(p_matricula_recibo_id, p_studio_id, p_socio_id, null, 'Matrícula — ' \|\| v_plan\.nombre, v_importe_matricula, 'PENDIENTE',/);
   // El importe del recibo del PLAN nunca puede llevarla dentro.
   assert.ok(
     !/importe:\s*plan\.precio\s*\+/.test(ctx),
@@ -67,14 +66,16 @@ test('los dos caminos de mostrador cobran la matrícula en un recibo APARTE', ()
   );
 });
 
-test('⚠️ ante la duda de si ya la pagó, NO se cobra', () => {
-  // `dbSocioTieneAlgunPlan` devuelve `null` cuando la consulta falla. Un `!==
-  // false` es lo que hace que ese null cuente como «ya tenía plan»: quedarse
-  // corto se arregla en el mostrador, cobrar dos veces es una devolución.
+test('⚠️ ante la duda de si ya la pagó, NO se cobra (y la exención pedida no se pierde)', () => {
+  // Desde el 20-dic lo decide la base bajo candado sobre la clienta: el navegador ya no
+  // pregunta «¿tuvo plan?» antes (una lectura fallida acababa cobrando una matrícula que
+  // se pidió eximir). Si se pide eximir se manda EXIMIR; si no había nada que perdonar,
+  // se repite sin exención, y con la misma regla esa alta no la cobra.
   const ctx = fuente('../studio-context.tsx');
-  assert.ok(
-    /await dbSocioTieneAlgunPlan\([^;]*?===\s*false/.test(ctx),
-    'la comprobación de «primer plan» ya no trata el fallo de consulta como ' +
-      '«ya tenía plan»: un error de red cobraría la matrícula otra vez',
-  );
+  assert.match(ctx, /const pideExencion = !cortesia && opciones\.sinMatricula !== undefined && \(plan\.matricula \?\? 0\) > 0;/);
+  assert.match(ctx, /pideExencion && r\.codigo === 'NADA_QUE_EXIMIR'\) r = await asignarPlanServidor\(\{ \.\.\.peticion, modo: 'NORMAL' \}\)/);
+  assert.doesNotMatch(ctx, /dbSocioTieneAlgunPlan/);
+  const sql = fuente('../../supabase/migrations/20261220180000_asignar_plan_completo.sql');
+  assert.match(sql, /from public\.socios where id = p_socio_id and studio_id = p_studio_id for update/);
+  assert.match(sql, /if p_matricula = 'EXIMIR' and not \(v_primera and coalesce\(v_plan\.matricula, 0\) > 0\)/);
 });

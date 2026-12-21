@@ -4,7 +4,7 @@ import { avisoQuitarExterna, filaReserva } from './fila-reserva.ts';
 
 const nombre = (id: string) => (id === 's-1' ? 'Ana García' : 'Cliente');
 
-test('una socia: su nombre, enlace a la ficha y todas las acciones', () => {
+test('un cliente: su nombre, enlace a la ficha y todas las acciones', () => {
   const f = filaReserva({ socioId: 's-1', origen: 'TENTARE' }, nombre);
   assert.equal(f.nombre, 'Ana García');
   assert.equal(f.enlaceFicha, '/clientas/s-1');
@@ -27,7 +27,7 @@ test('Urban Sports Club se etiqueta como USC y, sin nombre, dice de dónde viene
   assert.equal(f.nombre, 'Cliente de Urban Sports Club');
 });
 
-test('sin origen (código antiguo) se trata como socia; sin socia nunca enlaza a /clientas/null', () => {
+test('sin origen (código antiguo) se trata como cliente; sin cliente nunca enlaza a /clientas/null', () => {
   assert.equal(filaReserva({ socioId: 's-1' }, nombre).enlaceFicha, '/clientas/s-1');
   assert.equal(filaReserva({ socioId: null }, nombre).enlaceFicha, null);
 });

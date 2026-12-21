@@ -36,7 +36,7 @@ test('⚠️ el caso de la colisión: dos invitadas distintas en el mismo minuto
   assert.notEqual(maria, ana, 'dos personas distintas nunca comparten clave');
 });
 
-test('la misma socia comprando el mismo plan para DOS clases distintas', () => {
+test('el mismo cliente comprando el mismo plan para DOS clases distintas', () => {
   const ahora = Date.parse('2026-08-19T10:00:00.000Z');
   const lunes = claveCheckoutEmbebido({ ...BASE, sesionId: 'ses-lunes-10h' }, ahora);
   const martes = claveCheckoutEmbebido({ ...BASE, sesionId: 'ses-martes-19h' }, ahora);
@@ -58,7 +58,7 @@ test('el email se normaliza: mayúsculas y espacios son la misma persona', () =>
   );
 });
 
-test('socia con sesión: manda el socioId, no el email', () => {
+test('cliente con sesión: manda el socioId, no el email', () => {
   const ahora = Date.parse('2026-08-19T10:00:00.000Z');
   const conId = claveCheckoutEmbebido({ ...BASE, socioId: 'socio-7', socioEmail: 'otra@example.com' }, ahora);
   assert.ok(conId.includes('socio-7'));
@@ -213,7 +213,7 @@ test('⚠️ con sesionId, dos pestañas del mismo intento SIEMPRE comparten cla
   );
 });
 
-test('la misma socia comprando el mismo plan para DOS clases distintas (Modo A)', () => {
+test('el mismo cliente comprando el mismo plan para DOS clases distintas (Modo A)', () => {
   const ahora = Date.parse('2026-08-20T10:00:00.000Z');
   const lunes = claveCheckoutPlanModoA({ ...PLAN_A, sesionId: 'ses-lunes-10h' }, ahora);
   const martes = claveCheckoutPlanModoA({ ...PLAN_A, sesionId: 'ses-martes-19h' }, ahora);

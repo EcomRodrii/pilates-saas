@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  sanitizarConfig, elegibleParaAutonomia, seleccionarAutonomas,
-  AUTONOMIA_CONFIG_DEFAULT, TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE,
+  sanitizarConfig, elegibleParaAutonomia, seleccionarAutonomas, llevaDescuento,
+  AUTONOMIA_CONFIG_DEFAULT, DIAS_ENTRE_MENSAJES_MAX, TIPOS_AUTONOMIA_PERMITIDOS, MAX_DIARIO_TOPE,
   type AutonomiaConfig,
 } from './autonomia.ts';
 import type { Recomendacion, AccionDecision } from './tipos.ts';
@@ -12,21 +12,22 @@ import type { Recomendacion, AccionDecision } from './tipos.ts';
 function rec(over: {
   id?: string; estado?: Recomendacion['estado']; nivel?: 'ALTA' | 'MEDIA' | 'BAJA';
   nivelAutonomia?: 0 | 1 | 2 | 3; accion?: AccionDecision; score?: number;
+  socioId?: string | null; datosUsados?: Recomendacion['datosUsados'];
 } = {}): Recomendacion {
   return {
     id: over.id ?? 'r1', studioId: 's1', decisionSessionId: 'ds1', algorithmVersion: '1.1.0',
     especialista: 'RETENCION', tipo: 'ENVIAR_REACTIVACION', dedupeKey: 'k1', titulo: 't', motivo: 'm',
-    datosUsados: {}, riesgo: 'PERDIDA', impacto: null,
+    datosUsados: over.datosUsados ?? {}, riesgo: 'PERDIDA', impacto: null,
     confianza: { nivel: over.nivel ?? 'ALTA', evidencia: [], autonomiaMaxima: 2 },
     score: over.score ?? 100, prioridad: 'ALTA', nivelAutonomia: over.nivelAutonomia ?? 2,
     accion: over.accion ?? { tipo: 'ENVIAR_EMAIL', plantilla: 'REACTIVACION' },
-    socioId: 'soc1', sesionId: null, reciboId: null, tiempoEstimadoMin: 5,
+    socioId: over.socioId === undefined ? 'soc1' : over.socioId, sesionId: null, reciboId: null, tiempoEstimadoMin: 5,
     estado: over.estado ?? 'PENDIENTE', vistaEn: null, expiraEn: '2026-12-31T00:00:00Z',
     creadoEn: '2026-07-19T00:00:00Z', resueltoEn: null, resueltoPor: null,
   };
 }
 
-const ON: AutonomiaConfig = { activa: true, tiposPermitidos: ['ENVIAR_EMAIL'], maxDiario: 5 };
+const ON: AutonomiaConfig = { activa: true, tiposPermitidos: ['ENVIAR_EMAIL'], maxDiario: 5, diasEntreMensajes: 7, descuentosAutomaticos: false };
 
 test('sanitizarConfig: off por defecto ante input vacío', () => {
   const c = sanitizarConfig(null);
@@ -71,7 +72,7 @@ test('elegible: solo estado PENDIENTE', () => {
 });
 
 test('elegible: COBRAR_RECIBOS nunca, aunque estuviera en la config', () => {
-  const configMaliciosa = { activa: true, tiposPermitidos: ['COBRAR_RECIBOS'] as AccionDecision['tipo'][], maxDiario: 5 };
+  const configMaliciosa = { ...ON, tiposPermitidos: ['COBRAR_RECIBOS'] as AccionDecision['tipo'][] };
   const r = rec({ accion: { tipo: 'COBRAR_RECIBOS', reciboIds: ['x'] } });
   assert.equal(elegibleParaAutonomia(r, configMaliciosa), false);
 });
@@ -84,7 +85,7 @@ test('elegible: el tipo debe estar en la config del estudio', () => {
 });
 
 test('seleccionar: respeta el cupo diario ya consumido', () => {
-  const recs = [rec({ id: 'a', score: 90 }), rec({ id: 'b', score: 80 }), rec({ id: 'c', score: 70 })];
+  const recs = [rec({ id: 'a', score: 90, socioId: 's-a' }), rec({ id: 'b', score: 80, socioId: 's-b' }), rec({ id: 'c', score: 70, socioId: 's-c' })];
   const sel = seleccionarAutonomas(recs, { ...ON, maxDiario: 5 }, 3); // cupo = 2
   assert.deepEqual(sel.map(r => r.id), ['a', 'b']);
 });
@@ -94,7 +95,7 @@ test('seleccionar: cupo agotado → vacío', () => {
 });
 
 test('seleccionar: ordena por score descendente', () => {
-  const recs = [rec({ id: 'low', score: 10 }), rec({ id: 'high', score: 99 }), rec({ id: 'mid', score: 50 })];
+  const recs = [rec({ id: 'low', score: 10, socioId: 's-low' }), rec({ id: 'high', score: 99, socioId: 's-high' }), rec({ id: 'mid', score: 50, socioId: 's-mid' })];
   const sel = seleccionarAutonomas(recs, ON, 0);
   assert.deepEqual(sel.map(r => r.id), ['high', 'mid', 'low']);
 });
@@ -111,4 +112,47 @@ test('seleccionar: filtra no elegibles antes de aplicar el cupo', () => {
 test('allowlist global no contiene acciones financieras', () => {
   assert.ok(!TIPOS_AUTONOMIA_PERMITIDOS.includes('COBRAR_RECIBOS' as AccionDecision['tipo']));
   assert.ok(!TIPOS_AUTONOMIA_PERMITIDOS.includes('MARCAR_GESTIONADO' as AccionDecision['tipo']));
+});
+
+// ── Autopilot (Crecimiento F3) ───────────────────────────────────────────────
+
+test('sanitizarConfig: por defecto 7 días entre mensajes y descuentos con aprobación', () => {
+  const c = sanitizarConfig(null);
+  assert.equal(c.diasEntreMensajes, 7);
+  assert.equal(c.descuentosAutomaticos, false);
+  assert.deepEqual(c, AUTONOMIA_CONFIG_DEFAULT);
+});
+
+test('sanitizarConfig: acota los días entre mensajes y exige un booleano estricto para descuentos', () => {
+  assert.equal(sanitizarConfig({ diasEntreMensajes: 0 }).diasEntreMensajes, 1);
+  assert.equal(sanitizarConfig({ diasEntreMensajes: 400 }).diasEntreMensajes, DIAS_ENTRE_MENSAJES_MAX);
+  assert.equal(sanitizarConfig({ diasEntreMensajes: 10.6 }).diasEntreMensajes, 11);
+  assert.equal(sanitizarConfig({ diasEntreMensajes: Number.NaN }).diasEntreMensajes, 7);
+  assert.equal(sanitizarConfig({ descuentosAutomaticos: 'true' as unknown as boolean }).descuentosAutomaticos, false);
+  assert.equal(sanitizarConfig({ descuentosAutomaticos: true }).descuentosAutomaticos, true);
+});
+
+test('llevaDescuento: mira el % de los datos o de la acción', () => {
+  assert.equal(llevaDescuento(rec()), false);
+  assert.equal(llevaDescuento(rec({ datosUsados: { descuentoPct: 15 } })), true);
+  assert.equal(llevaDescuento(rec({ datosUsados: { descuentoPct: 0 } })), false);
+  assert.equal(llevaDescuento(rec({ accion: { tipo: 'ENVIAR_EMAIL', plantilla: 'REACTIVACION', descuentoPct: 10 } })), true);
+});
+
+test('elegibleParaAutonomia: un descuento no sale solo salvo que la propietaria lo permita', () => {
+  const conDescuento = rec({ datosUsados: { descuentoPct: 15 } });
+  assert.equal(elegibleParaAutonomia(conDescuento, ON), false);
+  assert.equal(elegibleParaAutonomia(conDescuento, { ...ON, descuentosAutomaticos: true }), true);
+  assert.equal(elegibleParaAutonomia(rec(), ON), true);
+});
+
+test('seleccionarAutonomas: una sola por clienta en cada tanda, la de más score', () => {
+  const recs = [
+    rec({ id: 'a', score: 50, socioId: 'x' }),
+    rec({ id: 'b', score: 90, socioId: 'x' }),
+    rec({ id: 'c', score: 70, socioId: 'y' }),
+    rec({ id: 'd', score: 10, socioId: null }),
+    rec({ id: 'e', score: 5, socioId: null }),
+  ];
+  assert.deepEqual(seleccionarAutonomas(recs, { ...ON, maxDiario: 10 }, 0).map(r => r.id), ['b', 'c', 'd', 'e']);
 });

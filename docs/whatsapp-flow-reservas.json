@@ -1,0 +1,32 @@
+{
+  "version": "7.0",
+  "data_api_version": "3.0",
+  "routing_model": { "CLASES": [] },
+  "screens": [
+    {
+      "id": "CLASES",
+      "title": "Elige tu clase",
+      "terminal": true,
+      "success": true,
+      "data": {
+        "clases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "description": { "type": "string" } }
+          },
+          "__example__": [{ "id": "sesion-1", "title": "Pilates Mat · mar 18:30", "description": "Sala 1" }]
+        },
+        "aviso": { "type": "string", "__example__": "" }
+      },
+      "layout": {
+        "type": "SingleColumnLayout",
+        "children": [
+          { "type": "TextBody", "text": "${data.aviso}" },
+          { "type": "RadioButtonsGroup", "name": "sesion_id", "label": "Clase", "required": true, "data-source": "${data.clases}" },
+          { "type": "Footer", "label": "Reservar", "on-click-action": { "name": "complete", "payload": { "sesion_id": "${form.sesion_id}" } } }
+        ]
+      }
+    }
+  ]
+}

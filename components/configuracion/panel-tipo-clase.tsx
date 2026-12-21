@@ -909,7 +909,7 @@ export function PanelTipoClase({
               {/* NIVEL 4 — instructoras / Network */}
               <SeccionPlegable
                 titulo="Equipo y sustituciones"
-                ayuda="Solo entra en juego cuando te falta instructora para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
+                ayuda="Solo entra en juego cuando te falta instructor para esta clase y quieres que Tentare te sugiera a alguien de fuera de tu equipo."
                 fichas={[{
                   texto: form.especialidadNetwork
                     ? `Busca ${ESPECIALIDAD_LABEL[form.especialidadNetwork]} en Network`
@@ -945,7 +945,7 @@ export function PanelTipoClase({
                 <Sparkles size={13} className="mt-0.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <p className={ayudaCls}>
                   Qué bonos y planes sirven para esta clase se decide en{' '}
-                  <span className="font-medium text-foreground">Paquetes</span>, desde cada plan. Un bono
+                  <span className="font-medium text-foreground">Membresías</span>, desde cada plan. Un bono
                   sin clases marcadas vale para todas.
                 </p>
               </div>

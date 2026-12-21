@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   // pantalla de panel— podía escribir columnas que la RLS le niega y vaciar el
   // Google Calendar de la propietaria.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede sincronizar integraciones' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede sincronizar integraciones' }, { status: 403 });
   }
 
   let accessToken: string | null;

@@ -28,10 +28,10 @@ export default function Desarrolladores() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, '\\u003c') }} />
       <nav aria-label="Migas de pan"><Link href="/">Inicio</Link><span aria-hidden="true"> / </span><span>API y desarrolladores</span></nav>
       <h1>API de Tentare para desarrolladores</h1>
-      <p>La API v1 permite a programas externos acceder a datos de un estudio de Tentare con autorización y permisos limitados. La documentación es pública; los datos de las clientas, reservas y cobros requieren una credencial.</p>
+      <p>La API v1 permite a programas externos acceder a datos de un estudio de Tentare con autorización y permisos limitados. La documentación es pública; los datos de los clientes, reservas y cobros requieren una credencial.</p>
       <p>Revisado el <time dateTime="2026-12-12">12 de diciembre de 2026</time>. <a href="/api/v1/openapi.json">Descargar la especificación OpenAPI 3.1</a>.</p>
       <h2 id="autenticacion">Autenticación y permisos</h2>
-      <p>Cada petición usa <code>Authorization: Bearer &lt;credencial&gt;</code>. La propietaria puede crear claves de API de lectura en Configuración → Integraciones. Las aplicaciones autorizadas con OAuth usan sus permisos concedidos; algunas operaciones de escritura requieren OAuth. La credencial no concede más acceso que la persona que la autorizó. No existe un permiso para mover dinero.</p>
+      <p>Cada petición usa <code>Authorization: Bearer &lt;credencial&gt;</code>. El propietario puede crear claves de API de lectura en Configuración → Integraciones. Las aplicaciones autorizadas con OAuth usan sus permisos concedidos; algunas operaciones de escritura requieren OAuth. La credencial no concede más acceso que la persona que la autorizó. No existe un permiso para mover dinero.</p>
       <p>Usa el origen <code>{urlDe('/api/v1')}</code> directamente: una redirección entre dominios puede eliminar la cabecera de autorización. Guarda las claves en tu servidor.</p>
       <h2 id="identificadores">Sedes e identificadores</h2>
       <p>Una petición opera sobre una sede. Con una clave de cadena, consulta <code>GET /estudios</code> y envía el identificador de la sede en <code>Tentare-Estudio</code>. Conserva los campos <code>id</code> devueltos por la API para relacionar recursos; los nombres de personas y estudios pueden cambiar. Las URL de documentación y los identificadores de operación de OpenAPI permiten referenciar cada operación.</p>

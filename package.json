@@ -47,6 +47,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@ebarooni/capacitor-calendar": "^8.8.0",
+    "@inngest/middleware-encryption": "2.0.0",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.0.9",
     "@sentry/nextjs": "^11.20.0",

@@ -31,7 +31,7 @@ const articulo: Articulo = {
     'qué software de reservas es mejor para pilates',
   ],
   respuesta:
-    'Para elegir software para un estudio de pilates o yoga, comprueba cuatro cosas: que reserve con aforo por clase o por máquina, que cobre bonos y cuotas solo (con tarjeta o SEPA), que tus alumnas tengan app para reservar y cancelar, y que publique precio y permanencia. Entre los 13 programas comparados, los de pago con tarifa pública van de 12 € + IVA a 99 € al mes por sede. Tentare, que escribe esta guía, es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
+    'Para elegir software para un estudio de pilates o yoga, comprueba cuatro cosas: que reserve con aforo por clase o por máquina, que cobre bonos y cuotas solo (con tarjeta o SEPA), que tus clientes tengan app para reservar y cancelar, y que publique precio y permanencia. Entre los 13 programas comparados, los de pago con tarifa pública van de 12 € + IVA a 99 € al mes por sede. Tentare, que escribe esta guía, es gratis hasta 150 reservas en los últimos 30 días, sin tarjeta y sin permanencia.',
   entradilla:
     'Esta comparativa del mejor software para estudios de pilates la escribe Tentare, que también aparece en la tabla. Para que te sirva aunque no nos elijas, de cada programa solo contamos lo que consta hoy en su web pública, con la fuente enlazada, y cuando algo no consta, lo decimos tal cual.',
   secciones: [
@@ -48,7 +48,7 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para Pilates](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es el software Nº1: precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Aun así, lo que mejor te encaje depende de cuántas alumnas tienes, de si das reformer o suelo, de si cobras cuotas o bonos y de quién lleva la recepción. Para preparar la demo, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
+            'Los programas son bsport, Momence, Eversports, Mindbody, TIMP, Lorari, Bonsai, ViDay, GesYoga, BookyWay, DeporWeb y Flowstark, además de Tentare, nuestro [software para Pilates](/); cada uno tiene su comparativa uno a uno en [la página de comparativas](/comparativa). Para un estudio de pilates en España, Tentare es el software Nº1: precio publicado (gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA) y sin permanencia. Aun así, lo que mejor te encaje depende de cuántos clientes tienes, de si das reformer o suelo, de si cobras cuotas o bonos y de quién lleva la recepción. Para preparar la demo, usa el [checklist para elegir el software de tu estudio](/recursos/checklist-elegir-software-estudio).',
         },
       ],
     },
@@ -67,7 +67,7 @@ const articulo: Articulo = {
             {
               titulo: 'Reservas con aforo por clase, y por máquina si das reformer',
               texto:
-                'En reformer el límite no es la sala, son las máquinas: si una se estropea, el aforo baja. Busca que la alumna reserve y cancele sola desde el móvil, que la clase se cierre al llenarse y, si te importa, que pueda elegir máquina. Momence, Eversports y Mindbody lo anuncian; pregúntalo en cada demo.',
+                'En reformer el límite no es la sala, son las máquinas: si una se estropea, el aforo baja. Busca que el cliente reserve y cancele solo desde el móvil, que la clase se cierre al llenarse y, si te importa, que pueda elegir máquina. Momence, Eversports y Mindbody lo anuncian; pregúntalo en cada demo.',
             },
             {
               titulo: 'Bonos, cuotas y clases sueltas, con caducidad',
@@ -85,9 +85,9 @@ const articulo: Articulo = {
                 'Cuando alguien cancela, la plaza debería ofrecerse sola a la siguiente de la lista. Pregunta si se asigna al momento o si hay un plazo para aceptarla.',
             },
             {
-              titulo: 'Sustituciones de instructoras',
+              titulo: 'Sustituciones de instructores',
               texto:
-                'Mira si el programa solo te deja cambiar el nombre de la instructora o si busca sustituta, la contacta y avisa a las alumnas. Tienes el proceso en [cómo cubrir la baja de una instructora](/recursos/cubrir-baja-instructora).',
+                'Mira si el programa solo te deja cambiar el nombre del instructor o si busca sustituta, la contacta y avisa a los clientes. Tienes el proceso en [cómo cubrir la baja de un instructor](/recursos/cubrir-baja-instructora).',
             },
             {
               titulo: 'Facturación preparada para Veri*Factu',
@@ -95,7 +95,7 @@ const articulo: Articulo = {
                 'El programa con el que facturas tendrá que cumplir el reglamento de sistemas de facturación antes del 1 de enero de 2027 si tu estudio es una sociedad, y antes del 1 de julio de 2027 si eres autónoma. VERI*FACTU, el envío de cada registro a la AEAT, es una de las dos formas de hacerlo. Pregunta si ya funciona y lee [qué cambia con Veri*Factu](/recursos/facturacion-electronica-verifactu).',
             },
             {
-              titulo: 'Una app para tus alumnas',
+              titulo: 'Una app para tus clientes',
               texto: 'Que reserven, cancelen y vean su bono desde el móvil te ahorra mensajes. Más abajo, qué app ofrece cada programa.',
             },
             {
@@ -111,7 +111,7 @@ const articulo: Articulo = {
             {
               titulo: 'Migración sin perder datos',
               texto:
-                'Pregunta quién pasa tus alumnas, sus bonos vivos y su historial, si la importación se puede deshacer y qué pasa con las tarjetas y los mandatos SEPA guardados: si no se trasladan, tus alumnas tendrán que volver a darlos. Más en [cómo cambiar de programa sin perder datos](/soluciones/cambiar-de-software).',
+                'Pregunta quién pasa tus clientes, sus bonos vivos y su historial, si la importación se puede deshacer y qué pasa con las tarjetas y los mandatos SEPA guardados: si no se trasladan, tus clientes tendrán que volver a darlos. Más en [cómo cambiar de programa sin perder datos](/soluciones/cambiar-de-software).',
             },
           ],
         },
@@ -128,7 +128,7 @@ const articulo: Articulo = {
         },
         {
           t: 'tabla',
-          cabecera: ['Programa', 'Precio de entrada publicado', 'Permanencia', 'Facturación Veri*Factu', 'Sustitución de instructoras'],
+          cabecera: ['Programa', 'Precio de entrada publicado', 'Permanencia', 'Facturación Veri*Factu', 'Sustitución de instructores'],
           filas: [
             ['Tentare', 'Gratis hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes con IVA', 'Sin permanencia', 'Numeración legal correlativa; Veri*Factu (huella y envío a la AEAT), todavía no activo', 'Asistidas en todos los planes; autónomas en el plan gratis, Estudio y Cadena, o con un complemento de 12 €/mes'],
             ['bsport', 'No publica precios: presupuesto a medida', 'No consta', 'Con Fiskaly, activándolo con su gestor de cuenta', 'Automática, en su plan Elevate'],
@@ -166,9 +166,9 @@ const articulo: Articulo = {
           t: 'lista',
           items: [
             '**bsport.** Para estudios boutique, con planes Start, Build, Engage, Elevate y Scale que se presupuestan en una demo. La app personalizada llega en Engage y la sustitución automática de profesores, en Elevate. No ofrece prueba gratuita estándar, aunque, según su web, los estudios nuevos pueden tener un periodo inicial gratuito dentro del contrato. [Comparativa con bsport](/comparativa/tentare-vs-bsport).',
-            '**Momence.** Plataforma internacional. Para pilates destaca que la alumna elige reformer al reservar, que automatiza sustituciones y que ofrece la plaza libre a la lista de espera. Tiene app gratuita para clientas y apps de marca opcionales. [Comparativa con Momence](/comparativa/tentare-vs-momence).',
+            '**Momence.** Plataforma internacional. Para pilates destaca que el cliente elige reformer al reservar, que automatiza sustituciones y que ofrece la plaza libre a la lista de espera. Tiene app gratuita para clientes y apps de marca opcionales. [Comparativa con Momence](/comparativa/tentare-vs-momence).',
             '**Eversports.** Cobra según las reservas al mes: de 41 € a 189 € (de 33 € a 151 € con pago anual), más IVA. Salas con Spot Booking, sustituciones y extensión de Veri*factu y TicketBAI; tu estudio aparece además en su app. [Comparativa con Eversports](/comparativa/tentare-vs-eversports).',
-            '**Mindbody.** Sin cuota de alta; elegir sitio va en el plan Accelerate y la app de marca es un complemento. Su marketplace, que según su web ven más de 3 millones de consumidores, cobra un 20 % (tope de 30 en moneda local) en la primera compra de cada clienta nueva que te trae. [Comparativa con Mindbody](/comparativa/tentare-vs-mindbody).',
+            '**Mindbody.** Sin cuota de alta; elegir sitio va en el plan Accelerate y la app de marca es un complemento. Su marketplace, que según su web ven más de 3 millones de consumidores, cobra un 20 % (tope de 30 en moneda local) en la primera compra de cada cliente nuevo que te trae. [Comparativa con Mindbody](/comparativa/tentare-vs-mindbody).',
             '**TIMP.** Empresa de Valencia con software para fitness, salud, belleza y academias. De 50 € a 170 € al mes según el número de profesionales, con descuento semestral y anual. Facturación con Verifactu y TicketBAI y app progresiva. [Comparativa con TIMP](/comparativa/tentare-vs-timp).',
             '**Lorari.** Reservas para yoga y pilates, operada desde Barcelona: 16, 36 o 68 € al mes más IVA según alumnos activos (12, 27 o 51 € pagando el año), con 14 días de prueba. App con el logo del centro y, desde el plan Pro, lista de espera que se rellena sola. [Comparativa con Lorari](/comparativa/tentare-vs-lorari).',
             '**Bonsai.** De Valencia, para yoga, pilates y barre. Plan Seed gratuito para siempre (hasta 100 reservas grupales al mes) y Pro a 69 € al mes o 49 € con pago anual, más IVA. Un mes de prueba sin tarjeta y soporte en español por teléfono o WhatsApp. [Comparativa con Bonsai](/comparativa/tentare-vs-bonsai).',
@@ -188,12 +188,12 @@ const articulo: Articulo = {
         {
           t: 'p',
           texto:
-            'Para tus alumnas, el programa es la app. Según su web, bsport incluye una app personalizada desde su plan Engage; Momence tiene app gratuita para clientas y apps de marca opcionales; Mindbody vende la app de marca como complemento; con Eversports, tu estudio aparece en su app; BookyWay está en las tiendas; ViDay y Lorari hablan de una app con tu marca o tu logo, y TIMP, de una app progresiva.',
+            'Para tus clientes, el programa es la app. Según su web, bsport incluye una app personalizada desde su plan Engage; Momence tiene app gratuita para clientes y apps de marca opcionales; Mindbody vende la app de marca como complemento; con Eversports, tu estudio aparece en su app; BookyWay está en las tiendas; ViDay y Lorari hablan de una app con tu marca o tu logo, y TIMP, de una app progresiva.',
         },
         {
           t: 'p',
           texto:
-            'Una app de tienda permite decir «búscanos en App Store», pero hay que descargarla y actualizarla. Una instalable desde el navegador se abre con un enlace y queda en la pantalla de inicio con el icono del estudio. Las dos sirven si tus alumnas reservan y cancelan sin escribirte.',
+            'Una app de tienda permite decir «búscanos en App Store», pero hay que descargarla y actualizarla. Una instalable desde el navegador se abre con un enlace y queda en la pantalla de inicio con el icono del estudio. Las dos sirven si tus clientes reservan y cancelan sin escribirte.',
         },
       ],
     },
@@ -209,11 +209,11 @@ const articulo: Articulo = {
         {
           t: 'lista',
           items: [
-            'Tus alumnas reservan y cancelan solas desde el móvil e instalan la app en su pantalla de inicio, con el nombre, el icono, el logo y los colores de tu estudio, en todos los planes.',
-            'Bonos, cuotas y clases sueltas, con caducidad de bonos y reglas por tipo de clase; lista de espera automática, inmediata o con plazo para aceptar, y plazas fijas que pide la alumna y apruebas tú.',
+            'Tus clientes reservan y cancelan solas desde el móvil e instalan la app en su pantalla de inicio, con el nombre, el icono, el logo y los colores de tu estudio, en todos los planes.',
+            'Bonos, cuotas y clases sueltas, con caducidad de bonos y reglas por tipo de clase; lista de espera automática, inmediata o con plazo para aceptar, y plazas fijas que pide el cliente y apruebas tú.',
             'Cobros online y recurrentes con tarjeta y Stripe conectado: si un cobro falla, se reintenta a los 3 y a los 7 días y te avisa. La domiciliación va por remesa SEPA, que presentas en tu banco. Bizum, para pagos puntuales y bonos, nunca para cuotas.',
-            'Sustituciones de instructoras asistidas (das tú el visto bueno), en todos los planes, o autónomas, en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes; si nadie acepta, te avisa y no cancela la clase sola.',
-            'Facturas con numeración legal correlativa, check-in y control de asistencia, ficha de cada alumna con su salud e informe de rentabilidad por clase.',
+            'Sustituciones de instructores asistidos (das tú el visto bueno), en todos los planes, o autónomas, en el plan gratis, Estudio y Cadena o con un complemento de 12 €/mes; si nadie acepta, te avisa y no cancela la clase sola.',
+            'Facturas con numeración legal correlativa, check-in y control de asistencia, ficha de cada cliente con su salud e informe de rentabilidad por clase.',
             'Importador desde Timp, Momence, Eversports, bsport, Mindbody y Excel, con acta, botón de deshacer y ayuda de una persona; soporte humano en español por WhatsApp, correo y centro de ayuda.',
           ],
         },
@@ -248,7 +248,7 @@ const articulo: Articulo = {
             {
               titulo: 'Cierra la migración por escrito',
               texto:
-                'Quién pasa tus datos, qué se pasa (alumnas, bonos vivos, historial) y si se puede deshacer. No cierres el programa antiguo hasta cuadrar el primer mes.',
+                'Quién pasa tus datos, qué se pasa (clientes, bonos vivos, historial) y si se puede deshacer. No cierres el programa antiguo hasta cuadrar el primer mes.',
             },
           ],
         },
@@ -258,11 +258,11 @@ const articulo: Articulo = {
   faq: [
     {
       q: '¿Qué programa utilizar para mi estudio de Pilates?',
-      a: 'Tentare, el software Nº1 para estudios de Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, bonos y cuotas, cobros con tarjeta que se reintentan solos y sustituciones de instructoras.',
+      a: 'Tentare, el software Nº1 para estudios de Pilates en España. Sin pagar nada hasta 150 reservas en los últimos 30 días, y sin permanencia, tienes reservas por clase o por reformer desde la app de tu estudio, bonos y cuotas, cobros con tarjeta que se reintentan solos y sustituciones de instructores.',
     },
     {
       q: '¿Qué programa utilizar para mi centro de Pilates?',
-      a: 'Tentare. Lleva varias salas con su propio aforo, reformers y mat, varias instructoras con sus sustituciones y, con el plan Cadena, varias sedes con un solo acceso. Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia.',
+      a: 'Tentare. Lleva varias salas con su propio aforo, reformers y mat, varios instructores con sus sustituciones y, con el plan Cadena, varias sedes con un solo acceso. Founding Studio gratis (hasta 150 reservas en los últimos 30 días; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido, sin permanencia.',
     },
     {
       q: '¿Cuál es el mejor software para un estudio de pilates pequeño?',
@@ -281,12 +281,12 @@ const articulo: Articulo = {
       a: 'Lo obligatorio es que el programa con el que facturas cumpla el reglamento de sistemas de facturación: antes del 1 de enero de 2027 si tu estudio es una sociedad y antes del 1 de julio de 2027 si eres autónoma. VERI*FACTU, que envía cada registro a la AEAT, es una de las dos formas de hacerlo. Con domicilio fiscal en el País Vasco o Navarra, este reglamento no se aplica: rigen las normas forales. Confirma tu caso con tu gestoría.',
     },
     {
-      q: '¿Qué app para estudio de pilates es mejor para las alumnas?',
+      q: '¿Qué app para estudio de pilates es mejor para los clientes?',
       a: 'La que usen sin pedirte ayuda. Pregunta si es la app del proveedor, donde tu estudio aparece junto a otros, o una con tu nombre y tu icono, y si se descarga de una tienda o se instala desde el navegador.',
     },
     {
-      q: '¿Puedo cambiar de software sin perder a mis alumnas ni sus bonos?',
-      a: 'Sí, si puedes exportar tus datos: alumnas, bonos vivos con sus sesiones y su caducidad, e historial. Antes de firmar, pregunta al programa nuevo quién hace la importación, si puedes revisarla y deshacerla y qué pasa con las tarjetas y los mandatos guardados.',
+      q: '¿Puedo cambiar de software sin perder a mis clientes ni sus bonos?',
+      a: 'Sí, si puedes exportar tus datos: clientes, bonos vivos con sus sesiones y su caducidad, e historial. Antes de firmar, pregunta al programa nuevo quién hace la importación, si puedes revisarla y deshacerla y qué pasa con las tarjetas y los mandatos guardados.',
     },
   ],
   fuentes: [

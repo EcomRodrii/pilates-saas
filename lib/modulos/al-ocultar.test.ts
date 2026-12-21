@@ -65,6 +65,6 @@ test('avisa con su cifra de lo que toca a los clientes o queda pendiente', () =>
 test('lo que el cliente puede hacer sola solo se afirma si de verdad puede', () => {
   assert.equal(alOcultar({ href: '/citas', label: 'Citas' }, CEROS).enLaApp, 'No cambia nada.');
   assert.match(alOcultar({ href: '/citas', label: 'Citas' }, { ...CEROS, serviciosCitaOnline: 2 }).enLaApp, /pueden seguir pidiendo citas/);
-  assert.equal(alOcultar({ href: '/productos', label: 'Paquetes' }, SIN_DATOS).enLaApp, 'No cambia nada.');
-  assert.match(alOcultar({ href: '/productos', label: 'Paquetes' }, { ...CEROS, paquetesActivos: 3 }).enLaApp, /pueden seguir comprando/);
+  assert.equal(alOcultar({ href: '/productos', label: 'Membresías' }, SIN_DATOS).enLaApp, 'No cambia nada.');
+  assert.match(alOcultar({ href: '/productos', label: 'Membresías' }, { ...CEROS, paquetesActivos: 3 }).enLaApp, /pueden seguir comprando/);
 });

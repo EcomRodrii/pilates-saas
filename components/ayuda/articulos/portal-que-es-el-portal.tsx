@@ -26,7 +26,7 @@ export default function Contenido() {
         tus clientes.
       </p>
       <ul style={{ margin: '0 0 20px', paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 15, lineHeight: 1.6 }}>
-        <li>Ver tu horario filtrando por tipo de clase o instructora.</li>
+        <li>Ver tu horario filtrando por tipo de clase o instructor.</li>
         <li>Reservar una clase, con las reglas de antelación y aforo que hayas configurado.</li>
         <li>Entrar en lista de espera si la clase está completa.</li>
         <li>Crear su cuenta la primera vez (con su email y un código) y, ya dentro, ver su plan, sus créditos y su historial.</li>
@@ -34,7 +34,7 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>La página de reservas, para tu web</h2>
       <p>
-        Es <code>tentare.app/reservar/tu-estudio</code>: tu horario con salas, instructoras y plazas libres, en una
+        Es <code>tentare.app/reservar/tu-estudio</code>: tu horario con salas, instructores y plazas libres, en una
         página que se integra en tu propia web con un botón o con el{' '}
         <Link href="/ayuda/widget/que-es-el-widget" style={{ color: 'inherit', textDecoration: 'underline' }}>widget</Link>{' '}
         (ese mismo calendario dentro de tu web). No es el enlace que se reparte a los clientes.
@@ -50,12 +50,13 @@ export default function Contenido() {
       <p>
         El enlace de la app funciona desde el primer día — puedes ponerlo en tu bio de Instagram, en tu WhatsApp
         Business o enviarlo directamente a un cliente nuevo. Lo encuentras en <strong>Configuración</strong> &gt;{' '}
-        <strong>«Mi app y mi web»</strong> &gt; <strong>«Dirección y enlaces»</strong>, en la fila{' '}
+        <strong>«Mi app»</strong>, en <strong>«Compártela con tus clientes»</strong> (botón «Compartir»), y también en{' '}
+        <strong>«Mi web»</strong> &gt; <strong>«Tu dirección y tus enlaces»</strong> → «Cambiar», en la fila{' '}
         <strong>«App de tus clientes»</strong>. Si prefieres que reserven dentro de tu propia web, la vía es la página de
         reservas con el widget.
       </p>
       <p>
-        Para quien pasa por delante del estudio, imprime su código QR. En esa misma pantalla, cada enlace —la app de tus
+        Para quien pasa por delante del estudio, imprime su código QR. En «Tu dirección y tus enlaces», cada enlace —la app de tus
         clientes, tu página de reservas y tu web, si la tienes en Contacto— lleva un botón <strong>«Código QR»</strong>.
         Ahí descargas un cartel en A4 con el nombre del estudio, listo para el escaparate (en PDF para imprimir o en
         PNG para redes), o solo el código, en PNG o SVG, para tus folletos o para quien te hace el diseño. Para el

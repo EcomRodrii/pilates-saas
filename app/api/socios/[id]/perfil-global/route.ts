@@ -25,11 +25,11 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     if (socio.error) throw socio.error;
     const userId = (socio.data as { auth_user_id: string | null } | null)?.auth_user_id;
     if (!userId) return oculto();
-    const fila = await admin.from('perfil_global').select('color, marco, visible_estudios').eq('auth_user_id', userId).maybeSingle();
+    const fila = await admin.from('perfil_global').select('color, marco, visible_estudios, clases_extra').eq('auth_user_id', userId).maybeSingle();
     if (fila.error) throw fila.error;
-    const p = fila.data as { color: string | null; marco: string | null; visible_estudios: boolean } | null;
+    const p = fila.data as { color: string | null; marco: string | null; visible_estudios: boolean; clases_extra: number | null } | null;
     if (!p?.visible_estudios) return oculto();
-    const nivel = nivelDe((await diasAsistidos(admin, userId)).length);
+    const nivel = nivelDe((await diasAsistidos(admin, userId)).length + (p.clases_extra ?? 0));
     return NextResponse.json({
       visible: true, nivel,
       color: desbloqueado(COLORES, p.color, nivel)?.valor ?? null,

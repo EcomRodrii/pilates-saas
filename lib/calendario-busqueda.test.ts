@@ -28,7 +28,7 @@ test('encuentra por sala', () => {
   assert.equal(r.length, 1);
 });
 
-test('encuentra por instructora', () => {
+test('encuentra por instructor', () => {
   const r = buscarSesiones([s({ instructorNombre: 'Laura Gómez' })], 'laura', AHORA);
   assert.equal(r.length, 1);
 });

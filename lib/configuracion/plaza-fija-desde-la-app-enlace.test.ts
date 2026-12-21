@@ -7,7 +7,7 @@ import { puedeAbrirEnConfiguracion } from './destino.ts';
 // propietaria» es peor que no ofrecerlo (ver `puedeAbrirEnConfiguracion`).
 const HREF = '/configuracion?tab=reservas#plaza-fija-desde-la-app';
 
-test('solo la propietaria abre el ajuste de las peticiones desde la app', () => {
+test('solo el propietario abre el ajuste de las peticiones desde la app', () => {
   assert.equal(puedeAbrirEnConfiguracion('PROPIETARIO', HREF), true);
   // La gerencia y recepción ven el aviso, pero sin el enlace.
   for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR']) {

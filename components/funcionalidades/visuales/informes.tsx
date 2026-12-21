@@ -49,11 +49,11 @@ export function ComoSeCalculaElMargen() {
           <span className="lp-mono" style={{ color: '#fff' }}>{eur(INGRESO)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, color: '#A9BDB0', marginBottom: 12 }}>
-          <span>Coste de instructora · 42 €/h × 1 h</span>
+          <span>Coste de instructor · 42 €/h × 1 h</span>
           <span className="lp-mono" style={{ color: '#E0785F' }}>−{eur(COSTE)}</span>
         </div>
         <div style={{ borderTop: '1px solid rgba(255,255,255,.12)', paddingTop: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-          <span style={{ fontSize: 14, color: '#A9BDB0' }}>Margen sobre coste de instructora</span>
+          <span style={{ fontSize: 14, color: '#A9BDB0' }}>Margen sobre coste de instructor</span>
           <span style={{ fontSize: 25, fontWeight: 800, letterSpacing: '-.03em', color: '#8FB8A0' }}>{eur(INGRESO - COSTE)}</span>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, color: 'rgba(255,255,255,.55)', gap: 12 }}>
@@ -71,8 +71,8 @@ export function ComoSeCalculaElMargen() {
 
 export function LoQueNoEntraEnElMargen() {
   const filas = [
-    { t: 'Coste de sala', d: 'El esquema no tiene alquiler ni coste/hora de sala. Se omite en vez de aproximarlo a ojo — por eso la cifra se llama «margen sobre coste de instructora» y nunca «margen total».' },
-    { t: 'Instructora sin tarifa fijada', d: 'El coste y el margen salen «—», no cero. Un cero falsearía el margen al alza y haría parecer rentable una clase que no se ha medido.' },
+    { t: 'Coste de sala', d: 'El esquema no tiene alquiler ni coste/hora de sala. Se omite en vez de aproximarlo a ojo — por eso la cifra se llama «margen sobre coste de instructor» y nunca «margen total».' },
+    { t: 'Instructor sin tarifa fijada', d: 'El coste y el margen salen «—», no cero. Un cero falsearía el margen al alza y haría parecer rentable una clase que no se ha medido.' },
     { t: 'Quien no se presentó', d: 'Un no-show no cuenta como ingreso de esa clase. El informe lo trata como señal de retención, que es otra pregunta.' },
   ];
   return (

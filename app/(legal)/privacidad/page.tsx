@@ -158,6 +158,16 @@ export default function Privacidad() {
         estas se amparan en garantías adecuadas (decisiones de adecuación o cláusulas contractuales tipo de la
         Comisión Europea).
       </p>
+      <p>
+        <strong>Acuerdo de encargo con los estudios.</strong> Para los datos de las clientas de un estudio, Tentare
+        actúa como encargada y el estudio como responsable. El acuerdo de encargo del art. 28 RGPD lo acepta la
+        propietaria del estudio desde Configuración → Protección de datos y acuerdo. En él nos comprometemos, entre
+        otras cosas, a avisar con <strong>30 días de antelación</strong> de cualquier cambio en los subencargados, de
+        modo que el estudio pueda oponerse; si por urgencia no fuera posible, lo notificaremos de inmediato y nunca
+        daremos por autorizado el cambio sin más. También a avisar de una violación de seguridad que afecte a esos
+        datos <strong>sin dilación indebida</strong>, y a permitir que el estudio exporte sus datos durante los
+        30 días siguientes a la baja.
+      </p>
 
       <h2>7. Tus derechos</h2>
       <p>

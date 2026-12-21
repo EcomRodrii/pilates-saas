@@ -304,9 +304,9 @@ export async function enviarAutorizacion(
 /** La propietaria avisa de que ha revocado el poder en la AEAT. Se deja de enviar al instante. */
 export async function revocarAutorizacion(admin: SupabaseClient, studioId: string, actor: Actor): Promise<void> {
   const { data } = await admin.from('verifactu_representaciones')
-    .update({ estado: 'REVOCADA', revocada_en: new Date().toISOString(), estado_motivo: 'Revocado por la propietaria', actualizado_en: new Date().toISOString() })
+    .update({ estado: 'REVOCADA', revocada_en: new Date().toISOString(), estado_motivo: 'Revocado por el propietario', actualizado_en: new Date().toISOString() })
     .eq('studio_id', studioId).in('estado', ['EN_REVISION', 'VERIFICADA']).select('id');
-  await transitarEstudio(admin, studioId, 'REVOCAR', 'Poder revocado por la propietaria');
+  await transitarEstudio(admin, studioId, 'REVOCAR', 'Poder revocado por el propietario');
   await registrarEvento(admin, { studioId, representacionId: (data?.[0]?.id as string | undefined) ?? null, evento: 'autorizacion.revocada', actorTipo: 'propietaria', actorUserId: actor.userId, ip: actor.ip, userAgent: actor.userAgent });
 }
 
@@ -373,7 +373,7 @@ export async function verificarRepresentacion(
 
 export async function rechazarRepresentacion(admin: SupabaseClient, representacionId: string, motivo: string, userId: string): Promise<void> {
   const texto = motivo.trim();
-  if (!texto) throw new AltaVerifactuError(['Explica a la propietaria por qué no se ha podido verificar.']);
+  if (!texto) throw new AltaVerifactuError(['Explica al propietario por qué no se ha podido verificar.']);
   const { data: r } = await admin.from('verifactu_representaciones')
     .update({ estado: 'RECHAZADA_REVISION', estado_motivo: texto, actualizado_en: new Date().toISOString() })
     .eq('id', representacionId).eq('estado', 'EN_REVISION').select('studio_id');

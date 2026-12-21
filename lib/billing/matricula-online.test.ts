@@ -4,9 +4,17 @@ import { primeraVezConPlan, liberarCupoMatricula, liberarCupoMatriculaUnaVez, es
 
 type Fila = Record<string, unknown>;
 
-function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number; countPruebas?: number; countSueltas?: number; errorSocios?: boolean; errorSuscripciones?: boolean } = {}) {
+function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number; countPruebas?: number; countSueltas?: number; countCortesias?: number; errorSocios?: boolean; errorSuscripciones?: boolean; ventaSinEntregar?: boolean } = {}) {
+  const cadena = (data: unknown) => {
+    const c: Record<string, unknown> = { select: () => c, eq: () => c, in: () => c, is: () => c,
+      then: (ok: (v: unknown) => unknown) => Promise.resolve({ data, error: null }).then(ok) };
+    return c;
+  };
   return {
     from(tabla: string) {
+      if (tabla === 'ventas_pos') return cadena(opts.ventaSinEntregar ? [{ id: 'v-1' }] : []);
+      if (tabla === 'ventas_pos_lineas') return cadena([{ referencia_id: 'p-bono' }]);
+      if (tabla === 'planes_tarifa') return cadena([{ id: 'p-bono', tipo: 'BONO', es_prueba: false }]);
       if (tabla === 'socios') {
         return {
           select: () => ({
@@ -23,16 +31,25 @@ function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number;
           }),
         };
       }
-      // suscripciones: todas, las de prueba o las sueltas (los select con el join).
+      // suscripciones: todas, las de prueba, las sueltas o las cortesías (los select con el join).
       return {
         select: (cols: string) => {
-          const sueltas = cols.includes('tipo');
-          const deprueba = !sueltas && cols.includes('es_prueba');
+          let cortesia = false;
+          const sueltasOCortesia = cols.includes('tipo');
+          const deprueba = !sueltasOCortesia && cols.includes('es_prueba');
           const resultado = () => Promise.resolve(
             opts.errorSuscripciones ? { count: null, error: { message: 'fallo' } }
-              : { count: sueltas ? (opts.countSueltas ?? 0) : deprueba ? (opts.countPruebas ?? 0) : (opts.countSuscripciones ?? 0), error: null },
+              : {
+                count: cortesia ? (opts.countCortesias ?? 0)
+                  : sueltasOCortesia ? (opts.countSueltas ?? 0) : deprueba ? (opts.countPruebas ?? 0) : (opts.countSuscripciones ?? 0),
+                error: null,
+              },
           );
-          const q = { eq: () => q, then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => resultado().then(ok, ko) };
+          const q = {
+            eq: (col: string) => { if (col === 'es_cortesia') cortesia = true; return q; },
+            neq: () => q,
+            then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => resultado().then(ok, ko),
+          };
           return q;
         },
       };
@@ -43,6 +60,11 @@ function fakeAdmin(opts: { sociosPorEmail?: Fila[]; countSuscripciones?: number;
 test('con socioId conocido: sin suscripciones previas → primera vez', async () => {
   const r = await primeraVezConPlan(fakeAdmin({ countSuscripciones: 0 }), 'studio-1', 'soc-1', null);
   assert.equal(r, true);
+});
+
+test('con una venta de la Caja con plan aún sin entregar → no es primera vez (esa venta ya decidió la matrícula)', async () => {
+  const r = await primeraVezConPlan(fakeAdmin({ countSuscripciones: 0, ventaSinEntregar: true }), 'studio-1', 'soc-1', null);
+  assert.equal(r, false);
 });
 
 test('con socioId conocido: YA tiene una suscripción → no es primera vez', async () => {
@@ -200,4 +222,11 @@ test('⚠️ una clase suelta tampoco cuenta como plan (decisión del fundador, 
   assert.equal(await primeraVezConPlan(fakeAdmin({ countSuscripciones: 3, countSueltas: 3 }), 'studio-1', 'soc-1', null), true);
   // Una prueba, dos sueltas y un bono → ya no.
   assert.equal(await primeraVezConPlan(fakeAdmin({ countSuscripciones: 4, countPruebas: 1, countSueltas: 2 }), 'studio-1', 'soc-1', null), false);
+});
+
+test('⚠️ una cortesía tampoco cuenta como plan (decisión del fundador, 19-dic-2026): la matrícula va con el primer plan de pago', async () => {
+  // Solo tiene una cortesía → su siguiente plan es el primero de pago.
+  assert.equal(await primeraVezConPlan(fakeAdmin({ countSuscripciones: 1, countCortesias: 1 }), 'studio-1', 'soc-1', null), true);
+  // Cortesía + un bono pagado → ya no es primera vez.
+  assert.equal(await primeraVezConPlan(fakeAdmin({ countSuscripciones: 2, countCortesias: 1 }), 'studio-1', 'soc-1', null), false);
 });

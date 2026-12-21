@@ -26,7 +26,7 @@ export const PREFIJO_SUSCRIPCION_DE_CLASE_SUELTA = 'sus-suelta-';
 
 /**
  * Las sesiones de una tarifa tal y como se venden y se entregan. Una PUNTUAL con
- * el campo vacío es UNA clase (el formulario de Paquetes la guarda así): sin
+ * el campo vacío es UNA clase (el formulario de Membresías la guarda así): sin
  * esto la tienda la enseñaba, el cobro de la clase la descartaba —solo quedaba
  * el bono— y, comprada, se entregaba sin ninguna clase dentro.
  */
@@ -147,7 +147,7 @@ export function importeDeClaseSuelta(precioPuntualSesion: number | null | undefi
 
 /**
  * Por qué no se puede cobrar la clase suelta de esta clase desde el mostrador,
- * dicho con lo que hay que hacer. `aPaquetes`: se arregla en Paquetes (la
+ * dicho con lo que hay que hacer. `aPaquetes`: se arregla en Membresías (la
  * pantalla añade el enlace). Tres estudios tienen la tarifa «Clase suelta» de
  * borrador (desactivada y a 0 €): a ellos se les dice que la terminen, no que
  * creen otra.

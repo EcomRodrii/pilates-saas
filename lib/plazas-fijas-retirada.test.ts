@@ -51,7 +51,7 @@ test('la lista de espera se suelta aunque la clase sea dentro de 3 h: salir de l
   assert.deepEqual(r.retirar, ['r-espera']);
 });
 
-test('no toca nada fuera de su plaza: otra socia, otra hora, otra sala, pasadas, canceladas ni reservas ya cerradas', () => {
+test('no toca nada fuera de su plaza: otro cliente, otra hora, otra sala, pasadas, canceladas ni reservas ya cerradas', () => {
   const r = reservasARetirarDePlaza(pf, sesiones, [
     res('otra-socia', 'sig', { socioId: 'soc-2' }),
     res('r-otra-hora', 'otra-hora'),

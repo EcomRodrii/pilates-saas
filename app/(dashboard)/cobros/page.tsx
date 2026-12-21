@@ -17,6 +17,7 @@ import { LoQueHeCobrado } from '@/components/cobros/lo-que-he-cobrado';
 import { ParaTuGestoria } from '@/components/cobros/para-tu-gestoria';
 import { PanelFacturas } from '@/components/cobros/panel-facturas';
 import { BotonRemesaSepa, DialogoRemesaSepa } from '@/components/cobros/boton-remesa-sepa';
+import { DialogoRemesasBanco } from '@/components/cobros/remesas-banco';
 import { DialogoNuevoCobro } from '@/components/cobros/dialogo-nuevo-cobro';
 import { useAccionesRecibo, type AvisosCobros } from '@/components/cobros/use-acciones-recibo';
 import { useDatosCobros, type DatosCobros } from '@/components/cobros/use-datos-cobros';
@@ -49,6 +50,7 @@ export default function Cobros() {
   useUrlSigueALaVista('tab', tab, 'deudas');
   const [nuevoCobro, setNuevoCobro] = useState(false);
   const [remesa, setRemesa] = useState(false);
+  const [remesasBanco, setRemesasBanco] = useState(false);
   const toast = useToast();
   const { studio, recibos, suscripciones, dataLoaded, resetDatosPilates } = useStudio();
   const rol = useRol();
@@ -150,10 +152,11 @@ export default function Cobros() {
             {datos.estudioHaceRemesas && (
               <>
                 <span className="hidden md:inline-flex"><BotonRemesaSepa /></span>
+                <button type="button" onClick={() => setRemesasBanco(true)} className="hidden min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted md:inline-flex">Remesas y banco</button>
                 <span className="md:hidden">
                   <MenuAcciones
                     etiqueta="Más acciones de Cobros"
-                    acciones={[{ texto: 'Preparar recibos para el banco', icono: Landmark, onClick: () => setRemesa(true) }]}
+                    acciones={[{ texto: 'Preparar recibos para el banco', icono: Landmark, onClick: () => setRemesa(true) }, { texto: 'Remesas y banco', icono: Landmark, onClick: () => setRemesasBanco(true) }]}
                   />
                 </span>
               </>
@@ -168,10 +171,11 @@ export default function Cobros() {
             {datos.estudioHaceRemesas && (
               <>
                 <span className="hidden md:inline-flex"><BotonRemesaSepa /></span>
+                <button type="button" onClick={() => setRemesasBanco(true)} className="hidden min-h-9 items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-[13px] font-medium text-foreground transition-colors hover:bg-muted md:inline-flex">Remesas y banco</button>
                 <span className="md:hidden">
                   <MenuAcciones
                     etiqueta="Más acciones de Cobros"
-                    acciones={[{ texto: 'Preparar recibos para el banco', icono: Landmark, onClick: () => setRemesa(true) }]}
+                    acciones={[{ texto: 'Preparar recibos para el banco', icono: Landmark, onClick: () => setRemesa(true) }, { texto: 'Remesas y banco', icono: Landmark, onClick: () => setRemesasBanco(true) }]}
                   />
                 </span>
               </>
@@ -239,6 +243,7 @@ export default function Cobros() {
       {acciones.dialogos}
       <DialogoNuevoCobro abierto={nuevoCobro} onCerrar={() => setNuevoCobro(false)} avisos={avisos} />
       {datos.estudioHaceRemesas && <DialogoRemesaSepa abierto={remesa} onCerrar={() => setRemesa(false)} />}
+      {datos.estudioHaceRemesas && <DialogoRemesasBanco abierto={remesasBanco} onCerrar={() => setRemesasBanco(false)} />}
       {toast.message && (
         <Toast key={toast.message} message={toast.message} variant={toast.variant} action={toast.action} onDismiss={toast.dismiss} />
       )}

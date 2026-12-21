@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede restaurar una copia de seguridad' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede restaurar una copia de seguridad' }, { status: 403 });
   }
   // Desactivada hasta que la restauración conserve lo fiscal y respete las
   // supresiones (ver lib/backups/restauracion.ts). 423 = recurso bloqueado.

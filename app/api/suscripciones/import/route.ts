@@ -118,7 +118,7 @@ export async function POST(req: NextRequest) {
     }
     const socioId = socioPorEmail.get(email);
     if (!socioId) {
-      errores.push({ fila: numFila, email: emailRaw, motivo: 'No hay ninguna socia con ese email (impórtala primero)' });
+      errores.push({ fila: numFila, email: emailRaw, motivo: 'No hay ningún cliente con ese email (impórtala primero)' });
       return;
     }
     if (!planNombre) {
@@ -197,9 +197,12 @@ export async function POST(req: NextRequest) {
       if (batchId && importadas > 0) {
         await registrarIdsBatch(admin, { studioId: sesion.studioId, batchId, entidad: 'suscripciones', ids: paraInsertar.slice(0, importadas).map(r => r.id as string) });
       }
+      // Una sola cuota mensual activa por cliente (migr. 20261220203152): el archivo traía dos para alguien.
+      const motivo = error.message.includes('CUOTA_YA_ACTIVA')
+        ? 'Algún cliente tendría dos cuotas mensuales activas a la vez (en el archivo o con la que ya tiene): deja solo una y vuelve a subirlo.'
+        : 'Comprueba que los clientes y los planes del archivo existan ya en tu cuenta, y vuelve a subirlo.';
       return errorInterno('suscripciones:import', error,
-        `Se han importado ${importadas} membresías y el proceso se ha detenido ahí. `
-        + 'Comprueba que las socias y los planes del archivo existan ya en tu cuenta, y vuelve a subirlo.',
+        `Se han importado ${importadas} membresías y el proceso se ha detenido ahí. ${motivo}`,
         500,
         { importadas, duplicadas, caducadas, conRenovacion, errores },
       );

@@ -46,12 +46,12 @@ const igual: EdicionDeSerie = {
   horaInicio: '12:00', horaFin: '13:00', notas: null,
 };
 
-test('el aviso de la serie tiene en cuenta el cambio de instructora', () => {
+test('el aviso de la serie tiene en cuenta el cambio de instructor', () => {
   // Cambiar SOLO la profesora: no cambia la hora ni la sala, y aun así hay que avisar.
   const [c] = cambiosPorClase([clase('s0', 'ins-1')], { ...igual, instructorId: 'ins-2' });
   assert.equal(c.instructora, true);
   assert.equal(c.avisa, true,
-    'Sin mirar la instructora, cambiar la profesora de una serie no avisa a nadie.');
+    'Sin mirar el instructor, cambiar el instructor de una serie no avisa a nadie.');
   assert.equal(c.hora, false, 'y la hora NO ha cambiado (el correo no puede titularse «Cambio de horario»)');
   assert.equal(c.sala, false);
 });
@@ -62,7 +62,7 @@ test('la comparación es por sesión, no contra la primera de la serie', () => {
     [clase('s0', 'ins-2'), clase('s1', 'ins-3')], { ...igual, instructorId: 'ins-2' });
   assert.equal(primera.avisa, false);
   assert.equal(segunda.avisa, true,
-    'Dentro de una serie puede haber clases con instructora distinta (una '
+    'Dentro de una serie puede haber clases con instructor distinta (una '
     + 'sustitución puntual): comparar contra `base` dejaría esas sin avisar.');
 });
 
@@ -82,7 +82,7 @@ test('usa el aviso que SÍ lleva quién da la clase', () => {
   // `avisarCambioHorarioSala` clase a clase. Lo que protege este test sigue
   // igual: que ese aviso lleve quién da la clase y quién la daba.
   assert.match(cuerpo, /avisarCambioSerieServidor/,
-    'El aviso corto no lleva instructora: el correo diría que algo cambió sin decir qué.');
+    'El aviso corto no lleva instructor: el correo diría que algo cambió sin decir qué.');
   assert.match(cuerpo, /instructorActual/,
     'El correo tiene que decir quién la da ahora.');
   assert.match(cuerpo, /instructorAnterior/,

@@ -46,7 +46,7 @@ const BLOQUES: Bloque[] = [
     icono: <CalendarDays size={15} strokeWidth={1.6} />,
     etiqueta: 'Reservas y horario',
     titulo: 'Que las clases se llenen.',
-    texto: 'Tus alumnas reservan solas desde el móvil y tú pones las reglas, clase por clase: antelación, cancelación, lista de espera y plazas fijas.',
+    texto: 'Tus clientes reservan solas desde el móvil y tú pones las reglas, clase por clase: antelación, cancelación, lista de espera y plazas fijas.',
     paths: ['/funcionalidades/reservas-online', '/funcionalidades/lista-de-espera', '/funcionalidades/plazas-fijas', '/funcionalidades/calendario-y-salas', '/funcionalidades/clases-recurrentes', '/funcionalidades/cancelaciones-y-politicas', '/funcionalidades/control-de-asistencia'],
     escena: <EscenaReservas />,
   },
@@ -55,7 +55,7 @@ const BLOQUES: Bloque[] = [
     icono: <Users size={15} strokeWidth={1.6} />,
     etiqueta: 'Equipo',
     titulo: 'Que el equipo funcione sin ti.',
-    texto: 'Quién puede dar qué, cuánto cuesta cada hora y qué pasa el día que una instructora no puede dar su clase.',
+    texto: 'Quién puede dar qué, cuánto cuesta cada hora y qué pasa el día que un instructor no puede dar su clase.',
     paths: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones'],
     escena: <EscenaEquipo />,
   },
@@ -71,9 +71,9 @@ const BLOQUES: Bloque[] = [
   {
     id: 'alumnas',
     icono: <Smartphone size={15} strokeWidth={1.6} />,
-    etiqueta: 'Alumnas y app',
+    etiqueta: 'Clientes y app',
     titulo: 'Que nadie se te escape.',
-    texto: 'Cada alumna con su historial, su ficha de salud y su app con tu nombre; y avisos que salen solos cuando algo pide atención.',
+    texto: 'Cada cliente con su historial, su ficha de salud y su app con tu nombre; y avisos que salen solos cuando algo pide atención.',
     paths: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/app-para-alumnas', '/funcionalidades/automatizaciones-y-avisos'],
     escena: <EscenaAlumnas />,
   },
@@ -111,7 +111,7 @@ export default function FuncionalidadesPage() {
         etiqueta={<Etiqueta icono={<Compass size={16} strokeWidth={1.6} />}>Producto</Etiqueta>}
         categoria="Funcionalidades del software para estudios de Pilates"
         titulo={<>Todo lo que hace Tentare, sin adjetivos.</>}
-        texto={<>{funcionalidades().length} funciones en cinco áreas, explicadas por lo que resuelven en un estudio de Pilates de verdad, con sus reglas, sus umbrales y también sus límites.</>}
+        texto={<>{funcionalidades().length} guías de funcionalidades en cinco áreas: reservas por reformer, plazas fijas, lista de espera, bonos, cuotas, cobros, equipo y app para estudios de Pilates, yoga y barre. Cada una explica qué resuelve, cómo se configura y sus límites.</>}
         indice={INDICE}
       />
 
@@ -124,6 +124,21 @@ export default function FuncionalidadesPage() {
         )}
       </div>
 
+      <section id="herramientas" className="hx-igual" aria-labelledby="herramientas-titulo">
+        <div className="hx-igual-izq">
+          <Etiqueta icono={<Compass size={15} strokeWidth={1.6} />}>Y para el trabajo diario</Etiqueta>
+          <h2 id="herramientas-titulo">Tu web, tus datos y tus herramientas conectadas.</h2>
+          <p>Además de las guías de arriba, puedes revisar cómo traer tus clientes, mostrar las reservas en tu web y conectar un programa propio. Los pasos están en la ayuda pública.</p>
+          <p>Para comparar opciones, usa la <Link href="/recursos/mejor-software-para-estudios-de-pilates">guía para elegir software de Pilates</Link> y revisa <Link href="/precios">los planes y condiciones</Link>.</p>
+        </div>
+        <ul>
+          <li><div><h3>Importar tus clientes</h3><p>Sube un CSV o Excel, revisa las columnas y corrige las filas marcadas antes de importar. Los bonos y las clases fijas tienen importadores separados. <Link href="/ayuda/clientes/importar-clientes">Ver qué se importa y cómo revisarlo</Link>.</p></div></li>
+          <li><div><h3>Reservas dentro de tu web</h3><p>Incrusta el widget en WordPress, Webflow o una página con HTML. <Link href="/ayuda/widget/instalar-con-html">Ver cómo instalar el widget</Link>.</p></div></li>
+          <li><div><h3>La libreta del estudio</h3><p>Imprime o guarda en PDF un listado con los planes, sesiones y recuperaciones de tus clientes. <Link href="/ayuda/clientes/la-libreta">Ver la libreta y su contenido</Link>.</p></div></li>
+          <li><div><h3>API para tus integraciones</h3><p>La API v1 tiene un contrato OpenAPI y acceso con credenciales y permisos por estudio. <Link href="/desarrolladores">Consultar la documentación de la API</Link>.</p></div></li>
+        </ul>
+      </section>
+
       {/* Lo que Tentare todavía no hace, dicho en el propio índice (la comparativa lo detalla). El texto es el que ya estaba publicado. */}
       <section className="hx-limites" aria-labelledby="hx-limites-t">
         <div className="hx-limites-in">
@@ -131,7 +146,7 @@ export default function FuncionalidadesPage() {
             <Etiqueta icono={<CircleHelp size={15} strokeWidth={1.6} />}>Con franqueza</Etiqueta>
             <h2 id="hx-limites-t">Y lo que todavía no hacemos</h2>
             <p>
-              No hay una app con el nombre de tu estudio en las tiendas —tus alumnas usan la de Tentare en App Store o la instalan desde el
+              No hay una app con el nombre de tu estudio en las tiendas —tus clientes usan la de Tentare en App Store o la instalan desde el
               navegador—, ni herramienta de campañas de email marketing, ni pantalla de kiosko para fichar en tablet. Está en la <Link href="/comparativa">comparativa</Link>, sin rodeos.
             </p>
           </div>

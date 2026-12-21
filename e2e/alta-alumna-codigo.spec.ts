@@ -66,6 +66,9 @@ async function pedirCodigo(page: Page, ruta: string) {
   return codigo;
 }
 
+// Inicio y las clases se miran sin ficha (`abiertaSinFicha`); «Tus datos» sale cuando iba a una pantalla que la pide.
+const ENTRAR_AL_PERFIL = `/acceso/login?next=${encodeURIComponent(`${base}/perfil`)}`;
+
 /** «Tus datos»: el nombre y el consentimiento, que es lo único que le falta a una alumna nueva. */
 async function rellenarTusDatos(page: Page) {
   await expect(page).toHaveURL(/\/acceso\/registro\?firma=1/, { timeout: 30_000 });
@@ -79,7 +82,7 @@ test.describe('Alta de cliente con el código del correo', () => {
 
   test('pide el código, escribe sus datos y queda dada de alta en el estudio', async ({ page }) => {
     const c = await montar(page);
-    const codigo = await pedirCodigo(page, '/acceso/registro');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
 
     // La pantalla pide el código, no promete un enlace que no llega.
     await expect(page.getByText(/Te hemos mandado un código/)).toBeVisible();
@@ -117,7 +120,7 @@ test.describe('Alta de cliente con el código del correo', () => {
         if (texto.includes('Entrando en')) w.__vioEntrando = true;
       }).observe(document, { childList: true, subtree: true, characterData: true });
     });
-    const codigo = await pedirCodigo(page, '/acceso/registro');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
     await codigo.fill(CODIGO_BUENO);
     await rellenarTusDatos(page);
 
@@ -149,7 +152,7 @@ test.describe('Alta de cliente con el código del correo', () => {
     // Con un email sin cuenta, el código crea la cuenta: entrar y darse de alta
     // es la misma puerta.
     const c = await montar(page);
-    const codigo = await pedirCodigo(page, '/acceso/login');
+    const codigo = await pedirCodigo(page, ENTRAR_AL_PERFIL);
     expect(c.envios, 'tenía que salir el correo').toBeGreaterThan(0);
     await codigo.fill(CODIGO_BUENO);
 
@@ -158,11 +161,10 @@ test.describe('Alta de cliente con el código del correo', () => {
     expect(c.intentos).toEqual([CODIGO_BUENO]);
   });
 
-  test('quien toca una clase sin cuenta (app Tentare) se une y acaba en ESA clase', async ({ page }) => {
+  test('quien va sin cuenta a una pantalla que pide ficha se une y acaba en ESA pantalla', async ({ page }) => {
     const c = await montar(page);
-    const clase = fixtureSociaLista().sesiones[0].id;
-    // El enlace de la ficha de Buscar: la guardia manda a entrar recordando la clase.
-    await page.goto(`${base}/reservar/${clase}`, { waitUntil: 'domcontentloaded' });
+    // La guardia manda a entrar recordando a dónde iba. (Una clase se mira sin ficha: el describe de abajo.)
+    await page.goto(`${base}/mis-reservas`, { waitUntil: 'domcontentloaded' });
     await expect(page).toHaveURL(/\/acceso\/login\?next=/, { timeout: 60_000 });
     const codigo = page.getByTestId('codigo-correo');
     await expect(async () => {
@@ -173,7 +175,7 @@ test.describe('Alta de cliente con el código del correo', () => {
     await codigo.fill(CODIGO_BUENO);
     await rellenarTusDatos(page);
     await expect.poll(() => c.fichas.length, { timeout: 30_000 }).toBe(1);
-    await expect(page).toHaveURL(new RegExp(`/reservar/${clase}$`), { timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`${base}/mis-reservas$`), { timeout: 30_000 });
   });
 });
 

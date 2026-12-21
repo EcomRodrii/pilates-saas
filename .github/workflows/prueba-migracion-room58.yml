@@ -1,0 +1,246 @@
+name: Prueba B — migración ROOM 58 en orden de producción
+
+# Base DESECHABLE en el runner (Supabase local en Docker). Sin secretos, sin datos del proyecto, sin red hacia
+# producción: ningún `secrets.*`, permisos de solo lectura y datos ficticios de los propios tests.
+#
+# Orden de producción confirmado en el historial de Supabase (18-dic-2026): están aplicadas 140000–170000, 180000
+# (salud), 190000 (huella/archivo) y 200000 (IBAN); 130000 (ROOM 58) es la ÚNICA pendiente. Se levanta todo MENOS 130000
+# y se aplica 130000 LA ÚLTIMA. El resultado se compara con el orden de nombre (job RLS de ci.yml): esquema idéntico.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/prueba-migracion-room58.yml'
+      - 'scripts/room58/**'
+      - 'supabase/tests/mensualidades-*'
+      - 'lib/opening/**'
+      - 'supabase/migrations/20261218130000_mensualidades_espera_capacidad_preaviso.sql'
+      - 'supabase/migrations/20261220110000_baja_preaviso_ultimo_cobro_por_recibo.sql'
+      - 'supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql'
+      - 'supabase/migrations/20261220212209_anonimizar_socio_reservas_de_alta.sql'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-migracion-room58-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prueba-b:
+    name: Prueba B — 130000 al final
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      MIG: supabase/migrations
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.114.0
+
+      # Mismos arreglos de arranque desde cero que el job RLS de ci.yml (solo en este checkout efímero).
+      - name: Preparar checkout efímero (mismos reordenamientos que el job RLS)
+        run: |
+          set -e
+          mv $MIG/20260725170000_panel_interno.sql $MIG/01340_panel_interno.sql
+          mv $MIG/20260729161000_tiene_consentimiento_salud_revoca_anon.sql $MIG/20260804201831_tiene_consentimiento_salud_revoca_anon.sql
+          rm $MIG/20260819211544_respaldo_sereno_studio1_rls.sql
+          rm $MIG/20260918000200_pay4_cobros_intentos.sql
+          sed -i \
+            -e '/^revoke execute on function public\.reservar_plaza(text, text, text, text, boolean, boolean, text, boolean, boolean) from public, anon, authenticated;$/d' \
+            -e '/^grant execute on function public\.reservar_plaza(text, text, text, text, boolean, boolean, text, boolean, boolean) to service_role, postgres;$/d' \
+            $MIG/20260919074101_reservar_plaza_una_sola_firma_y_entitlement_sin_js.sql
+          mv supabase/seed.sql supabase/seed.sql.deshabilitado-en-ci
+
+      # La reserva atómica de envíos de campaña (#3199) consta en producción como 20261220192943 y aún no está en
+      # main: se trae del commit exacto, se comprueba que es el SQL registrado (huella sin comentarios, espacios ni «;»,
+      # leída en supabase_migrations.schema_migrations el 20-dic) y se aplica en su orden, antes que las de membresías.
+      - name: Traer la migración de campañas ya aplicada en producción
+        run: |
+          set -e
+          F=$MIG/20261220192943_campana_envios_reserva_atomica.sql
+          if [ ! -f "$F" ]; then
+            git fetch --depth 1 origin b11a8dd46daa3493a0a43e46196c20b43a1a2903
+            git show FETCH_HEAD:"$F" > "$F"
+          fi
+          h=$(python3 -c 'import re,hashlib,sys;s=open(sys.argv[1],encoding="utf-8").read();print(hashlib.md5(re.sub(r"[\s;]","",re.sub(r"--[^\n]*","",s)).encode()).hexdigest())' "$F")
+          echo "huella de campañas: $h"; test "$h" = 0300f59d91c27c6c89dcabac0e5adcb4
+          test -z "$(ls $MIG | grep -E '^202612(19|2)' | cut -d_ -f1 | uniq -d)"
+
+      - name: Apartar 130000 (y las posteriores que redefinen sus funciones)
+        run: |
+          set -e
+          APARTE="$RUNNER_TEMP/aparte"; echo "APARTE=$APARTE" >> "$GITHUB_ENV"
+          mkdir -p "$APARTE"
+          # 130000 va la última. Y todo lo posterior a la foto de producción del 18-dic (versión 20261218222503) se
+          # aparta hasta después de comparar con esa foto: si no, sus objetos (p. ej. el trigger de cortesías de #3192 o
+          # la reserva de 20261220203152) aparecerían como diferencia con producción sin serlo.
+          for f in $MIG/20261218130000_*.sql $(ls $MIG/*.sql | awk -F/ '$NF>"20261218222503"'); do
+            echo "aparto $f"; mv "$f" "$APARTE/"
+          done
+          ls $MIG | awk '$0>="20261218"'
+
+      - name: Arrancar Supabase local con el estado «de producción» (sin 130000)
+        run: |
+          set -e
+          supabase start
+          supabase db reset --no-seed
+
+      - name: Comprobar que ROOM 58 NO está todavía
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          n=$(psql "$DB_URL" -Atc "select count(*) from information_schema.tables where table_schema='public' and table_name='tarifa_espera'")
+          echo "tarifa_espera antes: $n"; test "$n" = 0
+          psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee antes.txt
+
+      - name: Precomprobaciones de solo lectura (prerrequisitos, columnas, los dos CHECK, ancla) + instantánea ANTES
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -At -F ' | ' -f scripts/room58/precomprobaciones-solo-lectura.sql | tee pre.txt
+          ! grep -q REVISAR pre.txt
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/comprobacion-reservas-renovaciones.sql > antes-inst.txt
+          wc -l antes-inst.txt
+
+      - name: Aplicar 20261218130000 LA ÚLTIMA (después de 180000, 190000 y 200000)
+        run: |
+          set -e
+          mv "$APARTE"/20261218130000_*.sql $MIG/
+          supabase migration up --include-all
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -Atc "select version from supabase_migrations.schema_migrations where version >= '20261218' order by version" | tee despues.txt
+          grep -q 20261218130000 despues.txt
+
+      - name: Reservas y renovaciones con las funciones apagadas — instantánea DESPUÉS idéntica
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/comprobacion-reservas-renovaciones.sql > despues-inst.txt
+          # Reserva y plazas fijas: ninguna función ni trigger cambia.
+          diff <(grep '^INV|' antes-inst.txt) <(grep '^INV|' despues-inst.txt)
+          # Renovación: todo trigger previo de suscripciones/planes_tarifa/plazas sigue idéntico (solo se añaden).
+          test -z "$(comm -23 <(grep '^TRG|' antes-inst.txt | sort) <(grep '^TRG|' despues-inst.txt | sort))"
+          echo "triggers añadidos:"; comm -13 <(grep '^TRG|' antes-inst.txt | sort) <(grep '^TRG|' despues-inst.txt | sort)
+          # Apagado de serie: todo a 0.
+          grep '^APAGADO|' despues-inst.txt | tee apagado.txt
+          ! grep -v '|0$' apagado.txt
+
+      - name: Huella de definiciones B frente a las verificadas en producción (solo catálogo)
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atq -f scripts/room58/huella-objetos.sql > huella-B.txt
+          wc -l huella-B.txt scripts/room58/huella-produccion-esperada.txt
+          # Producción se leyó el 18-dic-2026 (versión 20261218222503). Cualquier diferencia rompe el paso.
+          diff -u scripts/room58/huella-produccion-esperada.txt huella-B.txt | tee huella-diff.txt
+          test ! -s huella-diff.txt
+
+      - name: Reservas y renovaciones — B frente a las líneas INV/TRG leídas en producción (solo catálogo)
+        run: |
+          set -e
+          grep -E '^(INV|TRG)\|' despues-inst.txt | LC_ALL=C sort > inv-trg-B.txt
+          LC_ALL=C sort scripts/room58/inv-trg-produccion-esperado.txt > inv-trg-prod.txt
+          wc -l inv-trg-B.txt inv-trg-prod.txt
+          # Deriva ya vista en producción (leída el 18-dic-2026), distinta de lo que construyen las migraciones y NO tocada por
+          # 130000 (la prueba A/B y el paso de arriba prueban que antes/después son idénticas). Se compara aparte, sin ocultarla.
+          DERIVA='^INV\|funcion\|(fin_periodo_de_cuota|materializar_plazas_fijas|reservas_plaza_fija_sin_cuota)\('
+          grep -Ev "$DERIVA" inv-trg-prod.txt > prod-estricto.txt
+          grep -Ev "$DERIVA" inv-trg-B.txt > B-estricto.txt
+          diff -u prod-estricto.txt B-estricto.txt | tee inv-trg-diff.txt
+          test ! -s inv-trg-diff.txt
+          echo "== Deriva conocida (informativa, pendiente de causa): producción frente a B"
+          diff -u <(grep -E "$DERIVA" inv-trg-prod.txt) <(grep -E "$DERIVA" inv-trg-B.txt) | tee deriva-conocida.txt || true
+          for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
+            eval "$(supabase status -o env)"
+            psql "$DB_URL" -Atc "select pg_get_functiondef(p.oid) from pg_proc p where p.pronamespace='public'::regnamespace and p.proname='$f'" > "def-B-$f.sql"
+          done
+          for f in fin_periodo_de_cuota materializar_plazas_fijas reservas_plaza_fija_sin_cuota; do
+            echo "=== DEF-B $f"; cat "def-B-$f.sql"; echo "=== FIN-DEF-B $f"
+          done
+
+      # Las posteriores a la foto (20261220110000 redefine una función de 130000; las de membresías, la reserva y
+      # anonimizar_socio): en B van después, o 130000 las pisaría con la versión vieja.
+      # Se aplica tras comparar la huella y las líneas INV/TRG con la foto de producción del 18-dic.
+      - name: Aplicar las posteriores a la foto de producción (en orden de nombre)
+        run: |
+          set -e
+          ls "$APARTE"
+          mv "$APARTE"/*.sql $MIG/
+          supabase migration up --include-all
+          eval "$(supabase status -o env)"
+          orden=$(psql "$DB_URL" -Atc "select string_agg(version, ' ' order by version) from supabase_migrations.schema_migrations where version >= '20261220180000'")
+          echo "orden aplicado: $orden"; test "$orden" = "20261220180000 20261220192943 20261220203152 20261220212209"
+
+      - name: Volcar esquema B (orden de producción)
+        run: supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-B.sql"
+
+      - name: Estado inicial ficticio — todo apagado de serie en B
+        run: |
+          set -e
+          eval "$(supabase status -o env)"
+          psql "$DB_URL" -v ON_ERROR_STOP=1 -Atc "
+            select 'planes con preaviso: ' || count(*) from planes_tarifa where baja_preaviso_dias is not null;
+            select 'planes con capacidad: ' || count(*) from planes_tarifa where controla_capacidad;
+            select 'filas en la cola: ' || count(*) from tarifa_espera;
+            do \$\$ begin
+              if exists (select 1 from planes_tarifa where baja_preaviso_dias is not null or controla_capacidad) then raise exception 'ROOM 58 no está apagado de serie'; end if;
+              if exists (select 1 from tarifa_espera) then raise exception 'la cola no está vacía'; end if;
+            end \$\$;"
+
+      - name: Credenciales del Supabase local (desechable)
+        run: |
+          eval "$(supabase status -o env)"
+          {
+            echo "SUPABASE_LOCAL_URL=$API_URL"
+            echo "SUPABASE_LOCAL_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_LOCAL_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+            echo "SUPABASE_LOCAL_DB_URL=$DB_URL"
+          } >> "$GITHUB_ENV"
+
+      - name: Tests de cupos, espera (apagada de serie) y preaviso sobre B
+        run: node --import ./scripts/register-test-hooks.mjs --test --test-concurrency=1 --experimental-strip-types "supabase/tests/mensualidades-*.test.ts"
+
+      - name: Esquema A (orden de nombre) — reset completo con 130000 en su sitio por nombre
+        run: |
+          set -e
+          supabase db reset --no-seed
+          supabase db dump --local --schema public -f "$RUNNER_TEMP/esquema-A.sql"
+
+      - name: Comparar esquema A y B
+        run: |
+          set +e
+          diff -u "$RUNNER_TEMP/esquema-A.sql" "$RUNNER_TEMP/esquema-B.sql" > "$RUNNER_TEMP/diff-AB.txt"
+          rc=$?
+          echo "diff rc=$rc, líneas: $(wc -l < "$RUNNER_TEMP/diff-AB.txt")"
+          head -80 "$RUNNER_TEMP/diff-AB.txt"
+          exit $rc
+
+      - name: Guardar volcados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: prueba-b-esquemas
+          path: |
+            ${{ runner.temp }}/esquema-A.sql
+            ${{ runner.temp }}/esquema-B.sql
+            ${{ runner.temp }}/diff-AB.txt
+            huella-B.txt
+            huella-diff.txt
+            inv-trg-B.txt
+            inv-trg-diff.txt
+            deriva-conocida.txt
+            def-B-*.sql
+            antes-inst.txt
+            despues-inst.txt
+          if-no-files-found: ignore

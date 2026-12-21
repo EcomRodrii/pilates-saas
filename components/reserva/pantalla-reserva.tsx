@@ -53,11 +53,12 @@ import { ChevronLeft, Tag, Lock, ShieldCheck, RotateCcw, Check, X, Loader2 } fro
 import type { PlanTarifa } from '@/lib/types';
 import type { ModoTokens } from '@/lib/portal-modo';
 import { serif, sans, cq, radius as R, shadow as SH, EASE, pesoTitular, textoSemantico } from '@/lib/reservar-publico-tokens';
-import { fmtTime, fmtLong, telefonoValido } from '@/lib/reservar/formato';
+import { fmtTime, fmtLong, telefonoAceptable } from '@/lib/reservar/formato';
 import { euros } from '@/lib/student/formato';
 import { imagenDeClase, alFallarImagen, IMAGENES_CLASE } from '@/lib/imagenes-por-defecto';
 import { hoyEnEstudio } from '@/lib/utils';
 import { cuandoCorto, filasFicha, rolInstructora } from '@/lib/reservar/ficha-clase';
+import { FichaClaseMomence, CAJA_MOMENCE } from '@/components/reserva/ficha-clase-momence';
 import { HeroeClase, estiloChipSobreFoto } from '@/components/reserva/heroe-clase';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { SpotPickerPublico } from '@/components/reserva/spot-picker-publico';
@@ -88,7 +89,7 @@ export interface ClaseParaPantallaReserva {
   instructorNombre: string | null;
   /** Su foto, si la ha subido: la tarjeta de la instructora, como en la app. Sin ella, sus iniciales. */
   instructorFotoUrl?: string | null;
-  /** `PROPIETARIO` → «Directora»; cualquier otro → «Instructora». */
+  /** `PROPIETARIO` → «Director»; cualquier otro → «Instructor». */
   instructorRol?: string | null;
   salaNombre: string | null;
   nivel: string | null;
@@ -112,11 +113,12 @@ export function PantallaReserva({
   t, onVolver, estudioNombre, ocultarNombreEstudio, estudioDireccion, studioId, clase, precio, matricula = 0, fase,
   loginForm, onChangeLoginForm, datosError, datosCargando,
   privacidadAceptada, onTogglePrivacidad, onAbrirPrivacidad,
+  exigeMayorDeEdad = false, altaMinima = false, mayorDeEdad = false, onToggleMayorDeEdad,
   mostrarCodigo, onMostrarCodigo, codigoDescuento, onChangeCodigo,
   onContinuar, pago,
   planesOpciones, planSeleccionadoId, onCambiarPlan, sinCodigo = false,
   spotPicker, infoAdicional, onChangeInfoAdicional,
-  ventanaCancelacionHoras = null, radios = RADIOS_POR_DEFECTO, densidadEsc = 1,
+  ventanaCancelacionHoras = null, radios = RADIOS_POR_DEFECTO, densidadEsc = 1, momence = false,
 }: {
   t: ModoTokens;
   /** "‹ Volver a la clase" — un único punto de salida, no un "atrás" por paso. */
@@ -153,6 +155,12 @@ export function PantallaReserva({
   privacidadAceptada: boolean;
   onTogglePrivacidad: (v: boolean) => void;
   onAbrirPrivacidad: () => void;
+  /** El estudio no admite menores: se pide declarar «tengo 18 años o más» (sí/no, no se guarda). */
+  exigeMayorDeEdad?: boolean;
+  /** Alta mínima del estudio: el teléfono es opcional (solo nombre y correo). */
+  altaMinima?: boolean;
+  mayorDeEdad?: boolean;
+  onToggleMayorDeEdad?: (v: boolean) => void;
   mostrarCodigo: boolean;
   onMostrarCodigo: () => void;
   codigoDescuento: string;
@@ -212,6 +220,8 @@ export function PantallaReserva({
   radios?: { tarjeta: number; boton: number; input: number };
   /** `escalaDensidad(apariencia)`: 0.75 con «compacta», 1 si no. */
   densidadEsc?: number;
+  /** La composición de la pantalla de compra de Momence (con la capa nueva). */
+  momence?: boolean;
 }) {
   const [ctaHover, setCtaHover] = useState(false);
   // ⚠️ Auditoría de conversión (2026-08-31): "Información adicional" (4
@@ -224,7 +234,7 @@ export function PantallaReserva({
   const [infoAdicionalAbierta, setInfoAdicionalAbierta] = useState(
     () => !!(infoAdicional.genero || infoAdicional.comoConociste || infoAdicional.codigoPostal || infoAdicional.fechaNacimiento)
   );
-  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada);
+  const camposIncompletos = camposFaltantes(loginForm, privacidadAceptada, exigeMayorDeEdad && !mayorDeEdad, altaMinima);
   const formValido = camposIncompletos.length === 0;
   const ctaActivo = formValido && !datosCargando;
   const idPlanes = useId();
@@ -325,8 +335,21 @@ export function PantallaReserva({
     grupoPlanesRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[siguiente]?.focus();
   }
 
+  const foto = (
+    // eslint-disable-next-line @next/next/no-img-element -- foto de catálogo o subida por el estudio, no un asset conocido en build
+    <img
+      src={imagenDeClase(clase)}
+      alt=""
+      decoding="async"
+      onError={alFallarImagen(IMAGENES_CLASE.generica)}
+      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: clase.color }}
+    />
+  );
+  // En Momence, lo que se compra y el botón van cada uno en su caja.
+  const caja: CSSProperties | undefined = momence ? { padding: 14, background: CAJA_MOMENCE, borderRadius: 12 } : undefined;
+
   return (
-    <div style={{
+    <div className={momence ? 'pantalla-momence' : undefined} style={{
       minHeight: '100%', display: 'flex', flexDirection: 'column', fontFamily: sans, background: 'var(--portal-bg)',
       // La forma y la densidad del estudio, en el mismo canal que el calendario
       // (`--reservar-radio-*`, `--reservar-densidad-esc`): lo que viene del
@@ -382,6 +405,16 @@ export function PantallaReserva({
           )}
         </header>
 
+        {momence && clase.instructorNombre && (
+          <div className="pantalla-reserva-anfitriona">
+            <AvatarInstructora nombre={clase.instructorNombre} fotoUrl={clase.instructorFotoUrl ?? null} />
+            <div style={{ minWidth: 0 }}>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--portal-muted)' }}>{rolInstructora(clase.instructorRol)}: {clase.instructorNombre}</p>
+              <p style={{ margin: '2px 0 0', fontSize: 17, fontWeight: 700, color: 'var(--portal-ink)' }}>{clase.instructorNombre}</p>
+            </div>
+          </div>
+        )}
+
         <div
           className="pantalla-reserva-grid"
           style={{
@@ -396,17 +429,17 @@ export function PantallaReserva({
           {/* ── La clase: foto a sangre con velo, y encima el nivel, el nombre
               y los chips. El nombre es el `h1` de esta pantalla (mientras se
               reserva, la portada de la página no se pinta). ── */}
+          {momence ? (
+            <FichaClaseMomence
+              foto={foto} nombre={clase.nombre} nivel={clase.nivel} inicio={clase.inicio}
+              duracionMinutos={clase.duracionMinutos} sala={clase.salaNombre} direccion={estudioDireccion}
+              filas={filas.filter(f => f.clave !== 'Cuándo' && f.clave !== 'Dónde')} descripcion={clase.descripcion}
+            />
+          ) : (
           <div className="pantalla-reserva-heroe">
             <HeroeClase
               foto={
-                // eslint-disable-next-line @next/next/no-img-element -- foto de catálogo o subida por el estudio, no un asset conocido en build
-                <img
-                  src={imagenDeClase(clase)}
-                  alt=""
-                  decoding="async"
-                  onError={alFallarImagen(IMAGENES_CLASE.generica)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', background: clase.color }}
-                />
+                foto
               }
               alto={cq(196, 26, 320)}
               radio="var(--reservar-radio-tarjeta, 20px)"
@@ -422,6 +455,7 @@ export function PantallaReserva({
               ) : undefined}
             />
           </div>
+          )}
 
           {/* ── La superficie de pago ──
               Una tarjeta elevada de verdad, no texto flotando sobre el fondo —
@@ -429,7 +463,7 @@ export function PantallaReserva({
               la zona donde se paga se distingue de la zona donde se informa.
               En el móvil va JUSTO debajo de la foto (orden del DOM); en
               escritorio, en su columna de la derecha (áreas de la rejilla). */}
-          <div className="pantalla-reserva-tarjeta" style={{
+          <div className="pantalla-reserva-tarjeta kit-tarjeta" style={{
             background: 'var(--portal-surface)', border: '1px solid var(--portal-line)',
             borderRadius: `var(--reservar-radio-tarjeta, ${R.card}px)`, boxShadow: SH.card,
             padding: `calc(${cq(20, 2.6, 30)} * var(--reservar-densidad-esc, 1)) calc(${cq(18, 2.6, 30)} * var(--reservar-densidad-esc, 1))`,
@@ -447,7 +481,7 @@ export function PantallaReserva({
                     margin: 0, fontFamily: serif, fontWeight: pesoTitular(800), fontSize: cq(22, 2.2, 25),
                     lineHeight: 1.1, letterSpacing: '-.02em', color: 'var(--portal-ink)',
                   }}>
-                    Tus datos
+                    {momence ? 'Asegura tu plaza' : 'Tus datos'}
                   </h2>
                   <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--portal-muted-2)', lineHeight: 1.5 }}>
                     No necesitas crear una cuenta: al reservar te creamos el acceso para gestionar tus próximas clases.
@@ -467,7 +501,7 @@ export function PantallaReserva({
                     <CampoTexto type="email" placeholder="Email" value={loginForm.email}
                       onChange={v => onChangeLoginForm({ email: v })}
                       autoComplete="email" inputMode="email" />
-                    <CampoTexto type="tel" placeholder="Móvil" value={loginForm.telefono}
+                    <CampoTexto type="tel" placeholder={altaMinima ? 'Móvil (opcional)' : 'Móvil'} value={loginForm.telefono}
                       onChange={v => onChangeLoginForm({ telefono: v })}
                       autoComplete="tel" inputMode="tel"
                       onEnter={onContinuar} />
@@ -544,12 +578,12 @@ export function PantallaReserva({
                     opciones de la app, y no en dos columnas de cajitas: a 390
                     px el nombre de un bono se partía en tres líneas. */}
                 {planesOpciones && onCambiarPlan && (
-                  <div>
+                  <div style={caja}>
                     <p id={idPlanes} style={{ ...etiqueta, marginBottom: 8 }}>
                       Qué compras para reservar esta clase
                     </p>
                     <div ref={grupoPlanesRef} role="radiogroup" aria-labelledby={idPlanes} onKeyDown={alTecladoPlanes}
-                      style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      style={{ display: 'flex', flexDirection: momence ? 'row' : 'column', flexWrap: momence ? 'wrap' : undefined, gap: 8 }}>
                       {planesOpciones.map((p, idx) => {
                         const sel = p.id === planSeleccionadoId;
                         const detalle = queIncluye(p) || p.descripcion || '';
@@ -562,7 +596,7 @@ export function PantallaReserva({
                             onClick={() => onCambiarPlan(p)}
                             className="pantalla-reserva-opcion"
                             style={{
-                              display: 'flex', alignItems: 'center', gap: 12, width: '100%', minHeight: 56,
+                              display: 'flex', alignItems: 'center', gap: 12, width: momence ? 'auto' : '100%', flex: momence ? '1 1 220px' : undefined, minHeight: 56,
                               padding: '10px 14px 10px 12px', textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
                               borderRadius: 'var(--reservar-radio-input, 14px)',
                               border: `1.5px solid ${sel ? 'var(--portal-brand)' : 'var(--portal-line)'}`,
@@ -670,12 +704,23 @@ export function PantallaReserva({
                   </span>
                 </label>
 
+                {exigeMayorDeEdad && (
+                  <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minHeight: 44, cursor: 'pointer', userSelect: 'none' }}>
+                    <input type="checkbox" checked={mayorDeEdad}
+                      onChange={e => onToggleMayorDeEdad?.(e.target.checked)}
+                      style={{ marginTop: 1, width: 18, height: 18, flexShrink: 0, accentColor: 'var(--portal-brand)', cursor: 'pointer' }} />
+                    <span style={{ fontSize: 13, lineHeight: 1.5, color: 'var(--portal-ink)' }}>
+                      Tengo 18 años o más. Este estudio no admite menores; es una declaración tuya, no te pedimos ningún documento.
+                    </span>
+                  </label>
+                )}
+
                 {/* ⚠️ Auditoría de conversión (2026-08-31): total+CTA
                     pegados al fondo del VIEWPORT en móvil (`.pantalla-reserva-cta-pegada`,
                     solo por debajo de 760px — @container en globals.css, el
                     mismo breakpoint que ya decide una vs. dos columnas aquí
                     mismo). */}
-                <div className="pantalla-reserva-cta-pegada">
+                <div className="pantalla-reserva-cta-pegada" style={momence ? { paddingInline: 14, paddingBottom: 14, background: CAJA_MOMENCE, borderRadius: 12 } : undefined}>
                   {/* Total justo encima del CTA — misma proximidad que Stripe
                       Checkout/Bsport: el precio se recuerda justo donde se
                       paga. Con código válido, el precio tachado deja claro que
@@ -799,7 +844,7 @@ export function PantallaReserva({
               descripción. En el móvil, DESPUÉS del formulario (quien llega aquí
               ya la eligió); en escritorio, bajo la foto, en la columna de la
               izquierda. ── */}
-          <div className="pantalla-reserva-detalles" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+          {!momence && <div className="pantalla-reserva-detalles" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             {clase.instructorNombre && (
               <div style={{
                 display: 'flex', alignItems: 'center', gap: 12, minWidth: 0,
@@ -832,7 +877,7 @@ export function PantallaReserva({
                 {clase.descripcion}
               </p>
             )}
-          </div>
+          </div>}
         </div>
       </div>
     </div>
@@ -861,14 +906,15 @@ function queIncluye(p: PlanTarifa): string {
  *  rellenan los campos — para explicar el botón deshabilitado en vez de
  *  dejarlo mudo (Fase 3 del rediseño: "validación que explique exactamente
  *  qué falta"). */
-function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean): string[] {
+function camposFaltantes(loginForm: DatosContacto, privacidadAceptada: boolean, faltaMayorDeEdad = false, altaMinima = false): string[] {
   const faltan: string[] = [];
   // Diseño "Tentare Portal Reservas": un solo campo "Nombre y apellido" — sin
   // requisito separado de apellidos.
   if (!loginForm.nombre.trim()) faltan.push('nombre y apellido');
   if (!loginForm.email.trim()) faltan.push('email');
-  if (!telefonoValido(loginForm.telefono)) faltan.push('teléfono');
+  if (!telefonoAceptable(loginForm.telefono, altaMinima)) faltan.push('teléfono');
   if (!privacidadAceptada) faltan.push('aceptar la política de privacidad');
+  if (faltaMayorDeEdad) faltan.push('confirmar que tienes 18 años o más');
   return faltan;
 }
 

@@ -23,7 +23,7 @@ test('webhook: la firma se comprueba ANTES de leer nada, con las credenciales de
   assert.match(s, /const cuerpoCrudo = await req\.text\(\);/);
 });
 
-test('webhook: ⚠️ nunca el cuerpo en un log (lleva datos personales de la socia)', () => {
+test('webhook: ⚠️ nunca el cuerpo en un log (lleva datos personales del cliente)', () => {
   const s = leer('app/api/plataformas/wellhub/webhook/route.ts');
   // Ni el cuerpo (crudo o parseado) ni el evento entero, como argumento o en `extra`.
   const prohibido = /cuerpoCrudo|\bcuerpo\s*[,)}]|\bevento:\s*e\b|\.\.\.e\b|lectura\.evento/;
@@ -85,7 +85,7 @@ test('⚠️ confirmar: se coge la reserva ANTES del RESERVED y se decide con lo
   assert.match(marcar, /q\.eq\('estado_externo_en', leido\.estado_externo_en\)/);
 });
 
-test('el estudio cancela aquí una reserva confirmada allí: se anula en Wellhub (si no, la socia la sigue viendo)', () => {
+test('el estudio cancela aquí una reserva confirmada allí: se anula en Wellhub (si no, el cliente la sigue viendo)', () => {
   const s = leer('lib/plataformas/wellhub/servidor.ts');
   assert.match(s, /\{ status: 'CANCELLED_BY_GYM', reason: /);
   const conciliar = s.slice(s.indexOf('export async function conciliarWellhub'));
@@ -138,7 +138,7 @@ test('cron: un slot creado que no se puede apuntar se borra allí (si no, sus re
   assert.match(tramo, /if \(error\) \{[\s\S]*?borrarSlotWellhub\(cred, cfg\.gymId, claseId, creado\.valor\)/);
 });
 
-test('pasar lista valida en Wellhub desde el panel y desde la app de la instructora, con el mismo dueño', () => {
+test('pasar lista valida en Wellhub desde el panel y desde la app del instructor, con el mismo dueño', () => {
   const ruta = leer('app/api/plataformas/wellhub/validar/route.ts');
   assert.match(ruta, /verificarSesionStaff\(req\)/);
   assert.match(ruta, /puedeApuntarEnClase\(sesion\.rol\)/);

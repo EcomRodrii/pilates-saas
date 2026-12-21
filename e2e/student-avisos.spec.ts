@@ -117,7 +117,7 @@ test.describe('Student PWA · Avisos', () => {
     await expect(page.getByTestId('aviso-resuelto')).toHaveText('Plaza confirmada.', { timeout: 30_000 });
     expect(cuerpos).toHaveLength(1);
     expect(cuerpos[0]).toMatchObject({ studioId: STUDIO_ID, reservaId: 'res-espera' });
-    expect(Object.keys(cuerpos[0]), 'la socia la saca el servidor de su sesión').not.toContain('socioId');
+    expect(Object.keys(cuerpos[0]), 'el cliente la saca el servidor de su sesión').not.toContain('socioId');
     // Ya ha vuelto a leer sus reservas (ahora CONFIRMADA, sin oferta) y el resultado sigue ahí.
     await expect.poll(() => servidor.lecturas, { timeout: 30_000 }).toBeGreaterThan(antes);
     await page.waitForTimeout(500);

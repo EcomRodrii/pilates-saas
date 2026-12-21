@@ -60,11 +60,11 @@ function resumen(e: EventoReserva): string {
 
 function actorLegible(e: EventoReserva): string {
   if (e.actor_tipo === 'SISTEMA') return 'Sistema';
-  if (e.actor_tipo === 'SOCIA') return 'Alumna';
-  if (e.actor_rol === 'PROPIETARIO') return 'Propietaria';
+  if (e.actor_tipo === 'SOCIA') return 'Cliente';
+  if (e.actor_rol === 'PROPIETARIO') return 'Propietario';
   if (e.actor_rol === 'MANAGER') return 'Manager';
   if (e.actor_rol === 'RECEPCION') return 'Recepción';
-  if (e.actor_rol === 'INSTRUCTOR') return 'Instructora';
+  if (e.actor_rol === 'INSTRUCTOR') return 'Instructor';
   return 'Equipo';
 }
 

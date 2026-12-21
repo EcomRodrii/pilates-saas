@@ -199,7 +199,7 @@ export function TabHorarioCitas({ showToast }: { showToast: (m: string) => void 
         {/* Decía "en Configuración → Estudio", donde no hay ninguna instructora:
             el equipo se gestiona en su propia pantalla. Un cartel que manda al
             sitio equivocado es peor que no poner cartel. */}
-        No hay instructoras activas. Añádelas en{' '}
+        No hay instructores activos. Añádelas en{' '}
         <Link href="/equipo" className="font-semibold text-brand-medio hover:underline underline-offset-2">Equipo</Link>
         {' '}y luego vuelve aquí para definir su horario de citas.
       </div>

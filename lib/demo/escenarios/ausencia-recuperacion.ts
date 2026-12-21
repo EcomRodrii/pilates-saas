@@ -108,9 +108,9 @@ export function generar(p: Parametros, ctx: ContextoDemo = CONTEXTO_POR_DEFECTO)
     {
       pantalla: config('Las reglas del estudio', 'Plazo para cancelar, reparto automático de recuperaciones y «la semana es la ventana».'),
       id: 'configuracion', titulo: 'Las reglas del estudio',
-      proposito: 'Tres ajustes deciden si esa alumna recibe algo por avisar de su ausencia.',
+      proposito: 'Tres ajustes deciden si ese cliente recibe algo por avisar de su ausencia.',
       bloques: [{ tipo: 'tabla', filas: [
-        { k: 'Cuota de la alumna', v: `${p.limiteSemanal} ${p.limiteSemanal === 1 ? 'clase' : 'clases'} a la semana` },
+        { k: 'Cuota del cliente', v: `${p.limiteSemanal} ${p.limiteSemanal === 1 ? 'clase' : 'clases'} a la semana` },
         { k: 'Plazo para cancelar sin perder la sesión', v: p.ventanaCancelacionHoras > 0 ? `${p.ventanaCancelacionHoras} h antes` : 'Sin plazo' },
         { k: 'Dar recuperaciones solas al cerrar la semana', v: p.repartoAutomatico ? 'Sí' : 'No' },
         { k: 'La semana es la ventana', v: p.soloEnLaSemana ? 'Sí' : 'No' },
@@ -202,12 +202,12 @@ export function generar(p: Parametros, ctx: ContextoDemo = CONTEXTO_POR_DEFECTO)
   return {
     escenario: 'ausencia_recuperacion',
     titulo: 'Ausencia avisada y recuperación semanal',
-    objetivo: 'Entender si una alumna con límite semanal gana una recuperación cuando avisa de que no va, y cómo cambia con «la semana es la ventana».',
+    objetivo: 'Entender si un cliente con límite semanal gana una recuperación cuando avisa de que no va, y cómo cambia con «la semana es la ventana».',
     modulos: ['Reservas y cancelaciones', 'Recuperaciones', 'Planes con límite semanal'],
     reglasAplicables: [regla.tardia, regla.hueco, regla.derecho, regla.vuelve, regla.barrido, regla.ventana],
     entidades: [
       { tipo: 'Estudio', descripcion: `${ctx.estudio} (ficticio), con sus reglas de cancelación y recuperación.` },
-      { tipo: 'Alumna', descripcion: `Alumna de ejemplo con cuota de ${p.limiteSemanal} a la semana.` },
+      { tipo: 'Cliente', descripcion: `Cliente de ejemplo con cuota de ${p.limiteSemanal} a la semana.` },
       { tipo: 'Reservas', descripcion: `${p.clasesReservadas} reservadas, ${p.clasesCanceladas} canceladas.` },
     ],
     estadoInicial: `Semana con ${p.clasesReservadas} clases reservadas y límite de ${p.limiteSemanal}.`,

@@ -172,7 +172,7 @@ test('la cookie va por estudio, no una global', () => {
 
 // ── Quién la configura y qué contesta el GET ────────────────────────────────
 
-test('solo la propietaria configura la visibilidad; gerencia, recepción e instructora no', () => {
+test('solo el propietario configura la visibilidad; gerencia, recepción e instructor no', () => {
   assert.equal(puedeCambiarVisibilidadPagina('PROPIETARIO'), true);
   for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR', '', null, undefined])
     assert.equal(puedeCambiarVisibilidadPagina(rol), false, `rol ${String(rol)}`);
@@ -203,7 +203,7 @@ function fuenteSinComentarios(ruta: string): string {
     .replace(/^\s*\/\/.*$/gm, '');
 }
 
-test('la ruta de visibilidad pasa GET y PUT por el listón de la propietaria', () => {
+test('la ruta de visibilidad pasa GET y PUT por el listón del propietario', () => {
   const fuente = fuenteSinComentarios('app/api/pagina-publica/route.ts');
   assert.equal(fuente.match(/puedeCambiarVisibilidadPagina\(sesion\.rol\)/g)?.length, 2);
   assert.equal(fuente.includes("'MANAGER'"), false);

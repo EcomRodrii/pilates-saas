@@ -209,7 +209,7 @@ test('estado-pago: el límite por IP va antes de leer nada', () => {
   assert.ok(lim < pos('usuarioSupabaseConPaso('));
 });
 
-test('estado-pago con sesión: token → socia del estudio pedido → límite por socia → recibo SUYO', () => {
+test('estado-pago con sesión: token → cliente del estudio pedido → límite por cliente → recibo SUYO', () => {
   const rama = get.slice(pos("if (modo === 'sesion') {"), pos('// ── Sin sesión'));
   let ultimo = -1;
   for (const t of ['usuarioSupabaseConPaso(req)', 'socioAutenticado(r.usuario.userId, studioIdParam)', 'rateLimit(`estado-pago-socia:', ".eq('socio_id', socioId)"]) {

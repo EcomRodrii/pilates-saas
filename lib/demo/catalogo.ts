@@ -32,8 +32,8 @@ export interface EntradaCatalogo {
 export const CATALOGO = {
   caducidad_bono: {
     id: 'caducidad_bono',
-    titulo: 'Caducidad de un bono y ausencia de la alumna',
-    descripcion: 'Qué pasa con las sesiones de un bono cuando la alumna avisa de que no va y el bono llega a su fecha de fin.',
+    titulo: 'Caducidad de un bono y ausencia del cliente',
+    descripcion: 'Qué pasa con las sesiones de un bono cuando el cliente avisa de que no va y el bono llega a su fecha de fin.',
     guiaParametros: [
       'sesionesTotales (1-20): sesiones del bono.',
       'restantesAntesDeReservar (1-20, ≤ sesionesTotales): sesiones que le quedan antes de reservar la clase.',
@@ -49,7 +49,7 @@ export const CATALOGO = {
   ausencia_recuperacion: {
     id: 'ausencia_recuperacion',
     titulo: 'Ausencia avisada y recuperación semanal',
-    descripcion: 'Si una alumna con límite semanal gana una recuperación al avisar de que no va, y cómo cambia con «la semana es la ventana».',
+    descripcion: 'Si un cliente con límite semanal gana una recuperación al avisar de que no va, y cómo cambia con «la semana es la ventana».',
     guiaParametros: [
       'limiteSemanal (1-5): clases por semana de su cuota.',
       'clasesReservadas (1-5, ≤ limiteSemanal): clases que reservó esa semana.',
@@ -65,7 +65,7 @@ export const CATALOGO = {
   orden_consumo_bonos: {
     id: 'orden_consumo_bonos',
     titulo: 'De qué bono se descuenta la sesión',
-    descripcion: 'Qué bono gasta Tentare cuando una alumna tiene varios y reserva una clase (y qué pasa si tiene cuota mensual).',
+    descripcion: 'Qué bono gasta Tentare cuando un cliente tiene varios y reserva una clase (y qué pasa si tiene cuota mensual).',
     guiaParametros: [
       'bonos (2-3): cada uno {alcance: "todas"|"solo_esta_clase"|"solo_otra_clase", caducaEnDias: 0-120 o null si no caduca, restantes: 0-20}.',
       'tieneCuotaMensualQueCubre (true/false): si además tiene una cuota mensual que cubre la clase.',

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { tuTentareVisible } from './interruptor.ts';
 
 // El formato (`on` / `estudios:`) lo prueba lib/interruptor-por-estudio.test.ts.
-test('solo la propietaria, y solo con el interruptor encendido', () => {
+test('solo el propietario, y solo con el interruptor encendido', () => {
   assert.equal(tuTentareVisible('PROPIETARIO', 'on', 's'), true);
   for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR']) assert.equal(tuTentareVisible(rol, 'on', 's'), false, rol);
   assert.equal(tuTentareVisible('PROPIETARIO', undefined, 's'), false);

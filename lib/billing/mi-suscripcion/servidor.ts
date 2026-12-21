@@ -38,7 +38,7 @@ export async function cargarContexto(
   if (!admin) return fallo('Servidor no configurado', 503);
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return fallo('No autorizado', 401);
-  if (sesion.rol !== 'PROPIETARIO') return fallo('Solo la propietaria puede gestionar la suscripción', 403);
+  if (sesion.rol !== 'PROPIETARIO') return fallo('Solo el propietario puede gestionar la suscripción', 403);
 
   const { data: estudio, error } = await admin.from('studios')
     .select('id, cadena_id, subscription_id, stripe_customer_id').eq('id', sesion.studioId).maybeSingle();

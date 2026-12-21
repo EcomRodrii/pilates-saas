@@ -95,7 +95,7 @@ test('al reservarle estando en pausa, se dice que está en pausa y no que no tie
   await expect(dialogo).not.toContainText('clase suelta');
 });
 
-test('la alumna ve su pausa en Mi plan', async ({ page }) => {
+test('el cliente ve su pausa en Mi plan', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await sembrarSociaCompleta(page, {
     relojMadrid: true, bono: null, cuota: true,

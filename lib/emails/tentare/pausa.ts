@@ -16,12 +16,12 @@ export function correoPausa(p: {
     antetitulo: 'Tu cuenta',
     titular: `Entra para seguir recibiendo reservas`,
     parrafos: [
-      `Hace ${p.dias} días que nadie de ${estudio} entra en Tentare. Para que ninguna clienta reserve o pague a un estudio que no lo ve, el ${p.desde} dejaremos de aceptar reservas y compras desde tu app y tu página.`,
+      `Hace ${p.dias} días que nadie de ${estudio} entra en Tentare. Para que ningún cliente reserve o pague a un estudio que no lo ve, el ${p.desde} dejaremos de aceptar reservas y compras desde tu app y tu página.`,
       'No tienes que activar nada: con que alguien de tu equipo entre, todo sigue como siempre. Tus datos, bonos y reservas hechas no se tocan.',
     ],
     boton: { href: p.urlPanel, texto: 'Entrar en Tentare' },
     enlace: { href: `mailto:${LEGAL.email}`, texto: `Escribirnos a ${LEGAL.email}` },
-    motivo: `Te escribimos porque eres la propietaria de ${estudio} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${estudio} en Tentare.`,
   });
   return { asunto: `${estudio}: entra antes del ${p.desde} para seguir recibiendo reservas`, html };
 }

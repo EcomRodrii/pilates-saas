@@ -105,7 +105,7 @@ test('verano: una clase de las 16:30Z se anuncia a las 18:30 (hora del estudio, 
   assert.equal(d.sala, '');
 });
 
-test('la clave de Resend es estable por (sesión, socia) y es la de siempre', () => {
+test('la clave de Resend es estable por (sesión, cliente) y es la de siempre', () => {
   assert.equal(claveIdempotenciaRecordatorio('ses-1', 'soc-1'), 'recordatorio-ses-1-soc-1');
 });
 
@@ -173,7 +173,7 @@ function tablasBase(): Record<string, Fila[]> {
     sesiones: [{ id: 'ses-1', studio_id: 'studio-1', inicio: CLASE_24H, tipo_clase_id: 'tipo-1', sala_id: 'sala-1', instructor_id: 'ins-1', zoom_join_url: null, cancelada: false }],
     tipos_clase: [{ id: 'tipo-1', nombre: 'Reformer' }],
     salas: [{ id: 'sala-1', nombre: 'Sala grande' }],
-    instructores: [{ id: 'ins-1', nombre: 'Instructora' }],
+    instructores: [{ id: 'ins-1', nombre: 'Instructor' }],
     reservas: [{ id: 'res-1', studio_id: 'studio-1', socio_id: 'soc-1', sesion_id: 'ses-1', estado: 'CONFIRMADA' }],
     socio_excepciones: [],
     socios: [{ id: 'soc-1', nombre: 'Cliente', email: 'alumna@example.com', telefono: '600000000', auth_user_id: 'auth-1' }],
@@ -347,7 +347,7 @@ test('todas las lecturas van paginadas y la de reservas pide solo CONFIRMADA', a
 });
 
 test('camino viejo (Inngest) y barrido juntos, en cualquier orden: un solo email', async () => {
-  const data = datosClaseRecordatorio({ inicioISO: CLASE_24H, nombre: 'Reformer', sala: 'Sala grande', instructor: 'Instructora', estudioNombre: 'Pilates Luz', zoomJoinUrl: null });
+  const data = datosClaseRecordatorio({ inicioISO: CLASE_24H, nombre: 'Reformer', sala: 'Sala grande', instructor: 'Instructor', estudioNombre: 'Pilates Luz', zoomJoinUrl: null });
   const envio = { sesionId: 'ses-1', socioId: 'soc-1', studioId: 'studio-1', to: 'alumna@example.com', toName: 'Cliente', data };
 
   const viejoPrimero = montar();

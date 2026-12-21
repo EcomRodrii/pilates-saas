@@ -34,6 +34,7 @@ import { seguirCreditosAlRecibo } from './creditos-recibo-server.ts';
 import { confirmarPlazaPorRef } from '../opening/cupo.ts';
 import { idsDe } from './ids-compra.ts';
 import { registrarCompraEnEmbudo } from '../reservar/compra-en-embudo.ts';
+import { normalizarOrigen } from '../reservar/origen-llegada.ts';
 
 export interface CompraPlan {
   /**
@@ -193,7 +194,13 @@ export type ResultadoEntrega =
        */
       pruebaRepetida?: boolean;
     }
-  | { ok: false; motivo: 'plan-no-encontrado' | 'sin-socia' | 'error'; detalle?: string };
+  | { ok: false; motivo: 'plan-no-encontrado' | 'sin-socia' | 'error'; detalle?: string }
+  /**
+   * Cobrada, pero la clienta ya tenía otra cuota mensual (p. ej. invitada cuyo email era de una ficha con
+   * cuota): la base no da dos. El dinero queda registrado como recibo COBRADO «para revisar» (reembolso o
+   * aplicarlo) y no se reintenta: reintentar no lo arregla.
+   */
+  | { ok: false; motivo: 'cuota-duplicada'; socioId: string; reciboId: string; detalle?: string };
 
 /** 23505 = unique_violation: ya existía (reintento de Stripe). No es un fallo. */
 const YA_EXISTIA = '23505';
@@ -316,7 +323,7 @@ export async function entregarPlanComprado(
         fecha_alta: ahora,
         campos_extra: camposExtra,
         fecha_nacimiento: datos?.fechaNacimiento ?? null,
-        origen_lead: compra.origenLead ?? null,
+        origen_lead: normalizarOrigen(compra.origenLead),
         // Sin contrato aceptado a propósito: no lo ha firmado. El portal se lo
         // pedirá la primera vez que entre (reservar/[slug] mira !aceptacionContrato).
       });
@@ -432,6 +439,22 @@ export async function entregarPlanComprado(
     sesiones_restantes: plan.sesiones ?? null,
     stripe_subscription_id: null,
   });
+  if (errSus && errSus.code !== YA_EXISTIA && errSus.message.includes('CUOTA_YA_ACTIVA')) {
+    // Una sola cuota mensual (migr. 20261220203152): lo cobrado no se pierde ni se reintenta en bucle.
+    const { error: errSoltar } = await admin.rpc('tarifa_altas_soltar_entrega_rechazada', { p_ref: compra.sessionId, p_suscripcion_id: ids.suscripcionId });
+    if (errSoltar) console.error('[entregarPlanComprado] soltar plaza', errSoltar.message);
+    const { error: errRev } = await admin.from('recibos').insert({
+      id: ids.reciboId, studio_id: compra.studioId, socio_id: socioId, suscripcion_id: null,
+      concepto: `Alta web — ${plan.nombre} · REVISAR: ya tenía una cuota mensual (reembolsar o aplicar)`,
+      // TODO lo cobrado, matrícula incluida (no se entrega nada: un solo recibo para revisar y reembolsar).
+      importe: compra.importeCobradoCentimos != null ? compra.importeCobradoCentimos / 100 : Number(plan.precio), estado: 'COBRADO', fecha_vencimiento: hoy, fecha_cobro: hoy, fecha_devolucion: null,
+      intentos_reintento: 0, metodo_cobro: compra.metodoCobro ?? 'TARJETA',
+      terminos_hash: compra.terminosHash ?? null, terminos_aceptados_en: compra.terminosAceptadosEn ?? null,
+      stripe_payment_intent_id: compra.paymentIntentId,
+    });
+    if (errRev && errRev.code !== YA_EXISTIA) return { ok: false, motivo: 'error', detalle: errRev.message };
+    return { ok: false, motivo: 'cuota-duplicada', socioId: socioId!, reciboId: ids.reciboId, detalle: errSus.message };
+  }
   if (errSus && errSus.code !== YA_EXISTIA) {
     return { ok: false, motivo: 'error', detalle: errSus.message };
   }

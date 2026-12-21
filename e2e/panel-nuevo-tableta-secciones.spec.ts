@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { abrirPanel, controlesCortos, quitarMarcaPanelNuevo } from './zona-tactil';
 
 // El resto de secciones del panel nuevo en el iPad de recepción, con el dedo:
-// Equipo, Módulos, Paquetes, Citas, Mensajería, Automatizaciones, Informes,
+// Equipo, Módulos, Membresías, Citas, Mensajería, Automatizaciones, Informes,
 // Centro de Control y Sustituciones. Las piezas comunes las mide
 // `panel-nuevo-tableta-tactil.spec.ts`, el mostrador
 // `panel-nuevo-tableta-mostrador.spec.ts`; aquí, lo propio de cada una, que
@@ -34,7 +34,7 @@ test('Equipo: los desplegables, el lápiz, ⋯ y los días de la semana', async 
   ])).toEqual([]);
 });
 
-test('Paquetes: pestañas, tipo de tarifa, Lista/Tarjetas, buscador y acciones', async ({ page }) => {
+test('Membresías: pestañas, tipo de tarifa, Lista/Tarjetas, buscador y acciones', async ({ page }) => {
   await abrirPanel(page, 'productos');
   expect(await controlesCortos([
     ['pestaña «Tarjeta regalo»', page.getByRole('button', { name: 'Tarjeta regalo', exact: true })],
@@ -51,7 +51,7 @@ test('Citas, Informes, Centro de Control y Sustituciones', async ({ page }) => {
   const citas = await controlesCortos([
     ['«Importar»', page.getByRole('link', { name: 'Importar' })],
     ['«Historial»', page.getByRole('button', { name: 'Historial' })],
-    ['filtro de instructora', page.getByRole('button', { name: 'Cloe', exact: true })],
+    ['filtro de instructor', page.getByRole('button', { name: 'Cloe', exact: true })],
     ['«Traerlas de mi programa anterior»', page.getByRole('link', { name: 'Traerlas de mi programa anterior' })],
   ]);
   await abrirPanel(page, 'informes');

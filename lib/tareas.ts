@@ -38,7 +38,7 @@ export const TAREAS: Tarea[] = [
     id: 'nueva-clienta',
     label: 'Dar de alta a un cliente',
     href: '/clientas?nuevo=1',
-    claves: ['alta', 'nueva socia', 'nuevo cliente', 'apuntar', 'inscribir', 'registrar persona', 'miembro'],
+    claves: ['alta', 'nuevo cliente', 'nuevo cliente', 'apuntar', 'inscribir', 'registrar persona', 'miembro'],
   },
   {
     id: 'nueva-clase',
@@ -84,7 +84,7 @@ export const TAREAS: Tarea[] = [
   // ── Montar el estudio ──────────────────────────────────────────────────────
   {
     id: 'nuevo-instructor',
-    label: 'Añadir una instructora al equipo',
+    label: 'Añadir un instructor al equipo',
     href: '/equipo',
     claves: ['instructor', 'profesora', 'monitora', 'personal', 'empleada', 'recepcion'],
   },

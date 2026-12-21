@@ -23,7 +23,7 @@ test.describe('Student PWA · privacidad y datos', () => {
     const and = await sembrarSociaCompleta(page, { saludConsentida: true });
     await page.goto(`${base}/perfil`, { waitUntil: 'domcontentloaded' });
 
-    const fila = page.getByRole('link', { name: 'Privacidad y datos' });
+    const fila = page.getByRole('link', { name: 'Privacidad', exact: true });
     await expect(fila).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: /descargar mis datos/i })).toHaveCount(0);
     await expect(page.getByRole('button', { name: /retirar consentimiento/i })).toHaveCount(0);

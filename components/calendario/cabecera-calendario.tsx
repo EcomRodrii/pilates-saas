@@ -139,7 +139,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
     ...(p.hrefEscanear ? [{ texto: 'Escanear QR', icono: QrCode, nota: 'El QR de un cliente en la puerta', onClick: () => router.push(p.hrefEscanear!) }] : []),
     ...(p.hrefImportar ? [{ texto: 'Importar horario', icono: Upload, nota: 'De un Excel o de otra plataforma', onClick: () => router.push(p.hrefImportar!) }] : []),
     ...(p.repetirMes ? [{ texto: p.repetirMes.texto, icono: Repeat, nota: 'Crear el mes siguiente con las clases que se repiten', onClick: p.repetirMes.onAbrir }] : []),
-    ...(p.seleccion && !p.seleccion.activa ? [{ texto: 'Seleccionar varias', icono: CheckSquare, nota: 'Para cambiarles la instructora de una vez', onClick: p.seleccion.onAlternar }] : []),
+    ...(p.seleccion && !p.seleccion.activa ? [{ texto: 'Seleccionar varias', icono: CheckSquare, nota: 'Para cambiarles el instructor de una vez', onClick: p.seleccion.onAlternar }] : []),
   ];
   return (
     <div data-calendario-cabecera className="relative space-y-2.5 escritorio-bajo:space-y-2">
@@ -173,7 +173,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
               <Herramienta
                 icono={CheckSquare}
                 texto={p.seleccion.activa ? 'Salir de selección' : 'Seleccionar varias'}
-                titulo="Marcar varias clases para cambiarles la instructora de una vez"
+                titulo="Marcar varias clases para cambiarles el instructor de una vez"
                 activa={p.seleccion.activa}
                 onClick={p.seleccion.onAlternar}
                 compacta={p.compacta && !p.seleccion.activa}
@@ -184,7 +184,7 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
                 type="button"
                 onClick={() => setVerFiltros(v => !v)}
                 aria-expanded={verFiltros}
-                aria-label={filtrando ? 'Filtrar (hay un filtro puesto)' : 'Filtrar por sala o instructora'}
+                aria-label={filtrando ? 'Filtrar (hay un filtro puesto)' : 'Filtrar por sala o instructor'}
                 className={cn(
                   'relative ml-auto flex size-11 items-center justify-center rounded-lg border bg-card text-muted-foreground md:hidden',
                   verFiltros || filtrando ? 'border-foreground/40 text-foreground' : 'border-border',
@@ -271,10 +271,10 @@ export function CabeceraCalendario(p: CabeceraCalendarioProps) {
             {p.instructoras.length > 1 && (
               <FiltroCabecera
                 icono={Users}
-                etiqueta="Filtrar por instructora"
+                etiqueta="Filtrar por instructor"
                 valor={p.filtroInstructora}
                 onCambio={p.onInstructora}
-                opciones={[{ valor: '', texto: 'Todas las instructoras' }, ...p.instructoras.map(i => ({ valor: i.id, texto: i.nombre }))]}
+                opciones={[{ valor: '', texto: 'Todos los instructores' }, ...p.instructoras.map(i => ({ valor: i.id, texto: i.nombre }))]}
               />
             )}
           </span>

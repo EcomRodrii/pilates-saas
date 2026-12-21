@@ -127,7 +127,7 @@ export const DEFINICIONES: Definicion[] = [
     id: 'reservas-pendientes-sin-expirar',
     que: 'Reservas pendientes de aprobación cuya clase ya empezó hace más de 15 minutos.',
     impacto:
-      'La socia no recibe el aviso de que su plaza decayó. La corrección está a salvo (la guardia vive en la RPC), ' +
+      'El cliente no recibe el aviso de que su plaza decayó. La corrección está a salvo (la guardia vive en la RPC), ' +
       'pero que esto crezca significa que el cron de reservas pendientes no está corriendo.',
     umbralAviso: 1,
     umbralFallo: 10,
@@ -182,7 +182,7 @@ export const DEFINICIONES: Definicion[] = [
     id: 'webhooks-sin-completar',
     que: 'Eventos de Stripe reclamados hace más de 1 hora y nunca marcados como procesados.',
     impacto:
-      'Cada uno es un pago que el webhook empezó a procesar y no terminó: la socia pagó y puede no haber recibido ' +
+      'Cada uno es un pago que el webhook empezó a procesar y no terminó: el cliente pagó y puede no haber recibido ' +
       'su bono. Si era una ENTREGA de plan o recibo, lo rescata el conciliador. Si era un reembolso, una disputa, ' +
       'un cobro SEPA o un fallo de pago, NO lo rescata nadie: reenvía el evento a mano desde el Dashboard de Stripe.',
     // ⚠️ Nace en AVISO a propósito, no en verde: al escribir esto había 2 filas
@@ -205,7 +205,7 @@ export const DEFINICIONES: Definicion[] = [
     id: 'penalizaciones-atascadas',
     que: 'Penalizaciones detectadas hace más de 1 hora que siguen sin procesarse.',
     impacto:
-      'O no se está cobrando lo que la propietaria configuró, o no se le está pidiendo su aprobación. ' +
+      'O no se está cobrando lo que el propietario configuró, o no se le está pidiendo su aprobación. ' +
       'Su cron corre cada 10 minutos, así que pasada 1 hora ya son 6 tics perdidos.',
     umbralAviso: 1,
     umbralFallo: 10,
@@ -256,8 +256,8 @@ export const DEFINICIONES: Definicion[] = [
     id: ID_PENALIZACIONES_COBRADAS_SIN_DINERO,
     que: 'Penalizaciones COBRADA cuyo recibo está DEVUELTO.',
     impacto:
-      'La liquidación de la instructora suma toda penalización COBRADA, así que le está imputando un dinero que ya ' +
-      'volvió a la socia (reembolso, disputa perdida o recibo marcado como devuelto). Si la nómina se paga así, se le ' +
+      'La liquidación del instructor suma toda penalización COBRADA, así que le está imputando un dinero que ya ' +
+      'volvió al cliente (reembolso, disputa perdida o recibo marcado como devuelto). Si la nómina se paga así, se le ' +
       'paga de más. Revisa la penalización y la liquidación de ese mes antes de pagarla.',
     // Una fila ya es fallo: quien marca el recibo DEVUELTO pone al día la
     // penalización en la misma petición (`marcarPenalizacionReembolsada`), así
@@ -356,7 +356,7 @@ export const DEFINICIONES: Definicion[] = [
     id: ID_DENUNCIAS_ESPERANDO_A_TENTARE,
     que: 'Denuncias de la app que ya le tocan a Tentare (van contra el propio estudio, o el estudio no las revisó en 24 h) y siguen sin decidir.',
     impacto:
-      'Un cliente o una instructora denunció un mensaje o un comentario y nadie lo ha mirado: el contenido sigue a la ' +
+      'Un cliente o un instructor denunció un mensaje o un comentario y nadie lo ha mirado: el contenido sigue a la ' +
       'vista y quien denunció no sabe nada. Apple exige actuar sobre una denuncia en 24 h (guía 1.2); se revisan en ' +
       '/interno/denuncias.',
     umbralAviso: 1,

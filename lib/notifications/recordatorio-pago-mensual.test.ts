@@ -35,7 +35,7 @@ function adminFalso(f: Falso) {
   return { admin, consultas };
 }
 
-test('la clave lleva estudio, alumna y mes: una por alumna y mes', () => {
+test('la clave lleva estudio, cliente y mes: una por cliente y mes', () => {
   assert.equal(claveRecordatorioPagoMensual(P), 'pago-mensual-pendiente:st-1:soc-1:2026-12');
 });
 

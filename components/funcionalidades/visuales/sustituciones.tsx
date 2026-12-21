@@ -23,7 +23,7 @@ export function ResumenSustitucion() {
         Con tu visto bueno —o sola, en autónomo—: email primero y, si no contesta, recordatorio.
       </PasoVertical>
       <PasoVertical tono="oscuro" indice="4" titulo="Lucía acepta" ultimo>
-        La clase se reasigna sola, sus horas cuentan en la liquidación y, con el aviso activado, las alumnas saben quién se la da.
+        La clase se reasigna sola, sus horas cuentan en la liquidación y, con el aviso activado, los clientes saben quién se la da.
       </PasoVertical>
     </PanelOscuro>
   );
@@ -46,7 +46,7 @@ export function ComoSeEligeLaCandidata() {
   return (
     <PanelClaro
       titulo="Cómo se elige a quién avisar"
-      nota="La propietaria nunca ve una puntuación. Ve el motivo escrito: «ya ha dado esta clase 4 veces — las alumnas la conocen», «este mes va holgada de horas». Un número sin respaldo no ayuda a decidir."
+      nota="El propietario nunca ve una puntuación. Ve el motivo escrito: «ya ha dado esta clase 4 veces — los clientes lo conocen», «este mes va holgado de horas». Un número sin respaldo no ayuda a decidir."
     >
       <div style={{ display: 'grid', gap: 22 }}>
         <div>
@@ -103,8 +103,8 @@ export function EscaladoEnElTiempo() {
         <PasoVertical indice="⏱" titulo="Pasada la segunda, se pasa a la siguiente" color="#62736A">
           En autónomo, la anterior deja de ser la candidata activa y se avisa a la siguiente. En asistido, te avisa a ti para que decidas.
         </PasoVertical>
-        <PasoVertical indice="!" titulo="Si se agota el top 3, avisa a la propietaria" color="#C2503A" ultimo>
-          Con las opciones sobre la mesa: volver a buscar, reprogramar o cancelar avisando a las alumnas. Nunca te enteras al llegar al estudio.
+        <PasoVertical indice="!" titulo="Si se agota el top 3, avisa al propietario" color="#C2503A" ultimo>
+          Con las opciones sobre la mesa: volver a buscar, reprogramar o cancelar avisando a los clientes. Nunca te enteras al llegar al estudio.
         </PasoVertical>
       </div>
     </PanelClaro>

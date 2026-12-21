@@ -44,7 +44,7 @@ const articulo: Articulo = {
             ['Cuota de autónoma', 'Gasto fijo', 'Cuota reducida de 80 €/mes los 12 primeros meses (cuantía legal de 2023-2025)'],
             ['Software de reservas y cobros', 'Gasto fijo', 'Tentare: Founding Studio gratis (hasta 150 reservas al mes; si pasas de ahí, 29 €/mes), Estudio 79 €/mes y Cadena 249 €/mes, IVA incluido'],
             ['Comisiones de cobro', 'Variable', 'Stripe: 1,5 % + 0,25 € por pago con tarjeta estándar del EEE'],
-            ['Instructoras', 'Gasto fijo o variable', '[Cuánto cobra una instructora de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates)'],
+            ['Instructores', 'Gasto fijo o variable', '[Cuánto cobra un instructor de pilates](/recursos/cuanto-cobra-una-instructora-de-pilates)'],
             ['Marketing de apertura', 'Inversión', 'Tu plan: web, fotos, anuncios y preventa'],
           ],
           nota: 'Precios consultados el 25 de septiembre de 2026 en la web de cada fabricante, tienda u organismo; el detalle y la fuente de cada uno, en las secciones siguientes. Cambian: compruébalos antes de comprar.',
@@ -147,7 +147,7 @@ const articulo: Articulo = {
         },
         {
           t: 'p',
-          texto: '**Marketing de apertura.** Web con reservas, fotos de la sala, perfil en Google, anuncios locales y preventa de bonos. No hay una cifra estándar: fija un presupuesto cerrado y mide qué canal te trae alumnas que se quedan.',
+          texto: '**Marketing de apertura.** Web con reservas, fotos de la sala, perfil en Google, anuncios locales y preventa de bonos. No hay una cifra estándar: fija un presupuesto cerrado y mide qué canal te trae clientes que se quedan.',
         },
         {
           t: 'llamada',
@@ -177,7 +177,7 @@ const articulo: Articulo = {
             ['Fianza del local', '2 × tu renta', 'Ley de Arrendamientos Urbanos'],
             ['Obra, proyecto y tasas', 'Tus presupuestos', 'Técnica y ayuntamiento'],
             ['Seguros', 'Tu presupuesto', 'Aseguradora o correduría'],
-            ['Alquiler, instructoras y demás gastos hasta llenar', 'Tu previsión', '[Rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates)'],
+            ['Alquiler, instructores y demás gastos hasta llenar', 'Tu previsión', '[Rentabilidad de un estudio de pilates](/recursos/rentabilidad-estudio-de-pilates)'],
           ],
           nota: 'Ejemplo construido con precios publicados el 25 de septiembre de 2026 (Elina Pilates, OEPM, Tentare y Seguridad Social). Incluye 12 meses de software y de cuota de autónoma. Comprueba si el precio de las máquinas incluye transporte y montaje.',
         },
@@ -256,7 +256,7 @@ const articulo: Articulo = {
   ],
   cta: {
     titulo: 'Comprueba desde el primer mes si cada clase se paga',
-    texto: 'Tentare te enseña la rentabilidad de cada clase (lo que ingresa menos lo que cuesta la instructora) y cobra bonos y cuotas online desde el primer día. Empieza gratis, sin tarjeta.',
+    texto: 'Tentare te enseña la rentabilidad de cada clase (lo que ingresa menos lo que cuesta el instructor) y cobra bonos y cuotas online desde el primer día. Empieza gratis, sin tarjeta.',
   },
   revision: [
     'Los precios de equipamiento (Elina Pilates, Aerobic y Fitness, Merrithew) son del 25-sep-2026 y cambian a menudo: revisarlos antes de publicar.',

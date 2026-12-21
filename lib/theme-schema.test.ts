@@ -462,6 +462,7 @@ test('resolveTheme no pierde ningún campo que el esquema acepta', () => {
     ...DEFAULT_THEME,
     appAlumna: { estilo: 'carbon', tipografia: 'romantica', marca: 'fiel', boton: 'marca', encuadre: 'arriba' },
     widgetWeb: WIDGET_WEB,
+    appAlumnaServidor: 1 as const,
   };
   const resuelto = resolveTheme(completo) as Record<string, unknown>;
   const declarados = Object.keys(themeConfigSchema.shape);

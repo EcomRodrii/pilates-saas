@@ -20,7 +20,7 @@ import { importarCitas, type ResultadoImportCitas } from '@/lib/api-client';
 
 type Paso = 1 | 2 | 3;
 
-const PLANTILLA_HEADERS = ['Email', 'Servicio', 'Fecha', 'Hora inicio', 'Duración', 'Instructora', 'Estado', 'Precio'];
+const PLANTILLA_HEADERS = ['Email', 'Servicio', 'Fecha', 'Hora inicio', 'Duración', 'Instructor', 'Estado', 'Precio'];
 const PLANTILLA_EJEMPLO = [
   ['ana@ejemplo.com', 'Clase privada', '22/07/2026', '10:00', '60', 'María Soler', 'Confirmada', '35'],
   ['lucia@ejemplo.com', 'Evaluación inicial', '23/07/2026', '17:30', '45', 'Julia Ramos', 'Completada', '40'],
@@ -135,7 +135,7 @@ export default function ImportarCitasPage() {
             <Info size={15} className="mt-0.5 shrink-0 text-[#92400E]" />
             <p className="text-[12.5px] text-[#92400E]">
               <span className="font-semibold">Importa antes los clientes.</span> Cada cita se empareja por email;
-              las filas cuya socia no exista se omiten y te las listamos.
+              las filas cuya cliente no exista se omiten y te las listamos.
             </p>
           </div>
 
@@ -283,8 +283,8 @@ export default function ImportarCitasPage() {
             <div className="rounded-2xl border border-border bg-card p-4">
               <div className="flex flex-col gap-1 text-[12.5px] text-muted-foreground">
                 {resultado.duplicadas > 0 && <p>{resultado.duplicadas} ya estaban y no se han duplicado</p>}
-                {resultado.sinSocia > 0 && <p>{resultado.sinSocia} sin socia: ese email no está en tus clientes</p>}
-                {resultado.sinInstructor > 0 && <p>{resultado.sinInstructor} sin instructora: no se encontró ese nombre</p>}
+                {resultado.sinSocia > 0 && <p>{resultado.sinSocia} sin cliente: ese email no está en tus clientes</p>}
+                {resultado.sinInstructor > 0 && <p>{resultado.sinInstructor} sin instructor: no se encontró ese nombre</p>}
                 {resultado.sinServicioCatalogo > 0 && (
                   <p>
                     {resultado.sinServicioCatalogo} con un servicio que no está en tu catálogo: se importaron

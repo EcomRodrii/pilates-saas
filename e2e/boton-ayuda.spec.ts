@@ -68,7 +68,7 @@ test.describe('Botón de ayuda', () => {
     await expect(panel.getByText('Enviado. Gracias.')).toBeVisible();
   });
 
-  test('la propietaria ve los mensajes de su estudio', async ({ page }) => {
+  test('el propietario ve los mensajes de su estudio', async ({ page }) => {
     await montar(page);
     await page.route('**/rest/v1/changelog_versiones**', r => json(r, VERSIONES));
     await page.route('**/rest/v1/soporte_solicitudes**', r => json(r, [

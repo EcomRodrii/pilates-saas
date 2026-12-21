@@ -33,7 +33,7 @@ const FAQ = [
     a: 'Sí, es una de las reglas que cada tipo de clase puede sobrescribir. Hay formatos donde tener cola no aporta —una individual, por ejemplo— y ahí se apaga sin tocar el resto del estudio.',
   },
   {
-    q: '¿Cómo se entera la alumna de que tiene plaza?',
+    q: '¿Cómo se entera el cliente de que tiene plaza?',
     a: 'Por aviso en la app, notificación al móvil y email.',
   },
 ];
@@ -54,7 +54,7 @@ export default function ListaEsperaPage() {
           noche. Nadie las juntó a tiempo.
         </Entradilla>
         <p>
-          Cuando la lista de espera es un mensaje en un grupo, esto pasa cada semana. La alumna cancela tarde, nadie lee el
+          Cuando la lista de espera es un mensaje en un grupo, esto pasa cada semana. El cliente cancela tarde, nadie lee el
           mensaje hasta la mañana siguiente, y para entonces quien estaba esperando ya ha hecho otros planes. La clase sale
           con nueve de diez, y las dos personas implicadas se quedan con mala sensación.
         </p>
@@ -68,7 +68,7 @@ export default function ListaEsperaPage() {
         <CicloDeLaOferta />
         <p>
           Hay una decisión importante en el paso 4a: <strong>el bono se descuenta al aceptar, no al ofrecer</strong>. Si se
-          descontara antes, una oferta que caduca dejaría a la alumna con una sesión menos y sin clase, y tú tendrías que
+          descontara antes, una oferta que caduca dejaría al cliente con una sesión menos y sin clase, y tú tendrías que
           devolvérsela a mano.
         </p>
       </Seccion>

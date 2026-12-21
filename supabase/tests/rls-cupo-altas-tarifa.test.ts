@@ -38,6 +38,22 @@ async function alta(m: Montaje, socio: string, opciones: { id?: string; estado?:
   });
 }
 
+// El alta desde la ficha del panel: desde el 20-dic va por el servidor, en una transacción
+// (`asignar_plan_completo`, service_role) que aplica ella misma el cupo. El personal ya no
+// inserta suscripciones con su JWT (sin política de INSERT): se comprueba abajo.
+async function altaPanel(m: Montaje, socio: string) {
+  const sus = id('sus');
+  return admin.rpc('asignar_plan_completo', {
+    p_studio_id: m.studio.studioId, p_socio_id: socio,
+    p_suscripcion: { id: sus, studio_id: m.studio.studioId, socio_id: socio, plan_id: m.plan, estado: 'ACTIVA', fecha_inicio: dia(0), fecha_fin: dia(30), sesiones_restantes: null, es_cortesia: false, baja_al_vencer: false },
+    p_recibo_cuota: null, p_matricula: 'COBRAR_SI_TOCA', p_matricula_recibo_id: `rec-m-${sus}`, p_cancelar: [],
+    p_auditoria: {
+      studio_id: m.studio.studioId, actor_uid: m.studio.authUserId, actor_rol: 'PROPIETARIO', origen: 'servidor', tabla: 'suscripciones', fila_id: sus,
+      operacion: 'INSERT', socio_id: socio, cambios: null, contexto: { accion: 'PLAN_ASIGNADO' }, antes: null, despues: null, motivo: null,
+    },
+  });
+}
+
 const reservar = (m: Montaje, clave: string, p: { expira?: string; idPlaza?: string } = {}) =>
   admin.rpc('tarifa_altas_reservar', {
     p_plan_id: m.plan, p_studio_id: m.studio.studioId, p_clave: clave, p_expira_en: p.expira ?? EN_31_MIN(),
@@ -248,11 +264,21 @@ test('rebajar el máximo por debajo de las altas no cancela a nadie: solo bloque
   });
 });
 
-test('asignar desde la ficha (JWT del personal) con la cuota llena: se rechaza y no se crea nada', async () => {
+test('el personal no inserta suscripciones con su JWT: el alta va por el servidor', async () => {
+  await conCuota(null, async m => {
+    const socio = await crearSocia(admin, m.studio.studioId);
+    const { error } = await alta(m, socio, { cliente: m.studio.comoPropietaria });
+    assert.match(error?.message ?? '', /row-level security/, 'el INSERT directo del personal debería rechazarse (RLS)');
+    const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('studio_id', m.studio.studioId).eq('socio_id', socio);
+    assert.equal(count, 0);
+  });
+});
+
+test('asignar desde la ficha con la cuota llena: se rechaza y no se crea nada', async () => {
   await conCuota(1, async m => {
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error);
     const otra = await crearSocia(admin, m.studio.studioId);
-    const { error } = await alta(m, otra, { cliente: m.studio.comoPropietaria });
+    const { error } = await altaPanel(m, otra);
     assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), `debería parar con el cupo lleno: ${error?.message}`);
     const { count } = await admin.from('suscripciones').select('id', { count: 'exact', head: true }).eq('studio_id', m.studio.studioId).eq('socio_id', otra);
     assert.equal(count, 0);
@@ -263,10 +289,10 @@ test('asignar desde la ficha con sitio: entra; y apartar una plaza online la ocu
   await conCuota(1, async m => {
     const { data: plaza } = await reservar(m, id('cs'));
     assert.ok(plaza);
-    const { error } = await alta(m, await crearSocia(admin, m.studio.studioId), { cliente: m.studio.comoPropietaria });
+    const { error } = await altaPanel(m, await crearSocia(admin, m.studio.studioId));
     assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), 'una compra en camino aparta su plaza también frente al panel');
     await admin.rpc('tarifa_altas_liberar', { p_id: plaza });
-    const { error: e2 } = await alta(m, await crearSocia(admin, m.studio.studioId), { cliente: m.studio.comoPropietaria });
+    const { error: e2 } = await altaPanel(m, await crearSocia(admin, m.studio.studioId));
     assert.ok(!e2, e2?.message);
   });
 });
@@ -274,7 +300,7 @@ test('asignar desde la ficha con sitio: entra; y apartar una plaza online la ocu
 test('cupo 1: panel y compra online a la vez por la última plaza, solo uno', async () => {
   await conCuota(1, async m => {
     const socio = await crearSocia(admin, m.studio.studioId);
-    const [panel, online] = await Promise.all([alta(m, socio, { cliente: m.studio.comoPropietaria }), reservar(m, id('cs'))]);
+    const [panel, online] = await Promise.all([altaPanel(m, socio), reservar(m, id('cs'))]);
     const ganan = [!panel.error, !online.error].filter(Boolean).length;
     assert.equal(ganan, 1, JSON.stringify([panel.error, online.error]));
     const r = await resumen(m);
@@ -288,7 +314,7 @@ test('reactivar a mano una cuota cancelada con la tarifa llena: rechazado; por s
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId), { id: vieja, estado: 'CANCELADA' })).error);
     assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error);
     const { error } = await m.studio.comoPropietaria.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', vieja);
-    assert.ok(error?.message.includes('CUPO_ALTAS_LLENO'), error?.message);
+    assert.match(error?.message ?? '', /CUPO_ALTAS_LLENO|REACTIVAR_POR_SERVIDOR/);
     const { error: e2 } = await admin.from('suscripciones').update({ estado: 'ACTIVA' }).eq('id', vieja);
     assert.ok(!e2, `un cobro ya hecho nunca se rechaza: ${e2?.message}`);
   });
@@ -419,5 +445,23 @@ test('sin referencia: solo suelta el intento que seguía sin referencia, no uno 
     await admin.rpc('tarifa_altas_asignar_ref', { p_id: plaza, p_ref: `cs_test_${Date.now()}` });
     assert.equal((await admin.rpc('tarifa_altas_liberar_intento', { p_id: plaza, p_ref: null, p_intento: 0 })).data, false);
     assert.equal((await resumen(m)).quedan, 0);
+  });
+});
+
+test('cambio cobrando la diferencia: respeta el cupo de la tarifa nueva, como el alta', async () => {
+  await conCuota(1, async m => {
+    assert.ok(!(await alta(m, await crearSocia(admin, m.studio.studioId))).error, 'la tarifa con cupo 1 ya está llena');
+    const barata = id('plan');
+    assert.ok(!(await admin.from('planes_tarifa').insert({ id: barata, studio_id: m.studio.studioId, nombre: 'Cuota barata', precio: 40, tipo: 'MENSUAL', activo: true, periodicidad_meses: 1 })).error);
+    const socio = await crearSocia(admin, m.studio.studioId);
+    const actual = id('sus');
+    assert.ok(!(await admin.from('suscripciones').insert({ id: actual, studio_id: m.studio.studioId, socio_id: socio, plan_id: barata, estado: 'ACTIVA', fecha_inicio: dia(-3), fecha_fin: dia(27) })).error);
+    const r = await admin.rpc('cambiar_cuota_con_diferencia', {
+      p_studio_id: m.studio.studioId, p_socio_id: socio, p_sus_actual_id: actual, p_plan_nuevo_id: m.plan,
+      p_importe: 20, p_concepto: 'Diferencia', p_hoy: dia(0), p_fecha_fin_esperada: dia(27),
+    });
+    assert.match(r.error?.message ?? '', /CUPO_ALTAS_LLENO/);
+    const { data } = await admin.from('suscripciones').select('estado').eq('id', actual).single();
+    assert.equal(data?.estado, 'ACTIVA', 'no se deshizo la cuota actual');
   });
 });

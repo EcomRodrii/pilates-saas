@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   }
   const tipo = body.tipo as TipoAbrible;
   if (tipo === 'ALUMNA_INSTRUCTORA' && !body.instructorId) {
-    return errorPeticion('Falta la instructora.');
+    return errorPeticion('Falta el instructor.');
   }
 
   const admin = getSupabaseAdmin();
@@ -67,10 +67,10 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     if (error.message.includes('SIN_RELACION_VALIDA')) {
-      return errorPeticion('No tienes ninguna clase con esta instructora, no se puede abrir la conversación.');
+      return errorPeticion('No tienes ninguna clase con este instructor, no se puede abrir la conversación.');
     }
     if (error.message.includes('PARTICIPANTE_SIN_CUENTA')) {
-      return errorPeticion('Esa instructora todavía no tiene cuenta vinculada.');
+      return errorPeticion('Ese instructor todavía no tiene cuenta vinculada.');
     }
     if (error.message.includes('PARAMETROS_INCOMPLETOS') || error.message.includes('TIPO_INVALIDO')) {
       return errorPeticion('Faltan datos para abrir la conversación.');

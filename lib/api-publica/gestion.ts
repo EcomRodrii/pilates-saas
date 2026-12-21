@@ -29,7 +29,7 @@ export type Gestor =
 export async function exigirGestorApi(req: NextRequest): Promise<Gestor> {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return { ok: false, status: 401, error: 'No autenticado' };
-  if (!puedeGestionarClavesApi(sesion.rol)) return { ok: false, status: 403, error: 'Solo la propietaria gestiona la API del estudio.' };
+  if (!puedeGestionarClavesApi(sesion.rol)) return { ok: false, status: 403, error: 'Solo el propietario gestiona la API del estudio.' };
   const admin = getSupabaseAdmin();
   if (!admin) return { ok: false, status: 503, error: 'Servidor no configurado' };
 

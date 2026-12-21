@@ -66,9 +66,9 @@ export const SALIDAS = {
   // Antes apuntaba a /comparativa como paso intermedio — /soluciones/cambiar-de-software
   // se publicó el 2026-08-13 y es el destino real de "quien ya usa otro software".
   cambiarse: { href: '/soluciones/cambiar-de-software', label: 'Cómo es cambiarte a Tentare' },
-  app: { href: '/funcionalidades/app-para-alumnas', label: 'La app de tus alumnas' },
+  app: { href: '/funcionalidades/app-para-alumnas', label: 'La app de tus clientes' },
   widget: { href: '/funcionalidades/reservas-online', label: 'Reservas en tu web' },
-  clientas: { href: '/funcionalidades/ficha-de-clienta', label: 'La ficha de cada alumna' },
+  clientas: { href: '/funcionalidades/ficha-de-clienta', label: 'La ficha de cada cliente' },
 } as const satisfies Record<string, EnlaceNav>;
 
 /**

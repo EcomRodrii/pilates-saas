@@ -246,7 +246,7 @@ export async function crearBaja(
     try {
       await alertarPropietaria(admin, { studioId, sesion: sesionMin, tipo: 'agotada', nNetwork: candidatosNetwork.length });
     } catch (e) {
-      console.error('[sustituciones] no se pudo avisar a la propietaria de la lista vacía', e);
+      console.error('[sustituciones] no se pudo avisar al propietario de la lista vacía', e);
     }
   }
 
@@ -269,7 +269,7 @@ export async function crearBaja(
         yaContactando: insertada.estado === 'contactando',
       });
     } catch (e) {
-      console.error('[sustituciones] no se pudo avisar a la propietaria de la baja', e);
+      console.error('[sustituciones] no se pudo avisar al propietario de la baja', e);
     }
   }
 

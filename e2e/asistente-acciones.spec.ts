@@ -27,7 +27,7 @@ for (const tipo of TIPOS) {
     await expect(tarjeta).toContainText(p.titulo);
     for (const [etiqueta] of p.lineas) await expect(tarjeta).toContainText(etiqueta);
     // Las marcas se pintan con el nombre que llegó aparte; el texto de la respuesta, igual.
-    await expect(tarjeta).not.toContainText(/\[(EQUIPO|ALUMNA)_\d\]/);
+    await expect(tarjeta).not.toContainText(/\[(EQUIPO|SOCIA)_\d\]/);
     if (tipo === 'CREAR_CLASE' || tipo === 'CREAR_CITA') await expect(tarjeta).toContainText('Marta Ruiz');
     if (p.efecto) await expect(tarjeta).toContainText('se avisa a todos los clientes');
     expect(n.acc.confirmar, 'proponer no confirma nada').toBe(0);
