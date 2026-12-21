@@ -17,6 +17,14 @@ import { montar, ir } from './panel-sembrado';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const CARPETA = process.env.EDITIONS_CAPTURAS;
+
+/** Entra en la vista previa como lo hace el fundador: clave por el formulario POST, nunca en la URL. */
+async function entrarEnVistaPrevia(page: Page) {
+  await page.goto('/api/editions/vista-previa?edicion=2027');
+  await page.getByLabel('Clave').fill('e2e-editions-vista-previa-clave-de-prueba-0001');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForURL(/\/editions\/2027$/);
+}
 /** EDITIONS_SOLO=app-inicio,panel-calendario: rehacer solo esas capturas. */
 const SOLO = process.env.EDITIONS_SOLO?.split(',');
 test.skip(!CARPETA, 'Solo genera las capturas de Tentare Editions con EDITIONS_CAPTURAS');
@@ -177,7 +185,7 @@ test.describe('imagen para redes', () => {
   test('og', async ({ page }) => {
     // Un solo fotograma, quieto: el mismo que ve quien pide menos movimiento.
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/api/editions/vista-previa?clave=e2e-editions-vista-previa-clave-de-prueba-0001&edicion=2027');
+    await entrarEnVistaPrevia(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
     await page.evaluate(() => document.fonts.ready);
     // La portada en 1200×630: el cartel, el lema y la franja del degradado; sin cabecera, foto ni móvil.
@@ -200,7 +208,7 @@ test.describe('revisión', () => {
     test(`edición y archivo a ${ancho}px`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await page.goto('/api/editions/vista-previa?clave=e2e-editions-vista-previa-clave-de-prueba-0001&edicion=2027');
+      await entrarEnVistaPrevia(page);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
       // Que carguen las fotos diferidas: se recorre la página antes de la captura entera.
       await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); });
@@ -219,7 +227,7 @@ test.describe('revisión', () => {
   for (const ancho of [390, 1440]) {
     test(`estantería a ${ancho}px: sacar, dar la vuelta`, async ({ page }) => {
       await page.setViewportSize({ width: ancho, height: ancho === 390 ? 844 : 900 });
-      await page.goto('/api/editions/vista-previa?clave=e2e-editions-vista-previa-clave-de-prueba-0001&edicion=2027');
+      await entrarEnVistaPrevia(page);
       await page.goto('/editions');
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 120_000 });
       await page.waitForTimeout(1600);
@@ -238,7 +246,7 @@ test.describe('revisión', () => {
   }
 
   test('enlaces', async ({ page }) => {
-    await page.goto('/api/editions/vista-previa?clave=e2e-editions-vista-previa-clave-de-prueba-0001&edicion=2027');
+    await entrarEnVistaPrevia(page);
     const malos: string[] = [];
     for (const ruta of ['/editions/2027', '/editions']) {
       await page.goto(ruta);

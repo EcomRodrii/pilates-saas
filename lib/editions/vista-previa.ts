@@ -1,8 +1,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Editions — la vista previa privada.
 //
-// Antes del lanzamiento, una edición solo la ve quien entra por el enlace privado:
-//   <tu dominio>/api/editions/vista-previa?clave=<TENTARE_EDITIONS_VISTA_PREVIA>&edicion=2027
+// Antes del lanzamiento, una edición solo la ve quien entra por el formulario privado:
+//   <tu dominio>/api/editions/vista-previa?edicion=2027  (la clave TENTARE_EDITIONS_VISTA_PREVIA se envía por POST;
+//   nunca va en la URL, donde quedaría en el historial, los registros y los Referer)
 // La ruta comprueba la clave y deja una cookie FIRMADA (HMAC-SHA256 con la propia clave, httpOnly, 30 días). El proxy
 // la verifica en cada petición a /editions. Sin la variable de entorno la vista previa no existe (cerrada por defecto),
 // y cambiar la clave invalida todas las cookies emitidas.

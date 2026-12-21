@@ -17,13 +17,20 @@ Sin las dos, `proxy.ts` responde 404 en la página, en sus imágenes (`public/ed
    la compartas ni la escribas en ningún sitio del repositorio). Ejemplo para generarla en tu Mac:
    `openssl rand -base64 36`.
 2. Despliega (o vuelve a desplegar) para que la variable llegue al servidor.
-3. Abre `https://tentare.app/api/editions/vista-previa?clave=<tu clave>&edicion=2027`. Deja una cookie privada de 30
-   días en ese navegador y te lleva a `/editions/2027`.
+3. Abre `https://tentare.app/api/editions/vista-previa?edicion=2027`, escribe la clave en el formulario y pulsa
+   «Entrar». La clave viaja por POST y nunca aparece en la URL; te lleva a `/editions/2027` (URL limpia) y deja una
+   cookie privada firmada de 30 días en ese navegador.
 4. Mientras la ves así, cada respuesta lleva `X-Robots-Tag: noindex, nofollow, noarchive` y `Cache-Control: private,
    no-store`, y abajo aparece el aviso «Vista previa privada · Pendiente de tu aprobación».
 5. Para salir: `/api/editions/vista-previa?salir=1`.
 
-La clave mal escrita responde 404, como si la ruta no existiera.
+Nunca pongas la clave en una URL ni la compartas como enlace: quedaría en el historial del navegador, en los registros
+de acceso y en las cabeceras Referer. Por eso el enlace antiguo `…/vista-previa?clave=…` ya no abre nada (responde
+404, aunque la clave sea buena). Una clave mal escrita en el formulario no deja cookie y la edición sigue en 404.
+El formulario solo acepta envíos desde el propio sitio, y ninguna rama registra el valor recibido.
+
+La vista previa no cambia la doble condición de publicación: la edición sigue cerrada para todo el público hasta su
+fecha **y** su aprobación.
 
 ## Aprobar
 

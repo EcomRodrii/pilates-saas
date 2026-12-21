@@ -5,9 +5,12 @@ import { expect, test, type Page } from '@playwright/test';
 const CLAVE = 'e2e-editions-vista-previa-clave-de-prueba-0001';
 
 async function entrarEnVistaPrevia(page: Page) {
-  const res = await page.goto(`/api/editions/vista-previa?clave=${CLAVE}&edicion=2027`);
-  expect(res?.status()).toBe(200);
+  // La clave va por un formulario POST, nunca en la URL: así no queda en el historial, los registros ni los Referer.
+  await page.goto('/api/editions/vista-previa?edicion=2027');
+  await page.getByLabel('Clave').fill(CLAVE);
+  await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/editions\/2027$/);
+  expect(page.url()).not.toContain(CLAVE);
 }
 
 test.describe('Tentare Editions — puerta de publicación', () => {
@@ -20,10 +23,49 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     expect((await request.get('/edicion/invierno-26')).status()).toBe(200);
   });
 
-  test('una clave equivocada no abre nada', async ({ request }) => {
-    const r = await request.get('/api/editions/vista-previa?clave=otra-clave-que-no-es-la-buena-000000&edicion=2027', { maxRedirects: 0 });
+  test('una clave equivocada por el formulario no abre nada', async ({ page }) => {
+    await page.goto('/api/editions/vista-previa?edicion=2027');
+    await page.getByLabel('Clave').fill('otra-clave-que-no-es-la-buena-000000');
+    const [res] = await Promise.all([
+      page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes('/api/editions/vista-previa')),
+      page.getByRole('button', { name: 'Entrar' }).click(),
+    ]);
+    expect(res.status()).toBe(401);
+    expect(res.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp=');
+    await expect(page.getByRole('alert')).toContainText('no abre');
+    expect((await page.request.get('/editions/2027', { maxRedirects: 0 })).status()).toBe(404);
+  });
+
+  test('el enlace antiguo con la clave en la URL no da acceso, ni con la clave buena', async ({ request }) => {
+    const r = await request.get(`/api/editions/vista-previa?clave=${CLAVE}&edicion=2027`, { maxRedirects: 0 });
     expect(r.status()).toBe(404);
-    expect(r.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp=');
+    expect(r.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp');
+    expect(await r.text()).not.toContain(CLAVE);
+    // Y la edición sigue cerrada para esa misma sesión.
+    for (const ruta of ['/editions/2027', '/editions']) {
+      expect((await request.get(ruta, { maxRedirects: 0 })).status(), ruta).toBe(404);
+    }
+  });
+
+  test('el formulario no lleva la clave a la URL y solo acepta envíos de este sitio', async ({ request }) => {
+    const form = await request.get('/api/editions/vista-previa?edicion=2027');
+    expect(form.status()).toBe(200);
+    const html = await form.text();
+    expect(html).toContain('method="post"');
+    expect(html).toContain('type="password"');
+    expect(form.headers()['x-robots-tag']).toContain('noindex');
+    // Un POST desde otro origen no deja cookie aunque traiga la clave buena.
+    const ajeno = await request.post('/api/editions/vista-previa', {
+      form: { clave: CLAVE, edicion: '2027' }, headers: { Origin: 'https://otro-sitio.example' }, maxRedirects: 0,
+    });
+    expect(ajeno.status()).toBe(404);
+    expect(ajeno.headers()['set-cookie'] ?? '').not.toContain('tentare_editions_vp=');
+    // El destino sale del registro: un slug inventado lleva al archivo, nunca a una URL de fuera.
+    const raro = await request.post('/api/editions/vista-previa', {
+      form: { clave: CLAVE, edicion: 'https://malo.example' }, maxRedirects: 0,
+    });
+    expect(raro.status()).toBe(303);
+    expect(new URL(raro.headers()['location'], 'http://x').pathname).toBe('/editions');
   });
 
   test('con la vista previa se ve entera, sin indexar y con el aviso de que no está publicada', async ({ page }) => {
@@ -75,7 +117,7 @@ test.describe('Tentare Editions 2027 — la página', () => {
   test('cada novedad enseña una captura real del producto, y todas cargan', async ({ page }) => {
     // Nada redibujado a mano: los visuales de los lanzamientos son capturas de la app o del panel (e2e/editions-capturas.spec.ts).
     const imgs = page.locator('.fe27-lz-visual img');
-    expect(await imgs.count()).toBeGreaterThanOrEqual(15);
+    await expect.poll(() => imgs.count()).toBeGreaterThanOrEqual(15);
     for (const src of await imgs.evaluateAll((els) => els.map((e) => (e as HTMLImageElement).getAttribute('src')))) {
       expect(src).toMatch(/^\/editions\/2027\/capturas\/(app|panel)-[a-z-]+-\d+\.webp$/);
       const r = await page.request.get(src!);
