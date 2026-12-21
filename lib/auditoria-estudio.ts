@@ -111,6 +111,10 @@ export const TABLAS_AUDITADAS: Readonly<Record<string, InfoTabla>> = {
   pausas_membresia: { uno: 'una pausa de membresía', etiqueta: 'Pausas de membresía', desdeElPanel: true, soloServidor: true, principales: ['desde', 'vuelve_el', 'cuota_mensual', 'cobro_automatico'] },
   // Sin trigger: solo la escribe la ruta de servidor que emite la rectificativa. Solo importes: el receptor no entra.
   facturas: { uno: 'una factura', etiqueta: 'Rectificativas', desdeElPanel: true, soloServidor: true, principales: ['base_imponible', 'cuota_iva', 'total', 'importe_rectificacion'] },
+  // Asistencia segura (migr 20261221130000): las CORRECCIONES de asistencia (quitar una asistencia o un no-show, marcar un
+  // no-show). El check-in normal y lo que marcan los procesos automáticos no entran. Lo que deshace la instructora desde
+  // su app llega por la ruta de servidor.
+  reservas: { uno: 'una asistencia', etiqueta: 'Asistencia', desdeElPanel: true, principales: ['estado', 'check_in_en', 'asistencia_origen'] },
 };
 
 type TipoValor = 'euros' | 'fecha' | 'fechahora' | 'estado' | 'si-no' | 'texto';
@@ -133,6 +137,8 @@ const CAMPOS: Readonly<Record<string, { etiqueta: string; tipo: TipoValor }>> = 
   total: { etiqueta: 'Total', tipo: 'euros' },
   importe_rectificacion: { etiqueta: 'Importe rectificado', tipo: 'euros' },
   estado: { etiqueta: 'Estado', tipo: 'estado' },
+  check_in_en: { etiqueta: 'Hora del check-in', tipo: 'fechahora' },
+  asistencia_origen: { etiqueta: 'Marcada por', tipo: 'estado' },
   metodo_cobro: { etiqueta: 'Método de cobro', tipo: 'estado' },
   sepa_estado: { etiqueta: 'Estado del adeudo SEPA', tipo: 'estado' },
   stripe_payment_intent_id: { etiqueta: 'Referencia del cobro', tipo: 'texto' },
@@ -197,6 +203,14 @@ export function cuandoDe(iso: string, ahora: Date = new Date()): string {
 // ── Valores ──────────────────────────────────────────────────────────────────
 
 const SIN_VALOR = '—';
+
+/** Estados cuyo nombre en claro no sale de quitar los guiones bajos («No asistio», sin tilde). */
+const ESTADOS_LEGIBLES: Readonly<Record<string, string>> = {
+  ASISTIDA: 'Asistió',
+  NO_ASISTIO: 'No vino',
+  PERSONA: 'Una persona',
+  SISTEMA: 'El sistema',
+};
 const MAX_TEXTO = 80;
 
 /** 'YYYY-MM-DD' → «3 nov 2026». Sin pasar por el huso del navegador. */
@@ -218,7 +232,10 @@ export function formatearValor(campo: string, valor: unknown, ahora: Date = new 
   const texto = String(valor);
   if (tipo === 'fecha') return fechaSola(texto);
   if (tipo === 'fechahora') return cuandoDe(texto, ahora);
-  if (tipo === 'estado') return capitalizarPrimera(texto.toLowerCase().replace(/_/g, ' '));
+  if (tipo === 'estado') {
+    // `hasOwn`: el valor viene de un JSON de la base y `constructor` respondería con una función.
+    return Object.hasOwn(ESTADOS_LEGIBLES, texto) ? ESTADOS_LEGIBLES[texto] : capitalizarPrimera(texto.toLowerCase().replace(/_/g, ' '));
+  }
   return texto.length > MAX_TEXTO ? `${texto.slice(0, MAX_TEXTO - 1)}…` : texto;
 }
 
@@ -313,6 +330,7 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   RECIBO_IMPORTE_CAMBIADO: 'Cambió el importe de un recibo pendiente',
   DPA_CONFIRMACION_REINTENTADA: 'Reintentó la confirmación por correo de la aceptación del acuerdo de encargo',
   ALINEACION_DIA_1_MODO_CAMBIADO: 'Cambió cómo se alinean al día 1 los clientes que ya tiene el estudio',
+  ASISTENCIA_DESHECHA: 'Quitó una asistencia desde su lista',
 };
 
 function objetoDe(e: EntradaAuditoria, o: OpcionesDescripcion): string | null {

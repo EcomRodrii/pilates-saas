@@ -311,6 +311,9 @@ export interface Studio {
   // hacia atrás cuentan las faltas de una alumna (30, 60, 90, 180 o 365).
   penalizacionUmbralFaltas: number;
   penalizacionUmbralVentanaDias: number;
+  // Asistencia segura (migr 20261221130000): ¿penaliza también el no-show que marca el sistema (barrido nocturno de una
+  // clase con lista sin pasar)? false (default) = solo el que marca una persona.
+  penalizarNoShowAutomatico: boolean;
   // Política de congelación (migr 20261110121938): si se pueden congelar cuotas y bonos, y lo máximo que una congelación
   // alarga su fecha de fin (null = sin tope, como siempre).
   congelacionPermitida: boolean;

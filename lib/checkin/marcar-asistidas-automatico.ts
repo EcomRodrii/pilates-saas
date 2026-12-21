@@ -89,6 +89,8 @@ export async function marcarAsistidasAutomaticamente(): Promise<{ sesiones: numb
       .select('id, studio_id')
       .in('sesion_id', sesionIdsElegibles)
       .eq('estado', 'CONFIRMADA')
+      // Asistencia segura: lo que una persona corrigió (quitó la asistencia o el no-show) no se vuelve a marcar solo.
+      .is('asistencia_correccion', null)
       .order('id').range(from, to),
   );
 

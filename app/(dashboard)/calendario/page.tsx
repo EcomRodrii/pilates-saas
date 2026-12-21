@@ -2357,10 +2357,18 @@ export default function Calendario() {
         texto: 'Deshacer',
         onClick: async () => {
           let sinDeshacer = 0;
+          // Asistencia segura: si alguna penalización ya movió dinero (recibo o cobro), no se pierde el aviso.
+          const avisos: string[] = [];
           for (const id of okVino) if (!(await deshacerCheckin(id)).ok) sinDeshacer++;
-          for (const id of okNoVino) if (!(await revertirNoShow(id)).ok) sinDeshacer++;
+          for (const id of okNoVino) {
+            const res = await revertirNoShow(id);
+            if (!res.ok) sinDeshacer++;
+            else if (res.aviso) avisos.push(res.aviso);
+          }
           await refrescarVista();
           if (sinDeshacer > 0) showToastError(`${sinDeshacer} ${sinDeshacer === 1 ? 'no se ha podido deshacer' : 'no se han podido deshacer'}: cámbialas en su fila`);
+          else if (avisos.length === 1) showToast(avisos[0]);
+          else if (avisos.length > 1) showToast(`No-shows quitados, pero ${avisos.length} penalizaciones siguen con recibo o ya cobradas: revísalas en Cobros.`);
         },
       });
     } finally {

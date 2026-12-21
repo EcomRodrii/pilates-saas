@@ -40,7 +40,9 @@ const NUEVAS = ['plazaFijaSinCuota', 'plazaFijaSolicitarDesdeApp', 'plazaFijaPau
   // 27-oct: «la semana es la ventana» (sin recuperaciones al cancelar a tiempo), en la tarjeta de Recuperaciones.
   'recuperacionSoloEnLaSemana',
   // 10-nov: «se cobra a partir de la falta N» y cuántos días hacia atrás cuentan las faltas.
-  'penalizacionUmbralFaltas', 'penalizacionUmbralVentanaDias'];
+  'penalizacionUmbralFaltas', 'penalizacionUmbralVentanaDias',
+  // 21-dic: asistencia segura — si el «no vino» que marca el sistema (clase con lista sin pasar) también se cobra.
+  'penalizarNoShowAutomatico'];
 
 test('la sección guarda las columnas de antes, menos las dos que se fueron a su sitio, más las nuevas con nombre', () => {
   const r = reglasAGuardar(formularioReglas(null), reglasGuardadas(null));
@@ -63,6 +65,7 @@ test('sin dato del servidor, los mismos valores por defecto que el formulario de
     recuperacionAutoSemanal: false, recuperacionSoloEnLaSemana: false, permiteListaEspera: true, listaEsperaPlazoAceptacionMinutos: 0, listaEsperaReservaPlazaOfrecida: false,
     requiereCheckinQr: true, controlAccesoQr: true, penalizacionImporteEur: null, penalizacionAplicaCancelacionTardia: true,
     penalizacionAplicaNoShow: true, penalizacionCobroAutomatico: false, penalizacionUmbralFaltas: 1, penalizacionUmbralVentanaDias: 90,
+    penalizarNoShowAutomatico: false,
     // Sin elegir: como siempre (decisión del fundador, 16-sep).
     plazaFijaSinCuota: 'MANTENER',
     // Pedir plaza fija desde la app: ENCENDIDO de serie desde el 22-sep (antes
@@ -235,14 +238,20 @@ test('la consecuencia de cada cajón: una línea que dice lo que va a pasar', ()
 
   assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', r), 'Cancelar tarde o no venir no cuesta nada.');
   const cargo = { ...r, penalizacionImporteEur: 7.5 };
-  assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', cargo), 'Si cancela con menos de 12 h o no viene sin avisar, se le cobran 7,50 € cuando lo apruebes.');
+  assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', cargo), 'Si cancela con menos de 12 h o marcas que no vino, se le cobran 7,50 € cuando lo apruebes.');
   assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, penalizacionAplicaNoShow: false, penalizacionCobroAutomatico: true }),
     'Si cancela con menos de 12 h, se le cobran 7,50 € sin esperar a que lo apruebes.');
   // «A partir de la falta N»: con el umbral de serie (1) la frase es la de siempre; con más, dice cuándo empieza y que se perdona lo anterior.
   assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, penalizacionUmbralFaltas: 1 }),
-    'Si cancela con menos de 12 h o no viene sin avisar, se le cobran 7,50 € cuando lo apruebes.');
+    'Si cancela con menos de 12 h o marcas que no vino, se le cobran 7,50 € cuando lo apruebes.');
   assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, penalizacionUmbralFaltas: 3, penalizacionUmbralVentanaDias: 180 }),
-    'Si cancela con menos de 12 h o no viene sin avisar, se le cobran 7,50 € cuando lo apruebes. Se cobra a partir de su falta n.º 3 en los últimos 180 días: las anteriores se perdonan.');
+    'Si cancela con menos de 12 h o marcas que no vino, se le cobran 7,50 € cuando lo apruebes. Se cobra a partir de su falta n.º 3 en los últimos 180 días: las anteriores se perdonan.');
+  // Asistencia segura: con el ajuste encendido se cobra también el «no vino» que nadie comprobó, y lo dice.
+  assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, penalizarNoShowAutomatico: true }),
+    'Si cancela con menos de 12 h o no viene aunque nadie pase lista, se le cobran 7,50 € cuando lo apruebes.');
+  // …pero sin «Pasar lista» no hay «no vino» automático que cobrar (el trigger tampoco cobra ahí): no se promete.
+  assert.equal(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, penalizarNoShowAutomatico: true, requiereCheckinQr: false }),
+    'Si cancela con menos de 12 h o marcas que no vino, se le cobran 7,50 € cuando lo apruebes.');
   // Sin plazo no hay cancelación tardía: no se promete un cargo que nunca llega.
   assert.match(consecuenciaRegla('si-cancela-tarde-o-no-viene', { ...cargo, cancelacionVentanaHoras: 0, penalizacionAplicaNoShow: false }), /nunca se cobran los 7,50 €/);
 
@@ -258,7 +267,7 @@ test('el cargo pregunta antes con lo que pasa, y con lo que NO pasa', () => {
   const antes = reglasGuardadas({ cancelacionVentanaHoras: 12 });
   const poner = confirmarPenalizacion(antes, { ...antes, penalizacionImporteEur: 5 }, { terminosPropios: false, tiposConCargoPropio: 0 });
   assert.equal(poner.titulo, '¿Cobrar 5 €?');
-  assert.match(poner.descripcion, /^Si cancela con menos de 12 h o no viene sin avisar, se le cobran 5 € cuando lo apruebes\. Va a su tarjeta guardada/);
+  assert.match(poner.descripcion, /^Si cancela con menos de 12 h o marcas que no vino, se le cobran 5 € cuando lo apruebes\. Va a su tarjeta guardada/);
   assert.match(confirmarPenalizacion(antes, { ...antes, penalizacionImporteEur: 5 }, { terminosPropios: true, tiposConCargoPropio: 0 }).descripcion,
     /Con tus términos propios no se cobrará/);
   const quitar = confirmarPenalizacion({ ...antes, penalizacionImporteEur: 5 }, antes, { terminosPropios: false, tiposConCargoPropio: 2 });

@@ -72,6 +72,8 @@ export interface ReglasReserva {
   penalizacionUmbralFaltas: number;
   /** Cuántos días hacia atrás cuentan las faltas para el umbral. */
   penalizacionUmbralVentanaDias: number;
+  /** ¿Cobra también el no-show que marca el sistema (clase con lista sin pasar)? De serie, no: solo el que marca una persona. */
+  penalizarNoShowAutomatico: boolean;
   plazaFijaSinCuota: PoliticaPlazaFijaSinCuota;
   plazaFijaSolicitarDesdeApp: boolean;
   plazaFijaPausaDesdeApp: boolean;
@@ -91,7 +93,7 @@ export const COLUMNAS_POR_TARJETA: Readonly<Record<TarjetaReglasId, readonly (ke
   'si-se-cancela-una-clase': ['cancelacionClaseDevuelveBono', 'minimoAsistentesPorClase'],
   'lista-de-espera': ['permiteListaEspera', 'listaEsperaPlazoAceptacionMinutos', 'listaEsperaReservaPlazaOfrecida'],
   asistencia: ['requiereCheckinQr', 'controlAccesoQr'],
-  'si-cancela-tarde-o-no-viene': ['penalizacionImporteEur', 'penalizacionAplicaCancelacionTardia', 'penalizacionAplicaNoShow', 'penalizacionCobroAutomatico', 'penalizacionUmbralFaltas', 'penalizacionUmbralVentanaDias'],
+  'si-cancela-tarde-o-no-viene': ['penalizacionImporteEur', 'penalizacionAplicaCancelacionTardia', 'penalizacionAplicaNoShow', 'penalizacionCobroAutomatico', 'penalizacionUmbralFaltas', 'penalizacionUmbralVentanaDias', 'penalizarNoShowAutomatico'],
   'si-se-queda-sin-cuota': ['plazaFijaSinCuota'],
   'plaza-fija-desde-la-app': ['plazaFijaSolicitarDesdeApp', 'plazaFijaPausaDesdeApp', 'plazaFijaAprobacion', 'plazaFijaAutoTopePct'],
   'si-pausa-su-plaza-fija': ['plazaFijaPausaLiberaSitio', 'plazaFijaFinPausa'],
@@ -140,6 +142,8 @@ export function reglasGuardadas(s: Partial<Studio> | null | undefined): ReglasRe
     penalizacionCobroAutomatico: s?.penalizacionCobroAutomatico ?? false,
     penalizacionUmbralFaltas: s?.penalizacionUmbralFaltas ?? 1,
     penalizacionUmbralVentanaDias: s?.penalizacionUmbralVentanaDias ?? 90,
+    // Asistencia segura (21-dic-2026): apagado de serie. «Sin comprobar» no es una falta que se cobre.
+    penalizarNoShowAutomatico: s?.penalizarNoShowAutomatico ?? false,
     plazaFijaSinCuota: s?.plazaFijaSinCuota ?? 'MANTENER',
     // Pedir plaza fija desde la app viene ENCENDIDO de serie (22-sep): sin motivo de
     // negocio registrado para tenerlo apagado, y con eso apagado ninguna alumna ve
@@ -458,7 +462,11 @@ export function consecuenciaRegla(tarjeta: TarjetaReglasId, r: ReglasReserva): s
       // Sin plazo de cancelación no hay cancelación tardía que cobrar.
       const ventana = cifra(r.cancelacionVentanaHoras);
       const tarde = r.penalizacionAplicaCancelacionTardia && ventana > 0 ? `cancela con menos de ${ventana} h` : null;
-      const falta = r.penalizacionAplicaNoShow ? 'no viene sin avisar' : null;
+      // Asistencia segura (21-dic-2026): de serie solo se cobra el «no vino» que marca una persona; el que deja el
+      // cierre del día en una clase con lista que nadie pasó queda «sin comprobar» y no se cobra. Sin «Pasar
+      // lista» el interruptor no aplica (el trigger tampoco cobra ahí), aunque siga guardado.
+      const falta = !r.penalizacionAplicaNoShow ? null
+        : r.penalizarNoShowAutomatico && r.requiereCheckinQr ? 'no viene aunque nadie pase lista' : 'marcas que no vino';
       if (!tarde && !falta) return `Tal como está, nunca se cobran los ${euros(importe)}: elige cuándo se aplican.`;
       const cobra = `Si ${[tarde, falta].filter(Boolean).join(' o ')}, se le cobran ${euros(importe)} ${r.penalizacionCobroAutomatico ? 'sin esperar a que lo apruebes' : 'cuando lo apruebes'}.`;
       const umbral = cifra(r.penalizacionUmbralFaltas);

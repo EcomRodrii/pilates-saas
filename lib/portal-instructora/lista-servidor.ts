@@ -2,6 +2,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { checkinPublico } from '@/lib/db/supabase-data-admin';
 import { credencialesWellhub } from '@/lib/plataformas/wellhub/cliente';
 import { validarAsistenciaWellhub } from '@/lib/plataformas/wellhub/servidor';
+import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import {
   estadoEnLista, fechaEnZona, horaEnZona, nombresParaLista, ordenarLista, puedePasarLista,
   type AlumnaEnLista, type EstadoEnLista, type ListaDeClase,
@@ -22,9 +23,13 @@ import {
 // si se vuelve a marcar.
 //
 // Ojo con lo que se promete: la app no ESCRIBE `NO_ASISTIO`, pero una reserva
-// que queda en CONFIRMADA en una clase terminada la convierte en no-show el
-// barrido nocturno (`barrerNoShows`), igual que en el panel. Un «deshacer» por
-// error acaba ahí si nadie lo corrige antes.
+// que queda en CONFIRMADA en una clase terminada la convierte en no-show «sin
+// comprobar» el barrido nocturno (`barrerNoShows`), igual que en el panel; ese
+// no-show no se cobra salvo que el estudio lo active. Una asistencia que la
+// instructora deshace queda anotada como ASISTENCIA_QUITADA (asistencia segura,
+// migración 20261221130000): el check-in automático no se la vuelve a dar, el
+// barrido la cierra como «sin comprobar» (nunca cobrable en clases sin lista) y
+// queda en el libro de auditoría con su nombre.
 //
 // Service-role (la app no lee por RLS): la clase se busca SIEMPRE con
 // `studio_id` + `instructor_id` del token, y la reserva, dentro de esa clase.
@@ -117,7 +122,7 @@ export type ResultadoMarcar =
 
 /** Marca «Asistió» o lo deshace. Solo eso: nunca escribe `NO_ASISTIO`. */
 export async function marcarAsistencia(
-  p: ClaseDeInstructora & { reservaId: string; accion: 'asistio' | 'deshacer' },
+  p: ClaseDeInstructora & { reservaId: string; accion: 'asistio' | 'deshacer'; /** Cuenta de la instructora, para el libro. */ userId?: string },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoMarcar> {
   const admin = adminOLanza();
@@ -129,7 +134,7 @@ export async function marcarAsistencia(
     return { ok: false, status: 409, error: cancelada ? 'Esta clase está cancelada.' : 'La lista de esta clase no está abierta ahora.' };
   }
 
-  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen')
+  const { data: reserva, error } = await admin.from('reservas').select('id, estado, origen, socio_id')
     .eq('id', p.reservaId).eq('studio_id', p.studioId).eq('sesion_id', clase.id).maybeSingle();
   if (error) throw error;
   if (!reserva) return { ok: false, status: 404, error: 'Esta reserva ya no está en la clase.' };
@@ -163,5 +168,15 @@ export async function marcarAsistencia(
     .select('id');
   if (eUpd) throw eUpd;
   if (!cambiadas?.length) return { ok: false, status: 409, error: 'La lista ha cambiado mientras tanto. Vuelve a cargarla.' };
+  // Una corrección de asistencia: al libro, como las del panel (el trigger no la ve, esto escribe con service-role).
+  // Nunca lanza: la asistencia ya está corregida.
+  if (p.userId) {
+    await registrarAuditoriaServidor(admin, {
+      sesion: { userId: p.userId, studioId: p.studioId, rol: 'INSTRUCTOR' },
+      tabla: 'reservas', filaId: p.reservaId, operacion: 'UPDATE', socioId: (reserva.socio_id as string | null) ?? null,
+      antes: { estado: 'ASISTIDA' }, despues: { estado: 'CONFIRMADA' },
+      contexto: { accion: 'ASISTENCIA_DESHECHA', sesion_id: clase.id },
+    });
+  }
   return { ok: true, estado: 'por-marcar' };
 }
