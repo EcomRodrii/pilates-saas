@@ -277,7 +277,7 @@ import { puedeCambiarFechaRenovacion, validarFechaRenovacion } from '@/lib/cobro
 export interface OpcionesAsignarPlan {
   cobrarDiferencia?: { suscripcionActualId: string; importeConfirmado: number };
   /** Cuota → cuota manteniendo la fecha de renovación: el periodo pagado no se cobra otra vez (lo hace el servidor). */
-  alRenovar?: { suscripcionActualId: string };
+  alRenovar?: { suscripcionActualId: string; fechaRenovacionEsperada?: string; precioNuevoEsperado?: number };
   /**
    * De cortesía: se le da el plan sin cobrarlo (ni recibo ni matrícula). Lo crea el SERVIDOR
    * (`/api/suscripciones/asignar`: permiso, motivo y auditoría). En una cuota regala UN ciclo y no
@@ -518,7 +518,8 @@ interface StudioContextValue {
   reactivarSuscripcion: (susId: string, confirmacion: { importe: number; caso: string }) => Promise<ResultadoEscritura>;
   cancelarSuscripcion: (susId: string) => Promise<ResultadoEscritura>;
   /** Baja a fin de periodo (true) o quitarla (false). Ver migr 20260913215533. */
-  programarBajaSuscripcion: (susId: string, programar: boolean) => Promise<ResultadoEscritura>;
+  /** `fechaEfectivaEsperada`: la que enseñó la vista previa con preaviso; si la base ya calcula otra, no se fija (409). */
+  programarBajaSuscripcion: (susId: string, programar: boolean, fechaEfectivaEsperada?: string) => Promise<ResultadoEscritura>;
   /** Mueve la fecha en que se renueva una cuota mensual (el último día cubierto; renueva al día siguiente). */
   cambiarFechaRenovacion: (susId: string, fechaISO: string) => Promise<ResultadoEscritura>;
 
@@ -3145,7 +3146,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       return cambiarConDiferencia(socioId, planId, opciones.cobrarDiferencia);
     }
     if (opciones.alRenovar && planId) {
-      return cambiarAlRenovar(socioId, planId, opciones.alRenovar.suscripcionActualId);
+      return cambiarAlRenovar(socioId, planId, opciones.alRenovar);
     }
     let motivoCortesia = '';
     if (opciones.sinCobro) {
@@ -3314,8 +3315,15 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   // «Cambiar plan» de una cuota a otra manteniendo la fecha de renovación. Lo hace el
   // servidor entero (cuota nueva con la misma fecha y baja de la antigua) o nada; la
   // pantalla relee lo guardado. Sin recibo: el precio nuevo se cobra al renovar.
-  async function cambiarAlRenovar(socioId: string, planId: string, suscripcionActualId: string): Promise<ResultadoAsignarPlan> {
-    const r = await cambiarCuotaAlRenovar({ socioId, suscripcionActualId, planNuevoId: planId });
+  async function cambiarAlRenovar(
+    socioId: string, planId: string,
+    { suscripcionActualId, fechaRenovacionEsperada, precioNuevoEsperado }: NonNullable<OpcionesAsignarPlan['alRenovar']>,
+  ): Promise<ResultadoAsignarPlan> {
+    const r = await cambiarCuotaAlRenovar({
+      socioId, suscripcionActualId, planNuevoId: planId,
+      ...(fechaRenovacionEsperada ? { fechaRenovacionEsperada } : {}),
+      ...(typeof precioNuevoEsperado === 'number' ? { precioNuevoEsperado } : {}),
+    });
     if (!r.ok) throw new Error(r.error);
     setSuscripciones(prev => prev.map(s => s.id === suscripcionActualId ? { ...s, estado: 'CANCELADA' as const } : s));
     const releidas = await dbReleerSuscripciones([suscripcionActualId, r.suscripcionId]);
@@ -3494,7 +3502,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
    *
    * Escribe primero y solo entonces pinta, como `cancelarSuscripcion`.
    */
-  async function programarBajaSuscripcion(susId: string, programar: boolean): Promise<ResultadoEscritura> {
+  async function programarBajaSuscripcion(susId: string, programar: boolean, fechaEfectivaEsperada?: string): Promise<ResultadoEscritura> {
     const sus = suscripciones.find(s => s.id === susId);
     if (!sus) return { ok: false, error: 'No se encuentra esta suscripción.' };
     const plan = planesTarifa.find(p => p.id === sus.planId);
@@ -3504,7 +3512,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
 
     // Tarifa con preaviso: la cuenta (plazo, fecha efectiva) la hace la base por la ruta; el cliente no marca la baja a mano.
     if (plan?.bajaPreavisoDias) {
-      const r = await consultarBajaPreaviso(susId, programar ? 'confirmar' : 'revocar');
+      const r = await consultarBajaPreaviso(susId, programar ? 'confirmar' : 'revocar', programar ? fechaEfectivaEsperada : undefined);
       if (!r.ok) return { ok: false, error: r.error };
       const enPlazo = programar && r.baja.aplica && r.baja.enPlazo === true;
       setSuscripciones(prev => prev.map(s => s.id === susId ? { ...s, bajaAlVencer: enPlazo } : s));

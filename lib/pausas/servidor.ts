@@ -21,20 +21,35 @@ export function mapPausa(r: Record<string, unknown>): PausaMembresia {
 }
 
 /**
- * Cancela lo que tenía reservado DENTRO de la pausa: sin penalización y devolviendo la sesión del bono, porque lo
- * decide el estudio. Una a una: cada una puede dar la plaza a la siguiente de la lista de espera.
+ * Sus reservas vivas de clases que aún no han empezado, separadas en las que caen DENTRO de la pausa (las que
+ * `cancelarReservasDeLaPausa` cancela) y el resto. Es la única lectura: la ejecución y la simulación
+ * (`lib/membresias/simular-servidor.ts`) pasan por aquí, así que lo que se anuncia es lo que se cancela.
  */
-export async function cancelarReservasDeLaPausa(
+export async function reservasRespectoDeLaPausa(
   admin: SupabaseClient, p: { studioId: string; socioId: string; desde: string; vuelveEl: string | null },
-): Promise<{ canceladas: number; sinCancelar: number }> {
+): Promise<{ dentro: { id: string; inicio: string }[]; fuera: { id: string; inicio: string }[] }> {
   const { data, error } = await admin.from('reservas')
     .select('id, sesiones!inner(inicio)')
     .eq('studio_id', p.studioId).eq('socio_id', p.socioId)
     .in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'])
     .gt('sesiones.inicio', new Date().toISOString());
   if (error) throw new Error(error.message);
-  const dentro = ((data ?? []) as unknown as { id: string; sesiones: { inicio: string } }[])
-    .filter(r => enPausaElDia(p, hoyEnEstudio(new Date(r.sesiones.inicio))));
+  const dentro: { id: string; inicio: string }[] = [];
+  const fuera: { id: string; inicio: string }[] = [];
+  for (const r of (data ?? []) as unknown as { id: string; sesiones: { inicio: string } }[]) {
+    (enPausaElDia(p, hoyEnEstudio(new Date(r.sesiones.inicio))) ? dentro : fuera).push({ id: r.id, inicio: r.sesiones.inicio });
+  }
+  return { dentro, fuera };
+}
+
+/**
+ * Cancela lo que tenía reservado DENTRO de la pausa: sin penalización y devolviendo la sesión del bono, porque lo
+ * decide el estudio. Una a una: cada una puede dar la plaza a la siguiente de la lista de espera.
+ */
+export async function cancelarReservasDeLaPausa(
+  admin: SupabaseClient, p: { studioId: string; socioId: string; desde: string; vuelveEl: string | null },
+): Promise<{ canceladas: number; sinCancelar: number }> {
+  const { dentro } = await reservasRespectoDeLaPausa(admin, p);
 
   let canceladas = 0;
   let sinCancelar = 0;
