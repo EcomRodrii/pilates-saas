@@ -13,7 +13,10 @@ import { montar, ir, STUDIO_ID } from './panel-sembrado';
 // iPhone desde los que se pasa lista:
 //   1. la reserva SISTEMA sale como «Sin comprobar», con su explicación;
 //   2. la reserva que una persona marcó sigue saliendo como «No vino»;
-//   3. el menú de la SISTEMA ofrece «Quitar «sin comprobar»», no «Deshacer «no vino»».
+//   3. el menú de la SISTEMA ofrece «Quitar «sin comprobar»», no «Deshacer «no vino»»;
+//   4. la venida automática (ASISTIDA de SISTEMA) se nombra «Automático»;
+//   5. la cifra de la ficha cuenta a quien no vino en el total (antes «1 de 1 vino»)
+//      y nombra aparte «sin comprobar» y «no vino» (Fase 1, mismo núcleo que la app).
 //
 // Con `CAPTURA_DIR` guarda además una captura por tamaño (para revisarla a ojo).
 // ─────────────────────────────────────────────────────────────────────────────
@@ -38,9 +41,11 @@ const reserva = (id: string, socioId: string, estado: string, origen: Origen) =>
   creado_en: new Date(ahora - 3 * 24 * 60 * 60_000).toISOString(), confirmacion_pedida_en: null,
   confirmado_en: null, recordatorio_confirmacion_en: null, valoracion_experiencia: null, cancelada_tardia: false,
 });
-// María vino; Laura no vino (lo marcó la instructora); de Carmen nadie pasó lista.
+// María vino; Laura no vino (lo marcó la instructora); de Carmen nadie pasó lista; a Bea
+// se la dio por venida sola (clase que no pasa lista).
 const RESERVAS = [
   reserva('res-vino', 'soc-1', 'ASISTIDA', 'PERSONA'),
+  reserva('res-auto', 'soc-4', 'ASISTIDA', 'SISTEMA'),
   reserva('res-no-vino', 'soc-2', 'NO_ASISTIO', 'PERSONA'),
   reserva('res-sin-comprobar', 'soc-3', 'NO_ASISTIO', 'SISTEMA'),
 ];
@@ -90,6 +95,11 @@ for (const tam of TAMANOS) {
       await expect(filaLaura.getByText('Sin comprobar')).toHaveCount(0);
 
       await expect(page.locator('li[data-reserva-id="res-vino"]').getByText('Vino', { exact: true })).toBeVisible();
+      await expect(page.locator('li[data-reserva-id="res-vino"] [data-automatica]')).toHaveCount(0);
+      await expect(page.locator('li[data-reserva-id="res-auto"] [data-automatica]')).toHaveText('Automático');
+
+      // La cifra de la ficha: cuatro en la lista, dos vinieron, y lo demás con su nombre.
+      await expect(page.getByText('2 de 4 vinieron · 1 sin comprobar · 1 no vino', { exact: true })).toBeVisible();
 
       if (process.env.CAPTURA_DIR) {
         await filaCarmen.scrollIntoViewIfNeeded();

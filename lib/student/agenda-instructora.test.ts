@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   agruparPorDia, bajasEnCurso, clasesLocalesDesdeAgenda, estadoBajaVista, estadoEnLista, fechaEnZona, horaEnZona,
-  nombresParaLista, ordenarLista, proximaQueDa, puedePasarLista, puedePedirBaja, rangoAgendaValido, resumenLista,
+  nombresParaLista, ordenarLista, proximaQueDa, puedePasarLista, puedePedirBaja, rangoAgendaValido,
   textoBaja, textoMotivoOferta, unirAgenda,
   type ClaseQueDa, type ClaseQueReserva,
 } from './agenda-instructora.ts';
@@ -178,14 +178,13 @@ test('nombres de la lista: nombre e inicial, y el apellido entero solo si dos co
   );
 });
 
-test('la lista se ordena por nombre y cuenta quién ha venido', () => {
+test('la lista se ordena por nombre', () => {
   const lista = ordenarLista([
     { reservaId: '1', nombre: 'Úrsula T.', estado: 'asistio' as const },
     { reservaId: '2', nombre: 'Aina P.', estado: 'por-marcar' as const },
     { reservaId: '3', nombre: 'Carmen', estado: 'no-vino' as const },
   ]);
   assert.deepEqual(lista.map((a) => a.reservaId), ['2', '3', '1']);
-  assert.deepEqual(resumenLista(lista), { vinieron: 1, total: 3 });
 });
 
 test('cada motivo de una oferta tiene su explicación, y lo desconocido no la culpa de nada', () => {

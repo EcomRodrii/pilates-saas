@@ -22,6 +22,30 @@ test('terminada: si falta pasar lista se dice cuántas quedan por marcar', () =>
   assert.equal(estadoDeFicha(base({ estado: 'FINALIZADA', apuntadas: 0 }), AHORA).cifra, 'Sin clientes');
 });
 
+test('terminada: quien no vino cuenta en el total, y «sin comprobar» aparte (antes «1 de 1 vino»)', () => {
+  // Una vino y otra no: ocupada solo queda una plaza, pero la lista es de dos.
+  assert.equal(estadoDeFicha(base({ estado: 'FINALIZADA', apuntadas: 1, enLista: 2, asistidas: 1, noVinieron: 1 }), AHORA).cifra, '1 de 2 vino · 1 no vino');
+  assert.equal(
+    estadoDeFicha(base({ estado: 'FINALIZADA', apuntadas: 2, enLista: 5, asistidas: 2, sinComprobar: 2, noVinieron: 1 }), AHORA).cifra,
+    '2 de 5 vinieron · 2 sin comprobar · 1 no vino',
+  );
+  assert.equal(estadoDeFicha(base({ estado: 'FINALIZADA', apuntadas: 0, enLista: 1, asistidas: 0, sinComprobar: 1 }), AHORA).cifra, '0 de 1 vinieron · 1 sin comprobar');
+  assert.equal(
+    estadoDeFicha(base({ estado: 'EN_CURSO', inicio: '2026-10-01T08:30:00.000Z', apuntadas: 2, enLista: 3, asistidas: 1, noVinieron: 1 }), AHORA).cifra,
+    '1 de 3 ha venido',
+  );
+  // Sin `enLista` (quien aún no lo pasa) se queda como antes.
+  assert.equal(estadoDeFicha(base({ estado: 'FINALIZADA', apuntadas: 2, asistidas: 1 }), AHORA).cifra, '1 de 2 vino');
+});
+
+test('las plazas siguen siendo las ocupadas, no el total de la lista', () => {
+  assert.equal(estadoDeFicha(base({ apuntadas: 4, enLista: 5 }), AHORA).cifra, '4 de 6 plazas');
+});
+
+test('sin instructora y terminada, sin nadie apuntado: «Sin clientes»', () => {
+  assert.equal(estadoDeFicha(base({ estado: 'SIN_INSTRUCTORA', inicio: '2026-10-01T07:00:00.000Z', fin: '2026-10-01T07:50:00.000Z', apuntadas: 0, enLista: 0, asistidas: 0 }), AHORA).cifra, 'Sin clientes');
+});
+
 test('una clase de más tarde no lleva pastilla; la que empieza pronto, sí', () => {
   assert.equal(estadoDeFicha(base(), AHORA).pastilla, null);
   assert.equal(estadoDeFicha(base(), AHORA).cifra, '5 de 6 plazas');
