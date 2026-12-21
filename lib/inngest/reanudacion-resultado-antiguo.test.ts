@@ -61,7 +61,8 @@ test('lo de #3169 sigue en decision.ts junto a la minimización de #3152', () =>
   assert.match(s, /import \{ deudasVigentesDeSocias \} from '@\/lib\/decision\/deuda-vigente'/);
   assert.match(s, /r\.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro\(datos\) === 'DEUDA'/);
   assert.match(s, /literalesObligatorios: r\.tipo === 'COBRAR_PENDIENTE'/);
-  // #3152: el detalle que sale hacia Inngest no lleva email ni teléfono.
+  // #3152: el detalle que sale hacia Inngest no lleva email ni teléfono; ahora ni siquiera es texto: es un código.
   assert.doesNotMatch(s, /`Email enviado a \$\{socio\.email\}`/);
-  assert.match(s, /detalle: limpiarTexto\(error\.message\)/);
+  assert.doesNotMatch(s, /detalle: limpiarTexto\(error\.message\)/);
+  assert.match(s, /return \{ ok: false, codigo: 'EMAIL_RECHAZADO' \}/);
 });

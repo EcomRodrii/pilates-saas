@@ -139,7 +139,8 @@ test('el ejecutor comprueba la deuda antes de redactar y la reescritura conserva
   const src = readFileSync(join(import.meta.dirname, '../inngest/decision.ts'), 'utf8');
   const fn = src.slice(src.indexOf('async function ejecutarContactoSocia('), src.indexOf('async function ejecutarContactoSocia(') + 6000);
   assert.ok(fn.indexOf('deudasVigentesDeSocias(r.studioId, [r.socioId])') > 0 && fn.indexOf('deudasVigentesDeSocias(') < fn.indexOf('mensajeParaSocia('));
-  assert.match(fn, /Ya no tiene pagos pendientes: no se le ha enviado nada/);
+  assert.match(fn, /codigo: 'CONTACTO_DEUDA_SALDADA'/);
+  assert.match(readFileSync(join(import.meta.dirname, '../inngest/decision-ids.ts'), 'utf8'), /Ya no tiene pagos pendientes: no se le ha enviado nada/);
   assert.match(fn, /literalesObligatorios: r\.tipo === 'COBRAR_PENDIENTE'/);
 });
 
