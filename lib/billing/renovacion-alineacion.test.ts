@@ -25,7 +25,15 @@ function fakeAdmin(opts: { sus: Fila; recibo: Fila; studio?: Fila | null }) {
           if (tabla === 'studios') return Promise.resolve({ data: opts.studio ?? null, error: null });
           return Promise.resolve({ data: null, error: null });
         },
-        update(fila: Fila) { updates[tabla]?.push(fila); return this; },
+        update(fila: Fila) {
+          updates[tabla]?.push(fila);
+          // La extensión va condicionada al estado leído (`.eq('estado', …).select('id')`): aquí siempre coincide.
+          const cadena = {
+            eq() { return cadena; }, is() { return cadena; }, select() { return cadena; },
+            then: (ok: (v: unknown) => void) => ok({ data: [{ id: 'sus-1' }], error: null }),
+          };
+          return cadena as never;
+        },
       };
     },
   };

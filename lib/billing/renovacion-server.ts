@@ -325,27 +325,54 @@ async function entregarRenovacion(
       if (sus.fecha_fin && sus.fecha_fin >= fechaFin) {
         return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes });
       }
-      const { error: errExtension } = await admin
-        .from('suscripciones')
-        // `baja_al_vencer: false`: si se ha cobrado una renovación es que se
-        // queda (p. ej. la renueva ella misma desde el portal), así que una baja
-        // programada antes deja de aplicar (migr 20260913215533).
-        .update({ fecha_fin: fechaFin, estado: 'ACTIVA', baja_al_vencer: false })
-        .eq('id', sus.id)
-        .eq('studio_id', studioId);
-      // Antes no se miraba el error y se guardaba `aplicada: true`: un UPDATE que
-      // falló quedaba registrado como una entrega hecha. Ahora se dice la verdad
-      // (no se aplicó) y quien cobra a mano lo sabe.
-      if (errExtension) {
-        capturar(new Error(`[renovarMensual] ${errExtension.message}`), {
-          level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
-        });
-        return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes, fallo: true });
+      // ⚠️ Una cuota PAUSADA sigue pausada aunque se cobre su renovación. Crear una
+      // pausa no anula los recibos de renovación que ya estaban pendientes, y
+      // pagarlo después (portal, a mano, webhook) la ponía en ACTIVA con la pausa
+      // abierta: el cron de renovaciones (solo mira ACTIVA) volvía a facturar la
+      // cuota además del mantenimiento, y al terminar la pausa
+      // `reanudar_congelacion_interno` (solo suma días `where estado = 'PAUSADA'`)
+      // perdía los días pausados. Lo cobrado se entrega igual (el periodo se
+      // extiende); la pausa decide cuándo vuelve a estar activa.
+      //
+      // El UPDATE compara el estado leído: si una pausa se activa entre la lectura
+      // y la escritura, no se deshace; se relee y se aplica sobre el estado nuevo.
+      let estadoLeido = antes.estado;
+      for (let intento = 0; intento < 2; intento++) {
+        const estadoNuevo = estadoLeido === 'PAUSADA' ? 'PAUSADA' : 'ACTIVA';
+        let consulta = admin
+          .from('suscripciones')
+          // `baja_al_vencer: false`: si se ha cobrado una renovación es que se
+          // queda (p. ej. la renueva ella misma desde el portal), así que una baja
+          // programada antes deja de aplicar (migr 20260913215533).
+          .update({ fecha_fin: fechaFin, estado: estadoNuevo, baja_al_vencer: false })
+          .eq('id', sus.id)
+          .eq('studio_id', studioId);
+        consulta = estadoLeido == null ? consulta.is('estado', null) : consulta.eq('estado', estadoLeido);
+        const { data: filas, error: errExtension } = await consulta.select('id');
+        // Antes no se miraba el error y se guardaba `aplicada: true`: un UPDATE que
+        // falló quedaba registrado como una entrega hecha. Ahora se dice la verdad
+        // (no se aplicó) y quien cobra a mano lo sabe.
+        if (errExtension) {
+          capturar(new Error(`[renovarMensual] ${errExtension.message}`), {
+            level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
+          });
+          return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes, fallo: true });
+        }
+        if ((filas?.length ?? 0) > 0) {
+          return guardar({
+            aplicada: true, tipo: 'MENSUAL', antes,
+            despues: { sesionesRestantes: antes.sesionesRestantes, fechaFin, estado: estadoNuevo },
+          });
+        }
+        // El estado cambió entre la lectura y la escritura: se relee y se repite una vez.
+        const { data: releida } = await admin
+          .from('suscripciones').select('estado').eq('id', sus.id).eq('studio_id', studioId).maybeSingle();
+        estadoLeido = (releida?.estado ?? null) as string | null;
       }
-      return guardar({
-        aplicada: true, tipo: 'MENSUAL', antes,
-        despues: { sesionesRestantes: antes.sesionesRestantes, fechaFin, estado: 'ACTIVA' },
+      capturar(new Error('[renovarMensual] el estado de la cuota cambió dos veces mientras se extendía'), {
+        level: 'error', tags: { area: 'renovacion' }, extra: { reciboId, studioId },
       });
+      return guardar({ aplicada: false, tipo: 'MENSUAL', antes, despues: antes, fallo: true });
     }
 
     return guardar({ aplicada: false, tipo: 'NINGUNA', antes, despues: antes });

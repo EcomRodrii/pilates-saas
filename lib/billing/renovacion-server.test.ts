@@ -18,9 +18,26 @@ type Fila = Record<string, unknown>;
 /** Supabase de mentira: sirve la suscripción y el plan, y guarda los updates.
  *  `rpcSaldo` es lo que devuelve `renovar_bono_idempotente`: el saldo nuevo, o
  *  null cuando este recibo ya había entregado (reintento). */
-function fakeAdmin(opts: { sus: Fila; plan: Fila; rpcSaldo?: number | null; recibo?: Fila; rpcError?: string; errorAlExtender?: string }) {
+function fakeAdmin(opts: {
+  sus: Fila; plan: Fila; rpcSaldo?: number | null; recibo?: Fila; rpcError?: string; errorAlExtender?: string;
+  /** Estado real de la cuota en la base al escribir (por defecto, el leído). Lista: uno por intento. */
+  estadosAlEscribir?: Array<string | null>;
+}) {
   const updates: Record<string, Fila[]> = { recibos: [], suscripciones: [] };
   const rpcs: Array<{ nombre: string; args: Fila }> = [];
+  const filtrosEstado: Array<string | null> = [];
+  let escrituras = 0;
+  const estadoReal = () => {
+    const lista = opts.estadosAlEscribir;
+    if (!lista) return (opts.sus.estado ?? null) as string | null;
+    return lista[Math.min(escrituras, lista.length - 1)];
+  };
+  /** Lo que ve una relectura: el estado que encontró la última escritura. */
+  const estadoVisto = () => {
+    const lista = opts.estadosAlEscribir;
+    if (!lista) return (opts.sus.estado ?? null) as string | null;
+    return lista[Math.min(Math.max(escrituras - 1, 0), lista.length - 1)];
+  };
   const api = {
     rpc(nombre: string, args: Fila) {
       // Los créditos (`seguirCreditosAlRecibo`, por defecto) van aparte: sus
@@ -39,23 +56,51 @@ function fakeAdmin(opts: { sus: Fila; plan: Fila; rpcSaldo?: number | null; reci
         eq() { return this; },
         maybeSingle() {
           if (tabla === 'recibos') return Promise.resolve({ data: opts.recibo ?? { suscripcion_id: 'sus-1', es_renovacion: true }, error: null });
-          if (tabla === 'suscripciones') return Promise.resolve({ data: opts.sus, error: null });
+          if (tabla === 'suscripciones') {
+            // La primera lectura es la de la renovación; las siguientes, relecturas del estado.
+            return Promise.resolve({ data: escrituras === 0 ? opts.sus : { ...opts.sus, estado: estadoVisto() }, error: null });
+          }
           if (tabla === 'planes_tarifa') return Promise.resolve({ data: opts.plan, error: null });
           return Promise.resolve({ data: null, error: null });
         },
         update(fila: Fila) {
-          updates[tabla]?.push(fila);
-          if (tabla === 'suscripciones' && opts.errorAlExtender) {
+          if (tabla !== 'suscripciones') {
+            updates[tabla]?.push(fila);
+            return this;
+          }
+          if (opts.errorAlExtender) {
+            updates.suscripciones.push(fila);
             // Un UPDATE que la base de datos rechaza: `await` recibe `{ error }`.
-            const rechazo = { eq() { return rechazo; }, then: (ok: (v: unknown) => void) => ok({ error: { message: opts.errorAlExtender } }) };
+            const rechazo = {
+              eq() { return rechazo; }, is() { return rechazo; }, select() { return rechazo; },
+              then: (ok: (v: unknown) => void) => ok({ data: null, error: { message: opts.errorAlExtender } }),
+            };
             return rechazo as never;
           }
-          return this;
+          // UPDATE condicionado al estado leído: solo escribe si coincide con el real.
+          let filtro: string | null | undefined;
+          const cadena = {
+            eq(col: string, v: unknown) { if (col === 'estado') filtro = v as string; return cadena; },
+            is(col: string, v: unknown) { if (col === 'estado') filtro = v as null; return cadena; },
+            select() { return cadena; },
+            then: (ok: (v: unknown) => void) => {
+              const real = estadoReal();
+              filtrosEstado.push(filtro ?? null);
+              escrituras++;
+              if (filtro === undefined || filtro === real) {
+                updates.suscripciones.push(fila);
+                ok({ data: [{ id: opts.sus.id }], error: null });
+              } else {
+                ok({ data: [], error: null });
+              }
+            },
+          };
+          return cadena as never;
         },
       };
     },
   };
-  return { admin: api as never, updates, rpcs };
+  return { admin: api as never, updates, rpcs, filtrosEstado };
 }
 
 const BONO = { tipo: 'BONO', sesiones: 10 };
@@ -451,4 +496,59 @@ test('clase suelta con las sesiones vacías: renovar entrega UNA clase', async (
   });
   await aplicarRenovacionServidor(admin, params);
   assert.equal(rpcs[0]?.args.p_sesiones, 1);
+});
+
+// Regresión (21-dic-2026): crear una pausa no anula los recibos de renovación ya
+// pendientes. Pagarlo durante la pausa ponía la cuota en ACTIVA con la pausa
+// abierta: el cron de renovaciones volvía a facturar la cuota (además del
+// mantenimiento) y al reanudar se perdían los días pausados.
+const PLAN_MENSUAL = { tipo: 'MENSUAL', sesiones: null, periodicidad_meses: 1 };
+
+test('pausa: cobrar una renovación de una cuota PAUSADA extiende el periodo y la deja PAUSADA', async () => {
+  const { admin, updates, filtrosEstado } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'PAUSADA' },
+    plan: PLAN_MENSUAL,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, true, 'lo cobrado se entrega');
+  assert.equal(updates.suscripciones[0].estado, 'PAUSADA', 'la pausa decide cuándo vuelve a estar activa');
+  assert.ok(String(updates.suscripciones[0].fecha_fin) > '2027-01-31', 'el periodo pagado sí se suma');
+  assert.equal(r.despues?.estado, 'PAUSADA', 'el snapshot dice la verdad');
+  assert.deepEqual(filtrosEstado, ['PAUSADA'], 'la escritura va condicionada al estado leído');
+});
+
+test('pausa: si la pausa se activa entre la lectura y la escritura, no se deshace', async () => {
+  const { admin, updates, filtrosEstado } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },
+    plan: PLAN_MENSUAL,
+    estadosAlEscribir: ['PAUSADA'],
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.deepEqual(filtrosEstado, ['ACTIVA', 'PAUSADA'], 'primer intento con lo leído; el segundo, con lo releído');
+  assert.equal(updates.suscripciones.length, 1, 'una sola escritura efectiva');
+  assert.equal(updates.suscripciones[0].estado, 'PAUSADA');
+  assert.equal(r.aplicada, true);
+});
+
+test('pausa: si el estado no se estabiliza, no se da por entregado y se avisa', async () => {
+  const { admin, updates } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },
+    plan: PLAN_MENSUAL,
+    estadosAlEscribir: ['PAUSADA', 'ACTIVA'],
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, false);
+  assert.equal(r.fallo, true);
+  assert.equal(updates.suscripciones.length, 0, 'nada a medias');
+  assert.equal(snapshot(updates).entrega_aplicada, false);
+});
+
+test('una cuota ACTIVA sigue igual: se extiende y queda ACTIVA', async () => {
+  const { admin, updates } = fakeAdmin({
+    sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' },
+    plan: PLAN_MENSUAL,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, true);
+  assert.equal(updates.suscripciones[0].estado, 'ACTIVA');
 });
