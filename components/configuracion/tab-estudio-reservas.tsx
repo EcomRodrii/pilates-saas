@@ -356,7 +356,7 @@ export function FormReservar({ excepciones, ...props }: PropsCajonRegla) {
             />
           )}
         </Campo>
-        <Campo label="Clases al día por cliente" ayuda="Clases el mismo día, contando la lista de espera. Vacío = sin límite. Las clases por semana las pone cada plan, en Paquetes.">
+        <Campo label="Clases al día por cliente" ayuda="Clases el mismo día, contando la lista de espera. Vacío = sin límite. Las clases por semana las pone cada plan, en Membresías.">
           {id => (
             <input
               id={id} type="number" min={1} max={20} inputMode="numeric" className={inputCls} placeholder="Sin límite"

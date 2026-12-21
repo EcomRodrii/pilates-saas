@@ -206,7 +206,7 @@ function juevesALas18(ahora: Date): Date {
 
 /**
  * «Mensual 2×/semana · Bono 10 sin límite»: lo que decide cuántas clases a la
- * semana puede hacer cada alumna, que vive en cada plan (Paquetes). Solo planes
+ * semana puede hacer cada alumna, que vive en cada plan (Membresías). Solo planes
  * activos; `null` si no hay ninguno.
  */
 export function resumenClasesPorSemana(

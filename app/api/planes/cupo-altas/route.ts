@@ -4,7 +4,7 @@ import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { puedeMoverDinero } from '@/lib/permisos-reglas';
 import { recuperarPlazasDelEstudio } from '@/lib/opening/cupo';
 
-// «Máximo de altas activas» de una cuota: lo que enseña Paquetes → Editar tarifa → Disponibilidad.
+// «Máximo de altas activas» de una cuota: lo que enseña Membresías → Editar tarifa → Disponibilidad.
 //
 // ⚠️ Cliente service-role: la RLS NO filtra. Mismo permiso que editar la tarifa (RLS de planes_tarifa:
 // puede_mover_dinero) y todo acotado a `studio_id` de la sesión: nunca se ve la tarifa de otro centro.

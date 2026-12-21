@@ -96,7 +96,7 @@ test('reactivar: los rechazos de la base llegan con su mensaje (Stripe sin recib
 });
 
 test('reactivar: la decisión de cobrar vive en la base, y el panel ya no reactiva por su cuenta', () => {
-  const sql = readFileSync(new URL('../../supabase/migrations/20261220200000_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
+  const sql = readFileSync(new URL('../../supabase/migrations/20261220203152_membresias_altas_y_bajas_en_servidor.sql', import.meta.url), 'utf8');
   assert.match(sql, /create or replace function public\.reactivar_suscripcion\(/);
   for (const caso of ['PERIODO_PAGADO', 'RECIBO_PENDIENTE', 'NUEVO_CICLO', 'CORTESIA']) assert.match(sql, new RegExp(`v_caso := '${caso}'`));
   assert.match(sql, /raise exception 'REACTIVAR_POR_SERVIDOR'/);

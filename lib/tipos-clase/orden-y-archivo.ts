@@ -148,8 +148,8 @@ export function frasesImpactoArchivar(i: ImpactoArchivar): string[] {
   }
   if (i.planesSoloDeEste.length > 0) {
     frases.push(i.planesSoloDeEste.length === 1
-      ? `${enumerar(i.planesSoloDeEste)} solo sirve para este tipo: cuando pasen sus clases no servirá para reservar ninguna. Si ya no lo vas a vender, desactívalo en Paquetes.`
-      : `${enumerar(i.planesSoloDeEste)} solo sirven para este tipo: cuando pasen sus clases no servirán para reservar ninguna. Si ya no los vas a vender, desactívalos en Paquetes.`);
+      ? `${enumerar(i.planesSoloDeEste)} solo sirve para este tipo: cuando pasen sus clases no servirá para reservar ninguna. Si ya no lo vas a vender, desactívalo en Membresías.`
+      : `${enumerar(i.planesSoloDeEste)} solo sirven para este tipo: cuando pasen sus clases no servirán para reservar ninguna. Si ya no los vas a vender, desactívalos en Membresías.`);
   }
   return frases;
 }

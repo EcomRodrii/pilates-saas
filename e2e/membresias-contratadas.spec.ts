@@ -1,0 +1,282 @@
+import { test, expect, type Page, type Route } from '@playwright/test';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Membresías › Contratadas (dic-2026): lo que tiene cada cliente, con los MISMOS
+// flujos que su ficha (`components/membresias/gestion-membresia.tsx`).
+//
+// Lo que fija este spec, con datos ficticios y Supabase simulado (nunca contra
+// producción, sin cobros reales):
+//  - La lista: estado, saldo y próximo cobro; «Requieren atención» con la deuda.
+//  - ⚠️ Decisión de producto (Marcos, 20-dic-2026): un bono complementario CONVIVE
+//    con la cuota, sea manual o de Stripe. Se prueba con el CUERPO de la petición
+//    al servidor (`cancelar: []`) y con el contador de escrituras directas a
+//    `suscripciones` (cero): un test que solo mirase la pantalla pasaría igual con
+//    el bug delante. Sustituir la cuota es elegir otra cuota: `cancelar` la lleva.
+//  - Permisos: propietaria y recepción ven «Contratadas»; gerencia no (saldos y
+//    recibos son finanzas, como la pestaña «Pagos» de la ficha).
+//  - Móvil (390 px): la lista se lee como lista, no como tabla cortada.
+//  - El enlace viejo /membresias lleva a la misma pantalla.
+// ─────────────────────────────────────────────────────────────────────────────
+
+const AUTH_UID = 'auth-e2e-duena';
+const STUDIO_ID = 'studio-test';
+const STORAGE_KEY = 'sb-example-auth-token';
+
+const STUDIO_ROW = {
+  id: STUDIO_ID, nombre: 'Pilates Centro', slug: 'pilates-centro',
+  owner_auth_user_id: AUTH_UID, email: 'cloe@example.com', moneda: 'EUR',
+};
+
+const socio = (id: string, nombre: string, apellidos: string) => ({
+  id, studio_id: STUDIO_ID, nombre, apellidos, email: `${nombre.toLowerCase()}@example.com`, telefono: null,
+  activo: true, fecha_alta: '2026-01-10T09:00:00+00:00', campos_extra: {},
+});
+const SOCIOS = [socio('soc-ana', 'Ana', 'Gil'), socio('soc-bea', 'Bea', 'Ruiz'), socio('soc-carla', 'Carla', 'Soto'), socio('soc-dora', 'Dora', 'Vidal'), socio('soc-eva', 'Eva', 'Mora')];
+
+const PLANES = [
+  { id: 'plan-cuota', studio_id: STUDIO_ID, nombre: 'Cuota 2 clases', descripcion: null, precio: 59, tipo: 'MENSUAL', sesiones: null, validez_dias: null, limite_semanal: 2, activo: true },
+  { id: 'plan-cuota-plus', studio_id: STUDIO_ID, nombre: 'Cuota ilimitada', descripcion: null, precio: 89, tipo: 'MENSUAL', sesiones: null, validez_dias: null, limite_semanal: null, activo: true },
+  { id: 'plan-bono', studio_id: STUDIO_ID, nombre: 'Bono 5 Reformer', descripcion: null, precio: 70, tipo: 'BONO', sesiones: 5, validez_dias: 60, limite_semanal: null, activo: true },
+];
+
+// Fechas lejos de hoy para que el estado no dependa del día en que corre el test.
+const SUSCRIPCIONES = [
+  // Cuota MANUAL (la renueva Tentare): Ana.
+  { id: 'sus-ana', studio_id: STUDIO_ID, socio_id: 'soc-ana', plan_id: 'plan-cuota', estado: 'ACTIVA', fecha_inicio: '2026-01-01', fecha_fin: '2099-01-31', sesiones_restantes: null, stripe_subscription_id: null },
+  // Cuota de STRIPE: Bea.
+  { id: 'sus-bea', studio_id: STUDIO_ID, socio_id: 'soc-bea', plan_id: 'plan-cuota', estado: 'ACTIVA', fecha_inicio: '2026-01-01', fecha_fin: '2099-01-31', sesiones_restantes: null, stripe_subscription_id: 'sub_ficticia_e2e' },
+  // Bono con un recibo pendiente: Carla (requiere atención).
+  { id: 'sus-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', plan_id: 'plan-bono', estado: 'ACTIVA', fecha_inicio: '2026-01-01', fecha_fin: '2099-03-01', sesiones_restantes: 3, stripe_subscription_id: null },
+  // Cuota EN PAUSA: Dora (no sale en «En vigor»).
+  { id: 'sus-dora', studio_id: STUDIO_ID, socio_id: 'soc-dora', plan_id: 'plan-cuota', estado: 'PAUSADA', fecha_inicio: '2026-01-01', fecha_fin: '2099-01-31', sesiones_restantes: null, stripe_subscription_id: null },
+  // Cuota CANCELADA: Eva (se reactiva con el importe que diga el servidor).
+  { id: 'sus-eva', studio_id: STUDIO_ID, socio_id: 'soc-eva', plan_id: 'plan-cuota', estado: 'CANCELADA', fecha_inicio: '2026-01-01', fecha_fin: '2026-02-01', sesiones_restantes: null, stripe_subscription_id: null },
+];
+const RECIBOS = [
+  { id: 'rec-carla', studio_id: STUDIO_ID, socio_id: 'soc-carla', suscripcion_id: 'sus-carla', concepto: 'Bono 5 Reformer', importe: 70, estado: 'PENDIENTE', fecha_vencimiento: '2026-01-01', fecha_cobro: null, fecha_devolucion: null, intentos_reintento: 0 },
+];
+
+function json(route: Route, body: unknown, status = 200) {
+  return route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+}
+
+type Rol = 'PROPIETARIO' | 'RECEPCION' | 'MANAGER';
+
+async function montar(page: Page, opciones: { rol?: Rol; ruta?: string } = {}) {
+  const rol = opciones.rol ?? 'PROPIETARIO';
+  await page.addInitScript(([key, uid]) => {
+    localStorage.setItem(key, JSON.stringify({
+      access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh',
+      expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
+      user: { id: uid, email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
+    }));
+  }, [STORAGE_KEY, AUTH_UID] as const);
+
+  const altas: { planId: string; cancelar: string[]; socioId: string }[] = [];
+  const escrituras: { metodo: string; url: string }[] = [];
+
+  // Playwright resuelve en orden INVERSO al de registro: lo general, primero.
+  await page.route('**/api/**', route => json(route, {}));
+  await page.route('**/rest/v1/**', route => json(route, []));
+  await page.route('**/api/layout**', route => json(route, { orden: [], ocultos: [], menuPosition: 'lateral', home: { orden: [], ocultos: [] } }));
+  await page.route('**/api/billing/estado**', route => json(route, { bloqueado: false }));
+  await page.route('**/api/theme**', route => json(route, { primary: '#6D28D9', secondary: '#7C3AED', logoUrl: null, radius: 12 }));
+  await page.route('**/rest/v1/studios**', route => json(route, rol === 'PROPIETARIO' ? STUDIO_ROW : { ...STUDIO_ROW, owner_auth_user_id: 'otra-cuenta' }));
+  if (rol !== 'PROPIETARIO') {
+    await page.route('**/rest/v1/instructores**', route => json(route, [
+      { id: 'ins-e2e', studio_id: STUDIO_ID, nombre: 'Equipo E2E', activo: true, rol, color: '#8B7355', auth_user_id: AUTH_UID },
+    ]));
+  }
+  await page.route('**/rest/v1/rpc/current_studio_id', route => json(route, STUDIO_ID));
+  await page.route('**/rest/v1/socios**', route => json(route, SOCIOS));
+  await page.route('**/rest/v1/planes_tarifa**', route => json(route, PLANES));
+  await page.route('**/rest/v1/recibos**', route => json(route, route.request().method() === 'GET' ? RECIBOS : []));
+  await page.route('**/rest/v1/suscripciones**', route => {
+    const req = route.request();
+    if (req.method() !== 'GET') { escrituras.push({ metodo: req.method(), url: req.url() }); return json(route, [], 204); }
+    return json(route, SUSCRIPCIONES);
+  });
+  await page.route('**/api/suscripciones/asignar', route => {
+    const cuerpo = JSON.parse(route.request().postData() || '{}') as { planId: string; cancelar: string[]; socioId: string; suscripcion: { id: string }; reciboCuota: { id: string; concepto: string; importe: number; fechaVencimiento: string } | null };
+    altas.push({ planId: cuerpo.planId, cancelar: cuerpo.cancelar, socioId: cuerpo.socioId });
+    const cuota = cuerpo.reciboCuota ? { ...cuerpo.reciboCuota, suscripcionId: cuerpo.suscripcion.id } : null;
+    return json(route, { yaHecho: false, reciboCuota: cuota, reciboMatricula: null, matriculaEximida: false });
+  });
+
+  // Reactivar: sin `confirmar` el servidor solo dice el caso y el importe; con él, reactiva.
+  const reactivaciones: { suscripcionId: string; confirmar: boolean; importeEsperado?: number; casoEsperado?: string }[] = [];
+  await page.route('**/api/suscripciones/reactivar', route => {
+    const cuerpo = JSON.parse(route.request().postData() || '{}') as { suscripcionId: string; confirmar: boolean; importeEsperado?: number; casoEsperado?: string };
+    reactivaciones.push(cuerpo);
+    return json(route, {
+      confirmado: cuerpo.confirmar, caso: 'NUEVO_CICLO', frase: 'Su periodo acabó: empieza un ciclo nuevo con su recibo.', importe: 59,
+      reciboId: cuerpo.confirmar ? 'rec-eva' : null, fechaFin: cuerpo.confirmar ? '2099-02-01' : null, sesionesRestantes: null, recibo: null,
+    });
+  });
+
+  await page.goto(opciones.ruta ?? '/productos?tab=contratadas');
+  return { altas, escrituras, reactivaciones };
+}
+
+async function asignarDesdeContratadas(page: Page, cliente: string, tarifa: string) {
+  await page.getByTestId('asignar-membresia').click();
+  await page.getByTestId('selector-cliente').getByRole('button', { name: new RegExp(cliente) }).click();
+  const dialogo = page.getByTestId('dialogo-asignar-plan');
+  await expect(dialogo).toBeVisible();
+  return { dialogo, elegir: () => dialogo.getByRole('button', { name: new RegExp(tarifa) }).click() };
+}
+
+test.describe('Membresías › Contratadas', () => {
+  test('lista estado, saldo y próximo cobro; «Requieren atención» enseña la deuda', async ({ page }) => {
+    await montar(page);
+    const lista = page.getByTestId('membresias-contratadas');
+    await expect(lista).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { name: 'Membresías', level: 1 })).toBeVisible();
+
+    const filas = page.getByTestId('fila-contratada');
+    await expect(filas).toHaveCount(3);
+    // La de Stripe dice que la cobra Stripe, sin inventar el importe (cupones, impuestos: lo decide Stripe).
+    await expect(filas.filter({ hasText: 'Bea Ruiz' })).toContainText('Lo cobra Stripe');
+    await expect(filas.filter({ hasText: 'Bea Ruiz' })).not.toContainText('59,00');
+    await expect(filas.filter({ hasText: 'Ana Gil' })).toContainText('59');
+
+    await page.getByTestId('filtro-atencion').click();
+    await expect(filas).toHaveCount(1);
+    await expect(filas.first()).toContainText('Carla Soto');
+    await expect(lista).toContainText('70,00 € pendientes de cobro');
+
+    // El detalle: datos, recibos y las acciones de la ficha.
+    await filas.first().click();
+    const detalle = page.getByTestId('detalle-membresia');
+    await expect(detalle).toBeVisible();
+    await expect(detalle.getByTestId('recibos-membresia')).toContainText('70');
+    await expect(detalle.getByTestId('acciones-membresia').getByRole('button', { name: 'Dar de baja' })).toBeVisible();
+    await expect(detalle.getByRole('link', { name: /Cobrar o ver todos sus pagos/ })).toHaveAttribute('href', '/clientas/soc-carla?pestana=pagos');
+
+    // Ayuda contextual a la vista.
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Cómo funciona esta lista' }).click();
+    await expect(page.getByTestId('ayuda-contratadas')).toContainText('Próximo cobro');
+  });
+
+  test('⚠️ un bono a quien tiene cuota MANUAL se suma: no la cancela ni la toca', async ({ page }) => {
+    const { altas, escrituras } = await montar(page);
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    const { dialogo, elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Bono 5 Reformer');
+
+    // Antes de elegir, cada opción dice lo que hace con su cuota.
+    await expect(dialogo.getByRole('button', { name: /Bono 5 Reformer/ }).getByTestId('efecto-en-cuota'))
+      .toHaveText('Se suma a su cuota «Cuota 2 clases»: no la cambia ni cambia su próximo cobro');
+    await expect(dialogo.getByRole('button', { name: /Cuota ilimitada/ }).getByTestId('efecto-en-cuota'))
+      .toHaveText('Sustituye a su cuota «Cuota 2 clases»');
+
+    await elegir();
+    await expect.poll(() => altas.length, { timeout: 10_000 }).toBe(1);
+    expect(altas[0]).toEqual({ planId: 'plan-bono', cancelar: [], socioId: 'soc-ana' });
+    // Ninguna escritura directa a suscripciones: la cuota no se pausa, cancela ni mueve.
+    expect(escrituras).toEqual([]);
+  });
+
+  test('⚠️ un bono a quien tiene cuota de STRIPE se suma igual (sin cobros reales)', async ({ page }) => {
+    const { altas, escrituras } = await montar(page);
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    const { dialogo, elegir } = await asignarDesdeContratadas(page, 'Bea Ruiz', 'Bono 5 Reformer');
+
+    // Sustituir una cuota de Stripe desde aquí la dejaría cobrando en Stripe: la opción no se puede elegir.
+    const otraCuota = dialogo.getByRole('button', { name: /Cuota ilimitada/ });
+    await expect(otraCuota).toBeDisabled();
+    await expect(otraCuota.getByTestId('efecto-en-cuota')).toHaveText('Sustituiría a su cuota «Cuota 2 clases»');
+    await expect(otraCuota.getByTestId('bloqueo-plan')).toHaveText('Su cuota la cobra Stripe: cancélala antes en Stripe para cambiarla por otra cuota');
+
+    await elegir();
+    await expect.poll(() => altas.length, { timeout: 10_000 }).toBe(1);
+    expect(altas[0]).toEqual({ planId: 'plan-bono', cancelar: [], socioId: 'soc-bea' });
+    expect(escrituras).toEqual([]);
+  });
+
+  test('sustituir la cuota es explícito: elegir otra cuota la manda cancelar', async ({ page }) => {
+    const { altas } = await montar(page);
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    const { elegir } = await asignarDesdeContratadas(page, 'Ana Gil', 'Cuota ilimitada');
+    await elegir();
+    await expect.poll(() => altas.length, { timeout: 10_000 }).toBe(1);
+    expect(altas[0]).toEqual({ planId: 'plan-cuota-plus', cancelar: ['sus-ana'], socioId: 'soc-ana' });
+  });
+
+  test('con la cuota en pausa no se le asigna otra cuota (volverían dos al terminar la pausa)', async ({ page }) => {
+    const { altas } = await montar(page);
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('filtro-pausadas').click();
+    await expect(page.getByTestId('fila-contratada')).toHaveCount(1);
+    await expect(page.getByTestId('fila-contratada').first()).toContainText('Dora Vidal');
+    const { dialogo } = await asignarDesdeContratadas(page, 'Dora Vidal', 'Cuota ilimitada');
+    const cuota = dialogo.getByRole('button', { name: /Cuota ilimitada/ });
+    await expect(cuota).toBeDisabled();
+    await expect(cuota.getByTestId('bloqueo-plan')).toContainText('Tiene su cuota en pausa');
+    // Un bono sí: convive.
+    await expect(dialogo.getByRole('button', { name: /Bono 5 Reformer/ })).toBeEnabled();
+    expect(altas).toEqual([]);
+  });
+
+  test('reactivar enseña antes el importe que dice el servidor y lo confirma tal cual', async ({ page }) => {
+    const { reactivaciones } = await montar(page);
+    await page.getByTestId('filtro-bajas').click();
+    await page.getByTestId('fila-contratada').filter({ hasText: 'Eva Mora' }).click();
+    await page.getByTestId('detalle-membresia').getByRole('button', { name: 'Reactivar' }).click();
+    const dialogo = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: '¿Reactivar la suscripción?' });
+    await expect(dialogo).toContainText('Su periodo acabó');
+    await expect(dialogo).toContainText(/Importe: 59/);
+    // Solo se ha consultado: nada reactivado aún.
+    expect(reactivaciones).toEqual([{ suscripcionId: 'sus-eva', confirmar: false }]);
+    await dialogo.getByRole('button', { name: /Reactivar · 59/ }).click();
+    await expect.poll(() => reactivaciones.length).toBe(2);
+    expect(reactivaciones[1]).toEqual({ suscripcionId: 'sus-eva', confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
+  });
+
+  test('en la ficha, reactivar enseña el mismo importe antes de confirmar', async ({ page }) => {
+    const { reactivaciones } = await montar(page, { ruta: '/clientas/soc-eva' });
+    await page.getByRole('button', { name: 'Reactivar', exact: true }).first().click();
+    const dialogo = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: '¿Reactivar la suscripción?' });
+    await expect(dialogo).toContainText(/Importe: 59/);
+    expect(reactivaciones).toEqual([{ suscripcionId: 'sus-eva', confirmar: false }]);
+    await dialogo.getByRole('button', { name: /Reactivar · 59/ }).click();
+    await expect.poll(() => reactivaciones.length).toBe(2);
+    expect(reactivaciones[1]).toMatchObject({ confirmar: true, importeEsperado: 59, casoEsperado: 'NUEVO_CICLO' });
+  });
+
+  test('recepción ve Contratadas y puede asignar', async ({ page }) => {
+    await montar(page, { rol: 'RECEPCION' });
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('asignar-membresia')).toBeVisible();
+  });
+
+  test('gerencia no ve Contratadas: saldos y recibos son finanzas', async ({ page }) => {
+    await montar(page, { rol: 'MANAGER' });
+    await expect(page.getByRole('heading', { name: 'Membresías', level: 1 })).toBeVisible({ timeout: 30_000 });
+    // Con una sola vista (el catálogo) no hay barra de pestañas: la URL ?tab=contratadas cae en el catálogo.
+    await expect(page.getByText('Cuota 2 clases').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Contratadas', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('membresias-contratadas')).toHaveCount(0);
+  });
+
+  test('el enlace viejo /membresias abre la misma pantalla', async ({ page }) => {
+    await montar(page, { ruta: '/membresias?tab=contratadas' });
+    await expect(page).toHaveURL(/\/productos\?tab=contratadas/, { timeout: 30_000 });
+    await expect(page.getByTestId('membresias-contratadas')).toBeVisible({ timeout: 30_000 });
+  });
+});
+
+test.describe('Membresías › Contratadas en el móvil', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('se lee como lista y abre el detalle', async ({ page }) => {
+    await montar(page);
+    const filas = page.getByTestId('fila-contratada-movil');
+    await expect(filas).toHaveCount(3, { timeout: 30_000 });
+    await expect(page.getByTestId('fila-contratada').first()).toBeHidden();
+    await filas.filter({ hasText: 'Ana Gil' }).click();
+    await expect(page.getByTestId('detalle-membresia')).toBeVisible();
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(ancho, 'nada se sale por la derecha').toBeLessThanOrEqual(390);
+  });
+});

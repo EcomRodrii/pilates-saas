@@ -30,7 +30,7 @@ const EXCLUIDOS = ['components/ayuda/articulos', 'components/landing'];
 const PESTANAS_DE_ANTES = /Configuración\s*(?:→|>|&gt;|›)\s*(?:Estudio|Clases y salas|Clases|Salas|Citas|API|Emails|Logros y motivación|Descubre y tablón|Campos de cliente|Cuestionario de salud|Copias de seguridad|Perfil|Mi perfil|Cobros e Integraciones)\b/;
 
 const LUGARES_RETIRADOS: { patron: RegExp; ahora: string }[] = [
-  { patron: /Configuración → Planes/, ahora: 'Paquetes (/productos)' },
+  { patron: /Configuración → Planes/, ahora: 'Membresías (/productos)' },
   {
     patron: PESTANAS_DE_ANTES,
     ahora: 'una sección de hoy: Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app, Mi web, Motivación, Integraciones o Datos y seguridad (lib/configuracion/secciones.ts)',

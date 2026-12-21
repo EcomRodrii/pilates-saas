@@ -100,7 +100,7 @@ export function promocionMatriculaVigente(
 /**
  * ¿Tiene una venta de la Caja con un plan de pago cobrada o por cobrar y aún sin
  * entregar? Esa venta ya decidió su matrícula (la suscripción llega después): la misma
- * regla que `asignar_plan_completo` y `registrar_venta_pos` (migr 20261220200000).
+ * regla que `asignar_plan_completo` y `registrar_venta_pos` (migr 20261220203152).
  * `null` si alguna lectura falla.
  */
 export async function ventaCajaConPlanSinEntregar(db: SupabaseClient, studioId: string, socioId: string, o: { soloMensual?: boolean } = {}): Promise<boolean | null> {

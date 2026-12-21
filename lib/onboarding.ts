@@ -420,7 +420,7 @@ function calcularRecomendaciones(d: DatosOnboarding): RecomendacionOnboarding[] 
     !d.slug ? { id: 'slug', texto: 'Las reservas online aún están desactivadas: falta la dirección pública de tu estudio.', href: '/configuracion?tab=estudio' } : null,
     // ⚠️ Decía «Todavía no has creado ningún bono» también cuando el asistente
     // ya había dejado el bono y la cuota creados en borrador (sin precio e
-    // inactivos): la propietaria los veía en Paquetes y el aviso le decía que
+    // inactivos): la propietaria los veía en Membresías y el aviso le decía que
     // no existían (evaluación del 13-sep).
     d.numPlanesTarifa === 0
       ? {

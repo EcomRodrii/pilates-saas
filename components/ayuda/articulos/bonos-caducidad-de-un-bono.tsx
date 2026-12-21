@@ -6,7 +6,7 @@ export default function Contenido() {
     <>
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '4px 0 12px' }}>Caducidad</h2>
       <p>
-        Un bono de sesiones caduca a los días que marcaste en su Caducidad al crearlo en Paquetes, contados desde
+        Un bono de sesiones caduca a los días que marcaste en su Caducidad al crearlo en Membresías, contados desde
         que lo compra, se hayan gastado o no todas sus sesiones. Si lo dejaste vacío, no caduca. Una vez caducado, sus sesiones restantes ya no cuentan para reservar.
       </p>
 

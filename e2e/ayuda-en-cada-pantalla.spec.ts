@@ -70,7 +70,7 @@ const PANTALLAS = [
   { ruta: '/equipo', titulo: 'Equipo', guia: '/ayuda/instructores/dar-de-alta-una-instructora' },
   { ruta: '/informes', titulo: 'Informes', guia: '/ayuda/informes/informes-disponibles' },
   { ruta: '/sustituciones', titulo: 'Sustituciones', guia: '/ayuda/instructores/sustituciones' },
-  { ruta: '/productos', titulo: 'Paquetes', guia: '/ayuda/bonos/tipos-de-bono' },
+  { ruta: '/productos', titulo: 'Membresías', guia: '/ayuda/bonos/tipos-de-bono' },
   { ruta: '/cobros', titulo: 'Cobros', guia: '/ayuda/pagos/la-pantalla-de-cobros' },
   { ruta: '/citas', titulo: 'Citas', guia: '/ayuda/reservas/citas' },
 ];
