@@ -18,6 +18,11 @@ const pages = [
   { path: '/sobre-tentare', answer: '¿Cómo gestiona Tentare las plazas fijas y las recuperaciones de Pilates?' },
   { path: '/soluciones', answer: 'Software para gestionar clases de barre' },
   { path: '/soluciones/estudio-de-pilates-reformer', answer: 'mes con cinco semanas' },
+  { path: '/funcionalidades/control-horario', answer: 'Primero dices cómo trabaja cada instructor' },
+  { path: '/funcionalidades/tpv-y-caja', answer: 'Cinco formas de cobrar, y no todas significan lo mismo' },
+  { path: '/funcionalidades/citas', answer: 'Las clases de grupo se llenan solas. Las citas, no' },
+  { path: '/funcionalidades/cierre-de-ano', answer: 'El resumen que te pide tu gestoría, sin montar un Excel.' },
+  { path: '/funcionalidades/clase-de-prueba', answer: 'Las reglas, una a una' },
 ];
 for (const { path, answer } of pages) {
   test(`${path}: canonical, indexabilidad, sitemap y respuesta sin JavaScript`, async ({ request }) => {

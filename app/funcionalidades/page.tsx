@@ -56,7 +56,7 @@ const BLOQUES: Bloque[] = [
     etiqueta: 'Equipo',
     titulo: 'Que el equipo funcione sin ti.',
     texto: 'Quién puede dar qué, cuánto cuesta cada hora y qué pasa el día que un instructor no puede dar su clase.',
-    paths: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones'],
+    paths: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones', '/funcionalidades/control-horario'],
     escena: <EscenaEquipo />,
   },
   {
@@ -65,7 +65,7 @@ const BLOQUES: Bloque[] = [
     etiqueta: 'Cobros y facturas',
     titulo: 'Que el dinero entre y cuadre.',
     texto: 'Bonos y cuotas con límites por semana o mes, cobros con tarjeta o remesa SEPA y una factura numerada por cada cobro.',
-    paths: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion'],
+    paths: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/cobros-recurrentes', '/funcionalidades/tpv-y-caja', '/funcionalidades/facturacion', '/funcionalidades/cierre-de-ano'],
     escena: <EscenaCobros />,
   },
   {
@@ -74,7 +74,7 @@ const BLOQUES: Bloque[] = [
     etiqueta: 'Clientes y app',
     titulo: 'Que nadie se te escape.',
     texto: 'Cada cliente con su historial, su ficha de salud y su app con tu nombre; y avisos que salen solos cuando algo pide atención.',
-    paths: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/app-para-alumnas', '/funcionalidades/automatizaciones-y-avisos'],
+    paths: ['/funcionalidades/ficha-de-clienta', '/funcionalidades/app-para-alumnas', '/funcionalidades/clase-de-prueba', '/funcionalidades/citas', '/funcionalidades/automatizaciones-y-avisos'],
     escena: <EscenaAlumnas />,
   },
   {
