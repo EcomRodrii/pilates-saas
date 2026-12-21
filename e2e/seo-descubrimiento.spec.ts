@@ -4,6 +4,14 @@ import { urlDe } from '../lib/seo/paginas';
 
 // Los adjuntos de un test que pasa no se conservan: se escriben en una carpeta fija que sube el workflow.
 const EVIDENCIA = 'test-results/seo-evidencia';
+// TEMPORAL (revisión visual sin descargar artefactos): las capturas de las páginas nuevas se vuelcan también al log
+// del job, en JPEG y base64 troceado. Se apaga en el commit siguiente.
+const EVIDENCIA_EN_LOG = true;
+function volcarAlLog(nombre: string, jpeg: Buffer) {
+  const b64 = jpeg.toString('base64');
+  for (let i = 0, n = 0; i < b64.length; i += 60000, n++) console.log(`EVIDENCIA|${nombre}|${n}|${b64.slice(i, i + 60000)}`);
+  console.log(`EVIDENCIA|${nombre}|FIN|${b64.length}`);
+}
 function guardar(nombre: string, cuerpo: Buffer | string) {
   mkdirSync(EVIDENCIA, { recursive: true });
   writeFileSync(`${EVIDENCIA}/${nombre}`, cuerpo);
@@ -103,6 +111,7 @@ for (const width of [390, 1440]) {
         expect(texto).not.toMatch(/S700|WisePOS|BBPOS|\bPIN\b/);
       }
       guardar(`pagina-${slug}-${width}.png`, await page.screenshot({ fullPage: true }));
+      if (EVIDENCIA_EN_LOG) volcarAlLog(`pagina-${slug}-${width}`, await page.screenshot({ fullPage: true, type: 'jpeg', quality: 55 }));
     });
   }
 }
