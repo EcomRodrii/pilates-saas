@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ciudadesDe, disciplinaDe, filtrar, lugarDe, faltaParaSalir, fraseFalta, type EstudioDescubrir } from './modelo.ts';
+import { ciudadesDe, disciplinaDe, filtrar, lugarDe, faltaParaSalir, fichaWebVisible, fraseFalta, sinLosOcultos, type EstudioDescubrir } from './modelo.ts';
 
 const clase = (inicio: string, nombre = 'Reformer') => ({ id: inicio, inicio, nombre, disciplina: disciplinaDe(nombre), libres: 3 });
 const estudio = (slug: string, resto: Partial<EstudioDescubrir> = {}): EstudioDescubrir => ({
@@ -51,9 +51,13 @@ test('«cerca de ti» es la provincia, y el texto busca también por nombre de c
 
 test('⚠️ el discovery nunca enseña estudios de demostración ni con la página oculta, y resta las plazas apartadas', () => {
   const s = readFileSync(join(import.meta.dirname, 'servidor.ts'), 'utf8');
-  assert.match(s, /\.not\('es_demo', 'is', true\)/);
-  assert.match(s, /\.not\('visible_en_app', 'is', false\)/);
-  assert.match(s, /\.not\('pagina_publica_oculta', 'is', true\)/);
+  // Los filtros viven en `sinLosOcultos` (modelo.ts); todas las consultas de estudios de servidor.ts pasan por ella.
+  const m = readFileSync(join(import.meta.dirname, 'modelo.ts'), 'utf8');
+  assert.match(m, /\.not\('es_demo', 'is', true\)/);
+  assert.match(m, /\.not\('visible_en_app', 'is', false\)/);
+  assert.match(m, /\.not\('pagina_publica_oculta', 'is', true\)/);
+  // Tres consultas públicas (buscador, ficha, ajenos); la cuarta es la de los estudios de quien ya es miembro (`miembroDe`).
+  assert.equal((s.match(/sinLosOcultos\(admin\(\)\.from\('studios'\)/g) ?? []).length, 3);
   assert.match(s, /plazasLibresParaReservar\(.*apartadas\.get\(s\.id\)/);
   assert.doesNotMatch(s, /select\('\*'\)/);
 });
@@ -81,4 +85,64 @@ test('los que pagan Tentare («Recomendado») salen por delante, aunque otro ten
     estudio('b-recomendado', { recomendado: true }),
   ], {}, ahora);
   assert.deepEqual(r.map((x) => x.estudio.slug), ['b-recomendado', 'a-con-todo']);
+});
+
+// Estudios ficticios: ningún dato real. `filtrarComoLaBase` aplica a las filas los `.not(col, 'is', v)` que
+// `sinLosOcultos` le pide al constructor de consultas, igual que hace la base.
+type FilaFicticia = { id: string; slug: string | null; pagina_publica_oculta: boolean | null; es_demo: boolean | null; visible_en_app: boolean | null; clasesPorDelante: boolean };
+const fila = (id: string, resto: Partial<FilaFicticia> = {}): FilaFicticia => ({
+  id, slug: id, pagina_publica_oculta: false, es_demo: false, visible_en_app: true, clasesPorDelante: true, ...resto,
+});
+function filtrarComoLaBase(filas: FilaFicticia[]): FilaFicticia[] {
+  let resto = filas;
+  const constructor = {
+    not(col: string, _op: string, valor: unknown) {
+      resto = resto.filter((f) => (f as unknown as Record<string, unknown>)[col] !== valor);
+      return constructor;
+    },
+  };
+  sinLosOcultos(constructor);
+  return resto;
+}
+/** Lo que ve cada puerta: la ficha web (`conPausados`) o el buscador y la app. */
+function quienSale(filas: FilaFicticia[], pausados: string[], conPausados: boolean): string[] {
+  const p = new Set(pausados);
+  return filtrarComoLaBase(filas)
+    .filter((f) => fichaWebVisible({ id: f.id, conClases: f.clasesPorDelante }, p, conPausados))
+    .map((f) => f.id);
+}
+
+test('ficha web: un estudio en pausa sin clases por delante se ve (con su aviso); uno activo sin clases, no', () => {
+  const filas = [fila('activo'), fila('pausa-con-clases'), fila('pausa-sin-clases', { clasesPorDelante: false }), fila('activo-sin-clases', { clasesPorDelante: false })];
+  assert.deepEqual(quienSale(filas, ['pausa-con-clases', 'pausa-sin-clases'], true), ['activo', 'pausa-con-clases', 'pausa-sin-clases']);
+});
+
+test('ficha web: oculto, de demostración, quitado de la app o sin dirección web siguen en 404, también en pausa', () => {
+  const filas = [
+    fila('oculto', { pagina_publica_oculta: true, clasesPorDelante: false }),
+    fila('demo', { es_demo: true, clasesPorDelante: false }),
+    fila('fuera-de-la-app', { visible_en_app: false, clasesPorDelante: false }),
+    fila('sin-slug', { slug: null, clasesPorDelante: false }),
+    fila('visible', { clasesPorDelante: false }),
+  ];
+  const todos = filas.map((f) => f.id);
+  assert.deepEqual(quienSale(filas, todos, true), ['visible']);
+});
+
+test('buscador y app: el estudio en pausa sigue fuera, tenga o no clases por delante', () => {
+  const filas = [fila('activo'), fila('pausa-con-clases'), fila('pausa-sin-clases', { clasesPorDelante: false })];
+  assert.deepEqual(quienSale(filas, ['pausa-con-clases', 'pausa-sin-clases'], false), ['activo']);
+});
+
+test('solo la ficha web pide la pausa: el buscador, la lista y la API de la app no', () => {
+  const lee = (f: string) => readFileSync(join(process.cwd(), f), 'utf8');
+  assert.ok(lee('app/estudios/[slug]/page.tsx').includes('{ conPausa: true }'));
+  for (const f of ['app/api/public/app/descubrir/[slug]/route.ts', 'app/api/public/app/descubrir/route.ts']) {
+    let t = ''; try { t = lee(f); } catch { continue; }
+    assert.equal(t.includes('conPausa'), false, f);
+  }
+  const servidor = lee('lib/descubrir/servidor.ts');
+  assert.ok(servidor.includes('opciones.conPausa === true'));
+  // El buscador no pasa opciones: `listarEstudios` llama sin el tercer argumento.
+  assert.equal(/estudiosPublicos\((?!slug, ahora, opciones)[^)]*true/.test(servidor), false);
 });

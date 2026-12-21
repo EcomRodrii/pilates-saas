@@ -8,6 +8,7 @@ import { FaqStructuredData } from '@/components/recursos/ArticleStructuredData';
 import { EstudioStructuredData } from '@/components/seo/estudio-structured-data';
 import { dondeEsta, horarioPorDias, preguntasFicha, resumenFicha, tituloFicha, type DatosFicha } from '@/lib/descubrir/ficha-google';
 import { fichaDeEstudio } from '@/lib/descubrir/servidor';
+import { MENSAJE_ESTUDIO_EN_PAUSA } from '@/lib/publico/estudio-en-pausa';
 import { BASE_URL } from '@/lib/seo/paginas';
 import { estudioIndexable } from '@/lib/seo/estudio-indexable-servidor';
 import { getStudioSeo } from '@/lib/studio-seo';
@@ -19,7 +20,7 @@ import { diaEnEstudio } from '@/lib/calendario-hora-estudio';
 export const dynamic = 'force-dynamic';
 
 const cargar = cache(async (slug: string) => {
-  const [ficha, estudio] = await Promise.all([fichaDeEstudio(slug), getStudioSeo(slug)]);
+  const [ficha, estudio] = await Promise.all([fichaDeEstudio(slug, new Date(), { conPausa: true }), getStudioSeo(slug)]);
   if (!ficha || !estudio) return null;
   const datos: DatosFicha = {
     nombre: ficha.estudio.nombre,
@@ -56,7 +57,9 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
   if (!x) notFound();
   const { ficha, estudio, datos } = x;
   const donde = dondeEsta(datos);
-  const horario = horarioPorDias(ficha.clases);
+  const enPausa = ficha.estudio.enPausa === true;
+  // En pausa no hay reservas: ni horario ni eventos que prometan clases que no se pueden reservar.
+  const horario = enPausa ? [] : horarioPorDias(ficha.clases);
   const preguntas = preguntasFicha(datos);
   const clases = datos.clases.map((nombre) => ficha.clases.find((c) => c.nombre === nombre)!);
   const reservar = `/reservar/${slug}`;
@@ -71,7 +74,7 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
     ],
   };
   // Los que pagan Tentare: cada clase del horario que se ve aquí, como evento (lib/seo/recomendados-jsonld.ts).
-  const eventos = ficha.estudio.recomendado ? eventosJsonLd({
+  const eventos = ficha.estudio.recomendado && !enPausa ? eventosJsonLd({
     estudio: { nombre: datos.nombre, url, direccion: datos.direccion, ciudad: datos.ciudad, codigoPostal: estudio.codigoPostal, foto: ficha.estudio.foto },
     clases: ficha.clases, diasVisibles: new Set(horario.map((d) => d.dia)), diaDe: diaEnEstudio, reservar: `${BASE_URL}${reservar}`,
   }) : [];
@@ -101,8 +104,11 @@ export default async function FichaPublica({ params }: { params: Promise<{ slug:
       )}
       {datos.telefono && <p className="pt-1 text-neutral-600">Teléfono: <a className="underline" href={`tel:${datos.telefono.replace(/\s/g, '')}`}>{datos.telefono}</a></p>}
       <p className="max-w-2xl pt-4 text-lg leading-relaxed text-neutral-700">{ficha.estudio.descripcion || resumenFicha(datos)}</p>
+      {enPausa && (
+        <p role="status" className="mt-6 max-w-2xl rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-[15px] text-amber-900">{MENSAJE_ESTUDIO_EN_PAUSA}</p>
+      )}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Link href={reservar} className="inline-flex h-12 items-center rounded-full bg-neutral-900 px-7 text-[15px] font-medium text-white hover:bg-neutral-700">Reservar clase</Link>
+        {!enPausa && <Link href={reservar} className="inline-flex h-12 items-center rounded-full bg-neutral-900 px-7 text-[15px] font-medium text-white hover:bg-neutral-700">Reservar clase</Link>}
         <SeguirEnFicha slug={slug} nombre={datos.nombre} seguidores={ficha.estudio.seguidores ?? null} />
       </div>
 

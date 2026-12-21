@@ -5,9 +5,11 @@
 // - Recepción («Llegadas»): lo que entra por la puerta ahora y después; reservas, no cifras de negocio.
 // - Instructora: sus clases de hoy.
 // En los tres, lo que se puede atender ya va primero, y cada clase abre su lista.
+// El equipo escanea desde aquí contra todas las clases de ahora; la instructora, desde su clase.
 
 import { useCallback } from 'react';
 import Link from 'next/link';
+import { QrCode } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
 import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
@@ -65,7 +67,15 @@ export function Hoy() {
 
   return (
     <main className="gm-pantalla">
-      <Cabecera titulo={titulo} sub={sub} />
+      <Cabecera
+        titulo={titulo}
+        sub={sub}
+        accion={equipo && sesion.qrAcceso ? (
+          <Link href="/manager/escanear" className="gm-icono" aria-label="Escanear QR">
+            <QrCode aria-hidden size={22} />
+          </Link>
+        ) : null}
+      />
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
       {cuerpo}
     </main>
