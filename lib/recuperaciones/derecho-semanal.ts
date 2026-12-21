@@ -130,9 +130,9 @@ export function canceladasCompensables<T extends ReservaDeLaSemana>(canceladas: 
 /**
  * Las reservas que la socia perdió porque el CENTRO cerró ese día (festivo, puente, reforma), de las de la semana.
  *
- * ⚠️ SOLO con CAUSA POSITIVA: la reserva lleva `cancelada_motivo = 'cierre_centro'` (la pone el trigger
- * `trg_marcar_reserva_cancelada_por_cierre`, migración 20261221220000, y solo si la clase YA estaba cancelada por el
- * cierre) y su clase está entre las cerradas. Una reserva CANCELADA sin motivo en una clase cerrada es AMBIGUA: igual
+ * ⚠️ SOLO con CAUSA POSITIVA: la reserva lleva `cancelada_motivo = 'cierre_centro'` (la pone solo
+ * `cancelar_reservas_de_sesion` al cerrar el centro, migración 20261221220000, en el mismo UPDATE que cancela la plaza
+ * CONFIRMADA; ningún trigger la deduce, porque entre «clase marcada» y esa llamada la alumna puede cancelar por su cuenta) y su clase está entre las cerradas. Una reserva CANCELADA sin motivo en una clase cerrada es AMBIGUA: igual
  * puede haberla soltado ella antes (tardía, con o sin cuota gastada) y NO se concede. Antes de aplicar la migración
  * ninguna lleva la marca, así que no se concede nada.
  *
