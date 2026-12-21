@@ -171,6 +171,8 @@ export function ShellManager({ children }: { children: ReactNode }) {
 
 function BarraManager({ llegadas }: { llegadas: boolean }) {
   const ruta = usePathname();
+  // Escanear es una tarea a pantalla completa, como la cámara: sin pestañas debajo de la hoja del resultado.
+  if (ruta.startsWith('/manager/escanear')) return null;
   const pestanas = [
     // Recepción vive en la puerta: su «Hoy» son las llegadas.
     { href: INICIO_MANAGER, texto: llegadas ? 'Llegadas' : 'Hoy', Icono: llegadas ? DoorOpen : Sun, activa: ruta === INICIO_MANAGER || ruta.startsWith('/manager/clase/') },

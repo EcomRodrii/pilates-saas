@@ -60,7 +60,8 @@ export async function POST(req: NextRequest) {
         await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
           Sentry.captureException(err, { tags: { area: 'clases-impartidas', origen: 'escaner-qr' } });
         });
-        return { ok: true };
+        // `cambio` false: otra lectura (o la lista) se adelantó; está marcada, pero no la escribió esta.
+        return { ok: true, yaEstaba: !r.cambio };
       },
     };
 

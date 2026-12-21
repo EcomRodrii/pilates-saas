@@ -13,7 +13,10 @@
 // intermitente (ver `lib/auth/rutas-retorno-auth-staff.ts`).
 
 import { supabase } from '@/lib/db/supabase';
+import { mensajeSeguro } from '@/lib/errores';
 import type { Capacidades, RolGestion, AccionLista } from '@/lib/gestion/actor-reglas';
+import type { RespuestaAcceso, TransporteEscaneo } from '@/lib/acceso/escaneo-reglas';
+import type { RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 import type { ClaseGestion } from '@/lib/gestion/agenda-servidor';
 import type { ClaseQueDa, EstadoEnLista, ListaDeClase } from '@/lib/student/agenda-instructora';
 import type { ResultadoToque } from '@/lib/asistencia/use-lista-en-vivo';
@@ -28,6 +31,8 @@ export interface SesionGestion {
   estudio: string;
   nombre: string;
   capacidades: Capacidades;
+  /** El estudio usa el control de acceso con QR: se ofrece «Escanear». */
+  qrAcceso: boolean;
 }
 
 /** Por qué no se pudo leer: decide qué se enseña (entrar otra vez, sin conexión o «vuelve a intentarlo»). */
@@ -103,6 +108,7 @@ export async function leerSesionGestion(): Promise<EstadoSesionGestion> {
       estudio: d.estudio ?? '',
       nombre: d.nombre ?? '',
       capacidades: d.capacidades,
+      qrAcceso: d.qrAcceso === true,
     },
   };
 }
@@ -164,6 +170,73 @@ export async function marcarEnLista(
     return { ok: false, error: d.error || 'No se ha guardado. Vuelve a intentarlo.' };
   }
   return { ok: true, estado: d.estado as EstadoEnLista, ...(typeof d.aviso === 'string' && d.aviso ? { aviso: d.aviso } : {}) };
+}
+
+/** Una petición del escáner: la sesión caducada y la falta de red se distinguen de un «no» del servidor. */
+async function pedirAcceso<T>(
+  ruta: string, cuerpo: unknown, respaldo: string, sinRed: string, valida: (d: T) => boolean = () => true,
+): Promise<RespuestaAcceso<T>> {
+  let res: Response;
+  try {
+    res = await post(ruta, cuerpo);
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+    return { ok: false, error: sinRed };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => null) as (T & { error?: unknown }) | null;
+  if (!res.ok || !d || !valida(d)) return { ok: false, error: mensajeSeguro(d?.error, respaldo) };
+  return { ok: true, datos: d };
+}
+
+const NO_SE_PUDO_LEER = 'No hemos podido comprobar el QR. Vuelve a intentarlo.';
+const SIN_RED_AL_LEER = 'Sin conexión: no hemos podido comprobar el QR.';
+
+/**
+ * El escáner de Manager. Las rutas son las de siempre y cada una vuelve a comprobar quién llama:
+ * - Equipo: las del mostrador del panel (`/api/acceso/*`). Contra una clase o contra todas las de ahora;
+ *   aprueba pendientes, abre la puerta y quita la asistencia desde su lista (`/api/gestion/lista`).
+ * - Instructora: la de su lista (`/api/portal/instructora/escanear`), siempre contra su clase. Sin aprobar,
+ *   sin puerta, sin foto ni datos de dinero; «Deshacer» es su mismo «Quitar asistencia» de la lista.
+ */
+export function transporteEscaneo(s: SesionGestion, sesionId: string | null): TransporteEscaneo {
+  const deshacer = async (r: RespuestaEscaneo): Promise<RespuestaAcceso<unknown>> => {
+    if (!r.clase || !r.reservaId) return { ok: false, error: 'Quítala desde la lista de la clase.' };
+    const t = await marcarEnLista(s, r.clase.id, r.reservaId, 'deshacer');
+    return t.ok ? { ok: true, datos: t.estado } : t;
+  };
+  if (s.capacidades.equipo) {
+    return {
+      escanear: (lectura, clase) => pedirAcceso<RespuestaEscaneo>(
+        '/api/acceso/escanear', { lectura, sesionId: clase }, NO_SE_PUDO_LEER, SIN_RED_AL_LEER,
+      ),
+      decidir: (escaneoId, decision) => pedirAcceso<RespuestaDecision>(
+        '/api/acceso/decidir', { escaneoId, decision }, 'No se ha guardado. Vuelve a intentarlo.', SIN_RED_AL_MARCAR,
+      ),
+      abrirPuerta: (escaneoId) => pedirAcceso<{ puerta: 'abierta' | 'fallo' }>(
+        '/api/acceso/puerta', { escaneoId }, 'No se ha podido abrir la puerta. Ábrela a mano.', 'Sin conexión: ábrela a mano.',
+        (d) => d.puerta === 'abierta' || d.puerta === 'fallo',
+      ),
+      deshacer,
+    };
+  }
+  const sinClase = { ok: false as const, error: 'Abre la clase para escanear.' };
+  return {
+    escanear: async (lectura) => (sesionId
+      ? pedirAcceso<RespuestaEscaneo>(
+        '/api/portal/instructora/escanear', { slug: s.slug, sesionId, accion: 'escanear', lectura }, NO_SE_PUDO_LEER, SIN_RED_AL_LEER,
+      )
+      : sinClase),
+    decidir: async (escaneoId, decision) => {
+      if (decision === 'APROBAR') return { ok: false, error: 'Aprobarla es cosa del estudio.' };
+      if (!sesionId) return sinClase;
+      return pedirAcceso<RespuestaDecision>(
+        '/api/portal/instructora/escanear', { slug: s.slug, sesionId, accion: 'decidir', escaneoId, decision },
+        'No se ha guardado. Vuelve a intentarlo.', SIN_RED_AL_MARCAR,
+      );
+    },
+    deshacer,
+  };
 }
 
 export interface SedeGestion { id: string; nombre: string; rol: string | null }

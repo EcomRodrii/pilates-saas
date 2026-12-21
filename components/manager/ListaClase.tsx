@@ -8,13 +8,16 @@
 //   marcar «No ha venido» con «⋯» cuando la clase ya ha terminado. Antes de que termine no sale: nadie
 //   marca una falta de una clase que está empezando.
 // - Instructora: solo «Ha venido» y quitarlo, dentro de su ventana; lo demás lo corrige el estudio.
+// - «Escanear QR» (si el estudio usa el control de acceso): la cámara encima de la lista, contra esta clase.
+//   Mientras la clase es «de ahora» (la ventana de la lista de la instructora), también para el equipo.
 
 import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Check, Ellipsis } from 'lucide-react';
+import { Check, Ellipsis, QrCode } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
+import { EscanerDeClase } from './Escaner';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
@@ -41,6 +44,7 @@ export function ListaClase() {
   const equipo = sesion.capacidades.equipo;
   const actor = equipo ? 'equipo' as const : 'instructora' as const;
   const [hoja, setHoja] = useState<{ alumna: AlumnaEnLista; fila: EstadoFila; acciones: AccionLista[] } | null>(null);
+  const [escaner, setEscaner] = useState(false);
 
   const leer = useCallback(async () => {
     try {
@@ -59,7 +63,7 @@ export function ListaClase() {
     [equipo, ahora],
   );
   const lista = useListaEnVivo({ studioId: sesion.studioId, activo: true, leer, marcar, estaAbierta, alCaducar });
-  const { data, estado, reintentar, abierta, alumnas, filas, cifras, enCurso, nota, tocar } = lista;
+  const { data, estado, reintentar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
 
   if (estado === 'loading' && !data) {
     return <main className="gm-pantalla"><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></main>;
@@ -81,6 +85,8 @@ export function ListaClase() {
   const { clase } = data;
   const terminada = ahora > Date.parse(clase.fin);
   const puedeMarcar = abierta && enLinea;
+  const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
+  const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
   const aviso = !enLinea ? 'Sin conexión: para marcar necesitas red.'
     : abierta ? null
       : clase.cancelada ? 'Esta clase está cancelada.'
@@ -96,7 +102,16 @@ export function ListaClase() {
 
   return (
     <main className="gm-pantalla">
-      <Cabecera atras titulo={clase.tipo} sub={`${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`} />
+      <Cabecera
+        atras
+        titulo={clase.tipo}
+        sub={sub}
+        accion={puedeEscanear ? (
+          <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
+            <QrCode aria-hidden size={22} />
+          </button>
+        ) : null}
+      />
       {cifras.reservas === 0 ? (
         <Vacio titulo="Nadie ha reservado esta clase" />
       ) : (
@@ -175,6 +190,15 @@ export function ListaClase() {
             <p className="gm-pie">«No vino» y «Sin comprobar» los corrige el estudio.</p>
           )}
         </section>
+      )}
+
+      {escaner && (
+        <EscanerDeClase
+          sesionId={sesionId}
+          sub={`${clase.tipo} · ${sub}`}
+          alMarcar={confirmar}
+          alCerrar={() => setEscaner(false)}
+        />
       )}
 
       <HojaAcciones
