@@ -2,10 +2,9 @@
 
 import { Icono } from '@/components/student/ui/Icono';
 import { Sheet } from '@/components/student/ui/Sheet';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { Suspense, useCallback, useState } from 'react';
 import { StudentShell } from '@/components/student/shell/StudentShell';
-import { PageHeader } from '@/components/student/shell/PageHeader';
+
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { useAsync } from '@/lib/student/useAsync';
 import { catalogo } from '@/lib/student/catalogo';
@@ -27,7 +26,7 @@ import { opcionesDeClase } from '@/lib/reservar/opciones-de-clase';
 import { etiquetaDia, euros } from '@/lib/student/formato';
 import type { PlanTarifa } from '@/lib/types';
 import { configLegalDe } from '@/lib/legal-textos';
-import { Foto } from '@/components/student/ui/Foto';
+
 import { pedirPrueba } from '@/lib/student/pagar-clase';
 import Link from 'next/link';
 
@@ -53,7 +52,6 @@ function Comprar() {
   const para = sp.get('para');
   const ver = sp.get('ver');
   const [verTodo, setVerTodo] = useState(false);
-  const nueva = useCapaNueva();
   // La pestaña (`?ver=`) manda hasta que ella toque un chip; al cambiar de pestaña vuelve a mandar.
   const [chip, setChip] = useState<{ de: string | null; f: string | null } | null>(null);
   const soloFamilia = chip && chip.de === ver ? chip.f : ver;
@@ -149,7 +147,7 @@ function Comprar() {
       const plan = (data?.planes ?? []).find((x) => x.id === p.id) ?? null;
       // ⚠️ Sin ficha, `/acceso/verificar` la devolvía a Inicio y la compra se perdía sin decir nada (19-dic-2026).
       if (!socia?.socioId) {
-        if (nueva && sinFicha) setPendiente(plan);
+        if (sinFicha) setPendiente(plan);
         else router.push(href('/acceso/verificar'));
         return;
       }
@@ -158,9 +156,6 @@ function Comprar() {
 
   return (
     <StudentShell>
-      {!nueva && <PageHeader titulo="Tienda" back />}
-
-      {nueva && (
         <Sheet open={!!detalle} onClose={() => setDetalle(null)} label={detalle?.nombre ?? 'Detalle'}>
           {detalle && (
             <>
@@ -186,7 +181,6 @@ function Comprar() {
             </>
           )}
         </Sheet>
-      )}
 
       {claseDestino && (
         <div className="px" style={{ marginTop: 10 }}>
@@ -243,7 +237,7 @@ function Comprar() {
           </div>
         )}
 
-        {nueva && data && familias.length > 1 && (
+        {data && familias.length > 1 && (
           <div className="chips-tienda" role="group" aria-label="Qué ver">
             {[null, ...familias.map((f) => f.familia)].map((f) => (
               <button key={f ?? 'todo'} type="button" aria-pressed={soloFamilia === f} onClick={() => setSoloFamilia(f)}>{f ? TITULO_FAMILIA[f] : 'Todo'}</button>
@@ -251,12 +245,12 @@ function Comprar() {
           </div>
         )}
 
-        {data && productos.length > 0 && familias.filter((f) => !nueva || !soloFamilia || f.familia === soloFamilia).map(({ familia, items }) => (
+        {data && productos.length > 0 && familias.filter((f) => !soloFamilia || f.familia === soloFamilia).map(({ familia, items }) => (
           <section key={familia}>
             {/* En «Todo», cada familia con varias tarjetas va en fila deslizable y con «Ver todo», como en la referencia. */}
-            <div className={nueva ? 'cabeza-familia' : undefined}>
-              <h2 className={nueva ? 'titulo-familia' : 't-label'} style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
-              {nueva && !soloFamilia && items.length > 1 && <button type="button" onClick={() => setSoloFamilia(familia)}>Ver todo</button>}
+            <div className="cabeza-familia">
+              <h2 className="titulo-familia" style={{ marginBottom: 9 }}>{TITULO_FAMILIA[familia]}</h2>
+              {!soloFamilia && items.length > 1 && <button type="button" onClick={() => setSoloFamilia(familia)}>Ver todo</button>}
             </div>
             {/* El aviso va DENTRO de la sección y antes de las tarjetas, no en
                 un pie: tiene que leerse antes de que a nadie le apetezca buscar
@@ -269,15 +263,14 @@ function Comprar() {
                 {AVISO_PRODUCTOS}
               </p>
             )}
-            <div className={nueva && !soloFamilia && items.length > 1 ? 'carrusel-tienda' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              {items.map((p, i) => (
+            <div className={!soloFamilia && items.length > 1 ? 'carrusel-tienda' : undefined} style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+              {items.map((p) => (
                 <TarjetaProducto
                   key={p.id}
                   p={p}
                   nombresTipo={nombresTipo}
                   planesTarifa={data.planesTarifa}
                   ahora={data.ahora}
-                  delay={i * 55}
                   // Los PLANES se cobran aquí dentro, con el mismo
                   // `CheckoutEmbebido` que usa `/reservar`. Los SERVICIOS de
                   // cita no son planes —la ruta de checkout solo acepta
@@ -357,14 +350,14 @@ function Comprar() {
  * Solo presentación: cada línea sale de `lib/student/tienda.ts`, con el mismo
  * cálculo que hace el servidor al cobrar, y la que no se sabe no se escribe.
  */
-function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar, onDetalle }: {
+function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, onComprar, onDetalle }: {
   p: ProductoTienda;
   // Hacen falta para poder nombrar los topes por actividad («2 de Máquina y 1
   // de Gyrotonic por semana») y para qué clases sirve: sin ellos no se escriben.
   nombresTipo: ReadonlyMap<string, string>;
   planesTarifa: readonly PlanTarifa[];
   ahora: Date;
-  delay: number; onComprar: () => void; onDetalle: () => void;
+  onComprar: () => void; onDetalle: () => void;
 }) {
   const resumen = resumenProducto(p, nombresTipo);
   const porClase = precioPorSesion(p.precio, p.familia === 'suscripcion' ? null : p.sesiones);
@@ -373,9 +366,7 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar
   const renovacion = renovacionDeCuota(p);
   const para = paraQueClases(p, nombresTipo);
   const boton = textoBotonCompra(p);
-  const nueva = useCapaNueva();
-  if (nueva) {
-    return (
+  return (
       <article className="card tarjeta-bono">
         <h3><button type="button" className="tarjeta-bono__ficha" onClick={onDetalle} aria-haspopup="dialog">{p.nombre}</button></h3>
         <div className="tarjeta-bono__datos">
@@ -388,63 +379,6 @@ function TarjetaProducto({ p, nombresTipo, planesTarifa, ahora, delay, onComprar
         </div>
         {boton ? <Button full className="boton-comprar" onClick={onComprar}>{boton.replace(' · ', ' por ')}</Button> : <p data-testid="precio" className="t-num">{precioDeTienda(p)}</p>}
       </article>
-    );
-  }
-  return (
-    <article className="card a-up" style={{ padding: '15px 16px', animationDelay: `${delay}ms` }}>
-      {/* La foto solo si la hay, y sin reservarle hueco cuando no: hoy NINGÚN
-          producto de producción tiene imagen, así que un marco vacío sería lo
-          que vería todo el mundo. Mismo criterio que el catálogo del TPV. */}
-      {p.imagenUrl && (
-        <Foto
-          src={p.imagenUrl}
-          ancho={540}
-          alto={132}
-          sizes="(min-width:1024px) 500px, 100vw"
-          style={{ width: '100%', height: 132, objectFit: 'cover', borderRadius: 'var(--radius-md)', marginBottom: 10, display: 'block' }}
-        />
-      )}
-      {/* El nombre ENTERO, en su propia línea: compartiendo fila con el precio,
-          un «Bono 10 clases mañana y tarde» se partía en tres renglones. */}
-      <h3 className="t-title" style={{ overflowWrap: 'anywhere' }}>{p.nombre}</h3>
-      {resumen && <p className="t-meta" style={{ margin: '3px 0 0' }}>{resumen}</p>}
-
-      <p style={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 8, rowGap: 2, margin: '8px 0 0' }}>
-        <span data-testid="precio" className="t-num" style={{ fontSize: 'calc(var(--t-h1) * var(--heading-scale))', fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.02em', lineHeight: 1.1 }}>
-          {precioDeTienda(p)}
-        </span>
-        {/* El número que de verdad decide: el mismo precio, escrito por clase.
-            `precioPorSesion` devuelve `null` en lo que no se divide (una cuota,
-            una suelta) y entonces no se escribe nada. El ahorro va en su propio
-            trozo y sin caja de color: es un dato, no un reclamo. */}
-        {porClase !== null && (
-          <span className="t-meta t-num">
-            <span data-testid="precio-por-clase">{precioEnEuros(porClase)}/clase</span>
-            {ahorro !== null && <span data-testid="ahorro">{` · ahorras un ${ahorro} %`}</span>}
-          </span>
-        )}
-      </p>
-
-      {vigencia && <p data-testid="vigencia" className="t-small" style={{ marginTop: 6 }}>{vigencia}</p>}
-      {renovacion && <p data-testid="renovacion" className="t-small" style={{ marginTop: 6 }}>{renovacion}</p>}
-      {/* Para qué clases sirve, ANTES de pagar: un bono acotado a un tipo de
-          clase se rechaza al reservar cualquier otro. */}
-      {para && <p data-testid="cobertura" className="t-meta" style={{ marginTop: 3 }}>{para}</p>}
-      {p.descripcion && (
-        <p style={{ margin: '7px 0 0', fontSize: 'var(--t-small)', lineHeight: 1.5, color: 'var(--muted-foreground)' }}>{p.descripcion}</p>
-      )}
-
-      {/* Sin botón en lo físico: se compra en el estudio. Un «Comprar» que
-          abriera un cobro sería mentira, y uno que no hiciera nada, peor. */}
-      {/* Botón PRINCIPAL: es la acción de la tarjeta, y con contorno pesaba menos que el precio y que el texto. Alto
-          medio y sin la sombra de la llamada a la acción de la pantalla: con varias tarjetas seguidas, cinco sombras
-          grandes se leerían como cinco pantallas distintas. */}
-      {boton && (
-        <Button variant="primary" className="boton-comprar" full onClick={onComprar} style={{ marginTop: 'var(--s-3)', height: 'var(--h-control-md)', boxShadow: 'none' }}>
-          {boton}
-        </Button>
-      )}
-    </article>
   );
 }
 

@@ -63,6 +63,7 @@ export const TEXTOS_PLAZA_FIJA = {
   /** Vista previa de las fechas antes de confirmar. */
   planTitulo: 'Qué pasa con tus próximas fechas',
   planReintentar: 'Reintentar',
+  planEntrar: 'Entrar de nuevo',
   planCargando: 'Calculando tus fechas…',
   planNota: 'Es una vista previa: al confirmar se reserva lo que haya sitio. Cancelar una fecha no te quita la clase fija; dejarla, sí.',
   planConfirmada: 'Confirmada',

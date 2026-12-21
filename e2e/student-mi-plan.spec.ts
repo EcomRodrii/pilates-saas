@@ -38,7 +38,8 @@ async function montar(page: Page, o: OpcionesSocia & { payload?: (f: Record<stri
 
 async function abrir(page: Page, ruta: string) {
   await page.goto(`${base}${ruta}`, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({ timeout: 60_000 });
+  // Inicio lleva la barra del estudio; las pantallas interiores, su «Volver».
+  await expect(page.getByRole('navigation', { name: 'Principal' }).or(page.getByRole('button', { name: 'Volver' })).first()).toBeVisible({ timeout: 60_000 });
 }
 
 test.describe('Mi plan · los tres perfiles', () => {
@@ -50,7 +51,7 @@ test.describe('Mi plan · los tres perfiles', () => {
       },
     });
     await abrir(page, '/bonos');
-    await expect(page.getByRole('heading', { name: 'Mi plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Mis membresías' })).toBeVisible();
     const bono = page.getByTestId('bono-hero');
     await expect(bono).toContainText('Tu bono');
     await expect(bono.getByTestId('bono-restantes')).toHaveText('6');
@@ -108,7 +109,7 @@ test.describe('Mi plan · los tres perfiles', () => {
   test('recién llegada sin nada: no se le promete lo que su estudio no vende', async ({ page }) => {
     const a = await montar(page, { bono: null, conTienda: false });
     await abrir(page, '/bonos');
-    await expect(page.getByText('Un plan para tu ritmo')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('membresias-vacia')).toContainText('Aún no tienes ninguna membresía activa', { timeout: 30_000 });
     await expect(page.getByText(/clases sueltas desde el horario/i)).toHaveCount(0);
     await expect(page.getByTestId('mi-plan-tienda')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Ver la tienda' })).toHaveCount(0);
@@ -164,7 +165,7 @@ test.describe('Inicio · lo que tiene vive en Mi plan', () => {
     });
     await abrir(page, '');
     await expect(page.getByRole('heading', { name: /^(Hola|Buen)/ })).toBeVisible({ timeout: 45_000 });
-    await expect(page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('link', { name: 'Mi plan' })).toHaveAttribute('href', `${base}/bonos`);
+    await expect(page.getByRole('navigation', { name: 'Accesos rápidos' }).getByRole('link', { name: /^Mi bono/ })).toHaveAttribute('href', `${base}/bonos`);
     await expect(page.getByRole('region', { name: 'Lo tuyo' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tu ritmo' })).toHaveCount(0);
     expect(a.sinMockear()).toEqual([]);
@@ -196,7 +197,7 @@ test.describe('Recibos · pagar lo pendiente', () => {
   test('se paga desde Recibos: la hoja de siempre, a ESE recibo y dentro de la app', async ({ page }) => {
     const m = await conDeuda(page, { como: 'APP' }, () => ({ status: 200, body: { clientSecret: 'cs_test_abc_secret_x', checkoutSessionId: 'cs_test_abc' } }));
     await abrir(page, '/pagos');
-    await expect(page.getByRole('heading', { name: 'Recibos' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Pagos', exact: true })).toBeVisible();
     const total = page.getByTestId('total-pendiente');
     await expect(total).toContainText('Te queda por pagar');
     await expect(total).toContainText('Cuota de agosto · vence el 20 ago');
@@ -283,7 +284,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     });
   }
 
-  test('con bono y un recibo que puede pagar: «Lo tuyo» lo dice primero y lleva a Recibos; Perfil, en la fila de Recibos', async ({ page }) => {
+  test('con bono y un recibo que puede pagar: «Lo tuyo» lo dice primero y lleva a Recibos; Perfil, en la fila de Pagos', async ({ page }) => {
     const a = await conRecibo(page, { como: 'APP' });
     await abrir(page, '');
     const pago = page.getByRole('region', { name: 'Lo tuyo' }).getByTestId('lo-tuyo-pago');
@@ -295,7 +296,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     expect(yPago).toBeLessThan(yBono);
 
     await abrir(page, '/perfil');
-    await expect(page.getByRole('link', { name: /Recibos/ })).toContainText('35 € por pagar', { timeout: 30_000 });
+    await expect(page.getByRole('link', { name: /^Pagos/ })).toContainText('35 € por pagar', { timeout: 30_000 });
     expect(a.sinMockear()).toEqual([]);
   });
 
@@ -307,7 +308,7 @@ test.describe('Inicio y Perfil · lo que tiene por pagar', () => {
     await expect(page.getByRole('navigation', { name: 'Accesos rápidos' })).toBeVisible({ timeout: 45_000 });
     await expect(page.getByTestId('lo-tuyo-pago')).toHaveCount(0);
     await abrir(page, '/perfil');
-    await expect(page.getByRole('link', { name: /Recibos/ })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('link', { name: /^Pagos/ })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByText(/por pagar/)).toHaveCount(0);
   });
 

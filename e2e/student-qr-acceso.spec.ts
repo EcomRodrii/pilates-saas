@@ -14,16 +14,14 @@ const esQr = (u: URL) => u.pathname === '/api/public/qr-acceso';
 test.describe('Student PWA · QR de acceso', () => {
   test.describe.configure({ timeout: 120_000 });
 
-  test('Perfil lo enseña arriba con la miniatura real, y su pantalla lo enseña grande y explica para qué sirve', async ({ page }) => {
+  test('el estudio lo ofrece en su cabecera y tras la «i», y su pantalla lo enseña grande y explica para qué sirve', async ({ page }) => {
     const { sinMockear } = await sembrarSociaCompleta(page, { bono: 5 });
-    await page.goto(`${base}/perfil`);
+    await page.goto(base);
 
-    const fila = page.getByTestId('perfil-qr-acceso');
-    await expect(fila).toBeVisible({ timeout: 30_000 });
-    await expect(fila).toContainText('QR de acceso');
-    await expect(fila.getByTestId('qr-acceso')).toBeVisible();
-
-    await fila.click();
+    // Junto a «Mensaje», sin salir de Inicio.
+    await expect(page.locator('.cabecera-estudio').getByRole('button', { name: 'Tu QR de acceso' })).toBeVisible({ timeout: 30_000 });
+    await page.getByRole('button', { name: /^Más opciones/ }).click();
+    await page.getByRole('dialog').getByRole('link', { name: 'Tu QR de acceso' }).click();
     await expect(page).toHaveURL(new RegExp(`${base}/perfil/qr$`));
     const qr = page.getByTestId('qr-acceso');
     await expect(qr.getByRole('img', { name: 'Tu código QR de acceso' })).toBeVisible({ timeout: 30_000 });

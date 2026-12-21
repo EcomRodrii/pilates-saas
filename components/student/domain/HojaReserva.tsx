@@ -6,16 +6,14 @@ import { useRouter } from 'next/navigation';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import type { Bono, BookingState, Clase, Disponibilidad, Instructora } from '@/lib/student/tipos';
 import type { HojaReservaControl, ModoHoja } from '@/lib/student/use-hoja-reserva';
-import { esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
+import { comoSePaga, esCuota, notaSinBono, type ComoVieneSinBono } from '@/lib/student/como-se-paga';
 import { euros, precioClaseTexto } from '@/lib/student/formato';
 import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
-import { BookingSummary } from '@/components/student/domain/BookingSummary';
 import { BookingStatus } from '@/components/student/domain/BookingStatus';
 import { OfertaAvisosTrasReserva } from '@/components/student/domain/OfertaAvisosTrasReserva';
 import { ElegirHueco, type SpotMin } from '@/components/student/domain/ElegirHueco';
 import { InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { useSesionStudent } from '@/lib/student/sesion';
 import { ConAlta } from '@/components/student/domain/useAltaAlReservar';
 import { TarjetaClase } from '@/components/student/domain/ReservaKit';
@@ -68,7 +66,6 @@ export function HojaReserva({
   const router = useRouter();
   const href = usePortalHref();
   const { estudio } = useEstudio();
-  const nueva = useCapaNueva();
   const { socia: sesion } = useSesionStudent(estudio.slug);
   // El sitio elegido. `null` = que lo asigne el estudio.
   const [hueco, setHueco] = useState<string | null>(null);
@@ -115,8 +112,7 @@ export function HojaReserva({
   };
 
   // ── El diseño nuevo: la MISMA pantalla «Reserva» que la de pagar (`HojaPagarYReservar`), a pantalla completa ──────
-  if (nueva) {
-    const donde = textoDonde(estudio, clase.sala);
+  const donde = textoDonde(estudio, clase.sala);
     const saldo = bono && !esCuota(bono) ? saldoBono(bono) : null;
     // Cómo viene, en una «píldora» como las opciones de pago: con lo que tiene, nada que elegir.
     const como = bono
@@ -199,6 +195,8 @@ export function HojaReserva({
                       <p className="t-small t-dim reserva__detalle">{como.detalle}</p>
                     </section>
                   )}
+                  {/* Sin el dato de «exigir plan»: se dice igual que esta clase solo se reserva con bono. */}
+                  {soloConPlan && <p role="status" className="note note--warn">{comoSePaga(clase, bono, bonoNoCubre).texto}</p>}
                   {!como && nota && !vaAPagar && <p role="status" className={`note${nota.tono === 'ok' ? '' : ' note--warn'}`}>{nota.texto}</p>}
                   {huecos && !enEspera && (
                     <section className="reserva__caja">
@@ -249,117 +247,4 @@ export function HojaReserva({
         );
       }}</ConAlta>
     );
-  }
-
-  return (
-    <Sheet open={abierta} onClose={hoja.cerrar} label="Reservar clase">
-      {(bk === 'reviewing' || bk === 'submitting') && (
-        // Primera reserva en este estudio: antes de reservar o pagar se crea su ficha.
-        <ConAlta onFicha={onFicha}>{(alta) => (<>
-          <h3 className="t-h2">{enEspera ? 'Clase llena — lista de espera' : 'Confirma tu plaza'}</h3>
-          <div style={{ marginTop: 12 }}>
-            <BookingSummary
-              clase={clase}
-              instructora={instructora}
-              bono={enEspera ? null : bono}
-              bonoNoCubre={bonoNoCubre}
-              enEspera={enEspera}
-              politicaHoras={politicaHoras}
-              nota={nota}
-            />
-          </div>
-          {/* Elegir sitio: solo si la sala tiene huecos definidos, y solo cuando hay plaza — en lista de espera no hay
-              sitio que elegir todavía. */}
-          {huecos && !enEspera && (
-            <ElegirHueco spots={huecos.spots} ocupados={huecos.ocupados} elegido={hueco} onElegir={setHueco} />
-          )}
-          {enEspera && !exigePlanSinBono && (
-            // Con plazo del estudio la plaza se OFRECE y caduca: hay que decírselo antes de apuntarse.
-            <p className="t-meta" style={{ marginTop: 8, textAlign: 'center' }}>
-              {textoListaEspera(clase.plazoEsperaMin)}
-            </p>
-          )}
-          {enEspera && exigePlanSinBono && !vaAPagar && (
-            <p role="status" className="note note--warn" data-testid="espera-necesita-bono" style={{ marginTop: 10 }}>
-              Esta clase está llena, y para apuntarte a su lista de espera necesitas un bono o una cuota que la cubra.
-            </p>
-          )}
-          {!desaparecida && !yaEmpezo && !exigeSinPago && alta.campos}
-          <div className="contents">
-          {desaparecida ? (
-            <p role="status" className="note note--warn" style={{ marginTop: 14 }}>
-              Esta clase ya no está en el horario: puede que se haya cancelado o movido de hora.
-            </p>
-          ) : yaEmpezo && bk !== 'submitting' ? (
-            <Button full disabled style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>La clase ya ha empezado</Button>
-          ) : vaAPagar && caso?.caso === 'PAGA_AQUI' ? (
-            // No se reserva aquí: sin nada que la cubra y con el plan exigido, primero se paga (la pantalla de pagar).
-            <Button full loading={alta.ocupado} onClick={() => void alta.conFicha(() => onVerOpciones!(enEspera ? null : hueco))} data-testid="ver-como-venir" style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>
-              {enEspera ? 'Ver bonos y apuntarme' : `Ver cómo venir · desde ${euros(caso.desde)}`}
-            </Button>
-          ) : exigePlanSinBono ? (
-            // El muro dicho con todas las letras, y sin un botón que mande al servidor algo que va a rechazar.
-            <Button full variant="secondary" onClick={hoja.cerrar} style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>Cerrar</Button>
-          ) : soloConPlan ? (
-            // Sin bono ni cuota, la clase no se vende suelta y no se sabe si el estudio exige plan (payload sin el dato):
-            // «Confirmar · Solo con bono» parecía un botón que funcionaba. Lo principal es ver con qué se puede venir (la
-            // tienda filtrada por ESTA clase); intentar reservar igual queda debajo, y decide el servidor.
-            <>
-              <Button full data-testid="ver-opciones" onClick={() => router.push(`${href('/comprar')}?para=${encodeURIComponent(clase.id)}`)} style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}>
-                Ver opciones
-              </Button>
-              <Button full variant="secondary" loading={alta.ocupado || bk === 'submitting'} onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, hueco, modo))} style={{ marginTop: 8 }}>
-                {`Confirmar ${clase.hora} igualmente`}
-              </Button>
-            </>
-          ) : (
-            <Button
-              full
-              loading={alta.ocupado || bk === 'submitting'}
-              onClick={() => void alta.conFicha(() => hoja.confirmar(clase.id, enEspera ? null : hueco, modo))}
-              style={{ marginTop: 14, height: 50, fontSize: 'var(--t-body)' }}
-            >
-              {enEspera
-                ? 'Unirme a la lista de espera'
-                : caso?.caso === 'PAGA_EN_ESTUDIO'
-                  ? 'Reservar · pagas en el estudio'
-                  : caso?.caso === 'RESERVA_SIN_PAGAR'
-                    ? `Confirmar ${clase.hora}`
-                    : `Confirmar ${clase.hora}${bono ? (esCuota(bono) ? ' con tu cuota' : ' con bono') : ` · ${precioClaseTexto(clase)}`}`}
-            </Button>
-          )}
-          </div>
-          {bk === 'submitting' && (
-            <p className="t-meta" style={{ marginTop: 8, textAlign: 'center' }}>
-              Confirmando con el estudio… no cierres la app.
-            </p>
-          )}
-        </>)}</ConAlta>
-      )}
-
-      {/* Sin respuesta del servidor (no había red al tocar) no hay desenlace: el copy de la máquina. */}
-      {esFinal && (
-        <BookingStatus
-          state={bk as Exclude<BookingState, 'idle' | 'reviewing' | 'submitting'>}
-          titulo={desenlace?.titulo}
-          mensaje={desenlace?.mensaje}
-          acciones={desenlace?.acciones}
-          contexto={contexto}
-          // Solo con la reserva hecha (no en lista de espera: ahí aún no hay clase de la que avisar).
-          oferta={bk === 'confirmed' ? (
-            <>
-              <OfertaAvisosTrasReserva estudioId={estudio.id} slug={estudio.slug} />
-            </>
-          ) : undefined}
-          onRetry={hoja.volverARevisar}
-          // Solo si la clase admite lista de espera: tras «aforo-lleno» no la tiene (`desenlaceDeLaHoja`).
-          onWaitlist={desenlace?.ofreceEspera ? hoja.volverARevisar : undefined}
-          // A la tienda CON esta clase (P01): las opciones que la cubren, y la vuelta aquí tras comprar.
-          onComprar={irAPagar}
-          onClose={finalizar}
-          onVerReservas={() => router.push(href('/mis-reservas'))}
-        />
-      )}
-    </Sheet>
-  );
 }

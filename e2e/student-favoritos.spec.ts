@@ -79,7 +79,9 @@ test.describe('Student PWA · favoritas', () => {
     await montar(page, { favoritas: ['tc-r'] });
     await page.goto(`${base}/reservar`);
     await page.getByTestId('abrir-filtros').click({ timeout: 30_000 });
-    const pildora = page.getByRole('dialog', { name: 'Filtros' }).getByRole('button', { name: 'Favoritas' });
+    const hoja = page.getByRole('dialog', { name: 'Filtros' });
+    await hoja.getByText('Mostrar', { exact: true }).click();
+    const pildora = hoja.getByRole('button', { name: 'Favoritas' });
     await expect(pildora).toBeVisible({ timeout: 30_000 });
     // Las dos clases del día antes de filtrar…
     await expect(page.getByRole('link', { name: /Reformer/ }).first()).toBeVisible();
@@ -95,6 +97,7 @@ test.describe('Student PWA · favoritas', () => {
     await montar(page);
     await page.goto(`${base}/reservar`);
     await page.getByTestId('abrir-filtros').click({ timeout: 30_000 });
+    await page.getByRole('dialog', { name: 'Filtros' }).getByText('Mostrar', { exact: true }).click();
     await expect(page.getByRole('button', { name: 'Con hueco' })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Favoritas' })).toHaveCount(0);
   });

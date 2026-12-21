@@ -34,6 +34,11 @@ async function mockPreferencias(page: Page, prefs: Record<string, unknown>, esta
 
 const interruptor = (page: Page, nombre: string) => page.getByRole('switch', { name: nombre, exact: true });
 
+/** La cliente ve un interruptor por grupo; el de cada tipo está en «Elegir uno a uno». */
+async function abrirUnoAUno(page: Page) {
+  await page.getByRole('button', { name: 'Elegir uno a uno' }).click({ timeout: 30_000 });
+}
+
 test.describe('Cliente · push por tipo de aviso', () => {
   async function montar(page: Page, estadoPut = 200) {
     await sembrarSociaLista(page);
@@ -48,6 +53,7 @@ test.describe('Cliente · push por tipo de aviso', () => {
   test('parte del valor efectivo: excepción del tipo o, si no, su categoría', async ({ page }) => {
     await montar(page);
     await page.goto(`/portal/${SLUG}/perfil/preferencias`);
+    await abrirUnoAUno(page);
 
     await expect(interruptor(page, 'Con antelación')).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
     await expect(interruptor(page, 'Justo antes de la clase')).toHaveAttribute('aria-checked', 'false');
@@ -64,6 +70,7 @@ test.describe('Cliente · push por tipo de aviso', () => {
   test('un toque guarda solo ese tipo, sin categoría', async ({ page }) => {
     const puts = await montar(page);
     await page.goto(`/portal/${SLUG}/perfil/preferencias`);
+    await abrirUnoAUno(page);
 
     const unaHora = interruptor(page, 'Justo antes de la clase');
     await expect(unaHora).toHaveAttribute('aria-checked', 'false', { timeout: 30_000 });
@@ -79,6 +86,7 @@ test.describe('Cliente · push por tipo de aviso', () => {
   test('si el servidor no lo guarda, el interruptor vuelve atrás y lo dice', async ({ page }) => {
     const puts = await montar(page, 500);
     await page.goto(`/portal/${SLUG}/perfil/preferencias`);
+    await abrirUnoAUno(page);
 
     const dia = interruptor(page, 'Con antelación');
     await expect(dia).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });

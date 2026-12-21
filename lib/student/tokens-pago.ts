@@ -1,7 +1,6 @@
 import { MODO_TOKENS, type ModoTokens } from '@/lib/portal-paleta';
 
-// El pago embebido (Stripe Elements) no lee variables CSS: se le dan los colores en literal. Con la capa nueva
-// son los de la app (`student-tokens.css`); con la antigua, la paleta clara del widget de siempre.
+// El pago embebido (Stripe Elements) no lee variables CSS: se le dan en literal los colores de la app (`student-tokens.css`).
 const APP: ModoTokens = {
   ...MODO_TOKENS.dia,
   bg: '#f1f1f3', surface: '#ffffff', surface2: '#f1f1f3', line: '#e6e6e6',
@@ -9,6 +8,6 @@ const APP: ModoTokens = {
   accentInk: '#ffffff', bar: '#e6e5ea', heroAccent: '#594bd6',
 };
 
-export function tokensDePago(capaNueva: boolean): ModoTokens {
-  return capaNueva ? APP : MODO_TOKENS.dia;
+export function tokensDePago(): ModoTokens {
+  return APP;
 }

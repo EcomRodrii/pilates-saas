@@ -17,7 +17,6 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { TEXTO_NO_ADMITE, type EstadoHilo } from '@/lib/moderacion/reglas';
 import { TEXTO_BLOQUEO_HECHO, TEXTO_GRACIAS_DENUNCIA } from '@/lib/moderacion/denuncias';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // Hilo de una conversación: el de la alumna (`/mensajes/[id]`) y el de la
 // instructora con una alumna suya (`/equipo/mensajes/[id]`). Misma pantalla;
@@ -91,7 +90,7 @@ export function HiloConversacion({
   const [opciones, setOpciones] = useState<MensajeHilo | null>(null);
   // Diseño nuevo (solo la alumna): cabecera con «⋯» —ir al perfil, bloquear— y el compositor de la referencia. Las
   // acciones son las de siempre; denunciar sigue en cada mensaje (es de UN mensaje).
-  const nueva = useCapaNueva() && modo === 'alumna';
+  const nueva = modo === 'alumna';
   const [menuHilo, setMenuHilo] = useState(false);
   const finRef = useRef<HTMLDivElement>(null);
 

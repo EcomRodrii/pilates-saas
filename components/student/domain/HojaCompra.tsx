@@ -6,7 +6,6 @@ import { Sheet } from '@/components/student/ui/Sheet';
 import { Button } from '@/components/student/ui/Button';
 import { CheckoutEmbebido } from '@/components/checkout-widget/checkout-embebido';
 import { tokensDePago } from '@/lib/student/tokens-pago';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { apuntarseEnListaDeEspera, comprobarCodigo, iniciarCompra, comprarConBizum, clavePublicableStripe } from '@/lib/student/comprar';
 import { euros, fechaLarga } from '@/lib/student/formato';
 import { piDeClientSecret } from '@/lib/billing/estado-pago-publico';
@@ -81,7 +80,6 @@ export function HojaCompra({ textosLegales,
    */
   paraClase?: { nombre: string; onReservar: () => void };
 }) {
-  const capaNueva = useCapaNueva();
   // Cada cosa con su palabra: una cuota no es «tu bono» (decisión del fundador, 6-oct-2026).
   const loQueCompra = plan?.tipo === 'MENSUAL' ? 'tu cuota' : plan?.tipo === 'PUNTUAL' ? 'tu clase suelta' : 'tu bono';
   // ⚠️ El padre TIENE que montar esto con `key={plan?.id}` (ver
@@ -450,7 +448,7 @@ export function HojaCompra({ textosLegales,
             )}
             <CheckoutEmbebido
           textosLegales={textosLegales}
-            t={tokensDePago(capaNueva)}
+            t={tokensDePago()}
             plan={plan}
             clientSecret={estado.clientSecret}
             publishableKey={publishableKey}

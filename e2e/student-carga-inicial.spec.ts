@@ -29,7 +29,7 @@ test('la campana cuenta los avisos sin traerse la bandeja', async ({ page }) => 
 
   // En Inicio: Reservar y Mi plan van sin la barra del estudio, como en la maqueta.
   await page.goto(`/portal/${SLUG}`);
-  await expect(page.getByRole('link', { name: 'Notificaciones, 2 sin leer', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Más opciones, 2 avisos sin leer', exact: true })).toBeVisible({ timeout: 30_000 });
   expect(pedidas.length).toBeGreaterThan(0);
   expect(pedidas.filter((q) => new URLSearchParams(q).get('soloConteo') !== '1'), 'pidió la bandeja entera').toEqual([]);
 });

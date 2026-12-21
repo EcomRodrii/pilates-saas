@@ -63,3 +63,21 @@ export const supabasePortal = {
       && !(typeof window !== 'undefined' && window.location.pathname === '/widget-auth-retorno'),
   }),
 };
+
+/**
+ * Un cliente de auth SIN renovación automática que comparte el almacenamiento (y la sesión) del principal. Sirve para
+ * renovar cuando el principal tiene guardado un fallo de renovación de hace segundos (auth-js lo recuerda 60 s por refresh
+ * token, también si fue de red): ver `lib/student/sesion-portal.ts`. Lo que renueve queda en el almacén y el principal lo lee.
+ * Solo `.auth`, como el principal.
+ */
+export function crearClienteAuxiliarPortal() {
+  return new AuthClient({
+    url: new URL('auth/v1', url).href,
+    headers: { Authorization: `Bearer ${anon}`, apikey: anon },
+    storageKey: 'sb-portal-auth',
+    storage: almacenSesionPortal,
+    persistSession: true,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  });
+}
