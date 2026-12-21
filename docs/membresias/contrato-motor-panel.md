@@ -40,7 +40,8 @@ sino en el **acceso sin cobro** (§3, fila A1) y en los caminos de recuperación
 | A1 | Separar estado financiero, acceso contractual y derecho de reserva | **Incompleto** | El alta en la ficha concede la cuota ACTIVA con el recibo PENDIENTE (V). P: 158 cuotas ACTIVA con el recibo vencido sin cobrar. El acceso lo decide la política configurable `socio_tiene_impago` (migr `20260905151515`; PENDIENTE no cuenta como impago, a propósito). No es un fallo, pero no existe un estado «pendiente de activación» |
 | A2 | Recuperar el cobro con SCA/3DS | **Ausente** | `requires_action` cuenta como fallo y gasta reintento; al agotarlos se cancela la cuota y se sueltan las fijas (V, `lib/billing/stripe-cobros.ts`, `dunning-server.ts`). No hay enlace para autenticar |
 | A3 | Cobrar deudas sin método guardado | **Incompleto** | Las renovaciones sin tarjeta ni SEPA nacen con `proximo_reintento = null` y nadie las cobra salvo a mano (V). P: 333 recibos MENSUAL PENDIENTE, ninguno con PaymentIntent |
-| A4 | Pausa: el cobro de un recibo antiguo no deshace la pausa | **Corregido en el PR 1** (ver §6) | Antes: ACTIVA incondicional en `renovacion-server.ts` (V) |
+| A4 | Pausa: el cobro de un recibo antiguo no deshace la pausa | **Corregido en el PR 1** para cuotas MENSUAL (ver §6) | Antes: ACTIVA incondicional en `renovacion-server.ts` (V). **Pendiente en bonos:** `renovar_bono_idempotente` sigue poniendo `estado='ACTIVA'` sin mirar la pausa (V, migr `20261002133851`) |
+| A14 | Entrega de una renovación ya cobrada que no pudo decidirse | **Corregido en el PR 1** | Antes: un recibo COBRADO no volvía a pasar por la entrega (`confirmarCobro` responde `ya_estaba`, `lib/billing/confirmar-cobro.ts`), y un error de lectura se guardaba como «sin entrega» para siempre. La extensión mensual y su snapshot no iban en la misma transacción: una respuesta perdida permitía sumar dos periodos |
 | A5 | Pausa: no seguir generando o reintentando recibos de la cuota | **Incompleto** | Crear una pausa no anula los recibos de renovación pendientes; el dunning los reintenta cada día sin cobrar (`SUSCRIPCION_PAUSADA`, V) |
 | A6 | Devolución SEPA tardía retira el periodo | **Incompleto** | Revierte los créditos pero no la extensión de `fecha_fin` (V, `dunning-server.ts`) |
 | A7 | Una obligación por periodo | **Incompleto** | El id del recibo lleva el mes de hoy, no el del periodo; con un recibo FALLIDO y la cuota aún ACTIVA podría nacer otro para el mismo periodo (D) |
@@ -51,25 +52,38 @@ sino en el **acceso sin cobro** (§3, fila A1) y en los caminos de recuperación
 | A12 | Catálogo versionado (cambios que no reescriben contratos) | **Ausente** | El contrato lee el plan vivo (`suscripciones.plan_id` → `planes_tarifa`): cambiar el precio o el reparto afecta a las cuotas vivas (D; falta prueba) |
 | A13 | Saldo no negativo por carrera | **Existe** | P: 0 saldos negativos. Consumo con `for update` y candado por reserva (V) |
 
-## 4. Contrato de interfaz para el panel (propuesta v1)
+## 4. Contrato de interfaz para el panel (v1 acordada)
 
-El panel **no** recalcula precios, elegibilidad ni saldo. Consume tres operaciones del servidor,
-todas idempotentes y con motivos de rechazo estables:
+El panel **no** recalcula precios, elegibilidad ni saldo. Consume tres operaciones del servidor, idempotentes y con motivos de rechazo estables.
 
-1. **`simular_alta(studio, socio, plan, fecha, opciones)`** → importe, desglose (prorrata, matrícula,
-   descuento), primer periodo, próximo cobro, cupo, y `motivos[]` si no cabe. No escribe nada.
-   Existe en parte: el servidor ya calcula y valida el importe (`ALTA_CAMBIADA`).
-2. **`estado_membresia(studio, socio)`** → por contrato: estado contractual, periodo pagado, periodo
-   en curso con su recibo y su estado financiero, bolsas (`disponible`, `consumido`, `recuperable`,
-   `caducado`) por grupo, pausas, baja programada y acciones permitidas con su motivo si no.
-3. **`evaluar_reserva`** (ya existe) → `ok` / motivo + `acciones` por código.
+1. **`simular(accion, studio, …)`**: es la `simular_alta` original, ampliada con `accion ∈ {alta, cambio, pausa, baja, reactivar}`. **No escribe nada.**
+   - Entrada: `socio` y `plan` (alta); `suscripcion` (resto); `plan` y `cuando ∈ {ahora, al_renovar}` (cambio); `desde` y `hasta` (pausa); `desde` (baja).
+   - Salida común:
+     - `importe_ahora` y su desglose (prorrata, matrícula, descuento);
+     - `ultimo_cargo` y `proximo_cargo`, cada uno con `{fecha, importe}` o null;
+     - `ultimo_acceso`: último día con derecho;
+     - `ancla`: día de cobro tras la acción;
+     - `saldo {antes, despues}`, el del contrato y nunca sumado desde el libro;
+     - `reservas {compatibles[], incompatibles[{id, motivo}]}`;
+     - `motivos[]`: vacío = se puede confirmar;
+     - `version_contrato`.
+   - Reutiliza lo que ya existe: `baja_preaviso_evaluar` (baja), la consulta previa de `reactivar_suscripcion` (reactivar), `registrar_venta_pos(p_solo_calcular)` (Caja) y el cálculo del alta de #3198. Para pausa y cambio hace falta una evaluación nueva (lado motor).
+   - Confirmar: la acción recibe lo simulado (`importe_esperado` y fechas). Si el servidor ya calcula otra cosa, devuelve 409. `ALTA_CAMBIADA` se conserva para el alta; para las demás acciones se añade `SIMULACION_CAMBIADA` (nuevo, sin renombrar nada).
+2. **`estado_membresia(studio, socio)`**: como la v1 del motor, con una regla añadida:
+   - `saldo_vigente` (`sesiones_restantes`, bolsas por grupo) e `historial {registrado, completo, cuadra, desde}` van **separados**;
+   - el saldo nunca se deriva del libro mientras haya bonos sin conciliar (A9, PR 5);
+   - «sin movimientos» no significa cero.
+3. **`evaluar_reserva`** (ya existe): `ok` o motivo, más `acciones` por código.
 
-Motivos estables, compartidos con el panel (los que ya existen se conservan): `CUOTA_YA_ACTIVA`,
-`CUOTA_EN_CURSO`, `CUOTA_DUPLICADA`, `ALTA_CAMBIADA`, `SIN_CUPO_FIJO`, `LIMITE_MENSUAL`,
-`SUSCRIPCION_PAUSADA`, `YA_EN_PAUSA`, `SIN_MEMBRESIA`. Los nuevos se añaden; ninguno se renombra.
+Motivos: el servidor devuelve **códigos estables con sus datos**. El texto, el motivo legible y la solución los pone el panel, dueño de los textos según el §1. Se conservan los existentes (`CUOTA_YA_ACTIVA`, `CUOTA_EN_CURSO`, `CUOTA_DUPLICADA`, `ALTA_CAMBIADA`, `SIN_CUPO_FIJO`, `LIMITE_MENSUAL`, `SUSCRIPCION_PAUSADA`, `YA_EN_PAUSA`, `SIN_MEMBRESIA`) y se añade `SIMULACION_CAMBIADA`.
 
-Versionado: cada respuesta lleva `version_contrato`. Un cambio incompatible sube la versión y
-convive con la anterior durante un despliegue.
+Lectura del historial: `POST /api/membresias/movimientos` (panel, PR #3232) solo pagina el historial registrado con `leerMovimientosBono` (sesión de equipo + `puede_ver_finanzas`). No es fuente de saldo. Cuando exista `estado_membresia`, el panel toma de ahí los indicadores `historial.*`.
+
+Versionado: cada respuesta lleva `version_contrato`. Un cambio incompatible sube la versión y convive con la anterior durante un despliegue.
+
+Fuera de la v1 (sin motor hoy, pendientes de decisión de producto): tope diario, bono compartido, franja por tarifa, estados `comprometido`/`retenido` del saldo (A9) y catálogo versionado (A12).
+
+Acordado el 21-dic-2026: el panel (#3204 / #3232) lo propuso en #3231 con el visto bueno de Marcos, y acepta §1–§3, §5 y §6 tal cual. Sustituye la propuesta v1 del motor; `/api/membresias/simular` no se crea.
 
 ## 5. Bloqueos concretos
 
@@ -85,9 +99,49 @@ convive con la anterior durante un despliegue.
 
 | PR | Qué | Migración | Estado |
 |---|---|---|---|
-| 1 | A4: cobrar una renovación no deshace una pausa (escritura condicionada al estado y al vencimiento leídos; si cambian, se recalcula; si no se estabiliza, queda sin decidir para que la siguiente confirmación lo reintente) | No | Este PR, con revisión financiera independiente |
+| 1 | A4 + A14: cobrar una renovación no deshace una pausa; la extensión mensual va en una transacción por recibo (`extender_cuota_por_recibo`); un error de la base deja la entrega **pendiente** (`recibos.entrega_pendiente_desde`) y el conciliador horario la repara sin duplicar periodo ni créditos | **Sí (aditiva)**: `20261221150000` | #3231, con revisión financiera independiente. Despliegue y reversión en §7 |
 | 2 | A5: al pausar, los recibos de renovación pendientes dejan de reintentarse; al reanudar vuelven | Sí (aditiva) | Siguiente |
 | 3 | A2 + A3: enlace de pago para SCA y deudas sin método, sin cancelar por `requires_action` | No | Requiere Stripe Sandbox |
 | 4 | A6: devolución SEPA tardía retira el periodo extendido | No | Requiere Stripe Sandbox |
 | 5 | A9: conciliar el libro (apertura de los saldos sin movimientos) + índice único por reserva | Sí | Requiere autorización |
-| 6 | `simular_alta` / `estado_membresia` v1 (§4) | No | Tras acordar §4 con #3204 |
+| 6 | `simular` / `estado_membresia` v1 (§4 acordado) | Por decidir | §4 acordado el 21-dic-2026 |
+
+## 7. PR 1 (#3231) · despliegue y reversión
+
+La migración `20261221150000_renovacion_mensual_por_recibo.sql` solo añade: la columna
+`recibos.entrega_pendiente_desde` (NULL), un índice parcial y la función
+`extender_cuota_por_recibo` (solo `service_role`). No modifica ninguna función ni columna existente,
+y el código antiguo no la lee.
+
+**Ensayo en base aislada (CI, Supabase desechable, datos ficticios):**
+- job «RLS — base de datos real»: aplica todas las migraciones desde cero, y esta va la última, igual
+  que en producción, porque es la última por nombre;
+- `supabase/tests/entregas-pendientes-renovacion.test.ts`: recibo cobrado con la entrega pendiente →
+  el conciliador lo entrega una vez (dos pasadas seguidas, dos a la vez, respuesta perdida) y los
+  créditos salen una vez;
+- `supabase/tests/renovacion-mensual-por-recibo-reversion.test.ts`: ida → reversión → ida otra vez,
+  en una transacción que se deshace, y la reversión de la columna se niega si queda alguna pendiente.
+
+**Orden de despliegue (solo con autorización expresa de Marcos):**
+1. Comprobar por nombre en `supabase_migrations.schema_migrations` que la migración no está aplicada.
+2. Aplicar **solo** este fichero (`apply_migration`) y verificar por nombre y por permisos: la
+   función existe, `anon` y `authenticated` no la ejecutan, y `authenticated` no escribe la columna.
+   La migración se verifica a sí misma al final y falla entera si algo no cuadra.
+3. Después, y solo entonces, fusionar y desplegar el código. **Al revés no:** con el código nuevo y
+   sin la función, cada renovación mensual cobrada quedaría pendiente; y sin la columna, ni siquiera
+   marcada (solo un aviso en Sentry).
+4. Alinear el nombre del fichero con la versión que selle el registro, según la convención del repo.
+5. En las primeras horas: Sentry con `tipo: entrega-pendiente` a cero, y
+   `select count(*) from recibos where entrega_pendiente_desde is not null` a cero tras cada pasada
+   del conciliador.
+
+**Reversión:**
+1. Revertir **primero** el código (redeploy del SHA anterior).
+2. Listar las entregas pendientes (consulta en `supabase/verificacion/renovacion-mensual-por-recibo/revertir.sql`).
+   El código antiguo no las recoge: cada una es un cobro sin periodo entregado y se resuelve a mano.
+3. `revertir.sql`: quita la función. La columna y el índice se conservan, porque son inertes.
+4. Opcional: `revertir-columna.sql` borra la columna y el índice, y se niega si queda alguna pendiente.
+
+No se pierde ningún dato: la función no guarda nada propio, y lo que escribe (`fecha_fin`, el
+snapshot) son las mismas columnas que ya escribía el código antiguo.
+

@@ -1,0 +1,110 @@
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Renovación MENSUAL atómica por recibo + entregas pendientes que repara el
+-- conciliador. Solo añade: una columna, un índice parcial y una función.
+--
+-- Por qué:
+--  · La extensión de `fecha_fin` y el snapshot de entrega eran dos escrituras
+--    separadas desde el servidor. Si la primera entraba y la respuesta se perdía
+--    (timeout, excepción), el recibo quedaba sin snapshot con el periodo YA
+--    extendido; un reintento leería el vencimiento nuevo y sumaría OTRO periodo.
+--    Ahora las dos cosas van en una transacción con el recibo bloqueado: es el
+--    espejo de `renovar_bono_idempotente` para las cuotas mensuales.
+--  · Un recibo ya COBRADO no vuelve a pasar por la entrega: cualquier
+--    confirmación posterior (webhook, conciliador) responde «ya estaba». Si la
+--    entrega no pudo decidirse (error de la base, la cuota cambiando a la vez),
+--    se marca `entrega_pendiente_desde` y el conciliador horario la reintenta.
+--    No se infiere de `entrega_tipo IS NULL`: eso incluiría recibos antiguos,
+--    anteriores al snapshot, y reentregarlos duplicaría periodos.
+-- ═══════════════════════════════════════════════════════════════════════════
+
+alter table public.recibos
+  add column if not exists entrega_pendiente_desde timestamp with time zone;
+
+comment on column public.recibos.entrega_pendiente_desde is
+  'Cobro confirmado cuya entrega de renovación no pudo decidirse. La reintenta el conciliador (lib/billing/entregas-pendientes.ts) y la limpia al decidirla. Solo la escribe el servidor.';
+
+create index if not exists recibos_entrega_pendiente_idx
+  on public.recibos (entrega_pendiente_desde)
+  where entrega_pendiente_desde is not null;
+
+create or replace function public.extender_cuota_por_recibo(
+  p_recibo_id text,
+  p_studio_id text,
+  p_estado_leido text,
+  p_fin_leido date,
+  p_fin_nuevo date
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  v_tipo text;
+  v_aplicada boolean;
+  v_sus text;
+  v_estado text;
+begin
+  if not public.es_llamada_servicio() then raise exception 'NO_AUTORIZADO'; end if;
+  if p_fin_nuevo is null then raise exception 'FIN_REQUERIDO'; end if;
+
+  select r.entrega_tipo, r.entrega_aplicada, r.suscripcion_id
+    into v_tipo, v_aplicada, v_sus
+    from public.recibos r
+   where r.id = p_recibo_id and r.studio_id = p_studio_id
+   for update;
+  if not found then return jsonb_build_object('resultado', 'SIN_RECIBO'); end if;
+  -- Este recibo ya decidió su entrega (otra llamada llegó antes): no se repite.
+  if v_tipo is not null then
+    return jsonb_build_object('resultado', 'YA_DECIDIDO', 'aplicada', coalesce(v_aplicada, false));
+  end if;
+  if v_sus is null then return jsonb_build_object('resultado', 'SIN_SUSCRIPCION'); end if;
+
+  -- Una cuota PAUSADA sigue pausada: la pausa decide cuándo vuelve a estar activa.
+  -- `baja_al_vencer = false`: una renovación cobrada significa que se queda.
+  update public.suscripciones s
+     set fecha_fin = p_fin_nuevo,
+         estado = case when s.estado = 'PAUSADA' then 'PAUSADA' else 'ACTIVA' end,
+         baja_al_vencer = false
+   where s.id = v_sus and s.studio_id = p_studio_id
+     and s.estado is not distinct from p_estado_leido
+     and s.fecha_fin is not distinct from p_fin_leido
+  returning s.estado into v_estado;
+  -- La cuota cambió desde que se leyó: quien llama relee y recalcula.
+  if not found then return jsonb_build_object('resultado', 'CAMBIO'); end if;
+
+  update public.recibos
+     set entrega_tipo = 'MENSUAL',
+         entrega_aplicada = true,
+         entrega_aplicada_en = now(),
+         entrega_fecha_fin_antes = p_fin_leido,
+         entrega_fecha_fin_despues = p_fin_nuevo,
+         entrega_estado_antes = p_estado_leido,
+         entrega_pendiente_desde = null
+   where id = p_recibo_id and studio_id = p_studio_id;
+
+  return jsonb_build_object('resultado', 'APLICADA', 'estado', v_estado);
+end;
+$function$;
+
+revoke all on function public.extender_cuota_por_recibo(text, text, text, date, date) from public, anon, authenticated;
+grant execute on function public.extender_cuota_por_recibo(text, text, text, date, date) to service_role;
+
+-- Verificación: el estado FINAL, no lo que se escribió.
+do $$
+begin
+  if not exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'recibos' and column_name = 'entrega_pendiente_desde'
+  ) then
+    raise exception 'falta recibos.entrega_pendiente_desde';
+  end if;
+  if has_function_privilege('anon', 'public.extender_cuota_por_recibo(text, text, text, date, date)', 'execute')
+     or has_function_privilege('authenticated', 'public.extender_cuota_por_recibo(text, text, text, date, date)', 'execute') then
+    raise exception 'extender_cuota_por_recibo no puede ejecutarse desde el navegador';
+  end if;
+  if has_column_privilege('authenticated', 'public.recibos', 'entrega_pendiente_desde', 'UPDATE') then
+    raise exception 'entrega_pendiente_desde solo la escribe el servidor';
+  end if;
+end;
+$$;

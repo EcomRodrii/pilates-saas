@@ -24,24 +24,54 @@ function fakeAdmin(opts: {
   estadosAlEscribir?: Array<string | null>;
   /** Vencimiento real en la base al escribir (por defecto, el leído). Lista: uno por intento. */
   finesAlEscribir?: Array<string | null>;
+  /** Errores de lectura de la base, por tabla; `relectura` es la segunda lectura de la cuota. */
+  errores?: { recibos?: string; suscripciones?: string; planes_tarifa?: string; studios?: string; relectura?: string };
+  /** La relectura no encuentra la cuota (se borró mientras se cobraba). */
+  relecturaVacia?: boolean;
+  /** La RPC responde que este recibo ya decidió su entrega (otra llamada llegó antes). */
+  yaDecidido?: boolean;
 }) {
   const updates: Record<string, Fila[]> = { recibos: [], suscripciones: [] };
   const rpcs: Array<{ nombre: string; args: Fila }> = [];
+  /** Marcas de «entrega pendiente» escritas en el recibo (aparte del snapshot). */
+  const marcas: Fila[] = [];
   const filtrosEstado: Array<string | null> = [];
   const filtrosFin: Array<string | null> = [];
   let escrituras = 0;
+  let lecturasCuota = 0;
   const en = (lista: Array<string | null> | undefined, porDefecto: unknown, i: number) =>
     (lista ? lista[Math.min(Math.max(i, 0), lista.length - 1)] : (porDefecto ?? null)) as string | null;
   // Lo que hay en la base en la escritura en curso, y lo que ve una relectura (lo de la última).
   const estadoReal = () => en(opts.estadosAlEscribir, opts.sus.estado, escrituras);
   const finReal = () => en(opts.finesAlEscribir, opts.sus.fecha_fin, escrituras);
   const visto = () => ({ estado: en(opts.estadosAlEscribir, opts.sus.estado, escrituras - 1), fecha_fin: en(opts.finesAlEscribir, opts.sus.fecha_fin, escrituras - 1) });
+  const err = (m?: string) => (m ? { message: m } : null);
   const api = {
     rpc(nombre: string, args: Fila) {
       // Los créditos (`seguirCreditosAlRecibo`, por defecto) van aparte: sus
       // tests los inyectan. Aquí solo interesa la recarga del bono.
       if (nombre === 'sincronizar_creditos_renovacion' || nombre === 'sincronizar_creditos_compra') return Promise.resolve({ data: [], error: null });
       rpcs.push({ nombre, args });
+      if (nombre === 'extender_cuota_por_recibo') {
+        // Espejo de la RPC: compara estado y vencimiento leídos con los reales y, si
+        // coinciden, extiende y escribe el snapshot en la misma transacción.
+        if (opts.errorAlExtender) return Promise.resolve({ data: null, error: { message: opts.errorAlExtender } });
+        if (opts.yaDecidido) return Promise.resolve({ data: { resultado: 'YA_DECIDIDO', aplicada: true }, error: null });
+        const coincide = args.p_estado_leido === estadoReal() && args.p_fin_leido === finReal();
+        filtrosEstado.push(args.p_estado_leido as string | null);
+        filtrosFin.push(args.p_fin_leido as string | null);
+        const real = estadoReal();
+        escrituras++;
+        if (!coincide) return Promise.resolve({ data: { resultado: 'CAMBIO' }, error: null });
+        const estado = real === 'PAUSADA' ? 'PAUSADA' : 'ACTIVA';
+        updates.suscripciones.push({ fecha_fin: args.p_fin_nuevo, estado, baja_al_vencer: false });
+        updates.recibos.push({
+          entrega_tipo: 'MENSUAL', entrega_aplicada: true,
+          entrega_fecha_fin_antes: args.p_fin_leido, entrega_fecha_fin_despues: args.p_fin_nuevo,
+          entrega_estado_antes: args.p_estado_leido, entrega_pendiente_desde: null,
+        });
+        return Promise.resolve({ data: { resultado: 'APLICADA', estado }, error: null });
+      }
       if (opts.rpcError) return Promise.resolve({ data: null, error: { message: opts.rpcError } });
       // La RPC recarga la suscripción por dentro, así que se refleja aquí para
       // que el test siga midiendo "¿se tocó la suscripción?".
@@ -52,53 +82,34 @@ function fakeAdmin(opts: {
       return {
         select() { return this; },
         eq() { return this; },
+        is() { return this; },
         maybeSingle() {
-          if (tabla === 'recibos') return Promise.resolve({ data: opts.recibo ?? { suscripcion_id: 'sus-1', es_renovacion: true }, error: null });
+          if (tabla === 'recibos') return Promise.resolve({ data: opts.errores?.recibos ? null : (opts.recibo ?? { suscripcion_id: 'sus-1', es_renovacion: true }), error: err(opts.errores?.recibos) });
           if (tabla === 'suscripciones') {
-            // La primera lectura es la de la renovación; las siguientes, relecturas del estado.
-            return Promise.resolve({ data: escrituras === 0 ? opts.sus : { ...opts.sus, ...visto() }, error: null });
+            // La primera lectura es la de la renovación; las siguientes, relecturas.
+            const primera = lecturasCuota++ === 0;
+            if (primera) return Promise.resolve({ data: opts.errores?.suscripciones ? null : opts.sus, error: err(opts.errores?.suscripciones) });
+            if (opts.errores?.relectura) return Promise.resolve({ data: null, error: err(opts.errores.relectura) });
+            if (opts.relecturaVacia) return Promise.resolve({ data: null, error: null });
+            return Promise.resolve({ data: { ...opts.sus, ...visto() }, error: null });
           }
-          if (tabla === 'planes_tarifa') return Promise.resolve({ data: opts.plan, error: null });
+          if (tabla === 'planes_tarifa') return Promise.resolve({ data: opts.errores?.planes_tarifa ? null : opts.plan, error: err(opts.errores?.planes_tarifa) });
+          if (tabla === 'studios') return Promise.resolve({ data: opts.errores?.studios ? null : {}, error: err(opts.errores?.studios) });
           return Promise.resolve({ data: null, error: null });
         },
         update(fila: Fila) {
-          if (tabla !== 'suscripciones') {
-            updates[tabla]?.push(fila);
-            return this;
-          }
-          if (opts.errorAlExtender) {
-            updates.suscripciones.push(fila);
-            // Un UPDATE que la base de datos rechaza: `await` recibe `{ error }`.
-            const rechazo = {
-              eq() { return rechazo; }, is() { return rechazo; }, select() { return rechazo; },
-              then: (ok: (v: unknown) => void) => ok({ data: null, error: { message: opts.errorAlExtender } }),
-            };
-            return rechazo as never;
-          }
-          // UPDATE condicionado a lo leído: solo escribe si estado y vencimiento coinciden
-          // con los reales, y solo devuelve filas si se piden (`.select`), como PostgREST.
-          const filtro: Record<string, string | null> = {};
-          let pideFilas = false;
+          if (tabla === 'recibos' && 'entrega_pendiente_desde' in fila) marcas.push(fila);
+          else updates[tabla]?.push(fila);
           const cadena = {
-            eq(col: string, v: unknown) { filtro[col] = v as string; return cadena; },
-            is(col: string, v: unknown) { filtro[col] = v as null; return cadena; },
-            select() { pideFilas = true; return cadena; },
-            then: (ok: (v: unknown) => void) => {
-              const coincide = (!('estado' in filtro) || filtro.estado === estadoReal())
-                && (!('fecha_fin' in filtro) || filtro.fecha_fin === finReal());
-              filtrosEstado.push('estado' in filtro ? filtro.estado : null);
-              filtrosFin.push('fecha_fin' in filtro ? filtro.fecha_fin : null);
-              escrituras++;
-              if (coincide) updates.suscripciones.push(fila);
-              ok({ data: pideFilas ? (coincide ? [{ id: opts.sus.id }] : []) : null, error: null });
-            },
+            eq() { return cadena; }, is() { return cadena; },
+            then: (ok: (v: unknown) => void) => ok({ data: null, error: null }),
           };
           return cadena as never;
         },
       };
     },
   };
-  return { admin: api as never, updates, rpcs, filtrosEstado, filtrosFin };
+  return { admin: api as never, updates, rpcs, marcas, filtrosEstado, filtrosFin };
 }
 
 const BONO = { tipo: 'BONO', sesiones: 10 };
@@ -454,25 +465,87 @@ test('créditos: los tres confirmadores de cobro de servidor pasan por aplicarRe
 
 // ── Cuando la entrega NO se pudo: quien cobra a mano tiene que saberlo ────────
 
-test('bono: si la recarga falla, el resultado lo dice (`fallo`) y NO se da por entregada', async () => {
-  const { admin } = fakeAdmin({
+test('bono: si la recarga falla, NO se da por entregada y queda pendiente para el conciliador', async () => {
+  const { admin, updates, marcas } = fakeAdmin({
     sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: 0, fecha_fin: null, estado: 'ACTIVA' },
     plan: BONO, rpcError: 'deadlock detected',
   });
   const r = await aplicarRenovacionServidor(admin, params);
   assert.equal(r.aplicada, false);
   assert.equal(r.fallo, true);
+  assert.equal(r.pendiente, true);
+  assert.equal(updates.recibos.length, 0, 'sin snapshot: decidirlo cerraría la puerta al reintento');
+  assert.equal(marcas.length, 1, 'marcada para el conciliador');
 });
 
-test('mensual: un UPDATE que la base de datos rechaza ya no se guarda como «entregado»', async () => {
-  const { admin, updates } = fakeAdmin({
+test('mensual: un error al extender NO se guarda como decidido: queda pendiente, sin snapshot', async () => {
+  const { admin, updates, marcas } = fakeAdmin({
     sus: { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2020-01-31', estado: 'ACTIVA' },
     plan: { tipo: 'MENSUAL', sesiones: null, periodicidad_meses: 1 }, errorAlExtender: 'connection reset',
   });
   const r = await aplicarRenovacionServidor(admin, params);
-  assert.equal(r.aplicada, false, 'el UPDATE falló: no se entregó nada');
+  assert.equal(r.aplicada, false, 'no consta que se entregara');
+  assert.equal(r.pendiente, true);
+  assert.equal(updates.recibos.length, 0);
+  assert.equal(marcas.length, 1);
+});
+
+// ── Error de la base ≠ dato que no existe (21-dic-2026) ─────────────────────
+// Antes, cualquier lectura fallida se trataba como «no hay»: un error al leer la
+// cuota guardaba NINGUNA para siempre en un cobro que sí debía entregar.
+const SUS_ACTIVA = { id: 'sus-1', plan_id: 'plan-1', sesiones_restantes: null, fecha_fin: '2027-01-31', estado: 'ACTIVA' };
+const PLAN_M = { tipo: 'MENSUAL', sesiones: null, periodicidad_meses: 1 };
+
+for (const tabla of ['recibos', 'suscripciones', 'planes_tarifa', 'studios'] as const) {
+  test(`error al leer ${tabla}: pendiente, sin snapshot ni extensión`, async () => {
+    const { admin, updates, marcas, rpcs } = fakeAdmin({ sus: SUS_ACTIVA, plan: PLAN_M, errores: { [tabla]: 'timeout' } });
+    const r = await aplicarRenovacionServidor(admin, params);
+    assert.equal(r.pendiente, true);
+    assert.equal(r.aplicada, false);
+    assert.equal(updates.recibos.length, 0, 'no se decide sobre datos vacíos');
+    assert.equal(updates.suscripciones.length, 0);
+    assert.equal(rpcs.filter(x => x.nombre === 'extender_cuota_por_recibo').length, 0, 'no se calcula con datos nulos');
+    assert.equal(marcas.length, 1);
+  });
+}
+
+test('cuota que NO existe (sin error): se decide sin entrega, no queda pendiente', async () => {
+  const { admin, updates, marcas } = fakeAdmin({ sus: null as never, plan: PLAN_M });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.pendiente, undefined);
+  assert.equal(snapshot(updates).entrega_tipo, 'NINGUNA');
+  assert.equal(marcas.length, 0);
+});
+
+test('error al RELEER la cuota tras un cambio: pendiente, sin recalcular con nulos', async () => {
+  const { admin, updates, rpcs, marcas } = fakeAdmin({
+    sus: SUS_ACTIVA, plan: PLAN_M, estadosAlEscribir: ['PAUSADA'], errores: { relectura: 'connection reset' },
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.pendiente, true);
+  assert.equal(rpcs.filter(x => x.nombre === 'extender_cuota_por_recibo').length, 1, 'sin segundo intento con estado y fin nulos');
+  assert.equal(updates.suscripciones.length, 0);
+  assert.equal(marcas.length, 1);
+});
+
+test('la cuota se BORRA mientras se cobra: se decide (fallo, sin pendiente), no se recalcula', async () => {
+  const { admin, updates, rpcs, marcas } = fakeAdmin({
+    sus: SUS_ACTIVA, plan: PLAN_M, estadosAlEscribir: ['PAUSADA'], relecturaVacia: true,
+  });
+  const r = await aplicarRenovacionServidor(admin, params);
   assert.equal(r.fallo, true);
-  assert.equal(snapshot(updates).entrega_aplicada, false, 'el recibo tampoco puede decir que se entregó');
+  assert.equal(r.pendiente, undefined, 'reintentarlo no cambiaría nada');
+  assert.equal(rpcs.filter(x => x.nombre === 'extender_cuota_por_recibo').length, 1);
+  assert.equal(snapshot(updates).entrega_aplicada, false);
+  assert.equal(marcas.length, 0);
+});
+
+test('otra llamada ya decidió este recibo (la RPC lo dice): no se extiende ni se reescribe', async () => {
+  const { admin, updates } = fakeAdmin({ sus: SUS_ACTIVA, plan: PLAN_M, yaDecidido: true });
+  const r = await aplicarRenovacionServidor(admin, params);
+  assert.equal(r.aplicada, true, 'refleja lo que decidió la otra');
+  assert.equal(updates.suscripciones.length, 0);
+  assert.equal(updates.recibos.length, 0);
 });
 
 test('lo que se entrega bien no lleva `fallo`', async () => {
@@ -538,7 +611,8 @@ test('pausa: si el estado no se estabiliza, no se da por entregado y se avisa', 
   assert.equal(r.aplicada, false);
   assert.equal(r.fallo, true);
   assert.equal(updates.suscripciones.length, 0, 'nada a medias');
-  assert.equal(updates.recibos.length, 0, 'sin snapshot: la siguiente confirmación del cobro lo reintenta');
+  assert.equal(updates.recibos.length, 0, 'sin snapshot: el conciliador lo reintenta');
+  assert.equal(r.pendiente, true);
 });
 
 test('pausa que TERMINA mientras se cobra: el reintento recalcula y no borra los días sumados', async () => {
