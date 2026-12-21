@@ -25,8 +25,10 @@ import { XCircle } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { useRol, puedeMoverDinero, puedeGestionarClientas, puedeDarCortesia } from '@/lib/permisos';
 import type { PlanTarifa, Suscripcion } from '@/lib/types';
-import { nombrePeriodo, mesesDeCiclo } from '@/lib/bono-logic';
-import { diferenciaCambioPlan, prorrateoDeAlta, type DiferenciaCambioPlan } from '@/lib/billing/prorrateo';
+import { nombrePeriodo } from '@/lib/bono-logic';
+import { prorrateoDeAlta } from '@/lib/billing/prorrateo';
+import { simularCambioDeCuota } from '@/lib/api-client';
+import type { Simulacion } from '@/lib/membresias/simulacion';
 import { atajosDeRenovacion, puedeCambiarFechaRenovacion } from '@/lib/cobros/fecha-renovacion-reglas';
 import { asignarVentaAClienta, esError, ventasPorAsignarDePlan, type VentaPorAsignar } from '@/lib/pos/cliente';
 import { DialogoPlazaFija } from '@/components/plazas-fijas/dialogo-plaza-fija';
@@ -109,7 +111,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
 }): GestionMembresia {
   const rol = useRol();
   const {
-    studio, socios, planesTarifa, suscripciones, plazasFijas, reservas, sesiones,
+    studio, socios, planesTarifa, suscripciones, plazasFijas,
     assignPlan, reanudarSuscripcion, consultarReactivacion, reactivarSuscripcion, cancelarSuscripcion, programarBajaSuscripcion,
     cambiarFechaRenovacion, refrescarTrasVentaPOS, refrescarTrasPausa,
   } = useStudio();
@@ -162,8 +164,11 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   // «Cambiar la fecha de renovación» de la cuota: la fecha escrita y lo que contestó el servidor.
   const [fechaRenovacion, setFechaRenovacion] = useState<{ valor: string; error: string | null; enCurso: boolean } | null>(null);
   // Cambio de cuota a cuota: cómo se trata el periodo ya pagado (cobrar la diferencia, mantener la renovación o ciclo nuevo).
-  // La diferencia la calcula `diferenciaCambioPlan` y el servidor la RECALCULA al confirmar.
-  const [cambioDiferencia, setCambioDiferencia] = useState<{ planId: string; nombrePlan: string; precioNuevo: number; dif: DiferenciaCambioPlan | null } | null>(null);
+  // Lo que pasaría con cada forma de cambiar, SIMULADO por el servidor (contrato §4) con las mismas reglas que lo
+  // ejecutan. El panel no calcula importes ni decide si se puede: enseña lo simulado y lo confirma tal cual.
+  const [cambioDiferencia, setCambioDiferencia] = useState<{
+    planId: string; nombrePlan: string; precioNuevo: number; conDiferencia: Simulacion | null; alRenovar: Simulacion | null;
+  } | null>(null);
   // «Asignar plan» de cortesía: sin recibo ni matrícula, con el motivo en su historial.
   const [cortesia, setCortesia] = useState<{ activa: boolean; motivo: string }>({ activa: false, motivo: '' });
   // Primer plan de pago con matrícula: se enseña el importe ANTES de confirmar, y quien tiene permiso puede eximirla.
@@ -188,17 +193,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   const [pendientesCuota, setPendientesCuota] = useState<ReciboPendienteDeLaCuota[]>([]);
   const [vistaPreaviso, setVistaPreaviso] = useState<BajaPreaviso | null>(null);
 
-  // Días (del estudio) de TODAS sus reservas que aún no han pasado, leídos al abrir la
-  // pausa: el diálogo avisa de lo que se cancela (antes, solo las tres primeras).
-  const [reservasFuturas, setReservasFuturas] = useState<string[]>([]);
+  // Qué reservas se cancelan lo simula el servidor dentro del diálogo, con la misma lectura que la pausa.
   function abrirPausa() {
-    const ahora = Date.now();
-    const inicioDe = new Map(sesiones.map(s => [s.id, s.inicio]));
-    setReservasFuturas(reservas.flatMap(r => {
-      if (r.socioId !== socioId || (r.estado !== 'CONFIRMADA' && r.estado !== 'LISTA_ESPERA')) return [];
-      const inicio = inicioDe.get(r.sesionId);
-      return inicio && new Date(inicio).getTime() > ahora ? [hoyEnEstudio(new Date(inicio))] : [];
-    }));
     setEditandoPausa(true);
   }
 
@@ -212,30 +208,23 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
     }
   }
 
-  // La diferencia proporcional que se podría cobrar al pasar a `p` desde la cuota
-  // activa, o null si no procede (no es cuota→cuota, no es más cara, ciclo vencido…).
-  function diferenciaAlCambiarA(p: PlanTarifa): DiferenciaCambioPlan | null {
-    // Sobre SU cuota en vigor, no sobre la fila desde la que se abre (en Contratadas puede ser un bono).
-    const actual = cuotaActiva, planActual = planCuotaActiva;
-    if (studio?.cobroProporcionalAltaActivo !== true || !puedeCobrar || !actual || planActual?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL') return null;
-    // Con sesiones repartidas el servidor lo rechaza (el saldo se cuenta por cuota): no se ofrece.
-    if (planActual.repartoSesiones || p.repartoSesiones) return null;
-    const d = diferenciaCambioPlan({
-      precioActual: planActual.precio, precioNuevo: p.precio, fechaFin: actual.fechaFin ?? null,
-      mesesCicloActual: mesesDeCiclo(planActual), mesesCicloNuevo: mesesDeCiclo(p), hoyISO: hoyEnEstudio(),
-    });
-    return d.aplica ? d : null;
-  }
-
-  // ¿Se puede pasar a `p` manteniendo la fecha de renovación de la cuota activa? (El servidor lo revalida.)
-  function puedeMantenerRenovacion(p: PlanTarifa): boolean {
-    const actual = cuotaActiva, planActual = planCuotaActiva;
-    if (!puedeCobrar || !actual || actual.stripeSubscriptionId) return false;
-    if (planActual?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL' || (p.periodicidadMeses ?? 1) !== 1 || p.id === planActual.id) return false;
-    // Mismas reglas que el servidor (`planificarCambioAlRenovar`): solo bajar, sin baja programada ni sesiones repartidas.
-    if (p.precio > planActual.precio || planActual.repartoSesiones || p.repartoSesiones || actual.bajaAlVencer) return false;
-    const fin = actual.fechaFin?.slice(0, 10);
-    return !!fin && fin >= hoyEnEstudio();
+  // Cuota → cuota: se simulan en el servidor las dos formas de cambiar sin empezar un ciclo nuevo (cobrando la
+  // diferencia, si el estudio lo tiene encendido, y manteniendo la renovación). Solo se miran los tipos para no
+  // preguntar en balde; si se puede y cuánto lo dice la simulación. `null` = no se ha podido simular (ya avisado).
+  async function simularCambiosA(p: PlanTarifa): Promise<{ conDiferencia: Simulacion | null; alRenovar: Simulacion | null } | null> {
+    const actual = cuotaActiva;
+    if (!puedeCobrar || !actual || planCuotaActiva?.tipo !== 'MENSUAL' || p.tipo !== 'MENSUAL' || p.id === planCuotaActiva.id) {
+      return { conDiferencia: null, alRenovar: null };
+    }
+    const base = { socioId, suscripcionActualId: actual.id, planNuevoId: p.id };
+    const [dif, renovar] = await Promise.all([
+      studio?.cobroProporcionalAltaActivo === true ? simularCambioDeCuota({ ...base, cuando: 'ahora' }) : null,
+      simularCambioDeCuota({ ...base, cuando: 'al_renovar' }),
+    ]);
+    const fallo = [dif, renovar].find(r => r && !r.ok);
+    if (fallo && !fallo.ok) { avisos.error(fallo.error); return null; }
+    const util = (r: typeof renovar | null) => (r?.ok && r.simulacion.posible === true ? r.simulacion : null);
+    return { conDiferencia: util(dif), alRenovar: util(renovar) };
   }
 
   async function elegirPlan(p: PlanTarifa) {
@@ -252,8 +241,18 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       setConfirmMatricula({ plan: p, promo: promocionMatriculaVigente(p, hoyEnEstudio()), eximir: false, motivo: '', error: null });
       return;
     }
-    const dif = diferenciaAlCambiarA(p);
-    if (dif || puedeMantenerRenovacion(p)) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, dif }); return; }
+    if (cambiandoPlanRef.current) return;
+    cambiandoPlanRef.current = true;
+    setCambiandoPlan(true);
+    let sims: Awaited<ReturnType<typeof simularCambiosA>>;
+    try {
+      sims = await simularCambiosA(p);
+    } finally {
+      cambiandoPlanRef.current = false;
+      setCambiandoPlan(false);
+    }
+    if (!sims) return;
+    if (sims.conDiferencia || sims.alRenovar) { setCambioDiferencia({ planId: p.id, nombrePlan: p.nombre, precioNuevo: p.precio, ...sims }); return; }
     void cambiarPlan(p.id, p.nombre);
   }
 
@@ -272,7 +271,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
   // Solo ASIGNA. Quitar el plan no pasa por aquí: `assignPlan(id, null)` protege a propósito
   // los bonos con saldo, así que como «cancelar» mentía. El aviso dice lo que ha pasado de verdad.
   async function cambiarPlan(planId: string, nombrePlan: string, opciones: {
-    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: boolean; sinCobro?: { motivo: string }; sinMatricula?: { motivo: string };
+    aunqueEsteCobradoEnTPV?: boolean; cobrarDiferencia?: { importe: number }; alRenovar?: { fechaRenovacionEsperada: string };
+    sinCobro?: { motivo: string }; sinMatricula?: { motivo: string };
   } = {}) {
     if (cambiandoPlan || cambiandoPlanRef.current) return;
     cambiandoPlanRef.current = true;
@@ -306,7 +306,7 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
       }
       // Cuota → cuota manteniendo la fecha de renovación: lo hace el servidor, sin recibo.
       if (opciones.alRenovar && cuotaActiva) {
-        await assignPlan(socioId, planId, { alRenovar: { suscripcionActualId: cuotaActiva.id } });
+        await assignPlan(socioId, planId, { alRenovar: { suscripcionActualId: cuotaActiva.id, fechaRenovacionEsperada: opciones.alRenovar.fechaRenovacionEsperada } });
         setShowChangePlan(false);
         avisos.ok(`Plan "${nombrePlan}" asignado. No se cobra nada hoy: el precio nuevo se cobra al renovar.`);
         ofrecerPlazaFijaSiCuota(planId, nombrePlan);
@@ -382,7 +382,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
     if (!suscripcion || cambiandoPlan) return;
     setCambiandoPlan(true);
     try {
-      const res = await programarBajaSuscripcion(suscripcion.id, programar);
+      // Con preaviso se confirma la fecha que se enseñó: si la base ya calcula otra, no se fija nada.
+      const res = await programarBajaSuscripcion(suscripcion.id, programar, vistaPreaviso?.aplica ? vistaPreaviso.fechaEfectiva ?? undefined : undefined);
       if (!res.ok) { avisos.error(res.error); return; }
       if (programar && vistaPreaviso?.aplica) { avisos.ok(resumenBajaConfirmada(vistaPreaviso)); setConfirmarCancelarSus(null); return; }
       avisos.ok(programar
@@ -464,6 +465,13 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
 
   const planesALaVenta = planesTarifa.filter(p => p.activo);
 
+  // Las dos formas simuladas de cambiar sin empezar un ciclo nuevo (ver `simularCambiosA`).
+  const simDif = cambioDiferencia?.conDiferencia ?? null;
+  const simRenovar = cambioDiferencia?.alRenovar ?? null;
+  const textoProximoCargo = (sim: Simulacion, verbo: string) => (sim.proximo_cargo?.fecha && sim.proximo_cargo.importe !== null
+    ? `: el ${fechaLarga(sim.proximo_cargo.fecha)} ${verbo} (${formatEuro(sim.proximo_cargo.importe)}).`
+    : '.');
+
   const dialogos = (
     <>
       {/* Reactivar: el caso y el importe los ha dicho el servidor; se confirman a la vista. */}
@@ -520,7 +528,6 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
           socioId={socioId}
           nombre={nombre}
           pausas={pausas}
-          reservasFuturas={reservasFuturas}
           maxDias={studio?.congelacionMaxDias ?? null}
           onCerrar={() => setEditandoPausa(false)}
           onCambio={() => refrescarTrasPausa(socioId)}
@@ -766,36 +773,38 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
           <DialogHeader>
             <DialogTitle className="text-lg font-semibold text-foreground">Cambiar a «{cambioDiferencia?.nombrePlan}»</DialogTitle>
           </DialogHeader>
-          {cambioDiferencia && plan && (
+          {cambioDiferencia && planCuotaActiva && (
             <div className="space-y-3 mt-2">
               <p className="text-sm text-muted-foreground">
-                Ahora tiene «{plan.nombre}» ({formatEuro(plan.precio)}) y su ciclo acaba el {suscripcion?.fechaFin ? fechaLarga(suscripcion.fechaFin) : '—'}.
+                Ahora tiene «{planCuotaActiva.nombre}» ({formatEuro(planCuotaActiva.precio)}) y su ciclo acaba el {cuotaActiva?.fechaFin ? fechaLarga(cuotaActiva.fechaFin) : '—'}.
                 El plan nuevo cuesta {formatEuro(cambioDiferencia.precioNuevo)}.
               </p>
-              {cambioDiferencia.dif && (
+              {simDif && (
                 <button
-                  onClick={() => cambioDiferencia.dif && void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: cambioDiferencia.dif.importe } })}
+                  data-testid="cambiar-con-diferencia"
+                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { cobrarDiferencia: { importe: simDif.confirmar.importeConfirmado as number } })}
                   disabled={cambiandoPlan}
                   className="w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40"
                 >
-                  Cambiar y cobrar {formatEuro(cambioDiferencia.dif.importe)} de diferencia
+                  Cambiar y cobrar {formatEuro(simDif.importe_ahora?.total ?? 0)} de diferencia
                   <span className="mt-1 block text-xs font-normal opacity-90">
-                    {cambioDiferencia.dif.texto} = {formatEuro(cambioDiferencia.dif.importe)}. Mantiene la misma fecha de renovación; el siguiente cobro es el del plan nuevo entero.
+                    {typeof simDif.importe_ahora?.desglose[0]?.datos?.texto === 'string' ? `${simDif.importe_ahora.desglose[0].datos.texto} = ${formatEuro(simDif.importe_ahora.total)}. ` : ''}
+                    Mantiene la misma fecha de renovación{textoProximoCargo(simDif, 'se cobra el plan nuevo entero')}
                   </span>
                 </button>
               )}
-              {(() => { const p = planesTarifa.find(x => x.id === cambioDiferencia.planId); return !!p && puedeMantenerRenovacion(p); })() && suscripcion && (
+              {simRenovar && (
                 <button
                   data-testid="cambiar-al-renovar"
-                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: true })}
+                  onClick={() => void cambiarPlan(cambioDiferencia.planId, cambioDiferencia.nombrePlan, { alRenovar: { fechaRenovacionEsperada: simRenovar.confirmar.fechaRenovacionEsperada as string } })}
                   disabled={cambiandoPlan}
-                  className={cambioDiferencia.dif
-                    ? 'w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40'
-                    : 'w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40'}
+                  className={!simDif
+                    ? 'w-full rounded-xl bg-brand px-4 py-3 text-left text-sm font-semibold text-brand-foreground disabled:opacity-40'
+                    : 'w-full rounded-xl border border-border px-4 py-3 text-left text-sm font-semibold text-foreground hover:bg-muted disabled:opacity-40'}
                 >
                   Cambiar y cobrar el precio nuevo al renovar
-                  <span className={cambioDiferencia.dif ? 'mt-1 block text-xs font-normal text-muted-foreground' : 'mt-1 block text-xs font-normal opacity-90'}>
-                    Hoy no se cobra ni se devuelve nada: su periodo pagado sigue hasta el {suscripcion.fechaFin ? fechaLarga(suscripcion.fechaFin) : '—'} con el plan nuevo, y la renovación cobra {formatEuro(cambioDiferencia.precioNuevo)}.
+                  <span className={!simDif ? 'mt-1 block text-xs font-normal opacity-90' : 'mt-1 block text-xs font-normal text-muted-foreground'}>
+                    Hoy no se cobra ni se devuelve nada: su periodo pagado sigue hasta el {simRenovar.ancla ? fechaLarga(simRenovar.ancla) : '—'} con el plan nuevo{textoProximoCargo(simRenovar, 'se cobra')}
                   </span>
                 </button>
               )}
@@ -810,8 +819,8 @@ export function useGestionMembresia({ socioId, suscripcion, avisos, onDiferencia
                 </span>
               </button>
               <p className="text-xs text-muted-foreground">
-                {cambioDiferencia.dif ? 'La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). ' : ''}
-                Ninguna opción devuelve dinero: si hace falta, se hace desde Pagos.
+                {simDif ? 'La diferencia queda pendiente en Pagos y se cobra desde ahí (tarjeta guardada, efectivo…). ' : ''}
+                Ninguna opción devuelve dinero: si hace falta, se hace desde Pagos. Sus reservas ya hechas no se revisan contra el plan nuevo.
               </p>
             </div>
           )}

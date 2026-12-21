@@ -7,7 +7,9 @@ import { errorInterno } from '@/lib/errores-servidor';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { capturarExcepcion } from '@/lib/sentry-cliente';
 import { errorDePausa, leerDatosPausa, type DatosPausa } from '@/lib/pausas/reglas';
-import { COLUMNAS_PAUSA, cancelarReservasDeLaPausa, mapPausa } from '@/lib/pausas/servidor';
+import { COLUMNAS_PAUSA, cancelarReservasDeLaPausa, mapPausa, reservasRespectoDeLaPausa } from '@/lib/pausas/servidor';
+import { simularPausa } from '@/lib/membresias/simular-servidor';
+import { mismasReservas } from '@/lib/membresias/simulacion';
 import { uid } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
@@ -17,6 +19,10 @@ export const dynamic = 'force-dynamic';
 // Es mover dinero (para o arranca cobros): mismo permiso que congelar una cuota. El estudio y quien lo hace salen de la
 // sesión, nunca del cuerpo. Las reglas las hace cumplir la base de datos; aquí además se cancelan las reservas que caen
 // dentro de la pausa, que necesita avisos y devolver sesiones de bono.
+//
+// POST y PATCH con `simular: true`: la simulación del contrato (§4), con el mismo permiso y la misma lectura de reservas
+// que la ejecución; no escribe nada. Al confirmar, `reservasEsperadas` (las simuladas): si ahora caen otras dentro de la
+// pausa, 409 `SIMULACION_CAMBIADA` y no se pausa.
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -65,6 +71,24 @@ async function soltarReservas(p: Preparado, datos: Pick<DatosPausa, 'desde' | 'v
   }
 }
 
+/** ¿Siguen siendo esas las reservas que se cancelarían? `null` = no se mandó nada que comprobar. */
+async function reservasCambiadas(p: Preparado, body: Record<string, unknown> | null, datos: Pick<DatosPausa, 'desde' | 'vuelveEl'>) {
+  const esperadas = body?.reservasEsperadas;
+  if (!Array.isArray(esperadas)) return null;
+  const { dentro } = await reservasRespectoDeLaPausa(p.admin, { studioId: p.sesion.studioId, socioId: p.socioId, desde: datos.desde, vuelveEl: datos.vuelveEl });
+  const ids = esperadas.every((x): x is string => typeof x === 'string') ? esperadas : null;
+  if (ids && mismasReservas(ids, dentro.map(r => r.id))) return null;
+  return NextResponse.json({
+    error: 'Sus reservas en esas fechas han cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
+    codigo: 'SIMULACION_CAMBIADA', reservas: dentro.map(r => r.id),
+  }, { status: 409 });
+}
+
+async function responderSimulacion(p: Preparado, modo: 'crear' | 'modificar', d: DatosPausa) {
+  const r = await simularPausa(p.admin, p.sesion.studioId, { socioId: p.socioId, modo, desde: d.desde, vuelveEl: d.vuelveEl, conCuota: d.cuotaMensual !== null });
+  return r.ok ? NextResponse.json(r.simulacion) : NextResponse.json({ error: r.error }, { status: r.status });
+}
+
 export async function GET(req: NextRequest, ctx: Ctx) {
   const p = await preparar(req, ctx, false);
   if ('fuera' in p) return p.fuera;
@@ -86,10 +110,17 @@ export async function POST(req: NextRequest, ctx: Ctx) {
   const p = await preparar(req, ctx, true);
   if ('fuera' in p) return p.fuera;
   const { admin, sesion } = p;
-  const body = (await req.json().catch(() => null)) as { id?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const leido = leerDatosPausa(body);
   if (!leido.ok) return NextResponse.json({ error: leido.error }, { status: 400 });
   const d = leido.datos;
+  if (body?.simular === true) return responderSimulacion(p, 'crear', d);
+  try {
+    const cambiadas = await reservasCambiadas(p, body, d);
+    if (cambiadas) return cambiadas;
+  } catch (e) {
+    return errorInterno('socios:pausa:comprobar', e, 'No se ha podido comprobar sus reservas. No se ha cambiado nada.');
+  }
   // El id lo pone la ventana: un doble clic o un reintento es la MISMA pausa.
   const id = typeof body?.id === 'string' && /^pau-[a-z0-9-]{6,60}$/i.test(body.id) ? body.id : `pau-${uid()}`;
 
@@ -121,6 +152,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   const leido = leerDatosPausa({ ...body, desde: antes.desde });
   if (!leido.ok) return NextResponse.json({ error: leido.error }, { status: 400 });
   const d = leido.datos;
+  if (body?.simular === true) return responderSimulacion(p, 'modificar', d);
+  try {
+    const cambiadas = await reservasCambiadas(p, body, { desde: antes.desde, vuelveEl: d.vuelveEl });
+    if (cambiadas) return cambiadas;
+  } catch (e) {
+    return errorInterno('socios:pausa:comprobar', e, 'No se ha podido comprobar sus reservas. No se ha cambiado nada.');
+  }
 
   const { error } = await p.admin.rpc('modificar_pausa_membresia', {
     p_id: antes.id, p_studio_id: p.sesion.studioId, p_vuelve_el: d.vuelveEl, p_cuota: d.cuotaMensual,

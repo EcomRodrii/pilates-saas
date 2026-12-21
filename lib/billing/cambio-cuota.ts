@@ -56,16 +56,34 @@ export type PlanDeCambio =
  * `recibosSinCobrar`: la cuota actual tiene recibos pendientes (la diferencia
  * parte de que el ciclo en curso está pagado).
  */
-export function planificarCambioConDiferencia(e: {
+export function planificarCambioConDiferencia(e: EntradaCambioConDiferencia & {
+  /** Lo que la persona vio y confirmó, en euros. */
+  importeConfirmado: number;
+}): PlanDeCambio {
+  const decision = evaluarCambioConDiferencia(e);
+  if (decision.ok && aCentimos(e.importeConfirmado) !== aCentimos(decision.importe)) {
+    return {
+      ok: false, status: 409, codigo: 'IMPORTE_CAMBIADO', importe: decision.importe,
+      error: 'El importe ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
+    };
+  }
+  return decision;
+}
+
+export interface EntradaCambioConDiferencia {
   cuota: CuotaDelCambio | null;
   planActual: PlanDelCambio | null;
   planNuevo: PlanDelCambio | null;
   socioId: string;
   recibosSinCobrar: boolean;
   hoyISO: string;
-  /** Lo que la persona vio y confirmó, en euros. */
-  importeConfirmado: number;
-}): PlanDeCambio {
+}
+
+/**
+ * Lo mismo que `planificarCambioConDiferencia` sin la comprobación del importe confirmado: es lo que usa la
+ * simulación (`lib/membresias/simular-servidor.ts`), y la ejecución pasa por aquí antes de comparar.
+ */
+export function evaluarCambioConDiferencia(e: EntradaCambioConDiferencia): PlanDeCambio {
   const { cuota, planActual, planNuevo } = e;
   if (!cuota || cuota.socioId !== e.socioId) {
     return { ok: false, status: 404, codigo: 'CUOTA_NO_ENCONTRADA', error: 'No se encuentra la cuota de este cliente.' };
@@ -114,12 +132,6 @@ export function planificarCambioConDiferencia(e: {
   });
   if (!diferencia.aplica) {
     return { ok: false, status: 409, codigo: 'SIN_DIFERENCIA', error: diferencia.motivoNo ?? 'No hay diferencia que cobrar.' };
-  }
-  if (aCentimos(e.importeConfirmado) !== aCentimos(diferencia.importe)) {
-    return {
-      ok: false, status: 409, codigo: 'IMPORTE_CAMBIADO', importe: diferencia.importe,
-      error: 'El importe ha cambiado desde que lo viste. Revísalo y vuelve a confirmar.',
-    };
   }
   return {
     ok: true, diferencia, importe: diferencia.importe,
