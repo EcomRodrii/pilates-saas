@@ -82,6 +82,7 @@ test('detalleDeEnvio: las 16 frases son, letra por letra, las que escribía el c
     [{ ok: false, codigo: 'NO_LLEGA', noLlega }, null, 'No se le ha enviado nada: el envío de emails no está configurado.'],
     [{ ok: true, codigo: 'CONTACTO_SIN_CLIENTE' }, null, 'Recomendación sin cliente — marcada como gestionada.'],
     [{ ok: true, codigo: 'CONTACTO_SIN_MENSAJE' }, null, 'Sin mensaje automático para este tipo — marcada como gestionada.'],
+    [{ ok: false, codigo: 'INVITACION_NO_SALE', motivoInvitacion: 'clase-llena' }, null, 'No se le ha enviado la invitación. La clase ya está llena.'],
     [{ ok: false, codigo: 'CONTACTO_SIN_FICHA' }, null, 'No se ha encontrado su ficha: no se le ha enviado nada.'],
     [{ ok: false, codigo: 'CONTACTO_DEUDA_SIN_COMPROBAR' }, null, 'No se ha podido comprobar si sigue debiendo: no se le ha enviado nada.'],
     [{ ok: false, codigo: 'CONTACTO_DEUDA_SALDADA' }, null, 'Ya no tiene pagos pendientes: no se le ha enviado nada.'],
@@ -89,13 +90,13 @@ test('detalleDeEnvio: las 16 frases son, letra por letra, las que escribía el c
     [{ ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' }, null, 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.'],
     [{ ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO' }, null, 'Mensaje enviado por email'],
   ];
-  // Los 16 códigos, todos cubiertos.
+  // Los 17 códigos, todos cubiertos.
   const codigos: CodigoEnvio[] = [
     'EMAIL_ENVIADO', 'EMAIL_SIN_CLIENTE', 'EMAIL_SIN_FICHA', 'EMAIL_SIN_DIRECCION', 'EMAIL_SIN_MENSAJE', 'EMAIL_NO_CONFIGURADO', 'EMAIL_RECHAZADO',
-    'NO_LLEGA', 'CONTACTO_SIN_CLIENTE', 'CONTACTO_SIN_MENSAJE', 'CONTACTO_SIN_FICHA', 'CONTACTO_DEUDA_SIN_COMPROBAR', 'CONTACTO_DEUDA_SALDADA',
+    'NO_LLEGA', 'INVITACION_NO_SALE', 'CONTACTO_SIN_CLIENTE', 'CONTACTO_SIN_MENSAJE', 'CONTACTO_SIN_FICHA', 'CONTACTO_DEUDA_SIN_COMPROBAR', 'CONTACTO_DEUDA_SALDADA',
     'CONTACTO_WHATSAPP_ENVIADO', 'CONTACTO_WHATSAPP_RECHAZADO', 'CONTACTO_EMAIL_ENVIADO',
   ];
-  assert.equal(codigos.length, 16);
+  assert.equal(codigos.length, 17);
   assert.deepEqual(new Set(esperadas.map(([r]) => r.codigo)), new Set(codigos));
   for (const [r, codigo, frase] of esperadas) assert.equal(detalleDeEnvio(r, codigo), frase, r.codigo);
   // Sin el código de descuento disponible, no se inventa uno.

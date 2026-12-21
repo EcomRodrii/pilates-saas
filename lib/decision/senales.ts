@@ -775,19 +775,27 @@ export interface CandidataAfinidad {
 const MIN_AFINIDAD = 0.25;      // por debajo de esto no compensa molestar
 const VENTANA_COSTUMBRE_DIAS = 90;
 
+/** Por qué una socia con costumbre de venir NO está entre las candidatas. */
+export type ExclusionAfinidad = 'ya-reservada' | 'sin-plan';
+
+export interface EvaluacionAfinidad extends CandidataAfinidad {
+  /** null = se le puede ofrecer; si no, por qué no (Rendimiento lo enseña). */
+  excluida: ExclusionAfinidad | null;
+}
+
 /**
- * Socias a las que tendría sentido ofrecer una plaza de esta sesión, ordenadas
- * por afinidad. Excluye a quien ya tiene sitio en ella (en cualquier estado
- * vivo) y a quien no tiene plan que cubra ese tipo de clase — avisar a quien no
- * puede reservar es la peor forma de gastar la confianza de una socia.
+ * Todas las socias con costumbre o disciplina parecida a esta sesión, por
+ * afinidad, INCLUIDAS las que ya tienen sitio o no tienen plan que la cubra, con
+ * el motivo: Rendimiento enseña por qué no se invita a alguien en vez de
+ * callárselo. Quien no ha venido nunca a esta disciplina, o tiene muy poca
+ * afinidad, no aparece: no es una exclusión, es que no pinta nada aquí.
  */
-export function candidatasPorAfinidad(
+export function evaluarAfinidad(
   sesion: Sesion,
   s: SnapshotEstudio,
   idx: IndicesSenal,
   now: Date,
-  limite = 25,
-): CandidataAfinidad[] {
+): EvaluacionAfinidad[] {
   const yaTienenSitio = new Set(
     (idx.reservasPorSesion.get(sesion.id) ?? [])
       .filter(r => r.estado !== 'CANCELADA')
@@ -797,10 +805,9 @@ export function candidatasPorAfinidad(
   const hoyISO = hoyEnEstudio(now);
   const desde = now.getTime() - VENTANA_COSTUMBRE_DIAS * MS_DIA;
 
-  const resultado: CandidataAfinidad[] = [];
+  const resultado: EvaluacionAfinidad[] = [];
   for (const socio of s.socios) {
-    if (!socio.activo || yaTienenSitio.has(socio.id)) continue;
-    if (!tieneEntitlementActivo(socio.id, s.suscripciones, s.planesTarifa, hoyISO, sesion.tipoClaseId)) continue;
+    if (!socio.activo) continue;
 
     const asistidas = (idx.asistidasPorSocio.get(socio.id) ?? []).filter(r => {
       const se = idx.sesionPorId.get(r.sesionId);
@@ -831,10 +838,35 @@ export function candidatasPorAfinidad(
       ? `suele venir ${DIAS_SEMANA[objetivo.dow]} a esta hora (${mismoDiaYFranja} de sus últimas ${asistidas.length} clases)`
       : `hace ${mismaDisciplina} clases de esta disciplina`;
 
-    resultado.push({ socioId: socio.id, nombre: socio.nombre, afinidad, motivo });
+    const excluida: ExclusionAfinidad | null = yaTienenSitio.has(socio.id)
+      ? 'ya-reservada'
+      : !tieneEntitlementActivo(socio.id, s.suscripciones, s.planesTarifa, hoyISO, sesion.tipoClaseId)
+        ? 'sin-plan'
+        : null;
+
+    resultado.push({ socioId: socio.id, nombre: socio.nombre, afinidad, motivo, excluida });
   }
 
-  return resultado.sort((a, b) => b.afinidad - a.afinidad).slice(0, limite);
+  return resultado.sort((a, b) => b.afinidad - a.afinidad);
+}
+
+/**
+ * Socias a las que tendría sentido ofrecer una plaza de esta sesión, ordenadas
+ * por afinidad. Excluye a quien ya tiene sitio en ella (en cualquier estado
+ * vivo) y a quien no tiene plan que cubra ese tipo de clase — avisar a quien no
+ * puede reservar es la peor forma de gastar la confianza de una socia.
+ */
+export function candidatasPorAfinidad(
+  sesion: Sesion,
+  s: SnapshotEstudio,
+  idx: IndicesSenal,
+  now: Date,
+  limite = 25,
+): CandidataAfinidad[] {
+  return evaluarAfinidad(sesion, s, idx, now)
+    .filter(c => c.excluida === null)
+    .slice(0, limite)
+    .map(({ socioId, nombre, afinidad, motivo }) => ({ socioId, nombre, afinidad, motivo }));
 }
 
 const DIAS_SEMANA = ['los domingos', 'los lunes', 'los martes', 'los miércoles', 'los jueves', 'los viernes', 'los sábados'];

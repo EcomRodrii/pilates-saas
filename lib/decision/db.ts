@@ -164,7 +164,7 @@ export async function dbFinalizarDecisionSession(id: string, patch: {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface RowRecomendaciones {
-  id: string; studio_id: string; decision_session_id: string; algorithm_version: string;
+  id: string; studio_id: string; decision_session_id: string | null; algorithm_version: string;
   especialista: string; tipo: string; dedupe_key: string; titulo: string; motivo: string;
   datos_usados: Record<string, unknown>; riesgo: string; impacto: Record<string, unknown> | null;
   confianza: Record<string, unknown>; score: number; prioridad: string; nivel_autonomia: number;

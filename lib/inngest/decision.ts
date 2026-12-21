@@ -18,6 +18,7 @@ import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { origenPublico } from '@/lib/legal-info';
 import { rutaPaginaReservas } from '@/lib/enlaces-estudio';
 import { CAMPANA_AUTOPILOT, enlaceDeCampana } from '@/lib/crecimiento/campanas';
+import { comprobarInvitacionAlEnviar } from '@/lib/crecimiento/llenar-clases-servidor';
 import { remitentePorMarca } from '../emails/remitente.ts';
 import { uid } from '@/lib/utils';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
@@ -565,10 +566,20 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: true, porWhatsapp: false, correoRoto } };
   }
 
+  // Llenar clases: entre que la propietaria pulsó «Invitar» y ahora la clase ha
+  // podido llenarse, cancelarse o cambiar de hora, y la clienta reservar o retirar
+  // su permiso. Se vuelve a leer TODO aquí, lo último antes de redactar y enviar.
+  // El mensaje sale con la clase de ahora y sin pasar por la IA: el mismo texto en
+  // cada reintento, que es lo que pide la clave de idempotencia de Resend.
+  const invitacion = r.tipo === 'INVITAR_A_CLASE'
+    ? await comprobarInvitacionAlEnviar({ studioId: r.studioId, sesionId: r.sesionId ?? '', socioId: r.socioId, nombreSocia: socio.nombre, recomendacionId: r.id, ahora: new Date() })
+    : null;
+  if (invitacion && invitacion.motivo !== null) return { ok: false, codigo: 'INVITACION_NO_SALE', motivoInvitacion: invitacion.motivo };
+
   // Next-best-offer: si la recomendación lleva descuento, se crea el código real
   // ANTES de redactar, para que el mensaje lo incluya y sea canjeable en el POS.
   const codigoDescuento = r.tipo === 'ENVIAR_REACTIVACION' ? await crearCodigoReactivacion(r) : null;
-  const datos = codigoDescuento ? { ...r.datosUsados, codigoDescuento } : r.datosUsados;
+  const datos = invitacion?.datos ?? (codigoDescuento ? { ...r.datosUsados, codigoDescuento } : r.datosUsados);
   const base = mensajeParaSocia(r.tipo, datos, estudioNombre) ?? previo;
 
   const resend = new Resend(apiKey);
@@ -576,10 +587,10 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
     nombreEstudio: estudioNombre, tipo: r.tipo, datosUsados: datos,
     // El código debe sobrevivir intacto a la reescritura de la IA.
     literalesObligatorios: codigoDescuento ? [codigoDescuento] : [],
-    conIA,
+    conIA: conIA && !invitacion,
   });
 
-  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug, invitacion ? r.sesionId : null) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, estudioNombre || 'Tu estudio'),
@@ -619,16 +630,18 @@ function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?:
  * de reservas del estudio, con la etiqueta de la campaña de Autopilot si sigue
  * existiendo, para que lo que consigue se mida en Campañas. Sin slug no hay
  * botón (el mensaje ya se entiende solo); sin la campaña, el enlace va limpio.
- * Solo una etiqueta de campaña, nunca nada de la clienta.
+ * Solo una etiqueta de campaña, nunca nada de la clienta. Con `sesionId` (una
+ * invitación) abre directamente esa clase.
  */
-async function botonReservar(studioId: string, slug: string | null | undefined): Promise<{ url: string; texto: string } | null> {
+async function botonReservar(studioId: string, slug: string | null | undefined, sesionId: string | null = null): Promise<{ url: string; texto: string } | null> {
   if (!slug) return null;
   const origen = origenPublico(appUrl());
   const ruta = rutaPaginaReservas(slug);
   const url = (await dbHayCampanaAutopilot(studioId))
     ? enlaceDeCampana(origen, ruta, CAMPANA_AUTOPILOT.etiqueta)
     : `${origen}${ruta}`;
-  return { url, texto: 'Reservar clase' };
+  if (!sesionId) return { url, texto: 'Reservar clase' };
+  return { url: `${url}${url.includes('?') ? '&' : '?'}sesion=${encodeURIComponent(sesionId)}`, texto: 'Reservar mi plaza' };
 }
 
 // Lo que devuelven los ejecutores a su paso es un CÓDIGO (`ResultadoEnvio`), no una frase: lo que
@@ -1100,6 +1113,18 @@ async function construirSenalMedicion(r: Recomendacion): Promise<SenalMedicion> 
       ...vacio,
       plazasLibresFinales: Math.max(0, aforo - ocupan.length),
       plazasVendidasTrasLaAccion: ocupan.filter((x: { creado_en: string }) => new Date(x.creado_en).getTime() > desde).length,
+    };
+  }
+
+  // INVITAR_A_CLASE (Llenar clases): ¿reservó ESA clase después de invitarla?
+  if (r.tipo === 'INVITAR_A_CLASE' && r.sesionId && r.socioId) {
+    const { data: reservas } = await requireSupabaseAdmin().from('reservas').select('estado')
+      .eq('sesion_id', r.sesionId).eq('socio_id', r.socioId).eq('studio_id', r.studioId)
+      .in('estado', ['CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO']).gt('creado_en', r.resueltoEn ?? new Date(0).toISOString());
+    return {
+      reservaAsistidaPosterior: false, suscripcionCancelada: false, suscripcionRenovada: false,
+      recibosCobrados: 0, recibosTotal: 0, importeCobradoEur: 0, precioMensualPlanEur: null,
+      plazasLibresFinales: null, plazasVendidasTrasLaAccion: 0, reservoLaClase: (reservas ?? []).length > 0,
     };
   }
 
