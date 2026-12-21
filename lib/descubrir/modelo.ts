@@ -6,6 +6,24 @@ import { diaEnEstudio } from '../calendario-hora-estudio.ts';
 import { franjaLocalDe, masDias } from '../utils.ts';
 import type { Tarifa } from './ficha-google.ts';
 
+/** Lo que nunca sale: sin dirección web, página oculta, de demostración o quitado de la app. */
+export function sinLosOcultos<Q>(consulta: Q): Q {
+  // El tipo del constructor de supabase-js es demasiado hondo para un genérico: se estrecha a lo que se usa.
+  const q = consulta as unknown as { not(col: string, op: string, v: unknown): typeof q };
+  return q.not('slug', 'is', null).not('pagina_publica_oculta', 'is', true)
+    .not('es_demo', 'is', true).not('visible_en_app', 'is', false) as unknown as Q;
+}
+
+/**
+ * ¿Sale este estudio? El buscador y la app (`conPausados` falso): no si está en pausa por abandono, y exigen clases
+ * por delante. La ficha web (`conPausados` verdadero): un estudio en pausa se ve —con su aviso y sin reservar— aunque
+ * no tenga clases por delante; uno activo sin clases sigue sin salir.
+ */
+export function fichaWebVisible(e: { id: string; conClases: boolean }, pausados: ReadonlySet<string>, conPausados: boolean): boolean {
+  if (!conPausados) return e.conClases && !pausados.has(e.id);
+  return e.conClases || pausados.has(e.id);
+}
+
 export type Disciplina = 'reformer' | 'mat' | 'yoga' | 'maquina' | 'hiit' | 'embarazo';
 
 export const DISCIPLINAS: readonly { id: Disciplina; nombre: string; foto: string }[] = [
@@ -213,6 +231,8 @@ export interface FichaEstudio {
     seguidores?: number | null;
     /** Paga Tentare: «Recomendado» y más datos para buscadores (lib/seo/recomendados-jsonld.ts). */
     recomendado?: boolean;
+    /** Sin entrar nadie del equipo en 21 días o más: la ficha se ve, pero no reserva (lib/publico/estudio-en-pausa.ts). */
+    enPausa?: boolean;
   };
   clases: ClaseFicha[];
   /** Las que ofrece su página de reservas. */
