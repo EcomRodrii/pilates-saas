@@ -14,7 +14,7 @@ test('el proxy devuelve 308 al canonical público conservando los parámetros', 
 
 test('el proxy lleva la raíz de admin a la web y mantiene login, checkout, callbacks y Network', () => {
   const root = proxy(new NextRequest('https://admin.tentare.app/'));
-  assert.equal(root.headers.get('location'), urlDe('/'));
+  assert.equal(root.headers.get('location'), new URL(urlDe('/')).href);
   for (const path of ['/login', '/crear-estudio', '/cobros', '/api/stripe/webhook', '/network/instructoras']) {
     const response = proxy(new NextRequest(`https://admin.tentare.app${path}`));
     assert.equal(response.headers.get('location'), null, path);
