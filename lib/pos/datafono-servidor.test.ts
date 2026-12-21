@@ -172,7 +172,7 @@ test('ubicación borrada en Stripe: se crea otra; cualquier otro fallo no regist
 
 test('leer: borrado en Stripe es «no hay»; Stripe caído es «no se sabe», nunca «desconectado»', async () => {
   const { stripe } = fakeStripe();
-  assert.deepEqual(await leerLector(ctx(stripe), 'tmr_1'), { etiqueta: 'Mostrador', modelo: 'BBPOS WisePOS E', estado: 'offline' });
+  assert.deepEqual(await leerLector(ctx(stripe), 'tmr_1'), { etiqueta: 'Mostrador', modelo: 'BBPOS WisePOS E (No validado por Tentare)', estado: 'offline' });
   const borrado = fakeStripe({ leerLector: () => ({ id: 'tmr_1', deleted: true }) });
   assert.equal(await leerLector(ctx(borrado.stripe), 'tmr_1'), null);
   const noExiste = fakeStripe({ leerLector: () => { throw errorStripe({ code: 'resource_missing', message: 'x' }); } });

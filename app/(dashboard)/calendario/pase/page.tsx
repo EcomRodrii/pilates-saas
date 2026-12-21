@@ -15,7 +15,7 @@
 // Si la cámara no lee, no hay código que teclear (se retiró con el pase de 2
 // minutos): se marca en la lista de la clase, que ya existía.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Camera, QrCode } from 'lucide-react';
 import { authHeader } from '@/lib/api-client';
@@ -23,29 +23,36 @@ import { useStudio } from '@/lib/studio-context';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { cn, hoyEnEstudio } from '@/lib/utils';
-import { useLectorQr } from '@/components/acceso/lector-qr';
+import { useEscaneoAcceso, type RespuestaAcceso, type TransporteEscaneo } from '@/components/acceso/use-escaneo-acceso';
 import { ResultadoAcceso } from '@/components/acceso/resultado-acceso';
-import { leerTokenQr } from '@/lib/acceso/qr-formato';
 import { horaAcceso } from '@/lib/acceso/textos-acceso';
 import { HistorialAccesos, useHistorialAccesos } from '@/components/acceso/historial-accesos';
-import type { AccionAcceso, ClaseDetalle, RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
+import type { ClaseDetalle, RespuestaDecision, RespuestaEscaneo } from '@/lib/acceso/escanear-servidor';
 
 /** Un 🟢 se cierra solo: en la puerta hay cola. Un 🟠 o un 🔴 esperan a que alguien lo lea, y
  *  un 🟢 con la puerta de Kisi por abrir espera a que alguien pulse el botón. */
 const CIERRE_PERMITIDO_MS = 5000;
 
+async function postAcceso<T>(ruta: string, cuerpo: unknown, respaldo: string, sinRed: string): Promise<RespuestaAcceso<T>> {
+  try {
+    const res = await fetch(ruta, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
+      body: JSON.stringify(cuerpo),
+    });
+    const data = await res.json().catch(() => null) as (T & { error?: string }) | null;
+    if (!res.ok || !data) return { ok: false, error: data?.error ?? respaldo };
+    return { ok: true, datos: data };
+  } catch {
+    return { ok: false, error: sinRed };
+  }
+}
+
 export default function ControlDeAccesoPage() {
   const { studio, dataLoaded, deshacerCheckin } = useStudio();
   const [clases, setClases] = useState<ClaseDetalle[]>([]);
   const [fijada, setFijada] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<RespuestaEscaneo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [enviando, setEnviando] = useState(false);
-  const [decidiendo, setDecidiendo] = useState<AccionAcceso | null>(null);
-  const [errorDecision, setErrorDecision] = useState<string | null>(null);
-  const [abriendoPuerta, setAbriendoPuerta] = useState(false);
-  const ultimaLectura = useRef<string>('');
   const tarjetaRef = useRef<HTMLElement>(null);
+
   // Historial: por día (hoy de entrada). Se refresca con cada resultado nuevo o
   // decisión, que son justo las filas que se acaban de escribir.
   const [dia, setDia] = useState(() => hoyEnEstudio());
@@ -80,111 +87,38 @@ export default function ControlDeAccesoPage() {
     return () => { vivo = false; clearInterval(id); };
   }, []);
 
-  const escanear = useCallback(async (lectura: string, sesionId: string | null) => {
-    ultimaLectura.current = lectura;
-    setEnviando(true);
-    setError(null);
-    setErrorDecision(null);
-    try {
-      const res = await fetch('/api/acceso/escanear', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ lectura, sesionId }),
-      });
-      const data = await res.json().catch(() => null) as (RespuestaEscaneo & { error?: string }) | null;
-      if (!res.ok || !data) { setError(data?.error ?? 'No hemos podido comprobar el QR. Inténtalo otra vez.'); return; }
-      setResultado(data);
-      setVersionHistorial(v => v + 1);
-    } catch {
-      setError('Sin conexión. Inténtalo otra vez.');
-    } finally {
-      setEnviando(false);
-    }
-  }, []);
-
-  const { videoRef, camara, encender, olvidarUltimo } = useLectorQr({
-    pausado: resultado !== null || enviando,
-    onLectura: (valor) => {
-      // Solo van al servidor los QR de acceso de Tentare. Cualquier otro código
-      // que vea la cámara —el de una caja, el de la web del estudio, el pase de
-      // 2 minutos que se retiró el 28-sep— se contesta aquí: no es un intento de
-      // entrar y no tiene por qué llenar el historial de accesos.
-      if (!leerTokenQr(valor)) {
-        setError('Ese código no es un QR de acceso de Tentare. Pídele que abra Perfil → QR de acceso en su app.');
-        return;
-      }
-      void escanear(valor, fijada);
+  const transporte: TransporteEscaneo = {
+    escanear: (lectura, sesionId) => postAcceso<RespuestaEscaneo>(
+      '/api/acceso/escanear', { lectura, sesionId }, 'No hemos podido comprobar el QR. Inténtalo otra vez.', 'Sin conexión. Inténtalo otra vez.',
+    ),
+    decidir: (escaneoId, decision) => postAcceso<RespuestaDecision>(
+      '/api/acceso/decidir', { escaneoId, decision }, 'No se ha podido guardar. Inténtalo otra vez.', 'Sin conexión. Inténtalo otra vez.',
+    ),
+    abrirPuerta: async (escaneoId) => {
+      const r = await postAcceso<{ puerta?: 'abierta' | 'fallo' }>(
+        '/api/acceso/puerta', { escaneoId }, 'No se ha podido abrir la puerta.', 'Sin conexión. Ábrela a mano.',
+      );
+      if (!r.ok) return r;
+      return r.datos.puerta ? { ok: true, datos: { puerta: r.datos.puerta } } : { ok: false, error: 'No se ha podido abrir la puerta.' };
     },
+    deshacer: async (r) => {
+      const d = await deshacerCheckin(r.reservaId!);
+      return d.ok ? { ok: true, datos: null } : { ok: false, error: d.error };
+    },
+  };
+  const lector = useEscaneoAcceso({
+    transporte,
+    sesionId: fijada,
+    cierreMs: CIERRE_PERMITIDO_MS,
+    textoNoEsQr: 'Ese código no es un QR de acceso de Tentare. Pídele que abra Perfil → QR de acceso en su app.',
+    alRegistrar: () => setVersionHistorial(v => v + 1),
   });
-
-  const cerrar = useCallback(() => {
-    setResultado(null);
-    setError(null);
-    setErrorDecision(null);
-    olvidarUltimo();
-  }, [olvidarUltimo]);
+  const { videoRef, camara, encender, resultado, error, enviando } = lector;
 
   // Quien apunta la cámara puede tener la página bajada: el resultado se trae a la vista.
   useEffect(() => {
     if (resultado) tarjetaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [resultado]);
-
-  // 🟢: se cierra solo para la siguiente de la cola.
-  useEffect(() => {
-    if (resultado?.veredicto !== 'PERMITIDO' || resultado.motivo === 'YA_ENTRO' || resultado.puerta === 'disponible') return;
-    const id = setTimeout(cerrar, CIERRE_PERMITIDO_MS);
-    return () => clearTimeout(id);
-  }, [resultado, cerrar]);
-
-  const decidir = async (accion: AccionAcceso) => {
-    if (!resultado?.escaneoId) return;
-    setDecidiendo(accion);
-    setErrorDecision(null);
-    try {
-      const res = await fetch('/api/acceso/decidir', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ escaneoId: resultado.escaneoId, decision: accion }),
-      });
-      const data = await res.json().catch(() => null) as (RespuestaDecision & { error?: string }) | null;
-      if (!res.ok || !data) { setErrorDecision(data?.error ?? 'No se ha podido guardar. Inténtalo otra vez.'); return; }
-      // La decisión es un escaneo nuevo en el historial: la tarjeta pasa a contar
-      // lo que ha pasado de verdad (aprobada sin plaza, clase ya empezada…).
-      setVersionHistorial(v => v + 1);
-      setResultado(r => r && {
-        ...r, ...data, acciones: [],
-        estadoReserva: data.veredicto === 'PERMITIDO' ? (data.asistenciaMarcada ? 'ASISTIDA' : 'CONFIRMADA') : r.estadoReserva,
-      });
-    } catch {
-      setErrorDecision('Sin conexión. Inténtalo otra vez.');
-    } finally {
-      setDecidiendo(null);
-    }
-  };
-
-  const abrirPuerta = async () => {
-    if (!resultado?.escaneoId) return;
-    setAbriendoPuerta(true);
-    setErrorDecision(null);
-    try {
-      const res = await fetch('/api/acceso/puerta', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...(await authHeader()) },
-        body: JSON.stringify({ escaneoId: resultado.escaneoId }),
-      });
-      const data = await res.json().catch(() => null) as { puerta?: 'abierta' | 'fallo'; error?: string } | null;
-      if (!res.ok || !data?.puerta) { setErrorDecision(data?.error ?? 'No se ha podido abrir la puerta.'); return; }
-      setResultado(x => x && { ...x, puerta: data.puerta! });
-    } catch {
-      setErrorDecision('Sin conexión. Ábrela a mano.');
-    } finally {
-      setAbriendoPuerta(false);
-    }
-  };
-
-  const deshacer = async () => {
-    if (!resultado?.reservaId) return;
-    const r = await deshacerCheckin(resultado.reservaId);
-    if (r.ok) setResultado(x => x && { ...x, asistenciaMarcada: false, estadoReserva: 'CONFIRMADA' });
-    else setErrorDecision(r.error);
-  };
 
   const cabecera = <PageHeader title="Control de acceso" description="Escanea el QR del cliente: Tentare comprueba en el momento si puede entrar a su clase." back={{ href: '/calendario', label: 'Volver al calendario' }} />;
 
@@ -240,8 +174,8 @@ export default function ControlDeAccesoPage() {
         <div role="alert" className="rounded-2xl border-2 border-destructive/40 bg-card p-4 flex flex-col gap-2">
           <p className="text-sm font-semibold text-foreground">{error}</p>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => void escanear(ultimaLectura.current, fijada)}>Reintentar</Button>
-            <Button variant="ghost" onClick={cerrar}>Escanear otra</Button>
+            {lector.reintentable && <Button variant="outline" onClick={lector.reintentar}>Reintentar</Button>}
+            <Button variant="ghost" onClick={lector.cerrar}>Escanear otra</Button>
           </div>
         </div>
       )}
@@ -250,14 +184,16 @@ export default function ControlDeAccesoPage() {
         <ResultadoAcceso
           ref={tarjetaRef}
           r={resultado}
-          decidiendo={decidiendo}
-          errorDecision={errorDecision}
-          onDecidir={a => void decidir(a)}
-          onElegirClase={id => { setFijada(id); void escanear(ultimaLectura.current, id); }}
-          onDeshacer={() => void deshacer()}
-          onAbrirPuerta={() => void abrirPuerta()}
-          abriendoPuerta={abriendoPuerta}
-          onCerrar={cerrar}
+          decidiendo={lector.decidiendo}
+          errorDecision={lector.errorDecision}
+          onDecidir={a => void lector.decidir(a)}
+          onElegirClase={id => { setFijada(id); lector.elegirClase(id); }}
+          onDeshacer={() => void lector.deshacer()}
+          deshaciendo={lector.deshaciendo}
+          deshecha={lector.deshecha}
+          onAbrirPuerta={() => void lector.abrirPuerta()}
+          abriendoPuerta={lector.abriendoPuerta}
+          onCerrar={lector.cerrar}
         />
       )}
 

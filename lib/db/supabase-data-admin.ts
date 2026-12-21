@@ -8104,7 +8104,8 @@ export async function checkinPublico(params: { studioId: string; reservaId: stri
     .from('reservas').select('*').eq('id', params.reservaId).eq('studio_id', params.studioId).maybeSingle();
   if (!resRow) return { error: 'Reserva no encontrada' as const };
   const reserva = mapReserva(resRow as RowReservas);
-  if (reserva.estado === 'ASISTIDA') return { ok: true as const }; // idempotente
+  // Idempotente. `yaEstaba` deja a quien llama distinguir «ya la había marcado otra persona» (no cambió nada).
+  if (reserva.estado === 'ASISTIDA') return { ok: true as const, yaEstaba: true as const };
   // Solo se hace check-in de una reserva CONFIRMADA. Antes cualquier otro estado
   // (LISTA_ESPERA, CANCELADA, NO_ASISTIO) se sobrescribía a ASISTIDA: como los IDs
   // de reserva son públicos (fetchPublicStudioData los expone), con el kiosk-token

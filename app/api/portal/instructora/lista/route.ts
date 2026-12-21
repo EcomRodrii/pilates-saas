@@ -6,6 +6,7 @@ import * as Sentry from '@sentry/nextjs';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { marcarDadaPorLista } from '@/lib/fichaje/clases-impartidas';
 import { errorInterno } from '@/lib/errores-servidor';
+import { medirAsistencia } from '@/lib/portal-instructora/medir-asistencia';
 
 // Pasar lista desde la app del estudio: leer la lista de una clase suya y marcar
 // «Asistió» (o deshacerlo). Nunca «no vino»: ver `lib/portal-instructora/lista-servidor.ts`.
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   try {
     const sesion = await verificarInstructoraEnEstudio(req, body.slug);
     if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-    const clase = { studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
+    const clase = { tipo: 'instructora' as const, studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
 
     if (accion === 'leer') {
       const lista = await listaDeClase(clase);
@@ -42,9 +43,10 @@ export async function POST(req: NextRequest) {
 
     const r = await marcarAsistencia({ ...clase, reservaId: reservaId as string, accion, userId: sesion.userId });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
+    medirAsistencia(sesion.studioId, r, accion, 'lista');
     // Pasar lista también dice que la clase se dio (a su hora). Si falla, la
     // asistencia de la alumna ya está guardada: no se deshace por esto.
-    if (accion === 'asistio' && r.clase) {
+    if (accion === 'asistio') {
       const admin = getSupabaseAdmin();
       if (admin) {
         await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
@@ -52,7 +54,8 @@ export async function POST(req: NextRequest) {
         });
       }
     }
-    return NextResponse.json({ ok: true, estado: r.estado });
+    // `aviso` (Wellhub no validó su visita): marcada igual, pero la instructora tiene que saberlo.
+    return NextResponse.json({ ok: true, estado: r.estado, ...(r.aviso ? { aviso: r.aviso } : {}) });
   } catch (err) {
     return errorInterno('portal/instructora/lista:POST', err, 'No hemos podido guardar la lista. Vuelve a intentarlo.');
   }

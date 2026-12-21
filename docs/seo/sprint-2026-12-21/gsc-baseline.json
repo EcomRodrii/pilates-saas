@@ -1,0 +1,611 @@
+{
+  "capturedAt": "2026-12-21T10:12:47.919066+00:00",
+  "source": "Authorized Search Console UI CSV exports; Spain, Web (basada en texto). Exact URL filters verified in UI.",
+  "site": {
+    "export": "tentare.app-Performance-on-Search-2026-12-21 (2).zip",
+    "sha256": "2ce654da4471e449086963f37308afb463cf819403fa3b05b5c6cf24d7149921",
+    "filters": {
+      "Tipo de búsqueda": "Web (basada en texto)",
+      "Fecha": "Últimos 28 días",
+      "País": "España"
+    },
+    "period": {
+      "start": "2026-11-22",
+      "end": "2026-12-19"
+    },
+    "totals": [
+      {
+        "País": "España",
+        "Clics": "129",
+        "Impresiones": "6162",
+        "CTR": "2.09%",
+        "Posición": "16.15"
+      }
+    ],
+    "devices": [
+      {
+        "Dispositivo": "Ordenador",
+        "Clics": "65",
+        "Impresiones": "3042",
+        "CTR": "2.14%",
+        "Posición": "25.78"
+      },
+      {
+        "Dispositivo": "Móviles",
+        "Clics": "63",
+        "Impresiones": "3072",
+        "CTR": "2.05%",
+        "Posición": "6.59"
+      },
+      {
+        "Dispositivo": "Tablet",
+        "Clics": "1",
+        "Impresiones": "48",
+        "CTR": "2.08%",
+        "Posición": "17.23"
+      }
+    ],
+    "queryRowsExported": 278,
+    "queryRowsRetained": 10,
+    "queryClicksExported": 64,
+    "queries": [
+      {
+        "Consultas principales": "tentare",
+        "Clics": "43",
+        "Impresiones": "67",
+        "CTR": "64.18%",
+        "Posición": "1.39"
+      },
+      {
+        "Consultas principales": "tentare app",
+        "Clics": "16",
+        "Impresiones": "27",
+        "CTR": "59.26%",
+        "Posición": "1"
+      },
+      {
+        "Consultas principales": "software para pilates",
+        "Clics": "0",
+        "Impresiones": "176",
+        "CTR": "0%",
+        "Posición": "54.01"
+      },
+      {
+        "Consultas principales": "software pilates",
+        "Clics": "0",
+        "Impresiones": "118",
+        "CTR": "0%",
+        "Posición": "56.69"
+      },
+      {
+        "Consultas principales": "gestión pilates con app",
+        "Clics": "0",
+        "Impresiones": "79",
+        "CTR": "0%",
+        "Posición": "47.75"
+      },
+      {
+        "Consultas principales": "gestión pilates",
+        "Clics": "0",
+        "Impresiones": "65",
+        "CTR": "0%",
+        "Posición": "75.77"
+      },
+      {
+        "Consultas principales": "software para centros de pilates",
+        "Clics": "0",
+        "Impresiones": "49",
+        "CTR": "0%",
+        "Posición": "47.14"
+      },
+      {
+        "Consultas principales": "gestión para pilates",
+        "Clics": "0",
+        "Impresiones": "48",
+        "CTR": "0%",
+        "Posición": "87.19"
+      },
+      {
+        "Consultas principales": "software para studio de yoga",
+        "Clics": "0",
+        "Impresiones": "27",
+        "CTR": "0%",
+        "Posición": "74.04"
+      },
+      {
+        "Consultas principales": "app estudios de pilates",
+        "Clics": "0",
+        "Impresiones": "12",
+        "CTR": "0%",
+        "Posición": "24.58"
+      }
+    ],
+    "pages": [
+      {
+        "Páginas principales": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+        "Clics": "0",
+        "Impresiones": "467",
+        "CTR": "0%",
+        "Posición": "56.5"
+      },
+      {
+        "Páginas principales": "https://www.tentare.app/recursos/software-pilates-gratis",
+        "Clics": "0",
+        "Impresiones": "276",
+        "CTR": "0%",
+        "Posición": "39.85"
+      }
+    ]
+  },
+  "pageQueries": [
+    {
+      "export": "tentare.app-Performance-on-Search-2026-12-21 (3).zip",
+      "sha256": "6778fff69174b0b7f3bc77505d3b71f9d4dcaae93d1def4ae64891aca58a7942",
+      "filters": {
+        "Tipo de búsqueda": "Web (basada en texto)",
+        "Fecha": "Últimos 28 días",
+        "País": "España",
+        "Página": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      },
+      "period": {
+        "start": "2026-11-22",
+        "end": "2026-12-19"
+      },
+      "totals": [
+        {
+          "País": "España",
+          "Clics": "0",
+          "Impresiones": "467",
+          "CTR": "0%",
+          "Posición": "56.5"
+        }
+      ],
+      "devices": [
+        {
+          "Dispositivo": "Ordenador",
+          "Clics": "0",
+          "Impresiones": "462",
+          "CTR": "0%",
+          "Posición": "57"
+        },
+        {
+          "Dispositivo": "Móviles",
+          "Clics": "0",
+          "Impresiones": "5",
+          "CTR": "0%",
+          "Posición": "10.8"
+        }
+      ],
+      "queryRowsExported": 31,
+      "queryRowsRetained": 30,
+      "queryClicksExported": 0,
+      "queries": [
+        {
+          "Consultas principales": "software para pilates",
+          "Clics": "0",
+          "Impresiones": "113",
+          "CTR": "0%",
+          "Posición": "71.23"
+        },
+        {
+          "Consultas principales": "software pilates",
+          "Clics": "0",
+          "Impresiones": "59",
+          "CTR": "0%",
+          "Posición": "61.37"
+        },
+        {
+          "Consultas principales": "software para centros de pilates",
+          "Clics": "0",
+          "Impresiones": "33",
+          "CTR": "0%",
+          "Posición": "59.58"
+        },
+        {
+          "Consultas principales": "¿cómo compara timp con momence en gestión de bonos, membresías y app para \nalumnos?",
+          "Clics": "0",
+          "Impresiones": "27",
+          "CTR": "0%",
+          "Posición": "4.15"
+        },
+        {
+          "Consultas principales": "software para studio de yoga",
+          "Clics": "0",
+          "Impresiones": "24",
+          "CTR": "0%",
+          "Posición": "76.04"
+        },
+        {
+          "Consultas principales": "gestión pilates con app",
+          "Clics": "0",
+          "Impresiones": "22",
+          "CTR": "0%",
+          "Posición": "62.77"
+        },
+        {
+          "Consultas principales": "app para gestón de clases de pilates",
+          "Clics": "0",
+          "Impresiones": "19",
+          "CTR": "0%",
+          "Posición": "64.89"
+        },
+        {
+          "Consultas principales": "app para reservar pilates",
+          "Clics": "0",
+          "Impresiones": "19",
+          "CTR": "0%",
+          "Posición": "67.26"
+        },
+        {
+          "Consultas principales": "gestión para pilates",
+          "Clics": "0",
+          "Impresiones": "19",
+          "CTR": "0%",
+          "Posición": "97"
+        },
+        {
+          "Consultas principales": "he probado momence para mi estudio de yoga pero es bastante americano. \n¿timp está más adaptado al mercado español?",
+          "Clics": "0",
+          "Impresiones": "18",
+          "CTR": "0%",
+          "Posición": "6.94"
+        },
+        {
+          "Consultas principales": "app para reservar cursos de pilates",
+          "Clics": "0",
+          "Impresiones": "15",
+          "CTR": "0%",
+          "Posición": "87.6"
+        },
+        {
+          "Consultas principales": "gestión pilates",
+          "Clics": "0",
+          "Impresiones": "13",
+          "CTR": "0%",
+          "Posición": "92.92"
+        },
+        {
+          "Consultas principales": "app estudios de pilates",
+          "Clics": "0",
+          "Impresiones": "11",
+          "CTR": "0%",
+          "Posición": "22.82"
+        },
+        {
+          "Consultas principales": "app para reservar clases de pilates",
+          "Clics": "0",
+          "Impresiones": "11",
+          "CTR": "0%",
+          "Posición": "84.27"
+        },
+        {
+          "Consultas principales": "app para pilates",
+          "Clics": "0",
+          "Impresiones": "9",
+          "CTR": "0%",
+          "Posición": "17.44"
+        },
+        {
+          "Consultas principales": "app pilates",
+          "Clics": "0",
+          "Impresiones": "9",
+          "CTR": "0%",
+          "Posición": "21"
+        },
+        {
+          "Consultas principales": "software para yoga",
+          "Clics": "0",
+          "Impresiones": "9",
+          "CTR": "0%",
+          "Posición": "46.22"
+        },
+        {
+          "Consultas principales": "¿cuál es el mejor software para gestionar reservas de clases y bonos en un \nestudio de pilates en españa?",
+          "Clics": "0",
+          "Impresiones": "7",
+          "CTR": "0%",
+          "Posición": "3.86"
+        },
+        {
+          "Consultas principales": "tengo un estudio de pilates y me interesa timp. ¿puedo configurar distintos \ntipos de bono, clases sueltas y packs con caducidad?",
+          "Clics": "0",
+          "Impresiones": "7",
+          "CTR": "0%",
+          "Posición": "5.43"
+        },
+        {
+          "Consultas principales": "¿qué software uso para las reservas de clases en mi estudio de pilates?",
+          "Clics": "0",
+          "Impresiones": "6",
+          "CTR": "0%",
+          "Posición": "4.33"
+        },
+        {
+          "Consultas principales": "cual es el mejor software para la gestión para centros de pilates",
+          "Clics": "0",
+          "Impresiones": "4",
+          "CTR": "0%",
+          "Posición": "4.75"
+        },
+        {
+          "Consultas principales": "tengo un estudio de pilates reformer y quiero que mis clientes tengan una \napp con mi marca para reservar y gestionar sus bonos.",
+          "Clics": "0",
+          "Impresiones": "2",
+          "CTR": "0%",
+          "Posición": "4.5"
+        },
+        {
+          "Consultas principales": "software gestion centro pilates",
+          "Clics": "0",
+          "Impresiones": "2",
+          "CTR": "0%",
+          "Posición": "58"
+        },
+        {
+          "Consultas principales": "sistema de programación para yoga",
+          "Clics": "0",
+          "Impresiones": "2",
+          "CTR": "0%",
+          "Posición": "71.5"
+        },
+        {
+          "Consultas principales": "app pilates reformer",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "1"
+        },
+        {
+          "Consultas principales": "estoy evaluando bsport para mi estudio de pilates pero también me han \nhablado de timp. ¿qué diferencias hay entre los dos para estudios boutique?",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "1"
+        },
+        {
+          "Consultas principales": "pilates management software",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "5"
+        },
+        {
+          "Consultas principales": "software para estudio de pilates",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "5"
+        },
+        {
+          "Consultas principales": "mejor app pilates",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "12"
+        },
+        {
+          "Consultas principales": "app para gestión de clases de pilates",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "79"
+        }
+      ],
+      "pages": [
+        {
+          "Páginas principales": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+          "Clics": "0",
+          "Impresiones": "467",
+          "CTR": "0%",
+          "Posición": "56.5"
+        }
+      ]
+    },
+    {
+      "export": "tentare.app-Performance-on-Search-2026-12-21 (4).zip",
+      "sha256": "7e44e7b44643bcded2193b7af965b74b99d0ae36bca8ab391b568cd92ecb9c08",
+      "filters": {
+        "Tipo de búsqueda": "Web (basada en texto)",
+        "Fecha": "Últimos 28 días",
+        "País": "España",
+        "Página": "https://www.tentare.app/recursos/software-pilates-gratis"
+      },
+      "period": {
+        "start": "2026-11-22",
+        "end": "2026-12-19"
+      },
+      "totals": [
+        {
+          "País": "España",
+          "Clics": "0",
+          "Impresiones": "276",
+          "CTR": "0%",
+          "Posición": "39.85"
+        }
+      ],
+      "devices": [
+        {
+          "Dispositivo": "Ordenador",
+          "Clics": "0",
+          "Impresiones": "261",
+          "CTR": "0%",
+          "Posición": "41.38"
+        },
+        {
+          "Dispositivo": "Móviles",
+          "Clics": "0",
+          "Impresiones": "14",
+          "CTR": "0%",
+          "Posición": "13.93"
+        },
+        {
+          "Dispositivo": "Tablet",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "4"
+        }
+      ],
+      "queryRowsExported": 24,
+      "queryRowsRetained": 20,
+      "queryClicksExported": 0,
+      "queries": [
+        {
+          "Consultas principales": "software para pilates",
+          "Clics": "0",
+          "Impresiones": "61",
+          "CTR": "0%",
+          "Posición": "21.15"
+        },
+        {
+          "Consultas principales": "software pilates",
+          "Clics": "0",
+          "Impresiones": "39",
+          "CTR": "0%",
+          "Posición": "51.92"
+        },
+        {
+          "Consultas principales": "gestión pilates con app",
+          "Clics": "0",
+          "Impresiones": "23",
+          "CTR": "0%",
+          "Posición": "21.74"
+        },
+        {
+          "Consultas principales": "app para gestón de clases de pilates",
+          "Clics": "0",
+          "Impresiones": "23",
+          "CTR": "0%",
+          "Posición": "32.35"
+        },
+        {
+          "Consultas principales": "gestión pilates",
+          "Clics": "0",
+          "Impresiones": "20",
+          "CTR": "0%",
+          "Posición": "74.5"
+        },
+        {
+          "Consultas principales": "gestión para pilates",
+          "Clics": "0",
+          "Impresiones": "20",
+          "CTR": "0%",
+          "Posición": "81.3"
+        },
+        {
+          "Consultas principales": "software para centros de pilates",
+          "Clics": "0",
+          "Impresiones": "18",
+          "CTR": "0%",
+          "Posición": "26.94"
+        },
+        {
+          "Consultas principales": "app para reservar pilates",
+          "Clics": "0",
+          "Impresiones": "16",
+          "CTR": "0%",
+          "Posición": "52.5"
+        },
+        {
+          "Consultas principales": "app gratuita para reservar clases",
+          "Clics": "0",
+          "Impresiones": "11",
+          "CTR": "0%",
+          "Posición": "19.82"
+        },
+        {
+          "Consultas principales": "app para reservar clases de pilates",
+          "Clics": "0",
+          "Impresiones": "11",
+          "CTR": "0%",
+          "Posición": "68.55"
+        },
+        {
+          "Consultas principales": "app para reservar cursos de pilates",
+          "Clics": "0",
+          "Impresiones": "8",
+          "CTR": "0%",
+          "Posición": "80.12"
+        },
+        {
+          "Consultas principales": "app para reservar clases gratis",
+          "Clics": "0",
+          "Impresiones": "5",
+          "CTR": "0%",
+          "Posición": "13.8"
+        },
+        {
+          "Consultas principales": "¿qué software uso para las reservas de clases en mi estudio de pilates?",
+          "Clics": "0",
+          "Impresiones": "4",
+          "CTR": "0%",
+          "Posición": "5"
+        },
+        {
+          "Consultas principales": "software gestion centro pilates",
+          "Clics": "0",
+          "Impresiones": "3",
+          "CTR": "0%",
+          "Posición": "20.67"
+        },
+        {
+          "Consultas principales": "¿qué software para centros de pilates permite integrar reservas online y \nfacturación electrónica?",
+          "Clics": "0",
+          "Impresiones": "2",
+          "CTR": "0%",
+          "Posición": "11"
+        },
+        {
+          "Consultas principales": "app pilates gratis",
+          "Clics": "0",
+          "Impresiones": "2",
+          "CTR": "0%",
+          "Posición": "17"
+        },
+        {
+          "Consultas principales": "tentare app",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "1"
+        },
+        {
+          "Consultas principales": "pilates app gratis",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "18"
+        },
+        {
+          "Consultas principales": "software para estudios de pilates",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "53"
+        },
+        {
+          "Consultas principales": "app para gestión de clases de pilates",
+          "Clics": "0",
+          "Impresiones": "1",
+          "CTR": "0%",
+          "Posición": "66"
+        }
+      ],
+      "pages": [
+        {
+          "Páginas principales": "https://www.tentare.app/recursos/software-pilates-gratis",
+          "Clics": "0",
+          "Impresiones": "276",
+          "CTR": "0%",
+          "Posición": "39.85"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "Complete window still ends before the merged changes: no post-change uplift measured.",
+    "Query tables may omit anonymous/low-volume rows; do not subtract selected branded clicks from site totals.",
+    "Mean position is not a fixed SERP rank. Shared queries do not establish harmful cannibalization.",
+    "Site query rows use an explicit commercial whitelist; page rows use relevance/privacy regexes. Unretained rows are not zero demand. No new search-volume or AI-position estimates."
+  ]
+}

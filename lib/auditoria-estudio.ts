@@ -331,6 +331,8 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   DPA_CONFIRMACION_REINTENTADA: 'Reintentó la confirmación por correo de la aceptación del acuerdo de encargo',
   ALINEACION_DIA_1_MODO_CAMBIADO: 'Cambió cómo se alinean al día 1 los clientes que ya tiene el estudio',
   ASISTENCIA_DESHECHA: 'Quitó una asistencia desde su lista',
+  NO_SHOW_MARCADO: 'Marcó que una clienta no vino a su clase',
+  NO_SHOW_QUITADO: 'Quitó un «no vino» de una clienta',
 };
 
 function objetoDe(e: EntradaAuditoria, o: OpcionesDescripcion): string | null {

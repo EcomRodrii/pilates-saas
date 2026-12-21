@@ -14,6 +14,7 @@ import { avisoQuitarExterna, filaReserva } from '@/lib/plataformas/fila-reserva'
 import { planPasarLista } from '@/lib/calendario-decisiones';
 import { MENSAJE_CLASE_AUN_NO_EMPEZADA } from '@/lib/calendario-estado';
 import { DETALLE_SIN_COMPROBAR, ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
+import { DETALLE_AUTOMATICO, ETIQUETA_FILA, estadoFila } from '@/lib/asistencia/lista-clase';
 import type { Pieza } from '@/lib/calendario/tarjeta-clienta';
 import { PiezasFila } from '@/components/calendario/piezas-fila';
 import { HistorialEventosReservas } from '@/components/reservas/historial-eventos';
@@ -156,6 +157,8 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
           const estadoTexto = r.estado === 'LISTA_ESPERA'
             ? (r.ofertaExpiraEn ? `Plaza ofrecida · caduca a las ${horaEstudio(r.ofertaExpiraEn)}` : `En espera · nº ${r.posicionEspera ?? '?'}`)
             : r.estado === 'PENDIENTE_APROBACION' ? 'Pendiente de aprobar' : null;
+          // La marcó el sistema (clase sin lista, al terminar), no una persona: igual que en la app de la instructora.
+          const automatica = estadoFila(r.estado, r.asistenciaOrigen) === 'vino-auto';
           const detalle = [
             sitio && <span key="sitio">{sitio}</span>,
             etiqueta && (
@@ -164,6 +167,7 @@ export function ClientasDeClase(p: ClientasDeClaseProps) {
               </span>
             ),
             estadoTexto && <span key="estado">{estadoTexto}</span>,
+            automatica && <span key="auto" data-automatica title={DETALLE_AUTOMATICO}>{ETIQUETA_FILA['vino-auto']}</span>,
           ].filter(Boolean);
           const marcandoNoVino = p.pasarLista && r.estado === 'CONFIRMADA' && !r.checkInEn;
 

@@ -207,7 +207,8 @@ export async function getListaClase(slug: string, sesionId: string): Promise<Lis
 }
 
 export type ResultadoMarcarAsistencia =
-  | { ok: true; estado: EstadoEnLista }
+  /** `aviso`: guardada, pero hay algo que la instructora tiene que saber (Wellhub no validó la visita). */
+  | { ok: true; estado: EstadoEnLista; aviso?: string }
   | { ok: false; error: string; sesionCaducada?: boolean };
 
 /** Marca «Asistió» o lo deshace. Lo que se pinta después es el estado que devuelve el servidor. */
@@ -219,11 +220,11 @@ export async function marcarAsistenciaEnLista(
   try {
     const res = await postInstructora('lista', { slug, sesionId, reservaId, accion });
     if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
-    const d = await res.json().catch(() => ({})) as { ok?: boolean; estado?: string; error?: string };
+    const d = await res.json().catch(() => ({})) as { ok?: boolean; estado?: string; error?: string; aviso?: unknown };
     if (!res.ok || !d.ok || (d.estado !== 'asistio' && d.estado !== 'por-marcar')) {
       return { ok: false, error: d.error || 'No se ha guardado. Vuelve a intentarlo.' };
     }
-    return { ok: true, estado: d.estado };
+    return { ok: true, estado: d.estado, ...(typeof d.aviso === 'string' && d.aviso ? { aviso: d.aviso } : {}) };
   } catch {
     return { ok: false, error: 'Sin conexión: no se ha guardado.' };
   }

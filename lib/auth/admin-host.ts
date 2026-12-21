@@ -24,11 +24,17 @@ export function debeRedirigirPanelAAdmin(hostname: string, pathname: string): bo
   if (pathname.startsWith('/network/')) {
     return !pathname.startsWith('/network/instructoras') && !pathname.startsWith('/network/oportunidades');
   }
+  // Tentare Manager (la app del equipo) vive con el panel: la misma sesión y el mismo segundo
+  // paso (/login, /verificar-acceso). Su portada pública, `/manager` a secas, se queda donde está.
+  if (pathname.startsWith('/manager/')) return true;
   return PREFIJOS_PANEL.some(p => coincidePrefijo(pathname, p))
     || RUTAS_DE_ACCESO.some(p => coincidePrefijo(pathname, p));
 }
 
-/** La raíz del host admin entra directamente al flujo de login/registro. */
-export function raizAdminVaAlLogin(hostname: string, pathname: string): boolean {
+/**
+ * La raíz del host admin (sin ruta del panel ni de acceso) lleva a la web pública. La sesión vive solo en `localStorage`,
+ * así que el proxy no puede saber si hay sesión: quien quiera entrar al panel pulsa «Entrar» en la web.
+ */
+export function raizAdminVaALaWeb(hostname: string, pathname: string): boolean {
   return hostname.toLowerCase().replace(/:\d+$/, '') === 'admin.tentare.app' && pathname === '/';
 }

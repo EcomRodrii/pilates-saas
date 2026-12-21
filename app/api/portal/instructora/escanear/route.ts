@@ -5,6 +5,7 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { marcarAsistencia } from '@/lib/portal-instructora/lista-servidor';
+import { medirAsistencia } from '@/lib/portal-instructora/medir-asistencia';
 import { marcarDadaPorLista } from '@/lib/fichaje/clases-impartidas';
 import { decidirEscaneo, escanearQr, type AccionAcceso, type Actor, type Marcadores } from '@/lib/acceso/escanear-servidor';
 
@@ -48,19 +49,19 @@ export async function POST(req: NextRequest) {
       uid: sesion.userId, rol: 'INSTRUCTOR', studioId: sesion.studioId, origen: 'APP_INSTRUCTORA',
       instructorId: sesion.instructorId, puedeAprobar: false,
     };
-    const clase = { studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
+    const clase = { tipo: 'instructora' as const, studioId: sesion.studioId, instructorId: sesion.instructorId, sesionId };
     const marcadores: Marcadores = {
       async marcar(reservaId) {
-        const r = await marcarAsistencia({ ...clase, reservaId, accion: 'asistio' });
+        const r = await marcarAsistencia({ ...clase, userId: sesion.userId, reservaId, accion: 'asistio' });
         if (!r.ok) return { ok: false, error: r.error };
+        medirAsistencia(sesion.studioId, r, 'asistio', 'qr');
         // Como en la lista: pasar lista también dice que la clase se dio. Si
         // falla, la asistencia de la alumna ya está guardada.
-        if (r.clase) {
-          await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
-            Sentry.captureException(err, { tags: { area: 'clases-impartidas', origen: 'escaner-qr' } });
-          });
-        }
-        return { ok: true };
+        await marcarDadaPorLista(admin, { ...clase, userId: sesion.userId }, r.clase).catch((err) => {
+          Sentry.captureException(err, { tags: { area: 'clases-impartidas', origen: 'escaner-qr' } });
+        });
+        // `cambio` false: otra lectura (o la lista) se adelantó; está marcada, pero no la escribió esta.
+        return { ok: true, yaEstaba: !r.cambio };
       },
     };
 
