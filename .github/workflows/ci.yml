@@ -579,6 +579,18 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
+      - name: Subir evidencia de las páginas comerciales
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seo-paginas-${{ matrix.shard }}
+          path: |
+            test-results/**/attachments/barre-*.png
+            test-results/**/attachments/cuotas-*.png
+            test-results/**/attachments/seo-*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Subir reporte parcial si falla
         if: failure()
         uses: actions/upload-artifact@v4

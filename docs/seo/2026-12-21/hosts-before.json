@@ -1,0 +1,842 @@
+{
+  "method": "Unauthenticated GET, no cookies, no automatic redirects. User-agent probes do not verify real crawler access. robots is not an access control.",
+  "results": [
+    {
+      "url": "https://www.tentare.app/",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:36.648096+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software de gestión para Pilates y yoga en España | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/precios",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:36.977239+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:37.308355+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Soluciones: Pilates, reformer y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:37.608155+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:37.923317+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software para estudios de yoga: reservas y bonos | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-yoga"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/comparativa",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:38.278665+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Comparativa: 13 programas de software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/comparativa"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:38.523302+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Guías: gestionar un estudio de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:38.767549+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Mejor software para estudios de pilates 2026: 13 comparados | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/robots.txt",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:39.041729+00:00",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
+      "publicPathsAllowedByGenericGroup": {
+        "/": true,
+        "/precios": true,
+        "/soluciones": true,
+        "/soluciones/estudio-de-pilates-reformer": true,
+        "/soluciones/estudio-de-yoga": true,
+        "/comparativa": true,
+        "/recursos": true,
+        "/recursos/mejor-software-para-estudios-de-pilates": true,
+        "/robots.txt": true,
+        "/sitemap.xml": true
+      }
+    },
+    {
+      "url": "https://www.tentare.app/sitemap.xml",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:39.335542+00:00",
+      "status": 200,
+      "contentType": "application/xml",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "totalLocations": 232,
+      "commercialLocations": [
+        "https://www.tentare.app/precios",
+        "https://www.tentare.app/comparativa",
+        "https://www.tentare.app/soluciones/estudio-de-yoga",
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+        "https://www.tentare.app/soluciones",
+        "https://www.tentare.app/recursos",
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ]
+    },
+    {
+      "url": "https://www.tentare.app/",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:39.541787+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software de gestión para Pilates y yoga en España | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/precios",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:39.799362+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:40.062540+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Soluciones: Pilates, reformer y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:40.329986+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:40.619701+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software para estudios de yoga: reservas y bonos | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-yoga"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/comparativa",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:40.874856+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Comparativa: 13 programas de software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/comparativa"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:41.186795+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Guías: gestionar un estudio de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:41.448994+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Mejor software para estudios de pilates 2026: 13 comparados | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/robots.txt",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:41.710337+00:00",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
+      "publicPathsAllowedByGenericGroup": {
+        "/": true,
+        "/precios": true,
+        "/soluciones": true,
+        "/soluciones/estudio-de-pilates-reformer": true,
+        "/soluciones/estudio-de-yoga": true,
+        "/comparativa": true,
+        "/recursos": true,
+        "/recursos/mejor-software-para-estudios-de-pilates": true,
+        "/robots.txt": true,
+        "/sitemap.xml": true
+      }
+    },
+    {
+      "url": "https://www.tentare.app/sitemap.xml",
+      "userAgent": "Googlebot",
+      "at": "2026-12-21T00:13:41.924636+00:00",
+      "status": 200,
+      "contentType": "application/xml",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "totalLocations": 232,
+      "commercialLocations": [
+        "https://www.tentare.app/precios",
+        "https://www.tentare.app/comparativa",
+        "https://www.tentare.app/soluciones/estudio-de-yoga",
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+        "https://www.tentare.app/soluciones",
+        "https://www.tentare.app/recursos",
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ]
+    },
+    {
+      "url": "https://www.tentare.app/",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:42.110506+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software de gestión para Pilates y yoga en España | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/precios",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:42.413368+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:42.772540+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Soluciones: Pilates, reformer y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:43.286767+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:43.972719+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software para estudios de yoga: reservas y bonos | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-yoga"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/comparativa",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:44.527231+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Comparativa: 13 programas de software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/comparativa"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:45.366983+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Guías: gestionar un estudio de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:45.669206+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Mejor software para estudios de pilates 2026: 13 comparados | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/robots.txt",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:45.947629+00:00",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
+      "publicPathsAllowedByGenericGroup": {
+        "/": true,
+        "/precios": true,
+        "/soluciones": true,
+        "/soluciones/estudio-de-pilates-reformer": true,
+        "/soluciones/estudio-de-yoga": true,
+        "/comparativa": true,
+        "/recursos": true,
+        "/recursos/mejor-software-para-estudios-de-pilates": true,
+        "/robots.txt": true,
+        "/sitemap.xml": true
+      }
+    },
+    {
+      "url": "https://www.tentare.app/sitemap.xml",
+      "userAgent": "bingbot",
+      "at": "2026-12-21T00:13:46.153713+00:00",
+      "status": 200,
+      "contentType": "application/xml",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "totalLocations": 232,
+      "commercialLocations": [
+        "https://www.tentare.app/precios",
+        "https://www.tentare.app/comparativa",
+        "https://www.tentare.app/soluciones/estudio-de-yoga",
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+        "https://www.tentare.app/soluciones",
+        "https://www.tentare.app/recursos",
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ]
+    },
+    {
+      "url": "https://www.tentare.app/",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:46.498640+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software de gestión para Pilates y yoga en España | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/precios",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:46.772532+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:47.043940+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Soluciones: Pilates, reformer y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:47.316881+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:47.602007+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Software para estudios de yoga: reservas y bonos | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-yoga"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/comparativa",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:47.919185+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Comparativa: 13 programas de software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/comparativa"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:48.195143+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Guías: gestionar un estudio de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:48.486409+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Mejor software para estudios de pilates 2026: 13 comparados | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://www.tentare.app/robots.txt",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:48.783443+00:00",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
+      "publicPathsAllowedByGenericGroup": {
+        "/": true,
+        "/precios": true,
+        "/soluciones": true,
+        "/soluciones/estudio-de-pilates-reformer": true,
+        "/soluciones/estudio-de-yoga": true,
+        "/comparativa": true,
+        "/recursos": true,
+        "/recursos/mejor-software-para-estudios-de-pilates": true,
+        "/robots.txt": true,
+        "/sitemap.xml": true
+      }
+    },
+    {
+      "url": "https://www.tentare.app/sitemap.xml",
+      "userAgent": "OAI-SearchBot",
+      "at": "2026-12-21T00:13:49.005011+00:00",
+      "status": 200,
+      "contentType": "application/xml",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "totalLocations": 232,
+      "commercialLocations": [
+        "https://www.tentare.app/precios",
+        "https://www.tentare.app/comparativa",
+        "https://www.tentare.app/soluciones/estudio-de-yoga",
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+        "https://www.tentare.app/soluciones",
+        "https://www.tentare.app/recursos",
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ]
+    },
+    {
+      "url": "https://admin.tentare.app/",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:49.179581+00:00",
+      "status": 307,
+      "contentType": "text/plain",
+      "location": "/login",
+      "xRobotsTag": null,
+      "transportBlock": null
+    },
+    {
+      "url": "https://admin.tentare.app/precios",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:49.376052+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Precios: software para estudios de Pilates y yoga | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/precios"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://admin.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:49.654433+00:00",
+      "status": 200,
+      "contentType": "text/html; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "title": [
+        "Reservas por reformer: software para Pilates | Tentare"
+      ],
+      "canonical": [
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer"
+      ],
+      "robots": [],
+      "h1Count": 1
+    },
+    {
+      "url": "https://admin.tentare.app/robots.txt",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:49.905621+00:00",
+      "status": 200,
+      "contentType": "text/plain; charset=utf-8",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "robotsText": "User-Agent: *\nAllow: /\nAllow: /network/instructoras\nAllow: /network/crear-perfil\nAllow: /network/terminos\nAllow: /network/privacidad\nDisallow: /api\nDisallow: /suscripcion\nDisallow: /invitacion\nDisallow: /clave-nueva\nDisallow: /interno\nDisallow: /verificar-acceso\nDisallow: /studio/\nDisallow: /demo\nDisallow: /manager\nDisallow: /widget-auth-retorno\nDisallow: /e2e-franja-logos\nDisallow: /oauth\nDisallow: /instructora\nDisallow: /app\nDisallow: /portal\nDisallow: /kiosk\nDisallow: /i/\nDisallow: /aceptar-sustitucion\nDisallow: /confirmar-reserva\nDisallow: /disponibilidad\nDisallow: /no-puedo\nDisallow: /valorar\nDisallow: /actualizaciones\nDisallow: /asistente\nDisallow: /automatizaciones\nDisallow: /bienvenido-apertura\nDisallow: /calendario\nDisallow: /centro-de-control\nDisallow: /chat\nDisallow: /cierre\nDisallow: /citas\nDisallow: /clientas\nDisallow: /cobros\nDisallow: /comunidad\nDisallow: /configuracion\nDisallow: /contenido\nDisallow: /dashboard\nDisallow: /equipo\nDisallow: /explorar-funciones\nDisallow: /facturas\nDisallow: /festivos\nDisallow: /informes\nDisallow: /libreta\nDisallow: /marketing\nDisallow: /mensajeria\nDisallow: /mi-perfil\nDisallow: /migracion\nDisallow: /notificaciones\nDisallow: /ondemand\nDisallow: /pagos\nDisallow: /pos\nDisallow: /primeros-pasos\nDisallow: /productos\nDisallow: /puesta-en-marcha\nDisallow: /socios\nDisallow: /sustituciones\nDisallow: /transacciones\nDisallow: /verifactu\nDisallow: /network/\n\nHost: https://www.tentare.app\nSitemap: https://www.tentare.app/sitemap.xml\n",
+      "publicPathsAllowedByGenericGroup": {
+        "/": true,
+        "/precios": true,
+        "/soluciones": true,
+        "/soluciones/estudio-de-pilates-reformer": true,
+        "/soluciones/estudio-de-yoga": true,
+        "/comparativa": true,
+        "/recursos": true,
+        "/recursos/mejor-software-para-estudios-de-pilates": true,
+        "/robots.txt": true,
+        "/sitemap.xml": true
+      }
+    },
+    {
+      "url": "https://admin.tentare.app/sitemap.xml",
+      "userAgent": "TentareSEOCheck/1.0",
+      "at": "2026-12-21T00:13:50.089043+00:00",
+      "status": 200,
+      "contentType": "application/xml",
+      "location": null,
+      "xRobotsTag": null,
+      "transportBlock": null,
+      "totalLocations": 232,
+      "commercialLocations": [
+        "https://www.tentare.app/precios",
+        "https://www.tentare.app/comparativa",
+        "https://www.tentare.app/soluciones/estudio-de-yoga",
+        "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+        "https://www.tentare.app/soluciones",
+        "https://www.tentare.app/recursos",
+        "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates"
+      ]
+    }
+  ]
+}
