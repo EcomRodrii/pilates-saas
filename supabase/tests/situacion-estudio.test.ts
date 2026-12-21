@@ -286,8 +286,14 @@ test('informe diario: una fila por estudio y día, la segunda pasada no reescrib
   }
 });
 
-test('punto de partida de la marca del panel: solo el equipo activo de ESE estudio, una sola vez y con su aviso', async () => {
-  const soltarTurno = await turnoInformeDiario();
+// La siembra del informe es UNA sentencia sobre TODOS los estudios de la base: si otro fichero de test borra un
+// estudio mientras corre (su limpieza), la sentencia entera se cancela, el informe lo cuenta en `errores` y este
+// estudio se queda sin marca (y sin nueva siembra: ya tiene fila del informe). Eso no es lo que este test comprueba:
+// si el informe dice que tuvo errores, se repite el escenario con estudios nuevos (4 veces como máximo); el último
+// intento corre siempre con todas las aserciones, y un error de la siembra que se repita lo hace fallar.
+const informeConErrores = (r: unknown) => ((r as { errores?: number } | null)?.errores ?? 0) > 0;
+
+async function puntoDePartidaDeLaMarca(definitivo: boolean): Promise<'ok' | 'reintentar'> {
   const [p, otro] = [await crearStudioConPropietaria(admin), await crearStudioConPropietaria(admin)];
   const equipo: InstructoraFixture[] = [];
   try {
@@ -310,6 +316,7 @@ test('punto de partida de la marca del panel: solo el equipo activo de ESE estud
       select panel_dia::text as panel_dia, panel_origen from public.estudio_marcas_uso where studio_id = ${studioId}`)[0];
     // El resumen del informe va en el mensaje: si la siembra se pierde, dice si fue un error (`errores`) y no una carrera.
     const [{ r0 }] = await sql<{ r0: unknown }[]>`select public.registrar_situacion_diaria('2099-01-02'::date) as r0`;
+    if (!definitivo && informeConErrores(r0)) return 'reintentar';
     assert.deepEqual({ ...(await marca(p.studioId)) }, { panel_dia: '2026-04-01', panel_origen: 'sesiones_iniciales' }, `informe: ${JSON.stringify(r0)}`);
     assert.deepEqual({ ...(await marca(otro.studioId)) }, { panel_dia: '2026-06-01', panel_origen: 'sesiones_iniciales' });
     const [fila] = await sql<{ avisos: string[] }[]>`
@@ -325,9 +332,19 @@ test('punto de partida de la marca del panel: solo el equipo activo de ESE estud
     await sql`select public.marcar_uso_panel(${p.studioId})`;
     assert.equal((await marca(p.studioId)).panel_origen, 'marca');
     assert.equal(await huella(p.studioId), antes, 'la siembra ha cambiado la fila del estudio');
+    return 'ok';
   } finally {
     for (const i of equipo) await limpiarInstructora(admin, i);
     await limpiarFixtures(admin, [p, otro]);
+  }
+}
+
+test('punto de partida de la marca del panel: solo el equipo activo de ESE estudio, una sola vez y con su aviso', async () => {
+  const soltarTurno = await turnoInformeDiario();
+  try {
+    for (let intento = 1; intento < 5; intento++) if (await puntoDePartidaDeLaMarca(false) === 'ok') return;
+    await puntoDePartidaDeLaMarca(true);
+  } finally {
     await soltarTurno();
   }
 });
