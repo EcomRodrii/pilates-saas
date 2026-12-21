@@ -42,7 +42,8 @@ interface Ctx {
   tipoId: (t: Tipo) => string;
   cuota: (o: { grupos: Grupo[] | null; gasta?: boolean; socio?: string }) => Promise<{ sus: string; plan: string }>;
   bono: (saldo: number) => Promise<string>;
-  clase: (t: Tipo, dia: string, aforo?: number) => Promise<string>;
+  /** `horaUtc`: hora fija ("07", "20"…); por defecto va rotando entre las 06 y las 19. */
+  clase: (t: Tipo, dia: string, aforo?: number, horaUtc?: string) => Promise<string>;
   reservar: (sesion: string, socio?: string) => Promise<{ id: string; error: string | null }>;
   si: (t: Tipo, dia: string) => Promise<string>;
   no: (t: Tipo, dia: string) => Promise<void>;
@@ -72,9 +73,9 @@ async function conEstudio(ventanaHoras: number, prueba: (c: Ctx) => Promise<void
       });
       return { id, error: error?.message ?? null };
     };
-    const clase = async (t: Tipo, dia: string, aforo = 10) => {
+    const clase = async (t: Tipo, dia: string, aforo = 10, horaUtc?: string) => {
       const id = idUnico('ses');
-      const h = String(hora++ % 14 + 6).padStart(2, '0');
+      const h = horaUtc ?? String(hora++ % 14 + 6).padStart(2, '0');
       await meter('sesiones', {
         id, studio_id: studioId, tipo_clase_id: tipos[t], aforo_maximo: aforo,
         inicio: `${dia}T${h}:00:00Z`, fin: `${dia}T${h}:50:00Z`,
@@ -297,6 +298,25 @@ test('elegibilidad por tarifa: una cuota de solo Reformer no reserva Yoga ni Fue
     await c.cuota({ grupos: MIX4 });
     await c.si('yoga', '2028-01-19');
     await c.si('fuerza', '2028-01-20');
+  });
+});
+
+test('elegibilidad de Yoga: la decide el tipo de clase de cada grupo de la tarifa, no la hora del día; cada grupo con su cupo', async () => {
+  // Tarifa de solo Yoga: entra a primera hora y a última, y no entran Reformer ni Fuerza.
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 4, tipos: ['yoga'] }] });
+    assert.equal((await c.reservar(await c.clase('yoga', '2028-01-19', 10, '07'))).error, null, 'Yoga de mañana');
+    assert.equal((await c.reservar(await c.clase('yoga', '2028-01-20', 10, '20'))).error, null, 'Yoga de tarde');
+    assert.ok((await c.reservar(await c.clase('reformer', '2028-01-21', 10, '07'))).error, 'Reformer no está en la tarifa');
+    assert.ok((await c.reservar(await c.clase('fuerza', '2028-01-22', 10, '20'))).error, 'Fuerza no está en la tarifa');
+  });
+  // Fusión 4 (2 Yoga + 2 Fuerza): agotado el grupo de Yoga, otro Yoga no entra aunque sobren las de Fuerza.
+  await conEstudio(A_TIEMPO, async c => {
+    await c.cuota({ grupos: [{ id: 'g1', sesiones: 2, tipos: ['yoga'] }, { id: 'g2', sesiones: 2, tipos: ['fuerza'] }] });
+    await c.si('yoga', '2028-01-19');
+    await c.si('yoga', '2028-01-20');
+    await c.no('yoga', '2028-01-21');
+    await c.si('fuerza', '2028-01-22');
   });
 });
 

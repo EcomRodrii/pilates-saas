@@ -38,3 +38,23 @@ Este documento no monta ningún Stripe propio.
 
 ## Qué NO cubre
 Lista de espera de mensualidad, capacidad compartida, baja con preaviso, entrega real de avisos, panel real, ni la parte del tope explícito de plazas fijas (#3131). La columna de evidencia del verificador es la que manda: un recibo marcado COBRADO sin PaymentIntent **no** es un cobro probado.
+
+## Registro de lo comprobado con Stripe en modo test (18-dic-2026)
+
+Todo con datos ficticios, cuenta conectada de prueba, tarjeta `4242…` y base local desechable. Ningún cobro real, ningún aviso a nadie, ninguna cuenta de estudio real.
+
+| Escenario | Resultado observado | Código probado | Clase |
+|---|---|---|---|
+| Cupo de altas de una cuota (#3132), checkout alojado y webhook | sesión caducada → plaza liberada, sin suscripción ni recibo; segunda compradora recibe 409 «Esta cuota está completa de momento.»; pago aprobado → 1 suscripción ACTIVA, 1 recibo COBRADO, plaza CONFIRMADA; reenviar el evento no duplica; renovación con el cupo lleno → misma suscripción un mes más, sin plaza nueva; cancelar y cerrar la venta → 409; reabrir → vuelve a reservar | `aec89b82a` | STRIPE-TEST |
+| Lo mismo con el checkout embebido | reservado; segunda compradora 409; pagado → 1 alta, 1 recibo, 1 plaza | `aec89b82a` | STRIPE-TEST |
+| Mix 4, alta el 18/01/2027 | 31,16 € cobrados (14 de 31 días), suscripción ACTIVA hasta el 31/01, tarjeta guardada, créditos 2+2 | `555b2a9a3` | STRIPE-TEST |
+| Mix 4, día 1 (renovación automática, variante A) | recibo de 69,00 € cobrado fuera de sesión con la tarjeta guardada, suscripción hasta el 28/02; repetir los dos cron no genera recibos ni cobros nuevos | `555b2a9a3` | STRIPE-TEST |
+| Mix 4, sin arrastre | en febrero entran 2 reservas por grupo y la 3.ª da `LIMITE_MENSUAL` | `555b2a9a3` | CALCULO sobre las reservas |
+
+Límites de esa ejecución: la fecha se simuló solo en la app (la base y Stripe iban en fecha real); los cron se invocaron a mano contra `/api/inngest`, no por el programador de Inngest; el alta de Mix 4 se hizo sin tope de altas porque con la fecha adelantada Stripe rechaza el `expires_at` de la retención; el TPV no se probó.
+
+## Pendiente: repetirlo después de #3198
+
+#3198 cambió justo lo que toca el dinero: el importe del alta lo calcula el servidor (si no coincide, 409 `ALTA_CAMBIADA` y no se guarda nada), el periodo ya pagado se vuelve a calcular dentro de la transacción, y solo cabe una cuota mensual. Tocó `app/api/stripe/checkout`, `app/api/stripe/webhook`, `app/api/public/checkout-embebido`, `app/api/public/renovar-plan` y `app/api/pos/venta`. Tras ese cambio **solo hay evidencia de CI** (`ensayo-membresias-servidor.test.ts`, `cuota-unica-concurrente.test.ts`); con Stripe en modo test **no se ha repetido** y por tanto no se da por probado.
+
+Para repetirlo, solo cuando se autorice un cobro de prueba: mismos pasos 1 a 6 de arriba (tras `node scripts/stripe-sandbox-check.mjs`), más tres comprobaciones nuevas: (a) un checkout con el importe manipulado devuelve 409 y no cobra; (b) un segundo alta del mismo comprador con cuota viva se rechaza; (c) una cuota cancelada con el periodo ya pagado no vuelve a cobrar ese periodo. Lo que dice (a), (b) y (c) hoy sale del código y de la CI, no de Stripe.
