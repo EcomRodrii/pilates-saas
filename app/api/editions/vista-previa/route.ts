@@ -18,7 +18,9 @@ export const dynamic = 'force-dynamic';
 function sinRastro(res: NextResponse) {
   res.headers.set('Cache-Control', 'no-store');
   res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
-  res.headers.set('Referrer-Policy', 'no-referrer');
+  // same-origin y no no-referrer: con no-referrer el navegador manda `Origin: null` al enviar el formulario y la
+  // comprobación de origen del POST lo rechazaba (404 aun con la clave buena). same-origin no da Referer a terceros.
+  res.headers.set('Referrer-Policy', 'same-origin');
   return res;
 }
 
