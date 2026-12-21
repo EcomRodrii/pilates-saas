@@ -50,5 +50,8 @@ Para que Marcos lo pruebe en su Mac, con datos ficticios:
 7. Lanzar dos veces el conciliador (`conciliar-cobros-dispatcher` desde la interfaz de Inngest).
 8. Comprobar con el SQL de las líneas `EVIDENCIA` del test, y en el panel de Stripe test, que hay un solo PaymentIntent.
 
-Coste: 0 €. Stripe test, Supabase local e Inngest dev son gratuitos. La única alternativa remota, una rama de Supabase
-(Supabase Branching), se cobra por horas de cómputo; no se ha contratado ni presupuestado.
+Coste: 0 €. Stripe test, Supabase local e Inngest dev son gratuitos. La alternativa remota sería una rama de Supabase.
+No tiene cuota fija: se cobra el cómputo a 0,01344 USD por hora con el tamaño Micro (unos 0,32 USD al día), más la salida
+de datos. Los créditos de cómputo no lo cubren, ni lo para el límite de gasto (documentación de Supabase, «Manage Branching
+usage», consultada el 21-dic-2026). Para usar esa rama con la app, además, habría que cambiar las variables de Vercel de la
+rama. No se ha contratado nada ni se ha tocado Vercel.
