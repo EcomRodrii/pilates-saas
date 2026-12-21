@@ -158,7 +158,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     resumen: 'Bonos, cuotas con límites de clases, planes por tipo de clase y plazas fijas.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: '2026-12-06',
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/reservas-online', '/funcionalidades/ficha-de-clienta', '/funcionalidades/plazas-fijas', '/recursos/bonos-de-pilates'],
   },
   {
@@ -171,7 +171,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     resumen: 'Su hueco semanal, reservado solo, con pausa y reglas propias.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: ACTUALIZADO_1_03,
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/bonos-y-membresias', '/funcionalidades/clases-recurrentes', '/funcionalidades/reservas-online', '/soluciones/estudio-de-pilates-reformer'],
   },
   {
@@ -360,13 +360,13 @@ export const PAGINAS: PaginaSeo[] = [
     path: '/',
     titulo: 'Software de gestión para Pilates y yoga en España | Tentare',
     descripcion:
-      'Programa para centros de Pilates y yoga: llena tus clases con reservas y lista de espera, app con tu marca para tus clientes, bonos y cobros. Empieza gratis.',
+      'Software para estudios de Pilates Reformer, yoga y barre en España: reservas por sala, plazas fijas, bonos, cuotas, cobros y app con tu marca. Empieza gratis.',
     grupo: 'home',
     etiqueta: 'Inicio',
     prioridad: 1,
     changeFrequency: 'weekly',
     relacionadas: ['/funcionalidades', '/precios', '/comparativa', '/soluciones/programa-de-gestion-para-estudio-de-pilates'],
-    actualizado: '2026-10-15',
+    actualizado: '2026-12-21',
   },
   {
     path: '/precios',
@@ -391,7 +391,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'El mapa completo del producto, área por área.',
     prioridad: 0.9,
     changeFrequency: 'monthly',
-    actualizado: PUBLICADO,
+    actualizado: '2026-12-21',
     relacionadas: ['/precios', '/comparativa', '/recursos'],
   },
   ...FUNCIONALIDADES,
@@ -641,7 +641,7 @@ export const PAGINAS: PaginaSeo[] = [
   // página propia.
   {
     path: '/soluciones/estudio-de-pilates-reformer',
-    titulo: 'Reservas por reformer: software para Pilates | Tentare',
+    titulo: 'Software para estudios de Pilates Reformer | Tentare',
     descripcion:
       'Reservas por reformer, aforo por sala, plazas fijas y lista de espera automática para estudios de Pilates reformer. Empieza gratis, sin tarjeta.',
     grupo: 'soluciones',
@@ -649,7 +649,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Cada reformer, una plaza: aforo por sala, plazas fijas y lista de espera.',
     prioridad: 0.8,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-21',
     relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/lista-de-espera', '/funcionalidades/plazas-fijas', '/recursos/precios-reformer-mat'],
   },
   {
@@ -684,15 +684,15 @@ export const PAGINAS: PaginaSeo[] = [
   },
   {
     path: '/soluciones',
-    titulo: 'Soluciones: Pilates, reformer y yoga | Tentare',
+    titulo: 'Soluciones: Pilates, yoga y barre | Tentare',
     descripcion:
-      'Tentare para cada tipo de estudio: Pilates, Pilates reformer, yoga, varias sedes o quien viene de otro programa. Reservas, bonos y cobros con precio público.',
+      'Gestión para estudios de Pilates Reformer, yoga y barre: reservas, aforos, bonos y cuotas. Consulta cómo configurarlo, sus requisitos y el precio público.',
     grupo: 'soluciones',
     etiqueta: 'Soluciones',
     resumen: 'Tentare según el tipo de estudio.',
     prioridad: 0.6,
     changeFrequency: 'monthly',
-    actualizado: '2026-10-07',
+    actualizado: '2026-12-21',
     relacionadas: ['/soluciones/programa-de-gestion-para-estudio-de-pilates', '/soluciones/estudio-de-pilates-reformer', '/soluciones/estudio-de-yoga', '/soluciones/abrir-un-estudio', '/funcionalidades/multi-centro', '/soluciones/cambiar-de-software'],
   },
   {
@@ -799,7 +799,7 @@ export const PAGINAS: PaginaSeo[] = [
     resumen: 'Quién hay detrás y cómo trabajamos.',
     prioridad: 0.5,
     changeFrequency: 'yearly',
-    actualizado: '2026-12-12',
+    actualizado: '2026-12-21',
     relacionadas: ['/seguridad', '/precios', '/comparativa'],
   },
   {

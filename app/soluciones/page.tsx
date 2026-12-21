@@ -112,6 +112,20 @@ export default function SolucionesPage() {
         </div>
       </div>
 
+      <section id="barre" className="hx-igual" aria-labelledby="barre-titulo">
+        <div className="hx-igual-izq">
+          <Etiqueta icono={<Layers size={15} strokeWidth={1.6} />}>Estudio de barre</Etiqueta>
+          <h2 id="barre-titulo">Software para gestionar clases de barre, bonos y reservas.</h2>
+          <p>En Tentare, barre es un tipo de clase: le das un nombre, una sala y un aforo. Puede compartir calendario con Pilates y yoga, con bonos y reglas de reserva por tipo de clase. Es el mismo motor de reservas; no hay una versión específica de barre.</p>
+          <p>Consulta los <Link href="/precios">planes y límites vigentes</Link> y prueba tu operativa antes de elegir.</p>
+        </div>
+        <ul>
+          <li><div><h3>Define cuántas personas caben</h3><p>Configura la sala y el horario de barre. La capacidad es la que defines para esa sala. Revisa <Link href="/funcionalidades/calendario-y-salas">el calendario y los aforos</Link>.</p></div></li>
+          <li><div><h3>Elige bono o cuota</h3><p>Un bono descuenta sesiones. Para reservar un hueco fijo cada semana hace falta una cuota que incluya esa clase. Lee <Link href="/ayuda/bonos/plazas-fijas">los requisitos de las clases fijas</Link>.</p></div></li>
+          <li><div><h3>Comprueba una cancelación y el cobro</h3><p>Prueba una clase llena y su <Link href="/funcionalidades/lista-de-espera">lista de espera</Link>. Para vender bonos online necesitas conectar Stripe; también puedes registrar pagos manuales. Consulta <Link href="/funcionalidades/bonos-y-membresias">bonos y cuotas</Link>.</p></div></li>
+        </ul>
+      </section>
+
       <section className="hx-igual" aria-labelledby="hx-igual-t">
         <div className="hx-igual-izq">
           <Etiqueta icono={<CircleDollarSign size={15} strokeWidth={1.6} />}>Lo que no cambia</Etiqueta>

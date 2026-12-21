@@ -179,6 +179,18 @@ export default function EstudioDePilatesReformerPage() {
       </BandaOscura>
 
       <TablaSolucion
+        titulo="¿Cómo gestionar una cuota en un mes con cinco semanas?"
+        intro={<><p>Comprueba qué vendes: una plaza fija semanal, un bono de sesiones o una cuota con límites de reserva. No son equivalentes. En Tentare, el máximo mensual cuenta el mes natural en hora de Madrid; las plazas fijas quedan fuera de ese máximo y las recuperaciones no permiten superarlo.</p><p>Antes de contratar, prepara este ejemplo con datos de prueba. Tienes las reglas completas en <Link href="/ayuda/bonos/limite-mensual-de-clases">el límite mensual de clases</Link> y en <Link href="/ayuda/bonos/recuperaciones">cómo funcionan las recuperaciones</Link>.</p></>}
+        cabeceras={['Caso de prueba', 'Qué comprobar en Tentare', 'Condición']}
+        filas={[
+          ['Un mes con cinco martes y una clase fija los martes', 'La clase fija no consume el máximo mensual.', 'Cuota activa que incluya esa clase.'],
+          ['Una cuota con máximo semanal y mensual', 'Las reservas deben cumplir ambos límites; el precio y la renovación no cambian.', 'El máximo mensual es opcional.'],
+          ['Cancelar una clase fija a tiempo', 'Puede generar una recuperación; con reparto semanal se comprueba al cerrar la semana.', 'Cuota con límite semanal y hueco sin volver a usar.'],
+          ['Cancelar una reserva hecha con bono a tiempo', 'Se devuelve la sesión al bono; no se genera una recuperación.', 'Reserva normal con bono, dentro del plazo de cancelación.'],
+        ]}
+      />
+
+      <TablaSolucion
         titulo="Reformer y mat en el mismo estudio, con reglas distintas"
         intro={<p>Cada tipo de clase puede cambiar las reglas del estudio; lo que no cambias, lo hereda. Así lo configuraría un estudio que tiene las dos:</p>}
         cabeceras={['Regla', 'Reformer (ejemplo)', 'Mat (ejemplo)']}

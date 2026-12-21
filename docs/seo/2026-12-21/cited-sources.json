@@ -1,0 +1,262 @@
+[
+  {
+    "url": "https://openmanagerapp.com/es/software-para-estudios-de-pilates",
+    "responsesCiting": 6,
+    "primaryQueries": [
+      3,
+      7,
+      18,
+      20
+    ],
+    "observations": [
+      {
+        "queryId": 3,
+        "round": 1
+      },
+      {
+        "queryId": 7,
+        "round": 1
+      },
+      {
+        "queryId": 18,
+        "round": 1
+      },
+      {
+        "queryId": 20,
+        "round": 1
+      },
+      {
+        "queryId": 1,
+        "round": 2
+      },
+      {
+        "queryId": 20,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://trainingym.com/es/soluciones-estudios-pilates",
+    "responsesCiting": 6,
+    "primaryQueries": [
+      1,
+      3,
+      4,
+      6,
+      19
+    ],
+    "observations": [
+      {
+        "queryId": 1,
+        "round": 1
+      },
+      {
+        "queryId": 3,
+        "round": 1
+      },
+      {
+        "queryId": 4,
+        "round": 1
+      },
+      {
+        "queryId": 6,
+        "round": 1
+      },
+      {
+        "queryId": 19,
+        "round": 1
+      },
+      {
+        "queryId": 1,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://business.virtuagym.com/es/software-pilates/",
+    "responsesCiting": 4,
+    "primaryQueries": [
+      5,
+      6,
+      20
+    ],
+    "observations": [
+      {
+        "queryId": 5,
+        "round": 1
+      },
+      {
+        "queryId": 6,
+        "round": 1
+      },
+      {
+        "queryId": 20,
+        "round": 1
+      },
+      {
+        "queryId": 20,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://gymgest.es/software-estudio-pilates",
+    "responsesCiting": 4,
+    "primaryQueries": [
+      2,
+      5,
+      7
+    ],
+    "observations": [
+      {
+        "queryId": 2,
+        "round": 1
+      },
+      {
+        "queryId": 5,
+        "round": 1
+      },
+      {
+        "queryId": 7,
+        "round": 1
+      },
+      {
+        "queryId": 2,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://business.virtuagym.com/es/software-yoga/",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      9,
+      11
+    ],
+    "observations": [
+      {
+        "queryId": 9,
+        "round": 1
+      },
+      {
+        "queryId": 11,
+        "round": 1
+      },
+      {
+        "queryId": 9,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://fitfox.es/software-para-estudios-de-pilates-y-yoga/",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      5,
+      20
+    ],
+    "observations": [
+      {
+        "queryId": 5,
+        "round": 1
+      },
+      {
+        "queryId": 20,
+        "round": 1
+      },
+      {
+        "queryId": 20,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://gym.software/es/solutions/pilates-management-software",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      1,
+      3,
+      18
+    ],
+    "observations": [
+      {
+        "queryId": 1,
+        "round": 1
+      },
+      {
+        "queryId": 3,
+        "round": 1
+      },
+      {
+        "queryId": 18,
+        "round": 1
+      }
+    ]
+  },
+  {
+    "url": "https://www.gesyoga.com/software-gestion-centro-yoga/",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      9,
+      11
+    ],
+    "observations": [
+      {
+        "queryId": 9,
+        "round": 1
+      },
+      {
+        "queryId": 11,
+        "round": 1
+      },
+      {
+        "queryId": 9,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://www.youtube.com/watch?v=YuVyOVz63E8",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      2,
+      5
+    ],
+    "observations": [
+      {
+        "queryId": 2,
+        "round": 1
+      },
+      {
+        "queryId": 5,
+        "round": 1
+      },
+      {
+        "queryId": 2,
+        "round": 2
+      }
+    ]
+  },
+  {
+    "url": "https://yogen.app/guias/mejores-software-gestion-centros-yoga",
+    "responsesCiting": 3,
+    "primaryQueries": [
+      9,
+      12
+    ],
+    "observations": [
+      {
+        "queryId": 9,
+        "round": 1
+      },
+      {
+        "queryId": 12,
+        "round": 1
+      },
+      {
+        "queryId": 9,
+        "round": 2
+      }
+    ]
+  }
+]

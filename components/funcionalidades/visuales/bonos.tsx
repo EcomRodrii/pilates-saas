@@ -31,9 +31,9 @@ const MODELOS = [
   },
   {
     n: 'Plaza fija',
-    tipo: 'SEMANAL',
+    tipo: 'CON CUOTA',
     quien: 'La de los martes a las 19:00',
-    detalle: ['Su hueco, su sala, su reformer', 'Las reservas se crean solas', 'Si falta, genera recuperación'],
+    detalle: ['Su hueco, su sala, su reformer', 'Requiere una cuota activa', 'Recuperaciones según tus reglas'],
     color: '#C2503A',
   },
 ];
@@ -42,7 +42,7 @@ export function CuatroModelos() {
   return (
     <PanelClaro
       titulo="Cómo cobra un estudio de Pilates"
-      nota="Los cuatro conviven en el mismo estudio y en el mismo cliente: puede tener una cuota mensual para el mat y un bono suelto de reformer a la vez."
+      nota="Cuota, bono y clase suelta son planes. La plaza fija se asigna sobre una cuota, no es otro tipo de cobro. Un cliente puede tener cuota de mat y bono de reformer a la vez."
     >
       <div className="bon-modelos" style={{ display: 'grid', gap: 12 }}>
         {MODELOS.map((m) => (
@@ -83,9 +83,9 @@ export function PlazaFijaYRecuperacion() {
         <div style={{ display: 'grid', gap: 9, paddingLeft: 12, borderLeft: '2px solid #DCE8E1' }}>
           {[
             ['Cada semana', 'Su reserva se crea sola, sin que tenga que entrar a reservar.'],
-            ['Si un martes no puede', 'Cancela como cualquier reserva y se le genera una recuperación.'],
+            ['Si un martes no puede', 'Cancelar a tiempo con límite semanal puede generar una recuperación; si hay reparto semanal, se comprueba al cerrar la semana.'],
             ['La recuperación', 'Vale para otra clase, y caduca en la fecha que fijes.'],
-            ['Si se va de vacaciones', 'La plaza se pausa; al volver sigue siendo suya.'],
+            ['Si se va de vacaciones', 'La plaza se pausa; su sitio se conserva o se libera según la política que elijas.'],
           ].map(([t, d]) => (
             <div key={t}>
               <span style={{ fontSize: 13.5, fontWeight: 700 }}>{t}. </span>

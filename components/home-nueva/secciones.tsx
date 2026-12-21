@@ -124,6 +124,7 @@ export function Funciones() {
           <h3>{f.reservas.titulo}</h3>
           <p>{f.reservas.texto}</p>
           <Chips lista={f.reservas.chips} />
+          <Link className="lf-enlace-funcion" href={f.reservas.enlace.href}>{f.reservas.enlace.texto}</Link>
           <div className="lf-v-calendario" aria-hidden="true">
             <span className="lf-flota lf-flota--arriba"><CalendarDays size={20} strokeWidth={1.6} />{f.reservas.instantanea}</span>
             <div className="lf-calendario">
@@ -141,6 +142,7 @@ export function Funciones() {
           <h3>{f.clases.titulo}</h3>
           <p>{f.clases.texto}</p>
           <Chips lista={f.clases.chips} />
+          <Link className="lf-enlace-funcion" href={f.clases.enlace.href}>{f.clases.enlace.texto}</Link>
           <div className="lf-v-clases" aria-hidden="true">
             <b>{f.clases.panel}</b>
             <div className="lf-pestanas">{f.clases.pestanas.map((p, i) => <span key={p} className={i === 0 ? 'lf-pestana-activa' : undefined}>{p}</span>)}</div>
@@ -161,6 +163,7 @@ export function Funciones() {
           <h3>{f.clientes.titulo}</h3>
           <p>{f.clientes.texto}</p>
           <Chips lista={f.clientes.chips} />
+          <Link className="lf-enlace-funcion" href={f.clientes.enlace.href}>{f.clientes.enlace.texto}</Link>
           <div className="lf-v-clientes">
             <div className="lf-cliente lf-cliente--izq"><Foto nombre="alumna1" alt={ALT.alumna1} sizes="140px" /><span>{f.clientes.lateral}</span></div>
             <div className="lf-cliente lf-cliente--der"><Foto nombre="alumna3" alt={ALT.alumna3} sizes="140px" /><span>{f.clientes.lateral}</span></div>
@@ -175,6 +178,7 @@ export function Funciones() {
           <h3>{f.pagos.titulo}</h3>
           <p>{f.pagos.texto}</p>
           <Chips lista={f.pagos.chips} />
+          <Link className="lf-enlace-funcion" href={f.pagos.enlace.href}>{f.pagos.enlace.texto}</Link>
           <div className="lf-v-pagos">
             <div className="lf-v-pagos-foto"><Foto nombre="cobros" alt={ALT.cobros} sizes="(max-width: 720px) 80vw, 340px" /></div>
             <div className="lf-recibido" aria-hidden="true">
@@ -190,6 +194,7 @@ export function Funciones() {
           <h3>{f.datos.titulo}</h3>
           <p>{f.datos.texto}</p>
           <Chips lista={f.datos.chips} />
+          <Link className="lf-enlace-funcion" href={f.datos.enlace.href}>{f.datos.enlace.texto}</Link>
           <div className="lf-v-datos" aria-hidden="true">
             <div className="lf-grafica">
               <div className="lf-grafica-cab"><b>{f.datos.panel}</b><span>{f.datos.periodo} <ChevronDown size={14} /></span></div>
@@ -209,6 +214,7 @@ export function Funciones() {
           </div>
         </article>
       </div>
+      <p className="lf-ejemplos">Los importes y gráficos de estas tarjetas son ejemplos ilustrativos.</p>
     </section>
   );
 }
@@ -227,7 +233,7 @@ export function Beneficios() {
           {BENEFICIOS.lista.map(b => (
             <li key={b.titulo}>
               <span className="lf-check" aria-hidden="true"><CircleCheck size={18} strokeWidth={1.6} /></span>
-              <div><h3>{b.titulo}</h3>{b.detalle && <p>{b.detalle}</p>}</div>
+              <div><h3>{b.titulo}</h3><p>{b.detalle}</p><Link className="lf-enlace-funcion" href={b.href}>{b.enlace}</Link></div>
             </li>
           ))}
         </ul>

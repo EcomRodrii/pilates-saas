@@ -111,7 +111,7 @@ export default function FuncionalidadesPage() {
         etiqueta={<Etiqueta icono={<Compass size={16} strokeWidth={1.6} />}>Producto</Etiqueta>}
         categoria="Funcionalidades del software para estudios de Pilates"
         titulo={<>Todo lo que hace Tentare, sin adjetivos.</>}
-        texto={<>{funcionalidades().length} funciones en cinco áreas, explicadas por lo que resuelven en un estudio de Pilates de verdad, con sus reglas, sus umbrales y también sus límites.</>}
+        texto={<>{funcionalidades().length} guías de funcionalidades en cinco áreas: reservas por reformer, plazas fijas, lista de espera, bonos, cuotas, cobros, equipo y app para estudios de Pilates, yoga y barre. Cada una explica qué resuelve, cómo se configura y sus límites.</>}
         indice={INDICE}
       />
 
@@ -123,6 +123,21 @@ export default function FuncionalidadesPage() {
           <AreaHub id="mas" icono={<LayoutGrid size={15} strokeWidth={1.6} />} etiqueta="Más funciones" titulo="Y también esto." texto="Lo que no encaja en ninguna de las áreas de arriba." filas={filasDe(SUELTAS.map(f => f.path))} escena={<EscenaReservas />} />
         )}
       </div>
+
+      <section id="herramientas" className="hx-igual" aria-labelledby="herramientas-titulo">
+        <div className="hx-igual-izq">
+          <Etiqueta icono={<Compass size={15} strokeWidth={1.6} />}>Y para el trabajo diario</Etiqueta>
+          <h2 id="herramientas-titulo">Tu web, tus datos y tus herramientas conectadas.</h2>
+          <p>Además de las guías de arriba, puedes revisar cómo traer tus clientes, mostrar las reservas en tu web y conectar un programa propio. Los pasos están en la ayuda pública.</p>
+          <p>Para comparar opciones, usa la <Link href="/recursos/mejor-software-para-estudios-de-pilates">guía para elegir software de Pilates</Link> y revisa <Link href="/precios">los planes y condiciones</Link>.</p>
+        </div>
+        <ul>
+          <li><div><h3>Importar tus clientes</h3><p>Sube un CSV o Excel, revisa las columnas y corrige las filas marcadas antes de importar. Los bonos y las clases fijas tienen importadores separados. <Link href="/ayuda/clientes/importar-clientes">Ver qué se importa y cómo revisarlo</Link>.</p></div></li>
+          <li><div><h3>Reservas dentro de tu web</h3><p>Incrusta el widget en WordPress, Webflow o una página con HTML. <Link href="/ayuda/widget/instalar-con-html">Ver cómo instalar el widget</Link>.</p></div></li>
+          <li><div><h3>La libreta del estudio</h3><p>Imprime o guarda en PDF un listado con los planes, sesiones y recuperaciones de tus clientes. <Link href="/ayuda/clientes/la-libreta">Ver la libreta y su contenido</Link>.</p></div></li>
+          <li><div><h3>API para tus integraciones</h3><p>La API v1 tiene un contrato OpenAPI y acceso con credenciales y permisos por estudio. <Link href="/desarrolladores">Consultar la documentación de la API</Link>.</p></div></li>
+        </ul>
+      </section>
 
       {/* Lo que Tentare todavía no hace, dicho en el propio índice (la comparativa lo detalla). El texto es el que ya estaba publicado. */}
       <section className="hx-limites" aria-labelledby="hx-limites-t">
