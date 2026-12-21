@@ -85,7 +85,7 @@ convive con la anterior durante un despliegue.
 
 | PR | Qué | Migración | Estado |
 |---|---|---|---|
-| 1 | A4: cobrar una renovación no deshace una pausa (escritura condicionada al estado leído) | No | Este PR |
+| 1 | A4: cobrar una renovación no deshace una pausa (escritura condicionada al estado y al vencimiento leídos; si cambian, se recalcula; si no se estabiliza, queda sin decidir para que la siguiente confirmación lo reintente) | No | Este PR, con revisión financiera independiente |
 | 2 | A5: al pausar, los recibos de renovación pendientes dejan de reintentarse; al reanudar vuelven | Sí (aditiva) | Siguiente |
 | 3 | A2 + A3: enlace de pago para SCA y deudas sin método, sin cancelar por `requires_action` | No | Requiere Stripe Sandbox |
 | 4 | A6: devolución SEPA tardía retira el periodo extendido | No | Requiere Stripe Sandbox |

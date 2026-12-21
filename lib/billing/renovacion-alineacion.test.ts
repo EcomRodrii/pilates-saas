@@ -28,9 +28,10 @@ function fakeAdmin(opts: { sus: Fila; recibo: Fila; studio?: Fila | null }) {
         update(fila: Fila) {
           updates[tabla]?.push(fila);
           // La extensión va condicionada al estado leído (`.eq('estado', …).select('id')`): aquí siempre coincide.
+          let pideFilas = false;
           const cadena = {
-            eq() { return cadena; }, is() { return cadena; }, select() { return cadena; },
-            then: (ok: (v: unknown) => void) => ok({ data: [{ id: 'sus-1' }], error: null }),
+            eq() { return cadena; }, is() { return cadena; }, select() { pideFilas = true; return cadena; },
+            then: (ok: (v: unknown) => void) => ok({ data: pideFilas ? [{ id: 'sus-1' }] : null, error: null }),
           };
           return cadena as never;
         },
