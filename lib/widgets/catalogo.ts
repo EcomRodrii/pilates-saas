@@ -218,7 +218,7 @@ export const WIDGETS: readonly Widget[] = [
 
   // ── Captación ────────────────────────────────────────────────────────────
   {
-    // La oferta es un plan marcado «clase de prueba» en Paquetes; quién puede
+    // La oferta es un plan marcado «clase de prueba» en Membresías; quién puede
     // estrenarla lo decide el servidor (lib/billing/clase-prueba.ts). Sin
     // integración nativa: el bundle es otra implementación del flujo de
     // reserva y tendría dos dueños.
@@ -259,8 +259,8 @@ export const WIDGETS: readonly Widget[] = [
   },
   {
     id: 'equipo', estado: 'disponible', categoria: 'estudio', icono: 'Users',
-    nombre: 'Instructoras', respuesta: 'Tu equipo',
-    descripcion: 'Tus instructoras, con su foto y lo que imparte cada una.',
+    nombre: 'Instructores', respuesta: 'Tu equipo',
+    descripcion: 'Tus instructores, con su foto y lo que imparte cada una.',
     embebido: { tab: 'equipo' }, pagina: { tab: 'estudio' },
     metodos: ['iframe', 'popup', 'boton', 'enlace'],
     contenido: [], alto: 360, anchoPopup: 760, textoBoton: 'Conoce al equipo',

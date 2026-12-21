@@ -27,7 +27,7 @@ export function NavPublico() {
         </Link>
         <nav className="hidden md:flex items-center gap-6" style={{ color: NW_TINTA }}>
           <Link href="/network/instructoras" className="text-[13.5px] font-semibold hover:opacity-70 transition-opacity">
-            Explorar instructoras
+            Explorar instructores
           </Link>
           <Link href="/network#como-funciona" className="text-[13.5px] font-semibold hover:opacity-70 transition-opacity">
             Cómo funciona

@@ -1,0 +1,337 @@
+// Reservar por WhatsApp (menú → actividad → día → hora → confirmar), sobre el motor que ya existe.
+//
+// Este módulo SOLO decide qué se le dice y qué se le pide a continuación. No reserva, no cobra, no mira saldos: todo eso lo
+// hacen los `Puertos`, que en producción son `crearReservaPublica`, `comprobarPlazaAntesDeCobrar`, el checkout de Stripe y
+// `solicitarPlazaFijaAlumna` (las mismas funciones que la app de la alumna). Sin estado: cada botón lleva en su `id` lo que
+// hace y sobre qué clase; un botón viejo se vuelve a comprobar entero (el id nunca autoriza nada).
+//
+// Regla de oro de los textos: «Reserva confirmada» SOLO se dice cuando el motor devolvió la reserva CONFIRMADA; una petición
+// es «Solicitud enviada»; un pago pendiente es «pago pendiente», nunca «reservada».
+//
+// PURO: sin base de datos ni red (se prueba con `node --test`).
+import type { MensajeEntrante } from './dialogo.ts';
+import { cuandoCorto } from './dialogo.ts';
+import { euros, horaCorta } from './enlaces.ts';
+
+// ── Intención ────────────────────────────────────────────────────────────────────────────────────
+/** `r` = reservar, `f` = pedir plaza fija. */
+export type Modo = 'r' | 'f';
+
+export type Paso =
+  | { t: 'menu' }
+  | { t: 'inicio'; modo: Modo }
+  | { t: 'actividad'; modo: Modo; tipoId: string }
+  | { t: 'dia'; modo: Modo; tipoId: string; dia: string }
+  | { t: 'sesion'; modo: Modo; sesionId: string }
+  | { t: 'confirmar'; modo: Modo; sesionId: string }
+  | { t: 'espera'; sesionId: string }
+  | { t: 'info' }
+  | { t: 'humano' };
+
+export const W = {
+  menu: 'w:menu',
+  inicio: (m: Modo) => `w:ini:${m}`,
+  actividad: (m: Modo, tipoId: string) => `w:act:${m}:${tipoId}`,
+  dia: (m: Modo, tipoId: string, dia: string) => `w:dia:${m}:${tipoId}:${dia}`,
+  sesion: (m: Modo, sesionId: string) => `w:ses:${m}:${sesionId}`,
+  confirmar: (m: Modo, sesionId: string) => `w:ok:${m}:${sesionId}`,
+  espera: (sesionId: string) => `w:esp:${sesionId}`,
+  info: 'w:info',
+  humano: 'w:hum',
+} as const;
+
+const ID = '[A-Za-z0-9_-]{1,80}';
+const DIA = '\\d{4}-\\d{2}-\\d{2}';
+const RX = {
+  ini: new RegExp(`^w:ini:([rf])$`),
+  act: new RegExp(`^w:act:([rf]):(${ID})$`),
+  dia: new RegExp(`^w:dia:([rf]):(${ID}):(${DIA})$`),
+  ses: new RegExp(`^w:ses:([rf]):(${ID})$`),
+  ok: new RegExp(`^w:ok:([rf]):(${ID})$`),
+  esp: new RegExp(`^w:esp:(${ID})$`),
+};
+
+/** El `id` de lo que pulsó (botón o fila de lista), o el JSON de la respuesta de un WhatsApp Flow. */
+export function pasoDeMensaje(m: MensajeEntrante & { interactive?: { nfm_reply?: { response_json?: string } } }): Paso | null {
+  if (m.type === 'interactive') {
+    const nfm = m.interactive?.nfm_reply?.response_json;
+    if (nfm) return pasoDeFlow(nfm);
+    const id = m.interactive?.button_reply?.id ?? m.interactive?.list_reply?.id;
+    return id ? pasoDeId(id) : null;
+  }
+  return null;
+}
+
+export function pasoDeId(id: string): Paso | null {
+  if (id === W.menu) return { t: 'menu' };
+  if (id === W.info) return { t: 'info' };
+  if (id === W.humano) return { t: 'humano' };
+  let r: RegExpExecArray | null;
+  if ((r = RX.ini.exec(id))) return { t: 'inicio', modo: r[1] as Modo };
+  if ((r = RX.act.exec(id))) return { t: 'actividad', modo: r[1] as Modo, tipoId: r[2] };
+  if ((r = RX.dia.exec(id))) return { t: 'dia', modo: r[1] as Modo, tipoId: r[2], dia: r[3] };
+  if ((r = RX.ses.exec(id))) return { t: 'sesion', modo: r[1] as Modo, sesionId: r[2] };
+  if ((r = RX.ok.exec(id))) return { t: 'confirmar', modo: r[1] as Modo, sesionId: r[2] };
+  if ((r = RX.esp.exec(id))) return { t: 'espera', sesionId: r[1] };
+  return null;
+}
+
+/**
+ * La respuesta de un WhatsApp Flow trae lo que la alumna eligió: SOLO se usa la clase (`sesion_id`); el resto (actividad, día,
+ * hora) es presentación. Un Flow no autoriza nada: lo que llegue pasa por la misma confirmación que un botón.
+ */
+export function pasoDeFlow(responseJson: string): Paso | null {
+  let o: unknown;
+  try { o = JSON.parse(responseJson); } catch { return null; }
+  const d = o as { sesion_id?: unknown; modo?: unknown } | null;
+  const sesionId = typeof d?.sesion_id === 'string' && new RegExp(`^${ID}$`).test(d.sesion_id) ? d.sesion_id : null;
+  if (!sesionId) return null;
+  return { t: 'sesion', modo: d?.modo === 'f' ? 'f' : 'r', sesionId };
+}
+
+/** Un texto libre solo abre cosas que NO escriben; lo demás enseña el menú. */
+export function pasoDeTexto(texto: string): Paso {
+  const t = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  if (/\b(hablar|persona|humano|recepcion|llamar)/.test(t)) return { t: 'humano' };
+  if (/\b(precio|tarifa|horario|cuanto cuesta)/.test(t)) return { t: 'info' };
+  if (/\b(plaza fija|clase fija)/.test(t)) return { t: 'inicio', modo: 'f' };
+  if (/\b(reserv|apunt|quiero ir|hueco)/.test(t)) return { t: 'inicio', modo: 'r' };
+  return { t: 'menu' };
+}
+
+// ── Lo que sale ──────────────────────────────────────────────────────────────────────────────────
+export type Accion =
+  | { t: 'texto'; texto: string }
+  | { t: 'botones'; texto: string; botones: { id: string; titulo: string }[] }
+  | { t: 'lista'; texto: string; boton: string; seccion: string; filas: { id: string; titulo: string; descripcion?: string }[] }
+  | { t: 'enlace'; texto: string; boton: string; url: string };
+
+export interface Clase { sesionId: string; tipoId: string; tipo: string; inicioISO: string; ubicacion: string | null }
+
+export type ResultadoReserva =
+  | { ok: true; estado: string }
+  | { ok: false; codigo: string; error: string };
+
+export type OfertaPago =
+  | { tipo: 'enlace'; url: string; importeCentimos: number; expira: Date }
+  | { tipo: 'no-disponible'; motivo: string };
+
+export type PuertaCerrada = 'cerrado' | 'firma' | 'preguntas';
+export type ResultadoFija = { ok: true; resuelta: boolean; mensaje?: string } | { ok: false; error: string };
+
+export interface Puertos {
+  estudio: { nombre: string; urlApp: string | null };
+  socia: { nombre: string | null } | null;
+  /** Clases de los próximos días CON plaza real para esta alumna (mismas reglas que reservar). */
+  clasesConPlaza(): Promise<Clase[]>;
+  /** Clases de los próximos días para pedir plaza fija (con o sin plaza libre). */
+  clasesParaFija(): Promise<Clase[]>;
+  clase(sesionId: string): Promise<Clase | null>;
+  /** Lo que impide EMPEZAR a reservar o a pedir por aquí (suspensión, página oculta, firma, preguntas del alta). */
+  puerta(modo: Modo, sesionId: string): Promise<PuertaCerrada | null>;
+  /** El motor común, SIN lista de espera salvo `permitirEspera` (apuntarla es decisión de ella). */
+  reservar(sesionId: string, o: { permitirEspera: boolean }): Promise<ResultadoReserva>;
+  ofrecerPago(sesionId: string): Promise<OfertaPago>;
+  permiteEspera(sesionId: string): Promise<boolean>;
+  solicitarFija(sesionId: string): Promise<ResultadoFija>;
+  info(): Promise<{ proximas: Clase[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }>;
+  pausarParaHumano(): Promise<{ avisado: boolean }>;
+}
+
+const MAX_FILAS = 10;
+const recorta = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+const diaDe = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(iso)); // YYYY-MM-DD
+const diaLargo = (iso: string) =>
+  new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(iso));
+const horaDe = (iso: string) => horaCorta(new Date(iso));
+const lineaClase = (c: Clase) => `*${c.tipo}*\n${cuandoCorto(c.inicioISO)}${c.ubicacion ? `\n📍 ${c.ubicacion}` : ''}`;
+
+export const T = {
+  saludo: (nombre: string | null, estudio: string) =>
+    `¡Hola${nombre ? `, ${nombre}` : ''}! Soy el asistente de ${estudio}. ¿Qué quieres hacer?`,
+  menu: [
+    { id: W.inicio('r'), titulo: 'Reservar clase', descripcion: 'Elige actividad, día y hora' },
+    { id: W.inicio('f'), titulo: 'Pedir plaza fija', descripcion: 'Tu hueco fijo cada semana' },
+    { id: W.info, titulo: 'Horarios y tarifas', descripcion: 'Próximas clases y precios' },
+    { id: W.humano, titulo: 'Hablar con el estudio', descripcion: 'Te escribe una persona' },
+  ],
+  sinClases: 'No hay clases con plaza en los próximos días. Si quieres, el estudio puede avisarte cuando se libere alguna: pulsa «Hablar con el estudio».',
+  sinClasesFija: 'No encuentro clases para pedir plaza fija en los próximos días. Habla con el estudio.',
+  elegirActividad: (modo: Modo) => (modo === 'r' ? '¿Qué clase quieres reservar?' : '¿De qué clase quieres tu plaza fija?'),
+  elegirDia: (tipo: string) => `*${tipo}*: ¿qué día?`,
+  elegirHora: (tipo: string, dia: string) => `*${tipo}* · ${dia}. ¿A qué hora?`,
+  resumen: (modo: Modo, c: Clase) =>
+    `${modo === 'r' ? 'Vas a reservar' : 'Vas a pedir plaza fija en'}:\n\n${lineaClase(c)}\n\n¿Lo confirmo?`,
+  confirmada: (c: Clase) => `✅ Reserva confirmada\n\n${lineaClase(c)}`,
+  pendienteAprobacion: (c: Clase) =>
+    `Solicitud enviada. El estudio tiene que aprobar esta reserva y te avisará. Todavía NO está confirmada.\n\n${lineaClase(c)}`,
+  enEspera: (c: Clase) => `Estás en la lista de espera de:\n\n${lineaClase(c)}\n\nSi se libera una plaza te avisamos. Todavía NO tienes plaza.`,
+  llena: (c: Clase) => `Esta clase se acaba de llenar:\n\n${lineaClase(c)}`,
+  otrasHoras: 'Estas otras horas tienen plaza. ¿Te viene bien alguna?',
+  pagoPendiente: (c: Clase, importeCentimos: number, expira: Date) =>
+    `Para reservar necesitas pagar esta clase (no tienes bono ni cuota que la cubra):\n\n${lineaClase(c)}\n\n` +
+    `Importe: *${euros(importeCentimos)}*. El enlace caduca a las ${horaCorta(expira)}.\n\n` +
+    'La plaza NO está reservada hasta que se confirme el pago; te lo diré por aquí en cuanto llegue.',
+  sinPagoOnline: (motivo: string) => `${motivo}\n\nPuedes pagarla en el estudio o hablar con ellos desde el menú.`,
+  puertaCerrada: (urlApp: string | null) =>
+    `Esto no lo puedo hacer por aquí.${urlApp ? ` Hazlo desde tu app: ${urlApp}` : ' Habla con el estudio.'}`,
+  falta: (que: 'firma' | 'preguntas') =>
+    que === 'firma'
+      ? 'Antes tienes que firmar los acuerdos del estudio. Fírmalos en tu app y, al terminar, pulsa «Ya lo he hecho»: seguimos justo donde lo dejamos.'
+      : 'Antes tienes que completar unas preguntas del estudio en tu app. Al terminar, pulsa «Ya lo he hecho»: seguimos justo donde lo dejamos.',
+  fijaPedida: 'Solicitud enviada. El estudio revisará tu petición de plaza fija y te avisará. Todavía NO la tienes.',
+  fijaConcedida: (mensaje?: string) => `✅ Plaza fija concedida${mensaje ? `\n\n${mensaje}` : ''}`,
+  humano:
+    'Listo: he avisado al estudio y dejo de contestar automáticamente en esta conversación. Te escribirá una persona en cuanto pueda.',
+  info: (p: { estudio: string; proximas: Clase[]; tarifas: { nombre: string; precio: string; detalle: string | null }[]; enlace: string | null }) =>
+    [
+      `*${p.estudio}*`,
+      p.proximas.length ? `*Próximas clases*\n${p.proximas.map((c) => `· ${c.tipo} — ${cuandoCorto(c.inicioISO)}`).join('\n')}` : '',
+      p.tarifas.length ? `*Tarifas*\n${p.tarifas.map((t) => `· ${t.nombre}${t.detalle ? ` (${t.detalle})` : ''}: ${t.precio}`).join('\n')}` : '',
+      p.enlace ? `Todo el horario y las tarifas: ${p.enlace}` : '',
+    ].filter(Boolean).join('\n\n'),
+  noEncontrada: 'No encuentro esa clase: puede que ya no esté disponible. Elige otra.',
+  fallo: 'Ahora mismo no he podido hacerlo. Inténtalo en unos minutos o escribe al estudio.',
+} as const;
+
+const volver = [{ id: W.menu, titulo: 'Volver al menú' }];
+
+/** Los códigos del motor que SOLO significan «necesitas pagar» (no hay bono ni cuota que cubra la clase). */
+export const CODIGOS_NECESITA_PAGAR: readonly string[] = ['sin-plan', 'bono-no-cubre'];
+
+export function menuAccion(nombre: string | null, estudio: string): Accion {
+  return { t: 'lista', texto: T.saludo(nombre, estudio), boton: 'Ver opciones', seccion: 'Opciones', filas: [...T.menu] };
+}
+
+/** Agrupa por día de Madrid conservando el orden. */
+function agruparPorDia(cs: Clase[]): Map<string, Clase[]> {
+  const m = new Map<string, Clase[]>();
+  for (const c of cs) { const d = diaDe(c.inicioISO); m.set(d, [...(m.get(d) ?? []), c]); }
+  return m;
+}
+
+export async function responder(paso: Paso, p: Puertos): Promise<Accion[]> {
+  switch (paso.t) {
+    case 'menu': return [menuAccion(p.socia?.nombre ?? null, p.estudio.nombre)];
+    case 'info': {
+      const i = await p.info();
+      return [{ t: 'botones', texto: T.info({ estudio: p.estudio.nombre, ...i }), botones: [{ id: W.inicio('r'), titulo: 'Reservar clase' }, ...volver] }];
+    }
+    case 'humano': {
+      await p.pausarParaHumano();
+      return [{ t: 'texto', texto: T.humano }];
+    }
+    case 'inicio': {
+      const clases = paso.modo === 'r' ? await p.clasesConPlaza() : await p.clasesParaFija();
+      if (clases.length === 0) {
+        return [{ t: 'botones', texto: paso.modo === 'r' ? T.sinClases : T.sinClasesFija, botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
+      }
+      const tipos = [...new Map(clases.map((c) => [c.tipoId, c.tipo])).entries()];
+      if (tipos.length === 1) return responder({ t: 'actividad', modo: paso.modo, tipoId: tipos[0][0] }, p);
+      return [{
+        t: 'lista', texto: T.elegirActividad(paso.modo), boton: 'Ver clases', seccion: 'Clases',
+        filas: tipos.slice(0, MAX_FILAS).map(([id, nombre]) => ({ id: W.actividad(paso.modo, id), titulo: recorta(nombre, 24) })),
+      }];
+    }
+    case 'actividad': {
+      const todas = paso.modo === 'r' ? await p.clasesConPlaza() : await p.clasesParaFija();
+      const delTipo = todas.filter((c) => c.tipoId === paso.tipoId);
+      if (delTipo.length === 0) return [{ t: 'botones', texto: T.noEncontrada, botones: [{ id: W.inicio(paso.modo), titulo: 'Ver otras clases' }, ...volver] }];
+      const dias = agruparPorDia(delTipo);
+      const tipo = delTipo[0].tipo;
+      if (dias.size === 1) return responder({ t: 'dia', modo: paso.modo, tipoId: paso.tipoId, dia: [...dias.keys()][0] }, p);
+      return [{
+        t: 'lista', texto: T.elegirDia(tipo), boton: 'Ver días', seccion: 'Días',
+        filas: [...dias.entries()].slice(0, MAX_FILAS).map(([dia, cs]) => ({
+          id: W.dia(paso.modo, paso.tipoId, dia), titulo: recorta(diaLargo(cs[0].inicioISO), 24),
+          descripcion: `${cs.length} ${cs.length === 1 ? 'horario' : 'horarios'}`,
+        })),
+      }];
+    }
+    case 'dia': {
+      const todas = paso.modo === 'r' ? await p.clasesConPlaza() : await p.clasesParaFija();
+      const delDia = todas.filter((c) => c.tipoId === paso.tipoId && diaDe(c.inicioISO) === paso.dia);
+      if (delDia.length === 0) return [{ t: 'botones', texto: T.noEncontrada, botones: [{ id: W.inicio(paso.modo), titulo: 'Ver otras clases' }, ...volver] }];
+      return [{
+        t: 'lista', texto: T.elegirHora(delDia[0].tipo, diaLargo(delDia[0].inicioISO)), boton: 'Ver horas', seccion: 'Horas',
+        filas: delDia.slice(0, MAX_FILAS).map((c) => ({
+          id: W.sesion(paso.modo, c.sesionId), titulo: horaDe(c.inicioISO), ...(c.ubicacion ? { descripcion: recorta(c.ubicacion, 72) } : {}),
+        })),
+      }];
+    }
+    case 'sesion': {
+      const c = await p.clase(paso.sesionId);
+      if (!c) return [{ t: 'botones', texto: T.noEncontrada, botones: [{ id: W.inicio(paso.modo), titulo: 'Ver otras clases' }, ...volver] }];
+      return [{ t: 'botones', texto: T.resumen(paso.modo, c), botones: [{ id: W.confirmar(paso.modo, c.sesionId), titulo: 'Sí, confirmar' }, { id: W.inicio(paso.modo), titulo: 'Elegir otra' }] }];
+    }
+    case 'confirmar':
+      return paso.modo === 'r' ? confirmarReserva(paso.sesionId, p, false) : confirmarFija(paso.sesionId, p);
+    case 'espera':
+      return confirmarReserva(paso.sesionId, p, true);
+  }
+}
+
+async function conPuerta(modo: Modo, sesionId: string, p: Puertos): Promise<Accion[] | null> {
+  const puerta = await p.puerta(modo, sesionId);
+  if (!puerta) return null;
+  if (puerta === 'cerrado' || !p.estudio.urlApp) return [{ t: 'texto', texto: T.puertaCerrada(p.estudio.urlApp) }];
+  // El contexto se conserva en el propio botón: «Ya lo he hecho» vuelve a confirmar ESTA clase.
+  return [
+    { t: 'enlace', texto: T.falta(puerta), boton: 'Abrir mi app', url: p.estudio.urlApp },
+    { t: 'botones', texto: '¿Ya lo has hecho?', botones: [{ id: W.confirmar(modo, sesionId), titulo: 'Ya lo he hecho' }, ...volver] },
+  ];
+}
+
+async function confirmarReserva(sesionId: string, p: Puertos, permitirEspera: boolean): Promise<Accion[]> {
+  const c = await p.clase(sesionId);
+  if (!c) return [{ t: 'botones', texto: T.noEncontrada, botones: [{ id: W.inicio('r'), titulo: 'Ver otras clases' }, ...volver] }];
+  const cerrada = await conPuerta('r', sesionId, p);
+  if (cerrada) return cerrada;
+
+  const r = await p.reservar(sesionId, { permitirEspera });
+  if (r.ok) {
+    // Solo se confirma lo que el motor devolvió confirmado.
+    if (r.estado === 'CONFIRMADA' || r.estado === 'ASISTIDA') return [{ t: 'botones', texto: T.confirmada(c), botones: volver }];
+    if (r.estado === 'PENDIENTE_APROBACION') return [{ t: 'botones', texto: T.pendienteAprobacion(c), botones: volver }];
+    if (r.estado === 'LISTA_ESPERA') return [{ t: 'botones', texto: T.enEspera(c), botones: volver }];
+    return [{ t: 'texto', texto: T.fallo }];
+  }
+  if (r.codigo === 'aforo-lleno') return alternativasTrasLlena(c, sesionId, p);
+  if (CODIGOS_NECESITA_PAGAR.includes(r.codigo)) {
+    const o = await p.ofrecerPago(sesionId);
+    if (o.tipo === 'no-disponible') return [{ t: 'botones', texto: T.sinPagoOnline(o.motivo), botones: [{ id: W.humano, titulo: 'Hablar con el estudio' }, ...volver] }];
+    return [
+      { t: 'enlace', texto: T.pagoPendiente(c, o.importeCentimos, o.expira), boton: 'Pagar clase', url: o.url },
+      { t: 'botones', texto: 'Cuando pagues te confirmo por aquí.', botones: volver },
+    ];
+  }
+  // El resto de rechazos del motor ya vienen redactados para la alumna («Has alcanzado el máximo…», «Tienes un pago pendiente…»).
+  return [{ t: 'botones', texto: r.error, botones: [{ id: W.inicio('r'), titulo: 'Ver otras clases' }, ...volver] }];
+}
+
+/** Sin plaza: otra hora de la MISMA clase, o lista de espera si la hay. Nunca se la apunta sin preguntar. */
+async function alternativasTrasLlena(c: Clase, sesionId: string, p: Puertos): Promise<Accion[]> {
+  const [otras, espera] = await Promise.all([p.clasesConPlaza(), p.permiteEspera(sesionId)]);
+  const mismas = otras.filter((o) => o.tipoId === c.tipoId && o.sesionId !== sesionId).slice(0, 8);
+  const out: Accion[] = [];
+  if (mismas.length) {
+    out.push({
+      t: 'lista', texto: `${T.llena(c)}\n\n${T.otrasHoras}`, boton: 'Ver horas', seccion: 'Con plaza',
+      filas: mismas.map((o) => ({ id: W.sesion('r', o.sesionId), titulo: recorta(cuandoCorto(o.inicioISO), 24) })),
+    });
+  } else {
+    out.push({ t: 'texto', texto: T.llena(c) });
+  }
+  if (espera) out.push({ t: 'botones', texto: '¿Quieres apuntarte a la lista de espera de esta clase?', botones: [{ id: W.espera(sesionId), titulo: 'Lista de espera' }, ...volver] });
+  else out.push({ t: 'botones', texto: 'Esta clase no tiene lista de espera.', botones: volver });
+  return out;
+}
+
+async function confirmarFija(sesionId: string, p: Puertos): Promise<Accion[]> {
+  const cerrada = await conPuerta('f', sesionId, p);
+  if (cerrada) return cerrada;
+  const r = await p.solicitarFija(sesionId);
+  if (!r.ok) return [{ t: 'botones', texto: r.error, botones: volver }];
+  // Con aprobación manual NUNCA se dice «concedida»: solo si el motor la resolvió en el acto.
+  return [{ t: 'botones', texto: r.resuelta ? T.fijaConcedida(r.mensaje) : T.fijaPedida, botones: volver }];
+}

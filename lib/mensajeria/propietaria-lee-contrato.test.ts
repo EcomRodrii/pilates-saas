@@ -20,7 +20,7 @@ const POLITICAS: [politica: string, tabla: string][] = [
   ['mensajeria_broadcast_lectura', 'realtime\\.messages'],
 ];
 
-test('una rama más, de propietaria y solo en hilos instructora–cliente, en las cuatro políticas de lectura', () => {
+test('una rama más, de propietario y solo en hilos instructor–cliente, en las cuatro políticas de lectura', () => {
   assert.ok(NOMBRE, 'falta la migración *_mensajeria_propietaria_lee_instructora_alumna.sql');
   for (const [politica, tabla] of POLITICAS) {
     assert.match(SQL, new RegExp(`drop policy if exists ${politica} on ${tabla};`), `${politica}: sin drop previo`);
@@ -30,7 +30,7 @@ test('una rama más, de propietaria y solo en hilos instructora–cliente, en la
     assert.match(
       bloque!,
       /tipo = 'ALUMNA_INSTRUCTORA' and (c\.)?studio_id = \(select public\.current_studio_id\(\)\) and \(select public\.current_rol\(\)\) = 'PROPIETARIO'/,
-      `${politica}: falta la rama de la propietaria`,
+      `${politica}: falta la rama del propietario`,
     );
     // Las ramas de siempre siguen ahí.
     assert.match(bloque!, /es_participante_conversacion\(/);

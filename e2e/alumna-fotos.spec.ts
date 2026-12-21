@@ -14,18 +14,16 @@ test.describe('Fotos del cliente', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 393, height: 852 } });
 
-  // La foto grande de Inicio es la de «Próxima clase» desde la maqueta de oct-2026 (ya no hay portada): con una reserva.
+  // La foto de Inicio es la miniatura de la tarjeta de su próxima clase (ya no hay portada ni héroe): con una reserva.
   test('la foto de la próxima clase reserva su hueco y no bloquea el hilo principal', async ({ page }) => {
     await sembrarSociaCompleta(page, { bono: 5, reservada: true });
     await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForTimeout(2200);
 
-    const heroe = page.getByTestId('clase-del-momento').locator('img').first();
+    const heroe = page.getByRole('region', { name: 'Tu próxima clase' }).getByTestId('foto-clase').locator('img');
     await expect(heroe).toHaveAttribute('decoding', 'async');
     await expect(heroe).toHaveAttribute('width', /\d+/);
     await expect(heroe).toHaveAttribute('height', /\d+/);
-    // Se ve sin desplazarse: diferirla retrasaría justo lo que se vino a ver.
-    await expect(heroe).toHaveAttribute('loading', 'eager');
   });
 
   test('la foto POR DEFECTO se sirve tal cual, sin pasar por el redimensionador', async ({ page }) => {
@@ -35,7 +33,7 @@ test.describe('Fotos del cliente', () => {
     await page.goto(base, { waitUntil: 'domcontentloaded' }).catch(() => {});
     await page.waitForTimeout(2200);
 
-    const src = await page.getByTestId('clase-del-momento').locator('img').first().getAttribute('src');
+    const src = await page.getByRole('region', { name: 'Tu próxima clase' }).getByTestId('foto-clase').locator('img').getAttribute('src');
     expect(src).toContain('/por-defecto/');
     expect(src).not.toContain('render/image');
     expect(src).not.toContain('width=');

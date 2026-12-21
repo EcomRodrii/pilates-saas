@@ -71,13 +71,13 @@ test('el id de reserva tiene que tener la forma que genera el panel', () => {
 
 // ── Quién puede apuntar en qué clase ────────────────────────────────────────
 
-test('propietaria, manager y recepción apuntan en cualquier clase', () => {
+test('propietario, manager y recepción apuntan en cualquier clase', () => {
   for (const rol of ['PROPIETARIO', 'MANAGER', 'RECEPCION'] as const) {
     assert.equal(puedeApuntarEnClase(rol), true, rol);
   }
 });
 
-test('la instructora ya no apunta en ninguna clase desde el panel, ni en las suyas (Tentare Core retirado)', () => {
+test('el instructor ya no apunta en ninguna clase desde el panel, ni en las suyas (Tentare Core retirado)', () => {
   assert.equal(puedeApuntarEnClase('INSTRUCTOR'), false);
 });
 

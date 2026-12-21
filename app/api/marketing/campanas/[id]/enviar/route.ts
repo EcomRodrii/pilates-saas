@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede enviar campañas' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede enviar campañas' }, { status: 403 });
   }
   // R7: mismo gate que el resto de marketing (canal premium).
   const bloqueoMkt = await bloqueoPorFeature(sesion.studioId, 'marketing');

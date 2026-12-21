@@ -137,7 +137,7 @@ test('una oferta ya caducada deja de contar como viva', () => {
   assert.equal(c.ofertasVivas, 0);
 });
 
-test('sin instructora es el problema más grave, y manda sobre el resto', () => {
+test('sin instructor es el problema más grave, y manda sobre el resto', () => {
   const c = resumirClaseDelDia({ ...A_LAS_10, sustitucionAbierta: true, incidenciaTexto: 'Aire roto' }, [], AHORA);
   assert.equal(c.estado, 'SIN_INSTRUCTORA');
   assert.equal(c.senal, 'PROBLEMA');
@@ -145,24 +145,24 @@ test('sin instructora es el problema más grave, y manda sobre el resto', () => 
   assert.equal(c.accion, 'CUBRIR');
 });
 
-test('una clase con su instructora de vacaciones sale sin instructora, y dice por qué', () => {
+test('una clase con su instructor de vacaciones sale sin instructor, y dice por qué', () => {
   const c = resumirClaseDelDia({ ...A_LAS_10, ausencia: { tipo: 'VACACIONES' } }, [], AHORA);
   assert.equal(c.estado, 'SIN_INSTRUCTORA');
-  assert.equal(c.motivos[0].texto, 'Sin instructora · de vacaciones');
+  assert.equal(c.motivos[0].texto, 'Sin instructor · de vacaciones');
   assert.equal(c.accion, 'CUBRIR');
   const deBaja = resumirClaseDelDia({ ...A_LAS_10, instructoraInactiva: true }, [], AHORA);
-  assert.equal(deBaja.motivos[0].texto, 'Sin instructora · ya no está en el equipo');
+  assert.equal(deBaja.motivos[0].texto, 'Sin instructor · ya no está en el equipo');
 });
 
 // Regresión del bug que ya documenta `pideDecision`: nadie puede cubrir una
 // clase de hace tres horas. Se sigue viendo, pero deja de gritar.
-test('una clase que YA pasó sin instructora no sigue pidiendo cubrirla', () => {
+test('una clase que YA pasó sin instructor no sigue pidiendo cubrirla', () => {
   const pasada = ses({ id: 'sp', inicio: '2026-09-08T07:00:00.000Z', fin: '2026-09-08T08:00:00.000Z', sustitucionAbierta: true });
   const c = resumirClaseDelDia(pasada, [], AHORA);
   assert.equal(c.estado, 'SIN_INSTRUCTORA');
   assert.equal(c.accion, null);
   assert.equal(c.senal, 'ATENCION');
-  assert.match(c.motivos[0].texto, /Pasó sin instructora/);
+  assert.match(c.motivos[0].texto, /Pasó sin instructor/);
 });
 
 test('clase terminada con gente sin check-in pide pasar lista', () => {
@@ -309,7 +309,7 @@ test('sin clases el resumen es cero y no hay ni «ahora» ni «siguiente»', () 
 
 function socia(id: string): Socio {
   return {
-    id, studioId: 'estudio-1', nombre: `Socia ${id}`, apellidos: 'Test', email: `${id}@x.es`,
+    id, studioId: 'estudio-1', nombre: `Cliente ${id}`, apellidos: 'Test', email: `${id}@x.es`,
     telefono: null, nif: null, fechaAlta: '2026-01-01', activo: true,
   };
 }

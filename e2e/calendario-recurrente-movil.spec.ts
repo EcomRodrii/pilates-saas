@@ -12,6 +12,10 @@ import { montar, ir } from './panel-sembrado';
 // 36 px y los campos iban a 14 px, que en iOS amplía la página al enfocarlos.
 //
 // Nada de eso falla en un test que solo busca el formulario: se mide.
+//
+// Desde el 20-dic-2026 la clase semanal es el MISMO formulario que «Nueva clase»
+// (el cajón lateral, a pantalla completa en el móvil), no una ventana aparte:
+// lo que se mide es que ese cajón cabe y se usa con el dedo.
 // ⚠️ Playwright no reproduce ni el zoom de iOS ni su teclado. Esto no sustituye
 // abrirlo en un iPhone.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -24,16 +28,17 @@ async function abrir(page: Page): Promise<Locator> {
   await ir(page, 'calendario');
   await page.getByRole('button', { name: 'Crear clase', exact: true }).click({ timeout: 60_000 });
   await page.getByTestId('crear-clase-fija').click();
-  const dialogo = page.getByRole('dialog');
-  await expect(dialogo.getByText('Nueva clase semanal')).toBeVisible();
+  await page.getByTestId('empezar-con-tipo').first().click();
+  const dialogo = page.getByRole('dialog', { name: 'Nueva clase semanal' });
+  await expect(dialogo.getByRole('heading', { name: 'Nueva clase semanal' })).toBeVisible();
   // Entra escalando: se mide cuando ha llegado.
   await page.waitForTimeout(400);
   return dialogo;
 }
 
-/** Márgenes del diálogo, desbordes y controles que se salen de su caja. */
+/** Desbordes del cajón y controles que se salen de su caja. */
 const geometria = (page: Page) => page.evaluate(() => {
-  const d = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const d = document.querySelector<HTMLElement>('[role="dialog"][aria-label="Nueva clase semanal"]')!;
   const caja = d.getBoundingClientRect();
   const fuera = [...d.querySelectorAll<HTMLElement>('input, select, button, [role="group"]')]
     .filter((el) => {
@@ -41,11 +46,10 @@ const geometria = (page: Page) => page.evaluate(() => {
       return r.width > 0 && (r.left < caja.left - 0.5 || r.right > caja.right + 0.5);
     })
     .map((el) => `${el.tagName.toLowerCase()} «${el.getAttribute('aria-label') ?? el.textContent?.trim().slice(0, 24)}»`);
-  // El propio diálogo y sus tres piezas (cabecera, formulario, botones).
-  const deLado = [d, ...Array.from(d.children)].filter((el) => el.scrollWidth > el.clientWidth + 1).length;
+  // El propio cajón y sus piezas (cabecera, formulario, botones).
+  const deLado = [d, ...Array.from(d.querySelectorAll<HTMLElement>(':scope > *, :scope > * > *'))]
+    .filter((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible').length;
   return {
-    izquierda: Math.round(caja.left),
-    derecha: Math.round(window.innerWidth - caja.right),
     pagina: document.documentElement.scrollWidth - window.innerWidth,
     fuera,
     deLado,
@@ -63,13 +67,11 @@ for (const vista of VISTAS) {
   test.describe(`Clases recurrentes en ${vista.nombre}`, () => {
     test.use(vista.uso);
 
-    test('cabe sin salirse de lado y deja margen a los lados', async ({ page }) => {
+    test('cabe sin salirse de lado', async ({ page }) => {
       await abrir(page);
       const g = await geometria(page);
-      expect(g.izquierda, 'margen izquierdo del diálogo').toBeGreaterThanOrEqual(16);
-      expect(g.derecha, 'margen derecho del diálogo').toBeGreaterThanOrEqual(16);
       expect(g.pagina, 'la página se sale de lado').toBeLessThanOrEqual(0);
-      expect(g.deLado, 'el diálogo tiene scroll lateral').toBe(0);
+      expect(g.deLado, 'el cajón tiene scroll lateral').toBe(0);
       expect(g.fuera, `\n${g.fuera.join('\n')}\n`).toEqual([]);
     });
 
@@ -88,14 +90,14 @@ for (const vista of VISTAS) {
       await expect(martes).toHaveAttribute('aria-pressed', 'true');
     });
 
-    test('«Crear» y «Cancelar» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
+    test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
       const dialogo = await abrir(page);
-      const crear = dialogo.getByRole('button', { name: /^Crear/ });
-      const cancelar = dialogo.getByRole('button', { name: 'Cancelar' });
+      const crear = dialogo.getByRole('button', { name: /^Crear( \d+)? clases?$/ });
+      const cancelar = dialogo.getByRole('button', { name: 'Atrás' });
       await expect(crear).toBeInViewport({ ratio: 1 });
       await expect(cancelar).toBeInViewport({ ratio: 1 });
-      // Al fondo del formulario (el aforo es el último campo).
-      await dialogo.getByLabel('Aforo máximo').scrollIntoViewIfNeeded();
+      // Al fondo del formulario (las notas son el último campo).
+      await dialogo.getByLabel('Notas (opcional)').scrollIntoViewIfNeeded();
       await expect(crear).toBeInViewport({ ratio: 1 });
       if (vista.tactil) {
         expect((await crear.boundingBox())!.height, 'alto de «Crear»').toBeGreaterThanOrEqual(44);
@@ -105,7 +107,7 @@ for (const vista of VISTAS) {
     if (vista.tactil) {
       test('con el dedo, ningún campo por debajo de 16 px (iOS amplía la página al enfocarlo)', async ({ page }) => {
         await abrir(page);
-        const pequenos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role="dialog"] input, [role="dialog"] select')]
+        const pequenos = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[role="dialog"] input, [role="dialog"] select, [role="dialog"] textarea')]
           .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
           .map((el) => `${(el as HTMLInputElement).type} ${getComputedStyle(el).fontSize}`));
         expect(pequenos).toEqual([]);

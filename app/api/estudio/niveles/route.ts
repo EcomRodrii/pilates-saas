@@ -30,7 +30,7 @@ type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
 async function puerta(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return { respuesta: NextResponse.json({ error: 'No autorizado' }, { status: 401 }) };
-  if (sesion.rol !== 'PROPIETARIO') return { respuesta: NextResponse.json({ error: 'Solo la propietaria puede cambiar los niveles' }, { status: 403 }) };
+  if (sesion.rol !== 'PROPIETARIO') return { respuesta: NextResponse.json({ error: 'Solo el propietario puede cambiar los niveles' }, { status: 403 }) };
   if (!nivelesConRitmoEncendido(sesion.studioId)) return { respuesta: NextResponse.json({ error: 'No disponible' }, { status: 404 }) };
   const sinPlan = await bloqueoPorFeature(sesion.studioId, 'gamificacion');
   if (sinPlan) return { respuesta: sinPlan };

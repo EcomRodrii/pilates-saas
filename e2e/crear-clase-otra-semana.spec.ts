@@ -83,6 +83,7 @@ async function montar(page: Page, opts: { sinInstructoras?: boolean } = {}) {
 async function crearClaseEl(page: Page, fecha: string) {
   await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
   await page.getByTestId('crear-clase-suelta').click();
+  await page.getByTestId('empezar-con-tipo').first().click();
   // El campo se busca DENTRO del cajón: el modal de clases recurrentes tiene sus
   // propios input[type=date] y `.first()` cogía el que no era.
   const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
@@ -142,6 +143,7 @@ test.describe('El cajón de «Nueva clase» cabe en la ventana', () => {
 
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
     await page.getByTestId('crear-clase-suelta').click();
+    await page.getByTestId('empezar-con-tipo').first().click();
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
     await expect(cajon).toBeVisible();
 
@@ -154,16 +156,17 @@ test.describe('El cajón de «Nueva clase» cabe en la ventana', () => {
 // habla de ella en femenino. Antes mandaba a Configuración → Clases con un
 // «Todavía no lo tienes creado» que valía para un tipo de clase, no para ella.
 // ─────────────────────────────────────────────────────────────────────────────
-test.describe('Crear clase sin ninguna instructora', () => {
-  test('la instructora es opcional: se puede crear sin ella y el formulario lo dice', async ({ page }) => {
+test.describe('Crear clase sin ningún instructor', () => {
+  test('el instructor es opcional: se puede crear sin ella y el formulario lo dice', async ({ page }) => {
     await montar(page, { sinInstructoras: true });
     await expect(page.getByTestId('selector-fecha')).toBeVisible({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Crear clase', exact: true }).first().click({ timeout: 30_000 });
     await page.getByTestId('crear-clase-suelta').click();
+    await page.getByTestId('empezar-con-tipo').first().click();
     const cajon = page.getByRole('dialog', { name: 'Nueva clase' });
-    await expect(cajon.getByRole('combobox', { name: 'Instructora' })).toContainText('Sin instructora');
+    await expect(cajon.getByRole('combobox', { name: 'Instructor' })).toContainText('Sin instructor');
     await expect(cajon.getByTestId('falta-crear')).toHaveCount(0);
-    await expect(cajon.getByTestId('resumen-clase')).toContainText('sin instructora');
+    await expect(cajon.getByTestId('resumen-clase')).toContainText('sin instructor');
     await expect(cajon.getByRole('button', { name: 'Crear clase' })).toBeEnabled();
   });
 });

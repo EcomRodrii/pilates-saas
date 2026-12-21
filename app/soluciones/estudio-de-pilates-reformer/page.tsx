@@ -52,26 +52,26 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Puedo limitar cada clase al número de reformers de la sala?',
-    a: 'Sí. Cada sala tiene su capacidad y cada clase respeta ese aforo. Si además defines los puestos de la sala, la alumna ve qué reformers quedan libres al reservar y elige el suyo, como en el cine. Si no los defines, funciona con el aforo de la sala.',
+    a: 'Sí. Cada sala tiene su capacidad y cada clase respeta ese aforo. Si además defines los puestos de la sala, el cliente ve qué reformers quedan libres al reservar y elige el suyo, como en el cine. Si no los defines, funciona con el aforo de la sala.',
   },
   {
     q: '¿Puedo cobrar distinto el reformer y el mat?',
-    a: 'Sí. Los bonos y las cuotas pueden ser de un tipo de clase concreto, así que el reformer y el mat tienen cada uno su precio. Una alumna puede tener a la vez un bono de reformer y una cuota de mat. Para venderlos online hace falta conectar tu cuenta de Stripe; también puedes apuntar pagos en efectivo o por transferencia.',
+    a: 'Sí. Los bonos y las cuotas pueden ser de un tipo de clase concreto, así que el reformer y el mat tienen cada uno su precio. Un cliente puede tener a la vez un bono de reformer y una cuota de mat. Para venderlos online hace falta conectar tu cuenta de Stripe; también puedes apuntar pagos en efectivo o por transferencia.',
   },
   {
     q: '¿Cómo funcionan las plazas fijas?',
-    a: 'La alumna pide desde la app su hueco de cada semana (por ejemplo, el reformer de los martes a las 19:00) y tú lo apruebas. A partir de ahí se le reserva sola cada semana, y desde el panel puedes pausarla o quitarla.',
+    a: 'El cliente pide desde la app su hueco de cada semana (por ejemplo, el reformer de los martes a las 19:00) y tú lo apruebas. A partir de ahí se le reserva sola cada semana, y desde el panel puedes pausarla o quitarla.',
   },
   {
     q: '¿Qué pasa con una plaza cuando alguien cancela?',
-    a: 'Si hay lista de espera, la plaza pasa sola a la primera de la cola, al instante o con el plazo que tú decidas para que la acepte. Y si quieres, puedes activar una penalización por cancelación tardía o por no presentarse, que se cobra a la tarjeta guardada de la alumna con su consentimiento.',
+    a: 'Si hay lista de espera, la plaza pasa sola a la primera de la cola, al instante o con el plazo que tú decidas para que la acepte. Y si quieres, puedes activar una penalización por cancelación tardía o por no presentarse, que se cobra a la tarjeta guardada del cliente con su consentimiento.',
   },
   {
     q: '¿Y si mi estudio combina reformer con mat o con yoga?',
     a: 'Es lo más habitual. Cada disciplina es su propio tipo de clase, con su horario, su sala, su aforo y su precio, dentro del mismo estudio.',
   },
   {
-    q: '¿Mis alumnas tienen que descargarse una app?',
+    q: '¿Mis clientes tienen que descargarse una app?',
     a: 'No hace falta. Reservan desde el navegador del móvil con el enlace de tu estudio. Si quieren, lo añaden a su pantalla de inicio y se comporta como una app, con tu nombre, tu icono y tus colores. En iPhone pueden descargar además la app de Tentare del App Store.',
   },
   {
@@ -87,7 +87,7 @@ export default function EstudioDePilatesReformerPage() {
         miga="Pilates reformer"
         busqueda="Software para estudios de Pilates reformer"
         titular={<>Vendes reformers a una hora. Tentare los gestiona así.</>}
-        entrada={<>Cada sala con su aforo, cada máquina con su plaza, las alumnas de siempre con su sitio fijo y una lista de espera que ofrece sola la plaza que se libera. Para estudios de Pilates reformer en España.</>}
+        entrada={<>Cada sala con su aforo, cada máquina con su plaza, los clientes de siempre con su sitio fijo y una lista de espera que ofrece sola la plaza que se libera. Para estudios de Pilates reformer en España.</>}
         foto={{
           src: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-1170.webp',
           srcAvif: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-1170.avif',
@@ -99,7 +99,7 @@ export default function EstudioDePilatesReformerPage() {
           { etiqueta: 'Reserva · Reformer 4', estado: 'Confirmada', texto: 'Lucía reservó el martes a las 19:00' },
           { etiqueta: 'Lista de espera', estado: 'Plaza ocupada', texto: 'Carmen entra en la clase de las 19:00' },
         ]}
-        pieFoto="Sala de reformers con dos avisos de ejemplo de Tentare: una reserva confirmada en el reformer 4 y una alumna de la lista de espera que entra en la clase de las 19:00."
+        pieFoto="Sala de reformers con dos avisos de ejemplo de Tentare: una reserva confirmada en el reformer 4 y un cliente de la lista de espera que entra en la clase de las 19:00."
       />
 
       <ResumenSolucion
@@ -110,33 +110,33 @@ export default function EstudioDePilatesReformerPage() {
           { cifra: 'Gratis', texto: 'Tentare Founding Studio, hasta 150 reservas al mes' },
         ]}
       >
-        Uno que trate cada reformer como una plaza: que la alumna reserve su máquina desde el móvil, que el aforo de
+        Uno que trate cada reformer como una plaza: que el cliente reserve su máquina desde el móvil, que el aforo de
         cada sala se respete solo, que la plaza que se libera pase a la lista de espera sin escribir un WhatsApp y que
         el reformer y el mat puedan tener reglas y precios distintos. Tentare hace todo eso, junto con los cobros, los
-        bonos y las sustituciones de instructoras, gratis hasta 150 reservas al mes, y sin permanencia.
+        bonos y las sustituciones de instructores, gratis hasta 150 reservas al mes, y sin permanencia.
       </ResumenSolucion>
 
       <Situaciones
         titulo="Tres momentos que se repiten en cualquier estudio de reformer"
         items={[
-          { hora: 'Martes · 18:40', titulo: 'Una cancelación a última hora', texto: 'Una alumna cancela su reformer de las 19:00. La plaza pasa a la primera de la lista de espera, que recibe el aviso en el móvil. Tú no haces nada.' },
+          { hora: 'Martes · 18:40', titulo: 'Una cancelación a última hora', texto: 'Un cliente cancela su reformer de las 19:00. La plaza pasa a la primera de la lista de espera, que recibe el aviso en el móvil. Tú no haces nada.' },
           { hora: 'Lunes · 9:00', titulo: 'El reformer 6 no funciona', texto: 'Lo marcas como averiado y la capacidad de esa clase baja sola: nadie puede reservar una máquina que no está.' },
-          { hora: 'Septiembre', titulo: 'Las de siempre vuelven', texto: 'Cada alumna con plaza fija tiene su reformer de los martes reservado cada semana, sin pedirlo cada vez.' },
+          { hora: 'Septiembre', titulo: 'Las de siempre vuelven', texto: 'Cada cliente con plaza fija tiene su reformer de los martes reservado cada semana, sin pedirlo cada vez.' },
         ]}
       />
 
       <FilaProducto
         eyebrow="Reservas por máquina"
         titulo="Reservas por reformer y aforo por sala"
-        pieza={{ descripcion: 'La alumna confirma su plaza en la app, en un iPhone: la sesión que gasta de su bono y el mapa de la sala para elegir su reformer.', contenido: <AppAlumna captura="elegirReformer" />, movil: true }}
+        pieza={{ descripcion: 'El cliente confirma su plaza en la app, en un iPhone: la sesión que gasta de su bono y el mapa de la sala para elegir su reformer.', contenido: <AppAlumna captura="elegirReformer" />, movil: true }}
         puntos={[
           'La ocupación del día, sala por sala, en el propio calendario',
           'Reglas distintas para el reformer y para el mat',
-          'Dos alumnas nunca se quedan la misma plaza: el aforo se comprueba al reservar, con bloqueo',
+          'Dos clientes nunca se quedan la misma plaza: el aforo se comprueba al reservar, con bloqueo',
         ]}
         enlace={{ href: '/funcionalidades/calendario-y-salas', texto: 'Cómo funcionan el calendario y las salas' }}
       >
-        <p>En Tentare el aforo no es un número que escribes en cada clase: sale de la sala. Si defines los puestos, la alumna ve qué reformers quedan libres al reservar y elige el suyo; si no, reserva por aforo.</p>
+        <p>En Tentare el aforo no es un número que escribes en cada clase: sale de la sala. Si defines los puestos, el cliente ve qué reformers quedan libres al reservar y elige el suyo; si no, reserva por aforo.</p>
         <p>Cada tipo de clase tiene sus reglas: con cuánta antelación se reserva, hasta cuándo se cancela, si exige bono y si admite lista de espera.</p>
       </FilaProducto>
 
@@ -144,9 +144,9 @@ export default function EstudioDePilatesReformerPage() {
         invertida
         eyebrow="Lista de espera"
         titulo="La plaza que se libera no se pierde"
-        pieza={{ descripcion: 'La app de una alumna con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio y accesos a su actividad, su bono y su perfil.', contenido: <AppAlumna />, movil: true }}
+        pieza={{ descripcion: 'La app de un cliente con la marca de su estudio, en un iPhone: su próxima clase, el botón para escribir al estudio y accesos a su actividad, su bono y su perfil.', contenido: <AppAlumna />, movil: true }}
         puntos={[
-          'Avisos en el móvil de la alumna, desde la app con tu marca',
+          'Avisos en el móvil del cliente, desde la app con tu marca',
           'Plazo para aceptar la plaza, si lo quieres, por tipo de clase',
           'Penalización opcional por cancelar tarde o no venir, con tarjeta guardada y consentimiento',
         ]}
@@ -158,7 +158,7 @@ export default function EstudioDePilatesReformerPage() {
       <FilaProducto
         eyebrow="Bonos, cuotas y plazas fijas"
         titulo="El reformer y el mat, cada uno con su precio"
-        captura={{ src: '/producto/v2/panel-clientas-1110.webp', alt: 'Listado de clientas del panel de Tentare con datos de muestra: filtros por estado y una fila por alumna con su plan, su saldo, su última clase y avisos', ancho: 1110, alto: 489 }}
+        captura={{ src: '/producto/v2/panel-clientas-1110.webp', alt: 'Listado de clientes del panel de Tentare con datos de muestra: filtros por estado y una fila por cliente con su plan, su saldo, su última clase y avisos', ancho: 1110, alto: 489 }}
         puntos={[
           'Bonos con caducidad y recuperaciones',
           'Cuotas mensuales, con o sin límite de clases a la semana',
@@ -166,7 +166,7 @@ export default function EstudioDePilatesReformerPage() {
         ]}
         enlace={{ href: '/funcionalidades/bonos-y-membresias', texto: 'Bonos y cuotas' }}
       >
-        <p>Los bonos y las cuotas pueden ser de un tipo de clase concreto, así que un bono de reformer y una cuota de mat conviven en la misma alumna. Las <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link> reservan solas el sitio semanal de quien viene siempre, y se pausan cuando se va de vacaciones.</p>
+        <p>Los bonos y las cuotas pueden ser de un tipo de clase concreto, así que un bono de reformer y una cuota de mat conviven en el mismo cliente. Las <Link href="/funcionalidades/plazas-fijas">plazas fijas</Link> reservan solas el sitio semanal de quien viene siempre, y se pausan cuando se va de vacaciones.</p>
       </FilaProducto>
 
       <BandaOscura
@@ -179,6 +179,18 @@ export default function EstudioDePilatesReformerPage() {
       </BandaOscura>
 
       <TablaSolucion
+        titulo="¿Cómo gestionar una cuota en un mes con cinco semanas?"
+        intro={<><p>Comprueba qué vendes: una plaza fija semanal, un bono de sesiones o una cuota con límites de reserva. No son equivalentes. En Tentare, el máximo mensual cuenta el mes natural en hora de Madrid; las plazas fijas quedan fuera de ese máximo y las recuperaciones no permiten superarlo.</p><p>Antes de contratar, prepara este ejemplo con datos de prueba. Tienes las reglas completas en <Link href="/ayuda/bonos/limite-mensual-de-clases">el límite mensual de clases</Link> y en <Link href="/ayuda/bonos/recuperaciones">cómo funcionan las recuperaciones</Link>.</p></>}
+        cabeceras={['Caso de prueba', 'Qué comprobar en Tentare', 'Condición']}
+        filas={[
+          ['Un mes con cinco martes y una clase fija los martes', 'La clase fija no consume el máximo mensual.', 'Cuota activa que incluya esa clase.'],
+          ['Una cuota con máximo semanal y mensual', 'Las reservas deben cumplir ambos límites; el precio y la renovación no cambian.', 'El máximo mensual es opcional.'],
+          ['Cancelar una clase fija a tiempo', 'Puede generar una recuperación; con reparto semanal se comprueba al cerrar la semana.', 'Cuota con límite semanal y hueco sin volver a usar.'],
+          ['Cancelar una reserva hecha con bono a tiempo', 'Se devuelve la sesión al bono; no se genera una recuperación.', 'Reserva normal con bono, dentro del plazo de cancelación.'],
+        ]}
+      />
+
+      <TablaSolucion
         titulo="Reformer y mat en el mismo estudio, con reglas distintas"
         intro={<p>Cada tipo de clase puede cambiar las reglas del estudio; lo que no cambias, lo hereda. Así lo configuraría un estudio que tiene las dos:</p>}
         cabeceras={['Regla', 'Reformer (ejemplo)', 'Mat (ejemplo)']}
@@ -187,7 +199,7 @@ export default function EstudioDePilatesReformerPage() {
           ['Reservar con antelación', 'Hasta 14 días', 'Hasta 7 días'],
           ['Exige bono o cuota', 'Sí', 'No: se puede reservar sin bono'],
           ['Lista de espera', 'Con 30 minutos para aceptar', 'Plaza al instante'],
-          ['Mínimo para dar la clase', '3 alumnas', 'Sin mínimo'],
+          ['Mínimo para dar la clase', '3 clientes', 'Sin mínimo'],
         ]}
       />
 
@@ -197,22 +209,22 @@ export default function EstudioDePilatesReformerPage() {
         pieza={{ descripcion: 'Ejemplo de los informes de Tentare: lo que deja cada clase y la ocupación por tipo.', contenido: <PanelInformes completo /> }}
         puntos={[
           'Ocupación por tipo de clase',
-          'Retención de tus alumnas mes a mes',
-          'El margen de cada clase sobre el coste real de la instructora',
+          'Retención de tus clientes mes a mes',
+          'El margen de cada clase sobre el coste real del instructor',
         ]}
         enlace={{ href: '/funcionalidades/informes-y-rentabilidad', texto: 'Informes y rentabilidad' }}
       >
-        <p>El informe cruza lo que pagó cada asistente con la tarifa de la instructora que dio la clase y te da el margen de cada una sobre ese coste (el alquiler y el resto de gastos no entran). Así ves qué franjas merece la pena abrir y cuáles no.</p>
+        <p>El informe cruza lo que pagó cada asistente con la tarifa del instructor que dio la clase y te da el margen de cada una sobre ese coste (el alquiler y el resto de gastos no entran). Así ves qué franjas merece la pena abrir y cuáles no.</p>
       </FilaProducto>
 
       <FilaProducto
         invertida
-        eyebrow="Instructoras"
-        titulo="Si una instructora no puede, la clase no se cae"
-        captura={{ src: '/landing/fotos-aportadas/instructora-y-alumna-reformers-estudio-pilates.webp', alt: 'Una instructora y una alumna charlando sobre sus reformers en un estudio de Pilates con cortinas de luz', ancho: 434, alto: 600, foto: true }}
+        eyebrow="Instructores"
+        titulo="Si un instructor no puede, la clase no se cae"
+        captura={{ src: '/landing/fotos-aportadas/instructora-y-alumna-reformers-estudio-pilates.webp', alt: 'Un instructor y un cliente charlando sobre sus reformers en un estudio de Pilates con cortinas de luz', ancho: 434, alto: 600, foto: true }}
         enlace={{ href: '/funcionalidades/sustituciones', texto: 'Cómo funcionan las sustituciones' }}
       >
-        <p>Tentare busca quién puede cubrirla según su disponibilidad y su costumbre, la contacta con tu visto bueno y avisa a las alumnas del cambio. Puede hacerlo sola, sin esperar a que lo apruebes, en el plan gratis, en Estudio y en Cadena; en Founding Studio de pago, con el complemento de 12 €/mes.</p>
+        <p>Tentare busca quién puede cubrirla según su disponibilidad y su costumbre, la contacta con tu visto bueno y avisa a los clientes del cambio. Puede hacerlo sola, sin esperar a que lo apruebes, en el plan gratis, en Estudio y en Cadena; en Founding Studio de pago, con el complemento de 12 €/mes.</p>
       </FilaProducto>
 
       <PlanesSolucion titulo="Lo que cuesta Tentare para un estudio de reformer" />

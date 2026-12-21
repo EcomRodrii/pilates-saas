@@ -1,4 +1,5 @@
 import { capturarExcepcion, capturarMensaje } from '@/lib/sentry-cliente';
+import { errorParaReporte, errorSinValoresDeFila } from '@/lib/errores-valores-fila';
 import { sinTopeSiFaltaLaColumna } from './tipos-clase-tope';
 import { sesionesDeTarifa } from '@/lib/reservas/clase-suelta';
 import { esPlataforma, origenDe, type Plataforma } from '@/lib/plataformas/catalogo';
@@ -46,6 +47,7 @@ import {
 } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { COLUMNAS_COBRO_EN_MARCHA, SELECT_RECIBOS_REMESA, type FilaReciboRemesa, type LecturaRecibosRemesa } from '@/lib/billing/remesa-sepa-reglas';
 import { importeIngresado } from '@/lib/billing/situacion-recibo';
+import { contarPlanesDePago } from '@/lib/billing/primer-plan';
 import type { ColumnaReciboActualizable, ColumnaReciboInsertable } from '@/lib/cobros/recibo-escritura-navegador';
 import type { ColumnaEstudioInsertable } from '@/lib/estudio/alta-escritura-navegador';
 import type { ReciboPrevioDeCita } from '@/lib/cobros/recibo-de-cita';
@@ -353,7 +355,9 @@ function esErrorDeRedCliente(error: unknown): boolean {
 }
 
 export function reportDbError(tag: string, error: unknown, opts?: { escrituraVisible?: boolean; recargaTrasSesion?: boolean }) {
-  console.error(tag, error);
+  // La consola alimenta las migas de Sentry y `details` de un error de Postgres
+  // puede traer la fila entera (fichas de salud incluidas): se registra sin valores.
+  console.error(tag, errorSinValoresDeFila(error));
   // A-3: sesión caducada. Antes esto seguía el camino normal (Sentry + toast
   // genérico) y la UI se quedaba con un `[]` — la propietaria con la pestaña
   // dormida veía su estudio VACÍO sin explicación. Ahora se avisa al
@@ -401,7 +405,9 @@ export function reportDbError(tag: string, error: unknown, opts?: { escrituraVis
   if (!esErrorDeRedCliente(error) && !esConflictoDeNegocioEsperado(error)) {
     try {
       capturarExcepcion(
-        error instanceof Error ? error : new Error(`${tag}: ${typeof error === 'string' ? error : JSON.stringify(error)}`),
+        // Copia sin los valores de la fila (el `details` de Postgres los trae). El error
+        // original sigue yendo al listener y al toast, que no salen del navegador.
+        errorParaReporte(error),
         { tags: { area: 'db', studioId: STUDIO_ID || 'desconocido' }, extra: { op: tag } },
       );
     } catch {
@@ -918,7 +924,7 @@ export function mapPlanTarifa(r: RowPlanesTarifa): PlanTarifa {
 }
 
 // Sin `cuota_ventana_*`: solo las lee la base (periodo de una cuota repartida) y ninguna consulta las pide.
-export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en'>): Suscripcion {
+export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' | 'cuota_ventana_hasta' | 'baja_efectiva_en' | 'baja_solicitada_en' | 'es_cortesia'>): Suscripcion {
   return {
     id: r.id,
     studioId: r.studio_id,
@@ -930,6 +936,7 @@ export function mapSuscripcion(r: Omit<RowSuscripciones, 'cuota_ventana_desde' |
     sesionesRestantes: r.sesiones_restantes ?? null,
     stripeSubscriptionId: r.stripe_subscription_id ?? null,
     bajaAlVencer: (r as { baja_al_vencer?: boolean | null }).baja_al_vencer === true,
+    esCortesia: (r as { es_cortesia?: boolean | null }).es_cortesia === true,
   } as Suscripcion;
 }
 
@@ -1690,20 +1697,6 @@ function planTarifaToDb(plan: PlanTarifa) {
   // `es_prueba` es NOT NULL: lo ausente es «no es una prueba», nunca null.
   db.es_prueba = plan.esPrueba === true;
   return db;
-}
-
-function suscripcionToDb(sus: Suscripcion) {
-  return {
-    id: sus.id,
-    studio_id: sus.studioId ?? STUDIO_ID,
-    socio_id: sus.socioId,
-    plan_id: sus.planId,
-    estado: sus.estado,
-    fecha_inicio: sus.fechaInicio,
-    fecha_fin: sus.fechaFin ?? null,
-    sesiones_restantes: sus.sesionesRestantes ?? null,
-    stripe_subscription_id: sus.stripeSubscriptionId ?? null,
-  };
 }
 
 function sesionToDb(ses: Sesion) {
@@ -2534,7 +2527,7 @@ async function sincronizarTiposDePlan(
   // Se cuentan filas en el UPDATE y el DELETE: si la RLS (`puede_mover_dinero()`)
   // los deja en cero, vuelven sin error y la tarifa diría que sí sin cambiar. La
   // tabla no tiene `id`: su clave es (plan_id, tipo_clase_id).
-  const SIN_PERMISO_COBERTURA = 'No tienes permiso para cambiar a qué clases se aplica una tarifa. Pídeselo a la propietaria o a recepción.';
+  const SIN_PERMISO_COBERTURA = 'No tienes permiso para cambiar a qué clases se aplica una tarifa. Pídeselo al propietario o a recepción.';
   for (const t of aActualizar) {
     const { data: tocadas, error } = await supabase.from('plan_tipos_clase')
       .update({ limite_semanal: limiteDe(t) })
@@ -2657,7 +2650,7 @@ export async function dbDeletePlanTarifa(id: string): Promise<ResultadoEscritura
 async function motivoSinEfecto(id: string, verbo: 'cambiar' | 'borrar'): Promise<string> {
   const { data } = await supabase.from('planes_tarifa').select('id').eq('id', id).maybeSingle();
   return data
-    ? `No tienes permiso para ${verbo} tarifas. Pídeselo a la propietaria o a recepción.`
+    ? `No tienes permiso para ${verbo} tarifas. Pídeselo al propietario o a recepción.`
     : 'Esa tarifa ya no existe. Recarga la página.';
 }
 
@@ -2709,7 +2702,7 @@ export async function dbDeleteServicioCita(id: string): Promise<ResultadoEscritu
   return ESCRITURA_OK;
 }
 
-const SIN_PERMISO_SERVICIOS_CITA = 'Solo la propietaria puede cambiar los servicios de citas y sus precios.';
+const SIN_PERMISO_SERVICIOS_CITA = 'Solo el propietario puede cambiar los servicios de citas y sus precios.';
 
 // ─── Citas: horario fino por instructora (0046) — reemplazo atómico de franjas ─
 // El editor guarda TODAS las franjas de una instructora a la vez: borramos las
@@ -2729,7 +2722,7 @@ export async function dbReplaceDisponibilidadCitas(
       const { data: quedan } = await supabase.from('citas_disponibilidad')
         .select('id').eq('studio_id', studioId).eq('instructor_id', instructorId).limit(1);
       if (quedan?.length) {
-        return { ok: false, error: 'No tienes permiso para cambiar el horario de citas. Pídeselo a la propietaria o a la responsable de sede.' };
+        return { ok: false, error: 'No tienes permiso para cambiar el horario de citas. Pídeselo al propietario o a la responsable de sede.' };
       }
     }
     return ESCRITURA_OK;
@@ -2844,39 +2837,14 @@ async function conReintentoFK<T extends { error: { code: string; message: string
  * Ante un fallo se devuelve la matrícula completa: cobrar de más se devuelve,
  * regalar plazas que no existen no.
  */
-export async function dbReservarMatricula(
-  planId: string, studioId: string, matriculaCatalogo: number,
-): Promise<number> {
-  const { data, error } = await supabase.rpc('reservar_matricula', {
-    p_plan_id: planId, p_studio_id: studioId,
-  });
-  if (error) { reportDbError('[dbReservarMatricula]', error); return matriculaCatalogo; }
-  return Number(data ?? matriculaCatalogo);
-}
-
 export async function dbSocioTieneAlgunPlan(socioId: string, studioId: string): Promise<boolean | null> {
-  // Ni la «clase de prueba» ni una clase suelta (PUNTUAL) cuentan como plan:
-  // la matrícula se cobra en el primer bono o cuota. Mismo cálculo que
-  // `primeraVezConPlan` (todas menos las de prueba y las sueltas), y misma
-  // dirección de fallo: ante la duda, `null` = «ya tenía».
-  const [todas, pruebas, sueltas] = await Promise.all([
-    supabase.from('suscripciones').select('id', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId),
-    supabase.from('suscripciones').select('id, planes_tarifa!inner(es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.es_prueba', true),
-    supabase.from('suscripciones').select('id, planes_tarifa!inner(tipo, es_prueba)', { count: 'exact', head: true })
-      .eq('studio_id', studioId).eq('socio_id', socioId).eq('planes_tarifa.tipo', 'PUNTUAL').eq('planes_tarifa.es_prueba', false),
-  ]);
-  const error = todas.error ?? pruebas.error ?? sueltas.error;
-  if (error) { console.error('[dbSocioTieneAlgunPlan]', error); return null; }
-  return (todas.count ?? 0) - (pruebas.count ?? 0) - (sueltas.count ?? 0) > 0;
-}
-
-export async function dbInsertSuscripcion(sus: Suscripcion): Promise<ResultadoEscritura> {
-  const { error } = await conReintentoFK('suscripciones_socio_id_fkey', () =>
-    supabase.from('suscripciones').insert(suscripcionToDb(sus)),
-  );
-  return error ? falloEscritura('[dbInsertSuscripcion]', error) : ESCRITURA_OK;
+  // Ni la «clase de prueba», ni una clase suelta (PUNTUAL), ni una cortesía cuentan
+  // como plan: la matrícula se cobra en el primer bono o cuota de pago. El cálculo
+  // es el de `lib/billing/primer-plan.ts`, el mismo que los checkouts, y con la
+  // misma dirección de fallo: ante la duda, `null` = «ya tenía».
+  const n = await contarPlanesDePago(supabase, studioId, socioId);
+  if (n === null) { console.error('[dbSocioTieneAlgunPlan] no se ha podido contar'); return null; }
+  return n > 0;
 }
 
 export async function dbUpdateSuscripcion(id: string, changes: Partial<Suscripcion>): Promise<ResultadoEscritura> {
@@ -2894,6 +2862,14 @@ export async function dbUpdateSuscripcion(id: string, changes: Partial<Suscripci
 }
 
 // F2 (B2.8): congelar = ventana + estado PAUSADA, atómico en el servidor.
+/** Relee suscripciones por id tras un cambio hecho por el servidor (la pantalla pinta lo guardado, no lo imitado). `null` si falla. */
+export async function dbReleerSuscripciones(ids: string[]): Promise<Suscripcion[] | null> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from('suscripciones').select(COLUMNAS_SUSCRIPCION_PANEL).eq('studio_id', getCurrentStudioId()).in('id', ids);
+  if (error) return null;
+  return (data ?? []).map(mapSuscripcion);
+}
+
 export async function dbCongelarSuscripcion(susId: string, studioId: string, motivo: string | null): Promise<ResultadoEscritura> {
   const { error } = await supabase.rpc('congelar_suscripcion', {
     p_id: `cong-${uid()}`,
@@ -2984,7 +2960,7 @@ export async function dbCerrarBloqueoMaquina(id: string, hastaISO: string): Prom
   const { data: tocadas, error } = await supabase.from('bloqueos_maquina').update({ hasta: hastaISO }).eq('id', id).select('id');
   if (error) return falloEscritura('[dbCerrarBloqueoMaquina]', error);
   if (!tocadas?.length) {
-    return sinFilasTocadas('bloqueos_maquina', id, 'No tienes permiso para cambiar las averías. Pídeselo a la propietaria o a la responsable de sede.');
+    return sinFilasTocadas('bloqueos_maquina', id, 'No tienes permiso para cambiar las averías. Pídeselo al propietario o a la responsable de sede.');
   }
   return ESCRITURA_OK;
 }
@@ -3378,8 +3354,8 @@ export async function dbReasignarInstructora(
     reportDbError('[dbReasignarInstructora]', error);
     const m = error.message;
     if (m.includes('NO_AUTORIZADO')) return { ok: false, error: 'No tienes permiso para reasignar clases' };
-    if (m.includes('MISMA_INSTRUCTORA')) return { ok: false, error: 'Elige una instructora distinta de la actual' };
-    if (m.includes('DESTINO_INACTIVA')) return { ok: false, error: 'Esa instructora está dada de baja: sus clases se quedarían sin nadie' };
+    if (m.includes('MISMA_INSTRUCTORA')) return { ok: false, error: 'Elige un instructor distinta de la actual' };
+    if (m.includes('DESTINO_INACTIVA')) return { ok: false, error: 'Ese instructor está dado de baja: sus clases se quedarían sin nadie' };
     if (m.includes('RANGO_DEMASIADO_LARGO')) return { ok: false, error: 'El periodo no puede pasar de un año' };
     if (m.includes('RANGO_INVALIDO')) return { ok: false, error: 'La fecha de fin es anterior a la de inicio' };
     // 23P01: la destino ya tenía clase a esa hora y no se pidió saltarlas.
@@ -3488,10 +3464,9 @@ export async function dbInsertRecibo(rec: ReciboNuevo): Promise<ResultadoEscritu
   if (rec.estado === 'COBRADO' || rec.estado === 'DEVUELTO') {
     return falloEscritura('[dbInsertRecibo]', new Error('Un recibo no se crea cobrado ni devuelto desde el navegador: se crea pendiente y lo cierra el servidor.'));
   }
-  // assignPlan() encadena dbInsertSuscripcion + dbInsertRecibo con la suscripción
-  // recién creada: mismo commit-race que socio_id (Sentry NEXTJS-W), pero antes
-  // solo se reintentaba para socio_id — la FK de suscripcion_id fallaba a la primera.
-  // También lo sufre la renovación por bono agotado (consumirSesionBono), que
+  // Un recibo que referencia una suscripción recién creada sufre el mismo
+  // commit-race que socio_id (Sentry NEXTJS-W): la FK de suscripcion_id fallaba a
+  // la primera. Lo sufre la renovación por bono agotado (consumirSesionBono), que
   // referencia una suscripción con la misma carrera de visibilidad (Sentry
   // dbInsertRecibo 23503, recibos_suscripcion_id_fkey, visto en producción).
   const { error } = await conReintentoFK(['recibos_socio_id_fkey', 'recibos_suscripcion_id_fkey'], () =>
@@ -4454,7 +4429,7 @@ export async function dbDeleteNotaInterna(id: string): Promise<ResultadoEscritur
   // `.select('id')`: un DELETE que la RLS no deja pasar afecta a 0 filas sin error.
   const { data, error } = await supabase.from('notas_internas').delete().eq('id', id).select('id');
   if (error) return falloEscritura('[dbDeleteNotaInterna]', error);
-  if (!data || data.length === 0) return { ok: false, error: 'Esta nota no se puede borrar: solo la borra quien la escribió o la propietaria.' };
+  if (!data || data.length === 0) return { ok: false, error: 'Esta nota no se puede borrar: solo la borra quien la escribió o el propietario.' };
   return ESCRITURA_OK;
 }
 
@@ -4478,7 +4453,7 @@ export async function dbRegistrarLecturaFichaSalud(p: {
     leido_por_nombre: p.leidoPorNombre,
     leido_por_rol: p.leidoPorRol,
   });
-  if (error) console.error('[dbRegistrarLecturaFichaSalud]', error);
+  if (error) console.error('[dbRegistrarLecturaFichaSalud]', errorSinValoresDeFila(error));
 }
 
 export async function dbUpdateCondicion(id: string, changes: Partial<CondicionSalud>): Promise<ResultadoEscritura> {
@@ -4862,7 +4837,7 @@ export async function dbUpdateTipoClase(id: string, changes: Partial<TipoClase>)
   const { data: tocadas, error } = await sinTopeSiFaltaLaColumna(db, (f) => supabase.from('tipos_clase').update(f).eq('id', id).select('id'));
   if (error) return falloEscritura('[dbUpdateTipoClase]', error);
   if (!tocadas?.length) {
-    return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo a la propietaria o a la responsable de sede.');
+    return sinFilasTocadas('tipos_clase', id, 'No tienes permiso para cambiar los tipos de clase. Pídeselo al propietario o a la responsable de sede.');
   }
   return ESCRITURA_OK;
 }
@@ -4885,7 +4860,7 @@ export async function dbListarCuposPlataformaTipo(tipoClaseId: string): Promise<
 
 /** `plazas = null` quita el límite (borra la fila). */
 export async function dbGuardarCupoPlataformaTipo(tipoClaseId: string, plataforma: Plataforma, plazas: number | null): Promise<ResultadoEscritura> {
-  const sinPermiso = 'No tienes permiso para cambiar las plazas que se ceden. Pídeselo a la propietaria o a la responsable de sede.';
+  const sinPermiso = 'No tienes permiso para cambiar las plazas que se ceden. Pídeselo al propietario o a la responsable de sede.';
   if (plazas == null) {
     const { error } = await supabase.from('plataforma_cupos').delete()
       .eq('tipo_clase_id', tipoClaseId).eq('plataforma', plataforma);
@@ -4930,14 +4905,14 @@ export async function dbGuardarLiberarHorasPlataforma(plataforma: Plataforma, ho
       { onConflict: 'studio_id,plataforma' })
     .select('plataforma');
   if (error) return falloEscritura('[dbGuardarLiberarHorasPlataforma]', error);
-  if (!data?.length) return sinFilasTocadas('plataforma_ajustes', plataforma, 'No tienes permiso para cambiar esto. Pídeselo a la propietaria o a la responsable de sede.');
+  if (!data?.length) return sinFilasTocadas('plataforma_ajustes', plataforma, 'No tienes permiso para cambiar esto. Pídeselo al propietario o a la responsable de sede.');
   return ESCRITURA_OK;
 }
 
 export async function dbDeleteTipoClase(id: string): Promise<ResultadoEscritura> {
   const { data: borradas, error } = await supabase.from('tipos_clase').delete().eq('id', id).select('id');
   if (!error) {
-    if (!borradas?.length) return sinFilasTocadas('tipos_clase', id, 'Solo la propietaria puede borrar un tipo de clase.');
+    if (!borradas?.length) return sinFilasTocadas('tipos_clase', id, 'Solo el propietario puede borrar un tipo de clase.');
     return ESCRITURA_OK;
   }
   // Mismo caso que dbDeleteSala: un 23503 en el DELETE no es "falta un dato" (el
@@ -5078,7 +5053,7 @@ export async function dbUpdateSala(id: string, changes: Partial<Sala>): Promise<
   return ESCRITURA_OK;
 }
 
-const SIN_PERMISO_SALAS = 'No tienes permiso para cambiar las salas. Pídeselo a la propietaria o a la responsable de sede.';
+const SIN_PERMISO_SALAS = 'No tienes permiso para cambiar las salas. Pídeselo al propietario o a la responsable de sede.';
 
 export async function dbDeleteSala(id: string): Promise<ResultadoEscritura> {
   const { data: borradas, error } = await supabase.from('salas').delete().eq('id', id).select('id');
@@ -5223,7 +5198,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   // Igual con los dominios del widget (migr 20260914011356): van por
   // /api/estudio/widget-dominios, que valida el formato y deja constancia.
   if ('widgetDominiosAutorizados' in changes) {
-    return { ok: false, error: 'Los dominios del widget se cambian desde Configuración → Mi app y mi web → Widgets para tu web.' };
+    return { ok: false, error: 'Los dominios del widget se cambian desde Configuración → Mi web → Tus widgets.' };
   }
   const db: Record<string, unknown> = {};
   if ('nombre' in changes) db.nombre = changes.nombre;
@@ -5330,6 +5305,7 @@ export async function dbUpdateStudio(changes: Partial<Studio>): Promise<Resultad
   if ('recuperacionAutoSemanal' in changes) db.recuperacion_auto_semanal = changes.recuperacionAutoSemanal;
   if ('recuperacionSoloEnLaSemana' in changes) db.recuperacion_solo_en_la_semana = changes.recuperacionSoloEnLaSemana;
   if ('instructorasCreanClases' in changes) db.instructoras_crean_clases = changes.instructorasCreanClases;
+  if ('recepcionDaCortesias' in changes) db.recepcion_da_cortesias = changes.recepcionDaCortesias === true;
   if ('visibleEnNetwork' in changes) db.visible_en_network = changes.visibleEnNetwork;
   if ('visibleEnApp' in changes) db.visible_en_app = changes.visibleEnApp;
   if ('onboardingDescartadoEn' in changes) db.onboarding_descartado_en = changes.onboardingDescartadoEn;
@@ -5787,6 +5763,7 @@ function mapStudio(r: RowStudios, horario?: RowStudioHorario[]): Studio {
     recuperacionAutoSemanal: r.recuperacion_auto_semanal ?? false,
     recuperacionSoloEnLaSemana: r.recuperacion_solo_en_la_semana ?? false,
     instructorasCreanClases: r.instructoras_crean_clases ?? true,
+    recepcionDaCortesias: r.recepcion_da_cortesias === true,
     stripeTerminalReaderId: r.stripe_terminal_reader_id ?? null,
     stripeTerminalLocationId: r.stripe_terminal_location_id ?? null,
     onboardingDescartadoEn: r.onboarding_descartado_en ?? null,
@@ -6031,7 +6008,7 @@ export async function fetchCriticalStudioDataCon(db: SupabaseClient, studioId: s
     // Paginadas como sus hermanas: sin `fetchAllRows`, PostgREST corta en 1.000
     // filas sin avisar, y el estado de cada clienta (lib/clientas/estado.ts) se
     // calcula con TODAS sus suscripciones — una cortada es un estado falso.
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
     db.from('salas').select('*').eq('studio_id', sid),
     db.from('spots').select('*').eq('studio_id', sid),
     db.from('tipos_clase').select('*').eq('studio_id', sid),
@@ -6269,7 +6246,7 @@ export async function fetchCriticalStudioData(studioId?: string) {
 // listas escritas a mano acaban leyendo cosas distintas del mismo recibo.
 const COLUMNAS_RECIBO_PANEL = 'id, studio_id, socio_id, suscripcion_id, concepto, importe, estado, fecha_vencimiento, fecha_cobro, fecha_devolucion, intentos_reintento, metodo_cobro, sepa_estado, disputa_estado, disputa_stripe_id, stripe_payment_intent_id, entrega_sesiones_despues, reembolso_solicitado_en, reembolso_stripe_id, reembolso_fallido_en, reembolso_fallo_motivo, tras_cancelar_cuota, importe_devuelto, proximo_reintento, es_renovacion, conciliado_por, factura_pendiente_sellar, checkout_session_id, cobro_mostrador_pi, cobrado_en, enviado_al_banco_en, cargo_pedido_para' as const;
 const COLUMNAS_FACTURA_PANEL = 'id, studio_id, recibo_id, venta_pos_id, numero_completo, fecha_emision, receptor_nombre, receptor_nif, base_imponible, tipo_iva, cuota_iva, total, verifactu_hash, verifactu_prev_hash, verifactu_ts, verifactu_seq, fiskaly_invoice_id, verifactu_qr_url, verifactu_qr_imagen, verifactu_estado, verifactu_csv, serie, tipo, rectifica_a, tipo_rectificativa, importe_rectificacion, concepto' as const;
-const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer' as const;
+const COLUMNAS_SUSCRIPCION_PANEL = 'id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia' as const;
 
 /** Las reservas de una persona, para releerlas cuando el servidor las ha cambiado (pausa de membresía). */
 export async function dbReservasDeSocia(socioId: string): Promise<Reserva[] | null> {
@@ -6317,7 +6294,7 @@ export async function fetchTarifasYSuscripciones(studioId?: string) {
   const db = supabase;
   const [planesRes, suscripcionesRes, planTiposClaseRes] = await Promise.all([
     db.from('planes_tarifa').select('*').eq('studio_id', sid),
-    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer').eq('studio_id', sid).order('id').range(from, to)),
+    fetchAllRows(sid, 'suscripciones', (from, to) => db.from('suscripciones').select('id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin, sesiones_restantes, stripe_subscription_id, baja_al_vencer, es_cortesia').eq('studio_id', sid).order('id').range(from, to)),
     // Los tipos que cubre cada plan (0111), como en la carga del panel. Sin
     // ellos, al volver a la pestaña todo plan «cubría» cualquier clase: el
     // mostrador daba por incluida una clase que el bono no cubre, y no ofrecía
@@ -6768,7 +6745,7 @@ export async function dbListarPenalizacionesPendientes(): Promise<PenalizacionPe
   const { data: socios } = await supabase.from('socios').select('id, nombre, apellidos').in('id', socioIds);
   const nombrePorId = new Map((socios ?? []).map(s => [s.id as string, `${s.nombre} ${s.apellidos}`.trim()]));
   return data.map(p => ({
-    id: p.id, socioId: p.socio_id, socioNombre: nombrePorId.get(p.socio_id) ?? 'Socia',
+    id: p.id, socioId: p.socio_id, socioNombre: nombrePorId.get(p.socio_id) ?? 'Cliente',
     importe: p.importe, tipo: p.tipo as 'CANCELACION_TARDIA' | 'NO_SHOW', detectadaEn: p.detectada_en,
   }));
 }
@@ -6801,7 +6778,7 @@ export async function dbListarReservasPorAprobar(): Promise<ReservaPorAprobar[]>
     : { data: [] as { id: string; nombre: string | null; apellidos: string | null }[] };
   const nombrePorId = new Map((socios ?? []).map(s =>
     [s.id as string, [s.nombre, s.apellidos].filter(Boolean).join(' ').trim()]));
-  return reservas.map(r => ({ ...r, socioNombre: (r.socioId && nombrePorId.get(r.socioId)) || 'Socia' }));
+  return reservas.map(r => ({ ...r, socioNombre: (r.socioId && nombrePorId.get(r.socioId)) || 'Cliente' }));
 }
 
 
@@ -6851,7 +6828,7 @@ export async function dbListarCanjesPendientes(): Promise<CanjePendiente[]> {
     id: c.id,
     // Una socia dada de baja no borra su canje: alguien pagó por él y puede
     // presentarse igual. Decirlo es mejor que enseñar una fila sin nombre.
-    socioNombre: (c.socio_id && nombrePorId.get(c.socio_id)) || 'Socia dada de baja',
+    socioNombre: (c.socio_id && nombrePorId.get(c.socio_id)) || 'Cliente dado de baja',
     recompensa: (c.catalog_item_id && recompensaPorId.get(c.catalog_item_id)) || c.recompensa_nombre || 'Recompensa retirada del catálogo',
     creditos: c.creditos_gastados,
     codigo: c.codigo ?? null,

@@ -7,17 +7,15 @@
 import { ViewTransition, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { pasoEntre, type Paso } from '@/lib/student/transicion';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import './transicion.css';
 
 export function TransicionApp({ children }: { children: React.ReactNode }) {
   const ruta = usePathname();
-  const nueva = useCapaNueva(); // con la capa apagada, la app se queda como estaba
   const [nav, setNav] = useState<{ ruta: string; paso: Paso }>({ ruta, paso: 'none' });
   // Ajuste durante el render: la clase tiene que estar puesta en el mismo cambio que pinta la pantalla nueva.
   if (nav.ruta !== ruta) setNav({ ruta, paso: pasoEntre(nav.ruta, ruta) });
   return (
-    <ViewTransition default="none" update={nueva ? nav.paso : 'none'}>
+    <ViewTransition default="none" update={nav.paso}>
       <div className="app-pantalla">{children}</div>
     </ViewTransition>
   );

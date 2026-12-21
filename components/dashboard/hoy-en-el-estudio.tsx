@@ -443,7 +443,7 @@ export function HoyEnElEstudio({ nueva = false }: { nueva?: boolean } = {}) {
             {horarioVacio && puedeCalendario ? (
               <>
                 <p className="mt-1.5 max-w-sm text-[13px] text-muted-foreground text-pretty">
-                  Tu horario está vacío. Cuando programes tus clases, aquí verás cada una con su instructora y quién viene.
+                  Tu horario está vacío. Cuando programes tus clases, aquí verás cada una con su instructor y quién viene.
                 </p>
                 <Link href="/calendario?nueva=1" className={`${BOTON_VIVO} mt-4 h-10 px-4 text-[13.5px]`}>
                   <CalendarDays size={14} aria-hidden /> Programar mis clases
@@ -676,7 +676,7 @@ function FilaClase({
               'truncate text-[13px] font-semibold',
               clase.estado === 'SIN_INSTRUCTORA' ? 'text-destructive' : 'text-foreground',
             )}>
-              {clase.estado === 'SIN_INSTRUCTORA' ? 'Sin instructora' : instructor?.nombre ?? 'Sin asignar'}
+              {clase.estado === 'SIN_INSTRUCTORA' ? 'Sin instructor' : instructor?.nombre ?? 'Sin asignar'}
             </p>
             <p className="truncate text-[11px] text-muted-foreground">
               {tipoNombre}{salaNombre ? ` · ${salaNombre}` : ''}

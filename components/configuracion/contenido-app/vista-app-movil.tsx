@@ -123,7 +123,7 @@ export function VistaAppMovil({ nombreEstudio, portadaUrl, color, mensaje, tarje
               </div>
             </div>
             <div style={{ margin: '-24px 18px 0', position: 'relative', height: 48, borderRadius: 999, background: '#FFFFFF', border: '1px solid #E5E3DA', boxShadow: 'var(--shadow-card)', display: 'flex', alignItems: 'center', gap: 10, padding: '0 16px', color: '#6C7567', fontSize: 15 }}>
-              <Icono nombre="buscar" tamano={18} /> Clases o instructoras…
+              <Icono nombre="buscar" tamano={18} /> Clases o instructores…
             </div>
 
             {mensaje && (
@@ -135,7 +135,7 @@ export function VistaAppMovil({ nombreEstudio, portadaUrl, color, mensaje, tarje
             <div style={{ margin: '16px 18px 0', borderRadius: 20, background: '#12291A', color: '#EAF0E7', padding: 16 }}>
               <p style={{ margin: 0, fontSize: 11, fontWeight: 700, letterSpacing: '.1em', textTransform: 'uppercase', opacity: 0.8 }}>Tu próxima clase · mañana</p>
               <p style={{ margin: '6px 0 0', fontSize: 20, fontWeight: 800 }}>Reformer · 09:30</p>
-              <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.85 }}>Con tu instructora · Sala 1</p>
+              <p style={{ margin: '4px 0 0', fontSize: 13, opacity: 0.85 }}>Con tu instructor · Sala 1</p>
             </div>
 
             <div ref={zonaTarjetas} style={{ margin: '20px 18px 0', ...marcaFoco(foco === 'tarjetas' && editando < 0) }}>

@@ -283,7 +283,7 @@ const RECOMENDACION = 'recomendacion';
 
 function nombreDeOrigen(origen: string | null, nombresCampanas: ReadonlyMap<string, string>): string {
   if (origen === null) return 'Sin origen (mostrador, app o enlace sin etiqueta)';
-  if (origen === RECOMENDACION) return 'Recomendación de una clienta';
+  if (origen === RECOMENDACION) return 'Recomendación de un cliente';
   const campana = nombresCampanas.get(origen);
   if (campana) return campana;
   return nombreDeEtiqueta(origen).nombre;
@@ -307,7 +307,7 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias, nombresCampanas }:
   if (filas === null) {
     return (
       <div className={`${cardCls} p-5`}>
-        <p className="text-[12.5px] text-muted-foreground">No hemos podido leer las clientas nuevas por origen. Vuelve a intentarlo en un momento.</p>
+        <p className="text-[12.5px] text-muted-foreground">No hemos podido leer los clientes nuevos por origen. Vuelve a intentarlo en un momento.</p>
       </div>
     );
   }
@@ -317,7 +317,7 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias, nombresCampanas }:
   return (
     <section aria-labelledby="clientas-nuevas-titulo" className={`${cardCls} overflow-hidden`}>
       <div className="px-5 pt-4 pb-3">
-        <h5 id="clientas-nuevas-titulo" className="text-[13px] font-semibold text-foreground">Clientas nuevas por origen</h5>
+        <h5 id="clientas-nuevas-titulo" className="text-[13px] font-semibold text-foreground">Clientes nuevos por origen</h5>
         <p className="mt-0.5 text-[12px] text-muted-foreground">
           {ordenadas.length === 0
             ? 'Aún no se ha dado de alta nadie en este periodo.'

@@ -1,4 +1,4 @@
-// Abrir o refrescar Paquetes (GET /api/planes/disponibilidad) NO escribe ni toca Stripe.
+// Abrir o refrescar Membresías (GET /api/planes/disponibilidad) NO escribe ni toca Stripe.
 // Contrato de la ruta (se lee el código) + comportamiento de `disponibilidadDeTarifa` con un cliente que registra todo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

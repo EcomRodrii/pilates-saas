@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { portalAuthHeader } from '@/lib/student/api-publica';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import type { Novedad } from '@/lib/descubrir/modelo';
 import type { MensajeDeEstudio } from '@/lib/mensajeria/bandeja-global';
 
@@ -30,7 +29,6 @@ export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | '
     let vivo = true;
     void (async () => {
       try {
-        if (!capaGlobalActiva()) { r.replace('/app?elegir=1'); return; }
         const { data } = await supabasePortal.auth.getSession();
         if (!data.session) { ultima = null; if (vivo) r.replace('/app'); return; }
         if (ultima && ultima.userId !== data.session.user.id) { ultima = null; if (vivo) setCuenta(null); }

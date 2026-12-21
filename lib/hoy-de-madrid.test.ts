@@ -44,7 +44,7 @@ const CON_DIA_UTC_A_PROPOSITO: Record<string, string> = {
   'app/api/interno/changelog/imagen/route.ts':
     'la carpeta del bucket donde se guarda una captura del changelog: la ruta es un nombre, nadie la lee como fecha',
   'lib/socios/exportar-datos-socia.ts':
-    'el nombre del fichero JSON que se descarga con los datos de la socia: un nombre de fichero no decide nada',
+    'el nombre del fichero JSON que se descarga con los datos del cliente: un nombre de fichero no decide nada',
   'lib/db/rls-test-helpers.ts':
     'fixture de los tests contra Postgres local: la fecha_inicio de una suscripción de prueba sin fecha de fin, que solo sirve de fila (quién la ve, de quién cuelga un recibo)',
 };

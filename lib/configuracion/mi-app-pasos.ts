@@ -114,8 +114,8 @@ export function pasosMiApp(d: DatosMiApp): PasoMiApp[] {
     },
     {
       id: 'fotos', orden: 4, titulo: 'Fotos de tus clases y tu equipo', peso: 'recomendado',
-      porque: 'Cada clase del horario lleva su foto y cada instructora su cara. Sin foto, salen las de muestra.',
-      donde: 'El horario, la ficha de cada clase y su instructora', cuando: 'Al momento, al subirlas',
+      porque: 'Cada clase del horario lleva su foto y cada instructor su cara. Sin foto, salen las de muestra.',
+      donde: 'El horario, la ficha de cada clase y su instructor', cuando: 'Al momento, al subirlas',
       estado: fotos.texto, tono: fotos.hecho ? 'hecho' : 'falta', hecho: fotos.hecho,
     },
     {

@@ -25,7 +25,7 @@ test('los cuatro roles, de quien más puede a quien menos, con el nombre que tie
   for (const r of QUE_HACE_CADA_ROL) assert.equal(r.titulo, ETIQUETA_ROL[r.rol].label);
 });
 
-test('propietaria: todo, cobros incluidos, única en Informes y Automatizaciones, y la única con TODA la Configuración', () => {
+test('propietario: todo, cobros incluidos, única en Informes y Automatizaciones, y la única con TODA la Configuración', () => {
   assert.match(detalle('PROPIETARIO'), /cobros incluidos/);
   for (const ruta of ['/configuracion', '/informes', '/automatizaciones', '/cobros', '/equipo']) {
     assert.equal(puedeVer('PROPIETARIO', ruta), true, ruta);
@@ -73,7 +73,7 @@ test('recepción: agenda, clientes y cobros; de la salud solo el semáforo; ni E
   assert.match(detalle('RECEPCION'), /no entra en Equipo, Informes ni Configuración/);
 });
 
-test('instructora: ninguna pantalla del panel, y lo que dice de su app existe', () => {
+test('instructor: ninguna pantalla del panel, y lo que dice de su app existe', () => {
   for (const ruta of ['/dashboard', '/calendario', '/clientas', '/configuracion']) assert.equal(puedeVer('INSTRUCTOR', ruta), false, ruta);
   assert.equal(urlAppInstructora('pilates-centro'), '/portal/pilates-centro/equipo');
   for (const pantalla of ['agenda', 'disponibilidad', 'alumnas']) {
@@ -82,7 +82,7 @@ test('instructora: ninguna pantalla del panel, y lo que dice de su app existe', 
   assert.ok(existsSync(join(RAIZ, 'lib/student/baja-instructora.ts')), 'sus bajas en la app');
 });
 
-test('corto, y dice «cliente» e «instructora»', () => {
+test('corto, y dice «cliente» e «instructor»', () => {
   for (const r of QUE_HACE_CADA_ROL) {
     assert.ok(r.detalle.length <= 200, `${r.rol}: ${r.detalle.length} caracteres`);
     assert.ok(r.detalle.endsWith('.'), r.rol);

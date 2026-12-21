@@ -37,7 +37,7 @@ export interface AvisoAdmin {
 }
 
 const ROL_ETIQUETA: Record<string, string> = {
-  PROPIETARIO: 'Propietaria', MANAGER: 'Gerencia', RECEPCION: 'Recepción', INSTRUCTOR: 'Instructora', SOCIA: 'Socia',
+  PROPIETARIO: 'Propietario', MANAGER: 'Gerencia', RECEPCION: 'Recepción', INSTRUCTOR: 'Instructor', SOCIA: 'Cliente',
 };
 
 /** Cada canal, con su color: el mismo en la baldosa de la fila y en su píldora. */

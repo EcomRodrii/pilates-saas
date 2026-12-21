@@ -75,6 +75,11 @@ async function montar(page: Page, ventasPorAsignar: typeof VENTA_31[]) {
     }
     return json(route, []);
   });
+  // Desde el 20-dic el alta del plan va por el servidor en una transacción: eso es «dar de alta».
+  await page.route('**/api/suscripciones/asignar', route => {
+    cuenta.altas.push(`POST ${route.request().postData() ?? ''}`);
+    return json(route, { yaHecho: false, reciboCuota: null, reciboMatricula: null, matriculaEximida: false });
+  });
   await page.route('**/api/pos/ventas/por-asignar**', route => {
     cuenta.consultas.push(route.request().url());
     return json(route, { ventas: ventasPorAsignar });

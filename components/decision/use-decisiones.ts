@@ -232,6 +232,22 @@ async function leerEstado(id: string): Promise<EstadoRecomendacionAPI | null> {
   }
 }
 
+/**
+ * GET /api/decisiones/[id]/deuda, al pulsar «WhatsApp» en un recordatorio de
+ * deuda: lo que debe ahora (0 si ya pagó). `null` si no hay una respuesta con
+ * forma (red, 4xx/5xx): entonces no se le redacta ninguna deuda.
+ */
+export async function leerDeudaVigente(id: string): Promise<number | null> {
+  try {
+    const res = await fetch(`/api/decisiones/${encodeURIComponent(id)}/deuda`, { headers: { ...(await authHeader()) }, cache: 'no-store' });
+    if (!res.ok) return null;
+    const cuerpo = await res.json().catch(() => null);
+    return cuerpo && typeof cuerpo.deudaVigente === 'number' ? cuerpo.deudaVigente : null;
+  } catch {
+    return null;
+  }
+}
+
 export type AccionRecomendacion = 'aprobar' | 'rechazar' | 'posponer' | 'gestionada';
 export type ResultadoAccion = { ok: true } | { ok: false; error: string };
 

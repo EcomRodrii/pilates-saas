@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { proyectarClases } from './mapeo';
-import { textoListaEspera } from './texto-espera';
+import { textoEsperaConBono, textoListaEspera } from './texto-espera';
 
 test('sin plazo, la plaza entra sola: no se le pide aceptar nada', () => {
   for (const sin of [0, null, undefined]) assert.doesNotMatch(textoListaEspera(sin), /aceptar/);
@@ -28,4 +28,10 @@ test('el plazo llega a la clase con la herencia del servidor: tipo, luego estudi
 
 test('la lista blanca pública deja pasar el plazo del estudio', () => {
   assert.match(readFileSync('lib/db/supabase-data-admin.ts', 'utf8'), /listaEsperaPlazoAceptacionMinutos: r\.lista_espera_plazo_aceptacion_minutos \?\? 0/);
+});
+
+test('con bono: con plazo se le ofrece; sin plazo entra sola', () => {
+  assert.match(textoEsperaConBono(120), /tienes 2 horas para aceptarla/);
+  assert.doesNotMatch(textoEsperaConBono(120), /entras sola/);
+  assert.match(textoEsperaConBono(0), /entras sola/);
 });

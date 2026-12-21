@@ -7,12 +7,12 @@ export default function Contenido() {
     <>
       <AyudaAntesDeEmpezar>
         Las <Link href="/ayuda/instructores/sustituciones" style={{ color: 'inherit', textDecoration: 'underline' }}>sustituciones</Link> buscan <strong>dentro</strong>: entre
-        las instructoras que ya trabajan contigo, y cuando no queda nadie te proponen profesionales de Network.
+        los instructores que ya trabajan contigo, y cuando no queda nadie te proponen profesionales de Network.
         Tentare Network busca <strong>fuera</strong>, entre profesionales de Pilates y Yoga que están disponibles
         para dar clase en un estudio.
       </AyudaAntesDeEmpezar>
 
-      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Buscar instructoras</h2>
+      <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Buscar instructores</h2>
       <p>
         El listado, con su experiencia, sus formaciones, su zona y cuándo puede dar clase cada una. Puedes
         comparar varias a la vez en vez de ir abriendo pestañas.

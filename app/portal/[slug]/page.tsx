@@ -11,19 +11,15 @@ import { useAforoEnVivoPortal } from '@/lib/student/use-aforo-portal';
 import { getAlumna, getRachaUnicaActiva, getBonos, getClases, getHayAlgoALaVenta, getHuella, getInstructoras, getMinimoRacha, getPagos, getPlazaFija, getRenovacionPorPagar, getReservas } from '@/lib/student/datos';
 import { deudaDeLaCuota, porPagarEnLaApp } from '@/lib/student/mi-plan-vista';
 import { getGamificacion, getRachaSiUnica } from '@/lib/student/gamificacion-datos';
-import { disponibilidad } from '@/lib/student/maquina-reserva';
 import { hoyISO } from '@/lib/student/formato';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { estaEnCurso, yaTermino } from '@/lib/student/estado-clase';
 import { ErrorState, OfflineState, Skeleton } from '@/components/student/ui/States';
 import { LoTuyo } from '@/components/student/domain/LoTuyo';
-import { TarjetaProximaClase } from '@/components/student/domain/TarjetaProximaClase';
 import { useWidgetProximasClases } from '@/components/nativo/useWidgetProximasClases';
 import { useAvisosLocales } from '@/components/nativo/useAvisosLocales';
-import { BaldosasInicio } from '@/components/student/domain/BaldosasInicio';
 import { CitaManuscrita } from '@/components/student/domain/CitaManuscrita';
 import { Descubre } from '@/components/student/domain/Descubre';
-import { ProximaClaseVacia } from '@/components/student/domain/ProximaClaseVacia';
 import { ActivarAvisos } from '@/components/student/domain/ActivarAvisos';
 import { MensajeDestacado } from '@/components/student/domain/MensajeDestacado';
 import { ValoracionCard } from '@/components/student/domain/ValoracionCard';
@@ -36,7 +32,6 @@ import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar
 import { clasesConPlazaProximas, esRecienLlegada } from '@/lib/student/momento-inicio';
 import { PrimeraClaseCard } from '@/components/student/domain/PrimeraClaseCard';
 import { QueTalLaClase } from '@/components/student/domain/QueTalLaClase';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { InicioNuevo } from '@/components/student/domain/InicioNuevo';
 import { nombreCreditos } from '@/lib/creditos-nombre';
 import { AvisoDeInicio, useInvitaciones } from '@/components/student/domain/AvisoDeInicio';
@@ -138,11 +133,6 @@ export default function InicioPage() {
   // ⚠️ El recorte a 3 es de la LISTA, no del recuento: `ProximaClaseVacia` dice
   // «Hay N clases hoy con plaza libre» y con esta misma variable topada decía 3
   // habiendo 8. La frase tenía cálculo detrás, pero no el que decía.
-  const libresHoy = (data?.clases ?? [])
-    .filter((c) => c.fecha === hoy)
-    .filter((c) => !estaEnCurso(c, ahoraMs) && !yaTermino(c, ahoraMs))
-    .filter((c) => disponibilidad(c, data?.reservas ?? [], estudio.soportaListaEspera) !== 'reservada')
-    .filter((c) => c.plazasLibres > 0);
 
   // «¿Qué tal la clase?»: la clase recién terminada a la que asistió la pide
   // la propia tarjeta al servidor (el catálogo no trae clases terminadas). Sin
@@ -155,7 +145,6 @@ export default function InicioPage() {
   // por un fallo de lectura) NO: con la duda, Inicio queda como siempre. La vista previa del panel enseña a propósito
   // la de una recién llegada, que es como la vería una alumna nueva.
   const vistaPrevia = useEnVistaPreviaDelPanel();
-  const nueva = useCapaNueva();
   const recienLlegada = !!data && (vistaPrevia || esRecienLlegada(data.huella, hoy));
   const primera = data && recienLlegada ? clasesConPlazaProximas(data.clases, data.reservas, hoy, ahoraMs) : null;
   // «Lo tuyo»: con algo que contar (cuota, bono, clase fija o recuperaciones). Sin nada de eso, la línea «Sin cuota ni
@@ -208,8 +197,8 @@ export default function InicioPage() {
     <StudentShell conLema vistaPrevia>
       <TirarParaActualizar onRefrescar={actualizar} />
       <div className="px" style={{ display: 'flex', flexDirection: 'column', gap: 18, paddingTop: 6, paddingBottom: 8 }}>
-        {/* Con el diseño nuevo, Inicio empieza por «Próximamente para ti», sin saludo (referencia del fundador). */}
-        <h1 className={nueva ? 'sr-only' : 'saludo-inicio a-up'} suppressHydrationWarning>{saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombrePila)}</h1>
+        {/* Inicio empieza por «Próximamente para ti», sin saludo a la vista (referencia del fundador). */}
+        <h1 className="sr-only" suppressHydrationWarning>{saludoDe(ahoraMs === null ? null : new Date(ahoraMs).getHours(), nombrePila)}</h1>
 
         {estado === 'loading' && (
           <>
@@ -229,7 +218,8 @@ export default function InicioPage() {
                 ella. A las demás, debajo de las baldosas. */}
             {valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}
             {pagoArriba ? loTuyo : aviso && <AvisoDeInicio aviso={aviso} href={href} />}
-            {nueva ? (
+            {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
+            <MensajeDestacado slug={estudio.slug} />
               <InicioNuevo
                 completadas={data.reservas.filter((r) => r.estado === 'asistida').length}
                 destacado={!proxima && recienLlegada && primera && (
@@ -250,46 +240,14 @@ export default function InicioPage() {
                   { href: href('/mis-reservas'), icono: 'actividad', label: 'Actividad' },
                   { href: href('/bonos'), icono: 'bono', label: 'Mi bono', valor: loTengo?.cuota?.nombre ?? (loTengo?.saldo ? `${loTengo.sesionesEnBonos} ${loTengo.sesionesEnBonos === 1 ? 'clase' : 'clases'}` : undefined) },
                   { href: `${href('/reservar')}?filtro=Favoritas`, icono: 'favorito', label: 'Favoritos' },
-                  { href: href('/instructoras'), icono: 'instructoras', label: 'Instructoras' },
+                  { href: href('/instructoras'), icono: 'instructoras', label: 'Instructores' },
                   { href: href('/amigas'), icono: 'personas', label: 'Amigas' },
                   { href: href('/perfil'), icono: 'perfil', label: 'Perfil' },
                 ]}
               />
-            ) : null}
-
-            {!nueva && (proxima ? (
-              <TarjetaProximaClase
-                reserva={proxima.r} clase={proxima.c} hoy={hoy} href={href}
-                instructora={data.instructoras.find((i) => i.id === proxima.c.instructoraId)}
-              />
-            ) : recienLlegada && primera ? (
-              <PrimeraClaseCard
-                estudio={estudio.nombre}
-                genero={data.alumna?.genero}
-                clasesConPlaza={primera.total}
-                soloConBono={primera.soloConBono}
-                hrefReservar={href('/reservar')}
-                hrefPrecios={data.hayAlgoALaVenta ? href('/comprar') : null}
-              />
-            ) : (
-              <ProximaClaseVacia huecosHoy={libresHoy.length} hrefReservar={href('/reservar')} />
-            ))}
-
             {/* Como mucho dos avisos más, debajo de su clase. La invitación a activar avisos, solo sin nada pendiente. */}
             {otrosAvisos.map((a) => a.tipo !== 'pago' && <AvisoDeInicio key={a.tipo} aviso={a} href={href} />)}
             {!aviso && <ActivarAvisos estudioId={estudio.id} slug={estudio.slug} />}
-
-            {/* El mensaje que el estudio destaca (decisión 11A): solo si lo ha escrito. */}
-            <MensajeDestacado slug={estudio.slug} />
-
-            {!nueva && (
-              <BaldosasInicio
-                hrefReservar={href('/reservar')}
-                hrefMiPlan={href('/bonos')}
-                hrefComunidad={href('/comunidad')}
-                hrefFavoritas={`${href('/reservar')}?filtro=Favoritas`}
-              />
-            )}
 
             {hayQuePagar && !pagoArriba && loTuyo}
             {!valoracionDelante && <ValoracionCard studioId={estudio.id} href={href('/valoracion')} />}

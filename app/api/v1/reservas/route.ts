@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     const { data: socio } = await admin
       .from('socios').select('auth_user_id').eq('id', socioId).eq('studio_id', ctx.studioId).is('borrado_en', null).maybeSingle();
     if (!socio) {
-      return { status: 404, body: { error: 'Clienta no encontrada' } };
+      return { status: 404, body: { error: 'Cliente no encontrado' } };
     }
 
     const resultado = await crearReservaPublica({

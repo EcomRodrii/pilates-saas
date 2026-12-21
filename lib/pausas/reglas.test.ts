@@ -43,7 +43,7 @@ test('el resumen dice cuándo y cuánto', () => {
   assert.match(resumenPausa({ desde: '2027-01-10', vuelveEl: '2027-02-10', cuotaMensual: null, estado: 'PROGRAMADA' }), /^Empieza el 10\/01\/2027 · vuelve el 10\/02\/2027 · sin cobro$/);
 });
 
-test('a la alumna se le dice cuándo vuelve y cuánto paga, sin inventar', () => {
+test('al cliente se le dice cuándo vuelve y cuánto paga, sin inventar', () => {
   const activa = textoPausaAlumna({ desde: '2027-01-10', vuelveEl: '2027-02-10', cuotaMensual: 20, estado: 'ACTIVA' });
   assert.equal(activa.titulo, 'Tu membresía está en pausa');
   assert.match(activa.cuerpo, /Vuelves el 10\/02\/2027\. Pagas 20 € al mes/);

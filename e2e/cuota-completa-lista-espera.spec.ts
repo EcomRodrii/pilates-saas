@@ -33,7 +33,7 @@ async function montar(page: Page, completa: { espera: boolean }) {
 
 async function intentarContratar(page: Page) {
   await page.goto(`${base}/comprar`, { waitUntil: 'domcontentloaded' });
-  await page.locator('article').filter({ hasText: 'Mix 4' }).getByRole('button', { name: 'Contratar · 69 €/mes' }).click({ timeout: 60_000 });
+  await page.locator('article').filter({ hasText: 'Mix 4' }).getByRole('button', { name: 'Contratar por 69 €/mes' }).click({ timeout: 60_000 });
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('button', { name: 'Continuar al pago' }).click();
 }
@@ -42,7 +42,7 @@ test.describe('Tienda · cuota completa', () => {
   test.describe.configure({ timeout: 120_000 });
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('con avisos activos: ofrece «Avisarme», apunta sin mandar la socia y no promete plaza ni cobro', async ({ page }) => {
+  test('con avisos activos: ofrece «Avisarme», apunta sin mandar el cliente y no promete plaza ni cobro', async ({ page }) => {
     const altas = await montar(page, { espera: true });
     await intentarContratar(page);
     await expect(page.getByText('Esta cuota está completa de momento.')).toBeVisible();

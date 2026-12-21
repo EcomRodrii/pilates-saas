@@ -37,7 +37,7 @@ async function captura(page: Page, nombre: string) {
   await page.screenshot({ path: join(CAPTURAS, nombre.startsWith('chat-') ? `${nombre}.png` : `asistente-${nombre}.png`) });
 }
 
-test('propietaria: la barra del Centro de Control lleva al chat; una pregunta trae texto, métricas y clases', async ({ page }) => {
+test('propietario: la barra del Centro de Control lleva al chat; una pregunta trae texto, métricas y clases', async ({ page }) => {
   const scripts = recolectarScripts(page);
   const n = await conAsistente(page);
   await ir(page, 'centro-de-control');
@@ -69,7 +69,7 @@ test('propietaria: la barra del Centro de Control lleva al chat; una pregunta tr
   await expect(clases.locator('[data-clase]')).toHaveCount(5);
   await expect(clases.locator('[data-clase="ses-e"]')).toHaveAttribute('href', '/calendario?sesion=ses-e');
   await expect(clases.locator('[data-clase="ses-e"]')).toContainText('+3 esp.');
-  await expect(clases.getByText('Sin instructora')).toBeVisible();
+  await expect(clases.getByText('Sin instructor')).toBeVisible();
   // Tenti terminó (y a los 1,5 s vuelve a reposo); el saldo, con lo que dijo el servidor.
   await expect(tenti(page)).toHaveAttribute('data-momento', 'listo', { timeout: 5_000 });
   await expect(chat(page).getByTestId('asistente-saldo')).toContainText('Te quedan 181 consultas este mes');

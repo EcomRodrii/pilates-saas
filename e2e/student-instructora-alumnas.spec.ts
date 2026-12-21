@@ -34,7 +34,7 @@ async function montar(
 ) {
   const contador = { listar: 0, fichas: [] as string[], salud: 0, notas: [] as Array<Record<string, unknown>> };
   await montarPortal(page, { conSesion: true, sinSocia: true });
-  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ninguna socia' }, 404));
+  await page.route('**/api/public/session**', (route) => json(route, { error: 'No hay ningún cliente' }, 404));
   await page.route('**/api/portal/instructora/sesion', (route) => json(route, { instructora: INSTRUCTORA }));
   await page.route('**/api/portal/instructora/perfil', (route) => json(route, { estudios: [], tarifa: null }));
   await page.route('**/api/portal/instructora/alumnas', (route) => {
@@ -86,7 +86,7 @@ async function montar(
   return contador;
 }
 
-test.describe('«Tus clientes» en la app de la instructora', () => {
+test.describe('«Tus clientes» en la app del instructor', () => {
   test('desde Perfil ve sus clientes con lo mínimo y abre la ficha de una', async ({ page }) => {
     const contador = await montar(page);
     await page.goto(`/portal/${SLUG}/equipo/perfil`);

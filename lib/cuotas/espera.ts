@@ -27,7 +27,7 @@ export const MENSAJE_APUNTAR: Record<MotivoApuntar, string> = {
   TARIFA_CERRADA: 'Esta tarifa está cerrada: no admite lista de espera.',
   YA_TIENE_LA_TARIFA: 'Ya tiene esta tarifa.',
   TARIFA_CON_PLAZAS: 'Todavía hay plazas: puede comprarla ahora.',
-  SOCIA_NO_ENCONTRADA: 'Esa clienta no existe en este estudio.',
+  SOCIA_NO_ENCONTRADA: 'Ese cliente no existe en este estudio.',
 };
 
 /** Los mismos motivos, dichos a la propia alumna. */

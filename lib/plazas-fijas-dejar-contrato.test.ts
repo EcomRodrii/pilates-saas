@@ -37,7 +37,7 @@ test('la ruta tiene la acción, con el límite de peticiones y sin más identida
   assert.match(ruta, /body\.accion === 'ampliar_clase_fija' \|\| body\.accion === 'dejar_plaza'\) \{/, 'lleva el límite corto de peticiones');
   const rama = ruta.slice(ruta.indexOf("if (body.accion === 'dejar_plaza') {"), ruta.indexOf("if (body.accion === 'cancelar_peticion') {"));
   assert.match(rama, /dejarPlazaFijaAlumna\(admin, \{ studioId: body\.studioId, socioId, plazaId \}\)/);
-  assert.ok(!/body\.socioId/.test(rama), 'el socio sale del JWT');
+  assert.ok(!/body\.socioId/.test(rama), 'el cliente sale del JWT');
 });
 
 test('el botón solo sale si el estudio lo permite y la plaza es suya (id), y el diálogo cuenta lo que pasa', () => {

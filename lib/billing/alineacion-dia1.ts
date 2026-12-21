@@ -340,12 +340,12 @@ export type ValidacionCambioModo =
 export function validarCambioModo(e: {
   rol: string; modo: unknown; dia1Activo: boolean; huella: unknown; huellaActual: string | null;
 }): ValidacionCambioModo {
-  if (e.rol !== 'PROPIETARIO') return { ok: false, status: 403, codigo: 'ROL', error: 'Solo la propietaria puede cambiar cuándo se cobra a los clientes.' };
+  if (e.rol !== 'PROPIETARIO') return { ok: false, status: 403, codigo: 'ROL', error: 'Solo el propietario puede cambiar cuándo se cobra a los clientes.' };
   if (e.modo !== 'PROPORCIONAL' && e.modo !== 'ENTERA') return { ok: false, status: 400, codigo: 'MODO', error: 'Petición no válida' };
   if (e.modo === 'ENTERA') return { ok: true };
   if (!e.dia1Activo) return { ok: false, status: 409, codigo: 'DIA_1_APAGADO', error: 'Primero guarda «Todas el día 1 de cada mes».' };
   if (typeof e.huella !== 'string' || !e.huella || e.huella !== e.huellaActual) {
-    return { ok: false, status: 409, codigo: 'LISTA_CAMBIADA', error: 'La lista de clientes ha cambiado desde que la viste (otro día, otra cuota o otro ajuste). Revísala otra vez antes de activar.' };
+    return { ok: false, status: 409, codigo: 'LISTA_CAMBIADA', error: 'La lista de clientes ha cambiado desde que la viste (otro día, otra cuota u otro ajuste). Revísala otra vez antes de activar.' };
   }
   return { ok: true };
 }

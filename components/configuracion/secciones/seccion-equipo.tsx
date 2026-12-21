@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import {
-  BellRing, Briefcase, CalendarPlus, ConciergeBell, KeyRound, PersonStanding, Repeat, Smartphone, Users, Wallet, type LucideIcon,
+  BellRing, Briefcase, CalendarPlus, ConciergeBell, Gift, KeyRound, PersonStanding, Repeat, Smartphone, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
 import { useStudio } from '@/lib/studio-context';
 import { leerTarifasEquipo, type TarifaInstructor } from '@/lib/api-client';
@@ -64,7 +64,14 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
   async function cambiarCrearClases(v: boolean): Promise<string | null> {
     const res = await updateStudio({ instructorasCreanClases: v });
     if (!res.ok) return res.error;
-    showToast(v ? 'Tus instructoras ya pueden crear sus clases' : 'Tus instructoras ya no crean clases');
+    showToast(v ? 'Tus instructores ya pueden crear sus clases' : 'Tus instructores ya no crean clases');
+    return null;
+  }
+
+  async function cambiarCortesiasRecepcion(v: boolean): Promise<string | null> {
+    const res = await updateStudio({ recepcionDaCortesias: v });
+    if (!res.ok) return res.error;
+    showToast(v ? 'Recepción ya puede dar cortesías' : 'Solo tú das cortesías');
     return null;
   }
 
@@ -74,12 +81,18 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
 
   return (
     <>
-      <GrupoFilas titulo="Tus instructoras">
+      <GrupoFilas titulo="Tus instructores">
         <FilaInterruptor
           id="ajuste-instructoras-crean-clases"
           icono={CalendarPlus}
           on={cargado ? (cargado.instructorasCreanClases ?? true) : null}
           onCambiar={cambiarCrearClases}
+        />
+        <FilaInterruptor
+          id="ajuste-recepcion-da-cortesias"
+          icono={Gift}
+          on={cargado ? cargado.recepcionDaCortesias === true : null}
+          onCambiar={cambiarCortesiasRecepcion}
         />
         <FilaAppInstructoras showToast={showToast} />
       </GrupoFilas>
@@ -104,7 +117,7 @@ export function SeccionEquipo({ showToast }: { showToast: (m: string) => void })
         />
       </GrupoFilas>
 
-      <GrupoFilas titulo="Pagar a tus instructoras">
+      <GrupoFilas titulo="Pagar a tus instructores">
         <FilaExterna
           id={liquidaciones.id}
           icono={Wallet}
@@ -152,7 +165,7 @@ function FilaAppInstructoras({ showToast }: { showToast: (m: string) => void }) 
         <TituloFila titulo={tarjeta.titulo} />
         <ValorFila valor={corto} descripcion={tarjeta.frase} title={url ?? undefined} />
       </span>
-      {url && <BotonCopiar texto={url} que="El enlace de la app de tus instructoras" showToast={showToast} compacto />}
+      {url && <BotonCopiar texto={url} que="El enlace de la app de tus instructores" showToast={showToast} compacto />}
     </li>
   );
 }

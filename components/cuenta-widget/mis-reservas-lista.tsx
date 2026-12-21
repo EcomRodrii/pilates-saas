@@ -128,7 +128,7 @@ export function MisReservasLista({
       />
 
       {visibles.length === 0 ? (
-        <div style={{
+        <div className="kit-tarjeta" style={{
           textAlign: 'center', padding: '28px 16px', color: t.muted, fontSize: 13.5, fontWeight: 600,
           background: t.surface, border: `1px solid ${t.line}`, borderRadius: 'var(--reservar-radio-tarjeta, 20px)',
         }}>
@@ -164,7 +164,7 @@ export function MisReservasLista({
                   acciones={hayOferta ? undefined : salir ?? undefined}
                 >
                   {abierta && (
-                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 14, background: t.surface2 }}>
+                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 'var(--reservar-radio-tarjeta, 14px)', background: t.surface2 }}>
                       <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: t.ink }}>
                         {textoConfirmarCancelar({
                           espera,
@@ -194,7 +194,7 @@ export function MisReservasLista({
                   )}
 
                   {hayOferta && !abierta && (
-                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 14, background: semantic.warning.soft }}>
+                    <div style={{ marginTop: 10, padding: '12px 14px', borderRadius: 'var(--reservar-radio-tarjeta, 14px)', background: semantic.warning.soft }}>
                       <p style={{ margin: '0 0 10px', fontSize: 12.5, fontWeight: 700, lineHeight: 1.45, color: t.ink }}>
                         ¡Se ha liberado una plaza! Tienes {limiteOferta(r.ofertaExpiraEn!, hoy)} para aceptarla.
                       </p>

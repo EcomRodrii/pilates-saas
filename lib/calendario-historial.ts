@@ -36,7 +36,7 @@ export function historialSustituciones(
       eventos.push({
         id: `${s.id}-abierta`,
         fecha: s.creadoEn,
-        texto: s.motivo ? `Sin instructora — ${s.motivo}` : 'Sin instructora',
+        texto: s.motivo ? `Sin instructor — ${s.motivo}` : 'Sin instructor',
       });
     }
     if (s.resueltoEn) {

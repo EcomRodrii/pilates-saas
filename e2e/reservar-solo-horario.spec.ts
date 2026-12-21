@@ -146,7 +146,7 @@ test('con `solo=1`, reservar sin plan NO manda a una banda que no está: «Compr
   expect(intentos()).toBe(0);
 });
 
-test('con `solo=1` una socia lista reserva igual: la petición sale (y sin `solo=1`, también: control)', async ({ page }) => {
+test('con `solo=1` un cliente lista reserva igual: la petición sale (y sin `solo=1`, también: control)', async ({ page }) => {
   await sembrarSociaLista(page, { relojMadrid: true });
   let intentos = 0;
   await page.route('**/api/public/reserva', r => {

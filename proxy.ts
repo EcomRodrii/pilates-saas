@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { debeRedirigirPanelAAdmin, raizAdminVaAlLogin } from '@/lib/auth/admin-host';
 import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
+import { destinoPublicoDesdeAdmin } from '@/lib/seo/host-publico';
 
 // 51ª pasada de auditoría (2026-09-10), hallazgo #1: ninguna ruta del repo
 // mandaba X-Frame-Options ni Content-Security-Policy: frame-ancestors —
@@ -55,6 +56,13 @@ import { destinoDeSubdominio } from '@/lib/subdominio-estudio';
 const POLITICA_PERMISOS = 'camera=(self), microphone=(self), geolocation=(self)';
 
 export function proxy(req: NextRequest) {
+  const publico = destinoPublicoDesdeAdmin(req.nextUrl.hostname, req.nextUrl.pathname);
+  if (publico) {
+    const destino = new URL(publico);
+    destino.search = req.nextUrl.search;
+    return NextResponse.redirect(destino, 308);
+  }
+
   // `<slug>.tentare.app`: dirección corta de la app de un estudio.
   const app = destinoDeSubdominio(req.nextUrl.hostname, req.nextUrl.pathname);
   if (app) {

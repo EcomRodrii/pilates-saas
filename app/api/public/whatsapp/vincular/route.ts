@@ -1,0 +1,68 @@
+import { after, NextRequest, NextResponse } from 'next/server';
+import * as Sentry from '@sentry/nextjs';
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { verificarUsuarioSupabase } from '@/lib/auth-server';
+import { dbGetIntegracionConfig, socioAutenticado } from '@/lib/db/supabase-data-admin';
+import { enforceRateLimit } from '@/lib/rate-limit';
+import { errorInterno } from '@/lib/errores-servidor';
+import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
+import { hashToken, TOKEN_VALIDO } from '@/lib/whatsapp-chat/enlaces';
+import { enviarAcciones, reservasWhatsappActivas } from '@/lib/whatsapp-chat/reservas-servidor';
+
+// Vinculación segura de un solo uso: la alumna abre el enlace que le mandó el chat, entra con SU cuenta del estudio y esta
+// ruta une «este WhatsApp» con «esta ficha» dentro de ESE estudio. La ficha sale del JWT verificado (nunca del body) y el
+// estudio, del propio enlace; el token se consume en una sola transacción (`consumir_vinculacion_whatsapp`): una carrera, un
+// enlace reenviado o caducado no vinculan dos veces ni a otra persona.
+const MENSAJES: Record<string, { status: number; error: string }> = {
+  NO_EXISTE: { status: 404, error: 'Este enlace no es válido. Pide uno nuevo en WhatsApp.' },
+  CADUCADA: { status: 410, error: 'Este enlace ha caducado. Pide uno nuevo en WhatsApp.' },
+  USADA: { status: 409, error: 'Este enlace ya se ha usado. Si necesitas otro, escríbele de nuevo al asistente.' },
+  FICHA_OTRO_ESTUDIO: { status: 403, error: 'Esta cuenta no es de este estudio.' },
+  CONTACTO_YA_VINCULADO: { status: 409, error: 'Este WhatsApp ya está vinculado a otra ficha. Habla con el estudio.' },
+};
+
+export async function POST(req: NextRequest) {
+  const limited = await enforceRateLimit(req, 'public-whatsapp-vincular', { max: 10, windowSeconds: 600 });
+  if (limited) return limited;
+  const body = (await req.json().catch(() => null)) as { token?: unknown } | null;
+  const token = typeof body?.token === 'string' && TOKEN_VALIDO.test(body.token) ? body.token : null;
+  if (!token) return NextResponse.json({ error: MENSAJES.NO_EXISTE.error }, { status: 404 });
+
+  const user = await verificarUsuarioSupabase(req);
+  if (!user) return NextResponse.json({ error: 'Entra con tu cuenta del estudio para confirmar que eres tú.', codigo: 'sin-sesion' }, { status: 401 });
+  const admin = getSupabaseAdmin();
+  if (!admin) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
+
+  try {
+    const hash = hashToken(token);
+    const { data: fila } = await admin.from('whatsapp_vinculaciones').select('id, studio_id, contacto_ref').eq('token_hash', hash).maybeSingle();
+    if (!fila) return NextResponse.json({ error: MENSAJES.NO_EXISTE.error }, { status: 404 });
+    const studioId = fila.studio_id as string;
+    const socioId = await socioAutenticado(user.userId, studioId);
+    if (!socioId) return NextResponse.json({ error: MENSAJES.FICHA_OTRO_ESTUDIO.error }, { status: 403 });
+
+    const { data, error } = await admin.rpc('consumir_vinculacion_whatsapp', { p_token_hash: hash, p_studio_id: studioId, p_socio_id: socioId });
+    if (error) throw new Error(error.message);
+    if (data !== 'OK') {
+      const m = MENSAJES[String(data)] ?? { status: 400, error: 'No hemos podido vincular tu WhatsApp.' };
+      return NextResponse.json({ error: m.error }, { status: m.status });
+    }
+
+    // Se lo cuenta el chat (una sola vez: la clave es el id de la vinculación).
+    const ref = fila.contacto_ref as string;
+    after(async () => {
+      try {
+        const wa = whatsappDelEstudio(await dbGetIntegracionConfig(studioId, 'WHATSAPP'));
+        if (!wa || !reservasWhatsappActivas(wa)) return;
+        await enviarAcciones(admin, studioId, { token: wa.token, phoneId: wa.phoneId }, ref.startsWith('tel:') ? ref.slice(4) : ref, `vinc:${fila.id as string}`, [
+          { t: 'botones', texto: '✅ Listo: ya sé quién eres. ¿Qué quieres hacer?', botones: [{ id: 'w:menu', titulo: 'Ver el menú' }] },
+        ]);
+      } catch (e) {
+        Sentry.captureException(e, { tags: { area: 'whatsapp', paso: 'vinculacion-aviso' } });
+      }
+    });
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    return errorInterno('public/whatsapp/vincular:POST', err, 'No hemos podido vincular tu WhatsApp. Inténtalo de nuevo.');
+  }
+}

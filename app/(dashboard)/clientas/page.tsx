@@ -15,7 +15,7 @@ import { textoLegalCompleto, textoConsentimientoMarketing } from '@/lib/legal-te
 import { sellarAceptacionMostrador } from '@/lib/aceptacion-contrato-cliente';
 import { tieneConsentimientoMarketingAlgunaVez } from '@/lib/marketing/consentimiento';
 import { ERROR_GENERICO } from '@/lib/errores';
-import { calcularEstadoSuscripcion, textoCaducidad } from '@/lib/suscripcion-estado';
+import { calcularEstadoSuscripcion, textoCaducidadDe } from '@/lib/suscripcion-estado';
 import { saldoBonosPorSocia } from '@/lib/clientas/saldo-bonos';
 import type { Socio, NivelSemaforo, Suscripcion, PlanTarifa, MetodoCobro } from '@/lib/types';
 import { MarcoFormulario } from '@/components/configuracion/tipo-clase/marco';
@@ -581,7 +581,7 @@ export default function Socios() {
   // (lib/suscripcion-estado.ts), sin reimplementar la cuenta de días aquí.
   function textoCaducidadFila(sus: Suscripcion | undefined, plan: PlanTarifa | null): string | null {
     if (!sus || !plan) return null;
-    return textoCaducidad(calcularEstadoSuscripcion(sus, plan));
+    return textoCaducidadDe(calcularEstadoSuscripcion(sus, plan), sus);
   }
   function colorCaducidadFila(sus: Suscripcion | undefined, plan: PlanTarifa | null): string {
     if (!sus || !plan) return 'var(--muted-foreground)';

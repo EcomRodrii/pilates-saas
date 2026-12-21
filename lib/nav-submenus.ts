@@ -1,5 +1,5 @@
 // Los submenús del menú lateral a sangre (`SHELL_NUEVO`, 19-nov-2026): como el de Shopify, un módulo con varias
-// vistas se despliega EN LÍNEA debajo de su fila («Paquetes» → Tarifas, Tarjeta regalo, Productos de la caja) y así
+// vistas se despliega EN LÍNEA debajo de su fila («Membresías» → Catálogo, Contratadas, Tarjeta regalo, Productos de la caja) y así
 // las pantallas dejan de cargar sus pestañas de arriba: cada vista tiene su sitio en el menú.
 //
 // ⚠️ No son rutas nuevas ni permisos nuevos: cada hijo apunta a una vista que ya existía (una pestaña de la pantalla,
@@ -56,7 +56,9 @@ export const SUBMENUS: Readonly<Record<string, readonly SubItem[]>> = {
     { href: '/cobros?tab=historial', label: 'Historial', puede: puedeVerAuditoriaFinanciera },
   ],
   '/productos': [
-    { href: '/productos?tab=planes', label: 'Tarifas', porDefecto: true },
+    { href: '/productos?tab=planes', label: 'Catálogo', porDefecto: true },
+    // Lo que tiene cada cliente: saldos, deudas y recibos, como la pestaña «Pagos» de la ficha.
+    { href: '/productos?tab=contratadas', label: 'Contratadas', puede: puedeVerFinanzas },
     { href: '/productos?tab=regalo', label: 'Tarjeta regalo', puede: puedeVerFinanzas },
     { href: '/productos?tab=pos', label: 'Productos de la caja', puede: (r) => !esRutaCongelada('/pos') && puedeMoverDinero(r) },
   ],

@@ -66,7 +66,7 @@ const progresoGuardado = (page: Page) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '{}') as Record<string, unknown>, CLAVE_PROGRESO);
 
 test.describe('el tutorial de la pantalla', () => {
-  test('se abre solo a la propietaria de un estudio nuevo; ← → Esc; saltado no vuelve; el «?» lo repite', async ({ page }) => {
+  test('se abre solo al propietario de un estudio nuevo; ← → Esc; saltado no vuelve; el «?» lo repite', async ({ page }) => {
     await estudioNuevo(page);
     await ir(page, 'productos');
 
@@ -88,7 +88,7 @@ test.describe('el tutorial de la pantalla', () => {
 
     await boton.click();
     await expect(titulo(page)).toHaveText('Suscripción, bono o clase suelta');
-    await expect(boton).toHaveAccessibleName('Enséñame «Paquetes» paso a paso');
+    await expect(boton).toHaveAccessibleName('Enséñame «Membresías» paso a paso');
     // Abierto con el «?», el foco entra en la tarjeta (y las teclas van con él).
     await expect(tarjeta(page)).toBeFocused();
   });
@@ -134,7 +134,7 @@ test.describe('el tutorial de la pantalla', () => {
     await ir(page, 'productos');
     await expect(page.getByRole('dialog', { name: 'Visita guiada de Tentare' })).toBeVisible({ timeout: 20_000 });
     // Control: la cabecera de la pantalla SÍ está (el «?» no falta por no haber cargado).
-    await expect(page.getByRole('heading', { name: 'Paquetes', level: 1 })).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'Membresías', level: 1 })).toBeAttached();
     await page.waitForTimeout(1000);
     await expect(page.getByTestId('boton-tutorial')).toHaveCount(0);
     await expect(tarjeta(page)).toHaveCount(0);
@@ -149,7 +149,7 @@ test.describe('el tutorial de la pantalla', () => {
     await page.locator('a[href="/clientas"]:visible').first().click();
     await expect(page).toHaveURL(/\/clientas$/);
     await expect(titulo(page)).toHaveText('Cada cliente, su estado', { timeout: 20_000 });
-    // Paquetes no se dio por visto ni completado: la próxima vez se volverá a abrir.
+    // Membresías no se dio por visto ni completado: la próxima vez se volverá a abrir.
     expect((await progresoGuardado(page))['/productos']).toBeUndefined();
   });
 

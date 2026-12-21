@@ -164,7 +164,7 @@ async function fichaPorEnlace(admin: Admin, enlace: string, studioId: string, us
   if (motivo) {
     return { respuesta: NextResponse.json({ error: MENSAJE_RECHAZO[motivo], code: motivo }, { status: estadoHttpDelRechazo(motivo) }) };
   }
-  return { instructorId: fila.id as string, nombre: (fila.nombre as string | null) || 'Instructora' };
+  return { instructorId: fila.id as string, nombre: (fila.nombre as string | null) || 'Instructor' };
 }
 
 /** Vía correo: la ficha pendiente con el correo VERIFICADO de la sesión. */
@@ -186,7 +186,7 @@ async function fichaPorCorreo(
 function sinInvitacion(): Resultado {
   return {
     respuesta: NextResponse.json(
-      { error: 'En este estudio no hay ninguna invitación de instructora para ti.', code: 'SIN_INVITACION' },
+      { error: 'En este estudio no hay ninguna invitación de instructor para ti.', code: 'SIN_INVITACION' },
       { status: 404 },
     ),
   };

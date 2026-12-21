@@ -51,12 +51,12 @@ test('las etiquetas NO llevan adjetivos que no podamos contar', () => {
   // El diseño decía «alumnas felices» e «instructoras expertas»: ninguna de las
   // dos se puede contar, y las estaríamos afirmando en nombre del estudio.
   assert.ok(!/feli|expert/i.test(textos));
-  assert.deepEqual(c.map(x => x.etiqueta), ['Clientes', 'Instructoras']);
+  assert.deepEqual(c.map(x => x.etiqueta), ['Clientes', 'Instructores']);
 });
 
-test('singular y plural, para no dejar «1 Instructoras»', () => {
+test('singular y plural, para no dejar «1 Instructores»', () => {
   const c = cifrasVisibles({ instructoras: 3, sedes: 2 });
-  assert.equal(c.find(x => x.id === 'instructoras')?.etiqueta, 'Instructoras');
+  assert.equal(c.find(x => x.id === 'instructoras')?.etiqueta, 'Instructores');
   // Con el suelo de sedes en 2, el singular solo aparece si algún suelo baja a 1.
   assert.equal(cifrasVisibles({ socias: 1 }).length, 0);
 });

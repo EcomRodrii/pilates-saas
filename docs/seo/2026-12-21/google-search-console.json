@@ -1,0 +1,355 @@
+{
+  "source": "Authorized GSC public UI CSV exports, downloaded 2026-12-21 Europe/Madrid; raw ZIP kept outside public repository",
+  "property": "sc-domain:tentare.app",
+  "searchType": "Web (basada en texto)",
+  "country": "España",
+  "period": {
+    "start": "2026-11-22",
+    "end": "2026-12-19"
+  },
+  "comparisonPeriod": {
+    "start": "2026-10-25",
+    "end": "2026-11-21"
+  },
+  "exportSha256": [
+    "02a7a6e94ac9d1a518c949e679bf816ade391fa493ad4b2c6ccc1ec24e222f8c",
+    "718a523e9de32c353b001f7d4919dec789a64a37b744e73bf713a3a6fc07cb2b"
+  ],
+  "totals": [
+    {
+      "País": "España",
+      "Clics": "129",
+      "Impresiones": "6162",
+      "CTR": "2.09%",
+      "Posición": "16.15"
+    }
+  ],
+  "comparisonTotals": [
+    {
+      "País": "España",
+      "Últimos 28 días Clics": "129",
+      "28 días anteriores Clics": "170",
+      "Últimos 28 días Impresiones": "6162",
+      "28 días anteriores Impresiones": "6723",
+      "Últimos 28 días CTR": "2.09%",
+      "28 días anteriores CTR": "2.53%",
+      "Últimos 28 días Posición": "16.15",
+      "28 días anteriores Posición": "9.22"
+    }
+  ],
+  "devices": [
+    {
+      "Dispositivo": "Ordenador",
+      "Últimos 28 días Clics": "65",
+      "28 días anteriores Clics": "71",
+      "Últimos 28 días Impresiones": "3042",
+      "28 días anteriores Impresiones": "3164",
+      "Últimos 28 días CTR": "2.14%",
+      "28 días anteriores CTR": "2.24%",
+      "Últimos 28 días Posición": "25.78",
+      "28 días anteriores Posición": "13.1"
+    },
+    {
+      "Dispositivo": "Móviles",
+      "Últimos 28 días Clics": "63",
+      "28 días anteriores Clics": "93",
+      "Últimos 28 días Impresiones": "3072",
+      "28 días anteriores Impresiones": "3509",
+      "Últimos 28 días CTR": "2.05%",
+      "28 días anteriores CTR": "2.65%",
+      "Últimos 28 días Posición": "6.59",
+      "28 días anteriores Posición": "5.78"
+    },
+    {
+      "Dispositivo": "Tablet",
+      "Últimos 28 días Clics": "1",
+      "28 días anteriores Clics": "6",
+      "Últimos 28 días Impresiones": "48",
+      "28 días anteriores Impresiones": "50",
+      "Últimos 28 días CTR": "2.08%",
+      "28 días anteriores CTR": "12%",
+      "Últimos 28 días Posición": "17.23",
+      "28 días anteriores Posición": "5.28"
+    }
+  ],
+  "selectedQueryRows": [
+    {
+      "Consultas principales": "tentare",
+      "Clics": "43",
+      "Impresiones": "67",
+      "CTR": "64.18%",
+      "Posición": "1.39"
+    },
+    {
+      "Consultas principales": "tentare app",
+      "Clics": "16",
+      "Impresiones": "27",
+      "CTR": "59.26%",
+      "Posición": "1"
+    },
+    {
+      "Consultas principales": "software para pilates",
+      "Clics": "0",
+      "Impresiones": "176",
+      "CTR": "0%",
+      "Posición": "54.01"
+    },
+    {
+      "Consultas principales": "software pilates",
+      "Clics": "0",
+      "Impresiones": "118",
+      "CTR": "0%",
+      "Posición": "56.69"
+    },
+    {
+      "Consultas principales": "gestión pilates con app",
+      "Clics": "0",
+      "Impresiones": "79",
+      "CTR": "0%",
+      "Posición": "47.75"
+    },
+    {
+      "Consultas principales": "gestión pilates",
+      "Clics": "0",
+      "Impresiones": "65",
+      "CTR": "0%",
+      "Posición": "75.77"
+    },
+    {
+      "Consultas principales": "software para centros de pilates",
+      "Clics": "0",
+      "Impresiones": "49",
+      "CTR": "0%",
+      "Posición": "47.14"
+    },
+    {
+      "Consultas principales": "software para studio de yoga",
+      "Clics": "0",
+      "Impresiones": "27",
+      "CTR": "0%",
+      "Posición": "74.04"
+    },
+    {
+      "Consultas principales": "app estudios de pilates",
+      "Clics": "0",
+      "Impresiones": "12",
+      "CTR": "0%",
+      "Posición": "24.58"
+    }
+  ],
+  "selectedPageRows": [
+    {
+      "Páginas principales": "https://www.tentare.app/",
+      "Clics": "59",
+      "Impresiones": "186",
+      "CTR": "31.72%",
+      "Posición": "27.37"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "Clics": "0",
+      "Impresiones": "467",
+      "CTR": "0%",
+      "Posición": "56.5"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-timp",
+      "Clics": "0",
+      "Impresiones": "108",
+      "CTR": "0%",
+      "Posición": "8.83"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "Clics": "0",
+      "Impresiones": "28",
+      "CTR": "0%",
+      "Posición": "57.46"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/precios",
+      "Clics": "0",
+      "Impresiones": "21",
+      "CTR": "0%",
+      "Posición": "1"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "Clics": "0",
+      "Impresiones": "9",
+      "CTR": "0%",
+      "Posición": "70.33"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-momence",
+      "Clics": "0",
+      "Impresiones": "7",
+      "CTR": "0%",
+      "Posición": "8.43"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-bsport",
+      "Clics": "0",
+      "Impresiones": "7",
+      "CTR": "0%",
+      "Posición": "9.86"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones",
+      "Clics": "0",
+      "Impresiones": "6",
+      "CTR": "0%",
+      "Posición": "1.17"
+    },
+    {
+      "Páginas principales": "https://tentare.app/",
+      "Clics": "0",
+      "Impresiones": "5",
+      "CTR": "0%",
+      "Posición": "8.4"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa",
+      "Clics": "0",
+      "Impresiones": "4",
+      "CTR": "0%",
+      "Posición": "8.25"
+    }
+  ],
+  "comparisonSelectedPageRows": [
+    {
+      "Páginas principales": "https://www.tentare.app/",
+      "Últimos 28 días Clics": "59",
+      "28 días anteriores Clics": "58",
+      "Últimos 28 días Impresiones": "186",
+      "28 días anteriores Impresiones": "181",
+      "Últimos 28 días CTR": "31.72%",
+      "28 días anteriores CTR": "32.04%",
+      "Últimos 28 días Posición": "27.37",
+      "28 días anteriores Posición": "21.02"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/recursos/mejor-software-para-estudios-de-pilates",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "467",
+      "28 días anteriores Impresiones": "573",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "56.5",
+      "28 días anteriores Posición": "27.96"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-timp",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "1",
+      "Últimos 28 días Impresiones": "108",
+      "28 días anteriores Impresiones": "67",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "1.49%",
+      "Últimos 28 días Posición": "8.83",
+      "28 días anteriores Posición": "6.27"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones/estudio-de-yoga",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "28",
+      "28 días anteriores Impresiones": "84",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "57.46",
+      "28 días anteriores Posición": "30.13"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/precios",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "1",
+      "Últimos 28 días Impresiones": "21",
+      "28 días anteriores Impresiones": "39",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "2.56%",
+      "Últimos 28 días Posición": "1",
+      "28 días anteriores Posición": "1.18"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones/estudio-de-pilates-reformer",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "9",
+      "28 días anteriores Impresiones": "1",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "70.33",
+      "28 días anteriores Posición": "15"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-momence",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "7",
+      "28 días anteriores Impresiones": "18",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "8.43",
+      "28 días anteriores Posición": "8.89"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa/tentare-vs-bsport",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "7",
+      "28 días anteriores Impresiones": "5",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "9.86",
+      "28 días anteriores Posición": "3.8"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/soluciones",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "6",
+      "28 días anteriores Impresiones": "52",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "1.17",
+      "28 días anteriores Posición": "1.29"
+    },
+    {
+      "Páginas principales": "https://tentare.app/",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "5",
+      "28 días anteriores Impresiones": "5",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "8.4",
+      "28 días anteriores Posición": "3"
+    },
+    {
+      "Páginas principales": "https://www.tentare.app/comparativa",
+      "Últimos 28 días Clics": "0",
+      "28 días anteriores Clics": "0",
+      "Últimos 28 días Impresiones": "4",
+      "28 días anteriores Impresiones": "10",
+      "Últimos 28 días CTR": "0%",
+      "28 días anteriores CTR": "0%",
+      "Últimos 28 días Posición": "8.25",
+      "28 días anteriores Posición": "34.5"
+    }
+  ],
+  "coverage": {
+    "queryRowsExported": 278,
+    "pageRowsExported": 75,
+    "sumExportedQueryClicks": 64,
+    "sumExportedPageClicks": 65
+  },
+  "limitations": [
+    "Aggregate mean position is not the fixed rank of a URL or query.",
+    "Query rows are filtered for privacy and scope; omitted rows and anonymized queries are not zero demand.",
+    "Google reports are distinct from the Bing AI sample. No causal inference from PR dates.",
+    "No query×page export: do not infer cannibalization from separate marginal tables.",
+    "No verified year-on-year data or real crawler-IP logs."
+  ]
+}

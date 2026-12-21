@@ -384,8 +384,8 @@ function EnlaceA({ href, children }: { href: string; children: ReactNode }) {
 const SE_ACTUALIZA_SOLO: Record<string, ReactNode> = {
   citas: <>Los servicios que se pueden pedir salen de <EnlaceA href="/configuracion?tab=clases">Mis clases y citas</EnlaceA>.</>,
   estudio: <>La descripción, la dirección y el horario salen de <EnlaceA href="/configuracion?tab=estudio">Tu estudio</EnlaceA>.</>,
-  equipo: <>Salen las instructoras que dan clase, con su foto. Se editan en <EnlaceA href="/equipo">Equipo</EnlaceA>.</>,
-  bonos: <>Sale cada bono activo con su precio. Se editan en <EnlaceA href="/productos">Paquetes</EnlaceA>.</>,
+  equipo: <>Salen los instructores que dan clase, con su foto. Se editan en <EnlaceA href="/equipo">Equipo</EnlaceA>.</>,
+  bonos: <>Sale cada bono activo con su precio. Se editan en <EnlaceA href="/productos">Membresías</EnlaceA>.</>,
   contacto: <>Nombre, email y mensaje. Cada consulta te llega a <EnlaceA href="/clientas">Clientes</EnlaceA>.</>,
 };
 
@@ -568,12 +568,12 @@ function ContenidoHorario({ c, metodo, cambiar, datos, conSolo }: {
                   vacio="Todavía no hay tipos de clase."
                 />
                 <Chips
-                  etiqueta="Solo las de estas instructoras"
+                  etiqueta="Solo las de estos instructores"
                   descripcion="Sin nada marcado, las de todas."
                   opciones={datos.instructoras}
                   seleccion={c.instructoras}
                   onChange={ids => cambiar({ instructoras: ids })}
-                  vacio="Todavía no hay instructoras activas."
+                  vacio="Todavía no hay instructores activos."
                 />
                 {datos.salas.length > 1 && (
                   <Chips
@@ -598,7 +598,7 @@ function ContenidoHorario({ c, metodo, cambiar, datos, conSolo }: {
               {!semana && (
                 <AjusteInterruptor etiqueta="Al abrir, solo las clases de hoy" descripcion="Si no, enseña los próximos días." on={c.vista === 'hoy'} onChange={v => cambiar({ vista: v ? 'hoy' : 'todo' })} />
               )}
-              <AjusteInterruptor etiqueta="Aviso «Hoy la da…»" descripcion="Cuando otra instructora cubre la clase." on={c.mostrarSustituta} onChange={v => cambiar({ mostrarSustituta: v })} />
+              <AjusteInterruptor etiqueta="Aviso «Hoy la da…»" descripcion="Cuando otro instructor cubre la clase." on={c.mostrarSustituta} onChange={v => cambiar({ mostrarSustituta: v })} />
             </div>
           </Plegable>
         </>
@@ -637,7 +637,7 @@ function QueSeVende({ c, cambiar, planesPorTipo }: {
           vacio="No tienes planes a la venta online."
         />
       )}
-      <p className="text-[12px] text-muted-foreground">Precios, nombres y el «más elegido» salen de <EnlaceA href="/productos">Paquetes</EnlaceA>.</p>
+      <p className="text-[12px] text-muted-foreground">Precios, nombres y el «más elegido» salen de <EnlaceA href="/productos">Membresías</EnlaceA>.</p>
     </>
   );
 }

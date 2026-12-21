@@ -4,7 +4,7 @@ import { parsearOrigenPago, urlsDeRetorno } from './origen-pago.ts';
 
 const APP = 'https://app.example.com';
 
-test('la socia que paga desde su portal vuelve a su portal, no al panel', () => {
+test('el cliente que paga desde su portal vuelve a su portal, no al panel', () => {
   // El bug: pagaba 175 € y aterrizaba en /login del panel de staff, con un
   // "¿Eres del equipo?" y sin confirmación de su pago.
   const u = urlsDeRetorno({ origen: 'portal', appUrl: APP, slug: 'mar', esCompraDePlan: false, reciboId: 'rec-1' });

@@ -20,7 +20,7 @@ export const CLASES = [
   { sesionId: 'ses-a', hora: '08:00', tipoClase: 'Reformer', sala: 'Sala Grande', instructora: 'EQUIPO_2', ocupadas: 6, aforo: 8, enEspera: 0, senal: 'OK', motivo: null },
   { sesionId: 'ses-b', hora: '10:00', tipoClase: 'Mat', sala: 'Sala Pequeña', instructora: 'EQUIPO_1', ocupadas: 4, aforo: 8, enEspera: 0, senal: 'ATENCION', motivo: 'Va floja: 4 huecos' },
   { sesionId: 'ses-c', hora: '13:30', tipoClase: 'Reformer', sala: 'Sala Grande', instructora: 'EQUIPO_2', ocupadas: 7, aforo: 8, enEspera: 0, senal: 'OK', motivo: null },
-  { sesionId: 'ses-d', hora: '18:00', tipoClase: 'Barre', sala: 'Sala Pequeña', instructora: '', ocupadas: 5, aforo: 10, enEspera: 0, senal: 'PROBLEMA', motivo: 'Sin instructora' },
+  { sesionId: 'ses-d', hora: '18:00', tipoClase: 'Barre', sala: 'Sala Pequeña', instructora: '', ocupadas: 5, aforo: 10, enEspera: 0, senal: 'PROBLEMA', motivo: 'Sin instructor' },
   { sesionId: 'ses-e', hora: '19:00', tipoClase: 'Reformer', sala: 'Sala Grande', instructora: 'EQUIPO_1', ocupadas: 8, aforo: 8, enEspera: 3, senal: 'ATENCION', motivo: 'Llena, con 3 en espera' },
 ];
 
@@ -39,7 +39,7 @@ export const RESPUESTA = [
     ],
   } },
   { t: 'bloque', id: 'tu_1-1', bloque: { tipo: 'clases', titulo: 'Clases del miércoles 7 de octubre', href: '/calendario', total: 5, clases: CLASES } },
-  ...['Mañana tienes 5 clases con 30 clientes apuntados. ', 'La que pide atención es la de las 19:00 con [EQUIPO_1]: ', 'está llena y tiene 3 en espera. ', 'A la de las 18:00 le falta instructora.'].map(delta => ({ t: 'texto', delta })),
+  ...['Mañana tienes 5 clases con 30 clientes apuntados. ', 'La que pide atención es la de las 19:00 con [EQUIPO_1]: ', 'está llena y tiene 3 en espera. ', 'A la de las 18:00 le falta instructor.'].map(delta => ({ t: 'texto', delta })),
   { t: 'fin', unidades: 1, disponibles: 181, motivo: 'OK' },
 ];
 
@@ -132,7 +132,7 @@ export const PROPUESTAS = {
   CREAR_CLASE: {
     texto: 'Propongo un Reformer el miércoles 7 de octubre, de 18:00 a 18:55, en Sala Grande con [EQUIPO_1], con 8 plazas. Pulsa Confirmar para crearlo.',
     titulo: 'Crear una clase', href: '/calendario', ver: 'Ver en Calendario',
-    lineas: [['Clase', 'Reformer'], ['Día', 'miércoles 7 de octubre'], ['Hora', '18:00–18:55'], ['Sala', 'Sala Grande'], ['Instructora', '[EQUIPO_1]'], ['Plazas', '8']],
+    lineas: [['Clase', 'Reformer'], ['Día', 'miércoles 7 de octubre'], ['Hora', '18:00–18:55'], ['Sala', 'Sala Grande'], ['Instructor', '[EQUIPO_1]'], ['Plazas', '8']],
     avisos: [], efecto: null,
   },
   CREAR_SALA: {

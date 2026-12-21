@@ -6,7 +6,7 @@ export default function Contenido() {
     <>
       <p>
         En Configuración pones los datos que verán tus clientes y los que necesitas para facturar correctamente: el
-        nombre y la dirección en Mi estudio, el NIF en Cobros y facturas, y el color y el logo de tu marca en Marca.
+        nombre y la dirección en Mi estudio, el NIF en Cobros y facturas, y el color y el logo de tu marca en Mi app.
       </p>
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '24px 0 12px' }}>Datos fiscales</h2>
@@ -18,10 +18,11 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Color y logo</h2>
       <p>
-        El logo y el color están en Configuración &gt; Marca: el logo lo subes en «Logo y favicon», que se guarda al
-        elegir el archivo, y el color lo pruebas en «El color de tu marca» antes de pulsar «Guardar».
+        El logo y el color están en Configuración &gt; Mi app, en «Tu marca y tus textos»: el logo lo subes en «Tu logo
+        y tu icono», que se guarda al elegir el archivo, y el color lo pruebas en «Color y estilo» (se abre «Apariencia
+        de tu app») antes de pulsar «Publicar».
         Los dos los ven tus clientes en tu página de reservas y en su app — es lo
-        primero que distingue tu estudio del de cualquier otra propietaria de Tentare.
+        primero que distingue tu estudio del de cualquier otro propietario de Tentare.
       </p>
 
       <AyudaResultado>

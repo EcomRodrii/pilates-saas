@@ -74,7 +74,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'PAGO_PENDIENTE_DIAS',
     cuando: 'Primer aviso de un pago vencido',
     asunto: 'Tienes un pago pendiente',
-    plantilla: '{nombre}, tienes un pago pendiente de {importe}€ ({concepto}) desde hace {dias} días. Puedes regularizarlo fácilmente desde tu área de socia o pasando por el estudio — si ya lo has hecho, ignora este aviso. ¡Gracias!',
+    plantilla: '{nombre}, tienes un pago pendiente de {importe}€ ({concepto}) desde hace {dias} días. Puedes regularizarlo fácilmente desde tu área de cliente o pasando por el estudio — si ya lo has hecho, ignora este aviso. ¡Gracias!',
     variables: [V.nombre, V.importe, V.concepto, V.dias],
   },
   {
@@ -82,7 +82,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'PAGO_PENDIENTE_DIAS',
     cuando: 'Segundo aviso, si sigue sin resolverse',
     asunto: 'Segundo aviso: pago pendiente',
-    plantilla: '{nombre}, tu pago de {importe}€ ({concepto}) sigue pendiente desde hace {dias} días. Puedes regularizarlo desde tu área de socia o pasando por el estudio — si ya lo hiciste, ignora este aviso.',
+    plantilla: '{nombre}, tu pago de {importe}€ ({concepto}) sigue pendiente desde hace {dias} días. Puedes regularizarlo desde tu área de cliente o pasando por el estudio — si ya lo hiciste, ignora este aviso.',
     variables: [V.nombre, V.importe, V.concepto, V.dias],
   },
   {
@@ -98,7 +98,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'NUEVA_SOCIA',
     cuando: 'Cuando un cliente nuevo todavía no ha reservado nada',
     asunto: 'Reserva tu primera clase',
-    plantilla: '{nombre}, ¿ya has echado un vistazo a los horarios? Reserva tu primera clase cuando quieras desde tu área de socia — te esperamos.',
+    plantilla: '{nombre}, ¿ya has echado un vistazo a los horarios? Reserva tu primera clase cuando quieras desde tu área de cliente — te esperamos.',
     variables: [V.nombre],
   },
   {
@@ -106,7 +106,7 @@ export const MENSAJES_AUTOMATIZACION: MensajeAutomatizacion[] = [
     trigger: 'RENOVACION_COBRADA',
     cuando: 'Al cobrarse una renovación',
     asunto: 'Renovación confirmada',
-    plantilla: '{nombre}, hemos cobrado tu renovación de {concepto} por {importe}€. Aquí tienes tu recibo desde tu área de socia.{cierre}',
+    plantilla: '{nombre}, hemos cobrado tu renovación de {concepto} por {importe}€. Aquí tienes tu recibo desde tu área de cliente.{cierre}',
     variables: [V.nombre, V.concepto, V.importe, V.cierre],
   },
   {

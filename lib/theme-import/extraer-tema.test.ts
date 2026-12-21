@@ -115,7 +115,7 @@ test('extraerContenidoDeMarca: reparte el texto de más corto (CTA) a más largo
       titular: { editor: 'text', default: 'Encuentra tu calma interior' },
       subtitulo: { editor: 'text', default: 'Clases de pilates reformer y mat, para todos los niveles' },
       sobreTitulo: { editor: 'text', default: 'Quiénes somos' },
-      sobreTexto: { editor: 'text', default: 'Somos un estudio boutique con más de diez años de experiencia enseñando pilates en el centro de la ciudad, con instructoras certificadas y un ambiente cercano.' },
+      sobreTexto: { editor: 'text', default: 'Somos un estudio boutique con más de diez años de experiencia enseñando pilates en el centro de la ciudad, con instructores certificados y un ambiente cercano.' },
     });
 
   const r = extraerContenidoDeMarca(html);

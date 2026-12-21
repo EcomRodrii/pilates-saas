@@ -163,10 +163,10 @@ const ORDEN_CAMPOS = Object.keys(CAMPOS);
 // ── Quién ────────────────────────────────────────────────────────────────────
 
 const ROLES: Readonly<Record<string, string>> = {
-  PROPIETARIO: 'Propietaria',
+  PROPIETARIO: 'Propietario',
   MANAGER: 'Gerencia',
   RECEPCION: 'Recepción',
-  INSTRUCTOR: 'Instructora',
+  INSTRUCTOR: 'Instructor',
 };
 
 /**
@@ -305,6 +305,11 @@ export const ACCIONES: Readonly<Record<string, string>> = {
   RECIBO_REINTENTADO_POR_BANCO: 'Volvió a pasar por el banco un recibo devuelto',
   COBRO_CONFIRMADO_POR_BANCO: 'Confirmó que el banco cobró un recibo de la remesa',
   CUOTA_CAMBIADA_CON_DIFERENCIA: 'Cambió a una cuota más cara cobrando la diferencia proporcional',
+  CUOTA_CAMBIADA_AL_RENOVAR: 'Cambió de cuota manteniendo la fecha de renovación (el precio nuevo se cobra al renovar)',
+  PLAN_ASIGNADO: 'Asignó un plan desde el panel (con sus recibos y la matrícula, si tocaba)',
+  CORTESIA_ASIGNADA: 'Asignó un plan sin cobrarlo (cortesía), con su motivo',
+  MATRICULA_EXIMIDA: 'Eximió la matrícula del primer plan de pago, con su motivo',
+  SUSCRIPCION_REACTIVADA: 'Reactivó una suscripción cancelada (sin cobro si ya estaba pagada, con su recibo si empezó un ciclo nuevo)',
   RECIBO_IMPORTE_CAMBIADO: 'Cambió el importe de un recibo pendiente',
   DPA_CONFIRMACION_REINTENTADA: 'Reintentó la confirmación por correo de la aceptación del acuerdo de encargo',
   ALINEACION_DIA_1_MODO_CAMBIADO: 'Cambió cómo se alinean al día 1 los clientes que ya tiene el estudio',

@@ -24,7 +24,7 @@ test('el correo identifica versión, fecha (hora de Madrid) y estudio, y remite 
   }
 });
 
-test('el correo no lleva mandatos, datos de clientas, IP ni user-agent, y no afirma validez jurídica', () => {
+test('el correo no lleva mandatos, datos de clientes, IP ni user-agent, y no afirma validez jurídica', () => {
   const { html, text } = construirConfirmacion(datos);
   for (const t of [html, text]) {
     assert.doesNotMatch(t, /mandato|sepa|iban|socia|clienta|alumna|user-agent|huella de ip|firmado|válid|vinculante|cualificad/i);
@@ -56,7 +56,7 @@ test('el proveedor real no envía sin clave ni a direcciones reservadas (no sale
   assert.deepEqual([reservada.ok, reservada.error], [false, 'dirección de ejemplo, no real']);
 });
 
-test('contrato: solo lee tablas dpa_*, no toca mandatos ni socias, y la ruta lo llama sin que un fallo deshaga la aceptación', () => {
+test('contrato: solo lee tablas dpa_*, no toca mandatos ni clientes, y la ruta lo llama sin que un fallo deshaga la aceptación', () => {
   const raiz = join(import.meta.dirname, '..', '..');
   const srv = readFileSync(join(raiz, 'lib/dpa/confirmacion-servidor.ts'), 'utf8');
   const tablas = [...srv.matchAll(/\.from\('([a-z_]+)'\)/g)].map(m => m[1]);

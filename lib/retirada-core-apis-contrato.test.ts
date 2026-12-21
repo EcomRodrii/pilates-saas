@@ -20,13 +20,13 @@ const RAIZ = join(import.meta.dirname, '..');
 const leer = (ruta: string) => readFileSync(join(RAIZ, ruta), 'utf8');
 const sinComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-test('las rutas del panel que solo servían a la instructora ya no existen', () => {
+test('las rutas del panel que solo servían al instructor ya no existen', () => {
   for (const ruta of ['app/api/mi-disponibilidad/route.ts', 'app/api/clases/avisar-creada-por-instructor/route.ts']) {
     assert.equal(existsSync(join(RAIZ, ruta)), false, ruta);
   }
 });
 
-test('ninguna ruta del panel abre una vía propia a la instructora', () => {
+test('ninguna ruta del panel abre una vía propio al instructor', () => {
   const RUTAS = [
     'app/api/equipo/ausencias/route.ts',
     'app/api/reservas/cancelar/route.ts',
@@ -38,7 +38,7 @@ test('ninguna ruta del panel abre una vía propia a la instructora', () => {
   ];
   for (const ruta of RUTAS) {
     const src = sinComentarios(leer(ruta));
-    assert.doesNotMatch(src, /rol !== 'INSTRUCTOR'/, `${ruta}: una rama que deja pasar a la instructora`);
+    assert.doesNotMatch(src, /rol !== 'INSTRUCTOR'/, `${ruta}: una rama que deja pasar al instructor`);
     assert.doesNotMatch(src, /esInstructoraPropia|soloSiInstructorEs|resolverInstructorPropio|origen: sesion\.rol === 'INSTRUCTOR'/, ruta);
   }
 });
@@ -79,16 +79,16 @@ test('leer un QR en el panel y ver los correos rebotados exigen rol, no solo ses
   assert.ok(gateRebotes > 0 && gateRebotes < rebotes.indexOf("from('socios')"), 'alumnas/rebotes: rol antes de leer las direcciones');
 });
 
-test('las tarjetas del equipo y las tarifas ya no responden a la instructora', () => {
+test('las tarjetas del equipo y las tarifas ya no responden al instructor', () => {
   const tarjetas = sinComentarios(leer('app/api/equipo/tarjetas/route.ts'));
   assert.match(tarjetas, /if \(sesion\.rol === 'RECEPCION' \|\| sesion\.rol === 'INSTRUCTOR'\) \{\s*return NextResponse\.json\(\{ error: 'No tienes acceso al equipo' \}, \{ status: 403 \}\)/);
   const tarifas = sinComentarios(leer('lib/actions/equipo/equipoTarifasAction.ts'));
   const get = tarifas.slice(tarifas.indexOf('async function getTarifas'), tarifas.indexOf('async function patchTarifa'));
-  assert.doesNotMatch(get, /rol !== 'INSTRUCTOR'/, 'getTarifas: una rama que deja pasar a la instructora');
+  assert.doesNotMatch(get, /rol !== 'INSTRUCTOR'/, 'getTarifas: una rama que deja pasar al instructor');
   assert.match(get, /if \(!puedeGestionarEquipo\(sesion\.rol\)\) \{\s*throw new ErrorAccion\('No tienes permiso para ver tarifas', 403\)/);
 });
 
-test('el calendario, las bajas y las ausencias del panel responden 403 a la instructora', () => {
+test('el calendario, las bajas y las ausencias del panel responden 403 al instructor', () => {
   const explicita = /if \((sesion|staff)\.rol === 'INSTRUCTOR'\) return NextResponse\.json\(\{ error: 'No tienes permiso para esto' \}, \{ status: 403 \}\)/;
   for (const ruta of ['app/api/calendario/route.ts', 'app/api/sustituciones/route.ts', 'app/api/equipo/ausencias/route.ts']) {
     assert.match(sinComentarios(leer(ruta)), explicita, ruta);

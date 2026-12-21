@@ -1,3 +1,4 @@
+import { minimizarSocios } from '@/lib/socios/minimizar-socio';
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
@@ -19,7 +20,11 @@ import { textoConsentimientoMarketing } from '@/lib/legal-textos';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
 import { dbRedaccionIaActiva } from '@/lib/decision/db';
 import { esDominioReservado } from '@/lib/emails/dominios-reservados';
-import { rebotesDeEmails } from '@/lib/emails/rebotes-consulta';
+import { idsConEmailRoto, emailsDeIds } from './rebotes-ids';
+import {
+  MAX_LOTES, TAM_LOTE, hashCorto, intercalar, combinarContadores, verificarLecturaLogs, LecturaParcialLogsError, claveCandidatoClasico, claveCandidatoMkt, seleccionarLote,
+  resultadoLoteVacio, anotarClasico, anotarMkt, acumularLote, type ResultadoLote,
+} from './lotes-automatizaciones';
 import { normalizarEmail } from '@/lib/emails/rebotes';
 import { emitirRecordatorioPagoMensual } from '@/lib/notifications/emit';
 import { hoyEnEstudio } from '@/lib/utils';
@@ -113,27 +118,14 @@ function logIdCandidato(studioId: string, c: AutomationCandidato, nowISO: string
   return `log-${studioId}-${c.rule.id}-${socioId}-${reciboId}-${c.accion}${discriminador}-${dia}`;
 }
 
-// Hash corto NO criptográfico (FNV-1a de 32 bits) — solo para desambiguar
-// dentro de un id determinista, no necesita resistir colisiones adversarias,
-// solo dar el mismo valor para el mismo texto.
-function hashCorto(texto: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < texto.length; i++) {
-    h ^= texto.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return (h >>> 0).toString(36);
-}
-
 interface ProcesarOpts {
   studioId: string;
   studioNombre: string;
   /** Interruptor «Redactar con IA» del estudio (`dbRedaccionIaActiva`, falla cerrado). */
   conIA: boolean;
   /**
-   * La marca del estudio para el correo, resuelta UNA vez por estudio dentro
-   * del paso `fetch-data` que ya existía (ni un paso de Inngest más, ni una
-   * consulta por alumna). Ver lib/emails/color-marca.ts: el color ya no sale de
+   * La marca del estudio para el correo, resuelta dentro del paso
+   * `procesar-lote-N` (una consulta por lote, ninguna por alumna). Ver lib/emails/color-marca.ts: el color ya no sale de
    * `studios.color_primario`, que guarda un índigo de alta.
    */
   marca: MarcaCorreo;
@@ -167,7 +159,14 @@ interface ProcesarOpts {
 // el reenvío lo frena la Idempotency-Key de Resend (= id del log).
 async function guardarLogOFallar(log: AutomationLog): Promise<void> {
   const r = await dbUpsertAutomationLog(log);
-  if (!r.ok) throw new Error(`No se pudo guardar el log de automatización ${log.id}: ${r.error}`);
+  if (!r.ok) {
+    // El texto del error de BD va a Sentry, no al mensaje: lo que se lanza dentro
+    // de un paso lo guarda Inngest (EE. UU.).
+    Sentry.captureMessage('[automatizaciones] no se pudo guardar el log', {
+      level: 'error', tags: { area: 'automatizaciones', tipo: 'guardar-log' }, extra: { logId: log.id, error: r.error },
+    });
+    throw new Error(`No se pudo guardar el log de automatización ${log.id} (detalle en Sentry)`);
+  }
 }
 
 // Procesa UN candidato: decide resultado, redacta con IA si aplica, manda el
@@ -210,7 +209,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
       // sin recordatorio hasta el mes siguiente.
       log = resultado === 'creado'
         ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
-            detalle: 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos de la alumna.' }
+            detalle: 'Recordatorio creado en la app. El envío push respeta las preferencias y los dispositivos del cliente.' }
         : resultado === 'ya-existia'
           ? { ...base, resultado: 'EJECUTADO' as ResultadoLog, mensajeCliente: null,
               detalle: 'Ya se le había avisado este mes: no se repite.' }
@@ -218,7 +217,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
             ? { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
                 detalle: `${c.socio.nombre} no tiene cuenta en la app: no se le puede avisar. Se volverá a intentar cuando la tenga.` }
             : { ...base, resultado: 'FALLIDO' as ResultadoLog, mensajeCliente: null,
-                detalle: 'No se ha creado el aviso (error al crearlo, o la alumna lo tiene desactivado en sus preferencias). Se reintentará en la próxima pasada.' };
+                detalle: 'No se ha creado el aviso (error al crearlo, o el cliente lo tiene desactivado en sus preferencias). Se reintentará en la próxima pasada.' };
     }
   } else if (c.accion === 'COBRAR_RECIBO') {
     log = { ...base, resultado: 'PENDIENTE_ADMIN' as ResultadoLog, detalle: c.notaInterna ?? '', mensajeCliente: null };
@@ -283,7 +282,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
       detalle: `Acción sin camino de envío: ${c.accion}. No se ha enviado nada.`,
     };
   } else if (!c.socio) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Acción sin socia asociada', mensajeCliente: null };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'Acción sin cliente asociado', mensajeCliente: null };
   } else if (dry) {
     const destino = c.accion === 'ENVIAR_WHATSAPP' ? c.socio.telefono : c.socio.email;
     log = { ...base, resultado: 'EJECUTADO' as ResultadoLog, detalle: `[DRY RUN] ${c.titulo} → ${destino}`, mensajeCliente: c.mensajeCliente ?? null };
@@ -314,7 +313,7 @@ export async function procesarCandidato(c: AutomationCandidato, opts: ProcesarOp
         : { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: r.error ?? 'Error al enviar por WhatsApp', mensajeCliente: c.mensajeCliente };
     }
   } else if (!c.socio.email) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'La socia no tiene email registrado', mensajeCliente: null };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'El cliente no tiene email registrado', mensajeCliente: null };
   } else if (esDominioReservado(c.socio.email)) {
     // Los dominios de ejemplo (RFC 2606) los rechaza Resend con "Invalid `to`
     // field. Please use our testing email address instead of domains like
@@ -485,7 +484,7 @@ export async function procesarCandidatoMkt(c: AutomatizacionMktCandidato, opts: 
         : { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: r.error ?? 'Error al enviar por WhatsApp' };
     }
   } else if (!c.socio.email) {
-    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'La socia no tiene email registrado' };
+    log = { ...base, resultado: 'FALLIDO' as ResultadoLog, detalle: 'El cliente no tiene email registrado' };
   } else if (esDominioReservado(c.socio.email)) {
     // Mismo corte que procesarCandidato (arriba) — sin él, este camino
     // (marketing) dejaba pasar el email a Resend y devolvía crudo su error
@@ -554,7 +553,7 @@ export const automatizacionesDispatcher = inngest.createFunction(
       // automatización activa. Los dos motores descartan todo lo demás
       // (`automationRules.filter(r => r.activa)` y `automatizaciones.filter(x =>
       // x.activa …)`), así que un estudio sin ninguna activa gastaba su run y dos
-      // steps cada día —incluida la carga pesada de `fetch-data`— para no hacer nada.
+      // steps cada día —incluida la carga pesada del estudio— para no hacer nada.
       const [reglas, automatizaciones] = await Promise.all([
         fetchAllRows<{ studio_id: string; trigger: TriggerRule }>('(global)', 'automation_rules',
           (from, to) => requireSupabaseAdmin().from('automation_rules').select('studio_id, trigger').eq('activa', true).order('id').range(from, to)),
@@ -581,14 +580,169 @@ export const automatizacionesDispatcher = inngest.createFunction(
   }
 );
 
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Función 2 · PROCESAR ESTUDIO (evento)
-// Un run por estudio. Cada candidato es un step.run() durable e idempotente:
-// si el run se cae a mitad (p.ej. estudio 30 de 50), al reintentar NO re-envía
-// los emails ya mandados — retoma desde el candidato que faltaba.
+// Un run por estudio, en LOTES. Inngest (EE. UU.) guarda todo lo que devuelve un
+// `step.run` y los errores que lanza: por eso los datos del estudio y el cálculo
+// de candidatos viven DENTRO del paso `procesar-lote-N`, y lo único que sale de
+// él son ids, contadores y fechas (ver lotes-automatizaciones.ts). Nombre, email,
+// teléfono, mensajes y notas nunca cruzan la frontera del paso.
+//
+// Idempotencia / reanudación: `procesarCandidato*` ya persiste un log con id
+// determinista y Resend recibe ese id como Idempotency-Key; el motor excluye lo
+// ya registrado (no FALLIDO) al recalcular. Si el run se cae a mitad, un lote
+// memoizado no se repite y uno a medias se recalcula sin reenviar lo enviado.
 // concurrency limita cuántos estudios se procesan a la vez (evita reventar
 // Resend/Anthropic/PostgREST con 500k tenants a la vez).
 // ═══════════════════════════════════════════════════════════════════════════
+
+// Fallo de una lectura de BD dentro de un paso: la causa a Sentry y un mensaje
+// fijo a Inngest (que guarda lo que se lanza, y el texto de un error de BD no
+// tiene por qué estar libre de datos).
+function lecturaFallida(donde: string, error: { message: string }): never {
+  Sentry.captureMessage(`[automatizaciones] fallo leyendo ${donde}`, {
+    level: 'error', tags: { area: 'automatizaciones', tipo: 'lectura' }, extra: { error: error.message },
+  });
+  throw new Error(`${donde}: lectura fallida (detalle en Sentry)`);
+}
+
+interface ArgsLote {
+  n: number;
+  studioId: string;
+  studioNombre: string;
+  nowISO: string;
+  dry: boolean;
+  resend: Resend | null;
+  whatsapp: WhatsAppDelEstudio | null;
+  conIA: boolean;
+  /** Claves (solo ids) ya tratadas en esta ejecución. */
+  yaTratadas: readonly string[];
+  /** Mayor `logsVistos` de los lotes anteriores (0 en el primero). */
+  minLogs: number;
+}
+
+type ItemLote =
+  | { tipo: 'c'; clave: string; c: AutomationCandidato }
+  | { tipo: 'm'; clave: string; c: AutomatizacionMktCandidato };
+
+// Cuerpo de un paso `procesar-lote-N`. Lee el estudio, calcula los candidatos de
+// los dos motores (puros, sin tocar), descarta los ya tratados, toma los
+// primeros TAM_LOTE y los procesa. NADA de lo leído sale de aquí: solo ids,
+// contadores y `quedan`.
+async function procesarLoteEstudio(a: ArgsLote): Promise<ResultadoLote> {
+  const { studioId, studioNombre, nowISO, dry, resend, whatsapp, conIA } = a;
+  const now = new Date(nowISO);
+
+  const [d, marcaEstudio] = await Promise.all([
+    fetchAllStudioDataServidor(studioId),
+    resolverMarcaEstudio(studioId),
+  ]);
+  // Guarda de integridad (solo números): ver `verificarLecturaLogs`.
+  const logsVistos = d.automationLogs.length + d.automationLogsHistorico.length;
+  verificarLecturaLogs(logsVistos, a.minLogs);
+  const marca: MarcaCorreo = marcaCorreoDesde(marcaEstudio, studioNombre);
+  // Minimizado: los motores no leen NIF, dirección, firma ni campos libres.
+  const socios = minimizarSocios(d.socios);
+
+  // Guard de consentimiento (art. 7.4 RGPD, docs/marketing-integrations-arquitectura.md
+  // §7): select TARGETED con el texto completo — `socios` (arriba) NO lo trae,
+  // mismo motivo que aceptacion_version (ver FilaSocioPanel). I-5: alimenta a
+  // los dos motores (el clásico también manda ENVIAR_EMAIL comerciales).
+  //
+  // ⚠️ Auditoría 2026-09-22 (AU-2): sin paginar, PostgREST corta en 1.000 filas
+  // EN SILENCIO y las socias que no entren quedan sin consentimiento a ojos del
+  // guard. Se pagina a mano (no con `fetchAllRows`: vive en el módulo del
+  // cliente de navegador).
+  const consentimientosMarketing = new Map<string, string>();
+  const admin = requireSupabaseAdmin();
+  const TAM = 1000;
+  for (let desde = 0; ; desde += TAM) {
+    const { data: rows, error } = await admin.from('socios')
+      .select('id, consentimiento_marketing_texto').eq('studio_id', studioId)
+      .order('id').range(desde, desde + TAM - 1);
+    // El error NO se traga: un `rows` null daría un lote vacío y el guard dejaría
+    // fuera a todas las socias restantes sin rastro. Lanzar deja que Inngest
+    // reintente el paso (la causa va a Sentry, no al mensaje).
+    if (error) lecturaFallida('consentimientos', error);
+    const filas = (rows ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
+    for (const row of filas) {
+      if (row.consentimiento_marketing_texto) consentimientosMarketing.set(row.id, row.consentimiento_marketing_texto);
+    }
+    if (filas.length < TAM) break;
+  }
+  const textoConsentimientoVigente = textoConsentimientoMarketing({ nombre: studioNombre });
+
+  // Puros y deterministas.
+  const clasicos = computeAutomationCandidatos(
+    {
+      automationRules: d.automationRules,
+      automationLogs: d.automationLogs,
+      // AU-3: índice "de por vida" para los triggers/checks sin ventana propia
+      // (ver el comentario de fetchCriticalStudioDataCon en supabase-data.ts).
+      automationLogsHistorico: d.automationLogsHistorico,
+      socios,
+      reservas: d.reservas,
+      recibos: d.recibos,
+      sesiones: d.sesiones,
+      tiposClase: d.tiposClase,
+      suscripciones: d.suscripciones,
+      planesTarifa: d.planesTarifa,
+      consentimientosMarketing,
+      textoConsentimientoVigente,
+      // P3.10: regla opcional con su interruptor apagado → el motor la salta.
+      reglasOpcionalesEncendidas: new Set(reglasOpcionalesEncendidas(studioId)),
+    },
+    now,
+  );
+  // Antes se calculaban fuera de cualquier paso y los candidatos de marketing
+  // salían de aquí con el resto; las automatizaciones usan `socios` minimizados.
+  const mkt = computeAutomatizacionMktCandidatos(
+    {
+      automatizaciones: d.automatizaciones, automationLogs: d.automationLogs,
+      automationLogsHistorico: d.automationLogsHistorico,
+      socios,
+      suscripciones: d.suscripciones, reservas: d.reservas, citas: d.citas,
+      consentimientosMarketing, textoConsentimientoVigente,
+    },
+    now,
+  );
+
+  // Intercalados (no clásicos y luego marketing): ver MAX_LOTES (inanición).
+  const items: ItemLote[] = intercalar(
+    clasicos.map((c): ItemLote => ({ tipo: 'c', clave: claveCandidatoClasico(c), c })),
+    mkt.map((c): ItemLote => ({ tipo: 'm', clave: claveCandidatoMkt(c), c })),
+  );
+  const { lote, quedan } = seleccionarLote(items, a.yaTratadas, TAM_LOTE);
+
+  // AUT-4: qué direcciones de ESTE lote están rotas (solo las de sus candidatas).
+  // El paso nunca devuelve direcciones: `idsConEmailRoto` da ids y el conjunto de
+  // emails se reconstruye aquí dentro con las fichas que ya tenemos.
+  const sociasComerciales = lote.flatMap(i => i.tipo === 'c' && i.c.comercial && i.c.socio ? [i.c.socio] : []);
+  const sociasEmailMkt = lote.flatMap(i => i.tipo === 'm' && i.c.canal === 'EMAIL' ? [i.c.socio] : []);
+  const [idsRotosClasico, idsRotosMkt] = await Promise.all([
+    idsConEmailRoto(sociasComerciales),
+    idsConEmailRoto(sociasEmailMkt),
+  ]);
+  const emailsRotosClasico = emailsDeIds(sociasComerciales, idsRotosClasico);
+  const emailsRotosMkt = emailsDeIds(sociasEmailMkt, idsRotosMkt);
+
+  const out = resultadoLoteVacio();
+  out.quedan = quedan;
+  out.logsVistos = logsVistos;
+  for (const item of lote) {
+    out.claves.push(item.clave);
+    if (item.tipo === 'c') {
+      const l = await procesarCandidato(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico });
+      anotarClasico(out, { ruleId: item.c.rule.id, accion: item.c.accion }, l.resultado);
+    } else {
+      const l = await procesarCandidatoMkt(item.c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt });
+      anotarMkt(out, item.c.automatizacion.id, l.resultado);
+    }
+  }
+  return out;
+}
+
 export const procesarEstudioAutomatizaciones = inngest.createFunction(
   {
     id: 'automatizaciones-estudio',
@@ -600,10 +754,9 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     retries: 3,
   },
   async ({ event, step }) => {
-    const { studioId, studioNombre, studioColor, studioLogo, nowISO, dry } = event.data as {
+    const { studioId, studioNombre, nowISO, dry } = event.data as {
       studioId: string; studioNombre: string; studioColor: string | null; studioLogo: string | null; nowISO: string; dry: boolean;
     };
-    const now = new Date(nowISO);
 
     const apiKey = process.env.RESEND_API_KEY;
     const resend = apiKey && !apiKey.startsWith('re_XXXX') ? new Resend(apiKey) : null;
@@ -622,206 +775,131 @@ export const procesarEstudioAutomatizaciones = inngest.createFunction(
     // replay. Si no se puede leer, `false` (falla cerrado: texto de serie).
     const conIA = await dbRedaccionIaActiva(studioId);
 
-    // Lo que sale de un `step.run` se serializa ENTERO como estado de Inngest:
-    // viaja a Inngest, se guarda, y se reconstruye en cada replay del handler.
-    // `fetchAllStudioData` devuelve ~55 conjuntos (es el arranque completo del
-    // panel) y este cron usa ONCE — los otros ~44 se serializaban, se
-    // almacenaban y se volvían a deserializar en cada reintento sin que nadie
-    // los leyera nunca.
+    // Bucle de lotes. Cada `procesar-lote-${n}` lee el estudio, calcula los
+    // candidatos y procesa los primeros TAM_LOTE que no estén en `tratadas`;
+    // devuelve solo ids/contadores. Se repite hasta `quedan === false` o hasta
+    // MAX_LOTES (el resto lo retoma el cron de mañana: la dedup por logs excluye
+    // lo ya enviado). `tratadas` evita que los FALLIDO (y todo en `dry`, que no
+    // escribe logs) se reintenten en bucle dentro de esta misma ejecución.
     //
-    // El recorte va DENTRO del step, no fuera: fuera no serviría de nada,
-    // porque lo que se guarda es justo lo que el step devuelve.
+    // Ids de paso NUEVOS a propósito (`procesar-lote-N`, y los de contadores
+    // abajo): una ejecución que empezó antes de este despliegue memoizó
+    // `fetch-data`/`candidato-*`/`mkt-*` con otra forma, y reutilizar esos ids la
+    // haría leer datos con una forma que ya no existe. Con ids nuevos los pasos
+    // recalculan, y la dedup por `automation_logs` excluye lo que la ejecución
+    // vieja ya envió: no hay reenvíos.
+    const total = resultadoLoteVacio();
+    for (let n = 0; n < MAX_LOTES; n++) {
+      const r = await step.run(`procesar-lote-${n}`, async () => {
+        try {
+          return await procesarLoteEstudio({ n, studioId, studioNombre, nowISO, dry, resend, whatsapp, conIA, yaTratadas: total.claves, minLogs: total.logsVistos });
+        } catch (e) {
+          // Guarda de integridad: su mensaje es fijo y no lleva datos; se deja
+          // pasar tal cual para que el reintento de Inngest sea legible.
+          if (e instanceof LecturaParcialLogsError) {
+            Sentry.captureException(e, { tags: { area: 'automatizaciones', fn: 'procesar-lote' }, extra: { studioId, lote: n } });
+            throw e;
+          }
+          // Lo que se lanza dentro de un paso lo guarda Inngest (EE. UU.), mensaje
+          // y traza incluidos, y un error de BD o de un proveedor puede arrastrar
+          // nombres, emails o textos. La causa real va a Sentry; a Inngest solo
+          // llega un mensaje fijo.
+          Sentry.captureException(e, { tags: { area: 'automatizaciones', fn: 'procesar-lote' }, extra: { studioId, lote: n } });
+          throw new Error(`automatizaciones: fallo procesando el lote ${n} (detalle en Sentry)`);
+        }
+      });
+      acumularLote(total, r);
+      if (!r.quedan || r.claves.length === 0) break;
+    }
+    // Tope agotado con candidatos pendientes: se avisa y se devuelve el flag; el
+    // resto lo retoma el cron de mañana (ver MAX_LOTES).
+    const topeAlcanzado = total.quedan;
+    if (topeAlcanzado) {
+      Sentry.captureMessage('[automatizaciones] tope de lotes alcanzado: quedan candidatos para la próxima ejecución', {
+        level: 'warning', tags: { area: 'automatizaciones', tipo: 'tope-lotes' }, extra: { studioId, maxLotes: MAX_LOTES },
+      });
+    }
+
+    // Contadores «Ejecutada N veces» (AU-12: solo EJECUTADO). Lo que devolvieron
+    // los lotes no basta: si un lote falla a mitad y se reintenta, los envíos que
+    // ya había hecho no vuelven a salir como candidatos y no se sumarían. La
+    // fuente de verdad son los propios logs: todos los de esta ejecución llevan
+    // `ejecutado_en = nowISO` (lo fija el evento; lo escriben tal cual los dos
+    // `procesarCandidato*`). Se cuenta por regla (`rule_id`) y por automatización
+    // (`automatizacion_id`). Como suelo se conserva lo que sumaron los lotes
+    // (`combinarContadores`), por si el filtro por fecha no casara.
     //
-    // La lista es la unión exacta de lo que consumen las dos llamadas de abajo
-    // (`computeAutomationCandidatos` y `computeAutomatizacionMktCandidatos`),
-    // ambas con desestructurado explícito y sin spread — si alguna pide un
-    // campo nuevo, `tsc` lo nombra aquí.
-    //
-    // No se toca `construirSnapshot` (Decision OS): ese YA devuelve un
-    // SnapshotEstudio recortado, con ventanas temporales incluidas.
-    const data = await step.run('fetch-data', async () => {
-      const [d, marcaEstudio] = await Promise.all([
-        fetchAllStudioDataServidor(studioId),
-        resolverMarcaEstudio(studioId),
-      ]);
-      return {
-        // Objeto plano, serializable: se memoiza con el resto del paso.
-        marca: marcaCorreoDesde(marcaEstudio, studioNombre),
-        automationRules: d.automationRules,
-        automationLogs: d.automationLogs,
-        // AU-3: índice "de por vida" para los triggers/checks sin ventana propia
-        // (ver el comentario de fetchCriticalStudioDataCon en supabase-data.ts).
-        automationLogsHistorico: d.automationLogsHistorico,
-        automatizaciones: d.automatizaciones,
-        socios: d.socios,
-        reservas: d.reservas,
-        recibos: d.recibos,
-        sesiones: d.sesiones,
-        citas: d.citas,
-        tiposClase: d.tiposClase,
-        suscripciones: d.suscripciones,
-        planesTarifa: d.planesTarifa,
-        // P3.10: el interruptor se guarda con el paso. Si un despliegue lo cambia
-        // a mitad de un run, al reintentar la lista de candidatos seguiría siendo
-        // la misma, y los pasos `candidato-${i}` no se cruzarían de alumna.
-        reglasOpcionales: [...reglasOpcionalesEncendidas(studioId)],
+    // Los pasos devuelven solo id → número. El valor base ya no viaja con los datos
+    // del estudio: `leer-contadores` lo lee aparte y la escritura usa ese valor
+    // memoizado, así que reintentarla es idempotente (base + envíos de esta tanda).
+    if (!dry && total.claves.length > 0) {
+      const enBD = await step.run('contar-ejecutados', async () => {
+        const db = requireSupabaseAdmin();
+        const reglas: Record<string, number> = {};
+        const automatizaciones: Record<string, number> = {};
+        const TAM = 1000;
+        for (let desde = 0; ; desde += TAM) {
+          const { data, error } = await db.from('automation_logs').select('rule_id, automatizacion_id')
+            .eq('studio_id', studioId).eq('resultado', 'EJECUTADO').eq('ejecutado_en', nowISO)
+            .order('id').range(desde, desde + TAM - 1);
+          if (error) lecturaFallida('contador de ejecutados', error);
+          const filas = (data ?? []) as { rule_id: string | null; automatizacion_id: string | null }[];
+          for (const f of filas) {
+            if (f.rule_id) reglas[f.rule_id] = (reglas[f.rule_id] ?? 0) + 1;
+            if (f.automatizacion_id) automatizaciones[f.automatizacion_id] = (automatizaciones[f.automatizacion_id] ?? 0) + 1;
+          }
+          if (filas.length < TAM) break;
+        }
+        return { reglas, automatizaciones };
+      });
+      const fired = {
+        reglas: combinarContadores(enBD.reglas, total.firedPorRegla),
+        automatizaciones: combinarContadores(enBD.automatizaciones, total.firedPorAuto),
       };
-    });
+      const idsReglas = Object.keys(fired.reglas);
+      const idsAutos = Object.keys(fired.automatizaciones);
 
-    // ⚠️ `data.marca` falta en una ejecución que empezó ANTES de este despliegue
-    // y se reanuda después: Inngest le devuelve el `fetch-data` ya memoizado,
-    // con la forma vieja. Para ese caso —y solo ese— se cae a lo que trae el
-    // evento, que es lo que pintaba el correo hasta hoy.
-    const marca: MarcaCorreo = data.marca ?? marcaCorreoDesde(
-      { nombre: studioNombre, colorPrimario: studioColor, logoUrl: studioLogo },
-      studioNombre,
-    );
+      if (idsReglas.length > 0 || idsAutos.length > 0) {
+        const bases = await step.run('leer-contadores', async () => {
+          const db = requireSupabaseAdmin();
+          const reglas: Record<string, number> = {};
+          const automatizaciones: Record<string, number> = {};
+          if (idsReglas.length > 0) {
+            const { data, error } = await db.from('automation_rules').select('id, ejecutada_veces')
+              .eq('studio_id', studioId).in('id', idsReglas);
+            if (error) lecturaFallida('contadores de reglas', error);
+            for (const f of (data ?? []) as { id: string; ejecutada_veces: number | null }[]) reglas[f.id] = f.ejecutada_veces ?? 0;
+          }
+          if (idsAutos.length > 0) {
+            const { data, error } = await db.from('automatizaciones').select('id, ejecutadas')
+              .eq('studio_id', studioId).in('id', idsAutos);
+            if (error) lecturaFallida('contadores de automatizaciones', error);
+            for (const f of (data ?? []) as { id: string; ejecutadas: number | null }[]) automatizaciones[f.id] = f.ejecutadas ?? 0;
+          }
+          return { reglas, automatizaciones };
+        });
 
-    // Guard de consentimiento (art. 7.4 RGPD, docs/marketing-integrations-arquitectura.md
-    // §7): select TARGETED con el texto completo — data.socios (arriba) NO lo
-    // trae, mismo motivo que aceptacion_version (ver FilaSocioPanel). Filas
-    // crudas, no un Map: lo que devuelve un step.run se serializa como estado
-    // de Inngest y un Map se reconstruye como {} en el replay (mismo gotcha ya
-    // documentado para dbGetFeatureFlags) — el Map se construye fuera del step.
-    // I-5: antes solo alimentaba al motor de MARKETING; el motor clásico
-    // (computeAutomationCandidatos, justo debajo) también manda ENVIAR_EMAIL
-    // comerciales (AUSENCIA_DIAS/NUEVA_SOCIA) y necesita el mismo guard.
-    const filasConsentimiento = await step.run('fetch-consentimientos', async () => {
-      // ⚠️ Auditoría 2026-09-22 (AU-2): igual que en campanas.ts, esto iba sin
-      // paginar y PostgREST corta en 1.000 filas EN SILENCIO. Por encima de esa
-      // cifra las socias que no entren en el lote quedan sin consentimiento a
-      // ojos del guard y el motor deja de emitirles candidatos comerciales, a
-      // diario y sin dejar rastro. Se pagina a mano (no con `fetchAllRows`:
-      // vive en el módulo del cliente de navegador) y DENTRO del step que ya
-      // existía, para no añadir pasos de Inngest.
-      const admin = requireSupabaseAdmin();
-      const filas: { id: string; consentimiento_marketing_texto: string | null }[] = [];
-      const TAM = 1000;
-      for (let desde = 0; ; desde += TAM) {
-        const { data: rows, error } = await admin.from('socios')
-          .select('id, consentimiento_marketing_texto').eq('studio_id', studioId)
-          .order('id').range(desde, desde + TAM - 1);
-        // El error NO se traga: un `rows` null daría un lote vacío, saldría del
-        // bucle y el guard de consentimiento dejaría fuera a todas las socias
-        // restantes sin dejar rastro. Lanzar deja que Inngest reintente el step.
-        if (error) throw new Error(`consentimientos: ${error.message}`);
-        const lote = (rows ?? []) as { id: string; consentimiento_marketing_texto: string | null }[];
-        filas.push(...lote);
-        if (lote.length < TAM) break;
+        if (idsReglas.length > 0) {
+          await step.run('actualizar-contadores-reglas', async () => {
+            for (const [ruleId, count] of Object.entries(fired.reglas)) {
+              await dbUpdateAutomationRuleServidor(ruleId, studioId, { ejecutadaVeces: (bases.reglas[ruleId] ?? 0) + count, ultimaEjecucion: nowISO });
+            }
+          });
+        }
+        if (idsAutos.length > 0) {
+          await step.run('actualizar-contadores-automatizaciones', async () => {
+            for (const [autoId, count] of Object.entries(fired.automatizaciones)) {
+              await dbUpdateAutomatizacionServidor(autoId, studioId, { ejecutadas: (bases.automatizaciones[autoId] ?? 0) + count });
+            }
+          });
+        }
       }
-      return filas;
-    });
-    const consentimientosMarketing = new Map<string, string>();
-    for (const row of filasConsentimiento) {
-      if (row.consentimiento_marketing_texto) consentimientosMarketing.set(row.id, row.consentimiento_marketing_texto);
-    }
-    const textoConsentimientoVigente = textoConsentimientoMarketing({ nombre: studioNombre });
-
-    // Puro y determinista: se recomputa igual en cada replay del handler.
-    const candidatos = computeAutomationCandidatos(
-      {
-        automationRules: data.automationRules,
-        automationLogs: data.automationLogs,
-        automationLogsHistorico: data.automationLogsHistorico,
-        socios: data.socios,
-        reservas: data.reservas,
-        recibos: data.recibos,
-        sesiones: data.sesiones,
-        tiposClase: data.tiposClase,
-        suscripciones: data.suscripciones,
-        planesTarifa: data.planesTarifa,
-        consentimientosMarketing,
-        textoConsentimientoVigente,
-        // Memorizado en `fetch-data` (lista: un Set no sobrevive a Inngest). Un
-        // run que empezó antes de este despliegue no lo trae: se lee ahora.
-        reglasOpcionalesEncendidas: new Set(data.reglasOpcionales ?? reglasOpcionalesEncendidas(studioId)),
-      },
-      now
-    );
-
-    // AUT-4: qué direcciones de estas candidatas están rotas. Lista (no Map):
-    // lo que devuelve un step.run se serializa y un Map llegaría vacío en el replay.
-    const rotosClasico = await step.run('fetch-rebotes', async () => {
-      const dirs = candidatos.filter(c => c.comercial).map(c => c.socio?.email);
-      if (!dirs.length) return [] as string[];
-      return [...(await rebotesDeEmails(requireSupabaseAdmin(), dirs)).keys()];
-    });
-    const emailsRotosClasico = new Set(rotosClasico);
-
-    let emailsEnviados = 0, fallidos = 0, cobrosPropuestos = 0;
-    const firedPorRegla = new Map<string, number>();
-
-    for (let i = 0; i < candidatos.length; i++) {
-      const c = candidatos[i];
-      // id de step estable entre replays (índice + regla). Cada candidato es
-      // un paso durable e independiente.
-      const log = await step.run(`candidato-${i}-${c.rule.id}`, () =>
-        procesarCandidato(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosClasico })
-      );
-
-      if (c.accion === 'COBRAR_RECIBO') cobrosPropuestos++;
-      else if (log.resultado === 'EJECUTADO') emailsEnviados++;
-      else if (log.resultado === 'FALLIDO') fallidos++;
-
-      // ⚠️ Auditoría 2026-09-22 (AU-12): el contador «Ejecutada N veces» sumaba
-      // CANDIDATOS, no envíos. Con los datos históricos reales (107 FALLIDO frente a
-      // 19 EJECUTADO) una regla habría mostrado «126 veces» cuando llegaron 19: la
-      // cifra con la que la propietaria decide si una automatización le sirve era
-      // 6,6 veces mayor que la realidad. Solo cuenta lo que de verdad se ejecutó.
-      if (log.resultado === 'EJECUTADO') firedPorRegla.set(c.rule.id, (firedPorRegla.get(c.rule.id) ?? 0) + 1);
     }
 
-    // Actualiza el contador de cada regla UNA vez, de forma determinista
-    // (base fetcheado + nº de disparos de esta tanda). Idempotente en replay.
-    if (!dry && firedPorRegla.size > 0) {
-      await step.run('actualizar-reglas', async () => {
-        for (const [ruleId, count] of firedPorRegla) {
-          const base = data.automationRules.find(r => r.id === ruleId)?.ejecutadaVeces ?? 0;
-          await dbUpdateAutomationRuleServidor(ruleId, studioId, { ejecutadaVeces: base + count, ultimaEjecucion: nowISO });
-        }
-      });
-    }
-
-    // ── Automatizaciones de MARKETING (tipo Automatizacion, con triggers) ──────
-    // Antes se creaban pero nada las ejecutaba. Mismo patrón: candidatas puras +
-    // envío durable por candidata + contador `ejecutadas`. Comparte automation_logs
-    // (ruleId = id de la automatización) para dedup.
-    const mktCandidatos = computeAutomatizacionMktCandidatos(
-      {
-        automatizaciones: data.automatizaciones, automationLogs: data.automationLogs,
-        automationLogsHistorico: data.automationLogsHistorico,
-        socios: data.socios,
-        suscripciones: data.suscripciones, reservas: data.reservas, citas: data.citas,
-        consentimientosMarketing, textoConsentimientoVigente,
-      },
-      now,
-    );
-    const rotosMkt = await step.run('fetch-rebotes-mkt', async () => {
-      const dirs = mktCandidatos.filter(c => c.canal === 'EMAIL').map(c => c.socio.email);
-      if (!dirs.length) return [] as string[];
-      return [...(await rebotesDeEmails(requireSupabaseAdmin(), dirs)).keys()];
-    });
-    const emailsRotosMkt = new Set(rotosMkt);
-    let mktEnviados = 0, mktFallidos = 0;
-    const firedPorAuto = new Map<string, number>();
-    for (let i = 0; i < mktCandidatos.length; i++) {
-      const c = mktCandidatos[i];
-      const log = await step.run(`mkt-${i}-${c.automatizacion.id}-${c.socio.id}`, () =>
-        procesarCandidatoMkt(c, { studioId, studioNombre, conIA, marca, nowISO, dry, resend, whatsapp, emailsRotos: emailsRotosMkt }),
-      );
-      if (log.resultado === 'EJECUTADO') mktEnviados++; else if (log.resultado === 'FALLIDO') mktFallidos++;
-      // AU-12: solo lo realmente ejecutado (ver arriba).
-      if (log.resultado === 'EJECUTADO') firedPorAuto.set(c.automatizacion.id, (firedPorAuto.get(c.automatizacion.id) ?? 0) + 1);
-    }
-    if (!dry && firedPorAuto.size > 0) {
-      await step.run('actualizar-automatizaciones', async () => {
-        for (const [autoId, count] of firedPorAuto) {
-          const base = data.automatizaciones.find(a => a.id === autoId)?.ejecutadas ?? 0;
-          await dbUpdateAutomatizacionServidor(autoId, studioId, { ejecutadas: base + count });
-        }
-      });
-    }
-
-    return { studioId, emailsEnviados, fallidos, cobrosPropuestos, mktEnviados, mktFallidos };
+    return {
+      studioId,
+      emailsEnviados: total.ejecutados, fallidos: total.fallidos, cobrosPropuestos: total.cobrosPropuestos,
+      mktEnviados: total.mktEnviados, mktFallidos: total.mktFallidos, quedan: total.quedan, topeAlcanzado,
+    };
   }
 );

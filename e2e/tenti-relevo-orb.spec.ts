@@ -64,7 +64,7 @@ const BANDEJA_CON_MARCHA = {
 };
 
 test.describe('Resumen: Tenti en los tres sitios donde estaba el Orb', () => {
-  test('la propietaria lo ve en el enlace de automatizaciones, en la tira del día y en lo que Tentare está haciendo', async ({ page }) => {
+  test('el propietario lo ve en el enlace de automatizaciones, en la tira del día y en lo que Tentare está haciendo', async ({ page }) => {
     const scripts = recolectarScripts(page);
     await montarHome(page, { estadoEstudio: BANDEJA_CON_MARCHA });
 

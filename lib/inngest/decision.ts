@@ -3,6 +3,7 @@
 // El cliente se importa desde './client' (mismo orden que ese archivo, nota OTel).
 import { inngest, EVENTS, enviarFanOutEnLotes } from './client';
 import * as Sentry from '@sentry/nextjs';
+import { randomUUID } from 'node:crypto';
 import { Resend } from 'resend';
 import { requireSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { fetchAllRows } from '@/lib/supabase-data';
@@ -14,6 +15,9 @@ import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-rec
 import { correoAutomatizacion } from '@/lib/emails/estudio/mensajes';
 import { marcaCorreoDesde } from '@/lib/emails/estudio/marca-correo';
 import { appUrl, resolverMarcaEstudio } from '@/lib/emails/plantillas-server';
+import { origenPublico } from '@/lib/legal-info';
+import { rutaPaginaReservas } from '@/lib/enlaces-estudio';
+import { CAMPANA_AUTOPILOT, enlaceDeCampana } from '@/lib/crecimiento/campanas';
 import { remitentePorMarca } from '../emails/remitente.ts';
 import { uid } from '@/lib/utils';
 import { construirSnapshot } from '@/lib/decision/snapshot-cache';
@@ -21,9 +25,10 @@ import { ejecutarAnalisis } from '@/lib/decision/motor';
 import { redactar, type ItemARedactar, type ItemRedactado } from '@/lib/decision/redaccion';
 import { ventanaDiasDe, medirOutcome, precioMensualDePlanRenovado, type SenalMedicion } from '@/lib/decision/outcomes';
 import { resolverNivelAutonomiaPorTipo } from '@/lib/decision/confianza';
-import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
+import { mensajeParaSocia, motivoDeCobro } from '@/lib/decision/mensajes-socia';
+import { deudasVigentesDeSocias } from '@/lib/decision/deuda-vigente';
 import {
-  canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, porQueNoLeLlega, puedeEscribirle,
+  canalesSocia, efectoAlAprobar, emailConfigurado, esEfectoAprobar, FUERA_DE_LA_RECOMENDACION, puedeEscribirle,
   recibosACobrar, recibosAprobadosFuera,
 } from '@/lib/decision/efecto-aprobar';
 import { canalesDeSocias, esComercial, permisoComercial } from '@/lib/decision/canales-socia';
@@ -35,7 +40,12 @@ import {
 import { importeIngresado, situacionRecibo } from '@/lib/billing/situacion-recibo';
 import { personalizarMensajeSocia } from '@/lib/decision/personalizacion';
 import { generarCodigoReactivacion, caducidadCodigoReactivacion } from '@/lib/codigos-descuento';
+import {
+  cierreSeguro, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, intentoDeCobro, mensajeDePasoFallido,
+  type ContadoresAnalisis, type ResultadoEnvio,
+} from './decision-ids.ts';
 import { enviarWhatsAppTexto } from '@/lib/whatsapp';
+import { contactarWhatsAppUnaVez, almacenContactoSupabase, aprobadaAntesDelCorte, type ClienteContacto } from '@/lib/decision/reserva-contacto';
 import { whatsappDelEstudio } from '@/lib/whatsapp-estudio';
 import { dbGetIntegracionConfig } from '@/lib/db/supabase-data-admin';
 import { ALGORITHM_VERSION } from '@/lib/decision/version';
@@ -48,12 +58,14 @@ import {
   dbInsertDecisionSession, dbExisteDecisionSession, dbCerrarSesionInterrumpida, dbFinalizarDecisionSession, dbUpsertRecomendacion, dbTransicionarRecomendacion,
   dbListPendientes, dbListResueltas90d, dbListMemoriaRows, construirMapaMemoria, dbUpsertResumenDiario, dbUpsertHechoMemoria,
   dbInsertOutcome, dbActualizarOutcome, dbGetRecomendacion, dbGetOutcomePorRecomendacion, construirRecomendacion,
-  dbLogActividadReciente, dbGetAutonomiaConfig, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
+  dbLogActividadReciente, dbGetAutonomiaConfig, dbHayCampanaAutopilot, dbCountCupoAutonomasHoy, dbAprobarAutonoma, dbListMensajesRecientes, dbUpsertMensajeDia,
   dbListFeatureFlagRows, dbCalcularSeguimientoPorTipo, dbCalcularImpactoRealPorTipo, dbListSociasExcluidasDePerfilado,
   dbRedaccionIaActiva,
 } from '@/lib/decision/db';
 import { seleccionarAutonomas } from '@/lib/decision/autonomia';
-import type { Recomendacion, EspecialistaId, TipoRecomendacion } from '@/lib/decision/tipos';
+import { limpiarTexto } from '@/lib/sentry-scrub';
+import type { Recomendacion, EspecialistaId, TipoRecomendacion, SnapshotEstudio } from '@/lib/decision/tipos';
+import type { ResultadoAnalisis } from '@/lib/decision/motor';
 import type { CandidataPriorizada } from '@/lib/decision/prioridad';
 
 const MS_DIA = 86400000;
@@ -91,7 +103,7 @@ export const decisionDispatcher = inngest.createFunction(
         (from, to) => requireSupabaseAdmin().from('studios')
           .select(`id, nombre, ${COLUMNAS_PLAN}`).is('suspendido_en', null).order('id').range(from, to),
       );
-      if (error) throw new Error(error.message);
+      if (error) throw new Error('No se ha podido leer la lista de estudios del Decision OS');
       const conPlanTodos = data.filter(s => tieneFeature(planDeFila(s), 'decisiones'));
       // Founding Studio gratis (lib/billing/plan-gratis.ts) tiene el Centro de
       // Control, pero el análisis cuesta (Inngest y la redacción con IA): un
@@ -158,6 +170,129 @@ async function cerrarAnalisisInterrumpido(evento: unknown): Promise<void> {
   if (nowISO) await dbCerrarSesionInterrumpida(studioId, { iniciadoEn: nowISO }, motivo);
 }
 
+/**
+ * Ejecuta `fn` y, si lanza, manda el error de verdad a Sentry (que lo limpia) y
+ * lanza hacia Inngest uno de mensaje FIJO con ids: Inngest guarda los errores de
+ * los pasos, y el de una consulta o un proveedor puede llevar datos de clientas.
+ */
+async function conErrorSeguro<T>(paso: string, ids: Record<string, string>, fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    Sentry.captureException(err, { tags: { area: 'decision-os', paso }, extra: ids });
+    throw new Error(mensajeDePasoFallido(paso, ids));
+  }
+}
+
+/**
+ * Las lecturas del análisis y el motor puro (`ejecutarAnalisis`). Todo vive y
+ * muere dentro del paso que la llama: el snapshot, la memoria y las recomendaciones
+ * llevan datos de clientas y no pueden salir de un `step.run` (Inngest los guardaría).
+ */
+async function leerYAnalizar(studioId: string, now: Date) {
+  const [snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA] = await Promise.all([
+    construirSnapshot(studioId, now),
+    dbListMemoriaRows(studioId),
+    dbListPendientes(studioId),
+    dbListResueltas90d(studioId, now),
+    nombrePropietarioDe(studioId),
+    dbListFeatureFlagRows(studioId),
+    dbListSociasExcluidasDePerfilado(studioId),
+    // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
+    dbRedaccionIaActiva(studioId),
+  ]);
+  const memoria = construirMapaMemoria(memoriaRows);
+  // DECISIONES es el kill-switch de estudio entero (ya filtrado en el dispatcher):
+  // el motor solo necesita los flags POR ESPECIALISTA.
+  const flagsEspecialistas = new Map(
+    flagsRows.filter(f => f.flag !== 'DECISIONES').map(f => [f.flag as EspecialistaId, f.activo]),
+  );
+  const resultado = ejecutarAnalisis({
+    snapshot, memoria, pendientesActuales, resueltas90d, nombrePropietario: propietario.nombrePropietario,
+    ventanaMientrasDormiasDesde: new Date(now.getTime() - 17 * 3600000), // ~21:00 del día anterior
+    now,
+    flagsEspecialistas,
+    sociasExcluidasDePerfilado,
+  });
+  return { snapshot, resultado, nombrePropietario: propietario.nombrePropietario, nombreEstudio: propietario.nombreEstudio, conIA };
+}
+
+/**
+ * El Umbral (0/decision_mensaje_dia): de todas las candidatas de hoy, como mucho
+ * UNA se convierte en el mensaje del día. Las que el piloto automático acaba de
+ * aprobar (`idsAutonomas`: ids de recomendaciones) no compiten; una que intentó y
+ * la RPC paró por el tope NO la hace nadie, así que sí compite. Las candidatas se
+ * recalculan aquí (el motor es puro y el snapshot va en caché) en vez de pasarlas
+ * de un paso a otro: llevan nombres y Inngest los guardaría. Todo lo que cruza por
+ * la base de datos va por id / dedupe_key, y el título y el motivo del aviso son los
+ * que quedaron persistidos (ya redactados).
+ */
+async function elegirYGuardarMensajeDelDia(
+  studioId: string, now: Date, idsAutonomas: readonly string[], analisis: { snapshot: SnapshotEstudio; resultado: ResultadoAnalisis },
+): Promise<void> {
+  const { snapshot, resultado } = analisis;
+  const admin = requireSupabaseAdmin();
+  // El día del mensaje en Madrid, el mismo con el que lo busca la pantalla.
+  const fecha = fechaDelMensaje(now);
+  // dedupe_key de las que el piloto aprobó: la fila conserva su id, no el `uid()` de la candidata.
+  const dedupeKeysAutoResueltas = new Set<string>();
+  if (idsAutonomas.length > 0) {
+    const { data, error } = await admin.from('recomendaciones').select('dedupe_key').in('id', [...idsAutonomas]).eq('studio_id', studioId);
+    if (error) throw new Error(`No se han podido leer las recomendaciones aprobadas del estudio ${studioId} (${error.code ?? 'sin código'})`);
+    for (const f of data ?? []) if (typeof f.dedupe_key === 'string') dedupeKeysAutoResueltas.add(f.dedupe_key);
+  }
+  const historialReciente = (await dbListMensajesRecientes(studioId, now, 5))
+    .map(m => ({ dedupeKey: m.dedupeKey, motivoMotor: m.motivoMotor }));
+  // Fase 2 del Umbral: calibra las puertas de urgencia/impacto por tipo con el
+  // historial real de seguimiento de ESTE estudio (90d).
+  const tasasPorTipo = new Map(
+    (await dbCalcularSeguimientoPorTipo(studioId, now)).map(t => [t.tipo, { total: t.total, seguidas: t.seguidas }])
+  );
+  // Fase 3 del Umbral (Pilar 3 de "Tentare 2030"): refina la puerta de impacto con
+  // € realmente medidos, cuando hay evidencia suficiente.
+  const impactoRealPorTipo = new Map<TipoRecomendacion, ImpactoRealCalibracion>(
+    (await dbCalcularImpactoRealPorTipo(studioId, now)).map(t => [
+      t.tipo, { nMedido: t.nMedido, promedioReal: t.promedioReal, promedioEstimadoOriginal: t.promedioEstimadoOriginal },
+    ])
+  );
+
+  const veredicto = elegirMensajeDelDia(
+    resultado.candidatasFinales, snapshot.contexto, historialReciente, dedupeKeysAutoResueltas, tasasPorTipo, impactoRealPorTipo,
+    // Si la lectura falla, habla el Umbral: mejor un push de más que dejar
+    // sin mensaje el cierre entero del análisis.
+    { aperturaAvisadaHoy: await aperturaAvisadaHoy(admin, studioId, now).catch(() => false) },
+  );
+
+  if (veredicto.tipo === 'SILENCIO') {
+    await dbUpsertMensajeDia({
+      studioId, fecha, tipo: 'SILENCIO', recomendacionId: null, dedupeKey: null,
+      motivoMotor: null, motivoSilencio: veredicto.motivo, enviadoEn: null,
+    });
+    return;
+  }
+
+  // El id de la FILA persistida (la pantalla encuentra por él la recomendación de
+  // su mensaje) y su texto YA REDACTADO, el mismo que ve la propietaria en la app.
+  // Sin fila (no se pudo escribir), el mensaje se guarda sin id y con el texto del motor.
+  const { data: fila, error: errFila } = await admin.from('recomendaciones').select('id, titulo, motivo')
+    .eq('studio_id', studioId).eq('dedupe_key', veredicto.candidata.dedupeKey).in('estado', ['PENDIENTE', 'APROBADA']).maybeSingle();
+  if (errFila) throw new Error(`No se ha podido leer la recomendación del mensaje del día del estudio ${studioId} (${errFila.code ?? 'sin código'})`);
+  const titulo = fila?.titulo ?? veredicto.candidata.tituloMotor;
+  const motivo = fila?.motivo ?? veredicto.candidata.motivoMotor;
+
+  await dbUpsertMensajeDia({
+    studioId, fecha, tipo: 'MENSAJE', recomendacionId: fila?.id ?? null,
+    dedupeKey: veredicto.candidata.dedupeKey, motivoMotor: veredicto.candidata.motivoMotor,
+    motivoSilencio: null, enviadoEn: now.toISOString(),
+  });
+  await emitirDecisionMensajeDia(admin, {
+    studioId, fecha, titulo, motivo,
+    // Identifica el ASUNTO, no el mensaje de hoy: si mañana vuelve a ganar
+    // lo mismo, la fila de hoy se archiva en vez de acumularse.
+    asuntoKey: veredicto.candidata.dedupeKey,
+  });
+}
+
 export const analizarEstudio = inngest.createFunction(
   {
     id: 'decision-analizar-estudio', triggers: [{ event: EVENTS.DECISION_ANALYZE }], concurrency: { limit: 3 }, retries: 3,
@@ -173,127 +308,97 @@ export const analizarEstudio = inngest.createFunction(
     // enviado antes de este cambio) o no es de este estudio, se crea aquí como
     // siempre. El id que devuelve el step queda memorizado: idempotente en replay.
     const sesionPedida = sesionDelEvento(event.data);
-    const sessionId = await step.run('crear-sesion', async () => {
+    const sessionId = await step.run('crear-sesion', () => conErrorSeguro('crear-sesion', { studioId }, async () => {
       if (sesionPedida && await dbExisteDecisionSession(sesionPedida, studioId)) return sesionPedida;
       return dbInsertDecisionSession({ studioId, disparadoPor, algorithmVersion: ALGORITHM_VERSION, iniciadoEn: nowISO });
-    });
+    }));
 
-    // Las siete lecturas van en UN step (antes siete): cada step es una ejecución
-    // de Inngest y estas solo leen, así que si falla una repetir las siete no
-    // tiene efectos. Siguen yendo en paralelo dentro del step. El snapshot ya era
-    // la salida grande: juntarlas apenas cambia el tamaño.
-    const lecturas = await step.run('lecturas', async () => {
-      const [snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA] = await Promise.all([
-        construirSnapshot(studioId, now),
-        dbListMemoriaRows(studioId),
-        dbListPendientes(studioId),
-        dbListResueltas90d(studioId, now),
-        nombrePropietarioDe(studioId),
-        dbListFeatureFlagRows(studioId),
-        // Art. 21 RGPD. Un array (no un Set): lo que devuelve un step pasa por
-        // JSON en el replay, mismo gotcha que flags/memoria. El Set lo arma el motor.
-        dbListSociasExcluidasDePerfilado(studioId),
-        // Interruptor «Redactar con IA» del estudio (lib/decision/redaccion-ia.ts).
-        dbRedaccionIaActiva(studioId),
-      ]);
-      return { snapshot, memoriaRows, pendientesActuales, resueltas90d, propietario, flagsRows, sociasExcluidasDePerfilado, conIA };
-    });
-    const { snapshot, memoriaRows, pendientesActuales, resueltas90d, flagsRows, sociasExcluidasDePerfilado } = lecturas;
-    // Una ejecución que empezó antes de este despliegue trae `lecturas` sin
-    // `conIA` desde el replay: entonces se comporta como hasta hoy.
-    const conIA = lecturas.conIA ?? true;
-    const { nombrePropietario, nombreEstudio } = lecturas.propietario;
-    // Se reconstruye FUERA del step: un Map no sobrevive la serialización a
-    // JSON que Inngest hace entre steps (ver lib/decision/db.ts) — igual que
-    // memoria, flagsRows llega como array de filas tras el replay.
-    const memoria = construirMapaMemoria(memoriaRows);
-    // DECISIONES es el kill-switch de estudio entero (ya filtrado antes de
-    // llegar aquí, ver decisionDispatcher) — el motor solo necesita los
-    // flags POR ESPECIALISTA.
-    const flagsEspecialistas = new Map(
-      flagsRows.filter(f => f.flag !== 'DECISIONES').map(f => [f.flag as EspecialistaId, f.activo]),
-    );
+    // Lecturas, motor, redacción, persistencia y expiraciones en UN paso, y de él
+    // solo salen contadores y el id del resumen. Inngest (EE. UU.) guarda lo que
+    // devuelve cada paso: el snapshot, las recomendaciones y los textos redactados
+    // llevan nombres de clientas y se quedan dentro. Id nuevo a propósito: los
+    // pasos de antes (`lecturas-min`, `redactar`, `persistir-recomendaciones-lote`,
+    // `expirar-lote`) devolvían esos datos, y una ejecución a medias durante el
+    // despliegue los recalcula. Reintentar no duplica nada: cada recomendación es
+    // un upsert por dedupeKey, la expiración solo mueve PENDIENTE, y el resumen y
+    // la memoria son upserts.
+    const analisis: ContadoresAnalisis = await step.run('analizar-y-persistir', () =>
+      conErrorSeguro('analizar-y-persistir', { studioId, sessionId }, async () => {
+        const { snapshot, resultado, nombrePropietario, nombreEstudio, conIA } = await leerYAnalizar(studioId, now);
 
-    // Puro y determinista: se recomputa igual en cada replay del handler.
-    const resultado = ejecutarAnalisis({
-      snapshot, memoria, pendientesActuales, resueltas90d, nombrePropietario,
-      ventanaMientrasDormiasDesde: new Date(now.getTime() - 17 * 3600000), // ~21:00 del día anterior
-      now,
-      flagsEspecialistas,
-      sociasExcluidasDePerfilado,
-    });
+        // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
+        // fuera del núcleo puro — Fase A no genera ids).
+        const nowISOStr = now.toISOString();
+        const recomendaciones: Recomendacion[] = resultado.candidatasFinales.map((c: CandidataPriorizada) =>
+          construirRecomendacion(c, {
+            id: uid(), studioId, decisionSessionId: sessionId, algorithmVersion: ALGORITHM_VERSION,
+            nivelAutonomia: resolverNivelAutonomiaPorTipo(c.tipo, c.confianza),
+            expiraEn: new Date(now.getTime() + c.expiraEnDias * MS_DIA).toISOString(),
+            creadoEn: nowISOStr,
+          })
+        );
 
-    // Candidatas → Recomendacion con id + contexto de sesión (ID de negocio,
-    // fuera del núcleo puro — Fase A no genera ids).
-    const nowISOStr = now.toISOString();
-    const recomendaciones: Recomendacion[] = resultado.candidatasFinales.map((c: CandidataPriorizada) =>
-      construirRecomendacion(c, {
-        id: uid(), studioId, decisionSessionId: sessionId, algorithmVersion: ALGORITHM_VERSION,
-        nivelAutonomia: resolverNivelAutonomiaPorTipo(c.tipo, c.confianza),
-        expiraEn: new Date(now.getTime() + c.expiraEnDias * MS_DIA).toISOString(),
-        creadoEn: nowISOStr,
+        // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
+        const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
+        const paraRedactar: ItemARedactar[] = [...recomendaciones]
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 10)
+          .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
+        const redaccion = await redactar({ nombrePropietario, nombreEstudio, saludoBase: resultado.resumenDiario.saludo, items: paraRedactar, conIA }, fallbackPorId);
+        const redaccionPorId = new Map(redaccion.items.map(it => [it.id, it]));
+        const recomendacionesRedactadas = recomendaciones.map(r => {
+          const texto = redaccionPorId.get(r.id);
+          return texto ? { ...r, titulo: texto.titulo, motivo: texto.motivo } : r;
+        });
+
+        // Si este paso agota el tiempo o cae a medias, el reintento repite la llamada a
+        // la IA (coste, no efectos: los upserts de db.ts son idempotentes) y los upserts
+        // tragan sus errores (`reportError`, devuelven null): un fallo de escritura no
+        // aborta el paso, queda en Sentry. Persistencia: cada recomendación es
+        // idempotente por dedupeKey. En tandas:
+        // un `Promise.all` sin cota abría dos consultas por recomendación a la vez y,
+        // con varios estudios en paralelo, agotaba el pool de PostgREST
+        // (Sentry JAVASCRIPT-NEXTJS-4G/4H, PGRST003). Las siguientes etapas (mensaje
+        // del día, piloto automático) buscan la fila por su dedupe_key.
+        if (recomendacionesRedactadas.length > 0) {
+          await enTandas(recomendacionesRedactadas, 5, r => dbUpsertRecomendacion(r));
+        }
+
+        // Lote de expiraciones.
+        if (resultado.expiraciones.length > 0) {
+          await enTandas(resultado.expiraciones, 5, exp =>
+            dbTransicionarRecomendacion(exp.id, studioId, 'PENDIENTE', 'EXPIRADA')
+          );
+        }
+
+        // El resumen (upsert): el saludo redactado solo existe aquí, así que se escribe
+        // aquí; su id es lo que usa el cierre de la sesión. La memoria NO se escribe
+        // aquí: el mensaje del día recalcula el motor después de este paso y un hecho
+        // nuevo (un veto) cambiaría sus candidatas; va tras elegirlo, como antes.
+        const resumenDiarioId = await dbUpsertResumenDiario({ ...resultado.resumenDiario, studioId, saludo: redaccion.saludo });
+
+        return {
+          recomendaciones: recomendacionesRedactadas.length,
+          prioridades: resultado.prioridadesHome.length,
+          candidatasGeneradas: resultado.estadisticas.nCandidatasGeneradas,
+          candidatasDescartadas: resultado.estadisticas.nCandidatasDescartadas,
+          recomendacionesPersistidas: resultado.estadisticas.nRecomendacionesPersistidas,
+          socios: snapshot.socios.length,
+          sesiones: snapshot.sesiones.length,
+          recibosPendientes: snapshot.recibos.filter(r => r.estado === 'PENDIENTE').length,
+          resumenDiarioId,
+        };
       })
     );
-
-    // Redacción: lote único con las ≤10 de mayor score (Especialistas §8.3).
-    const fallbackPorId = new Map<string, ItemRedactado>(recomendaciones.map(r => [r.id, { titulo: r.titulo, motivo: r.motivo }]));
-    const paraRedactar: ItemARedactar[] = [...recomendaciones]
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 10)
-      .map(r => ({ id: r.id, especialista: r.especialista, tipo: r.tipo, datosUsados: r.datosUsados }));
-
-    const redaccion = await step.run('redactar', () =>
-      redactar({ nombrePropietario, nombreEstudio, saludoBase: resultado.resumenDiario.saludo, items: paraRedactar, conIA }, fallbackPorId)
-    );
-    const redaccionPorId = new Map(redaccion.items.map(it => [it.id, it]));
-
-    const recomendacionesRedactadas = recomendaciones.map(r => {
-      const texto = redaccionPorId.get(r.id);
-      return texto ? { ...r, titulo: texto.titulo, motivo: texto.motivo } : r;
-    });
-
-    // Persistencia: lote único de recomendaciones (50+ recomendaciones × 200
-    // estudios = 10.000+ steps/día sin esto). Cada recomendación es idempotente
-    // por dedupeKey, así que un replay de esta operación no duplica nada.
-    //
-    // El step devuelve el id que quedó en la base de datos para cada una, en el
-    // mismo orden: al refrescar una que ya existía, la fila conserva SU id, no
-    // el `uid()` de arriba (que además cambia en cada replay del handler). Todo
-    // lo que después nombra una recomendación —el mensaje del día, la puerta 2
-    // del Umbral— usa este id. Un array de cadenas: sobrevive al JSON del replay.
-    // Una ejecución que empezó antes de este despliegue trae `[null, …]`
-    // memorizado (el step no devolvía nada): el mensaje se guarda sin id y la
-    // pantalla lo encuentra por su `dedupe_key`.
-    const idsPersistidos: (string | null)[] = recomendacionesRedactadas.length > 0
-      ? await step.run('persistir-recomendaciones-lote', () =>
-          // En tandas: un `Promise.all` sin cota abría dos consultas por recomendación a la vez y, con varios
-          // estudios en paralelo, agotaba el pool de PostgREST (Sentry JAVASCRIPT-NEXTJS-4G/4H, PGRST003).
-          enTandas(recomendacionesRedactadas, 5, r => dbUpsertRecomendacion(r))
-        )
-      : [];
-    const idPersistidoPorDedupe = new Map<string, string>();
-    recomendacionesRedactadas.forEach((r, i) => {
-      const id = idsPersistidos[i];
-      if (typeof id === 'string') idPersistidoPorDedupe.set(r.dedupeKey, id);
-    });
-
-    // Igual: lote de expiraciones
-    if (resultado.expiraciones.length > 0) {
-      await step.run('expirar-lote', () =>
-        enTandas(resultado.expiraciones, 5, exp =>
-          dbTransicionarRecomendacion(exp.id, studioId, 'PENDIENTE', 'EXPIRADA')
-        )
-      );
-    }
 
     // ── Piloto automático (0047) ──────────────────────────────────────────────
     // Si el estudio lo activó, las recomendaciones PENDIENTE de ALTA confianza +
     // autonomía ≥2 cuyo tipo esté en su allowlist se APRUEBAN y ejecutan solas,
     // hasta el tope diario. La ejecución reutiliza F3 (DECISION_APPROVED); quedan
     // marcadas con resuelto_por='AUTONOMIA' y con traza en el feed de actividad.
-    const { ids: autonomas, maxDiario } = await step.run('seleccionar-autonomas', async () => {
+    const { ids: autonomas, maxDiario, diasEntreMensajes } = await step.run('seleccionar-autonomas', () => conErrorSeguro('seleccionar-autonomas', { studioId }, async () => {
       const config = await dbGetAutonomiaConfig(studioId);
-      if (!config.activa) return { ids: [] as { id: string }[], maxDiario: config.maxDiario };
+      if (!config.activa) return { ids: [] as { id: string }[], maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
       const yaHoy = await dbCountCupoAutonomasHoy(studioId, now);
       // Se releen las PENDIENTE reales (estado + id ya persistidos), no el objeto en memoria.
       const pendientes = await dbListPendientes(studioId);
@@ -310,8 +415,8 @@ export const analizarEstudio = inngest.createFunction(
         return efectoAlAprobar(r, c) === 'MARCAR';
       };
       const aprobables = pendientes.filter(r => !sinPorDonde(r));
-      return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario };
-    });
+      return { ids: seleccionarAutonomas(aprobables, config, yaHoy).map(r => ({ id: r.id })), maxDiario: config.maxDiario, diasEntreMensajes: config.diasEntreMensajes };
+    }));
 
     // Batch autonomías en un solo evento en lugar de N llamadas individuales.
     // Con 200 estudios × 2-3 autonomías/día, esto es 400-600 → 200 eventos.
@@ -326,7 +431,7 @@ export const analizarEstudio = inngest.createFunction(
     const autonomasAprobadas: string[] = [];
     for (const a of autonomas) {
       const aprobada = await step.run(`autonomia-aprobar-${a.id}`, () =>
-        dbAprobarAutonoma(a.id, studioId, maxDiario)
+        conErrorSeguro('autonomia-aprobar', { studioId, recomendacionId: a.id }, () => dbAprobarAutonoma(a.id, studioId, maxDiario, diasEntreMensajes))
       );
       // Solo se emite el evento de ejecución si la aprobación realmente ocurrió
       // (evita ejecutar dos veces ante un replay del handler, o colarse por
@@ -343,105 +448,40 @@ export const analizarEstudio = inngest.createFunction(
       })));
     }
 
-    // ── El Umbral (0/decision_mensaje_dia) ────────────────────────────────────
-    // De todas las candidatas de hoy, como mucho UNA se convierte en el mensaje
-    // del día — el resto no se oculta, sigue viva para mañana (cooldown/
-    // expiración ya existentes). Las que el piloto automático acaba de aprobar
-    // (`autonomasAprobadas`, arriba) no compiten por el mensaje: si el sistema
-    // ya lo hace, no hace falta interrumpir para pedir permiso. Una que intentó
-    // y la RPC paró por el tope NO la hace nadie, así que sí compite.
-    //
-    // ⚠️ Esa puerta comparaba ids de la base de datos (los del piloto) con los
-    // `uid()` en memoria de las candidatas, que nunca coinciden con una fila ya
-    // existente: no excluía nada. Ahora cruza por el id persistido.
-    const elegirYGuardarMensajeDelDia = async () => {
-      // El día del mensaje en Madrid, el mismo con el que lo busca la pantalla.
-      const fecha = fechaDelMensaje(now);
-      const idsAutonomas = new Set(autonomasAprobadas);
-      const dedupeKeysAutoResueltas = new Set(
-        recomendacionesRedactadas
-          .filter(r => idsAutonomas.has(idPersistidoPorDedupe.get(r.dedupeKey) ?? r.id))
-          .map(r => r.dedupeKey)
-      );
-      const historialReciente = (await dbListMensajesRecientes(studioId, now, 5))
-        .map(m => ({ dedupeKey: m.dedupeKey, motivoMotor: m.motivoMotor }));
-      // Fase 2 del Umbral: calibra las puertas de urgencia/impacto por tipo
-      // con el historial real de seguimiento de ESTE estudio (90d). No es un
-      // Map devuelto por step.run — se construye aquí dentro, así que no
-      // aplica el gotcha de serialización de Maps en Inngest (ver flags/memoria).
-      const tasasPorTipo = new Map(
-        (await dbCalcularSeguimientoPorTipo(studioId, now)).map(t => [t.tipo, { total: t.total, seguidas: t.seguidas }])
-      );
-      // Fase 3 del Umbral (Pilar 3 de "Tentare 2030"): refina la puerta de
-      // impacto con € realmente medidos, cuando hay evidencia suficiente. Mismo
-      // motivo que tasasPorTipo para construirlo aquí dentro y no devolverlo de
-      // step.run: no aplica el gotcha de Maps serializándose a `{}` en el replay.
-      const impactoRealPorTipo = new Map<TipoRecomendacion, ImpactoRealCalibracion>(
-        (await dbCalcularImpactoRealPorTipo(studioId, now)).map(t => [
-          t.tipo, { nMedido: t.nMedido, promedioReal: t.promedioReal, promedioEstimadoOriginal: t.promedioEstimadoOriginal },
-        ])
-      );
+    // El mensaje del día se elige DESPUÉS de las aprobaciones del piloto: la puerta 2
+    // del Umbral excluye lo que ya aprobó, y esas aprobaciones son un paso cada una
+    // (memorizadas, con su evento después) para que un reintento no pierda ninguna.
+    // Por eso no puede ir dentro de `analizar-y-persistir`. Recalcula las candidatas
+    // (el motor es puro y el snapshot va en caché; llevan nombres y no pueden pasar de
+    // un paso a otro), con las mismas entradas: la memoria no se toca hasta después de
+    // elegirlo, y las expiraciones (sin `resuelto_en`) no entran en `resueltas90d`.
+    // El mensaje del día es un upsert por estudio y fecha y su aviso deduplica por lo
+    // mismo; la memoria es un upsert. Repetir el paso no tiene efecto.
+    await step.run('mensaje-del-dia', () =>
+      conErrorSeguro('mensaje-del-dia', { studioId, sessionId }, async () => {
+        const calculo = await leerYAnalizar(studioId, now);
+        await elegirYGuardarMensajeDelDia(studioId, now, autonomasAprobadas, calculo);
+        if (calculo.resultado.nuevosHechosMemoria.length > 0) {
+          await enTandas(calculo.resultado.nuevosHechosMemoria, 5, h => dbUpsertHechoMemoria(h));
+        }
+      })
+    );
 
-      const veredicto = elegirMensajeDelDia(
-        resultado.candidatasFinales, snapshot.contexto, historialReciente, dedupeKeysAutoResueltas, tasasPorTipo, impactoRealPorTipo,
-        // Si la lectura falla, habla el Umbral: mejor un push de más que dejar
-        // sin mensaje el cierre entero del análisis.
-        { aperturaAvisadaHoy: await aperturaAvisadaHoy(requireSupabaseAdmin(), studioId, now).catch(() => false) },
-      );
+    // El cierre solo cierra la sesión con los contadores del análisis: ni motor ni snapshot.
+    await step.run('cerrar-sesion', () =>
+      conErrorSeguro('cerrar-sesion', { studioId, sessionId }, () =>
+        dbFinalizarDecisionSession(sessionId, {
+          finalizadoEn: new Date().toISOString(),
+          snapshotStats: { socios: analisis.socios, sesiones: analisis.sesiones, recibosPendientes: analisis.recibosPendientes },
+          nCandidatasGeneradas: analisis.candidatasGeneradas,
+          nCandidatasDescartadas: analisis.candidatasDescartadas,
+          nRecomendacionesPersistidas: analisis.recomendacionesPersistidas,
+          resumenDiarioId: analisis.resumenDiarioId, errores: null, estado: 'COMPLETADA',
+        })
+      )
+    );
 
-      if (veredicto.tipo === 'SILENCIO') {
-        await dbUpsertMensajeDia({
-          studioId, fecha, tipo: 'SILENCIO', recomendacionId: null, dedupeKey: null,
-          motivoMotor: null, motivoSilencio: veredicto.motivo, enviadoEn: null,
-        });
-        return;
-      }
-
-      // El mensaje usa el título/motivo YA REDACTADO (redaccionPorId) cuando lo
-      // hay — es el mismo texto pulido que ve la propietaria en la app, no el
-      // texto crudo del motor.
-      const ganadora = recomendacionesRedactadas.find(r => r.dedupeKey === veredicto.candidata.dedupeKey);
-      const titulo = ganadora?.titulo ?? veredicto.candidata.tituloMotor;
-      const motivo = ganadora?.motivo ?? veredicto.candidata.motivoMotor;
-
-      // El id de la FILA, no el de la candidata en memoria: con este, la pantalla
-      // encuentra la recomendación de su mensaje (GET /api/decisiones).
-      await dbUpsertMensajeDia({
-        studioId, fecha, tipo: 'MENSAJE', recomendacionId: idPersistidoPorDedupe.get(veredicto.candidata.dedupeKey) ?? null,
-        dedupeKey: veredicto.candidata.dedupeKey, motivoMotor: veredicto.candidata.motivoMotor,
-        motivoSilencio: null, enviadoEn: nowISOStr,
-      });
-      await emitirDecisionMensajeDia(requireSupabaseAdmin(), {
-        studioId, fecha, titulo, motivo,
-        // Identifica el ASUNTO, no el mensaje de hoy: si mañana vuelve a ganar
-        // lo mismo, la fila de hoy se archiva en vez de acumularse.
-        asuntoKey: veredicto.candidata.dedupeKey,
-      });
-    };
-
-    // El cierre va en UN step (antes hasta cuatro: umbral, memoria, resumen y
-    // finalizar), en el mismo orden. Todo lo de dentro se puede repetir sin
-    // efecto si el step se reintenta: el mensaje del día es un upsert por estudio y
-    // fecha y su aviso deduplica por lo mismo, la memoria y el resumen son upserts,
-    // y finalizar reescribe la misma fila de la sesión.
-    const resumenFinal = { ...resultado.resumenDiario, studioId, saludo: redaccion.saludo };
-    await step.run('cerrar-analisis', async () => {
-      await elegirYGuardarMensajeDelDia();
-      if (resultado.nuevosHechosMemoria.length > 0) {
-        await Promise.all(resultado.nuevosHechosMemoria.map(h => dbUpsertHechoMemoria(h)));
-      }
-      const resumenDiarioId = await dbUpsertResumenDiario(resumenFinal);
-      await dbFinalizarDecisionSession(sessionId, {
-        finalizadoEn: new Date().toISOString(),
-        snapshotStats: { socios: snapshot.socios.length, sesiones: snapshot.sesiones.length, recibosPendientes: snapshot.recibos.filter(r => r.estado === 'PENDIENTE').length },
-        nCandidatasGeneradas: resultado.estadisticas.nCandidatasGeneradas,
-        nCandidatasDescartadas: resultado.estadisticas.nCandidatasDescartadas,
-        nRecomendacionesPersistidas: resultado.estadisticas.nRecomendacionesPersistidas,
-        resumenDiarioId, errores: null, estado: 'COMPLETADA',
-      });
-    });
-
-    return { studioId, sessionId, recomendaciones: recomendacionesRedactadas.length, prioridades: resultado.prioridadesHome.length };
+    return { studioId, sessionId, recomendaciones: analisis.recomendaciones, prioridades: analisis.prioridades };
   }
 );
 
@@ -484,8 +524,8 @@ async function crearCodigoReactivacion(r: Recomendacion): Promise<string | null>
 // socia era un fallo real —y el piloto automático lo mandaría solo—, así que aquí
 // SIEMPRE se manda el mensaje orientado a ella (mensajeParaSocia), reescrito con
 // IA para que suene personal (falla-suave al determinista).
-async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: false, detalle: 'Sin socia asociada' };
+async function ejecutarEnvioEmail(r: Recomendacion): Promise<ResultadoEnvio> {
+  if (!r.socioId) return { ok: false, codigo: 'EMAIL_SIN_CLIENTE' };
   // La marca sale de `resolverMarcaEstudio`, no de un `select` a mano: el color
   // de `studios.color_primario` es un índigo de alta (lib/emails/color-marca.ts)
   // y de paso trae el Reply-To del estudio.
@@ -496,18 +536,18 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada' };
-  if (!socio.email) return { ok: false, detalle: 'La socia no tiene email registrado' };
+  if (!socio) return { ok: false, codigo: 'EMAIL_SIN_FICHA' };
+  if (!socio.email) return { ok: false, codigo: 'EMAIL_SIN_DIRECCION' };
 
   const estudioNombre = studio.nombre ?? '';
 
   // Sin mensaje para la socia NO se envía nada: antes caía al texto del
   // propietario, que es justo lo que no debe recibir.
   const previo = mensajeParaSocia(r.tipo, r.datosUsados, estudioNombre);
-  if (!previo) return { ok: false, detalle: 'Sin mensaje para la socia para este tipo de recomendación' };
+  if (!previo) return { ok: false, codigo: 'EMAIL_SIN_MENSAJE' };
 
   const apiKey = process.env.RESEND_API_KEY;
-  if (!emailConfigurado(apiKey)) return { ok: false, detalle: 'Resend no configurado (RESEND_API_KEY)' };
+  if (!emailConfigurado(apiKey)) return { ok: false, codigo: 'EMAIL_NO_CONFIGURADO' };
 
   // Una oferta solo a quien ha aceptado recibirlas, y nunca a un correo roto
   // (`canalesSocia`, lo mismo que dijo el botón y que mira el piloto antes de
@@ -522,7 +562,7 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     comercial: previo.comercial, consentimientoVigente: permiso?.consentimientoVigente ?? false, correoRoto,
   });
   if (!canales.email) {
-    return { ok: false, detalle: `No se le ha enviado nada: ${porQueNoLeLlega(canales, { tieneEmail: true, porWhatsapp: false, correoRoto })}.` };
+    return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: true, porWhatsapp: false, correoRoto } };
   }
 
   // Next-best-offer: si la recomendación lleva descuento, se crea el código real
@@ -539,11 +579,13 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     conIA,
   });
 
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, estudioNombre || 'Tu estudio'),
     // LSSI: toda comunicación comercial lleva enlace de baja.
     ...(base.comercial ? { unsubscribeUrl: enlaceBajaOfertas(r.studioId, r.socioId) } : {}),
+    ...(accion ? { accion } : {}),
   });
   const { error } = await resend.emails.send(
     {
@@ -553,16 +595,45 @@ async function ejecutarEnvioEmail(r: Recomendacion): Promise<{ ok: boolean; deta
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: error.message };
-  // El código va en el detalle para que quede visible en el feed "Actividad" del
-  // Centro de Control: el propietario tiene que poder ver qué se prometió.
-  return {
-    ok: true,
-    detalle: codigoDescuento
-      ? `Email enviado a ${socio.email} · código ${codigoDescuento}`
-      : `Email enviado a ${socio.email}`,
-  };
+  if (error) return rechazoDelProveedor(r, error);
+  // El código va en el detalle (`detalleDeEnvio`) para que quede visible en el feed
+  // "Actividad" del Centro de Control: el propietario tiene que poder ver qué se
+  // prometió. Se reconstruye con el id de la recomendación (es determinista).
+  return { ok: true, codigo: 'EMAIL_ENVIADO', conCodigoDescuento: !!codigoDescuento };
 }
+
+/**
+ * Resend no ha aceptado el envío. El mensaje del proveedor puede llevar la dirección
+ * de la clienta: va a Sentry (limpio) y lo que sale del paso es solo el código.
+ */
+function rechazoDelProveedor(r: Recomendacion, error: { name?: string; message?: string }): ResultadoEnvio {
+  Sentry.captureMessage('[decision] el proveedor de correo no ha aceptado el envío', {
+    level: 'warning', tags: { area: 'decision-os' },
+    extra: { recomendacionId: r.id, studioId: r.studioId, proveedor: error.name, detalle: limpiarTexto(error.message ?? '') },
+  });
+  return { ok: false, codigo: 'EMAIL_RECHAZADO' };
+}
+
+/**
+ * El botón de los mensajes comerciales del motor (Crecimiento F3): a la página
+ * de reservas del estudio, con la etiqueta de la campaña de Autopilot si sigue
+ * existiendo, para que lo que consigue se mida en Campañas. Sin slug no hay
+ * botón (el mensaje ya se entiende solo); sin la campaña, el enlace va limpio.
+ * Solo una etiqueta de campaña, nunca nada de la clienta.
+ */
+async function botonReservar(studioId: string, slug: string | null | undefined): Promise<{ url: string; texto: string } | null> {
+  if (!slug) return null;
+  const origen = origenPublico(appUrl());
+  const ruta = rutaPaginaReservas(slug);
+  const url = (await dbHayCampanaAutopilot(studioId))
+    ? enlaceDeCampana(origen, ruta, CAMPANA_AUTOPILOT.etiqueta)
+    : `${origen}${ruta}`;
+  return { url, texto: 'Reservar clase' };
+}
+
+// Lo que devuelven los ejecutores a su paso es un CÓDIGO (`ResultadoEnvio`), no una frase: lo que
+// devuelve un `step.run` lo guarda Inngest (EE. UU.). La frase (`detalleDeEnvio`) se escribe fuera,
+// sin email ni teléfono de la socia, y el mensaje de error del proveedor va a Sentry, no al paso.
 
 /** El enlace de baja de las ofertas del estudio: el mismo de Automatizaciones y Campañas. */
 function enlaceBajaOfertas(studioId: string, socioId: string): string {
@@ -583,17 +654,26 @@ function enlaceBajaOfertas(studioId: string, socioId: string): string {
 // dónde; aquí se vuelven a mirar porque pueden cambiar entre el clic y el envío.
 // Un mensaje comercial, además, solo si ha aceptado recibir ofertas y siempre con
 // el enlace de baja, también en el WhatsApp.
-async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; detalle: string }> {
-  if (!r.socioId) return { ok: true, detalle: 'Recomendación sin socia — marcada como gestionada.' };
+async function ejecutarContactoSocia(r: Recomendacion): Promise<ResultadoEnvio> {
+  if (!r.socioId) return { ok: true, codigo: 'CONTACTO_SIN_CLIENTE' };
   const [{ data: socio }, studio, conIA] = await Promise.all([
     // Acotada a SU estudio, como en `ejecutarEnvioEmail`.
     requireSupabaseAdmin().from('socios').select('nombre, email, telefono, consentimiento_marketing_texto').eq('id', r.socioId).eq('studio_id', r.studioId).maybeSingle(),
     resolverMarcaEstudio(r.studioId),
     dbRedaccionIaActiva(r.studioId),
   ]);
-  const base = mensajeParaSocia(r.tipo, r.datosUsados, studio.nombre ?? '');
-  if (!base) return { ok: true, detalle: 'Sin mensaje automático para este tipo — marcada como gestionada.' };
-  if (!socio) return { ok: false, detalle: 'No se ha encontrado su ficha: no se le ha enviado nada.' };
+  // Una deuda se comprueba AL ENVIAR, no cuando se generó la recomendación: si
+  // ya ha pagado no se le escribe, y si ha pagado parte se le dice lo que queda.
+  let datos = r.datosUsados;
+  if (r.tipo === 'COBRAR_PENDIENTE' && motivoDeCobro(datos) === 'DEUDA') {
+    const deuda = (await deudasVigentesDeSocias(r.studioId, [r.socioId]))?.get(r.socioId) ?? null;
+    if (deuda === null) return { ok: false, codigo: 'CONTACTO_DEUDA_SIN_COMPROBAR' };
+    if (deuda <= 0) return { ok: false, codigo: 'CONTACTO_DEUDA_SALDADA' };
+    datos = { ...datos, total: deuda };
+  }
+  const base = mensajeParaSocia(r.tipo, datos, studio.nombre ?? '');
+  if (!base) return { ok: true, codigo: 'CONTACTO_SIN_MENSAJE' };
+  if (!socio) return { ok: false, codigo: 'CONTACTO_SIN_FICHA' };
 
   // WhatsApp de VERDAD (Meta Cloud API, no Twilio — se retiró: en producción no
   // existía ninguna variable TWILIO_*) si la recomendación es de ese canal y el
@@ -617,29 +697,49 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     comercial: base.comercial, consentimientoVigente: permiso?.consentimientoVigente ?? false, correoRoto,
   });
   if (!puedeEscribirle(canales)) {
-    return { ok: false, detalle: `No se le ha enviado nada: ${porQueNoLeLlega(canales, { tieneEmail: !!socio.email, porWhatsapp, correoRoto })}.` };
+    return { ok: false, codigo: 'NO_LLEGA', noLlega: { sinPermisoOfertas: canales.sinPermisoOfertas === true, tieneEmail: !!socio.email, porWhatsapp, correoRoto } };
   }
 
   // Mismo mensaje, reescrito con IA para que suene personal (falla-suave). Solo
   // ahora que se sabe que hay por dónde mandárselo.
-  const mensaje = await personalizarMensajeSocia(base, { nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: r.datosUsados, conIA });
+  const mensaje = await personalizarMensajeSocia(base, {
+    nombreEstudio: studio.nombre ?? '', tipo: r.tipo, datosUsados: datos, conIA,
+    // El importe que se reclama es el comprobado ahora: la reescritura no lo toca.
+    literalesObligatorios: r.tipo === 'COBRAR_PENDIENTE' && typeof datos.total === 'number' ? [`${datos.total}€`] : [],
+  });
   // LSSI: toda comunicación comercial lleva enlace de baja, también la de WhatsApp
   // (como el motor de marketing). Después de la IA, para que no lo toque.
   const baja = base.comercial ? enlaceBajaOfertas(r.studioId, r.socioId) : null;
 
   if (canales.whatsapp && whatsapp) {
     const cuerpo = baja ? `${mensaje.cuerpo}\n\nPara dejar de recibir ofertas de ${studio.nombre || 'tu estudio'}: ${baja}` : mensaje.cuerpo;
-    const rw = await enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo);
-    if (rw.ok) return { ok: true, detalle: `WhatsApp enviado a ${socio.telefono}` };
-    // no-ok → sigue al respaldo por email, si lo hay
-    if (!canales.email) return { ok: false, detalle: 'No se le ha enviado nada: WhatsApp no ha aceptado el mensaje y no hay email por el que mandárselo.' };
+    // A lo sumo UNA vez por recomendación (lib/decision/reserva-contacto.ts): un reintento del paso tras una caída o un
+    // timeout NO vuelve a llamar a Meta, que puede haber aceptado ya el mensaje. Tampoco se cambia de canal si no se
+    // sabe si salió: el mismo mensaje por email sería un duplicado.
+    const wa = await contactarWhatsAppUnaVez({
+      almacen: almacenContactoSupabase(requireSupabaseAdmin() as unknown as ClienteContacto, r.id, r.studioId),
+      token: randomUUID(),
+      enviar: () => enviarWhatsAppTexto(whatsapp, socio.telefono, cuerpo),
+      sinMarcaEsIncierto: aprobadaAntesDelCorte(r.resueltoEn),
+      avisarFalloAnotar: estado => Sentry.captureMessage('[decision] no se pudo anotar el resultado del WhatsApp', { level: 'warning', tags: { area: 'decision', estado } }),
+    });
+    if (wa === 'ENVIADO') return { ok: true, codigo: 'CONTACTO_WHATSAPP_ENVIADO' };
+    if (wa === 'INCIERTO') {
+      // Nadie lo vería si no: la propietaria solo lo lee en Actividad (revisión independiente, hallazgo 4).
+      Sentry.captureMessage('[decision] WhatsApp incierto: no se reenvía', { level: 'warning', tags: { area: 'decision', fn: 'contactar-socia' }, extra: { recomendacionId: r.id, studioId: r.studioId } });
+      return { ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' };
+    }
+    // RECHAZADO → sigue al respaldo por email, si lo hay
+    if (!canales.email) return { ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' };
   }
 
   const resend = new Resend(apiKey);
+  const accion = base.comercial ? await botonReservar(r.studioId, studio.slug) : null;
   const html = correoAutomatizacion({
     socioNombre: socio.nombre, titulo: mensaje.asunto, mensaje: mensaje.cuerpo,
     marca: marcaCorreoDesde(studio, 'Tu estudio'),
     ...(baja ? { unsubscribeUrl: baja } : {}),
+    ...(accion ? { accion } : {}),
   });
   const { error } = await resend.emails.send(
     {
@@ -648,8 +748,8 @@ async function ejecutarContactoSocia(r: Recomendacion): Promise<{ ok: boolean; d
     },
     { idempotencyKey: r.id }
   );
-  if (error) return { ok: false, detalle: error.message };
-  return { ok: true, detalle: `Mensaje enviado por email a ${socio.email}` };
+  if (error) return rechazoDelProveedor(r, error);
+  return { ok: true, codigo: 'CONTACTO_EMAIL_ENVIADO' };
 }
 
 /**
@@ -690,13 +790,38 @@ async function cerrarEjecucionInterrumpida(evento: unknown): Promise<void> {
   });
   if (!t.ok) {
     if (t.noEstaba) return; // otra vía la cerró entre la lectura y aquí
-    throw new Error(`[onFailure] no se ha podido cerrar la recomendación ${recomendacionId}: ${t.motivo ?? 'error desconocido'}`);
+    throw new Error(`[onFailure] no se ha podido cerrar la recomendación ${recomendacionId}`);
   }
   const nombreSocia = typeof r.datosUsados.nombre === 'string' ? r.datosUsados.nombre : null;
   await dbLogActividadReciente({
     studioId: r.studioId, tipo: 'DECISION_GESTIONADA',
     texto: lineaActividad({ titulo: r.titulo, nombreSocia, ok: false, resultado: loQuePaso }),
     socioId: r.socioId, origen: r.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO',
+  });
+}
+
+/** Relee la recomendación por id DENTRO de un paso (nunca sale de él). Sin poder leerla, lanza: Inngest reintenta. */
+async function leerRecomendacion(recomendacionId: string): Promise<Recomendacion> {
+  const r = await dbGetRecomendacion(recomendacionId);
+  if (!r) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
+  return r;
+}
+
+/**
+ * La línea de Actividad de una recomendación ejecutada. El título y el nombre de la
+ * clienta se leen aquí, dentro del paso que la escribe: no salen hacia Inngest.
+ */
+async function registrarActividadDeEjecucion(p: {
+  recomendacionId: string; studioId: string; socioId: string | null; origen: 'EQUIPO' | 'TENTARE';
+  ok: boolean; resultado: ResultadoEjecucion;
+}): Promise<void> {
+  const r = await dbGetRecomendacion(p.recomendacionId);
+  if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${p.recomendacionId}`);
+  const nombreSocia = typeof r?.datosUsados.nombre === 'string' ? r.datosUsados.nombre : null;
+  await dbLogActividadReciente({
+    studioId: p.studioId, tipo: 'DECISION_GESTIONADA',
+    texto: lineaActividad({ titulo: r?.titulo ?? 'Recomendación gestionada', nombreSocia, ok: p.ok, resultado: p.resultado }),
+    socioId: p.socioId, origen: p.origen,
   });
 }
 
@@ -718,38 +843,52 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const { recomendacionId, efecto, reciboIds: reciboIdsAprobados } = event.data as { recomendacionId: string; efecto?: unknown; reciboIds?: unknown };
     const efectoAprobado = esEfectoAprobar(efecto) ? efecto : null;
 
-    const recomendacion = await step.run('fetch', async () => {
+    // Lo que devuelve un paso lo guarda Inngest (EE. UU.): de la recomendación solo
+    // salen ids y enums (`controlEjecucionDe`); su título, su motivo y los datos de la
+    // clienta se releen por id DENTRO de cada paso que los necesita. Id nuevo a
+    // propósito: el `fetch` de antes devolvía la recomendación entera.
+    const control = await step.run('leer-recomendacion-control', async () => {
       const r = await dbGetRecomendacion(recomendacionId);
       // Un fallo de la base de datos no es «no existe»: antes salía de aquí sin
       // hacer nada y la recomendación se quedaba APROBADA para siempre. Lanzar
       // hace que Inngest lo reintente; agotados los reintentos, `onFailure`.
       if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
-      return r;
+      return r ? controlEjecucionDe(r) : null;
     });
-    if (!recomendacion) return { ok: false, motivo: 'Recomendación no encontrada' };
-    if (recomendacion.estado !== 'APROBADA') return { ok: false, motivo: `Estado inesperado: ${recomendacion.estado}` };
+    if (!control) return { ok: false, motivo: 'Recomendación no encontrada' };
+    if (control.estado !== 'APROBADA') return { ok: false, motivo: `Estado inesperado: ${control.estado}` };
 
-    let resultado: { ok: boolean; detalle: string; cobro?: ResumenCobro };
+    let resultado: { ok: boolean; detalle: string; cobro?: ResumenCobro; incierto?: true };
+    // Lo que devuelven los pasos de envío es un código: la frase se escribe aquí fuera.
+    const deEnvio = (e: ResultadoEnvio) => ({
+      ok: e.ok,
+      detalle: detalleDeEnvio(e, e.conCodigoDescuento ? generarCodigoReactivacion(recomendacionId) : null),
+      ...(e.codigo === 'CONTACTO_WHATSAPP_INCIERTO' ? { incierto: true as const } : {}),
+    });
 
     if (efectoAprobado === 'MARCAR') {
       // El botón decía «Hecho»: aprobar no manda nada ni cobra nada, aunque la
       // recomendación sea de contacto (sin mensaje para ella, o sin por dónde
       // enviárselo cuando se aprobó). Nunca se hace más de lo que dijo el botón.
       resultado = { ok: true, detalle: 'Marcada como gestionada.' };
-    } else if (recomendacion.accion.tipo === 'ENVIAR_EMAIL') {
-      resultado = await step.run('enviar-email', () => ejecutarEnvioEmail(recomendacion));
-    } else if (recomendacion.accion.tipo === 'COBRAR_RECIBOS') {
+    } else if (control.accionTipo === 'ENVIAR_EMAIL') {
+      resultado = deEnvio(await step.run('enviar-email-codigo', () =>
+        conErrorSeguro('enviar-email', { recomendacionId }, async () => ejecutarEnvioEmail(await leerRecomendacion(recomendacionId)))
+      ));
+    } else if (control.accionTipo === 'COBRAR_RECIBOS') {
       // Solo los recibos que enseñó la tarjeta (`recibosACobrar`): la fila de
       // RECUPERAR_PAGOS es una por estudio y cada análisis la refresca en el sitio.
-      const reciboIds = recibosACobrar(recomendacion.accion.reciboIds, reciboIdsAprobados);
+      const reciboIds = recibosACobrar(control.reciboIds, reciboIdsAprobados);
+      // Solo ids (recibo y clienta).
       const recibosInfo = await step.run('recibos-info', async () => {
         // Acotada al estudio: la cobranza ya filtra por él, esto es no leer
         // siquiera un recibo ajeno (los ids vienen de la fila, que no es de fiar sola).
-        const { data, error } = await requireSupabaseAdmin().from('recibos').select('id, socio_id').in('id', reciboIds).eq('studio_id', recomendacion.studioId);
+        const { data, error } = await requireSupabaseAdmin().from('recibos').select('id, socio_id').in('id', reciboIds).eq('studio_id', control.studioId);
         // Un fallo de la base de datos no es «recibo no encontrado»: los daba
         // todos por no encontrados y la cerraba FALLIDA con un motivo falso.
-        // Lanzar lo reintenta (aún no se ha cobrado nada).
-        if (error) throw new Error(`No se han podido leer los recibos: ${error.message}`);
+        // Lanzar lo reintenta (aún no se ha cobrado nada). Mensaje fijo: el de la
+        // base de datos no viaja a Inngest.
+        if (error) throw new Error(`No se han podido leer los recibos de la recomendación ${recomendacionId} (${error.code ?? 'sin código'})`);
         return (data ?? []) as Array<{ id: string; socio_id: string | null }>;
       });
       // Lo de cada recibo, tal cual lo dice la cobranza: con eso se escribe el
@@ -757,7 +896,7 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // director, en vez de dar por cobrado todo lo que la tarjeta proponía.
       // Los que aprobó y ya no están en la recomendación (un análisis la
       // refrescó entre comprobar y aprobar) no se cobran, pero se dicen.
-      const intentos: IntentoCobro[] = recibosAprobadosFuera(recomendacion.accion.reciboIds, reciboIdsAprobados)
+      const intentos: IntentoCobro[] = recibosAprobadosFuera(control.reciboIds, reciboIdsAprobados)
         .map(() => ({ ok: false, errorCode: 'NO_PENDIENTE', error: FUERA_DE_LA_RECOMENDACION }));
       const encontrados = new Set(recibosInfo.map(i => i.id));
       for (const id of reciboIds) {
@@ -771,26 +910,35 @@ export const ejecutarRecomendacion = inngest.createFunction(
         // o una penalización que cambió de estado entre proponer y aprobar.
         // Step PROPIO, nuevo (no se muta `cobrar-*`, que cambiaría su id en los
         // replays), y solo para esos recibos: el resto no gasta un step más. Lo que
-        // devuelve es `null` o un objeto plano, que se serializa sin perder nada.
+        // devuelve es `null` o `{ mensaje }` (una frase fija del catálogo de cobros).
         if (!cobroManualDeRecibo(info.id).ok) {
           const bloqueo = await step.run(`guardia-penalizacion-${info.id}`, () =>
-            bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: recomendacion.studioId, reciboId: info.id })
+            conErrorSeguro('guardia-penalizacion', { recomendacionId, reciboId: info.id }, async () => {
+              const b = await bloqueoCobroManualDePenalizacion(requireSupabaseAdmin(), { studioId: control.studioId, reciboId: info.id });
+              return b ? { mensaje: b.mensaje } : null;
+            })
           );
           if (bloqueo) { intentos.push({ ok: false, error: bloqueo.mensaje }); continue; }
         }
         // A-10: sin idempotencyKey explícita — cobrarReciboOffSession la deriva del
         // reciboId, de modo que este ejecutor y la aprobación manual comparten la
-        // misma clave y Stripe no duplica el cargo del mismo recibo.
+        // misma clave y Stripe no duplica el cargo del mismo recibo. El paso conserva
+        // su id (un cobro memorizado en un replay no se repite) y devuelve solo los
+        // campos que lee `resumirCobro`.
         const r = await step.run(`cobrar-${info.id}`, () =>
-          cobrarReciboOffSession({ reciboId: info.id, socioId: info.socio_id!, studioId: recomendacion.studioId })
+          conErrorSeguro('cobrar', { recomendacionId, reciboId: info.id }, async () =>
+            intentoDeCobro(await cobrarReciboOffSession({ reciboId: info.id, socioId: info.socio_id!, studioId: control.studioId }))
+          )
         );
         intentos.push(r);
       }
       const cobro = resumirCobro(intentos);
       resultado = { ok: cobroEjecutado(cobro), detalle: detalleCobro(cobro), cobro };
-    } else if (recomendacion.accion.tipo === 'CONTACTO_MANUAL') {
+    } else if (control.accionTipo === 'CONTACTO_MANUAL') {
       // Aprobar una recomendación de contacto → enviar el mensaje a la socia.
-      resultado = await step.run('contactar-socia', () => ejecutarContactoSocia(recomendacion));
+      resultado = deEnvio(await step.run('contactar-socia-codigo', () =>
+        conErrorSeguro('contactar-socia', { recomendacionId }, async () => ejecutarContactoSocia(await leerRecomendacion(recomendacionId)))
+      ));
     } else {
       // MARCAR_GESTIONADO (avisos de horario, etc.): informativo, sin efecto externo.
       resultado = { ok: true, detalle: 'Marcada como gestionada.' };
@@ -799,29 +947,33 @@ export const ejecutarRecomendacion = inngest.createFunction(
     const resueltoEn = await step.run('now', async () => new Date().toISOString());
     // Lo que pasó, en la misma fila y el mismo UPDATE que el estado: es lo que
     // lee la tarjeta tras «Cobrar ahora» (GET /api/decisiones/[id]/estado).
-    const loQuePaso: ResultadoEjecucion = { detalle: resultado.detalle, ...(resultado.cobro ? { cobro: resultado.cobro } : {}) };
+    const loQuePaso: ResultadoEjecucion = { detalle: resultado.detalle, ...(resultado.cobro ? { cobro: resultado.cobro } : {}), ...(resultado.incierto ? { incierto: true as const } : {}) };
     // Quién firma la línea del feed: el piloto automático aprueba con
     // resuelto_por='AUTONOMIA' (aprobar_recomendacion_autonoma) y eso lo hizo
     // Tentare solo. Si la aprobó la propietaria, la decisión es suya y Tentare
     // solo la ejecuta: es actividad del equipo.
-    const origenActividad = recomendacion.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO';
+    const origenActividad = control.resueltoPor === 'AUTONOMIA' ? 'TENTARE' : 'EQUIPO';
     // Traza visible en el feed "Actividad" del Centro (antes aprobar no dejaba
     // rastro alguno). Un cobro dice lo que se cobró y lo que no —antes era
     // «Gestionada: Se quedaron 2 pagos sin completar», sin un solo euro—, y sin
-    // «No se pudo completar» delante de uno que pudo entrar (lineaActividad).
-    const nombreSocia = typeof recomendacion.datosUsados.nombre === 'string' ? recomendacion.datosUsados.nombre : null;
-    const textoAct = lineaActividad({ titulo: recomendacion.titulo, nombreSocia, ok: resultado.ok, resultado: loQuePaso });
+    // «No se pudo completar» delante de uno que pudo entrar (lineaActividad). El
+    // texto (título y nombre de la clienta) se arma DENTRO del paso, releyendo por id.
+    const registrarActividad = (ok: boolean) => () =>
+      conErrorSeguro('log-actividad', { recomendacionId }, () =>
+        registrarActividadDeEjecucion({ recomendacionId, studioId: control.studioId, socioId: control.socioId, origen: origenActividad, ok, resultado: loQuePaso })
+      );
 
     // Cerrarla (APROBADA → EJECUTADA o FALLIDA, con lo que pasó). Un fallo de la
     // base de datos la dejaba APROBADA para siempre: «Cobro en marcha» sin fin y
     // el motor sin poder volver a proponerla. Lanzar dentro del paso hace que
     // Inngest reintente SOLO este paso —lo de antes, cobros incluidos, está
     // memorizado y no se repite—, y si se agotan los reintentos, `onFailure`.
-    // `noEstaba` no es un fallo: otra vía la movió (abajo).
+    // `noEstaba` no es un fallo: otra vía la movió (abajo). Devuelve solo
+    // `{ ok, noEstaba }`: el `motivo` de la base de datos no viaja a Inngest.
     const cerrar = (hacia: 'EJECUTADA' | 'FALLIDA') => async () => {
-      const t = await dbTransicionarRecomendacion(recomendacionId, recomendacion.studioId, 'APROBADA', hacia, { resueltoEn, resultado: loQuePaso });
-      if (!t.ok && !t.noEstaba) throw new Error(`No se ha podido cerrar la recomendación como ${hacia}: ${t.motivo ?? 'error desconocido'}`);
-      return t;
+      const t = await dbTransicionarRecomendacion(recomendacionId, control.studioId, 'APROBADA', hacia, { resueltoEn, resultado: loQuePaso });
+      if (!t.ok && !t.noEstaba) throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId} como ${hacia}`);
+      return cierreSeguro(t);
     };
 
     // A-17: el insert del outcome y la programación de la medición van GATEADOS
@@ -832,23 +984,23 @@ export const ejecutarRecomendacion = inngest.createFunction(
     // fila: la medición no actualizaba nada y el outcome quedaba PENDIENTE para
     // siempre. Con el guard, solo el run que efectivamente transiciona escribe.
     const trans = resultado.ok
-      ? await step.run('marcar-ejecutada', cerrar('EJECUTADA'))
-      : await step.run('marcar-fallida', cerrar('FALLIDA'));
+      ? await step.run('marcar-ejecutada', () => conErrorSeguro('marcar-ejecutada', { recomendacionId }, cerrar('EJECUTADA')))
+      : await step.run('marcar-fallida', () => conErrorSeguro('marcar-fallida', { recomendacionId }, cerrar('FALLIDA')));
     if (trans.ok && resultado.ok) {
-      await step.run('outcome-ejecutada', () => dbInsertOutcome({
-        studioId: recomendacion.studioId, recomendacionId, evento: 'EJECUTADA', outcome: 'PENDIENTE',
-        senalObservada: null, ventanaDias: ventanaDiasDe(recomendacion.tipo), medidoEn: null,
+      await step.run('outcome-ejecutada', () => conErrorSeguro('outcome-ejecutada', { recomendacionId }, () => dbInsertOutcome({
+        studioId: control.studioId, recomendacionId, evento: 'EJECUTADA', outcome: 'PENDIENTE',
+        senalObservada: null, ventanaDias: ventanaDiasDe(control.tipo), medidoEn: null,
         impactoReal: null, confianzaMedicion: null, // aún no medido — lo rellena medirOutcomeFn
-      }));
+      })));
       // ID único por recomendación para evitar deduplicación erróneaó del mismo evento
       await step.sendEvent(`medicion-${recomendacionId}`, { name: EVENTS.DECISION_MEASURE, data: { recomendacionId } });
-      await step.run('log-actividad', () => dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad }));
+      await step.run('log-actividad', registrarActividad(resultado.ok));
     } else if (trans.ok) {
-      await step.run('log-actividad-fallo', () => dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad }));
+      await step.run('log-actividad-fallo', registrarActividad(resultado.ok));
     } else if (!trans.noEstaba) {
       // Solo con un cierre memorizado por el código de antes, que no lanzaba: la
       // función falla y `onFailure` la cierra, en vez de dejarla APROBADA.
-      throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId}: ${trans.motivo ?? 'error desconocido'}`);
+      throw new Error(`No se ha podido cerrar la recomendación ${recomendacionId}`);
     } else if (resultado.cobro && pudoMoverDinero(resultado.cobro)) {
       // Ya no estaba APROBADA al ir a cerrarla, y este run ha movido dinero. Pasa
       // si /aprobar la devolvió a PENDIENTE (el envío del evento dio error con el
@@ -857,15 +1009,16 @@ export const ejecutarRecomendacion = inngest.createFunction(
       // —`cobrarReciboOffSession` lo comprueba—, pero lo cobrado no puede
       // quedarse sin rastro: su línea en Actividad, y Sentry para mirarlo.
       await step.run('cobro-sin-cerrar', async () => {
-        await dbLogActividadReciente({ studioId: recomendacion.studioId, tipo: 'DECISION_GESTIONADA', texto: textoAct, socioId: recomendacion.socioId, origen: origenActividad });
+        await registrarActividad(resultado.ok)();
         Sentry.captureMessage('[decision] cobro hecho sobre una recomendación que ya no estaba APROBADA: revisar la tarjeta y el recibo', {
           level: 'error', tags: { area: 'decision-os' },
-          extra: { recomendacionId, studioId: recomendacion.studioId, detalle: resultado.detalle },
+          extra: { recomendacionId, studioId: control.studioId, detalle: resultado.detalle },
         });
       });
     }
 
-    return resultado;
+    // Solo el desenlace: el detalle y el desglose del cobro ya están en la fila.
+    return { ok: resultado.ok };
   }
 );
 
@@ -992,32 +1145,39 @@ export const medirOutcomeFn = inngest.createFunction(
   async ({ event, step }) => {
     const { recomendacionId } = event.data as { recomendacionId: string };
 
-    const recomendacion = await step.run('fetch', async () => {
+    // Solo salen el tipo y la fecha de resolución (`controlMedicionDe`): la recomendación
+    // se relee por id dentro del paso que mide. Id nuevo: el `fetch` de antes devolvía
+    // la recomendación entera, con su título, su motivo y los datos de la clienta.
+    const control = await step.run('leer-recomendacion-medicion', async () => {
       const r = await dbGetRecomendacion(recomendacionId);
       // Un fallo de la base de datos no es «no ejecutada»: se reintenta, en vez
       // de perder la medición para siempre.
       if (r === undefined) throw new Error(`No se ha podido leer la recomendación ${recomendacionId}`);
-      return r;
+      return r ? controlMedicionDe(r) : null;
     });
-    if (!recomendacion || recomendacion.estado !== 'EJECUTADA' || !recomendacion.resueltoEn) {
+    if (!control) {
       return { ok: false, motivo: 'No ejecutada o sin fecha de resolución' };
     }
 
-    const ventanaDias = ventanaDiasDe(recomendacion.tipo);
-    const fechaMedicion = new Date(new Date(recomendacion.resueltoEn).getTime() + ventanaDias * MS_DIA);
+    const ventanaDias = ventanaDiasDe(control.tipo);
+    const fechaMedicion = new Date(new Date(control.resueltoEn).getTime() + ventanaDias * MS_DIA);
     await step.sleepUntil('esperar-ventana', fechaMedicion);
 
-    const senal = await step.run('construir-senal', () => construirSenalMedicion(recomendacion));
-    const { outcome, senalObservada, impactoReal, confianzaMedicion } = medirOutcome(recomendacion.tipo, senal);
+    // La señal son booleanos y contadores. Se relee la recomendación tras la espera
+    // (ya EJECUTADA: ni su socia, ni sus recibos, ni su sesión cambian). Id nuevo.
+    const senal = await step.run('medir-senal', () =>
+      conErrorSeguro('medir-senal', { recomendacionId }, async () => construirSenalMedicion(await leerRecomendacion(recomendacionId)))
+    );
+    const { outcome, senalObservada, impactoReal, confianzaMedicion } = medirOutcome(control.tipo, senal);
 
-    await step.run('actualizar-outcome', async () => {
+    await step.run('actualizar-outcome', () => conErrorSeguro('actualizar-outcome', { recomendacionId }, async () => {
       const outcomeRow = await dbGetOutcomePorRecomendacion(recomendacionId, 'EJECUTADA');
       if (outcomeRow) {
         await dbActualizarOutcome(outcomeRow.id, {
           outcome, senalObservada, medidoEn: new Date().toISOString(), impactoReal, confianzaMedicion,
         });
       }
-    });
+    }));
 
     return { outcome, senalObservada, impactoReal, confianzaMedicion };
   }

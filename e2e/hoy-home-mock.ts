@@ -104,7 +104,7 @@ const candidatasDe = (huecoDeUnaPlaza: boolean) => (huecoDeUnaPlaza ? CANDIDATAS
  *  7 en adelante son las que podrían llenar el hueco. */
 function sociosDelEstudio(huecoDeUnaPlaza = false) {
   return [0, 1, 2, 3, 4, 5, 6, ...candidatasDe(huecoDeUnaPlaza)].map(i => ({
-    id: `soc-${i}`, studio_id: STUDIO_ID, nombre: `Socia${i}`, apellidos: 'Prueba',
+    id: `soc-${i}`, studio_id: STUDIO_ID, nombre: `Cliente${i}`, apellidos: 'Prueba',
     email: `socia${i}@example.com`, telefono: '+34600000000', nif: null,
     fecha_alta: '2026-01-01', activo: true, lead_stage: 'ACTIVA',
   }));

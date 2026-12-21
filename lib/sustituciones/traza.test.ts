@@ -41,7 +41,7 @@ test('ordena por hora real, no por el orden en que vengan las filas', () => {
   assert.deepEqual(t.map(e => e.texto), ['WhatsApp a Ana', 'Email a Berta']);
 });
 
-test('un envío fallido NO se oculta: la propietaria tiene que saberlo', () => {
+test('un envío fallido NO se oculta: el propietario tiene que saberlo', () => {
   const t = construirTraza([
     fila({ instructor_id: 'ins-1', canal: 'whatsapp', estado: 'fallido' }),
   ], NOMBRES);
@@ -57,10 +57,10 @@ test('respondido_en ausente → no se inventa la hora de la respuesta', () => {
   assert.equal(t[0].tipo, 'envio');
 });
 
-test('instructora borrada (sin nombre) → genérico, nunca el id crudo', () => {
+test('instructor borrado (sin nombre) → genérico, nunca el id crudo', () => {
   const t = construirTraza([fila({ instructor_id: 'ins-fantasma' })], NOMBRES);
   assert.doesNotMatch(t[0].texto, /ins-fantasma/);
-  assert.match(t[0].texto, /la instructora/);
+  assert.match(t[0].texto, /el instructor/);
 });
 
 test('canal desconocido no rompe la traza', () => {

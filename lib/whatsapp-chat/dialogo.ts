@@ -130,12 +130,13 @@ export function interpretarNueva(m: MensajeEntrante): PeticionNueva {
   return texto ? { tipo: 'texto', texto } : { tipo: 'menu' };
 }
 
-export const ORIGEN_CHAT = { probar: 'chat-probar', yaVoy: 'chat-ya-voy', dudaPendiente: 'chat-duda-pendiente', duda: 'chat-duda' } as const;
+export const ORIGEN_CHAT = { probar: 'chat-probar', yaVoy: 'chat-ya-voy', dudaPendiente: 'chat-duda-pendiente', duda: 'chat-duda', humano: 'chat-humano' } as const;
 
 export const MENSAJE_CONSULTA = {
   probar: 'Quiere probar una clase (por el chat de WhatsApp).',
   yaVoy: 'Dice que ya va a clase, pero su número de WhatsApp no está en ninguna ficha.',
   dudaPendiente: 'Tiene una consulta (por el chat de WhatsApp). Todavía no la ha escrito.',
+  humano: 'Ha pedido hablar con una persona del estudio (por el chat de WhatsApp). Las respuestas automáticas están en pausa para esta conversación.',
 } as const;
 
 /** La columna `mensaje` admite 2000: se conserva el principio, que es lo que dio pie a la consulta. */

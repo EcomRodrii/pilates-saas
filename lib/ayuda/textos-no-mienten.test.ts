@@ -34,8 +34,8 @@ const FLECHA = String.raw`\s*(?:&gt;|>|→|›)\s*`;
 // Cada entrada: qué no puede aparecer y dónde está ahora, para que el fallo
 // diga cómo arreglarlo y no solo que algo va mal.
 const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
-  { patron: /Planes y tarifas/, ahora: 'las tarifas están en Paquetes (/productos)' },
-  { patron: new RegExp(`Configuración${FLECHA}Planes`), ahora: 'las tarifas están en Paquetes (/productos)' },
+  { patron: /Planes y tarifas/, ahora: 'las tarifas están en Membresías (/productos)' },
+  { patron: new RegExp(`Configuración${FLECHA}Planes`), ahora: 'las tarifas están en Membresías (/productos)' },
   { patron: /Transacciones/, ahora: 'es Cobros (Quién me debe · Lo que he cobrado · Facturas)' },
   { patron: /\bDashboard\b/, ahora: 'la entrada del menú se llama Resumen' },
   // 23-sep: «Inicio» pasó a «Resumen». Solo se caza precedido de preposición
@@ -43,7 +43,7 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   // panel: «Inicio» suelto sigue siendo legítimo en la app de la alumna, que
   // conserva ese nombre.
   { patron: /\b(?:en|En|de|desde|Desde|a) Inicio\b/, ahora: 'la pantalla del panel se llama Resumen (la del cliente sigue siendo Inicio)' },
-  { patron: /Tentare Core/, ahora: 'la instructora trabaja en la app del estudio' },
+  { patron: /Tentare Core/, ahora: 'el instructor trabaja en la app del estudio' },
   { patron: new RegExp(`Configuración${FLECHA}Suscripción`), ahora: 'Suscripción es su propia entrada del menú, no una pestaña' },
   // Configuración se reorganizó por preguntas el 15-sep: las pestañas de antes
   // («Logros y motivación», «Estudio», «API»…) ya no existen.
@@ -52,7 +52,7 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   { patron: new RegExp(`Configuración${FLECHA}Reservas`), ahora: 'es Configuración > Cómo reservan mis clientes' },
   {
     patron: new RegExp(`Configuración${FLECHA}(?:Estudio|Clases y salas|Citas|API|Emails|Descubre y tablón|Campos de cliente|Cuestionario de salud|Copias de seguridad)\\b`),
-    ahora: 'es una sección de hoy (lib/configuracion/secciones.ts): Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app y mi web, Motivación, Integraciones o Datos y seguridad',
+    ahora: 'es una sección de hoy (lib/configuracion/secciones.ts): Mi estudio, Mis clases y citas, Cómo reservan mis clientes, Cobros y facturas, Alta de clientes, Cómo me comunico, Mi equipo, Mi app, Mi web, Motivación, Integraciones o Datos y seguridad',
   },
   // 15-sep (PR B): cada ajuste se fue a su sección.
   {
@@ -105,6 +105,33 @@ const PROHIBIDOS: { patron: RegExp; ahora: string }[] = [
   {
     patron: /(?:tarjeta|fila) «Cancelar y\s+recuperar»[^.]{0,80}(?:clase entera|mínimo)|(?:clase entera|mínimo)[^.]{0,120}en «Cancelar y\s+recuperar»/,
     ahora: 'devolver la sesión al cancelar una clase entera y el mínimo de clientes están en «Si se cancela una clase entera»',
+  },
+  // 28-nov-2026: `MI_WEB_NUEVA` y `MI_APP_WEB_SHOPIFY` encendidos de serie (lib/estudio/interruptores.ts):
+  // «Marca» y «Mi app y mi web» se enseñan como dos secciones, «Mi app» y «Mi web».
+  {
+    patron: /Mi app y mi web/,
+    ahora: 'son dos secciones: «Mi app» (logo, color, textos, enlace y QR de la app) y «Mi web» (dirección, widgets, quién ve tu página)',
+  },
+  {
+    patron: new RegExp(`Configuración${FLECHA}Marca\\b`),
+    ahora: 'es Configuración > Mi app, en «Tu marca y tus textos»',
+  },
+  { patron: /«El color de tu marca»/, ahora: 'el color está en Mi app > «Color y estilo», que abre «Apariencia de tu app»' },
+  // 20-dic-2026: «Crear clase» ya no abre un menú «Clase / Clase semanal / Clase fija» ni un asistente con
+  // «Detalles» y «Revisar»: empieza por «Una sola vez / Cada semana» y el tipo de clase, y luego una página.
+  {
+    patron: /Crear clase(?:»|&rdquo;)\s*→\s*(?:«|&ldquo;)(?:Clase|Clase semanal|Clase fija)(?:»|&rdquo;)|En «Revisar» tienes|Repetir semanalmente/,
+    ahora: '«Crear clase» empieza por «Una sola vez» o «Cada semana» y el tipo de clase (o «Crear desde cero»), y se crea desde una sola página',
+  },
+  // Membresías › Catálogo: las pestañas son Cuotas, Bonos y Clases sueltas (app/(dashboard)/productos/page.tsx).
+  {
+    patron: /(?:Paquetes|Membresías)\s*(?:→|>|&gt;|›)\s*Suscripciones|Suscripciones, Bonos y Bajo demanda/,
+    ahora: 'Membresías > Catálogo, con las pestañas Cuotas, Bonos y Clases sueltas',
+  },
+  // 20-dic-2026: «Paquetes» vuelve a llamarse «Membresías» (Catálogo y Contratadas). La pestaña «Tarifas» es «Catálogo».
+  {
+    patron: /(?:en|a|desde|de) Paquetes\b|«Paquetes»|<strong>Paquetes<\/strong>|(?:Paquetes|Membresías)\s*(?:→|>|&gt;|›)\s*Tarifas/,
+    ahora: 'la sección se llama «Membresías» y la pestaña de las tarifas, «Catálogo»',
   },
 ];
 

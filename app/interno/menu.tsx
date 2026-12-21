@@ -241,7 +241,7 @@ function BuscadorEstudios({ onCerrar }: { onCerrar: () => void }) {
                       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted text-[12px] font-semibold text-muted-foreground">{e.nombre.slice(0, 2)}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-[13.5px] font-medium text-foreground">{e.nombre}</span>
-                        <span className="block truncate text-[12px] text-muted-foreground">/{e.slug} · {e.socias} socias · {e.clases} clases</span>
+                        <span className="block truncate text-[12px] text-muted-foreground">/{e.slug} · {e.socias} clientes · {e.clases} clases</span>
                       </span>
                     </button>
                   </li>

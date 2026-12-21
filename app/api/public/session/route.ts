@@ -48,7 +48,7 @@ export async function POST(req: NextRequest) {
     if (!socia) {
       // Autenticada, pero su email no corresponde a ninguna socia de este
       // estudio (o ya está vinculada a otro usuario).
-      return conCorsWidget(req, NextResponse.json({ error: 'No hay ninguna socia con este email en el estudio' }, { status: 404 }));
+      return conCorsWidget(req, NextResponse.json({ error: 'No hay ningún cliente con este email en el estudio' }, { status: 404 }));
     }
     // Una alumna ha abierto su app con la sesión iniciada: la señal de uso del
     // estudio (una vez al día, solo con BAJAS_AUTOMATICAS=informe), después de contestar.

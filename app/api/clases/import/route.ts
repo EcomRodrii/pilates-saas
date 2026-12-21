@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
   if (nuevosTipos.length > 0 && !puedeGestionarSede(sesion.rol)) {
     const nombres = nuevosTipos.map(t => `«${t.nombre as string}»`).join(', ');
     return NextResponse.json({
-      error: `Estas clases no existen todavía en tu estudio: ${nombres}. Solo la propietaria o la gerencia pueden crearlas: pídeselo o usa el nombre de una clase que ya tengas.`,
+      error: `Estas clases no existen todavía en tu estudio: ${nombres}. Solo el propietario o la gerencia pueden crearlas: pídeselo o usa el nombre de una clase que ya tengas.`,
     }, { status: 403 });
   }
   // Los tipos nuevos se insertan más abajo, ya con las clases validadas: antes se
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest) {
       const id = `inst-${uid()}`;
       if (nuevasInstructoras.length >= MAX_INSTRUCTORAS_NUEVAS) {
         return NextResponse.json({
-          error: `El archivo trae más de ${MAX_INSTRUCTORAS_NUEVAS} instructoras que no existen en tu estudio: casi seguro la columna de instructora no es la que crees (¿lleva otro dato?). Revisa el archivo, o dalas de alta en Equipo y vuelve a subirlo.`,
+          error: `El archivo trae más de ${MAX_INSTRUCTORAS_NUEVAS} instructores que no existen en tu estudio: casi seguro la columna de instructor no es la que crees (¿lleva otro dato?). Revisa el archivo, o dalas de alta en Equipo y vuelve a subirlo.`,
         }, { status: 422 });
       }
       nuevasInstructoras.push({ id, nombre, color: COLORES_INSTRUCTORA[(instructorPorNombre.size + nuevasInstructoras.length) % COLORES_INSTRUCTORA.length] });
@@ -362,7 +362,7 @@ export async function POST(req: NextRequest) {
 
   if (aInsertar.length === 0 && omitidasPorSolape > 0) {
     return errorPeticion(
-      `No se ha creado ninguna clase: las ${omitidasPorSolape} se pisan con otras en la misma sala o con la misma instructora. Corrige esas filas y vuelve a subir el archivo.`,
+      `No se ha creado ninguna clase: las ${omitidasPorSolape} se pisan con otras en la misma sala o con el mismo instructor. Corrige esas filas y vuelve a subir el archivo.`,
       422, { errores: errores.slice(0, MAX_ERRORES_DEVUELTOS), omitidasPorSolape, tiposCreados: 0 },
     );
   }
@@ -390,7 +390,7 @@ export async function POST(req: NextRequest) {
       const sueltosT = tiposAcrear.map(t => t.id as string);
       if (sueltosT.length > 0) await admin.from('tipos_clase').delete().in('id', sueltosT).eq('studio_id', sesion.studioId);
       return errorInterno('clases:import:instructoras', error,
-        'No se han podido crear las instructoras del archivo. Dalas de alta en Equipo y vuelve a subirlo.');
+        'No se han podido crear los instructores del archivo. Dalas de alta en Equipo y vuelve a subirlo.');
     }
     if (batchId) {
       instructorasFueraDelDeshacer = !(await registrarIdsBatch(admin, { studioId: sesion.studioId, batchId, entidad: 'instructores', ids: instructorasAcrear.map(i => i.id) }));
@@ -425,9 +425,9 @@ export async function POST(req: NextRequest) {
       // La causa real, no «revisa sala y hora»: casi siempre es que otra clase se
       // ha cruzado mientras se importaba (los solapes del archivo ya se apartaron).
       const motivo = error.code === '23P01'
-        ? 'Otra clase ha ocupado esa sala o esa instructora a la misma hora mientras importábamos. Vuelve a subir el archivo: las ya creadas no se duplican.'
+        ? 'Otra clase ha ocupado esa sala o ese instructor a la misma hora mientras importábamos. Vuelve a subir el archivo: las ya creadas no se duplican.'
         : error.code === '23503'
-          ? 'Una sala, instructora o tipo de clase del archivo ya no existe en tu estudio. Revísalos y vuelve a subir el archivo: las ya creadas no se duplican.'
+          ? 'Una sala, instructor o tipo de clase del archivo ya no existe en tu estudio. Revísalos y vuelve a subir el archivo: las ya creadas no se duplican.'
           : 'Vuelve a subir el archivo: las ya creadas no se duplican.';
       return errorInterno('clases:import:sesiones', error,
         `Se han creado ${creadas} clases y el proceso se ha detenido ahí. ${motivo}`,

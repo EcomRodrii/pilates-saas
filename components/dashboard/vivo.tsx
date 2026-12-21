@@ -132,7 +132,7 @@ export function colorDeOcupacion(pct: number): string {
 
 /**
  * `onNavigate`: para una cifra que lleva a otra pestaña de la MISMA pantalla
- * (Cobros, Paquetes). El enlace sigue siendo un enlace (se abre en otra pestaña
+ * (Cobros, Membresías). El enlace sigue siendo un enlace (se abre en otra pestaña
  * con ⌘-clic y lleva su `?tab=`), pero el clic normal cambia la pestaña en el
  * sitio, sin navegar: la pantalla solo lee la URL al entrar.
  */

@@ -358,7 +358,7 @@ export async function POST(req: NextRequest) {
     Sentry.captureMessage(
       sinSecreto
         ? '[stripe webhook] sin secreto de firma configurado — se rechazan todos los eventos de pago'
-        : '[stripe webhook connect] firma inválida — un pago de una socia puede quedarse sin registrar',
+        : '[stripe webhook connect] firma inválida — un pago de un cliente puede quedarse sin registrar',
       {
         level: 'error',
         tags: { area: 'cobros', tipo: sinSecreto ? 'secreto-no-configurado' : 'firma-no-verifica' },
@@ -863,7 +863,14 @@ async function procesarEvento(
           // 'sin-socia' no se arregla reintentando (no hay email al que entregar):
           // se responde 200 para no encolar reintentos eternos, pero queda en
           // Sentry como cobro pendiente de resolver a mano.
-          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+          // Cuota duplicada: lo cobrado quedó en un recibo «REVISAR»; se sella en el cobro para que un reembolso
+          // o una disputa hechos en Stripe lo encuentren (mismo motivo que el sellado de abajo).
+          if (entrega.motivo === 'cuota-duplicada' && typeof session.payment_intent === 'string') {
+            await stripe.paymentIntents.update(session.payment_intent, { metadata: { reciboId: entrega.reciboId, origen: 'plan_web', studioId } },
+              event.account ? { stripeAccount: event.account } : undefined)
+              .catch(err => Sentry.captureMessage('[stripe webhook] cuota duplicada sin metadata en el PaymentIntent', { level: 'warning', extra: { sessionId: session.id, detalle: String(err) } }));
+          }
+          if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
             return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
           }
           return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -926,6 +933,7 @@ async function procesarEvento(
             via: 'checkout', referencia: { sessionId: session.id },
             // Lo que este pago entregó: así se sabe si la plaza la pagó él (P06).
             suscripcionEntregadaId: entrega.suscripcionId,
+            whatsappPagoId: session.metadata?.whatsappPagoId ?? null,
           });
         }
 
@@ -973,8 +981,8 @@ async function procesarEvento(
             // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
             // código, el recibo) por un fallo al guardar el MÉTODO, lo único
             // secundario de la rama. Queda en Sentry y se sigue.
-            console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia', socioDestino, res.motivo);
-            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia', {
+            console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente', socioDestino, res.motivo);
+            Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente', {
               level: 'error', tags: { area: 'cobros' }, extra: { socioId: socioDestino, studioId, sessionId: session.id, detalle: res.motivo },
             });
           }
@@ -1213,7 +1221,13 @@ async function procesarEvento(
         // 'sin-socia'/'plan-no-encontrado' no se arreglan reintentando: se
         // responde 200 para no encolar reintentos eternos, y queda en Sentry
         // como cobro pendiente de resolver a mano — mismo criterio que arriba.
-        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado') {
+        if (entrega.motivo === 'cuota-duplicada') {
+          // Igual que en Modo A: el recibo «REVISAR», sellado en el cobro para reembolsos y disputas.
+          await stripe.paymentIntents.update(pi.id, { metadata: { ...pi.metadata, reciboId: entrega.reciboId } },
+            event.account ? { stripeAccount: event.account } : undefined)
+            .catch(err => Sentry.captureMessage('[stripe webhook] checkout embebido: cuota duplicada sin reciboId', { level: 'warning', extra: { paymentIntentId: pi.id, detalle: String(err) } }));
+        }
+        if (entrega.motivo === 'sin-socia' || entrega.motivo === 'plan-no-encontrado' || entrega.motivo === 'cuota-duplicada') {
           return NextResponse.json({ received: true, entregado: false, motivo: entrega.motivo });
         }
         return NextResponse.json({ error: 'Fallo al entregar el plan comprado' }, { status: 500 });
@@ -1319,8 +1333,8 @@ async function procesarEvento(
           // compra sin lo que viene detrás (reservar la plaza pagada, gastar el
           // código, el recibo) por un fallo al guardar el MÉTODO, lo único
           // secundario de la rama. Queda en Sentry y se sigue.
-          console.error('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', entrega.socioId, res.motivo);
-          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta de la socia (checkout embebido)', {
+          console.error('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', entrega.socioId, res.motivo);
+          Sentry.captureMessage('[stripe webhook] no se pudo guardar la tarjeta del cliente (checkout embebido)', {
             level: 'error', tags: { area: 'cobros' }, extra: { socioId: entrega.socioId, studioId, paymentIntentId: pi.id, detalle: res.motivo },
           });
         }

@@ -47,7 +47,7 @@ test('el aviso no lleva el texto y, en el hilo con el estudio, le escribe el est
   assert.equal(render(SOCIA.body, datos('ALUMNA_MOSTRADOR', 'Marta López', null)), 'Tu estudio te ha escrito.');
 });
 
-test('al equipo y a la instructora tampoco les llega el texto de un hilo con cliente', () => {
+test('al equipo y al instructor tampoco les llega el texto de un hilo con cliente', () => {
   for (const rol of ['PROPIETARIO', 'RECEPCION', 'INSTRUCTOR'] as const) {
     const p = plantillaDe(EVENTOS.MENSAJE_RECIBIDO, rol)!;
     // Sin `previsualizacion` en los datos (hilo con alumna), la frase acaba en el nombre.

@@ -353,6 +353,11 @@
 .gl .gl-preguntas details[open] summary svg { transform: rotate(180deg); }
 .gl .gl-preguntas p { margin: 0 0 14px; font-size: 14px; color: var(--g-gris); }
 .gl a.gl-boton { display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.gl .gl-version { margin: 0 0 20px; padding: 14px 16px; border-radius: 14px; background: var(--card); }
+.gl .gl-version h3 { margin: 0 0 6px; font-size: 16px; font-weight: 500; color: var(--g-ink); }
+.gl .gl-version p { margin: 0; font-size: 14px; color: var(--g-gris); }
+.gl .gl-version__fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gl .gl-version__fila button { flex: none; width: 44px; height: 44px; margin: -10px -12px -10px 0; display: grid; place-items: center; border: 0; background: none; color: var(--g-gris); }
 
 /* Medidas sobre las capturas de la referencia (18-dic-2026): títulos en peso medio, ajustes en filas sueltas. */
 .gl main[data-pantalla='inicio'] h2 { font-weight: 500; }
@@ -488,3 +493,5 @@
   .gl .gl-post, .gl main[data-pantalla='buscar'] ul > li, .gl main[data-pantalla='buscar'] > .gl-fila[data-elegido] { animation: none !important; transition: none !important; }
   .gl [data-foto] > img { transition: none; }
 }
+/* El aviso de alta bajo «Seguir» se lee ENTERO: sin el recorte a tres líneas de la descripción. */
+.gl .gl-quien p.gl-acepto { display: block; overflow: visible; -webkit-line-clamp: unset; margin: 4px 0 0; text-align: left; }

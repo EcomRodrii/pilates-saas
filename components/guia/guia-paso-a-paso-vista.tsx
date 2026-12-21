@@ -214,7 +214,7 @@ export function GuiaPasoAPasoVista({ ruta, paso, onSaltar, onCompartir, ayudaHre
                   {ruta.faltaParaAbrir.map(p => <li key={p.id}>· {p.titulo}</li>)}
                 </ul>
               )}
-              <p className="mt-2 text-[14px] leading-[21px] text-muted-foreground">Los paquetes, Stripe y las clientas no bloquean: se piden solo si los vas a usar.</p>
+              <p className="mt-2 text-[14px] leading-[21px] text-muted-foreground">Los paquetes, Stripe y los clientes no bloquean: se piden solo si los vas a usar.</p>
             </section>
           )}
 

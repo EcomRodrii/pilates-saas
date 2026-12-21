@@ -26,7 +26,7 @@ test('el menú de perfil no queda tapado por la barra de filtros de Equipo', asy
     status: 200, contentType: 'application/json',
     // Doce miembros: hace falta una pantalla lo bastante alta para poder bajar
     // y que la barra de filtros se quede pegada arriba, que es donde se cruza.
-    body: JSON.stringify({ items: Array.from({ length: 12 }, (_, i) => M({ id: `ins-${i}`, nombre: `Instructora ${String.fromCharCode(65 + i)}`, rol: 'INSTRUCTOR', color: '#D9C29E' })) }),
+    body: JSON.stringify({ items: Array.from({ length: 12 }, (_, i) => M({ id: `ins-${i}`, nombre: `Instructor ${String.fromCharCode(65 + i)}`, rol: 'INSTRUCTOR', color: '#D9C29E' })) }),
   }));
   await ir(page, 'equipo');
 

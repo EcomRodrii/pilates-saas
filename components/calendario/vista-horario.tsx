@@ -82,7 +82,7 @@ function Tarjeta({ t, p }: { t: TarjetaHorario; p: VistaHorarioProps }) {
             <span className="min-w-0 line-clamp-2 break-words" title={p.nombreTipo(t.tipoClaseId) ?? 'Clase'}>{p.nombreTipo(t.tipoClaseId) ?? 'Clase'}</span>
           </p>
           <p className="text-xs text-muted-foreground truncate">
-            {p.nombreSala(t.salaId) ?? 'Sala'} · {instructora ?? 'Sin instructora'} · aforo {t.aforo}
+            {p.nombreSala(t.salaId) ?? 'Sala'} · {instructora ?? 'Sin instructor'} · aforo {t.aforo}
           </p>
         </div>
         <button type="button" onClick={() => p.onVerClase(t)} aria-label={`Ver la próxima clase de ${nombre}`} title="Ver la próxima clase"
@@ -307,7 +307,7 @@ function TarjetaNueva({ t, p, color }: { t: TarjetaHorario; p: VistaHorarioProps
           </p>
           <p className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[12px] text-muted-foreground">
             <span className="inline-flex items-center gap-1"><MapPin size={12} aria-hidden />{p.nombreSala(t.salaId) ?? 'Sala'}</span>
-            <span className="inline-flex items-center gap-1"><UserRound size={12} aria-hidden />{instructora ?? 'Sin instructora'}</span>
+            <span className="inline-flex items-center gap-1"><UserRound size={12} aria-hidden />{instructora ?? 'Sin instructor'}</span>
             <span className="inline-flex items-center gap-1"><Users size={12} aria-hidden />aforo {t.aforo}</span>
           </p>
         </div>

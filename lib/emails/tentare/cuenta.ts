@@ -29,7 +29,7 @@ export function correoFalloPagoSaas(p: {
     // ⚠️ La ruta de verdad. Antes decía «Ajustes → Facturación», que no existe.
     nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
     acento: TENTARE.alerta,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -63,7 +63,7 @@ export function correoImpagoSaas(p: {
       parrafos: [`Hemos podido cobrar la suscripción de ${p.estudioNombre} al plan ${p.plan}${importe}. No tienes que hacer nada más.`],
       boton: null,
       acento: TENTARE.realce,
-      motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+      motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
     });
   }
   const titulares = {
@@ -94,7 +94,7 @@ export function correoImpagoSaas(p: {
     boton: { href: p.urlActualizar, texto: 'Actualizar la tarjeta' },
     nota: 'También desde tu panel: Suscripción → «Facturas, tarjeta y cambio de plan».',
     acento: TENTARE.alerta,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -152,7 +152,7 @@ export function correoEstudioVencido(p: {
       ? `La descarga es ${queLleva}. Si reactivas la suscripción antes de esa fecha, todo queda como estaba. Las facturas y lo que la ley obliga a guardar se conservan durante el plazo legal.`
       : `Si eliges un plan, todo queda como estaba. Si no, descarga tus datos antes de esa fecha: ${queLleva}. Las facturas y lo que la ley obliga a guardar se conservan durante el plazo legal.`,
     acento: final ? TENTARE.alerta : null,
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -170,7 +170,7 @@ export function correoDatosBorrados(p: { estudioNombre: string; fecha: string })
       `El ${p.fecha} borramos de Tentare los datos personales de los clientes y del equipo de ${p.estudioNombre}: sus fichas quedan anonimizadas, y se han borrado la salud, las notas, los mensajes, las credenciales de las integraciones y las copias de seguridad.`,
     ],
     nota: 'Conservamos bloqueados, solo durante el plazo que marca la ley, las facturas, los recibos, los registros de facturación y los mandatos SEPA. Este correo es la confirmación del borrado: guárdalo si lo necesitas.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -208,7 +208,7 @@ export function correoAccesoActivado(p: {
     destacado: p.emailCuenta ? { titulo: 'Ha entrado con este correo', texto: p.emailCuenta } : null,
     boton: { href: p.urlEquipo, texto: 'Ver mi equipo' },
     nota: 'Si no esperabas este acceso, entra en Equipo y dale de baja: se le retira al momento.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }
 
@@ -297,6 +297,6 @@ export function correoInformeMensual(p: {
     ],
     boton: { href: p.urlCentroDeControl, texto: 'Abrir Centro de Control' },
     nota: 'Los ingresos son cobros recibidos menos devoluciones registradas. La ocupación cuenta plazas confirmadas o con asistencia en clases no canceladas. Este informe se envía una vez al mes.',
-    motivo: `Te escribimos porque eres la propietaria de ${p.estudioNombre} en Tentare.`,
+    motivo: `Te escribimos porque eres el propietario de ${p.estudioNombre} en Tentare.`,
   });
 }

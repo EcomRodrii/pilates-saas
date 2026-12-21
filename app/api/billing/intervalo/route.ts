@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
 
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
-  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo la propietaria puede ver la suscripción' }, { status: 403 });
+  if (sesion.rol !== 'PROPIETARIO') return NextResponse.json({ error: 'Solo el propietario puede ver la suscripción' }, { status: 403 });
 
   try {
     const { data: studio } = await admin.from('studios').select('subscription_id, cadena_id').eq('id', sesion.studioId).maybeSingle();

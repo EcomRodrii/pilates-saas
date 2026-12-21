@@ -34,7 +34,7 @@ const articulo: Articulo = {
           filas: [
             ['Reformer o máquinas, en grupo', '18', '17 €', '25 €', '35 €'],
             ['Suelo (mat), en grupo', '7', '12 €', '16 €', '25 €'],
-            ['Privada (una alumna)', '16', '40 €', '53,50 €', '75 €'],
+            ['Privada (un cliente)', '16', '40 €', '53,50 €', '75 €'],
           ],
           nota: `Precio de la clase suelta. ${NOTA_MUESTRA}`,
         },
@@ -45,7 +45,7 @@ const articulo: Articulo = {
           filas: [
             ['Reformer o máquinas, en grupo', '75 €/mes (60–133) · 23 estudios', '18,75 € (15–33,25)', '16,25 € (13,13–25) · 23 estudios', '21,10 € (17,90–28) · 10 estudios'],
             ['Suelo (mat), en grupo', '55 €/mes (35–75) · 8 estudios', '13,75 € (8,75–18,75)', '10,63 € (6,25–17,50) · 7 estudios', '12,50 y 13,50 € · 2 estudios'],
-            ['Privada (una alumna)', '160 €/mes (145–180) · 5 estudios', '40 € (36,25–45)', '35,94 € (34,38–40,63) · 4 estudios', '44,13 € (30–55) · 13 estudios, bonos de 8 a 10'],
+            ['Privada (un cliente)', '160 €/mes (145–180) · 5 estudios', '40 € (36,25–45)', '35,94 € (34,38–40,63) · 4 estudios', '44,13 € (30–55) · 13 estudios, bonos de 8 a 10'],
           ],
           nota: 'Mediana y, entre paréntesis, mínimo y máximo. Cuota de N clases a la semana = 4N sesiones al mes, la cuenta que enseñan en su web Horta Pilates (80 €/mes = 20 €/clase) y Temple Pilates (99 €/mes = 24,75 €/clase). Misma muestra de 32 estudios, 25-sep-2026.',
         },
@@ -74,9 +74,9 @@ const articulo: Articulo = {
       id: 'precio-clase-particular-pilates',
       titulo: 'Precio de una clase particular de pilates',
       bloques: [
-        { t: 'p', texto: 'La clase privada (una alumna con su instructora, casi siempre con máquinas) cuesta entre 40 y 75 € suelta, con una mediana de **53,50 €**. Con bono de 8 a 10 sesiones baja a entre 30 y 55 € (mediana: 44,13 €), un 18 % menos que la suelta del mismo estudio. El bono de 10 privadas cuesta entre 300 y 550 € (mediana: 456 €), y quien la vende en cuota cobra de 145 a 180 € al mes por una sesión semanal.' },
+        { t: 'p', texto: 'La clase privada (un cliente con su instructor, casi siempre con máquinas) cuesta entre 40 y 75 € suelta, con una mediana de **53,50 €**. Con bono de 8 a 10 sesiones baja a entre 30 y 55 € (mediana: 44,13 €), un 18 % menos que la suelta del mismo estudio. El bono de 10 privadas cuesta entre 300 y 550 € (mediana: 456 €), y quien la vende en cuota cobra de 145 a 180 € al mes por una sesión semanal.' },
         { t: 'p', texto: 'En los ocho estudios que venden privada y grupo de reformer, la privada cuesta unas dos veces la clase de grupo (entre 1,6 y 2,5 veces). Entre medias están las clases de dos o tres personas: el dúo, por ejemplo, cuesta 40 € por persona en Area Pilates y 45 € en Temple Pilates y en Beyoga; el trío, 40 € por persona en Temple.' },
-        { t: 'p', texto: 'Un detalle que se repite: 10 de los 32 estudios venden una **primera sesión privada de valoración, iniciación o prueba**. Suelta cuesta entre 35 y 50 €, y dos estudios la empaquetan con otras clases (100 y 120 €). Al menos uno la declara obligatoria para empezar. Sirve para colocar a la alumna en su nivel y para cobrar el tiempo extra que exige alguien nuevo en máquinas.' },
+        { t: 'p', texto: 'Un detalle que se repite: 10 de los 32 estudios venden una **primera sesión privada de valoración, iniciación o prueba**. Suelta cuesta entre 35 y 50 €, y dos estudios la empaquetan con otras clases (100 y 120 €). Al menos uno la declara obligatoria para empezar. Sirve para colocar al cliente en su nivel y para cobrar el tiempo extra que exige alguien nuevo en máquinas.' },
       ],
     },
     {
@@ -126,7 +126,7 @@ const articulo: Articulo = {
         {
           t: 'pasos',
           items: [
-            { titulo: 'Calcula tu suelo', texto: 'Suma lo que te cuesta cada clase (instructora, local, máquinas, comisiones) y divídelo entre las plazas que llenas de verdad: por debajo, pierdes dinero aunque la clase esté llena. Paso a paso en [¿es rentable un estudio de pilates?](/recursos/rentabilidad-estudio-de-pilates).' },
+            { titulo: 'Calcula tu suelo', texto: 'Suma lo que te cuesta cada clase (instructor, local, máquinas, comisiones) y divídelo entre las plazas que llenas de verdad: por debajo, pierdes dinero aunque la clase esté llena. Paso a paso en [¿es rentable un estudio de pilates?](/recursos/rentabilidad-estudio-de-pilates).' },
             { titulo: 'Mira tu zona y tu formato', texto: 'Abre las tarifas de cinco a diez estudios cercanos con tu formato y grupos parecidos. La mediana nacional solo te dice si estás muy lejos del mercado.' },
             { titulo: 'Elige tu producto estrella', texto: 'Casi siempre, una cuota mensual: 31 de los 32 estudios publican alguna. Decide si empujas la de una o la de dos clases semanales y construye el resto alrededor.' },
             { titulo: 'Escalona el precio por sesión', texto: 'Suelta arriba, bonos en medio y la cuota con más clases abajo, con descuentos parecidos a los de la muestra. Detalles en [bonos de pilates: cómo diseñarlos](/recursos/bonos-de-pilates).' },
@@ -135,7 +135,7 @@ const articulo: Articulo = {
             { titulo: 'Publícalo bien', texto: 'Precio por sesión al lado de cada cuota y precio final: la ley de consumidores obliga a informar del precio total, con impuestos, antes de contratar. Si tus clases llevan IVA, lo explicamos en [el IVA de las clases de pilates](/recursos/iva-clases-de-pilates).' },
           ],
         },
-        { t: 'p', texto: 'Cuando tengas la escalera decidida, llevarla a un programa evita errores en recepción. En Tentare configuras [bonos, cuotas mensuales y clases sueltas](/funcionalidades/bonos-y-membresias), con la caducidad de cada bono y reglas distintas por tipo de clase, y tus alumnas reservan y cancelan solas desde el móvil.' },
+        { t: 'p', texto: 'Cuando tengas la escalera decidida, llevarla a un programa evita errores en recepción. En Tentare configuras [bonos, cuotas mensuales y clases sueltas](/funcionalidades/bonos-y-membresias), con la caducidad de cada bono y reglas distintas por tipo de clase, y tus clientes reservan y cancelan solas desde el móvil.' },
         {
           t: 'llamada',
           texto: 'Con el precio decidido, queda ofrecerlo en bonos, cuotas y clases sueltas: en Tentare los configuras con su caducidad y reglas por tipo de clase.',
@@ -165,7 +165,7 @@ const articulo: Articulo = {
     { q: '¿Cuánto cuesta el pilates reformer al mes?', a: 'Una clase a la semana, 75 € al mes de mediana (de 60 a 133 €); dos clases, 130 € (de 105 a 200 €). Tres estudios de la muestra venden además tarifa ilimitada, a 185, 195 y 250 € al mes.' },
     { q: '¿Cuánto cuesta una clase particular de pilates?', a: 'Entre 40 y 75 € la sesión suelta (mediana: 53,50 €) y entre 30 y 55 € por sesión con bono de 8 a 10 (mediana: 44,13 €). Suele costar unas dos veces la clase de reformer en grupo del mismo estudio.' },
     { q: '¿Por qué el pilates reformer es más caro que el de suelo?', a: 'Porque el aforo lo marca el número de máquinas y cada una es inversión y mantenimiento; en suelo, otra esterilla cabe casi sin coste. En el mismo estudio, la máquina cuesta entre 1,27 y 2,2 veces el suelo.' },
-    { q: '¿Es más barato pagar una cuota mensual que clases sueltas?', a: 'Casi siempre: la cuota de una clase semanal de reformer sale una mediana del 20 % más barata por sesión que la suelta del mismo estudio (entre el 4 % y el 29 %). A cambio, la alumna se compromete un mes.' },
+    { q: '¿Es más barato pagar una cuota mensual que clases sueltas?', a: 'Casi siempre: la cuota de una clase semanal de reformer sale una mediana del 20 % más barata por sesión que la suelta del mismo estudio (entre el 4 % y el 29 %). A cambio, el cliente se compromete un mes.' },
     { q: '¿Cuánto debería cobrar si abro un estudio de pilates?', a: 'Calcula primero tu coste por plaza ocupada y luego compárate con los estudios de tu zona que dan tu formato. Como referencia, la sesión con cuota de una clase semanal está en 18,75 € de mediana en reformer y en 13,75 € en suelo.' },
     { q: '¿Los precios de las clases de pilates llevan IVA?', a: 'A una particular hay que anunciarle el precio total, con todos los impuestos incluidos (artículo 60 de la ley de consumidores). Si tus clases llevan IVA y a qué tipo depende de tu caso: confírmalo con tu gestoría.' },
   ],
@@ -212,7 +212,7 @@ const articulo: Articulo = {
   ],
   cta: {
     titulo: 'Bonos, cuotas y clases sueltas en un mismo sitio',
-    texto: 'En Tentare configuras bonos, cuotas mensuales y clases sueltas con su caducidad y reglas por tipo de clase, y tus alumnas reservan y cancelan solas desde el móvil. Empieza gratis, sin tarjeta.',
+    texto: 'En Tentare configuras bonos, cuotas mensuales y clases sueltas con su caducidad y reglas por tipo de clase, y tus clientes reservan y cancelan solas desde el móvil. Empieza gratis, sin tarjeta.',
   },
   revision: [
     'Muestra no aleatoria: solo estudios que publican precios en su web. Las tarifas cambian; revisar las cifras antes de cada actualización del artículo.',

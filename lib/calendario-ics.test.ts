@@ -52,7 +52,7 @@ test('eventoIcs: un salto de línea en el título no rompe la línea del fichero
   assert.equal(ics.split('\r\n').filter((l) => l.startsWith('SUMMARY')).length, 1);
 });
 
-test('eventoIcs: sin instructora ni sala, no se escribe una descripción vacía', () => {
+test('eventoIcs: sin instructor ni sala, no se escribe una descripción vacía', () => {
   const ics = eventoIcs({ ...BASE, instructora: undefined, sala: undefined }, AHORA);
   assert.equal(ics.includes('DESCRIPTION:'), false);
 });
@@ -97,16 +97,16 @@ test('la ubicación va con coma, para que Google Maps la entienda', () => {
   assert.equal(u.searchParams.get('location'), 'Estudio Alma, Carrer de la Pau, 12');
 });
 
-test('sin instructora ni sala NO se cuela «Instructora:  · Sala: »', () => {
+test('sin instructor ni sala NO se cuela «Instructor:  · Sala: »', () => {
   // Es lo que hacía la versión suelta de /reservar: construía la cadena sin
   // filtrar y el evento entraba con ese texto vacío dentro.
   const u = new URL(urlGoogleCalendar({ ...CLASE, instructora: undefined, sala: undefined }));
   assert.equal(u.searchParams.get('details'), null);
 });
 
-test('con solo instructora, el detalle no arrastra el separador', () => {
+test('con solo instructor, el detalle no arrastra el separador', () => {
   const u = new URL(urlGoogleCalendar({ ...CLASE, sala: undefined }));
-  assert.equal(u.searchParams.get('details'), 'Instructora: Ana');
+  assert.equal(u.searchParams.get('details'), 'Instructor: Ana');
 });
 
 test('sin dirección no queda un separador colgando', () => {

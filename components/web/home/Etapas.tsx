@@ -56,7 +56,7 @@ export function Etapas() {
             <div className="wh-etapa-cuerpo">
               <p className="wh-etapa-et">Ya tengo estudio y quiero cambiar</p>
               <h3 className="wh-h3"><Link href="/soluciones/cambiar-de-software">Trae tus datos y sigue donde estabas.</Link></h3>
-              <p className="wh-texto">Alumnas, bonos, horario y reservas desde tu programa actual, tú misma o con nuestra ayuda.</p>
+              <p className="wh-texto">Clientes, bonos, horario y reservas desde tu programa actual, tú o con nuestra ayuda.</p>
               <p className="wh-etapa-vienes">¿Vienes de…?{' '}
                 {COMPARATIVAS.map(([slug, nombre], i) => (
                   <span key={slug}>{i > 0 && <span aria-hidden="true"> · </span>}<Link href={`/comparativa/tentare-vs-${slug}`}>{nombre}</Link></span>

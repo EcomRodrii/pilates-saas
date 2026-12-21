@@ -136,7 +136,7 @@ export default function Contenido() {
 
       <h2 style={{ fontSize: 18, fontWeight: 700, margin: '28px 0 12px' }}>Cambios del equipo</h2>
       <p>
-        Solo la propietaria la ve. Cada vez que alguien de tu equipo <strong>crea, cambia o borra</strong> un recibo,
+        Solo el propietario la ve. Cada vez que alguien de tu equipo <strong>crea, cambia o borra</strong> un recibo,
         una cuota o bono, un plan o un ingreso manual, <strong>pide un reembolso</strong>, le devuelve a mano el dinero
         de un cobro, marca un recibo como devuelto por el banco o <strong>como cobrado a mano</strong> o por el banco,
         lo vuelve a pasar por el banco, <strong>lanza un cobro</strong> con el método de pago guardado, vende una clase suelta en el

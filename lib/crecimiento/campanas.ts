@@ -27,6 +27,15 @@ export const CANALES = [
 
 export type CanalCampana = (typeof CANALES)[number]['id'];
 
+/**
+ * La campaña con la que se mide Autopilot (Crecimiento F3): los correos que
+ * manda el motor llevan un botón a la página de reservas con esta etiqueta.
+ * Se crea al encender Autopilot (`dbAsegurarCampanaAutopilot`).
+ */
+export const CAMPANA_AUTOPILOT = { nombre: 'Autopilot', canal: 'email', etiqueta: 'camp-autopilot' } as const satisfies {
+  nombre: string; canal: CanalCampana; etiqueta: string;
+};
+
 export function nombreDeCanal(canal: string): string {
   return CANALES.find(c => c.id === canal)?.nombre ?? 'Otro';
 }

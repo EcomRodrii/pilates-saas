@@ -33,7 +33,7 @@ test('resumenAvisoHueco: sin `tope` no se lo inventa, pero sigue diciendo cuánt
 
 // ── La excepción de la ficha ─────────────────────────────────────────────────
 
-test('resumenAvisoHueco: la socia exenta se cuenta, y con el nombre exacto del interruptor', () => {
+test('resumenAvisoHueco: el cliente exenta se cuenta, y con el nombre exacto del interruptor', () => {
   // La exenta SÍ sale en la lista y se puede seleccionar (el filtro vive solo
   // en el servidor), así que sin esto la propietaria ve «0 avisos enviados»
   // tras elegir a alguien a propósito, sin ninguna causa.

@@ -55,11 +55,11 @@ test('410: el destino dice que ya no existe → desactivado al momento, con avis
   assert.equal(s.aviso, 'desactivado');
 });
 
-test('los tres avisos van a la propietaria, al cajón de la API, y el de desactivado no se puede apagar', () => {
+test('los tres avisos van al propietario, al cajón de la API, y el de desactivado no se puede apagar', () => {
   for (const ev of [EVENTOS.WEBHOOK_FALLANDO, EVENTOS.WEBHOOK_DESACTIVADO, EVENTOS.WEBHOOK_RECUPERADO]) {
     assert.equal(REGLAS[ev].audiencia, 'propietaria', ev);
     const p = PLANTILLAS[`${ev}#PROPIETARIO`];
-    assert.ok(p, `${ev} sin texto para la propietaria`);
+    assert.ok(p, `${ev} sin texto para el propietario`);
     const enlace = p.deepLink({} as never);
     assert.equal(enlace, hrefDeTarjeta('api-publica'));
     assert.deepEqual(resolverHref(enlace), { tab: 'conexiones', ancla: 'api-publica' }, `${enlace} no abre el cajón de la API`);

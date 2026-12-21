@@ -7,14 +7,20 @@ export const RESUMEN_PRODUCTO = [
   {
     id: 'que-es',
     q: '¿Qué es Tentare y para quién está pensado?',
-    a: 'Tentare es un software de gestión para estudios de Pilates y yoga en España. Reúne reservas, calendario por salas, alumnas, bonos, cuotas, pagos, facturación y equipo. Está pensado para estudios independientes y para varias sedes bajo una misma marca.',
+    a: 'Tentare es un software de gestión para estudios de Pilates Reformer, yoga y barre en España. Reúne reservas, calendario por salas, clientes, bonos, cuotas, pagos, facturación y equipo. Cada disciplina se configura como un tipo de clase; es la misma plataforma para estudios independientes y para varias sedes bajo una misma marca.',
     fuentes: [{ href: '/funcionalidades', texto: 'Ver las funcionalidades' }, { href: '/soluciones', texto: 'Soluciones por tipo de estudio' }],
   },
   {
     id: 'reservas-y-espera',
     q: '¿Cómo gestiona las reservas, las cancelaciones y la lista de espera?',
-    a: 'Las alumnas pueden reservar y cancelar desde su portal. El estudio configura las reglas de reserva y cancelación por tipo de clase. Cuando queda una plaza libre, la lista de espera permite ofrecerla a la siguiente persona con un plazo de aceptación; el bono se descuenta al confirmar, no al recibir la oferta.',
+    a: 'Los clientes pueden reservar y cancelar desde su portal. El estudio configura las reglas de reserva y cancelación por tipo de clase. Cuando queda una plaza libre, la lista de espera permite ofrecerla a la siguiente persona con un plazo de aceptación; el bono se descuenta al confirmar, no al recibir la oferta.',
     fuentes: [{ href: '/funcionalidades/reservas-online', texto: 'Reservas online' }, { href: '/funcionalidades/lista-de-espera', texto: 'Reglas de la lista de espera' }, { href: '/funcionalidades/cancelaciones-y-politicas', texto: 'Cancelaciones y políticas' }],
+  },
+  {
+    id: 'plazas-y-recuperaciones',
+    q: '¿Cómo gestiona Tentare las plazas fijas y las recuperaciones de Pilates?',
+    a: 'La clase fija reserva el hueco semanal de un cliente con una cuota activa que incluya esa clase. Puedes aprobar las peticiones de su app o automatizar la aprobación de las que cumplen tus reglas. Cancelar a tiempo una clase fija con límite semanal puede generar una recuperación; si activas el reparto semanal, se comprueba al cerrar la semana. Cancelar una reserva normal con bono devuelve la sesión al bono. Las recuperaciones no permiten superar el máximo mensual de la cuota.',
+    fuentes: [{ href: '/funcionalidades/plazas-fijas', texto: 'Clases fijas y aprobación' }, { href: '/ayuda/bonos/recuperaciones', texto: 'Cuándo se concede una recuperación' }, { href: '/ayuda/bonos/limite-mensual-de-clases', texto: 'Límites de la cuota' }],
   },
   {
     id: 'precios-y-condiciones',
@@ -24,9 +30,9 @@ export const RESUMEN_PRODUCTO = [
   },
   {
     id: 'app-y-sedes',
-    q: '¿Incluye una app para alumnas y permite gestionar varias sedes?',
-    a: 'El portal para alumnas puede llevar el nombre, logo y colores del estudio y se instala desde el navegador. La gestión de varias sedes corresponde al plan Cadena: un solo acceso y un selector de sede, con datos separados. No hay una vista que sume todas las sedes a la vez.',
-    fuentes: [{ href: '/funcionalidades/app-para-alumnas', texto: 'App y portal para alumnas' }, { href: '/funcionalidades/multi-centro', texto: 'Qué comparte cada sede' }],
+    q: '¿Incluye una app para clientes y permite gestionar varias sedes?',
+    a: 'El portal para clientes puede llevar el nombre, logo y colores del estudio y se instala desde el navegador. La gestión de varias sedes corresponde al plan Cadena: un solo acceso y un selector de sede, con datos separados. No hay una vista que sume todas las sedes a la vez.',
+    fuentes: [{ href: '/funcionalidades/app-para-alumnas', texto: 'App y portal para clientes' }, { href: '/funcionalidades/multi-centro', texto: 'Qué comparte cada sede' }],
   },
   {
     id: 'integraciones',

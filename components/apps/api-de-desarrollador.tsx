@@ -153,7 +153,7 @@ export function ApiDeDesarrollador() {
           ? <ClavesDePropietaria showToast={toast.show} />
           : (
             <p className="rounded-[22px] border border-dashed border-border bg-card px-5 py-5 text-[13.5px] text-muted-foreground" data-testid="claves-solo-propietaria">
-              Crear y quitar claves es cosa de la propietaria. Tú puedes ver aquí cómo se usa cada endpoint.
+              Crear y quitar claves es cosa del propietario. Tú puedes ver aquí cómo se usa cada endpoint.
             </p>
           )}
       </section>

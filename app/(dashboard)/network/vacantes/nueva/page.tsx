@@ -47,12 +47,12 @@ export default function NuevaVacanteNetworkPage() {
         <ArrowLeft size={14} /> Volver a mis vacantes
       </Link>
 
-      <PageHeader title="Nueva vacante" description="Publica lo que buscas — la instructora aplicará directamente." />
+      <PageHeader title="Nueva vacante" description="Publica lo que buscas — el instructor aplicará directamente." />
 
       <div className={`${cardCls} p-6 space-y-4`}>
         <div>
           <label className={labelCls}>Título</label>
-          <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Instructora de Reformer" className={inputCls} />
+          <input value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Instructor de Reformer" className={inputCls} />
         </div>
 
         <div>

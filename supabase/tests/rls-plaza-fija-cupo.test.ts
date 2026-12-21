@@ -132,6 +132,47 @@ test('una plaza de baja o con la fecha pasada no ocupa el hueco', async () => {
   }
 });
 
+// ROOM 58: «máximo 2 de las 4 plazas de Reformer y 3 de las 5 de Red Pilates para horario fijo». El tope lo manda el TIPO de clase
+// (`tipos_clase.max_plazas_fijas`), no el aforo: por la RPC de aprobación automática y por la red de seguridad (trigger).
+test('tope explícito por tipo de clase: 2 en Reformer y 3 en Red Pilates; la siguiente no, por RPC ni por escritura directa; otro tipo sin tope no se toca', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const salaId = await montarSala(studio.studioId);
+    const q = studio.studioId;
+    const t = { ref: `tc-ref-${Date.now()}`, red: `tc-red-${Date.now()}`, libre: `tc-libre-${Date.now()}` };
+    for (const [id, nombre, tope] of [[t.ref, 'Reformer', 2], [t.red, 'Red Pilates', 3], [t.libre, 'Yoga', null]] as const) {
+      assert.ok(!(await admin.from('tipos_clase').insert({ id, studio_id: q, nombre, max_plazas_fijas: tope })).error);
+    }
+    const socias = await Promise.all([1, 2, 3, 4, 5, 6].map(() => crearSocia(admin, q)));
+    const darTipo = (tipo: string, hora: string, socio: string, n: string) => admin.rpc('dar_plaza_fija_con_cupo', {
+      p_studio_id: q,
+      p_fila: { id: `pf-tope-${n}-${Date.now()}`, socio_id: socio, dia_semana: 2, hora_inicio: hora, sala_id: salaId, tipo_clase_id: tipo, spot_id: null, vigencia_desde: '2027-01-18', vigencia_hasta: null },
+      p_cupo: null,
+    });
+    const r = async (x: ReturnType<typeof darTipo>) => (await x).data as Resultado;
+    assert.equal((await r(darTipo(t.ref, '10:00:00', socias[0], 'r1'))).ok, true);
+    assert.equal((await r(darTipo(t.ref, '10:00:00', socias[1], 'r2'))).ok, true);
+    const r3 = await r(darTipo(t.ref, '10:00:00', socias[2], 'r3'));
+    assert.deepEqual([r3.ok, r3.codigo, r3.ocupadas, r3.cupo], [false, 'SIN_CUPO_FIJO', 2, 2]);
+    // Red Pilates: 3 caben, la 4.ª no.
+    for (const [i, n] of [[0, 'p1'], [1, 'p2'], [2, 'p3']] as const) assert.equal((await r(darTipo(t.red, '11:00:00', socias[i], n))).ok, true);
+    const p4 = await r(darTipo(t.red, '11:00:00', socias[3], 'p4'));
+    assert.deepEqual([p4.ok, p4.codigo, p4.cupo], [false, 'SIN_CUPO_FIJO', 3]);
+    // Red de seguridad: una escritura directa (mostrador, importador…) tampoco se salta el tope.
+    const directa = await admin.from('plazas_fijas').insert({ id: `pf-tope-dir-${Date.now()}`, studio_id: q, socio_id: socias[4], dia_semana: 2, hora_inicio: '10:00:00', sala_id: salaId, tipo_clase_id: t.ref, vigencia_desde: '2027-01-18', estado: 'ACTIVA' });
+    assert.match(directa.error?.message ?? 'entró', /PLAZAS_FIJAS_SIN_CUPO_FIJO/);
+    // Un tipo sin tope no se ve afectado.
+    assert.equal((await r(darTipo(t.libre, '12:00:00', socias[5], 'y1'))).ok, true);
+    // Y las plazas fijas que hay son exactamente las permitidas.
+    const { data: filas } = await admin.from('plazas_fijas').select('tipo_clase_id').eq('studio_id', q).eq('estado', 'ACTIVA');
+    const por = (id: string) => (filas ?? []).filter(f => f.tipo_clase_id === id).length;
+    assert.deepEqual([por(t.ref), por(t.red), por(t.libre)], [2, 3, 1]);
+  } finally {
+    await admin.from('tipos_clase').delete().eq('studio_id', studio.studioId);
+    await limpiar(studio);
+  }
+});
+
 test('⚠️ un cliente con la sesión de la propietaria NO puede llamarla: darse una plaza saltándose el cupo', async () => {
   const studio = await crearStudioConPropietaria(admin);
   try {

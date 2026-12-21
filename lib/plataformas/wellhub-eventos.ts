@@ -139,7 +139,7 @@ export function leerEventoWellhub(cuerpo: unknown): LecturaEventoWellhub {
       if (!wellhubId) return { ok: false, error: 'falta user.unique_token' };
       const nombre = texto(usuario?.name, MAX_NOMBRE)
         ?? texto([usuario?.first_name, usuario?.last_name].filter(x => typeof x === 'string').join(' '), MAX_NOMBRE)
-        ?? 'Socia de Wellhub';
+        ?? 'Cliente de Wellhub';
       return {
         ok: true,
         evento: { tipo: 'reserva-pedida', eventId, bookingNumber, slotId, gymId, classId: id(slot?.class_id), wellhubId, nombre, momento },

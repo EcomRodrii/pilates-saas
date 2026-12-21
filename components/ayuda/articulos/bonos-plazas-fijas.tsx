@@ -168,8 +168,8 @@ export default function Contenido() {
       </p>
       <p>
         En esa misma pantalla ves, debajo del interruptor, <strong>cómo lo ve tu cliente</strong>, con sus mismas
-        palabras. Y en la vista «Horario» del calendario te recordamos si están encendidas o no; si eres la
-        propietaria, desde ahí llegas al ajuste.
+        palabras. Y en la vista «Horario» del calendario te recordamos si están encendidas o no; si eres el
+        propietario, desde ahí llegas al ajuste.
       </p>
       <p>
         Te llega un aviso y las decides en Resumen, en «{'Una petición de clase fija espera tu respuesta'}». Si con esa
@@ -177,7 +177,7 @@ export default function Contenido() {
         en su app, con el motivo que escribas si no la apruebas.
       </p>
       <p>
-        Si no quieres decidir una por una, en «Cuando la piden» elige <strong>«Se da sola si cumple mis reglas»</strong>.
+        Si no quieres decidir una por una, en «Peticiones desde su app», debajo de «Pueden pedir clase fija», elige <strong>«Se da sola si cumple mis reglas»</strong>.
         Entonces la clase fija se le da al momento si tiene una cuota que incluye la clase, el nivel que pide, no pasa del
         límite de clases por semana de su cuota, no tiene un pago pendiente que te bloquee reservar, la clase no exige que
         apruebes cada reserva y los clientes con clase fija de esa clase no pasan del porcentaje de su aforo que pongas. Si algo de

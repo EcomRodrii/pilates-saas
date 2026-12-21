@@ -60,7 +60,7 @@ function tablas(): Record<string, Fila[]> {
   };
 }
 
-test('dar por dada una clase sin confirmar: fila de la propietaria, revisada y con su motivo en el historial', async () => {
+test('dar por dada una clase sin confirmar: fila del propietario, revisada y con su motivo en el historial', async () => {
   const t = tablas();
   const r = await corregirClases(crearAdmin(t), ctx, ['i1'], [{ sesionId: 'c1', estado: 'DADA' }], 'Las dio a su hora', AHORA);
   assert.deepEqual(r, { ok: true, corregidas: 1 });
@@ -121,7 +121,7 @@ test('marcar revisada: solo una «no la di» de una ficha que gestiona, y dos ve
   assert.equal(t.clases_impartidas_auditoria.length, 1);
 });
 
-test('resumen por instructora', () => {
+test('resumen por instructor', () => {
   const c = (estado: ClaseEquipo['estado'], extra: Partial<ClaseEquipo> = {}): ClaseEquipo => ({
     sesionId: Math.random().toString(), instructorId: 'i1', nombre: 'Mat', inicio: '2026-10-05T17:00:00.000Z', fin: '2026-10-05T17:55:00.000Z',
     estado, origen: null, inicioReal: null, finReal: null, retrasoMin: 0, porJornada: false, fueraDeJornada: false, revisada: false, ...extra,

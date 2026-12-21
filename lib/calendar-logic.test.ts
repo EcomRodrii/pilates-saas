@@ -27,7 +27,7 @@ test('solapan: fechas inválidas → false', () => {
 // ── detectarConflictos ────────────────────────────────────────────────────────
 const cand = { salaId: 'sala-1', instructorId: 'ins-1', inicio: '2026-07-13T10:00:00Z', fin: '2026-07-13T11:00:00Z' };
 
-test('detecta conflicto de sala (misma sala, solapa, otra instructora)', () => {
+test('detecta conflicto de sala (misma sala, solapa, otro instructor)', () => {
   const ex = [slot({ salaId: 'sala-1', instructorId: 'ins-2', inicio: '2026-07-13T10:30:00Z', fin: '2026-07-13T11:30:00Z' })];
   const c = detectarConflictos(cand, ex);
   assert.equal(c.sala.length, 1);
@@ -35,7 +35,7 @@ test('detecta conflicto de sala (misma sala, solapa, otra instructora)', () => {
   assert.equal(hayConflicto(c), true);
 });
 
-test('detecta conflicto de instructora (misma instructora, solapa, otra sala)', () => {
+test('detecta conflicto de instructor (mismo instructor, solapa, otra sala)', () => {
   const ex = [slot({ salaId: 'sala-2', instructorId: 'ins-1', inicio: '2026-07-13T10:30:00Z', fin: '2026-07-13T11:30:00Z' })];
   const c = detectarConflictos(cand, ex);
   assert.equal(c.sala.length, 0);
@@ -104,7 +104,7 @@ test('elegirLibre: ignora canceladas al buscar hueco libre', () => {
   assert.equal(r, 'sala-1');
 });
 
-test('elegirLibre: no propone una instructora de vacaciones ese día', () => {
+test('elegirLibre: no propone un instructor de vacaciones ese día', () => {
   const ausencias = [{ id: 'a1', instructorId: 'ins-1', tipo: 'VACACIONES' as const, desde: '2026-07-10', hasta: '2026-07-20', motivo: null }];
   const r = elegirLibre(['ins-1', 'ins-2'], 'instructorId', cand.inicio, cand.fin, [], ausencias);
   assert.equal(r, 'ins-2');

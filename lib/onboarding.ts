@@ -271,13 +271,13 @@ export function calcularOnboarding(d: DatosOnboarding): {
     { id: 'salas', label: 'Configura tus salas', descripcion: 'El aforo de cada sala limita cuántos clientes caben en cada clase.', minutos: 2, done: d.numSalas > 0, href: '/configuracion?tab=estudio&abrir=salas' },
     // Mismo criterio que «clientas»: el panel usa una sola palabra para la
     // clientela porque el equipo de un estudio de Pilates lo es casi siempre.
-    { id: 'instructor', label: 'Añade tu primera instructora', descripcion: 'Gestiona horarios, sustituciones, disponibilidad y estadísticas de tus instructoras.', minutos: 2, done: d.numInstructores > 0, href: '/equipo' },
+    { id: 'instructor', label: 'Añade tu primer instructor', descripcion: 'Gestiona horarios, sustituciones, disponibilidad y estadísticas de tus instructores.', minutos: 2, done: d.numInstructores > 0, href: '/equipo' },
     // Se da por hecho con un TIPO de clase, y eso es lo que dice: «Crea tu primera
     // clase» se marcaba sin ninguna clase en el calendario (alta nueva, PR-5).
     { id: 'clase', label: 'Crea tu primer tipo de clase', descripcion: 'El tipo de clase (Reformer, Mat...) es la base de tu horario.', minutos: 2, done: d.numTiposClase > 0, href: '/configuracion?tab=clases&abrir=tipos-de-clase' },
     // El paso donde se pierde más de la mitad de los estudios (4 de 10 lo
     // superan). Ya no hay horario propuesto (se quitó el 8-oct): las clases se
-    // crean en el calendario, con «Crear clase» → «Clase» o «Clase semanal».
+    // crean en el calendario, con «Crear clase» → «Una sola vez» o «Cada semana».
     { id: 'horario', label: 'Programa tus clases', descripcion: 'Sin clases en el calendario, la app de tus clientes no tiene nada que enseñar. Créalas en el calendario con «Crear clase»: una suelta o una clase semanal.', minutos: 2, done: d.numSesiones > 0, href: '/calendario' },
     { id: 'clientes', label: 'Añade tus primeras clientes', descripcion: 'Empieza con las que ya tienes — el resto se apuntará sola desde la app de tus clientes.', minutos: 3, done: d.numSocios > 0, href: '/clientas?nuevo=1', labelSecundario: '¿Vienes de otro software? Importa tus datos', hrefSecundario: '/migracion' },
     { id: 'bonos', label: 'Configura tus bonos y membresías', descripcion: 'Planes de pago recurrente o por sesiones — sin esto, cada cliente paga clase a clase.', minutos: 4, done: d.numPlanesTarifa > 0, href: '/productos' },
@@ -319,7 +319,7 @@ export function calcularOnboarding(d: DatosOnboarding): {
   }));
 
   const equipo: PasoOnboarding[] = [
-    { id: 'invitar-equipo', label: 'Invita al resto de tu equipo', descripcion: 'Recepción o más instructoras, cada una con acceso solo a lo que le corresponde.', minutos: 2, done: d.numInstructoresConCuenta > 1, href: '/equipo' },
+    { id: 'invitar-equipo', label: 'Invita al resto de tu equipo', descripcion: 'Recepción o más instructores, cada una con acceso solo a lo que le corresponde.', minutos: 2, done: d.numInstructoresConCuenta > 1, href: '/equipo' },
   ];
 
   const portal: PasoOnboarding[] = [
@@ -338,8 +338,8 @@ export function calcularOnboarding(d: DatosOnboarding): {
 
   const enlaces: EnlaceOnboarding[] = [
     { id: 'informes', label: 'Ingresos, ocupación y margen por clase', descripcion: 'Qué clases dan dinero de verdad y cuáles no.', href: '/informes' },
-    { id: 'rendimiento', label: 'Rendimiento de tus instructoras', descripcion: 'Retención y conversión de cada una, para decidir turnos con datos.', href: '/equipo/rendimiento' },
-    { id: 'sustituciones', label: 'Sustituciones sin llamadas', descripcion: 'Cuando una instructora avisa de que no puede, Tentare ordena a quién pedírselo y espera tu visto bueno, o las contacta sola si activas el modo autónomo.', href: '/sustituciones' },
+    { id: 'rendimiento', label: 'Rendimiento de tus instructores', descripcion: 'Retención y conversión de cada una, para decidir turnos con datos.', href: '/equipo/rendimiento' },
+    { id: 'sustituciones', label: 'Sustituciones sin llamadas', descripcion: 'Cuando un instructor avisa de que no puede, Tentare ordena a quién pedírselo y espera tu visto bueno, o las contacta sola si activas el modo autónomo.', href: '/sustituciones' },
     { id: 'centro-control', label: 'Recomendaciones para tu estudio', descripcion: 'Qué merece la pena atender esta semana, calculado a partir de tus propios datos.', href: '/centro-de-control' },
   ];
 
@@ -420,7 +420,7 @@ function calcularRecomendaciones(d: DatosOnboarding): RecomendacionOnboarding[] 
     !d.slug ? { id: 'slug', texto: 'Las reservas online aún están desactivadas: falta la dirección pública de tu estudio.', href: '/configuracion?tab=estudio' } : null,
     // ⚠️ Decía «Todavía no has creado ningún bono» también cuando el asistente
     // ya había dejado el bono y la cuota creados en borrador (sin precio e
-    // inactivos): la propietaria los veía en Paquetes y el aviso le decía que
+    // inactivos): la propietaria los veía en Membresías y el aviso le decía que
     // no existían (evaluación del 13-sep).
     d.numPlanesTarifa === 0
       ? {
@@ -461,7 +461,7 @@ export interface DatosOnboardingLegacy {
 export function calcularPasosOnboarding(d: DatosOnboardingLegacy): PasoOnboarding[] {
   const base: PasoOnboarding[] = [
     { id: 'estudio', label: 'Configura tu estudio', descripcion: '', minutos: 3, done: !!d.nif, href: '/configuracion?tab=cobros#datos-fiscales' },
-    { id: 'instructor', label: 'Añade tu primera instructora', descripcion: '', minutos: 2, done: d.numInstructores > 0, href: '/equipo' },
+    { id: 'instructor', label: 'Añade tu primer instructor', descripcion: '', minutos: 2, done: d.numInstructores > 0, href: '/equipo' },
     { id: 'clase', label: 'Crea tu primer tipo de clase', descripcion: '', minutos: 2, done: d.numTiposClase > 0, href: '/configuracion?tab=clases&abrir=tipos-de-clase' },
     { id: 'horario', label: 'Configura tus horarios', descripcion: '', minutos: 5, done: d.numSesiones > 0, href: '/calendario' },
     { id: 'clientes', label: 'Añade tus primeras clientes', descripcion: '', minutos: 3, done: d.numSocios > 0, href: '/clientas?nuevo=1' },

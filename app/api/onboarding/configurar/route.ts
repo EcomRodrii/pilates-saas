@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   // cerradura real es que aquí se escribe con service-role, así que este
   // chequeo NO es una barrera de UI: es la única que hay en este camino.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede configurar el estudio' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede configurar el estudio' }, { status: 403 });
   }
 
   const admin = getSupabaseAdmin();
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
     if (planesNuevos.length) {
       const { error } = await admin.from('planes_tarifa').insert(planesNuevos);
       if (error) return errorInterno('onboarding:configurar:planes', error,
-        'No se han podido crear tus bonos. Puedes crearlos en Paquetes.');
+        'No se han podido crear tus bonos. Puedes crearlos en Membresías.');
     }
 
     // Su propia ficha de instructora, si ha dicho que da clases.

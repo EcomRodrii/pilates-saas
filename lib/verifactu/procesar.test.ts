@@ -33,7 +33,7 @@ test('envío correcto: REGISTRADA, CSV guardado, espera la que diga la AEAT', ()
   transicionesValidas(p.registros.map(r => r.estado));
 });
 
-test('rechazo: RECHAZADA con código, sin CSV, y aviso a la propietaria', () => {
+test('rechazo: RECHAZADA con código, sin CSV, y aviso al propietario', () => {
   const p = planificarResultado([A1], ok(sobre(`<tikR:EstadoEnvio>Incorrecto</tikR:EstadoEnvio>${linea('A-1', 'Incorrecto', '<tikR:CodigoErrorRegistro>1189</tikR:CodigoErrorRegistro><tikR:DescripcionErrorRegistro>Destinatarios</tikR:DescripcionErrorRegistro>')}`)), AHORA);
   assert.equal(p.registros[0].estado, 'RECHAZADA');
   assert.equal(p.registros[0].codigoError, '1189');

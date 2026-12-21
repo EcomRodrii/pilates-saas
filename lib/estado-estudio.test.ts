@@ -49,7 +49,7 @@ test('Network: solo cuenta arrays jsonb NO vacíos (NULL = no se buscó)', () =>
   ]), 1);
 });
 
-test('un rol que no ve ninguna fuente no recibe bandeja (instructora)', () => {
+test('un rol que no ve ninguna fuente no recibe bandeja (instructor)', () => {
   const e = construirEstadoEstudio({});
   assert.equal(e.aplica, false);
   assert.equal(e.nDecidir, 0);
@@ -151,7 +151,7 @@ test('las clases que se repiten y se acaban esperan decisión en su tarjeta, ant
   assert.equal(construirEstadoEstudio({ seriesPorRenovar: 1 }).decidir[0].texto, 'Una clase que se repite está a punto de terminar');
 });
 
-test('las alertas de apertura esperan a la propietaria y saltan a su tarjeta de Resumen', () => {
+test('las alertas de apertura esperan al propietario y saltan a su tarjeta de Resumen', () => {
   const e = construirEstadoEstudio({ alertasApertura: 2, recibosFallidos: 1 });
   assert.deepEqual(e.decidir.map(l => l.id), ['alertasApertura', 'recibosFallidos']);
   assert.equal(e.decidir[0].texto, 'Tu apertura tiene 2 avisos');
@@ -173,7 +173,7 @@ test('jornadas del equipo sin cerrar: van a Decidir, cuentan en el contador y ll
 test('clases que el equipo dijo no dar: van a decidir y llevan a Tiempo trabajado', () => {
   const e = construirEstadoEstudio({ clasesNoDadasPorRevisar: 3 });
   assert.deepEqual(e.decidir, [{ id: 'clasesNoDadasPorRevisar', n: 3, href: '/equipo/tiempo-trabajado', texto: '3 clases que el equipo dijo no dar' }]);
-  assert.equal(construirEstadoEstudio({ clasesNoDadasPorRevisar: 1 }).decidir[0].texto, 'Una clase que una instructora dijo no dar');
+  assert.equal(construirEstadoEstudio({ clasesNoDadasPorRevisar: 1 }).decidir[0].texto, 'Una clase que un instructor dijo no dar');
   assert.equal(construirEstadoEstudio({ clasesNoDadasPorRevisar: undefined }).aplica, false);
 });
 
@@ -192,7 +192,7 @@ test('renovaciones que no se cobran solas: línea en «por decidir», cuenta y e
   }
 });
 
-test('RES-8: las clases de una instructora de baja esperan decisión, sin enlace y con su tarjeta', () => {
+test('RES-8: las clases de un instructor de baja esperan decisión, sin enlace y con su tarjeta', () => {
   const e = construirEstadoEstudio({ clasesSinInstructora: 2 });
   assert.deepEqual(e.decidir.map(l => l.id), ['clasesSinInstructora']);
   assert.equal(e.decidir[0].href, null);

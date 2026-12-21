@@ -37,7 +37,7 @@ const clase = (recipients: { role: 'SOCIA' | 'INSTRUCTOR'; userId: string }[]) =
   recipients, dedupKey: `clase-cancelada:${recipients.map(r => r.userId).join(',')}`,
 });
 
-test('el cliente recibe el texto del estudio; la instructora, el suyo', async () => {
+test('el cliente recibe el texto del estudio; el instructor, el suyo', async () => {
   const { admin, notifs, lecturasPlantilla } = fakeAdmin({
     title_tpl: 'Hoy no hay {clase}', body_tpl: 'Lo sentimos: la de {cuando} no se da. Te devolvemos la sesión.',
   });

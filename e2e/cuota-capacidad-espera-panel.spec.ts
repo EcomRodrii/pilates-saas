@@ -1,7 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { montar, ir, PLANES, STUDIO_ID } from './panel-sembrado';
 
-// ROOM 58 · Paquetes → Editar una cuota con capacidad compartida: el panel enseña si está completa y POR QUÉ (con las cifras
+// ROOM 58 · Membresías → Editar una cuota con capacidad compartida: el panel enseña si está completa y POR QUÉ (con las cifras
 // del calendario por actividad), la lista de espera con su estado y el aviso, y los dos ajustes (preaviso y «vender solo si
 // caben»). Red simulada con datos ficticios: esto prueba lo que pinta el panel con lo que le contesta el servidor, NO el cálculo
 // (ese lo prueban las pruebas SQL de CI) ni ninguna entrega real de avisos.

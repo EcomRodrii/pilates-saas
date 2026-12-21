@@ -94,7 +94,7 @@ test('mandato SEPA: omitir la evidencia no la borra y se conserva al editar sin 
   assert.equal(f.split('evidencia_tipo: evidenciaTipo,').length - 1, 1, 'solo dentro del objeto condicional');
 });
 
-test('migraciones: versión única, sin chocar con #3135, y DPA con doble factor y lectura de propietaria', () => {
+test('migraciones: versión única, sin chocar con #3135, y DPA con doble factor y lectura de propietario', () => {
   const dpa = leer('supabase/migrations/20261218120200_dpa_versiones_y_aceptaciones.sql');
   assert.match(dpa, /on public\.dpa_versiones as restrictive/);
   assert.match(dpa, /on public\.dpa_aceptaciones as restrictive/);
@@ -133,7 +133,7 @@ test('alta nueva con el control activo: sin fecha ni declaración no entra; con 
   assert.equal(comprobarEdadAlta(POLITICA_POR_DEFECTO, {}, HOY, true), 'OK');
 });
 
-test('rutas de alta: exigen la declaración en ficha NUEVA y antes de cobrar; la compra de una socia con ficha no la vuelve a pedir', () => {
+test('rutas de alta: exigen la declaración en ficha NUEVA y antes de cobrar; la compra de un cliente con ficha no la vuelve a pedir', () => {
   for (const ruta of ['app/api/public/checkout-embebido/route.ts', 'app/api/stripe/checkout/route.ts']) {
     const f = leer(ruta);
     const POST = f.slice(f.indexOf('export async function POST'));

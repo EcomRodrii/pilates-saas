@@ -49,7 +49,7 @@ const letraDeLaLista = (page: Page) => page.evaluate(() => {
 test.describe('Calendario en un móvil de 375×812', () => {
   test.use(MOVIL);
 
-  test('la semana es una lista que se lee: hora, clase, sala e instructora, sin nada de lado', async ({ page }) => {
+  test('la semana es una lista que se lee: hora, clase, sala e instructor, sin nada de lado', async ({ page }) => {
     await calendario(page);
     await expect(page.getByTestId('semana-franjas')).toHaveCount(0);
     expect(await desborde(page), 'la página se sale de lado').toBeLessThanOrEqual(0);
@@ -146,7 +146,7 @@ test.describe('Calendario en un móvil de 375×812', () => {
 
   test('marcando varias, la barra de abajo se ve aunque la página esté bajada', async ({ page }) => {
     await calendario(page);
-    await page.getByTitle('Marcar varias clases para cambiarles la instructora de una vez').tap();
+    await page.getByTitle('Marcar varias clases para cambiarles el instructor de una vez').tap();
     const ultima = clases(page).last().getByRole('button').first();
     await ultima.scrollIntoViewIfNeeded();
     await ultima.tap();

@@ -82,7 +82,7 @@ export default function InicioAlumnaNetworkPage() {
               >
                 <div>
                   <p className="text-[13px] font-semibold" style={{ color: NW_TINTA }}>
-                    Ya eres socia de {e.nombre}
+                    Ya eres cliente de {e.nombre}
                   </p>
                   <p className="text-[12.5px] mt-0.5" style={{ color: NW_MUTED }}>
                     Tus reservas, bonos y datos viven en tu portal de este estudio, no aquí.
@@ -102,7 +102,7 @@ export default function InicioAlumnaNetworkPage() {
 
         <div className="p-5" style={{ borderRadius: NW_RADIO.tarjeta, background: NW_SAGE }}>
           <Users size={16} style={{ color: NW_MUTED }} className="mb-2" />
-          <p className="text-[13px] font-semibold" style={{ color: NW_TINTA }}>Descubre instructoras</p>
+          <p className="text-[13px] font-semibold" style={{ color: NW_TINTA }}>Descubre instructores</p>
           <p className="text-[12.5px] mt-0.5 mb-3" style={{ color: NW_MUTED }}>
             Explora la network de profesionales de Pilates y Yoga.
           </p>
@@ -111,7 +111,7 @@ export default function InicioAlumnaNetworkPage() {
             className="inline-flex items-center gap-1 text-[12.5px] font-bold"
             style={{ color: NW_PRODUCTO }}
           >
-            Ver instructoras <ArrowRight size={13} />
+            Ver instructores <ArrowRight size={13} />
           </Link>
         </div>
 
@@ -142,7 +142,7 @@ export default function InicioAlumnaNetworkPage() {
           </div>
           {favoritos.estudios.length === 0 && favoritos.perfiles.length === 0 ? (
             <p className="text-[12.5px]" style={{ color: NW_MUTED }}>
-              Guarda estudios e instructoras que te interesen desde su ficha, con el corazón.
+              Guarda estudios e instructores que te interesen desde su ficha, con el corazón.
             </p>
           ) : (
             <div className="space-y-2">
@@ -157,7 +157,7 @@ export default function InicioAlumnaNetworkPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-[13px] font-semibold truncate" style={{ color: NW_TINTA }}>{p.nombre}</p>
-                    <p className="text-[11.5px]" style={{ color: NW_MUTED_2 }}>Instructora{p.ciudad ? ` · ${p.ciudad}` : ''}</p>
+                    <p className="text-[11.5px]" style={{ color: NW_MUTED_2 }}>Instructor{p.ciudad ? ` · ${p.ciudad}` : ''}</p>
                   </div>
                 </Link>
               ))}

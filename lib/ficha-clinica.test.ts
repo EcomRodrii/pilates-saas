@@ -189,7 +189,7 @@ test('recordatoriosRevision ignora condiciones resueltas y recientes sin revisar
   assert.equal(recordatoriosRevision(condiciones, HOY, 90).length, 0);
 });
 
-test('textoRecordatorioRevision nombra a la socia pero NO la condición ni restricciones', () => {
+test('textoRecordatorioRevision nombra al cliente pero NO la condición ni restricciones', () => {
   const c = cond({ id: 'c1', etiqueta: 'Lesión lumbar', restricciones: ['NO_SALTOS'], revisarEn: '2026-06-01' });
   const texto = textoRecordatorioRevision('Ana', recordatoriosRevision([c], HOY)[0]);
   assert.match(texto, /Ana/);

@@ -69,7 +69,7 @@ async function montarDashboard(page: Page, opts: {
 }
 
 test.describe('La home enseña el embudo del widget sin ir a buscarlo a Configuración', () => {
-  test('con visitas este mes, la propietaria ve la tarjeta con las cifras y el enlace al detalle', async ({ page }) => {
+  test('con visitas este mes, el propietario ve la tarjeta con las cifras y el enlace al detalle', async ({ page }) => {
     await montarDashboard(page, {
       embudo: [
         { tipo: 'widget_loaded', n: 240 },

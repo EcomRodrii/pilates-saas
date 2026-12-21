@@ -1,9 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG, SOCIO_ID, type OpcionesSocia } from './socia-completa';
 
-// Perfil (P14, 5-oct-2026): la tarjeta de alumna con hasta tres cifras que nunca son cero, las filas con su baldosa,
-// «Seguridad» en lugar de «Contraseña y verificación», sin la fila «Bonos», el método de pago a la vista y el premio de
-// invitar solo si el estudio lo da. Con contador de studio-data en cada test, y `sinMockear()` vacío.
+// Perfil (§A.17): la ficha de la cuenta con hasta tres cifras que nunca son cero, «Seguridad» en lugar de «Contraseña y
+// verificación», sin la fila «Bonos», el método de pago a la vista y el premio de invitar solo si el estudio lo da. Con contador de studio-data en cada test, y `sinMockear()` vacío.
 
 test.describe.configure({ timeout: 150_000 });
 // El service worker solo se registra en el build (CI): en WebKit, una segunda carga ya controlada por él se salta
@@ -22,7 +21,7 @@ async function montar(page: Page, o: OpcionesSocia & { payload?: (f: Record<stri
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(fixture) });
   });
   await page.goto(PERFIL, { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('navigation', { name: 'Principal' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('perfil-nuevo')).toBeVisible({ timeout: 60_000 });
   return { a, pedidas: () => pedidas };
 }
 
@@ -85,18 +84,21 @@ test('recién llegada: «Aún no has venido a ninguna clase»; la misma con alta
   expect(antigua.pedidas()).toBeGreaterThan(0);
 });
 
-test('las filas: una baldosa por fila, «Seguridad», sin «Mi plan», y el método de pago a la vista', async ({ page }) => {
+test('las filas: «Seguridad», sin «Mi plan», y el método de pago a la vista', async ({ page }) => {
   const { a, pedidas } = await montar(page, { conTarjeta: true, valoracionActiva: true });
   const main = page.getByRole('main');
   await expect(main.getByRole('link', { name: 'Seguridad' })).toHaveAttribute('href', `/portal/${SLUG}/perfil/seguridad`, { timeout: 45_000 });
   await expect(main.getByText('Contraseña y verificación')).toHaveCount(0);
   await expect(main.getByRole('link', { name: 'Mi plan', exact: true })).toHaveCount(0);
-  await expect(main.getByRole('link', { name: /Escribir al estudio/ })).toBeVisible();
-  await expect(main.getByRole('link', { name: /Privacidad y datos/ })).toBeVisible();
-  await expect(main.getByRole('link', { name: /Método de pago/ })).toContainText('Visa ··4242');
-  // Una baldosa por fila: 6 de cuenta (con «Amigas» y «Mi trayectoria»), 4 de comprar y pagar (con «Tarjeta regalo»), 6 del estudio y cerrar sesión.
-  await expect(main.locator('[data-baldosa]')).toHaveCount(17);
+  await expect(main.getByRole('link', { name: 'Privacidad', exact: true })).toHaveAttribute('href', `/portal/${SLUG}/perfil/privacidad`);
+  await expect(main.getByRole('link', { name: /^Pagos/ })).toContainText('Visa ··4242');
+  await expect(main.getByRole('link', { name: /^Pagos/ })).toHaveAttribute('href', `/portal/${SLUG}/pagos`);
+  await expect(main.getByRole('link', { name: 'Ayuda y contacto' })).toHaveAttribute('href', `/portal/${SLUG}/ayuda`);
   expect(pedidas()).toBeGreaterThan(0);
+  // «Escribir al estudio» ya no es una fila: está a un toque desde Inicio.
+  await page.goto(`/portal/${SLUG}`, { waitUntil: 'domcontentloaded' });
+  await page.getByRole('button', { name: /^Más opciones/ }).click({ timeout: 45_000 });
+  await expect(page.getByRole('link', { name: 'Mensaje', exact: true }).last()).toHaveAttribute('href', `/portal/${SLUG}/mensajes`);
   expect(a.sinMockear()).toEqual([]);
 });
 

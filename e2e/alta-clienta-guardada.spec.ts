@@ -72,6 +72,13 @@ async function montar(page: Page, opts: { rechazarSocia?: boolean } = {}) {
     });
   }
 
+  // El plan (suscripción, recibos y matrícula) se guarda en el servidor, en una sola
+  // transacción y DESPUÉS de la socia: sin socia guardada no se llama.
+  await page.route('**/api/suscripciones/asignar', route => {
+    escrituras.push('asignar');
+    return json(route, { yaHecho: false, reciboCuota: null, reciboMatricula: null, matriculaEximida: false });
+  });
+
   await seedSesionDeDuena(page);
   await page.goto('/clientas');
   return escrituras;
@@ -102,6 +109,7 @@ test.describe('El alta de un cliente solo cuenta si se guarda', () => {
     await expect(page.getByRole('dialog')).toContainText(/no se ha podido guardar|permiso|inténtalo/i, { timeout: 15_000 });
 
     // Y lo esencial: NO se ha creado bono ni recibo colgando de una socia que no existe.
+    expect(escrituras).not.toContain('asignar');
     expect(escrituras).not.toContain('suscripciones');
     expect(escrituras).not.toContain('recibos');
 
@@ -111,7 +119,7 @@ test.describe('El alta de un cliente solo cuenta si se guarda', () => {
     await expect(page.getByText('María Soler Puig')).toHaveCount(0);
   });
 
-  test('si la BD acepta, guarda en orden: primero la socia, luego su bono', async ({ page }) => {
+  test('si la BD acepta, guarda en orden: primero el cliente, luego su bono', async ({ page }) => {
     const escrituras = await montar(page);
     await rellenarAlta(page, true);
 
@@ -121,9 +129,11 @@ test.describe('El alta de un cliente solo cuenta si se guarda', () => {
     await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 
     expect(escrituras[0]).toBe('socios');
-    expect(escrituras).toContain('suscripciones');
-    expect(escrituras).toContain('recibos');
-    // La suscripción nunca antes que la socia: por FK la BD la rechazaría.
-    expect(escrituras.indexOf('socios')).toBeLessThan(escrituras.indexOf('suscripciones'));
+    expect(escrituras).toContain('asignar');
+    // El plan nunca antes que la socia: por FK la BD lo rechazaría. Y el navegador ya
+    // no escribe suscripciones ni recibos por su cuenta: todo va en la transacción.
+    expect(escrituras.indexOf('socios')).toBeLessThan(escrituras.indexOf('asignar'));
+    expect(escrituras).not.toContain('suscripciones');
+    expect(escrituras).not.toContain('recibos');
   });
 });

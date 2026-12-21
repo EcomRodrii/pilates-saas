@@ -75,11 +75,12 @@ test('identificar SIN cortar por el segundo paso es una lista cerrada', () => {
   // comprobación de un pago desde la app (estado-pago con sesión, P01): la alumna acaba de
   // pagar y un 401 a secas la mandaría a entrar sin decirle que el pago no se pierde. Y las
   // opciones de una clase (P06) y su clase de prueba (P07), que la app pregunta antes de ofrecerle pagar; y el cobro
-  // incrustado, para que la hoja de pago mande a verificar en vez de a entrar.
+  // incrustado, para que la hoja de pago mande a verificar en vez de a entrar. Y la clase fija (vista previa y peticiones): sigue siendo un 401 sin datos, pero con el `codigo`
+  // `segundo-paso` para que la hoja no renueve la sesión en balde ni mande a entrar a quien ya está dentro.
   const arranque = usan('usuarioSupabaseConPaso');
   assert.deepEqual(arranque, [
     'app/api/app/mis-estudios/route.ts', 'app/api/public/checkout-embebido/route.ts', 'app/api/public/estado-pago/route.ts', 'app/api/public/opciones-clase/route.ts',
-    'app/api/public/prueba/route.ts', 'app/api/public/session/route.ts', 'app/api/public/studio-data/route.ts',
+    'app/api/public/plaza-fija/route.ts', 'app/api/public/prueba/route.ts', 'app/api/public/sesion-tarjetas/route.ts', 'app/api/public/session/route.ts', 'app/api/public/studio-data/route.ts',
   ]);
   for (const r of arranque) assert.match(readFileSync(join(RAIZ, r), 'utf8'), /paso\s*===\s*'doble_factor'/, `${r}: no mira el paso`);
 });

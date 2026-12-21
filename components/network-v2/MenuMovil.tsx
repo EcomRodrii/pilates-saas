@@ -44,7 +44,7 @@ export function MenuMovil() {
                 className="py-3.5 text-[15px] font-semibold"
                 style={{ borderBottom: `1px solid ${NW_BORDE}` }}
               >
-                Explorar instructoras
+                Explorar instructores
               </Link>
               <Link
                 href="/network#como-funciona"

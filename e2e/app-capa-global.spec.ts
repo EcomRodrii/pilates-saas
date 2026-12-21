@@ -15,7 +15,6 @@ const estudio = (slug: string, nombre: string, color: string) =>
   ({ slug, nombre, como: 'alumna', ciudad: 'Madrid', color, icono: `/icono-estudio?inicial=${nombre[0]}&color=${encodeURIComponent(color)}&size=192` });
 const enDias = (d: number) => { const t = new Date(Date.now() + d * 86_400_000); t.setUTCHours(17, 0, 0, 0); return t.toISOString(); };
 
-const encender = (page: Page) => page.addInitScript(() => { if (localStorage.getItem('tentare:capa-global') === null) localStorage.setItem('tentare:capa-global', '1'); });
 
 const DATOS = {
   nombre: 'Lucía',
@@ -29,7 +28,6 @@ const DATOS = {
 
 async function montar(page: Page, responder: () => { status: number; body: unknown }, metadatos: Record<string, unknown> = { datos_app: true }) {
   const usuario = { ...USUARIO, user_metadata: metadatos };
-  await encender(page);
   await page.route('**/auth/v1/user*', (r) => r.request().method() === 'OPTIONS' ? r.fulfill({ status: 204, headers: CORS }) : r.fulfill(json(usuario)));
   await page.addInitScript(([token, usuario]) => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
@@ -80,13 +78,6 @@ test('sin estudios ni clases: lo dice en una línea y ofrece buscar', async ({ p
   await captura(page, 'sin-estudios');
 });
 
-test('apagada con ?nueva=0, Inicio devuelve a la lista de siempre', async ({ page }) => {
-  await montar(page, () => ({ status: 200, body: { estudios: DATOS.estudios, nombre: 'Lucía' } }));
-  await page.goto('/app/inicio?nueva=0');
-  await expect(page).toHaveURL(/\/app\?elegir=1$/, { timeout: 60_000 });
-  await expect(page.getByRole('heading', { name: /^(Hola|Buenos días|Buenas tardes|Buenas noches), Lucía$/ })).toBeVisible({ timeout: 60_000 });
-});
-
 test('si el servidor falla, no se queda cargando ni enseña nada inventado', async ({ page }) => {
   let falla = true;
   const n = await montar(page, () => (falla ? { status: 500, body: { error: 'x' } } : { status: 200, body: DATOS }));
@@ -110,7 +101,6 @@ const ESTUDIOS = [
 ];
 
 test('sin cuenta: desde la bienvenida a buscar, la ficha y la clase', async ({ page }) => {
-  await encender(page);
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({ estudios: ESTUDIOS })));
   await page.route('**/api/public/app/descubrir/alba-pilates', (r) => r.fulfill(json({
     estudio: { slug: 'alba-pilates', nombre: 'Alba Pilates', direccion: 'Calle Mayor 1', descripcion: null, ciudad: 'Madrid', color: '#3d4a36', icono: icono('A', '#3d4a36'), foto: null },
@@ -139,7 +129,6 @@ test('sin cuenta: desde la bienvenida a buscar, la ficha y la clase', async ({ p
 
 /** Abre la entrada sin sesión, con gotrue y el código de mentira. */
 async function sinSesion(page: Page) {
-  await encender(page);
   const n = { alta: [] as Record<string, unknown>[], clave: 0, otp: [] as Record<string, unknown>[], codigos: [] as string[], nuevaClave: [] as string[] };
   const usuario = { ...USUARIO, identities: [{ id: '1' }] };
   const cors = (body: unknown, status = 200) => json(body, status);
@@ -258,6 +247,12 @@ test('sin ningún estudio ofrece tres caminos; con uno que no existe lo dice, co
   expect(pedidos).toEqual(['ZZZ999', 'ABC234']);
 });
 
+test('quien viene de la antigua entrada de un estudio y no es suyo va a su ficha, donde puede darse de alta', async ({ page }) => {
+  await montar(page, () => ({ status: 200, body: NINGUNO }));
+  await page.goto('/app?estudio=alba-pilates&desde=acceso');
+  await expect(page).toHaveURL(/\/app\/buscar\/alba-pilates$/, { timeout: 60_000 });
+});
+
 test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: NINGUNO }), {});
   const guardado: Record<string, unknown>[] = [];
@@ -279,7 +274,7 @@ test('una cuenta nueva dice su nombre antes, y el móvil es opcional', async ({ 
   expect(guardado[0]).toMatchObject({ nombre: 'Lucía Pérez', telefono: null, datos_app: true });
 });
 
-test('Información personal: ve y edita apellidos y foto de su ficha, por las rutas de la alumna', async ({ page }) => {
+test('Información personal: ve y edita apellidos y foto de su ficha, por las rutas del cliente', async ({ page }) => {
   await montar(page, () => ({ status: 200, body: DATOS }), { datos_app: true, nombre: 'Lucía' });
   await page.route('**/api/app/mis-fichas', (r) => r.fulfill(json({ fichas: [
     { studioId: 'st-alba', slug: 'alba-pilates', estudio: 'Alba', apellidos: 'Pérez', foto: null },
@@ -506,7 +501,6 @@ test('mapa: un pin por estudio situado, tocarlo lo enseña y «Cerca de mí» or
   test.skip(!process.env.NEXT_PUBLIC_MAPKIT_TOKEN, 'sin token de mapa');
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 43.263, longitude: -2.935 });
-  await encender(page);
   await page.route('**/api/public/app/descubrir', (r) => r.fulfill(json({
     estudios: ESTUDIOS.map((e, i) => (i === 0 ? { ...e, lat: 40.4168, lng: -3.7038 } : { ...e, direccion: 'Gran Vía 1' })),
   })));
@@ -540,7 +534,11 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
     texto: 'Abrimos un grupo de reformer los sábados por la mañana.', imagen: '/landing/fotos/reformers-madera-tapizado-negro-plazas-movil-828.webp',
     fecha: enDias(-1), evento: null,
   };
-  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }));
+  await montar(page, () => ({ status: 200, body: { ...DATOS, propias: [], novedades: [novedad] } }), { datos_app: true, full_name: 'Lucía Prueba' });
+  // Seguir es además darse de alta: su catálogo (para las condiciones) y el alta, simulados.
+  await page.route('**/api/public/studio-data', (r) => r.fulfill(json({ studio: { id: 'studio-alba', nombre: 'Alba', politicaPrivacidad: 'Privacidad de prueba.', terminosServicio: 'Condiciones de prueba.' } })));
+  const altas: Record<string, unknown>[] = [];
+  await page.route('**/api/public/socio', (r) => { altas.push(r.request().postDataJSON()); return r.fulfill(json({ ok: true })); });
   let falla = true;
   const escrituras: string[] = [];
   await page.route(/\/api\/app\/seguir/, (r) => {
@@ -559,9 +557,14 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await captura(page, 'feed');
 
   await page.locator('[data-novedad] a').click();
-  const seguir = page.getByRole('button', { name: 'Seguir' });
+  // El botón y el aviso dicen ANTES de pulsar que seguir es también darse de alta y compartir sus datos.
+  const seguir = page.getByRole('button', { name: 'Seguir y darme de alta' });
+  await expect(page.getByText('te das de alta como cliente: Alba recibirá tu nombre, tu correo')).toBeVisible({ timeout: 60_000 });
+  expect(altas).toEqual([]);
   await seguir.click({ timeout: 60_000 });
-  await expect(page.getByText('No se ha podido. Inténtalo otra vez.')).toBeVisible();
+  // Falla el SEGUNDO paso: la ficha ya está creada, y se dice.
+  await expect(page.getByText('Ya estás de alta, pero no se ha podido seguir. Vuelve a pulsar.')).toBeVisible();
+  expect(altas).toHaveLength(1);
   await expect(seguir).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByText('127 seguidores')).toBeVisible();
   falla = false;
@@ -569,6 +572,10 @@ test('Inicio enseña las novedades y desde la ficha se sigue, solo si el servido
   await expect(page.getByText('128 seguidores')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Siguiendo' })).toHaveAttribute('aria-pressed', 'true');
   expect(escrituras).toEqual(['PUT', 'PUT']);
+  // El reintento vuelve a pedir el alta; que no salga otra ficha lo cubre lib/student/unirse-sin-duplicar.test.ts.
+  expect(altas).toHaveLength(2);
+  expect(altas[1]).toMatchObject({ accion: 'registrar', studioId: 'studio-alba', nombre: 'Lucía Prueba' });
+  await expect(page.getByText('recibirá tu nombre, tu correo')).toBeHidden();
   await captura(page, 'ficha-siguiendo');
 });
 
@@ -666,7 +673,7 @@ test('elegir: si el alta falla, se dice y no se entra', async ({ page }) => {
   await captura(page, 'elegir-fallo');
 });
 
-test('elegir: en un estudio donde ya es alumna no se vuelve a firmar', async ({ page }) => {
+test('elegir: en un estudio donde ya es cliente no se vuelve a firmar', async ({ page }) => {
   const altas = await elegirConGuardado(page, [DATOS.estudios[0]], () => 200);
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page).toHaveURL(/\/app\/inicio$/, { timeout: 60_000 });

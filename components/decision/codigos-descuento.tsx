@@ -155,7 +155,7 @@ export function CodigosDescuento({ onToast }: { onToast: MostrarToast }) {
 
         {premiosPorValorar > 0 && (
           <p className="px-4 pt-2 text-[12px] text-muted-foreground" data-testid="premios-por-valorar">
-            Además hay {premiosPorValorar} {premiosPorValorar === 1 ? 'código regalado' : 'códigos regalados'} por valorar una clase (uno por clienta). Se canjean igual en la Caja; se gestionan en «Cómo me comunico» → «Reseñas y premio».
+            Además hay {premiosPorValorar} {premiosPorValorar === 1 ? 'código regalado' : 'códigos regalados'} por valorar una clase (uno por cliente). Se canjean igual en la Caja; se gestionan en «Cómo me comunico» → «Reseñas y premio».
           </p>
         )}
 

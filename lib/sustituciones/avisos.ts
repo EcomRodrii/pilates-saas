@@ -88,7 +88,7 @@ export async function avisarAlumnas(
         clase: claseNombre, cuando, slug: (estudio.slug as string | null) ?? '',
         sesionId: params.sesionId,
         // Con nombre y todo: "la da otra persona" es justo lo que no tranquiliza.
-        sustituta: params.sustituta ?? 'otra instructora',
+        sustituta: params.sustituta ?? 'otro instructor',
       },
       resource: { type: 'sesion', id: params.sesionId },
       // Una clave por sustitución (`selloDelMotor`): repetir esta no avisa dos veces,
@@ -104,7 +104,7 @@ export async function avisarAlumnas(
   // no una por alumna. En 'reprogramada' el `cuando` del correo es el horario
   // ORIGINAL —la sesión ya tiene el nuevo guardado— y el nuevo viaja aparte.
   const aviso: AvisoAlumna = params.tipo === 'cubierta'
-    ? { tipo: 'cubierta', sustituta: params.sustituta ?? 'otra instructora' }
+    ? { tipo: 'cubierta', sustituta: params.sustituta ?? 'otro instructor' }
     : params.tipo === 'reprogramada'
       ? { tipo: 'reprogramada', cuandoNuevo: cuando }
       : { tipo: 'cancelada' };

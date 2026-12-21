@@ -23,7 +23,7 @@ import { textoConsentimientoMarketing, textoLegalCompleto } from '@/lib/legal-te
 // registrarse en el widget que el estudio paga por tener en su web — y el
 // estudio no se enteraba de que había existido. `lib/reservar/formato.ts` es la
 // fuente única para un teléfono tecleado por una persona.
-import { telefonoValido } from '@/lib/reservar/formato';
+import { telefonoAceptable } from '@/lib/reservar/formato';
 import { sans, radius } from '@/lib/reservar-publico-tokens';
 
 const inputStyle = (t: ModoTokens): React.CSSProperties => ({
@@ -76,12 +76,16 @@ export function FormularioAccesoWidget({
   // Estudio sin menores: declaración «18 años o más». Si la consulta falla no se muestra y decide el servidor (422).
   const [exigeMayorDeEdad, setExigeMayorDeEdad] = useState(false);
   const [mayorDeEdad, setMayorDeEdad] = useState(false);
+  // Alta mínima (solo nombre y correo): el teléfono pasa a opcional, como en /reservar.
+  const [altaMinima, setAltaMinima] = useState(false);
   useEffect(() => {
     if (!studioId || !baseUrl) return;
     let vivo = true;
     fetch(`${baseUrl}/api/public/politica-alta?studioId=${encodeURIComponent(studioId)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { exigeMayorDeEdad?: unknown } | null) => { if (vivo) setExigeMayorDeEdad(d?.exigeMayorDeEdad === true); })
+      .then((d: { exigeMayorDeEdad?: unknown; altaMinima?: unknown } | null) => {
+        if (vivo) { setExigeMayorDeEdad(d?.exigeMayorDeEdad === true); setAltaMinima(d?.altaMinima === true); }
+      })
       .catch(() => { /* sin dato: decide el servidor */ });
     return () => { vivo = false; };
   }, [studioId, baseUrl]);
@@ -136,7 +140,7 @@ export function FormularioAccesoWidget({
   async function onRegistrar() {
     setError(null);
     if (!nombre.trim()) { setError('Escribe tu nombre.'); return; }
-    if (!telefonoValido(telefono)) { setError('Escribe un teléfono válido.'); return; }
+    if (!telefonoAceptable(telefono, altaMinima)) { setError('Escribe un teléfono válido.'); return; }
     if (!aceptaContrato || !contratoTexto) { setError('Acepta las condiciones para continuar.'); return; }
     if (exigeMayorDeEdad && !mayorDeEdad) { setError('Este estudio es solo para mayores de 18 años: confirma tu edad para continuar.'); return; }
     setEnviando(true);
@@ -162,7 +166,7 @@ export function FormularioAccesoWidget({
       <div style={contenedorEstilo}>
         <p style={{ margin: 0, fontSize: 14, color: t.ink, fontWeight: 600 }}>Ya casi está — solo un par de datos</p>
         <input style={inputStyle(t)} value={nombre} onChange={(e) => setNombre(e.target.value)} placeholder="Tu nombre" autoComplete="name" />
-        <input style={inputStyle(t)} value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Tu teléfono" type="tel" autoComplete="tel" />
+        <input style={inputStyle(t)} value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder={altaMinima ? 'Teléfono (opcional)' : 'Tu teléfono'} type="tel" autoComplete="tel" />
         {contratoTexto && (
           <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 12, color: t.muted }}>
             <input type="checkbox" checked={aceptaContrato} onChange={(e) => setAceptaContrato(e.target.checked)} style={{ marginTop: 2 }} />

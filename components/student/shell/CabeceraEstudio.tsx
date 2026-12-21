@@ -9,7 +9,6 @@ import { Suspense, useEffect, useState } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useLoQueOfrece } from '@/lib/student/use-lo-que-ofrece';
 import { useSesionStudent } from '@/lib/student/sesion';
-import { capaGlobalActiva } from '@/lib/app-nativa/capa-global';
 import { BotonCompartirEstudio, BotonSeguir } from '@/components/app-global/Seguir';
 import { textoSeguidores } from '@/lib/descubrir/modelo';
 import { useSeguir } from '@/lib/student/use-seguir';
@@ -33,7 +32,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
   usePedirAvisos();
   const { socia, autenticado, isLoading } = useSesionStudent(estudio.slug);
   // Sin ficha en este estudio, «Tu cuenta» es la de Tentare: la del estudio le pediría darse de alta.
-  const cuenta = !isLoading && autenticado && !socia && capaGlobalActiva() ? '/app/cuenta' : href('/perfil');
+  const cuenta = !isLoading && autenticado && !socia ? '/app/cuenta' : href('/perfil');
   const seguir = useSeguir(estudio.slug);
   // Solo si el estudio puede salir en la app (hay cifra) o ya lo sigue, para poder dejar de hacerlo.
   const seSigue = seguir.seguidores !== null || seguir.estado === true;
@@ -45,7 +44,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
     <header className="cabecera-estudio">
       <div className="cabecera-estudio__arriba">
         {/* Volver a tus estudios: en la app y, con sesión, también en la web, que tiene su Inicio con todos. */}
-        {nativa || (autenticado && capaGlobalActiva()) ? (
+        {nativa || autenticado ? (
           <Link href={nativa ? '/app?elegir=1' : '/app/inicio'} aria-label="Tus estudios" className="tap tap--icono boton-redondo"><Icono nombre="chevron-izquierda" tamano={22} /></Link>
         ) : null}
         <BuscadorEstudio />
@@ -91,7 +90,7 @@ export function CabeceraEstudio({ noLeidas = 0 }: { noLeidas?: number }) {
         {resto.map((p) => <Link key={p.label} href={href(p.ruta)} onClick={cerrar} className="fila-toque"><IconoSeccion nombre={p.icono} tamano={18} grosor={1.5} /><span>{p.label}</span><Icono nombre="chevron-derecha" tamano={18} /></Link>)}
         <Link href={cuenta} onClick={cerrar} className="fila-toque"><Icono nombre="perfil" tamano={18} /><span>Tu cuenta</span><Icono nombre="chevron-derecha" tamano={18} /></Link>
         {/* Lo suyo (bono, recibos, progreso) no es la tienda: vive aquí. */}
-        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mi plan</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
+        {socia && <Link href={href('/bonos')} onClick={cerrar} className="fila-toque"><Icono nombre="bono" tamano={18} /><span>Mis membresías</span><Icono nombre="chevron-derecha" tamano={18} /></Link>}
         <Link href={href('/notificaciones')} onClick={cerrar} className="fila-toque"><Icono nombre="campana" tamano={18} /><span>Notificaciones</span>{noLeidas > 0 && <em>{noLeidas} sin leer</em>}<Icono nombre="chevron-derecha" tamano={18} /></Link>
         </div>
         {seguir.seguidores !== null && <BotonCompartirEstudio slug={estudio.slug} nombre={estudio.nombre} className="tap boton-gris" icono={<><Icono nombre="compartir" tamano={19} />Compartir el estudio</>} />}

@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 // Deja hueco a propósito — el día que exista "Mis candidatas" (shortlists),
 // se añade a este mismo array.
 const SUBNAV = [
-  { href: '/network/buscar', label: 'Buscar instructoras', icon: Search },
+  { href: '/network/buscar', label: 'Buscar instructores', icon: Search },
   { href: '/network/vacantes', label: 'Vacantes', icon: Briefcase },
   { href: '/network/favoritas', label: 'Favoritas', icon: Heart },
   { href: '/network/mensajes', label: 'Mensajes', icon: MessageCircle },

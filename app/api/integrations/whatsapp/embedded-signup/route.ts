@@ -1,6 +1,9 @@
-import { NextRequest, NextResponse, after } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
-import { intercambiarCodigoWhatsApp, validarConexionEmbeddedSignup, suscribirWabaAWebhook } from '@/lib/whatsapp';
+import {
+  intercambiarCodigoWhatsApp, validarConexionEmbeddedSignup, suscribirWabaAWebhook, leerCuentaWaba, leerNumeroConCoexistencia, leerAppsSuscritas,
+} from '@/lib/whatsapp';
+import { verificarConexion } from '@/lib/whatsapp-chat/verificacion-conexion';
 import { dbGuardarConexionWhatsappEmbeddedSignup } from '@/lib/db/supabase-data-admin';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { registrarSaludIntegracion } from '@/lib/integraciones/registrar-salud';
@@ -25,7 +28,7 @@ export async function POST(req: NextRequest) {
   // Mismo límite que el resto de endpoints de integraciones: solo la
   // propietaria conecta/reconecta el WhatsApp del estudio.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede conectar WhatsApp' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede conectar WhatsApp' }, { status: 403 });
   }
 
   const body = (await req.json().catch(() => null)) as
@@ -51,6 +54,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'No hemos podido verificar tu número de WhatsApp. Vuelve a intentarlo.' }, { status: 400 });
   }
 
+  // «Conectado» SOLO tras verificar en servidor, contra Meta: cuenta, número y suscripción del webhook (sin ella Meta no entrega
+  // los mensajes y nada falla a la vista). La suscripción se pide aquí y se comprueba leyéndola de vuelta: ya no es un
+  // «mejor esfuerzo» que se pierde en silencio. Si falta algo, los datos quedan guardados (se puede enviar) pero la salud NO
+  // pasa a FUNCIONA y la propietaria ve qué falta.
+  const sub = await suscribirWabaAWebhook(cambio.token, wabaId);
+  if (!sub.ok) {
+    Sentry.captureMessage('[whatsapp embedded-signup] no se pudo suscribir el WABA al webhook', {
+      level: 'warning', extra: { studioId: sesion.studioId, wabaId, error: sub.error },
+    });
+  }
+  const verificacion = await verificarConexion({
+    cuenta: () => leerCuentaWaba(cambio.token, wabaId),
+    numero: () => leerNumeroConCoexistencia(cambio.token, phoneNumberId),
+    appsSuscritas: () => leerAppsSuscritas(cambio.token, wabaId),
+  }, { appId: process.env.META_APP_ID ?? null });
   const guardado = await dbGuardarConexionWhatsappEmbeddedSignup(sesion.studioId, {
     token: cambio.token,
     phoneNumberId,
@@ -58,6 +76,7 @@ export async function POST(req: NextRequest) {
     businessId: body?.businessId?.trim() || null,
     displayPhoneNumber: validacion.displayPhoneNumber,
     verifiedName: validacion.verifiedName,
+    coexistencia: verificacion.coexistencia,
   });
   if (!guardado.ok) {
     // 409 solo para el conflicto real (número ya conectado a otro estudio);
@@ -67,33 +86,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: guardado.error }, { status: guardado.conflict ? 409 : 500 });
   }
 
-  // Nada se guarda a medias: si llegamos aquí, la conexión ya está validada
-  // contra Meta y persistida — aterriza directo en FUNCIONA (ver
-  // lib/integraciones/salud.ts), no en SIN_PROBAR como el flujo manual.
   const admin = getSupabaseAdmin();
-  if (admin) await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', { ok: true });
-
-  // Best-effort de verdad: dentro de `after()`, con la respuesta ya enviada
-  // (un Graph API lento no puede alargar el "Conectando…" de la propietaria
-  // por algo que no ve — mismo patrón que app/api/stripe/webhook/route.ts),
-  // pero SÍ registrando el fallo — antes se descartaba en silencio y el
-  // webhook se quedaba sordo para ese WABA sin que nadie se enterara. Un
-  // `.then()` normal no basta aquí: en un entorno serverless la función
-  // puede congelarse en cuanto se manda la respuesta, y `after()` es lo que
-  // garantiza que esto se ejecuta de verdad.
-  after(async () => {
-    const r = await suscribirWabaAWebhook(cambio.token, wabaId);
-    if (!r.ok) {
-      Sentry.captureMessage('[whatsapp embedded-signup] no se pudo suscribir el WABA al webhook', {
-        level: 'warning',
-        extra: { studioId: sesion.studioId, wabaId, error: r.error },
-      });
-    }
-  });
+  if (admin) {
+    await registrarSaludIntegracion(admin, sesion.studioId, 'WHATSAPP', verificacion.conectado
+      ? { ok: true }
+      : { ok: false, error: verificacion.aviso ?? 'Conexión sin verificar' });
+  }
 
   return NextResponse.json({
     ok: true,
-    connected: true,
+    connected: verificacion.conectado,
+    aviso: verificacion.aviso,
+    coexistencia: verificacion.coexistencia,
     displayPhoneNumber: validacion.displayPhoneNumber,
     verifiedName: validacion.verifiedName,
   });

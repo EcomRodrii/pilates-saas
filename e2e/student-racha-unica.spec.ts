@@ -49,6 +49,8 @@ test.describe('Student PWA · racha única', () => {
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(RESPUESTA_OK) });
     });
     await page.goto(`${base}/logros`);
+    // La racha va en la pestaña «Retos».
+    await page.getByRole('tab', { name: 'Retos' }).click({ timeout: 30_000 });
     const racha = page.getByTestId('racha');
     await expect(racha).toBeVisible({ timeout: 30_000 });
     await expect(racha.getByText('5 semanas seguidas')).toBeVisible();
@@ -66,6 +68,8 @@ test.describe('Student PWA · racha única', () => {
     await page.goto(`${base}/logros`);
     await expect(page.getByTestId('nivel')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => c.racha).toBeGreaterThan(0);
+    // Sin racha que contar no hay ni pestaña «Retos» (aquí no hay retos ni logros).
+    await expect(page.getByRole('tab', { name: 'Retos' })).toHaveCount(0);
     await expect(page.getByTestId('racha')).toHaveCount(0);
     // Y no cae al cálculo viejo con el historial: dos números distintos serían peor que ninguno.
     expect(c.historial).toBe(0);
@@ -77,6 +81,8 @@ test.describe('Student PWA · racha única', () => {
     await page.goto(`${base}/logros`);
     await expect(page.getByTestId('nivel')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => c.racha).toBeGreaterThan(0);
+    // Sin racha que contar no hay ni pestaña «Retos» (aquí no hay retos ni logros).
+    await expect(page.getByRole('tab', { name: 'Retos' })).toHaveCount(0);
     await expect(page.getByTestId('racha')).toHaveCount(0);
   });
 
@@ -89,6 +95,8 @@ test.describe('Student PWA · racha única', () => {
     await page.goto(`${base}/logros`);
     await expect(page.getByTestId('nivel')).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => c.racha).toBeGreaterThan(0);
+    // Sin racha que contar no hay ni pestaña «Retos» (aquí no hay retos ni logros).
+    await expect(page.getByRole('tab', { name: 'Retos' })).toHaveCount(0);
     await expect(page.getByTestId('racha')).toHaveCount(0);
   });
 

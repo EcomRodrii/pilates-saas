@@ -135,7 +135,7 @@ export function MiAppEscaparate({ datos, acciones, slug, hrefPresentacion }: {
                 {equipo[0] && (equipo[0].fotoUrl || equipo[0].avatar)
                   ? <img src={equipo[0].fotoUrl ?? equipo[0].avatar!} alt="" loading="lazy" />
                   : <i>{equipo[0]?.nombre.slice(0, 1).toUpperCase() ?? 'I'}</i>}
-                {equipo[0]?.nombre ?? 'Tu instructora'}
+                {equipo[0]?.nombre ?? 'Tu instructor'}
               </span>
               <strong>Reservar</strong>
             </div>

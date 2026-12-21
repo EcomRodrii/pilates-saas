@@ -9,7 +9,7 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 const client = new Anthropic();
 
 const SYSTEM_PROMPT = `Eres un asistente de marketing para un estudio de Pilates.
-Recibes un objetivo en lenguaje natural (ej. "recordar a las que se les acaba el bono") y una lista de segmentos de audiencia disponibles con cuántas socias tiene cada uno.
+Recibes un objetivo en lenguaje natural (ej. "recordar a las que se les acaba el bono") y una lista de segmentos de audiencia disponibles con cuántos clientes tiene cada uno.
 
 Tu tarea:
 1. Elige el segmento (el "value" exacto de la lista, ninguno inventado) que mejor encaja con el objetivo.
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   // instructora/recepción/manager en permisos-reglas.ts — mismo alcance que
   // /api/mensajes/send, que ya tuvo este mismo hueco.
   if (sesion.rol !== 'PROPIETARIO') {
-    return NextResponse.json({ error: 'Solo la propietaria puede usar el asistente de marketing' }, { status: 403 });
+    return NextResponse.json({ error: 'Solo el propietario puede usar el asistente de marketing' }, { status: 403 });
   }
   const limited = await enforceRateLimit(req, 'ai-campana-asistente', { max: 20, windowSeconds: 60 }, sesion.studioId);
   if (limited) return limited;

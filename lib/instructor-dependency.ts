@@ -193,7 +193,7 @@ export async function calcularDependenciaEstudio(
     const cautivas = cautivasPorInstructor.get(insId) ?? [];
     const detalle: AlumnaCautiva[] = cautivas.map(c => ({
       socioId: c.socioId,
-      nombre: nombreSocio.get(c.socioId) ?? 'Socia',
+      nombre: nombreSocio.get(c.socioId) ?? 'Cliente',
       gasto: Math.round((gastoPorSocio.get(c.socioId) ?? 0) * 100) / 100,
       pctConInstructor: Math.round(c.pct * 100),
     })).sort((a, b) => b.gasto - a.gasto);

@@ -130,7 +130,7 @@ const allSections: NavSection[] = [
       // usa en el mostrador.
       { href: '/cobros', label: 'Cobros', icon: CreditCard },
       { href: '/pos', label: 'Caja', icon: Store },
-      { href: '/productos', label: 'Paquetes', icon: Package, alias: ['membresias', 'planes', 'tarifas', 'bonos'] },
+      { href: '/productos', label: 'Membresías', icon: Package, alias: ['paquetes', 'planes', 'tarifas', 'bonos', 'cuotas'] },
       { href: '/informes', label: 'Informes', icon: BarChart3 },
       // Junto a Cobros e Informes y no entre los ajustes: es el total
       // facturado y el IVA del año para la gestoría — dinero, no configuración.

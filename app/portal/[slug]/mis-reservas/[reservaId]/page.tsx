@@ -150,7 +150,7 @@ export default function DetalleReservaPage() {
         )}
 
         <div className="card" style={{ padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8, fontSize: 'var(--t-small)' }}>
-          <Fila k="Instructora" v={i?.nombre ?? '—'} />
+          <Fila k="Instructor" v={i?.nombre ?? '—'} />
           <Fila k="Sala" v={c.sala} />
           <Fila k="Dirección" v={estudio.direccion} />
         </div>
