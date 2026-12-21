@@ -339,7 +339,7 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     path: '/funcionalidades/tpv-y-caja',
     titulo: 'TPV y caja para estudios de Pilates y yoga | Tentare',
     descripcion:
-      'Vende bonos, clases y productos en el mostrador con efectivo, datáfono Stripe, Bizum, tarjeta o transferencia, y cierra la caja con arqueo.',
+      'Vende bonos, clases y productos en el mostrador con efectivo, Bizum, tarjeta o transferencia, y cierra la caja con un arqueo al final del día.',
     grupo: 'funcionalidades',
     etiqueta: 'TPV y caja',
     resumen: 'Cobra en el mostrador y cuadra el cajón al cerrar.',

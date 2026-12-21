@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 const FAQ = [
   {
     q: '¿Necesito un datáfono de Stripe para usar la Caja?',
-    a: 'No. La Caja funciona con efectivo, Bizum, tarjeta de tu propio TPV bancario y transferencia. El datáfono de Stripe solo hace falta para el botón «Datáfono»: Stripe Reader S700 o BBPOS WisePOS E, que compras en tu cuenta de Stripe.',
+    a: 'No. La Caja funciona con efectivo, Bizum, tarjeta de tu propio TPV bancario y transferencia. El botón «Datáfono» usa un lector de Stripe Terminal conectado a tu cuenta de Stripe, y ese cobro está en fase de validación: se ha probado con el lector simulado de Stripe, no con un lector físico.',
   },
   {
     q: '¿Por qué algunos cobros dicen «Registrado» y otros «Cobrado»?',
@@ -47,7 +47,7 @@ export default function TpvYCajaPage() {
       path={PATH}
       busqueda="TPV y caja para estudios de Pilates y yoga"
       h1={<>Cobra en el mostrador y cuadra la caja al cerrar.</>}
-      intro={<>Una pantalla de mostrador para vender bonos, clases sueltas, cuotas y productos con efectivo, datáfono, Bizum, tarjeta de tu banco o transferencia. La venta queda en el historial del cliente y la caja se cierra con un arqueo.</>}
+      intro={<>Una pantalla de mostrador para vender bonos, clases sueltas, cuotas y productos con efectivo, Bizum, tarjeta de tu banco, transferencia o, cuando esté validado, un lector de Stripe. La venta queda en el historial del cliente y la caja se cierra con un arqueo.</>}
       chips={['Bonos, cuotas, clases y productos', 'Cinco formas de cobrar', 'Arqueo de caja al cerrar']}
     >
       <Seccion id="problema" titulo="El cajón del estudio también tiene que cuadrar">
@@ -68,7 +68,7 @@ export default function TpvYCajaPage() {
           cabeceras={['Forma de cobro', 'Cómo funciona', 'Qué dice la pantalla']}
           filas={[
             ['Efectivo', 'Lo cuentas tú y el recuento del cierre lo verifica.', 'Cobrado, con el arqueo al cerrar.'],
-            ['Datáfono', 'El importe se manda al lector de Stripe y el cliente paga con su tarjeta.', 'Cobrado cuando Stripe confirma el pago.'],
+            ['Datáfono de Stripe', 'El importe se manda a un lector de Stripe Terminal. Integración probada con el lector simulado de Stripe, pendiente de validar con un lector físico.', 'Cobrado cuando Stripe confirma el pago.'],
             ['Bizum', 'El cliente paga desde su móvil. Necesita Stripe conectado; no vale para una cuota.', 'Cobrado cuando Stripe lo confirma.'],
             ['Tarjeta', 'Es el TPV de tu banco. Tentare no ve ese cobro.', 'Registrado: lo has dicho tú.'],
             ['Transferencia', 'Ya te la han hecho.', 'Registrado.'],
@@ -93,17 +93,22 @@ export default function TpvYCajaPage() {
         </p>
       </Seccion>
 
-      <Seccion id="datafono" titulo="El datáfono de Stripe, con sus condiciones">
+      <Seccion id="datafono" titulo="El datáfono de Stripe: qué está comprobado y qué no">
         <p>
-          Con un datáfono de Stripe conectado, cobrar con tarjeta es un gesto: eliges Datáfono, el importe aparece en la
-          pantalla del lector, el cliente pasa la tarjeta y la venta queda cobrada. Necesitas el cobro con tarjeta conectado
-          en Configuración y un Stripe Reader S700 o un BBPOS WisePOS E, que se compra en tu propia cuenta de Stripe.
+          La Caja puede mandar un cobro a un lector de Stripe Terminal conectado a tu cuenta de Stripe: el importe llega al
+          lector, el cliente paga y la venta queda cobrada cuando Stripe lo confirma. Necesitas el cobro con tarjeta
+          conectado en Configuración y un lector de Stripe Terminal.
         </p>
+        <Limite titulo="Probado con el lector simulado de Stripe, no con un lector físico">
+          Hemos comprobado el flujo completo con el lector simulado de Stripe. Todavía no lo hemos probado con ningún lector
+          físico, y por eso no te indicamos modelos compatibles ni prometemos detalles como la introducción del PIN. Si
+          vas a comprar un lector para esto, consúltanos antes. El cobro en efectivo, Bizum, tarjeta de tu banco y
+          transferencia no dependen de él.
+        </Limite>
         <p>
           Stripe se queda una comisión por cada cobro en persona; está en sus tarifas. El datáfono de tu banco suele cobrar
-          menos por operación. A cambio, aquí no tecleas el importe y cada cobro queda apuntado solo. Mientras el lector
-          espera la tarjeta, puedes cancelar desde la Caja o desde la pantalla del propio lector: no se cobra nada y puedes
-          volver a cobrar.
+          menos por operación, y se registra en la Caja como «Tarjeta». Mientras el cobro espera la tarjeta, puedes
+          cancelarlo desde la Caja: no se cobra nada y puedes volver a cobrar.
         </p>
       </Seccion>
 
@@ -134,15 +139,14 @@ export default function TpvYCajaPage() {
       <Seccion id="faq" titulo="Preguntas frecuentes">
         <FeatureFaq items={FAQ} />
         <p style={{ marginTop: 26 }}>
-          Pasos detallados en la ayuda: <Link href="/ayuda/pagos/cobrar-en-la-caja">cobrar en la Caja</Link>,{' '}
-          <Link href="/ayuda/pagos/conectar-el-datafono">conectar el datáfono</Link> y{' '}
+          Pasos detallados en la ayuda: <Link href="/ayuda/pagos/cobrar-en-la-caja">cobrar en la Caja</Link> y{' '}
           <Link href="/ayuda/pagos/abrir-y-cerrar-la-caja">abrir y cerrar la caja</Link>.
         </p>
       </Seccion>
 
       <CierreCta
         titulo="Empieza con efectivo y Bizum"
-        body="Abre la caja con un fondo de prueba, vende un bono y cierra el día. El datáfono lo conectas cuando quieras."
+        body="Abre la caja con un fondo de prueba, vende un bono y cierra el día. El datáfono de Stripe puedes dejarlo para cuando esté validado."
       />
     </FeatureShell>
   );

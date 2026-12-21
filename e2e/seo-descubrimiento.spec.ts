@@ -77,3 +77,29 @@ for (const width of [390, 1440]) {
     guardar(`producto-${width}.png`, await tools.screenshot());
   });
 }
+
+// Las cinco páginas de la tanda 1, a móvil y escritorio: sin desbordamiento, con sus enlaces internos vivos y, para TPV,
+// sin los modelos de lector ni el PIN (no hay prueba con hardware físico).
+const NUEVAS = ['control-horario', 'tpv-y-caja', 'citas', 'cierre-de-ano', 'clase-de-prueba'];
+for (const width of [390, 1440]) {
+  for (const slug of NUEVAS) {
+    test(`/funcionalidades/${slug} a ${width}px: sin desbordamiento y con enlaces internos vivos`, async ({ page, request }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/funcionalidades/${slug}`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      const hrefs = await page.locator('main a[href^="/"]').evaluateAll((els) => [...new Set(els.map((e) => (e.getAttribute('href') ?? '').split('#')[0]))]);
+      const rotos: string[] = [];
+      for (const h of hrefs.filter(Boolean)) {
+        const r = await request.get(h);
+        if (r.status() !== 200) rotos.push(`${h} → ${r.status()}`);
+      }
+      expect(rotos, rotos.join(', ')).toEqual([]);
+      if (slug === 'tpv-y-caja') {
+        const texto = await page.locator('main').innerText();
+        expect(texto).not.toMatch(/S700|WisePOS|BBPOS|\bPIN\b/);
+      }
+      guardar(`pagina-${slug}-${width}.png`, await page.screenshot({ fullPage: true }));
+    });
+  }
+}
