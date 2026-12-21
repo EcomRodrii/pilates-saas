@@ -4362,7 +4362,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
       // Kiosk público: el check-in (ASISTIDA + créditos + premio de referido) lo
       // hace el servidor; se re-sincroniza al terminar.
       const previas = base;
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString() } : r)); // optimista
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn: new Date().toISOString(), asistenciaOrigen: 'PERSONA' as const } : r)); // optimista
       // Antes esto era fire-and-forget Y devolvía { ok: true } pasara lo que
       // pasara: con el token de kiosko caducado, un 429 o un 500, la pantalla
       // decía "check-in hecho" y en la BD no había nada. Es el mismo patrón que
@@ -4376,7 +4376,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     }
     const checkInEn = new Date().toISOString();
     const reservasActualizadas = base.map(r =>
-      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn } : r
+      r.id === reservaId ? { ...r, estado: 'ASISTIDA' as const, checkInEn, asistenciaOrigen: 'PERSONA' as const } : r
     );
     setReservas(reservasActualizadas);
     // otorgar_credito_disparador (RPC) exige que la reserva YA esté ASISTIDA
@@ -4390,7 +4390,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     // sobre una asistencia que el servidor nunca llegó a registrar) sin
     // ninguna forma de detectarlo. Se revierte el optimista y se corta aquí.
     if (!res.ok) {
-      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
       return res;
     }
     // Control de acceso: con Kisi conectado, el check-in abre la puerta del
@@ -4471,7 +4471,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function marcarNoShow(reservaId: string): Promise<ResultadoEscritura> {
     const res = await dbUpdateReserva(reservaId, { estado: 'NO_ASISTIO', checkInEn: null }, 'CONFIRMADA');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null } : r));
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'NO_ASISTIO' as const, checkInEn: null, asistenciaOrigen: 'PERSONA' as const } : r));
     return res;
   }
 
@@ -4486,7 +4486,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
   async function revertirNoShow(reservaId: string): Promise<ResultadoEscritura & { aviso?: string | null }> {
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'NO_ASISTIO');
     if (!res.ok) return res;
-    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+    setReservas(prev => prev.map(r => r.id === reservaId ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
     const aviso = avisoAlQuitarNoShow(await dbPenalizacionNoShowDeReserva(reservaId).catch(() => null));
     return aviso ? { ...res, aviso } : res;
   }
@@ -4501,7 +4501,7 @@ export function StudioProvider({ children, studioIdOverride, publicSlug }: { chi
     const res = await dbUpdateReserva(reservaId, { estado: 'CONFIRMADA', checkInEn: null }, 'ASISTIDA');
     if (!res.ok) return res;
     setReservas(prev => prev.map(r => r.id === reservaId && r.estado === 'ASISTIDA'
-      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null } : r));
+      ? { ...r, estado: 'CONFIRMADA' as const, checkInEn: null, asistenciaOrigen: null } : r));
     return res;
   }
 

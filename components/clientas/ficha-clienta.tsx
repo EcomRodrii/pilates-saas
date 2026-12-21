@@ -98,6 +98,7 @@ import { ReanimarAlCambiar } from '@/components/ui/reanimar-al-cambiar';
 import { FichaValoracion, FichaValoracionSalud } from '@/components/socios/valoracion-inicial-ficha';
 import { repartirHistorial } from '@/lib/valoracion-inicial';
 import { Colores } from '@/components/etiquetas/etiquetas-ui';
+import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { MAX_NOMBRE_ETIQUETA, colorDe, estiloDeEtiqueta, motivoNombreNoValido, normalizarNombre, opcionesParaPoner, type ColorEtiqueta } from '@/lib/etiquetas/etiquetas';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -119,7 +120,11 @@ const BADGE_RESERVA: Record<string, { bg: string; text: string; label: string }>
   LISTA_ESPERA: { bg: 'color-mix(in srgb, var(--warning) 12%, var(--card))', text: 'var(--warning)', label: 'En espera' },
   CANCELADA:    { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: 'Cancelada' },
   NO_ASISTIO:   { bg: '#FFF1F2', text: 'var(--destructive)', label: 'No asistió' },
+  // Asistencia segura: NO_ASISTIO que cerró el sistema sin que nadie pasara lista. No es una falta.
+  SIN_COMPROBAR: { bg: 'var(--muted)', text: 'var(--muted-foreground)', label: ETIQUETA_SIN_COMPROBAR },
 };
+const badgeReserva = (r: { estado: string; asistenciaOrigen?: string | null }) =>
+  BADGE_RESERVA[esSinComprobar(r.estado, r.asistenciaOrigen) ? 'SIN_COMPROBAR' : r.estado] ?? BADGE_RESERVA.CANCELADA;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -1064,7 +1069,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
     reservas: misReservas.map(r => {
       const ses = sesionById.get(r.sesionId);
       return {
-        id: r.id, estado: r.estado, inicio: ses?.inicio ?? null,
+        id: r.id, estado: r.estado, asistenciaOrigen: r.asistenciaOrigen ?? null, inicio: ses?.inicio ?? null,
         claseCancelada: ses?.cancelada ?? false,
         tipoClase: ses ? tiposClase.find(tc => tc.id === ses.tipoClaseId)?.nombre ?? null : null,
         instructora: ses ? instructores.find(x => x.id === ses.instructorId)?.nombre ?? null : null,
@@ -1714,7 +1719,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                     <ul className="space-y-2">
                       {proximasReservas.map(r => {
                         const info = getReservaInfo(r);
-                        const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                        const badge = badgeReserva(r);
                         const inicio = sesionById.get(r.sesionId)?.inicio ?? null;
                         return (
                           <li key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-muted/60 px-3.5 py-3">
@@ -2010,7 +2015,7 @@ export function FichaClienta({ id, modo = 'pagina' }: {
                           <tbody className="divide-y divide-muted">
                             {filteredReservas.slice(0, reservasPage).map(r => {
                               const info = getReservaInfo(r);
-                              const badge = BADGE_RESERVA[r.estado] ?? BADGE_RESERVA.CANCELADA;
+                              const badge = badgeReserva(r);
                               return (
                                 <tr key={r.id} className="hover:bg-muted transition-colors">
                                   <td className="px-4 py-3 text-xs font-medium text-muted-foreground whitespace-nowrap">

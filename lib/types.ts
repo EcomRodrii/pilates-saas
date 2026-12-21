@@ -1319,6 +1319,12 @@ export interface Reserva {
    * es anterior a que se rastreara.
    */
   bonoSuscripcionId?: string | null;
+  /**
+   * Quién decidió ASISTIDA/NO_ASISTIO (`reservas.asistencia_origen`, migr 20261112233833): 'PERSONA' o
+   * 'SISTEMA'; null fuera de esos estados. NO_ASISTIO + 'SISTEMA' es «sin comprobar»
+   * (`lib/asistencia/sin-comprobar.ts`), no una falta.
+   */
+  asistenciaOrigen?: 'PERSONA' | 'SISTEMA' | null;
 }
 
 export interface Recibo {

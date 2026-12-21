@@ -93,6 +93,7 @@ import { HistorialSesion } from '@/components/calendario/historial-sesion';
 import { SpotMap } from '@/components/spots/spot-map';
 import type { DatosTarjeta } from '@/components/calendario/tarjeta-clase';
 import { marcaDeClase, resumenDeVista, claseEnFiltro, type ClaseParaResumen, type FiltroResumen } from '@/lib/calendario/marca-clase';
+import { esNoVinoComprobado, esSinComprobar } from '@/lib/asistencia/sin-comprobar';
 import { estadoDeFicha, porQueSinCubrir } from '@/lib/calendario/estado-ficha';
 import { claseDelMostrador, siguienteClase, vecinas } from '@/lib/calendario/mostrador';
 import type { ClaseEnFranja } from '@/lib/calendario/franjas';
@@ -2140,7 +2141,8 @@ export default function Calendario() {
           sustitucionEstado: s.sustitucionEstado, ausencia: s.ausencia, instructoraInactiva: s.instructoraInactiva,
           incidenciaTexto: s.incidenciaTexto, confirmadas: apuntadas,
           asistidas: r.filter(x => x.estado === 'ASISTIDA').length,
-          noVinieron: r.filter(x => x.estado === 'NO_ASISTIO').length,
+          noVinieron: r.filter(x => esNoVinoComprobado(x.estado, x.asistenciaOrigen)).length,
+          sinComprobar: r.filter(x => esSinComprobar(x.estado, x.asistenciaOrigen)).length,
           enEspera, aforo: s.aforoMaximo, fijas: fijasPorSesion.get(id) ?? 0,
           floja: !!s.floja, esSiguiente: id === siguienteHoyId,
         }, now),

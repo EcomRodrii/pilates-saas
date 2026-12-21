@@ -21,6 +21,20 @@ test('sin historial suficiente → SIN_DATOS (no se dispara con poco dato)', () 
   assert.equal(riesgoNoShow(dos, NOW).nivel, 'SIN_DATOS');
 });
 
+test('asistencia segura: lo que cerró el sistema sin lista no es plantón ni cuenta como resuelta', () => {
+  const sistema = (dias: number): ReservaHistorica => ({ ...r('NO_ASISTIO', dias), asistenciaOrigen: 'SISTEMA' });
+  // Tres «sin comprobar»: no hay nada resuelto, así que no hay riesgo que dar.
+  assert.equal(riesgoNoShow([sistema(1), sistema(3), sistema(6)], NOW).nivel, 'SIN_DATOS');
+  // Mezclados con asistencias, no suben el score.
+  const vino = [r('ASISTIDA', 2), r('ASISTIDA', 4), r('ASISTIDA', 8)];
+  const conSistema = riesgoNoShow([...vino, sistema(1), sistema(5)], NOW);
+  assert.deepEqual(conSistema, riesgoNoShow(vino, NOW));
+  // El que marca una persona sí cuenta, igual que uno sin origen (anterior a guardarlo).
+  const marcado = riesgoNoShow([...vino, { ...r('NO_ASISTIO', 1), asistenciaOrigen: 'PERSONA' }], NOW);
+  assert.equal(marcado.noShows, 1);
+  assert.deepEqual(marcado, riesgoNoShow([...vino, r('NO_ASISTIO', 1)], NOW));
+});
+
 test('1 de 1 NO es 100% de riesgo (suavizado bayesiano)', () => {
   // 3 resueltas, todas plantón → alto, pero lejos de 100 gracias al prior.
   const res = riesgoNoShow([r('NO_ASISTIO', 1), r('NO_ASISTIO', 3), r('NO_ASISTIO', 6)], NOW);
