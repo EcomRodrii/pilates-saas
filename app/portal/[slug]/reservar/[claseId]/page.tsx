@@ -17,7 +17,7 @@ import { getFavoritos } from '@/lib/student/favoritos';
 import { bonoParaClase, tieneBonoQueNoCubre } from '@/lib/student/bono-cubre';
 import { catalogo } from '@/lib/student/catalogo';
 import { avisoCancelacion, disponibilidad } from '@/lib/student/maquina-reserva';
-import { etiquetaDia, horaFin, hoyISO } from '@/lib/student/formato';
+import { hoyISO } from '@/lib/student/formato';
 import { textoPagoCorto } from '@/lib/student/como-se-paga';
 import { sinBonoDeClase } from '@/lib/student/como-viene-sin-bono';
 import { clavePublicableStripe } from '@/lib/student/comprar';
@@ -28,13 +28,11 @@ import {
 import { urlComoLlegar } from '@/lib/student/enlaces-clase';
 import { MapaFicha } from '@/components/student/domain/MapaFicha';
 import { useHojaReserva } from '@/lib/student/use-hoja-reserva';
-import { AvailabilityBadge, EnCursoBadge, TerminadaBadge } from '@/components/student/ui/Badge';
 import { useAhoraMs } from '@/lib/student/use-ahora';
 import { estaEnCurso, yaTermino } from '@/lib/student/estado-clase';
 import { etiquetaAperturaSuave } from '@/lib/opening/apertura-suave-texto';
 import { Button } from '@/components/student/ui/Button';
 import { euros } from '@/lib/student/formato';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 import { ErrorState, OfflineState, Skeleton } from '@/components/student/ui/States';
 import { FilaDato } from '@/components/student/ui/FilaDato';
 import { Icono } from '@/components/student/ui/Icono';
@@ -55,7 +53,7 @@ import { configLegalDe } from '@/lib/legal-textos';
 import { CompartirClase, InvitarAClaseFila } from '@/components/student/domain/CompartirClase';
 import { QuienVa } from '@/components/student/domain/QuienVa';
 import { formasDeGanar, premioPorInvitar } from '@/lib/student/gamificacion';
-import { cuandoSeAbre, etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
+import { etiquetaSeAbre } from '@/lib/reservar/apertura-texto';
 import { useAunNoAbre } from '@/lib/reservar/use-aun-no-abre';
 
 // Ficha de clase + hoja de reserva (§A.7). Es la pantalla donde la máquina de
@@ -82,7 +80,6 @@ export default function FichaClasePage() {
   usePedirAvisos();
   const { claseId } = useParams<{ claseId: string }>();
   const router = useRouter();
-  const nueva = useCapaNueva();
   const href = usePortalHref();
   const { estudio } = useEstudio();
   const { online } = useOnline();
@@ -282,28 +279,14 @@ export default function FichaClasePage() {
               {textoPagoCorto(clase, bono)}
             </p>
           )}
-          {!nueva && comoVienesCaja}
+          
           {/* Las 2-3 formas de venir pagando aquí, con su precio (bloque de dinero, P01/P02). Solo si se puede pagar. */}
           {sinBono?.caso.caso === 'PAGA_AQUI' && !yaNoSeReserva && (
             <OpcionesDeClaseLista opciones={sinBono.opciones.opciones} />
           )}
 
           <div className="card" style={{ padding: '2px 16px' }}>
-            {!nueva && (<>
-            <FilaDato icono="calendario" fila="cuando">{textoCuando(clase, hoy)}</FilaDato>
-            <FilaDato
-              icono="ubicacion"
-              fila="donde"
-              sub={donde.sub}
-              accion={donde.sub ? (
-                <button type="button" className="tap" onClick={comoLlegar} style={{ border: 'none', background: 'none', padding: 0, fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 2, cursor: 'pointer' }}>
-                  Cómo llegar <Icono nombre="chevron-derecha" tamano={16} />
-                </button>
-              ) : undefined}
-            >
-              {donde.linea}
-            </FilaDato>
-            </>)}
+            
             {/* En vivo con el aforo. Con la clase empezada o terminada, solo el aforo (RES-11). */}
             <FilaDato icono="personas" fila="plazas">{textoPlazas(clase.capacidad, clase.plazasLibres, empezada)}</FilaDato>
             {aviso && <FilaDato icono="reloj" fila="cancelacion">{textoCancelacion(aviso, { gastaSesion: !noGastaSesion })}</FilaDato>}
@@ -356,11 +339,15 @@ export default function FichaClasePage() {
           El margen de abajo deja leer y tocar lo último por encima de la barra fija de «Reservar». */}
       {/* Montado sobre la foto con las esquinas redondas (maqueta de oct-2026): la ficha se lee como una hoja que sube
           sobre la clase, no como una página que empieza debajo de una imagen. */}
-      {nueva ? (
-        <div className="ficha">
+      <div className="ficha">
           <div data-bloque="a">
           <p className="ficha__antetitulo">Clase | Presencial</p>
-          <h1 className="ficha__titulo">{clase.nombre}</h1>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            {clase.logoUrl && (
+              <span aria-hidden data-testid="logo-clase" style={{ flexShrink: 0, width: 32, height: 32, borderRadius: 9, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }} />
+            )}
+            <h1 className="ficha__titulo">{clase.nombre}</h1>
+          </div>
           <ul className="ficha__datos" data-testid="meta-ficha">
             <li data-fila="cuando"><Icono nombre="calendario" tamano={20} />{textoCuando(clase, hoy)}</li>
             <li><Icono nombre="reloj" tamano={20} />Duración: {clase.duracionMin} min</li>
@@ -410,83 +397,6 @@ export default function FichaClasePage() {
           </div>
           <div className="ficha__extras" data-bloque="b">{extras}</div>
         </div>
-      ) : (
-      <div className="px grid-lg-2 hoja-sobre-foto" style={{ ['--lg2-gap' as string]: '14px', paddingTop: 20, paddingBottom: 150, alignItems: 'start' }}>
-        <div data-bloque="a" style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
-          {/* Copia de la maqueta de los cuatro iPhones (fundador, 19-oct-2026): el nombre, la fila de hora · sala · plazas,
-              la instructora, la descripción y las etiquetas. Lo que la maqueta no enseña y tiene función (cómo vienes,
-              dónde, la cancelación, la clase fija, invitar, escribir al estudio) va justo debajo. */}
-          <p className="t-label" style={{ margin: 0 }}>Clase presencial</p>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            {/* El LOGO de la clase, junto al título: lo que la identifica. Sin logo propio no se pinta nada. */}
-            {clase.logoUrl && (
-              <span
-                aria-hidden
-                data-testid="logo-clase"
-                style={{ display: 'block', flexShrink: 0, width: 32, height: 32, borderRadius: 9, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }}
-              />
-            )}
-            <h1
-              className="t-h1"
-              style={{ margin: 0, fontFamily: 'var(--font-heading)', fontWeight: 'var(--heading-weight)', letterSpacing: '-.03em', lineHeight: 1.05, display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
-            >
-              {clase.nombre}
-            </h1>
-          </div>
-
-          {/* Hora · sala · plazas. La maqueta pone solo la duración; aquí va también el día y la hora, sin los cuales la
-              ficha no dice cuándo es. */}
-          <div className="fila-meta-ficha" data-testid="meta-ficha">
-            <span><Icono nombre="reloj" tamano={18} />{clase.fecha === hoy ? '' : `${etiquetaDia(clase.fecha, hoy)} `}{clase.hora} · {clase.duracionMin} min</span>
-            {clase.sala && <span><Icono nombre="ubicacion" tamano={18} />{clase.sala}</span>}
-            {yaNoSeReserva
-              ? (enCurso ? <EnCursoBadge terminaA={horaFin(clase.hora, clase.duracionMin)} /> : <TerminadaBadge />)
-              // Sin reloj todavía (hidratación) no se dice «hoy» ni «mañana»: la fecha sola.
-              : aunNoAbre
-                ? <span data-se-abre="" style={{ fontSize: 'var(--t-small)', fontWeight: 800, color: 'var(--muted-foreground)' }}>{ahoraMs === null ? etiquetaSeAbre(aunNoAbre) : `La reserva se abre ${cuandoSeAbre(new Date(aunNoAbre), new Date(ahoraMs))}`}</span>
-                : <AvailabilityBadge estado={disp} plazas={clase.plazasLibres} total={clase.capacidad} />}
-          </div>
-
-          {inst && (
-            <button type="button" onClick={() => setVerInstructora(true)} className="tap fila-instructora" data-testid="fila-instructora">
-              {/* `CaraInstructora`: la URL de la foto la teclea el staff y va dentro de un `url()` de CSS; ahí se valida. */}
-              <CaraInstructora i={inst} lado={48} />
-              <span style={{ flex: 1, minWidth: 0, textAlign: 'left' }}>
-                <span style={{ display: 'block', fontSize: 'var(--t-body)', fontWeight: 800 }}>{inst.nombre}</span>
-                <span className="t-meta" style={{ display: 'block' }}>
-                  Instructor
-                  {/* Su nota con el número de votos al lado: un «5,0» a secas con dos votos diría «perfecta». */}
-                  {notaInst && <> · <span data-testid="nota-instructora" style={{ whiteSpace: 'nowrap' }}>{notaInst.valor} <Icono nombre="estrella" tamano={12} fill="var(--warning)" stroke="var(--warning)" style={{ display: 'inline-block', verticalAlign: '-1px' }} /> {notaInst.votos}</span></>}
-                </span>
-              </span>
-              <Icono nombre="chevron-derecha" tamano={18} />
-            </button>
-          )}
-
-          {/* Solo la descripción que escribió el estudio. Sin ella no se pinta nada: antes se INVENTABA una con normas que
-              ese estudio quizá no tiene. */}
-          {clase.descripcion?.trim() && (
-            <section aria-labelledby="ficha-descripcion-t" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <h2 id="ficha-descripcion-t" className="t-h2" style={{ margin: 0 }}>Descripción</h2>
-              <p style={{ margin: 0, fontSize: 'var(--t-small)', lineHeight: 1.6, color: 'var(--muted-foreground)' }}>
-                {clase.descripcion}
-              </p>
-            </section>
-          )}
-          {/* Las etiquetas (decisión del fundador, 19-oct-2026): el nivel y los objetivos que el estudio ya marca en el
-              tipo de clase, de la lista fija. Nada de etiquetas libres. */}
-          <ul aria-label="Nivel y objetivos" data-testid="etiquetas-clase" className="fila-etiquetas">
-            <li className="etiqueta">{antetituloClase(clase.nivel)}</li>
-            {(clase.objetivos ?? []).map((o) => <li key={o} className="etiqueta">{etiquetaObjetivo(o)}</li>)}
-          </ul>
-
-        </div>
-
-        <div data-bloque="b" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-          {extras}
-        </div>
-      </div>
-      )}
 
       {/* CTA persistente sobre la nav */}
       <div

@@ -1,18 +1,9 @@
 import { test, expect, type Page } from '@playwright/test';
 import { sembrarSociaCompleta, SLUG } from './socia-completa';
 
-// La cabecera es `position: fixed`, así que NO hereda el ancho del shell: lo
-// tiene que copiar. Iba con un 1040 fijo y 18 px de margen, y el shell escala
-// 560 → 640 (≥768) → 1040 (≥1024) con 24 px de margen desde 768. Resultado:
-//
-//  · En tableta y móvil apaisado, el logo y la campana quedaban FUERA del
-//    contenido de la página, y el velo sobre la foto de Inicio cruzaba los
-//    márgenes crema (el nombre del estudio, en crema, encima del crema).
-//  · A 1280, el logo iba 6 px a la izquierda del título de cada pantalla.
-//
-// Se mide en las tres anchuras donde cambia algo. Y de paso, la ✕ nativa del
-// campo de búsqueda, que Chrome pintaba al lado de la nuestra. Desde la maqueta
-// de oct-2026 la cabecera ya no flota sobre ninguna foto.
+// La barra de arriba (la del estudio en Inicio, la de título en las interiores) no puede salirse de la columna de la
+// página en tableta ni en escritorio. Y de paso, la ✕ nativa del campo de búsqueda, que Chrome pintaba al lado de la
+// nuestra.
 
 const base = `/portal/${SLUG}`;
 
@@ -27,30 +18,24 @@ for (const [ancho, alto] of [[600, 900], [768, 1024], [1280, 860]] as const) {
     test.use({ viewport: { width: ancho, height: alto } });
     test.describe.configure({ timeout: 120_000 });
 
-    test('el logo empieza donde empieza el título de la pantalla', async ({ page }) => {
+    test('en una pantalla interior, la barra no se sale de la columna de la página', async ({ page }) => {
       await sembrarSociaCompleta(page, { bono: 5 });
-      // Actividad: lleva la barra del estudio y un título (Reservar y Mi plan van sin ella, como en la maqueta).
       await page.goto(`${base}/mis-reservas`);
-      const titulo = page.getByRole('heading', { name: 'My Journey', exact: true });
-      await expect(titulo).toBeVisible({ timeout: 30_000 });
-      const logo = await caja(page, page.locator('header a'));
-      const h1 = await caja(page, titulo);
-      expect(Math.abs(logo.x - h1.x), `logo en ${logo.x}, título en ${h1.x}`).toBeLessThanOrEqual(1.5);
-      // ⚠️ Y el título con el CONTENIDO. Sin esto el test pasaba a 1280 con los
-      // dos mal: `PageHeader` pisaba `.px` con 18 px fijos, así que logo y título
-      // coincidían entre sí y quedaban 6 px a la izquierda de las tarjetas.
-      const pestanas = await caja(page, page.getByRole('tablist', { name: 'Actividad' }));
-      expect(Math.abs(h1.x - pestanas.x), `título en ${h1.x}, contenido en ${pestanas.x}`).toBeLessThanOrEqual(1.5);
+      await expect(page.getByRole('heading', { name: 'My Journey', exact: true })).toBeVisible({ timeout: 30_000 });
+      const barra = await caja(page, page.locator('.barra-interior'));
+      const pagina = await caja(page, page.locator('main.page'));
+      expect(Math.abs(barra.x - pagina.x), `barra en ${barra.x}, página en ${pagina.x}`).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(barra.width - pagina.width), `barra ${barra.width}, página ${pagina.width}`).toBeLessThanOrEqual(1.5);
     });
 
-    test('en Inicio, el logo empieza donde empieza el saludo', async ({ page }) => {
+    test('en Inicio, la cabecera del estudio ocupa la misma columna que la página', async ({ page }) => {
       await sembrarSociaCompleta(page, { bono: 5 });
       await page.goto(base);
-      const hola = page.getByRole('heading', { name: /^(Hola|Buen)/ });
-      await expect(hola).toBeVisible({ timeout: 30_000 });
-      const logo = await caja(page, page.locator('header a'));
-      const h = await caja(page, hola);
-      expect(Math.abs(logo.x - h.x), `logo en ${logo.x}, saludo en ${h.x}`).toBeLessThanOrEqual(1.5);
+      await expect(page.getByRole('region', { name: 'Reservas anteriores' })).toBeVisible({ timeout: 30_000 });
+      const cabecera = await caja(page, page.locator('.cabecera-estudio'));
+      const pagina = await caja(page, page.locator('main.page'));
+      expect(Math.abs(cabecera.x - pagina.x), `cabecera en ${cabecera.x}, página en ${pagina.x}`).toBeLessThanOrEqual(1.5);
+      expect(Math.abs(cabecera.width - pagina.width), `cabecera ${cabecera.width}, página ${pagina.width}`).toBeLessThanOrEqual(1.5);
     });
   });
 }

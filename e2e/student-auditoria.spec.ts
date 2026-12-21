@@ -46,7 +46,7 @@ test.describe('Student PWA · resto de la auditoría', () => {
     // El bono es de Mat y la clase es Reformer: se dice, en vez de prometer. En la HOJA: con «exigir plan» en el payload
     // (como en producción) la tarjeta «Cómo vienes» de detrás trae la misma nota (`notaSinBono`).
     await expect(page.getByLabel('Reservar clase').getByText(/tu bono no incluye este tipo de clase/i)).toBeVisible();
-    await expect(page.getByText(/no pagas nada hoy/i)).toHaveCount(0);
+    await expect(page.getByLabel(/^A pagar hoy/)).toHaveCount(0);
   });
 
   test('un bono SIN tipos acotados sigue cubriendo cualquier clase', async ({ page }) => {
@@ -56,19 +56,22 @@ test.describe('Student PWA · resto de la auditoría', () => {
     });
     await page.goto(`${base}/reservar/${SESION_ID}`);
     await page.getByRole('button', { name: /^Reservar clase$/ }).first().click({ timeout: 30_000 });
-    await expect(page.getByText(/no pagas nada hoy/i)).toBeVisible();
+    const hoja = page.getByRole('dialog', { name: 'Reservar clase' });
+    await expect(hoja.locator('.reserva__chip')).toContainText('Bono 10');
+    await expect(hoja).toContainText('Te quedan 8 clases; esta gasta 1');
+    await expect(hoja.getByLabel('A pagar hoy: 0 €')).toBeVisible();
   });
 
   test('el punto de la campana se enciende con avisos sin leer', async ({ page }) => {
     await montar(page, () => {}, { noLeidas: 3 });
     await page.goto(base);
-    await expect(page.getByRole('link', { name: /notificaciones, 3 sin leer/i })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Más opciones, 3 avisos sin leer' })).toBeVisible({ timeout: 30_000 });
   });
 
   test('sin avisos sin leer, el punto no aparece', async ({ page }) => {
     await montar(page, () => {}, { noLeidas: 0 });
     await page.goto(base);
-    await expect(page.getByRole('link', { name: /^notificaciones$/i })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Más opciones', exact: true })).toBeVisible({ timeout: 30_000 });
   });
 
   test('la tarjeta guardada se ve y se puede quitar', async ({ page }) => {

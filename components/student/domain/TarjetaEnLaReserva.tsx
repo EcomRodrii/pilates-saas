@@ -18,11 +18,10 @@ export type PuenteDeTarjeta = { stripe: Stripe; elements: StripeElements } | nul
 
 const CARTERAS: Record<string, string> = { apple_pay: 'Apple Pay', google_pay: 'Google Pay' };
 
-export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, capaNueva, sesionTarjetas, guardaParaRenovar, puenteRef, onListo, onPuesta, conCartera }: {
+export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCentimos, sesionTarjetas, guardaParaRenovar, puenteRef, onListo, onPuesta, conCartera }: {
   publishableKey: string;
   stripeAccountId: string;
   importeCentimos: number;
-  capaNueva: boolean;
   /** Deja ver (y guardar) sus tarjetas. Solo la da el servidor a la socia con su sesión. */
   sesionTarjetas: string | null;
   /** Cuota mensual: el intento del servidor va con `setup_future_usage: 'off_session'` y esto tiene que decir lo mismo. */
@@ -50,7 +49,7 @@ export function TarjetaEnLaReserva({ publishableKey, stripeAccountId, importeCen
   // El iframe de Stripe no ve ni las variables CSS ni las fuentes de la página: se le dan en literal. Se leen una vez
   // (las fuentes solo cuentan al crear Elements).
   const [aspecto] = useState(() => {
-    const t = tokensDePago(capaNueva);
+    const t = tokensDePago();
     const estilo = getComputedStyle(document.querySelector('.student-app') ?? document.documentElement);
     const marca = estilo.getPropertyValue('--portal-brand').trim() || t.heroAccent;
     const fuente = fuenteDelPago(estilo.getPropertyValue('--font-ui').split(',')[0], window.location.origin);

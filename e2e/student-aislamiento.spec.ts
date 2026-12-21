@@ -47,7 +47,9 @@ test.describe('Student PWA · aislamiento', () => {
     const hrefs = await page.locator('a[href^="/"]').evaluateAll(
       (as) => as.map((a) => a.getAttribute('href') ?? ''),
     );
-    const fuera = hrefs.filter((h) => !h.startsWith(`/portal/${SLUG}`) && h !== '/portal/offline');
+    // Las dos salidas a Tentare (no a otro estudio): «Tus estudios» y, sin ficha aquí, la cuenta de Tentare.
+    const deTentare = ['/portal/offline', '/app/inicio', '/app/cuenta'];
+    const fuera = hrefs.filter((h) => !h.startsWith(`/portal/${SLUG}`) && !deTentare.includes(h));
     expect(fuera, `enlaces fuera del estudio: ${fuera.join(', ')}`).toEqual([]);
   });
 });

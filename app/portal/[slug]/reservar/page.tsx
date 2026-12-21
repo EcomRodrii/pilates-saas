@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { StudentShell } from '@/components/student/shell/StudentShell';
-import { useVolver } from '@/components/student/shell/volver';
 import { useEstudio, usePortalHref } from '@/components/student/contexto';
 import { dejarAccionPendiente } from '@/lib/student/accion-pendiente';
 import { useAsync } from '@/lib/student/useAsync';
@@ -33,7 +32,6 @@ import { Icono } from '@/components/student/ui/Icono';
 import { tiposDeLasClases } from '@/lib/student/mapeo';
 import { invalidarCatalogo } from '@/lib/student/catalogo';
 import { TirarParaActualizar } from '@/components/student/ui/TirarParaActualizar';
-import { useCapaNueva } from '@/lib/student/use-capa-nueva';
 
 // El día que estaba mirando, por estudio, para volver a él al cambiar de
 // pestaña (con su scroll, que pone el marco). En memoria: se va al recargar. Un
@@ -50,9 +48,8 @@ function suscribirFiltros(aviso: () => void) {
   window.addEventListener(EVENTO_FILTROS, aviso);
   return () => { window.removeEventListener('storage', aviso); window.removeEventListener(EVENTO_FILTROS, aviso); };
 }
-/** En el diseño nuevo cada filtro es una fila con lo elegido; se abre al tocarla. */
-function GrupoFiltro({ nueva, titulo, valor, children }: { nueva: boolean; titulo: string; valor: string; children: React.ReactNode }) {
-  if (!nueva) return <><p className="t-label" style={{ margin: '16px 0 8px' }}>{titulo}</p>{children}</>;
+/** Cada filtro es una fila con lo elegido; se abre al tocarla. */
+function GrupoFiltro({ titulo, valor, children }: { titulo: string; valor: string; children: React.ReactNode }) {
   return (
     <details className="fila-filtro">
       <summary><span><b>{titulo}</b><small>{valor}</small></span></summary>
@@ -89,7 +86,6 @@ export default function HorarioPage() {
   const href = usePortalHref();
   const router = useRouter();
   const sp = useSearchParams();
-  const nueva = useCapaNueva();
   const ahoraMs = useAhoraMs();
   // El instante en que se abrió la pantalla, para el día automático (el patrón de `useAsync`): nada de `setState` en
   // render ni en un efecto.
@@ -120,7 +116,6 @@ export default function HorarioPage() {
   const [qVista, setQVista] = useState(qUrl);
   if (qUrl !== qVista) { setQVista(qUrl); setQ(qUrl ?? ''); }
   const [verFiltros, setVerFiltros] = useState(false);
-  const volver = useVolver();
   // La sombra del bloque fijo solo con la lista ya por debajo. Un atributo puesto a mano, sin estado de React: el scroll
   // no vuelve a pintar la pantalla.
   const fijo = useRef<HTMLDivElement>(null);
@@ -247,37 +242,14 @@ export default function HorarioPage() {
           por debajo, como en una app (fondo opaco, sin desenfoque: el blur sobre una lista con fotos cuesta en iPhone). */}
       <div className="reservar-fijo" ref={fijo}>
         {/* Al pegarse arriba, de qué estudio es el horario (la cabecera ya se ha ido). */}
-        {nueva && <p className="reservar-fijo__estudio">{estudio.nombre}</p>}
-      {!nueva && (
-      <header className="px cabecera-pantalla">
-        <button type="button" onClick={volver} aria-label="Volver" className="tap tap--icono cabecera-pantalla__boton">
-          <Icono nombre="chevron-izquierda" tamano={22} />
-        </button>
-        <h1 className="cabecera-pantalla__titulo">Reservar</h1>
-        <button type="button" onClick={() => setVerFiltros(true)} aria-label={filtrosActivos ? `Filtros, ${filtrosActivos} activos` : 'Filtros'} data-testid="abrir-filtros" className="tap tap--icono cabecera-pantalla__boton cabecera-pantalla__boton--caja">
-          <Icono nombre="filtros" tamano={20} />
-          {filtrosActivos > 0 && <span aria-hidden className="cabecera-pantalla__punto" />}
-        </button>
-      </header>
-      )}
-
-      {!nueva && (
-      <div className="px no-scrollbar" style={{ display: 'flex', gap: 7, overflowX: 'auto', marginTop: 8 }}>
-        {pildoras.map((t) => (
-          <button key={t} type="button" className="pill pill--maqueta" aria-pressed={filtroReal === t} onClick={() => setFiltro(t)} style={{ flexShrink: 0 }}>
-            {t === 'Todo' ? 'Todos' : t}
-          </button>
-        ))}
-      </div>
-      )}
-
-      <div style={{ marginTop: nueva ? 0 : 12, paddingBottom: 10 }}>
+        {<p className="reservar-fijo__estudio">{estudio.nombre}</p>}
+      <div style={{ marginTop: 0, paddingBottom: 10 }}>
         <DateSelector
           value={dia}
           onChange={setDia}
           dias={diasTira}
           formato="semana"
-          desdeLunes={nueva}
+          desdeLunes
           marcados={data ? diasConReserva(data.reservas, data.clases) : undefined}
           habilitados={data ? diasConClases(data.clases) : undefined}
         />
@@ -313,7 +285,7 @@ export default function HorarioPage() {
               />
             )
           ) : (
-            lista.map((c, i) => {
+            lista.map((c) => {
               const disp = disponibilidad(c, data.reservas, estudio.soportaListaEspera);
               const temporal = estadoTemporalDeFila(c, disp, ahoraMs);
               const bono = bonoParaClase(data.bonos, c.tipoClaseId);
@@ -348,8 +320,6 @@ export default function HorarioPage() {
                     : disp === 'disponible' || disp === 'pocas' ? 'reservar' : disp === 'completa' ? 'espera' : undefined}
                   // Solo las seis primeras entran animadas, y seguidas (30 ms): lo que hay debajo de la pantalla no tiene que
                   // esperar su turno ni gastar fotogramas al hacer scroll.
-                  entrada={i < 6}
-                  delay={i * 30}
                 />
               );
             })
@@ -357,7 +327,7 @@ export default function HorarioPage() {
         )}
       </div>
 
-      {nueva && (
+      {(
         <div className="pie-horario">
           {dia !== hoy && <button type="button" className="pie-horario__hoy" onClick={() => setDia(hoy)}>Hoy</button>}
           <span className="pie-horario__fecha">{new Date(`${dia}T12:00:00Z`).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
@@ -370,7 +340,6 @@ export default function HorarioPage() {
 
       {/* La hoja de filtros: lo que la maqueta no enseña en la pantalla, a un toque. */}
       <Sheet open={verFiltros} onClose={() => setVerFiltros(false)} label="Filtros">
-        {nueva ? (
           <>
             <div className="cabecera-hoja cabecera-hoja--filtros">
               <button type="button" className="cabecera-hoja__cerrar" onClick={() => setVerFiltros(false)} aria-label="Cerrar"><Icono nombre="cerrar" tamano={18} /></button>
@@ -378,7 +347,6 @@ export default function HorarioPage() {
             </div>
             <p className="t-small" style={{ color: 'var(--muted-foreground)', margin: '0 0 4px' }}>Selecciona filtros para acotar las clases.</p>
           </>
-        ) : <h3 className="t-h2">Filtros</h3>}
         <div style={{ position: 'relative', marginTop: 12 }}>
           <span aria-hidden style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', color: 'var(--subtle-foreground)', display: 'flex' }}>
             <Icono nombre="buscar" tamano={18} />
@@ -397,8 +365,8 @@ export default function HorarioPage() {
           )}
         </div>
         {/* Con el diseño nuevo las píldoras de tipos viven aquí, no sobre el horario. */}
-        {nueva && pildoras.length > 2 && (
-          <GrupoFiltro nueva={nueva} titulo="Tipo de clase" valor={filtroReal === 'Todo' || filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? 'Todos' : filtroReal}>
+        {pildoras.length > 2 && (
+          <GrupoFiltro titulo="Tipo de clase" valor={filtroReal === 'Todo' || filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? 'Todos' : filtroReal}>
 
             
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -410,7 +378,7 @@ export default function HorarioPage() {
             </div>
           </GrupoFiltro>
         )}
-        <GrupoFiltro nueva={nueva} titulo="Mostrar" valor={filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? filtroReal : 'Todas las clases'}>
+        <GrupoFiltro titulo="Mostrar" valor={filtroReal === 'Favoritas' || filtroReal === 'Con hueco' ? filtroReal : 'Todas las clases'}>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {(['Todo', ...(data?.favoritos.size ? ['Favoritas'] : []), 'Con hueco'] as const).map((t) => (
@@ -420,7 +388,7 @@ export default function HorarioPage() {
           ))}
         </div>
         </GrupoFiltro>
-        <GrupoFiltro nueva={nueva} titulo="Hora" valor={FRANJAS.find(([f]) => f === franja)?.[1] ?? ''}>
+        <GrupoFiltro titulo="Hora" valor={FRANJAS.find(([f]) => f === franja)?.[1] ?? ''}>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="filtros-franja">
           {FRANJAS.map(([f, rotulo]) => (
@@ -431,7 +399,7 @@ export default function HorarioPage() {
         </div>
         </GrupoFiltro>
         {salas.length >= 2 && (
-          <GrupoFiltro nueva={nueva} titulo="Sala" valor={salas.find((x) => x.id === salaVisible)?.nombre ?? 'Todas'}>
+          <GrupoFiltro titulo="Sala" valor={salas.find((x) => x.id === salaVisible)?.nombre ?? 'Todas'}>
 
             
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }} data-testid="filtro-sala">
@@ -444,11 +412,9 @@ export default function HorarioPage() {
             </div>
           </GrupoFiltro>
         )}
-        {nueva && <Link href={href('/calendario')} className="fila-filtro fila-filtro--enlace">Ver calendario</Link>}
+        {<Link href={href('/calendario')} className="fila-filtro fila-filtro--enlace">Ver calendario</Link>}
         <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
-          {nueva
-            ? <button type="button" className="btn btn--ghost" style={{ flex: 1 }} onClick={quitarFiltros}>Borrar todo</button>
-            : <Link href={href('/calendario')} className="btn btn--secondary" style={{ flex: 1 }}>Ver calendario</Link>}
+          <button type="button" className="btn btn--ghost" style={{ flex: 1 }} onClick={quitarFiltros}>Borrar todo</button>
           <button type="button" className="btn btn--primary" style={{ flex: 1 }} onClick={() => setVerFiltros(false)}>
             {lista.length === 1 ? 'Ver 1 clase' : `Ver ${lista.length} clases`}
           </button>

@@ -31,8 +31,12 @@ export function TarjetaClaseNueva({ clase, instructora, cuando, chip, texto, des
   return (
     <div className="tarjeta-clase" data-testid="fila-horario" data-clase={clase.id} data-finalizada={finalizada ? '' : undefined} data-plazas-en-boton={enBoton ? '' : undefined}>
       <Link href={reserva?.href ?? ficha} transitionTypes={TRANSICION_ADELANTE} className="tarjeta-clase__arriba">
-        <span aria-hidden className="tarjeta-clase__foto" data-testid="foto-clase">
+        <span aria-hidden className="tarjeta-clase__foto" data-testid="foto-clase" style={{ position: 'relative' }}>
           <Foto src={clase.fotoUrl} ancho={72} alto={72} sizes="72px" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+          {/* El logo propio de la clase, en la esquina de su foto. Sin logo no se pinta nada. */}
+          {clase.logoUrl && (
+            <span data-testid="logo-clase" style={{ position: 'absolute', right: 5, bottom: 5, width: 20, height: 20, borderRadius: 6, background: `url(${clase.logoUrl}) center/cover`, border: '1px solid var(--border)' }} />
+          )}
         </span>
         <span className="tarjeta-clase__titulo">
           <span className="tarjeta-clase__nombre">{clase.nombre}</span>
