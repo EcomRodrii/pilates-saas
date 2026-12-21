@@ -153,7 +153,8 @@
 }
 
 /* El panel en un portátil */
-.fe27-escena-panel { position: relative; padding: 10px 0 30px; }
+/* Ancho fijado por la columna, no por la captura: si no, el portátil mide 0 hasta que carga la imagen y la página crece después (los enlaces a una novedad caían lejos). */
+.fe27-escena-panel { position: relative; padding: 10px 0 30px; width: 100%; }
 
 /* Una pantalla real de la app, de pie dentro del panel del lanzamiento */
 .fe27-escena-movil { display: flex; justify-content: center; padding: clamp(8px, 2vw, 24px) 0; }
