@@ -19,5 +19,8 @@ de ropa visibles.
 Los ficheros servidos (public/editions/2027/fotos/<clave>-{800,1600,2400}.webp) salen de estos JPG con `cwebp -q 74`.
 El nombre del fichero es la clave de components/editions/2027/foto.tsx, no el capítulo.
 
+Los logos de los estudios de ejemplo del buscador (e2e/fixtures/editions-logos/) son dibujos propios para la captura;
+las portadas de esos estudios son las mismas fotos de esta tabla.
+
 Las capturas de producto (../*.png) son de Tentare, hechas con e2e/editions-capturas.spec.ts sobre datos inventados.
 La fuente Archivo (../fuente/) es SIL Open Font License 1.1.

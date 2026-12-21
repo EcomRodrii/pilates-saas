@@ -54,14 +54,25 @@ async function datosDeEjemplo(page: Page) {
   }, CAMBIOS);
 }
 
-// El buscador de estudios de la app, con estudios inventados (nombres y calles que no existen como estudio).
-const DESCUBRIR = ['Estudio Alma', 'Casa Núcleo', 'Respira Pilates', 'Sala Gracia', 'Punto Centro', 'Reformer 21'].map((nombre, i) => ({
-  slug: `ejemplo-${i}`, nombre, ciudad: ['Madrid', 'Madrid', 'Valencia', 'Barcelona', 'Sevilla', 'Bilbao'][i], provincia: ['28', '28', '46', '08', '41', '48'][i],
-  color: ['#5b4a3f', '#343825', '#8a5a7a', '#2b5675', '#a3401a', '#46602a'][i], foto: null,
-  disciplinas: [['reformer', 'mat'], ['reformer'], ['mat', 'yoga'], ['reformer', 'maquina'], ['yoga'], ['reformer', 'hiit']][i],
-  clases: [{ id: `c${i}`, inicio: '2026-12-12T08:00:00Z', nombre: 'Reformer', disciplina: 'reformer', libres: 3 + i }],
-  recomendado: false,
+// El buscador de estudios de la app, con estudios inventados: su foto de portada (fotos con licencia de la edición y
+// de la landing) y su logo (e2e/fixtures/editions-logos, dibujados para el ejemplo), como los pinta un estudio real.
+const EJEMPLOS = [
+  { nombre: 'Estudio Alma', ciudad: 'Madrid', logo: 'alma', foto: 'editions/2027/fotos/portada-800.webp', color: '#5b4a3f', d: ['reformer', 'mat'] },
+  { nombre: 'Casa Núcleo', ciudad: 'Madrid', logo: 'nucleo', foto: 'editions/2027/fotos/diadia-800.webp', color: '#343825', d: ['reformer'] },
+  { nombre: 'Respira Pilates', ciudad: 'Valencia', logo: 'respira', foto: 'editions/2027/fotos/confianza-800.webp', color: '#8a5a7a', d: ['mat', 'yoga'] },
+  { nombre: 'Sala Gracia', ciudad: 'Barcelona', logo: 'gracia', foto: 'editions/2027/fotos/encuentran-800.webp', color: '#2b5675', d: ['reformer'] },
+];
+const DESCUBRIR = EJEMPLOS.map((x, i) => ({
+  slug: `ejemplo-${i}`, nombre: x.nombre, ciudad: x.ciudad, provincia: null, color: x.color,
+  icono: `/__ejemplo/logo/${x.logo}.svg`, foto: `/__ejemplo/foto/${x.foto}`, disciplinas: x.d, recomendado: false,
+  clases: [8, 10, 18].map((h, k) => ({ id: `c${i}-${k}`, inicio: `2026-12-12T${String(h - 1).padStart(2, '0')}:00:00Z`, nombre: 'Reformer', disciplina: x.d[0], libres: 2 + i + k })),
 }));
+
+async function estudiosDeEjemplo(page: Page) {
+  await page.route('**/api/public/app/descubrir**', (r) => r.fulfill({ json: { estudios: DESCUBRIR } }));
+  await page.route('**/__ejemplo/logo/*.svg', (r) => r.fulfill({ path: `e2e/fixtures/editions-logos/${new URL(r.request().url()).pathname.split('/').pop()}`, contentType: 'image/svg+xml' }));
+  await page.route('**/__ejemplo/foto/**', (r) => r.fulfill({ path: `public/${new URL(r.request().url()).pathname.replace('/__ejemplo/foto/', '')}`, contentType: 'image/webp' }));
+}
 
 async function amigas(page: Page) {
   await page.route('**/api/public/social/nombre-usuario**', (r) => r.fulfill({ json: { nombre: 'LunaVeloz482', elegido: true, cambios: 0 } }));
@@ -101,7 +112,7 @@ test.describe('app del cliente', () => {
       });
       await encenderDisenoNuevo(page);
       if (p.amigas) await amigas(page);
-      await page.route('**/api/public/app/descubrir**', (r) => r.fulfill({ json: { estudios: DESCUBRIR } }));
+      await estudiosDeEjemplo(page);
       await page.goto(p.ruta.startsWith('@') ? p.ruta.slice(1) : `/portal/${SLUG}${p.ruta}`);
       await expect(page.locator('main')).toBeVisible({ timeout: 240_000 });
       await page.waitForLoadState('networkidle').catch(() => {});

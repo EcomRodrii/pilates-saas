@@ -8,7 +8,7 @@ const PIEZAS: Record<TipoVisual, () => React.ReactNode> = {
   'iphone-bloqueo': () => <MovilReal nombre="app-inicio" alt="El Inicio de la app Tentare en un estudio de ejemplo: la próxima clase reservada, su hora y su sala" />,
   'app-capturas': AppCapturas,
   'demo-reserva': () => <MovilReal nombre="app-clases" alt="La pestaña Clases de la app: la semana en una fila y la clase reservada, con su instructora y su sala" />,
-  'demo-buscador': () => <MovilReal nombre="app-buscar" alt="El buscador de estudios de la app Tentare: una lista de estudios de ejemplo con su ciudad y su próxima clase" />,
+  'demo-buscador': () => <MovilReal nombre="app-buscar" alt="El buscador de estudios de la app Tentare: cada estudio de ejemplo con su foto, su logo y sus próximas horas para reservar" />,
   'demo-amigas': () => <MovilReal nombre="app-amigas" alt="Amigas en la app: una solicitud para conectar, una invitación a ir juntas a Reformer y la lista de amigas" />,
   constancia: () => <MovilReal nombre="app-ranking" alt="Constancia en la app: el reto del mes, el marco que se gana y las semanas activas" />,
   'demo-repetir': () => <PanelReal nombre="panel-calendario" alt="El calendario del panel en vista semana, con la ocupación de cada día y las clases por sala" />,
