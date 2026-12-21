@@ -1,4 +1,5 @@
-import { test, expect, type Page, type Route } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID } from './manager-sembrado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Tentare Manager (Fase 2, 21-dic-2026), a tamaño de iPhone y con el dedo.
@@ -22,119 +23,6 @@ const VIEWPORT = process.env.MANAGER_PEQUENO ? { width: 375, height: 667 } : { w
 test.use({ serviceWorkers: 'block', viewport: VIEWPORT, hasTouch: true, isMobile: true });
 test.describe.configure({ timeout: 120_000 });
 
-const STORAGE_KEY = 'sb-example-auth-token';
-const UID = 'u-manager-1';
-const STUDIO = 'studio-centro';
-const CAPTURAS = process.env.MANAGER_CAPTURAS;
-
-type Rol = 'PROPIETARIO' | 'MANAGER' | 'RECEPCION' | 'INSTRUCTOR';
-type Estado = 'por-marcar' | 'asistio' | 'no-vino';
-type Alumna = { reservaId: string; nombre: string; estado: Estado; origen?: 'PERSONA' | 'SISTEMA' | null };
-
-const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' });
-const fmtHora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false });
-const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-
-function clase(id: string, desdeAhoraMin: number, extra: Record<string, unknown> = {}) {
-  const ini = Date.now() + desdeAhoraMin * 60_000;
-  const inicio = new Date(ini).toISOString();
-  const fin = new Date(ini + 55 * 60_000).toISOString();
-  return {
-    id, inicio, fin, fecha: fmtDia.format(new Date(inicio)), hora: fmtHora.format(new Date(inicio)), horaFin: fmtHora.format(new Date(fin)),
-    tipo: 'Reformer', color: '#7c9a6d', sala: 'Sala 1', aforo: 8, confirmadas: 3, enEspera: 0, cancelada: false,
-    instructora: 'Ana Ferrer', ...extra,
-  };
-}
-
-function capacidades(rol: Rol) {
-  const equipo = rol !== 'INSTRUCTOR';
-  return { equipo, noVino: equipo, verDinero: rol === 'PROPIETARIO' || rol === 'RECEPCION', abrirPanel: equipo, llegadas: rol === 'RECEPCION' };
-}
-
-async function foto(page: Page, nombre: string) {
-  if (!CAPTURAS) return;
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: `${CAPTURAS}/${nombre}.png` });
-}
-
-/** Monta Manager para un rol. Devuelve el registro de lo que se pidió. */
-async function montar(page: Page, opciones: {
-  rol: Rol;
-  clases?: ReturnType<typeof clase>[];
-  alumnas?: Alumna[];
-  sesion?: 'ok' | 'sin-sesion' | 'doble-factor';
-  sedes?: Array<{ id: string; nombre: string; rol: string }>;
-  avisoAlQuitar?: string;
-}) {
-  const registro = { sinSembrar: [] as string[], llamadas: [] as string[], rangos: [] as Array<{ desde: string; hasta: string }>, escrituras: [] as Array<{ ruta: string; accion: string; reservaId?: string; slug?: string }>, sedeGuardada: [] as unknown[] };
-  const clases = opciones.clases ?? [clase('c-ahora', -10), clase('c-tarde', 180, { confirmadas: 6, enEspera: 2 }), clase('c-antes', -240, { tipo: 'Mat' })];
-  const alumnas = (opciones.alumnas ?? [
-    { reservaId: 'r1', nombre: 'Laura M.', estado: 'por-marcar' },
-    { reservaId: 'r2', nombre: 'Carmen R.', estado: 'por-marcar' },
-    { reservaId: 'r3', nombre: 'Sofía G.', estado: 'no-vino' },
-  ]).map((a) => ({ ...a }));
-
-  // ⚠️ Comodines PRIMERO: gana la ruta registrada más tarde.
-  await page.route('**/rest/v1/**', (r) => json(r, []));
-  await page.route('**/api/**', (r) => {
-    registro.sinSembrar.push(new URL(r.request().url()).pathname);
-    return json(r, { error: 'sin sembrar' }, 404);
-  });
-  await page.route((u) => u.pathname === '/api/auth/doble-factor', (r) => json(r, { paso: 'ok' }));
-  await page.route((u) => u.pathname === '/api/gestion/sesion', (r) => {
-    registro.llamadas.push('sesion');
-    if (opciones.sesion === 'sin-sesion') return json(r, { error: 'No autorizado' }, 401);
-    if (opciones.sesion === 'doble-factor') return json(r, { error: 'doble_factor_requerido' }, 403);
-    return json(r, {
-      rol: opciones.rol, studioId: STUDIO, slug: 'pilates-centro', estudio: 'Pilates Centro', nombre: 'Cloe Martín', capacidades: capacidades(opciones.rol),
-    });
-  });
-  // getUser solo se pide para distinguir «sin equipo» de «sin sesión».
-  await page.route('**/auth/v1/user**', (r) => json(r, { error: 'invalid' }, 401));
-
-  const leerLista = () => ({ clase: { ...clases[0] }, alumnas });
-  const escribir = async (r: Route, ruta: string) => {
-    const b = r.request().postDataJSON() as { accion: string; reservaId?: string; sesionId: string; slug?: string };
-    if (b.accion === 'leer') { registro.llamadas.push(`leer:${ruta}`); return json(r, leerLista()); }
-    registro.escrituras.push({ ruta, accion: b.accion, reservaId: b.reservaId, slug: b.slug });
-    const a = alumnas.find((x) => x.reservaId === b.reservaId)!;
-    a.estado = b.accion === 'asistio' ? 'asistio' : b.accion === 'no-vino' ? 'no-vino' : 'por-marcar';
-    a.origen = a.estado === 'por-marcar' ? null : 'PERSONA';
-    const aviso = b.accion === 'quitar-no-vino' ? opciones.avisoAlQuitar : undefined;
-    return json(r, { ok: true, estado: a.estado, cambio: true, ...(aviso ? { aviso } : {}) });
-  };
-  await page.route((u) => u.pathname === '/api/gestion/lista', (r) => escribir(r, 'gestion'));
-  await page.route((u) => u.pathname === '/api/portal/instructora/lista', (r) => escribir(r, 'instructora'));
-  await page.route((u) => u.pathname === '/api/gestion/agenda', (r) => {
-    registro.llamadas.push('agenda:gestion');
-    registro.rangos.push(r.request().postDataJSON() as { desde: string; hasta: string });
-    return json(r, { clases });
-  });
-  await page.route((u) => u.pathname === '/api/portal/instructora/agenda', (r) => {
-    const b = r.request().postDataJSON() as { slug?: string };
-    registro.llamadas.push(`agenda:instructora:${b.slug}`);
-    return json(r, { clases: clases.map(({ instructora: _i, ...c }) => ({ ...c, baja: null })), bajas: [], puedeCrearClases: false });
-  });
-  await page.route('**/rest/v1/rpc/mis_estudios**', (r) => json(r, opciones.sedes ?? [{ id: STUDIO, nombre: 'Pilates Centro', rol: opciones.rol }]));
-  await page.route('**/rest/v1/sesion_activa**', (r) => { registro.sedeGuardada.push(r.request().postDataJSON()); return json(r, [], 201); });
-
-  // Login y segundo paso son del panel: aquí solo importa que Manager mande allí con la vuelta bien puesta.
-  for (const puerta of ['/login', '/verificar-acceso']) {
-    await page.route((u) => u.pathname === puerta, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: `<p>${puerta}</p>` }));
-  }
-  // La sesión del panel. Un test la quita con `e2e-sin-sesion` en sessionStorage.
-  await page.addInitScript(([k, id]) => {
-    if (sessionStorage.getItem('e2e-sin-sesion')) return;
-    localStorage.setItem(k, JSON.stringify({
-      access_token: 't', refresh_token: 'r', expires_at: 4102444800, expires_in: 9e8, token_type: 'bearer',
-      user: { id, email: 'cloe@example.com', aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
-    }));
-  }, [STORAGE_KEY, UID] as const);
-  return { registro, alumnas, clases };
-}
-
-const filaAlumna = (page: Page, nombre: string) => page.getByTestId('alumna-en-lista').filter({ hasText: nombre });
-
 test('propietaria: el día con la línea del negocio, abre la clase de ahora y marca una llegada', async ({ page }) => {
   const { registro } = await montar(page, { rol: 'PROPIETARIO' });
   await page.goto('/manager/hoy');
@@ -152,11 +40,14 @@ test('propietaria: el día con la línea del negocio, abre la clase de ahora y m
     arriba: getComputedStyle(document.querySelector('main.gm-pantalla')!).paddingTop,
   }));
   expect(estilo).toEqual({ fondo: 'rgb(247, 247, 247)', lienzo: 'rgb(247, 247, 247)', arriba: '12px' });
+  // Sin control de acceso con QR en el estudio, no se ofrece escanear.
+  await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(0);
   await foto(page, 'm1-hoy-propietaria');
 
   await page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager').tap();
   await expect(page).toHaveURL(/\/manager\/clase\/c-ahora$/);
   await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido');
+  await expect(page.getByRole('button', { name: 'Escanear QR' })).toHaveCount(0);
   await foto(page, 'm2-lista');
   await filaAlumna(page, 'Laura M.').getByRole('button', { name: /Laura M\./ }).tap();
   await expect(page.getByTestId('resumen-lista')).toContainText('1 de 3 ha venido');
