@@ -584,12 +584,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: seo-paginas-${{ matrix.shard }}
-          path: |
-            test-results/**/attachments/barre-*.png
-            test-results/**/attachments/cuotas-*.png
-            test-results/**/attachments/home-*.png
-            test-results/**/attachments/producto-*.png
-            test-results/**/attachments/seo-*.json
+          path: test-results/seo-evidencia/
           if-no-files-found: ignore
           retention-days: 14
 
