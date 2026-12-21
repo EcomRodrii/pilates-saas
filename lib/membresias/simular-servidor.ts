@@ -73,7 +73,9 @@ export async function simularCambio(
       ok: true,
       simulacion: simulacionCambioConDiferencia({
         decision: evaluarCambioConDiferencia(entrada), ajusteActivo: true, fechaFin: l.fechaFin, precioNuevo: l.planNuevo?.precio ?? null,
-        sinMasCobros: !!l.cuota.bajaAlVencer || !!l.cuota.bajaEfectivaEn, renovacionAlineada,
+        // Solo `baja_al_vencer` corta la renovación. Una baja con preaviso FUERA de plazo deja `baja_efectiva_en`
+        // después del fin y `baja_al_vencer = false`: aún se cobra una renovación más (baja_preaviso_programar).
+        sinMasCobros: !!l.cuota.bajaAlVencer, bajaEfectivaEn: l.cuota.bajaEfectivaEn ?? null, renovacionAlineada,
       }),
     };
   }

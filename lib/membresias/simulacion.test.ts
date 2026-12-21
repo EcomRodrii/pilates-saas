@@ -203,3 +203,12 @@ test('baja con preaviso fuera de plazo con el día 1 proporcional: la cuota de m
   });
   assert.equal(normal.proximo_cargo?.importe, 49);
 });
+
+test('cambio con baja con preaviso FUERA de plazo: aún renueva una vez, así que el próximo cobro sí se da', () => {
+  const s = simulacionCambioConDiferencia({
+    decision: evaluarCambioConDiferencia(entrada()), ajusteActivo: true, fechaFin: '2026-11-30', precioNuevo: 69,
+    sinMasCobros: false, bajaEfectivaEn: '2026-12-31', renovacionAlineada: false,
+  });
+  assert.deepEqual(s.proximo_cargo, { fecha: '2026-12-01', importe: 69 });
+  assert.ok(s.motivos.some(m => m.codigo === 'BAJA_PROGRAMADA_SE_MANTIENE' && m.datos?.bajaEfectivaEn === '2026-12-31'));
+});

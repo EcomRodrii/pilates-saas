@@ -133,6 +133,8 @@ export function simulacionCambioConDiferencia(e: {
   precioNuevo: number | null;
   /** La cuota tiene la baja programada: la nueva la hereda y no hay más cobros. */
   sinMasCobros?: boolean;
+  /** Baja con preaviso ya programada (la nueva la hereda); con `sinMasCobros` falso, aún renueva una vez más. */
+  bajaEfectivaEn?: string | null;
   /** Sin dar (tests, llamadas antiguas): el recibo de siempre. `null` NO es eso: es «no se ha podido leer». */
   renovacionAlineada?: RenovacionAlineada;
 }): Simulacion {
@@ -155,7 +157,9 @@ export function simulacionCambioConDiferencia(e: {
     ancla: fin,
     motivos: [
       { codigo: 'RECIBO_QUEDA_PENDIENTE', datos: { importe: d.importe } },
-      ...(e.sinMasCobros ? [{ codigo: 'BAJA_PROGRAMADA_SE_MANTIENE' }] : []),
+      ...(e.sinMasCobros || e.bajaEfectivaEn
+        ? [{ codigo: 'BAJA_PROGRAMADA_SE_MANTIENE', ...(e.bajaEfectivaEn ? { datos: { bajaEfectivaEn: e.bajaEfectivaEn } } : {}) }]
+        : []),
     ],
     no_predecible: [...NO_PREDECIBLE_CAMBIO, ...renovacion.noPredecible],
     confirmar: { importeConfirmado: d.importe },
