@@ -7,9 +7,10 @@
 --
 -- Qué NO guarda: ni el texto de los mensajes, ni nombres de perfil, ni datos de salud. `contacto_ref` es lo mínimo para
 -- contestar y para reconocer a la misma persona: `tel:+34…` (E.164) o `bsuid:<id>` (identificador de usuario de Meta por
--- negocio) — es dato personal: `anonimizar_socio` borra sus identidades y la supresión del estudio las arrastra (cascade).
+-- negocio) — es dato personal: lo borra un trigger al suprimir la ficha (abajo) y la supresión del estudio lo arrastra (cascade).
 --
--- Supresión (RGPD): al suprimir/anonimizar la ficha (`borrado_en` o correo `borrado+…@anon.invalid`, mismo criterio que
+-- Supresión (RGPD): CONSERVAR en `anonimizar_socio` (la función no las toca; `whatsapp_identidades` y `whatsapp_enlaces_pago`
+-- se vacían por trigger, no por la función). Al suprimir/anonimizar la ficha (`borrado_en` o correo `borrado+…@anon.invalid`, mismo criterio que
 -- `api_eventos_olvidar_clienta`) un trigger BORRA sus identidades y sus enlaces de pago, sin tocar `anonimizar_socio`.
 -- `whatsapp_vinculaciones`, `whatsapp_conversaciones` y `whatsapp_salidas` caducan solas (`purgar_whatsapp_reservas`, 30 días).
 

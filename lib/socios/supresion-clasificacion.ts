@@ -184,6 +184,16 @@ export const CLASIFICACION_SUPRESION: Record<string, ClasificacionTabla> = {
     documentadaEn: '20261128083955_p0_historial_y_salvaguardas.sql',
   },
   suscripciones: { accion: 'CONSERVAR', detalle: 'Seudónima y pasada a CANCELADA: los recibos fiscales la referencian.' },
+  whatsapp_identidades: {
+    accion: 'CONSERVAR',
+    documentadaEn: '20261221100000_whatsapp_reservas.sql',
+    detalle: 'Teléfono/BSUID de la alumna por estudio. `anonimizar_socio` no la toca: el trigger `trg_whatsapp_olvidar_socio` la BORRA al suprimir o anonimizar la ficha por cualquier camino.',
+  },
+  whatsapp_enlaces_pago: {
+    accion: 'CONSERVAR',
+    documentadaEn: '20261221100000_whatsapp_reservas.sql',
+    detalle: 'Enlace de pago por WhatsApp (hash del token, ids, importe y caducidad). Lo BORRA el mismo trigger `trg_whatsapp_olvidar_socio` al suprimir la ficha; no hay datos de contacto.',
+  },
   pagos_clase: {
     accion: 'CONSERVAR',
     documentadaEn: '20261006052737_pagos_clase.sql',
