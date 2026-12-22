@@ -167,7 +167,7 @@ test('BONO con la respuesta perdida: la recarga entró, el recibo quedó pendien
 });
 
 // Regresión (22-dic-2026, reproducido en Stripe Sandbox): cobrar la renovación de un bono en pausa lo
-// ponía en ACTIVA. La regla vive en la RPC (migr 20261222210000), así que se prueba contra Postgres.
+// ponía en ACTIVA. La regla vive en la RPC (migr 20261222230000), así que se prueba contra Postgres.
 test('BONO en pausa: cobrarlo suma las sesiones una vez y sigue EN PAUSA', async () => {
   const e = await escenario('bono-en-pausa', 'BONO');
   try {
