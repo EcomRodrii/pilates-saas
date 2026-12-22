@@ -3659,7 +3659,13 @@ export async function dbUpdateRecibosBatch(
   if (Object.keys(db).length === 0) return { ...ESCRITURA_OK, idsActualizados: [] };
   let q = supabase.from('recibos').update(db).in('id', ids);
   if (soloSiEstadoActual) q = q.eq('estado', soloSiEstadoActual);
-  if (opciones.sinCobroEnMarcha) for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);
+  if (opciones.sinCobroEnMarcha) {
+    for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);
+    // La remesa SEPA no inicia un adeudo sobre una penalización marcada «sin reintentos» (su clase se canceló): la marca puede llegar
+    // entre la lectura de la vista previa y este UPDATE, así que la exige el propio UPDATE. Solo penalizaciones: en un recibo de
+    // cuota esa marca conserva su significado de siempre.
+    q = q.or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.rec-penaliz-*');
+  }
   // El día de cargo que fijó el trigger al enviarlo al banco (`recibos_marcas_de_tiempo`)
   // vuelve en el propio UPDATE: la remesa lo pone en el fichero, en vez del reloj del dispositivo.
   const { data, error } = await q.select('id, cargo_pedido_para');

@@ -143,7 +143,16 @@ export async function bloqueoCobroEnMostradorDePenalizacion(
       extra: { reciboId: p.reciboId, studioId: p.studioId, origen: p.origen },
     });
   }
-  return veredicto.ok ? null : veredicto;
+  if (!veredicto.ok) return veredicto;
+  // Esta puerta INICIA un cobro nuevo (datáfono o Bizum): una penalización marcada «sin reintentos» (su clase se canceló) no lo admite.
+  // No confundir con registrar dinero ya recibido (`marcar-cobrado`, conciliación), que no pasa por aquí y se conserva. Si no se puede
+  // leer la marca, no se inicia el cobro.
+  const sinReintentos = await reciboMarcadoSinReintentos(admin, p);
+  if (sinReintentos === 'NO_SE_PUDO_LEER') {
+    return { ok: false, http: 503, mensaje: 'No hemos podido comprobar el estado del recibo. No se ha cobrado; inténtalo de nuevo en un momento.' };
+  }
+  if (sinReintentos === 'MARCADO') return { ok: false, http: 409, mensaje: MENSAJE_CLASE_CANCELADA };
+  return null;
 }
 
 /**

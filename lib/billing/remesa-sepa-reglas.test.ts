@@ -175,8 +175,11 @@ test('⚠️ marcar exige PENDIENTE y sin cobro en marcha en el UPDATE; deshacer
   assert.ok(contexto.includes("dbUpdateRecibosBatch(ids, { estado: 'PENDIENTE' }, 'EN_CURSO', { sinCobroEnMarcha: true })"));
 
   const datos = leer('lib/supabase-data.ts');
-  assert.ok(cuerpoDe(datos, 'export async function dbUpdateRecibosBatch(')
-    .includes('if (opciones.sinCobroEnMarcha) for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);'));
+  const actualizar = cuerpoDe(datos, 'export async function dbUpdateRecibosBatch(');
+  assert.ok(actualizar.includes('if (opciones.sinCobroEnMarcha) {'));
+  assert.ok(actualizar.includes('for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);'));
+  // Y el propio UPDATE excluye la penalización marcada «sin reintentos» (la marca puede llegar entre la vista previa y el UPDATE).
+  assert.ok(actualizar.includes("q = q.or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.rec-penaliz-*');"));
   const lectura = cuerpoDe(datos, 'export async function dbLeerRecibosParaRemesa(');
   // Las columnas salen de la constante: una nueva entra sola en la lectura.
   assert.ok(lectura.includes('.select(SELECT_RECIBOS_REMESA)'), 'la lectura trae las columnas de «cobro en marcha» y la cuota');
@@ -312,4 +315,18 @@ test('la renovación de una cuota sin vencer, en pausa o cancelada no entra en l
   });
   assert.deepEqual(v.entran.map(x => x.id), ['b']);
   assert.deepEqual(v.fuera.map(f => [f.recibo.id, f.motivo, f.detalle]), [['a', 'RENOVACION_EN_ESPERA', 'es la renovación de una cuota que aún no ha vencido']]);
+});
+
+test('⚠️ la vista previa excluye lo mismo que la generación: una penalización marcada «sin reintentos» no entra ni suma al total', () => {
+  const marcada = { ...libre('rec-penaliz-1'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
+  const v = vistaPreviaRemesa({
+    pendientes: [{ id: 'rec-penaliz-1', socioId: 's1', importe: 12 }, { id: 'ok', socioId: 's1', importe: 30 }],
+    conMandatoVigente: () => true,
+    penalizaciones: { ok: true, estadoPorRecibo: new Map([['rec-penaliz-1', 'RECIBO_CREADO']]) },
+    cobrosEnMarcha: leidas(marcada as FilaReciboRemesa, libre('ok')),
+  });
+  assert.deepEqual(v.entran.map(x => x.id), ['ok']);
+  assert.equal(v.total, 30);
+  assert.deepEqual(v.fuera.map(f => [f.recibo.id, f.motivo]), [['rec-penaliz-1', 'REVISION_PENDIENTE']]);
+  assert.doesNotMatch(v.fuera[0].detalle, /\d/);
 });

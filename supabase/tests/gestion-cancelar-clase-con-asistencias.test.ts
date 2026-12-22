@@ -781,3 +781,15 @@ test('⚠️ Cobros («Cobrar online»), cargo manual y checkout de la alumna no
     assert.doesNotMatch(String(v?.mensaje), /\d/, 'sin importes');
   }
 });
+
+test('⚠️ el mostrador no INICIA un cobro nuevo sobre el recibo marcado; registrar dinero ya recibido (marcar cobrado) no pasa por esa puerta', async () => {
+  const f = await faltaConRecibo(A.studioId, 24, { proximo_reintento: ahoraIso(), idComoProduccion: true });
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+  const libre = await guardia.bloqueoCobroEnMostradorDePenalizacion(admin as never, { studioId: A.studioId, reciboId: f.rec, origen: 'test' });
+  assert.equal(libre, null, 'sin marca el mostrador cobra como siempre');
+  const r = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: false });
+  assert.equal(r.error, null, r.error?.message);
+  const v = await guardia.bloqueoCobroEnMostradorDePenalizacion(admin as never, { studioId: A.studioId, reciboId: f.rec, origen: 'test' });
+  assert.equal(v?.http, 409);
+  assert.doesNotMatch(String(v?.mensaje), /\d/);
+});
