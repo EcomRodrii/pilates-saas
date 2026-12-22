@@ -18,6 +18,10 @@ export interface ResumenCancelacion {
   penalizacionesARevisar?: number;
   /** Hay cobros de penalización que una persona con permiso de dinero debe revisar (sin cifras: la gerencia no ve el dinero). */
   cobrosPorRevisar?: boolean;
+  /** Asistencias que no se pudieron corregir (siguen como estaban). */
+  asistenciasSinCorregir?: number;
+  /** Reservas de plataforma con la visita ya validada allí: la plataforma la conserva. */
+  plataformaConVisita?: number;
 }
 
 /** Lo que se pide confirmar antes de cancelar una clase futura que ya tiene asistencias registradas. Dice lo que pasa de verdad. */
@@ -43,6 +47,16 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
     pendiente.push(r.correoFallido === 1
       ? 'A 1 clienta no le ha llegado el correo: avísala.'
       : `A ${r.correoFallido} clientas no les ha llegado el correo: avísalas.`);
+  }
+  if ((r.asistenciasSinCorregir ?? 0) > 0) {
+    pendiente.push(r.asistenciasSinCorregir === 1
+      ? 'No hemos podido corregir 1 asistencia registrada: sigue como estaba, revísala. Abre la clase y pulsa «Completar la cancelación» para reintentarlo.'
+      : `No hemos podido corregir ${r.asistenciasSinCorregir} asistencias registradas: siguen como estaban, revísalas. Abre la clase y pulsa «Completar la cancelación» para reintentarlo.`);
+  }
+  if ((r.plataformaConVisita ?? 0) > 0) {
+    pendiente.push(r.plataformaConVisita === 1
+      ? 'Una reserva de Wellhub tenía la visita ya validada allí: la plataforma conserva el check-in, avísala.'
+      : `${r.plataformaConVisita} reservas de Wellhub tenían la visita ya validada allí: la plataforma conserva el check-in, avísala.`);
   }
   // Una penalización con un cobro hecho, en marcha o devuelto por el banco no se anula ni se devuelve sola: se dice y se manda a Cobros.
   if ((r.penalizacionesARevisar ?? 0) > 0) {

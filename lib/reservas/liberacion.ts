@@ -118,8 +118,9 @@ export interface ReservaCancelada {
   penalizacion?: PenalizacionCorregida | null;
 }
 
-export type PenalizacionCorregida = 'ANULADA' | 'EN_CURSO_REVISAR' | 'COBRADA_REVISAR';
-const PENALIZACIONES_CORREGIDAS = new Set<PenalizacionCorregida>(['ANULADA', 'EN_CURSO_REVISAR', 'COBRADA_REVISAR']);
+/** `NO_CORREGIDA`: esa reserva falló y se quedó como estaba (las demás sí se corrigieron); no es una penalización. */
+export type PenalizacionCorregida = 'ANULADA' | 'EN_CURSO_REVISAR' | 'COBRADA_REVISAR' | 'NO_CORREGIDA';
+const PENALIZACIONES_CORREGIDAS = new Set<PenalizacionCorregida>(['ANULADA', 'EN_CURSO_REVISAR', 'COBRADA_REVISAR', 'NO_CORREGIDA']);
 
 /** Traduce las filas de la RPC. `null` si no son lo esperado: quien llama lo trata como un FALLO, nunca como «no había nada». */
 export function interpretarReservasCanceladas(data: unknown): ReservaCancelada[] | null {

@@ -85,6 +85,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({
           error: c.error,
           ...(c.claseCancelada ? { claseCancelada: true } : {}),
+          ...(c.requiereRolConPermiso ? { requiereRolConPermiso: true } : {}),
           ...(c.requiereConfirmacion ? { requiereConfirmacion: c.requiereConfirmacion } : {}),
         }, { status: c.status });
       }
@@ -96,6 +97,7 @@ export async function POST(req: NextRequest) {
         ok: true, sesionId: c.sesionId, reservasCanceladas: c.reservasCanceladas, porCorreo: c.porCorreo,
         sinCorreo: c.sinCorreo, correoFallido: c.correoFallido, bonosSinDevolver: c.bonosSinDevolver, rezagadas: c.rezagadas,
         asistenciasCorregidas: c.correccion.asistencias, noVinoCorregidas: c.correccion.noVino,
+        asistenciasSinCorregir: c.correccion.sinCorregir, plataformaConVisita: c.plataformaConVisita,
         ...(mueveDinero ? { penalizacionesAnuladas, penalizacionesARevisar: porRevisar } : {}),
         cobrosPorRevisar: porRevisar > 0,
       });

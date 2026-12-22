@@ -181,6 +181,8 @@ export interface CorreccionAsistencias {
   penalizacionesEnCurso: number;
   /** Penalizaciones ya cobradas: hay que reembolsarlas a mano (no se devuelve dinero solo). */
   penalizacionesCobradas: number;
+  /** Asistencias que NO se pudieron corregir (siguen como estaban): una persona las revisa. */
+  sinCorregir: number;
   filas: { reservaId: string; socioId: string | null; estadoPrevio: string; penalizacion: string | null }[];
 }
 
@@ -188,11 +190,15 @@ export type ResultadoCancelarClase =
   | {
     ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number;
     bonosSinDevolver: number; rezagadas: number;
+    /** Reservas de una plataforma (Wellhub) cuya visita ya estaba validada allí: la plataforma conserva el check-in; hay que avisarla. */
+    plataformaConVisita: number;
     /** Asistencias registradas que se corrigieron al cancelar (vacío si no había ninguna). */
     correccion: CorreccionAsistencias;
   }
   | {
-    ok: false; status: 404 | 409; error: string; claseCancelada?: boolean;
+    ok: false; status: 403 | 404 | 409; error: string; claseCancelada?: boolean;
+    /** La cancelación la debe hacer un rol con permiso de dinero (hay una penalización con recibo). Sin más detalle. */
+    requiereRolConPermiso?: boolean;
     /** La clase tiene asistencias registradas: no se ha tocado nada; hace falta confirmar que se corrigen (`confirmarCorreccion`). */
     requiereConfirmacion?: { asistidas: number; noVino: number };
   };
@@ -201,7 +207,7 @@ const MENSAJE_CORRECCION_PENDIENTE =
   'La clase se ha cancelado y avisado, pero no se han podido corregir las asistencias ya registradas. Abre la clase y pulsa «Completar la cancelación».';
 
 const SIN_CORRECCION = (): CorreccionAsistencias => ({
-  asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, filas: [],
+  asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, sinCorregir: 0, filas: [],
 });
 function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistencias> | undefined): CorreccionAsistencias {
   if (!b) return a;
@@ -210,8 +216,31 @@ function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistenc
     penalizacionesAnuladas: a.penalizacionesAnuladas + (b.penalizacionesAnuladas ?? 0),
     penalizacionesEnCurso: a.penalizacionesEnCurso + (b.penalizacionesEnCurso ?? 0),
     penalizacionesCobradas: a.penalizacionesCobradas + (b.penalizacionesCobradas ?? 0),
+    sinCorregir: Math.max(a.sinCorregir, b.sinCorregir ?? 0),
     filas: [...a.filas, ...(b.filas ?? [])],
   };
+}
+
+const MENSAJE_SOLO_ROL_CON_DINERO = 'Solicita a una persona autorizada que cancele esta clase.';
+
+/** ¿Alguna asistencia a corregir de esta clase («Ha venido» o «No vino») tiene una penalización con recibo? Si no se puede leer, sí. */
+async function hayPenalizacionConRecibo(admin: ReturnType<typeof adminOLanza>, studioId: string, sesionId: string): Promise<boolean> {
+  const { data: rs, error } = await admin.from('reservas').select('id')
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).in('estado', ['ASISTIDA', 'NO_ASISTIO']);
+  if (error) return true;
+  const ids = (rs ?? []).map(r => (r as { id: string }).id);
+  if (!ids.length) return false;
+  const { data, error: eP } = await admin.from('penalizaciones').select('id')
+    .eq('studio_id', studioId).in('reserva_id', ids).not('recibo_id', 'is', null).limit(1);
+  return !!eP || (data?.length ?? 0) > 0;
+}
+
+/** Reservas corregidas que vienen de una plataforma y cuya visita ya estaba validada allí (la plataforma no se entera sola). */
+async function contarPlataformaConVisita(admin: ReturnType<typeof adminOLanza>, studioId: string, ids: string[]): Promise<number> {
+  if (!ids.length) return 0;
+  const { count, error } = await admin.from('reservas').select('id', { count: 'exact', head: true })
+    .eq('studio_id', studioId).in('id', ids).eq('origen', 'WELLHUB').eq('estado_externo', 'CheckedIn');
+  return error ? 0 : (count ?? 0);
 }
 
 const ESTADOS_ASISTENCIA_PREVIOS = ['ASISTIDA', 'NO_ASISTIO'];
@@ -291,6 +320,14 @@ export async function cancelarClaseGestion(
   // De otro estudio responde igual que si no existiera.
   if (!data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
   const ses = data as { id: string; inicio: string; cancelada: boolean | null; cancelada_motivo: string | null; tipo_clase_id: string | null };
+  // Anular o dejar marcado un recibo es mover dinero. Si alguna asistencia a corregir tiene una penalización con recibo, solo un rol
+  // con permiso de dinero cancela la clase; la gerencia sigue cancelando las que no tienen recibo. Se decide AQUÍ, en el servidor y
+  // ANTES de reclamar la clase (nada se toca si se niega), con el rol de la sesión; sin dato, se niega (falla cerrado). El mensaje es
+  // neutro a propósito: ni importes ni cuántas ni de quién. Una carrera (el cobro crea el recibo justo después) la cierra la propia
+  // corrección: sin permiso de dinero no anula nada, desarma y marca el recibo «sin reintentos» conservando el rastro.
+  if (p.puedeMoverDinero !== true && await hayPenalizacionConRecibo(admin, p.studioId, p.sesionId)) {
+    return { ok: false, status: 403, error: MENSAJE_SOLO_ROL_CON_DINERO, requiereRolConPermiso: true };
+  }
   // Ya cancelada a mano pero con reservas vivas: una cancelación anterior se cortó a medias. Se REANUDA (los avisos y los
   // correos llevan clave de idempotencia, así que no se repiten); si no queda nada pendiente, es un 409 de verdad.
   let reanudar = false;
@@ -307,7 +344,7 @@ export async function cancelarClaseGestion(
       if (recuperada) {
         return {
           ok: true, sesionId: p.sesionId, reservasCanceladas: 0, porCorreo: 0, sinCorreo: 0, correoFallido: 0,
-          bonosSinDevolver: 0, rezagadas: 0, correccion: recuperada,
+          bonosSinDevolver: 0, rezagadas: 0, plataformaConVisita: 0, correccion: recuperada,
         };
       }
       return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
@@ -399,5 +436,6 @@ export async function cancelarClaseGestion(
     reservasCanceladas: (res.canceladas ?? 0) + rezagadas,
     porCorreo: res.correosEnviados ?? 0, sinCorreo: (res.sinCorreo ?? 0) + rezagadasSinAviso, correoFallido: res.correosFallidos ?? 0,
     bonosSinDevolver: (res.bonosSinDevolver ?? 0) + rezagadasFallos, rezagadas, correccion,
+    plataformaConVisita: await contarPlataformaConVisita(admin, p.studioId, correccion.filas.map(f => f.reservaId)),
   };
 }

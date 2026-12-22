@@ -31,6 +31,7 @@
 --                            o quien cancela no mueve dinero: no se anula; solo se DESARMA el reintento automático (el dunning ya
 --                            no lo cobra) cuando es seguro hacerlo, y una persona con permiso de dinero decide.
 --     Una penalización ya COBRADA no se devuelve sola (COBRADA_REVISAR).
+--  4. Si una reserva concreta falla, se deshace solo ella (devuelve NO_CORREGIDA) y las demás se corrigen.
 --
 -- Devuelve una fila por reserva corregida con el estado previo, el resultado del bono y de la penalización, para que el
 -- servidor avise a la alumna, avise al estudio de lo que necesita revisión humana y deje constancia de quién lo hizo.
@@ -103,6 +104,9 @@ begin
      order by r.id
      for update
   loop
+    -- Cada reserva en su propio punto de guardado: si UNA falla (un derecho que no se puede liberar, un candado…), se deshace solo
+    -- esa, queda como estaba y se devuelve como NO_CORREGIDA; las demás avanzan y no quedan bloqueadas por una reserva rara.
+    begin
     -- Los disparadores de la fila (créditos de asistencia, penalizaciones sin cobrar) corren con este UPDATE.
     update public.reservas as rs
        set estado = 'CANCELADA', posicion_espera = null
@@ -196,6 +200,16 @@ begin
     end if;
 
     return next;
+    exception when others then
+      raise warning 'corregir_asistencias_de_sesion_cancelada: reserva % no corregida (%)', v_r.id, sqlstate;
+      reserva_id := v_r.id;
+      socio_id := v_r.socio_id;
+      estado_previo := v_r.estado;
+      bono := null;
+      recuperacion_restituida := false;
+      penalizacion := 'NO_CORREGIDA';
+      return next;
+    end;
   end loop;
 end;
 $function$;

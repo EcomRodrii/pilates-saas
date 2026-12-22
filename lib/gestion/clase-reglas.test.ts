@@ -79,6 +79,10 @@ test('cancelar con asistencias: se pide confirmar diciendo lo que pasa, y despu�
   const r = textoTrasCancelar({ ...base, reservasCanceladas: 1, noVinoCorregidas: 1, penalizacionesARevisar: 1 });
   assert.equal(r.error, true);
   assert.match(r.texto, /tenía un cobro hecho, en marcha o devuelto por el banco: no se ha tocado, revísala en Cobros\. La clase sí está cancelada\.$/);
+  const w = textoTrasCancelar({ ...base, reservasCanceladas: 1, asistenciasSinCorregir: 2, plataformaConVisita: 1 });
+  assert.equal(w.error, true);
+  assert.match(w.texto, /No hemos podido corregir 2 asistencias registradas/);
+  assert.match(w.texto, /Wellhub tenía la visita ya validada|reserva de Wellhub tenía la visita ya validada/);
   // La gerencia no ve cifras de dinero: solo que hay algo por revisar y a quién avisar.
   const g = textoTrasCancelar({ ...base, reservasCanceladas: 1, noVinoCorregidas: 1, cobrosPorRevisar: true });
   assert.equal(g.error, true);

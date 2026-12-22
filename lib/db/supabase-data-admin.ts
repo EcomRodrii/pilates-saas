@@ -1637,6 +1637,8 @@ export interface CancelacionDeSesion {
   /** Solo con `corregirAsistencias`: las asistencias (ASISTIDA/NO_ASISTIO) que se pasaron a CANCELADA y qué quedó por revisar. */
   correccion: {
     asistencias: number; noVino: number; penalizacionesAnuladas: number; penalizacionesEnCurso: number; penalizacionesCobradas: number;
+    /** Reservas que NO se pudieron corregir (se quedan como estaban); las demás sí. */
+    sinCorregir: number;
     /** Una fila por reserva corregida (para el libro de auditoría). */
     filas: { reservaId: string; socioId: string | null; estadoPrevio: string; penalizacion: string | null }[];
   };
@@ -1675,7 +1677,7 @@ export async function cancelarReservasDeSesion(
     return { ok: false, error: llamada.error };
   }
   let filas = llamada.canceladas;
-  const correccion: CancelacionDeSesion['correccion'] = { asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, filas: [] };
+  const correccion: CancelacionDeSesion['correccion'] = { asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, sinCorregir: 0, filas: [] };
   let correccionFallida = false;
   if (p.corregirAsistencias) {
     // Después de cancelar las activas: un check-in que se colara entre medias ya es ASISTIDA y entra aquí.
@@ -1695,6 +1697,10 @@ export async function cancelarReservasDeSesion(
       correccionFallida = true;
       corregidas = { ok: true, canceladas: [] };
     }
+    // Una reserva que falló (`NO_CORREGIDA`) se queda como estaba: no se cuenta como corregida ni lleva bono ni correo.
+    const sinCorregir = corregidas.canceladas.filter(c => c.penalizacion === 'NO_CORREGIDA');
+    correccion.sinCorregir = sinCorregir.length;
+    corregidas = { ok: true, canceladas: corregidas.canceladas.filter(c => c.penalizacion !== 'NO_CORREGIDA') };
     for (const c of corregidas.canceladas) {
       correccion.filas.push({ reservaId: c.reservaId, socioId: c.socioId, estadoPrevio: c.estadoPrevio, penalizacion: c.penalizacion ?? null });
       if (c.estadoPrevio === 'NO_ASISTIO') correccion.noVino++; else correccion.asistencias++;

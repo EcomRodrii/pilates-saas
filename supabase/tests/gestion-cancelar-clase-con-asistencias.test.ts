@@ -460,21 +460,72 @@ test('un recibo ya anulado a mano no se reabre ni cuenta como «en curso»: la p
   assert.equal((await penalizacion(f.rv))?.estado, 'OMITIDA_REVERTIDA');
 });
 
-test('la gerencia cancela y corrige, pero NO anula recibos (no mueve dinero): el recibo se desarma, se señala y no se le dan cifras', async () => {
+test('gerencia (sin permiso de dinero) NO puede cancelar una clase con una penalización con recibo: aviso neutro y no se toca nada', async () => {
   const f = await faltaConRecibo(A.studioId, 17, { proximo_reintento: ahoraIso() });
   const r = await cancelar(tkGer, f.ses, true);
   const cuerpo = await r.json() as Record<string, unknown>;
+  assert.equal(r.status, 403, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.error, 'Solicita a una persona autorizada que cancele esta clase.');
+  assert.deepEqual(Object.keys(cuerpo).sort(), ['error', 'requiereRolConPermiso'], 'ni importe ni detalle financiero');
+  assert.deepEqual(await sesion(f.ses), { cancelada: false, cancelada_motivo: null }, 'la clase sigue viva');
+  assert.equal((await reserva(f.rv)).estado, 'NO_ASISTIO');
+  assert.equal(await saldoDe(f.bono), 3);
+  const rec = await recibo(f.rec);
+  assert.equal(rec.estado, 'PENDIENTE');
+  assert.ok(rec.proximo_reintento, 'ni siquiera se desarma: no se ha tocado');
+  // Y quien sí mueve dinero la cancela esa misma clase (prueba positiva).
+  const ok = await cancelar(tkRec, f.ses, true);
+  assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));
+  assert.equal((await reserva(f.rv)).estado, 'CANCELADA');
+});
+
+test('gerencia sí cancela y corrige cuando no hay penalización con recibo, y no recibe cifras de dinero', async () => {
+  const ses = await montarSesion(A.studioId, 17);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const rv = await reservaConBono(A.studioId, ses, socia, bono, 'NO_ASISTIO');
+  assert.equal((await penalizacion(rv))?.estado, 'DETECTADA');
+  const r = await cancelar(tkGer, ses, true);
+  const cuerpo = await r.json() as Record<string, unknown>;
   assert.equal(r.status, 200, JSON.stringify(cuerpo));
   assert.equal(cuerpo.noVinoCorregidas, 1);
-  assert.equal(cuerpo.cobrosPorRevisar, true);
-  assert.equal('penalizacionesARevisar' in cuerpo, false, 'sin permiso de dinero no se detallan cifras de cobros');
+  assert.equal('penalizacionesARevisar' in cuerpo, false);
   assert.equal('penalizacionesAnuladas' in cuerpo, false);
-  const rec = await recibo(f.rec);
-  assert.equal(rec.estado, 'PENDIENTE', 'quien no mueve dinero no anula el recibo');
-  assert.equal(rec.anulado_en, null);
-  assert.equal(rec.proximo_reintento, null, 'pero el reintento automático sí queda desarmado');
-  assert.equal((await reserva(f.rv)).estado, 'CANCELADA');
-  assert.equal(await saldoDe(f.bono), 4);
+  assert.equal((await reserva(rv)).estado, 'CANCELADA');
+  assert.equal(await saldoDe(bono), 4);
+});
+
+test('carrera: el recibo aparece mientras gerencia cancela: o se niega sin tocar nada, o se cancela dejando el recibo conservado, sin armar y sin anular', async () => {
+  for (let i = 0; i < 4; i++) {
+    const ses = await montarSesion(A.studioId, 23);
+    const socia = await crearSocia(admin, A.studioId);
+    const bono = await montarBono(A.studioId, socia, 4);
+    const rv = await reservaConBono(A.studioId, ses, socia, bono, 'NO_ASISTIO');
+    // El cobro crea el recibo y lo enlaza a la penalización mientras se cancela (si la clase ya ganó, la penalización estará revertida).
+    const crearRecibo = async () => {
+      const id = idUnico('rec');
+      const { error } = await admin.from('recibos').insert({
+        id, studio_id: A.studioId, socio_id: socia, suscripcion_id: null, concepto: 'Penalización — no-show',
+        importe: 12, estado: 'PENDIENTE', fecha_vencimiento: hoy(), proximo_reintento: ahoraIso(),
+      });
+      assert.equal(error, null, error?.message);
+      await admin.from('penalizaciones').update({ recibo_id: id }).eq('reserva_id', rv).eq('tipo', 'NO_SHOW');
+      return id;
+    };
+    const [cancel, recibo_] = await Promise.all([cancelar(tkGer, ses, true), crearRecibo()]);
+    assert.ok([200, 403].includes(cancel.status), `estado inesperado ${cancel.status}`);
+    const rec = await recibo(recibo_);
+    assert.equal(rec.estado, 'PENDIENTE', 'sin permiso de dinero nunca se anula');
+    if (cancel.status === 403) {
+      assert.equal((await reserva(rv)).estado, 'NO_ASISTIO');
+      assert.equal((await sesion(ses)).cancelada, false);
+    } else {
+      assert.equal((await reserva(rv)).estado, 'CANCELADA');
+      const pen = await penalizacion(rv);
+      // O el recibo llegó antes de la corrección (marcado y sin armar) o después (la penalización ya estaba revertida y no se cobra).
+      if (pen?.recibo_id) assert.ok(rec.proximo_reintento === null || pen.estado === 'OMITIDA_REVERTIDA');
+    }
+  }
 });
 
 test('la RPC sin permiso de dinero (o con NULL) nunca anula un recibo', async () => {
@@ -499,17 +550,19 @@ test('el dunning ya no puede cobrar tras cancelar: el reintento queda desarmado 
   assert.deepEqual(data, [], 'ningún cobro automático puede reservar este recibo');
 });
 
-test('un fallo en la corrección no pierde lo ya cancelado, y reanudar la completa sin duplicar nada', async () => {
+test('una reserva que falla no bloquea al resto: las demás se corrigen, esa queda como estaba y se completa al reintentar', async () => {
   const ses = await montarSesion(A.studioId, 20);
   const activa = await crearSocia(admin, A.studioId);
   const vino = await crearSocia(admin, A.studioId);
+  const vino2 = await crearSocia(admin, A.studioId);
   const bonoActiva = await montarBono(A.studioId, activa, 4);
   const bonoVino = await montarBono(A.studioId, vino, 4);
+  const bonoVino2 = await montarBono(A.studioId, vino2, 4);
   const rActiva = await reservaConBono(A.studioId, ses, activa, bonoActiva, 'CONFIRMADA');
   const rVino = await reservaConBono(A.studioId, ses, vino, bonoVino, 'ASISTIDA');
+  const rVino2 = await reservaConBono(A.studioId, ses, vino2, bonoVino2, 'ASISTIDA');
 
-  // Fallo provocado SOLO en la corrección: un disparador de prueba rechaza el paso ASISTIDA → CANCELADA de esa reserva
-  // (la cancelación de las activas, que es otra transacción y va antes, no lo toca).
+  // Fallo provocado SOLO en una reserva: un disparador de prueba rechaza su paso ASISTIDA → CANCELADA.
   const nombre = `trg_prueba_corregir_${randomUUID().slice(0, 8).replace(/-/g, '')}`;
   const sql = sqlLocal();
   try {
@@ -518,14 +571,15 @@ test('un fallo en la corrección no pierde lo ya cancelado, y reanudar la comple
       return new; end $f$`);
     await ddlSinBloquear(sql, `create trigger ${nombre} before update on public.reservas for each row execute function public.${nombre}()`);
 
-    const corte = await cancelar(tkRec, ses, true);
-    const cuerpo = await corte.json() as { claseCancelada?: boolean; error?: string };
-    assert.equal(corte.status, 409, JSON.stringify(cuerpo));
-    assert.equal(cuerpo.claseCancelada, true);
-    assert.match(String(cuerpo.error), /Completar la cancelación/);
-    assert.equal((await reserva(rActiva)).estado, 'CANCELADA', 'lo que sí se canceló no se pierde');
-    assert.equal(await saldoDe(bonoActiva), 4, 'su bono ya volvió');
-    assert.equal((await reserva(rVino)).estado, 'ASISTIDA', 'la corrección se deshizo entera');
+    const r = await cancelar(tkRec, ses, true);
+    const cuerpo = await r.json() as Record<string, number>;
+    assert.equal(r.status, 200, JSON.stringify(cuerpo));
+    assert.equal(cuerpo.asistenciasSinCorregir, 1);
+    assert.equal(cuerpo.asistenciasCorregidas, 1);
+    assert.equal((await reserva(rActiva)).estado, 'CANCELADA');
+    assert.equal((await reserva(rVino2)).estado, 'CANCELADA', 'la sana se corrige');
+    assert.equal(await saldoDe(bonoVino2), 4);
+    assert.equal((await reserva(rVino)).estado, 'ASISTIDA', 'la que falló queda como estaba');
     assert.equal(await saldoDe(bonoVino), 3);
   } finally {
     await ddlSinBloquear(sql, `drop trigger if exists ${nombre} on public.reservas`);
@@ -537,7 +591,8 @@ test('un fallo en la corrección no pierde lo ya cancelado, y reanudar la comple
   assert.equal(reanuda.status, 200, JSON.stringify(await reanuda.clone().json()));
   assert.equal((await reserva(rVino)).estado, 'CANCELADA');
   assert.equal(await saldoDe(bonoVino), 4);
-  assert.equal(await saldoDe(bonoActiva), 4, 'ninguna devolución duplicada');
+  assert.equal(await saldoDe(bonoVino2), 4, 'ninguna devolución duplicada');
+  assert.equal(await saldoDe(bonoActiva), 4);
 });
 
 test('modo manual: una penalización pendiente de aprobar con su recibo ya cobrado no se da por anulada: se señala', async () => {
