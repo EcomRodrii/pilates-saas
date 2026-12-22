@@ -4,6 +4,7 @@ import { fechaEnZona } from '@/lib/student/agenda-instructora';
 import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/student/nueva-clase';
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
 import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
+import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
 // sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios, cancelar) sigue en el panel.
@@ -90,6 +91,10 @@ function traducirErrorMover(mensaje: string, codigo: string | undefined): Extrac
   if (mensaje.includes('MAPA_ASIGNADO')) {
     return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el panel para reasignarlas.' };
   }
+  const averia = /AFORO_EFECTIVO:(\d+):(\d+)/.exec(mensaje);
+  if (averia) {
+    return { ok: false, status: 409, error: `Por una máquina averiada esa sala u hora solo tiene ${averia[1]} plazas útiles y la clase ya tiene ${averia[2]} reservas.` };
+  }
   const menor = /SALA_MENOR:(\d+):(\d+)/.exec(mensaje);
   if (menor) return { ok: false, status: 409, error: `Esa sala tiene ${menor[1]} plazas y la clase ya tiene ${menor[2]} reservas.` };
   return null;
@@ -136,10 +141,11 @@ export async function moverClaseGestion(
     }
   }
 
-  const { data: filas, error } = await admin.rpc('mover_clase_gestion', {
+  // Un interbloqueo que Postgres corta (40P01) revierte todo: repetir una vez es seguro.
+  const { data: filas, error } = await conReintentoPorInterbloqueo(() => admin.rpc('mover_clase_gestion', {
     p_studio_id: p.studioId, p_sesion_id: p.sesionId,
     p_inicio: nuevoInicio, p_fin: nuevoFin, p_sala_id: p.salaId ?? null,
-  });
+  }));
   if (error) {
     const traducido = traducirErrorMover(error.message ?? '', error.code);
     if (traducido) return traducido;

@@ -10,7 +10,7 @@ import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { catalogo } from '@/lib/migracion/catalogo';
 import { aforoNecesario, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
 import { enforceRateLimit } from '@/lib/rate-limit';
-import { esColumnaInexistente } from '@/lib/reservas/consumo-bono-reserva';
+import { conReintentoPorInterbloqueo, esColumnaInexistente } from '@/lib/reservas/consumo-bono-reserva';
 import { MAX_ERRORES_DEVUELTOS } from '@/lib/migracion/incidencias';
 
 // Una importación con miles de filas hace varios lotes secuenciales de INSERT;
@@ -221,7 +221,8 @@ export async function POST(req: NextRequest) {
   // se amplía lo que quien importa confirmó. Si una clase cambió (otra sala, menos aforo) y el lote ya no cabe sin esa
   // confirmación, no se escribe nada del lote y se pide confirmar otra vez. `spot_id` siempre null: no hay mapa que heredar.
   // Sin la migración aplicada la función no existe y se sigue por el camino anterior, como siempre.
-  const ampliables = ampliaciones.map(a => a.sesionId);
+  // Por clase: el aforo que se vio y al que se confirmó subir. La función rechaza si el aforo ha bajado o hace falta más.
+  const ampliables = Object.fromEntries(ampliaciones.map(a => [a.sesionId, { desde: sesionPorId.get(a.sesionId)?.aforo ?? 0, a: a.nuevoAforo }]));
   let usarLegado = false;
   let aforoAmpliado = 0;
   const ampliarLegado = async (): Promise<NextResponse | null> => {
@@ -247,26 +248,28 @@ export async function POST(req: NextRequest) {
     }));
     let error: { code?: string | null; message?: string } | null = null;
     if (!usarLegado) {
-      const r = await admin.rpc('importar_reservas_lote', {
-        p_studio_id: studioId,
-        p_filas: lote.map(({ id, sesion_id, socio_id, estado, check_in_en, creado_en }) => ({ id, sesion_id, socio_id, estado, check_in_en, creado_en })),
-        p_sesiones_ampliables: ampliables,
-      });
+      // Un interbloqueo (40P01) lo revierte todo: repetir el lote una vez es seguro (los ids son fijos).
+      const filasLote = lote.map(({ id, sesion_id, socio_id, estado, check_in_en, creado_en }) => ({ id, sesion_id, socio_id, estado, check_in_en, creado_en }));
+      const r = await conReintentoPorInterbloqueo(() => admin.rpc('importar_reservas_lote', {
+        p_studio_id: studioId, p_filas: filasLote, p_ampliaciones: ampliables,
+      }));
       error = r.error;
       if (!error) {
         const fila = (r.data as Array<{ aforo_ampliado: number }> | null)?.[0];
-        aforoAmpliado += fila?.aforo_ampliado ?? 0;
-      } else if (error.code === 'PGRST202' || error.code === '42883') {
+        // Una clase repartida entre dos lotes se ampliaría dos veces: no se cuenta dos veces.
+        aforoAmpliado = Math.min(aforoAmpliado + (fila?.aforo_ampliado ?? 0), ampliaciones.length);
+      } else if (error.code === 'PGRST202') {
         usarLegado = true; // función aún sin crear en esta base
         error = null;
       } else if ((error.message ?? '').includes('AFORO_CAMBIO')) {
         if (batchId && idsCreados.length > 0) {
           await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
         }
+        // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
         return NextResponse.json({
-          necesitaConfirmacion: 'aforo',
           error: 'El aforo o la sala de alguna clase ha cambiado mientras se importaba y ya no caben todas las reservas. '
             + `Se han importado ${importadas} y el resto está sin escribir: vuelve a subir el archivo (las ya importadas no se duplican) y confirma el aforo.`,
+          aforoCambiado: true,
           importadas,
         }, { status: 409 });
       }

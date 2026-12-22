@@ -42,6 +42,9 @@ declare
   v_cambio_hora boolean;
   v_cambio_sala boolean;
   v_ajustado boolean := false;
+  v_ef_antes integer;
+  v_ef integer;
+  v_total integer;
 begin
   perform public.validar_studio_mismatch(p_studio_id);
 
@@ -91,10 +94,21 @@ begin
   end if;
 
   if v_cambio_hora or v_cambio_sala then
+    v_ef_antes := public.aforo_efectivo(p_sesion_id);
     -- Un choque de sala o de instructora lo decide la restricción de exclusión de la tabla (23P01) y revierte todo.
     update public.sesiones as s
        set inicio = v_inicio, fin = v_fin, sala_id = v_sala, aforo_maximo = v_aforo
      where s.id = p_sesion_id and s.studio_id = p_studio_id;
+
+    -- Las máquinas averiadas restan plazas según sala y hora (`aforo_efectivo`): un traslado a una franja o sala con averías
+    -- no puede dejar a la clase con más reservas que plazas utilizables. Si ya venía excedida y el traslado no resta más, pasa.
+    v_ef := public.aforo_efectivo(p_sesion_id);
+    select count(*) into v_total
+      from public.reservas as r
+     where r.studio_id = p_studio_id and r.sesion_id = p_sesion_id and r.estado in ('CONFIRMADA', 'ASISTIDA');
+    if v_ef is not null and v_total > v_ef and v_ef < coalesce(v_ef_antes, v_ef) then
+      raise exception 'AFORO_EFECTIVO:%:%', v_ef, v_total;
+    end if;
   end if;
 
   return query select v_cambio_hora, v_cambio_sala, v_ajustado, v_inicio, v_fin;

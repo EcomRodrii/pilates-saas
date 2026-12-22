@@ -10,17 +10,20 @@
 --
 -- Qué hace: bloquea las clases del lote (`for update`, en orden de id: sin interbloqueo entre dos importaciones ni con
 -- un traslado), cuenta lo que ocupa plaza HOY, y si el lote la rebasa:
---   · la clase estaba entre las que quien importa confirmó ampliar (`p_sesiones_ampliables`) → se amplía a lo necesario;
---   · si no → `AFORO_CAMBIO:<id>` y no se escribe NADA de este lote. El importador pide confirmar de nuevo.
+--   · la clase estaba entre las que quien importa confirmó ampliar (`p_ampliaciones`: por clase, el aforo que vio —`desde`— y
+--     el que se confirmó —`a`—) y sigue igual (su aforo no ha BAJADO desde que se vio) y lo necesario no pasa de lo
+--     confirmado → se amplía a lo necesario;
+--   · si no (clase nueva en apuros, aforo bajado por un traslado, más reservas de las confirmadas) → `AFORO_CAMBIO:<id>` y
+--     no se escribe NADA de este lote. El importador pide confirmar de nuevo.
 -- El importador siempre escribe `spot_id` nulo (las plazas del mapa no se importan), así que no puede arrastrar una
 -- plaza de la sala anterior; aquí se fija a null igual, para que no dependa del cliente.
 --
 -- Solo la llama el servidor (service_role). No toca datos al crearse. Revertir:
---   drop function public.importar_reservas_lote(text, jsonb, text[]);
+--   drop function public.importar_reservas_lote(text, jsonb, jsonb);
 create or replace function public.importar_reservas_lote(
   p_studio_id text,
   p_filas jsonb,
-  p_sesiones_ampliables text[] default '{}'
+  p_ampliaciones jsonb default '{}'::jsonb
 )
 returns table(insertadas integer, aforo_ampliado integer)
 language plpgsql
@@ -29,6 +32,7 @@ set search_path to 'public', 'pg_temp'
 as $function$
 declare
   v_ses record;
+  v_conf jsonb;
   v_ocupan integer;
   v_nuevas integer;
   v_pedidas integer;
@@ -61,7 +65,10 @@ begin
 
     -- Aforo 0 o nulo = sin tope (igual que el aviso del importador).
     if coalesce(v_ses.aforo_maximo, 0) > 0 and v_ocupan + v_nuevas > v_ses.aforo_maximo then
-      if v_ses.id = any (coalesce(p_sesiones_ampliables, '{}')) then
+      v_conf := coalesce(p_ampliaciones, '{}'::jsonb) -> v_ses.id;
+      if v_conf is not null
+         and v_ses.aforo_maximo >= coalesce((v_conf ->> 'desde')::integer, 2147483647)
+         and v_ocupan + v_nuevas <= coalesce((v_conf ->> 'a')::integer, 0) then
         update public.sesiones as s set aforo_maximo = v_ocupan + v_nuevas
          where s.id = v_ses.id and s.studio_id = p_studio_id;
         v_ampliado := v_ampliado + 1;
@@ -83,5 +90,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.importar_reservas_lote(text, jsonb, text[]) from public, anon, authenticated;
-grant execute on function public.importar_reservas_lote(text, jsonb, text[]) to service_role;
+revoke all on function public.importar_reservas_lote(text, jsonb, jsonb) from public, anon, authenticated;
+grant execute on function public.importar_reservas_lote(text, jsonb, jsonb) to service_role;

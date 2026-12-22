@@ -272,15 +272,18 @@ test('el traslado espera a una reserva en vuelo (inserción directa, como el imp
   let suelta: () => void = () => {};
   try {
     const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    let tomado: () => void = () => {};
+    const cerrojoTomado = new Promise<void>((ok) => { tomado = ok; });
     // La inserción directa a `reservas` toma `for key share` sobre la clase por la clave foránea: es lo que hace el
     // importador. Se deja abierta (sin commit) para que el traslado llegue mientras tanto.
     const insercion = sql.begin(async (tx) => {
       for (const socioId of socios) {
         await tx`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado) values (${`res-gc-${randomUUID()}`}, ${A.studioId}, ${id}, ${socioId}, 'CONFIRMADA')`;
       }
+      tomado();
       await hastaSoltar;
     });
-    await pausa(300);
+    await Promise.race([cerrojoTomado, insercion]); // el bloqueo YA es suyo (o la inserción falló y se ve aquí)
     const traslado = llamar(tkRec, { accion: 'mover', sesionId: id, salaId: salaMedia });
     assert.equal(await Promise.race([traslado, pausa(1200)]), 'espera', 'el traslado debe esperar al cerrojo de la clase');
     suelta();
@@ -305,12 +308,15 @@ test('un traslado en curso retiene la clase: una inserción directa espera, no s
   let suelta: () => void = () => {};
   try {
     const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    let tomado: () => void = () => {};
+    const cerrojoTomado = new Promise<void>((ok) => { tomado = ok; });
     const traslado = sqlMover.begin(async (tx) => {
       const filas = await tx`select * from public.mover_clase_gestion(${A.studioId}::text, ${id}::text, null::timestamptz, null::timestamptz, ${salaMedia}::text)`;
       assert.equal(filas[0].cambio_sala, true);
+      tomado();
       await hastaSoltar; // el traslado sigue sin hacer commit
     });
-    await pausa(500);
+    await Promise.race([cerrojoTomado, traslado]);
     const insercion = sqlInsertar`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado) values (${`res-gc-${randomUUID()}`}, ${A.studioId}, ${id}, ${socioId}, 'CONFIRMADA')`;
     assert.equal(await Promise.race([insercion, pausa(1200)]), 'espera', 'la inserción debe esperar al traslado');
     suelta();

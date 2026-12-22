@@ -102,7 +102,7 @@ before(async () => {
   tkProp = (await A.comoPropietaria.auth.getSession()).data.session!.access_token;
 });
 
-after(async () => { await limpiarFixtures(admin, [A, B]); });
+after(async () => { await limpiarFixtures(admin, [A, B].filter(Boolean)); });
 
 test('RUTA REAL: la clase pasa a una sala menor mientras el importador espera → 409, no se importa nada ni se toca el aforo', async () => {
   const { id, dia } = await clase(A.studioId); // aforo 8, sala de 10
@@ -112,13 +112,16 @@ test('RUTA REAL: la clase pasa a una sala menor mientras el importador espera �
   let suelta: () => void = () => {};
   try {
     const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    let tomado: () => void = () => {};
+    const cerrojoTomado = new Promise<void>((ok) => { tomado = ok; });
     // El traslado (4 reservas caben en 4 plazas) queda SIN commit: tiene el cerrojo de la clase.
     const traslado = sql.begin(async (tx) => {
       const filas = await tx`select * from public.mover_clase_gestion(${A.studioId}::text, ${id}::text, null::timestamptz, null::timestamptz, ${salaCuatro}::text)`;
       assert.equal(filas[0].cambio_sala, true);
+      tomado();
       await hastaSoltar;
     });
-    await pausa(500);
+    await Promise.race([cerrojoTomado, traslado]); // el cerrojo YA es suyo (o el traslado falló y se ve aquí)
     const importacion = importarReq([fila]);
     assert.equal(await Promise.race([importacion, pausa(1500)]), 'espera', 'el lote debe esperar al traslado');
     suelta();
@@ -126,7 +129,10 @@ test('RUTA REAL: la clase pasa a una sala menor mientras el importador espera �
     const r = await importacion;
     const cuerpo = await r.json();
     assert.equal(r.status, 409, JSON.stringify(cuerpo));
-    assert.equal(cuerpo.necesitaConfirmacion, 'aforo');
+    // Lo propio de AFORO_CAMBIO (no el 409 de «confirma el aforo» de antes de escribir, que daría la misma cifra de estado):
+    assert.equal(cuerpo.aforoCambiado, true, JSON.stringify(cuerpo));
+    assert.equal(cuerpo.importadas, 0);
+    assert.match(cuerpo.error, /ha cambiado mientras se importaba/);
     assert.equal(await ocupan(id), 4, 'no se ha escrito la reserva');
     assert.deepEqual(await aforoDe(id), { aforo_maximo: 4, sala_id: salaCuatro }, 'el aforo es el del traslado, sin ampliar por detrás');
   } finally {
@@ -162,7 +168,7 @@ test('RPC: una plaza del mapa que envíe el cliente se ignora (spot_id nulo); ot
   const socioId = await crearSocia(admin, A.studioId);
   const filaId = `res-ir-${randomUUID()}`;
   const ok = await admin.rpc('importar_reservas_lote', {
-    p_studio_id: A.studioId, p_sesiones_ampliables: [],
+    p_studio_id: A.studioId, p_ampliaciones: {},
     p_filas: [{ id: filaId, sesion_id: id, socio_id: socioId, estado: 'CONFIRMADA', spot_id: 'spot-de-la-sala-anterior' }],
   });
   assert.equal(ok.error, null, ok.error?.message);
@@ -171,7 +177,7 @@ test('RPC: una plaza del mapa que envíe el cliente se ignora (spot_id nulo); ot
 
   const { id: idB } = await clase(B.studioId);
   const ajena = await admin.rpc('importar_reservas_lote', {
-    p_studio_id: A.studioId, p_sesiones_ampliables: [],
+    p_studio_id: A.studioId, p_ampliaciones: {},
     p_filas: [{ id: `res-ir-${randomUUID()}`, sesion_id: idB, socio_id: socioId, estado: 'CONFIRMADA' }],
   });
   assert.match(ajena.error?.message ?? '', /SESION_NO_ENCONTRADA/);
@@ -185,7 +191,7 @@ test('RPC: lote atómico — si una clase ya no cabe, no se escribe ni la reserv
   const socioId = await crearSocia(admin, A.studioId);
   const socioId2 = await crearSocia(admin, A.studioId);
   const r = await admin.rpc('importar_reservas_lote', {
-    p_studio_id: A.studioId, p_sesiones_ampliables: [],
+    p_studio_id: A.studioId, p_ampliaciones: {},
     p_filas: [
       { id: `res-ir-${randomUUID()}`, sesion_id: libre.id, socio_id: socioId, estado: 'CONFIRMADA' },
       { id: `res-ir-${randomUUID()}`, sesion_id: llena.id, socio_id: socioId2, estado: 'CONFIRMADA' },
@@ -205,12 +211,17 @@ test('orden contrario: un lote del importador en vuelo hace esperar al traslado,
   let suelta: () => void = () => {};
   try {
     const hastaSoltar = new Promise<void>((ok) => { suelta = ok; });
+    let tomado: () => void = () => {};
+    const cerrojoTomado = new Promise<void>((ok) => { tomado = ok; });
     const lote = sql.begin(async (tx) => {
-      await tx`select * from public.importar_reservas_lote(${A.studioId}::text, ${tx.json(filas)}::jsonb, '{}'::text[])`;
+      await tx`select * from public.importar_reservas_lote(${A.studioId}::text, ${tx.json(filas)}::jsonb, '{}'::jsonb)`;
+      tomado();
       await hastaSoltar; // el lote sigue sin commit: tiene la clase
     });
-    await pausa(500);
-    const traslado = admin.rpc('mover_clase_gestion', { p_studio_id: A.studioId, p_sesion_id: id, p_inicio: null, p_fin: null, p_sala_id: salaCuatro });
+    await Promise.race([cerrojoTomado, lote]);
+    // `Promise.resolve`: el builder de postgrest-js lanza una petición en CADA `.then`; sin esto la espera se mediría
+    // en una petición y el resultado en otra.
+    const traslado = Promise.resolve(admin.rpc('mover_clase_gestion', { p_studio_id: A.studioId, p_sesion_id: id, p_inicio: null, p_fin: null, p_sala_id: salaCuatro }));
     assert.equal(await Promise.race([traslado, pausa(1500)]), 'espera', 'el traslado debe esperar al lote');
     suelta();
     await lote;
@@ -222,4 +233,29 @@ test('orden contrario: un lote del importador en vuelo hace esperar al traslado,
     suelta();
     await sql.end({ timeout: 5 });
   }
+});
+
+test('RPC: la ampliación confirmada vale para el aforo que se vio; si la clase bajó de aforo (traslado) o hace falta más, AFORO_CAMBIO', async () => {
+  const { id } = await clase(A.studioId, { aforo_maximo: 8 }); // sala de 10
+  await confirmadas(id, 8);
+  const socioId = await crearSocia(admin, A.studioId);
+  const fila = () => ({ id: `res-ir-${randomUUID()}`, sesion_id: id, socio_id: socioId, estado: 'CONFIRMADA' });
+  // Se confirmó subir de 8 a 9; ahora hacen falta 10 (otra reserva entró): más de lo confirmado → no se escribe.
+  const masDeLoConfirmado = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_filas: [fila(), fila()], p_ampliaciones: { [id]: { desde: 8, a: 9 } },
+  });
+  assert.match(masDeLoConfirmado.error?.message ?? '', /AFORO_CAMBIO/);
+  assert.equal(await ocupan(id), 8);
+  // Se vio un aforo de 12 y la clase está en 8: bajó desde entonces (traslado a otra sala) → no se amplía a ciegas.
+  const aforoBajado = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_filas: [fila()], p_ampliaciones: { [id]: { desde: 12, a: 9 } },
+  });
+  assert.match(aforoBajado.error?.message ?? '', /AFORO_CAMBIO/);
+  assert.equal((await aforoDe(id)).aforo_maximo, 8);
+  // Lo confirmado, tal cual se vio: se amplía a lo justo.
+  const ok = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_filas: [fila()], p_ampliaciones: { [id]: { desde: 8, a: 9 } },
+  });
+  assert.equal(ok.error, null, ok.error?.message);
+  assert.equal((await aforoDe(id)).aforo_maximo, 9);
 });
