@@ -3,10 +3,11 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
-import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
+import { puedeGestionarCalendario, puedeMoverDinero } from '@/lib/permisos-reglas';
 import { clasesParaAviso, enviarAvisoCambioClase } from '@/lib/avisos-clase-servidor';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
 import { cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
+import type { FilaCorregida } from '@/lib/db/supabase-data-admin';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
 //
@@ -60,7 +61,26 @@ export async function POST(req: NextRequest) {
     if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
 
     if (accion === 'cancelar') {
-      const c = await cancelarClaseGestion({ studioId: sesion.studioId, sesionId, confirmarCorreccion: body.confirmarCorreccion === true });
+      // Anular el recibo de una penalización es mover dinero: solo si quien cancela puede (propietaria, recepción). La gerencia
+      // cancela igual y corrige la asistencia, pero el recibo se deja, se desarma su reintento y se le dice a quién avisar.
+      const mueveDinero = puedeMoverDinero(sesion.rol);
+      const admin = getSupabaseAdmin();
+      // La corrección la escribe el servidor (service-role): el trigger del libro no la ve, así que queda anotada aquí, una
+      // entrada por asistencia corregida, con quién canceló la clase. Se escribe JUSTO tras corregir, antes de los correos y de
+      // cualquier otro paso que pueda cortarse, así que una cancelación a medias no pierde quién la hizo. Fail-open.
+      const alCorregir = async (filas: FilaCorregida[]) => {
+        if (!admin) return;
+        await Promise.all(filas.map(f => registrarAuditoriaServidor(admin, {
+          sesion, tabla: 'reservas', filaId: f.reservaId, operacion: 'UPDATE', socioId: f.socioId,
+          antes: { estado: f.estadoPrevio }, despues: { estado: 'CANCELADA' },
+          // El desenlace de la penalización queda en el libro: `COBRADA_REVISAR` / `EN_CURSO_REVISAR` es dinero que una persona decide.
+          contexto: { accion: 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
+        })));
+      };
+      const c = await cancelarClaseGestion({
+        studioId: sesion.studioId, sesionId, confirmarCorreccion: body.confirmarCorreccion === true,
+        puedeMoverDinero: mueveDinero, alCorregir,
+      });
       if (!c.ok) {
         return NextResponse.json({
           error: c.error,
@@ -68,24 +88,16 @@ export async function POST(req: NextRequest) {
           ...(c.requiereConfirmacion ? { requiereConfirmacion: c.requiereConfirmacion } : {}),
         }, { status: c.status });
       }
-      // La corrección la escribe el servidor (service-role): el trigger del libro no la ve, así que queda anotada aquí,
-      // una entrada por asistencia corregida, con quién canceló la clase. Fail-open: no deshace una cancelación ya hecha.
-      const admin = getSupabaseAdmin();
-      if (admin && c.correccion.filas.length > 0) {
-        await Promise.all(c.correccion.filas.map(f => registrarAuditoriaServidor(admin, {
-          sesion, tabla: 'reservas', filaId: f.reservaId, operacion: 'UPDATE', socioId: f.socioId,
-          antes: { estado: f.estadoPrevio }, despues: { estado: 'CANCELADA' },
-          // El desenlace de la penalización queda en el libro: `COBRADA_REVISAR` / `EN_CURSO_REVISAR` es dinero que una persona decide.
-          contexto: { accion: 'ASISTENCIA_CORREGIDA_POR_CANCELACION', sesion_id: c.sesionId, ...(f.penalizacion ? { penalizacion: f.penalizacion } : {}) },
-        })));
-      }
-      // Lo que queda por revisar a mano (un cobro en marcha o ya cobrado) lleva dinero: solo se detalla a quien ve el dinero.
+      // Lo que queda por revisar a mano (un cobro hecho, en marcha o devuelto por el banco) lleva dinero: las cifras solo se
+      // detallan a quien mueve dinero; el resto recibe únicamente que hay algo por revisar y a quién avisar.
       const { penalizacionesAnuladas, penalizacionesEnCurso, penalizacionesCobradas } = c.correccion;
+      const porRevisar = penalizacionesEnCurso + penalizacionesCobradas;
       return NextResponse.json({
         ok: true, sesionId: c.sesionId, reservasCanceladas: c.reservasCanceladas, porCorreo: c.porCorreo,
         sinCorreo: c.sinCorreo, correoFallido: c.correoFallido, bonosSinDevolver: c.bonosSinDevolver, rezagadas: c.rezagadas,
         asistenciasCorregidas: c.correccion.asistencias, noVinoCorregidas: c.correccion.noVino,
-        penalizacionesAnuladas, penalizacionesARevisar: penalizacionesEnCurso + penalizacionesCobradas,
+        ...(mueveDinero ? { penalizacionesAnuladas, penalizacionesARevisar: porRevisar } : {}),
+        cobrosPorRevisar: porRevisar > 0,
       });
     }
 

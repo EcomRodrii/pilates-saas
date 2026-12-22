@@ -168,9 +168,11 @@ export async function llamarCancelarReservasDeSesion(cliente: ClienteLiberacion,
 // riesgo. Es un paso aparte de `cancelar_reservas_de_sesion`: es idempotente y se repite al reanudar.
 export async function llamarCorregirAsistenciasDeSesion(cliente: ClienteLiberacion, p: {
   studioId: string; sesionId: string;
+  /** ¿Quien cancela puede mover dinero? Solo entonces se ANULA el recibo de una penalización sin rastro de cobro; sin permiso se deja y se señala. */
+  puedeMoverDinero: boolean;
 }): Promise<ResultadoCancelacion> {
   const { data, error } = await cliente.rpc('corregir_asistencias_de_sesion_cancelada', {
-    p_studio_id: p.studioId, p_sesion_id: p.sesionId,
+    p_studio_id: p.studioId, p_sesion_id: p.sesionId, p_puede_mover_dinero: p.puedeMoverDinero === true,
   });
   if (error) return { ok: false, error };
   const canceladas = interpretarReservasCanceladas(data);

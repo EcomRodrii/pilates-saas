@@ -100,6 +100,9 @@ export function ListaClase() {
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
   // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
   const puedeCancelar = puedeMover && !cancelando;
+  // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
+  // las asistencias no llegó a hacerse): se ofrece completarla. El servidor la reanuda sin duplicar avisos ni bonos.
+  const puedeCompletar = equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && alumnas.length > 0 && !cancelando;
   async function cancelarClase(confirmarCorreccion = false) {
     if (cancelando) return;
     setCancelando(true);
@@ -156,6 +159,11 @@ export function ListaClase() {
           </div>
         ) : null}
       />
+      {puedeCompletar && (
+        <button type="button" className="gm-boton" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true); }}>
+          Completar la cancelación
+        </button>
+      )}
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}

@@ -13,7 +13,11 @@ export function mensajeSolapeEquipo(detalle: string): string {
 export interface ResumenCancelacion {
   reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
   /** Asistencias ya registradas que se corrigieron al cancelar (ASISTIDA / «No vino»), y qué quedó por revisar a mano. */
-  asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number; penalizacionesARevisar?: number;
+  asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number;
+  /** Con detalle SOLO para quien mueve dinero (propietaria, recepción): lo demás recibe `cobrosPorRevisar`. */
+  penalizacionesARevisar?: number;
+  /** Hay cobros de penalización que una persona con permiso de dinero debe revisar (sin cifras: la gerencia no ve el dinero). */
+  cobrosPorRevisar?: boolean;
 }
 
 /** Lo que se pide confirmar antes de cancelar una clase futura que ya tiene asistencias registradas. Dice lo que pasa de verdad. */
@@ -40,11 +44,14 @@ export function textoTrasCancelar(r: ResumenCancelacion): { texto: string; error
       ? 'A 1 clienta no le ha llegado el correo: avísala.'
       : `A ${r.correoFallido} clientas no les ha llegado el correo: avísalas.`);
   }
-  // Una penalización ya cobrada, o con un cobro en marcha, no se devuelve sola: se dice y se manda a Cobros.
+  // Una penalización con un cobro hecho, en marcha o devuelto por el banco no se anula ni se devuelve sola: se dice y se manda a Cobros.
   if ((r.penalizacionesARevisar ?? 0) > 0) {
     pendiente.push(r.penalizacionesARevisar === 1
-      ? 'Una penalización de «No vino» ya estaba cobrada o en cobro: no se ha devuelto sola, revísala en Cobros.'
-      : `${r.penalizacionesARevisar} penalizaciones de «No vino» ya estaban cobradas o en cobro: no se han devuelto solas, revísalas en Cobros.`);
+      ? 'Una penalización de «No vino» tenía un cobro hecho, en marcha o devuelto por el banco: no se ha tocado, revísala en Cobros.'
+      : `${r.penalizacionesARevisar} penalizaciones de «No vino» tenían un cobro hecho, en marcha o devuelto por el banco: no se han tocado, revísalas en Cobros.`);
+  } else if (r.cobrosPorRevisar) {
+    // La gerencia no mueve dinero: no ve cifras ni decide el recibo; se le dice a quién avisar.
+    pendiente.push('Hay penalizaciones de «No vino» con un cobro por revisar: avisa a recepción o a la propietaria.');
   }
   if (pendiente.length > 0) return { texto: `${pendiente.join(' ')} La clase sí está cancelada.`, error: true };
   if (r.reservasCanceladas === 0) return { texto: 'Clase cancelada · nadie tenía reserva.', error: false };

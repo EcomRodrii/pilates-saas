@@ -78,7 +78,11 @@ test('cancelar con asistencias: se pide confirmar diciendo lo que pasa, y despu�
   // Una penalización ya cobrada o en cobro NO se devuelve sola: se dice, en rojo, y la clase sí queda cancelada.
   const r = textoTrasCancelar({ ...base, reservasCanceladas: 1, noVinoCorregidas: 1, penalizacionesARevisar: 1 });
   assert.equal(r.error, true);
-  assert.match(r.texto, /ya estaba cobrada o en cobro: no se ha devuelto sola, revísala en Cobros\. La clase sí está cancelada\.$/);
+  assert.match(r.texto, /tenía un cobro hecho, en marcha o devuelto por el banco: no se ha tocado, revísala en Cobros\. La clase sí está cancelada\.$/);
+  // La gerencia no ve cifras de dinero: solo que hay algo por revisar y a quién avisar.
+  const g = textoTrasCancelar({ ...base, reservasCanceladas: 1, noVinoCorregidas: 1, cobrosPorRevisar: true });
+  assert.equal(g.error, true);
+  assert.match(g.texto, /avisa a recepción o a la propietaria\. La clase sí está cancelada\.$/);
 });
 
 test('cancelar con asistencias: el servidor pide confirmar ANTES de reclamar la clase y corrige siempre después del reclamo', () => {

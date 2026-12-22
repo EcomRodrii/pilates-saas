@@ -1640,7 +1640,15 @@ export interface CancelacionDeSesion {
     /** Una fila por reserva corregida (para el libro de auditoría). */
     filas: { reservaId: string; socioId: string | null; estadoPrevio: string; penalizacion: string | null }[];
   };
+  /**
+   * La corrección de asistencias FALLÓ (la transacción se deshizo: las asistencias siguen como estaban) pero las reservas
+   * activas SÍ se cancelaron y se liberaron: se devuelven igualmente para que su correo y su bono no se pierdan. Quien
+   * llama debe decirlo y dejar que el estudio reanude (la corrección es idempotente).
+   */
+  correccionFallida: boolean;
 }
+
+export type FilaCorregida = CancelacionDeSesion['correccion']['filas'][number];
 
 export async function cancelarReservasDeSesion(
   admin: SupabaseClient,
@@ -1652,6 +1660,13 @@ export async function cancelarReservasDeSesion(
      * Solo lo pide la cancelación del estudio con confirmación: el cierre, las sustituciones y el cron no lo usan.
      */
     corregirAsistencias?: boolean;
+    /** Solo con `corregirAsistencias`: ¿quien cancela puede mover dinero? Solo entonces se anula el recibo de una penalización sin rastro de cobro. */
+    puedeMoverDinero?: boolean;
+    /**
+     * Se llama JUSTO tras corregir (antes de los correos y de cualquier otro paso que pueda cortarse), con una fila por
+     * asistencia corregida: quien llama deja constancia en el libro de auditoría. Nunca debe lanzar; si lo hace se avisa y se sigue.
+     */
+    alCorregir?: (filas: FilaCorregida[]) => Promise<void>;
   },
 ): Promise<({ ok: true } & CancelacionDeSesion) | { ok: false; error: unknown }> {
   const llamada = await llamarCancelarReservasDeSesion(admin, { studioId: p.studioId, sesionId: p.sesionId, motivo: p.motivo });
@@ -1661,12 +1676,24 @@ export async function cancelarReservasDeSesion(
   }
   let filas = llamada.canceladas;
   const correccion: CancelacionDeSesion['correccion'] = { asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, filas: [] };
+  let correccionFallida = false;
   if (p.corregirAsistencias) {
     // Después de cancelar las activas: un check-in que se colara entre medias ya es ASISTIDA y entra aquí.
-    const corregidas = await llamarCorregirAsistenciasDeSesion(admin, { studioId: p.studioId, sesionId: p.sesionId });
+    // ⚠️ Las activas YA están canceladas y liberadas (transacción aparte, ya confirmada): si esta corrección falla (error de
+    // la base, o la función aún sin aplicar) NO se tiran sus filas — perderían su correo y la señal del bono —, se sigue con
+    // ellas y se avisa con `correccionFallida`. La corrección es idempotente: al reanudar se completa sin duplicar nada.
+    let corregidas: Awaited<ReturnType<typeof llamarCorregirAsistenciasDeSesion>>;
+    try {
+      corregidas = await llamarCorregirAsistenciasDeSesion(admin, {
+        studioId: p.studioId, sesionId: p.sesionId, puedeMoverDinero: p.puedeMoverDinero === true,
+      });
+    } catch (error) {
+      corregidas = { ok: false, error };
+    }
     if (!corregidas.ok) {
       reportDbError('[cancelarReservasDeSesion:corregir]', corregidas.error);
-      return { ok: false, error: corregidas.error };
+      correccionFallida = true;
+      corregidas = { ok: true, canceladas: [] };
     }
     for (const c of corregidas.canceladas) {
       correccion.filas.push({ reservaId: c.reservaId, socioId: c.socioId, estadoPrevio: c.estadoPrevio, penalizacion: c.penalizacion ?? null });
@@ -1676,6 +1703,9 @@ export async function cancelarReservasDeSesion(
       else if (c.penalizacion === 'COBRADA_REVISAR') correccion.penalizacionesCobradas++;
     }
     filas = [...filas, ...corregidas.canceladas];
+    if (correccion.filas.length > 0 && p.alCorregir) {
+      try { await p.alCorregir(correccion.filas); } catch (error) { reportDbError('[cancelarReservasDeSesion:alCorregir]', error); }
+    }
   }
   const devueltoPorSocia = new Map<string, boolean>();
   const confirmadas: { reservaId: string; socioId: string }[] = [];
@@ -1694,7 +1724,7 @@ export async function cancelarReservasDeSesion(
     }
     devueltoPorSocia.set(r.socioId, (devueltoPorSocia.get(r.socioId) ?? false) || devuelto);
   }
-  return { ok: true, devueltoPorSocia, canceladas: filas.length, confirmadas, fallos, correccion };
+  return { ok: true, devueltoPorSocia, canceladas: filas.length, confirmadas, fallos, correccion, correccionFallida };
 }
 
 // Reúne los datos de una clase para un email transaccional (nombre de clase,
@@ -4697,10 +4727,15 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   motivo?: 'minimo_no_alcanzado' | 'cierre_centro' | 'estudio_cancela';
   /** Solo la cancelación del estudio con confirmación: corrige también las asistencias ya registradas (ver `cancelarReservasDeSesion`). */
   corregirAsistencias?: boolean;
+  /** Solo con `corregirAsistencias`: ver `cancelarReservasDeSesion`. */
+  puedeMoverDinero?: boolean;
+  alCorregir?: (filas: FilaCorregida[]) => Promise<void>;
 }): Promise<
   | {
     ok: true; canceladas?: number; correosEnviados?: number; sinCorreo?: number; correosFallidos?: number; bonosSinDevolver?: number;
     correccion?: CancelacionDeSesion['correccion'];
+    /** La corrección de asistencias falló (las activas sí se cancelaron y avisaron): hay que reanudar. */
+    correccionFallida?: boolean;
   }
   | { error: string; claseCancelada?: boolean }
 > {
@@ -4756,6 +4791,8 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
     studioId: params.studioId, sesionId: params.sesionId, tipoClaseId,
     motivo: motivo === 'minimo_no_alcanzado' ? 'minimo_asistentes' : 'estudio_cancela_clase',
     corregirAsistencias: params.corregirAsistencias === true,
+    puedeMoverDinero: params.puedeMoverDinero === true,
+    alCorregir: params.alCorregir,
   });
   if (!cancelacion.ok) {
     // Nada se ha cancelado ni devuelto (la transacción se deshizo). Se dice, no se da por hecho: la clase queda marcada
@@ -4797,7 +4834,7 @@ export async function cancelarSesionPorMinimoNoAlcanzado(params: {
   }
   return {
     ok: true, canceladas: cancelacion.canceladas, correosEnviados, sinCorreo, correosFallidos, bonosSinDevolver: cancelacion.fallos,
-    correccion: cancelacion.correccion,
+    correccion: cancelacion.correccion, correccionFallida: cancelacion.correccionFallida,
   };
 }
 

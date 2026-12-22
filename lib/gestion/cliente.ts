@@ -308,6 +308,7 @@ export type ResultadoCancelar =
   | {
     ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number; bonosSinDevolver: number;
     asistenciasCorregidas: number; noVinoCorregidas: number; penalizacionesAnuladas: number; penalizacionesARevisar: number;
+    cobrosPorRevisar: boolean;
   }
   | {
     ok: false; error: string; sesionCaducada?: boolean; claseCancelada?: boolean;
@@ -329,6 +330,7 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string; confirm
     ok?: boolean; sesionId?: string; reservasCanceladas?: number; porCorreo?: number; sinCorreo?: number; correoFallido?: number;
     bonosSinDevolver?: number; claseCancelada?: boolean; error?: unknown;
     asistenciasCorregidas?: number; noVinoCorregidas?: number; penalizacionesAnuladas?: number; penalizacionesARevisar?: number;
+    cobrosPorRevisar?: boolean;
     requiereConfirmacion?: { asistidas?: number; noVino?: number };
   };
   if (!res.ok || !d.ok) {
@@ -344,5 +346,6 @@ export async function cancelarClaseGestionCliente(c: { sesionId: string; confirm
     sinCorreo: d.sinCorreo ?? 0, correoFallido: d.correoFallido ?? 0, bonosSinDevolver: d.bonosSinDevolver ?? 0,
     asistenciasCorregidas: d.asistenciasCorregidas ?? 0, noVinoCorregidas: d.noVinoCorregidas ?? 0,
     penalizacionesAnuladas: d.penalizacionesAnuladas ?? 0, penalizacionesARevisar: d.penalizacionesARevisar ?? 0,
+    cobrosPorRevisar: d.cobrosPorRevisar === true,
   };
 }

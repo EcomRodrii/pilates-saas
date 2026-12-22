@@ -5,7 +5,7 @@ import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
 import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
-import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado } from '@/lib/db/supabase-data-admin';
+import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado, type FilaCorregida } from '@/lib/db/supabase-data-admin';
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
@@ -197,6 +197,9 @@ export type ResultadoCancelarClase =
     requiereConfirmacion?: { asistidas: number; noVino: number };
   };
 
+const MENSAJE_CORRECCION_PENDIENTE =
+  'La clase se ha cancelado y avisado, pero no se han podido corregir las asistencias ya registradas. Abre la clase y pulsa «Completar la cancelación».';
+
 const SIN_CORRECCION = (): CorreccionAsistencias => ({
   asistencias: 0, noVino: 0, penalizacionesAnuladas: 0, penalizacionesEnCurso: 0, penalizacionesCobradas: 0, filas: [],
 });
@@ -222,7 +225,16 @@ function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistenc
  * hecho. Tras cancelar se hace un último barrido: una reserva que entrara en el último instante se cancela igual y se cuenta.
  */
 export async function cancelarClaseGestion(
-  p: { studioId: string; sesionId: string; confirmarCorreccion?: boolean },
+  p: {
+    studioId: string; sesionId: string; confirmarCorreccion?: boolean;
+    /**
+     * ¿Quien cancela puede mover dinero (propietaria, recepción)? Solo entonces se anula el recibo de una penalización de
+     * «No vino» sin rastro de cobro. La gerencia no mueve dinero: ahí el recibo se deja, se desarma su reintento y se señala.
+     */
+    puedeMoverDinero?: boolean;
+    /** Se llama justo tras corregir las asistencias (antes de los correos): deja constancia en el libro de auditoría. Nunca debe lanzar. */
+    alCorregir?: (filas: FilaCorregida[]) => Promise<void>;
+  },
   ahoraMs: number = Date.now(),
 ): Promise<ResultadoCancelarClase> {
   const admin = adminOLanza();
@@ -284,12 +296,18 @@ export async function cancelarClaseGestion(
     // reclamo y la cancelación se corrige igual (la clase cancelada futura no debe quedar con asistencias dentro).
     res = await cancelarSesionPorMinimoNoAlcanzado({
       studioId: p.studioId, sesionId: p.sesionId, motivo: 'estudio_cancela', corregirAsistencias: true,
+      puedeMoverDinero: p.puedeMoverDinero === true, alCorregir: p.alCorregir,
     });
   } catch {
-    return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas. Vuelve a pulsar cancelar para reanudar.', claseCancelada: true };
+    return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se han podido cancelar sus reservas. Abre la clase y pulsa «Completar la cancelación».', claseCancelada: true };
   }
   if (!('ok' in res)) {
     return { ok: false, status: 409, error: res.error, claseCancelada: res.claseCancelada === true };
+  }
+  // Las reservas activas se cancelaron, se liberaron y se avisaron, pero la corrección de las asistencias falló (se deshizo
+  // entera: siguen como estaban). Se dice, no se da por hecho; volver a cancelar reanuda y la completa sin duplicar nada.
+  if (res.correccionFallida) {
+    return { ok: false, status: 409, error: MENSAJE_CORRECCION_PENDIENTE, claseCancelada: true };
   }
 
   // Último barrido: lo que haya entrado entre la cancelación y ahora (reservar no mira si la clase está cancelada).
@@ -298,15 +316,18 @@ export async function cancelarClaseGestion(
   const { count, error: eRest } = await admin.from('reservas').select('id', { count: 'exact', head: true })
     .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ESTADOS_A_CANCELAR);
   if (eRest) {
-    return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se ha podido comprobar que no queden reservas. Vuelve a pulsar cancelar.', claseCancelada: true };
+    return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se ha podido comprobar que no queden reservas. Abre la clase y pulsa «Completar la cancelación».', claseCancelada: true };
   }
   let rezagadasSinAviso = 0;
   let rezagadasFallos = 0;
   if ((count ?? 0) > 0) {
     const otra = await cancelarReservasDeSesion(admin, {
       studioId: p.studioId, sesionId: p.sesionId, tipoClaseId: ses.tipo_clase_id, motivo: 'estudio_cancela_clase',
-      corregirAsistencias: true,
+      corregirAsistencias: true, puedeMoverDinero: p.puedeMoverDinero === true, alCorregir: p.alCorregir,
     });
+    if (otra.ok && otra.correccionFallida) {
+      return { ok: false, status: 409, error: MENSAJE_CORRECCION_PENDIENTE, claseCancelada: true };
+    }
     if (otra.ok) {
       rezagadas = otra.canceladas; rezagadasSinAviso = otra.canceladas; rezagadasFallos = otra.fallos;
       correccion = sumarCorreccion(correccion, otra.correccion);

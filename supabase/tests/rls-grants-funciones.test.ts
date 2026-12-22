@@ -96,7 +96,7 @@ const CASOS: Caso[] = [
   // las reservas de una clase solo la llama el servidor.
   { firma: 'devolver_sesion_bono(text, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'cancelar_reservas_de_sesion(text, text, text)', anon: false, authenticated: false, serviceRole: true },
-  { firma: 'corregir_asistencias_de_sesion_cancelada(text, text)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'corregir_asistencias_de_sesion_cancelada(text, text, boolean)', anon: false, authenticated: false, serviceRole: true },
   // Elegibilidad de una reserva en un solo sitio, solo lectura (migr 20261002145300): como `reservar_plaza`, solo el servidor.
   { firma: 'evaluar_reserva(text, text, text, jsonb)', anon: false, authenticated: false, serviceRole: true },
   // Guardas de pg_cron (migr 20261020110000): deciden si el job llama a Vercel; las llama el cron como su dueño y el test.
