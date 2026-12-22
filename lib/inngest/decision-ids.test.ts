@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Resend } from 'resend';
 import {
-  cierreSeguro, controlEjecucionDe, controlMedicionDe, detalleDeEnvio, intentoDeCobro, mensajeDePasoFallido,
+  cierreSeguro, conReintento, controlEjecucionDe, controlMedicionDe, correoPudoSalir, detalleDeEnvio, envioIncierto, intentoDeCobro,
+  mensajeDePasoFallido,
   type CodigoEnvio, type ResultadoEnvio,
 } from './decision-ids.ts';
 import type { Recomendacion } from '../decision/tipos.ts';
@@ -108,4 +111,47 @@ test('mensajeDePasoFallido: mensaje fijo con el nombre del paso y ids', () => {
   assert.equal(mensajeDePasoFallido('cobrar', { recomendacionId: 'r1', reciboId: 'rc1' }),
     '[decision] el paso cobrar ha fallado (recomendacionId=r1 reciboId=rc1): el detalle está en Sentry');
   assert.equal(mensajeDePasoFallido('x', {}), '[decision] el paso x ha fallado: el detalle está en Sentry');
+});
+
+test('correoPudoSalir: respuesta perdida, 5xx y 409 no son un «no»; validación, cuota y límite de ritmo, sí', () => {
+  for (const statusCode of [null, undefined, 500, 502, 503, 409]) assert.equal(correoPudoSalir({ statusCode }), true, String(statusCode));
+  for (const statusCode of [400, 401, 403, 404, 422, 429]) assert.equal(correoPudoSalir({ statusCode }), false, String(statusCode));
+});
+
+test('lo que devuelve de verdad el SDK de Resend: no lanza, y cada caso cae donde toca', async () => {
+  const real = globalThis.fetch;
+  const enviar = async (f: () => Promise<Response>) => {
+    globalThis.fetch = f as typeof fetch;
+    try {
+      const { error } = await new Resend('re_ficticia').emails.send({ from: 'a@ejemplo.test', to: ['b@ejemplo.test'], subject: 's', html: 'h' }, { idempotencyKey: 'rec-1' });
+      assert.ok(error);
+      return correoPudoSalir(error);
+    } finally { globalThis.fetch = real; }
+  };
+  const json = (statusCode: number, name: string) => async () => new Response(JSON.stringify({ statusCode, name, message: 'x' }), { status: statusCode });
+  assert.equal(await enviar(async () => { throw new TypeError('fetch failed'); }), true, 'se perdió la respuesta');
+  assert.equal(await enviar(async () => new Response('<html>', { status: 502 })), true, '5xx sin JSON');
+  assert.equal(await enviar(json(409, 'invalid_idempotent_request')), true, 'el primer intento ya entró');
+  assert.equal(await enviar(json(422, 'validation_error')), false);
+  assert.equal(await enviar(json(429, 'rate_limit_exceeded')), false);
+});
+
+test('un envío sin confirmar, o que no sale en un reintento, se cierra como incierto; un rechazo de verdad, no', () => {
+  const rechazado: ResultadoEnvio = { ok: false, codigo: 'EMAIL_RECHAZADO' };
+  assert.equal(envioIncierto(rechazado), false);
+  assert.equal(envioIncierto({ ok: false, codigo: 'EMAIL_INCIERTO' }), true);
+  assert.equal(envioIncierto({ ok: false, codigo: 'CONTACTO_WHATSAPP_INCIERTO' }), true);
+  assert.equal(envioIncierto(conReintento(rechazado, 1)), true);
+  // Entre un intento y otro retiró el permiso o pagó: el primero pudo salir igual.
+  for (const codigo of ['NO_LLEGA', 'CONTACTO_DEUDA_SALDADA'] as const) assert.equal(envioIncierto(conReintento({ ok: false, codigo }, 1)), true, codigo);
+  assert.equal(envioIncierto(conReintento({ ok: true, codigo: 'EMAIL_ENVIADO' }, 2)), false);
+  assert.equal(envioIncierto(conReintento({ ok: false, codigo: 'CONTACTO_WHATSAPP_RECHAZADO' }, 1)), false, 'el WhatsApp anota lo suyo');
+  assert.match(detalleDeEnvio({ ok: false, codigo: 'EMAIL_INCIERTO' }, null), /no se sabe si le ha llegado/);
+  assert.doesNotMatch(detalleDeEnvio(conReintento(rechazado, 1), null), /no se le ha enviado nada/);
+  // Y el ejecutor lo usa en los dos envíos y al cerrar.
+  const src = readFileSync(new URL('./decision.ts', import.meta.url), 'utf8');
+  assert.equal(src.match(/\.then\(e => conReintento\(e, attempt\)\)/g)?.length, 2);
+  assert.equal(src.match(/if \(error\) return rechazoDelProveedor\(r, error\);/g)?.length, 2);
+  assert.match(src, /envioIncierto\(e\) \? \{ incierto: true as const \}/);
+  assert.match(src, /if \(incierto\) return \{ ok: false, codigo: 'EMAIL_INCIERTO' \};/);
 });

@@ -180,6 +180,8 @@ test('importar y reimportar un historial: ni envíos ni avisos por lo importado,
   await sql`insert into public.planes_tarifa (id, studio_id, nombre, tipo, precio, activo) values (${plan}, ${q}, 'Cuota ficticia', 'MENSUAL', 50, true)`;
   const [nativa, importada] = [await crearSocia(admin, q), await crearSocia(admin, q)];
   for (const s of [nativa, importada]) {
+    // Con antigüedad: el motor no propone nada a quien lleva menos de 30 días de alta.
+    await sql`update public.socios set fecha_alta = now() - interval '1 year' where id = ${s}`;
     await sql`insert into public.suscripciones (id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin)
       values (${`sus-${crypto.randomUUID()}`}, ${q}, ${s}, ${plan}, 'ACTIVA', public.hoy_estudio() - 150, public.hoy_estudio() + 10)`;
   }

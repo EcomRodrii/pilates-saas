@@ -423,12 +423,15 @@ test('las ofertas: los dos ejecutores vuelven a mirar el permiso al enviar y les
 });
 
 test('el piloto automático no aprueba lo que no podría mandar: lo deja con su «Hecho» para el propietario', () => {
-  const paso = EJECUTOR.slice(EJECUTOR.indexOf("step.run('seleccionar-autonomas'"), EJECUTOR.indexOf("step.run('seleccionar-autonomas'") + 1500);
+  const paso = EJECUTOR.slice(EJECUTOR.indexOf("step.run('seleccionar-autonomas'"), EJECUTOR.indexOf("step.run('seleccionar-autonomas'") + 2500);
   assert.match(paso, /const canales = await canalesDeSocias\(studioId, pendientes\);/);
   // Sin poder leer su permiso, una oferta tampoco se aprueba sola.
   assert.match(paso, /if \(!c\) return \(r\.accion\.tipo === 'ENVIAR_EMAIL' \|\| r\.accion\.tipo === 'CONTACTO_MANUAL'\) && !!r\.socioId && esComercial\(r\);/);
   assert.match(paso, /return efectoAlAprobar\(r, c\) === 'MARCAR';/);
   assert.match(paso, /seleccionarAutonomas\(aprobables, config, yaHoy\)/);
+  // Una vez por ausencia: primero las pendientes y después lo ya escrito (una que se aprueba en medio no se escapa).
+  assert.match(paso, /const pendientes = await dbListPendientes\(studioId\);[\s\S]*const ejecutadas = await dbUltimaEjecucionPorClave\(studioId, deAusencia\);/);
+  assert.match(paso, /const aprobables = pendientes\.filter\(r => !sinPorDonde\(r\) && !yaEscritaEnEstaAusencia\(r, ejecutadas, now\)\);/);
 });
 
 test('la mitad de servidor lee el permiso solo de las ofertas, y si no puede leerlo no da nada por bueno', () => {

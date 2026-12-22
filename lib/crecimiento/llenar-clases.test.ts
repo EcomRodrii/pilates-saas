@@ -238,13 +238,9 @@ test('el aviso lleva id estable, es el evento del ejecutor, y el barrido diario 
 
 test('una invitación que no sale en un reintento no se da por no enviada', () => {
   const no = { ok: false, codigo: 'INVITACION_NO_SALE', motivoInvitacion: 'ya-reservada' } as const;
-  assert.equal(conReintento(no, 'INVITAR_A_CLASE', 0).trasReintento, undefined);
-  assert.equal(conReintento(no, 'RECUPERAR_SOCIA', 1).trasReintento, undefined);
-  assert.equal(conReintento({ ok: true, codigo: 'EMAIL_ENVIADO' }, 'INVITAR_A_CLASE', 1).trasReintento, undefined);
-  assert.match(detalleDeEnvio(conReintento(no, 'INVITAR_A_CLASE', 1), null), /No se sabe si/);
-  const src = leer('lib/inngest/decision.ts');
-  assert.match(src, /conReintento\(e, control\.tipo, attempt\)/);
-  assert.match(src, /e\.trasReintento \? \{ incierto: true as const \}/);
+  assert.equal(conReintento(no, 0).trasReintento, undefined);
+  assert.equal(conReintento({ ok: true, codigo: 'EMAIL_ENVIADO' }, 1).trasReintento, undefined);
+  assert.match(detalleDeEnvio(conReintento(no, 1), null), /No se sabe si/);
 });
 
 test('las reglas de reserva se leen en estricto: un fallo no se convierte en «ventana abierta» ni en 7 días', () => {
