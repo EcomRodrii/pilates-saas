@@ -110,7 +110,17 @@ export interface ReservaCancelada {
   /** Solo las que estaban CONFIRMADA tienen veredicto: lo demás no consumió nada. */
   bono: VeredictoBono | null;
   recuperacionRestituida: boolean;
+  /**
+   * Solo al corregir una asistencia (`corregir_asistencias_de_sesion_cancelada`): qué pasó con su penalización de no-show.
+   * `ANULADA` = ya no se cobra; `EN_CURSO_REVISAR` = hay un cobro en marcha y una persona decide; `COBRADA_REVISAR` = ya se
+   * cobró y hay que reembolsarla a mano. `null` = no tenía penalización viva.
+   */
+  penalizacion?: PenalizacionCorregida | null;
 }
+
+/** `NO_CORREGIDA`: esa reserva falló y se quedó como estaba (las demás sí se corrigieron); no es una penalización. */
+export type PenalizacionCorregida = 'ANULADA' | 'EN_CURSO_REVISAR' | 'COBRADA_REVISAR' | 'NO_CORREGIDA';
+const PENALIZACIONES_CORREGIDAS = new Set<PenalizacionCorregida>(['ANULADA', 'EN_CURSO_REVISAR', 'COBRADA_REVISAR', 'NO_CORREGIDA']);
 
 /** Traduce las filas de la RPC. `null` si no son lo esperado: quien llama lo trata como un FALLO, nunca como «no había nada». */
 export function interpretarReservasCanceladas(data: unknown): ReservaCancelada[] | null {
@@ -122,12 +132,15 @@ export function interpretarReservasCanceladas(data: unknown): ReservaCancelada[]
     if (typeof d.reserva_id !== 'string' || typeof d.estado_previo !== 'string') return null;
     const bono = d.bono;
     if (bono != null && (typeof bono !== 'string' || !VEREDICTOS.has(bono as VeredictoBono))) return null;
+    const pen = d.penalizacion;
+    if (pen != null && (typeof pen !== 'string' || !PENALIZACIONES_CORREGIDAS.has(pen as PenalizacionCorregida))) return null;
     filas.push({
       reservaId: d.reserva_id,
       socioId: typeof d.socio_id === 'string' ? d.socio_id : null,
       estadoPrevio: d.estado_previo,
       bono: (bono as VeredictoBono | null | undefined) ?? null,
       recuperacionRestituida: d.recuperacion_restituida === true,
+      ...(pen ? { penalizacion: pen as PenalizacionCorregida } : {}),
     });
   }
   return filas;
@@ -146,5 +159,24 @@ export async function llamarCancelarReservasDeSesion(cliente: ClienteLiberacion,
   if (error) return { ok: false, error };
   const canceladas = interpretarReservasCanceladas(data);
   if (!canceladas) return { ok: false, error: new Error(`cancelar_reservas_de_sesion devolvió ${JSON.stringify(data)}`) };
+  return { ok: true, canceladas };
+}
+
+// ── Corregir las asistencias de una clase futura que se cancela ──────────────────────────────
+//
+// `corregir_asistencias_de_sesion_cancelada` (migr 20261222210000) pasa a CANCELADA las reservas ASISTIDA/NO_ASISTIO de
+// una clase YA cancelada que aún no ha empezado, libera sus derechos y anula la penalización de no-show si se puede sin
+// riesgo. Es un paso aparte de `cancelar_reservas_de_sesion`: es idempotente y se repite al reanudar.
+export async function llamarCorregirAsistenciasDeSesion(cliente: ClienteLiberacion, p: {
+  studioId: string; sesionId: string;
+  /** ¿Quien cancela puede mover dinero? Solo entonces se ANULA el recibo de una penalización sin rastro de cobro; sin permiso se deja y se señala. */
+  puedeMoverDinero: boolean;
+}): Promise<ResultadoCancelacion> {
+  const { data, error } = await cliente.rpc('corregir_asistencias_de_sesion_cancelada', {
+    p_studio_id: p.studioId, p_sesion_id: p.sesionId, p_puede_mover_dinero: p.puedeMoverDinero === true,
+  });
+  if (error) return { ok: false, error };
+  const canceladas = interpretarReservasCanceladas(data);
+  if (!canceladas) return { ok: false, error: new Error(`corregir_asistencias_de_sesion_cancelada devolvió ${JSON.stringify(data)}`) };
   return { ok: true, canceladas };
 }

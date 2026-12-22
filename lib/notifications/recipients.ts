@@ -354,7 +354,13 @@ export async function resolverDestinatarios(
         // enteren de nada — siguen creyendo que pueden subir. El orden ya es
         // el correcto: quien cancela avisa ANTES de cancelar las reservas
         // (ver el comentario de `updateSesion` en lib/studio-context.tsx).
-        sociasDeSesion(admin, event.studioId, sesionId, ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']),
+        // Solo la cancelación que corrige las asistencias ya registradas (`conAsistencias`) avisa también a esas clientas.
+        sociasDeSesion(
+          admin, event.studioId, sesionId,
+          d.conAsistencias === true
+            ? ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', 'ASISTIDA', 'NO_ASISTIO']
+            : ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'],
+        ),
         instructoraDeSesion(admin, event.studioId, sesionId),
       ]);
       return [...socias, ...instructora];

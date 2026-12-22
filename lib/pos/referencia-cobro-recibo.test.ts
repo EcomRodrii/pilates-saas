@@ -72,7 +72,10 @@ test('⚠️ la ruta del mostrador guarda la referencia con CAS sobre estado y r
   const fuente = sinComentarios(readFileSync(join(import.meta.dirname, '../..', 'app/api/pos/recibo/route.ts'), 'utf8'));
   const iniciar = fuente.indexOf('await cobro.iniciar(');
   const update = fuente.indexOf('cobro_mostrador_pi: inicio.referencia', iniciar);
-  const cas = fuente.indexOf(".eq('id', reciboId).eq('studio_id', sesion.studioId).eq('estado', recibo.estado);", update);
+  // CAS sobre estado, más el filtro de la penalización marcada «sin reintentos» (carrera con la cancelación).
+  const casDesde = fuente.indexOf(".eq('id', reciboId).eq('studio_id', sesion.studioId).eq('estado', recibo.estado)", update);
+  const casFin = /\s*\.or\(FILTRO_PENALIZACION_NO_MARCADA\);/.exec(fuente.slice(casDesde));
+  const cas = casDesde >= 0 && casFin && casFin.index === ".eq('id', reciboId).eq('studio_id', sesion.studioId).eq('estado', recibo.estado)".length ? casDesde : -1;
   const casRef = fuente.indexOf("? guardarSinOtroEnlace.eq('cobro_mostrador_pi', referenciaPrevia)\n      : guardarSinOtroEnlace.is('cobro_mostrador_pi', null)", cas);
   const select = fuente.indexOf(").select('id');", casRef);
   const decision = fuente.indexOf("trasGuardarReferencia({ error: !!errRef, tocadas: tocadas?.length ?? 0, yaGuardadaEsLaMisma }) === 'CANCELAR'", select);
