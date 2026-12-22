@@ -3,6 +3,7 @@
 import { Badge } from '@/components/ui/badge';
 import { ESPECIALISTA_INFO } from './especialista-info';
 import { ESTADO_ESPECIALISTA_INFO } from '@/lib/decision/severidad';
+import { formatEuroCorto } from '@/lib/utils';
 import type { PorEspecialistaAPI } from './use-decisiones';
 
 // Reorganización Rendimiento §4 (PR4): sustituye a SpecialistCard.
@@ -37,7 +38,7 @@ export function FilaEspecialista({ data, onRevisar }: { data: PorEspecialistaAPI
       </span>
       {data.impactoTotal && (
         <span className="text-[12px] font-semibold text-foreground">
-          {data.impactoTotal.valor >= 0 ? '+' : ''}{data.impactoTotal.valor}€/mes
+          {data.impactoTotal.valor >= 0 ? '+' : ''}{formatEuroCorto(data.impactoTotal.valor)}/mes
         </span>
       )}
       {data.pendientes > 0 && (

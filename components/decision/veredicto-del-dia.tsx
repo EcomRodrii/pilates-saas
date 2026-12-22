@@ -76,10 +76,12 @@ function EjemploDelUmbral() {
   );
 }
 
-export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, onWhatsapp, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, cabecera, analisis = 'quieto' }: {
+export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe, onPosponer, procesando, tardando, whatsappHref, onWhatsapp, nAutonomasHoy = 0, nAutonomasFallidasHoy = 0, totalPendiente = 0, onVerPendiente, sinHistorial = false, cabecera, analisis = 'quieto', analizar }: {
   veredicto: VeredictoAPI;
   /** «Analizar ahora», visto desde la pantalla (use-decisiones.ts): Tenti piensa mientras dura. */
   analisis?: EstadoAnalisis;
+  /** El botón «Analizar ahora», si la pantalla no lo tiene ya en su cabecera: el texto manda pulsarlo. */
+  analizar?: React.ReactNode;
   onAprobar: () => void;
   onYaContactada: () => void;
   onYaLoSe: () => void;
@@ -154,6 +156,7 @@ export function VeredictoDelDia({ veredicto, onAprobar, onYaContactada, onYaLoSe
           <p className="text-[14px] text-muted-foreground">
             {TEXTO_SIN_ANALIZAR}
           </p>
+          {analizar && <div className="mt-3">{analizar}</div>}
         </CardContent>
       </Card>
     );

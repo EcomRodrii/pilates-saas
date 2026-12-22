@@ -2,6 +2,7 @@
 
 // «Hoy merece tu atención»: el mensaje del día (components/decision/veredicto-del-dia.tsx)
 // con lo que lo sitúa: quién lo dice y cuándo se analizó. Igual en Resumen y en Oportunidades.
+import type { ReactNode } from 'react';
 import { VeredictoDelDia } from '@/components/decision/veredicto-del-dia';
 import { ESPECIALISTA_INFO } from '@/components/decision/especialista-info';
 import { useStudio } from '@/lib/studio-context';
@@ -16,7 +17,7 @@ function analizado(iso: string): string {
   return dia === hoyEnEstudio() ? `Analizado hoy a las ${hora}` : `Analizado el ${diaCorto(dia)} a las ${hora}`;
 }
 
-export function HoyMereceTuAtencion({ s, onVerPendiente }: { s: Situaciones; onVerPendiente: () => void }) {
+export function HoyMereceTuAtencion({ s, onVerPendiente, analizar }: { s: Situaciones; onVerPendiente: () => void; analizar?: ReactNode }) {
   const { socios } = useStudio();
   const { data } = s;
   if (!data) return null;
@@ -38,6 +39,7 @@ export function HoyMereceTuAtencion({ s, onVerPendiente }: { s: Situaciones; onV
       sinHistorial={socios.filter(x => x.activo).length < 5}
       // Tenti piensa mientras dura el análisis (y no el POST: eso es «Analizando…» del botón).
       analisis={s.analisis}
+      analizar={analizar}
       cabecera={(
         <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
           <span className="rounded-full bg-foreground px-2.5 py-0.5 font-semibold text-background">Hoy merece tu atención</span>

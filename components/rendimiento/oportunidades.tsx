@@ -20,12 +20,12 @@ import { mensajeParaSocia } from '@/lib/decision/mensajes-socia';
 import { useStudio } from '@/lib/studio-context';
 import type { ListaRiesgo } from '@/lib/crecimiento/clientas-riesgo-servidor';
 import type { useToast } from '@/components/ui/toast';
-import { cn } from '@/lib/utils';
+import { cn, formatEuroCorto } from '@/lib/utils';
 import { diasAbierta, type Situaciones } from './usar-situaciones';
 import { TablaClases } from './clases-por-llenar';
 import { TablaRiesgo } from './clientas-riesgo';
 import { NOMBRE_MODO } from './autopilot';
-import { BOTON_TEXTO, FiltroLista, Insignia, NoSePudo, Tarjeta, type Lectura } from './piezas';
+import { BOTON_TEXTO, FiltroLista, Insignia, NoSePudo, SIN_CLASES_POR_LLENAR, SUB_CLASES_POR_LLENAR, Tarjeta, type Lectura } from './piezas';
 import type { IrA } from './pantalla';
 
 /** Cada situación de la lista, localizable por su id para llegar a ella desde un enlace. */
@@ -108,7 +108,7 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
         id="recomendaciones-titulo"
         sub={s.minutos > 0 && (
           <>Tiempo estimado · <strong className="font-semibold text-foreground">{s.minutos} min</strong>
-            {s.impactoEurMes > 0 && <> · Impacto potencial estimado · <strong className="font-semibold text-foreground">+{s.impactoEurMes}€/mes</strong></>}
+            {s.impactoEurMes > 0 && <> · Impacto potencial estimado · <strong className="font-semibold text-foreground">+{formatEuroCorto(s.impactoEurMes)}/mes</strong></>}
           </>
         )}
       >
@@ -147,10 +147,10 @@ function Recomendaciones({ s, pedida, onPedidaVista, toast }: { s: Situaciones; 
 function ClasesPorLlenar({ lectura, onInvitar }: { lectura: Lectura<OportunidadesResumen['clasesPorLlenar']>; onInvitar: (c: ClasePorLlenar) => void }) {
   const { datos, error, recargar } = lectura;
   return (
-    <Tarjeta sinRelleno titulo="Clases por llenar" id="clases-titulo" sub="Con sitio y pocas reservas para lo que suelen tener. Tú eliges a quién invitar y das el visto bueno.">
+    <Tarjeta sinRelleno titulo="Clases por llenar" id="clases-titulo" sub={`${SUB_CLASES_POR_LLENAR} Tú eliges a quién invitar y das el visto bueno.`}>
       {error ? <NoSePudo texto={error} onReintentar={recargar} />
         : !datos ? <div role="status" aria-label="Cargando clases" className="mx-5 mb-5 h-24 animate-pulse rounded-lg bg-muted" />
-          : datos.total === 0 ? <p className="px-4 pb-5 text-[13px] text-muted-foreground sm:px-5">Ninguna clase floja a la vista. Se revisan cada día.</p>
+          : datos.total === 0 ? <p className="px-4 pb-5 text-[13px] text-muted-foreground sm:px-5">{SIN_CLASES_POR_LLENAR}</p>
             : (
               <>
                 <TablaClases clases={datos.clases} onInvitar={onInvitar} />

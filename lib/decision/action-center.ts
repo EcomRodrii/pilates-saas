@@ -14,6 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { severidad, type NivelSeveridad } from './severidad.ts';
 import { efectoDe } from './efecto-aprobar.ts';
+import { formatEuroCorto } from '../utils.ts';
 
 /** Lo que la pantalla necesita de cada recomendación. Estructural a propósito:
  *  el hook del cliente (`RecomendacionAPI`) y el tipo del servidor
@@ -137,8 +138,8 @@ export function tituloOportunidades(n: number): string {
  */
 export function fraseEuros(eurMes: number, eurPuntual: number): string | null {
   const partes: string[] = [];
-  if (eurMes > 0) partes.push(`${eurMes.toLocaleString('es-ES')} €/mes`);
-  if (eurPuntual > 0) partes.push(`${eurPuntual.toLocaleString('es-ES')} €`);
+  if (eurMes > 0) partes.push(`${formatEuroCorto(eurMes)}/mes`);
+  if (eurPuntual > 0) partes.push(`${formatEuroCorto(eurPuntual)}`);
   if (partes.length === 0) return null;
   return partes.join(' y ');
 }

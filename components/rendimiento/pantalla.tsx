@@ -88,7 +88,8 @@ function Marco({ tab, ir, pestanas, acciones, toast, children }: {
 }) {
   return (
     <div data-tour="rendimiento-vista" className="flex flex-col gap-5 pb-10">
-      <PageHeader title="Rendimiento" description="Qué merece tu atención, qué está en marcha y qué te trae clientes." actions={acciones} />
+      {/* Alto fijo: cada pestaña lleva su botón (o ninguno) y sin esto las pestañas saltaban al cambiar. */}
+      <PageHeader className="min-h-11! md:min-h-9!" title="Rendimiento" description="Qué merece tu atención, qué está en marcha y qué te trae clientes." actions={acciones} />
       <PestanasLinea prefijo={PREFIJO} etiqueta="Rendimiento" pestanas={pestanas} valor={tab} onCambio={p => ir(p)} />
       <div role="tabpanel" id={`${PREFIJO}-panel-${tab}`} aria-labelledby={`${PREFIJO}-tab-${tab}`} className="min-w-0">
         {children}
@@ -207,17 +208,17 @@ function DeLaPropietaria() {
     }
     return contenido();
   };
-  const hoy = <HoyMereceTuAtencion s={s} onVerPendiente={() => pedir(null)} />;
-
+  // En Oportunidades va en la cabecera; en Resumen, ahí está el periodo y va en la tarjeta de hoy.
   const analizarAhora = (
-    <div className="flex flex-col items-end gap-1">
+    <div className={cn('flex flex-col gap-1', tab === 'resumen' ? 'items-center text-center' : 'items-end text-right')}>
       <button type="button" onClick={s.analizar} disabled={s.analizando} aria-busy={s.analizando || undefined} className={cn(BOTON_BORDE, 'disabled:opacity-60')}>
         <RefreshCw size={14} className={s.analizando ? 'animate-spin' : ''} aria-hidden />
         {s.analizando ? 'Analizando…' : 'Analizar ahora'}
       </button>
-      {s.analisis === 'tardando' && <p role="status" className="max-w-[16rem] text-right text-[12px] text-muted-foreground">{TEXTO_ANALISIS_TARDANDO}</p>}
+      {s.analisis === 'tardando' && <p role="status" className="max-w-[16rem] text-[12px] text-muted-foreground">{TEXTO_ANALISIS_TARDANDO}</p>}
     </div>
   );
+  const hoy = <HoyMereceTuAtencion s={s} onVerPendiente={() => pedir(null)} analizar={tab === 'resumen' ? analizarAhora : undefined} />;
 
   return (
     <Marco

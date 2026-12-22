@@ -322,8 +322,8 @@ function TablaClientasNuevas({ filas, verDinero, idsDeSocias, nombresCampanas }:
           {ordenadas.length === 0
             ? 'Aún no se ha dado de alta nadie en este periodo.'
             : conDinero
-              ? 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas y compras de sus primeros 30 días; los ingresos son netos de devoluciones.'
-              : 'Altas del periodo según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas de sus primeros 30 días.'}
+              ? 'Altas del periodo, hayan comprado o no, según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas y compras de sus primeros 30 días; los ingresos son netos de devoluciones.'
+              : 'Altas del periodo, hayan comprado o no, según por dónde llegaron: la etiqueta del widget o del enlace, o la UTM de un anuncio. Reservas de sus primeros 30 días.'}
         </p>
       </div>
       {ordenadas.length > 0 && (

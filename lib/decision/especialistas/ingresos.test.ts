@@ -148,6 +148,7 @@ test('I2: pagos pendientes con tarjeta → una sola candidata agregada (nunca N 
   assert.equal(pagos.length, 1);
   assert.equal(pagos[0].accion.tipo === 'COBRAR_RECIBOS' && pagos[0].accion.reciboIds.length, 2);
   assert.equal(pagos[0].impacto?.valor, 180);
+  assert.equal(pagos[0].tituloMotor, 'Se quedaron 2 pagos sin completar');
   assert.equal(pagos[0].riesgo, 'PERDIDA');
 });
 
@@ -161,6 +162,10 @@ test('⚠️ I2: el recibo de una penalización no entra en «pagos sin completa
   assert.equal(pagos.length, 1);
   assert.deepEqual(pagos[0].accion.tipo === 'COBRAR_RECIBOS' && pagos[0].accion.reciboIds, ['rec-cuota-a']);
   assert.equal(pagos[0].impacto?.valor, 60);
+  // Uno solo, en singular: decía «Se quedaron 1 pagos sin completar».
+  assert.equal(pagos[0].tituloMotor, 'Se quedó 1 pago sin completar');
+  assert.equal(pagos[0].motivoMotor, 'Nada raro, cosas de tarjetas. Lo tengo listo para reintentar — son 60 € que deberían estar en tu cuenta.');
+  assert.equal(pagos[0].impacto?.formula, '1 recibo pendiente: 60 €');
 
   // Solo la penalización: ninguna candidata.
   const solo = ingresos.detectar(snapshot({ socios, recibos: [recibos[1]] }), memoriaVacia(), NOW);

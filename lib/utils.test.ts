@@ -13,7 +13,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cuandoEstudio, fechaLargaEstudio, horaEstudio, TZ_ESTUDIO, formatEuro, inicioDeSemana, finDeSemana,
+  cuandoEstudio, fechaLargaEstudio, horaEstudio, TZ_ESTUDIO, formatEuro, formatEuroCorto, inicioDeSemana, finDeSemana,
   compararVersiones, copiarAlPortapapeles, nombreCortoInstructora, masDias, claveSemanaEstudio,
   franjaLocalDe, hoyEnEstudio, instanteEnEstudio,
 } from './utils.ts';
@@ -109,6 +109,14 @@ test('acepta Date además de cadena (los llamadores usan las dos)', () => {
 // defecto, así que "Media por cliente" salía como "249,235 €" — un importe con
 // tres decimales, que además se lee como doscientos cuarenta y nueve mil. Estos
 // tests fijan el contrato para que reutilizar el helper siga siendo lo correcto.
+
+test('formatEuroCorto: coma y dos decimales, sin «,00» en los enteros', () => {
+  assert.equal(formatEuroCorto(0.33), '0,33 €');
+  assert.equal(formatEuroCorto(207.84), '207,84 €');
+  assert.equal(formatEuroCorto(207.8), '207,80 €');
+  assert.equal(formatEuroCorto(89), '89 €');
+  assert.equal(formatEuroCorto(12400), '12.400 €');
+});
 
 test('formatEuro redondea siempre a dos decimales', () => {
   // El caso real que se vio en producción.
