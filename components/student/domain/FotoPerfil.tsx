@@ -75,7 +75,8 @@ export function FotoPerfil({ studioId, url, iniciales, onCambio, subir, quitar: 
         disabled={subiendo}
         aria-label={mostrada ? 'Cambiar tu foto' : 'Añadir una foto'}
         data-testid="avatar-boton"
-        className="avatar tap tap--icono"
+        // Sin `tap--icono`: es el botón redondo de 44 px con fondo de cristal, y encogía esta cara de 96.
+        className="avatar tap"
         style={{
           ['--size' as string]: '96px',
           border: 'none', padding: 0, position: 'relative',

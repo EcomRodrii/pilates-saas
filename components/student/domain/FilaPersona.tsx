@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { AvatarSocia } from '@/components/student/domain/AvatarSocia';
+import { MarcoAvatar } from '@/components/student/domain/MarcoAvatar';
 
 /** Una persona en una lista: avatar con sus iniciales, nombre, una línea y lo que se puede hacer. */
 export function FilaPersona({ nombre, sub, enLinea, derecha, children, adorno }: {
@@ -12,8 +13,10 @@ export function FilaPersona({ nombre, sub, enLinea, derecha, children, adorno }:
   return (
     <div className="fila-persona">
       <div className="fila-persona__linea">
-        <span className="fila-persona__avatar" style={adorno?.marco ? { border: `3px solid ${adorno.marco}`, borderRadius: 999 } : undefined}>
-          <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={44} />
+        <span className="fila-persona__avatar">
+          <MarcoAvatar marco={adorno?.marco} lado={44} grosor={3}>
+            <AvatarSocia nombre={primero} apellidos={resto.join(' ')} fotoUrl={null} size={44} />
+          </MarcoAvatar>
           {enLinea && <span className="fila-persona__punto" aria-hidden />}
         </span>
         <span className="fila-persona__texto">
