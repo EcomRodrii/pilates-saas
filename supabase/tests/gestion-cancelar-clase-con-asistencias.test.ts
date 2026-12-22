@@ -802,14 +802,17 @@ test('antes de confirmar, quien mueve dinero ve si hay un cobro en curso (sin im
   const bono = await montarBono(A.studioId, socia, 4);
   const rvSin = await reservaConBono(A.studioId, sinRecibo, socia, bono, 'NO_ASISTIO');
 
-  const r1 = await cancelar(tkRec, enCurso.ses);
+  // Una recepción propia: la ruta limita a 30 peticiones por minuto y usuario, y `tkRec` ya las gasta en el resto del fichero.
+  const recepcionPropia = await crearInstructora(admin, A.studioId, 'RECEPCION');
+  const tkPropia = (await recepcionPropia.comoInstructora.auth.getSession()).data.session!.access_token;
+  const r1 = await cancelar(tkPropia, enCurso.ses);
   const c1 = await r1.json() as { requiereConfirmacion?: Record<string, number> };
   assert.equal(r1.status, 409);
   assert.equal(c1.requiereConfirmacion?.cobroEnCurso, 1);
   assert.equal(c1.requiereConfirmacion?.penalizacionesConRecibo, 1);
   assert.doesNotMatch(JSON.stringify(c1), /importe|\d+\.\d{2}/, 'sin importes');
 
-  const r2 = await cancelar(tkRec, limpio.ses);
+  const r2 = await cancelar(tkPropia, limpio.ses);
   const c2 = await r2.json() as { requiereConfirmacion?: Record<string, number> };
   assert.equal(r2.status, 409);
   assert.equal(c2.requiereConfirmacion?.penalizacionesConRecibo, 1);
@@ -828,6 +831,7 @@ test('antes de confirmar, quien mueve dinero ve si hay un cobro en curso (sin im
     assert.equal((await penalizacion(rv))?.estado, 'RECIBO_CREADO');
   }
   assert.equal((await reserva(rvSin)).estado, 'NO_ASISTIO');
+  await admin.auth.admin.deleteUser(recepcionPropia.authUserId).catch(() => {});
 });
 
 test('⚠️ PostgREST real: el filtro del UPDATE que inicia un cobro deja fuera SOLO la penalización marcada «sin reintentos»', async () => {
