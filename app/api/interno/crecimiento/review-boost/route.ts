@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { exigirPermiso } from '@/lib/interno/auth';
 import { registrar } from '@/lib/interno/auditoria';
-import { evidenciaValida } from '@/lib/growth/resenas-plataformas';
+import { enlaceDeEvidencia } from '@/lib/growth/resenas-plataformas';
 import { leerRecuento, resumirResenas, soloTitularesReales, type FilaRecuento } from '@/lib/interno/review-boost';
 import type { FilaInvitacion } from '@/lib/growth/invitacion-resena';
 
@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
       .select('titular_id, studio_id, elegible_en, mostrada_en, recordatorio_en, pospuesta_en, baja_en, clic_en, clic_plataforma, clic_origen'),
     db.from('studios').select('id').eq('es_demo', true),
     db.from('plataforma_admin').select('auth_user_id'),
-    db.from('resenas_saas_recuentos').select('plataforma, total, nota, evidencia_url, comprobado_en'),
+    db.from('resenas_saas_recuentos').select('plataforma, total, nota, evidencia_url, comprobado_en').order('comprobado_en', { ascending: false }),
     db.from('review_boost_feedback').select('rating'),
     db.from('review_boost_recompensas').select('canjeada_en'),
   ]);
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
   const db = getSupabaseAdmin();
   if (!db) return NextResponse.json({ error: 'Servidor no configurado' }, { status: 503 });
 
-  const r = leerRecuento(await req.json().catch(() => null), evidenciaValida);
+  const r = leerRecuento(await req.json().catch(() => null), enlaceDeEvidencia);
   if ('error' in r) return NextResponse.json({ error: r.error }, { status: 400 });
 
   const { error } = await db.from('resenas_saas_recuentos').insert({ ...r, comprobado_por: g.admin.userId });

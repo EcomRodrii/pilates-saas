@@ -6,10 +6,14 @@ import { apuntarAccion, faseDeTitular } from './invitacion-resena-servidor.ts';
 
 type Fila = Record<string, unknown>;
 const VACIA = { elegible_en: null, mostrada_en: null, recordatorio_en: null, pospuesta_en: null, baja_en: null, clic_en: null, clic_plataforma: null, clic_origen: null };
-function bdFalsa(inicial: Fila[] = []) {
+function bdFalsa(inicial: Fila[] = [], estudio: Fila = {}) {
   const filas = inicial.map(f => ({ ...f }));
   let version = 0;
-  const from = () => {
+  const from = (tabla: string) => {
+    if (tabla !== 'resenas_saas_invitaciones') {
+      const uno = { select: () => uno, eq: () => uno, maybeSingle: async () => ({ data: tabla === 'studios' ? estudio : null, error: null }) };
+      return uno as never;
+    }
     const filtros: [string, unknown][] = [];
     let cambios: Fila | null = null;
     const casan = () => filas.filter(f => filtros.every(([c, v]) => f[c] === v));
@@ -57,4 +61,12 @@ test('abrir desde la Ayuda sin invitación crea la fila una vez; el resto de acc
   assert.deepEqual(r.sort(), [false, true]);
   assert.equal(filas.length, 1);
   assert.equal(filas[0].elegible_en, null);
+});
+
+test('si el estudio invitado pasa a ser demo o se cierra, deja de enseñarse', async () => {
+  const fila = { ...VACIA, id: 'i0', actualizada_en: 'v0', titular_id: 'ana', studio_id: 's1', elegible_en: '2027-01-01T00:00:00Z' };
+  assert.equal(await faseDeTitular(bdFalsa([fila]).db, 'ana'), 'INVITACION');
+  for (const estudio of [{ es_demo: true }, { suspendido_en: 'x' }, { contrato_terminado_en: 'x' }, { supresion_pedida_en: 'x' }]) {
+    assert.equal(await faseDeTitular(bdFalsa([fila], estudio).db, 'ana'), null);
+  }
 });

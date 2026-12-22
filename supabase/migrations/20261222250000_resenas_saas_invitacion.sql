@@ -9,14 +9,18 @@
 --     estudios recibe una sola invitación.
 --   · Una invitación y un recordatorio: dos fechas, no un contador que pueda crecer.
 --   · Se elige a quién preguntar por USO (antigüedad, reservas, días distintos con
---     reservas). La función no lee notas, tickets, premios ni pagos: pedir reseñas
+--     reservas). La función no lee notas, tickets, premios ni importes: pedir reseñas
 --     solo a quien va contento lo prohíben las normas de G2 y Trustpilot.
+--   · Las reservas que crea sola una clase fija (`res-pf-…`) no son uso hasta que alguien
+--     pasa lista: si no, un estudio abandonado acabaría siendo elegible.
+--   · Quien ahora no puede entrar al panel (suspendido, prueba caducada, gratis cerrado,
+--     contrato terminado) espera: si recupera el acceso, entra en la siguiente pasada.
 --   · Fuera las demos y el equipo de Tentare (G2 no admite reseñas de empleados).
 --   · Un clic es un clic. Lo publicado se apunta aparte (`resenas_saas_recuentos`), a
 --     mano y con el enlace donde se ve.
 --
 -- Datos: ni nombre, ni email, ni nota, ni texto. `titular_id` y `studio_id` pasan a NULL
--- si se borra la cuenta o el estudio: queda la cifra, sin saber de quién era.
+-- si se borra la cuenta o el estudio, cada uno el suyo: borrados los dos, queda solo la cifra.
 --
 -- Solo servidor (service_role): RLS activa sin políticas y sin permisos para el navegador.
 --
@@ -75,7 +79,8 @@ comment on table public.resenas_saas_recuentos is
 
 alter table public.resenas_saas_invitaciones enable row level security;
 alter table public.resenas_saas_recuentos enable row level security;
-revoke all on table public.resenas_saas_invitaciones, public.resenas_saas_recuentos from public, anon, authenticated;
+-- También a service_role: por defecto lo tiene todo, y un recuento no se edita ni se borra, se apunta otro.
+revoke all on table public.resenas_saas_invitaciones, public.resenas_saas_recuentos from public, anon, authenticated, service_role;
 grant select, insert, update, delete on table public.resenas_saas_invitaciones to service_role;
 grant select, insert on table public.resenas_saas_recuentos to service_role;
 
@@ -93,22 +98,28 @@ as $$
     from public.studios s
     cross join lateral (
       select count(*) as reservas,
-             count(distinct (r.creado_en at time zone 'Europe/Madrid')::date) as dias
+             count(distinct ((case when r.id like 'res-pf-%' then r.check_in_en else r.creado_en end)
+                             at time zone 'Europe/Madrid')::date) as dias
         from public.reservas r
-       where r.studio_id = s.id and r.estado <> 'CANCELADA'
+       where r.studio_id = s.id
+         and r.estado in ('CONFIRMADA', 'ASISTIDA', 'NO_ASISTIO')
+         and (r.id not like 'res-pf-%'
+              or (r.check_in_en is not null and r.asistencia_origen is distinct from 'SISTEMA'))
     ) uso
    where s.owner_auth_user_id is not null
      and s.creado_en <= now() - make_interval(days => p_dias_de_uso)
      and not coalesce(s.es_demo, false)
      and s.suspendido_en is null
      and s.supresion_pedida_en is null
-     and s.subscription_status is distinct from 'gratis_cerrado'
+     and s.contrato_terminado_en is null
+     and coalesce(s.subscription_status, '') not in ('gratis_cerrado', 'trial_expirado')
      and uso.reservas >= p_reservas
      and uso.dias >= p_dias_con_reservas
      and exists (select 1 from public.sesiones x where x.studio_id = s.id)
      and exists (select 1 from public.socios x where x.studio_id = s.id)
      and exists (select 1 from public.planes_tarifa x where x.studio_id = s.id)
      and not exists (select 1 from public.plataforma_admin a where a.auth_user_id = s.owner_auth_user_id)
+     and not exists (select 1 from public.resenas_saas_invitaciones ya where ya.titular_id = s.owner_auth_user_id)
    order by s.owner_auth_user_id, uso.reservas desc, s.id
   on conflict (titular_id) do nothing
   returning i.studio_id;

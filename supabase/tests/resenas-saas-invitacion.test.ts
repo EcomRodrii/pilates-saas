@@ -34,7 +34,7 @@ async function estudio(): Promise<StudioFixture> {
 }
 
 /** Uso real: alta hace 60 días y `reservas` reservas repartidas en `dias` días distintos. */
-async function conUso(studioId: string, reservas = 12, dias = 6): Promise<void> {
+async function conUso(studioId: string, reservas = 12, dias = 6, prefijo = 'res-'): Promise<void> {
   await sql`update public.studios set creado_en = now() - interval '60 days' where id = ${studioId}`;
   await admin.from('planes_tarifa').insert({ id: `pl-${crypto.randomUUID()}`, studio_id: studioId, nombre: 'Cuota ficticia', tipo: 'MENSUAL', precio: 50, activo: true });
   const socia = await crearSocia(admin, studioId);
@@ -44,7 +44,7 @@ async function conUso(studioId: string, reservas = 12, dias = 6): Promise<void> 
     await sql`insert into public.sesiones (id, studio_id, inicio, fin, aforo_maximo, cancelada)
       values (${ses}, ${studioId}, now() - make_interval(days => ${hace}, hours => ${i}), now() - make_interval(days => ${hace}, hours => ${i}) + interval '50 minutes', 10, false)`;
     await sql`insert into public.reservas (id, studio_id, sesion_id, socio_id, estado, creado_en)
-      values (${`res-${crypto.randomUUID()}`}, ${studioId}, ${ses}, ${socia}, 'CONFIRMADA', now() - make_interval(days => ${hace}))`;
+      values (${`${prefijo}${crypto.randomUUID()}`}, ${studioId}, ${ses}, ${socia}, 'CONFIRMADA', now() - make_interval(days => ${hace}))`;
   }
 }
 async function invitar(): Promise<string[]> {
@@ -99,21 +99,34 @@ test('con 1★ y con 5★ reciben la misma invitación, con los mismos sitios, y
   assert.deepEqual(conUna, { invitacion: { fase: 'INVITACION', destinos: destinosActivos() } });
 });
 
-test('dos titulares de prueba, una cuenta sin uso y un estudio cerrado no entran', async () => {
-  const [demo, equipo, pocas, unDia, reciente, cerrado] = [await estudio(), await estudio(), await estudio(), await estudio(), await estudio(), await estudio()];
-  for (const f of [demo, equipo, reciente, cerrado]) await conUso(f.studioId);
+test('dos titulares de prueba, una cuenta sin uso y los estudios sin acceso no entran', async () => {
+  const [demo, equipo, pocas, unDia, reciente, suspendido, terminado, caducado, fijas] = await Promise.all(Array.from({ length: 9 }, estudio));
+  for (const f of [demo, equipo, reciente, suspendido, terminado, caducado]) await conUso(f.studioId);
+  // Reservas que crea sola una clase fija: no son uso mientras nadie pase lista.
+  await conUso(fijas.studioId, 12, 6, 'res-pf-');
   await conUso(pocas.studioId, RESENA_MINIMOS.reservas - 1);
   await conUso(unDia.studioId, 12, 1);
   await sql`update public.studios set es_demo = true where id = ${demo.studioId}`;
   await sql`insert into public.plataforma_admin (auth_user_id, nombre) values (${equipo.authUserId}, 'Equipo de prueba')`;
   await sql`update public.studios set creado_en = now() - interval '5 days' where id = ${reciente.studioId}`;
-  await sql`update public.studios set suspendido_en = now() where id = ${cerrado.studioId}`;
+  await sql`update public.studios set suspendido_en = now() where id = ${suspendido.studioId}`;
+  await sql`update public.studios set contrato_terminado_en = now() where id = ${terminado.studioId}`;
+  await sql`update public.studios set subscription_status = 'trial_expirado' where id = ${caducado.studioId}`;
 
   await invitar();
-  for (const [nombre, f] of Object.entries({ demo, equipo, pocas, unDia, reciente, cerrado })) {
+  for (const [nombre, f] of Object.entries({ demo, equipo, pocas, unDia, reciente, suspendido, terminado, caducado, fijas })) {
     assert.equal((await filas(f)).length, 0, nombre);
-    if (f !== cerrado) assert.deepEqual(await ver(f), { invitacion: null }, nombre);
   }
+  for (const f of [demo, equipo, pocas]) assert.deepEqual(await ver(f), { invitacion: null });
+  // En cuanto se pasa lista en esas clases fijas, sí lo son.
+  await sql`update public.reservas r set estado = 'ASISTIDA', asistencia_origen = 'PERSONA', check_in_en = x.inicio
+    from public.sesiones x where x.id = r.sesion_id and r.studio_id = ${fijas.studioId}`;
+  await invitar();
+  assert.equal((await filas(fijas)).length, 1);
+  // Y a quien se marca como demo después de invitarle, ya no se le enseña.
+  assert.ok((await ver(fijas)).invitacion);
+  await sql`update public.studios set es_demo = true where id = ${fijas.studioId}`;
+  assert.deepEqual(await ver(fijas), { invitacion: null });
   // Las reservas canceladas no son uso.
   await sql`update public.reservas set estado = 'CANCELADA' where studio_id = ${pocas.studioId}`;
   await conUso(pocas.studioId, 5, 5);

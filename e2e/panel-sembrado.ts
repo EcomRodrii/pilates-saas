@@ -497,6 +497,8 @@ export async function montar(page: Page, opciones: { avisoAppStore?: boolean } =
   await page.route((u) => u.pathname === '/api/sustituciones', (r) => json(r, { sustituciones: [] }));
   await page.route((u) => u.pathname === '/api/valoraciones', (r) => json(r, { valoraciones: [] }));
   await page.route((u) => u.pathname === '/api/migracion/recientes', (r) => json(r, { importaciones: [] }));
+  // Invitación a reseñar Tentare: ninguna. Su spec la enciende.
+  await page.route((u) => u.pathname === '/api/growth/resena', (r) => json(r, { invitacion: null }));
   // «Tu Tentare» (P2.5): apagado de serie (interruptor `TU_TENTARE`). Su spec lo enciende.
   await page.route((u) => u.pathname === '/api/configuracion/tu-tentare', (r) => json(r, { activo: false }));
   // Los interruptores por estudio, apagados (como en cualquier estudio que ya trabaja).

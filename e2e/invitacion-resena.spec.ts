@@ -98,6 +98,9 @@ test.describe('Invitación a reseñar Tentare', () => {
     expect(s.fila.recordatorio_en).toBeNull();
     // Trabajando no se interrumpe.
     await ir(page, 'calendario');
+    await expect(page).toHaveURL(/\/calendario/);
+    await expect(page.locator('#panel-portal-host')).toBeAttached();
+    await page.waitForTimeout(1_000);
     await expect(tarjeta(page)).toHaveCount(0);
   });
 
@@ -140,15 +143,44 @@ test.describe('Invitación a reseñar Tentare', () => {
     await tarjeta(page).getByRole('button', { name: 'No volver a preguntar' }).click({ timeout: 30_000 });
     await expect(tarjeta(page).getByRole('alert')).toContainText('No se ha podido guardar');
     await expect(tarjeta(page).getByRole('button', { name: 'No volver a preguntar' })).toBeEnabled();
+    // Abrir un sitio sí se puede, pero no promete lo que no se ha guardado.
+    await tarjeta(page).getByRole('link', { name: /Escribir en G2/ }).click();
+    await expect(tarjeta(page)).toContainText('Allí decides si la escribes.');
+    await expect(tarjeta(page)).not.toContainText('No te lo volveremos a pedir');
+  });
+
+  test('abrir un sitio desde la Ayuda quita la tarjeta y se cuenta aparte', async ({ page }) => {
+    const s = await montarInvitacion(page);
+    await ir(page, 'clientas');
+    await expect(tarjeta(page)).toBeVisible({ timeout: 30_000 });
+    await page.getByTestId('boton-ayuda').click();
+    await page.getByRole('region', { name: 'Publicar una reseña de Tentare' }).getByRole('link', { name: /Capterra/ }).click();
+    await expect(tarjeta(page)).toHaveCount(0);
+    expect([s.fila.clic_plataforma, s.fila.clic_origen]).toEqual(['capterra', 'ayuda']);
+  });
+
+  test('una segunda opinión privada no se da por guardada ni se borra lo escrito', async ({ page }) => {
+    await montarInvitacion(page, { elegible: false });
+    await page.route(u => u.pathname === '/api/growth/review-boost/feedback', r => json(r, { error: 'x' }, 409));
+    await ir(page, 'dashboard');
+    await page.getByTestId('boton-ayuda').click({ timeout: 90_000 });
+    await page.getByRole('button', { name: 'Darnos tu opinión en privado' }).click();
+    const opinion = page.getByRole('region', { name: 'Darnos tu opinión en privado' });
+    await opinion.getByRole('radio', { name: '2 estrellas' }).check();
+    await opinion.getByLabel('Comentario').fill('Algo que mejorar');
+    await opinion.getByRole('button', { name: 'Enviar' }).click();
+    await expect(opinion.getByRole('alert')).toContainText('esta no se ha guardado');
+    await expect(opinion.getByLabel('Comentario')).toHaveValue('Algo que mejorar');
   });
 
   test('abrir un sitio cuenta el clic, no pide los demás y no lo da por publicado', async ({ page }) => {
     const s = await montarInvitacion(page);
     await ir(page, 'clientas');
     const nueva = page.waitForEvent('popup');
-    await tarjeta(page).getByRole('link', { name: 'Escribir en G2' }).click({ timeout: 30_000 });
+    await tarjeta(page).getByRole('link', { name: /Escribir en G2/ }).click({ timeout: 30_000 });
     expect((await nueva).url()).toBe('https://www.g2.com/products/tentare/reviews');
     await expect(tarjeta(page)).toContainText('Hemos abierto G2 en otra pestaña');
+    await expect(tarjeta(page)).toContainText('No te lo volveremos a pedir.');
     await expect(tarjeta(page).getByRole('link')).toHaveCount(1);
     await expect(tarjeta(page)).not.toContainText(/gracias|publicad/i);
     await expect.poll(() => s.fila.clic_plataforma).toBe('g2');
@@ -162,7 +194,7 @@ test.describe('Invitación a reseñar Tentare', () => {
     await montarInvitacion(page, { destinos: destinosActivos().filter(d => d.id !== 'g2') });
     await ir(page, 'clientas');
     await expect(tarjeta(page)).toBeVisible({ timeout: 30_000 });
-    expect((await sitios(page)).map(([t]) => t?.trim())).toEqual(['Escribir en Capterra', 'Escribir en GetApp']);
+    expect((await sitios(page)).map(([t]) => t?.split(' (')[0])).toEqual(['Escribir en Capterra', 'Escribir en GetApp']);
 
     const otra = await context.newPage();
     const s = await montarInvitacion(otra, { destinos: [] });

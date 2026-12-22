@@ -91,8 +91,8 @@ export function ResenasTentareSeccion() {
             <Cifra titulo="Invitaciones vistas" valor={r.mostradas} pie={`${r.recordatorios} con recordatorio · ${e.ESPERA_RECORDATORIO} a la espera`} />
             <Cifra titulo="Han abierto un sitio" valor={r.clicsInvitacion} pie="Desde la invitación. No son reseñas publicadas." />
             <Cifra titulo="A la vista ahora" valor={e.A_LA_VISTA} />
-            <Cifra titulo="Ignoradas" valor={e.IGNORADA} pie="Vieron las dos y no respondieron" />
-            <Cifra titulo="«Ahora no» dos veces" valor={e.RECHAZADA} pie="No se les vuelve a pedir" />
+            <Cifra titulo="Ignoradas" valor={e.IGNORADA} pie="Vieron el recordatorio y no respondieron" />
+            <Cifra titulo="«Ahora no» al recordatorio" valor={e.RECHAZADA} pie="No se les vuelve a pedir" />
             <Cifra titulo="«No volver a preguntar»" valor={e.BAJA} />
           </div>
 
@@ -109,7 +109,7 @@ export function ResenasTentareSeccion() {
                 <p className="text-[12.5px] text-foreground">
                   {p.publicadas ? (
                     <>
-                      <strong>{p.publicadas.total} publicadas</strong>
+                      <strong>{p.publicadas.total} {p.publicadas.total === 1 ? 'publicada' : 'publicadas'}</strong>
                       {p.publicadas.nota !== null && ` · ${p.publicadas.nota.toLocaleString('es-ES')}/5`}
                       {p.publicadas.desdeElPrimero !== null && ` · ${p.publicadas.desdeElPrimero >= 0 ? '+' : ''}${p.publicadas.desdeElPrimero} desde el primer recuento`}
                       {' · '}visto el {fecha(p.publicadas.comprobadoEn)}{' '}

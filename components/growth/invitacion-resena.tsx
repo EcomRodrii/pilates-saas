@@ -18,7 +18,9 @@ import { useAuth } from '@/lib/auth-context';
 import { useRol } from '@/lib/permisos';
 import { useTour } from '@/lib/tour-context';
 import { capturarEvento } from '@/lib/posthog-cliente';
-import { apuntarVista, cargarInvitacion, enviarAccion, olvidarInvitacion, type InvitacionResenaDatos } from '@/lib/growth/resena-cliente';
+import {
+  apuntarVista, cargarInvitacion, enviarAccion, EVENTO_RESENA_RESPONDIDA, olvidarInvitacion, type InvitacionResenaDatos,
+} from '@/lib/growth/resena-cliente';
 import { destinosActivos, type DestinoResena } from '@/lib/growth/resenas-plataformas';
 import { vistaPreviaSolicitada } from '@/lib/growth/vista-previa';
 
@@ -30,9 +32,11 @@ export function InvitacionResena() {
   const rol = useRol();
   const tour = useTour();
   const raiz = useRef<HTMLElement>(null);
-  const [inv, setInv] = useState<InvitacionResenaDatos | null>(null);
+  const titulo = useRef<HTMLHeadingElement>(null);
+  // Con su dueño: si en otra pestaña entra otra persona, la de antes no se queda pintada.
+  const [datos, setDatos] = useState<{ usuario: string; inv: InvitacionResenaDatos | null } | null>(null);
   const [previa, setPrevia] = useState(false);
-  const [abierta, setAbierta] = useState<DestinoResena | null>(null);
+  const [abierta, setAbierta] = useState<{ destino: DestinoResena; guardada: boolean } | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState(false);
   const usuario = rol === 'PROPIETARIO' ? user?.id ?? null : null;
@@ -43,36 +47,72 @@ export function InvitacionResena() {
     if (vistaPreviaSolicitada(window.location.search) === 'review-boost') {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- la dirección solo se puede leer en el navegador.
       setPrevia(true);
-      setInv({ fase: 'INVITACION', destinos: destinosActivos() });
+      setDatos({ usuario, inv: { fase: 'INVITACION', destinos: destinosActivos() } });
       return;
     }
     let vivo = true;
-    void cargarInvitacion(usuario).then(r => { if (vivo) setInv(r); });
-    return () => { vivo = false; };
+    const leer = (releer: boolean) => void cargarInvitacion(usuario, releer).then(inv => { if (vivo) setDatos({ usuario, inv }); });
+    leer(false);
+    const quitar = () => setDatos({ usuario, inv: null });
+    window.addEventListener(EVENTO_RESENA_RESPONDIDA, quitar);
+    return () => { vivo = false; window.removeEventListener(EVENTO_RESENA_RESPONDIDA, quitar); };
   }, [usuario]);
 
-  const visible = Boolean(inv) && !tour.activo;
+  const inv = datos && datos.usuario === usuario ? datos.inv : null;
+  const visible = Boolean(usuario && (inv || abierta)) && !(tour.activo && !tour.pausada);
+  const fase = inv?.fase;
+
   useEffect(() => {
     const el = raiz.current;
-    if (!visible || !inv || previa || !el || !usuario) return;
+    if (!visible || !fase || previa || !el || !usuario) return;
     const o = new IntersectionObserver(entradas => {
       if (!entradas.some(e => e.isIntersecting)) return;
       o.disconnect();
-      if (apuntarVista(usuario)) capturarEvento('review_boost_shown', { fase: inv.fase });
+      if (apuntarVista(usuario, fase)) capturarEvento('review_boost_shown', { fase });
     }, { threshold: 0.5 });
     o.observe(el);
     return () => o.disconnect();
-  }, [visible, inv, previa, usuario]);
+  }, [visible, fase, previa, usuario]);
 
-  if (!visible || !inv) return null;
+  // Al volver a la pestaña: si el clic no se guardó, se reintenta; si no ha respondido aquí, puede haberlo hecho en otra.
+  const pendiente = abierta && !abierta.guardada ? abierta.destino : null;
+  useEffect(() => {
+    if (!visible || previa || !usuario || (abierta && !pendiente)) return;
+    let vivo = true;
+    const volver = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pendiente) {
+        void enviarAccion('abrir', { plataforma: pendiente.id, origen: 'invitacion' }).then(ok => {
+          if (!ok) return;
+          olvidarInvitacion();
+          if (vivo) setAbierta({ destino: pendiente, guardada: true });
+        });
+      } else {
+        void cargarInvitacion(usuario, true).then(nueva => { if (vivo) setDatos({ usuario, inv: nueva }); });
+      }
+    };
+    document.addEventListener('visibilitychange', volver);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', volver); };
+  }, [visible, previa, usuario, abierta, pendiente]);
 
-  function abrir(d: DestinoResena) {
-    if (!previa) {
-      capturarEvento('review_boost_platform_clicked', { plataforma: d.id, origen: 'invitacion' });
-      void enviarAccion('abrir', { plataforma: d.id, origen: 'invitacion' });
-      olvidarInvitacion();
-    }
-    setAbierta(d);
+  // El enlace pulsado desaparece: el foco pasa al mensaje que lo sustituye, que así también se lee en voz alta.
+  const sitioAbierto = abierta?.destino.id;
+  useEffect(() => { if (sitioAbierto) titulo.current?.focus(); }, [sitioAbierto]);
+
+  if (!visible) return null;
+
+  async function abrir(d: DestinoResena) {
+    setAbierta({ destino: d, guardada: previa });
+    if (previa) return;
+    capturarEvento('review_boost_platform_clicked', { plataforma: d.id, origen: 'invitacion' });
+    if (!await enviarAccion('abrir', { plataforma: d.id, origen: 'invitacion' })) return;
+    olvidarInvitacion();
+    setAbierta({ destino: d, guardada: true });
+  }
+
+  function cerrarAviso() {
+    setAbierta(null);
+    if (usuario) setDatos({ usuario, inv: null });
   }
 
   async function cerrar(accion: 'ahora-no' | 'no-volver') {
@@ -86,7 +126,7 @@ export function InvitacionResena() {
       capturarEvento('review_boost_dismissed', { respuesta: accion });
       olvidarInvitacion();
     }
-    setInv(null);
+    cerrarAviso();
   }
 
   return (
@@ -94,22 +134,22 @@ export function InvitacionResena() {
       ref={raiz}
       aria-labelledby="invitacion-resena"
       data-testid="invitacion-resena"
-      className="mb-4 rounded-2xl border border-border bg-card px-4 py-4 text-left sm:px-5"
+      className="mb-4 rounded-2xl border border-border bg-card px-4 py-4 text-left sm:px-5 print:hidden"
     >
       {abierta ? (
-        <div role="status">
-          <h2 id="invitacion-resena" className="text-[15px] font-semibold text-foreground">Hemos abierto {abierta.nombre} en otra pestaña</h2>
+        <div>
+          <h2 id="invitacion-resena" ref={titulo} tabIndex={-1} className="text-[15px] font-semibold text-foreground outline-none">Hemos abierto {abierta.destino.nombre} en otra pestaña</h2>
           <p className="mt-1 text-[13px] leading-snug text-muted-foreground text-pretty">
-            Allí decides si la escribes. No te lo volveremos a pedir.
+            Allí decides si la escribes.{abierta.guardada && ' No te lo volveremos a pedir.'}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <a href={abierta.url} target="_blank" rel="noopener noreferrer" className={BOTON}>
-              Abrir {abierta.nombre} otra vez <ArrowUpRight size={14} aria-hidden />
+            <a href={abierta.destino.url} target="_blank" rel="noopener noreferrer" className={BOTON}>
+              Abrir {abierta.destino.nombre} otra vez <ArrowUpRight size={14} aria-hidden />
             </a>
-            <button type="button" className={DISCRETO} onClick={() => setInv(null)}>Cerrar</button>
+            <button type="button" className={DISCRETO} onClick={cerrarAviso}>Cerrar</button>
           </div>
         </div>
-      ) : (
+      ) : inv && (
         <>
           <h2 id="invitacion-resena" className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
             <Star size={16} aria-hidden className="shrink-0" /> ¿Cuentas a otros estudios cómo te va con Tentare?
@@ -120,8 +160,8 @@ export function InvitacionResena() {
           </p>
           <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap" role="group" aria-label="Sitios donde publicar la reseña">
             {inv.destinos.map(d => (
-              <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" onClick={() => abrir(d)} className={BOTON}>
-                Escribir en {d.nombre} <ArrowUpRight size={14} aria-hidden className="text-muted-foreground" />
+              <a key={d.id} href={d.url} target="_blank" rel="noopener noreferrer" onClick={() => void abrir(d)} onAuxClick={e => { if (e.button === 1) void abrir(d); }} className={BOTON}>
+                Escribir en {d.nombre}<span className="sr-only"> (se abre en otra pestaña)</span> <ArrowUpRight size={14} aria-hidden className="text-muted-foreground" />
               </a>
             ))}
           </div>

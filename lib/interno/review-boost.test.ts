@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { evidenciaValida } from '../growth/resenas-plataformas.ts';
+import { enlaceDeEvidencia } from '../growth/resenas-plataformas.ts';
 import { leerRecuento, resumirResenas, soloTitularesReales } from './review-boost.ts';
 import type { FilaInvitacion } from '../growth/invitacion-resena.ts';
 
@@ -41,6 +41,9 @@ test('un clic nunca es una publicada: sin recuento, «sin comprobar»; con recue
   assert.equal(g2(resumir(FILAS, [visto(3, '2027-01-01')]))!.desdeElPrimero, null);
   const dos = g2(resumir(FILAS, [visto(5, '2027-02-01'), visto(3, '2027-01-01')]))!;
   assert.deepEqual([dos.total, dos.desdeElPrimero], [5, 2]);
+  // Una errata se corrige apuntando otro el mismo día.
+  const corregido = g2(resumir(FILAS, [visto(33, '2027-01-01T09:00:00Z'), visto(3, '2027-01-01T09:05:00Z'), visto(4, '2027-02-01T09:00:00Z')]))!;
+  assert.deepEqual([corregido.total, corregido.desdeElPrimero], [4, 1]);
 });
 
 test('dos titulares de prueba (una demo y alguien del equipo) no mueven ninguna cifra', () => {
@@ -56,9 +59,9 @@ test('dos titulares de prueba (una demo y alguien del equipo) no mueven ninguna 
 
 test('un recuento sin número o con un enlace de otra web no se guarda', () => {
   const bueno = { plataforma: 'g2', total: 3, nota: 4.7, evidenciaUrl: ' https://www.g2.com/products/tentare/reviews ' };
-  assert.deepEqual(leerRecuento(bueno, evidenciaValida), { plataforma: 'g2', total: 3, nota: 4.7, evidencia_url: 'https://www.g2.com/products/tentare/reviews' });
+  assert.deepEqual(leerRecuento(bueno, enlaceDeEvidencia), { plataforma: 'g2', total: 3, nota: 4.7, evidencia_url: 'https://www.g2.com/products/tentare/reviews' });
   for (const malo of [null, {}, { ...bueno, total: null }, { ...bueno, total: 1.5 }, { ...bueno, total: -1 }, { ...bueno, nota: 6 }, { ...bueno, nota: Number.NaN },
     { ...bueno, plataforma: 'google' }, { ...bueno, evidenciaUrl: '' }, { ...bueno, evidenciaUrl: 'https://ejemplo.com' }]) {
-    assert.ok('error' in leerRecuento(malo, evidenciaValida), JSON.stringify(malo));
+    assert.ok('error' in leerRecuento(malo, enlaceDeEvidencia), JSON.stringify(malo));
   }
 });

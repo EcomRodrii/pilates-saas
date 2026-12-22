@@ -64,12 +64,14 @@ export function resumirResenas(datos: {
     clicsInvitacion: invitadas.filter(f => f.clic_origen === 'invitacion').length,
     estados,
     plataformas: PLATAFORMAS_RESENA.map(p => {
-      const suyos = datos.recuentos.filter(r => r.plataforma === p.id)
-        .sort((a, b) => a.comprobado_en.localeCompare(b.comprobado_en));
+      // Uno por día, el último: apuntar otro el mismo día corrige una errata.
+      const suyos = [...new Map(datos.recuentos.filter(r => r.plataforma === p.id)
+        .sort((a, b) => a.comprobado_en.localeCompare(b.comprobado_en))
+        .map(r => [r.comprobado_en.slice(0, 10), r])).values()];
       const ultimo = suyos.at(-1);
       return {
         id: p.id, nombre: p.nombre, activa: p.estado === 'activo', diagnostico: p.diagnostico,
-        admiteRecuento: p.dominio !== null,
+        admiteRecuento: p.dominios.length > 0,
         clicsInvitacion: clics(p.id, 'invitacion'),
         clicsAyuda: clics(p.id, 'ayuda'),
         publicadas: ultimo ? {
@@ -91,17 +93,17 @@ export function resumirResenas(datos: {
 }
 
 /** Lo que se teclea en /interno, validado. Devuelve el recuento o el motivo por el que no vale. */
-export function leerRecuento(cuerpo: unknown, evidenciaValida: (id: string, url: string) => boolean):
+export function leerRecuento(cuerpo: unknown, enlaceDeEvidencia: (id: string, url: string) => string | null):
   { plataforma: string; total: number; nota: number | null; evidencia_url: string } | { error: string } {
   const c = (cuerpo ?? {}) as Record<string, unknown>;
-  const p = PLATAFORMAS_RESENA.find(x => x.id === c.plataforma && x.dominio);
+  const p = PLATAFORMAS_RESENA.find(x => x.id === c.plataforma && x.dominios.length);
   if (!p) return { error: 'Elige una plataforma.' };
   if (typeof c.total !== 'number' || !Number.isInteger(c.total) || c.total < 0 || c.total > 100_000) {
     return { error: 'Falta cuántas reseñas se ven publicadas.' };
   }
   const nota = c.nota ?? null;
   if (nota !== null && (typeof nota !== 'number' || !(nota >= 0 && nota <= 5))) return { error: 'La nota va de 0 a 5.' };
-  const url = typeof c.evidenciaUrl === 'string' ? c.evidenciaUrl.trim() : '';
-  if (!evidenciaValida(p.id, url)) return { error: `Pega el enlace de ${p.nombre} donde se ven publicadas.` };
+  const url = typeof c.evidenciaUrl === 'string' ? enlaceDeEvidencia(p.id, c.evidenciaUrl.trim()) : null;
+  if (!url) return { error: `Pega el enlace de la ficha de Tentare en ${p.nombre}, donde se ven publicadas.` };
   return { plataforma: p.id, total: c.total, nota: nota === null ? null : Math.round((nota as number) * 10) / 10, evidencia_url: url };
 }

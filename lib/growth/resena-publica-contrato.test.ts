@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { PLATAFORMAS_RESENA, destinosActivos, evidenciaValida } from './resenas-plataformas.ts';
+import { PLATAFORMAS_RESENA, destinosActivos, enlaceDeEvidencia } from './resenas-plataformas.ts';
 
 // Sin comentarios: explican lo que se quitó y nombran justo lo prohibido.
 const codigo = (ruta: string) => readFileSync(join(process.cwd(), ruta), 'utf8')
@@ -72,7 +72,8 @@ test('solo se ofrecen sitios con enlace; los demás dicen por qué', () => {
   for (const p of PLATAFORMAS_RESENA) {
     assert.equal(p.estado === 'activo', p.url !== null, p.id);
     assert.ok(p.diagnostico.length > 20, p.id);
-    if (p.url) assert.ok(evidenciaValida(p.id, p.url), p.id);
+    const host = p.url && new URL(p.url).hostname;
+    if (host) assert.ok(p.dominios.some(d => host === d || host.endsWith(`.${d}`)), p.id);
   }
   // Apagar uno, o todos, lo quita sin tocar el resto.
   assert.deepEqual(destinosActivos(PLATAFORMAS_RESENA.map(p => (p.id === 'g2' ? { ...p, estado: 'oculto' as const } : p))).map(d => d.id), ['capterra', 'getapp']);
@@ -80,10 +81,12 @@ test('solo se ofrecen sitios con enlace; los demás dicen por qué', () => {
 });
 
 test('la evidencia de un recuento tiene que ser de esa web', () => {
-  assert.ok(evidenciaValida('capterra', 'https://www.capterra.es/software/1/tentare'));
-  assert.ok(evidenciaValida('trustpilot', 'https://es.trustpilot.com/review/tentare.app'));
+  assert.ok(enlaceDeEvidencia('capterra', 'https://www.capterra.es/software/1/tentare'));
+  assert.ok(enlaceDeEvidencia('trustpilot', 'https://es.trustpilot.com/review/tentare.app'));
+  assert.equal(enlaceDeEvidencia('g2', 'HTTPS://www.g2.com/products/tentare/reviews'), 'https://www.g2.com/products/tentare/reviews');
   for (const [id, url] of [
-    ['g2', 'http://www.g2.com/x'], ['g2', 'https://g2.com.malo.example/x'], ['g2', 'https://malog2.com/x'],
-    ['g2', 'https://www.capterra.com/x'], ['g2', 'https://g2.com@malo.example/'], ['google', 'https://google.com/'], ['g2', 'nada'],
-  ]) assert.equal(evidenciaValida(id, url), false, url);
+    ['g2', 'http://www.g2.com/tentare'], ['g2', 'https://g2.com.malo.example/tentare'], ['g2', 'https://malog2.com/tentare'], ['g2', 'https://g2.fr/tentare'],
+    ['g2', 'https://www.capterra.com/tentare'], ['g2', 'https://g2.com@malo.example/tentare'], ['g2', 'https://www.g2.com/products/otro/reviews'],
+    ['google', 'https://google.com/tentare'], ['g2', 'nada'],
+  ]) assert.equal(enlaceDeEvidencia(id, url), null, url);
 });

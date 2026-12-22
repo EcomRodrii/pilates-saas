@@ -11,13 +11,13 @@
 
 import { ArrowUpRight, Star } from 'lucide-react';
 import { capturarEvento } from '@/lib/posthog-cliente';
-import { enviarAccion } from '@/lib/growth/resena-cliente';
+import { enviarAccion, olvidarInvitacion } from '@/lib/growth/resena-cliente';
 import { destinosActivos, type DestinoResena } from '@/lib/growth/resenas-plataformas';
 
 function apuntar(d: DestinoResena) {
   capturarEvento('review_boost_platform_clicked', { plataforma: d.id, origen: 'ayuda' });
   // Si es la titular, ya no se le pide en el panel lo que acaba de abrir por su cuenta.
-  void enviarAccion('abrir', { plataforma: d.id, origen: 'ayuda' });
+  void enviarAccion('abrir', { plataforma: d.id, origen: 'ayuda' }).then(ok => { if (ok) olvidarInvitacion(); });
 }
 
 export function ResenaPublica() {
@@ -39,9 +39,10 @@ export function ResenaPublica() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => apuntar(d)}
+            onAuxClick={e => { if (e.button === 1) apuntar(d); }}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border px-3.5 text-[13px] font-semibold transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {d.nombre} <ArrowUpRight size={14} aria-hidden className="text-muted-foreground" />
+            {d.nombre}<span className="sr-only"> (se abre en otra pestaña)</span> <ArrowUpRight size={14} aria-hidden className="text-muted-foreground" />
           </a>
         ))}
       </div>
