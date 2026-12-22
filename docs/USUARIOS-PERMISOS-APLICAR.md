@@ -1,0 +1,66 @@
+# Usuarios y permisos: antes de aplicar la migración
+
+Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin aplicar.** Se aplica antes de desplegar el código, y solo con autorización expresa.
+
+## Qué cambia en la base de datos
+
+- `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false) y `cuenta_bloqueada` (vacía). No hay `update` ni `delete` sobre filas existentes.
+- Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
+- `rankear_candidatas`: deja de proponer a quien no da clases. Si su definición vigente no es la esperada, la migración falla entera.
+
+## Ensayo y pruebas (job «RLS — base de datos real» de CI)
+
+La CI levanta un Postgres limpio, aplica todas las migraciones y ejecuta `supabase/tests/rls-usuarios-permisos.test.ts`, siempre con dos estudios ficticios:
+
+| Garantía | Prueba |
+|---|---|
+| Con equipo ya dado de alta, nadie gana ni pierde acceso | «ensayo de la migración» (ejecuta el fichero sobre fichas existentes y deshace) |
+| Quitar deja la cuenta fuera, también por otra ficha | «quitar el acceso» |
+| Devolver enlaza la misma cuenta con el mismo rol | «quitar el acceso», «gerencia quita y devuelve» |
+| Gerencia no toca a gerencia ni levanta un bloqueo de la propietaria | «quitar el acceso», «gerencia no quita a gerencia» |
+| Las funciones no se llaman desde el navegador | «las dos funciones solo las ejecuta el servidor» |
+| Transferir: solo la propietaria, solo a alguien de su estudio; la anterior conserva acceso como responsable; el otro estudio no cambia | «transferir la propiedad» |
+
+No cubierto: la migración no se ha ensayado sobre una copia de producción.
+
+## Comprobaciones antes y después (solo lectura, no ejecutadas)
+
+Antes, guardar el resultado:
+
+```sql
+select rol, activo, auth_user_id is not null as con_usuario, count(*) from public.instructores group by 1,2,3 order by 1,2,3;
+select count(*) from public.studios where owner_auth_user_id is null;
+select position('AND i.activo = true' in pg_get_functiondef('public.rankear_candidatas(text,text)'::regprocedure)) > 0;
+```
+
+La tercera tiene que dar `true`. Después de aplicar, la primera debe dar lo mismo y además:
+
+```sql
+select count(*) from public.instructores where not da_clases or acceso_bloqueado;  -- 0
+```
+
+## Marcha atrás
+
+Primero se revierte el despliegue. Después, antes de quitar columnas, se devuelve el acceso a las fichas bloqueadas (`auth_user_id = cuenta_bloqueada`), se borran el trigger y las dos funciones y se quita la línea `AND i.da_clases` de `rankear_candidatas`.
+
+## Impacto de transferir la propiedad
+
+Transferir solo ocurre cuando la propietaria lo pide en el panel. No se ha transferido nada real.
+
+**Fiscal (Veri\*Factu)**
+- El emisor de las facturas sale de los datos fiscales del estudio: transferir no los cambia, ni toca facturas ya emitidas.
+- `IndicadorMultiplesOT` cuenta los estudios con facturación de la cuenta propietaria. Si quien recibe la propiedad ya es propietaria de otro estudio que factura, los envíos siguientes de ambos lo declaran como «S».
+- Transferir en el panel **no** es un traspaso de negocio. Si cambia el titular (NIF), hay que cambiar además los datos fiscales y lo que dependa de ellos. Conviene que lo confirme la gestoría.
+
+**Suscripción a Tentare (Stripe)**
+- El cliente y la suscripción cuelgan del estudio y siguen igual. **La tarjeta guardada sigue siendo la que puso la propietaria anterior y se le seguirá cobrando** hasta que la nueva la cambie en el portal de facturación.
+- El correo del cliente de Stripe es el correo de contacto del estudio cuando se creó; transferir no lo actualiza.
+- La anterior deja de poder abrir el portal de facturación.
+
+**Cobros a alumnas (Stripe Connect)**
+- La cuenta de cobros cuelga del estudio y no cambia: el titular, la persona representante y la cuenta bancaria dados de alta en Stripe siguen siendo los mismos. Se cambian en Stripe.
+
+**Otros**
+- Se revocan las claves de API y los accesos OAuth de Tentare creados por la anterior.
+- Si quien recibe ya es propietaria de otro estudio en plan gratis, el uso de ambos se suma para el límite.
+- No se puede transferir desde el panel si la propietaria tiene varias sedes.
