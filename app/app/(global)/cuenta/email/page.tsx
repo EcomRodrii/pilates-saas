@@ -44,7 +44,8 @@ export default function CambiarEmail() {
     const res = await pedirCodigo({ proposito: 'email', email: e });
     setOcupado(false);
     if (!res.ok) { if (res.espera) reiniciar(res.espera); setError(res.error); return; }
-    setEnviadoA(res.a); setCodigo(VACIO()); setCodigoNuevo(VACIO()); setPaso('codigos'); reiniciar();
+    // Enteros y no tapados: «ma•••@gmail.com» dos veces no dice qué código va en cada casilla.
+    setEnviadoA([actual ?? res.a[0], e]); setCodigo(VACIO()); setCodigoNuevo(VACIO()); setPaso('codigos'); reiniciar();
   };
 
   const confirmar = async () => {

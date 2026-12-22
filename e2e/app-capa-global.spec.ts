@@ -453,6 +453,8 @@ test('Email: el nuevo y un código a cada buzón; el cambio lo hace el servidor'
   await page.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByTestId('codigo-email-nuevo')).toBeVisible();
   expect(pedidos).toEqual([{ proposito: 'email', email: 'nueva@example.com' }]);
+  await expect(page.getByText('Código enviado a lucia@example.com')).toBeVisible();
+  await expect(page.getByText('Código enviado a nueva@example.com')).toBeVisible();
 
   await page.getByTestId('codigo-email-actual').fill('111111');
   await page.getByTestId('codigo-email-nuevo').fill('999999');
