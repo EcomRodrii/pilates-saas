@@ -1,5 +1,6 @@
 'use client';
 
+import { createClient } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { fijarUsuario, capturarMensaje } from '@/lib/sentry-cliente';
@@ -443,10 +444,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   async function updatePassword(actual: string, nueva: string, captchaToken?: string) {
     const email = session?.user?.email;
     if (!email) return { error: 'No hay sesión activa.' };
-    const { error: reauthError } = await supabase.auth.signInWithPassword({
+    // Con un cliente aparte y sin guardar nada: entrar con el de la pantalla cambiaba
+    // su sesión por una nueva sin el segundo paso, y Supabase rechazaba entonces el
+    // cambio a quien tiene la verificación en dos pasos.
+    const aparte = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'sb-comprobar-contrasena' },
+    });
+    const { error: reauthError } = await aparte.auth.signInWithPassword({
       email, password: actual,
       ...(captchaToken ? { options: { captchaToken } } : {}),
     });
+    // La sesión de la comprobación se cierra en el acto.
+    if (!reauthError) await aparte.auth.signOut({ scope: 'local' }).catch(() => {});
     if (captchaToken) captchaGastado();
     // Antes CUALQUIER fallo aquí se contaba como "la contraseña actual no es
     // correcta". Con el captcha rechazando la llamada, eso convertía un fallo

@@ -1,0 +1,58 @@
+// Mi perfil · sesiones abiertas y actividad de la cuenta (migr 20261222120000).
+// Contra Postgres de verdad (job `calidad-rls`), como el resto de supabase/tests.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { clienteAdminLocal, crearStudioConPropietaria, limpiarFixtures, sqlLocal } from '../../lib/db/rls-test-helpers.ts';
+
+const admin = clienteAdminLocal();
+const sql = sqlLocal();
+test.after(() => sql.end());
+
+test('el navegador no llega ni a la tabla ni a las funciones', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const tabla = await studio.comoPropietaria.from('actividad_cuenta').select('id');
+    assert.equal(tabla.error?.code, '42501');
+    const lista = await studio.comoPropietaria.rpc('sesiones_de_cuenta', { p_usuario: studio.authUserId });
+    assert.equal(lista.error?.code, '42501');
+    const cierre = await studio.comoPropietaria.rpc('cerrar_sesion_de_cuenta', { p_usuario: studio.authUserId, p_sesion: randomUUID() });
+    assert.equal(cierre.error?.code, '42501');
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+});
+
+test('nadie cierra la sesión de otra cuenta, y la propia sí', async () => {
+  const a = await crearStudioConPropietaria(admin);
+  const b = await crearStudioConPropietaria(admin);
+  try {
+    const de = await admin.rpc('sesiones_de_cuenta', { p_usuario: a.authUserId });
+    assert.ok(!de.error, de.error?.message);
+    const sesion = (de.data as { id: string }[])[0]?.id;
+    assert.ok(sesion, 'el fixture no tiene sesión abierta');
+    const ajena = await admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: b.authUserId, p_sesion: sesion });
+    assert.equal(ajena.data, false);
+    const propia = await admin.rpc('cerrar_sesion_de_cuenta', { p_usuario: a.authUserId, p_sesion: sesion });
+    assert.equal(propia.data, true);
+  } finally {
+    await limpiarFixtures(admin, [a, b]);
+  }
+});
+
+test('los cambios de acceso se apuntan solos y borrar la cuenta no falla', async () => {
+  const studio = await crearStudioConPropietaria(admin);
+  try {
+    const { error } = await admin.auth.admin.updateUserById(studio.authUserId, { password: `Nueva-${randomUUID()}` });
+    assert.ok(!error, error?.message);
+    const factor = randomUUID();
+    await sql`insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+              values (${factor}, ${studio.authUserId}, 'Tentare', 'totp', 'unverified', now(), now(), 'JBSWY3DPEHPK3PXP')`;
+    await sql`update auth.mfa_factors set status = 'verified' where id = ${factor}`;
+    await sql`delete from auth.mfa_factors where id = ${factor}`;
+    const { data } = await admin.from('actividad_cuenta').select('tipo').eq('auth_user_id', studio.authUserId).order('id');
+    assert.deepEqual((data ?? []).map(f => f.tipo), ['contrasena_cambiada', 'doble_factor_activado', 'doble_factor_desactivado']);
+  } finally {
+    await limpiarFixtures(admin, [studio]);
+  }
+});

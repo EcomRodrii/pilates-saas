@@ -59,24 +59,26 @@ export function useCuenta() {
     setNuevoEmail('');
   }
 
-  async function cambiarPassword() {
+  /** `true` si la contraseña ha cambiado. */
+  async function cambiarPassword(): Promise<boolean> {
     if (passwordForm.nueva !== passwordForm.confirmar) {
       setPasswordMsg({ error: true, texto: 'Las contraseñas nuevas no coinciden.' });
-      return;
+      return false;
     }
     if (passwordForm.nueva.length < 8) {
       setPasswordMsg({ error: true, texto: 'La contraseña nueva debe tener al menos 8 caracteres.' });
-      return;
+      return false;
     }
     setCambiandoPassword(true);
     setPasswordMsg(null);
     const token = await pedirToken();
-    if (token === null) { setPasswordMsg({ error: true, texto: ERROR_CAPTCHA }); setCambiandoPassword(false); return; }
+    if (token === null) { setPasswordMsg({ error: true, texto: ERROR_CAPTCHA }); setCambiandoPassword(false); return false; }
     const { error } = await updatePassword(passwordForm.actual, passwordForm.nueva, token || undefined);
     setCambiandoPassword(false);
-    if (error) { setPasswordMsg({ error: true, texto: error }); return; }
+    if (error) { setPasswordMsg({ error: true, texto: error }); return false; }
     setPasswordMsg({ error: false, texto: 'Contraseña actualizada.' });
     setPasswordForm({ actual: '', nueva: '', confirmar: '' });
+    return true;
   }
 
   async function conectarGoogle() {

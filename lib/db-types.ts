@@ -5324,6 +5324,14 @@ export interface RowWhatsappSalidas {
   actualizada_en: string;
 }
 
+export interface RowActividadCuenta {
+  id: number;
+  auth_user_id: string;
+  tipo: string;
+  detalle: string | null;
+  creado_en: string;
+}
+
 
 export type ReservasInsert = {
   id?: string | null;
@@ -14719,6 +14727,22 @@ export type WhatsappSalidasUpdate = {
   actualizada_en?: string | null;
 }
 
+export type ActividadCuentaInsert = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
+export type ActividadCuentaUpdate = {
+  id?: number | null;
+  auth_user_id?: string | null;
+  tipo?: string | null;
+  detalle?: string | null | null;
+  creado_en?: string | null;
+}
+
 export type Database = {
   public: {
     Tables: {
@@ -16391,6 +16415,11 @@ export type Database = {
         Row: RowWhatsappSalidas;
         Insert: WhatsappSalidasInsert;
         Update: WhatsappSalidasUpdate;
+      };
+      actividad_cuenta: {
+        Row: RowActividadCuenta;
+        Insert: ActividadCuentaInsert;
+        Update: ActividadCuentaUpdate;
       };
     };
   };

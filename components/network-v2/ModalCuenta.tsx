@@ -9,7 +9,7 @@ import { NW_TINTA, NW_MUTED, NW_MUTED_2, NW_BORDE, NW_SAND, NW_PRODUCTO } from '
 // "Mi cuenta" del autoservicio — pedido explícito del fundador tras ver el
 // menú del avatar con SOLO "Cerrar sesión" (2026-09). Reutiliza los mismos
 // métodos de auth.updateEmail/updatePassword/linkGoogle/unlinkGoogle que ya
-// usa components/configuracion/tab-perfil.tsx (lado Studio) vía useCuenta()
+// usa app/(dashboard)/mi-perfil (lado Studio) vía useCuenta()
 // (P-10, auditoría 21ª pasada) — es la misma cuenta de Supabase Auth, el
 // flujo no cambia por venir de Network, solo el envoltorio visual (tokens
 // NW_*, modal en vez de sección de página).
