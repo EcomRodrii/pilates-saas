@@ -3,7 +3,9 @@ import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { restaurarSnapshot, cargarSnapshot, type BackupRow } from '@/lib/engines/backup-engine';
 import { errorInterno } from '@/lib/errores-servidor';
-import { RESTAURACION_DISPONIBLE, MENSAJE_RESTAURACION_NO_DISPONIBLE } from '@/lib/backups/restauracion';
+import {
+  RESTAURACION_DISPONIBLE, MENSAJE_RESTAURACION_NO_DISPONIBLE, comprobarSedeRestauracion,
+} from '@/lib/backups/restauracion';
 
 // Restaurar sobrescribe TODOS los datos actuales del negocio con los del
 // backup elegido — irreversible salvo que exista otro backup posterior.
@@ -29,10 +31,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: MENSAJE_RESTAURACION_NO_DISPONIBLE }, { status: 423 });
   }
 
-  const body = await req.json();
+  // Un cuerpo ilegible no puede acabar en un 500 a medias: se rechaza antes de tocar nada.
+  const body = await req.json().catch(() => null);
   const backupId = body?.backupId as string | undefined;
   if (!backupId) {
     return NextResponse.json({ error: 'backupId requerido' }, { status: 400 });
+  }
+  // Punto 8 de lib/backups/restauracion.ts: la sede que cree activa el cliente se compara en el
+  // servidor con la de la sesión. Si falta o no coincide NO se lee ni se restaura nada (fallo seguro).
+  const sede = comprobarSedeRestauracion(sesion.studioId, body?.sedeId);
+  if (!sede.ok) {
+    return NextResponse.json({ error: sede.error }, { status: sede.status });
   }
 
   const { data: backup, error: readError } = await admin
