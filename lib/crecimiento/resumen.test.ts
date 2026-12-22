@@ -74,6 +74,11 @@ test('reservas por origen: las recomendaciones se juntan sin enseñar el id, y �
   assert.doesNotMatch(JSON.stringify(filas), /socia-/);
 });
 
+test('reservas por origen: el id de una ficha borrada o de otro estudio tampoco sale; una etiqueta parecida, sí', () => {
+  const filas = reservasPorOrigen(['soc-1766361600000', 'soc-mjg8k2p1-1-ab3de', 'soc-media-verano'], new Map(), new Set());
+  assert.deepEqual(filas.map(f => [f.nombre, f.reservas]), [['Etiqueta sin reconocer', 2], ['Etiqueta «soc-media-verano»', 1]]);
+});
+
 test('reservas por origen: dos campañas con el mismo nombre no se mezclan', () => {
   const filas = reservasPorOrigen(['camp-verano', 'camp-verano-2'], new Map([['camp-verano', 'Verano'], ['camp-verano-2', 'Verano']]), new Set());
   assert.deepEqual(filas.map(f => f.reservas), [1, 1]);

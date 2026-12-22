@@ -13,7 +13,7 @@ import { hoyEnEstudio, masDias } from '@/lib/utils';
 import type { LeadStage } from '@/lib/types';
 import { PREFIJO_CAMPANA } from './campanas.ts';
 import {
-  cifraDelPeriodo, esDeCampana, ingresosDeCampanas, periodoDelResumen, plazasLlenadas, reservasPorOrigen,
+  DIAS_INGRESOS_CAMPANA, cifraDelPeriodo, esDeCampana, ingresosDeCampanas, periodoDelResumen, plazasLlenadas, reservasPorOrigen,
   type Cifra, type DiasResumen, type InvitacionEnviada, type OrigenReservas, type PeriodoResumen, type Punto, type ReservaDeClase,
 } from './resumen.ts';
 
@@ -87,7 +87,8 @@ export async function cifrasDelResumen(p: {
 
 async function conNombres(studioId: string, origenes: (string | null)[]): Promise<OrigenReservas[]> {
   const admin = requireSupabaseAdmin();
-  const quizaSocias = origenes.filter((o): o is string => !!o && !esDeCampana(o));
+  // Solo lo que puede ser un id: los eventos anteriores al 19-dic-2026 guardaban el texto de la URL sin limpiar.
+  const quizaSocias = origenes.filter((o): o is string => !!o && !esDeCampana(o) && /^[A-Za-z0-9_-]{1,64}$/.test(o));
   const [campanas, socias] = await Promise.all([
     filas<{ etiqueta: string; nombre: string }>('las campañas', (d, h) => admin.from('campanas_enlace').select('id, etiqueta, nombre')
       .eq('studio_id', studioId).order('id').range(d, h)),
@@ -131,13 +132,14 @@ async function diasDeNuevas(studioId: string, periodo: PeriodoResumen): Promise<
 
 async function puntosDeIngresos(studioId: string, periodo: PeriodoResumen): Promise<Punto[]> {
   const admin = requireSupabaseAdmin();
-  const [clientas, recibos] = await Promise.all([
-    filas<{ id: string; origen_lead: string | null; fecha_alta: string | null }>('las altas por campaña', (d, h) => admin.from('socios').select('id, origen_lead, fecha_alta')
-      .eq('studio_id', studioId).is('borrado_en', null).like('origen_lead', `${PREFIJO_CAMPANA}%`).order('id').range(d, h)),
-    filas<{ socio_id: string | null; estado: string; importe: number; importe_devuelto: number | null; fecha_cobro: string }>('los cobros', (d, h) => admin.from('recibos')
-      .select('id, socio_id, estado, importe, importe_devuelto, fecha_cobro').eq('studio_id', studioId)
-      .gte('fecha_cobro', periodo.anterior.desde).lte('fecha_cobro', periodo.actual.hasta).order('id').range(d, h)),
-  ]);
+  // Quien se dio de alta 30 días antes del periodo ya no suma en él: no hace falta ni leer sus cobros.
+  const clientas = await filas<{ id: string; origen_lead: string | null; fecha_alta: string | null }>('las altas por campaña', (d, h) => admin.from('socios').select('id, origen_lead, fecha_alta')
+    .eq('studio_id', studioId).is('borrado_en', null).like('origen_lead', `${PREFIJO_CAMPANA}%`)
+    .gte('fecha_alta', antesDe(masDias(periodo.anterior.desde, -DIAS_INGRESOS_CAMPANA))).order('id').range(d, h));
+  const recibos = await filasDe<{ socio_id: string | null; estado: string; importe: number; importe_devuelto: number | null; fecha_cobro: string }>(
+    'sus cobros', clientas.map(c => c.id), (ids, d, h) => admin.from('recibos')
+      .select('id, socio_id, estado, importe, importe_devuelto, fecha_cobro').eq('studio_id', studioId).in('socio_id', ids)
+      .gte('fecha_cobro', periodo.anterior.desde).lte('fecha_cobro', periodo.actual.hasta).order('id').range(d, h));
   return ingresosDeCampanas(
     clientas.map(c => ({ id: c.id, origen: c.origen_lead, diaAlta: c.fecha_alta ? diaDe(c.fecha_alta) : null })),
     recibos.map(r => ({ socioId: r.socio_id, estado: r.estado, importe: r.importe, importeDevuelto: r.importe_devuelto, fechaCobro: r.fecha_cobro })),

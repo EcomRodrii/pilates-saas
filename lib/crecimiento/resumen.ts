@@ -91,10 +91,14 @@ export interface OrigenReservas {
   reservas: number;
 }
 
+/** La forma del id de una ficha (`soc-` y un id con cifras), a diferencia de una etiqueta como `soc-media`. */
+const PARECE_ID = /^soc(io)?-(?=[a-z0-9-]*\d)[a-z0-9-]{8,}$/i;
+
 /**
  * Las reservas web por origen, de más a menos y «sin etiqueta» al final. Un
  * `?ref=` con el id de una socia es una recomendación: se juntan todas, y el id
- * no sale nunca de aquí.
+ * no sale nunca de aquí. Lo que reservan las amigas invitadas desde la app no pasa
+ * por la página pública y no está: no es «todo lo que traen las recomendaciones».
  */
 export function reservasPorOrigen(
   origenes: readonly (string | null)[],
@@ -106,7 +110,7 @@ export function reservasPorOrigen(
     const origen = crudo?.trim() || null;
     const grupo = grupoDe(origen, nombresCampanas, idsDeSocias);
     // Dos campañas pueden llamarse igual: la clave es la etiqueta, no el nombre.
-    const clave = grupo.tipo === 'recomendacion' ? 'recomendacion' : `origen:${origen ?? ''}`;
+    const clave = grupo.tipo === 'recomendacion' || grupo.nombre === SIN_RECONOCER ? grupo.nombre : `origen:${origen ?? ''}`;
     const previo = grupos.get(clave);
     if (previo) previo.reservas++;
     else grupos.set(clave, { ...grupo, reservas: 1 });
@@ -114,6 +118,8 @@ export function reservasPorOrigen(
   const alFinal = (o: OrigenReservas) => (o.tipo === 'sin-etiqueta' ? 1 : 0);
   return [...grupos.values()].sort((a, b) => alFinal(a) - alFinal(b) || b.reservas - a.reservas || a.nombre.localeCompare(b.nombre, 'es'));
 }
+
+const SIN_RECONOCER = 'Etiqueta sin reconocer';
 
 function grupoDe(
   origen: string | null, nombresCampanas: ReadonlyMap<string, string>, idsDeSocias: ReadonlySet<string>,
@@ -124,6 +130,8 @@ function grupoDe(
   if (campana) return { tipo: 'campana', nombre: campana };
   // La campaña se borró, pero sus reservas pasaron.
   if (esDeCampana(origen)) return { tipo: 'campana', nombre: 'Campaña eliminada' };
+  // El id de una ficha borrada o de otro estudio: tampoco se enseña.
+  if (PARECE_ID.test(origen)) return { tipo: 'etiqueta', nombre: SIN_RECONOCER };
   const { widgetId, nombre } = nombreDeEtiqueta(origen);
   return { tipo: widgetId ? 'widget' : 'etiqueta', nombre };
 }

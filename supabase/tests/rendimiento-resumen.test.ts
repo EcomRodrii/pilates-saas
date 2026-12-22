@@ -53,7 +53,7 @@ async function evento(studioId: string, origen: string | null, dias: number, tip
 async function clienta(studioId: string, p: { origen?: string; altaHace?: number; etapa?: string } = {}): Promise<string> {
   const socia = await crearSocia(admin, studioId);
   await sql`update public.socios set origen_lead = ${p.origen ?? null}, lead_stage = coalesce(${p.etapa ?? null}, lead_stage),
-    fecha_alta = now() - make_interval(days => ${p.altaHace ?? 0}) where id = ${socia}`;
+    fecha_alta = (public.hoy_estudio() - ${p.altaHace ?? 0}::int + time '12:00') at time zone 'Europe/Madrid' where id = ${socia}`;
   return socia;
 }
 
@@ -64,7 +64,8 @@ async function cobro(studioId: string, socia: string, hace: number, importe: num
 
 async function plan(studioId: string, prueba = false): Promise<string> {
   const p = id('pl');
-  const { error } = await admin.from('planes_tarifa').insert({ id: p, studio_id: studioId, nombre: 'Cuota ficticia', tipo: 'MENSUAL', precio: 50, activo: true, es_prueba: prueba });
+  const { error } = await admin.from('planes_tarifa').insert({ id: p, studio_id: studioId, nombre: 'Tarifa ficticia', precio: 50, activo: true,
+    ...(prueba ? { tipo: 'PUNTUAL', sesiones: 1, validez_dias: 30, es_prueba: true } : { tipo: 'MENSUAL' }) });
   assert.ifError(error);
   return p;
 }
@@ -226,7 +227,9 @@ test('aislamiento: nada de un estudio aparece en otro', async () => {
   await evento(A, 'camp-verano', 1);
   await evento(A, ajena, 1);
   assert.deepEqual((await cifras(A)).reservasPorOrigen.map(o => o.tipo).sort(), ['campana', 'etiqueta']);
-  assert.ok(!(await cifras(A)).reservasPorOrigen.some(o => o.nombre === 'Ajena'));
+  // Un origen antiguo, de cuando se guardaba el texto de la URL sin limpiar, no tumba la lectura.
+  await evento(A, 'raro",x)(', 1);
+  assert.doesNotMatch(JSON.stringify((await cifras(A)).reservasPorOrigen), new RegExp(`Ajena|${ajena}`));
 });
 
 test('las rutas: 401 y 403 por rol; gerencia, sin dinero ni «Llenar clases»; sin el plan, solo se cierra lo del plan', async () => {
