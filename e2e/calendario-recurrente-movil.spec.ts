@@ -84,10 +84,13 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
-      const martes = dialogo.getByRole('button', { name: 'Martes' });
-      await expect(martes).toHaveAttribute('aria-pressed', 'false');
-      await martes.click();
-      await expect(martes).toHaveAttribute('aria-pressed', 'true');
+      // El día de la semana de la fecha de la clase (hoy) sale marcado de entrada: se prueba con el primero que no lo esté,
+      // para que el test no falle el día de la semana que toque.
+      const libre = await dias.evaluateAll((bs) => bs.findIndex((b) => b.getAttribute('aria-pressed') === 'false'));
+      expect(libre, 'ningún día sin marcar').toBeGreaterThanOrEqual(0);
+      const dia = dias.nth(libre);
+      await dia.click();
+      await expect(dia).toHaveAttribute('aria-pressed', 'true');
     });
 
     test('«Crear» y «Atrás» se ven sin bajar hasta el final, y siguen ahí al bajar', async ({ page }) => {
