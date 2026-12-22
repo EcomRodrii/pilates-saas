@@ -25,13 +25,15 @@ export const EVENTOS_NAVEGADOR = {
   // `version`: el alta nueva ('v2'/'v2_prueba', app/crear-estudio/alta-nueva.tsx);
   // sin ella, la de siempre. La misma marca que `altas_estudio.version`.
   // `origen_ia`: el asistente de IA que trajo la visita (lib/landing/origen-ia.ts), si lo hubo.
+  // `desde` y `version` también en cuenta_creada / email_confirmado / creada: PostHog no guarda nada en el dispositivo (`persistence: 'memory'`),
+  // así que cada recarga del alta (volver del correo) es otra persona anónima y el embudo por origen no se puede unir por id.
   alta_estudio_iniciada: ['desde', 'version', 'origen_ia'],
   alta_estudio_paso: ['paso'],
   alta_estudio_con_sesion: [],
   alta_estudio_continuar: ['paso', 'valido'],
-  alta_estudio_creada: ['plan', 'version'],
-  alta_estudio_cuenta_creada: [],
-  alta_estudio_email_confirmado: [],
+  alta_estudio_creada: ['plan', 'version', 'desde'],
+  alta_estudio_cuenta_creada: ['version', 'desde'],
+  alta_estudio_email_confirmado: ['version', 'desde'],
   alta_estudio_escribe: ['paso'],
   // El alta nueva, campo a campo (`campo`: nombre | email | contrasena; nunca lo escrito). `accion`: enfoca | escribe | sale
   // (la primera vez de cada una por visita; `valido` solo en `sale`). `alta_estudio_envio`: qué pasó al pulsar «Crear mi estudio».

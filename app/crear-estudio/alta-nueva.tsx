@@ -286,7 +286,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
       olvidarEmailOtpPendiente();
       vincularEstudio(estudio.id);
       asociarEstudio(estudio.id);
-      capturarEvento('alta_estudio_creada', { plan: 'BASE', version });
+      capturarEvento('alta_estudio_creada', { plan: 'BASE', version, desde: leerLlegada() ?? 'directo' });
       registrarAltaCompletada('BASE');
       setEstudioCreado(nombre);
       // El panel esperará con una pantalla oscura y neutra, no con su esqueleto claro (lib/alta/alta-en-curso.ts).
@@ -353,7 +353,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
       if (errorAlta) { capturarEvento('alta_estudio_envio', { resultado: 'error_alta' }); setError(mensajeDeErrorAlta(errorAlta)); return; }
       if (userId) {
         identificar(userId);
-        capturarEvento('alta_estudio_cuenta_creada');
+        capturarEvento('alta_estudio_cuenta_creada', { version, desde: leerLlegada() ?? 'directo' });
       }
       if (needsConfirmation) {
         recordarEmailOtpPendiente(emailUsado);
@@ -482,7 +482,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
             setFase('formulario');
           }}
           onVerificado={() => {
-            capturarEvento('alta_estudio_email_confirmado');
+            capturarEvento('alta_estudio_email_confirmado', { version, desde: leerLlegada() ?? 'directo' });
             void montarEstudio();
           }}
           sinTarjeta
@@ -541,7 +541,7 @@ export function AltaNueva({ version, foundingGratis, piel = false }: { version: 
                 setFase('formulario');
               }}
               onVerificado={() => {
-                capturarEvento('alta_estudio_email_confirmado');
+                capturarEvento('alta_estudio_email_confirmado', { version, desde: leerLlegada() ?? 'directo' });
                 void montarEstudio();
               }}
               sinTarjeta

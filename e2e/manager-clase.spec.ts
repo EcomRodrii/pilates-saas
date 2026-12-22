@@ -124,16 +124,39 @@ test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no
   await expect(page.getByRole('status').filter({ hasText: 'No se ha podido avisar a las clientas' })).toBeVisible();
 });
 
-test('instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve', async ({ page }) => {
-  await montar(page, { rol: 'INSTRUCTOR', clases: [clase('c-futura', 180)] });
-  await page.goto('/manager/agenda');
-  await expect(page.getByTestId('clase-manager')).toHaveCount(1, { timeout: 60_000 });
-  await expect(page.getByRole('button', { name: 'Nueva clase' })).toHaveCount(0);
-  await page.getByTestId('clase-manager').tap();
-  await expect(page.getByTestId('resumen-lista').or(page.getByText('Nadie ha reservado'))).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
-});
+// La agenda abre en el día de HOY (Madrid) y la clase está a +180 min: desde las 21:00 de Madrid cae en el día siguiente
+// (y el domingo, en la semana siguiente), así que antes el test no la veía cada noche. Ahora va al día real de la clase.
+// Además de con el reloj real, se prueba con el del navegador FIJO a ambos lados de la frontera: no depende de la hora del CI.
+const CASOS_INSTRUCTORA: Array<{ cuando: string; ahora?: number }> = [
+  { cuando: 'con el reloj real' },
+  { cuando: 'martes 20:59 de Madrid: la clase cae hoy, a las 23:59', ahora: Date.parse('2026-12-22T19:59:00Z') },
+  { cuando: 'martes 21:00 de Madrid: la clase cae mañana, a las 00:00', ahora: Date.parse('2026-12-22T20:00:00Z') },
+  { cuando: 'domingo 21:00 de Madrid: la clase cae el lunes, en la semana siguiente', ahora: Date.parse('2026-12-27T20:00:00Z') },
+];
+
+for (const caso of CASOS_INSTRUCTORA) {
+  test(`instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve${caso.ahora === undefined ? '' : ` (${caso.cuando})`}`, async ({ page }) => {
+    if (caso.ahora !== undefined) await page.clock.setFixedTime(caso.ahora);
+    const ahoraMs = caso.ahora ?? Date.now();
+    const futura = clase('c-futura', 180, {}, ahoraMs);
+    await montar(page, { rol: 'INSTRUCTOR', clases: [futura] });
+    await page.goto('/manager/agenda');
+    // El día seleccionado es el de la clase: hoy, mañana, o el lunes de la semana siguiente si hoy es domingo.
+    const hoy = fmtDia.format(new Date(ahoraMs));
+    if (futura.fecha !== hoy) {
+      const domingo = new Date(`${hoy}T12:00:00Z`).getUTCDay() === 0;
+      if (domingo) await page.getByRole('button', { name: 'Semana siguiente' }).tap({ timeout: 60_000 });
+      else await page.getByRole('group', { name: 'Semana' }).getByRole('button').nth((new Date(`${futura.fecha}T12:00:00Z`).getUTCDay() + 6) % 7).tap({ timeout: 60_000 });
+    }
+    await expect(page.getByRole('group', { name: 'Semana' }).locator('[aria-pressed="true"]')).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.getByTestId('clase-manager')).toHaveCount(1, { timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Nueva clase' })).toHaveCount(0);
+    await page.getByTestId('clase-manager').tap();
+    await expect(page.getByTestId('resumen-lista').or(page.getByText('Nadie ha reservado'))).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole('button', { name: 'Mover clase' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Cancelar clase' })).toHaveCount(0);
+  });
+}
 
 test('equipo con la clase ya empezada: no se ofrece mover', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-ahora', -10)] });

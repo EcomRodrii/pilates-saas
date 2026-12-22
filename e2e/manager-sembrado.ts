@@ -21,8 +21,9 @@ export const fmtDia = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madri
 const fmtHora = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false });
 export const json = (r: Route, body: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
-export function clase(id: string, desdeAhoraMin: number, extra: Record<string, unknown> = {}) {
-  const ini = Date.now() + desdeAhoraMin * 60_000;
+/** `ahoraMs`: el «ahora» del que cuelga la clase; por defecto, el reloj real. Con el reloj del navegador fijo, el mismo. */
+export function clase(id: string, desdeAhoraMin: number, extra: Record<string, unknown> = {}, ahoraMs: number = Date.now()) {
+  const ini = ahoraMs + desdeAhoraMin * 60_000;
   const inicio = new Date(ini).toISOString();
   const fin = new Date(ini + 55 * 60_000).toISOString();
   return {

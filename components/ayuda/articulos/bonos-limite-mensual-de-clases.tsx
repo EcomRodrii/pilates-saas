@@ -37,7 +37,7 @@ export default function Contenido() {
 
       <h2>Plazas fijas y recuperaciones</h2>
       <p>
-        Las plazas fijas quedan fuera del máximo mensual: son un hueco semanal ya concedido. Una recuperación tampoco
+        De serie, las plazas fijas quedan fuera del máximo mensual: son un hueco semanal ya concedido y se le reserva también la quinta semana. Si prefieres que se pare en el máximo, en la cuota elige «Se para en su máximo»: se le reservan las primeras clases del mes hasta llegar a él, solo para lo que se reserve desde que lo actives. Una recuperación tampoco
         permite reservar por encima del máximo mensual. Si el límite se alcanza, el cliente puede elegir otra clase el
         mes siguiente o consultar contigo si necesita un plan distinto.
       </p>
