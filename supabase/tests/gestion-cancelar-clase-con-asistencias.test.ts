@@ -445,8 +445,27 @@ test('con reembolso o devolución ya registrados, y con el recibo ya cobrado, es
     assert.equal(r.status, 200, JSON.stringify(cuerpo));
     assert.equal(cuerpo.penalizacionesAnuladas, 0, JSON.stringify(extra));
     assert.equal(cuerpo.penalizacionesARevisar, 1, JSON.stringify(extra));
-    assert.equal((await recibo(f.rec)).estado, 'PENDIENTE');
+    const rec = await recibo(f.rec);
+    assert.equal(rec.estado, 'PENDIENTE');
+    // Marcado «sin reintentos»: un fallo o una devolución posteriores no pueden volver a armar el cobro de una clase cancelada.
+    const { data: m } = await admin.from('recibos').select('tras_cancelar_cuota').eq('id', f.rec).single();
+    assert.equal((m as { tras_cancelar_cuota: string | null }).tras_cancelar_cuota, 'SIN_REINTENTOS', JSON.stringify(extra));
+    const { error: eRearma } = await admin.from('recibos').update({ proximo_reintento: ahoraIso() }).eq('id', f.rec);
+    assert.equal(eRearma, null);
+    assert.equal((await recibo(f.rec)).proximo_reintento, null, 'no se vuelve a armar');
   }
+});
+
+test('un adeudo aprobado a mano (penalización COBRADA, recibo EN_CURSO) queda marcado: si el banco lo devuelve no vuelve al dunning', async () => {
+  const f = await faltaConRecibo(A.studioId, 16, { stripe_payment_intent_id: `pi_${randomUUID().slice(0, 8)}` });
+  await admin.from('recibos').update({ estado: 'EN_CURSO', proximo_reintento: null }).eq('id', f.rec);
+  await admin.from('penalizaciones').update({ estado: 'COBRADA' }).eq('reserva_id', f.rv);
+  const r = await cancelar(tkRec, f.ses, true);
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  // El banco lo devuelve: el reintento no puede quedar armado.
+  const { error } = await admin.from('recibos').update({ estado: 'PENDIENTE', proximo_reintento: ahoraIso() }).eq('id', f.rec);
+  assert.equal(error, null);
+  assert.equal((await recibo(f.rec)).proximo_reintento, null);
 });
 
 test('un recibo ya anulado a mano no se reabre ni cuenta como «en curso»: la penalización se cierra y el recibo queda como estaba', async () => {
@@ -477,6 +496,14 @@ test('gerencia (sin permiso de dinero) NO puede cancelar una clase con una penal
   const ok = await cancelar(tkRec, f.ses, true);
   assert.equal(ok.status, 200, JSON.stringify(await ok.clone().json()));
   assert.equal((await reserva(f.rv)).estado, 'CANCELADA');
+});
+
+test('gerencia no esquiva la regla quitando antes el «No vino»: la reserva viva con su penalización con recibo sigue bloqueando', async () => {
+  const f = await faltaConRecibo(A.studioId, 18, { proximo_reintento: ahoraIso() });
+  await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', f.rv);
+  const r = await cancelar(tkGer, f.ses, true);
+  assert.equal(r.status, 403, JSON.stringify(await r.clone().json()));
+  assert.deepEqual(await sesion(f.ses), { cancelada: false, cancelada_motivo: null });
 });
 
 test('gerencia sí cancela y corrige cuando no hay penalización con recibo, y no recibe cifras de dinero', async () => {

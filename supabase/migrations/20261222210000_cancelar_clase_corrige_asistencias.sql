@@ -197,6 +197,13 @@ begin
       elsif v_pen.estado = 'COBRADA' then
         penalizacion := 'COBRADA_REVISAR';
       end if;
+      -- Toda salida «a revisar» deja el recibo marcado «sin reintentos»: un adeudo aprobado a mano que luego falla, o un cobro que
+      -- el banco devuelve, no puede volver a quedar armado para el dunning de una clase cancelada. No toca estado, importe ni dinero.
+      if penalizacion in ('COBRADA_REVISAR', 'EN_CURSO_REVISAR') and v_pen.recibo_id is not null then
+        update public.recibos as rb
+           set tras_cancelar_cuota = coalesce(rb.tras_cancelar_cuota, 'SIN_REINTENTOS')
+         where rb.id = v_pen.recibo_id and rb.studio_id = p_studio_id and rb.estado <> 'ANULADO';
+      end if;
     end if;
 
     return next;

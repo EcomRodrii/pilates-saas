@@ -291,6 +291,8 @@ async function procesarUna(admin: SupabaseClient, pen: { id: string; studio_id: 
       const { data, error } = await admin.from('recibos').update({ proximo_reintento: new Date().toISOString() })
         .eq('id', reciboId).eq('studio_id', pen.studio_id)
         .eq('estado', 'PENDIENTE').is('proximo_reintento', null)
+        // Un recibo marcado «sin reintentos» (clase cancelada con la penalización ya enlazada) no se arma ni se cobra.
+        .or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS')
         .select('id');
       if (error) console.error('[penalizaciones] no se pudo programar el reintento del recibo', reciboId, error.message);
       return { error: !!error, tocadas: data?.length ?? 0 };

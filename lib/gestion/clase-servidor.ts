@@ -223,10 +223,10 @@ function sumarCorreccion(a: CorreccionAsistencias, b: Partial<CorreccionAsistenc
 
 const MENSAJE_SOLO_ROL_CON_DINERO = 'Solicita a una persona autorizada que cancele esta clase.';
 
-/** ¿Alguna asistencia a corregir de esta clase («Ha venido» o «No vino») tiene una penalización con recibo? Si no se puede leer, sí. */
+/** ¿Alguna reserva viva de esta clase (también una a la que se le quitó la falta: su penalización con recibo sigue ahí) tiene una penalización con recibo? Si no se puede leer, sí. */
 async function hayPenalizacionConRecibo(admin: ReturnType<typeof adminOLanza>, studioId: string, sesionId: string): Promise<boolean> {
   const { data: rs, error } = await admin.from('reservas').select('id')
-    .eq('studio_id', studioId).eq('sesion_id', sesionId).in('estado', ['ASISTIDA', 'NO_ASISTIO']);
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).neq('estado', 'CANCELADA');
   if (error) return true;
   const ids = (rs ?? []).map(r => (r as { id: string }).id);
   if (!ids.length) return false;
@@ -325,7 +325,8 @@ export async function cancelarClaseGestion(
   // ANTES de reclamar la clase (nada se toca si se niega), con el rol de la sesión; sin dato, se niega (falla cerrado). El mensaje es
   // neutro a propósito: ni importes ni cuántas ni de quién. Una carrera (el cobro crea el recibo justo después) la cierra la propia
   // corrección: sin permiso de dinero no anula nada, desarma y marca el recibo «sin reintentos» conservando el rastro.
-  if (p.puedeMoverDinero !== true && await hayPenalizacionConRecibo(admin, p.studioId, p.sesionId)) {
+  const yaCerrada = (ses.cancelada && !!ses.cancelada_motivo) || Date.parse(ses.inicio) <= ahoraMs;
+  if (!yaCerrada && p.puedeMoverDinero !== true && await hayPenalizacionConRecibo(admin, p.studioId, p.sesionId)) {
     return { ok: false, status: 403, error: MENSAJE_SOLO_ROL_CON_DINERO, requiereRolConPermiso: true };
   }
   // Ya cancelada a mano pero con reservas vivas: una cancelación anterior se cortó a medias. Se REANUDA (los avisos y los
