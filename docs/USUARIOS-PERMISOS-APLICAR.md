@@ -59,7 +59,7 @@ psql "$URL" --single-transaction -v ON_ERROR_STOP=1 -f docs/usuarios-permisos-ma
 
 3. Quitar el registro de la migración (`supabase migration repair --status reverted <versión>`) y revertir su fichero.
 
-No devuelve el acceso a nadie: a quien se le había quitado, y a sus otras fichas pendientes con el mismo correo, se les **da de baja**, porque el código anterior le dejaría volver a unirse con su correo. La cuenta apartada y quién no daba clases quedan en `usuarios_permisos_marcha_atras` (solo servidor). La propietaria decide después caso por caso.
+No devuelve el acceso a nadie: a quien se le había quitado, y a sus otras fichas pendientes con el mismo correo, se les **da de baja**, porque el código anterior le dejaría volver a unirse con su correo. La cuenta apartada y quién no daba clases quedan en `usuarios_permisos_marcha_atras` (solo servidor). La propietaria decide después caso por caso. Ya no hay bloqueo: esa baja se puede deshacer desde Equipo como cualquier otra.
 
 **Eliminar después a alguien de esa tabla (art. 17):** el código anterior no encuentra su cuenta. Hay que borrar además la cuenta anotada, si no tiene otros vínculos.
 
@@ -72,10 +72,13 @@ No se deshacen solas: una transferencia de propiedad ya hecha, las claves y acce
 | Caso | Qué hacer |
 |---|---|
 | Se quitó el acceso a quien no tocaba | La propietaria: Configuración → Usuarios y permisos → la persona → devolver acceso. Vuelve la misma cuenta con el mismo rol. Gerencia solo puede si lo quitó gerencia y el rol no ha cambiado. |
+| Entretanto se cambió el correo de la ficha | Devolver deja la ficha libre; se invita al correo nuevo. Si era un error, se restaura el correo y se invita. |
 | Su cuenta se borró entretanto | Devolver deja la ficha libre; se le envía una invitación nueva. |
 | La propietaria no puede entrar al panel | A la ficha de la cuenta propietaria no se le puede quitar el acceso. Es un problema de sesión o contraseña, no de esto. |
 | La pantalla falla | Con autorización, soporte ejecuta la misma función, que queda anotada: `select public.usuarios_cambiar_acceso('<estudio>', '<ficha>', '<cuenta propietaria>', 'PROPIETARIO', false);` |
-| Propiedad transferida por error | La nueva propietaria la transfiere de vuelta. Quien la recibió queda como gerencia: si antes tenía otro rol, se cambia a mano. Las claves de API y accesos OAuth revocados se crean de nuevo. |
+| Propiedad transferida por error | La nueva propietaria la transfiere de vuelta. Quien la recibió queda como gerencia: si antes tenía otro rol, se cambia a mano. Las claves de API y accesos OAuth revocados se crean de nuevo. Si quien la recibió ya tenía otro estudio, no puede devolverla desde el panel: la devuelve soporte, con autorización. |
+
+Las claves de API y accesos OAuth de la persona no se revocan al quitarle el acceso: quedan sin efecto y vuelven a valer si se le devuelve.
 
 No se recupera solo: al quitar el acceso, sus tareas pendientes quedan sin asignar y hay que volver a asignarlas.
 

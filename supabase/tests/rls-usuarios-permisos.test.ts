@@ -211,6 +211,18 @@ test('quitar el acceso: la cuenta se queda fuera y no vuelve ni por otra ficha',
   assert.equal((await p.comoInstructora.rpc('current_rol')).data, 'RECEPCION');
 }));
 
+test('si mientras está fuera se cambia el correo de la ficha, devolver no enlaza la cuenta antigua', () => conDosEstudios(async (a, _b, equipo) => {
+  const p = await alta(equipo, a.studioId, 'RECEPCION');
+  await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', true);
+  const cambio = await admin.from('instructores').update({ email: 'otra-persona@ensayo.test' }).eq('id', p.instructorId);
+  assert.ok(!cambio.error, cambio.error?.message);
+  const r = await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', false);
+  assert.ok(!r.error, r.error?.message);
+  const f = await ficha(p.instructorId);
+  assert.deepEqual([f.auth_user_id, f.cuenta_bloqueada, f.acceso_bloqueado], [null, null, false]);
+  assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, null);
+}));
+
 test('gerencia quita y devuelve a recepción, sin subirle el rol', () => conDosEstudios(async (a, _b, equipo) => {
   const gerencia = await alta(equipo, a.studioId, 'MANAGER');
   const p = await alta(equipo, a.studioId, 'RECEPCION');

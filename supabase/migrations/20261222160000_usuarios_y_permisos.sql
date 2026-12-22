@@ -129,13 +129,19 @@ begin
     ) is distinct from 'MANAGER:' || v_ficha.rol::text then
       raise exception 'SIN_PERMISO' using errcode = '42501';
     end if;
-    -- Vuelve la misma cuenta con el mismo rol. Si la cuenta se borró entretanto, la ficha queda
-    -- libre para invitar.
+    -- Vuelve la misma cuenta con el mismo rol. Si la cuenta se borró entretanto, o a la ficha se le
+    -- cambió el correo (puede ser ya de otra persona), queda libre para invitar.
     update public.instructores
        set acceso_bloqueado = false,
            cuenta_bloqueada = null,
            auth_user_id = coalesce(auth_user_id,
-             (select u.id from auth.users u where u.id = v_ficha.cuenta_bloqueada))
+             (select u.id from auth.users u
+               where u.id = v_ficha.cuenta_bloqueada
+                 and md5(lower(btrim(coalesce(v_ficha.email, '')))) = (
+                   select a.contexto ->> 'correo' from public.auditoria_estudio a
+                    where a.studio_id = p_studio_id and a.tabla = 'instructores' and a.fila_id = v_ficha.id
+                      and a.contexto ->> 'accion' = 'ACCESO_QUITADO'
+                    order by a.id desc limit 1)))
      where id = v_ficha.id and studio_id = p_studio_id;
   end if;
 
@@ -145,7 +151,8 @@ begin
     (p_studio_id, p_actor_uid, p_actor_rol, 'servidor', 'instructores', v_ficha.id, 'UPDATE',
      array['acceso_bloqueado'],
      jsonb_build_object('accion', case when p_quitar then 'ACCESO_QUITADO' else 'ACCESO_DEVUELTO' end,
-                        'nombre', v_ficha.nombre, 'rol', v_ficha.rol));
+                        'nombre', v_ficha.nombre, 'rol', v_ficha.rol,
+                        'correo', md5(lower(btrim(coalesce(v_ficha.email, ''))))));
   return v_ficha.nombre;
 end;
 $$;
