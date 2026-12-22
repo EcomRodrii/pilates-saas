@@ -13,14 +13,15 @@
 
 import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { CalendarClock, Check, Ellipsis, QrCode } from 'lucide-react';
+import { CalendarClock, CalendarX, Check, Ellipsis, QrCode } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
 import { EscanerDeClase } from './Escaner';
 import { HojaClase } from './HojaClase';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
-import { ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
+import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
+import { textoTrasCancelar } from '@/lib/gestion/clase-reglas';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import {
@@ -47,7 +48,9 @@ export function ListaClase() {
   const [hoja, setHoja] = useState<{ alumna: AlumnaEnLista; fila: EstadoFila; acciones: AccionLista[] } | null>(null);
   const [escaner, setEscaner] = useState(false);
   const [mover, setMover] = useState(false);
-  const [hecho, setHecho] = useState<string | null>(null);
+  const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
+  const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   const leer = useCallback(async () => {
     try {
@@ -93,6 +96,23 @@ export function ListaClase() {
   // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
   // y deja las de una serie para el panel).
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
+  // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
+  const puedeCancelar = puedeMover && !cancelando;
+  async function cancelarClase() {
+    if (cancelando) return;
+    setCancelando(true);
+    setHecho(null);
+    const r = await cancelarClaseGestionCliente({ sesionId });
+    setCancelando(false);
+    if (!r.ok) {
+      if (r.sesionCaducada) { alCaducar(); return; }
+      setHecho({ texto: r.error, error: true });
+      if (r.claseCancelada) void refrescar();
+      return;
+    }
+    setHecho(textoTrasCancelar(r));
+    void refrescar();
+  }
   const aviso = !enLinea ? 'Sin conexión: para marcar necesitas red.'
     : abierta ? null
       : clase.cancelada ? 'Esta clase está cancelada.'
@@ -119,6 +139,11 @@ export function ListaClase() {
                 <CalendarClock aria-hidden size={22} />
               </button>
             )}
+            {puedeCancelar && (
+              <button type="button" className="gm-icono" aria-label="Cancelar clase" onClick={() => setConfirmarCancelar(true)}>
+                <CalendarX aria-hidden size={22} />
+              </button>
+            )}
             {puedeEscanear && (
               <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
                 <QrCode aria-hidden size={22} />
@@ -127,7 +152,9 @@ export function ListaClase() {
           </div>
         ) : null}
       />
-      {hecho && <p className="gm-aviso" role="status">{hecho}</p>}
+      {hecho && (hecho.error
+        ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
+        : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
       {cifras.reservas === 0 ? (
         <Vacio titulo="Nadie ha reservado esta clase" />
       ) : (
@@ -221,7 +248,20 @@ export function ListaClase() {
         <HojaClase
           modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
           alCerrar={() => setMover(false)}
-          alGuardar={(t) => { setHecho(t); void refrescar(); }}
+          alGuardar={(t) => { setHecho({ texto: t, error: false }); void refrescar(); }}
+        />
+      )}
+
+      {equipo && (
+        <HojaAcciones
+          abierta={confirmarCancelar}
+          titulo="¿Cancelar esta clase?"
+          sub={`${clase.tipo} · ${sub}. ${cifras.reservas === 0
+            ? 'Nadie tiene reserva.'
+            : 'Se cancelan sus reservas, se avisa a las clientas y se devuelve la sesión del bono según la política del estudio.'} Solo esta clase: si es de una serie, las demás siguen.`}
+          alCerrar={() => setConfirmarCancelar(false)}
+          textoCerrar="Mantener la clase"
+          acciones={[{ texto: 'Cancelar la clase', peligro: true, alElegir: () => { void cancelarClase(); } }]}
         />
       )}
 

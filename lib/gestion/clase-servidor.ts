@@ -5,9 +5,13 @@ import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/
 import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
 import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
 import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
+import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado } from '@/lib/db/supabase-data-admin';
+import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
-// sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios, cancelar) sigue en el panel.
+// sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios) sigue en el panel.
+// Fase 3a-2: también cancela UNA clase (la serie entera sigue en el panel), con el mismo camino de servidor que el cron de
+// mínimo de asistentes y los cierres del centro.
 //
 // ⚠️ Service-role: la RLS no actúa. La ruta ya ha comprobado el rol (`puedeGestionarCalendario`, sin INSTRUCTOR) y la
 // sede sale de la sesión, nunca del body. Aquí se repite a mano lo que el panel tiene en su RLS y en su formulario:
@@ -157,5 +161,72 @@ export async function moverClaseGestion(
   return {
     ok: true, sesionId: p.sesionId, inicio: r.nuevo_inicio, cambioHora: r.cambio_hora, cambioSala: r.cambio_sala,
     aforoAjustado: r.aforo_ajustado, sinCambios,
+  };
+}
+
+
+export type ResultadoCancelarClase =
+  | {
+    ok: true; sesionId: string; reservasCanceladas: number; porCorreo: number; sinCorreo: number; correoFallido: number;
+    bonosSinDevolver: number; rezagadas: number;
+  }
+  | { ok: false; status: 404 | 409; error: string; claseCancelada?: boolean };
+
+/**
+ * Cancela UNA clase que aún no ha empezado: la marca cancelada (sin motivo de sistema = a mano, como en el panel), avisa
+ * a clientas e instructora, cancela sus reservas liberando los derechos según la política del estudio y manda el correo.
+ * Todo eso lo hace `cancelarSesionPorMinimoNoAlcanzado`, el mismo camino que ya usan el cron y los cierres: aquí solo se
+ * comprueba la clase y se RECLAMA la cancelación de forma atómica (`update … where cancelada = false and inicio > ahora`),
+ * de modo que dos toques a la vez no avisan ni devuelven dos veces: el segundo recibe «ya está cancelada».
+ *
+ * Si la clase queda cancelada pero no se pueden cancelar sus reservas, se dice (`claseCancelada`): no se calla ni se da por
+ * hecho. Tras cancelar se hace un último barrido: una reserva que entrara en el último instante se cancela igual y se cuenta.
+ */
+export async function cancelarClaseGestion(
+  p: { studioId: string; sesionId: string },
+  ahoraMs: number = Date.now(),
+): Promise<ResultadoCancelarClase> {
+  const admin = adminOLanza();
+  const { data, error } = await admin.from('sesiones').select('id, inicio, cancelada, tipo_clase_id')
+    .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
+  if (error) throw error;
+  // De otro estudio responde igual que si no existiera.
+  if (!data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
+  const ses = data as { id: string; inicio: string; cancelada: boolean | null; tipo_clase_id: string | null };
+  if (ses.cancelada) return { ok: false, status: 409, error: 'Esa clase ya está cancelada.' };
+  if (Date.parse(ses.inicio) <= ahoraMs) return { ok: false, status: 409, error: MENSAJE_CLASE_DADA };
+
+  // Reclamo atómico: solo una persona cancela. Con 0 filas, otra se adelantó (o la clase empezó entre medias).
+  const reclamo = await admin.from('sesiones')
+    .update({ cancelada: true, cancelada_motivo: null })
+    .eq('id', p.sesionId).eq('studio_id', p.studioId).eq('cancelada', false).gt('inicio', new Date(ahoraMs).toISOString())
+    .select('id');
+  if (reclamo.error) throw reclamo.error;
+  if (!reclamo.data?.length) {
+    return { ok: false, status: 409, error: 'La clase ha cambiado mientras la cancelabas. Recarga y vuelve a mirar.' };
+  }
+
+  const res = await cancelarSesionPorMinimoNoAlcanzado({ studioId: p.studioId, sesionId: p.sesionId, motivo: 'estudio_cancela' });
+  if (!('ok' in res)) {
+    return { ok: false, status: 409, error: res.error, claseCancelada: res.claseCancelada === true };
+  }
+
+  // Último barrido: lo que haya entrado entre la cancelación y ahora (reservar no mira si la clase está cancelada).
+  let rezagadas = 0;
+  const { count, error: eRest } = await admin.from('reservas').select('id', { count: 'exact', head: true })
+    .eq('studio_id', p.studioId).eq('sesion_id', p.sesionId).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+  if (!eRest && (count ?? 0) > 0) {
+    const otra = await cancelarReservasDeSesion(admin, {
+      studioId: p.studioId, sesionId: p.sesionId, tipoClaseId: ses.tipo_clase_id, motivo: 'estudio_cancela_clase',
+    });
+    if (otra.ok) rezagadas = otra.canceladas;
+    else return { ok: false, status: 409, error: 'La clase se ha cancelado pero no se han podido cancelar todas sus reservas.', claseCancelada: true };
+  }
+
+  return {
+    ok: true, sesionId: p.sesionId,
+    reservasCanceladas: (res.canceladas ?? 0) + rezagadas,
+    porCorreo: res.correosEnviados ?? 0, sinCorreo: res.sinCorreo ?? 0, correoFallido: res.correosFallidos ?? 0,
+    bonosSinDevolver: res.bonosSinDevolver ?? 0, rezagadas,
   };
 }
