@@ -88,7 +88,7 @@ export function AnilloBono({ pct, color }: { pct: number; color: string }) {
       <circle cx="56" cy="56" r={r} fill="none" stroke="var(--muted)" strokeWidth="10" />
       <circle
         data-testid="anillo-progreso"
-        cx="56" cy="56" r={r} fill="none" strokeWidth="10" strokeLinecap="round"
+        cx="56" cy="56" r={r} fill="none" strokeWidth="10" strokeLinecap={pct > 0 ? 'round' : 'butt'}
         style={{ stroke: color }}
         strokeDasharray={`${Math.max(0, Math.min(1, pct)) * c} ${c}`} transform="rotate(-90 56 56)"
       />
