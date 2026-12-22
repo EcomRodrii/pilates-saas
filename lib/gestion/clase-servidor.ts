@@ -9,6 +9,7 @@ import { esReservaPlazaFija } from '@/lib/reservas/plaza-fija-id';
 import { llamarCorregirAsistenciasDeSesion } from '@/lib/reservas/liberacion';
 import { cancelarReservasDeSesion, cancelarSesionPorMinimoNoAlcanzado, type FilaCorregida } from '@/lib/db/supabase-data-admin';
 import { MENSAJE_CLASE_DADA } from '@/lib/calendario-estado';
+import { COLUMNAS_COBRO_EN_MARCHA } from '@/lib/billing/remesa-sepa-reglas';
 
 // Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
 // sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios) sigue en el panel.
@@ -202,7 +203,7 @@ export type ResultadoCancelarClase =
     /** La cancelación la debe hacer un rol con permiso de dinero (hay una penalización con recibo). Sin más detalle. */
     requiereRolConPermiso?: boolean;
     /** La clase tiene asistencias registradas: no se ha tocado nada; hace falta confirmar que se corrigen (`confirmarCorreccion`). */
-    requiereConfirmacion?: { asistidas: number; noVino: number };
+    requiereConfirmacion?: { asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number };
   };
 
 const MENSAJE_CORRECCION_PENDIENTE =
@@ -235,6 +236,33 @@ async function hayPenalizacionConRecibo(admin: ReturnType<typeof adminOLanza>, s
   const { data, error: eP } = await admin.from('penalizaciones').select('id')
     .eq('studio_id', studioId).in('reserva_id', ids).not('recibo_id', 'is', null).limit(1);
   return !!eP || (data?.length ?? 0) > 0;
+}
+
+/**
+ * Para quien mueve dinero, ANTES de confirmar: cuántas penalizaciones de la clase ya tienen recibo y, de ellas, cuántas tienen un
+ * cobro en curso (enlace de pago, datáfono, tarjeta guardada, remesa o reintento armado). Solo cuenta, sin importes ni nombres.
+ * Es información para decidir: la cancelación nunca devuelve dinero sola ni anula un recibo con rastro de cobro. Si no se puede
+ * leer, no se inventa nada (`null`) y el texto avisa en general.
+ */
+async function resumenCobrosDeSesion(
+  admin: ReturnType<typeof adminOLanza>, studioId: string, sesionId: string,
+): Promise<{ conRecibo: number; enCurso: number } | null> {
+  const { data: rs, error } = await admin.from('reservas').select('id')
+    .eq('studio_id', studioId).eq('sesion_id', sesionId).neq('estado', 'CANCELADA');
+  if (error) return null;
+  const ids = (rs ?? []).map(r => (r as { id: string }).id);
+  if (!ids.length) return { conRecibo: 0, enCurso: 0 };
+  const { data: pens, error: eP } = await admin.from('penalizaciones').select('recibo_id')
+    .eq('studio_id', studioId).in('reserva_id', ids).not('recibo_id', 'is', null);
+  if (eP) return null;
+  const reciboIds = [...new Set((pens ?? []).map(x => (x as { recibo_id: string }).recibo_id))];
+  if (!reciboIds.length) return { conRecibo: 0, enCurso: 0 };
+  const { data: recs, error: eR } = await admin.from('recibos')
+    .select(`id, estado, ${COLUMNAS_COBRO_EN_MARCHA.join(', ')}`).eq('studio_id', studioId).in('id', reciboIds);
+  if (eR) return null;
+  const filas = (recs ?? []) as unknown as Record<string, unknown>[];
+  const enCurso = filas.filter(r => r.estado === 'EN_CURSO' || COLUMNAS_COBRO_EN_MARCHA.some(c => r[c] != null)).length;
+  return { conRecibo: reciboIds.length, enCurso };
 }
 
 /** Reservas corregidas que vienen de una plataforma y cuya visita ya estaba validada allí (la plataforma no se entera sola). */
@@ -408,7 +436,12 @@ export async function cancelarClaseGestion(
     if (asistidas + noVino > 0) {
       return {
         ok: false, status: 409, error: 'Esta clase tiene asistencias registradas. Confirma para corregirlas y cancelarla.',
-        requiereConfirmacion: { asistidas, noVino },
+        requiereConfirmacion: {
+          asistidas, noVino,
+          // Solo quien mueve dinero ve el detalle de cobros (sin importes); la gerencia nunca llega aquí con un recibo de por medio.
+          ...(p.puedeMoverDinero === true ? await resumenCobrosDeSesion(admin, p.studioId, p.sesionId).then(r =>
+            r && r.conRecibo > 0 ? { penalizacionesConRecibo: r.conRecibo, cobroEnCurso: r.enCurso } : {}) : {}),
+        },
       };
     }
   }

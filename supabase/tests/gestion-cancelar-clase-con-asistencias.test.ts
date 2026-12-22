@@ -793,3 +793,68 @@ test('⚠️ el mostrador no INICIA un cobro nuevo sobre el recibo marcado; regi
   assert.equal(v?.http, 409);
   assert.doesNotMatch(String(v?.mensaje), /\d/);
 });
+
+test('antes de confirmar, quien mueve dinero ve si hay un cobro en curso (sin importes) y no se toca nada; la gerencia nunca recibe cifras de dinero', async () => {
+  const enCurso = await faltaConRecibo(A.studioId, 25, { cobro_mostrador_pi: `pi_${randomUUID().slice(0, 8)}` });
+  const limpio = await faltaConRecibo(A.studioId, 26, {});
+  const sinRecibo = await montarSesion(A.studioId, 27);
+  const socia = await crearSocia(admin, A.studioId);
+  const bono = await montarBono(A.studioId, socia, 4);
+  const rvSin = await reservaConBono(A.studioId, sinRecibo, socia, bono, 'NO_ASISTIO');
+
+  const r1 = await cancelar(tkRec, enCurso.ses);
+  const c1 = await r1.json() as { requiereConfirmacion?: Record<string, number> };
+  assert.equal(r1.status, 409);
+  assert.equal(c1.requiereConfirmacion?.cobroEnCurso, 1);
+  assert.equal(c1.requiereConfirmacion?.penalizacionesConRecibo, 1);
+  assert.doesNotMatch(JSON.stringify(c1), /importe|\d+\.\d{2}/, 'sin importes');
+
+  const r2 = await cancelar(tkRec, limpio.ses);
+  const c2 = await r2.json() as { requiereConfirmacion?: Record<string, number> };
+  assert.equal(r2.status, 409);
+  assert.equal(c2.requiereConfirmacion?.penalizacionesConRecibo, 1);
+  assert.equal(c2.requiereConfirmacion?.cobroEnCurso, 0, 'recibo sin rastro de cobro: ninguno en curso');
+
+  // Sin recibo de por medio la gerencia sí llega a la confirmación, y no recibe ningún dato de cobros.
+  const r3 = await cancelar(tkGer, sinRecibo);
+  const c3 = await r3.json() as { requiereConfirmacion?: Record<string, number> };
+  assert.equal(r3.status, 409);
+  assert.deepEqual(c3.requiereConfirmacion, { asistidas: 0, noVino: 1 });
+
+  // Informar no cambia nada.
+  for (const [rv, rec] of [[enCurso.rv, enCurso.rec], [limpio.rv, limpio.rec]] as const) {
+    assert.equal((await reserva(rv)).estado, 'NO_ASISTIO');
+    assert.equal((await recibo(rec)).estado, 'PENDIENTE');
+    assert.equal((await penalizacion(rv))?.estado, 'RECIBO_CREADO');
+  }
+  assert.equal((await reserva(rvSin)).estado, 'NO_ASISTIO');
+});
+
+test('⚠️ PostgREST real: el filtro del UPDATE que inicia un cobro deja fuera SOLO la penalización marcada «sin reintentos»', async () => {
+  const { FILTRO_PENALIZACION_NO_MARCADA } = await import('../../lib/billing/penalizacion-aprobar-reglas.ts');
+  const sufijo = randomUUID().slice(0, 8);
+  const casos = [
+    { id: `rec-penaliz-${sufijo}-m`, marca: 'SIN_REINTENTOS', pasa: false },
+    { id: `rec-penaliz-${sufijo}-l`, marca: null, pasa: true },
+    { id: `rec-norm-${sufijo}-m`, marca: 'SIN_REINTENTOS', pasa: true },
+    { id: `rec-norm-${sufijo}-l`, marca: null, pasa: true },
+    { id: `rec-norm-${sufijo}-r`, marca: 'REINTENTAR', pasa: true },
+  ];
+  for (const c of casos) {
+    const { error } = await admin.from('recibos').insert({
+      id: c.id, studio_id: A.studioId, concepto: 'filtro', importe: 10, estado: 'PENDIENTE', fecha_vencimiento: hoy(), tras_cancelar_cuota: c.marca,
+    });
+    assert.equal(error, null, error?.message);
+  }
+  for (const c of casos) {
+    // La misma forma de consulta que los UPDATE de producción: columnas «en marcha» a null, estado, y el filtro.
+    const { data, error } = await admin.from('recibos').update({ cobro_mostrador_pi: `pi_${sufijo}` })
+      .eq('id', c.id).eq('studio_id', A.studioId).is('cobro_off_session_clave', null).eq('estado', 'PENDIENTE')
+      .or(FILTRO_PENALIZACION_NO_MARCADA).select('id');
+    assert.equal(error, null, error?.message);
+    assert.equal(data?.length ?? 0, c.pasa ? 1 : 0, `${c.id} (${c.marca ?? 'sin marca'})`);
+  }
+  assert.equal((await recibo(casos[0].id)).estado, 'PENDIENTE');
+  const { data: marcada } = await admin.from('recibos').select('cobro_mostrador_pi').eq('id', casos[0].id).maybeSingle();
+  assert.equal((marcada as { cobro_mostrador_pi: string | null } | null)?.cobro_mostrador_pi ?? null, null, 'el recibo marcado no se tocó');
+});

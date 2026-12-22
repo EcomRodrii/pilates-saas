@@ -25,11 +25,19 @@ export interface ResumenCancelacion {
 }
 
 /** Lo que se pide confirmar antes de cancelar una clase futura que ya tiene asistencias registradas. Dice lo que pasa de verdad. */
-export function textoConfirmarCorreccion(c: { asistidas: number; noVino: number }): string {
+export function textoConfirmarCorreccion(c: { asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number }): string {
   const partes: string[] = [];
   if (c.asistidas > 0) partes.push(c.asistidas === 1 ? '1 asistencia registrada' : `${c.asistidas} asistencias registradas`);
   if (c.noVino > 0) partes.push(c.noVino === 1 ? '1 «No vino»' : `${c.noVino} «No vino»`);
-  return `Esta clase tiene ${partes.join(' y ')}. Al cancelarla se corrigen: pasan a canceladas, la sesión vuelve al bono según la política del estudio, las penalizaciones sin cobrar se anulan y el historial se conserva. Las clientas reciben el aviso de cancelación.`;
+  const base = `Esta clase tiene ${partes.join(' y ')}. Al cancelarla se corrigen: pasan a canceladas, la sesión vuelve al bono según la política del estudio, las penalizaciones sin cobrar se anulan y el historial se conserva. Las clientas reciben el aviso de cancelación.`;
+  // Solo lo ve quien mueve dinero. Nunca se devuelve dinero solo ni se anula un recibo con rastro de cobro.
+  if ((c.cobroEnCurso ?? 0) > 0) {
+    return `${base} Hay ${c.cobroEnCurso === 1 ? 'una penalización con un cobro en curso' : `${c.cobroEnCurso} penalizaciones con un cobro en curso`} (enlace de pago, datáfono, tarjeta guardada o remesa): no se anula ni se reembolsa nada automáticamente y no se podrá iniciar otro cargo; si la clienta ya lo ha pagado o lo paga, queda en Cobros para que lo revises.`;
+  }
+  if ((c.penalizacionesConRecibo ?? 0) > 0) {
+    return `${base} ${c.penalizacionesConRecibo === 1 ? 'Una penalización tiene' : `${c.penalizacionesConRecibo} penalizaciones tienen`} recibo: se conserva y no se vuelve a cobrar; si alguno ya estaba cobrado, queda en Cobros para que lo revises.`;
+  }
+  return base;
 }
 
 /**

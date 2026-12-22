@@ -51,7 +51,7 @@ export function ListaClase() {
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
-  const [confirmarCorreccion, setConfirmarCorreccion] = useState<{ asistidas: number; noVino: number } | null>(null);
+  const [confirmarCorreccion, setConfirmarCorreccion] = useState<{ asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number } | null>(null);
   const [cancelando, setCancelando] = useState(false);
 
   const leer = useCallback(async () => {

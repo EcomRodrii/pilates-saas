@@ -70,6 +70,13 @@ test('/api/gestion/clase: cancelar pasa por el mismo guardián de rol y sede, y 
 test('cancelar con asistencias: se pide confirmar diciendo lo que pasa, y después se cuenta lo corregido y lo que queda por revisar', () => {
   assert.match(textoConfirmarCorreccion({ asistidas: 1, noVino: 0 }), /^Esta clase tiene 1 asistencia registrada\. Al cancelarla se corrigen: pasan a canceladas/);
   assert.match(textoConfirmarCorreccion({ asistidas: 2, noVino: 1 }), /^Esta clase tiene 2 asistencias registradas y 1 «No vino»\./);
+  // Con un cobro en curso se dice, sin importes y sin prometer reembolso ni anulación.
+  const enCurso = textoConfirmarCorreccion({ asistidas: 0, noVino: 1, penalizacionesConRecibo: 1, cobroEnCurso: 1 });
+  assert.match(enCurso, /una penalización con un cobro en curso/);
+  assert.match(enCurso, /no se anula ni se reembolsa nada automáticamente/);
+  assert.doesNotMatch(enCurso, /€|\d+,\d{2}/);
+  assert.match(textoConfirmarCorreccion({ asistidas: 0, noVino: 1, penalizacionesConRecibo: 2, cobroEnCurso: 0 }), /2 penalizaciones tienen recibo: se conserva y no se vuelve a cobrar/);
+  assert.equal(textoConfirmarCorreccion({ asistidas: 1, noVino: 0 }).includes('cobro en curso'), false);
   assert.match(textoConfirmarCorreccion({ asistidas: 0, noVino: 3 }), /sesión vuelve al bono según la política del estudio.*penalizaciones sin cobrar se anulan.*historial se conserva/);
   assert.equal(
     textoTrasCancelar({ ...base, reservasCanceladas: 3, porCorreo: 3, asistenciasCorregidas: 1, noVinoCorregidas: 1 }).texto,
