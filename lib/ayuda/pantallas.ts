@@ -133,7 +133,7 @@ export const AYUDA_POR_PANTALLA = {
     titulo: 'Membresías',
     valor: 'Lo que vendes: cuotas, bonos y clases sueltas, con su precio, cuánto duran y a qué clases dan derecho.',
     resumen:
-      'Lo que vendes y quién lo tiene. En Catálogo pones el precio de cada cuota, bono o clase suelta, cuánto dura, si se renueva solo y a qué clases da derecho. En Contratadas ves la de cada cliente, su saldo y su próximo cobro, y la cambias, pausas o das de baja.',
+      'Lo que vendes y quién lo tiene. En Catálogo pones el precio de cada cuota, bono o clase suelta, cuánto dura, si se renueva solo y a qué clases da derecho. En Clientas con plan ves la de cada cliente, su saldo y su próximo cobro, y la cambias, pausas o das de baja.',
     ahorra: 'Explicar por WhatsApp qué incluye cada bono y llevar las caducidades a mano.',
     destino: { categoria: 'bonos', slug: 'tipos-de-bono' },
     tutorial: { version: 1 },
