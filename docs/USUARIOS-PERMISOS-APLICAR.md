@@ -8,6 +8,7 @@ Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin 
 - Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
 - `anonimizar_instructor`: encuentra la cuenta apartada y limpia el bloqueo en la misma transacción. Parche por texto con tres anclas de código; si alguna no está una sola vez, la migración falla entera.
 - La limpieza de cuentas sueltas cuenta también el acceso quitado, así que no borra una cuenta que otro estudio puede devolver. Sin la columna, esa limpieza deja las cuentas pendientes: otra razón para aplicar antes de desplegar.
+- `purgar_estudio_vencido` y `cerrar_acceso_estudio`: sueltan también la cuenta apartada (el bloqueo se mantiene). Mismo tipo de parche con ancla.
 - `rankear_candidatas`: deja de proponer a quien no da clases. Si su definición vigente no es la esperada, la migración falla entera.
 
 ## Ensayo y pruebas (job «RLS — base de datos real» de CI)
@@ -44,6 +45,13 @@ select (length(d) - length(replace(d, a, ''))) / length(a) as veces, a
        unnest(array['i.activo, i.auth_user_id','v_uid := coalesce(v_ficha.auth_user_id,','telefono = null, auth_user_id = null,']) a;
 ```
 
+Y para la purga y el cierre, las dos deben dar `true`:
+
+```sql
+select position('telefono = null, auth_user_id = null,' in pg_get_functiondef('public.purgar_estudio_vencido(text,boolean)'::regprocedure)) > 0,
+       position('set auth_user_id = null where studio_id = p_studio_id and auth_user_id is not null;' in pg_get_functiondef('public.cerrar_acceso_estudio(text,boolean)'::regprocedure)) > 0;
+```
+
 Después de aplicar, la primera consulta debe dar lo mismo y además:
 
 ```sql
@@ -67,7 +75,13 @@ select count(*) from public.instructores where not da_clases or acceso_bloqueado
 psql "$URL" --single-transaction -v ON_ERROR_STOP=1 -f docs/usuarios-permisos-marcha-atras.sql
 ```
 
-No devuelve el acceso a nadie: a quien se le había quitado se le **da de baja**, porque el código anterior le dejaría volver a unirse con su correo. La cuenta apartada y quién no daba clases quedan en `usuarios_permisos_marcha_atras` (solo servidor). La propietaria decide después caso por caso.
+3. Quitar el registro de la migración (`supabase migration repair --status reverted <versión>`) y revertir su fichero.
+
+No devuelve el acceso a nadie: a quien se le había quitado, y a sus otras fichas pendientes con el mismo correo, se les **da de baja**, porque el código anterior le dejaría volver a unirse con su correo. La cuenta apartada y quién no daba clases quedan en `usuarios_permisos_marcha_atras` (solo servidor). La propietaria decide después caso por caso.
+
+**Eliminar después a alguien de esa tabla (art. 17):** el código anterior no encuentra su cuenta. Hay que borrar además la cuenta anotada, si no tiene otros vínculos.
+
+Volver a aplicar la migración no recupera los bloqueos: se rehacen desde la pantalla con la tabla delante.
 
 No se deshacen solas: una transferencia de propiedad ya hecha, las claves y accesos OAuth revocados ni las anotaciones de actividad. Quien no daba clases vuelve a aparecer como instructora.
 
