@@ -2,10 +2,9 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Review Boost — prueba real del flujo completo en navegador: el modal
-// aparece cuando el estudio está marcado elegible, 4-5★ enseña la recompensa
-// y la invitación a Capterra/GetApp (sin condicionarla), 1-3★ va a feedback
-// interno sin recompensa ni plataformas, y una vez respondido no vuelve a
-// aparecer al recargar.
+// aparece cuando el estudio está marcado elegible, CUALQUIER nota sigue el
+// mismo camino (sin premio y sin enlaces a Capterra/GetApp), y una vez
+// respondido no vuelve a aparecer al recargar.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const AUTH_UID = 'auth-e2e-duena';
@@ -26,7 +25,7 @@ async function montarDashboard(page: Page, opts: {
 } = {}) {
   const {
     elegible = true, mostrado = false, pospuesto = null, veces = 0,
-    feedbackPost = { status: 200, body: { estado: 'positivo' } },
+    feedbackPost = { status: 200, body: { estado: 'guardado' } },
   } = opts;
   const feedbackRequests: unknown[] = [];
 
@@ -124,79 +123,51 @@ test.describe('Review Boost — modal tras el trial', () => {
     await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toHaveCount(0);
   });
 
-  test('5 estrellas: feedback enviado con rating correcto, recompensa mostrada, e invitación SIN condicionar', async ({ page }) => {
-    const { feedbackRequests } = await montarDashboard(page, { elegible: true });
-    await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toBeVisible({ timeout: 30_000 });
+  // El fallo que se corrigió: 4-5★ daba un 20 % y los enlaces; 1-3★, no.
+  for (const nota of [1, 3, 5]) {
+    test(`${nota}★: mismo camino, sin premio ni enlaces a plataformas`, async ({ page }) => {
+      const { feedbackRequests } = await montarDashboard(page, { elegible: true });
+      const modal = page.getByRole('dialog', { name: '¿Qué te está pareciendo Tentare?' });
+      await expect(modal).toBeVisible({ timeout: 30_000 });
 
-    await page.getByRole('radio', { name: '5 estrellas' }).click();
+      // Sin nota no se manda nada.
+      await expect(modal.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+      await modal.getByRole('radio').nth(nota - 1).click();
+      await modal.getByLabel('Comentario').fill('El calendario tarda en cargar.');
+      expect(feedbackRequests).toEqual([]);
+      await modal.getByRole('button', { name: 'Enviar' }).click();
 
-    await expect(page.getByText('Nos alegra mucho saberlo ❤️')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/20% de descuento en tu primer/)).toBeVisible();
-    await expect(page.getByRole('link', { name: /Reseñar en Capterra/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Reseñar en GetApp/ })).toBeVisible();
+      const gracias = page.getByRole('dialog', { name: 'Gracias por tu opinión' });
+      await expect(gracias).toBeVisible({ timeout: 10_000 });
+      await expect(gracias.getByText('Ya la tenemos. No volveremos a preguntártelo.')).toBeVisible();
+      await expect(gracias.getByText(/descuento|%/)).toHaveCount(0);
+      await expect(gracias.getByRole('link')).toHaveCount(0);
+      expect(feedbackRequests).toEqual([{ rating: nota, comentario: 'El calendario tarda en cargar.' }]);
+    });
+  }
 
-    // El copy nunca condiciona el descuento al clic externo — es el requisito
-    // de cumplimiento de Capterra/GetApp/Software Advice (ver plan).
-    await expect(page.getByText(/descuento.*por (dejar|escribir).*rese/i)).toHaveCount(0);
-
-    expect(feedbackRequests).toEqual([{ rating: 5, comentario: undefined }]);
-
-    const capterraHref = await page.getByRole('link', { name: /Reseñar en Capterra/ }).getAttribute('href');
-    expect(capterraHref).toContain('reviews.capterra.com');
-    const getappHref = await page.getByRole('link', { name: /Reseñar en GetApp/ }).getAttribute('href');
-    expect(getappHref).toContain('reviews.getapp.com');
-  });
-
-  // La reaparición a los 14 días le salía también a quien ya había valorado. Si
-  // entonces pulsa 5★, el servidor dice 409 (ya había feedback) — y el modal
-  // enseñaba «20% de descuento reservado» aunque no tuviera recompensa (había
-  // dado 3★). El servidor ahora dice si la tiene.
-  const REAPARICION = { mostrado: true, pospuesto: '2026-08-26T09:00:00Z', veces: 1 };
-
-  test('ya había valorado SIN recompensa (409): no promete el 20% y dice que no volverá a preguntar', async ({ page }) => {
-    const { feedbackRequests } = await montarDashboard(page, {
-      ...REAPARICION,
-      feedbackPost: { status: 409, body: { error: 'Ya nos habías compartido tu opinión, gracias de nuevo.', recompensa: false } },
+  test('ya había valorado (409): se le dice y no se le vuelve a preguntar', async ({ page }) => {
+    await montarDashboard(page, {
+      mostrado: true, pospuesto: '2026-08-26T09:00:00Z', veces: 1,
+      feedbackPost: { status: 409, body: { error: 'Ya nos habías compartido tu opinión, gracias de nuevo.' } },
     });
     await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toBeVisible({ timeout: 30_000 });
-
     await page.getByRole('radio', { name: '5 estrellas' }).click();
+    await page.getByRole('button', { name: 'Enviar' }).click();
 
     await expect(page.getByText('Ya nos habías dado tu opinión')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText('No volveremos a preguntártelo.')).toBeVisible();
     await expect(page.getByText(/20% de descuento/)).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Reseñar en/ })).toHaveCount(0);
-    expect(feedbackRequests).toEqual([{ rating: 5, comentario: undefined }]);
-
-    await page.getByRole('button', { name: 'Cerrar', exact: true }).click();
+    await page.getByRole('button', { name: 'Cerrar', exact: true }).first().click();
     await expect(page.getByText('Ya nos habías dado tu opinión')).toHaveCount(0);
   });
 
-  test('409 CON recompensa (se perdió la respuesta del primer envío): sí enseña el 20%', async ({ page }) => {
-    await montarDashboard(page, {
-      ...REAPARICION,
-      feedbackPost: { status: 409, body: { error: 'Ya nos habías compartido tu opinión, gracias de nuevo.', recompensa: true } },
-    });
+  test('si no se guarda, se dice y se conserva lo escrito', async ({ page }) => {
+    await montarDashboard(page, { feedbackPost: { status: 500, body: { error: 'x' } } });
     await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toBeVisible({ timeout: 30_000 });
-    await page.getByRole('radio', { name: '5 estrellas' }).click();
-    await expect(page.getByText('Nos alegra mucho saberlo ❤️')).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByText(/20% de descuento en tu primer/)).toBeVisible();
-  });
-
-  test('2 estrellas: va a feedback interno, SIN recompensa ni plataformas externas', async ({ page }) => {
-    const { feedbackRequests } = await montarDashboard(page, { elegible: true });
-    await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toBeVisible({ timeout: 30_000 });
-
     await page.getByRole('radio', { name: '2 estrellas' }).click();
-    await expect(page.getByText('Queremos hacerlo mejor')).toBeVisible();
-    await expect(page.getByText(/20% de descuento/)).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Reseñar en/ })).toHaveCount(0);
-
-    await page.getByPlaceholder('Lo que quieras contarnos (opcional)').fill('El calendario tarda en cargar.');
+    await page.getByLabel('Comentario').fill('Algo que mejorar');
     await page.getByRole('button', { name: 'Enviar' }).click();
-
-    await expect(page.getByText('¿Qué te está pareciendo Tentare?')).toHaveCount(0);
-    await expect(page.getByText('Queremos hacerlo mejor')).toHaveCount(0);
-    expect(feedbackRequests).toEqual([{ rating: 2, comentario: 'El calendario tarda en cargar.' }]);
+    await expect(page.getByText(/No hemos podido guardar tu opinión/)).toBeVisible();
+    await expect(page.getByLabel('Comentario')).toHaveValue('Algo que mejorar');
   });
 });

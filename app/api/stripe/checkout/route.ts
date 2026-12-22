@@ -5,6 +5,7 @@ import * as Sentry from '@sentry/nextjs';
 import { usoFuturoCheckoutHospedado } from '@/lib/billing/uso-futuro-tarjeta';
 import { cerrarPagoDeClaseAbierto } from '@/lib/billing/pago-de-clase-servidor';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { FILTRO_PENALIZACION_NO_MARCADA } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { bloqueoCobroManualDePenalizacion } from '@/lib/billing/penalizacion-recibo-server';
 import { applicationFeeAmount } from '@/lib/billing/stripe-fees';
 import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-stripe';
@@ -47,7 +48,7 @@ import { hidratarTiposDePlanes, mapPlanTarifa } from '@/lib/supabase-data';
 import type { RowPlanesTarifa } from '@/lib/db-types';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { bloqueoPorFirmaAcuerdos } from '@/lib/db/firma-acuerdos-admin';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { comprobarEdadAlta, MENSAJE_EDAD_NO_DECLARADA, MENSAJE_MENOR } from '@/lib/politica-datos';
 import { leerPoliticaEstudio } from '@/lib/politica-datos-servidor';
 import { esReciboCobrable, ESTADOS_COBRABLES } from '@/lib/billing/deuda-recibo';
@@ -255,7 +256,7 @@ export async function POST(req: NextRequest) {
   const respuestaEdad = (r: 'MENOR' | 'EDAD_NO_DECLARADA') => NextResponse.json(r === 'MENOR'
     ? { error: MENSAJE_MENOR, codigo: 'MENOR_DE_EDAD' } : { error: MENSAJE_EDAD_NO_DECLARADA, codigo: 'EDAD_NO_DECLARADA' }, { status: 422 });
   if (edadAlta === 'MENOR') return respuestaEdad('MENOR');
-  const bloqueo = await bloqueoPorSuscripcion(body.studioId);
+  const bloqueo = await bloqueoCobroAClienta(body.studioId);
   if (bloqueo) return conCorsWidget(req, bloqueo);
 
   // El importe y el concepto se resuelven contra la BD, validando pertenencia
@@ -1239,6 +1240,8 @@ export async function POST(req: NextRequest) {
         .eq('studio_id', body.studioId)
         // Ni con un cobro con tarjeta guardada en vuelo (empezó tras la lectura de arriba).
         .is('cobro_off_session_clave', null)
+        // Ni una penalización marcada «sin reintentos» (su clase se canceló entre la lectura y este UPDATE).
+        .or(FILTRO_PENALIZACION_NO_MARCADA)
         // Lo que se comprobó arriba, otra vez en el propio UPDATE: que siga
         // siendo deuda (la misma regla que `esReciboCobrable`, menos el
         // `importe_devuelto >= importe`, que PostgREST no compara), y que la sesión

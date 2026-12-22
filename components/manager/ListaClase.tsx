@@ -22,7 +22,7 @@ import { HojaClase } from './HojaClase';
 import { AnadirPersona } from './AnadirPersona';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { cancelarClaseGestionCliente, ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
-import { textoTrasCancelar } from '@/lib/gestion/clase-reglas';
+import { textoConfirmarCorreccion, textoTrasCancelar } from '@/lib/gestion/clase-reglas';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
 import { DETALLE_SIN_COMPROBAR } from '@/lib/asistencia/sin-comprobar';
 import {
@@ -51,6 +51,8 @@ export function ListaClase() {
   const [mover, setMover] = useState(false);
   const [hecho, setHecho] = useState<{ texto: string; error: boolean } | null>(null);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
+  /** La clase tiene asistencias registradas: el servidor pide confirmar que se corrigen antes de cancelarla. */
+  const [confirmarCorreccion, setConfirmarCorreccion] = useState<{ asistidas: number; noVino: number; penalizacionesConRecibo?: number; cobroEnCurso?: number } | null>(null);
   const [cancelando, setCancelando] = useState(false);
 
   const leer = useCallback(async () => {
@@ -99,14 +101,21 @@ export function ListaClase() {
   const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
   // Cancelar tiene las mismas condiciones que mover. Es de UNA clase: la serie entera se cancela en el panel.
   const puedeCancelar = puedeMover && !cancelando;
-  async function cancelarClase() {
+  // Una cancelación cortada a medias (la clase ya está cancelada pero aún hay reservas en la lista, porque la corrección de
+  // las asistencias no llegó a hacerse): se ofrece completarla. El servidor la reanuda sin duplicar avisos ni bonos.
+  const puedeCompletar = equipo && clase.cancelada && enLinea && ahora < Date.parse(clase.inicio) && !cancelando;
+  async function cancelarClase(confirmarCorreccion = false, completando = false) {
     if (cancelando) return;
     setCancelando(true);
     setHecho(null);
-    const r = await cancelarClaseGestionCliente({ sesionId });
+    const r = await cancelarClaseGestionCliente({ sesionId, ...(confirmarCorreccion ? { confirmarCorreccion: true } : {}) });
     setCancelando(false);
     if (!r.ok) {
       if (r.sesionCaducada) { alCaducar(); return; }
+      // Con asistencias registradas no se cancela a ciegas ni se bloquea: se pide una segunda confirmación que dice qué se corrige.
+      if (r.requiereConfirmacion) { setConfirmarCorreccion(r.requiereConfirmacion); return; }
+      // «Completar la cancelación» sobre una clase que ya no tiene nada pendiente no es un fallo.
+      if (completando && r.error === 'Esa clase ya está cancelada.') { setHecho({ texto: 'No queda nada por completar: la clase está cancelada.', error: false }); return; }
       setHecho({ texto: r.error, error: true });
       if (r.claseCancelada) void refrescar();
       return;
@@ -153,6 +162,11 @@ export function ListaClase() {
           </div>
         ) : null}
       />
+      {puedeCompletar && (
+        <button type="button" className="gm-boton" data-testid="completar-cancelacion" onClick={() => { void cancelarClase(true, true); }}>
+          Completar la cancelación
+        </button>
+      )}
       {hecho && (hecho.error
         ? <p className="gm-aviso" role="alert" data-error>{hecho.texto}</p>
         : <p className="gm-aviso" role="status">{hecho.texto}</p>)}
@@ -265,6 +279,17 @@ export function ListaClase() {
           alCerrar={() => setConfirmarCancelar(false)}
           textoCerrar="Mantener la clase"
           acciones={[{ texto: 'Cancelar la clase', peligro: true, alElegir: () => { void cancelarClase(); } }]}
+        />
+      )}
+
+      {equipo && (
+        <HojaAcciones
+          abierta={confirmarCorreccion != null}
+          titulo="Esta clase tiene asistencias registradas"
+          sub={confirmarCorreccion ? textoConfirmarCorreccion(confirmarCorreccion) : undefined}
+          alCerrar={() => setConfirmarCorreccion(null)}
+          textoCerrar="Mantener la clase"
+          acciones={[{ texto: 'Corregir y cancelar', peligro: true, alElegir: () => { setConfirmarCorreccion(null); void cancelarClase(true); } }]}
         />
       )}
 

@@ -25,16 +25,14 @@ export type EventoAnalitica =
   // conversión del embudo de reserva — sin socioId ni sesionId: eso ya
   // identificaría a una socia/clase concreta, y el distinct_id es el tenant.
   | { nombre: 'reserva_completada'; props: { con_spot_elegido: boolean } }
-  // Review Boost — feedback interno al terminar el trial + invitación a
-  // reseñar (Capterra/GetApp) + recompensa DESACOPLADA del clic externo (ver
-  // tentare-os.md, cumplimiento Capterra/GetApp/Software Advice).
+  // Review Boost — opinión privada, igual con cualquier nota. `platform_clicked`
+  // es del enlace público de la ayuda: un toque NO es una reseña publicada.
+  // `reward_claimed` y `converted_to_paid` solo cuentan los descuentos que ya
+  // estaban concedidos el 22-dic-2026: no se conceden más (ver tentare-os.md).
   | { nombre: 'review_boost_eligible'; props: Record<string, never> }
   | { nombre: 'review_boost_shown'; props: Record<string, never> }
   | { nombre: 'review_boost_feedback_submitted'; props: { rating: number } }
-  | { nombre: 'review_boost_positive_feedback'; props: { rating: number } }
-  | { nombre: 'review_boost_negative_feedback'; props: { rating: number } }
   | { nombre: 'review_boost_platform_clicked'; props: { plataforma: 'capterra' | 'getapp' } }
-  | { nombre: 'review_boost_reward_offered'; props: Record<string, never> }
   | { nombre: 'review_boost_reward_claimed'; props: Record<string, never> }
   | { nombre: 'review_boost_converted_to_paid'; props: Record<string, never> }
   // ── Embudo de activación ───────────────────────────────────────────────────
@@ -98,10 +96,7 @@ export const PROPS_PERMITIDAS = {
   review_boost_eligible: [],
   review_boost_shown: [],
   review_boost_feedback_submitted: ['rating'],
-  review_boost_positive_feedback: ['rating'],
-  review_boost_negative_feedback: ['rating'],
   review_boost_platform_clicked: ['plataforma'],
-  review_boost_reward_offered: [],
   review_boost_reward_claimed: [],
   review_boost_converted_to_paid: [],
   onboarding_completado: ['salas', 'tipos_clase', 'planes', 'instructora', 'horario', 'origen'],

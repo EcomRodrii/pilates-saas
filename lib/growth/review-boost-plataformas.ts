@@ -1,8 +1,6 @@
-// Plataformas de reseña invitadas tras un feedback interno 4-5★. Config
-// extensible a propósito: Software Advice (mismo grupo, Gartner Digital
-// Markets) tiene ya su logo en public/marcas/resenas/ pero falta su URL de
-// reseña — se activa añadiendo una entrada más aquí cuando se tenga, no
-// bloquea esta entrega.
+// Dónde se puede publicar una reseña de Tentare (components/ayuda/resena-publica.tsx).
+// Los mismos enlaces para todo el mundo. Software Advice (mismo grupo) tiene ya
+// su logo en public/marcas/resenas/ pero falta su URL: se activa añadiéndola aquí.
 export interface PlataformaReviewBoost {
   id: 'capterra' | 'getapp' | 'softwareadvice';
   nombre: string;

@@ -6,7 +6,7 @@ import { usuarioSupabaseConPaso } from '@/lib/auth-server';
 import { CODIGO_SEGUNDO_PASO } from '@/lib/auth/doble-factor-reglas';
 import { comprobarPlazaAntesDeCobrar, comprobarVentanaReserva, socioAutenticado } from '@/lib/db/supabase-data-admin';
 import { paginaCerradaParaPeticion } from '@/lib/publico/pagina-cerrada-peticion';
-import { bloqueoPorSuscripcion } from '@/lib/billing/billing-guard';
+import { bloqueoCobroAClienta } from '@/lib/billing/billing-guard';
 import { comprobarModoStripe, comprobarParDeClaves } from '@/lib/billing/modo-stripe';
 import { bloqueoPorPreguntasAlta } from '@/lib/db/preguntas-alta-admin';
 import { opcionDePrueba, opcionesDeClase } from '@/lib/reservar/opciones-de-clase';
@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     const key = process.env.STRIPE_SECRET_KEY;
     const [{ data: studio }, bloqueoSuscripcion] = await Promise.all([
       admin.from('studios').select('stripe_account_id').eq('id', studioId).maybeSingle(),
-      bloqueoPorSuscripcion(studioId),
+      bloqueoCobroAClienta(studioId),
     ]);
     const pagosOnline = !!key && !key.startsWith('sk_test_XXXX') && comprobarModoStripe().puedeCobrar && comprobarParDeClaves().ok
       && !!studio?.stripe_account_id && !bloqueoSuscripcion;

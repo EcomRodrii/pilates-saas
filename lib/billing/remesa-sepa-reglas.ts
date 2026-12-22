@@ -27,7 +27,7 @@
 //
 // Puro, sin Supabase, para probarlo con node --test.
 
-import { cobroManualDeRecibo, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
+import { cobroManualDeRecibo, PREFIJO_RECIBO_PENALIZACION, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
 import { renovacionDeCuotaEnEspera, tipoPlanEmbebido, type MotivoRenovacionEnEspera } from './renovacion-adoptable.ts';
 
 /**
@@ -96,6 +96,16 @@ export function tieneCobroEnMarcha(fila: FilaReciboRemesa): boolean {
   return COLUMNAS_COBRO_EN_MARCHA.some(col => !!fila[col]);
 }
 
+/**
+ * Un recibo SIN cuota (una penalización) marcado «sin reintentos» porque se canceló la clase que lo originó mientras había un cobro
+ * hecho, en marcha o devuelto por el banco: no entra en una remesa; una persona lo revisa en Cobros. En un recibo de cuota esa marca
+ * conserva su significado de siempre.
+ */
+export function reciboSinReintentosSinCuota(fila: FilaReciboRemesa): boolean {
+  const cuota = Array.isArray(fila.suscripciones) ? fila.suscripciones[0] : fila.suscripciones;
+  return fila.tras_cancelar_cuota === 'SIN_REINTENTOS' && !cuota && fila.id.startsWith(PREFIJO_RECIBO_PENALIZACION);
+}
+
 export interface RemesaSinCobroEnMarcha<R> {
   entran: R[];
   /** Con un reintento, un PaymentIntent, un Checkout o un cobro de mostrador en marcha. */
@@ -116,7 +126,7 @@ export function recibosSinCobroEnMarcha<R extends { id: string }>(
     if (!lectura.ok) { out.fueraSinComprobar++; continue; }
     const fila = lectura.filas.get(r.id);
     if (!fila || fila.estado !== 'PENDIENTE') out.fueraYaNoPendientes++;
-    else if (tieneCobroEnMarcha(fila)) out.fueraCobroEnMarcha++;
+    else if (tieneCobroEnMarcha(fila) || reciboSinReintentosSinCuota(fila)) out.fueraCobroEnMarcha++;
     else if (lectura.hoy && renovacionEnEsperaDeFila(fila, lectura.hoy)) out.fueraRenovacionEnEspera = (out.fueraRenovacionEnEspera ?? 0) + 1;
     else out.entran.push(r);
   }
@@ -218,6 +228,8 @@ export function avisoXmlFallido(sinDeshacer: number): string {
 export type MotivoFueraDeRemesa =
   /** Un recibo de penalización sin el cobro decidido. */
   | 'PENALIZACION_SIN_APROBAR'
+  /** Penalización de una clase cancelada, marcada «sin reintentos»: la revisa una persona autorizada. */
+  | 'REVISION_PENDIENTE'
   /** Con un cobro ya en marcha: cuál, en `detalle`. */
   | 'COBRO_EN_MARCHA'
   /** Ya no está pendiente (cobrado, anulado entre medias). */
@@ -242,6 +254,7 @@ const DETALLE_RENOVACION_EN_ESPERA: Record<MotivoRenovacionEnEspera, string> = {
 };
 
 export const TEXTO_MOTIVO_FUERA: Record<Exclude<MotivoFueraDeRemesa, 'COBRO_EN_MARCHA' | 'RENOVACION_EN_ESPERA'>, string> = {
+  REVISION_PENDIENTE: 'su clase se canceló y la revisa una persona autorizada en Cobros',
   PENALIZACION_SIN_APROBAR: 'es una penalización sin el cobro aprobado',
   YA_NO_PENDIENTE: 'ya no está pendiente',
   SIN_COMPROBAR: 'no hemos podido comprobar si ya se está cobrando',
@@ -288,6 +301,8 @@ export function vistaPreviaRemesa<R extends { id: string; socioId: string | null
     if (!fila || fila.estado !== 'PENDIENTE') { out.fuera.push({ recibo: r, motivo: 'YA_NO_PENDIENTE', detalle: TEXTO_MOTIVO_FUERA.YA_NO_PENDIENTE }); continue; }
     const columna = COLUMNAS_COBRO_EN_MARCHA.find(col => !!fila[col]);
     if (columna) { out.fuera.push({ recibo: r, motivo: 'COBRO_EN_MARCHA', detalle: DETALLE_COBRO_EN_MARCHA[columna] }); continue; }
+    // Misma regla que al generar: un recibo marcado «sin reintentos» sin cuota no entra, y la vista previa no lo suma al total.
+    if (reciboSinReintentosSinCuota(fila)) { out.fuera.push({ recibo: r, motivo: 'REVISION_PENDIENTE', detalle: TEXTO_MOTIVO_FUERA.REVISION_PENDIENTE }); continue; }
     const espera = p.cobrosEnMarcha.hoy ? renovacionEnEsperaDeFila(fila, p.cobrosEnMarcha.hoy) : null;
     if (espera) { out.fuera.push({ recibo: r, motivo: 'RENOVACION_EN_ESPERA', detalle: DETALLE_RENOVACION_EN_ESPERA[espera] }); continue; }
     out.entran.push(r);

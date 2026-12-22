@@ -131,12 +131,33 @@ test('antes de cobrar: cualquier otro estado es 409 NO_PENDIENTE, sin escribir',
   }
 });
 
-test('solo una FALLIDA con recibo hace leer el recibo antes de cobrar', () => {
+test('solo una FALLIDA o una pendiente de aprobación con recibo hace leer el recibo antes de cobrar', () => {
   assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'FALLIDA', reciboId: 'rec-1' }), true);
+  assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }), true);
   assert.equal(hayQueLeerReciboAntesDeCobrar({ estado: 'FALLIDA', reciboId: null }), false);
-  for (const estado of ESTADOS.filter(e => e !== 'FALLIDA')) {
+  for (const estado of ESTADOS.filter(e => e !== 'FALLIDA' && e !== 'PENDIENTE_APROBACION')) {
     assert.equal(hayQueLeerReciboAntesDeCobrar({ estado, reciboId: 'rec-1' }), false, estado);
   }
+});
+
+test('⚠️ aprobar a mano una penalización cuyo recibo quedó «sin reintentos» (clase cancelada): 409 sin cobrar, sin importes', () => {
+  const p = decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: true, estado: 'PENDIENTE', sinReintentos: true });
+  assert.equal(p?.escritura, null);
+  assert.equal(p?.desenlace.http, 409);
+  assert.equal(p?.desenlace.notificar, false);
+  assert.doesNotMatch(String(p?.desenlace.mensaje), /\d/);
+});
+
+test('aprobar a mano con el recibo sin marca (o sin poder leerlo) sigue adelante: el cobro lo para su propia reserva atómica', () => {
+  assert.equal(decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: true, estado: 'PENDIENTE', sinReintentos: false }), null);
+  assert.equal(decidirAntesDeCobrar({ estado: 'PENDIENTE_APROBACION', reciboId: 'rec-1' }, { ok: false }), null);
+});
+
+test('⚠️ el cron no arma ni cobra un recibo marcado «sin reintentos» y NO lo devuelve a DETECTADA (sin bucle horario)', () => {
+  const t = decidirTrasArmar({ error: false, tocadas: 0 }, { ok: true, estado: 'PENDIENTE', armado: false, sinReintentos: true });
+  assert.deepEqual(t, { accion: 'CERRAR_FALLIDA', alerta: null });
+  // Sin marca y sin armar sigue siendo el caso de siempre: devolver y alertar.
+  assert.equal(decidirTrasArmar({ error: false, tocadas: 0 }, { ok: true, estado: 'PENDIENTE', armado: false }).accion, 'DEVOLVER_A_DETECTADA');
 });
 
 test('⚠️ FALLIDA con el recibo COBRADO (3DS por enlace, webhook que cerró el recibo) → COBRADA sin cobrar, 200', () => {
@@ -1944,4 +1965,11 @@ test('franquicia: es una omitida (no se cobra en el mostrador) y se explica en l
 test('franquicia: la ventana empieza los días indicados antes de la falta', () => {
   assert.equal(desdeVentanaDeFaltas('2026-11-10T10:00:00.000Z', 30), '2026-10-11T10:00:00.000Z');
   assert.equal(desdeVentanaDeFaltas('2026-11-10T10:00:00.000Z', 365), '2025-11-10T10:00:00.000Z');
+});
+
+test('⚠️ carrera: la clase se cancela entre la lectura y la reserva del cobro → 409 neutro, la penalización no se cierra ni se cobra', () => {
+  const p = planificarTrasCobro({ ok: false, errorCode: 'SIN_REINTENTOS', error: 'x' }, { ok: true, estado: 'PENDIENTE', sinReintentos: true });
+  assert.equal(p.escritura, null);
+  assert.equal(p.desenlace.http, 409);
+  assert.doesNotMatch(String(p.desenlace.mensaje), /\d|cuota/i);
 });

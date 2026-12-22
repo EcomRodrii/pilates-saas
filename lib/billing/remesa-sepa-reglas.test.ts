@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FILTRO_PENALIZACION_NO_MARCADA } from './penalizacion-aprobar-reglas.ts';
 import {
   COLUMNAS_COBRO_EN_MARCHA, avisoCobrosEnMarchaFueraDeRemesa, avisoXmlFallido, avisoYaNoPendientes,
   DIAS_HASTA_CARGO_REMESA, prepararRemesa, recibosSinCobroEnMarcha, renovacionEnEsperaDeFila, SELECT_RECIBOS_REMESA, tieneCobroEnMarcha,
@@ -24,6 +25,14 @@ test('⚠️ cualquier cobro en marcha lo saca: reintento, PaymentIntent, Checko
     const r = recibosSinCobroEnMarcha([{ id: 'r' }], leidas({ ...libre('r'), [col]: 'x' }));
     assert.deepEqual([r.entran.length, r.fueraCobroEnMarcha], [0, 1], col);
   }
+});
+
+test('una penalización marcada «sin reintentos» al cancelar su clase no entra en una remesa; en un recibo de cuota la marca no cambia nada', () => {
+  const marcada = { ...libre('rec-penaliz-p'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
+  const r = recibosSinCobroEnMarcha([{ id: 'rec-penaliz-p' }], leidas(marcada));
+  assert.deepEqual([r.entran.length, r.fueraCobroEnMarcha], [0, 1]);
+  const deCuota = { ...libre('c'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: { estado: 'CANCELADA', fecha_fin: null, planes_tarifa: null } };
+  assert.equal(recibosSinCobroEnMarcha([{ id: 'c' }], leidas(deCuota as FilaReciboRemesa)).fueraCobroEnMarcha, 0);
 });
 
 test('ya no pendiente (cobrado entre cargar y pulsar) o ya no está → fuera', () => {
@@ -167,8 +176,16 @@ test('⚠️ marcar exige PENDIENTE y sin cobro en marcha en el UPDATE; deshacer
   assert.ok(contexto.includes("dbUpdateRecibosBatch(ids, { estado: 'PENDIENTE' }, 'EN_CURSO', { sinCobroEnMarcha: true })"));
 
   const datos = leer('lib/supabase-data.ts');
-  assert.ok(cuerpoDe(datos, 'export async function dbUpdateRecibosBatch(')
-    .includes('if (opciones.sinCobroEnMarcha) for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);'));
+  const actualizar = cuerpoDe(datos, 'export async function dbUpdateRecibosBatch(');
+  assert.ok(actualizar.includes('if (opciones.sinCobroEnMarcha) {'));
+  assert.ok(actualizar.includes('for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);'));
+  // Y el propio UPDATE excluye la penalización marcada «sin reintentos» (la marca puede llegar entre la vista previa y el UPDATE).
+  // Solo al ENVIAR (→ EN_CURSO): la vuelta «no llegó a ir al banco» con una penalización marcada tiene que poder hacerse.
+  assert.ok(actualizar.includes("if (changes.estado === 'EN_CURSO') q = q.or(FILTRO_PENALIZACION_NO_MARCADA);"));
+  assert.equal(FILTRO_PENALIZACION_NO_MARCADA, 'tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.rec-penaliz-*');
+  // Los UPDATE que inician un cobro en el mostrador y en el Checkout de la alumna lo exigen también.
+  assert.ok(leer('app/api/pos/recibo/route.ts').includes('.or(FILTRO_PENALIZACION_NO_MARCADA)'));
+  assert.ok(leer('app/api/stripe/checkout/route.ts').includes('.or(FILTRO_PENALIZACION_NO_MARCADA)'));
   const lectura = cuerpoDe(datos, 'export async function dbLeerRecibosParaRemesa(');
   // Las columnas salen de la constante: una nueva entra sola en la lectura.
   assert.ok(lectura.includes('.select(SELECT_RECIBOS_REMESA)'), 'la lectura trae las columnas de «cobro en marcha» y la cuota');
@@ -304,4 +321,18 @@ test('la renovación de una cuota sin vencer, en pausa o cancelada no entra en l
   });
   assert.deepEqual(v.entran.map(x => x.id), ['b']);
   assert.deepEqual(v.fuera.map(f => [f.recibo.id, f.motivo, f.detalle]), [['a', 'RENOVACION_EN_ESPERA', 'es la renovación de una cuota que aún no ha vencido']]);
+});
+
+test('⚠️ la vista previa excluye lo mismo que la generación: una penalización marcada «sin reintentos» no entra ni suma al total', () => {
+  const marcada = { ...libre('rec-penaliz-1'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
+  const v = vistaPreviaRemesa({
+    pendientes: [{ id: 'rec-penaliz-1', socioId: 's1', importe: 12 }, { id: 'ok', socioId: 's1', importe: 30 }],
+    conMandatoVigente: () => true,
+    penalizaciones: { ok: true, estadoPorRecibo: new Map([['rec-penaliz-1', 'RECIBO_CREADO']]) },
+    cobrosEnMarcha: leidas(marcada as FilaReciboRemesa, libre('ok')),
+  });
+  assert.deepEqual(v.entran.map(x => x.id), ['ok']);
+  assert.equal(v.total, 30);
+  assert.deepEqual(v.fuera.map(f => [f.recibo.id, f.motivo]), [['rec-penaliz-1', 'REVISION_PENDIENTE']]);
+  assert.doesNotMatch(v.fuera[0].detalle, /\d/);
 });
