@@ -354,3 +354,29 @@ test('dos quincenales que se alternan en el mismo hueco siguen saliendo para ren
     assert.deepEqual((data as { serie_id: string }[]).map((f) => f.serie_id).sort(), [a, b].sort());
   });
 });
+
+test('una nota puesta en una sola clase no se copia a las renovadas', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const martes = await proximo(2, 3);
+    const serieId = await crearSerie(studioId, salaId, await dias(martes, [0, 7]));
+    await sql`update public.sesiones set notas = 'Especial'
+      where serie_id = ${serieId} and (inicio at time zone 'Europe/Madrid')::date = ${await masDias(martes, 7)}::date`;
+    await renovarOk(studioId, serieId, 2);
+    const filas = await sql<{ n: string | null }[]>`select notas as n from public.sesiones where serie_id = ${serieId} order by inicio`;
+    assert.deepEqual(filas.map((f) => f.n), [null, 'Especial', null, null]);
+  });
+});
+
+test('reducir la sala con una sola clase futura: la renovación respeta el aforo nuevo y la hora de siempre', async () => {
+  await conEstudio(async ({ studioId }, salaId) => {
+    const [r] = await sql<{ d: string }[]>`
+      select (public.hoy_estudio() - 14 - ((extract(dow from public.hoy_estudio() - 14)::int - 2 + 7) % 7))::text as d`;
+    const serieId = await crearSerie(studioId, salaId, await dias(r.d, [0, 7, 28]));
+    await sql`update public.salas set capacidad = 6 where id = ${salaId}`;
+    await sql`update public.sesiones set aforo_maximo = 6 where serie_id = ${serieId} and inicio > now()`;
+    await renovarOk(studioId, serieId, 1);
+    const [ultima] = await sql<{ a: number; e: boolean }[]>`
+      select aforo_maximo as a, es_excepcion as e from public.sesiones where serie_id = ${serieId} order by inicio desc limit 1`;
+    assert.deepEqual([ultima.a, ultima.e], [6, false]);
+  });
+});

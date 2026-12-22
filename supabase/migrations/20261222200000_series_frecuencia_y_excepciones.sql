@@ -53,7 +53,12 @@ begin
   -- una reasignación en bloque no es una excepción.
   if new.inicio is distinct from old.inicio
      or new.fin - new.inicio is distinct from old.fin - old.inicio
-     or new.aforo_maximo is distinct from old.aforo_maximo
+     -- Bajar el aforo de una clase que ya no cabía en su sala (se redujo la
+     -- sala) es ajustar la serie, no una excepción.
+     or (new.aforo_maximo is distinct from old.aforo_maximo and not coalesce(
+           new.aforo_maximo < old.aforo_maximo and exists (
+             select 1 from public.salas sa where sa.id = new.sala_id
+              and old.aforo_maximo > sa.capacidad and new.aforo_maximo >= sa.capacidad), false))
      or (new.sala_id is not null and new.sala_id is distinct from old.sala_id)
      or (new.tipo_clase_id is not null and new.tipo_clase_id is distinct from old.tipo_clase_id)
      or (new.notas is not null and new.notas is distinct from old.notas)
@@ -92,10 +97,10 @@ as $function$
            coalesce(s.fecha_original, (s.inicio at time zone 'Europe/Madrid')::date) as dia,
            s.fecha_original is null and (not s.es_excepcion or case
              when p_por_instructora then s.instructor_id is not distinct from lead(s.instructor_id) over w
-             else row((s.inicio at time zone 'Europe/Madrid')::time, s.fin - s.inicio, s.sala_id, s.tipo_clase_id, s.aforo_maximo)
+             else row((s.inicio at time zone 'Europe/Madrid')::time, s.fin - s.inicio, s.sala_id, s.tipo_clase_id, s.aforo_maximo, s.notas, s.precio_puntual)
                   is not distinct from row(lead((s.inicio at time zone 'Europe/Madrid')::time) over w,
                     lead(s.fin - s.inicio) over w, lead(s.sala_id) over w, lead(s.tipo_clase_id) over w,
-                    lead(s.aforo_maximo) over w)
+                    lead(s.aforo_maximo) over w, lead(s.notas) over w, lead(s.precio_puntual) over w)
            end) as vale
       from public.sesiones s
      where s.serie_id = p_serie_id and s.studio_id = p_studio_id
@@ -761,8 +766,6 @@ begin
    order by cp.viva, cp.sid;
 end;
 $function$;
-
-revoke all on function public.series_por_renovar(text, integer) from public, anon, authenticated;
 
 revoke all on function public.series_por_renovar(text, integer) from public, anon, authenticated;
 grant execute on function public.series_por_renovar(text, integer) to service_role;

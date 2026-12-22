@@ -3276,8 +3276,8 @@ export async function dbInsertSesionesBatch(sesiones: Sesion[]): Promise<Resulta
  * la use de plantilla (hora, sala, aforo… los marca un trigger). No bloquea lo
  * recién guardado: si falla, la clase queda cambiada igual.
  */
-export async function dbMarcarExcepcion(id: string, esExcepcion: boolean): Promise<void> {
-  const { error } = await supabase.from('sesiones').update({ es_excepcion: esExcepcion }).eq('id', id);
+export async function dbMarcarExcepcion(id: string): Promise<void> {
+  const { error } = await supabase.from('sesiones').update({ es_excepcion: true }).eq('id', id);
   if (error) console.error('[dbMarcarExcepcion]', error.message);
 }
 
