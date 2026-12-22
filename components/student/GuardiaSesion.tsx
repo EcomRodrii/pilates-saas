@@ -58,7 +58,7 @@ const sinPreguntasPendientes = new Set<string>();
  * Perfil…) y ve lo que vería una recién llegada, sin que nada se escriba.
  */
 export function GuardiaSesion({ children, vistaPrevia = false }: { children: ReactNode; vistaPrevia?: boolean }) {
-  const { esperando, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
+  const { esperando, sinConexion, conPreguntas, completarPreguntas } = useGuardiaSesion(vistaPrevia);
   // Reservar devolvió «falta la firma de acuerdos»: se abre la firma encima y, al firmar, vuelve a lo que hacía.
   const [firma, setFirma] = useState<{ sesionId: string | null } | null>(null);
   useEffect(() => alFaltarFirma((sesionId) => setFirma({ sesionId })), []);
@@ -66,6 +66,7 @@ export function GuardiaSesion({ children, vistaPrevia = false }: { children: Rea
     return (
       <div className="shell" aria-busy="true">
         <div className="page px" style={{ paddingTop: 'calc(72px + var(--safe-top))' }}>
+          {sinConexion && <p role="status" style={{ marginBottom: 12, textAlign: 'center' }}>Sin conexión. Entrarás en cuanto vuelva.</p>}
           <EsqueletoTarjetas />
         </div>
       </div>
@@ -99,7 +100,7 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
   const path = usePathname();
   const { slug, estudio } = useEstudio();
   const href = usePortalHref();
-  const { socia, autenticado, isLoading, segundoPaso, sinFicha: fichaNoExiste } = useSesionStudent(slug);
+  const { socia, autenticado, isLoading, segundoPaso, sinFicha: fichaNoExiste, sinConexion } = useSesionStudent(slug);
   const sinFicha = !isLoading && autenticado && !socia && !segundoPaso;
   const enMarco = useEnVistaPreviaDelPanel();
   const soloMirar = useEnMarcoSoloMirar();
@@ -205,5 +206,5 @@ export function useGuardiaSesion(vistaPrevia: boolean) {
     if (nuevo.pendientes.length === 0) sinPreguntasPendientes.add(base);
     setPreguntas({ clave, estado: nuevo });
   };
-  return { esperando: !!esperando, conPreguntas, completarPreguntas };
+  return { sinConexion, esperando: !!esperando, conPreguntas, completarPreguntas };
 }

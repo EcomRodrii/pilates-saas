@@ -92,6 +92,8 @@ export interface OpcionesSocia {
    * solo para medir.
    */
   sinReloj?: boolean;
+  /** No siembra la sesión: para «reabrir la app» y ver qué quedó guardado de la vez anterior. */
+  sinSesion?: boolean;
   /**
    * El reloj a `AHORA` en hora de MADRID (`+02:00`), no en la de la máquina que corre el test: con `TZ=UTC` (el CI) las
    * 08:00 sin zona son las 10:00 de Madrid. Quien mire horas en pantalla lo pide, como `sembrarSociaLista`.
@@ -141,7 +143,7 @@ export async function sembrarSociaCompleta(page: Page, o: OpcionesSocia = {}): P
   };
 
   if (!o.sinReloj) await page.clock.install({ time: new Date(o.relojMadrid ? `${AHORA}+02:00` : AHORA) });
-  await page.addInitScript(() => {
+  if (!o.sinSesion) await page.addInitScript(() => {
     localStorage.setItem('sb-portal-auth', JSON.stringify({
       access_token: 'e2e-fake-token', refresh_token: 'e2e-fake-refresh',
       expires_at: 4102444800, expires_in: 999999999, token_type: 'bearer',
