@@ -7,6 +7,7 @@ import { elegirMetodoCobro } from '@/lib/billing/metodo-cobro';
 import { estadoCobroCuenta } from '@/lib/billing/cuenta-puede-cobrar';
 import { clasificarErrorCobro } from '@/lib/billing/clasificar-error-cobro';
 import { puedeIntentarCobro, type CuotaParaCobrar, type MotivoSinCobro, type ReciboParaCobrar, type ViaCobro } from '@/lib/billing/cobro-permitido';
+import { PREFIJO_RECIBO_PENALIZACION } from '@/lib/billing/penalizacion-aprobar-reglas';
 import { tipoPlanEmbebido } from '@/lib/billing/renovacion-adoptable';
 import { MINUTOS_COBRO_MOSTRADOR_ABANDONADO } from '@/lib/billing/pago-online-al-cobrar-a-mano';
 import { cerrarCobroOffSession, registrarIntentoCobro } from '@/lib/billing/confirmar-cobro';
@@ -130,6 +131,10 @@ export async function cobrarReciboOffSession(params: {
       ? { estado: sus.estado as string, tipoPlan: tipoPlanEmbebido(sus.planes_tarifa), fechaFin: (sus.fecha_fin as string | null) ?? null }
       : null;
   }
+  // Un recibo de PENALIZACIÓN marcado «sin reintentos» (su clase se canceló) no se cobra por NINGUNA vía de cobro: ni el cobro online
+  // de Cobros, ni el cargo manual, ni la aprobación. Lo revisa una persona autorizada. La marca de una cuota cancelada (recibos que no son
+  // de penalización) sigue permitiendo el cobro a mano, como siempre.
+  const rechazarSinReintentos = params.rechazarSinReintentos === true || params.reciboId.startsWith(PREFIJO_RECIBO_PENALIZACION);
   const permiso = puedeIntentarCobro(
     {
       estado: recibo.estado as string,
@@ -140,7 +145,7 @@ export async function cobrarReciboOffSession(params: {
     cuota,
     params.via ?? 'STAFF',
     undefined,
-    { rechazarSinReintentos: params.rechazarSinReintentos === true },
+    { rechazarSinReintentos: rechazarSinReintentos },
   );
   if (!permiso.ok) return resultadoSinPermiso(permiso.motivo);
   const intentosLeidos = (recibo.intentos_reintento as number | null) ?? null;
@@ -240,7 +245,7 @@ export async function cobrarReciboOffSession(params: {
   const reserva = await reservarCobroOffSession(admin, {
     studioId: params.studioId, reciboId: params.reciboId, clave: idempotencyKey, via,
     intentos: intentosLeidos, ahoraISO: new Date().toISOString(), checkoutLeido,
-    rechazarSinReintentos: params.rechazarSinReintentos === true,
+    rechazarSinReintentos: rechazarSinReintentos,
   });
   if (reserva.tipo === 'ERROR') {
     // No se llegó a Stripe: no se ha cobrado nada y el siguiente intento lo repite.
@@ -256,7 +261,7 @@ export async function cobrarReciboOffSession(params: {
     if (errFila) return { ok: false, error: MENSAJE_RESERVA_SIN_CONFIRMAR, errorCode: 'ERROR_TRANSITORIO' };
     const perdida = clasificarReservaPerdida((fila as FilaReciboReserva | null) ?? null, {
       clave: idempotencyKey, via, cuota, ahora: new Date(), checkoutLeido,
-      rechazarSinReintentos: params.rechazarSinReintentos === true,
+      rechazarSinReintentos: rechazarSinReintentos,
     });
     switch (perdida.tipo) {
       case 'NO_ENCONTRADO':

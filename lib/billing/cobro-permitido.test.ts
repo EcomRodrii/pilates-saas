@@ -71,3 +71,11 @@ test('⚠️ a mano (STAFF) con rechazarSinReintentos: un recibo marcado «sin r
   assert.deepEqual(puedeIntentarCobro(marcado, null, 'STAFF'), { ok: true });
   assert.deepEqual(puedeIntentarCobro(recibo({ estado: 'PENDIENTE', trasCancelarCuota: null }), null, 'STAFF', undefined, { rechazarSinReintentos: true }), { ok: true });
 });
+
+test('⚠️ contrato: cobrarReciboOffSession rechaza SIN_REINTENTOS en todo recibo de penalización, sea cual sea la vía (Cobros, cargo manual, aprobación)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('./stripe-cobros.ts', import.meta.url), 'utf8');
+  assert.match(src, /params\.reciboId\.startsWith\(PREFIJO_RECIBO_PENALIZACION\)/);
+  // La opción llega a las tres puertas: permiso previo, reserva atómica y reentrada tras perderla.
+  assert.equal((src.match(/rechazarSinReintentos: rechazarSinReintentos/g) ?? []).length, 3);
+});

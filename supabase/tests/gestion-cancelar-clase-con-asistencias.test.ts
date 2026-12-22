@@ -30,6 +30,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_
 const admin = clienteAdminLocal();
 let clase: typeof import('../../app/api/gestion/clase/route.ts');
 let marca: typeof import('../../lib/billing/cobro-off-session-marca.ts');
+let guardia: typeof import('../../lib/billing/penalizacion-recibo-server.ts');
 let A: StudioFixture;
 let B: StudioFixture;
 let recepcionA: InstructoraFixture;
@@ -112,10 +113,12 @@ const recibo = async (id: string) =>
 async function penalizarConRecibo(studioId: string, socioId: string, reservaId: string, reciboEstado: 'PENDIENTE' | 'COBRADO', extra: Record<string, unknown> = {}) {
   const pen = await penalizacion(reservaId);
   assert.equal(pen?.estado, 'DETECTADA', 'punto de partida: la falta penaliza');
-  const reciboId = idUnico('rec');
+  // Con `idComoProduccion` el recibo lleva el id real de una penalización (`rec-penaliz-<id>`), el que reconocen los guardias de cobro.
+  const { idComoProduccion, ...extraRecibo } = extra as { idComoProduccion?: boolean } & Record<string, unknown>;
+  const reciboId = idComoProduccion ? `rec-penaliz-${pen!.id}` : idUnico('rec');
   const { error } = await admin.from('recibos').insert({
     id: reciboId, studio_id: studioId, socio_id: socioId, suscripcion_id: null, concepto: 'Penalización — no-show',
-    importe: 12, estado: reciboEstado, fecha_vencimiento: hoy(), proximo_reintento: null, ...(reciboEstado === 'COBRADO' ? { fecha_cobro: hoy() } : {}), ...extra,
+    importe: 12, estado: reciboEstado, fecha_vencimiento: hoy(), proximo_reintento: null, ...(reciboEstado === 'COBRADO' ? { fecha_cobro: hoy() } : {}), ...extraRecibo,
   });
   assert.equal(error, null, `recibo: ${error?.message}`);
   const { error: eP } = await admin.from('penalizaciones')
@@ -127,6 +130,7 @@ async function penalizarConRecibo(studioId: string, socioId: string, reservaId: 
 before(async () => {
   clase = await import('../../app/api/gestion/clase/route.ts');
   marca = await import('../../lib/billing/cobro-off-session-marca.ts');
+  guardia = await import('../../lib/billing/penalizacion-recibo-server.ts');
   A = await crearStudioConPropietaria(admin);
   B = await crearStudioConPropietaria(admin);
   recepcionA = await crearInstructora(admin, A.studioId, 'RECEPCION');
@@ -757,5 +761,23 @@ test('⚠️ concurrencia: cobro a mano frente a la cancelación que marca el re
     }
     // A partir de aquí, nunca se reserva otro cobro a mano sobre este recibo.
     assert.equal((await reservar(f.rec, 'STAFF', true, intentos)).tipo, 'PERDIDA');
+  }
+});
+
+test('⚠️ Cobros («Cobrar online»), cargo manual y checkout de la alumna no cobran el recibo marcado de una clase cancelada; sin marca, el guardia no estorba', async () => {
+  const f = await faltaConRecibo(A.studioId, 23, { proximo_reintento: ahoraIso(), idComoProduccion: true });
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', f.ses);
+  // Penalización con el cobro decidido (lo único que dejaba cobrar a mano): el guardia de estado la deja pasar...
+  await admin.from('penalizaciones').update({ estado: 'RECIBO_CREADO' }).eq('recibo_id', f.rec);
+  for (const contexto of ['panel', 'checkout_alumna'] as const) {
+    assert.equal(await guardia.bloqueoCobroManualDePenalizacion(admin as never, { studioId: A.studioId, reciboId: f.rec, contexto }), null, `${contexto}: sin marca no estorba`);
+  }
+  // ...y tras cancelar con la corrección (sin permiso de dinero → recibo marcado) ya no.
+  const r = await admin.rpc('corregir_asistencias_de_sesion_cancelada', { p_studio_id: A.studioId, p_sesion_id: f.ses, p_puede_mover_dinero: false });
+  assert.equal(r.error, null, r.error?.message);
+  for (const contexto of ['panel', 'checkout_alumna'] as const) {
+    const v = await guardia.bloqueoCobroManualDePenalizacion(admin as never, { studioId: A.studioId, reciboId: f.rec, contexto });
+    assert.equal(v?.http, 409, contexto);
+    assert.doesNotMatch(String(v?.mensaje), /\d/, 'sin importes');
   }
 });

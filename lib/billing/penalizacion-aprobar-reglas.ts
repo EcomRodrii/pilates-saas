@@ -115,7 +115,7 @@ export type LecturaRecibo = { ok: true; estado: string | null; sinReintentos?: b
 export type Cobro = Pick<ResultadoCobro, 'ok' | 'aviso' | 'errorCode' | 'error' | 'status'>;
 
 const NO_PENDIENTE = 'Esta penalización ya no está pendiente de aprobación.';
-const MENSAJE_CLASE_CANCELADA = 'Esta penalización pertenece a una clase cancelada y ya no se cobra desde aquí. Una persona autorizada la revisa en Cobros.';
+export const MENSAJE_CLASE_CANCELADA = 'Esta penalización pertenece a una clase cancelada y ya no se cobra desde aquí. Una persona autorizada la revisa en Cobros.';
 const SIN_CONFIRMAR = 'No hemos podido confirmar el cobro. Puedes reintentar: si ya entró, no se cobra dos veces.';
 const SIN_REGISTRAR = 'Cobro completado en Stripe, pendiente de reconciliación manual.';
 const COBRADA_SIN_MARCAR = 'El cobro ha entrado, pero la penalización no se ha podido marcar como cobrada. Revísala antes de volver a cobrarla.';
@@ -773,7 +773,7 @@ export const TEXTO_PENALIZACION_ANULADA = 'Esta penalización está anulada: no 
 // A la alumna no se le cuentan los estados internos de la penalización.
 const ALUMNA_SIN_COMPROBAR = 'No hemos podido comprobar este cargo y no se te ha cobrado nada. Inténtalo de nuevo en un momento.';
 const ALUMNA_AUN_NO = 'Este cargo todavía no se puede pagar: tu estudio aún no lo ha confirmado.';
-const ALUMNA_NO_PENDIENTE = 'Este cargo ya no está pendiente de pago. Si tienes dudas, habla con tu estudio.';
+export const ALUMNA_NO_PENDIENTE = 'Este cargo ya no está pendiente de pago. Si tienes dudas, habla con tu estudio.';
 
 const NO_DESDE_AQUI = 'Esta penalización no se puede cobrar desde aquí:';
 
