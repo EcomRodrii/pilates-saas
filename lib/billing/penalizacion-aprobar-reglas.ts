@@ -650,6 +650,12 @@ export async function crearReciboYCobrar(io: IoCronPenalizacion, p: { reciboId: 
 export const PREFIJO_RECIBO_PENALIZACION = 'rec-penaliz-';
 
 /** Id de la penalización de un recibo `rec-penaliz-<id>`; `null` si el recibo no es de una. */
+/**
+ * Filtro PostgREST (`.or(...)`) para el UPDATE que INICIA un cobro: deja pasar todo recibo salvo el de una penalización marcada «sin
+ * reintentos» (su clase se canceló). Lo exige el propio UPDATE para cerrar la carrera con la cancelación entre la lectura y la escritura.
+ */
+export const FILTRO_PENALIZACION_NO_MARCADA = `tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.${PREFIJO_RECIBO_PENALIZACION}*`;
+
 export function penalizacionDelRecibo(reciboId: string): string | null {
   if (!reciboId.startsWith(PREFIJO_RECIBO_PENALIZACION)) return null;
   return reciboId.slice(PREFIJO_RECIBO_PENALIZACION.length) || null;

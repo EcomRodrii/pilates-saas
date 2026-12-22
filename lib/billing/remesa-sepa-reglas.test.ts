@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FILTRO_PENALIZACION_NO_MARCADA } from './penalizacion-aprobar-reglas.ts';
 import {
   COLUMNAS_COBRO_EN_MARCHA, avisoCobrosEnMarchaFueraDeRemesa, avisoXmlFallido, avisoYaNoPendientes,
   DIAS_HASTA_CARGO_REMESA, prepararRemesa, recibosSinCobroEnMarcha, renovacionEnEsperaDeFila, SELECT_RECIBOS_REMESA, tieneCobroEnMarcha,
@@ -27,8 +28,8 @@ test('⚠️ cualquier cobro en marcha lo saca: reintento, PaymentIntent, Checko
 });
 
 test('una penalización marcada «sin reintentos» al cancelar su clase no entra en una remesa; en un recibo de cuota la marca no cambia nada', () => {
-  const marcada = { ...libre('p'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
-  const r = recibosSinCobroEnMarcha([{ id: 'p' }], leidas(marcada));
+  const marcada = { ...libre('rec-penaliz-p'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: null };
+  const r = recibosSinCobroEnMarcha([{ id: 'rec-penaliz-p' }], leidas(marcada));
   assert.deepEqual([r.entran.length, r.fueraCobroEnMarcha], [0, 1]);
   const deCuota = { ...libre('c'), tras_cancelar_cuota: 'SIN_REINTENTOS', suscripciones: { estado: 'CANCELADA', fecha_fin: null, planes_tarifa: null } };
   assert.equal(recibosSinCobroEnMarcha([{ id: 'c' }], leidas(deCuota as FilaReciboRemesa)).fueraCobroEnMarcha, 0);
@@ -179,7 +180,12 @@ test('⚠️ marcar exige PENDIENTE y sin cobro en marcha en el UPDATE; deshacer
   assert.ok(actualizar.includes('if (opciones.sinCobroEnMarcha) {'));
   assert.ok(actualizar.includes('for (const col of COLUMNAS_COBRO_EN_MARCHA) q = q.is(col, null);'));
   // Y el propio UPDATE excluye la penalización marcada «sin reintentos» (la marca puede llegar entre la vista previa y el UPDATE).
-  assert.ok(actualizar.includes("q = q.or('tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.rec-penaliz-*');"));
+  // Solo al ENVIAR (→ EN_CURSO): la vuelta «no llegó a ir al banco» con una penalización marcada tiene que poder hacerse.
+  assert.ok(actualizar.includes("if (changes.estado === 'EN_CURSO') q = q.or(FILTRO_PENALIZACION_NO_MARCADA);"));
+  assert.equal(FILTRO_PENALIZACION_NO_MARCADA, 'tras_cancelar_cuota.is.null,tras_cancelar_cuota.neq.SIN_REINTENTOS,id.not.like.rec-penaliz-*');
+  // Los UPDATE que inician un cobro en el mostrador y en el Checkout de la alumna lo exigen también.
+  assert.ok(leer('app/api/pos/recibo/route.ts').includes('.or(FILTRO_PENALIZACION_NO_MARCADA)'));
+  assert.ok(leer('app/api/stripe/checkout/route.ts').includes('.or(FILTRO_PENALIZACION_NO_MARCADA)'));
   const lectura = cuerpoDe(datos, 'export async function dbLeerRecibosParaRemesa(');
   // Las columnas salen de la constante: una nueva entra sola en la lectura.
   assert.ok(lectura.includes('.select(SELECT_RECIBOS_REMESA)'), 'la lectura trae las columnas de «cobro en marcha» y la cuota');

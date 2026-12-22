@@ -27,7 +27,7 @@
 //
 // Puro, sin Supabase, para probarlo con node --test.
 
-import { cobroManualDeRecibo, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
+import { cobroManualDeRecibo, PREFIJO_RECIBO_PENALIZACION, type LecturaPenalizacionesDeRecibos } from './penalizacion-aprobar-reglas.ts';
 import { renovacionDeCuotaEnEspera, tipoPlanEmbebido, type MotivoRenovacionEnEspera } from './renovacion-adoptable.ts';
 
 /**
@@ -103,7 +103,7 @@ export function tieneCobroEnMarcha(fila: FilaReciboRemesa): boolean {
  */
 export function reciboSinReintentosSinCuota(fila: FilaReciboRemesa): boolean {
   const cuota = Array.isArray(fila.suscripciones) ? fila.suscripciones[0] : fila.suscripciones;
-  return fila.tras_cancelar_cuota === 'SIN_REINTENTOS' && !cuota;
+  return fila.tras_cancelar_cuota === 'SIN_REINTENTOS' && !cuota && fila.id.startsWith(PREFIJO_RECIBO_PENALIZACION);
 }
 
 export interface RemesaSinCobroEnMarcha<R> {
