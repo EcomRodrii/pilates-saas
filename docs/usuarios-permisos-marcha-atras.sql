@@ -91,4 +91,5 @@ alter table public.instructores drop constraint if exists instructores_bloqueada
 alter table public.instructores
   drop column if exists da_clases,
   drop column if exists acceso_bloqueado,
-  drop column if exists cuenta_bloqueada;
+  drop column if exists cuenta_bloqueada,
+  drop column if exists correo_cambiado;

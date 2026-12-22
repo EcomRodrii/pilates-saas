@@ -4,7 +4,7 @@ Migración: `supabase/migrations/20261222160000_usuarios_y_permisos.sql`. **Sin 
 
 ## Qué cambia en la base de datos
 
-- `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false) y `cuenta_bloqueada` (vacía). No hay `update` ni `delete` sobre filas existentes.
+- `instructores`: columnas `da_clases` (true), `acceso_bloqueado` (false), `cuenta_bloqueada` (vacía) y `correo_cambiado` (false). No hay `update` ni `delete` sobre filas existentes.
 - Un trigger sobre `instructores` y dos funciones que solo ejecuta el servidor.
 - `anonimizar_instructor`: encuentra la cuenta apartada y limpia el bloqueo en la misma transacción. Parche por texto con tres anclas de código; si alguna no está una sola vez, la migración falla entera.
 - La limpieza de cuentas sueltas cuenta también el acceso quitado, así que no borra una cuenta que otro estudio puede devolver. Sin la columna, esa limpieza deja las cuentas pendientes: otra razón para aplicar antes de desplegar.

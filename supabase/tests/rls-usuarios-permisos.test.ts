@@ -88,7 +88,7 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
     };
     const columnas = async () => (await tx`
       select 1 from information_schema.columns where table_schema = 'public' and table_name = 'instructores'
-         and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada')`).length;
+         and column_name in ('da_clases', 'acceso_bloqueado', 'cuenta_bloqueada', 'correo_cambiado')`).length;
     const anotada = async (id: string) => (await tx`
       select cuenta_bloqueada from public.usuarios_permisos_marcha_atras where instructor_id = ${id}`)[0]?.cuenta_bloqueada;
     const quitar = (id: string) =>
@@ -132,7 +132,7 @@ test('ensayo de la migración y de su marcha atrás con un equipo representativo
     assert.equal(await anotada(recepcion.instructorId), recepcion.authUserId);
 
     await tx.unsafe(migracion);
-    assert.equal(await columnas(), 3, 'se puede volver a aplicar');
+    assert.equal(await columnas(), 4, 'se puede volver a aplicar');
     // Entre medias se le devolvió el acceso: la vuelta siguiente no puede volver a darle de baja.
     // (Dentro de una transacción `now()` no avanza: lo anotado antes se envejece a mano.)
     await tx`update public.usuarios_permisos_marcha_atras set guardado_en = now() - interval '1 day'`;
@@ -216,6 +216,9 @@ test('si mientras está fuera se cambia el correo de la ficha, devolver no enlaz
   await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', true);
   const cambio = await admin.from('instructores').update({ email: 'otra-persona@ensayo.test' }).eq('id', p.instructorId);
   assert.ok(!cambio.error, cambio.error?.message);
+  // Devolverle el correo de antes no borra la marca, y nadie la quita desde el navegador.
+  await admin.from('instructores').update({ email: null }).eq('id', p.instructorId);
+  await a.comoPropietaria.from('instructores').update({ correo_cambiado: false }).eq('id', p.instructorId);
   const r = await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', false);
   assert.ok(!r.error, r.error?.message);
   const f = await ficha(p.instructorId);

@@ -353,6 +353,8 @@ export interface RowInstructores {
   acceso_bloqueado: boolean | null;
   // migr 20261222160000.
   cuenta_bloqueada: string | null;
+  // migr 20261222160000.
+  correo_cambiado: boolean | null;
 }
 
 export interface RowIntegracionCredenciales {
@@ -5904,6 +5906,7 @@ export type InstructoresInsert = {
   da_clases?: boolean | null | null;
   acceso_bloqueado?: boolean | null | null;
   cuenta_bloqueada?: string | null | null;
+  correo_cambiado?: boolean | null | null;
 }
 
 export type InstructoresUpdate = {
@@ -5923,6 +5926,7 @@ export type InstructoresUpdate = {
   da_clases?: boolean | null | null;
   acceso_bloqueado?: boolean | null | null;
   cuenta_bloqueada?: string | null | null;
+  correo_cambiado?: boolean | null | null;
 }
 
 export type IntegracionCredencialesInsert = {

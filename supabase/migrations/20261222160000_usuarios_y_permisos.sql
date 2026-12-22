@@ -9,7 +9,9 @@ alter table public.instructores
   add column if not exists acceso_bloqueado boolean not null default false,
   -- La cuenta a la que se le quitó el acceso desde esta ficha: no puede volver a unirse a la
   -- sede por otra ficha. Sin FK a auth.users a propósito: borrar la cuenta no debe fallar.
-  add column if not exists cuenta_bloqueada uuid;
+  add column if not exists cuenta_bloqueada uuid,
+  -- Se cambió el correo mientras estaba sin acceso: la ficha puede ser ya de otra persona.
+  add column if not exists correo_cambiado boolean not null default false;
 
 alter table public.instructores drop constraint if exists instructores_bloqueada_sin_cuenta;
 alter table public.instructores add constraint instructores_bloqueada_sin_cuenta
@@ -26,7 +28,13 @@ set search_path = ''
 as $$
 declare
   v_duena uuid;
+  v_cambia_correo boolean := false;
 begin
+  if tg_op = 'UPDATE' then
+    v_cambia_correo := old.acceso_bloqueado and new.cuenta_bloqueada is not null
+      and lower(btrim(coalesce(new.email, ''))) is distinct from lower(btrim(coalesce(old.email, '')));
+  end if;
+
   -- Vale para cualquiera, servidor incluido: una cuenta a la que se le quitó el acceso no
   -- vuelve a la sede por ninguna vía (invitación, app, cadena, ficha nueva).
   if new.auth_user_id is not null and exists (
@@ -37,15 +45,17 @@ begin
   end if;
 
   if public.es_llamada_servicio() then
+    if v_cambia_correo then new.correo_cambiado := true; end if;
     return new;
   end if;
 
   if tg_op = 'INSERT' then
-    if new.acceso_bloqueado or new.cuenta_bloqueada is not null then
+    if new.acceso_bloqueado or new.cuenta_bloqueada is not null or new.correo_cambiado then
       raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
     end if;
   elsif new.acceso_bloqueado is distinct from old.acceso_bloqueado
-     or new.cuenta_bloqueada is distinct from old.cuenta_bloqueada then
+     or new.cuenta_bloqueada is distinct from old.cuenta_bloqueada
+     or new.correo_cambiado is distinct from old.correo_cambiado then
     raise exception 'El bloqueo de acceso solo lo cambia el servidor' using errcode = '42501';
   end if;
 
@@ -64,6 +74,7 @@ begin
     end if;
   end if;
 
+  if v_cambia_correo then new.correo_cambiado := true; end if;
   return new;
 end;
 $$;
@@ -111,7 +122,8 @@ begin
     update public.instructores
        set cuenta_bloqueada = coalesce(auth_user_id, cuenta_bloqueada),
            auth_user_id = null,
-           acceso_bloqueado = true
+           acceso_bloqueado = true,
+           correo_cambiado = false
      where id = v_ficha.id and studio_id = p_studio_id;
     -- Sus seguimientos pendientes pasan a no ser de nadie: los ve todo el mostrador.
     if v_ficha.auth_user_id is not null then
@@ -134,14 +146,10 @@ begin
     update public.instructores
        set acceso_bloqueado = false,
            cuenta_bloqueada = null,
+           correo_cambiado = false,
            auth_user_id = coalesce(auth_user_id,
              (select u.id from auth.users u
-               where u.id = v_ficha.cuenta_bloqueada
-                 and md5(lower(btrim(coalesce(v_ficha.email, '')))) = (
-                   select a.contexto ->> 'correo' from public.auditoria_estudio a
-                    where a.studio_id = p_studio_id and a.tabla = 'instructores' and a.fila_id = v_ficha.id
-                      and a.contexto ->> 'accion' = 'ACCESO_QUITADO'
-                    order by a.id desc limit 1)))
+               where u.id = v_ficha.cuenta_bloqueada and not v_ficha.correo_cambiado))
      where id = v_ficha.id and studio_id = p_studio_id;
   end if;
 
@@ -151,8 +159,7 @@ begin
     (p_studio_id, p_actor_uid, p_actor_rol, 'servidor', 'instructores', v_ficha.id, 'UPDATE',
      array['acceso_bloqueado'],
      jsonb_build_object('accion', case when p_quitar then 'ACCESO_QUITADO' else 'ACCESO_DEVUELTO' end,
-                        'nombre', v_ficha.nombre, 'rol', v_ficha.rol,
-                        'correo', md5(lower(btrim(coalesce(v_ficha.email, ''))))));
+                        'nombre', v_ficha.nombre, 'rol', v_ficha.rol));
   return v_ficha.nombre;
 end;
 $$;
