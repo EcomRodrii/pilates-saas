@@ -52,6 +52,15 @@ begin
     raise exception 'FILAS_INVALIDAS';
   end if;
 
+  -- Cada fila trae id, clase, cliente y estado: un nulo se rechaza aquí (`reservas.socio_id` admite nulos y se colaría).
+  if exists (
+    select 1 from jsonb_array_elements(p_filas) as f
+     where coalesce(f ->> 'id', '') = '' or coalesce(f ->> 'sesion_id', '') = ''
+        or coalesce(f ->> 'socio_id', '') = '' or coalesce(f ->> 'estado', '') = ''
+  ) then
+    raise exception 'FILAS_INVALIDAS';
+  end if;
+
   select count(distinct f ->> 'sesion_id') into v_pedidas from jsonb_array_elements(p_filas) as f;
 
   select count(distinct f ->> 'socio_id') into v_pedidos from jsonb_array_elements(p_filas) as f;
@@ -62,7 +71,7 @@ begin
   if v_socios < v_pedidos then raise exception 'SOCIO_NO_ENCONTRADO'; end if;
 
   for v_ses in
-    select s.id, s.aforo_maximo, s.cancelada, s.inicio
+    select s.id, s.aforo_maximo, s.cancelada, s.inicio, s.fin, s.sala_id
       from public.sesiones as s
      where s.studio_id = p_studio_id
        and s.id in (select distinct f ->> 'sesion_id' from jsonb_array_elements(p_filas) as f)
@@ -87,14 +96,19 @@ begin
     -- Futura: plazas utilizables (menos averías); pasada: aforo nominal. Averías = lo que resta a lo nominal.
     if v_ses.inicio > now() then
       v_limite := public.aforo_efectivo(v_ses.id);
-      v_averias := coalesce(v_ses.aforo_maximo, 0) - coalesce(v_limite, 0);
+      -- Se CUENTAN las averías (no se restan del efectivo, que `aforo_efectivo` recorta a 0 si superan el aforo).
+      select count(*)::integer into v_averias
+        from public.bloqueos_maquina as b
+       where b.sala_id = v_ses.sala_id
+         and tstzrange(b.desde, coalesce(b.hasta, 'infinity')) && tstzrange(v_ses.inicio, v_ses.fin);
     else
       v_limite := v_ses.aforo_maximo;
       v_averias := 0;
     end if;
 
     -- Aforo 0 o nulo = sin tope (igual que el aviso del importador).
-    if coalesce(v_ses.aforo_maximo, 0) > 0 and v_ocupan + v_nuevas > v_limite then
+    -- Solo si el lote añade plazas ocupadas: un lote de bajas, faltas o espera no amplía nada.
+    if v_nuevas > 0 and coalesce(v_ses.aforo_maximo, 0) > 0 and v_ocupan + v_nuevas > v_limite then
       v_conf := coalesce(p_ampliaciones, '{}'::jsonb) -> v_ses.id;
       if v_conf is not null
          and v_ses.aforo_maximo >= coalesce((v_conf ->> 'desde')::integer, 2147483647)

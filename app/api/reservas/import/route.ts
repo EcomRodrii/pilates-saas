@@ -115,7 +115,11 @@ export async function POST(req: NextRequest) {
     const inicioISO = new Date(s.inicio as string).toISOString();
     const clave = `${s.tipo_clase_id}|${inicioISO}`;
     const inicioMs = Date.parse(inicioISO);
-    sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0, inicioMs, cancelada: s.cancelada === true });
+    // Dos clases con el mismo tipo y hora (una cancelada y otra creada después): gana la que NO está cancelada.
+    const previa = sesionPorClave.get(clave);
+    if (!(previa && !previa.cancelada && s.cancelada === true)) {
+      sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0, inicioMs, cancelada: s.cancelada === true });
+    }
     // Solo las clases por venir descuentan averías; las pasadas son historial y se comparan con el aforo nominal.
     const averias = inicioMs > ahoraMs ? averiasQueSolapan({ salaId: s.sala_id, inicioMs, finMs: Date.parse(s.fin) }, bloqueos) : 0;
     sesionPorId.set(s.id, { aforo: s.aforo_maximo ?? 0, inicioMs, nombre: nombreTipo.get(s.tipo_clase_id ?? '') ?? 'Clase', averias });
@@ -212,7 +216,8 @@ export async function POST(req: NextRequest) {
   const fmtCuando = (ms: number) => new Intl.DateTimeFormat('es-ES', {
     weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ,
   }).format(new Date(ms));
-  const tocadas = new Set(pendientes.map(p => p.sesionId));
+  // Solo cuentan las clases a las que el archivo añade plazas ocupadas (un lote de faltas o bajas no amplía nada).
+  const tocadas = new Set(pendientes.filter(p => OCUPA_PLAZA.includes(p.estado)).map(p => p.sesionId));
   const ocupadasTras = new Map(ocupadas);
   for (const p of pendientes) {
     if (OCUPA_PLAZA.includes(p.estado)) ocupadasTras.set(p.sesionId, (ocupadasTras.get(p.sesionId) ?? 0) + 1);
@@ -272,7 +277,7 @@ export async function POST(req: NextRequest) {
         const fila = (r.data as Array<{ aforo_ampliado: number }> | null)?.[0];
         // Una clase repartida entre dos lotes se ampliaría dos veces: no se cuenta dos veces.
         aforoAmpliado = Math.min(aforoAmpliado + (fila?.aforo_ampliado ?? 0), ampliaciones.length);
-      } else if (error.code === 'PGRST202') {
+      } else if (error.code === 'PGRST202' || (error.code === '42883' && /importar_reservas_lote/.test(error.message ?? ''))) {
         usarLegado = true; // función aún sin crear en esta base
         error = null;
       } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {

@@ -319,3 +319,45 @@ test('RPC: clase futura cancelada no admite reservas activas (la histórica se c
   const ajeno = await admin.rpc('importar_reservas_lote', { p_studio_id: A.studioId, p_ampliaciones: {}, p_filas: [fila((await clase(A.studioId)).id, 'CONFIRMADA', socioAjeno)] });
   assert.match(ajeno.error?.message ?? '', /SOCIO_NO_ENCONTRADO/);
 });
+
+test('traslado a una sala con avería: si ya no hay plazas útiles se rechaza; si caben, el importador pide confirmar contando la avería', async () => {
+  // aforo 8 (sala de 10), 8 reservas: la sala con avería tiene 7 plazas útiles → no caben.
+  const llena = await clase(A.studioId);
+  await confirmadas(llena.id, 8);
+  const rechazo = await admin.rpc('mover_clase_gestion', { p_studio_id: A.studioId, p_sesion_id: llena.id, p_inicio: null, p_fin: null, p_sala_id: salaAveria });
+  assert.match(rechazo.error?.message ?? '', /AFORO_EFECTIVO:7:8/);
+  assert.equal((await aforoDe(llena.id)).sala_id, salaGrande, 'la clase se queda como estaba');
+
+  // Con 6 reservas sí cabe (7 útiles). Tras el traslado, importar 2 más (8 > 7) pide confirmar, y con el OK sube a 9.
+  const { id, dia } = await clase(A.studioId);
+  await confirmadas(id, 6);
+  const mueve = await admin.rpc('mover_clase_gestion', { p_studio_id: A.studioId, p_sesion_id: id, p_inicio: null, p_fin: null, p_sala_id: salaAveria });
+  assert.equal(mueve.error, null, mueve.error?.message);
+  const filas = [await filaCsv(dia), await filaCsv(dia)];
+  const sinOk = await importarReq(filas);
+  const cuerpo = await sinOk.json();
+  assert.equal(sinOk.status, 409, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.necesitaConfirmacion, 'aforo');
+  assert.equal(await ocupan(id), 6);
+  const conOk = await importarReq(filas, { aforo: 'ampliar' });
+  assert.equal(conOk.status, 200, JSON.stringify(await conOk.clone().json()));
+  assert.equal(await ocupan(id), 8);
+  assert.equal((await aforoDe(id)).aforo_maximo, 9, '8 reservas + 1 máquina averiada');
+});
+
+test('RPC: una fila con cliente nulo se rechaza, y un lote sin plazas ocupadas (faltas, bajas) no amplía nada', async () => {
+  const { id } = await clase(A.studioId, { aforo_maximo: 2 });
+  await confirmadas(id, 2);
+  const socioId = await crearSocia(admin, A.studioId);
+  const nulo = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_ampliaciones: {},
+    p_filas: [{ id: `res-ir-${randomUUID()}`, sesion_id: id, socio_id: null, estado: 'CONFIRMADA' }],
+  });
+  assert.match(nulo.error?.message ?? '', /FILAS_INVALIDAS/);
+  const faltas = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_ampliaciones: {},
+    p_filas: [{ id: `res-ir-${randomUUID()}`, sesion_id: id, socio_id: socioId, estado: 'NO_ASISTIO' }],
+  });
+  assert.equal(faltas.error, null, faltas.error?.message);
+  assert.equal((await aforoDe(id)).aforo_maximo, 2);
+});
