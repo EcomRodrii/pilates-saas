@@ -118,6 +118,31 @@ test.describe('Tentare Editions — puerta de publicación', () => {
     await expect(escaparate.getByRole('link', { name: 'Abrir' })).toHaveAttribute('href', '/edicion/invierno-26');
   });
 
+  test('cada página de Editions lleva su propio icono de pestaña', async ({ page, request }) => {
+    // El icono de una edición sin publicar tampoco existe para nadie: la delataría.
+    expect((await request.get('/editions/2027/icon1.png', { maxRedirects: 0 })).status()).toBe(404);
+
+    await entrarEnVistaPrevia(page);
+    const iconos = async (ruta: string) => {
+      await page.goto(ruta);
+      const enlaces = page.locator('link[rel="icon"], link[rel="apple-touch-icon"]');
+      await expect(enlaces.first()).toBeAttached();
+      return enlaces.evaluateAll((ls) => ls.map((l) => new URL((l as HTMLLinkElement).href).pathname).sort());
+    };
+    const suyos = (carpeta: string) => ['apple-icon', 'icon1', 'icon2', 'icon3', 'icon4'].map((n) => `${carpeta}/${n}.png`);
+    for (const ruta of ['/editions/2027', '/editions', '/edicion/invierno-26']) {
+      expect(await iconos(ruta), ruta).toEqual(suyos(ruta));
+      const r = await page.request.get(`${ruta}/icon3.png`);
+      expect(r.headers()['content-type'], ruta).toContain('image/png');
+    }
+  });
+
+  test('el resto de la web conserva el icono de Tentare', async ({ request }) => {
+    const html = await (await request.get('/ayuda/novedades')).text();
+    const iconos = [...html.matchAll(/<link rel="(?:icon|apple-touch-icon)" href="([^"?]+)/g)].map((m) => m[1]).sort();
+    expect(iconos).toEqual(['/apple-icon.png', '/icon.svg', '/icon1.png', '/icon2.png', '/icon3.png', '/icon4.png']);
+  });
+
   test('salir de la vista previa la vuelve a cerrar', async ({ page }) => {
     await entrarEnVistaPrevia(page);
     await page.goto('/api/editions/vista-previa?salir=1');

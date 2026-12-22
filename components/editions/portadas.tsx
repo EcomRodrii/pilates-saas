@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { LogoTentare } from '@/components/marca/logo-tentare';
+import { LogoEdicion } from './logo-edicion';
 import { qrPathData } from '@/lib/qr-svg';
 
 // Las portadas de los discos de Tentare Editions. Cada edición tiene su propio mundo, como un disco de verdad:
@@ -19,6 +19,8 @@ export interface DatosPortada {
   pegatina: string;
   /** Lo que trae, para el reverso. */
   reverso: string[];
+  /** El logo de la edición, en la firma del reverso. */
+  logo: string;
   /** URL absoluta de la edición (el QR del reverso). */
   url: string;
 }
@@ -126,7 +128,7 @@ export function PortadaReverso({ d }: { d: DatosPortada }) {
       </p>
       <div className="fe-rev-pie">
         <span className="fe-rev-firma">
-          <span className="fe-rev-logo"><LogoTentare formato="isotipo" tinta="blanco" decorativo /></span>
+          <span className="fe-rev-logo"><LogoEdicion src={d.logo} /></span>
           <span>{d.marca}<br />{d.periodo}</span>
         </span>
         <svg className="fe-rev-qr" viewBox={`0 0 ${qr.dim} ${qr.dim}`} role="img" aria-label={`Código QR a ${d.url}`}>
