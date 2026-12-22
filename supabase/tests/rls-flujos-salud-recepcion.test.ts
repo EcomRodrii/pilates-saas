@@ -50,13 +50,19 @@ test('semáforo de salud: equipo del estudio sí, la instructora solo de quien a
   assert.ok((await b.comoPropietaria.rpc('semaforo_salud_estudio', { p_studio_id: a.studioId })).error);
 });
 
-test('datos privados: recepción los escribe y los lee; gerencia no; otro estudio no ve nada', async () => {
-  ok(await recepcion.comoInstructora.from('socios').update({ nif: '00000000T' }).eq('id', socia));
+// El NIF no se escribe con la sesión del navegador (`authenticated` no tiene UPDATE sobre la columna): va por
+// `/api/socios/[id]/nif`, que comprueba el rol y escribe con service-role acotado al estudio. Aquí se repite
+// esa escritura; el rol de la ruta lo cubren sus pruebas unitarias.
+test('datos privados: nadie escribe el NIF desde el navegador; recepción lo lee, gerencia y otro estudio no', async () => {
+  for (const c of [a.comoPropietaria, recepcion.comoInstructora, gerencia.comoInstructora]) {
+    const directo = await c.from('socios').update({ nif: '11111111H' }).eq('id', socia);
+    assert.equal(directo.error?.code, '42501', directo.error?.message ?? 'la columna se dejó escribir');
+  }
+  ok(await admin.from('socios').update({ nif: '00000000T' }).eq('id', socia).eq('studio_id', a.studioId));
   const leidos = ok(await recepcion.comoInstructora.rpc('socios_datos_privados')).data as { id: string; nif: string | null }[];
   assert.equal(leidos.find(f => f.id === socia)?.nif, '00000000T');
-  const negado = await gerencia.comoInstructora.from('socios').update({ nif: '11111111H' }).eq('id', socia);
-  assert.match(negado.error?.message ?? '', /socios_guarda_datos_privados/);
-  ok(await gerencia.comoInstructora.from('socios').update({ nombre: 'Otro' }).eq('id', socia));
   assert.deepEqual(ok(await gerencia.comoInstructora.rpc('socios_datos_privados')).data, []);
   assert.deepEqual(ok(await b.comoPropietaria.rpc('socios_datos_privados')).data, []);
+  // El resto de la ficha sí va con la sesión.
+  ok(await recepcion.comoInstructora.from('socios').update({ nombre: 'Otro' }).eq('id', socia));
 });
