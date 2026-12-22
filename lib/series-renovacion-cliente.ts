@@ -5,6 +5,7 @@
 
 import { authHeader } from '@/lib/api-client';
 import type { ResultadoRenovarSerie, SeriePorRenovar } from '@/lib/series-renovacion';
+import type { SerieNueva } from '@/lib/series/preparar-serie';
 
 export type RespuestaRenovar = { ok: true; resultado: ResultadoRenovarSerie } | { ok: false; error: string };
 
@@ -56,4 +57,14 @@ export async function marcarRenovacionAutomatica(serieId: string, activar: boole
   const r = await post({ serieId, accion: 'automatica', activar });
   if (r.ok && r.datos?.ok === true) return { ok: true };
   return { ok: false, error: typeof r.datos?.error === 'string' ? r.datos.error : r.datos ? 'No se ha podido guardar.' : SIN_RED };
+}
+
+/** Registra una serie que se va a crear. Si no se puede, no se crean sus clases. */
+export async function prepararSerie(s: SerieNueva): Promise<{ ok: true } | { ok: false; error: string }> {
+  const r = await post({
+    serieId: s.serieId, accion: 'preparar', cadaSemanas: s.cadaSemanas, semanaDelMes: s.semanaDelMes,
+    activar: s.sinFin, fechas: s.fechas, omitidas: s.omitidas,
+  });
+  if (r.ok && r.datos?.ok === true) return { ok: true };
+  return { ok: false, error: 'No se ha podido guardar cada cuánto se repite, así que no se ha creado ninguna clase. Vuelve a intentarlo.' };
 }
