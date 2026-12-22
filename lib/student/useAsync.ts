@@ -6,6 +6,8 @@ import { useOnline } from '@/lib/student/useOnline';
 import { supabasePortal } from '@/lib/db/supabase-portal';
 import { memoriaVistas } from '@/lib/student/memoria-vistas';
 import { personaEnElDispositivo } from '@/lib/student/persona-dispositivo';
+import { sinPermiso } from '@/lib/student/cambio-de-persona';
+import { useEpocaDePersona } from '@/lib/student/useEpocaDePersona';
 
 // `hooks/useAsync.ts` del paquete: carga datos y deriva los cinco estados de
 // vista (loading / ready / empty / error / offline) que usan TODAS las listas.
@@ -96,6 +98,9 @@ export function useAsync<T>(
     return vacio(inicial.valor) ? 'empty' : 'ready';
   });
   const [tick, setTick] = useState(0);
+  // Lo cargado con otra cuenta delante no se enseña: se vuelve a pedir.
+  const epoca = useEpocaDePersona();
+  const [deEpoca, setDeEpoca] = useState(epoca);
   const { online } = useOnline();
   // Cada petición lleva su turno, y en pantalla queda la respuesta del turno más alto que ha
   // llegado: con varias en vuelo (el aviso en vivo, la vuelta a la app, el sondeo) una lenta y
@@ -109,22 +114,31 @@ export function useAsync<T>(
     const mio = ++turno.current;
     fn()
       .then((d) => {
-        if (!vivo || mio < enPantalla.current) return;
+        if (!vivo || mio < enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
         enPantalla.current = mio;
         if (clave) guardarVista(clave, persona, d);
+        setDeEpoca(epoca);
         setData(d);
         setEstado(vacio(d) ? 'empty' : 'ready');
       })
-      .catch(() => {
+      .catch((e: { status?: number } | null) => {
+        if (!vivo || mio <= enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
+        setDeEpoca(epoca);
+        if (sinPermiso(e?.status)) {
+          if (clave) memoriaVistas.olvidar(clave, persona);
+          setData(null);
+          setEstado('error');
+          return;
+        }
         // Con una copia en pantalla, un refresco fallido no la tapa con un error.
-        if (vivo && mio > enPantalla.current) setEstado((e) => (clave && memoriaVistas.tiene(clave, persona) && e !== 'loading' ? e : 'error'));
+        setEstado((e) => (clave && memoriaVistas.tiene(clave, persona) && e !== 'loading' ? e : 'error'));
       });
     return () => { vivo = false; };
     // `vacio` fuera a propósito: casi siempre es una lambda en línea, así que
     // incluirla recargaría en cada render. `fn` sí entra: es lo que cambia
     // cuando cambia el día o el filtro, y es lo que tiene que recargar.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fn, tick]);
+  }, [fn, tick, epoca]);
 
   const reintentar = useCallback(() => {
     setEstado('loading');
@@ -139,22 +153,30 @@ export function useAsync<T>(
     const mio = ++turno.current;
     try {
       const d = await fn();
-      if (mio < enPantalla.current) return;
+      if (mio < enPantalla.current || (persona && personaEnElDispositivo() !== persona)) return;
       enPantalla.current = mio;
       if (clave) guardarVista(clave, persona, d);
+      setDeEpoca(epoca);
       setData(d);
       setEstado(vacio(d) ? 'empty' : 'ready');
-    } catch {
-      // Se conserva lo que había: un refresco fallido no borra la pantalla.
+    } catch (e) {
+      // Se conserva lo que había: un refresco fallido no borra la pantalla. Que el servidor diga que no, sí.
+      if (sinPermiso((e as { status?: number } | null)?.status)) {
+        if (clave) memoriaVistas.olvidar(clave, persona);
+        setData(null);
+        setEstado('error');
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fn, clave]);
+  }, [fn, clave, epoca]);
 
   // ⚠️ El orden importa. Sin red pero CON datos ya cargados, el estado sigue
   // siendo 'ready' y quien avisa es el banner de la cabecera: el diseño (§H)
   // pide que offline se pueda CONSULTAR lo último visto. Solo cuando no hay
   // nada que enseñar se cae a la pantalla de offline.
-  const final: ViewState = !online && estado !== 'ready' ? 'offline' : estado;
+  const vigente = deEpoca === epoca;
+  const visto: ViewState = vigente ? estado : 'loading';
+  const final: ViewState = !online && visto !== 'ready' ? 'offline' : visto;
 
-  return { data, estado: final, reintentar, refrescar };
+  return { data: vigente ? data : null, estado: final, reintentar, refrescar };
 }

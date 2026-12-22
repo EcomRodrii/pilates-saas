@@ -49,6 +49,11 @@ export class MemoriaVistas {
     return true;
   }
 
+  /** Cuando el servidor dice que esa persona ya no puede verlo. */
+  olvidar(clave: string, persona: string | null): void {
+    this.datos.delete(claveInterna(persona, clave));
+  }
+
   /** Todo lo de un estudio, de cualquier persona. Tras una escritura. */
   olvidarEstudio(slug: string): number {
     let n = 0;

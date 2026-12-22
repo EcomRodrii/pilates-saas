@@ -26,7 +26,7 @@ export default function TrayectoriaPage() {
   const cara = useMiCara(estudio.slug, estudio.id);
   const cargar = useCallback(async () => {
     const res = await fetch(`/api/public/trayectoria?studioId=${encodeURIComponent(estudio.id)}`, { headers: await portalAuthHeader() });
-    if (!res.ok) throw new Error('No se ha podido cargar tu trayectoria.');
+    if (!res.ok) throw Object.assign(new Error('No se ha podido cargar tu trayectoria.'), { status: res.status });
     return (await res.json()) as Trayectoria;
   }, [estudio.id]);
   const { estado, data, reintentar } = useAsync(cargar, () => false, `cliente:${estudio.slug}:trayectoria`);

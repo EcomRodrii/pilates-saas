@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabasePortal } from '@/lib/db/supabase-portal';
-import { portalAuthHeader } from '@/lib/student/api-publica';
+import { sinPermiso } from '@/lib/student/cambio-de-persona';
+import { useEpocaDePersona } from '@/lib/student/useEpocaDePersona';
 import { personaEnElDispositivo } from '@/lib/student/persona-dispositivo';
 import { nombreDeCuenta } from '@/lib/nativo/nombre-apple';
 import { CLAVE_ULTIMO_ESTUDIO, conElUltimoPrimero, nombreDePila, type EstudioDeLaCuenta } from '@/lib/app-nativa/mis-estudios';
@@ -25,22 +26,26 @@ export function olvidarCuentaGlobal() { ultima = null; }
 /** `null` = cargando. Sin sesión, sin segundo paso o sin la capa global, decide la entrada (`/app`). */
 export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | 'error' | null; reintentar: () => void; refrescar: () => Promise<void> } {
   const r = useRouter();
-  const [cuenta, setCuenta] = useState<CuentaGlobal | 'error' | null>(() => (ultima && ultima.userId === personaEnElDispositivo() && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null));
+  const epoca = useEpocaDePersona();
+  const [estado, setEstado] = useState<{ epoca: number; cuenta: CuentaGlobal | 'error' | null }>(() => ({ epoca, cuenta: ultima && ultima.userId === personaEnElDispositivo() && (!conMensajes || ultima.conMensajes) ? ultima.cuenta : null }));
+  const cuenta = estado.epoca === epoca ? estado.cuenta : null;
   const [intento, setIntento] = useState(0);
 
   const alTerminar = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     let vivo = true;
+    const setCuenta = (c: CuentaGlobal | 'error' | null) => setEstado({ epoca, cuenta: c });
     void (async () => {
       try {
         const { data } = await supabasePortal.auth.getSession();
         if (!data.session) { ultima = null; if (vivo) r.replace('/app'); return; }
         if (ultima && ultima.userId !== data.session.user.id) { ultima = null; if (vivo) setCuenta(null); }
-        const res = await fetch(`/api/app/mis-estudios?capa=1${conMensajes ? '&mensajes=1' : ''}`, { headers: await portalAuthHeader(), cache: 'no-store' });
+        const res = await fetch(`/api/app/mis-estudios?capa=1${conMensajes ? '&mensajes=1' : ''}`, { headers: { Authorization: `Bearer ${data.session.access_token}` }, cache: 'no-store' });
         const d = (await res.json().catch(() => null)) as Partial<CuentaGlobal> | null;
-        if (!vivo) return;
-        if (res.status === 401 || res.status === 403) { ultima = null; r.replace('/app'); return; }
+        // La misma sesión que firmó la petición tiene que seguir delante.
+        if (!vivo || personaEnElDispositivo() !== data.session.user.id) return;
+        if (sinPermiso(res.status)) { ultima = null; setCuenta(null); r.replace('/app'); return; }
         // Con algo ya pintado, un refresco que falla no lo cambia por una pantalla de error.
         if (!res.ok || !Array.isArray(d?.estudios)) { if (!ultima) setCuenta('error'); return; }
         let ultimo: string | null = null;
@@ -64,9 +69,9 @@ export function useCuentaGlobal(conMensajes = false): { cuenta: CuentaGlobal | '
       finally { if (vivo) { alTerminar.current?.(); alTerminar.current = null; } }
     })();
     return () => { vivo = false; };
-  }, [intento, r, conMensajes]);
+  }, [intento, r, conMensajes, epoca]);
 
-  const reintentar = useCallback(() => { setCuenta(null); setIntento((n) => n + 1); }, []);
+  const reintentar = useCallback(() => { setEstado((e) => ({ ...e, cuenta: null })); setIntento((n) => n + 1); }, []);
   // Tirar para actualizar: vuelve a pedir SIN borrar lo pintado y avisa al acabar.
   const refrescar = useCallback(() => new Promise<void>((hecho) => { alTerminar.current = hecho; setIntento((n) => n + 1); }), []);
   return { cuenta, reintentar, refrescar };
