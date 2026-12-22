@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { DispositivosConfianza } from '@/components/auth/dispositivos-confianza';
 import type { SesionAbierta } from '@/lib/auth/cuenta-seguridad-reglas';
 import { Bloque, Fila, Insignia, Mensaje, fechaHora, pildora } from './piezas';
-import { cortarAvisosDeOtros } from './cortar-avisos';
+import { cortarAvisosDeOtros } from '@/lib/auth/cortar-avisos';
 
 export function Dispositivos({ sesiones, dosPasos, onCambio }: {
   /** `undefined` = leyendo; `null` = no se puede leer la lista. */
@@ -26,7 +26,7 @@ export function Dispositivos({ sesiones, dosPasos, onCambio }: {
     let avisos = true;
     if (que === 'otras') {
       ok = !(await supabase.auth.signOut({ scope: 'others' })).error;
-      if (ok) avisos = await cortarAvisosDeOtros();
+      if (ok) avisos = await cortarAvisosDeOtros((await supabase.auth.getSession()).data.session?.access_token);
     } else {
       const { data: { session } } = await supabase.auth.getSession();
       const res = session ? await fetch(`/api/auth/cuenta-seguridad?id=${encodeURIComponent(que.id)}`, {

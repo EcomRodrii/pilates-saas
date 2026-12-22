@@ -12,7 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from '@/components/ui/button';
 import { inputCls, labelCls } from '@/components/configuracion/estilos';
 import { supabase } from '@/lib/db/supabase';
-import { cortarAvisosDeOtros } from './cortar-avisos';
+import { cortarAvisosDeOtros } from '@/lib/auth/cortar-avisos';
 import { Bloque, Fila, Insignia, Mensaje, fechaLarga, pildora } from './piezas';
 
 export function MetodosAcceso({ onDosPasos, onCambio }: { onDosPasos: (activa: boolean) => void; onCambio: () => void }) {
@@ -30,7 +30,9 @@ export function MetodosAcceso({ onDosPasos, onCambio }: { onDosPasos: (activa: b
     // la frase del diálogo no dependa de eso.
     const { error } = await supabase.auth.signOut({ scope: 'others' });
     if (error) setAviso({ texto: 'La contraseña ha cambiado, pero no hemos podido confirmar el cierre de las demás sesiones. Míralo abajo, en «Dispositivos».', error: true });
-    else await cortarAvisosDeOtros();
+    else if (!await cortarAvisosDeOtros((await supabase.auth.getSession()).data.session?.access_token)) {
+      setAviso({ texto: 'La contraseña ha cambiado, pero no hemos podido quitar los avisos de tus demás dispositivos. Pulsa «Cerrar las demás sesiones» abajo.', error: true });
+    }
     onCambio();
   }
 

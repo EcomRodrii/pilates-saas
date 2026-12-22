@@ -9,6 +9,7 @@ import { Button } from '@/components/student/ui/Button';
 import { MINIMO_PASSWORD, motivoPasswordInvalida } from '@/lib/student/password-regla';
 import { useCaptcha, ERROR_CAPTCHA } from '@/components/auth/turnstile-widget';
 import { supabasePortal } from '@/lib/db/supabase-portal';
+import { cortarAvisosDeOtros } from '@/lib/auth/cortar-avisos';
 
 // Cambiar la contraseña desde dentro de la app. Lo usan la alumna
 // (`/perfil/seguridad`) y la instructora (`/equipo/perfil/seguridad`): es la
@@ -57,6 +58,12 @@ export function CambiarPassword({ slug }: { slug: string }) {
     if (r.pideCodigo) { setPideCodigo(true); return; }
     setActual(''); setNueva(''); setRepetida(''); setCodigo(''); setPideCodigo(false);
     toast('Contraseña cambiada ✓');
+    // Igual que en el panel: los demás dispositivos salen y dejan de recibir avisos.
+    const { error: sinCerrar } = await supabasePortal.auth.signOut({ scope: 'others' });
+    const { data } = await supabasePortal.auth.getSession();
+    if (sinCerrar || !await cortarAvisosDeOtros(data.session?.access_token)) {
+      setError({ campo: 'general', texto: 'La contraseña ha cambiado, pero no hemos podido cerrar del todo tus otros dispositivos.' });
+    }
   };
 
   // Quien no se acuerda de la actual no tiene que salir a buscar nada: el enlace va a su propio correo.
@@ -79,7 +86,7 @@ export function CambiarPassword({ slug }: { slug: string }) {
   return (
     <div className="px stack" style={{ ['--gap' as string]: 'var(--s-3)', marginTop: 14, maxWidth: 520 }}>
       <p className="t-small t-dim">
-        Cambia la contraseña con la que entras. Te pedimos la actual para asegurarnos de que eres tú.
+        Cambia la contraseña con la que entras. Te pedimos la actual para asegurarnos de que eres tú, y se cierra la sesión en tus demás dispositivos.
       </p>
 
       <Input
