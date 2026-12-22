@@ -750,6 +750,16 @@ export function FormPenalizacion({ excepciones, ...props }: PropsCajonRegla) {
           <>
             <InterruptorCampo titulo="Cobrar si cancela tarde" on={form.penalizacionAplicaCancelacionTardia} onChange={v => cambiar('penalizacionAplicaCancelacionTardia', v)} />
             <InterruptorCampo titulo="Cobrar también si no viene sin avisar" on={form.penalizacionAplicaNoShow} onChange={v => cambiar('penalizacionAplicaNoShow', v)} />
+            {/* Asistencia segura (migr 20261221130000): de serie solo cuenta el «no vino» que marca alguien. El que deja el
+                cierre del día en una clase con lista sin pasar queda «sin comprobar» y no se cobra salvo que lo enciendas. */}
+            {form.penalizacionAplicaNoShow && guardado.requiereCheckinQr && (
+              <InterruptorCampo
+                titulo="Cobrar también si nadie pasa lista"
+                detalle="Desactivado: solo se cobra el «no vino» que marca alguien de tu equipo."
+                on={form.penalizarNoShowAutomatico}
+                onChange={v => cambiar('penalizarNoShowAutomatico', v)}
+              />
+            )}
             <InterruptorCampo
               titulo="Cobrar automáticamente"
               detalle="Desactivado: cada cargo espera tu aprobación."

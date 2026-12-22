@@ -71,7 +71,7 @@ export function RiesgoPlanton() {
       const ses = sesionPorId.get(r.sesionId);
       if (!ses) continue;
       const arr = historialPorSocio.get(r.socioId) ?? [];
-      arr.push({ estado: r.estado, fecha: ses.inicio });
+      arr.push({ estado: r.estado, fecha: ses.inicio, asistenciaOrigen: r.asistenciaOrigen ?? null });
       historialPorSocio.set(r.socioId, arr);
       if (OCUPA_PLAZA.includes(r.estado)) {
         const ap = apuntadasPorSesion.get(r.sesionId) ?? [];

@@ -247,7 +247,8 @@
 .gl .gl-ubicacion { position: fixed; inset: 0; z-index: 20; margin: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 40px 18px calc(150px + env(safe-area-inset-bottom)); background: #fff; border-radius: 0; box-shadow: none; }
 .gl .gl-ubicacion .gl-boton { position: absolute; left: 18px; right: 18px; width: auto; height: 52px; bottom: calc(76px + env(safe-area-inset-bottom)); }
 .gl .gl-ubicacion .gl-boton.gl-claro { bottom: calc(16px + env(safe-area-inset-bottom)); }
-.gl .gl-conectando { position: fixed; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: calc(110px + env(safe-area-inset-top)); background: #fff; text-align: center; animation: gl-velo .25s ease both; }
+/* Por encima de la barra de abajo (z 40): mientras trabaja, nada más se toca. */
+.gl .gl-conectando { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 16px; padding-top: calc(110px + env(safe-area-inset-top)); background: #fff; text-align: center; animation: gl-velo .25s ease both; }
 .gl .gl-conectando h2 { margin: 6px 0 0; font-size: 20px; font-weight: 500; }
 .gl .gl-conectando p { margin: 0; font-size: 15px; color: #3f3e4a; }
 .gl .gl-aro circle, .gl .gl-aro path { transition: stroke .35s ease, stroke-dasharray .35s ease; }
@@ -416,6 +417,28 @@
 .gl .gl-fila .gl-recomendado { display: block; height: auto; padding: 0; margin-bottom: 3px; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--gl-acento, #635cdf); font-size: 10.5px; }
 @media (prefers-reduced-transparency: reduce) { .gl .gl-recomendado { background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; } }
 
+/* Email y contraseña (19-dic): filas en «Información personal» y una pantalla para cada uno, con código. */
+.gl .gl-accesos { margin-top: 8px; }
+.gl .gl-accesos .gl-ajuste span { flex: none; }
+.gl .gl-accesos .gl-ajuste svg { margin-left: auto; }
+.gl .gl-accesos .gl-ajuste em { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+.gl .gl-acceso { display: flex; flex-direction: column; gap: 14px; margin-top: 8px; animation: gl-acceso-entra .24s cubic-bezier(.2, .8, .2, 1); }
+.gl .gl-acceso .gl-dato { margin-bottom: 0; font-size: 13px; font-weight: 500; }
+.gl .gl-acceso .gl-dato input { display: block; width: 100%; height: 48px; margin-top: 6px; padding: 0 14px; border: 1px solid var(--g-linea); border-radius: 10px; background: var(--card); font: inherit; font-size: 16px; font-weight: 400; color: inherit; }
+.gl .gl-acceso__texto { margin: 0; font-size: 15px; line-height: 22px; color: var(--g-ink); overflow-wrap: anywhere; }
+.gl .gl-acceso__ayuda { margin: -6px 0 0; font-size: 13px; line-height: 18px; color: var(--g-gris); }
+.gl .gl-acceso .gl-fallo { margin: 0; }
+.gl .gl-acceso .gl-boton { margin-top: 6px; }
+.gl .gl-acceso__codigo { display: flex; flex-direction: column; gap: 10px; }
+.gl .gl-acceso__codigo > span { font-size: 13px; color: var(--g-gris); }
+.gl .gl-acceso__codigo b { color: var(--g-ink); font-weight: 600; }
+.gl .gl-acceso__reenviar { align-self: center; padding: 4px 0; color: var(--g-marca); font-size: 14px; }
+.gl .gl-acceso__reenviar:disabled { color: var(--g-gris); }
+.gl .gl-clave__caja { position: relative; display: block; }
+.gl .gl-clave__caja input { padding-right: 48px !important; }
+.gl .gl-clave__caja button { position: absolute; top: 6px; right: 0; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border: 0; background: none; color: var(--g-gris); }
+@keyframes gl-acceso-entra { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .gl .gl-acceso { animation: none; } }
 
 /* Kit de la app — Feed y Buscar (dic-2026). Tarjetas blancas de 20 px sobre el gris del kit, foto que entra con fundido,
    entrada escalonada y respuesta al toque. Todo el movimiento se apaga con «reducir movimiento». */

@@ -31,6 +31,22 @@ test('las clases pasadas cuentan; las que están por venir no son historia', () 
   assert.equal(sinDato[0].detalle, undefined);
 });
 
+test('asistencia segura: lo que cerró el sistema sin lista es «sin comprobar», no una falta', () => {
+  const h = historiaDeClienta({
+    ...vacio,
+    reservas: [
+      { id: 'a', estado: 'NO_ASISTIO', asistenciaOrigen: 'SISTEMA', inicio: '2026-09-15T16:00:00Z', tipoClase: 'Mat', instructora: null },
+      { id: 'b', estado: 'NO_ASISTIO', asistenciaOrigen: 'PERSONA', inicio: '2026-09-16T16:00:00Z', tipoClase: 'Mat', instructora: null },
+    ],
+  }, ver);
+  const sinComprobar = h.find(e => e.id === 'res-a');
+  assert.equal(sinComprobar?.tipo, 'SIN_COMPROBAR');
+  assert.equal(sinComprobar?.titulo, 'Sin comprobar: Mat');
+  assert.equal(sinComprobar?.detalle, 'Nadie pasó lista: no cuenta como falta');
+  assert.equal(sinComprobar?.tono, undefined, 'no se pinta como problema');
+  assert.equal(h.find(e => e.id === 'res-b')?.tipo, 'FALTA');
+});
+
 test('el dinero solo para quien lo puede ver', () => {
   const datos = {
     ...vacio,

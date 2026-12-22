@@ -26,6 +26,20 @@ test('cuenta las tardías y los plantones, con su base, y solo desde el umbral',
   assert.equal(UMBRAL_PLAZAS_VACIAS, 3);
 });
 
+test('asistencia segura: lo que cerró el sistema sin lista no es un plantón (pero sí tuvo plaza)', () => {
+  const sinComprobar = (socio: string, sesion: string) =>
+    r({ socio_id: socio, sesion_id: sesion, estado: 'NO_ASISTIO', asistencia_origen: 'SISTEMA' });
+  // Tres «sin comprobar» solos no la sacan en la lista.
+  assert.deepEqual(plazasQueDejaronVacias([sinComprobar('ana', 's1'), sinComprobar('ana', 's2'), sinComprobar('ana', 's3')]), []);
+  // Con dos tardías y un plantón marcado por alguien, sí; los «sin comprobar» cuentan en la base.
+  const filas = plazasQueDejaronVacias([
+    tarde('ana', 's1'), tarde('ana', 's2'),
+    r({ socio_id: 'ana', sesion_id: 's3', estado: 'NO_ASISTIO', asistencia_origen: 'PERSONA' }),
+    sinComprobar('ana', 's4'),
+  ]);
+  assert.deepEqual(filas, [{ socioId: 'ana', tarde: 2, sinVenir: 1, conPlaza: 4 }]);
+});
+
 test('una espera cerrada, una oferta caducada o una pendiente rechazada NO cuentan: nunca tuvo plaza', () => {
   // Rastreadas y sin `bono_decidido_en`: no llegaron a confirmarse, aunque el trigger les pusiera `cancelada_tardia`.
   const sinPlaza = (s: string) => tarde('ana', s, { bono_decidido_en: null });

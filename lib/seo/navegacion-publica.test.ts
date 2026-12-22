@@ -44,7 +44,7 @@ test('«Producto» lleva las 17 funcionalidades, cada una una sola vez, en las c
   const enMenu = MENU_PRODUCTO.flatMap((g) => g.enlaces.map((e) => e.href));
   assert.equal(new Set(enMenu).size, enMenu.length, 'una funcionalidad repetida en el menú');
   assert.deepEqual([...enMenu].sort(), funcionalidades);
-  assert.equal(funcionalidades.length, 17);
+  assert.equal(funcionalidades.length, 22);
   assert.deepEqual(MENU_PRODUCTO.map((g) => g.titulo), [
     'Reservas y horario', 'Cobros, bonos y cuotas', 'Clientes y app', 'Equipo y sustituciones', 'Informes y control',
   ]);

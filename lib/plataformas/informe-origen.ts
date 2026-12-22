@@ -5,6 +5,7 @@
 // (ASISTIDA), quién no se presentó y quién canceló. Puro y sin `@/`: lo usa la
 // pantalla de Informes y se prueba con `node --test`.
 import { esPlataforma, NOMBRE_PLATAFORMA, PLATAFORMAS, type OrigenReserva, type Plataforma } from './catalogo.ts';
+import { ETIQUETA_SIN_COMPROBAR, esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
 export interface ReservaInforme {
   id: string;
@@ -12,6 +13,8 @@ export interface ReservaInforme {
   estado: string;
   origen?: OrigenReserva | null;
   nombreExterno?: string | null;
+  /** Con 'SISTEMA', un NO_ASISTIO lo cerró el barrido sin que nadie pasara lista: no es un plantón comprobado. */
+  asistenciaOrigen?: string | null;
 }
 export interface SesionInforme { id: string; inicio: string; cancelada?: boolean; tipoClaseId?: string | null }
 
@@ -54,6 +57,8 @@ export function resumenPorPlataforma(
     if (!esPlataforma(r.origen) || !enPeriodo(porId.get(r.sesionId), desde, hasta)) continue;
     const fila = acc.get(r.origen) ?? { plataforma: r.origen, vinieron: 0, noVinieron: 0, pendientes: 0, canceladas: 0 };
     if (r.estado === 'ASISTIDA') fila.vinieron++;
+    // «Sin comprobar» va con «Sin pasar lista»: reclamarle a la plataforma un plantón que nadie vio no se sostiene.
+    else if (esSinComprobar(r.estado, r.asistenciaOrigen)) fila.pendientes++;
     else if (r.estado === 'NO_ASISTIO') fila.noVinieron++;
     else if (r.estado === 'CANCELADA') fila.canceladas++;
     else if (r.estado === 'CONFIRMADA') fila.pendientes++;
@@ -80,7 +85,7 @@ export function filasCsvPorOrigen(
           clase: nombreClase(s.tipoClaseId),
           persona: r.nombreExterno ?? '',
           plataforma: NOMBRE_PLATAFORMA[r.origen as Plataforma],
-          estado: ESTADO_LEGIBLE[r.estado] ?? r.estado,
+          estado: esSinComprobar(r.estado, r.asistenciaOrigen) ? ETIQUETA_SIN_COMPROBAR : ESTADO_LEGIBLE[r.estado] ?? r.estado,
         },
       };
     })

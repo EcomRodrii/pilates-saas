@@ -75,7 +75,12 @@ export type EventoAnalitica =
   // Una alumna nueva ya puede reservar en el estudio (el «sí» de `puedeReservarAlumnaNueva`): el
   // «primera clase publicada» del embudo. Lo emite el servidor al ver el sí (`/api/alta/estado`);
   // «primera reserva recibida» es `reserva_completada`. Un embudo de PostHog cuenta solo la primera vez.
-  | { nombre: 'clase_reservable'; props: Record<string, never> };
+  | { nombre: 'clase_reservable'; props: Record<string, never> }
+  // ── Pasar lista (Fase 1 de Manager) ────────────────────────────────────────
+  // Cada «Asistió» o «deshacer» de la instructora que cambia algo (un doble toque no cuenta). Responde
+  // a cuándo se pasa lista respecto a la hora de la clase (negativo = antes de empezar), cuánto se usa
+  // el QR frente a la lista y cuánto se corrige. Sin reserva, clase ni persona: el tenant y ya.
+  | { nombre: 'asistencia_marcada'; props: { accion: 'asistio' | 'deshacer'; via: 'lista' | 'qr'; minutos_desde_inicio: number } };
 
 type PropsDe<N extends EventoAnalitica['nombre']> = Extract<EventoAnalitica, { nombre: N }>['props'];
 
@@ -105,6 +110,7 @@ export const PROPS_PERMITIDAS = {
   primer_tipo_clase: ['origen'],
   stripe_conectado: [],
   clase_reservable: [],
+  asistencia_marcada: ['accion', 'via', 'minutos_desde_inicio'],
 } as const satisfies { readonly [N in EventoAnalitica['nombre']]: readonly (keyof PropsDe<N>)[] };
 
 // Y que no FALTE ninguna: una prop nueva en el tipo que no se añade aquí se tiraría

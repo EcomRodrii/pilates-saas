@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
     // cancelaron (`cancelada` admite null: null es «no cancelada»). La clase se
     // filtra también por estudio: la reserva y su clase tienen que ser de esta sede.
     const r = await fetchAllRows<ReservaPlazasVacias>(studioId, 'reservas', (from, to) => admin.from('reservas')
-      .select('id, socio_id, sesion_id, estado, creado_en, cancelada_tardia, cancelada_motivo, origen, bono_consumo_rastreado, bono_decidido_en, sesiones!inner(inicio, cancelada, studio_id)')
+      .select('id, socio_id, sesion_id, estado, creado_en, cancelada_tardia, cancelada_motivo, origen, asistencia_origen, bono_consumo_rastreado, bono_decidido_en, sesiones!inner(inicio, cancelada, studio_id)')
       .eq('studio_id', studioId)
       .eq('sesiones.studio_id', studioId)
       .not('sesiones.cancelada', 'is', true)

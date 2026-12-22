@@ -421,7 +421,7 @@ export function riesgoNoShowDeSocio(socioId: string, idx: IndicesSenal, now: Dat
   const historial: ReservaHistorica[] = [];
   for (const r of reservas) {
     const sesion = idx.sesionPorId.get(r.sesionId);
-    if (sesion) historial.push({ estado: r.estado, fecha: sesion.inicio });
+    if (sesion) historial.push({ estado: r.estado, fecha: sesion.inicio, asistenciaOrigen: r.asistenciaOrigen ?? null });
   }
   return riesgoNoShow(historial, now);
 }

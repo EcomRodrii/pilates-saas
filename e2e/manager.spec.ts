@@ -1,0 +1,210 @@
+import { test, expect } from '@playwright/test';
+import { clase, filaAlumna, fmtDia, foto, montar, STUDIO, UID } from './manager-sembrado';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Tentare Manager (Fase 2, 21-dic-2026), a tamaño de iPhone y con el dedo.
+//
+//   1. Propietaria: el día con la línea del negocio; abre una clase y marca una llegada.
+//   2. Recepción: «Llegadas», reservas en vez de plazas, sin cifras de negocio.
+//   3. Instructora: va por SUS rutas (`/api/portal/instructora/*` con el slug), nunca por las del equipo,
+//      y en la lista solo toca «Ha venido».
+//   4. Equipo con la clase terminada: «No ha venido» desde «⋯», y corregirlo desde la fila.
+//   5. Sin red: abre con lo último leído y dice desde cuándo es; marcar no se ofrece.
+//   6. Sin sesión → login con vuelta; sin segundo paso → /verificar-acceso con vuelta.
+//   7. Cambiar de sede y cerrar sesión vacían lo guardado en el dispositivo.
+//
+// El servidor es un mock con estado. Lo que no está sembrado contesta 404 y se apunta: un test que pasa
+// con la pantalla vacía porque «no lo mockeé» no vale (ver e2e/panel-sembrado.ts).
+// Capturas solo si se pide (MANAGER_CAPTURAS=<carpeta fuera del repo>). Nunca se versionan.
+// ─────────────────────────────────────────────────────────────────────────────
+
+// `MANAGER_PEQUENO=1`: a tamaño de iPhone SE, para las capturas.
+const VIEWPORT = process.env.MANAGER_PEQUENO ? { width: 375, height: 667 } : { width: 393, height: 852 };
+test.use({ serviceWorkers: 'block', viewport: VIEWPORT, hasTouch: true, isMobile: true });
+test.describe.configure({ timeout: 120_000 });
+
+test('propietaria: el día con la línea del negocio, abre la clase de ahora y marca una llegada', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'PROPIETARIO' });
+  await page.goto('/manager/hoy');
+  await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('resumen-dia')).toHaveText('3 clases · 12 de 24 plazas ocupadas');
+  await expect(page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Más tarde' })).toContainText('6/8');
+  await expect(page.getByRole('region', { name: 'Más tarde' })).toContainText('+2 en espera');
+  await expect(page.getByRole('region', { name: 'Terminadas' })).toContainText('Mat');
+  await expect(page.getByRole('region', { name: 'Ahora' })).toContainText('Ana Ferrer');
+  // El marco móvil del panel (fondo negro, <main> sin relleno) no se cuela en Manager.
+  const estilo = await page.evaluate(() => ({
+    fondo: getComputedStyle(document.querySelector('.gm')!).backgroundColor,
+    lienzo: getComputedStyle(document.documentElement).backgroundColor,
+    arriba: getComputedStyle(document.querySelector('main.gm-pantalla')!).paddingTop,
+  }));
+  expect(estilo).toEqual({ fondo: 'rgb(247, 247, 247)', lienzo: 'rgb(247, 247, 247)', arriba: '12px' });
+  // Sin control de acceso con QR en el estudio, no se ofrece escanear.
+  await expect(page.getByRole('link', { name: 'Escanear QR' })).toHaveCount(0);
+  await foto(page, 'm1-hoy-propietaria');
+
+  await page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager').tap();
+  await expect(page).toHaveURL(/\/manager\/clase\/c-ahora$/);
+  await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido');
+  await expect(page.getByRole('button', { name: 'Escanear QR' })).toHaveCount(0);
+  await foto(page, 'm2-lista');
+  await filaAlumna(page, 'Laura M.').getByRole('button', { name: /Laura M\./ }).tap();
+  await expect(page.getByTestId('resumen-lista')).toContainText('1 de 3 ha venido');
+  await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'vino');
+  expect(registro.escrituras).toEqual([{ ruta: 'gestion', accion: 'asistio', reservaId: 'r1', slug: undefined }]);
+  // Antes de que termine la clase no se ofrece «No ha venido».
+  await expect(page.getByRole('button', { name: /Más opciones/ })).toHaveCount(0);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('recepción: «Llegadas» con reservas y sin cifras de negocio', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'RECEPCION' });
+  await page.goto('/manager/hoy');
+  await expect(page.getByRole('heading', { name: 'Llegadas', level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Llegadas' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByTestId('resumen-dia')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Más tarde' })).toContainText('6 reservas');
+  await expect(page.getByRole('region', { name: 'Más tarde' })).not.toContainText('6/8');
+  await foto(page, 'm3-llegadas');
+  expect(registro.llamadas).toContain('agenda:gestion');
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('instructora: sus rutas de siempre con el slug, y en la lista solo «Ha venido»', async ({ page }) => {
+  const { registro } = await montar(page, { rol: 'INSTRUCTOR' });
+  await page.goto('/manager/hoy');
+  await expect(page.getByRole('heading', { name: 'Hoy', level: 1 })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId('resumen-dia')).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Ahora' })).not.toContainText('Ana Ferrer');
+  expect(registro.llamadas).toContain('agenda:instructora:pilates-centro');
+  expect(registro.llamadas).not.toContain('agenda:gestion');
+  await foto(page, 'm4-hoy-instructora');
+
+  await page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager').tap();
+  await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 han venido', { timeout: 30_000 });
+  expect(registro.llamadas).toContain('leer:instructora');
+  // «No vino» es del estudio: la fila no es un botón y se dice quién lo corrige.
+  await expect(filaAlumna(page, 'Sofía G.').getByRole('button')).toHaveCount(0);
+  await expect(page.getByText('«No vino» y «Sin comprobar» los corrige el estudio.')).toBeVisible();
+  await filaAlumna(page, 'Carmen R.').getByRole('button', { name: /Carmen R\./ }).tap();
+  await expect(filaAlumna(page, 'Carmen R.')).toHaveAttribute('data-fila', 'vino');
+  expect(registro.escrituras).toEqual([{ ruta: 'instructora', accion: 'asistio', reservaId: 'r2', slug: 'pilates-centro' }]);
+  await foto(page, 'm5-lista-instructora');
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('equipo con la clase terminada: «No ha venido» desde «⋯» y corregirlo desde la fila', async ({ page }) => {
+  const { registro } = await montar(page, {
+    rol: 'MANAGER',
+    clases: [clase('c-ahora', -120)],
+    avisoAlQuitar: 'No-show quitado. Su penalización ya tenía un recibo: avisa a la propietaria para que lo revise.',
+  });
+  await page.goto('/manager/clase/c-ahora');
+  await expect(page.getByTestId('resumen-lista')).toContainText('0 de 3 vinieron', { timeout: 60_000 });
+  await page.getByRole('button', { name: 'Más opciones para Laura M.' }).tap();
+  const hoja = page.getByRole('dialog', { name: 'Laura M.' });
+  await expect(hoja.getByRole('button', { name: 'No ha venido' })).toBeVisible();
+  await expect(hoja.getByRole('button', { name: 'Cancelar' })).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await foto(page, 'm6-hoja');
+  await hoja.getByRole('button', { name: 'No ha venido' }).tap();
+  await expect(filaAlumna(page, 'Laura M.')).toHaveAttribute('data-fila', 'no-vino');
+
+  // Una fila «No vino» se corrige tocándola.
+  await filaAlumna(page, 'Sofía G.').getByRole('button', { name: /Sofía G\./ }).tap();
+  const hoja2 = page.getByRole('dialog', { name: 'Sofía G.' });
+  await expect(hoja2.getByRole('button', { name: 'Ha venido' })).toBeVisible();
+  await hoja2.getByRole('button', { name: 'Quitar «No vino»' }).tap();
+  await expect(filaAlumna(page, 'Sofía G.')).toHaveAttribute('data-fila', 'por-marcar');
+  // La gerencia no ve importes: el aviso habla de la propietaria, sin cifras.
+  await expect(filaAlumna(page, 'Sofía G.').getByRole('status')).toContainText('avisa a la propietaria');
+  expect(registro.escrituras.map((e) => `${e.accion}:${e.reservaId}`)).toEqual(['no-vino:r1', 'quitar-no-vino:r3']);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('agenda: la semana de lunes a domingo, puntos en los días con clase y tocar un día enseña las suyas', async ({ page }) => {
+  // Otro día de ESTA semana (de lunes a domingo, en la hora del estudio): mañana, o ayer si hoy es domingo.
+  const hoy = fmtDia.format(new Date());
+  const diaSemana = (new Date(`${hoy}T12:00:00Z`).getUTCDay() + 6) % 7; // 0 = lunes
+  const salto = diaSemana === 6 ? -1 : 1;
+  const { registro } = await montar(page, {
+    rol: 'PROPIETARIO',
+    clases: [clase('c-hoy', 30), clase('c-otro', salto * 24 * 60, { tipo: 'Mat' })],
+  });
+  await page.goto('/manager/agenda');
+  const semana = page.getByRole('group', { name: 'Semana' });
+  await expect(semana.getByRole('button')).toHaveCount(7, { timeout: 60_000 });
+  await expect(semana.getByRole('button').nth(diaSemana)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('clase-manager')).toHaveCount(1);
+  await expect(page.getByTestId('clase-manager')).toContainText('Reformer');
+  await expect(semana.locator('[data-visible]')).toHaveCount(2);
+  await foto(page, 'm9-agenda');
+
+  // Una semana, de lunes a domingo: lo que el servidor acepta para el equipo.
+  const { desde, hasta } = registro.rangos[0];
+  expect(new Date(`${desde}T12:00:00Z`).getUTCDay()).toBe(1);
+  expect((Date.parse(hasta) - Date.parse(desde)) / 86_400_000).toBe(6);
+
+  await semana.getByRole('button').nth(diaSemana + salto).tap();
+  await expect(page.getByTestId('clase-manager')).toHaveCount(1);
+  await expect(page.getByTestId('clase-manager')).toContainText('Mat');
+  expect(registro.rangos).toHaveLength(1);
+  expect(registro.sinSembrar).toEqual([]);
+});
+
+test('sin red: abre con lo último leído, dice desde cuándo y no ofrece marcar', async ({ page, context }) => {
+  await montar(page, { rol: 'PROPIETARIO' });
+  await page.goto('/manager/hoy');
+  await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
+
+  // Se cae la red: la sesión y la agenda no contestan.
+  await page.route((u) => u.pathname === '/api/gestion/sesion' || u.pathname === '/api/gestion/agenda', (r) => r.abort('internetdisconnected'));
+  await page.reload();
+  await expect(page.getByTestId('resumen-dia')).toHaveText('3 clases · 12 de 24 plazas ocupadas', { timeout: 60_000 });
+  await expect(page.getByRole('status').filter({ hasText: /^Sin conexión · datos de las \d\d:\d\d/ })).toBeVisible();
+  await foto(page, 'm7-sin-red');
+
+  await page.getByRole('region', { name: 'Ahora' }).getByTestId('clase-manager').tap();
+  await expect(page.getByTestId('resumen-lista')).toBeVisible({ timeout: 30_000 });
+  await context.setOffline(true);
+  await expect(page.getByTestId('aviso-lista')).toHaveText('Sin conexión: para marcar necesitas red.');
+  await expect(filaAlumna(page, 'Laura M.').getByRole('button')).toHaveCount(0);
+  await context.setOffline(false);
+});
+
+test('sin sesión va al login con vuelta; sin segundo paso, a verificarlo con vuelta', async ({ page }) => {
+  await montar(page, { rol: 'PROPIETARIO', sesion: 'doble-factor' });
+  await page.goto('/manager/agenda');
+  await expect(page).toHaveURL(/\/verificar-acceso\?volver=%2Fmanager%2Fagenda$/, { timeout: 60_000 });
+
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.setItem('e2e-sin-sesion', '1'); });
+  await page.goto('/manager/hoy');
+  await expect(page).toHaveURL(/\/login\?destino=%2Fmanager%2Fhoy$/, { timeout: 60_000 });
+});
+
+test('cambiar de sede guarda la nueva, vacía lo guardado y vuelve a Hoy; cerrar sesión también lo vacía', async ({ page }) => {
+  const { registro } = await montar(page, {
+    rol: 'PROPIETARIO',
+    sedes: [{ id: STUDIO, nombre: 'Pilates Centro', rol: 'PROPIETARIO' }, { id: 'studio-norte', nombre: 'Pilates Norte', rol: 'PROPIETARIO' }],
+  });
+  await page.goto('/manager/hoy');
+  await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
+  const guardadas = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('tentare-manager:')).length);
+  expect(await guardadas()).toBeGreaterThan(0);
+
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
+  await expect(page.getByRole('region', { name: 'Sede' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Abrir el panel completo' })).toHaveAttribute('href', '/dashboard');
+  await foto(page, 'm8-mas');
+  await page.getByRole('button', { name: 'Pilates Norte' }).tap();
+  await expect(page).toHaveURL(/\/manager\/hoy$/);
+  await expect.poll(() => registro.sedeGuardada.length).toBe(1);
+  expect(registro.sedeGuardada[0]).toMatchObject({ auth_user_id: UID, studio_id: 'studio-norte' });
+
+  await expect(page.getByTestId('resumen-dia')).toBeVisible({ timeout: 60_000 });
+  await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: 'Más' }).tap();
+  await page.route('**/auth/v1/logout**', (r) => r.fulfill({ status: 204 }));
+  await page.getByRole('button', { name: 'Cerrar sesión' }).tap();
+  await expect(page).toHaveURL(/\/login\?destino=%2Fmanager%2Fhoy$/, { timeout: 60_000 });
+  expect(await guardadas()).toBe(0);
+});

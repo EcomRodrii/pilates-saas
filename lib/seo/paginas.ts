@@ -322,6 +322,71 @@ const FUNCIONALIDADES: PaginaSeo[] = [
     actualizado: PUBLICADO,
     relacionadas: ['/funcionalidades/gestion-de-instructoras', '/precios', '/seguridad'],
   },
+  {
+    path: '/funcionalidades/control-horario',
+    titulo: 'Control horario de instructores de Pilates y yoga | Tentare',
+    descripcion:
+      'Jornada con entrada y salida, hora real de cada clase y CSV mensual para tu gestoría. Para instructores contratados y autónomos de tu estudio.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Control horario',
+    resumen: 'Jornada, hora real de cada clase y CSV para la gestoría.',
+    prioridad: 0.8,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/gestion-de-instructoras', '/funcionalidades/sustituciones', '/funcionalidades/control-de-asistencia', '/funcionalidades/informes-y-rentabilidad'],
+  },
+  {
+    path: '/funcionalidades/tpv-y-caja',
+    titulo: 'TPV y caja para estudios de Pilates y yoga | Tentare',
+    descripcion:
+      'Vende bonos, clases y productos en el mostrador con efectivo, Bizum, tarjeta o transferencia, y cierra la caja con un arqueo al final del día.',
+    grupo: 'funcionalidades',
+    etiqueta: 'TPV y caja',
+    resumen: 'Cobra en el mostrador y cuadra el cajón al cerrar.',
+    prioridad: 0.8,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/cobros-recurrentes', '/funcionalidades/facturacion', '/funcionalidades/bonos-y-membresias', '/funcionalidades/clase-de-prueba'],
+  },
+  {
+    path: '/funcionalidades/citas',
+    titulo: 'Citas y sesiones privadas de Pilates y yoga | Tentare',
+    descripcion:
+      'Valoraciones, sesiones privadas, fisioterapia y sesiones online con duración, aviso de solape y estados, aparte del calendario de clases.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Citas',
+    resumen: 'Sesiones privadas y valoraciones, aparte de las clases.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/calendario-y-salas', '/funcionalidades/reservas-online', '/funcionalidades/gestion-de-instructoras', '/funcionalidades/facturacion'],
+  },
+  {
+    path: '/funcionalidades/cierre-de-ano',
+    titulo: 'Resumen de ingresos e IVA para tu gestoría | Tentare',
+    descripcion:
+      'Base imponible, IVA repercutido y total facturado por trimestre, en CSV o PDF, con envío automático a tu gestoría. Sin Excel, sin presentar impuestos.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Cierre de año',
+    resumen: 'Ingresos e IVA por trimestre, listos para tu gestoría.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/facturacion', '/funcionalidades/informes-y-rentabilidad', '/funcionalidades/cobros-recurrentes'],
+  },
+  {
+    path: '/funcionalidades/clase-de-prueba',
+    titulo: 'Clase de prueba para estudios de Pilates y yoga | Tentare',
+    descripcion:
+      'Una clase de prueba por persona nueva, gratis o de pago, con una clase concreta, y el seguimiento de cuántas pruebas acaban comprando.',
+    grupo: 'funcionalidades',
+    etiqueta: 'Clase de prueba',
+    resumen: 'Una prueba por persona nueva y cuántas acaban comprando.',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2026-12-21',
+    relacionadas: ['/funcionalidades/reservas-online', '/funcionalidades/bonos-y-membresias', '/funcionalidades/tpv-y-caja', '/funcionalidades/ficha-de-clienta'],
+  },
 ];
 
 /**
@@ -855,6 +920,30 @@ export const PAGINAS: PaginaSeo[] = [
     changeFrequency: 'monthly',
     actualizado: '2026-11-23',
     relacionadas: ['/ayuda/novedades', '/ayuda'],
+  },
+  // Tentare Editions. Las guarda la puerta de publicación (lib/editions/publicacion.ts): hasta que una edición se
+  // publica, su página da 404 y app/sitemap.ts no la incluye.
+  {
+    path: '/editions',
+    titulo: 'Tentare Editions · Todas las ediciones',
+    descripcion: 'Las grandes actualizaciones de Tentare, contadas edición a edición: qué cambia para tu estudio y para tus clientes.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions',
+    prioridad: 0.5,
+    changeFrequency: 'monthly',
+    relacionadas: ['/edicion/invierno-26'],
+  },
+  {
+    path: '/editions/2027',
+    titulo: 'Tentare Editions 2027 · Conecta a tu cliente',
+    descripcion:
+      'Tentare en el App Store, una app nueva para tus clientes, un buscador de estudios, comunidad, membresías con tus reglas y campañas que se miden.',
+    grupo: 'ayuda',
+    etiqueta: 'Tentare Editions 2027',
+    prioridad: 0.7,
+    changeFrequency: 'monthly',
+    actualizado: '2027-01-01',
+    relacionadas: ['/editions', '/ayuda/novedades'],
   },
   {
     path: '/ayuda/novedades',
