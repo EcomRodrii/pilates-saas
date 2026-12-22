@@ -38,7 +38,7 @@ test('Membresías: pestañas, tipo de tarifa, Lista/Tarjetas, buscador y accione
   await abrirPanel(page, 'productos');
   expect(await controlesCortos([
     ['pestaña «Tarjeta regalo»', page.getByRole('button', { name: 'Tarjeta regalo', exact: true })],
-    ['tipo «Bonos»', page.getByRole('button', { name: /^Bonos/ })],
+    ['tipo «Bonos»', page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Bonos/ })],
     ['«Lista»', page.getByRole('button', { name: 'Lista', exact: true })],
     ['«Tarjetas»', page.getByRole('button', { name: 'Tarjetas', exact: true })],
     ['buscador', page.getByRole('textbox', { name: /^Buscar en/ })],

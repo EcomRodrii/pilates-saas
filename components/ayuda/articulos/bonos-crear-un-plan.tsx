@@ -14,7 +14,7 @@ export default function Contenido() {
           movil={<p>Pulsa el botón de menú de la barra de abajo (<strong>Abrir el menú</strong>) y elige <strong>Membresías</strong>.</p>}
         />
         <p style={{ marginTop: 10 }}>
-          Se abre en <strong>Catálogo</strong> (debajo, en el menú, según tu permiso, también salen Contratadas, Tarjeta regalo y Productos de la caja), con tus tarifas separadas en Cuotas, Bonos y Clases sueltas, y el botón <strong>Crear</strong> para una nueva.
+          Se abre en <strong>Catálogo</strong> (debajo, en el menú, según tu permiso, también salen Clientas con plan, Tarjeta regalo y Productos de la caja), con tus tarifas, que puedes filtrar por Cuotas, Bonos y Clases sueltas, y el botón <strong>Crear tarifa</strong> para una nueva.
         </p>
       </AyudaPaso>
 

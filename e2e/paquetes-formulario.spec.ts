@@ -112,13 +112,19 @@ async function mockBackend(page: Page, planesIniciales: Record<string, unknown>[
 
 async function abrirFormulario(page: Page) {
   await page.goto('/productos');
-  const crear = page.getByRole('button', { name: 'Crear', exact: true });
+  const crear = page.getByRole('button', { name: 'Crear tarifa', exact: true });
   await expect(crear).toBeVisible({ timeout: 30_000 });
   await crear.click();
   await expect(page.getByRole('dialog', { name: 'Nueva tarifa' })).toBeVisible();
 }
 
 const dialogo = (page: Page) => page.getByRole('dialog', { name: 'Nueva tarifa' });
+
+/** Las acciones de una fila van en su ⋮. */
+async function editarLaPrimera(page: Page) {
+  await page.getByTestId('fila-plan').first().getByRole('button', { name: /^Acciones de/ }).click();
+  await page.getByRole('menuitem', { name: 'Editar' }).click();
+}
 
 test.describe('Crear una tarifa sin tener que pensar', () => {
   test('un bono de 4 sesiones se crea eligiendo tipo y rellenando 4 cosas', async ({ page }) => {
@@ -349,15 +355,15 @@ test.describe('No perder lo escrito', () => {
     const d = dialogo(page);
 
     await d.getByLabel('Nombre', { exact: false }).first().fill('Casi terminado');
-    await d.getByRole('button', { name: 'Cancelar' }).click();
+    await d.getByRole('button', { name: 'Descartar' }).click();
 
     // No se ha ido a ninguna parte: primero pregunta.
     await expect(page.getByText('¿Descartar los cambios?')).toBeVisible();
     await page.getByRole('button', { name: 'Seguir editando' }).click();
     await expect(d.getByLabel('Nombre', { exact: false }).first()).toHaveValue('Casi terminado');
 
-    await d.getByRole('button', { name: 'Cancelar' }).click();
-    await page.getByRole('button', { name: 'Descartar' }).click();
+    await d.getByRole('button', { name: 'Descartar' }).click();
+    await page.getByRole('dialog', { name: '¿Descartar los cambios?' }).getByRole('button', { name: 'Descartar' }).click();
     await expect(d).toBeHidden();
   });
 
@@ -367,7 +373,7 @@ test.describe('No perder lo escrito', () => {
     await abrirFormulario(page);
     const d = dialogo(page);
 
-    await d.getByRole('button', { name: 'Cancelar' }).click();
+    await d.getByRole('button', { name: 'Descartar' }).click();
     await expect(d).toBeHidden();
     await expect(page.getByText('¿Descartar los cambios?')).toHaveCount(0);
   });
@@ -384,11 +390,9 @@ test.describe('Editar una tarifa que ya existe', () => {
     const { planes } = await mockBackend(page, [BONO_EXISTENTE]);
     await seedSesionDeDuena(page);
     await page.goto('/productos');
-    // La lista arranca en «Suscripciones»; el bono vive en «Bonos».
-    // (Esa pestaña se llamaba «Paquetes» hasta que ese pasó a ser el nombre de
-    // la sección entera y habría quedado un «Paquetes › Paquetes».)
-    await page.getByRole('button', { name: 'Bonos', exact: true }).click();
-    await page.getByRole('button', { name: /Editar/ }).first().click();
+    // La lista arranca en «Todos»; se filtra por «Bonos».
+    await page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Bonos/ }).click();
+    await editarLaPrimera(page);
 
     const d = page.getByRole('dialog', { name: 'Editar tarifa' });
     await expect(d).toBeVisible();
@@ -421,8 +425,8 @@ test.describe('Editar una tarifa que ya existe', () => {
     }]);
     await seedSesionDeDuena(page);
     await page.goto('/productos');
-    await page.getByRole('button', { name: 'Clases sueltas' }).click();
-    await page.getByRole('button', { name: /Editar/ }).first().click();
+    await page.getByRole('group', { name: 'Tipo de tarifa' }).getByRole('button', { name: /^Clases sueltas/ }).click();
+    await editarLaPrimera(page);
 
     const d = page.getByRole('dialog', { name: 'Editar tarifa' });
     await d.getByLabel('Precio', { exact: false }).first().fill('18');

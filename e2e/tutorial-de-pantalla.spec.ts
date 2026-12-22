@@ -160,7 +160,7 @@ test.describe('el tutorial de la pantalla', () => {
     await expect(page.getByTestId('tutorial-anillo')).toBeVisible();
 
     // «Crear» está fuera de lo que señala el primer paso, bajo la máscara oscura.
-    await page.getByRole('button', { name: 'Crear', exact: true }).click();
+    await page.getByRole('button', { name: 'Crear tarifa', exact: true }).click();
     await expect(page.getByRole('dialog', { name: 'Nueva tarifa' })).toBeVisible();
     await expect(tarjeta(page)).toHaveCount(0);
   });
