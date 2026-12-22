@@ -215,18 +215,27 @@ export async function POST(req: NextRequest) {
       detalleSobreAforo: sobre.detalle,
     }, { status: 409 });
   }
-  let aforoAmpliado = 0;
-  for (const a of ampliaciones) {
-    const { error: errAforo } = await admin.from('sesiones')
-      .update({ aforo_maximo: a.nuevoAforo }).eq('id', a.sesionId).eq('studio_id', studioId);
-    if (errAforo) {
-      return errorInterno('reservas:import:aforo', errAforo,
-        `No se ha podido ampliar el aforo de una clase (${aforoAmpliado} ampliadas) y no se ha importado ninguna reserva. Vuelve a intentarlo.`);
-    }
-    aforoAmpliado++;
-  }
-
   // ── Inserción por lotes ────────────────────────────────────────────────────
+  // Cada lote lo decide `importar_reservas_lote` (migr 20261222131000) EN UNA TRANSACCIÓN, bajo el cerrojo de clase de
+  // `reservar_plaza`: el aforo se revalida con los datos de ahora (no con los del principio de la importación) y solo
+  // se amplía lo que quien importa confirmó. Si una clase cambió (otra sala, menos aforo) y el lote ya no cabe sin esa
+  // confirmación, no se escribe nada del lote y se pide confirmar otra vez. `spot_id` siempre null: no hay mapa que heredar.
+  // Sin la migración aplicada la función no existe y se sigue por el camino anterior, como siempre.
+  const ampliables = ampliaciones.map(a => a.sesionId);
+  let usarLegado = false;
+  let aforoAmpliado = 0;
+  const ampliarLegado = async (): Promise<NextResponse | null> => {
+    for (const a of ampliaciones) {
+      const { error: errAforo } = await admin.from('sesiones')
+        .update({ aforo_maximo: a.nuevoAforo }).eq('id', a.sesionId).eq('studio_id', studioId);
+      if (errAforo) {
+        return errorInterno('reservas:import:aforo', errAforo,
+          `No se ha podido ampliar el aforo de una clase (${aforoAmpliado} ampliadas) y no se ha importado ninguna reserva. Vuelve a intentarlo.`);
+      }
+      aforoAmpliado++;
+    }
+    return null;
+  };
   let importadas = 0;
   const idsCreados: string[] = [];
   for (let i = 0; i < pendientes.length; i += LOTE) {
@@ -236,13 +245,45 @@ export async function POST(req: NextRequest) {
       check_in_en: p.estado === 'ASISTIDA' ? new Date().toISOString() : null,
       creado_en: new Date().toISOString(),
     }));
-    // Una reserva importada no la cobra este sistema (su saldo ya viene hecho de
-    // la otra plataforma): nace NO rastreada, o un reintento de aprobar o de
-    // aceptar una oferta podría cobrarle la sesión. Sin la migración aplicada la
-    // columna no existe y se inserta sin ella, como siempre.
-    let { error } = await admin.from('reservas').insert(lote.map(fila => ({ ...fila, bono_consumo_rastreado: false })));
-    if (error && esColumnaInexistente(error)) {
-      ({ error } = await admin.from('reservas').insert(lote));
+    let error: { code?: string | null; message?: string } | null = null;
+    if (!usarLegado) {
+      const r = await admin.rpc('importar_reservas_lote', {
+        p_studio_id: studioId,
+        p_filas: lote.map(({ id, sesion_id, socio_id, estado, check_in_en, creado_en }) => ({ id, sesion_id, socio_id, estado, check_in_en, creado_en })),
+        p_sesiones_ampliables: ampliables,
+      });
+      error = r.error;
+      if (!error) {
+        const fila = (r.data as Array<{ aforo_ampliado: number }> | null)?.[0];
+        aforoAmpliado += fila?.aforo_ampliado ?? 0;
+      } else if (error.code === 'PGRST202' || error.code === '42883') {
+        usarLegado = true; // función aún sin crear en esta base
+        error = null;
+      } else if ((error.message ?? '').includes('AFORO_CAMBIO')) {
+        if (batchId && idsCreados.length > 0) {
+          await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
+        }
+        return NextResponse.json({
+          necesitaConfirmacion: 'aforo',
+          error: 'El aforo o la sala de alguna clase ha cambiado mientras se importaba y ya no caben todas las reservas. '
+            + `Se han importado ${importadas} y el resto está sin escribir: vuelve a subir el archivo (las ya importadas no se duplican) y confirma el aforo.`,
+          importadas,
+        }, { status: 409 });
+      }
+    }
+    if (usarLegado) {
+      if (importadas === 0 && aforoAmpliado === 0) {
+        const fallo = await ampliarLegado();
+        if (fallo) return fallo;
+      }
+      // Una reserva importada no la cobra este sistema (su saldo ya viene hecho de
+      // la otra plataforma): nace NO rastreada, o un reintento de aprobar o de
+      // aceptar una oferta podría cobrarle la sesión. Sin la migración aplicada la
+      // columna no existe y se inserta sin ella, como siempre.
+      ({ error } = await admin.from('reservas').insert(lote.map(fila => ({ ...fila, bono_consumo_rastreado: false }))));
+      if (error && esColumnaInexistente(error)) {
+        ({ error } = await admin.from('reservas').insert(lote));
+      }
     }
     if (error) {
       if (batchId && idsCreados.length > 0) {

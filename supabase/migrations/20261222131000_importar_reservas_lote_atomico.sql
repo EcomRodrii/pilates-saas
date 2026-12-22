@@ -1,0 +1,87 @@
+-- Importador de reservas (Migración Mágica): cada lote decide el aforo y escribe EN UNA TRANSACCIÓN, bajo el mismo
+-- cerrojo de clase que `reservar_plaza` y `mover_clase_gestion`.
+--
+-- Antes el importador leía aforo y ocupación de todo el estudio al empezar, calculaba qué clases necesitaban ampliarse
+-- (con el OK de quien importa), subía el aforo con un UPDATE sin comprobar y hacía después `insert` directos en
+-- `reservas`. Entre la lectura y el insert pasaban segundos o minutos: si alguien movía una clase a una sala menor o
+-- le bajaba el aforo, el insert seguía con datos viejos y dejaba la clase por encima de su aforo SIN que nadie lo
+-- hubiera confirmado. Con `mover_clase_gestion` el cerrojo hace que el insert espere al traslado, pero esperar no
+-- revalida nada: este lote sí.
+--
+-- Qué hace: bloquea las clases del lote (`for update`, en orden de id: sin interbloqueo entre dos importaciones ni con
+-- un traslado), cuenta lo que ocupa plaza HOY, y si el lote la rebasa:
+--   · la clase estaba entre las que quien importa confirmó ampliar (`p_sesiones_ampliables`) → se amplía a lo necesario;
+--   · si no → `AFORO_CAMBIO:<id>` y no se escribe NADA de este lote. El importador pide confirmar de nuevo.
+-- El importador siempre escribe `spot_id` nulo (las plazas del mapa no se importan), así que no puede arrastrar una
+-- plaza de la sala anterior; aquí se fija a null igual, para que no dependa del cliente.
+--
+-- Solo la llama el servidor (service_role). No toca datos al crearse. Revertir:
+--   drop function public.importar_reservas_lote(text, jsonb, text[]);
+create or replace function public.importar_reservas_lote(
+  p_studio_id text,
+  p_filas jsonb,
+  p_sesiones_ampliables text[] default '{}'
+)
+returns table(insertadas integer, aforo_ampliado integer)
+language plpgsql
+security definer
+set search_path to 'public', 'pg_temp'
+as $function$
+declare
+  v_ses record;
+  v_ocupan integer;
+  v_nuevas integer;
+  v_pedidas integer;
+  v_encontradas integer := 0;
+  v_ampliado integer := 0;
+  v_insertadas integer;
+begin
+  perform public.validar_studio_mismatch(p_studio_id);
+  if p_filas is null or jsonb_typeof(p_filas) <> 'array' or jsonb_array_length(p_filas) = 0 then
+    raise exception 'FILAS_INVALIDAS';
+  end if;
+
+  select count(distinct f ->> 'sesion_id') into v_pedidas from jsonb_array_elements(p_filas) as f;
+
+  for v_ses in
+    select s.id, s.aforo_maximo
+      from public.sesiones as s
+     where s.studio_id = p_studio_id
+       and s.id in (select distinct f ->> 'sesion_id' from jsonb_array_elements(p_filas) as f)
+     order by s.id
+       for update
+  loop
+    v_encontradas := v_encontradas + 1;
+    select count(*) into v_ocupan
+      from public.reservas as r
+     where r.studio_id = p_studio_id and r.sesion_id = v_ses.id and r.estado in ('CONFIRMADA', 'ASISTIDA');
+    select count(*) into v_nuevas
+      from jsonb_array_elements(p_filas) as f
+     where f ->> 'sesion_id' = v_ses.id and f ->> 'estado' in ('CONFIRMADA', 'ASISTIDA');
+
+    -- Aforo 0 o nulo = sin tope (igual que el aviso del importador).
+    if coalesce(v_ses.aforo_maximo, 0) > 0 and v_ocupan + v_nuevas > v_ses.aforo_maximo then
+      if v_ses.id = any (coalesce(p_sesiones_ampliables, '{}')) then
+        update public.sesiones as s set aforo_maximo = v_ocupan + v_nuevas
+         where s.id = v_ses.id and s.studio_id = p_studio_id;
+        v_ampliado := v_ampliado + 1;
+      else
+        raise exception 'AFORO_CAMBIO:%', v_ses.id;
+      end if;
+    end if;
+  end loop;
+
+  if v_encontradas < v_pedidas then raise exception 'SESION_NO_ENCONTRADA'; end if;
+
+  insert into public.reservas (id, studio_id, sesion_id, socio_id, estado, spot_id, posicion_espera, check_in_en, creado_en, bono_consumo_rastreado)
+  select f ->> 'id', p_studio_id, f ->> 'sesion_id', f ->> 'socio_id', f ->> 'estado', null, null,
+         nullif(f ->> 'check_in_en', '')::timestamptz, coalesce(nullif(f ->> 'creado_en', '')::timestamptz, now()), false
+    from jsonb_array_elements(p_filas) as f;
+  get diagnostics v_insertadas = row_count;
+
+  return query select v_insertadas, v_ampliado;
+end;
+$function$;
+
+revoke all on function public.importar_reservas_lote(text, jsonb, text[]) from public, anon, authenticated;
+grant execute on function public.importar_reservas_lote(text, jsonb, text[]) to service_role;
