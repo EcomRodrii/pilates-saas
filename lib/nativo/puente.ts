@@ -305,6 +305,18 @@ export async function registrarPushNativo(): Promise<{ token: string } | { error
 }
 
 /** El permiso de avisos de la app, SIN pedirlo: para pintar el estado. */
+/**
+ * Este aparato deja de recibir push, sin depender de la red ni del servidor (solo afecta a este
+ * iPhone). El siguiente `registrarPushNativo` lo vuelve a apuntar. Nunca lanza.
+ */
+export async function quitarPushNativo(): Promise<void> {
+  if (!esAppNativa()) return;
+  try {
+    const { PushNotifications } = await import('@capacitor/push-notifications');
+    await PushNotifications.unregister();
+  } catch { /* cerrar sesión no puede depender de esto */ }
+}
+
 export async function permisoPushNativo(): Promise<'granted' | 'denied' | 'default'> {
   if (!esAppNativa()) return 'default';
   try {

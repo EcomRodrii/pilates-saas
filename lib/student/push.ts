@@ -89,6 +89,15 @@ export async function soltarPushStudent(slug: string): Promise<void> {
   try { localStorage.removeItem(claveRenovado(slug)); } catch { /* da igual */ }
 }
 
+/**
+ * Al cerrar la cuenta de Tentare (app global, sin estudio): lo mismo para este dispositivo. En la
+ * web se borra la suscripción de este navegador; los demás dispositivos de la cuenta no se tocan.
+ */
+export async function soltarPushDeLaCuenta(): Promise<void> {
+  if (esAppNativa()) { await soltarPushNativo(); return; }
+  await soltarDispositivoEnServidor(portalAuthHeader);
+}
+
 // ── «Los apagué yo» ─────────────────────────────────────────────────────────
 //
 // Apagar los avisos deja el permiso del dispositivo concedido, y «permiso sin

@@ -6,6 +6,7 @@ import { registerHooks } from 'node:module';
 const falso = (codigo: string) => `data:text/javascript,${encodeURIComponent(codigo)}`;
 const DOBLES: Record<string, string> = {
   '@/lib/nativo/puente': falso(`export const permisoPushNativo = async () => 'granted';
+    export const quitarPushNativo = async () => { globalThis.pasos.push('quitar-en-iphone'); };
     export const registrarPushNativo = async () => ({ token: 'abc' });
     export const datosRegistroToken = async (token) => ({ token, plataforma: 'ios', bundleId: 'app.tentare' });`),
   '@/lib/student/api-publica': falso(`export const portalAuthHeader = async () => ({ Authorization: 'Bearer x' });`),
@@ -23,15 +24,25 @@ Object.assign(globalThis, {
 });
 
 let altas = 0;
+const pasos: string[] = [];
+Object.assign(globalThis, { pasos });
+const bajas: string[] = [];
+let bajaSinRed: 'lanza' | 'cuelga' | null = null;
 let bajaFalla = false;
 globalThis.fetch = async (_url, o) => {
   if (o?.method === 'POST') { altas++; return Response.json({ endpoint: 'apns://app.tentare/abc' }); }
+  if (o?.method === 'DELETE') {
+    pasos.push('borrar-en-servidor');
+    bajas.push((JSON.parse(String(o.body)) as { endpoint: string }).endpoint);
+    if (bajaSinRed === 'lanza') throw new TypeError('sin red');
+    if (bajaSinRed === 'cuelga') return new Promise<Response>(() => {});
+  }
   if (o?.method === 'DELETE') return new Response('{}', { status: bajaFalla ? 500 : 200 });
   return Response.json({ registrada: false });
 };
 
 const push = await import('./push-nativo.ts');
-const empezar = () => { guardado.clear(); altas = 0; bajaFalla = false; };
+const empezar = () => { guardado.clear(); altas = 0; bajaFalla = false; bajaSinRed = null; pasos.length = 0; bajas.length = 0; };
 
 test('con el permiso concedido y sin registro, el iPhone se registra', async () => {
   empezar();
@@ -60,4 +71,32 @@ test('activarlos otra vez a mano sí registra', async () => {
   await push.activarPushNativo('estudio');
   assert.equal(altas, 1);
   assert.equal(push.avisosNativosApagados(), false);
+});
+
+test('al salir: se quita en el iPhone y se borra SOLO el registro de este aparato', async () => {
+  empezar();
+  await push.activarPushNativo('estudio');
+  await push.soltarPushNativo();
+  assert.deepEqual(pasos, ['quitar-en-iphone', 'borrar-en-servidor']);
+  assert.deepEqual(bajas, ['apns://app.tentare/abc']);
+  altas = 0;
+  await push.renovarPushNativo('estudio');
+  assert.equal(altas, 1, 'quien entra después lo recupera');
+});
+
+for (const fallo of ['lanza', 'cuelga'] as const) {
+  test(`al salir sin red (la petición ${fallo}): el iPhone deja de recibir igual y cerrar sesión no se queda esperando`, async () => {
+    empezar();
+    await push.activarPushNativo('estudio');
+    bajaSinRed = fallo;
+    await push.soltarPushNativo(10);
+    assert.equal(pasos[0], 'quitar-en-iphone');
+  });
+}
+
+test('tras reinstalar no hay registro guardado: se quita en el iPhone y no se borra ninguna fila', async () => {
+  empezar();
+  await push.soltarPushNativo();
+  assert.deepEqual(pasos, ['quitar-en-iphone']);
+  assert.deepEqual(bajas, []);
 });

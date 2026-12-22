@@ -7,7 +7,7 @@
 // Sin 'use client': módulo de funciones, solo lo llaman componentes de cliente.
 
 import { portalAuthHeader } from '@/lib/student/api-publica';
-import { datosRegistroToken, permisoPushNativo, registrarPushNativo } from '@/lib/nativo/puente';
+import { datosRegistroToken, permisoPushNativo, quitarPushNativo, registrarPushNativo } from '@/lib/nativo/puente';
 import { tocaRenovarPush, type ContextoPush } from '@/lib/student/push-estado';
 
 /** El endpoint con el que el servidor guardó ESTE dispositivo (`apns://…`). Uno por app y aparato. */
@@ -96,15 +96,24 @@ export async function desactivarPushNativo(): Promise<boolean> {
   return ok;
 }
 
+/** Cerrar sesión no espera más que esto a la red. */
+const ESPERA_BAJA_MS = 5000;
+
 /**
- * Al cerrar sesión: este aparato deja de recibir los avisos de esa cuenta. Se
- * borra en el servidor pero se recuerda que aquí estaban activados, como en la
- * web: quien entre después los recupera sin que se le vuelva a preguntar.
+ * Al cerrar sesión: este aparato (y solo este) deja de recibir los avisos de esa cuenta. Primero se
+ * quita de APNs en el propio iPhone, que funciona sin red; después se borra su fila en el servidor.
+ * Se recuerda que aquí estaban activados, como en la web: quien entre después los recupera sin que
+ * se le vuelva a preguntar. Tras reinstalar no se conoce el token anterior y no se borra ninguna
+ * fila: esa la retira el servidor cuando Apple la rechaza.
  */
-export async function soltarPushNativo(): Promise<void> {
-  const endpoint = leer(CLAVE_ENDPOINT);
-  if (endpoint) await borrarEnServidor(endpoint);
+export async function soltarPushNativo(esperaMs = ESPERA_BAJA_MS): Promise<void> {
   escribir(CLAVE_RENOVADO, null);
+  await quitarPushNativo();
+  const endpoint = leer(CLAVE_ENDPOINT);
+  if (!endpoint) return;
+  let plazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([borrarEnServidor(endpoint), new Promise<void>((ok) => { plazo = setTimeout(ok, esperaMs); })]);
+  clearTimeout(plazo);
 }
 
 /**
