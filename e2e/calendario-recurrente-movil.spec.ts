@@ -84,9 +84,11 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
-      // El de hoy sale ya marcado: se toca otro (con «Martes» fijo, fallaba todos los martes).
-      const otro = await dialogo.getByRole('group', { name: 'Días de la semana' }).getByRole('button', { pressed: false }).first().getAttribute('aria-label');
-      const dia = dialogo.getByRole('button', { name: otro!, exact: true });
+      // El formulario preselecciona el día de HOY (en Madrid): se prueba con uno que no lo esté, sea cual sea la fecha
+      // del CI (un «Martes» fijo fallaba cada martes).
+      const hoy = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(new Date());
+      const otro = hoy.toLowerCase() === 'martes' ? 'Miércoles' : 'Martes';
+      const dia = dialogo.getByRole('button', { name: otro });
       await expect(dia).toHaveAttribute('aria-pressed', 'false');
       await dia.click();
       await expect(dia).toHaveAttribute('aria-pressed', 'true');
