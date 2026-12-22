@@ -5,6 +5,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Boxes, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Interruptor } from '@/components/ui/interruptor';
 import type { ProductoPOS } from '@/lib/types';
 import { FOTO_PRODUCTO_TIPOS as FOTO_TIPOS, FOTO_PRODUCTO_MAX_BYTES as FOTO_MAX_BYTES } from '@/lib/portal-storage';
@@ -33,6 +34,7 @@ export function EditorProducto({ initial, onSave, onClose, onDelete, onMoverStoc
   /** Solo al EDITAR: abre el libro de existencias. Al crear no hay qué mover. */
   onMoverStock?: () => void;
 }) {
+  const [confirmarBorrado, setConfirmarBorrado] = useState(false);
   const uid = useId();
   const [inicial] = useState<PosFormData>(() => ({
     nombre: initial?.nombre ?? '',
@@ -128,13 +130,19 @@ export function EditorProducto({ initial, onSave, onClose, onDelete, onMoverStoc
           </select>
         </Lateral>
         {initial && onDelete && (
-          <button type="button" onClick={onDelete} title="Eliminar producto" className={cn(botonSecundario, 'text-destructive')}>
+          <button type="button" onClick={() => setConfirmarBorrado(true)} title="Eliminar producto" className={cn(botonSecundario, 'text-destructive')}>
             <Trash2 size={14} aria-hidden /> Eliminar producto
           </button>
         )}
       </>}
     >
       <h1 className="text-[20px] font-semibold text-foreground">{titulo}</h1>
+      <ConfirmDialog
+        open={confirmarBorrado} onOpenChange={setConfirmarBorrado}
+        titulo={`¿Eliminar «${initial?.nombre ?? ''}»?`} descripcion="Deja de estar en la caja. No se puede deshacer."
+        textoConfirmar="Eliminar" textoCancelar="Cancelar" destructivo
+        onConfirm={() => onDelete?.()}
+      />
 
       {/* La foto la ve la socia en la app y el mostrador en la caja. Sin ella, la caja pinta la inicial. */}
       <div>

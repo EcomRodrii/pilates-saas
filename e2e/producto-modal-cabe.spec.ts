@@ -65,3 +65,38 @@ test('captura del formulario, para mirarlo', async ({ page }) => {
   await abrirNuevoProducto(page);
   await page.screenshot({ path: 'test-results/producto-modal.png' });
 });
+
+async function abrirElPrimero(page: import('@playwright/test').Page) {
+  await ir(page, 'productos');
+  await page.getByRole('button', { name: 'Productos de la caja' }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: 'Editar producto' }).first().click();
+  await expect(page.getByLabel('Nombre *')).toBeVisible();
+}
+
+test('eliminar un producto pide confirmación: cancelar no borra nada', async ({ page }) => {
+  await montar(page);
+  const borrados: string[] = [];
+  page.on('request', (r) => { if (r.method() === 'DELETE' && r.url().includes('/rest/v1/productos_pos')) borrados.push(r.url()); });
+  await abrirElPrimero(page);
+
+  await page.getByRole('button', { name: 'Eliminar producto' }).click();
+  const aviso = page.getByRole('dialog', { name: /^¿Eliminar/ });
+  await aviso.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(aviso).toBeHidden();
+  expect(borrados).toHaveLength(0);
+
+  await page.getByRole('button', { name: 'Eliminar producto' }).click();
+  await aviso.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect.poll(() => borrados.length).toBe(1);
+});
+
+test('salir de un producto con cambios sin guardar pregunta antes', async ({ page }) => {
+  await montar(page);
+  await abrirElPrimero(page);
+  await page.getByLabel('Nombre *').fill('Otro nombre');
+
+  await page.getByRole('button', { name: 'Volver a Productos de la caja' }).click();
+  const aviso = page.getByRole('dialog', { name: '¿Descartar los cambios?' });
+  await aviso.getByRole('button', { name: 'Seguir editando' }).click();
+  await expect(page.getByLabel('Nombre *')).toHaveValue('Otro nombre');
+});
