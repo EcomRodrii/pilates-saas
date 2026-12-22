@@ -1,4 +1,4 @@
-// Una reserva activa no entra en una clase futura cancelada (migr 20261222140000), contra el Supabase LOCAL.
+// Una reserva activa no entra en una clase futura cancelada, ni por INSERT ni por un UPDATE que la reactive (migr 20261222150000), contra el Supabase LOCAL.
 //
 //   · `reservar_plaza` (el camino de la alumna, el mostrador y el pago tardío) rechaza con SESION_CANCELADA una clase cancelada.
 //   · Una inserción directa de una reserva activa en una clase futura cancelada también se rechaza; una clase viva, no.
@@ -104,4 +104,43 @@ test('carrera inversa: una reserva ya insertada (sin confirmar) hace esperar a l
   const { data, error } = await admin.rpc('cancelar_reservas_de_sesion', { p_studio_id: A.studioId, p_sesion_id: ses, p_motivo: 'estudio_cancela_clase' });
   assert.equal(error, null, error?.message);
   assert.equal((data as unknown[]).length, 1);
+});
+
+test('un UPDATE que reactiva una reserva (asistida, no vino o cancelada → activa) en una clase futura cancelada se rechaza', async () => {
+  const viva = await clase(10, false);
+  const ids: string[] = [];
+  for (const estado of ['ASISTIDA', 'NO_ASISTIO', 'CANCELADA']) {
+    const rid = id('res');
+    const { error } = await admin.from('reservas').insert({ id: rid, studio_id: A.studioId, sesion_id: viva, estado, socio_id: socia });
+    assert.equal(error, null, error?.message);
+    ids.push(rid);
+  }
+  // Con la clase viva, deshacer la asistencia sigue funcionando.
+  assert.equal((await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', ids[0])).error, null);
+  assert.equal((await admin.from('reservas').update({ estado: 'ASISTIDA' }).eq('id', ids[0])).error, null);
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', viva);
+  for (const rid of ids) {
+    const { error } = await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', rid);
+    assert.match(error?.message ?? '', /SESION_CANCELADA/, rid);
+  }
+  // Y mover una reserva activa a una clase cancelada tampoco.
+  const otraViva = await clase(11, false);
+  const rid = id('res');
+  assert.equal((await admin.from('reservas').insert({ id: rid, studio_id: A.studioId, sesion_id: otraViva, socio_id: socia, estado: 'CONFIRMADA' })).error, null);
+  const { error } = await admin.from('reservas').update({ sesion_id: viva }).eq('id', rid);
+  assert.match(error?.message ?? '', /SESION_CANCELADA/);
+});
+
+test('la lista de espera no se promueve en una clase cancelada y lo ya activo no se vigila', async () => {
+  const ses = await clase(12, false);
+  const espera = id('res');
+  assert.equal((await admin.from('reservas').insert({ id: espera, studio_id: A.studioId, sesion_id: ses, socio_id: socia, estado: 'LISTA_ESPERA', posicion_espera: 1 })).error, null);
+  await admin.from('sesiones').update({ cancelada: true }).eq('id', ses);
+  const { data, error } = await admin.rpc('promocionar_siguiente_espera', { p_studio_id: A.studioId, p_sesion_id: ses, p_plazo_minutos: 0 });
+  assert.equal(error, null, error?.message);
+  assert.equal(((data as { promovida_socio_id: string | null }[])[0]?.promovida_socio_id) ?? null, null, 'no se promueve nadie');
+  const { data: fila } = await admin.from('reservas').select('estado').eq('id', espera).single();
+  assert.equal((fila as { estado: string }).estado, 'LISTA_ESPERA');
+  // Activa → activa en la misma clase no se vigila (la promoción ya serializa con la cancelación).
+  assert.equal((await admin.from('reservas').update({ estado: 'CONFIRMADA' }).eq('id', espera)).error, null);
 });
