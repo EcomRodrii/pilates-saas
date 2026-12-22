@@ -114,7 +114,7 @@ function Condiciones({ plan, complementosAparte }: { plan: Plan; complementosApa
   return (
     <p className={estilos.condiciones}>
       Cuando te suscribas, aceptas pagar {PLAN_INFO[plan].precioMes}&nbsp;€/mes ({PLAN_INFO[plan].nombre}), IVA incluido, a partir
-      de hoy, y autorizas a Tentare a cobrarlo de tu tarjeta cada mes hasta que canceles. {complementosAparte && 'Rendimiento, sustituciones automáticas y redacción con IA se contratan aparte. '}
+      de hoy, y autorizas a Tentare a cobrarlo de tu tarjeta cada mes hasta que canceles. {complementosAparte && 'Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA se contratan aparte. '}
       Cancela cuando quieras en Configuración → Plan. <Link href="/terminos" target="_blank">Condiciones</Link>
     </p>
   );

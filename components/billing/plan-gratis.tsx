@@ -32,7 +32,7 @@ export function mensajeGratis(g: EstadoGratisApi): { titulo: string; texto: stri
     case 'DENTRO':
       return {
         titulo: 'Te corresponde Founding Studio: gratis',
-        texto: `Todo Tentare, sin pagar nada. Si un día pasas de ${textoLimite('reservas')}, pasas a ${PLAN_INFO.BASE.precioMes} €/mes, sin límites; con ese plan, Rendimiento, las sustituciones automáticas y la redacción con IA van aparte. Te avisamos antes y tienes ${g.margenDias} días para hacerlo.`,
+        texto: `Todo Tentare, sin pagar nada. Si un día pasas de ${textoLimite('reservas')}, pasas a ${PLAN_INFO.BASE.precioMes} €/mes, sin límites; con ese plan, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte. Te avisamos antes y tienes ${g.margenDias} días para hacerlo.`,
         tono: 'bien',
       };
     case 'CERCA':
@@ -75,7 +75,7 @@ export function CabeceraPlanGratis({ className }: { className?: string }) {
           </p>
           <p className="mt-2 text-[15px] font-semibold text-foreground text-pretty">{FRASE_PLAN_GRATIS}</p>
           <p className="mt-1 text-[13.5px] text-muted-foreground text-pretty">
-            Todo Tentare menos varias sedes, sin tarjeta y sin pagar nada, mientras tu estudio tenga hasta 150 reservas al mes. Si pasas de ahí, 29 €/mes, sin tope de reservas; con ese plan, Rendimiento, las sustituciones automáticas y la redacción con IA van aparte.
+            Todo Tentare menos varias sedes, sin tarjeta y sin pagar nada, mientras tu estudio tenga hasta 150 reservas al mes. Si pasas de ahí, 29 €/mes, sin tope de reservas; con ese plan, las oportunidades y el Autopilot de Rendimiento, las sustituciones automáticas y la redacción con IA van aparte.
           </p>
         </div>
       </div>

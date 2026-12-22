@@ -708,7 +708,7 @@ export function FormAsistencia({ excepciones, confirmacion, showToast, onGuardad
             Si no confirma, se cancela. <strong className="font-semibold">No se le pide a todo el mundo</strong>, solo a quien falta.
           </span>
           {confirmacion.sinPlan && (
-            <span className="block text-sm text-muted-foreground">Esta regla va con el complemento Rendimiento, y tu plan no lo incluye.</span>
+            <span className="block text-sm text-muted-foreground">Esta regla va con el complemento «Oportunidades y Autopilot», y tu plan no lo incluye.</span>
           )}
         </InterruptorCampo>
         <Consecuencia texto={consecuenciaRegla('asistencia', { ...reglasGuardadas(studio), requiereCheckinQr: form.requiereCheckinQr, controlAccesoQr: form.controlAccesoQr })} />

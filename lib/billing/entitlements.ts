@@ -89,8 +89,8 @@ export const PLAN_ENTITLEMENTS: Record<Plan, Entitlements> = {
  * su id: renombrarlo exigiría migrar la columna y los precios de Stripe.
  */
 export const PLAN_INFO: Record<Plan, { nombre: string; precioMes: number; resumen: string }> = {
-  BASE: { nombre: 'Founding Studio', precioMes: 29, resumen: 'Sin límite de clientes ni de reservas. Rendimiento, sustituciones automáticas y redacción con IA, aparte.' },
-  ESTUDIO: { nombre: 'Estudio', precioMes: 79, resumen: 'Todo lo de Founding Studio con Rendimiento, sustituciones automáticas y redacción con IA incluidos, y más consultas al asistente.' },
+  BASE: { nombre: 'Founding Studio', precioMes: 29, resumen: 'Sin límite de clientes ni de reservas. Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA, aparte.' },
+  ESTUDIO: { nombre: 'Estudio', precioMes: 79, resumen: 'Todo lo de Founding Studio con oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA incluidos, y más consultas al asistente.' },
   CADENA: { nombre: 'Cadena', precioMes: 249, resumen: 'Multi-centro y todo incluido.' },
 };
 
@@ -136,7 +136,8 @@ export interface InfoAddon {
 
 export const ADDONS: Record<Addon, InfoAddon> = {
   decisiones: {
-    nombre: 'Rendimiento', precioMes: 22,
+    // No «Rendimiento» a secas: el Resumen, las Campañas y las Automatizaciones van con todos los planes.
+    nombre: 'Oportunidades y Autopilot', precioMes: 22,
     resumen: 'Lo que merece tu atención cada día, clases por llenar, clientes en riesgo y Autopilot. El resumen, las campañas y las automatizaciones ya van con tu plan.',
     features: ['decisiones'],
   },

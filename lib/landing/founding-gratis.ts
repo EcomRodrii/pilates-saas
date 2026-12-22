@@ -58,14 +58,14 @@ export const SI_PASAS = `si pasas de ahí, ${PRECIO_FOUNDING_PAGO} €/mes`;
  * aparte como complementos (`ADDONS`). El gratis y la prueba siguen con todo, y
  * Estudio y Cadena las incluyen. Precios desde el catálogo, nunca a mano.
  */
-export const COMPLEMENTOS_DE_PAGO = `el ${ADDONS.decisiones.nombre} (${ADDONS.decisiones.precioMes} €/mes), las sustituciones automáticas (${ADDONS.sustituciones.precioMes} €/mes) y la redacción con IA (${ADDONS.ia.precioMes} €/mes)`;
+export const COMPLEMENTOS_DE_PAGO = `las oportunidades y el Autopilot de Rendimiento (${ADDONS.decisiones.precioMes} €/mes), las sustituciones automáticas (${ADDONS.sustituciones.precioMes} €/mes) y la redacción con IA (${ADDONS.ia.precioMes} €/mes)`;
 /** Condiciones completas de entrada, compartidas por contenido visible y Offer. */
 export const CONDICIONES_FOUNDING_PUBLICAS = `Founding Studio es gratis hasta ${GRATIS_RESERVAS_MES} reservas en los últimos 30 días, sin tarjeta para empezar. Las reservas de varios estudios gratis del mismo titular se suman. Al superar el límite, tienes ${GRATIS_MARGEN_DIAS} días para elegir un plan de pago; Founding Studio de pago cuesta ${PRECIO_FOUNDING_PAGO} €/mes con IVA, sin tope de reservas, y ${COMPLEMENTOS_DE_PAGO} se contratan aparte. Si no eliges un plan dentro del plazo, se cierra el panel y la app de tus clientes sigue funcionando.`;
 
 /** Las tres, en corto, para las tarjetas de los planes. */
-export const COMPLEMENTOS_CORTO = 'Rendimiento, sustituciones automáticas y redacción con IA';
+export const COMPLEMENTOS_CORTO = 'Oportunidades y Autopilot de Rendimiento, sustituciones automáticas y redacción con IA';
 /**
- * «si pasas de ahí, 29 €/mes, con Rendimiento, … aparte»: lo que va junto a
+ * «si pasas de ahí, 29 €/mes, con Oportunidades y Autopilot de Rendimiento, … aparte»: lo que va junto a
  * «todas las funcionalidades» del gratis. Sin la coletilla, el «si pasas de ahí»
  * se leía «con lo mismo» (21-oct-2026).
  */

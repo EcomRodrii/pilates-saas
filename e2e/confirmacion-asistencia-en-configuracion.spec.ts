@@ -118,7 +118,7 @@ test('sin plan no se pulsa, y se dice por qué', async ({ page }) => {
     const b = await page.getByRole('dialog').boundingBox();
     return b ? Math.round(b.x + b.width) : null;
   }).toBe(ancho);
-  await expect(page.getByText(/Esta regla va con el complemento Rendimiento/)).toBeVisible();
+  await expect(page.getByText(/Esta regla va con el complemento «Oportunidades y Autopilot»/)).toBeVisible();
 
   // Deshabilitado DE VERDAD, no solo apagado: un interruptor que se deja pulsar
   // y no hace nada es indistinguible de uno roto.

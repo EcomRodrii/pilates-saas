@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { montar, ir, enOscuro, CLASE_POR_LLENAR } from './panel-sembrado';
+import { montar, ir, enOscuro, CLASE_POR_LLENAR, STUDIO_ROW } from './panel-sembrado';
 import { ENCENDIDOS_DE_SERIE } from '../lib/estudio/interruptores.ts';
+import { SIN_PLAN_DECISIONES } from '../lib/decision/plan-decisiones.ts';
 
 // Revisión visual de Rendimiento con datos INVENTADOS: Vercel no construye previews de los PR
 // (scripts/vercel-ignorar-build.sh), así que las imágenes salen de aquí. El CI las sube como
@@ -122,5 +123,120 @@ for (const v of VISTAS) test(`${v.vista} — Invitar a una clase`, async ({ page
   await page.getByRole('button', { name: /^Invitar/ }).first().click();
   await expect(page.getByRole('dialog').getByText('Carmen Del Río')).toBeVisible();
   await foto(page, `${v.vista}-5-invitar`, false);
+  expect(envios).toEqual([]);
+});
+
+/** Apunta cualquier petición que enviaría, cobraría o cambiaría algo. Las de lectura no cuentan. */
+function vigilarEnvios(page: Page): string[] {
+  const vistos: string[] = [];
+  page.on('request', r => {
+    const { pathname } = new URL(r.url());
+    const delicada = /^\/api\/(emails|whatsapp|automatizaciones|decisiones|rendimiento|stripe)\b/.test(pathname) || /^\/rest\/v1\/(automation_|campanas_enlace|recibos)/.test(pathname);
+    if (delicada && r.method() !== 'GET') vistos.push(`${r.method()} ${pathname}`);
+  });
+  return vistos;
+}
+
+const pestanas = (page: Page) => page.getByRole('tablist', { name: 'Rendimiento' }).getByRole('tab');
+
+for (const v of VISTAS) test(`${v.vista} — propietaria sin el complemento`, async ({ page }) => {
+  await preparar(page);
+  if (v.oscuro) await enOscuro(page);
+  const envios = vigilarEnvios(page);
+  // Founding Studio de pago sin el complemento: el servidor cierra la parte de IA, y solo esa.
+  await page.route('**/rest/v1/studios**', r => r.fulfill({ json: { ...STUDIO_ROW, plan: 'BASE', subscription_status: 'active', regimen_addons: true, addons: [] } }));
+  for (const ruta of ['/api/decisiones', '/api/decisiones/autonomia', '/api/rendimiento/resumen/oportunidades', '/api/rendimiento/llenar-clases', '/api/rendimiento/clientas-riesgo']) {
+    await page.route(u => u.pathname === ruta, r => r.fulfill({ status: 403, json: { error: SIN_PLAN_DECISIONES } }));
+  }
+  await page.setViewportSize({ width: v.width, height: v.height });
+  const puerta = page.getByTestId('centro-no-incluido');
+
+  // Común a todos los planes: el Resumen, sin puerta ni error.
+  await ir(page, 'rendimiento');
+  await expect(page.getByRole('heading', { name: 'Cómo va' })).toBeVisible();
+  await lista(page);
+  await expect(puerta).toHaveCount(0);
+  await expect(page.getByText('No hemos podido cargar')).toHaveCount(0);
+  await foto(page, `${v.vista}-6-sin-plan-resumen`);
+
+  // De pago: las oportunidades.
+  await ir(page, 'rendimiento?tab=oportunidades');
+  await expect(puerta.getByRole('heading', { name: 'Las oportunidades y Autopilot son un complemento' })).toBeVisible();
+  await expect(puerta.getByRole('link', { name: 'Activarlo por 22€/mes' })).toHaveAttribute('href', '/suscripcion#complementos');
+  await expect(page.locator('[data-recomendacion]')).toHaveCount(0);
+  await foto(page, `${v.vista}-7-sin-plan-oportunidades`);
+
+  // Autopilot, cerrado; las Automatizaciones de debajo, enteras.
+  await ir(page, 'rendimiento?tab=autopilot');
+  await expect(puerta).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Automatizaciones', exact: true })).toBeVisible();
+  await expect(page.getByText('Recordar el pago pendiente')).toBeVisible();
+  await foto(page, `${v.vista}-8-sin-plan-autopilot`);
+
+  await ir(page, 'rendimiento?tab=campanas');
+  await expect(page.getByText('Flyer del gimnasio de al lado').first()).toBeVisible();
+  await expect(puerta).toHaveCount(0);
+  expect(envios).toEqual([]);
+});
+
+for (const v of VISTAS) test(`${v.vista} — gerencia: Resumen y Campañas`, async ({ page }) => {
+  await preparar(page);
+  if (v.oscuro) await enOscuro(page);
+  const envios = vigilarEnvios(page);
+  const pedidas: string[] = [];
+  page.on('request', r => { pedidas.push(new URL(r.url()).pathname); });
+  // La gerencia entra con su ficha del equipo: el estudio es de otra cuenta.
+  await page.route('**/rest/v1/studios**', r => r.fulfill({ json: { ...STUDIO_ROW, owner_auth_user_id: 'auth-otra-duena' } }));
+  await page.route('**/rest/v1/instructores**', r => r.fulfill({ json: [
+    { id: 'ins-gerencia', studio_id: 'studio-test', nombre: 'Laura Gil', activo: true, rol: 'MANAGER', color: '#2C352C', auth_user_id: STUDIO_ROW.owner_auth_user_id },
+  ] }));
+  await page.route('**/rest/v1/rpc/mis_estudios', r => r.fulfill({ json: [{ id: 'studio-test', nombre: 'Pilates Centro', slug: 'pilates-centro', ciudad: null, rol: 'MANAGER' }] }));
+  await page.setViewportSize({ width: v.width, height: v.height });
+
+  await ir(page, 'rendimiento');
+  await expect(page.getByRole('heading', { name: 'Cómo va' })).toBeVisible();
+  await expect(pestanas(page)).toHaveText(['Resumen', 'Campañas y atribución']);
+  await lista(page);
+  await foto(page, `${v.vista}-9-gerencia-resumen`);
+
+  // Escribir la dirección a mano no abre lo que es de la propietaria.
+  for (const tab of ['oportunidades', 'autopilot']) {
+    await ir(page, `rendimiento?tab=${tab}`);
+    await expect(pestanas(page).filter({ hasText: 'Resumen' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { name: 'Automatizaciones', exact: true })).toHaveCount(0);
+    await expect(page.locator('[data-recomendacion]')).toHaveCount(0);
+  }
+  // Ni la pide: el servidor la rechazaría igual.
+  expect(pedidas.filter(p => /^\/api\/rendimiento\/(resumen\/oportunidades|llenar-clases|clientas-riesgo)/.test(p))).toEqual([]);
+  expect(envios).toEqual([]);
+});
+
+const accionHecha = (id: string, socia: string | null, accion: string, resultado: string, detalle: string) => ({
+  id, studio_id: 'studio-test', rule_id: 'r-1', rule_name: 'Recuperar a quien deja de venir', socio_id: null, socio_nombre: socia, paso_index: 0,
+  accion, resultado, detalle, mensaje_cliente: null, ejecutado_en: new Date().toISOString(), proxima_accion_en: null, recibo_id: null, automatizacion_id: null,
+});
+
+for (const v of VISTAS) test(`${v.vista} — Registro de acciones`, async ({ page }) => {
+  await preparar(page);
+  if (v.oscuro) await enOscuro(page);
+  const envios = vigilarEnvios(page);
+  await page.route('**/rest/v1/automation_logs**', r => r.fulfill({ json: [
+    accionHecha('log-1', 'Bea Ortega', 'ENVIAR_EMAIL', 'EJECUTADO', 'Correo de ejemplo enviado.'),
+    accionHecha('log-2', 'Laura Martín', 'ENVIAR_EMAIL', 'FALLIDO', 'No tiene correo en su ficha.'),
+  ] }));
+  await page.setViewportSize({ width: v.width, height: v.height });
+  await ir(page, 'rendimiento?tab=autopilot');
+  await page.getByRole('button', { name: 'Registro de acciones' }).click();
+  await expect(page.getByText('Correo de ejemplo enviado.')).toBeVisible();
+  await expect(page.getByText('No tiene correo en su ficha.')).toBeVisible();
+  await lista(page);
+  await foto(page, `${v.vista}-10-registro`);
+  const sobra = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(sobra, 'la página se desplaza a lo ancho').toBeLessThanOrEqual(1);
+
+  // El filtro deja solo lo que falló. Mirar el registro no envía nada.
+  await page.getByRole('button', { name: 'Fallido', exact: true }).click();
+  await expect(page.getByText('Correo de ejemplo enviado.')).toHaveCount(0);
+  await expect(page.getByText('No tiene correo en su ficha.')).toBeVisible();
   expect(envios).toEqual([]);
 });
