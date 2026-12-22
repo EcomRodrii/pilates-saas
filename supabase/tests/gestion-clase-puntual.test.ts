@@ -8,6 +8,7 @@
 //   · Mover cambia hora y/o sala conservando la duración; una clase de otra sede (404), de una serie, cancelada o ya
 //     empezada (409) no se toca; una sala más pequeña que las reservas vivas se rechaza (409) sin tocar nada.
 //   · Repetir el mismo movimiento (reintento tras perder la respuesta) responde «sin cambios» y no avisa otra vez.
+//   · Traslado a una sala menor mientras entran reservas: si ya no caben se deshace (la clase queda como estaba).
 //   · Dos movimientos a la vez: nunca se pierde la clase ni queda a medias.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +25,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_LOCAL_SERVICE_ROLE_
 
 const admin = clienteAdminLocal();
 let clase: typeof import('../../app/api/gestion/clase/route.ts');
+let servidor: typeof import('../../lib/gestion/clase-servidor.ts');
 let A: StudioFixture;
 let B: StudioFixture;
 let recepcionA: InstructoraFixture;
@@ -38,6 +40,7 @@ const tipoB = `tipo-${randomUUID().slice(0, 8)}`;
 const salaA1 = `sala-${randomUUID().slice(0, 8)}`;
 const salaA2 = `sala-${randomUUID().slice(0, 8)}`;
 const salaChica = `sala-${randomUUID().slice(0, 8)}`;
+const salaMedia = `sala-${randomUUID().slice(0, 8)}`;
 const salaB = `sala-${randomUUID().slice(0, 8)}`;
 
 const req = (token: string, json: unknown) => new NextRequest('http://localhost/api/gestion/clase', {
@@ -73,6 +76,7 @@ async function sesionPropia(studioId: string, over: Record<string, unknown> = {}
 
 before(async () => {
   clase = await import('../../app/api/gestion/clase/route.ts');
+  servidor = await import('../../lib/gestion/clase-servidor.ts');
   A = await crearStudioConPropietaria(admin);
   B = await crearStudioConPropietaria(admin);
   recepcionA = await crearInstructora(admin, A.studioId, 'RECEPCION');
@@ -83,7 +87,7 @@ before(async () => {
     const { error } = await admin.from('tipos_clase').insert({ id, studio_id: studio, nombre, duracion_minutos: 60, aforo_por_defecto: 8 });
     assert.equal(error, null, error?.message);
   }
-  for (const [id, studio, capacidad] of [[salaA1, A.studioId, 10], [salaA2, A.studioId, 10], [salaChica, A.studioId, 1], [salaB, B.studioId, 10]] as const) {
+  for (const [id, studio, capacidad] of [[salaA1, A.studioId, 10], [salaA2, A.studioId, 10], [salaChica, A.studioId, 1], [salaMedia, A.studioId, 4], [salaB, B.studioId, 10]] as const) {
     const { error } = await admin.from('salas').insert({ id, studio_id: studio, nombre: `Sala ${id}`, capacidad });
     assert.equal(error, null, error?.message);
   }
@@ -165,9 +169,10 @@ test('mover: repetir el mismo cambio (se perdió la respuesta) no cambia nada ni
   const tras = (await sesion(id))!;
   const segunda = await llamar(tkRec, cuerpo);
   assert.equal(segunda.status, 200);
-  const d = await segunda.json() as { sinCambios?: boolean; avisadas?: number; avisoFallido?: boolean };
+  const d = await segunda.json() as { sinCambios?: boolean; porCorreo?: number; enApp?: number; avisoFallido?: boolean };
   assert.equal(d.sinCambios, true, 'el reintento dice que no había nada que cambiar');
-  assert.equal(d.avisadas, 0);
+  assert.equal(d.porCorreo, 0);
+  assert.equal(d.enApp, 0);
   assert.notEqual(d.avisoFallido, true);
   const final = (await sesion(id))!;
   assert.equal(final.inicio, tras.inicio);
@@ -204,6 +209,49 @@ test('mover a una sala más pequeña que las reservas vivas: 409 y la clase se q
   const r = await llamar(tkRec, { accion: 'mover', sesionId: id, salaId: salaChica });
   assert.equal(r.status, 409);
   assert.equal((await sesion(id))!.sala_id, salaA1);
+});
+
+async function reservarConfirmada(studioId: string, sesionId: string) {
+  const socioId = await crearSocia(admin, studioId);
+  const { error } = await admin.from('reservas').insert({ id: `res-gc-${randomUUID()}`, studio_id: studioId, sesion_id: sesionId, socio_id: socioId, estado: 'CONFIRMADA' });
+  assert.equal(error, null, error?.message);
+}
+
+test('traslado a una sala menor con reservas que entran entre la lectura y la escritura: se deshace y la clase queda como estaba', async () => {
+  const id = await sesionPropia(A.studioId); // aforo 8, sala de 10
+  await reservarConfirmada(A.studioId, id);
+  await reservarConfirmada(A.studioId, id);
+  const antes = (await sesion(id))!;
+  // La sala nueva admite 4: con 2 reservas cabe al LEER, pero entran 3 más antes de escribir (5 > 4).
+  const r = await servidor.moverClaseGestion({ studioId: A.studioId, sesionId: id, salaId: salaMedia }, Date.now(), async () => {
+    for (let i = 0; i < 3; i++) await reservarConfirmada(A.studioId, id);
+  });
+  assert.equal(r.ok, false);
+  if (!r.ok) {
+    assert.equal(r.status, 409);
+    assert.match(r.error, /Mientras se movía entró una reserva/, 'lo rechaza la relectura, no el pre-chequeo ni el compare-and-set');
+  }
+  const { count: vivasFinal } = await admin.from('reservas').select('id', { count: 'exact', head: true }).eq('sesion_id', id).eq('estado', 'CONFIRMADA');
+  assert.equal(vivasFinal, 5, 'ninguna reserva se pierde');
+  const despues = (await sesion(id))!;
+  assert.equal(despues.sala_id, salaA1, 'vuelve a la sala de antes');
+  assert.equal(despues.inicio, antes.inicio);
+  assert.equal(despues.fin, antes.fin);
+  const { data: aforo } = await admin.from('sesiones').select('aforo_maximo').eq('id', id).maybeSingle();
+  assert.equal((aforo as { aforo_maximo: number }).aforo_maximo, 8, 'el aforo no se queda recortado');
+});
+
+test('control: si la reserva que entra aún cabe en la sala nueva, el traslado se hace y el aforo se ajusta', async () => {
+  const id = await sesionPropia(A.studioId);
+  await reservarConfirmada(A.studioId, id);
+  const r = await servidor.moverClaseGestion({ studioId: A.studioId, sesionId: id, salaId: salaMedia }, Date.now(), async () => {
+    await reservarConfirmada(A.studioId, id); // 2 ≤ 4
+  });
+  assert.equal(r.ok, true);
+  const despues = (await sesion(id))!;
+  assert.equal(despues.sala_id, salaMedia);
+  const { data: aforo } = await admin.from('sesiones').select('aforo_maximo').eq('id', id).maybeSingle();
+  assert.equal((aforo as { aforo_maximo: number }).aforo_maximo, 4);
 });
 
 test('dos movimientos a la vez: la clase acaba entera en una de las dos horas', async () => {

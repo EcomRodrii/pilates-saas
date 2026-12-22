@@ -2,7 +2,7 @@
 
 // Crear una clase puntual o mover la hora/sala de una (solo el equipo). Una hoja inferior, sin pasos: los
 // campos justos y un botón. Las series, las plazas fijas, los precios y cancelar siguen en el panel.
-// Lo que se enseña al terminar es lo que el servidor contesta (cuántas avisadas, si el aviso falló), no lo pedido.
+// Lo que se enseña al terminar es lo que el servidor contesta (avisos por correo y en la app, por separado; si el aviso falló), no lo pedido.
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -18,8 +18,15 @@ type Modo =
 export function textoTrasGuardar(r: Extract<ResultadoClase, { ok: true }>, mover: boolean): string {
   if (r.sinCambios) return 'No había nada que cambiar.';
   if (!mover) return 'Clase creada.';
-  if (r.avisoFallido) return 'Clase movida. No se ha podido avisar a las clientas: avísalas desde el panel.';
-  return r.avisadas > 0 ? `Clase movida · ${r.avisadas} ${r.avisadas === 1 ? 'clienta avisada' : 'clientas avisadas'}` : 'Clase movida.';
+  const aviso = r.sobreaforo ? ' La sala nueva no admite todas las reservas: revísala desde el panel.' : '';
+  if (r.avisoFallido) return `Clase movida. No se ha podido avisar a las clientas: avísalas desde el panel.${aviso}`;
+  // Una misma clienta puede recibir el correo y el aviso en la app: son dos canales, no se suman en «personas».
+  const canales = [
+    r.porCorreo > 0 ? `${r.porCorreo} por correo` : '',
+    r.enApp > 0 ? `${r.enApp} en la app` : '',
+    r.sinCorreo > 0 ? `${r.sinCorreo} sin correo` : '',
+  ].filter(Boolean);
+  return `${canales.length ? `Clase movida · avisos: ${canales.join(', ')}` : 'Clase movida.'}${aviso}`;
 }
 
 export function HojaClase({ modo, alCerrar, alGuardar }: {

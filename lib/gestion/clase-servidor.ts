@@ -70,8 +70,12 @@ export async function crearClaseGestion(
 }
 
 export type ResultadoMoverClase =
-  | { ok: true; sesionId: string; inicio: string; cambioHora: boolean; cambioSala: boolean; aforoAjustado: boolean; sinCambios: boolean }
+  | { ok: true; sesionId: string; inicio: string; cambioHora: boolean; cambioSala: boolean; aforoAjustado: boolean; sinCambios: boolean; sobreaforo?: boolean }
   | { ok: false; status: 400 | 404 | 409; error: string };
+
+/** Reservas que ocupan o esperan sitio en la clase; `ASISTIDA` ocupa plaza igual que `CONFIRMADA`. */
+const ESTADOS_VIVOS = ['CONFIRMADA', 'ASISTIDA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION'];
+const OCUPAN_PLAZA = new Set(['CONFIRMADA', 'ASISTIDA']);
 
 interface FilaSesion {
   id: string; inicio: string; fin: string; sala_id: string | null; aforo_maximo: number | null;
@@ -82,6 +86,8 @@ interface FilaSesion {
 export async function moverClaseGestion(
   p: { studioId: string; sesionId: string; fecha?: string | null; hora?: string | null; salaId?: string | null },
   ahoraMs: number = Date.now(),
+  /** Solo para pruebas: se ejecuta entre leer las reservas y escribir (la ruta nunca lo pasa). */
+  entreLecturaYEscritura?: () => Promise<void>,
 ): Promise<ResultadoMoverClase> {
   const admin = adminOLanza();
   const conHora = !!(p.fecha || p.hora);
@@ -136,13 +142,13 @@ export async function moverClaseGestion(
 
     // Reservas vivas (las que ocupan sitio o lo esperan): con plaza asignada en el mapa de la sala de ANTES.
     const { data: vivas, error: eVivas } = await admin.from('reservas').select('estado, spot_id')
-      .eq('studio_id', p.studioId).eq('sesion_id', ses.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION']);
+      .eq('studio_id', p.studioId).eq('sesion_id', ses.id).in('estado', ESTADOS_VIVOS);
     if (eVivas) throw eVivas;
     const filas = (vivas ?? []) as Array<{ estado: string; spot_id: string | null }>;
     if (filas.some((r) => r.spot_id)) {
       return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el panel para reasignarlas.' };
     }
-    const confirmadas = filas.filter((r) => r.estado === 'CONFIRMADA').length;
+    const confirmadas = filas.filter((r) => OCUPAN_PLAZA.has(r.estado)).length;
     if (capacidad != null && confirmadas > capacidad) {
       return { ok: false, status: 409, error: `Esa sala tiene ${capacidad} plazas y la clase ya tiene ${confirmadas} reservas.` };
     }
@@ -151,8 +157,10 @@ export async function moverClaseGestion(
   }
 
   if (!cambioHora && !cambioSala) {
-    return { ok: true, sesionId: ses.id, inicio: ses.inicio, cambioHora: false, cambioSala: false, aforoAjustado: false, sinCambios: true };
+    return { ok: true, sesionId: ses.id, inicio: ses.inicio, cambioHora: false, cambioSala: false, aforoAjustado: false, sinCambios: true, sobreaforo: false };
   }
+
+  if (entreLecturaYEscritura) await entreLecturaYEscritura();
 
   // Compare-and-set: se escribe SOLO lo que cambia y se exige que lo demás siga como se leyó. Si otra persona (el
   // panel) ha movido, cambiado de sala, tocado el aforo o cancelado entre la lectura y la escritura, no se pisa.
@@ -171,5 +179,49 @@ export async function moverClaseGestion(
   if (!escrita || escrita.length === 0) {
     return { ok: false, status: 409, error: 'Alguien ha cambiado esta clase a la vez. Vuelve a abrirla y revisa.' };
   }
-  return { ok: true, sesionId: ses.id, inicio: nuevoInicio, cambioHora, cambioSala, aforoAjustado, sinCambios: false };
+
+  // Cambio de sala: las reservas se leyeron ANTES de escribir y una reserva nueva no toca la fila de `sesiones`, así
+  // que el compare-and-set no la ve. Se vuelve a mirar YA con la sala nueva escrita: `reservar_plaza` bloquea la fila
+  // de la clase (FOR UPDATE) y lee el aforo con ella, así que toda reserva posterior respeta la sala nueva y toda
+  // anterior ya está confirmada y se cuenta aquí. Si no cabe, se deshace lo escrito (otra vez con compare-and-set).
+  let sobreaforo = false;
+  if (cambioSala) {
+    const { data: tras, error: eTras } = await admin.from('reservas').select('estado, spot_id')
+      .eq('studio_id', p.studioId).eq('sesion_id', ses.id).in('estado', ESTADOS_VIVOS);
+    if (eTras) throw eTras;
+    const vivasTras = (tras ?? []) as Array<{ estado: string; spot_id: string | null }>;
+    const capNueva = nuevoAforo ?? ses.aforo_maximo;
+    const ocupanTras = vivasTras.filter((r) => OCUPAN_PLAZA.has(r.estado)).length;
+    // Una plaza del mapa solo estorba si es de la sala de ANTES: una reserva posterior puede llevar legítimamente una
+    // plaza de la sala nueva (el pre-chequeo ya descartó cualquier plaza asignada al leer).
+    const spots = [...new Set(vivasTras.map((r) => r.spot_id).filter((x): x is string => !!x))];
+    let spotAjeno = false;
+    if (spots.length) {
+      const { data: filasSpot, error: eSpot } = await admin.from('spots').select('id, sala_id')
+        .eq('studio_id', p.studioId).in('id', spots);
+      if (eSpot) throw eSpot;
+      spotAjeno = (filasSpot ?? []).some((sp) => (sp as { sala_id: string | null }).sala_id !== nuevaSala);
+    }
+    const noCabe = spotAjeno || (aforoAjustado && capNueva != null && ocupanTras > capNueva);
+    if (noCabe) {
+      // Se restauran SOLO las columnas que este movimiento cambió y se exige que sigan como las dejó.
+      const vuelve: Record<string, unknown> = { sala_id: ses.sala_id };
+      if (cambioHora) { vuelve.inicio = ses.inicio; vuelve.fin = ses.fin; }
+      if (aforoAjustado) vuelve.aforo_maximo = ses.aforo_maximo;
+      let deshacer = admin.from('sesiones').update(vuelve)
+        .eq('id', ses.id).eq('studio_id', p.studioId).eq('cancelada', false).eq('sala_id', nuevaSala);
+      if (cambioHora) deshacer = deshacer.eq('inicio', nuevoInicio).eq('fin', nuevoFin);
+      if (aforoAjustado) deshacer = deshacer.eq('aforo_maximo', nuevoAforo as number);
+      const { data: vuelta, error: eVuelta } = await deshacer.select('id');
+      if (eVuelta || !vuelta || vuelta.length === 0) {
+        // La clase se queda en la sala nueva con más reservas de las que admite: el cambio SÍ está hecho. Se dice, y la
+        // ruta avisa a las clientas igual que en un movimiento normal.
+        console.error('[gestion/clase:mover] no se pudo deshacer el traslado a una sala menor', eVuelta?.message ?? 'otra persona cambió la clase');
+        sobreaforo = true;
+      } else {
+        return { ok: false, status: 409, error: 'Mientras se movía entró una reserva y en la sala nueva ya no caben todas. La clase se ha quedado como estaba.' };
+      }
+    }
+  }
+  return { ok: true, sesionId: ses.id, inicio: nuevoInicio, cambioHora, cambioSala, aforoAjustado, sinCambios: false, sobreaforo };
 }

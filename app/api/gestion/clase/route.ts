@@ -11,7 +11,7 @@ import { crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/li
 //
 //   POST { accion: 'opciones' }                                              → tipos, salas e instructoras
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
-//   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, avisadas }
+//   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
 //
 // La sede sale de la sesión, nunca del body. La instructora no entra por aquí (crea la suya por
 // `/api/portal/instructora/clases`). Mover avisa a las apuntadas con el MISMO envío que el panel
@@ -60,10 +60,13 @@ export async function POST(req: NextRequest) {
       studioId: sesion.studioId, sesionId, fecha: texto(body.fecha), hora: texto(body.hora), salaId: texto(body.salaId),
     });
     if (!r.ok) return NextResponse.json({ error: r.error }, { status: r.status });
-    if (r.sinCambios) return NextResponse.json({ ok: true, sinCambios: true, avisadas: 0 });
+    if (r.sinCambios) return NextResponse.json({ ok: true, sinCambios: true, porCorreo: 0, enApp: 0 });
 
     // El cambio ya está guardado: un aviso que falla no lo deshace, pero tampoco se calla.
-    let avisadas = 0;
+    // Dos canales distintos: una misma clienta puede recibir el correo Y el aviso en la app, así que NO se suman.
+    let porCorreo = 0;
+    let enApp = 0;
+    let sinCorreo = 0;
     let avisoFallido = false;
     try {
       const admin = getSupabaseAdmin();
@@ -73,7 +76,9 @@ export async function POST(req: NextRequest) {
         avisoFallido = true;
       } else {
         const a = await enviarAvisoCambioClase(admin, sesion.studioId, clase, { cambioHora: r.cambioHora, cambioSala: r.cambioSala });
-        avisadas = a.enviados + a.enApp;
+        porCorreo = a.enviados;
+        enApp = a.enApp;
+        sinCorreo = a.sinEmail;
       }
     } catch (err) {
       avisoFallido = true;
@@ -81,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
     return NextResponse.json({
       ok: true, sesionId: r.sesionId, inicio: r.inicio, cambioHora: r.cambioHora, cambioSala: r.cambioSala,
-      aforoAjustado: r.aforoAjustado, avisadas, avisoFallido,
+      aforoAjustado: r.aforoAjustado, porCorreo, enApp, sinCorreo, sobreaforo: r.sobreaforo === true, avisoFallido,
     });
   } catch (err) {
     return errorInterno('gestion/clase:POST', err, 'No hemos podido guardar la clase. Vuelve a intentarlo.');

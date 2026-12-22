@@ -7,7 +7,7 @@ import { clase, fmtDia, foto, json, montar } from './manager-sembrado';
 //   1. Propietaria: «+» en la agenda → hoja con los campos justos → «Crear clase» manda lo elegido y dice lo que
 //      contesta el servidor.
 //   2. Un rechazo del servidor (choque de sala) se enseña tal cual y la hoja sigue abierta con lo escrito.
-//   3. Mover una clase futura: sin cambios no manda hora; cambiando la hora manda día y hora; dice cuántas avisadas.
+//   3. Mover una clase futura: sin cambios no manda hora; cambiando la hora manda día y hora; dice los avisos por canal (correo y app), sin sumarlos como personas.
 //   4. Si el aviso falló, lo dice (el cambio está guardado).
 //   5. Instructora: ni «+» ni «Mover»; una clase ya empezada tampoco se mueve.
 //   6. Teclado: se abre con Enter, se rellena y se envía con Enter, Escape cierra sin mandar nada.
@@ -89,16 +89,16 @@ test('un choque de sala se enseña tal cual y la hoja sigue abierta con lo escri
   await expect(page.getByRole('status').filter({ hasText: 'Clase creada.' })).toHaveCount(0);
 });
 
-test('mover una clase futura: la hora se manda solo si cambia y se dice cuántas clientas se avisaron', async ({ page }) => {
+test('mover una clase futura: la hora se manda solo si cambia y se dicen los avisos por canal', async ({ page }) => {
   await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
-  const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', avisadas: 3, avisoFallido: false } }));
+  const peticiones = await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 3, enApp: 3, avisoFallido: false } }));
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
   await hoja.getByLabel('Sala').selectOption('s2');
   await foto(page, 'f3a1-4-mover-clase');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
-  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · 3 clientas avisadas' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · avisos: 3 por correo, 3 en la app' })).toBeVisible();
   await foto(page, 'f3a1-5-clase-movida-avisadas');
   expect(peticiones[0]).toEqual({ accion: 'mover', sesionId: 'c-futura', salaId: 's2' });
 
@@ -113,7 +113,7 @@ test('mover una clase futura: la hora se manda solo si cambia y se dice cuántas
 
 test('si el aviso falló, lo dice: el cambio está guardado pero las clientas no lo saben', async ({ page }) => {
   await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180)] });
-  await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', avisadas: 0, avisoFallido: true } }));
+  await sembrarClase(page, () => ({ body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: true } }));
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
@@ -175,7 +175,7 @@ test('error y reintento: el rechazo deja lo escrito y el reintento avisa UNA sol
   await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
   const peticiones = await sembrarClase(page, (_b, n) => n === 1
     ? { status: 409, body: { error: 'Alguien ha cambiado esta clase a la vez. Ábrela de nuevo y vuelve a intentarlo.' } }
-    : { body: { ok: true, sesionId: 'c-futura', avisadas: 2, avisoFallido: false } });
+    : { body: { ok: true, sesionId: 'c-futura', porCorreo: 2, enApp: 0, avisoFallido: false } });
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
@@ -189,7 +189,7 @@ test('error y reintento: el rechazo deja lo escrito y el reintento avisa UNA sol
   await expect(page.getByRole('status').filter({ hasText: 'Clase movida' })).toHaveCount(0);
 
   await guardar.tap();
-  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · 2 clientas avisadas' })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · avisos: 2 por correo' })).toHaveCount(1);
   await expect(hoja).toBeHidden();
   expect(peticiones).toHaveLength(2);
   expect(peticiones[1]).toEqual({ accion: 'mover', sesionId: 'c-futura', salaId: 's2' });
@@ -198,8 +198,8 @@ test('error y reintento: el rechazo deja lo escrito y el reintento avisa UNA sol
 test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya hecho no vuelve a avisar', async ({ page }) => {
   await montar(page, { rol: 'RECEPCION', clases: [clase('c-futura', 180)] });
   const peticiones = await sembrarClase(page, (_b, n) => n === 1
-    ? { body: { ok: true, sesionId: 'c-futura', avisadas: 3, avisoFallido: false } }
-    : { body: { ok: true, sesionId: 'c-futura', avisadas: 0, avisoFallido: false, sinCambios: true } }, 900);
+    ? { body: { ok: true, sesionId: 'c-futura', porCorreo: 3, enApp: 3, avisoFallido: false } }
+    : { body: { ok: true, sesionId: 'c-futura', porCorreo: 0, enApp: 0, avisoFallido: false, sinCambios: true } }, 900);
   await page.goto('/manager/clase/c-futura');
   await page.getByRole('button', { name: 'Mover clase' }).tap({ timeout: 60_000 });
   const hoja = page.getByRole('dialog', { name: 'Mover clase' });
@@ -210,7 +210,7 @@ test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya
   await expect(guardar).toHaveAttribute('aria-busy', 'true');
   await guardar.dispatchEvent('click');
   await hoja.getByLabel('Hora').press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · 3 clientas avisadas' })).toHaveCount(1);
+  await expect(page.getByRole('status').filter({ hasText: 'Clase movida · avisos: 3 por correo, 3 en la app' })).toHaveCount(1);
   expect(peticiones, 'un doble toque no manda dos peticiones').toHaveLength(1);
 
   // El mismo cambio otra vez (p. ej. se perdió la respuesta): el servidor dice que no hay nada que cambiar.
@@ -218,6 +218,6 @@ test('doble toque con la petición en vuelo manda UNA sola; repetir un cambio ya
   await hoja.getByLabel('Sala').selectOption('s2');
   await hoja.getByRole('button', { name: 'Guardar' }).tap();
   await expect(page.getByRole('status').filter({ hasText: 'No había nada que cambiar.' })).toBeVisible();
-  await expect(page.getByRole('status').filter({ hasText: 'clientas avisadas' })).toHaveCount(0);
+  await expect(page.getByRole('status').filter({ hasText: 'avisos:' })).toHaveCount(0);
   expect(peticiones).toHaveLength(2);
 });
