@@ -4,8 +4,9 @@
 // Contra Postgres de verdad (job `calidad-rls`), como el resto de supabase/tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  clienteAdminLocal, crearInstructora, crearStudioConPropietaria, limpiarFixtures, limpiarInstructora,
+  clienteAdminLocal, crearInstructora, crearStudioConPropietaria, limpiarFixtures, limpiarInstructora, sqlLocal,
   type InstructoraFixture, type StudioFixture,
 } from '../../lib/db/rls-test-helpers.ts';
 
@@ -41,6 +42,37 @@ const acceso = (studioId: string, instructorId: string, actorUid: string, actorR
 
 const transferir = (studioId: string, instructorId: string, actorUid: string) =>
   admin.rpc('usuarios_transferir_propiedad', { p_studio_id: studioId, p_instructor_id: instructorId, p_actor_uid: actorUid });
+
+// Ensayo sobre datos existentes: se devuelve `instructores` a su forma anterior, se ejecuta el
+// fichero de la migración con fichas dentro y se compara. Todo en una transacción que se deshace.
+test('ensayo de la migración: con equipo ya dado de alta, nadie gana ni pierde acceso', () => conDosEstudios(async (a, b, equipo) => {
+  for (const rol of ['MANAGER', 'RECEPCION', 'INSTRUCTOR'] as const) await alta(equipo, a.studioId, rol);
+  await alta(equipo, b.studioId, 'MANAGER');
+  const migracion = readFileSync(new URL('../migrations/20261222160000_usuarios_y_permisos.sql', import.meta.url), 'utf8');
+  const sql = sqlLocal();
+  const DESHACER = new Error('deshacer el ensayo');
+  try {
+    await assert.rejects(sql.begin(async tx => {
+      const acceso = () => tx`
+        select i.id, i.studio_id, i.rol, i.activo, i.auth_user_id, s.owner_auth_user_id
+          from public.instructores i join public.studios s on s.id = i.studio_id
+         where i.studio_id in (${a.studioId}, ${b.studioId}) order by i.id`;
+      await tx`drop trigger trg_instructores_guardia_acceso on public.instructores`;
+      await tx`alter table public.instructores drop column da_clases, drop column acceso_bloqueado, drop column cuenta_bloqueada`;
+      const antes = await acceso();
+      assert.ok(antes.length >= 4);
+      await tx.unsafe(migracion);
+      assert.deepEqual(await acceso(), antes);
+      const nuevas = await tx`
+        select distinct da_clases, acceso_bloqueado, cuenta_bloqueada from public.instructores
+         where studio_id in (${a.studioId}, ${b.studioId})`;
+      assert.deepEqual([...nuevas], [{ da_clases: true, acceso_bloqueado: false, cuenta_bloqueada: null }]);
+      throw DESHACER;
+    }), DESHACER);
+  } finally {
+    await sql.end();
+  }
+}));
 
 test('las fichas que ya existen siguen igual: dan clases y no están bloqueadas', () => conDosEstudios(async (a, _b, equipo) => {
   const p = await alta(equipo, a.studioId, 'RECEPCION');
@@ -85,7 +117,22 @@ test('quitar el acceso: la cuenta se queda fuera y no vuelve ni por otra ficha',
 
   const vuelta = await acceso(a.studioId, p.instructorId, a.authUserId, 'PROPIETARIO', false);
   assert.ok(!vuelta.error, vuelta.error?.message);
-  assert.equal((await ficha(p.instructorId)).cuenta_bloqueada, null);
+  const devuelta = await ficha(p.instructorId);
+  assert.equal(devuelta.cuenta_bloqueada, null);
+  assert.equal(devuelta.auth_user_id, p.authUserId, 'vuelve la misma cuenta, sin tener que invitarla');
+  assert.equal(devuelta.rol, 'RECEPCION', 'con el mismo rol');
+  assert.equal((await p.comoInstructora.rpc('current_studio_id')).data, a.studioId);
+  assert.equal((await p.comoInstructora.rpc('current_rol')).data, 'RECEPCION');
+}));
+
+test('gerencia quita y devuelve a recepción, sin subirle el rol', () => conDosEstudios(async (a, _b, equipo) => {
+  const gerencia = await alta(equipo, a.studioId, 'MANAGER');
+  const p = await alta(equipo, a.studioId, 'RECEPCION');
+  const quitar = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', true);
+  assert.ok(!quitar.error, quitar.error?.message);
+  const devolver = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
+  assert.ok(!devolver.error, devolver.error?.message);
+  assert.equal((await p.comoInstructora.rpc('current_rol')).data, 'RECEPCION');
 }));
 
 test('gerencia no quita a gerencia, y nadie toca el bloqueo desde el navegador', () => conDosEstudios(async (a, _b, equipo) => {
@@ -132,6 +179,12 @@ test('transferir la propiedad: solo la dueña, solo a alguien de su estudio', ()
   assert.equal(duena.get(b.studioId), b.authUserId, 'el otro estudio no se toca');
   assert.equal((await ficha(destino.instructorId)).rol, 'PROPIETARIO');
   assert.equal((await a.comoPropietaria.rpc('current_rol')).data, 'MANAGER', 'la anterior se queda como responsable');
+
+  // Nadie más cambia de acceso: la nueva dueña manda en A y el equipo de B sigue como estaba.
+  assert.equal((await destino.comoInstructora.rpc('current_rol')).data, 'PROPIETARIO');
+  assert.equal((await destino.comoInstructora.rpc('current_studio_id')).data, a.studioId);
+  assert.equal((await a.comoPropietaria.rpc('current_studio_id')).data, a.studioId, 'la anterior no pierde el acceso');
+  assert.equal((await deB.comoInstructora.rpc('current_rol')).data, 'MANAGER');
 
   const repetir = await transferir(a.studioId, destino.instructorId, a.authUserId);
   assert.match(repetir.error?.message ?? '', /NO_ES_LA_PROPIETARIA/);

@@ -128,7 +128,13 @@ begin
     ) is distinct from 'MANAGER' then
       raise exception 'SIN_PERMISO' using errcode = '42501';
     end if;
-    update public.instructores set acceso_bloqueado = false, cuenta_bloqueada = null
+    -- Vuelve la misma cuenta con el mismo rol. Si la cuenta se borró entretanto, la ficha queda
+    -- libre para invitar.
+    update public.instructores
+       set acceso_bloqueado = false,
+           cuenta_bloqueada = null,
+           auth_user_id = coalesce(auth_user_id,
+             (select u.id from auth.users u where u.id = v_ficha.cuenta_bloqueada))
      where id = v_ficha.id and studio_id = p_studio_id;
   end if;
 

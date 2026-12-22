@@ -46,7 +46,7 @@ export default function UsuarioPage() {
 
   async function cambiarAcceso(accion: 'quitar' | 'devolver') {
     const r = await pedirUsuarios('/api/usuarios/acceso', { method: 'POST', body: { instructorId: u!.id, accion } });
-    if (r.ok) hecho(accion === 'quitar' ? 'Acceso quitado' : 'Acceso devuelto. Envíale una invitación para que vuelva a entrar.');
+    if (r.ok) hecho(accion === 'quitar' ? 'Acceso quitado' : 'Acceso devuelto');
     else showError(r.error);
   }
 
