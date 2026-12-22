@@ -77,6 +77,8 @@ const CASOS: Caso[] = [
   { firma: 'recibos_marcas_de_tiempo()', anon: false, authenticated: false, serviceRole: true },
   // Función de TRIGGER (una reserva y su clase, del mismo estudio, migr 20261013152427): solo la dispara `reservas`.
   { firma: 'reservas_sesion_del_mismo_estudio()', anon: false, authenticated: false, serviceRole: true },
+  // Función de TRIGGER (una reserva activa no entra en una clase futura cancelada, migr 20261222140000): solo la dispara `reservas`.
+  { firma: 'reservas_no_entra_en_clase_cancelada()', anon: false, authenticated: false, serviceRole: true },
   // 20260930215106 la redefine (tope configurable) con la misma firma: la llama
   // el panel (ficha, importación) con su sesión y el servidor con service_role.
   { firma: 'crear_recuperacion(text, text, text, text, text, date)', anon: false, authenticated: true, serviceRole: true },
