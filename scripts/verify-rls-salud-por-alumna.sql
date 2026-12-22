@@ -12,7 +12,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 
 -- 1) Grants de funciones. Deseado:
---    instructora_atiende_socia     anon=f authenticated=t service_role=t
+--    instructora_atiende_socia     anon=f authenticated=f service_role=t (desde 20261222220000)
 --    semaforo_salud_estudio        anon=f authenticated=t service_role=t
 --    consentimiento_salud_cambiar  anon=f authenticated=f service_role=t
 select f as funcion,
@@ -120,7 +120,6 @@ select set_config('request.jwt.claims',
   json_build_object('sub', current_setting('verif.uid_con'), 'role', 'authenticated')::text, true);
 select 'instructora_con_reserva' as quien,
        public.current_studio_id() = current_setting('verif.studio') as estudio_ok,
-       public.instructora_atiende_socia(current_setting('verif.socio')) as atiende,
        (select count(*) from public.condiciones_salud where socio_id = current_setting('verif.socio')) as condiciones,
        (select count(*) from public.notas_progreso where socio_id = current_setting('verif.socio')) as notas,
        (select count(*) from public.respuestas_sesion where socio_id = current_setting('verif.socio')) as respuestas,
@@ -132,7 +131,6 @@ set local role authenticated;
 select set_config('request.jwt.claims',
   json_build_object('sub', nullif(current_setting('verif.uid_sin'), ''), 'role', 'authenticated')::text, true);
 select 'instructora_sin_relacion' as quien,
-       public.instructora_atiende_socia(current_setting('verif.socio')) as atiende,        -- false
        (select count(*) from public.condiciones_salud where socio_id = current_setting('verif.socio')) as condiciones, -- 0
        (select count(*) from public.notas_progreso where socio_id = current_setting('verif.socio')) as notas,         -- 0
        (select count(*) from public.respuestas_sesion where socio_id = current_setting('verif.socio')) as respuestas;  -- 0
