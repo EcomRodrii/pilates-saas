@@ -1687,7 +1687,8 @@ export default function Calendario() {
     } else if ('cobroRegistrado' in res) {
       // El dinero entró; falta sellar la factura (se reintenta sola): no es
       // algo que ella tenga que arreglar, así que no va en rojo.
-      showToast(`${formatEuro(reserva.venta.importe)} cobrados ${como} · ${dondeEsta}. ${res.error}`); // toast-no-es-error: el cobro entró y la factura se reintenta sola
+      // Un plan sin entregar sí pide actuar (hoy la clase suelta no es renovación, pero no se supone).
+      (res.motivo === 'RENOVAR_A_MANO' ? showToastError : showToast)(`${formatEuro(reserva.venta.importe)} cobrados ${como} · ${dondeEsta}. ${res.error}`); // toast-no-es-error: el cobro entró; solo «renuévalo a mano» va en rojo
     } else {
       // El recibo existe, pendiente: queda en «Quién me debe». En rojo y más
       // rato: recepción puede tener ya el dinero en la mano.

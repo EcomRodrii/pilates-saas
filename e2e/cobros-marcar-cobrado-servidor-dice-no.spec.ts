@@ -179,3 +179,33 @@ test('un 200 ya_estaba se dice «ya estaba cobrado», no es un error ni manda ot
   expect(c.emails).toBe(0);
   expect(c.escriturasDirectas).toBe(0);
 });
+
+// «Cobrado, pero la renovación…» (#3231): el servidor cobra y la entrega del plan
+// queda en manos del conciliador (`renovacionPendiente`) o no se pudo hacer
+// (`renovacionFallida`). Cada una pide algo distinto a recepción, y se dice
+// también con un solo recibo (antes, «Cobro registrado: 60 €» se lo comía).
+test('renovación completándose sola: aviso en verde que dice que no se renueve a mano', async ({ page }) => {
+  const c = await montar(page, route => json(route, {
+    resultados: [{ reciboId: 'rec-1', resultado: 'aplicada', selladoOk: true, renovacionPendiente: true }],
+  }), { cobraEnBd: true });
+  await cobrarEnEfectivo(page);
+  await expect(page.getByRole('status').filter({ hasText: /1 con la renovación completándose sola \(no la renueves a mano\) · Ana Ruiz/ })).toBeVisible({ timeout: 15_000 });
+  expect(c.intentos).toBe(1);
+  await expect(page.getByRole('alert').filter({ hasText: /renovación/ })).toHaveCount(0);
+  await expect(page.getByText(/renuévalo a mano|hazle la factura/)).toHaveCount(0);
+  // El dinero entró: el justificante sale igual.
+  await expect.poll(() => c.emails, { timeout: 10_000 }).toBe(1);
+  expect(c.escriturasDirectas).toBe(0);
+});
+
+test('renovación que no se pudo entregar: en rojo, «renuévalo a mano», sin el consejo de la factura', async ({ page }) => {
+  const c = await montar(page, route => json(route, {
+    resultados: [{ reciboId: 'rec-1', resultado: 'aplicada', selladoOk: true, renovacionFallida: true }],
+  }), { cobraEnBd: true });
+  await cobrarEnEfectivo(page);
+  await expect(page.getByRole('alert').filter({ hasText: /1 sin poder renovar el plan: renuévalo a mano desde la ficha · Ana Ruiz/ })).toBeVisible({ timeout: 15_000 });
+  expect(c.intentos).toBe(1);
+  await expect(page.getByText(/hazle la factura/)).toHaveCount(0);
+  await expect.poll(() => c.emails, { timeout: 10_000 }).toBe(1);
+  expect(c.escriturasDirectas).toBe(0);
+});

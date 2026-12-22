@@ -19,7 +19,7 @@ import { leerMovimientosMembresia, type PaginaMovimientosMembresia } from '@/lib
 const diaYHora = (iso: string) => `${fechaCorta(hoyEnEstudio(new Date(iso)))} · ${horaEstudio(iso)}`;
 
 function FilaReserva({ r, conCobertura }: { r: ReservaDeMembresia; conCobertura: boolean }) {
-  const estado = estadoReservaTexto(r.estado, null);
+  const estado = estadoReservaTexto(r.estado, null, r.sinComprobar === true);
   return (
     <li className="flex items-center gap-3 px-3 py-2" data-testid="reserva-membresia">
       <span className="min-w-0 flex-1">

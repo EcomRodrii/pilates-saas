@@ -42,6 +42,8 @@ export default async function ArchivoEditions() {
   const estante: EdicionEnEstante[] = lista.map(({ e, estado }) => ({
     slug: e.slug, ruta: e.ruta, portada: e.portada, marca: e.marca, periodo: e.periodo, lema: e.lema, url: urlDe(e.ruta),
     fecha: fecha.format(new Date(`${e.fecha}T12:00:00Z`)),
+    anio: e.fecha.slice(0, 4),
+    numero: e.numero,
     estado: estado === 'publicada' ? null : `Vista previa · ${estado === 'programada' ? 'aprobada' : 'sin aprobar'}`,
     ...(e.portada === '2027'
       ? {

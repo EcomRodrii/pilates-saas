@@ -71,6 +71,8 @@ export function estadoReservaSocia(
   posicionEspera?: number | null,
   /** Tiene una plaza ofrecida que aún puede aceptar (`ofertaVigente`). */
   conOferta = false,
+  /** NO_ASISTIO que cerró el sistema sin pasar lista (`esSinComprobar`). */
+  sinComprobar = false,
 ): EstadoReservaSocia {
   const pasada = momento === 'pasada';
   // Una plaza esperándola pide que haga algo: «Lista de espera · 2ª» ya no es
@@ -92,6 +94,7 @@ export function estadoReservaSocia(
     case 'ASISTIDA':
       return { texto: 'Asistida', tono: 'asistida' };
     case 'NO_ASISTIO':
+      if (sinComprobar) return { texto: 'Sin comprobar', tono: 'neutro' };
       // La misma palabra que la app y el widget nativo.
       return { texto: 'No asistió', tono: 'neutro' };
     case 'CANCELADA':

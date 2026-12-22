@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Menu } from 'lucide-react';
 
 export interface CapituloBarra { id: string; numero: string; nombre: string; tono: string }
 
-// La barra de capítulos fija, como la de Shopify Editions: aparece al dejar atrás la portada, enseña el capítulo en el que
-// estás sobre su color, que se llena con lo que llevas leído, y abre el índice completo. Un solo listener de scroll, pasado por requestAnimationFrame, que
+// La barra de capítulos fija, como la de Shopify Editions: aparece al dejar atrás la portada y se llena del color del
+// capítulo en el que estás con lo que llevas leído. En escritorio enseña los capítulos en fila, con el sello a la
+// izquierda; en el móvil, el capítulo en curso, y toda la barra abre el índice completo. Un solo listener de scroll, pasado por requestAnimationFrame, que
 // escribe variables CSS sin re-renderizar; React solo se entera cuando cambia el capítulo activo.
-export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBarra[]; idPortada: string }) {
+export function BarraCapitulos({ capitulos, idPortada, sello }: { capitulos: CapituloBarra[]; idPortada: string; sello?: ReactNode }) {
   const barra = useRef<HTMLElement>(null);
   const botonMovil = useRef<HTMLButtonElement>(null);
   const [activo, setActivo] = useState(-1);
@@ -74,7 +75,8 @@ export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBa
   return (
     <>
       <nav ref={barra} className="fe-barra" data-visible={visible} data-tono={actual?.tono} aria-label="Capítulos" inert={!visible || undefined}>
-        {/* Como en Shopify Editions: el capítulo en curso sobre su color, que se llena a medida que lo lees; toda la barra abre el índice. */}
+        <span className="fe-barra-relleno" aria-hidden="true" />
+        {/* Móvil: el capítulo en curso; toda la barra abre el índice. */}
         <button
           ref={botonMovil}
           type="button"
@@ -83,12 +85,25 @@ export function BarraCapitulos({ capitulos, idPortada }: { capitulos: CapituloBa
           aria-expanded={abierta}
           onClick={() => setAbierta(true)}
         >
-          <span className="fe-barra-relleno" aria-hidden="true" />
           <span className="fe-barra-num">{actual?.numero ?? '00'}</span>
           <strong>{actual?.nombre ?? 'Capítulos'}</strong>
           <span className="fe-barra-menu" aria-hidden="true"><Menu /></span>
           <span className="fe-oculto">Índice de capítulos</span>
         </button>
+        {/* Escritorio: todos los capítulos en fila, como en Shopify Editions. */}
+        <div className="fe-barra-escritorio">
+          {sello && <span className="fe-barra-sello" aria-hidden="true">{sello}</span>}
+          <ol style={{ '--n': capitulos.length } as CSSProperties}>
+            {capitulos.map((c, i) => (
+              <li key={c.id}>
+                <a href={`#${c.id}`} aria-current={i === activo ? 'true' : undefined}>
+                  <span className="fe-barra-num">{c.numero}</span>
+                  <strong>{c.nombre}</strong>
+                </a>
+              </li>
+            ))}
+          </ol>
+        </div>
       </nav>
 
       {abierta && (
