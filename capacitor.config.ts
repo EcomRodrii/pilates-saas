@@ -23,9 +23,10 @@ import type { CapacitorConfig } from '@capacitor/cli';
 // es lo que queremos: dentro de la app solo hay Tentare.
 
 // ⚠️ Si cambia, cambia también en movil/www/index.html (botón de reintentar).
-const URL_DE_ARRANQUE = 'https://www.tentare.app/app';
+// ENSAYO TestFlight #3154+#3140: NO fusionar.
+const URL_DE_ARRANQUE = 'https://pilates-saas-prueba-3154.vercel.app/app';
 // Los mismos hosts que valida lib/nativo/enlaces.ts para los enlaces entrantes.
-const HOSTS_PROPIOS = ['www.tentare.app', 'tentare.app'];
+const HOSTS_PROPIOS = ['pilates-saas-prueba-3154.vercel.app'];
 
 const config: CapacitorConfig = {
   appId: process.env.TENTARE_APP_ID || 'app.tentare',
