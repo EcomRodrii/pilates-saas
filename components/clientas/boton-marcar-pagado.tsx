@@ -40,7 +40,7 @@ export function BotonMarcarPagado({ socioId, nombre, hoyISO, onError, className,
     const mal = desenlaces.find((d) => !esCobroConfirmado(d));
     if (mal) { onError(`${nombre}: ${mal.error ?? 'no se ha podido marcar el cobro.'}`); return; }
     const resumen = resumenDeLote(desenlaces);
-    if (resumen.sinFactura || resumen.sinRenovar) onError(`${nombre}: ${textoLoteCobrado(resumen)}`);
+    if (resumen.sinFactura || resumen.sinRenovar || resumen.renovacionEnCurso) onError(`${nombre}: ${textoLoteCobrado(resumen)}`);
   }
 
   return (
