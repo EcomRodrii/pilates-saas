@@ -28,31 +28,13 @@ La CI levanta un Postgres limpio, aplica todas las migraciones y ejecuta `supaba
 
 No cubierto: la migración no se ha ensayado sobre una copia de producción.
 
-## Comprobaciones antes y después (solo lectura, no ejecutadas)
+## Precondiciones (solo lectura, agregadas)
 
-Antes, guardar el resultado:
+Están en `docs/usuarios-permisos-precondiciones.sql`. Ejecutadas en producción el 22-12-2026: sin columnas ni funciones nuevas, las cinco anclas una sola vez y las huellas de las tres funciones idénticas a las del repositorio. Por eso el ensayo de CI parte de las mismas definiciones. Se repiten justo antes de aplicar.
 
-```sql
-select rol, activo, auth_user_id is not null as con_usuario, count(*) from public.instructores group by 1,2,3 order by 1,2,3;
-select count(*) from public.studios where owner_auth_user_id is null;
-select position('AND i.activo = true' in pg_get_functiondef('public.rankear_candidatas(text,text)'::regprocedure)) > 0;
-```
+Huellas de entonces: `rankear_candidatas` c3366401910237bc3a156bdc7362d8dd, `anonimizar_instructor` 918ad7c66dff9a6ec7820177476e6e4f, `purgar_estudio_vencido` 84ea479e0956f1c77fc08e6763bd8060. Si alguna cambia, rehacer el ensayo antes de aplicar.
 
-La tercera tiene que dar `true`. Para `anonimizar_instructor`, cada uno de estos debe dar 1:
-
-```sql
-select (length(d) - length(replace(d, a, ''))) / length(a) as veces, a
-  from (select pg_get_functiondef('public.anonimizar_instructor(text,text,uuid)'::regprocedure) d) f,
-       unnest(array['i.activo, i.auth_user_id','v_uid := coalesce(v_ficha.auth_user_id,','telefono = null, auth_user_id = null,']) a;
-```
-
-Y para la purga, debe dar `true`:
-
-```sql
-select position('telefono = null, auth_user_id = null,' in pg_get_functiondef('public.purgar_estudio_vencido(text,boolean)'::regprocedure)) > 0;
-```
-
-Después de aplicar, la primera consulta debe dar lo mismo y además:
+Después de aplicar, `equipo_por_rol` debe salir igual y además:
 
 ```sql
 select count(*) from public.instructores where not da_clases or acceso_bloqueado;  -- 0
@@ -84,6 +66,27 @@ No devuelve el acceso a nadie: a quien se le había quitado, y a sus otras ficha
 Volver a aplicar la migración no recupera los bloqueos: se rehacen desde la pantalla con la tabla delante.
 
 No se deshacen solas: una transferencia de propiedad ya hecha, las claves y accesos OAuth revocados ni las anotaciones de actividad. Quien no daba clases vuelve a aparecer como instructora.
+
+## Recuperar un acceso quitado por error
+
+| Caso | Qué hacer |
+|---|---|
+| Se quitó el acceso a quien no tocaba | La propietaria: Configuración → Usuarios y permisos → la persona → devolver acceso. Vuelve la misma cuenta con el mismo rol. Gerencia solo puede si lo quitó gerencia y el rol no ha cambiado. |
+| Su cuenta se borró entretanto | Devolver deja la ficha libre; se le envía una invitación nueva. |
+| La propietaria no puede entrar al panel | A la ficha de la cuenta propietaria no se le puede quitar el acceso. Es un problema de sesión o contraseña, no de esto. |
+| La pantalla falla | Con autorización, soporte ejecuta la misma función, que queda anotada: `select public.usuarios_cambiar_acceso('<estudio>', '<ficha>', '<cuenta propietaria>', 'PROPIETARIO', false);` |
+| Propiedad transferida por error | La nueva propietaria la transfiere de vuelta. Quien la recibió queda como gerencia: si antes tenía otro rol, se cambia a mano. Las claves de API y accesos OAuth revocados se crean de nuevo. |
+
+No se recupera solo: al quitar el acceso, sus tareas pendientes quedan sin asignar y hay que volver a asignarlas.
+
+## Sin resolver: `cerrar_acceso_estudio`
+
+El cierre de acceso del archivo de evidencia contractual no lo llama nada hoy (lo vigila `lib/retencion/archivo-evidencia-sin-plazos-activos.test.ts`, que no se ha tocado). Desenlaza `auth_user_id`, pero deja `cuenta_bloqueada`. Si se activa:
+
+- Una cuenta apartada en ese estudio seguiría contando como vínculo y no se borraría como suelta hasta la purga, que sí la suelta.
+- No devuelve acceso: el cierre deja el estudio sin propietaria ni gerencia que puedan devolverlo desde el panel.
+
+Se resuelve en el PR que lo active, con la decisión sobre plazos: añadir `cuenta_bloqueada = null` a su `update` y actualizar ese test a propósito.
 
 ## Impacto de transferir la propiedad
 

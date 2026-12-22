@@ -258,7 +258,7 @@ end $$;
 -- ── Eliminar a una persona a la que se le quitó el acceso ──────────────────
 -- La supresión encuentra la cuenta apartada y limpia el bloqueo en su misma transacción, sin
 -- volver a enlazarla antes: si algo falla, la ficha queda como estaba. Se parchea la definición
--- vigente con anclas de código (en producción está guardada sin comentarios).
+-- vigente con anclas de código, que valen con o sin comentarios en la función guardada.
 do $$
 declare
   v_def text := pg_get_functiondef('public.anonimizar_instructor(text, text, uuid)'::regprocedure);

@@ -53,9 +53,17 @@ async function montar(page: Page, ruta: string) {
   return llamadas;
 }
 
-const captura = (page: Page, nombre: string) => process.env.CAPTURAS
-  ? page.screenshot({ path: `${process.env.CAPTURAS}/${nombre}.png`, fullPage: true })
-  : Promise.resolve();
+// Los adjuntos de un test que pasa no se conservan: en CI se escriben en la carpeta que el workflow sube siempre.
+const CARPETA = process.env.CAPTURAS ?? (process.env.CI ? 'test-results/seo-evidencia/usuarios-permisos' : null);
+async function captura(page: Page, nombre: string) {
+  if (!CARPETA) return;
+  const previo = page.viewportSize();
+  for (const [vista, tamano] of [['escritorio', { width: 1280, height: 800 }], ['movil', { width: 390, height: 844 }]] as const) {
+    await page.setViewportSize(tamano);
+    await page.screenshot({ path: `${CARPETA}/${nombre}-${vista}.png`, fullPage: true, animations: 'disabled' });
+  }
+  if (previo) await page.setViewportSize(previo);
+}
 
 test.describe('Usuarios y permisos', () => {
   test('la lista enseña a cada usuario con su estado y su rol', async ({ page }) => {
@@ -75,6 +83,8 @@ test.describe('Usuarios y permisos', () => {
     await page.getByRole('button', { name: 'Acciones del usuario' }).click();
     await page.getByRole('menuitem', { name: 'Quitar acceso' }).click();
     expect(llamadas).toHaveLength(0);
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await captura(page, 'usuarios-quitar-acceso');
     await page.getByRole('dialog').getByRole('button', { name: 'Quitar acceso' }).click();
     await expect.poll(() => llamadas.length).toBe(1);
     expect(JSON.parse(llamadas[0].cuerpo)).toEqual({ instructorId: 'ins-lucia', accion: 'quitar' });
@@ -114,5 +124,8 @@ test.describe('Usuarios y permisos', () => {
     await page.goto('/configuracion/usuarios/seguridad');
     await expect(page.getByText('La verificación en dos pasos no es obligatoria')).toBeVisible({ timeout: 60_000 });
     await captura(page, 'usuarios-seguridad');
+    await page.goto('/configuracion/usuarios/actividad');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 60_000 });
+    await captura(page, 'usuarios-actividad');
   });
 });
