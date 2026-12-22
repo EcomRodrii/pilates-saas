@@ -26,6 +26,7 @@ export default function CambiarContrasena() {
   // Guardando: el aro del alta a pantalla completa; al acabar se cierra en verde con el tic y vuelve sola.
   const [guardando, setGuardando] = useState(false);
   const [hecho, setHecho] = useState(false);
+  const [despues, setDespues] = useState('Hemos cerrado la sesión en tus otros dispositivos');
   const [error, setError] = useState<{ texto: string; campo?: string } | null>(null);
   const { espera, reiniciar } = useEspera();
 
@@ -50,8 +51,15 @@ export default function CambiarContrasena() {
     setOcupado(true); setGuardando(true); setError(null);
     const res = await cambiarContrasena(digitos.join(''), clave);
     if (!res.ok) { setOcupado(false); setGuardando(false); setError({ texto: res.error, campo: res.campo }); return; }
+    if (res.reentrar) setDespues('Entra otra vez con tu contraseña nueva');
+    else if (res.otras === false) setDespues('No hemos podido cerrar la sesión en todos tus otros dispositivos');
     setClave(''); setHecho(true);
-    await new Promise((ok) => setTimeout(ok, 1500));
+    await new Promise((ok) => setTimeout(ok, res.reentrar || res.otras === false ? 3000 : 1500));
+    if (res.reentrar) {
+      await supabasePortal.auth.signOut({ scope: 'local' }).catch(() => undefined);
+      r.replace('/app');
+      return;
+    }
     r.replace('/app/cuenta/datos');
   };
 
@@ -91,7 +99,7 @@ export default function CambiarContrasena() {
         <div className="gl-conectando" role="status">
           <Aro hecho={hecho} />
           <h2>{hecho ? 'Contraseña cambiada' : 'Un momento…'}</h2>
-          <p>{hecho ? 'Hemos cerrado la sesión en tus otros dispositivos' : 'Guardando tu contraseña nueva'}</p>
+          <p>{hecho ? despues : 'Guardando tu contraseña nueva'}</p>
         </div>
       )}
     </Marco>

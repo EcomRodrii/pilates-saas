@@ -25,9 +25,23 @@ async function llamar<T>(ruta: string, cuerpo: unknown): Promise<Respuesta<T>> {
 
 export const pedirCodigo = (cuerpo: { proposito: 'contrasena' } | { proposito: 'email'; email: string }) =>
   llamar<{ a: string[] }>('codigo', cuerpo);
-export const cambiarContrasena = (codigo: string, contrasena: string) => llamar<object>('contrasena', { codigo, contrasena });
+/** El endpoint de avisos de ESTE dispositivo, para que el cambio no se los quite (app de iOS o navegador). */
+async function endpointDeEsteDispositivo(): Promise<string | undefined> {
+  try {
+    const nativo = localStorage.getItem('tentare:push-nativo:endpoint'); // la clave de lib/student/push-nativo.ts
+    if (nativo) return nativo;
+    for (const reg of await navigator.serviceWorker.getRegistrations()) {
+      const sub = await reg.pushManager.getSubscription();
+      if (sub) return sub.endpoint;
+    }
+  } catch { /* sin avisos en este dispositivo */ }
+  return undefined;
+}
+export const cambiarContrasena = async (codigo: string, contrasena: string) =>
+  llamar<{ otras?: boolean; reentrar?: boolean }>('contrasena', { codigo, contrasena, conservar: await endpointDeEsteDispositivo() });
 export const comprobarEmailActual = (codigo: string) => llamar<object>('email', { codigo });
-export const cambiarEmail = (codigo: string, codigoNuevo: string) => llamar<{ email: string }>('email', { codigo, codigoNuevo });
+export const cambiarEmail = async (codigo: string, codigoNuevo: string) =>
+  llamar<{ email: string }>('email', { codigo, codigoNuevo, conservar: await endpointDeEsteDispositivo() });
 
 /** La cuenta atrás para «Reenviar código»: `reiniciar()` al enviar, o con los segundos que diga el servidor. */
 export function useEspera() {

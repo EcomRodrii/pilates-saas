@@ -17,7 +17,7 @@ export const dynamic = 'force-dynamic';
 export async function POST(req: NextRequest) {
   const c = await cuentaParaCambio(req);
   if (!c.ok) return c.respuesta;
-  const body = await req.json().catch(() => null) as { codigo?: unknown; codigoNuevo?: unknown } | null;
+  const body = await req.json().catch(() => null) as { codigo?: unknown; codigoNuevo?: unknown; conservar?: unknown } | null;
   try {
     const limite = await rateLimit(`cambio-cuenta-verificar:${c.userId}`, { max: MAX_VERIFICACIONES_POR_VENTANA, windowSeconds: VENTANA_ENVIOS_SEGUNDOS });
     if (!limite.allowed) return responder({ error: 'Demasiados intentos. Espera unos minutos.' }, 429);
@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       }
       return errorInterno('app/cuenta/email:actualizar', error, 'No se ha podido cambiar el email.');
     }
-    await echarOtrasSesiones(c, 'email');
+    await echarOtrasSesiones(c, 'email', body.conservar);
     await enviarAvisoCambioCuenta({ to: c.email, que: 'email', emailNuevo: r.emailNuevo });
     return responder({ ok: true, email: r.emailNuevo });
   } catch (e) {

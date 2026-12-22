@@ -6,6 +6,8 @@ import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
 import { secretoRateLimit } from '@/lib/rate-limit-core';
 import * as Sentry from '@sentry/nextjs';
 import { cerrarOtrasSesiones } from '@/lib/cuenta/contrasena-gotrue';
+import { cortarAvisosDeOtrasSesiones, type AdminDeAvisos } from '@/lib/cuenta/avisos-otras-sesiones';
+import { sesionDelToken } from '@/lib/auth/dispositivo-confianza-reglas';
 
 export const SIN_CACHE = { 'Cache-Control': 'no-store' };
 export const responder = (cuerpo: unknown, status = 200) => NextResponse.json(cuerpo, { status, headers: SIN_CACHE });
@@ -29,10 +31,26 @@ export async function cuentaParaCambio(req: NextRequest): Promise<
   return { ok: true, userId: u.userId, email: u.email.toLowerCase(), token, admin, secreto };
 }
 
-/** Tras cambiar el acceso: quien tuviera otra sesión abierta, fuera; esta sigue. Si falla, se ve en Sentry. */
-export async function echarOtrasSesiones(c: { admin: SupabaseClient; token: string; userId: string }, que: 'email' | 'contrasena') {
-  if (await cerrarOtrasSesiones(c.admin, c.token)) return;
-  Sentry.captureMessage('[cambio-acceso] no se han podido cerrar las demás sesiones', {
-    level: 'error', tags: { area: 'cuenta' }, extra: { userId: c.userId, que },
-  });
+type CambioHecho = { admin: SupabaseClient; token: string; userId: string };
+
+const avisar = (que: 'email' | 'contrasena', userId: string, fallo: string) => Sentry.captureMessage(`[cambio-acceso] ${fallo}`, {
+  level: 'error', tags: { area: 'cuenta' }, extra: { userId, que },
+});
+
+/** Los demás dispositivos dejan de recibir avisos; `conservar` es el endpoint del que pide el cambio. */
+export async function cortarAvisosDeLosDemas(c: CambioHecho, que: 'email' | 'contrasena', conservar: unknown): Promise<boolean> {
+  const ok = await cortarAvisosDeOtrasSesiones(c.admin as unknown as AdminDeAvisos, { userId: c.userId, sesionId: sesionDelToken(c.token), conservar });
+  if (!ok) avisar(que, c.userId, 'no se han podido cortar los avisos de los demás dispositivos');
+  return ok;
+}
+
+/**
+ * Tras cambiar el acceso: quien tuviera otra sesión abierta, fuera, y sin avisos; esta sigue.
+ * `false` si algo no se ha podido (queda en Sentry), para no decir que se hizo.
+ */
+export async function echarOtrasSesiones(c: CambioHecho, que: 'email' | 'contrasena', conservar: unknown): Promise<boolean> {
+  const cerradas = await cerrarOtrasSesiones(c.admin, c.token);
+  if (!cerradas) avisar(que, c.userId, 'no se han podido cerrar las demás sesiones');
+  const sinAvisos = await cortarAvisosDeLosDemas(c, que, conservar);
+  return cerradas && sinAvisos;
 }
