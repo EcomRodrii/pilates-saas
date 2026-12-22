@@ -1,4 +1,4 @@
--- Los identificadores nuevos son ASCII. Los antiguos se conservan: revisión, nunca renombrado.
+-- Los identificadores nuevos son ASCII. Los antiguos se conservan: revisión, nunca renombrado (solo se unifican a minúsculas).
 alter table public.nombres_usuario add column estado text not null default 'active'
   check (estado in ('active', 'pending_review', 'exception'));
 
@@ -118,9 +118,14 @@ begin
   return new;
 end $$;
 drop trigger nombres_usuario_limitar_cambios on public.nombres_usuario;
+-- Los generados al principio llevan mayúsculas («LunaVeloz482»): es el mismo identificador (la unicidad ya es
+-- `lower(nombre)`), así que se guardan en minúsculas en vez de mandarlos a revisión. Aquí, sin trigger: con el
+-- anterior el cambio se deshace en silencio y con el nuevo contaría como elección de la alumna.
+update public.nombres_usuario set nombre = lower(nombre)
+where (nombre collate "C") ~ '^[A-Za-z0-9]{3,20}$' and nombre <> lower(nombre);
 create trigger nombres_usuario_limitar_cambios before insert or update on public.nombres_usuario
 for each row execute function public.limitar_cambios_nombre_usuario();
--- No altera nombre, elegido ni cambios.
+-- Calcula `estado`. No altera nombre, elegido ni cambios.
 update public.nombres_usuario set nombre=nombre;
 create index nombres_usuario_revision_pendiente on public.nombres_usuario(auth_user_id) where estado='pending_review';
 
