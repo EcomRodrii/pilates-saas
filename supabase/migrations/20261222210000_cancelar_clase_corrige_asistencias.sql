@@ -164,7 +164,7 @@ revoke all on function public.corregir_asistencias_de_sesion_cancelada(text, tex
 grant execute on function public.corregir_asistencias_de_sesion_cancelada(text, text) to service_role;
 
 comment on function public.corregir_asistencias_de_sesion_cancelada(text, text) is
-  'Tras cancelar una clase futura: pasa a CANCELADA sus reservas ASISTIDA/NO_ASISTIO, libera sus derechos (bono, recuperación) y anula la penalización de no-show si el recibo se puede anular sin riesgo (si no, la señala para revisión). Idempotente. Solo service_role. Clase ya empezada: no hace nada. Ver 20261222180000.';
+  'Tras cancelar una clase futura: pasa a CANCELADA sus reservas ASISTIDA/NO_ASISTIO, libera sus derechos (bono, recuperación) y anula la penalización de no-show si el recibo se puede anular sin riesgo (si no, la señala para revisión). Idempotente. Solo service_role. Clase ya empezada: no hace nada. Ver 20261222210000.';
 
 -- ── Verificación: el estado FINAL ────────────────────────────────────────────
 do $$

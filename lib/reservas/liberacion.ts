@@ -163,7 +163,7 @@ export async function llamarCancelarReservasDeSesion(cliente: ClienteLiberacion,
 
 // ── Corregir las asistencias de una clase futura que se cancela ──────────────────────────────
 //
-// `corregir_asistencias_de_sesion_cancelada` (migr 20261222180000) pasa a CANCELADA las reservas ASISTIDA/NO_ASISTIO de
+// `corregir_asistencias_de_sesion_cancelada` (migr 20261222210000) pasa a CANCELADA las reservas ASISTIDA/NO_ASISTIO de
 // una clase YA cancelada que aún no ha empezado, libera sus derechos y anula la penalización de no-show si se puede sin
 // riesgo. Es un paso aparte de `cancelar_reservas_de_sesion`: es idempotente y se repite al reanudar.
 export async function llamarCorregirAsistenciasDeSesion(cliente: ClienteLiberacion, p: {
