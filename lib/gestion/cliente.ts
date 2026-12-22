@@ -366,7 +366,7 @@ export async function apuntarEnClase(c: { sesionId: string; socioId: string; res
   Promise<{ ok: true; enEspera: boolean } | { ok: false; error: string; sesionCaducada?: boolean }> {
   let res: Response;
   try {
-    res = await post('/api/reservas/crear', { ...c, avisar: true });
+    res = await post('/api/reservas/crear', { ...c, avisar: true, soloConCobertura: true });
   } catch (e) {
     const caducada = e instanceof ErrorGestion && e.tipo === 'sin-sesion';
     return { ok: false, error: caducada ? SESION_CADUCADA : SIN_RED_AL_MARCAR, ...(caducada ? { sesionCaducada: true } : {}) };

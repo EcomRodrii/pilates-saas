@@ -48,15 +48,19 @@ export async function POST(req: NextRequest) {
 
       // Para apuntar: fuera quien ya está, y de cada una con qué viene, con la misma regla que el panel.
       if (!puedeApuntarEnClase(sesion.rol)) return NextResponse.json({ error: 'No tienes permiso para esto' }, { status: 403 });
+      const { data: clase, error: errClase } = await admin.from('sesiones').select('id')
+        .eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
+      if (errClase) throw errClase;
+      if (!clase) return NextResponse.json({ error: 'No encontramos esa clase' }, { status: 404 });
       const { data: ya, error: errYa } = await admin.from('reservas').select('socio_id')
-        .eq('studio_id', studioId).eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE', 'ASISTIDA', 'NO_ASISTIO']);
+        .eq('studio_id', studioId).eq('sesion_id', sesionId).in('estado', ['CONFIRMADA', 'LISTA_ESPERA', 'PENDIENTE_APROBACION', 'ASISTIDA', 'NO_ASISTIO']);
       if (errYa) throw errYa;
       const apuntadas = new Set((ya ?? []).map((r) => r.socio_id as string));
       // Como mucho 8: cada una lee su cartera. Para encontrar a otra persona, se escribe su nombre.
       const candidatas = clientes.filter((c) => !apuntadas.has(c.id)).slice(0, 8);
       return NextResponse.json({
         clientes: await Promise.all(candidatas.map(async (c) => {
-          const cartera = await carteraParaSesion(admin, { studioId, socioId: c.id, sesionId });
+          const cartera = await carteraParaSesion(admin, { studioId, socioId: c.id, sesionId, estricta: true });
           const cobertura = lineaCoberturaMostrador(coberturaDeClase({
             socioId: c.id, suscripciones: cartera.suscripciones, planesTarifa: cartera.planes,
             hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null,
@@ -70,16 +74,16 @@ export async function POST(req: NextRequest) {
       .eq('id', peticion.id).eq('studio_id', studioId).is('borrado_en', null).maybeSingle();
     if (error) throw error;
     if (!socia) return NextResponse.json({ error: 'No encontramos a esa persona en este estudio' }, { status: 404 });
-    const { data: reservas, error: errR } = await admin.from('reservas').select('sesion_id, estado')
-      .eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA']);
+    // El filtro de fecha va en la propia consulta: un historial largo no deja fuera las próximas.
+    const { data: reservas, error: errR } = await admin.from('reservas')
+      .select('sesion_id, estado, sesiones!inner(id, inicio, tipo_clase_id, cancelada)')
+      .eq('studio_id', studioId).eq('socio_id', socia.id).in('estado', ['CONFIRMADA', 'LISTA_ESPERA'])
+      .eq('sesiones.cancelada', false).gte('sesiones.inicio', new Date().toISOString());
     if (errR) throw errR;
-    const ids = (reservas ?? []).map((r) => r.sesion_id as string);
-    const { data: clases, error: errC } = ids.length
-      ? await admin.from('sesiones').select('id, inicio, tipo_clase_id').eq('studio_id', studioId).in('id', ids)
-        .eq('cancelada', false).gte('inicio', new Date().toISOString()).order('inicio').limit(5)
-      : { data: [], error: null };
-    if (errC) throw errC;
-    const tipos = [...new Set((clases ?? []).map((c) => c.tipo_clase_id as string).filter(Boolean))];
+    type Clase = { id: string; inicio: string; tipo_clase_id: string | null };
+    const clases = (reservas ?? []).map((r) => r.sesiones as unknown as Clase)
+      .sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio)).slice(0, 5);
+    const tipos = [...new Set(clases.map((c) => c.tipo_clase_id as string).filter(Boolean))];
     const { data: nombres, error: errT } = tipos.length
       ? await admin.from('tipos_clase').select('id, nombre').eq('studio_id', studioId).in('id', tipos)
       : { data: [], error: null };
@@ -87,7 +91,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       ficha: {
         id: socia.id, nombre: completo(socia), email: socia.email ?? null, telefono: socia.telefono ?? null,
-        proximas: (clases ?? []).map((c) => ({
+        proximas: clases.map((c) => ({
           sesionId: c.id,
           inicio: c.inicio,
           clase: (nombres ?? []).find((t) => t.id === c.tipo_clase_id)?.nombre ?? 'Clase',

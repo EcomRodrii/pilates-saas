@@ -1404,14 +1404,18 @@ async function resolverBonoParaSesion(admin: SupabaseClient, p: {
 // salen el bono que se descuenta y, en el mostrador, si traía con qué venir.
 export async function carteraParaSesion(admin: SupabaseClient, p: {
   studioId: string; socioId: string; sesionId: string;
+  /** Un fallo de lectura lanza, en vez de parecer «no tiene nada» (lo usa Manager para no invitar a cobrar de más). */
+  estricta?: boolean;
 }): Promise<{ tipoClaseId: string | null; suscripciones: Suscripcion[]; planes: PlanTarifa[] }> {
   const { studioId, socioId, sesionId } = p;
-  const { data: ses } = await admin.from('sesiones').select('tipo_clase_id').eq('id', sesionId).maybeSingle();
+  const { data: ses, error: errSes } = await admin.from('sesiones').select('tipo_clase_id').eq('id', sesionId).eq('studio_id', studioId).maybeSingle();
   const tipoClaseId = (ses?.tipo_clase_id as string | null) ?? null;
-  const [{ data: susRows }, { data: planRows }] = await Promise.all([
+  const [{ data: susRows, error: errSus }, { data: planRows, error: errPlan }] = await Promise.all([
     admin.from('suscripciones').select('*').eq('studio_id', studioId).eq('socio_id', socioId),
     admin.from('planes_tarifa').select('*').eq('studio_id', studioId),
   ]);
+  const fallo = errSes ?? errSus ?? errPlan;
+  if (p.estricta && fallo) throw fallo;
   const suscripciones = (susRows ?? []).map(mapSuscripcion);
   // Los tipos que cubre cada plan viven aparte (0111): sin hidratarlos se
   // descontaría de un bono que no cubre esta clase.

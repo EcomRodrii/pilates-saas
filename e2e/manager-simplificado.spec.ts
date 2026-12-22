@@ -93,7 +93,7 @@ test('añadir persona: solo con bono o cuota, sin vender nada, y un doble toque 
   await hoja.getByRole('button', { name: /María de los Ángeles/ }).dblclick();
   await expect(page.getByRole('status').filter({ hasText: 'dentro' })).toBeVisible();
   expect(reservas).toHaveLength(1);
-  expect(reservas[0]).toMatchObject({ sesionId: 'c-futura', socioId: 's1', avisar: true });
+  expect(reservas[0]).toMatchObject({ sesionId: 'c-futura', socioId: 's1', avisar: true, soloConCobertura: true });
   expect(reservas[0]).not.toHaveProperty('claseSuelta');
 });
 

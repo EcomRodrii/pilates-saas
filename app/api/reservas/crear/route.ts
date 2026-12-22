@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verificarSesionStaff } from '@/lib/auth-server';
 import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
-import { crearReservaMostrador } from '@/lib/db/supabase-data-admin';
+import { carteraParaSesion, crearReservaMostrador } from '@/lib/db/supabase-data-admin';
+import { coberturaDeClase } from '@/lib/reservar/cobertura';
+import { lineaCoberturaMostrador } from '@/lib/calendario/cobertura-mostrador';
+import { hoyEnEstudio } from '@/lib/utils';
 import { leerPeticionReservaMostrador, MENSAJE_PANEL_VIEJO, puedeApuntarEnClase, puedeVenderClaseSuelta } from '@/lib/reservas/reserva-mostrador';
 import { MENSAJE_RESERVA_RPC } from '@/lib/reservas/errores-rpc';
 import { registrarAuditoriaServidor } from '@/lib/auditoria/registrar-servidor';
@@ -22,7 +25,8 @@ export async function POST(req: NextRequest) {
   const sesion = await verificarSesionStaff(req);
   if (!sesion) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
 
-  const peticion = leerPeticionReservaMostrador(await req.json().catch(() => null));
+  const cuerpo = await req.json().catch(() => null) as { soloConCobertura?: unknown } | null;
+  const peticion = leerPeticionReservaMostrador(cuerpo);
   if (!peticion.ok) return NextResponse.json({ error: peticion.error }, { status: 400 });
   const { sesionId, socioId, reservaId, avisar, comoClaseSuelta, claseSuelta } = peticion.datos;
 
@@ -48,6 +52,18 @@ export async function POST(req: NextRequest) {
     .from('sesiones').select('id')
     .eq('id', sesionId).eq('studio_id', sesion.studioId).maybeSingle();
   if (!sesionRow) return NextResponse.json({ error: MENSAJE_RESERVA_RPC.SESION_NO_ENCONTRADA }, { status: 404 });
+
+  // Manager móvil no vende ni cobra: con su lista atrasada (bono gastado mientras tanto) no se regala la plaza.
+  if (cuerpo?.soloConCobertura === true) {
+    const cartera = await carteraParaSesion(admin, { studioId: sesion.studioId, socioId, sesionId, estricta: true });
+    const cobertura = coberturaDeClase({
+      socioId, suscripciones: cartera.suscripciones, planesTarifa: cartera.planes,
+      hoyISO: hoyEnEstudio(), tipoClaseId: cartera.tipoClaseId, precioClaseSuelta: null,
+    });
+    if (lineaCoberturaMostrador(cobertura).sinCobertura) {
+      return NextResponse.json({ error: 'Ya no tiene bono ni cuota para esta clase: míralo en el panel.' }, { status: 409 });
+    }
+  }
 
   const r = await crearReservaMostrador({
     studioId: sesion.studioId, sesionId, socioId, reservaId, avisarSocia: avisar, claseSuelta,
