@@ -207,3 +207,45 @@ test('festivo: la recuperación aparece, se canjea en otra clase con plaza libre
     assert.deepEqual(await recuperacionesDe(s, dina), []);
   });
 });
+
+test('festivo YA cancelado antes de publicar: el barrido no rellena hacia atrás y el camino manual da exactamente una', async () => {
+  await conEstudio(async studio => {
+    const s = studio.studioId;
+    const tipo = await montarTipo(s);
+    const ana = await crearSocia(admin, s);
+    await montarPlanYSuscripcion(s, ana, { tipo: 'MENSUAL', limiteSemanal: 2 });
+
+    // Un festivo cancelado ANTES de que existiera la marca: clase cancelada y reserva CANCELADA sin `cancelada_motivo`.
+    const martes = await montarSesion(s, tipo, diaDe(0, 1), 10);
+    const jueves = await montarSesion(s, tipo, diaDe(0, 3), 10);
+    const reservaPerdida = await reservar(s, martes, ana);
+    await reservar(s, jueves, ana);
+    const c1 = await admin.from('sesiones').update({ cancelada: true, cancelada_motivo: 'cierre_centro' }).eq('id', martes);
+    assert.ok(!c1.error, c1.error?.message);
+    const c2 = await admin.from('reservas').update({ estado: 'CANCELADA' }).eq('id', reservaPerdida);
+    assert.ok(!c2.error, c2.error?.message);
+
+    // Sin marca no hay causa positiva: ni este lunes ni al repetir el barrido se concede nada.
+    for (let i = 0; i < 2; i++) {
+      const r = await otorgarRecuperacionesSemanales(LUNES_DEL_BARRIDO(), { admin: admin as never, avisar: sinAvisos });
+      assert.ok(!('error' in r));
+    }
+    assert.deepEqual(await recuperacionesDe(s, ana), [], 'no hay relleno retroactivo');
+
+    // El camino manual (ficha → «Dar recuperación» llama a `crear_recuperacion` sin reserva de origen): una por confirmación.
+    const manual = await admin.rpc('crear_recuperacion', {
+      p_id: idUnico('recup'), p_studio_id: s, p_socio_id: ana, p_origen_reserva_id: null,
+      p_motivo: 'Festivo cancelado antes de la actualización', p_caduca_el: null,
+    });
+    assert.ok(!manual.error, manual.error?.message);
+    assert.equal(manual.data, 'CREADA');
+    const tras = await recuperacionesDe(s, ana);
+    assert.equal(tras.length, 1, 'exactamente una');
+    assert.equal(tras[0].estado, 'DISPONIBLE');
+
+    // Y el barrido posterior no le suma otra por esa misma clase.
+    const despues = await otorgarRecuperacionesSemanales(LUNES_DEL_BARRIDO(), { admin: admin as never, avisar: sinAvisos });
+    assert.ok(!('error' in despues));
+    assert.equal((await recuperacionesDe(s, ana)).length, 1, 'el barrido no duplica lo dado a mano');
+  });
+});
