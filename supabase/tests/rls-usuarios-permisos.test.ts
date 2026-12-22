@@ -79,6 +79,7 @@ test('quitar el acceso: la cuenta se queda fuera y no vuelve ni por otra ficha',
   assert.equal(otra.error?.code, '23514');
 
   const gerencia = await alta(equipo, a.studioId, 'MANAGER');
+  await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', true);
   const deshacer = await acceso(a.studioId, p.instructorId, gerencia.authUserId, 'MANAGER', false);
   assert.match(deshacer.error?.message ?? '', /SIN_PERMISO/, 'lo que quita la propietaria lo devuelve ella');
 

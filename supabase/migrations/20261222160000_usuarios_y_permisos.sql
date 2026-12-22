@@ -99,6 +99,12 @@ begin
     raise exception 'SIN_PERMISO' using errcode = '42501';
   end if;
 
+  -- Ya quitado: no se vuelve a anotar. Si no, gerencia «quitaría» encima de un bloqueo de la
+  -- propietaria y pasaría a poder devolverlo.
+  if p_quitar and v_ficha.acceso_bloqueado then
+    return v_ficha.nombre;
+  end if;
+
   if p_quitar then
     if v_ficha.auth_user_id = v_duena then raise exception 'ES_LA_PROPIETARIA'; end if;
     if v_ficha.auth_user_id = p_actor_uid then raise exception 'ES_TU_CUENTA'; end if;
