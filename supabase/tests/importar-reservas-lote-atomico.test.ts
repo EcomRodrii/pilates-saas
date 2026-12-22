@@ -41,16 +41,19 @@ const tipoA = `tipo-${randomUUID().slice(0, 8)}`;
 const tipoB = `tipo-${randomUUID().slice(0, 8)}`;
 const salaGrande = `sala-${randomUUID().slice(0, 8)}`;
 const salaCuatro = `sala-${randomUUID().slice(0, 8)}`;
+// Sala con una máquina averiada ABIERTA: solo la usan los casos de avería (cualquier otra clase quedaría afectada).
+const salaAveria = `sala-${randomUUID().slice(0, 8)}`;
 const salaB = `sala-${randomUUID().slice(0, 8)}`;
 const pausa = (ms: number) => new Promise<'espera'>((ok) => setTimeout(() => ok('espera'), ms));
 
 let diaLibre = 40;
+let diaPasado = 5;
 const dentroDe = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
 
 /** Una clase de A (aforo y sala a elegir) a las 10:00 hora del estudio, y el día en que cae. */
-async function clase(studioId: string, over: Record<string, unknown> = {}) {
+async function clase(studioId: string, over: Record<string, unknown> = {}, pasada = false) {
   const id = `ses-ir-${randomUUID()}`;
-  const dia = dentroDe(diaLibre++);
+  const dia = pasada ? dentroDe(-(diaPasado++)) : dentroDe(diaLibre++);
   const inicio = horaParedAInstante(dia, '10:00', TZ_ESTUDIO);
   const fin = new Date(inicio.getTime() + 3_600_000);
   const propia = studioId === A.studioId;
@@ -95,14 +98,21 @@ before(async () => {
     const { error } = await admin.from('tipos_clase').insert({ id, studio_id: studio, nombre: NOMBRE_TIPO, duracion_minutos: 60, aforo_por_defecto: 8 });
     assert.equal(error, null, error?.message);
   }
-  for (const [id, studio, capacidad] of [[salaGrande, A.studioId, 10], [salaCuatro, A.studioId, 4], [salaB, B.studioId, 10]] as const) {
+  for (const [id, studio, capacidad] of [[salaGrande, A.studioId, 10], [salaCuatro, A.studioId, 4], [salaAveria, A.studioId, 10], [salaB, B.studioId, 10]] as const) {
     const { error } = await admin.from('salas').insert({ id, studio_id: studio, nombre: `Sala ${id}`, capacidad });
     assert.equal(error, null, error?.message);
   }
+  const { error: eAv } = await admin.from('bloqueos_maquina').insert({
+    id: `blq-ir-${randomUUID().slice(0, 8)}`, studio_id: A.studioId, sala_id: salaAveria, desde: new Date(Date.now() - 400 * 86_400_000).toISOString(), hasta: null, motivo: 'Avería ficticia',
+  });
+  assert.equal(eAv, null, eAv?.message);
   tkProp = (await A.comoPropietaria.auth.getSession()).data.session!.access_token;
 });
 
-after(async () => { await limpiarFixtures(admin, [A, B].filter(Boolean)); });
+after(async () => {
+  if (A) await admin.from('bloqueos_maquina').delete().eq('studio_id', A.studioId);
+  await limpiarFixtures(admin, [A, B].filter(Boolean));
+});
 
 test('RUTA REAL: la clase pasa a una sala menor mientras el importador espera → 409, no se importa nada ni se toca el aforo', async () => {
   const { id, dia } = await clase(A.studioId); // aforo 8, sala de 10
@@ -258,4 +268,54 @@ test('RPC: la ampliación confirmada vale para el aforo que se vio; si la clase 
   });
   assert.equal(ok.error, null, ok.error?.message);
   assert.equal((await aforoDe(id)).aforo_maximo, 9);
+});
+
+test('RUTA REAL, avería abierta: una clase FUTURA se compara con sus plazas útiles (pide confirmar) y el aforo sube sumando la avería', async () => {
+  const { id, dia } = await clase(A.studioId, { aforo_maximo: 4, sala_id: salaAveria }); // 4 nominales, 1 máquina averiada = 3 útiles
+  await confirmadas(id, 3);
+  const fila = await filaCsv(dia);
+  const sinOk = await importarReq([fila]);
+  const cuerpo = await sinOk.json();
+  assert.equal(sinOk.status, 409, JSON.stringify(cuerpo));
+  assert.equal(cuerpo.necesitaConfirmacion, 'aforo', 'con datos de ahora, sin avisar: 4 reservas para 3 plazas útiles');
+  assert.equal(await ocupan(id), 3, 'sin OK no se escribe');
+  const conOk = await importarReq([fila], { aforo: 'ampliar' });
+  assert.equal(conOk.status, 200, JSON.stringify(await conOk.clone().json()));
+  assert.equal(await ocupan(id), 4);
+  assert.equal((await aforoDe(id)).aforo_maximo, 5, '4 reservas + 1 máquina averiada');
+});
+
+test('RUTA REAL, avería abierta: una clase PASADA (historial) se compara con el aforo nominal y se importa sin pedir confirmación', async () => {
+  const { id, dia } = await clase(A.studioId, { aforo_maximo: 4, sala_id: salaAveria }, true);
+  await confirmadas(id, 3);
+  const r = await importarReq([await filaCsv(dia)]);
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  assert.equal(await ocupan(id), 4);
+  assert.equal((await aforoDe(id)).aforo_maximo, 4);
+});
+
+test('RPC: una clase futura con avería rechaza el lote que ya no cabe aunque quepa en el aforo nominal', async () => {
+  const { id } = await clase(A.studioId, { aforo_maximo: 4, sala_id: salaAveria });
+  await confirmadas(id, 3);
+  const socioId = await crearSocia(admin, A.studioId);
+  const r = await admin.rpc('importar_reservas_lote', {
+    p_studio_id: A.studioId, p_ampliaciones: {},
+    p_filas: [{ id: `res-ir-${randomUUID()}`, sesion_id: id, socio_id: socioId, estado: 'CONFIRMADA' }],
+  });
+  assert.match(r.error?.message ?? '', /AFORO_CAMBIO/);
+  assert.equal(await ocupan(id), 3);
+});
+
+test('RPC: clase futura cancelada no admite reservas activas (la histórica se conserva) y el cliente tiene que ser del estudio', async () => {
+  const futura = await clase(A.studioId, { cancelada: true });
+  const pasada = await clase(A.studioId, { cancelada: true }, true);
+  const socioId = await crearSocia(admin, A.studioId);
+  const fila = (sesion: string, estado: string, socio = socioId) => ({ id: `res-ir-${randomUUID()}`, sesion_id: sesion, socio_id: socio, estado });
+  const activa = await admin.rpc('importar_reservas_lote', { p_studio_id: A.studioId, p_ampliaciones: {}, p_filas: [fila(futura.id, 'CONFIRMADA')] });
+  assert.match(activa.error?.message ?? '', /SESION_CANCELADA/);
+  const historial = await admin.rpc('importar_reservas_lote', { p_studio_id: A.studioId, p_ampliaciones: {}, p_filas: [fila(pasada.id, 'CONFIRMADA'), fila(futura.id, 'CANCELADA', await crearSocia(admin, A.studioId))] });
+  assert.equal(historial.error, null, historial.error?.message);
+  const socioAjeno = await crearSocia(admin, B.studioId);
+  const ajeno = await admin.rpc('importar_reservas_lote', { p_studio_id: A.studioId, p_ampliaciones: {}, p_filas: [fila((await clase(A.studioId)).id, 'CONFIRMADA', socioAjeno)] });
+  assert.match(ajeno.error?.message ?? '', /SOCIO_NO_ENCONTRADO/);
 });

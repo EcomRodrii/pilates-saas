@@ -8,7 +8,7 @@ import type { FilaReserva } from '@/lib/csv';
 import { registrarIdsBatch, RE_BATCH_ID } from '@/lib/migracion/batches';
 import { puedeGestionarClientas } from '@/lib/permisos-reglas';
 import { catalogo } from '@/lib/migracion/catalogo';
-import { aforoNecesario, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
+import { aforoNecesario, averiasQueSolapan, resumirSobreAforo, type SesionAforo } from '@/lib/migracion/reservas-aforo';
 import { enforceRateLimit } from '@/lib/rate-limit';
 import { conReintentoPorInterbloqueo, esColumnaInexistente } from '@/lib/reservas/consumo-bono-reserva';
 import { MAX_ERRORES_DEVUELTOS } from '@/lib/migracion/incidencias';
@@ -88,12 +88,14 @@ export async function POST(req: NextRequest) {
   const studioId = sesionStaff.studioId;
 
   // ── Catálogo para emparejar ────────────────────────────────────────────────
-  const [{ data: socios, error: eS }, { data: tipos, error: eT }, { data: sesiones, error: eSes }] = await Promise.all([
+  const [{ data: socios, error: eS }, { data: tipos, error: eT }, { data: sesiones, error: eSes }, { data: averiasFilas, error: eAv }] = await Promise.all([
     catalogo<{ id: string; email: string | null }>((d, h) => admin.from('socios').select('id, email').eq('studio_id', studioId).is('borrado_en', null).order('id').range(d, h)),
     catalogo<{ id: string; nombre: string }>((d, h) => admin.from('tipos_clase').select('id, nombre').eq('studio_id', studioId).order('id').range(d, h)),
-    catalogo<{ id: string; tipo_clase_id: string | null; inicio: string; aforo_maximo: number | null }>((d, h) => admin.from('sesiones').select('id, tipo_clase_id, inicio, aforo_maximo').eq('studio_id', studioId).order('id').range(d, h)),
+    catalogo<{ id: string; tipo_clase_id: string | null; inicio: string; fin: string; sala_id: string | null; aforo_maximo: number | null; cancelada: boolean | null }>((d, h) => admin.from('sesiones').select('id, tipo_clase_id, inicio, fin, sala_id, aforo_maximo, cancelada').eq('studio_id', studioId).order('id').range(d, h)),
+    // Máquinas averiadas: restan plazas a las clases FUTURAS que solapan (`aforo_efectivo`), igual que al reservar.
+    catalogo<{ sala_id: string; desde: string; hasta: string | null }>((d, h) => admin.from('bloqueos_maquina').select('sala_id, desde, hasta').eq('studio_id', studioId).order('id').range(d, h)),
   ]);
-  if (eS || eT || eSes) return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
+  if (eS || eT || eSes || eAv) return NextResponse.json({ error: 'No se pudo leer la base de datos' }, { status: 500 });
 
   const socioPorEmail = new Map<string, string>();
   for (const s of socios ?? []) if (s.email) socioPorEmail.set(s.email.toLowerCase().trim(), s.id);
@@ -102,7 +104,9 @@ export async function POST(req: NextRequest) {
   for (const t of tipos ?? []) tipoIdPorNombre.set(norm(t.nombre), t.id);
 
   // Índice de sesiones por (tipo de clase, instante de inicio).
-  const sesionPorClave = new Map<string, { id: string; aforo: number }>();
+  const sesionPorClave = new Map<string, { id: string; aforo: number; inicioMs: number; cancelada: boolean }>();
+  const ahoraMs = Date.now();
+  const bloqueos = (averiasFilas ?? []).map(b => ({ salaId: b.sala_id, desdeMs: Date.parse(b.desde), hastaMs: b.hasta ? Date.parse(b.hasta) : null }));
   // Y por id, para el aviso de sobreaforo (antes un `find` sobre todo el catálogo
   // por cada clase tocada: O(n·m) con miles de clases).
   const nombreTipo = new Map((tipos ?? []).map(t => [t.id, t.nombre]));
@@ -110,8 +114,11 @@ export async function POST(req: NextRequest) {
   for (const s of sesiones ?? []) {
     const inicioISO = new Date(s.inicio as string).toISOString();
     const clave = `${s.tipo_clase_id}|${inicioISO}`;
-    sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0 });
-    sesionPorId.set(s.id, { aforo: s.aforo_maximo ?? 0, inicioMs: Date.parse(inicioISO), nombre: nombreTipo.get(s.tipo_clase_id ?? '') ?? 'Clase' });
+    const inicioMs = Date.parse(inicioISO);
+    sesionPorClave.set(clave, { id: s.id, aforo: s.aforo_maximo ?? 0, inicioMs, cancelada: s.cancelada === true });
+    // Solo las clases por venir descuentan averías; las pasadas son historial y se comparan con el aforo nominal.
+    const averias = inicioMs > ahoraMs ? averiasQueSolapan({ salaId: s.sala_id, inicioMs, finMs: Date.parse(s.fin) }, bloqueos) : 0;
+    sesionPorId.set(s.id, { aforo: s.aforo_maximo ?? 0, inicioMs, nombre: nombreTipo.get(s.tipo_clase_id ?? '') ?? 'Clase', averias });
   }
 
   // Reservas activas ya existentes: el índice único uq_reserva_activa_socio_sesion
@@ -172,6 +179,13 @@ export async function POST(req: NextRequest) {
     if (!sesion) {
       sinSesion++;
       errores.push({ fila: i + 1, motivo: `No hay ninguna clase de "${f.clase}" el ${f.fecha} a las ${f.horaInicio}` });
+      return;
+    }
+
+    // Una clase futura cancelada no admite reservas activas (el historial de una cancelada sí se conserva).
+    if (sesion.cancelada && sesion.inicioMs > ahoraMs && ESTADOS_ACTIVOS_DEL_INDICE.includes(f.estado)) {
+      sinSesion++;
+      errores.push({ fila: i + 1, motivo: `La clase "${f.clase}" del ${f.fecha} a las ${f.horaInicio} está cancelada` });
       return;
     }
 
@@ -261,13 +275,14 @@ export async function POST(req: NextRequest) {
       } else if (error.code === 'PGRST202') {
         usarLegado = true; // función aún sin crear en esta base
         error = null;
-      } else if ((error.message ?? '').includes('AFORO_CAMBIO')) {
+      } else if (/AFORO_CAMBIO|SESION_CANCELADA|SOCIO_NO_ENCONTRADO|SESION_NO_ENCONTRADA/.test(error.message ?? '')) {
         if (batchId && idsCreados.length > 0) {
           await registrarIdsBatch(admin, { studioId, batchId, entidad: 'reservas', ids: idsCreados });
         }
         // Error llano (sin `necesitaConfirmacion`): la pantalla de confirmar aforo espera cifras de clases que aquí no hay.
+        // Vale también para una clase cancelada o un cliente borrado mientras se importaba.
         return NextResponse.json({
-          error: 'El aforo o la sala de alguna clase ha cambiado mientras se importaba y ya no caben todas las reservas. '
+          error: 'Algo ha cambiado mientras se importaba (el aforo o la sala de una clase, una clase cancelada o un cliente borrado) y ya no se pueden escribir todas las reservas. '
             + `Se han importado ${importadas} y el resto está sin escribir: vuelve a subir el archivo (las ya importadas no se duplican) y confirma el aforo.`,
           aforoCambiado: true,
           importadas,
