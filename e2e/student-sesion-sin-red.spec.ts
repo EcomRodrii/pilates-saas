@@ -57,3 +57,43 @@ test('sesión revocada de verdad: se borra y manda a entrar', async ({ page }) =
   await page.goto(`/portal/${SLUG}/perfil`);
   await expect(page).toHaveURL(/\/acceso\/login/, { timeout: 60_000 });
 });
+
+// «Salgo de la app y al volver tengo que entrar con el correo»: la app instalada, con «Recordar sesión» desmarcado de
+// antes, renueva su sesión; se cierra y se vuelve a abrir (página nueva: localStorage sigue, sessionStorage no).
+test('app instalada: cerrar y reabrir no pide entrar; cerrar sesión a propósito, sí', async ({ context }) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'standalone', { get: () => true, configurable: true });
+    localStorage.setItem('sb-portal-recordar', '0');
+  });
+  await context.route('**/auth/v1/logout*', (r) => r.fulfill({ status: 204, headers: CORS }));
+  const primera = await context.newPage();
+  await conSesionCaducada(primera);
+  await primera.route('**/auth/v1/token*', (r) => r.request().method() === 'OPTIONS'
+    ? r.fulfill({ status: 200, headers: CORS })
+    : r.fulfill({
+      status: 200, headers: CORS, contentType: 'application/json',
+      body: JSON.stringify({
+        access_token: 'e2e-renovado', refresh_token: 'e2e-refresh-2', expires_in: 3600, expires_at: 4102444800, token_type: 'bearer', user: USUARIO,
+      }),
+    }));
+  await primera.goto(`/portal/${SLUG}/perfil`);
+  await expect(primera.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
+  await expect.poll(() => guardada(primera)).toContain('e2e-renovado');
+  await primera.close();
+
+  const segunda = await context.newPage();
+  await sembrarSociaCompleta(segunda, { sinReloj: true, sinSesion: true });
+  await segunda.goto(`/portal/${SLUG}/perfil`);
+  await expect(segunda.getByRole('button', { name: 'Cerrar sesión' })).toBeVisible({ timeout: 60_000 });
+  expect(segunda.url()).not.toContain('/acceso');
+
+  await segunda.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await segunda.getByRole('dialog').getByRole('button', { name: 'Cerrar sesión' }).click();
+  await expect.poll(() => guardada(segunda)).toBeNull();
+  await segunda.close();
+
+  const tercera = await context.newPage();
+  await sembrarSociaCompleta(tercera, { sinReloj: true, sinSesion: true });
+  await tercera.goto(`/portal/${SLUG}/perfil`);
+  await expect(tercera).toHaveURL(/\/acceso\/login/, { timeout: 60_000 });
+});
