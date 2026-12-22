@@ -10,7 +10,6 @@ const BASE: SenalesReviewBoost = {
   numSesiones: 3,
   numSocios: 4,
   numPlanesTarifa: 1,
-  ticketsSoporteRecientes: 0,
   yaMostrado: false,
   yaDioFeedback: false,
   yaRecompensado: false,
@@ -38,10 +37,6 @@ test('no elegible sin clases, clientes o planes', () => {
 
 test('no elegible por debajo del umbral de reservas', () => {
   assert.equal(isEligibleForReviewBoost({ ...BASE, numReservasConfirmadas: 4 }), false);
-});
-
-test('no elegible con tickets de soporte recientes', () => {
-  assert.equal(isEligibleForReviewBoost({ ...BASE, ticketsSoporteRecientes: 1 }), false);
 });
 
 test('no elegible si ya se mostró, ya dio feedback, o ya fue recompensado', () => {

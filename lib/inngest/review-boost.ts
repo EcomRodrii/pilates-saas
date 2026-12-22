@@ -18,14 +18,11 @@ const VENTANA_DIAS = 120;
 const MS_DIA = 86_400_000;
 
 async function evaluarUno(admin: SupabaseClient, studio: { id: string; creado_en: string }) {
-  const desde14dias = new Date(Date.now() - 14 * MS_DIA).toISOString();
-
-  const [sesiones, socios, planes, reservas, tickets, feedback, recompensa] = await Promise.all([
+  const [sesiones, socios, planes, reservas, feedback, recompensa] = await Promise.all([
     admin.from('sesiones').select('id', { count: 'exact', head: true }).eq('studio_id', studio.id),
     admin.from('socios').select('id', { count: 'exact', head: true }).eq('studio_id', studio.id),
     admin.from('planes_tarifa').select('id', { count: 'exact', head: true }).eq('studio_id', studio.id),
     admin.from('reservas').select('id', { count: 'exact', head: true }).eq('studio_id', studio.id).eq('estado', 'CONFIRMADA'),
-    admin.from('soporte_solicitudes').select('id', { count: 'exact', head: true }).eq('studio_id', studio.id).gte('creado_en', desde14dias),
     admin.from('review_boost_feedback').select('id').eq('studio_id', studio.id).maybeSingle(),
     admin.from('review_boost_recompensas').select('id').eq('studio_id', studio.id).maybeSingle(),
   ]);
@@ -36,7 +33,6 @@ async function evaluarUno(admin: SupabaseClient, studio: { id: string; creado_en
     numSocios: socios.count ?? 0,
     numPlanesTarifa: planes.count ?? 0,
     numReservasConfirmadas: reservas.count ?? 0,
-    ticketsSoporteRecientes: tickets.count ?? 0,
     yaMostrado: false, // el filtro de la query global ya excluye `review_boost_mostrado_en IS NOT NULL`
     yaDioFeedback: !!feedback.data,
     yaRecompensado: !!recompensa.data,

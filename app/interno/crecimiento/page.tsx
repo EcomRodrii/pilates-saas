@@ -271,7 +271,8 @@ export default function CrecimientoInterno() {
             <Tarjeta titulo="Mostrados" valor={String(reviewBoost.mostrados)} />
             <Tarjeta titulo="Feedbacks 1-3★" valor={String(reviewBoost.ratingsBajos)} />
             <Tarjeta titulo="Feedbacks 4-5★" valor={String(reviewBoost.ratingsAltos)} />
-            <Tarjeta titulo="Recompensas concedidas" valor={String(reviewBoost.recompensasConcedidas)} />
+            <Tarjeta titulo="Recompensas concedidas" valor={String(reviewBoost.recompensasConcedidas)}
+              pie="Histórico: ya no se conceden." />
             <Tarjeta titulo="Recompensas canjeadas" valor={String(reviewBoost.recompensasCanjeadas)}
               pie="Descuento aplicado en un Checkout real." />
           </div>
