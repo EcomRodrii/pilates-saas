@@ -15,6 +15,9 @@
 //     una falta: cuenta como que pudo venir.
 //   · Los días de «Cierre del centro» y los que tuvo la cuota en pausa no cuentan
 //     como ausencia ni como ritmo: no podía venir.
+//   · Tampoco los que pasó sin plan antes de volver a comprar (fundador, 22-dic-2026):
+//     quien vuelve tras meses fuera no «lleva 165 días sin venir». A quien sigue sin
+//     plan sí se le cuentan: esa es justo la que se está yendo.
 //   · Si el estudio no está pasando lista, no hay lista: sin asistencias
 //     registradas, todas parecerían haber dejado de venir.
 //
@@ -67,6 +70,8 @@ export interface EntradaRiesgo {
   planes: readonly PlanVigente[];
   /** Los días que tuvo la cuota en pausa o congelada. */
   enPausa: ReadonlySet<string>;
+  /** Todos sus planes, también los pasados. `fin` incluido; null = sin fecha de fin. */
+  historialPlanes: readonly { inicio: string; fin: string | null }[];
 }
 
 export interface ContextoRiesgo {
@@ -98,6 +103,23 @@ export function diasDe(cierres: readonly { desde: string; hasta: string }[], des
     for (let d = c.desde > desde ? c.desde : desde; d <= fin; d = masDias(d, 1)) dias.add(d);
   }
   return dias;
+}
+
+/**
+ * Los días que pasó sin plan entre uno y el siguiente. Un hueco empieza cuando acabó
+ * el plan anterior o en su última clase, lo que sea más tarde: si seguía viniendo, no
+ * estaba fuera. El hueco de ahora, sin otra compra detrás, no sale.
+ */
+export function diasSinPlan(planes: EntradaRiesgo['historialPlanes'], clases: readonly string[], hoy: string): Set<string> {
+  const huecos: { desde: string; hasta: string }[] = [];
+  let cubierto: string | null = null;
+  for (const p of [...planes].sort((a, b) => a.inicio.localeCompare(b.inicio))) {
+    const desde = maxDia(cubierto, ...clases.filter(d => d < p.inicio));
+    if (desde) huecos.push({ desde: masDias(desde, 1), hasta: masDias(p.inicio, -1) });
+    if (p.fin === null) break;
+    cubierto = maxDia(cubierto, p.fin);
+  }
+  return diasDe(huecos, '', hoy);
 }
 
 /** Días abiertos entre `desde` (excluido) y `hasta` (incluido). */
@@ -157,8 +179,9 @@ function venceYa(e: EntradaRiesgo, hoy: string): PlanVigente & { fin: string } |
 /** El riesgo de una clienta, o null si no lo hay (o no se puede saber). */
 export function riesgoDeClienta(e: EntradaRiesgo, contexto: ContextoRiesgo): Riesgo | null {
   if (!ESTADOS_QUE_SE_MIRAN.has(e.estado)) return null;
-  // Para ella, un día en pausa es como uno cerrado.
-  const c = e.enPausa.size === 0 ? contexto : { ...contexto, cerrados: new Set([...contexto.cerrados, ...e.enPausa]) };
+  const sinPlan = diasSinPlan(e.historialPlanes, [e.ultimaAsistencia ?? '', ...e.clases.map(x => x.dia)].filter(Boolean), contexto.hoy);
+  // Para ella, un día en pausa o sin plan es como uno cerrado.
+  const c = { ...contexto, cerrados: new Set([...contexto.cerrados, ...e.enPausa, ...sinPlan]) };
   const a = ausencia(e, c);
   const r = ritmo(e, c);
   const plan = venceYa(e, c.hoy);
@@ -169,9 +192,9 @@ export function riesgoDeClienta(e: EntradaRiesgo, contexto: ContextoRiesgo): Rie
   const porQue: string[] = [];
   if (noViene) {
     const fuera = diasEntre(a.desde, c.hoy) - a.dias;
-    const enPausa = [...e.enPausa].some(d => d > a.desde && d <= c.hoy);
-    const cerro = [...contexto.cerrados].some(d => d > a.desde && d <= c.hoy);
-    const motivo = enPausa && cerro ? 'en que estuvo en pausa o cerró el estudio' : enPausa ? 'que estuvo en pausa' : 'que cerró el estudio';
+    const causas = ([[sinPlan, 'estuvo sin plan'], [e.enPausa, 'estuvo en pausa'], [contexto.cerrados, 'cerró el estudio']] as const)
+      .filter(([dias]) => [...dias].some(d => d > a.desde && d <= c.hoy)).map(([, causa]) => causa);
+    const motivo = causas.length > 1 ? `en que ${causas.slice(0, -1).join(', ')} o ${causas.at(-1)}` : `que ${causas[0]}`;
     const sinContar = fuera > 0 ? `, sin contar ${fuera === 1 ? 'el día' : `los ${fuera} días`} ${motivo}` : '';
     const dia = fechaCorta(a.desde, c.hoy);
     porQue.push({

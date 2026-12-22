@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  diasDe, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
+  diasDe, diasSinPlan, ordenarRiesgo, registroDeAsistencia, riesgoDeClienta,
   type ClasePasada, type ContextoRiesgo, type EntradaRiesgo, type Riesgo,
 } from './clientas-riesgo.ts';
 import { masDias } from '../utils.ts';
@@ -18,7 +18,8 @@ function clienta(clases: ClasePasada[], p: Partial<EntradaRiesgo> = {}): Entrada
   const comprobadas = clases.filter(c => c.comprobada).map(c => c.dia).sort();
   return {
     estado: 'ACTIVA', ultimaAsistencia: comprobadas.at(-1) ?? null, primeraReserva: hace(200), primeraCompra: hace(200),
-    clases, proximaClase: null, planes: [{ tipo: 'MENSUAL', fin: masDias(HOY, 20), bajaAlVencer: false }], enPausa: new Set(), ...p,
+    clases, proximaClase: null, planes: [{ tipo: 'MENSUAL', fin: masDias(HOY, 20), bajaAlVencer: false }], enPausa: new Set(),
+    historialPlanes: [{ inicio: hace(200), fin: null }], ...p,
   };
 }
 
@@ -94,6 +95,30 @@ test('los días con la cuota en pausa no cuentan: acaba de volver, no ha dejado 
   assert.match(r!.porQue[0], /^Lleva 25 días sin venir, sin contar los 11 días que estuvo en pausa\./);
   const conCierre = riesgoDeClienta(clienta(vino(40), pausa(35, 25)), ctx({ cerrados: new Set([hace(3), hace(30)]) }));
   assert.match(conCierre!.porQue[0], /^Lleva 28 días sin venir, sin contar los 12 días en que estuvo en pausa o cerró el estudio\./);
+});
+
+test('quien vuelve tras meses sin plan no lleva todo ese tiempo sin venir', () => {
+  const vuelve = (compra: number) => ({ historialPlanes: [{ inicio: hace(300), fin: hace(160) }, { inicio: hace(compra), fin: null }] });
+  assert.equal(riesgoDeClienta(clienta(vino(165), vuelve(1)), ctx()), null, 'compró ayer');
+  // Si después de comprar sigue sin venir, sí: 5 días con el plan viejo y 22 con el nuevo.
+  const r = riesgoDeClienta(clienta(vino(165), vuelve(21)), ctx());
+  assert.match(r!.porQue[0], /^Lleva 27 días sin venir, sin contar los 138 días que estuvo sin plan\./);
+  // Tampoco «viene menos»: en el mes que estuvo fuera no había ritmo que comparar.
+  const mes = { historialPlanes: [{ inicio: hace(300), fin: hace(30) }, { inicio: hace(2), fin: null }] };
+  assert.equal(riesgoDeClienta(clienta(vino(...DOS_POR_SEMANA, 1), mes), ctx()), null);
+});
+
+test('a quien sigue sin plan, y a quien renovó sin parar, se les cuentan todos los días', () => {
+  const sigueFuera = { estado: 'SIN_RENOVAR' as const, planes: [], historialPlanes: [{ inicio: hace(300), fin: hace(20) }] };
+  assert.equal(riesgoDeClienta(clienta(vino(30), sigueFuera), ctx())?.diasSinVenir, 30);
+  const renueva = { historialPlanes: [{ inicio: hace(60), fin: hace(31) }, { inicio: hace(30), fin: masDias(HOY, 1) }] };
+  assert.equal(riesgoDeClienta(clienta(vino(40), renueva), ctx())?.diasSinVenir, 40);
+});
+
+test('diasSinPlan: el hueco empieza en su última clase si siguió viniendo, y los planes solapados no dejan hueco', () => {
+  const p = (inicio: number, fin: number | null) => ({ inicio: hace(inicio), fin: fin === null ? null : hace(fin) });
+  assert.deepEqual([...diasSinPlan([p(100, 40), p(30, null)], [hace(33)], HOY)], [hace(32), hace(31)]);
+  assert.equal([...diasSinPlan([p(100, 10), p(90, 60), p(30, null)], [hace(101)], HOY)].length, 0);
 });
 
 test('una recién llegada sin un «antes» no cae, pero sí puede dejar de venir', () => {

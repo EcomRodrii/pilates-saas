@@ -132,6 +132,18 @@ test('los días en pausa o con la cuota congelada no cuentan', async () => {
   assert.equal(await buscar(congelada), undefined);
 });
 
+test('volver tras meses sin plan no cuenta esos meses; seguir sin plan, sí', async () => {
+  const [vuelve, sigue] = [await clienta(A.studioId, planA), await clienta(A.studioId, planA)];
+  for (const s of [vuelve, sigue]) {
+    await clase(A.studioId, s, 45);
+    await sql`update public.suscripciones set estado = 'EXPIRADA', fecha_fin = public.hoy_estudio() - 40 where socio_id = ${s}`;
+  }
+  await sql`insert into public.suscripciones (id, studio_id, socio_id, plan_id, estado, fecha_inicio, fecha_fin)
+    values (${`sus-${crypto.randomUUID()}`}, ${A.studioId}, ${vuelve}, ${planA}, 'ACTIVA', public.hoy_estudio() - 1, public.hoy_estudio() + 29)`;
+  assert.equal(await buscar(vuelve), undefined);
+  assert.equal((await buscar(sigue))?.riesgo.diasSinVenir, 45);
+});
+
 test('a quien se opuso no se le analiza; a quien no hay que escribir se le marca; la propuesta pendiente se enlaza', async () => {
   const [opuesta, vetada, seVa, propuesta] = [await clienta(A.studioId, planA), await clienta(A.studioId, planA), await clienta(A.studioId, planA), await clienta(A.studioId, planA)];
   for (const s of [opuesta, vetada, seVa, propuesta]) await clase(A.studioId, s, 30);
