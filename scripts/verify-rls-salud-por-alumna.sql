@@ -62,8 +62,8 @@ order by tablename, policyname;
 -- 4) Impersonación. Deseado, sobre la MISMA socia (con datos de salud y
 --    consentimiento vigente si existe alguna así):
 --    · propietaria                         → ve N filas (N = total de esa socia)
---    · instructora con reserva en ±30 días → ve N filas, atiende = true
---    · instructora del estudio sin relación→ ve 0 filas, atiende = false
+--    · instructora con reserva en ±30 días → ve N filas
+--    · instructora del estudio sin relación→ ve 0 filas
 --    · recepción                           → ve 0 filas
 --    · insert de campos_personalizados como instructora → error 42501
 begin read only;
