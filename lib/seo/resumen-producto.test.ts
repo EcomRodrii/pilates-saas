@@ -59,10 +59,15 @@ test('el embudo del alta lleva el origen en cada paso: PostHog no une las recarg
 // Las dos páginas públicas que repetían «la clase fija queda fuera del máximo mensual» sin matiz: con «Se para en su máximo»
 // (planes_tarifa.plaza_fija_respeta_limite_mensual) es falso. Cada frase debe llevar el «de serie» y nombrar la opción.
 test('las páginas públicas no dan por sentado que la clase fija queda siempre fuera del máximo mensual', () => {
-  for (const ruta of ['app/soluciones/estudio-de-pilates-reformer/page.tsx', 'lib/recursos/prueba-software.ts']) {
+  for (const ruta of [
+    'app/soluciones/estudio-de-pilates-reformer/page.tsx', 'lib/recursos/prueba-software.ts',
+    'app/funcionalidades/bonos-y-membresias/page.tsx', 'components/ayuda/articulos/bonos-crear-un-plan.tsx',
+  ]) {
     const texto = readFileSync(ruta, 'utf8');
     assert.ok(texto.includes('Se para en su máximo'), `${ruta} nombra la opción «Se para en su máximo»`);
     assert.ok(!/La clase fija no consume el máximo mensual\./.test(texto), `${ruta} no afirma sin matiz que no consume el máximo`);
     assert.ok(!/(?<!de serie, )queda fuera del máximo mensual/i.test(texto), `${ruta} dice «de serie» antes de «queda fuera del máximo mensual»`);
+    const plano = texto.replace(/\s+/g, ' ');
+    assert.ok(!/(Las plazas fijas quedan fuera\.|[Uu]na clase fija no consume ese tope\.|Las plazas fijas no lo consumen\.)/.test(plano), `${ruta} no deja la afirmación sin la salvedad`);
   }
 });

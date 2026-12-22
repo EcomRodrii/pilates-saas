@@ -28,8 +28,8 @@ export default function Contenido() {
       <AyudaPaso numero={3} titulo="Opcional: limita las clases de una cuota mensual">
         <p style={{ margin: 0 }}>
           En una cuota mensual puedes activar <strong>Máximo por semana</strong>, <strong>Máximo por mes</strong> o los
-          dos. El límite mensual cuenta el mes natural y solo las clases que cubre esa cuota. Las plazas fijas no lo
-          consumen.{' '}
+          dos. El límite mensual cuenta el mes natural y solo las clases que cubre esa cuota. De serie, las plazas fijas no lo
+          consumen; si eliges «Se para en su máximo» en la cuota, se reservan solo hasta llegar a él.{' '}
           <Link href="/ayuda/bonos/limite-mensual-de-clases" style={{ color: 'inherit', textDecoration: 'underline' }}>Ver cómo se cuenta el máximo mensual</Link>.
         </p>
       </AyudaPaso>
