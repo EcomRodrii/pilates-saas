@@ -1,4 +1,5 @@
 import type { AutomationLog, Reserva, Sesion } from '@/lib/types';
+import { esSinComprobar } from '../asistencia/sin-comprobar.ts';
 
 // Última asistencia real (reserva ASISTIDA) por socia — señal compartida
 // entre automation-engine.ts (AUSENCIA_DIAS) y marketing-automation-engine.ts
@@ -13,9 +14,30 @@ export function ultimaAsistidaPorSocio(reservas: readonly Reserva[], sesiones: r
   return asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha > previa);
 }
 
-/** Su primera clase (la misma fecha: el día en que vino). */
+/**
+ * Su primera clase (la misma fecha: el día en que vino). Si antes tuvo otra en la
+ * que nadie pasó lista, no sale: pudo venir entonces, y no se la puede felicitar por
+ * su «primera». Una falta que marcó una persona no la excluye: esa vez no vino.
+ */
 export function primeraAsistidaPorSocio(reservas: readonly Reserva[], sesiones: readonly Sesion[]): Map<string, string> {
-  return asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha < previa);
+  const primera = asistidaPorSocio(reservas, sesiones, (fecha, previa) => fecha < previa);
+  const inicioDe = new Map(sesiones.map(s => [s.id, s]));
+  for (const r of reservas) {
+    if (r.estado !== 'CONFIRMADA' && !esSinComprobar(r.estado, r.asistenciaOrigen)) continue;
+    const sesion = inicioDe.get(r.sesionId);
+    const suya = primera.get(r.socioId);
+    if (sesion && !sesion.cancelada && suya && sesion.inicio < suya) primera.delete(r.socioId);
+  }
+  return primera;
+}
+
+/**
+ * Con reservas o clases leídas a medias (`datosIncompletos`), a quien vino ayer se
+ * le escribiría «te echamos de menos». Mejor fallar y reintentar que mandar eso.
+ */
+export function exigirHistorialCompleto(datosIncompletos: readonly string[]): void {
+  const faltan = datosIncompletos.filter(t => t === 'sesiones' || t === 'reservas');
+  if (faltan.length > 0) throw new Error(`automatizaciones: lectura a medias de ${faltan.join(' y ')}`);
 }
 
 function asistidaPorSocio(

@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Sesion, Cita } from '@/lib/types';
+import { readFileSync } from 'node:fs';
 import { computeAutomatizacionMktCandidatos } from './marketing-automation-engine.ts';
+import { exigirHistorialCompleto } from './senales-inactividad.ts';
 
 const NOW = new Date('2026-07-13T12:00:00.000Z');
 const diasAntes = (n: number) => new Date(NOW.getTime() - n * 86400000).toISOString();
@@ -78,6 +80,29 @@ test('PRIMERA_CLASE: se manda al venir por primera vez, aunque la reservara hace
   const s1 = socio({ id: '1' }), s2 = socio({ id: '2' });
   const c = run({ automatizaciones: [auto('PRIMERA_CLASE')], socios: [s1, s2], reservas: [reserva('1', 'ASISTIDA', 1), reserva('2', 'ASISTIDA', 1), reserva('2', 'ASISTIDA', 40)] });
   assert.deepEqual(c.map(x => x.socio.id), ['1']);
+});
+
+test('PRIMERA_CLASE: no se felicita a una veterana, ni migrada ni con clases en las que nadie pasó lista', () => {
+  const socios = ['migrada', 'dudosa', 'sin-marcar', 'falto'].map(id => socio({ id, ...(id === 'migrada' ? { leadStage: 'ACTIVA' as const } : {}) }));
+  const reservas = [
+    ...socios.map(s => reserva(s.id, 'ASISTIDA', 1)),
+    { ...reserva('dudosa', 'NO_ASISTIO', 40), asistenciaOrigen: 'SISTEMA' as const },
+    reserva('sin-marcar', 'CONFIRMADA', 40),
+    { ...reserva('falto', 'NO_ASISTIO', 40), asistenciaOrigen: 'PERSONA' as const },
+  ];
+  const c = run({ automatizaciones: [auto('PRIMERA_CLASE')], socios, reservas });
+  assert.deepEqual(c.map(x => x.socio.id), ['falto'], 'solo quien faltó entonces viene hoy por primera vez');
+});
+
+test('con las clases o las reservas leídas a medias no se calcula nada', () => {
+  assert.throws(() => exigirHistorialCompleto(['recibos', 'sesiones']), /sesiones/);
+  assert.throws(() => exigirHistorialCompleto(['reservas']), /reservas/);
+  assert.doesNotThrow(() => exigirHistorialCompleto(['ventas_pos']));
+  for (const ruta of ['../inngest/automatizaciones.ts', '../../app/api/automatizaciones/run/route.ts']) {
+    const codigo = readFileSync(new URL(ruta, import.meta.url), 'utf8');
+    const guardia = codigo.indexOf('exigirHistorialCompleto(d');
+    assert.ok(guardia > 0 && guardia < codigo.indexOf('= computeAutomationCandidatos('), `${ruta}: la guardia va antes de calcular`);
+  }
 });
 
 // ── Dedup CRUZADO con AUSENCIA_DIAS (motor clásico) ────────────────────────────

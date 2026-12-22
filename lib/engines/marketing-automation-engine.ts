@@ -1,6 +1,7 @@
 import type { Automatizacion, AutomationLog, AutomationLogHistoricoIndice, Socio, Suscripcion, Reserva, Sesion, Cita } from '@/lib/types';
 import { ultimaAsistidaPorSocio, primeraAsistidaPorSocio, huboAvisoInactividadReciente } from './senales-inactividad.ts';
 import { tieneConsentimientoMarketingVigente } from '../marketing/consentimiento.ts';
+import { tieneHistorialPrevio } from '../clientas/estado.ts';
 import { felicitableHoy } from './automation-engine.ts';
 import { hoyEnEstudio } from '../utils.ts';
 
@@ -154,7 +155,8 @@ export function computeAutomatizacionMktCandidatos(
         for (const s of socios) if (s.activo && felicitableHoy(s, hoy)) emitir(a, s);
         break;
       case 'PRIMERA_CLASE':
-        for (const [socioId, fecha] of primeraAsistida) if (diasDesde(fecha) <= 1 && diasDesde(fecha) >= 0) { const s = socioById.get(socioId); if (s?.activo) emitir(a, s); }
+        // Quien viene de otra plataforma ya venía: es su primera clase en Tentare, no en el estudio.
+        for (const [socioId, fecha] of primeraAsistida) if (diasDesde(fecha) <= 1 && diasDesde(fecha) >= 0) { const s = socioById.get(socioId); if (s?.activo && !tieneHistorialPrevio(s)) emitir(a, s); }
         break;
       case 'INACTIVIDAD_30D':
         for (const [socioId, fecha] of ultimaAsistida) if (diasDesde(fecha) >= DEDUP_DIAS.INACTIVIDAD_30D) { const s = socioById.get(socioId); if (s?.activo) emitir(a, s, true); }
