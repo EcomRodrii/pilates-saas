@@ -54,6 +54,8 @@ export const CATEGORIA_DE_TIPO: Readonly<Record<TipoRecomendacion, CategoriaAuto
   ENVIAR_REACTIVACION: 'RIESGO',
   CONGELAR_MEMBRESIA: 'RIESGO',
   RIESGO_RESERVA_FALLIDA: 'RIESGO',
+  // La invitación a una clase que va floja.
+  INVITAR_A_CLASE: 'INVITAR_CLASES',
   // Dinero que se le reclama: nunca solo.
   COBRAR_PENDIENTE: 'COBROS',
   RECUPERAR_PAGOS: 'COBROS',

@@ -34,6 +34,9 @@ export type TipoRecomendacion =
   // apuntan a UNA sesión futura concreta y todavía se puede actuar sobre ella.
   | 'LLENAR_PLAZAS'
   | 'CUBRIR_CLASE_EN_RIESGO'
+  // Llenar clases (Rendimiento): la invitación a UNA clienta para UNA clase que va
+  // floja. No la propone el motor: la crea la propietaria al elegir a quién invitar.
+  | 'INVITAR_A_CLASE'
   // Captación / Conversión (embudo de leads)
   | 'CONTACTAR_LEAD'
   | 'CONVERTIR_PRUEBA'
@@ -68,7 +71,7 @@ export interface Confianza {
 
 export type AccionDecision =
   | { tipo: 'CONTACTO_MANUAL'; canal: 'LLAMADA' | 'WHATSAPP'; textoSugerido: string }
-  | { tipo: 'ENVIAR_EMAIL'; plantilla: 'REACTIVACION' | 'RECORDATORIO_PAGO' | 'RENOVACION_BONO'; descuentoPct?: number }
+  | { tipo: 'ENVIAR_EMAIL'; plantilla: 'REACTIVACION' | 'RECORDATORIO_PAGO' | 'RENOVACION_BONO' | 'INVITACION_CLASE'; descuentoPct?: number }
   | { tipo: 'COBRAR_RECIBOS'; reciboIds: string[] }
   | { tipo: 'MARCAR_GESTIONADO' };
 
@@ -112,7 +115,8 @@ export type EstadoRecomendacion = 'PENDIENTE' | 'APROBADA' | 'RECHAZADA' | 'EXPI
 export interface Recomendacion {
   id: string;
   studioId: string;
-  decisionSessionId: string;
+  /** `null` solo en INVITAR_A_CLASE: la crea la propietaria, no un análisis. */
+  decisionSessionId: string | null;
   algorithmVersion: string;
   especialista: EspecialistaId;
   tipo: TipoRecomendacion;

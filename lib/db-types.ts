@@ -1452,7 +1452,7 @@ export interface RowDecisionSessions {
 export interface RowRecomendaciones {
   id: string;
   studio_id: string;
-  decision_session_id: string;
+  decision_session_id: string | null;
   algorithm_version: string;
   especialista: string;
   tipo: string;
@@ -7368,7 +7368,7 @@ export type DecisionSessionsUpdate = {
 export type RecomendacionesInsert = {
   id?: string | null;
   studio_id?: string | null;
-  decision_session_id?: string | null;
+  decision_session_id?: string | null | null;
   algorithm_version?: string | null;
   especialista?: string | null;
   tipo?: string | null;
@@ -7400,7 +7400,7 @@ export type RecomendacionesInsert = {
 export type RecomendacionesUpdate = {
   id?: string | null;
   studio_id?: string | null;
-  decision_session_id?: string | null;
+  decision_session_id?: string | null | null;
   algorithm_version?: string | null;
   especialista?: string | null;
   tipo?: string | null;

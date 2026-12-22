@@ -164,7 +164,7 @@ export async function dbFinalizarDecisionSession(id: string, patch: {
 // ═══════════════════════════════════════════════════════════════════════════
 
 interface RowRecomendaciones {
-  id: string; studio_id: string; decision_session_id: string; algorithm_version: string;
+  id: string; studio_id: string; decision_session_id: string | null; algorithm_version: string;
   especialista: string; tipo: string; dedupe_key: string; titulo: string; motivo: string;
   datos_usados: Record<string, unknown>; riesgo: string; impacto: Record<string, unknown> | null;
   confianza: Record<string, unknown>; score: number; prioridad: string; nivel_autonomia: number;
@@ -974,6 +974,13 @@ async function leerAutonomiaConfig(studioId: string): Promise<AutonomiaConfig | 
 
 export async function dbGetAutonomiaConfig(studioId: string): Promise<AutonomiaConfig> {
   return (await leerAutonomiaConfig(studioId)) ?? AUTONOMIA_CONFIG_DEFAULT;
+}
+
+/** Cada cuántos días, como mucho, se le escribe a una clienta. LANZA si no se puede leer: el valor de serie puede ser menor que el que eligió el estudio. */
+export async function dbDiasEntreMensajes(studioId: string): Promise<number> {
+  const config = await leerAutonomiaConfig(studioId);
+  if (!config) throw new Error('No se ha podido leer cada cuánto se escribe a una clienta');
+  return config.diasEntreMensajes;
 }
 
 /** La config guardada, o `null` si no se ha podido guardar (la API responde 500: nunca un 200 con algo que no quedó). */

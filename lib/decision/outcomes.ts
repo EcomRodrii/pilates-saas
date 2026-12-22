@@ -25,7 +25,9 @@ export function ventanaDiasDe(tipo: TipoRecomendacion): number {
     // apunta a más de 14 días vista (A4_DIAS_MAX), así que 16 deja siempre un
     // par de días de margen por detrás de la clase, incluso si la propietaria
     // aprueba la recomendación el mismo día en que se generó.
+    // Una invitación se mide igual: ¿acabó reservando ESA clase?
     case 'LLENAR_PLAZAS':
+    case 'INVITAR_A_CLASE':
       return 16;
     default:
       return 14; // contacto / reactivación / congelación / marketing
@@ -42,6 +44,8 @@ export interface SenalMedicion {
   // primera cuyo pronóstico se puede contrastar con lo que acabó pasando.
   // `null` = la sesión ya no existe, no tiene aforo, o todavía no se ha dado.
   plazasLibresFinales: number | null;
+  /** INVITAR_A_CLASE: reservó ESA clase después de la invitación (y no la canceló). Ausente = no aplica. */
+  reservoLaClase?: boolean;
   /** Plazas que se vendieron DESPUÉS de que la propietaria gestionara el aviso. */
   plazasVendidasTrasLaAccion: number;
   recibosCobrados: number;
@@ -183,6 +187,13 @@ function medirOutcomeCualitativo(
       if (senal.plazasLibresFinales === 0) return { outcome: 'POSITIVO', senalObservada: 'RESERVO' };
       if (senal.plazasVendidasTrasLaAccion > 0) return { outcome: 'NEUTRO', senalObservada: 'RESERVO' };
       return { outcome: 'NEGATIVO', senalObservada: 'SIN_RESPUESTA' };
+
+    // INVITAR_A_CLASE: reservó la clase a la que se la invitó → POSITIVO; si no,
+    // NEUTRO: no contestar a una invitación no es un mal resultado.
+    case 'INVITAR_A_CLASE':
+      return senal.reservoLaClase
+        ? { outcome: 'POSITIVO', senalObservada: 'RESERVO' }
+        : { outcome: 'NEUTRO', senalObservada: 'SIN_RESPUESTA' };
 
     default:
       return { outcome: 'NEUTRO', senalObservada: null };

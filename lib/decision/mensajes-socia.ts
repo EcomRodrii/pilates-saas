@@ -222,6 +222,20 @@ export function mensajeParaSocia(tipo: string, datos: Datos, estudioNombre: stri
       // tampoco: mejor no escribir que afirmar una deuda que no consta.
       return null;
     }
+    // La invitación a una clase que va floja (Llenar clases). `clase` y `cuando`
+    // los pone el servidor al enviar, con la clase de ese momento. Sin ellos no hay
+    // mensaje: no se invita a una clase sin decir cuál. No dice cuántas plazas
+    // quedan: cuando lo lea puede ser otra cifra.
+    case 'INVITAR_A_CLASE': {
+      const clase = typeof datos.clase === 'string' ? datos.clase.trim() : '';
+      const cuando = typeof datos.cuando === 'string' ? datos.cuando.trim() : '';
+      if (!clase || !cuando) return null;
+      return {
+        comercial: true,
+        asunto: `¿Te apuntas a ${clase}, ${nombre}?`,
+        cuerpo: `¡Hola ${nombre}! Hay sitio en ${clase} el ${cuando} en ${estudio} y hemos pensado en ti. ¿Te apetece venir? Puedes reservar tu plaza online.`,
+      };
+    }
     default:
       return null;
   }
