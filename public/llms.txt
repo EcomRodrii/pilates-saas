@@ -1,6 +1,6 @@
 # Tentare
 
-> Información pública de Tentare revisada el 12 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
+> Información pública de Tentare revisada el 22 de diciembre de 2026. Tentare es un SaaS español para gestionar estudios de Pilates y yoga: reservas, calendario y salas, equipo, bonos y cuotas, cobros, facturación, comunicación e informes. La interfaz y el soporte están en español. La base principal de datos está en la Unión Europea.
 
 ## Fuentes de verdad
 
@@ -19,19 +19,19 @@ Si una cifra, disponibilidad o condición cambia, prevalece la página enlazada 
 
 ## Qué hace Tentare
 
-Tentare ayuda a estudios independientes y pequeñas cadenas a operar en un panel: reservas online y lista de espera, calendario por sala y capacidad, control de asistencia, gestión del equipo y sustituciones, bonos y cuotas, cobros recurrentes, facturas, fichas de clientas, avisos e informes. El portal para alumnas puede llevar la marca del estudio y se instala desde el navegador como acceso web; no es una app nativa publicada en App Store o Google Play.
+Tentare ayuda a estudios independientes y pequeñas cadenas a operar en un panel: reservas online y lista de espera, calendario por sala y capacidad, control de asistencia, gestión del equipo y sustituciones, bonos y cuotas, cobros recurrentes, facturas, fichas de clientas, avisos e informes. El portal para alumnas puede llevar la marca del estudio y se instala desde el navegador como acceso web. Además, la app Tentare para iPhone está publicada en la [App Store](https://apps.apple.com/es/app/tentare-pilates-y-yoga/id6822309087) (desde el 4 de diciembre de 2026): una sola app en la que cada clienta ve su estudio. No hay app para Android ni en Google Play.
 
 Hay soporte para clases de Pilates (incluido reformer) y yoga. Tentare está orientado al mercado español. No es un sistema generalista para gimnasios ni ofrece actualmente un kiosko de fichaje para recepción.
 
 ## Planes y límites
 
-Hay tres planes públicos: Founding Studio, Estudio y Cadena. Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural). Si se supera el límite, la página de precios explica el periodo disponible para cambiar de plan y el precio posterior. Varios estudios gratuitos del mismo titular suman sus reservas. Precios, IVA, complementos y funciones incluidas pueden cambiar: consulta siempre [Precios](https://www.tentare.app/precios).
+Hay tres planes públicos: Founding Studio, Estudio y Cadena. Founding Studio es gratis hasta 150 reservas en los últimos 30 días (ventana móvil, no mes natural). Si se supera el límite, hay 7 días para elegir un plan de pago: Founding Studio de pago cuesta 29 €/mes con IVA, sin tope de reservas; Estudio cuesta 79 €/mes y Cadena 249 €/mes, con IVA incluido y sin permanencia. Varios estudios gratuitos del mismo titular suman sus reservas. Precios, IVA, complementos y funciones incluidas pueden cambiar: consulta siempre [Precios](https://www.tentare.app/precios).
 
 No hay prueba temporal independiente: se puede empezar con Founding Studio gratis y sin tarjeta. Los detalles de límites, complementos y condiciones se mantienen en la página de precios.
 
 ## Funciones recientes verificadas
 
-- **Máximo mensual de clases en cuotas:** al crear una cuota mensual, el estudio puede fijar un tope mensual y combinarlo con un límite semanal. El mes se calcula como mes natural en la zona horaria del estudio (Europe/Madrid). Cuenta las reservas confirmadas y las asistencias/no-shows de tipos de clase cubiertos por el plan; las clases canceladas no cuentan. Las plazas fijas están excluidas de este tope. La regla también se aplica al resolver reservas pendientes, aceptar plazas de espera y recuperar clases. [Guía del límite mensual](https://www.tentare.app/ayuda/bonos/limite-mensual-de-clases).
+- **Máximo mensual de clases en cuotas:** al crear una cuota mensual, el estudio puede fijar un tope mensual y combinarlo con un límite semanal. El mes se calcula como mes natural en la zona horaria del estudio (Europe/Madrid). Cuenta las reservas confirmadas y las asistencias/no-shows de tipos de clase cubiertos por el plan; las clases canceladas no cuentan. Las plazas fijas quedan fuera de este tope de serie; la cuota puede activar «se para en su máximo» para que, en los meses de cinco semanas, la clase fija se reserve solo hasta el máximo del mes. Se aplica a lo que se reserve desde que se activa. La regla también se aplica al resolver reservas pendientes, aceptar plazas de espera y recuperar clases. [Guía del límite mensual](https://www.tentare.app/ayuda/bonos/limite-mensual-de-clases).
 - **Cobros, vista «Mes a mes»:** permite revisar cuotas mensuales por persona y periodo, filtrar pendientes y marcar como pagado un pago realizado fuera de Tentare. No incluye bonos ni clases sueltas. [Guía de Cobros](https://www.tentare.app/ayuda/pagos/la-pantalla-de-cobros).
 - **Integraciones de plataformas:** ClassPass se registra manualmente. Urban Sports Club está en beta con estudios participantes, no disponible para todos. Wellhub aún no tiene abierta la conexión general; el estudio debe solicitarla desde su Partner Portal y Wellhub no ha dado plazo de activación. Mientras tanto, las reservas de ambas plataformas se pueden registrar manualmente. [Guía de integraciones](https://www.tentare.app/ayuda/integraciones/integraciones-disponibles).
 
@@ -68,7 +68,7 @@ Mercado principal: España
 Idioma de interfaz y soporte: español
 Moneda: EUR
 Plan inicial: Founding Studio gratis hasta 150 reservas en los últimos 30 días; condiciones actuales en /precios
-Portal de alumnas: portal web instalable y personalizable; no app nativa de App Store/Google Play
+Apps de clientas: portal web instalable con la marca del estudio; app Tentare para iPhone en la App Store; sin app para Android ni Google Play
 Límite mensual de cuota: disponible; mes natural según Europe/Madrid
 ClassPass: reservas manuales
 Urban Sports Club: beta con estudios participantes; no disponibilidad general

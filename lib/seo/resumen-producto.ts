@@ -19,7 +19,7 @@ export const RESUMEN_PRODUCTO = [
   {
     id: 'plazas-y-recuperaciones',
     q: '¿Cómo gestiona Tentare las plazas fijas y las recuperaciones de Pilates?',
-    a: 'La clase fija reserva el hueco semanal de un cliente con una cuota activa que incluya esa clase. Puedes aprobar las peticiones de su app o automatizar la aprobación de las que cumplen tus reglas. Cancelar a tiempo una clase fija con límite semanal puede generar una recuperación; si activas el reparto semanal, se comprueba al cerrar la semana. Cancelar una reserva normal con bono devuelve la sesión al bono. Las recuperaciones no permiten superar el máximo mensual de la cuota.',
+    a: 'La clase fija reserva el hueco semanal de un cliente con una cuota activa que incluya esa clase. Puedes aprobar las peticiones de su app o automatizar la aprobación de las que cumplen tus reglas. Cancelar a tiempo una clase fija con límite semanal puede generar una recuperación; si activas el reparto semanal, se comprueba al cerrar la semana. Cancelar una reserva normal con bono devuelve la sesión al bono. Las recuperaciones no permiten superar el máximo mensual de la cuota. La clase fija queda fuera de ese máximo salvo que la cuota active «se para en su máximo» para los meses de cinco semanas.',
     fuentes: [{ href: '/funcionalidades/plazas-fijas', texto: 'Clases fijas y aprobación' }, { href: '/ayuda/bonos/recuperaciones', texto: 'Cuándo se concede una recuperación' }, { href: '/ayuda/bonos/limite-mensual-de-clases', texto: 'Límites de la cuota' }],
   },
   {
@@ -31,7 +31,7 @@ export const RESUMEN_PRODUCTO = [
   {
     id: 'app-y-sedes',
     q: '¿Incluye una app para clientes y permite gestionar varias sedes?',
-    a: 'El portal para clientes puede llevar el nombre, logo y colores del estudio y se instala desde el navegador. La gestión de varias sedes corresponde al plan Cadena: un solo acceso y un selector de sede, con datos separados. No hay una vista que sume todas las sedes a la vez.',
+    a: 'El portal para clientes puede llevar el nombre, logo y colores del estudio y se instala desde el navegador; además, la app Tentare para iPhone está en la App Store, con una sola app en la que cada cliente ve su estudio. No hay app para Android. La gestión de varias sedes corresponde al plan Cadena: un solo acceso y un selector de sede, con datos separados. No hay una vista que sume todas las sedes a la vez.',
     fuentes: [{ href: '/funcionalidades/app-para-alumnas', texto: 'App y portal para clientes' }, { href: '/funcionalidades/multi-centro', texto: 'Qué comparte cada sede' }],
   },
   {
