@@ -36,25 +36,40 @@ export function HojaClase({ modo, alCerrar, alGuardar }: {
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
 
-  // Se rellena al abrir; el servidor vuelve a comprobarlo todo.
+  // Se rellena al abrir (cuando cambia lo que se abre), no cada vez que llegan las opciones: así no pisa lo que
+  // ya se ha escrito. El servidor vuelve a comprobarlo todo.
+  const clave = modo ? `${modo.tipo}|${modo.tipo === 'mover' ? modo.sesionId : ''}|${modo.fecha}|${modo.tipo === 'mover' ? modo.hora : ''}` : '';
+  const [claveVista, setClaveVista] = useState('');
+  if (clave !== claveVista) {
+    setClaveVista(clave);
+    if (modo) {
+      setError(null);
+      setGuardando(false);
+      setFecha(modo.fecha);
+      setHora(modo.tipo === 'mover' ? modo.hora : '');
+      setSalaId('');
+    }
+  }
+
+  const abierta = modo != null;
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (!modo) { if (d.open) d.close(); return; }
-    setError(null);
-    setGuardando(false);
-    setFecha(modo.fecha);
-    setHora(modo.tipo === 'mover' ? modo.hora : '');
-    setSalaId('');
+    if (!abierta) { if (d.open) d.close(); return; }
     if (!d.open) d.showModal();
-    if (!opciones) {
-      void leerOpcionesClase().then((o) => {
-        if (!o) { setFallaOpciones(true); return; }
-        setFallaOpciones(false);
-        setOpciones(o);
-      });
-    }
-  }, [modo, opciones]);
+  }, [abierta]);
+
+  useEffect(() => {
+    if (!abierta || opciones) return;
+    let vivo = true;
+    void leerOpcionesClase().then((o) => {
+      if (!vivo) return;
+      if (!o) { setFallaOpciones(true); return; }
+      setFallaOpciones(false);
+      setOpciones(o);
+    });
+    return () => { vivo = false; };
+  }, [abierta, opciones]);
 
   const crear = modo?.tipo === 'crear';
   const listo = crear
