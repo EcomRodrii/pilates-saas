@@ -1,12 +1,13 @@
 'use client';
 
 // La agenda de Tentare Manager: una semana arriba (como el Calendario de iOS) y las clases del día elegido.
-// El equipo ve la sede entera; la instructora, las suyas. Crear, mover o cancelar clases llega en la Fase 3.
+// El equipo ve la sede entera (y crea una clase puntual con «+»); la instructora, las suyas.
 
 import { useCallback, useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora } from './usos';
+import { HojaClase } from './HojaClase';
 import { AvisoLectura, Cabecera, Esqueleto, FilaClase, Seccion, Vacio } from './piezas';
 import { leerAgenda, type ClaseGestion } from '@/lib/gestion/cliente';
 import { useLectura } from '@/lib/gestion/use-lectura';
@@ -21,6 +22,8 @@ export function Agenda() {
   const ahora = useAhora();
   const hoy = hoyISO(new Date(ahora));
   const [dia, setDia] = useState(hoy);
+  const [nueva, setNueva] = useState(false);
+  const [hecho, setHecho] = useState<string | null>(null);
   const lunes = lunesDe(dia);
   const dias = useMemo(() => diasDeSemana(lunes), [lunes]);
 
@@ -59,6 +62,11 @@ export function Agenda() {
         titulo={`${mes}${anio}`}
         accion={(
           <div className="gm-acciones-cabecera">
+            {sesion.capacidades.equipo && (
+              <button type="button" className="gm-icono" aria-label="Nueva clase" onClick={() => setNueva(true)}>
+                <Plus aria-hidden size={22} />
+              </button>
+            )}
             {lunes !== lunesDe(hoy) && (
               <button type="button" className="gm-enlace" onClick={() => setDia(hoy)}>Hoy</button>
             )}
@@ -72,6 +80,7 @@ export function Agenda() {
         )}
       />
       {semana}
+      {hecho && <p className="gm-aviso" role="status">{hecho}</p>}
       <AvisoLectura error={error} leidoEn={leidoEn} sinRed={sinRed && !leidoEn} alReintentar={() => void refrescar()} />
       {!datos ? (
         error ? (
@@ -87,6 +96,13 @@ export function Agenda() {
             <FilaClase key={c.id} clase={c} ahoraMs={ahora} conInstructora={equipo} ocupacion={llegadas ? 'reservas' : 'plazas'} />
           ))}
         </Seccion>
+      )}
+      {sesion.capacidades.equipo && (
+        <HojaClase
+          modo={nueva ? { tipo: 'crear', fecha: dia < hoy ? hoy : dia } : null}
+          alCerrar={() => setNueva(false)}
+          alGuardar={(t) => { setHecho(t); void refrescar(); }}
+        />
       )}
     </main>
   );

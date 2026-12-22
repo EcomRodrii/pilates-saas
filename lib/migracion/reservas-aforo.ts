@@ -6,7 +6,33 @@
 // (que hay que resolver YA: «Mat Suave lun 12 oct: 16 de 12») de históricas (que
 // son solo historia) y la Migración Mágica ni lo enseñaba. Puro y con índice por id.
 
-export interface SesionAforo { aforo: number; inicioMs: number; nombre: string }
+/**
+ * `aforo` es el nominal de la clase; `averias` son las máquinas averiadas que solapan su sala y hora (solo se rellenan
+ * en clases FUTURAS: las pasadas son historial y se comparan con el aforo nominal, como siempre).
+ */
+export interface SesionAforo { aforo: number; inicioMs: number; nombre: string; averias?: number }
+
+/** Plazas utilizables de una clase: aforo nominal menos averías (mismo cálculo que `aforo_efectivo` en la base). */
+export function aforoUtil(s: Pick<SesionAforo, 'aforo' | 'averias'>): number {
+  return Math.max(0, s.aforo - (s.averias ?? 0));
+}
+
+/**
+ * Máquinas averiadas que solapan una clase: igual que `aforo_efectivo` (0081): rangos [desde, hasta) con `hasta` nulo = abierta,
+ * contra [inicio, fin) de la clase, en la misma sala.
+ */
+export function averiasQueSolapan(
+  clase: { salaId: string | null; inicioMs: number; finMs: number },
+  bloqueos: ReadonlyArray<{ salaId: string; desdeMs: number; hastaMs: number | null }>,
+): number {
+  if (!clase.salaId) return 0;
+  let n = 0;
+  for (const b of bloqueos) {
+    if (b.salaId !== clase.salaId) continue;
+    if (b.desdeMs < clase.finMs && clase.inicioMs < (b.hastaMs ?? Infinity)) n++;
+  }
+  return n;
+}
 
 export interface ResumenSobreAforo {
   /** Clases FUTURAS por encima de su aforo (lo que hay que arreglar). */
@@ -31,10 +57,10 @@ export function resumirSobreAforo(
   for (const id of tocadas) {
     const s = sesiones.get(id);
     const n = ocupadas.get(id) ?? 0;
-    if (!s || s.aforo <= 0 || n <= s.aforo) continue;
+    if (!s || s.aforo <= 0 || n <= aforoUtil(s)) continue;
     if (s.inicioMs > ahoraMs) {
       futuras++;
-      peores.push({ exceso: n - s.aforo, frase: `${s.nombre} · ${formatoFecha(s.inicioMs)}: ${n} reservas para ${s.aforo} plazas` });
+      peores.push({ exceso: n - aforoUtil(s), frase: `${s.nombre} · ${formatoFecha(s.inicioMs)}: ${n} reservas para ${aforoUtil(s)} plazas` });
     } else {
       pasadas++;
     }
@@ -57,8 +83,9 @@ export function aforoNecesario(
   for (const id of tocadas) {
     const s = sesiones.get(id);
     const n = ocupadas.get(id) ?? 0;
-    if (!s || s.aforo <= 0 || n <= s.aforo) continue;
-    out.push({ sesionId: id, nuevoAforo: n });
+    if (!s || s.aforo <= 0 || n <= aforoUtil(s)) continue;
+    // `nuevoAforo` es el aforo NOMINAL al que habría que subir: lo necesario más las plazas que las averías restan.
+    out.push({ sesionId: id, nuevoAforo: n + (s.averias ?? 0) });
   }
   return out;
 }

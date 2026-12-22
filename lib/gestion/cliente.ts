@@ -258,3 +258,48 @@ export async function guardarSedeActiva(userId: string, studioId: string): Promi
   const { error } = await supabase.from('sesion_activa').upsert({ auth_user_id: userId, studio_id: studioId });
   return !error;
 }
+
+// ── Clases: crear una puntual y mover hora o sala (solo el equipo; la ruta lo vuelve a comprobar) ──────────
+
+export interface OpcionesClase {
+  tipos: { id: string; nombre: string; duracionMin: number }[];
+  salas: { id: string; nombre: string }[];
+  instructoras: { id: string; nombre: string }[];
+}
+
+export async function leerOpcionesClase(): Promise<OpcionesClase | null> {
+  try {
+    const res = await post('/api/gestion/clase', { accion: 'opciones' });
+    if (!res.ok) return null;
+    const d = await res.json().catch(() => null) as Partial<OpcionesClase> | null;
+    if (!d || !Array.isArray(d.tipos) || !Array.isArray(d.salas) || !Array.isArray(d.instructoras)) return null;
+    return { tipos: d.tipos, salas: d.salas, instructoras: d.instructoras };
+  } catch {
+    return null;
+  }
+}
+
+export type ResultadoClase =
+  | { ok: true; sesionId: string; porCorreo: number; enApp: number; sinCorreo: number; avisoFallido: boolean; sinCambios: boolean }
+  | { ok: false; error: string; sesionCaducada?: boolean };
+
+async function escribirClase(cuerpo: Record<string, unknown>): Promise<ResultadoClase> {
+  let res: Response;
+  try {
+    res = await post('/api/gestion/clase', cuerpo);
+  } catch (e) {
+    if (e instanceof ErrorGestion && e.tipo === 'sin-sesion') return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+    return { ok: false, error: SIN_RED_AL_MARCAR };
+  }
+  if (res.status === 401) return { ok: false, error: SESION_CADUCADA, sesionCaducada: true };
+  const d = await res.json().catch(() => ({})) as { ok?: boolean; sesionId?: string; porCorreo?: number; enApp?: number; sinCorreo?: number; avisoFallido?: boolean; sinCambios?: boolean; error?: unknown };
+  // Lo que se dice es lo que devuelve el servidor, nunca lo que se pidió.
+  if (!res.ok || !d.ok) return { ok: false, error: mensajeSeguro(d.error, 'No se ha guardado. Vuelve a intentarlo.') };
+  return { ok: true, sesionId: d.sesionId ?? '', porCorreo: d.porCorreo ?? 0, enApp: d.enApp ?? 0, sinCorreo: d.sinCorreo ?? 0, avisoFallido: d.avisoFallido === true, sinCambios: d.sinCambios === true };
+}
+
+export const crearClasePuntualGestion = (c: { tipoClaseId: string; salaId: string; instructorId: string; fecha: string; hora: string }) =>
+  escribirClase({ accion: 'crear', ...c });
+
+export const moverClaseGestionCliente = (c: { sesionId: string; fecha?: string; hora?: string; salaId?: string }) =>
+  escribirClase({ accion: 'mover', ...c });

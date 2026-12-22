@@ -1,0 +1,161 @@
+import { getSupabaseAdmin } from '@/lib/db/supabase-admin';
+import { instanteEnEstudio } from '@/lib/utils';
+import { fechaEnZona } from '@/lib/student/agenda-instructora';
+import { MAX_DIAS_ANTELACION_NUEVA_CLASE, type OpcionesNuevaClase } from '@/lib/student/nueva-clase';
+import { crearClasePuntual, type ResultadoCrearClase } from '@/lib/portal-instructora/crear-clase-servidor';
+import { mensajeSolapeEquipo } from '@/lib/gestion/clase-reglas';
+import { conReintentoPorInterbloqueo } from '@/lib/reservas/consumo-bono-reserva';
+
+// Tentare Manager (Fase 3a-1): el equipo (propietaria, manager, recepción) crea una clase PUNTUAL y mueve la hora o la
+// sala de una clase puntual, desde el móvil. Lo estructural (series, plazas fijas, precios, cancelar) sigue en el panel.
+//
+// ⚠️ Service-role: la RLS no actúa. La ruta ya ha comprobado el rol (`puedeGestionarCalendario`, sin INSTRUCTOR) y la
+// sede sale de la sesión, nunca del body. Aquí se repite a mano lo que el panel tiene en su RLS y en su formulario:
+//   - tipo, sala e instructora del MISMO estudio (una ajena responde igual que una que no existe);
+//   - nada en el pasado ni a más de N días, nada que cruce la medianoche;
+//   - una clase cancelada, ya empezada o de una serie NO se mueve desde aquí;
+//   - al cambiar de sala, no se tocan las plazas asignadas en el mapa ni se deja a nadie sin sitio.
+// Los choques de horario de sala e instructora los decide la base de datos (exclusiones 0048 y 0074): se traducen.
+
+type Admin = NonNullable<ReturnType<typeof getSupabaseAdmin>>;
+
+function adminOLanza(): Admin {
+  const admin = getSupabaseAdmin();
+  if (!admin) throw new Error('Service role no configurada');
+  return admin;
+}
+
+export interface OpcionesClaseGestion extends OpcionesNuevaClase {
+  instructoras: { id: string; nombre: string }[];
+}
+
+/** Lo que puede elegir al crear: tipos activos, salas e instructoras que dan clase. */
+export async function opcionesClaseGestion(p: { studioId: string }): Promise<OpcionesClaseGestion> {
+  const admin = adminOLanza();
+  const [tipos, salas, instructoras] = await Promise.all([
+    // Con un tipo archivado no se programan clases nuevas (lo rechaza un trigger en `sesiones`).
+    admin.from('tipos_clase').select('id, nombre, color, duracion_minutos, aforo_por_defecto')
+      .eq('studio_id', p.studioId).is('archivado_en', null)
+      .order('orden', { ascending: true, nullsFirst: false }).order('nombre', { ascending: true }),
+    admin.from('salas').select('id, nombre, capacidad').eq('studio_id', p.studioId).order('nombre', { ascending: true }),
+    admin.from('instructores').select('id, nombre, activo').eq('studio_id', p.studioId).order('nombre', { ascending: true }),
+  ]);
+  if (tipos.error) throw tipos.error;
+  if (salas.error) throw salas.error;
+  if (instructoras.error) throw instructoras.error;
+  return {
+    puedeCrear: true,
+    tipos: ((tipos.data ?? []) as Array<{ id: string; nombre: string | null; color: string | null; duracion_minutos: number | null; aforo_por_defecto: number | null }>)
+      .map((t) => ({ id: t.id, nombre: t.nombre || 'Clase', color: t.color ?? null, duracionMin: Number(t.duracion_minutos) || 60, aforo: t.aforo_por_defecto ?? null })),
+    salas: ((salas.data ?? []) as Array<{ id: string; nombre: string | null; capacidad: number | null }>)
+      .map((s) => ({ id: s.id, nombre: s.nombre || 'Sala', capacidad: s.capacidad ?? null })),
+    instructoras: ((instructoras.data ?? []) as Array<{ id: string; nombre: string | null; activo: boolean | null }>)
+      .filter((i) => i.activo !== false)
+      .map((i) => ({ id: i.id, nombre: i.nombre || 'Instructora' })),
+  };
+}
+
+export async function crearClaseGestion(
+  p: { studioId: string; instructorId: string; tipoClaseId: string; salaId: string; fecha: string; hora: string },
+  ahoraMs: number = Date.now(),
+): Promise<ResultadoCrearClase> {
+  const admin = adminOLanza();
+  const { data: instructora, error } = await admin.from('instructores').select('id, activo')
+    .eq('id', p.instructorId).eq('studio_id', p.studioId).maybeSingle();
+  if (error) throw error;
+  if (!instructora) return { ok: false, status: 404, error: 'Esa instructora ya no está en el estudio.' };
+  if ((instructora as { activo: boolean | null }).activo === false) {
+    return { ok: false, status: 409, error: 'Esa instructora está de baja: elige a otra.' };
+  }
+  return crearClasePuntual(admin, p, ahoraMs, { avisaPropietaria: false, mensajeSolape: mensajeSolapeEquipo });
+}
+
+export type ResultadoMoverClase =
+  | { ok: true; sesionId: string; inicio: string; cambioHora: boolean; cambioSala: boolean; aforoAjustado: boolean; sinCambios: boolean }
+  | { ok: false; status: 400 | 404 | 409; error: string };
+
+/** Los códigos fijos de `public.mover_clase_gestion` (migr 20261222130000) → qué se le dice a la persona. */
+function traducirErrorMover(mensaje: string, codigo: string | undefined): Extract<ResultadoMoverClase, { ok: false }> | null {
+  if (codigo === '23P01') return { ok: false, status: 409, error: mensajeSolapeEquipo(mensaje) };
+  if (mensaje.includes('SESION_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
+  if (mensaje.includes('SESION_CANCELADA')) return { ok: false, status: 409, error: 'Esa clase está cancelada.' };
+  if (mensaje.includes('SESION_DE_SERIE')) {
+    return { ok: false, status: 409, error: 'Esta clase es de una serie: cámbiala desde el panel para no desordenar las demás.' };
+  }
+  if (mensaje.includes('SESION_EMPEZADA')) return { ok: false, status: 409, error: 'Esta clase ya ha empezado: no se mueve.' };
+  if (mensaje.includes('HORA_PASADA')) {
+    return { ok: false, status: 400, error: 'Esa hora ya ha pasado: una clase solo se mueve a una hora por venir.' };
+  }
+  if (mensaje.includes('HORA_INVALIDA')) return { ok: false, status: 400, error: 'Elige un día y una hora que existan.' };
+  if (mensaje.includes('SALA_NO_ENCONTRADA')) return { ok: false, status: 404, error: 'Esa sala ya no está en el estudio.' };
+  if (mensaje.includes('MAPA_ASIGNADO')) {
+    return { ok: false, status: 409, error: 'Hay plazas asignadas en el mapa de la sala: cambia la sala desde el panel para reasignarlas.' };
+  }
+  const averia = /AFORO_EFECTIVO:(\d+):(\d+)/.exec(mensaje);
+  if (averia) {
+    return { ok: false, status: 409, error: `Por una máquina averiada esa sala u hora solo tiene ${averia[1]} plazas útiles y la clase ya tiene ${averia[2]} reservas.` };
+  }
+  const menor = /SALA_MENOR:(\d+):(\d+)/.exec(mensaje);
+  if (menor) return { ok: false, status: 409, error: `Esa sala tiene ${menor[1]} plazas y la clase ya tiene ${menor[2]} reservas.` };
+  return null;
+}
+
+/**
+ * Mueve la hora y/o la sala de una clase puntual. `fecha`+`hora` van juntas; sin ninguna de las dos no cambia la hora.
+ * Aquí solo se valida lo que depende del calendario del estudio (hora existente, no pasada, a menos de N días, sin cruzar
+ * la medianoche) y se calcula el fin conservando la duración. El resto —estado de la clase, sala del estudio, mapa,
+ * aforo y la escritura— lo decide `public.mover_clase_gestion` en UNA transacción bajo el cerrojo de la clase que usa
+ * `reservar_plaza`, así que una reserva concurrente no se cuela entre la comprobación y el cambio.
+ */
+export async function moverClaseGestion(
+  p: { studioId: string; sesionId: string; fecha?: string | null; hora?: string | null; salaId?: string | null },
+  ahoraMs: number = Date.now(),
+): Promise<ResultadoMoverClase> {
+  const admin = adminOLanza();
+  const conHora = !!(p.fecha || p.hora);
+  if (conHora && !(p.fecha && p.hora)) return { ok: false, status: 400, error: 'Elige el día y la hora.' };
+  if (!conHora && !p.salaId) return { ok: false, status: 400, error: 'No hay nada que cambiar.' };
+
+  let nuevoInicio: string | null = null;
+  let nuevoFin: string | null = null;
+  if (conHora) {
+    // La duración sale de la fila (solo lectura: nada se decide con ella salvo el fin).
+    const { data, error } = await admin.from('sesiones').select('inicio, fin')
+      .eq('id', p.sesionId).eq('studio_id', p.studioId).maybeSingle();
+    if (error) throw error;
+    // De otro estudio responde igual que si no existiera.
+    if (!data) return { ok: false, status: 404, error: 'Esa clase ya no existe.' };
+    const ses = data as { inicio: string; fin: string };
+    const instante = instanteEnEstudio(p.fecha!, p.hora!);
+    if (!instante) return { ok: false, status: 400, error: 'Elige un día y una hora que existan.' };
+    const ms = Date.parse(instante);
+    if (ms <= ahoraMs) return { ok: false, status: 400, error: 'Esa hora ya ha pasado: una clase solo se mueve a una hora por venir.' };
+    if (ms > ahoraMs + MAX_DIAS_ANTELACION_NUEVA_CLASE * 86_400_000) {
+      return { ok: false, status: 400, error: `Como mucho con ${MAX_DIAS_ANTELACION_NUEVA_CLASE} días de antelación.` };
+    }
+    const duracionMs = Date.parse(ses.fin) - Date.parse(ses.inicio);
+    nuevoInicio = instante;
+    nuevoFin = new Date(ms + duracionMs).toISOString();
+    if (fechaEnZona(nuevoFin) !== p.fecha) {
+      return { ok: false, status: 400, error: 'La clase terminaría pasada la medianoche: elige una hora antes.' };
+    }
+  }
+
+  // Un interbloqueo que Postgres corta (40P01) revierte todo: repetir una vez es seguro.
+  const { data: filas, error } = await conReintentoPorInterbloqueo(() => admin.rpc('mover_clase_gestion', {
+    p_studio_id: p.studioId, p_sesion_id: p.sesionId,
+    p_inicio: nuevoInicio, p_fin: nuevoFin, p_sala_id: p.salaId ?? null,
+  }));
+  if (error) {
+    const traducido = traducirErrorMover(error.message ?? '', error.code);
+    if (traducido) return traducido;
+    throw error;
+  }
+  const r = (filas as Array<{ cambio_hora: boolean; cambio_sala: boolean; aforo_ajustado: boolean; nuevo_inicio: string }> | null)?.[0];
+  if (!r) throw new Error('mover_clase_gestion no devolvió fila');
+  const sinCambios = !r.cambio_hora && !r.cambio_sala;
+  return {
+    ok: true, sesionId: p.sesionId, inicio: r.nuevo_inicio, cambioHora: r.cambio_hora, cambioSala: r.cambio_sala,
+    aforoAjustado: r.aforo_ajustado, sinCambios,
+  };
+}

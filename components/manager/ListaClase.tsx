@@ -13,11 +13,12 @@
 
 import { useCallback, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { Check, Ellipsis, QrCode } from 'lucide-react';
+import { CalendarClock, Check, Ellipsis, QrCode } from 'lucide-react';
 import { useManager } from './contexto';
 import { useAhora, useEnLinea } from './usos';
 import { Cabecera, Esqueleto, HojaAcciones, Vacio, type AccionHoja } from './piezas';
 import { EscanerDeClase } from './Escaner';
+import { HojaClase } from './HojaClase';
 import { useListaEnVivo } from '@/lib/asistencia/use-lista-en-vivo';
 import { ErrorGestion, leerLista, marcarEnLista } from '@/lib/gestion/cliente';
 import { accionPermitida, equipoPuedeTocarClase, type AccionLista } from '@/lib/gestion/actor-reglas';
@@ -45,6 +46,8 @@ export function ListaClase() {
   const actor = equipo ? 'equipo' as const : 'instructora' as const;
   const [hoja, setHoja] = useState<{ alumna: AlumnaEnLista; fila: EstadoFila; acciones: AccionLista[] } | null>(null);
   const [escaner, setEscaner] = useState(false);
+  const [mover, setMover] = useState(false);
+  const [hecho, setHecho] = useState<string | null>(null);
 
   const leer = useCallback(async () => {
     try {
@@ -63,7 +66,7 @@ export function ListaClase() {
     [equipo, ahora],
   );
   const lista = useListaEnVivo({ studioId: sesion.studioId, activo: true, leer, marcar, estaAbierta, alCaducar });
-  const { data, estado, reintentar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
+  const { data, estado, reintentar, refrescar, abierta, alumnas, filas, cifras, enCurso, nota, tocar, confirmar } = lista;
 
   if (estado === 'loading' && !data) {
     return <main className="gm-pantalla"><Cabecera atras titulo="Lista" /><Esqueleto filas={6} /></main>;
@@ -87,6 +90,9 @@ export function ListaClase() {
   const puedeMarcar = abierta && enLinea;
   const puedeEscanear = sesion.qrAcceso && puedeMarcar && puedePasarLista(clase, ahora);
   const sub = `${etiquetaDia(clase.fecha)} · ${clase.hora}–${clase.horaFin}`;
+  // Mover hora o sala: solo el equipo y solo una clase que aún no ha empezado (el servidor lo vuelve a comprobar,
+  // y deja las de una serie para el panel).
+  const puedeMover = equipo && !clase.cancelada && enLinea && ahora < Date.parse(clase.inicio);
   const aviso = !enLinea ? 'Sin conexión: para marcar necesitas red.'
     : abierta ? null
       : clase.cancelada ? 'Esta clase está cancelada.'
@@ -106,12 +112,22 @@ export function ListaClase() {
         atras
         titulo={clase.tipo}
         sub={sub}
-        accion={puedeEscanear ? (
-          <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
-            <QrCode aria-hidden size={22} />
-          </button>
+        accion={(puedeEscanear || puedeMover) ? (
+          <div className="gm-acciones-cabecera">
+            {puedeMover && (
+              <button type="button" className="gm-icono" aria-label="Mover clase" onClick={() => setMover(true)}>
+                <CalendarClock aria-hidden size={22} />
+              </button>
+            )}
+            {puedeEscanear && (
+              <button type="button" className="gm-icono" aria-label="Escanear QR" onClick={() => setEscaner(true)}>
+                <QrCode aria-hidden size={22} />
+              </button>
+            )}
+          </div>
         ) : null}
       />
+      {hecho && <p className="gm-aviso" role="status">{hecho}</p>}
       {cifras.reservas === 0 ? (
         <Vacio titulo="Nadie ha reservado esta clase" />
       ) : (
@@ -198,6 +214,14 @@ export function ListaClase() {
           sub={`${clase.tipo} · ${sub}`}
           alMarcar={confirmar}
           alCerrar={() => setEscaner(false)}
+        />
+      )}
+
+      {equipo && (
+        <HojaClase
+          modo={mover ? { tipo: 'mover', sesionId, titulo: `${clase.tipo} · ${sub}`, fecha: clase.fecha, hora: clase.hora } : null}
+          alCerrar={() => setMover(false)}
+          alGuardar={(t) => { setHecho(t); void refrescar(); }}
         />
       )}
 

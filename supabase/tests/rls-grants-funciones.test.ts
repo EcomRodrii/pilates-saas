@@ -38,6 +38,10 @@ const CASOS: Caso[] = [
   // el panel llamaba a esta RPC directo desde el navegador, saltándose
   // `ejecutarCancelacionReserva` (que sí dispara las notificaciones). Ya no
   // queda ningún llamador fuera de `admin.rpc(...)` — solo service_role.
+  // Mover hora/sala de una clase puntual desde Manager (migr 20261222130000): toma el cerrojo de la clase como reservar_plaza; solo servidor.
+  // Importador de reservas: cada lote revalida el aforo bajo el cerrojo de la clase (migr 20261222131000); solo servidor.
+  { firma: 'importar_reservas_lote(text, jsonb, jsonb)', anon: false, authenticated: false, serviceRole: true },
+  { firma: 'mover_clase_gestion(text, text, timestamp with time zone, timestamp with time zone, text)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'cancelar_reserva_plaza(text, text, text, boolean)', anon: false, authenticated: false, serviceRole: true },
   { firma: 'mis_estudios()', anon: false, authenticated: true, serviceRole: true },
   // Créditos y stock del catálogo: solo servidor (migr 20261019122718). Ninguna pantalla las llama; las

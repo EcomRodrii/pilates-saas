@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { aforoNecesario, resumirSobreAforo, type SesionAforo } from './reservas-aforo.ts';
+import { aforoNecesario, aforoUtil, averiasQueSolapan, resumirSobreAforo, type SesionAforo } from './reservas-aforo.ts';
 
 const AHORA = Date.parse('2026-10-09T10:00:00Z');
 const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 16);
@@ -49,4 +49,27 @@ test('aforoNecesario: solo las clases del archivo que no caben, con el aforo que
   const ocupadas = new Map([['a', 16], ['b', 10], ['c', 30], ['d', 9]]);
   const r = aforoNecesario(ocupadas, sesiones, new Set(['a', 'b', 'c']));
   assert.deepEqual(r, [{ sesionId: 'a', nuevoAforo: 16 }]);
+});
+
+test('averías: una clase futura se compara con sus plazas útiles y el aforo al que subir suma lo que restan', () => {
+  const m = new Map<string, SesionAforo>([['a', { ...ses(4, '2026-10-12T06:00:00Z'), averias: 1 }]]);
+  // 4 de aforo nominal con una máquina averiada = 3 útiles: la 4.ª reserva ya rebasa.
+  assert.equal(aforoUtil(m.get('a')!), 3);
+  assert.deepEqual(aforoNecesario(new Map([['a', 4]]), m, new Set(['a'])), [{ sesionId: 'a', nuevoAforo: 5 }]);
+  assert.deepEqual(aforoNecesario(new Map([['a', 3]]), m, new Set(['a'])), []);
+  const r = resumirSobreAforo(new Map([['a', 4]]), m, new Set(['a']), AHORA, fmt);
+  assert.deepEqual(r.detalle, ['Mat · 2026-10-12T06:00: 4 reservas para 3 plazas']);
+});
+
+test('históricos: sin averías (se dejan en 0) se comparan con el aforo nominal como siempre', () => {
+  const m = new Map([['a', ses(4, '2026-09-01T06:00:00Z')]]);
+  assert.deepEqual(aforoNecesario(new Map([['a', 4]]), m, new Set(['a'])), []);
+  assert.deepEqual(aforoNecesario(new Map([['a', 5]]), m, new Set(['a'])), [{ sesionId: 'a', nuevoAforo: 5 }]);
+});
+
+test('averiasQueSolapan: misma sala, rangos [desde, hasta) contra [inicio, fin), hasta nulo = abierta', () => {
+  const clase = { salaId: 's1', inicioMs: 1000, finMs: 2000 };
+  const b = (salaId: string, desdeMs: number, hastaMs: number | null) => ({ salaId, desdeMs, hastaMs });
+  assert.equal(averiasQueSolapan(clase, [b('s1', 0, null), b('s1', 1500, 1600), b('s1', 2000, null), b('s1', 0, 1000), b('s2', 0, null)]), 2);
+  assert.equal(averiasQueSolapan({ ...clase, salaId: null }, [b('s1', 0, null)]), 0);
 });

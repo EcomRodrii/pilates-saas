@@ -37,7 +37,7 @@
    `--pn-superficie-2` y que el `themeColor` del layout. */
 .panel-app.gm[data-shell-nuevo] { background-color: var(--gm-fondo); }
 html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
-.gm button { font: inherit; color: inherit; letter-spacing: inherit; }
+:where(.gm) button { font: inherit; color: inherit; letter-spacing: inherit; }
 .gm a { color: inherit; text-decoration: none; }
 .gm :focus-visible { outline: 2px solid var(--pn-foco); outline-offset: 2px; border-radius: var(--pn-radio-interior); }
 .gm .gm-num { font-variant-numeric: tabular-nums; }
@@ -523,3 +523,23 @@ html:has(.panel-app.gm[data-shell-nuevo]) { background-color: #f7f7f7; }
 @media (prefers-reduced-motion: reduce) {
   .gm *, .gm-hoja[open] { animation: none !important; transition: none !important; }
 }
+
+/* ── Formulario de clase (crear / mover) ─────────────────────────────────── */
+.gm-formulario { padding-bottom: 0.75rem; }
+.gm-campos { display: grid; gap: 0.75rem; padding: 0.875rem var(--gm-margen) 0.25rem; }
+.gm-campos-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+.gm-campo { display: grid; gap: 0.25rem; font-size: 0.8125rem; color: var(--pn-texto-3); }
+/* 16 px: por debajo, iOS amplía la página al enfocar el campo. */
+.gm-campo select, .gm-campo input {
+  min-height: 2.75rem;
+  width: 100%;
+  padding: 0 0.75rem;
+  border: 1px solid var(--pn-borde);
+  border-radius: var(--pn-radio-control);
+  background: var(--pn-superficie);
+  color: var(--pn-texto);
+  font: inherit;
+  font-size: 1rem;
+}
+.gm-formulario-pie { display: grid; padding: 0.75rem var(--gm-margen) 0; }
+.gm-formulario-pie .gm-boton:disabled { opacity: 0.45; cursor: default; }
