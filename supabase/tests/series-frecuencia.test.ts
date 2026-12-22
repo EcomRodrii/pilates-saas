@@ -1,5 +1,5 @@
 // Recurrencia cada N semanas, mensual y excepciones de una fecha (migración
-// 20261222200000), contra Postgres de verdad (job `calidad-rls`).
+// 20261222240000), contra Postgres de verdad (job `calidad-rls`).
 import { filasDeSerieNueva } from '../../lib/series/preparar-serie.ts';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';

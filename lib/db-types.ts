@@ -781,9 +781,9 @@ export interface RowSesiones {
   zoom_join_url: string | null;
   // migr 20260912223256.
   creado_en: string | null;
-  // migr 20261222200000.
+  // migr 20261222240000.
   es_excepcion: boolean | null;
-  // migr 20261222200000.
+  // migr 20261222240000.
   fecha_original: string | null;
 }
 
@@ -3313,9 +3313,9 @@ export interface RowSeries {
   aviso_tramo: string | null;
   // migr 20260915122409.
   aviso_fin: string | null;
-  // migr 20261222200000.
+  // migr 20261222240000.
   cada_semanas: number | null;
-  // migr 20261222200000.
+  // migr 20261222240000.
   semana_del_mes: number | null;
 }
 
