@@ -1,6 +1,6 @@
-# Usuarios y permisos: antes de aplicar la migración
+# Usuarios y permisos: aplicación y marcha atrás de la migración
 
-Migración: `supabase/migrations/20261222190000_usuarios_y_permisos.sql`. **Sin aplicar.** Se aplica antes de desplegar el código, y solo con autorización expresa.
+Migración: `supabase/migrations/20261222190000_usuarios_y_permisos.sql`. **Aplicada en producción el 22-12-2026** (registrada como `20261222110527 usuarios_y_permisos`); no se vuelve a aplicar. Comprobado después en solo lectura: las 4 columnas, las 2 funciones cerradas al navegador y 0 fichas afectadas. El código se despliega al fusionar la PR, que necesita su propia autorización.
 
 ## Qué cambia en la base de datos
 
@@ -40,17 +40,17 @@ Después de aplicar, `equipo_por_rol` debe salir igual y además:
 select count(*) from public.instructores where not da_clases or acceso_bloqueado;  -- 0
 ```
 
-## Aplicación (cada paso, solo con autorización)
+## Aplicación (pasos seguidos; queda el 4 y el 5, solo con autorización)
 
 1. Ejecutar las comprobaciones de arriba y guardar el resultado.
 2. Aplicar el fichero de la migración en una sola transacción. Si falla una ancla, no queda nada aplicado.
 3. Repetir la primera consulta y la de columnas. Si no cuadra, marcha atrás antes de desplegar.
-4. Renombrar el fichero a la versión que haya quedado registrada, fusionar el PR y esperar el despliegue.
+4. Fusionar el PR y esperar el despliegue (el registro guarda la hora de aplicación; el fichero conserva su número).
 5. Comprobar con una cuenta de prueba: entrar, abrir Configuración → Usuarios y permisos, quitar y devolver un acceso.
 
 ## Marcha atrás
 
-1. Revertir el despliegue (el código nuevo necesita las columnas).
+1. Si el código ya está desplegado, revertir el despliegue (necesita las columnas).
 2. Ejecutar `docs/usuarios-permisos-marcha-atras.sql` en una sola transacción:
 
 ```bash
