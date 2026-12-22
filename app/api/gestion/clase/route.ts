@@ -5,19 +5,20 @@ import { enforceRateLimit } from '@/lib/rate-limit';
 import { errorInterno } from '@/lib/errores-servidor';
 import { puedeGestionarCalendario } from '@/lib/permisos-reglas';
 import { clasesParaAviso, enviarAvisoCambioClase } from '@/lib/avisos-clase-servidor';
-import { crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
+import { cancelarClaseGestion, crearClaseGestion, moverClaseGestion, opcionesClaseGestion } from '@/lib/gestion/clase-servidor';
 
 // Tentare Manager (Fase 3a-1): crear una clase puntual y mover su hora o su sala.
 //
 //   POST { accion: 'opciones' }                                              → tipos, salas e instructoras
 //   POST { accion: 'crear', tipoClaseId, salaId, instructorId, fecha, hora } → { sesionId, inicio }
 //   POST { accion: 'mover', sesionId, fecha?, hora?, salaId? }               → { …, porCorreo, enApp, avisoFallido }
+//   POST { accion: 'cancelar', sesionId }                                    → { …, reservasCanceladas, porCorreo, sinCorreo, … }
 //
 // La sede sale de la sesión, nunca del body. La instructora no entra por aquí (crea la suya por
 // `/api/portal/instructora/clases`). Mover avisa a las apuntadas con el MISMO envío que el panel
 // (`enviarAvisoCambioClase`): si el aviso falla, el cambio sigue en pie y se dice (`avisoFallido`).
 // ⚠️ SIN `export` de nada que no sea un método HTTP (ver la nota de `portal/instructora/clases`).
-const ACCIONES = ['opciones', 'crear', 'mover'] as const;
+const ACCIONES = ['opciones', 'crear', 'mover', 'cancelar'] as const;
 const texto = (v: unknown) => (typeof v === 'string' && v ? v : null);
 
 export async function POST(req: NextRequest) {
@@ -53,9 +54,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, sesionId: r.sesionId, inicio: r.inicio });
     }
 
-    // mover
     const sesionId = texto(body.sesionId);
     if (!sesionId) return NextResponse.json({ error: 'Falta la clase' }, { status: 400 });
+
+    if (accion === 'cancelar') {
+      const c = await cancelarClaseGestion({ studioId: sesion.studioId, sesionId });
+      if (!c.ok) return NextResponse.json({ error: c.error, ...(c.claseCancelada ? { claseCancelada: true } : {}) }, { status: c.status });
+      return NextResponse.json({
+        ok: true, sesionId: c.sesionId, reservasCanceladas: c.reservasCanceladas, porCorreo: c.porCorreo,
+        sinCorreo: c.sinCorreo, correoFallido: c.correoFallido, bonosSinDevolver: c.bonosSinDevolver, rezagadas: c.rezagadas,
+      });
+    }
+
+    // mover
     const r = await moverClaseGestion({
       studioId: sesion.studioId, sesionId, fecha: texto(body.fecha), hora: texto(body.hora), salaId: texto(body.salaId),
     });
