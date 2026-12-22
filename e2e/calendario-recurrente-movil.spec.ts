@@ -84,11 +84,12 @@ for (const vista of VISTAS) {
       if (vista.tactil) {
         for (const c of cajas) expect(c!.height, 'alto de un día').toBeGreaterThanOrEqual(44);
       }
-      // El día de la semana de la fecha de la clase (hoy) sale marcado de entrada: se prueba con el primero que no lo esté,
-      // para que el test no falle el día de la semana que toque.
-      const libre = await dias.evaluateAll((bs) => bs.findIndex((b) => b.getAttribute('aria-pressed') === 'false'));
-      expect(libre, 'ningún día sin marcar').toBeGreaterThanOrEqual(0);
-      const dia = dias.nth(libre);
+      // El formulario preselecciona el día de HOY (en Madrid): se prueba con uno que no lo esté, sea cual sea la fecha
+      // del CI (un «Martes» fijo fallaba cada martes).
+      const hoy = new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'Europe/Madrid' }).format(new Date());
+      const otro = hoy.toLowerCase() === 'martes' ? 'Miércoles' : 'Martes';
+      const dia = dialogo.getByRole('button', { name: otro });
+      await expect(dia).toHaveAttribute('aria-pressed', 'false');
       await dia.click();
       await expect(dia).toHaveAttribute('aria-pressed', 'true');
     });
