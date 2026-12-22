@@ -28,7 +28,8 @@ export default function UsuarioPage() {
   const { datos, error, recargar } = useUsuarios();
   const { studio } = useStudio();
   const avisarPorWhatsApp = useInterruptor('invitarWhatsApp', studio?.id);
-  const origen = useSyncExternalStore(sinSuscripcion, () => origenPublico(), () => '');
+  const origenPestana = useSyncExternalStore(sinSuscripcion, () => window.location.origin, () => '');
+  const origen = origenPublico(process.env.NEXT_PUBLIC_APP_URL || origenPestana);
   const { message, variant, show, showError, dismiss } = useToast();
   const [dialogo, setDialogo] = useState<'rol' | 'datos' | 'quitar' | 'propiedad' | null>(null);
   const [invitada, setInvitada] = useState(false);
