@@ -120,6 +120,12 @@ for (const ancho of [320, 375, 390, 430, 768]) {
     await page.setViewportSize({ width: ancho, height: ancho === 768 ? 1024 : 667 });
     await montar(page, { rol: 'PROPIETARIO', clases: [clase('c-futura', 180, { tipo: 'Reformer avanzado con suspensión y movilidad', sala: 'Sala grande de la planta de arriba' })] });
     await sembrarClientes(page);
+    // Las opciones de la hoja «Nueva clase», con nombres largos: sin ellas la hoja solo enseña el aviso de carga.
+    await page.route((u) => u.pathname === '/api/gestion/clase', (r) => json(r, {
+      tipos: [{ id: 't1', nombre: 'Reformer avanzado con suspensión y movilidad', duracionMin: 50 }],
+      salas: [{ id: 'sa1', nombre: 'Sala grande de la planta de arriba' }],
+      instructoras: [{ id: 'i1', nombre: NOMBRE_LARGO }],
+    }));
     for (const [ruta, listo] of [['hoy', 'Hoy'], ['agenda', 'Nueva clase'], ['clientes', NOMBRE_LARGO], ['clientes/s1', 'Llamar']] as const) {
       await page.goto(`/manager/${ruta}`);
       await expect(page.getByText(listo).first()).toBeVisible({ timeout: 60_000 });
